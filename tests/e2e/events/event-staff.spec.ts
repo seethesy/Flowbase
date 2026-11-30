@@ -21,7 +21,8 @@ test("builds a multi-day roster with open slots, a double-booking warning and Pr
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   await expect(
-    page.getByRole("heading", { name: "Staff", exact: true }),
+    // Level 2: the BEO has a Staff part too (FLOW-361).
+    page.getByRole("heading", { name: "Staff", exact: true, level: 2 }),
   ).toBeVisible();
   await expect(page.getByText("No staffing slots yet.")).toBeVisible();
 

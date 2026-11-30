@@ -91,7 +91,8 @@ test("the right edge collapses and expands the sidebar, and it is remembered", a
 });
 
 test("breadcrumb segments link back up the path", async ({ page, isMobile }) => {
-  await page.goto("/#/approvals");
+  // FLOW-365: Approvals left the Dashboard tabs; Tasks is under Dashboard.
+  await page.goto("/#/tasks");
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
   // Phones hide the Workspace segment to save room.
   await expect(crumbs.getByRole("link")).toHaveText(isMobile ? ["Dashboard"] : ["Workspace", "Dashboard"]);

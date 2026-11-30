@@ -144,7 +144,8 @@ test("SOP library saves an inline title", async ({ page }) => {
   await expect(page.getByRole("row", { name: /Set up guest tables/ })).toBeVisible();
 });
 
-test("vendor table saves an inline name", async ({ page }) => {
+// FLOW-369: the vendor's name opens it (renamed on its page); no Open column.
+test("vendor table opens a vendor from its name", async ({ page }) => {
   await page.goto("/#/vendors");
   await page.getByRole("button", { name: "New Vendor", exact: true }).click();
   const drawer = page.getByRole("dialog");
@@ -153,11 +154,9 @@ test("vendor table saves an inline name", async ({ page }) => {
   await expect(page).toHaveURL(/#\/vendors\/[^/]+$/);
   await page.goto("/#/vendors");
   const row = page.getByRole("row", { name: /Synthetic distributor/ });
+  await expect(page.getByRole("columnheader", { name: "Open" })).toHaveCount(0);
   await row.getByRole("button", { name: "Synthetic distributor" }).click();
-  await page.locator("tbody tr input.table-edit-input").fill("Synthetic supplier");
-  await saveInline(page, "/api/vendors/");
-  await page.reload();
-  await expect(page.getByRole("row", { name: /Synthetic supplier/ })).toBeVisible();
+  await expect(page).toHaveURL(/#\/vendors\/[^/]+$/);
 });
 
 test("recipe table saves an inline dish name", async ({ page }) => {
