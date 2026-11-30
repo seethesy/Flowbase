@@ -110,26 +110,21 @@ test("a track whose only blocks are absent collapses; the other rows keep their 
   await seedRecords({ clients: [juniper()] });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/#/clients/${juniper().id}`);
-  // Row 1: the Overview facts. Row 2: Contacts (its own tab). Row 3: Upcoming
-  // events, for Admins only. Rows 20/30/50% of the screen.
-  const doc = gridDoc([10000], [2000, 3000, 5000], [
+  // Row 1: Account info. Row 2: Files, shown to Kitchen Leads only (absent for
+  // Admins). Row 3: Contacts, for Admins only. Rows 40/20/40% of the screen.
+  const doc = gridDoc([10000], [4000, 2000, 4000], [
     builtin("client-facts", 0, 0),
-    builtin("contacts", 0, 1),
-    builtin("upcoming-events", 0, 2, 1, 1, { visibleTo: ["admin"] }),
+    builtin("files", 0, 1, 1, 1, { visibleTo: ["kitchen_lead"] }),
+    builtin("contacts", 0, 2, 1, 1, { visibleTo: ["admin"] }),
   ]);
   expect((await putLayout(page, "clients.detail", doc)).status).toBe(200);
   await page.reload();
   const grid = viewGrid(page, "clients.detail");
   await expect(viewBlock(page, "clients.detail", "client-facts")).toBeVisible();
   const screen = await screenHeight(page);
-  // Overview: Contacts isn't rendered, so its row collapses; 20% and 50% hold.
-  let m = await measure(grid);
-  expectRowHeights(m.rows, [20, 50], screen);
-  // Contacts tab: only its row is left.
-  await page.getByRole("tab", { name: "Contacts" }).click();
-  await expect(viewBlock(page, "clients.detail", "contacts")).toBeVisible();
-  m = await measure(grid);
-  expectRowHeights(m.rows, [30], screen);
+  // The hidden block's row collapses; 40% and 40% hold.
+  const m = await measure(grid);
+  expectRowHeights(m.rows, [40, 40], screen);
 
   // A role the card is hidden from: its row collapses too.
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -137,28 +132,25 @@ test("a track whose only blocks are absent collapses; the other rows keep their 
   await mockBrowserAuth(other, { userId: seedUsers.find((user) => user.role === "sales_manager")!.id });
   await other.goto(`/#/clients/${juniper().id}`);
   await expect(viewBlock(other, "clients.detail", "client-facts")).toBeVisible();
-  await expect(viewBlock(other, "clients.detail", "upcoming-events")).toHaveCount(0);
-  m = await measure(viewGrid(other, "clients.detail"));
-  expect(m.rows).toHaveLength(1);
+  await expect(viewBlock(other, "clients.detail", "contacts")).toHaveCount(0);
+  expect((await measure(viewGrid(other, "clients.detail"))).rows).toHaveLength(1);
   await context.close();
 });
 
 // FLOW-358: the record heading and tab bar stay above (A1); the grid below
 // spans the content area's full width, on every tab and in edit mode too.
-test("a client page's grid spans the full content width on every tab, in view and edit mode (FLOW-358 AC1, AC3)", async ({ page }) => {
+test("a client page's grid spans the full content width, in view and edit mode (FLOW-358 AC1, AC3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   await page.setViewportSize({ width: 1440, height: 900 });
-  const doc = gridDoc([10000], [3000, 3000, 3000], [builtin("client-facts", 0, 0), builtin("upcoming-events", 0, 1), builtin("contacts", 0, 2)]);
+  const doc = gridDoc([10000], [3000, 3000, 3000], [builtin("client-facts", 0, 0), builtin("events", 0, 1), builtin("contacts", 0, 2)]);
   await seed(page, doc, `/#/clients/${juniper().id}`, "clients.detail");
   const width = await contentWidth(page);
-  for (const tab of ["Overview", "Contacts"]) {
-    await page.getByRole("tab", { name: tab }).click();
-    const block = viewBlock(page, "clients.detail", tab === "Overview" ? "client-facts" : "contacts");
+  for (const id of ["client-facts", "contacts"]) {
+    const block = viewBlock(page, "clients.detail", id);
     await expect(block).toBeVisible();
-    expect(Math.abs((await boxOf(viewGrid(page, "clients.detail"))).width - width), tab).toBeLessThanOrEqual(1);
-    expect(Math.abs((await boxOf(block)).width - width), `${tab} block`).toBeLessThanOrEqual(1);
+    expect(Math.abs((await boxOf(viewGrid(page, "clients.detail"))).width - width), id).toBeLessThanOrEqual(1);
+    expect(Math.abs((await boxOf(block)).width - width), `${id} block`).toBeLessThanOrEqual(1);
   }
-  await page.getByRole("tab", { name: "Overview" }).click();
   const view = await measure(viewGrid(page, "clients.detail"));
   await edit(page);
   const frame = await measure(editGrid(page, "clients.detail"));

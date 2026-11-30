@@ -177,7 +177,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
           version: 1,
           blocks: [
             { kind: "builtin", id: "client-facts", x: 0, y: 0, w: 6, h: 12 },
-            { kind: "builtin", id: "upcoming-events", x: 6, y: 0, w: 6, h: 12 },
+            { kind: "builtin", id: "events", x: 6, y: 0, w: 6, h: 12 },
             { kind: "builtin", id: "contacts", x: 0, y: 12, w: 12, h: 12 },
             { kind: "builtin", id: "files", x: 0, y: 24, w: 12, h: 12 },
           ],
@@ -230,21 +230,19 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   await expect(dash).toHaveCount(0);
   expect(await stored("dashboard.home")).toBeUndefined();
 
-  // A client: blocks on several tabs keep their places; each tab collapses
-  // the others' rows.
+  // A client: one page of cards (FLOW-372); every block keeps its place.
   await page.goto(`/#/clients/${juniper().id}`);
   const client = viewGrid(page, "clients.detail");
   await expect(viewBlock(page, "clients.detail", "client-facts")).toBeVisible();
   m = await measure(client);
   expect(m.cols).toHaveLength(2);
-  expect(m.rows).toHaveLength(1);
-  expectSameBox(await boxOf(viewBlock(page, "clients.detail", "upcoming-events")), cellBox(m, { x: 1, y: 0, w: 1, h: 1 }), "client upcoming events");
-  await page.getByRole("tab", { name: "Files" }).click();
+  expect(m.rows).toHaveLength(3);
+  expectSameBox(await boxOf(viewBlock(page, "clients.detail", "events")), cellBox(m, { x: 1, y: 0, w: 1, h: 1 }), "client events");
   await expect(viewBlock(page, "clients.detail", "files")).toBeVisible();
   await edit(page);
   await page.getByRole("button", { name: "Hide on phone: Files" }).click();
   await save(page);
   const client2 = await stored("clients.detail");
   expect(client2?.version).toBe(3);
-  expect(client2?.blocks.map((block) => block.id)).toEqual(expect.arrayContaining(["client-facts", "contacts", "files", "upcoming-events"]));
+  expect(client2?.blocks.map((block) => block.id)).toEqual(expect.arrayContaining(["client-facts", "contacts", "files", "events"]));
 });

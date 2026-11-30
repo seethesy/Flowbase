@@ -17,7 +17,6 @@ test("sidebar, client search, detail tabs, and browser history", async ({
   await page.getByRole("navigation", { name: "Sales pages" }).getByRole("link", { name: "Network", exact: true }).click();
   await page.getByPlaceholder("Search clients or contacts…").fill("Juniper");
   await page.getByRole("row", { name: /Juniper & Co\./ }).getByRole("cell").first().click();
-  await page.getByRole("tab", { name: "Contacts", exact: true }).click();
   await expect(page.getByText("Olivia Bennett", { exact: true })).toBeVisible();
   await page.goBack();
   await expect(

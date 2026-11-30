@@ -2,6 +2,7 @@ import { choose } from "../dropdown";
 import { test, expect } from "../auth-fixture";
 import { juniper } from "../fixtures";
 import { seedRecords } from "../database";
+import { seedUsers } from "../../../worker/db/seed";
 
 test("client create, edit, archive and restore", async ({ page }) => {
   await seedRecords();
@@ -175,4 +176,33 @@ test("a Person client takes its POC's name, and renaming the POC renames it (FLO
   await page.getByRole("dialog").getByLabel("Name *", { exact: true }).fill("Hale Events");
   await page.getByRole("button", { name: "Save client" }).click();
   await expect(page.getByRole("heading", { name: "Hale Events", level: 1 })).toBeVisible();
+});
+
+// FLOW-372: one page of cards, no tabs or Proposal tracker; Account info edits
+// in place; the Salesperson picker lists Admin, Sales Manager, Salesperson and
+// Marketing users only.
+test("client page: cards on one page, Account info edits in place", async ({ page }) => {
+  await seedRecords({ clients: [juniper()] });
+  await page.goto(`/#/clients/${juniper().id}`);
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.getByText("Proposal tracker")).toHaveCount(0);
+  for (const heading of ["Account info", "Contacts", "Events"])
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+  await expect(page.getByText("Olivia Bennett", { exact: true })).toBeVisible();
+
+  await page.getByTitle("Tags", { exact: true }).click();
+  await page.getByRole("textbox", { name: "Tags" }).fill("vip, gala");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTitle("Tags", { exact: true })).toHaveText("vip, gala");
+
+  await page.getByTitle("Salesperson", { exact: true }).click();
+  const options = await page.getByRole("listbox").last().getByRole("option").allTextContents();
+  const named = seedUsers.filter((user) => user.status === "active");
+  for (const user of named) {
+    const offered = ["admin", "sales_manager", "salesperson", "marketing"].includes(user.role);
+    expect(options.some((text) => text.includes(user.name)), `${user.role} ${user.name}`).toBe(offered);
+  }
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(page.getByTitle("Tags", { exact: true })).toHaveText("vip, gala");
 });

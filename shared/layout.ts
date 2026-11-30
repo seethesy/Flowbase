@@ -344,7 +344,6 @@ export const recordPages: Record<string, { source: SourceKey; fieldCards: string
 // files, photos, planning) have no entry and keep Style, Hide and move only.
 export const builtinCards: Record<string, CardConfig> = {
   "dashboard.home/working-staff": {"title": "Working Staff", "source": {"type": "list", "list": "working-staff"}, "filters": [], "sort": {"field": "since", "dir": "asc"}, "limit": 20, "display": {"type": "table", "columns": [{"key": "name"}, {"key": "position"}, {"key": "since"}]}},
-  "clients.detail/proposal-tracker": {"title": "Proposal tracker", "source": {"type": "related", "relation": "proposals"}, "filters": [], "sort": {"field": "title", "dir": "asc"}, "limit": 20, "display": {"type": "table", "columns": [{"key": "title"}, {"key": "stage"}, {"key": "currentVersion"}]}},
   "vendors.detail/vendor-items": {"title": "Items they supply", "source": {"type": "related", "relation": "items"}, "filters": [], "sort": {"field": "name", "dir": "asc"}, "limit": 20, "display": {"type": "table", "columns": [{"key": "name"}, {"key": "code"}, {"key": "kind"}, {"key": "subtype"}]}},
   "venues.detail/event-history": {"title": "Event history", "source": {"type": "related", "relation": "events"}, "filters": [], "sort": {"field": "date", "dir": "asc"}, "limit": 20, "display": {"type": "table", "columns": [{"key": "title"}, {"key": "date"}, {"key": "status"}, {"key": "guestCount"}]}},
 

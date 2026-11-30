@@ -67,7 +67,6 @@ for (const role of ["admin", "salesperson"] as const) {
     await expect(
       page.getByRole("heading", { name: "Juniper & Co.", level: 1 }),
     ).toBeVisible();
-    await page.getByRole("tab", { name: "Contacts", exact: true }).click();
     await expect(
       page.getByText("Olivia Bennett", { exact: true }),
     ).toBeVisible();

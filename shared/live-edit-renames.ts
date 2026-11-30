@@ -47,6 +47,8 @@ export const liveEditRenames: LiveEditRenames = {
     "inventory-sections.section-list.show-archived": "inventory-sections.locations-page.show-archived",
     "inventory-lists.inventory-list.start-stock-count": "stock-counts.start-count.start-stock-count",
     "stock-counts.count-list.all-inventory": "stock-counts.count-mode.all-inventory",
+    // FLOW-372: the client page's Client information card is Account info.
+    "clients.client-detail.client-information": "clients.client-detail.account-info",
   },
   blocks: { "documents.library/list": "documents-table" },
   removed: {
@@ -56,6 +58,8 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-372: the client page's Upcoming events card is its Events card.
+      "clients.client-detail.upcoming-events",
       // FLOW-370: the client is optional on the event form.
       "events.event-form-fields.only-title-date-start-time",
       // FLOW-369: no Open columns or links; rows open their record.
@@ -305,6 +309,9 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.edit.title",
     ],
     blocks: [
+      // FLOW-372: the client page has no Proposal tracker and one Events card.
+      "clients.detail/proposal-tracker",
+      "clients.detail/upcoming-events",
       // FLOW-349: the retired events list page.
       "events.list/list",
       "events.detail/day-of",

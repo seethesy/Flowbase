@@ -209,15 +209,17 @@
     "calendar.google.disconnect": [],
     "calendar.google.my-google-calendar": [],
     "calendar.google.reconnect": [],
+    "clients.client-detail.account-info": [],
     "clients.client-detail.add-contacts-from-edit": [],
     "clients.client-detail.all-clients": [],
     "clients.client-detail.archive": [],
     "clients.client-detail.archive-this-client": [],
     "clients.client-detail.archived": [],
-    "clients.client-detail.client-information": [],
     "clients.client-detail.contacts": [],
     "clients.client-detail.created-by-a-salesperson-who": [],
     "clients.client-detail.edit": [],
+    "clients.client-detail.events": [],
+    "clients.client-detail.name": [],
     "clients.client-detail.no-contacts": [],
     "clients.client-detail.no-notes-yet": [],
     "clients.client-detail.none": [],
@@ -226,8 +228,9 @@
     "clients.client-detail.person": [],
     "clients.client-detail.possible-duplicate-of": [],
     "clients.client-detail.restore": [],
+    "clients.client-detail.salesperson": [],
     "clients.client-detail.tags": [],
-    "clients.client-detail.upcoming-events": [],
+    "clients.client-detail.type": [],
     "clients.client-detail.will-be-hidden-from-the": [
       "name"
     ],
@@ -821,7 +824,6 @@
     "event-proposals.proposal-row.awaiting-approval": [],
     "event-proposals.proposal-row.no-salesperson": [],
     "event-proposals.proposal-row.no-version-yet": [],
-    "event-proposals.proposal-row.open": [],
     "event-proposals.proposal-row.version": [
       "currentVersion"
     ],
@@ -918,6 +920,7 @@
     "event-trucks.event-truck-section.truck-log": [],
     "event-trucks.event-truck-section.unassigned": [],
     "events-screen.beos.every-events-beo": [],
+    "events-screen.beos.title": [],
     "events-screen.calendar.events-at-negotiation-or-later-by-date": [],
     "events-screen.calendar.new-event": [],
     "events-screen.events-heading.events": [],
@@ -934,6 +937,7 @@
     "events.event-detail.needs-refresh-since": [
       "date"
     ],
+    "events.event-detail.no-client": [],
     "events.event-detail.no-venue": [],
     "events.event-detail.notes": [],
     "events.event-detail.open-client": [],
@@ -962,7 +966,7 @@
     "events.event-form-fields.leave-empty-to-use-the": [],
     "events.event-form-fields.new-event": [],
     "events.event-form-fields.one-per-line-left-unchanged": [],
-    "events.event-form-fields.only-title-date-start-time": [],
+    "events.event-form-fields.only-title-date-and-start-time": [],
     "events.event-form-fields.pick-a-preset-or-type": [],
     "events.event-form-fields.point-of-contact": [],
     "events.event-form-fields.save-event": [],
@@ -994,6 +998,14 @@
     "events.new-event.save": [],
     "events.new-event.start-time": [],
     "events.new-event.title": [],
+    "events.quick-client.add-anyway": [],
+    "events.quick-client.add-client": [],
+    "events.quick-client.cancel": [],
+    "events.quick-client.create-client": [],
+    "events.quick-client.email.placeholder": [],
+    "events.quick-client.name.placeholder": [],
+    "events.quick-client.phone.placeholder": [],
+    "events.quick-client.possible-duplicate": [],
     "fields.value.no": [],
     "fields.value.yes": [],
     "forms.record-form.account-owner": [],
@@ -1111,8 +1123,6 @@
     "imports.import-log-table.new": [],
     "imports.import-log-table.no-imports-yet": [],
     "imports.import-log-table.not-finished": [],
-    "imports.import-log-table.open": [],
-    "imports.import-log-table.open-record": [],
     "imports.import-log-table.recent-imports": [],
     "imports.import-log-table.updated": [],
     "imports.import-page.all-imports": [],
@@ -1567,7 +1577,6 @@
     "layout.custom-card.no-data": [],
     "layout.custom-card.no-fields": [],
     "layout.custom-card.no-source": [],
-    "layout.custom-card.open": [],
     "lead-convert.client-picker.existing-client": [],
     "lead-convert.client-picker.find-client": [],
     "lead-convert.client-picker.type-a-client-or-contact.placeholder": [],
@@ -2504,7 +2513,6 @@
       "last",
       "total"
     ],
-    "shared.data-table.open": [],
     "shared.data-table.page-of": [
       "page",
       "pages"
@@ -3009,7 +3017,6 @@
   "copyPrefixes": [
     "attachments.title.",
     "beo-list.table.",
-    "clients.client-detail.",
     "clients.client-list.",
     "event-activity.action.",
     "event-activity.field.",
@@ -3123,9 +3130,7 @@
         "communications",
         "contacts",
         "events",
-        "files",
-        "proposal-tracker",
-        "upcoming-events"
+        "files"
       ],
       "fieldCards": [
         "client-facts"

@@ -3,7 +3,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed, usePermissions } from "../../app/permissions";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Plus, Pencil, Archive, RotateCcw, TriangleAlert } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -32,7 +32,7 @@ import {
   SearchInput,
   FilterBar,
   DataTable,
-  Tabs,
+  EditableCell,
   Section,
   ConfirmationDialog,
   EmptyState,
@@ -45,16 +45,98 @@ import { EventTable } from "../events/event-list";
 import { Attachments } from "../common/attachments";
 import { CommunicationLog } from "../common/communications";
 import { StaleReload, isStale } from "../../components/stale-reload";
-import { ClientSalesTracker } from "./sales";
 import "./clients.css";
 
 import { initials, hidden } from "../../components/record-display";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T, useCopy, LabelT } from "../../app/copy";
+import { salespersonRoles } from "../../../shared/access";
+import { clientScope } from "../../../shared/policy";
+import { useActiveStaff } from "../tasks/task-form";
 
 const primaryContact = (client: Client) =>
   client.contacts.find((contact) => contact.role === "primary_poc") ??
   client.contacts[0];
+
+// One field of a client saved from a table or the Account info card: the rest is
+// read back first so the save never undoes someone else's change.
+type ClientChange = { name?: string; kind?: Client["kind"]; tags?: string[]; notes?: string;
+  assignedSalespersonId?: string | null; contactName?: string; contactEmail?: string; contactPhone?: string };
+async function saveClientChange(client: Client, change: ClientChange): Promise<Client> {
+  const current = await clientsApi.get(client.id);
+  return clientsApi.update(client.id, {
+    name: change.name ?? current.name, kind: change.kind ?? current.kind,
+    assignedSalespersonId: change.assignedSalespersonId !== undefined ? change.assignedSalespersonId : current.assignedSalespersonId,
+    notes: change.notes ?? current.notes, tags: change.tags ?? current.tags,
+    contacts: current.contacts.map((contact) => ({ id: contact.id,
+      name: contact.id === primaryContact(current)?.id ? change.contactName ?? contact.name : contact.name,
+      role: contact.role, notes: contact.notes,
+      ...(contact.email !== null && { email: change.contactEmail !== undefined && contact.id === primaryContact(current)?.id ? change.contactEmail : contact.email }),
+      ...(contact.phone !== null && { phone: change.contactPhone !== undefined && contact.id === primaryContact(current)?.id ? change.contactPhone : contact.phone }) })),
+    updatedAt: current.updatedAt,
+  });
+}
+
+const splitTags = (value: string) => value.split(",").map((tag) => tag.trim()).filter(Boolean);
+
+// The client page's Account info card (FLOW-372): every field edits in place.
+// A Person client's name is its Primary POC's (FLOW-352), so editing it renames
+// that contact. Only managers reassign the Salesperson, to an active Admin,
+// Sales Manager, Salesperson or Marketing user.
+function AccountInfo({ client, onSaved }: { client: Client; onSaved: (client: Client) => void }) {
+  const { actor, can } = usePermissions();
+  const staff = useActiveStaff();
+  const writable = can("clients.write");
+  const reassigns = writable && actor !== null && clientScope(actor) === "all";
+  const salespeople = staff
+    .filter((member) => member.role !== null && (salespersonRoles as readonly string[]).includes(member.role))
+    .map((member) => ({ value: member.id, label: member.name }));
+  const owner = staff.find((member) => member.id === client.assignedSalespersonId);
+  const save = (change: (value: string) => ClientChange) => async (_row: Client, value: string) =>
+    onSaved(await saveClientChange(client, change(value)));
+  const field = (label: ReactNode, value: ReactNode, editor: ReactNode | false) => (
+    <div>
+      <small>{label}</small>
+      <strong>{editor || value}</strong>
+    </div>
+  );
+  return (
+    <>
+      <div className="info-grid account-info">
+        {field(<T id="clients.client-detail.name">Name</T>, client.name, writable && (
+          <EditableCell label="Name" row={client} edit="text" value={client.name}
+            save={save((value) => (client.kind === "person" ? { contactName: value } : { name: value }))} />
+        ))}
+        {field(<T id="clients.client-detail.type">Type</T>,
+          client.kind === "person" ? <T id="clients.client-detail.person">Person</T> : <T id="clients.client-detail.organization">Organization</T>,
+          writable && (
+            <EditableCell label="Type" row={client} edit="select" value={client.kind}
+              options={[{ value: "person", label: "Person" }, { value: "organization", label: "Organization" }]}
+              save={save((value) => ({ kind: value === "person" ? "person" : "organization" }))} />
+          ))}
+        {field(<T id="clients.client-detail.salesperson">Salesperson</T>, owner?.name ?? <T id="clients.client-detail.none">None</T>, reassigns && (
+          <EditableCell label="Salesperson" row={client} edit="select" value={client.assignedSalespersonId ?? ""}
+            options={[{ value: "", label: "None" }, ...salespeople]}
+            displayText={owner?.name ?? <T id="clients.client-detail.none">None</T>}
+            save={save((value) => ({ assignedSalespersonId: value || null }))} />
+        ))}
+        {field(<T id="clients.client-detail.tags">Tags</T>, client.tags.join(", ") || <T id="clients.client-detail.none">None</T>, writable && (
+          <EditableCell label="Tags" row={client} edit="text" value={client.tags.join(", ")}
+            save={save((value) => ({ tags: splitTags(value) }))} />
+        ))}
+        {field(<T id="clients.client-detail.contacts">Contacts</T>, client.contacts.length, false)}
+      </div>
+      <h3 className="form-subheading"><T id="clients.client-detail.notes">Notes</T></h3>
+      {writable ? (
+        <EditableCell label="Notes" row={client} edit="text" value={client.notes}
+          displayText={client.notes || <T id="clients.client-detail.no-notes-yet">No notes yet.</T>}
+          save={save((value) => ({ notes: value }))} />
+      ) : (
+        <p>{client.notes || <T id="clients.client-detail.no-notes-yet">No notes yet.</T>}</p>
+      )}
+    </>
+  );
+}
 
 // Real client records (FLOW-53), replacing the prototype's mock clients.
 export function ClientList() {
@@ -73,20 +155,8 @@ export function ClientList() {
   );
   const deletable = useDeletable("client", () => clients.reload());
   const data = clients.data ?? [];
-  const editClient = async (client: Client, change: { name?: string; kind?: Client["kind"]; tags?: string[];
-    contactName?: string; contactEmail?: string; contactPhone?: string }) => {
-    const current = await clientsApi.get(client.id);
-    await clientsApi.update(client.id, {
-      name: change.name ?? current.name, kind: change.kind ?? current.kind,
-      assignedSalespersonId: current.assignedSalespersonId,
-      notes: current.notes, tags: change.tags ?? current.tags,
-      contacts: current.contacts.map((contact) => ({ id: contact.id,
-        name: contact.id === primaryContact(current)?.id ? change.contactName ?? contact.name : contact.name,
-        role: contact.role, notes: contact.notes,
-        ...(contact.email !== null && { email: change.contactEmail !== undefined && contact.id === primaryContact(current)?.id ? change.contactEmail : contact.email }),
-        ...(contact.phone !== null && { phone: change.contactPhone !== undefined && contact.id === primaryContact(current)?.id ? change.contactPhone : contact.phone }) })),
-      updatedAt: current.updatedAt,
-    });
+  const editClient = async (client: Client, change: ClientChange) => {
+    await saveClientChange(client, change);
     clients.reload();
   };
   const columns: ColumnDef<Client, unknown>[] = [
@@ -528,7 +598,6 @@ export function ClientDetail() {
     ["events", { clientId: id }, "all"],
     () => allPages((cursor) => eventsApi.list({ clientId: id }, cursor)),
   );
-  const [tab, setTab] = useState("Overview");
   const [edit, setEdit] = useOpenFor(id);
   const [archive, setArchive] = useOpenFor(id);
   if (client.error)
@@ -596,92 +665,53 @@ export function ClientDetail() {
           <T id="clients.client-detail.created-by-a-salesperson-who">{", created by a salesperson who can't see that client."}</T>
         </p>
       )}
-      <Tabs copyKey="clients.client-detail"
-        tabs={["Overview", "Contacts", "Events", "Proposal tracker", "Communications", "Files"]}
-        value={tab}
-        onChange={setTab}
-      />
-      <div role="tabpanel" id="record-panel" aria-labelledby={`tab-${tab}`}>
-
-        <div className="detail-grid">
-          <PageGrid pageKey="clients.detail" record={{ source: "clients", id: c.id, row: c as unknown as Record<string, unknown> }}>
-            {tab === "Overview" && (
-              <Block id="client-facts" name="Client information" w={6} h={12}>
-                <FieldCard cardKey="client-facts" source="clients" row={c as unknown as Record<string, unknown>}
-                  title={<T id="clients.client-detail.client-information">Client information</T>}
-                  fields={["name", "kind", "assignedSalespersonId", "notes", "createdAt"]}>
-                  <Section title={<T id="clients.client-detail.client-information">Client information</T>}>
-                    <div className="info-grid">
-                      <div>
-                        <small><T id="clients.client-detail.tags">Tags</T></small>
-                        <strong>{c.tags.join(", ") || <T id="clients.client-detail.none">None</T>}</strong>
-                      </div>
-                      <div>
-                        <small><T id="clients.client-detail.contacts">Contacts</T></small>
-                        <strong>{c.contacts.length}</strong>
-                      </div>
+      {/* FLOW-372: one overview page of cards, no tabs and no proposal tracker. */}
+      <div className="detail-grid">
+        <PageGrid pageKey="clients.detail" record={{ source: "clients", id: c.id, row: c as unknown as Record<string, unknown> }}>
+          <Block id="client-facts" name="Account info" w={6} h={12}>
+            <FieldCard cardKey="client-facts" source="clients" row={c as unknown as Record<string, unknown>}
+              title={<T id="clients.client-detail.account-info">Account info</T>}
+              fields={["name", "kind", "assignedSalespersonId", "notes", "createdAt"]}>
+              <Section title={<T id="clients.client-detail.account-info">Account info</T>}>
+                <AccountInfo client={c} onSaved={client.replace} />
+              </Section>
+            </FieldCard>
+          </Block>
+          <Block id="contacts" name="Contacts" w={6} h={12}>
+            <Section title={<T id="clients.client-detail.contacts">Contacts</T>}>
+              {c.contacts.length ? (
+                c.contacts.map((contact) => (
+                  <div className="contact-profile" key={contact.id}>
+                    <span className="avatar">{initials(contact.name)}</span>
+                    <div>
+                      <strong>{contact.name}</strong>
+                      <small>
+                        <LabelT id="labels.contact-role" value={contact.role}>{contactRoleLabels[contact.role]}</LabelT> ·{" "}
+                        {hidden(contact.email)} · {hidden(contact.phone)}
+                      </small>
                     </div>
-                    <h3 className="form-subheading"><T id="clients.client-detail.notes">Notes</T></h3>
-                    <p>{c.notes || <T id="clients.client-detail.no-notes-yet">No notes yet.</T>}</p>
-                  </Section>
-                </FieldCard>
-              </Block>
-            )}
-            {tab === "Overview" && (
-              <Block id="upcoming-events" name="Upcoming events" w={6} h={12}>
-                <Section title={<T id="clients.client-detail.upcoming-events">Upcoming events</T>}>
-                  <EventTable events={events.data ?? []} error={events.error} onSaved={() => events.reload()} />
-                </Section>
-              </Block>
-            )}
-            {tab === "Contacts" && (
-              <Block id="contacts" name="Contacts" w={12} h={12}>
-                <Section title={<T id="clients.client-detail.contacts">Contacts</T>}>
-                  {c.contacts.length ? (
-                    c.contacts.map((contact) => (
-                      <div className="contact-profile" key={contact.id}>
-                        <span className="avatar">{initials(contact.name)}</span>
-                        <div>
-                          <strong>{contact.name}</strong>
-                          <small>
-                            <LabelT id="labels.contact-role" value={contact.role}>{contactRoleLabels[contact.role]}</LabelT> ·{" "}
-                            {hidden(contact.email)} · {hidden(contact.phone)}
-                          </small>
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <EmptyState
-                      title={<T id="clients.client-detail.no-contacts">No contacts</T>}
-                      description={<T id="clients.client-detail.add-contacts-from-edit">Add contacts from Edit.</T>}
-                    />
-                  )}
-                </Section>
-              </Block>
-            )}
-            {tab === "Events" && (
-              <Block id="events" name="Events" w={12} h={12}>
-                <EventTable events={events.data ?? []} error={events.error} onSaved={() => events.reload()} />
-              </Block>
-            )}
-            {tab === "Proposal tracker" && (
-              <Block id="proposal-tracker" name="Proposal tracker" w={12} h={14}>
-                <ClientSalesTracker clientId={c.id} />
-              </Block>
-            )}
-            {tab === "Communications" && (
-              <Block id="communications" name="Communications" w={12} h={14}>
-                <CommunicationLog target={{ clientId: c.id }} />
-              </Block>
-            )}
-            {tab === "Files" && (
-              <Block id="files" name="Files" w={12} h={12}>
-                <Attachments recordType="client" recordId={c.id} title="Client files" />
-              </Block>
-            )}
-          </PageGrid>
-        </div>
-
+                  </div>
+                ))
+              ) : (
+                <EmptyState
+                  title={<T id="clients.client-detail.no-contacts">No contacts</T>}
+                  description={<T id="clients.client-detail.add-contacts-from-edit">Add contacts from Edit.</T>}
+                />
+              )}
+            </Section>
+          </Block>
+          <Block id="events" name="Events" w={12} h={12}>
+            <Section title={<T id="clients.client-detail.events">Events</T>}>
+              <EventTable events={events.data ?? []} error={events.error} onSaved={() => events.reload()} />
+            </Section>
+          </Block>
+          <Block id="communications" name="Communications" w={12} h={14}>
+            <CommunicationLog target={{ clientId: c.id }} />
+          </Block>
+          <Block id="files" name="Files" w={12} h={12}>
+            <Attachments recordType="client" recordId={c.id} title="Client files" />
+          </Block>
+        </PageGrid>
       </div>
       {edit && (
         <ClientForm
