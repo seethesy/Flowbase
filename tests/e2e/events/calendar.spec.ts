@@ -30,12 +30,14 @@ test("draws events at Negotiation or later as chips at their New York times, mon
   const day = page.locator('.fc-daygrid-day[data-date="2026-09-17"]');
   await expect(day.locator(".calendar-event.calendar-status-closed")).toContainText("Fall gala");
   await expect(day).toContainText(/5:00/);
-  // AC1: earlier stages and Lost never show.
+  // AC1: earlier stages and Lost never show on the calendar; the table below
+  // also lists Lost events (FLOW-373).
   await expect(page.getByText("Early pitch")).toHaveCount(0);
-  await expect(page.getByText("Lost dinner")).toHaveCount(0);
-  // The Status filter offers the calendar's four statuses (FLOW-354).
+  await expect(page.locator(".calendar-panel").getByText("Lost dinner")).toHaveCount(0);
+  await expect(page.locator(".calendar-events-table").getByRole("row", { name: /Lost dinner/ })).toContainText("Lost");
+  // The Status filter offers the calendar's statuses (FLOW-354, FLOW-373).
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
-  await expect(page.getByRole("listbox").last().getByRole("option")).toHaveText(["All statuses", "Pending", "Confirmed", "Preparation", "Done"]);
+  await expect(page.getByRole("listbox").last().getByRole("option")).toHaveText(["All statuses", "Pending", "Confirmed", "Prep", "Done", "Lost"]);
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Next month" }).click();

@@ -57,10 +57,10 @@ for (const viewport of [
       const grid = viewGrid(page, KEY);
       await expect(viewBlock(page, KEY, "list")).toBeVisible();
       const m = await measure(grid);
-      // A 25% row is 25% of the screen height (±1px), the 70% row 70%: no
-      // floor, minimum or stretching changes them.
+      // A 25% row is at least 25% of the screen height, the 70% row 70%; a
+      // row grows only to fit its cards (FLOW-368).
       expectRowsAtLeast(m.rows, [25, 70], screen, pass);
-      expect(Math.abs(m.box.height - (screen * 0.95 + GAP)), pass).toBeLessThanOrEqual(1);
+      expect(m.box.height, pass).toBeGreaterThanOrEqual(screen * 0.95 + GAP - 1);
       expect(Math.abs(m.cols[0] - (m.box.width - 12) * 0.25), pass).toBeLessThanOrEqual(1);
       // List fills its merged column; a long list scrolls inside it (A2).
       expectSameBox(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 1, y: 0, w: 1, h: 2 }), `${pass} list`);
@@ -125,9 +125,12 @@ test("a track whose only blocks are absent collapses; the other rows keep their 
   const grid = viewGrid(page, "clients.detail");
   await expect(viewBlock(page, "clients.detail", "client-facts")).toBeVisible();
   const screen = await screenHeight(page);
-  // The hidden block's row collapses; 40% and 40% hold.
+  // The hidden block's row collapses; 40% and 40% hold. The page's other cards
+  // (Events, Communications), missing from the saved layout, follow below.
   const m = await measure(grid);
-  expectRowsAtLeast(m.rows, [40, 40], screen);
+  expect(m.rows).toHaveLength(4);
+  expectRowsAtLeast(m.rows.slice(0, 2), [40, 40], screen);
+  await expect(viewBlock(page, "clients.detail", "files")).toHaveCount(0);
 
   // A role the card is hidden from: its row collapses too.
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -136,7 +139,7 @@ test("a track whose only blocks are absent collapses; the other rows keep their 
   await other.goto(`/#/clients/${juniper().id}`);
   await expect(viewBlock(other, "clients.detail", "client-facts")).toBeVisible();
   await expect(viewBlock(other, "clients.detail", "contacts")).toHaveCount(0);
-  expect((await measure(viewGrid(other, "clients.detail"))).rows).toHaveLength(1);
+  expect((await measure(viewGrid(other, "clients.detail"))).rows).toHaveLength(3);
   await context.close();
 });
 
