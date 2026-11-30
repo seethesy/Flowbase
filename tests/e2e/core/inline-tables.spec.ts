@@ -59,16 +59,6 @@ test("event table saves an inline field on the client page (FLOW-373: the calend
   await page.reload();
   await expect(await cellOf(page, /Fall gala/, "Guests")).toHaveText("140");
 });
-  // The events table on Events › Overview (FLOW-349 retired the /events list).
-  await page.goto("/#/events/overview");
-  const row = page.getByRole("row", { name: /Fall gala/ });
-  await row.getByRole("button", { name: "Fall gala" }).click();
-  await page.locator("tbody tr input.table-edit-input").fill("Winter gala");
-  await saveInline(page, `/api/events/${event.id}`);
-  await expect(page.getByRole("row", { name: /Winter gala/ })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("row", { name: /Winter gala/ })).toBeVisible();
-});
 
 test("venue table saves an inline address", async ({ page }) => {
   await page.goto("/#/venues");
