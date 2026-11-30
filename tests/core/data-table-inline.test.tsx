@@ -44,14 +44,14 @@ it("names a labelled inline field and saves it like a table cell", async () => {
   expect(screen.getByTitle("Position")).toHaveTextContent("Server");
 });
 
-// FLOW-369: no Open column. The first cell opens the record (never an inline
-// editor), a plain cell's click opens it too, and other columns still edit.
+// FLOW-369: no Open column. A first cell that isn't an inline editor opens the
+// record, as does a click on a plain cell; editable cells keep their editors.
 it("has no Open column; the first cell and plain cells open the row", async () => {
   const user = userEvent.setup();
   const open = vi.fn();
   const save = vi.fn<(_row: Row, _value: string) => Promise<void>>().mockResolvedValue(undefined);
   const columns: ColumnDef<Row, unknown>[] = [
-    { accessorKey: "name", header: "Name", meta: { edit: "text", onEdit: save } },
+    { accessorKey: "name", header: "Name" },
     { accessorKey: "stock", header: "On hand", meta: { edit: "text", onEdit: save } },
     { id: "note", header: "Note", cell: () => "Plain" },
   ];
@@ -60,10 +60,10 @@ it("has no Open column; the first cell and plain cells open the row", async () =
   expect(screen.queryByRole("button", { name: "Open" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Old" }));
   expect(open).toHaveBeenCalledTimes(1);
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   await user.click(screen.getByText("Plain"));
   expect(open).toHaveBeenCalledTimes(2);
+  // An editable cell edits instead of opening.
   await user.click(screen.getByRole("button", { name: "7" }));
-  await user.type(screen.getByRole("textbox"), "{Enter}");
+  expect(screen.getByRole("textbox")).toBeInTheDocument();
   expect(open).toHaveBeenCalledTimes(2);
 });

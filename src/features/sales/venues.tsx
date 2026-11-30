@@ -65,7 +65,8 @@ export function VenueList() {
     venues.reload();
   };
   const columns: ColumnDef<Venue, unknown>[] = [
-    { accessorKey: "name", header: "Venue", meta: { edit: "text", canEdit: () => can("venues.write"), onEdit: (row, value) => edit(row, { name: value }) } },
+    // FLOW-369: with no Open column the name opens the record; rename it there.
+    { accessorKey: "name", header: "Venue" },
     { accessorKey: "address", header: "Address", meta: { edit: "text", canEdit: () => can("venues.write"), onEdit: (row, value) => edit(row, { address: value }) } },
     {
       id: "jurisdiction",

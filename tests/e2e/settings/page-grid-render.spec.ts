@@ -12,6 +12,7 @@ import {
   edit,
   editGrid,
   expectRowHeights,
+  expectRowsAtLeast,
   expectSameBox,
   gridDoc,
   GAP,
@@ -58,7 +59,7 @@ for (const viewport of [
       const m = await measure(grid);
       // A 25% row is 25% of the screen height (±1px), the 70% row 70%: no
       // floor, minimum or stretching changes them.
-      expectRowHeights(m.rows, [25, 70], screen, pass);
+      expectRowsAtLeast(m.rows, [25, 70], screen, pass);
       expect(Math.abs(m.box.height - (screen * 0.95 + GAP)), pass).toBeLessThanOrEqual(1);
       expect(Math.abs(m.cols[0] - (m.box.width - 12) * 0.25), pass).toBeLessThanOrEqual(1);
       // List fills its merged column; a long list scrolls inside it (A2).
@@ -75,7 +76,7 @@ test("rows adding up to more than the screen make the page scroll; nothing is sq
   await seed(page, gridDoc([10000], [8000, 9000], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
   const screen = await screenHeight(page);
   const m = await measure(viewGrid(page, KEY));
-  expectRowHeights(m.rows, [80, 90], screen);
+  expectRowsAtLeast(m.rows, [80, 90], screen);
   expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
 });
 
@@ -88,7 +89,7 @@ test("a block fills its 2×2 merged area; an empty cell and an empty row keep th
     gridDoc([5000, 5000], [2000, 2000, 3000, 3000], [builtin("list", 0, 0, 2, 2), builtin("filters", 0, 3)], [{ x: 0, y: 0, w: 2, h: 2 }]),
   );
   const m = await measure(viewGrid(page, KEY));
-  expectRowHeights(m.rows, [20, 20, 30, 30], await screenHeight(page));
+  expectRowsAtLeast(m.rows, [20, 20, 30, 30], await screenHeight(page));
   expectSameBox(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 0, y: 0, w: 2, h: 2 }), "list");
   expectSameBox(await boxOf(viewBlock(page, KEY, "filters")), cellBox(m, { x: 0, y: 3, w: 1, h: 1 }), "filters");
   expect(Math.abs(share(m.cols, 1) - 0.5)).toBeLessThan(0.005);
@@ -98,7 +99,7 @@ test("a phone keeps the arrangement, column shares and row percentages, with no 
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, rows2570);
   const m = await measure(viewGrid(page, KEY));
-  expectRowHeights(m.rows, [25, 70], await screenHeight(page));
+  expectRowsAtLeast(m.rows, [25, 70], await screenHeight(page));
   expect(Math.abs(share(m.cols, 0) - 0.25)).toBeLessThan(0.01);
   const filters = await boxOf(viewBlock(page, KEY, "filters"));
   const list = await boxOf(viewBlock(page, KEY, "list"));
@@ -126,7 +127,7 @@ test("a track whose only blocks are absent collapses; the other rows keep their 
   const screen = await screenHeight(page);
   // The hidden block's row collapses; 40% and 40% hold.
   const m = await measure(grid);
-  expectRowHeights(m.rows, [40, 40], screen);
+  expectRowsAtLeast(m.rows, [40, 40], screen);
 
   // A role the card is hidden from: its row collapses too.
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

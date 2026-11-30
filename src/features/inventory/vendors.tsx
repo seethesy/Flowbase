@@ -103,7 +103,8 @@ export function VendorList() {
     vendors.reload();
   };
   const columns: ColumnDef<Vendor, unknown>[] = [
-    { accessorKey: "name", header: "Vendor", meta: { edit: "text", canEdit: () => can("inventory.write"), onEdit: (row, value) => edit(row, { name: value }) } },
+    // FLOW-369: with no Open column the name opens the record; rename it there.
+    { accessorKey: "name", header: "Vendor" },
     {
       id: "type",
       header: "Type",

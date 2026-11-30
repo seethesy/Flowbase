@@ -194,8 +194,8 @@ describe("FLOW-59 communal task list", () => {
     await newTask({ title: "Polish trays", assigneeIds: [people.casey] });
     const open = await newTask({ title: "Sweep the dock" });
     const finished = await newTask({ title: "Mop", status: "done" });
-    expect(ids(await list(pat, "?type=general"))).toEqual(ids([theirs, open]));
-    expect(ids(await list(pat, "?type=general&includeDone=true"))).toEqual(ids([theirs, open]));
+    expect(ids(await list(pat, "?type=none"))).toEqual(ids([theirs, open]));
+    expect(ids(await list(pat, "?type=none&includeDone=true"))).toEqual(ids([theirs, open]));
     expect(ids(await list(pat, "?mine=true"))).toEqual([theirs.id]);
     expect(ids(await list(pat, "?unassigned=true"))).toEqual([open.id]);
     expect((await pat.call("GET", `/api/tasks/${finished.id}`)).status).toBe(404);

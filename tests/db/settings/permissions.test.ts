@@ -7,7 +7,7 @@ import * as schema from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Bindings } from "../../../worker/bindings";
-import type { Actor, Role } from "../../../shared/access";
+import { roles, type Actor, type Role } from "../../../shared/access";
 import { areas, defaultMatrix, setPolicyMatrix, type AreaKey, type Level, type Matrix } from "../../../shared/role-permissions";
 import { invalidatePolicy, loadMatrix, POLICY_TTL_MS } from "../../../worker/records/settings/permissions";
 import { emptyNavHidden } from "../../../shared/nav-visibility";
@@ -73,7 +73,7 @@ describe("the stored matrix", () => {
     expect(table.relrowsecurity).toBe(true);
     await staff("GET", "/api/permissions");
     const rows = await db.select().from(schema.rolePermissions);
-    expect(rows).toHaveLength(8 * areas.length);
+    expect(rows).toHaveLength(roles.length * areas.length);
     await expect(
       db.insert(schema.rolePermissions).values({ role: "staff", area: "leads", level: "read" }),
     ).rejects.toThrow();

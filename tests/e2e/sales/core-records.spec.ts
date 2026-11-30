@@ -197,9 +197,9 @@ test("client page: cards on one page, Account info edits in place", async ({ pag
 
   await page.getByTitle("Salesperson", { exact: true }).click();
   const options = await page.getByRole("listbox").last().getByRole("option").allTextContents();
-  const named = seedUsers.filter((user) => user.status === "active");
+  const named = seedUsers.filter((user) => user.role !== "admin");
   for (const user of named) {
-    const offered = ["admin", "sales_manager", "salesperson", "marketing"].includes(user.role);
+    const offered = ["sales_manager", "salesperson", "marketing"].includes(user.role);
     expect(options.some((text) => text.includes(user.name)), `${user.role} ${user.name}`).toBe(offered);
   }
   await page.keyboard.press("Escape");

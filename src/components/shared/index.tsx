@@ -451,7 +451,8 @@ function DataTableView<Row>({
   // Rows fetched so far while an export runs; null when none is running.
   const [exporting, setExporting] = useState<number | null>(null);
   const [exportError, setExportError] = useState("");
-  // FLOW-369: no Open column; the row (and its first cell's button) opens it.
+  // FLOW-369: no Open column; the row (a plain cell, or the first cell when it
+  // isn't an inline editor) opens it.
   const renderedColumns: ColumnDef<Row, unknown>[] = columns.map((column) => ({ ...column, meta: { ...column.meta, edit: column.meta?.edit ?? "none" } }));
   const table = useReactTable({
     data,
@@ -551,19 +552,7 @@ function DataTableView<Row>({
               >
                 {row.getVisibleCells().map((cell, i) => (
                   <td key={cell.id}>
-                    {/* FLOW-369: with no Open column the first cell opens the
-                        record, so it is never an inline editor. */}
-                    {i === 0 && onRow && !cell.column.columnDef.meta?.opensRecord ? (
-                      <button
-                        className="table-link"
-                        onClick={(event) => { if (!fromRowControl(event)) onRow(row.original); }}
-                      >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext(),
-                        )}
-                      </button>
-                    ) : cell.column.columnDef.meta?.edit && cell.column.columnDef.meta.edit !== "none" && cell.column.columnDef.meta.onEdit &&
+                    {cell.column.columnDef.meta?.edit && cell.column.columnDef.meta.edit !== "none" && cell.column.columnDef.meta.onEdit &&
                       (cell.column.columnDef.meta.canEdit?.(row.original) ?? true) ? (
                       <EditableCell
                         value={cell.column.columnDef.meta.editValue?.(row.original) ?? cell.getValue()} row={row.original}
@@ -576,6 +565,18 @@ function DataTableView<Row>({
                         multiple={cell.column.columnDef.meta.editMultiple}
                         displayText={cell.column.columnDef.meta.editDisplay?.(row.original)}
                       />
+                    ) : i === 0 && onRow && !cell.column.columnDef.meta?.opensRecord ? (
+                      /* FLOW-369: with no Open column a first cell that isn't an
+                         inline editor opens the record (so does a plain cell). */
+                      <button
+                        className="table-link"
+                        onClick={(event) => { if (!fromRowControl(event)) onRow(row.original); }}
+                      >
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext(),
+                        )}
+                      </button>
                     ) : (
                       flexRender(cell.column.columnDef.cell, cell.getContext())
                     )}

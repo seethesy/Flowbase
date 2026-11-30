@@ -79,7 +79,8 @@ export function EventTable({
   };
   if (error) return <ErrorText message={error} />;
   const listColumns: ColumnDef<FlowEvent, unknown>[] = [
-    { accessorKey: "title", header: "Event", meta: { edit: "text", canEdit: () => can("events.write"), onEdit: (row, value) => edit(row, { title: value }) } },
+    // FLOW-369: with no Open column the name opens the record; rename it there.
+    { accessorKey: "title", header: "Event" },
     // FLOW-296: the date with the start time beneath it, sorted by both and
     // edited together.
     { id: "date", header: "Date", accessorFn: (row) => dateTimeSortKey(row.date, row.startTime),

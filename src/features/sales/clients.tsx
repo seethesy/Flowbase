@@ -163,8 +163,8 @@ export function ClientList() {
     {
       accessorKey: "name",
       header: "Client",
-      // A Person client's name is its Primary POC's (FLOW-352): edit it there.
-      meta: { edit: "text", canEdit: (row) => can("clients.write") && row.kind !== "person", onEdit: (row, value) => editClient(row, { name: value }) },
+      // FLOW-369: with no Open column the name opens the client; a Person
+      // client's name is its Primary POC's (FLOW-352), edited on the client page.
       cell: (c) => (
         <span className="company-cell">
           <span className="company-avatar">

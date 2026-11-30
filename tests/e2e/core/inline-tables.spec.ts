@@ -69,7 +69,8 @@ test("venue table saves an inline address", async ({ page }) => {
   await expect(page).toHaveURL(/#\/venues\/[^/]+$/);
   await page.goto("/#/venues");
   const row = page.getByRole("row", { name: /Synthetic venue/ });
-  await row.getByRole("cell").nth(2).getByRole("button").click();
+  // FLOW-369: no Open column, so Address is the second cell.
+  await row.getByRole("cell").nth(1).getByRole("button").click();
   await page.locator("tbody tr input.table-edit-input").fill("100 Test Lane");
   await saveInline(page, "/api/venues/");
   await page.reload();

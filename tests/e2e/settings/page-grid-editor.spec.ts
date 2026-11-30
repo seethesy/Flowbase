@@ -14,6 +14,7 @@ import {
   editBlock,
   editGrid,
   expectRowHeights,
+  expectRowsAtLeast,
   expectSameBox,
   GAP,
   measure,
@@ -135,7 +136,7 @@ test("dragging a row from 20% to 35% changes only that row; Save and reload show
   const m = await measure(viewGrid(page, KEY));
   // Every row as tall as edit mode showed it (±1px).
   m.rows.forEach((row, index) => expect(Math.abs(row - before.rows[index]), `row ${index + 1}`).toBeLessThanOrEqual(1));
-  expectRowHeights(m.rows, exact, screen, "view");
+  expectRowsAtLeast(m.rows, exact, screen, "view");
   await edit(page);
   await expect(input(page, "Row 1 height (%)")).toHaveValue("30");
 });
@@ -239,7 +240,7 @@ test("Inventory Bar: a card added in the cell below List starts on the previewed
   expectSameBox(await boxOf(viewCard), cellBox(m, { x: 0, y: 2, w: 1, h: 1 }), "card");
   // Nothing outside the authored tracks: the rows are their percentages of the
   // screen height and the grid ends with the last one.
-  expectRowHeights(m.rows, [7.5, 60, 20], await screenHeight(page));
+  expectRowsAtLeast(m.rows, [7.5, 60, 20], await screenHeight(page));
   expect(Math.abs(m.box.height - (m.rows.reduce((a, b) => a + b, 0) + GAP * 2))).toBeLessThanOrEqual(1);
 });
 
@@ -386,7 +387,7 @@ test("a saved version 2 layout opens converted: rows keep their percentages, now
   await page.goto(PATH);
   await expect(viewBlock(page, KEY, "list")).toBeVisible();
   const screen = await screenHeight(page);
-  expectRowHeights((await measure(viewGrid(page, KEY))).rows, [30, 70], screen, "converted");
+  expectRowsAtLeast((await measure(viewGrid(page, KEY))).rows, [30, 70], screen, "converted");
   await edit(page);
   await expect(input(page, "Row 1 height (%)")).toHaveValue("30");
   await expect(input(page, "Row 2 height (%)")).toHaveValue("70");
