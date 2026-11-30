@@ -178,9 +178,6 @@
     "beo.import.title": [],
     "beo.import.unrecognized": [],
     "beo.import.unrecognized-hint": [],
-    "calendar.calendar-list.change-owner": [],
-    "calendar.calendar-list.change-status": [],
-    "calendar.calendar-list.click-a-cell-to-edit": [],
     "calendar.calendar-list.load-more-events": [],
     "calendar.calendar-page.all-owners": [],
     "calendar.calendar-page.all-statuses": [],
@@ -192,7 +189,6 @@
     "calendar.calendar-page.show-layers.other": [
       "count"
     ],
-    "calendar.calendar-page.status": [],
     "calendar.calendar-page.today": [],
     "calendar.calendar-page.week": [],
     "calendar.event-panel.client": [],

@@ -69,7 +69,7 @@ test("a list value Admin adds in Settings is offered in the event form, and arch
   await page.goto("/#/events/overview");
   await page.getByRole("button", { name: "New event", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Continue without a lead" }).click();
-  await expect.poll(() => optionTexts(page.getByRole("dialog").getByLabel(/^Event type/))).toEqual(["—", "Corporate", "Wedding", "Gala"]);
+  await expect.poll(() => optionTexts(page.getByRole("dialog").getByLabel(/^Event type/))).toEqual(["—", "Corporate", "Wedding", "Private", "Gala"]);
   await page.getByRole("button", { name: "Cancel" }).click();
 
   await page.goto("/#/settings");
@@ -84,5 +84,5 @@ test("a list value Admin adds in Settings is offered in the event form, and arch
   await page.goto("/#/events/overview");
   await page.getByRole("button", { name: "New event", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Continue without a lead" }).click();
-  await expect.poll(() => optionTexts(page.getByRole("dialog").getByLabel(/^Event type/))).toEqual(["—", "Corporate", "Wedding"]);
+  await expect.poll(() => optionTexts(page.getByRole("dialog").getByLabel(/^Event type/))).toEqual(["—", "Corporate", "Wedding", "Private"]);
 });

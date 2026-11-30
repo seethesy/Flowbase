@@ -58,6 +58,11 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-373: the calendar's status line and the upcoming-events table's inline edits and bulk actions.
+      "calendar.calendar-list.change-owner",
+      "calendar.calendar-list.change-status",
+      "calendar.calendar-list.click-a-cell-to-edit",
+      "calendar.calendar-page.status",
       // FLOW-365/366: the Tasks page's Team tasks / All tasks and Templates buttons, and the New task form's SOP.
       "task-lists.task-dashboard-page.all-tasks",
       "task-lists.task-dashboard-page.team-tasks",

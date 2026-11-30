@@ -48,9 +48,17 @@ test("client table saves an inline field; the name opens the client (FLOW-369)",
   await expect(page.getByRole("heading", { name: "Juniper & Co.", level: 1 })).toBeVisible();
 });
 
-test("event table saves an inline title", async ({ page }) => {
+test("event table saves an inline field on the client page (FLOW-373: the calendar's table is read-only)", async ({ page }) => {
   const event = { ...fallGala(), date: utcToBusinessTime(new Date()).date };
   await seedRecords({ clients: [juniper()], events: [event] });
+  await page.goto(`/#/clients/${juniper().id}`);
+  const cell = await cellOf(page, /Fall gala/, "Guests");
+  await cell.getByRole("button").click();
+  await page.locator("tbody tr input.table-edit-input").fill("140");
+  await saveInline(page, `/api/events/${event.id}`);
+  await page.reload();
+  await expect(await cellOf(page, /Fall gala/, "Guests")).toHaveText("140");
+});
   // The events table on Events › Overview (FLOW-349 retired the /events list).
   await page.goto("/#/events/overview");
   const row = page.getByRole("row", { name: /Fall gala/ });
@@ -287,8 +295,8 @@ test("Ingredients save how an item is bought inline", async ({ page }) => {
 test("event table changes an event's status with the pill dropdown", async ({ page }) => {
   const event = { ...fallGala(), date: utcToBusinessTime(new Date()).date };
   await seedRecords({ clients: [juniper()], events: [event] });
-  // The events table on Events › Overview (FLOW-349 retired the /events list).
-  await page.goto("/#/events/overview");
+  // A client's Events card (the calendar's table is read-only, FLOW-373).
+  await page.goto(`/#/clients/${juniper().id}`);
   await pickInline(page, page.getByRole("combobox", { name: "Status for Fall gala" }), "Negotiation", `/api/events/${event.id}/status`, "POST");
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Status for Fall gala" })).toHaveAttribute("data-value", "negotiation");

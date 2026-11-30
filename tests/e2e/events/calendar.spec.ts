@@ -292,22 +292,24 @@ test("lists an event in the month grid's trailing days in the events table", asy
   await expect(page.locator(".calendar-events-table").getByRole("row", { name: /Birthday pickup/ })).toBeVisible();
 });
 
-// FLOW-354: the calendar groups events as Pending, Confirmed, Preparation, Done.
-test("groups events into Pending, Confirmed, Preparation and Done", async ({ page }) => {
-  const at = (n: number, title: string, status: "negotiation" | "closing" | "finished") =>
+// FLOW-354: the calendar groups events as Pending, Confirmed, Prep, Done;
+// FLOW-373: the table shows those statuses (and Lost) and no status line.
+test("groups events into Pending, Confirmed, Prep, Done and Lost", async ({ page }) => {
+  const at = (n: number, title: string, status: "negotiation" | "closing" | "finished" | "lost") =>
     ({ ...gala(), id: `e0000000-0000-4000-8000-0000000004f${n}`, title, status });
   await seedRecords({
     clients: [juniper()],
-    events: [gala(), at(1, "Negotiating dinner", "negotiation"), at(2, "Closing lunch", "closing"), at(3, "Finished brunch", "finished")],
+    events: [gala(), at(1, "Negotiating dinner", "negotiation"), at(2, "Closing lunch", "closing"), at(3, "Finished brunch", "finished"), at(4, "Lost tasting", "lost")],
   });
   await page.goto("/#/events/overview?date=2026-09-17");
-  // AC1: the legend, in order, in its colors.
-  const legend = page.locator(".calendar-legend .status-pill");
-  await expect(legend).toHaveText(["Pending", "Confirmed", "Preparation", "Done"]);
-  await expect(legend.nth(0)).toHaveCSS("background-color", "rgb(251, 228, 167)");
-  await expect(legend.nth(1)).toHaveCSS("background-color", "rgb(161, 38, 29)");
-  await expect(legend.nth(3)).toHaveCSS("background-color", "rgb(75, 90, 83)");
-  await expect(legend.nth(3)).toHaveCSS("color", "rgb(255, 255, 255)");
+  // FLOW-373: no status line under the month.
+  await expect(page.locator(".calendar-legend")).toHaveCount(0);
+  const statuses = page.locator(".calendar-events-table");
+  await expect(statuses.getByRole("row", { name: /Closing lunch/ }).locator(".status-pill")).toHaveText("Pending");
+  await expect(statuses.getByRole("row", { name: /Fall gala/ }).locator(".status-pill")).toHaveText("Confirmed");
+  await expect(statuses.getByRole("row", { name: /Finished brunch/ }).locator(".status-pill")).toHaveText("Done");
+  await expect(statuses.getByRole("row", { name: /Lost tasting/ }).locator(".status-pill")).toHaveText("Lost");
+  await expect(statuses.getByRole("row", { name: /Closing lunch/ }).locator(".status-pill")).toHaveCSS("background-color", "rgb(251, 228, 167)");
   // AC2: Negotiation and Closing both draw as Pending, with Negotiation's dot.
   for (const title of ["Negotiating dinner", "Closing lunch"]) {
     const chip = page.locator(".calendar-event", { hasText: title });
@@ -328,6 +330,21 @@ test("groups events into Pending, Confirmed, Preparation and Done", async ({ pag
   await expect(table.getByRole("row", { name: /Finished brunch/ })).toHaveCount(0);
   await expect(page.locator(".calendar-event", { hasText: "Fall gala" })).toHaveCount(0);
   await expect(page.locator(".calendar-event", { hasText: "Closing lunch" })).toBeVisible();
-  // The table keeps the real pipeline status (FLOW-354 A1).
-  await expect(table.getByRole("combobox", { name: "Status for Closing lunch" })).toHaveAttribute("data-value", "closing");
+  // FLOW-373: the table is read-only.
+  await expect(table.getByRole("combobox")).toHaveCount(0);
+  await expect(table.locator(".table-edit-trigger")).toHaveCount(0);
+});
+
+// FLOW-373: Date & Time, then Event Type; Address instead of Venue; read-only.
+test("the upcoming events table shows Event Type and Address and can't be edited", async ({ page }) => {
+  await seedSchedules();
+  await page.goto("/#/events/overview?date=2026-09-17");
+  const table = page.locator(".calendar-events-table");
+  await expect(table.getByRole("row", { name: /Fall gala/ })).toBeVisible();
+  const headers = (await table.locator("thead th").allTextContents()).map((text) => text.replace(/[↑↓]/g, "").trim()).filter(Boolean);
+  expect(headers.slice(0, 3)).toEqual(["Status", "Date & Time", "Event Type"]);
+  expect(headers).toContain("Address");
+  expect(headers).not.toContain("Venue");
+  await expect(table.locator(".table-edit-trigger")).toHaveCount(0);
+  await expect(table.getByRole("checkbox")).toHaveCount(0);
 });
