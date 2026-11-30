@@ -192,6 +192,7 @@ export function CardBuilder({
   recordSource,
   record = null,
   lockSource = false,
+  isNew = false,
   onReset,
   onDone,
   onCancel,
@@ -203,6 +204,8 @@ export function CardBuilder({
   record?: { source: SourceKey; id: string } | null;
   // A built-in card (FLOW-279): its title and source stay the card's own.
   lockSource?: boolean;
+  // Adding a card rather than editing one (its title starts as "Heading", FLOW-363).
+  isNew?: boolean;
   // "Reset card": back to the built-in card's code default.
   onReset?: () => void;
   onDone: (card: CardConfig) => void;
@@ -237,7 +240,7 @@ export function CardBuilder({
   const relations = recordSource ? (fieldRegistry[recordSource].relations ?? []) : [];
   return (
     <aside className="layout-card-builder" role="dialog" aria-label="Card builder">
-      <h2>{lockSource ? `Edit ${initial.title}` : initial.title === "New card" ? "Add card" : "Edit card"}</h2>
+      <h2>{lockSource ? `Edit ${initial.title}` : isNew ? "Add card" : "Edit card"}</h2>
       {lockSource && (
         <p className="layout-scope-note">
           A built-in card: its title and source stay as they are. Choose its fields, filters, sort and rows.

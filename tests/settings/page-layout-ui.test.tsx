@@ -100,6 +100,20 @@ const Page = () => (
 );
 
 describe("PageGrid", () => {
+  it("adds a Heading line only to blocks without a heading of their own (FLOW-363)", async () => {
+    mount(
+      <div data-testid="page">
+        <PageGrid pageKey="test.page">
+          <Block id="titled" name="Titled"><section className="panel"><h2>Own title</h2></section></Block>
+          <Block id="plain" name="Plain"><section className="panel">Plain block</section></Block>
+        </PageGrid>
+      </div>,
+    );
+    expect(await screen.findByRole("heading", { name: "Own title" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole("heading", { name: "Heading" })).toHaveLength(1));
+    expect(screen.getByRole("heading", { name: "Heading" }).closest(".block-heading-wrap")).toHaveTextContent("Plain block");
+  });
+
   it("renders the page exactly as its code does with no saved layout", async () => {
     mount(<Page />);
     await waitFor(() =>
@@ -107,7 +121,11 @@ describe("PageGrid", () => {
     );
     const page = screen.getByTestId("page");
     expect(page.querySelector(".page-grid")).toBeNull();
-    expect([...page.children].map((child) => child.textContent)).toEqual(["First block", "Second block"]);
+    // Each block keeps its own content; a block with no heading of its own gets
+    // the "Heading" line (FLOW-363) inside a wrapper that adds no box.
+    expect([...page.children].map((child) => child.className)).toEqual(["block-heading-wrap", "block-heading-wrap"]);
+    expect([...page.querySelectorAll("section.panel")].map((child) => child.textContent)).toEqual(["First block", "Second block"]);
+    expect(screen.getAllByRole("heading", { name: "Heading" })).toHaveLength(2);
   });
 
   it("places, hides and colors blocks from the saved layout, in reading order", async () => {

@@ -58,8 +58,10 @@ const CardBuilder = lazy(() => import("./card-builder").then((module) => ({ defa
 // line of text, also announced); Esc cancels. Edit chrome wording isn't wrapped
 // in <T>, as before.
 
+// FLOW-363: a new card's heading starts as "Heading".
+export const NEW_CARD_TITLE = "Heading";
 const newCard = (record: boolean): CardConfig => ({
-  title: "New card",
+  title: NEW_CARD_TITLE,
   source: record ? { type: "record" } : { type: "list", list: "events" },
   filters: [],
   limit: 10,
@@ -738,6 +740,7 @@ export default function PageGridEditor({
             recordSource={recordSource}
             record={layout.record ? { source: layout.record.source, id: layout.record.id } : null}
             lockSource={building.builtin}
+            isNew={!building.id}
             onReset={
               building.builtin && building.id
                 ? () => {

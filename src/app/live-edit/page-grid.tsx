@@ -14,6 +14,7 @@ import {
 import { builtinCard, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import { blockShown, gridTemplate, keptPlace, keptTracks, rowPixels, rowTemplate } from "../../../shared/page-grid";
 import { CustomCard } from "../../components/custom-card";
+import { BlockHeading } from "./block-heading";
 import { variantNames } from "./box-editor";
 import {
   codeDefault,
@@ -102,7 +103,7 @@ type BlockProps = {
 
 // A marker: PageGrid reads its props and places its children.
 export function Block({ id, children }: BlockProps) {
-  return <LayoutBlockContext.Provider value={id}>{children}</LayoutBlockContext.Provider>;
+  return <LayoutBlockContext.Provider value={id}><BlockHeading blockId={id}>{children}</BlockHeading></LayoutBlockContext.Provider>;
 }
 
 export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
@@ -262,7 +263,7 @@ export function BlockContent({
     // A built-in card whose values the Admin edited (FLOW-279) renders through
     // the custom-card path, which asks only for fields the viewer may read.
     const edited = block.data ? builtinCard(pageKey, block.id, block.data) : null;
-    if (!edited) return <LayoutBlockContext.Provider value={block.id}>{content.get(block.id)}</LayoutBlockContext.Provider>;
+    if (!edited) return <LayoutBlockContext.Provider value={block.id}><BlockHeading blockId={block.id}>{content.get(block.id)}</BlockHeading></LayoutBlockContext.Provider>;
     return <CustomCard card={edited} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
   }
   if (block.kind === "card")

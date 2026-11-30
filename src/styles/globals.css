@@ -3537,3 +3537,9 @@ button.layout-box-remove { color: var(--info); }
 .btn-outline.layout-btn-accent:hover { background: #eef3fd; }
 .btn-ghost.layout-btn-muted { color: var(--muted); }
 .btn-ghost.layout-btn-muted:hover { background: var(--soft); color: var(--text); }
+
+/* FLOW-363: the heading line of a card that has none of its own. The wrapper
+   adds no box, so pages without a saved layout keep their own flow. */
+.block-heading-wrap { display: contents; }
+.block-heading { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.layout-title-hidden .block-heading { display: none; }
