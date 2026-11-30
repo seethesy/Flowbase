@@ -65,7 +65,7 @@ export const defaultListValues: Record<ListKey, readonly string[]> = {
     "Pull/Load crew",
     "Decor/Setup crew",
   ],
-  event_type: ["Corporate", "Wedding"],
+  event_type: ["Corporate", "Wedding", "Private"],
   service_type: ["Full Service"],
   food_service_style: ["Stationed", "Buffet", "Plated"],
   dress_code: [],

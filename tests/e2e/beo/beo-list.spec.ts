@@ -19,7 +19,7 @@ test("lists BEOs with working filters, and Saved PDF opens the file in Documents
     });
   });
   await page.goto("/#/beos");
-  await expect(page.getByRole("heading", { name: "Events", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All BEOs", level: 1 })).toBeVisible();
   const row = page.getByRole("row", { name: /Fall gala/ });
   await expect(row).toContainText("Approved");
   await expect(row).toContainText("v1");

@@ -50,6 +50,8 @@ export async function homeDashboard(db: DbLike, actor: Actor, now = new Date()) 
   for (const event of leadEvents) if (event.leadId && !latest.has(event.leadId)) latest.set(event.leadId, event);
   const myLeads = myLeadRows?.map((lead) => ({ ...lead,
     event: latest.get(lead.id)?.title ?? lead.event,
+    // FLOW-364: the event name opens its Event Details page when there is one.
+    eventId: latest.get(lead.id)?.id ?? null,
     date: latest.get(lead.id)?.startsAt.toISOString() ?? lead.date })) ?? null;
 
   const today = utcToBusinessTime(now).date;

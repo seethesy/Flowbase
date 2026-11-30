@@ -335,3 +335,14 @@ databaseTest("someone who doesn't manage a task sees no Delete task, and Drop re
     .where(and(eq(taskAssignees.taskId, taskId), isNull(taskAssignees.archivedAt))));
   expect(assignees.map((row) => row.userId)).toEqual([kitchenLead.id]);
 });
+
+test("FLOW-364: an event name on My Dashboard opens its Event Details page", async ({ page }) => {
+  const event = { ...fallGala(), date: addLocalDays(today(), 5) };
+  await seedRecords({ clients: [juniper()], events: [event] });
+  await seedTasks([{ title: "Fold napkins", assigneeIds: [admin.id], eventId: event.id }]);
+  await page.goto("/#/");
+  const mine = page.locator(".dashboard-card--my-tasks");
+  await mine.getByRole("link", { name: event.title }).click();
+  await expect(page).toHaveURL(new RegExp(`#/events/${event.id}`));
+  await expect(page.getByRole("heading", { name: event.title, level: 1 })).toBeVisible();
+});
