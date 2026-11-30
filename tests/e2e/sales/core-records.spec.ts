@@ -76,7 +76,7 @@ test("event created at a venue picks up its address and areas, then edits", asyn
   // A label that wraps a <select> also contains its option text, so match the
   // start of the label instead of the whole string.
   await choose(dialog
-    .getByLabel(/^Client \*/), { label: "Juniper & Co." });
+    .getByLabel(/^Client(?! (name|type|email|phone)$)/), { label: "Juniper & Co." });
   await choose(dialog.getByLabel(/^Venue/), { label: "The Glasshouse" });
   await dialog.getByRole("button", { name: "Save event" }).click();
   await expect(

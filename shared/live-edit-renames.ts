@@ -56,6 +56,8 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-370: the client is optional on the event form.
+      "events.event-form-fields.only-title-date-start-time",
       // FLOW-369: no Open columns or links; rows open their record.
       "shared.data-table.open",
       "imports.import-log-table.open",

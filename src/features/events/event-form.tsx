@@ -1,6 +1,7 @@
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
-import { eventStatusSchema, type EventInput, type FlowEvent } from "../../../shared/core-records";
+import { eventStatusSchema, type Client, type EventInput, type FlowEvent } from "../../../shared/core-records";
+import { QuickClient } from "./quick-client";
 import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core";
 import { StaleReload, isStale } from "../../components/stale-reload";
 import { useResource } from "../../app/useResource";
@@ -15,9 +16,11 @@ import { StatusSelect } from "../../components/ui/status-pill";
 // The event create/edit form (FLOW-25).
 
 // Also the event page's in-place Edit mode (FLOW-335).
-export type EventDraft = Omit<EventInput, "guestCount" | "servingsCount"> & {
+export type EventDraft = Omit<EventInput, "guestCount" | "servingsCount" | "clientId"> & {
   guestCount: string;
   servingsCount: string;
+  // "" is no client (FLOW-370).
+  clientId: string;
 };
 
 type Draft = EventDraft;
@@ -110,8 +113,10 @@ function EventFormFields({
     () => clientsApi.get(draft.clientId),
     { enabled: Boolean(draft.clientId && !listed) },
   );
+  // A client made with Create client (FLOW-370) before the search list has it.
+  const [created, setCreated] = useState<Client | null>(null);
   const chosen =
-    listed ?? (fetched.data?.id === draft.clientId ? fetched.data : undefined);
+    listed ?? (fetched.data?.id === draft.clientId ? fetched.data : created?.id === draft.clientId ? created : undefined);
   const clientOptions = [
     ...(chosen && !listed ? [chosen] : []),
     ...(clients.data ?? []),
@@ -154,10 +159,11 @@ function EventFormFields({
     </FormField>
   );
   const save = async () => {
-    if (!draft.title.trim() || !draft.date || !draft.startTime || !draft.clientId)
-      return setError("Title, date, start time and client are required.");
+    if (!draft.title.trim() || !draft.date || !draft.startTime)
+      return setError("Title, date and start time are required.");
     const input: EventInput = {
       ...draft,
+      clientId: draft.clientId || null,
       guestCount: countOf(draft.guestCount),
       servingsCount: countOf(draft.servingsCount),
       areas:
@@ -194,7 +200,7 @@ function EventFormFields({
     <FormDrawer
       onClose={onClose}
       title={event ? <T id="events.event-form-fields.edit-event">Edit event</T> : <T id="events.event-form-fields.new-event">New event</T>}
-      description={<T id="events.event-form-fields.only-title-date-start-time">Only title, date, start time and client are required.</T>}
+      description={<T id="events.event-form-fields.only-title-date-and-start-time">Only title, date and start time are required.</T>}
       wide
       onSubmit={save}
       before={<ErrorText message={conflict} />}
@@ -223,7 +229,7 @@ function EventFormFields({
             placeholder={typeAClientOrContactPlaceholder} data-copy-id="events.event-form-fields.type-a-client-or-contact.placeholder"
           />
         </FormField>
-        <FormField label={<T id="events.event-form-fields.client">Client *</T>}>
+        <FormField label={<T id="events.event-form-fields.client">Client</T>}>
           <Dropdown
             value={draft.clientId}
             onChange={(e) => {
@@ -231,7 +237,7 @@ function EventFormFields({
               set("pocContactId", null);
             }}
           >
-            <option value="">Choose a client</option>
+            <option value="">No client</option>
             {clientOptions.map((client) => (
               <option key={client.id} value={client.id}>
                 {client.name}
@@ -239,6 +245,10 @@ function EventFormFields({
             ))}
           </Dropdown>
         </FormField>
+        <QuickClient onCreated={(client) => {
+          setCreated(client);
+          setDraft((current) => ({ ...current, clientId: client.id, pocContactId: client.contacts[0]?.id ?? null }));
+        }} />
         {text("startTime", "Start time *", "time")}
         {text("endTime", "End time", "time")}
         <FormField label={<T id="events.event-form-fields.point-of-contact">Point of contact</T>}>

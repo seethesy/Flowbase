@@ -132,7 +132,8 @@ export async function timeReport(
         eventId: events.id,
         title: events.title,
         startsAt: events.startsAt,
-        clientName: clients.name,
+        // An event may have no client (FLOW-370).
+        clientName: sql<string>`coalesce(${clients.name}, '')`,
         assignedSalespersonId: events.assignedSalespersonId,
         seconds,
         people,
@@ -149,7 +150,7 @@ export async function timeReport(
           when 'task' then ${tasks.eventId}
           when 'beo' then ${beos.eventId} end`,
       )
-      .innerJoin(clients, eq(clients.id, events.clientId))
+      .leftJoin(clients, eq(clients.id, events.clientId))
       // An event the viewer can no longer see drops out of their report.
       .where(and(where, visibleEvents(actor)))
       .groupBy(events.id, events.title, events.startsAt, clients.name, events.assignedSalespersonId)

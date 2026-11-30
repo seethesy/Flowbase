@@ -41,7 +41,7 @@ import {
 import { ApiError, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { eventScope } from "../../policy";
-import { advanceEventStatus, findVisibleEvent, visibleEvents } from "../events/events";
+import { advanceEventStatus, findVisibleEvent, requireEventClient, visibleEvents } from "../events/events";
 import { registerApprovalSubject, requestApproval } from "../inventory/approvals";
 import { syncProposalRentalHolds } from "../inventory/reservations";
 import { indexBy } from "../core/paging";
@@ -743,6 +743,7 @@ export async function recordProposalSent(db: Db, actor: Actor, env: Partial<Bind
     const proposal = await lockProposal(tx, id);
     if (proposal.stage === "lost" || !proposal.currentVersionId)
       throw new ApiError(409, "INVALID_TRANSITION", "The current version must be approved before it is recorded as sent.");
+    await requireEventClient(tx, proposal.eventId);
     const [approved] = await tx.select({ id: approvalRequests.id }).from(approvalRequests)
       .where(and(eq(approvalRequests.subjectType, "proposal_version"), eq(approvalRequests.subjectId, proposal.currentVersionId), eq(approvalRequests.status, "approved")));
     if (!approved) throw new ApiError(409, "APPROVAL_REQUIRED", "The current version must be approved.");

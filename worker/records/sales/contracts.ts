@@ -6,7 +6,7 @@ import { addendums, approvalRequests, attachments, clients, contracts, events, p
 import { ApiError, notFound } from "../../hono";
 import { writeAudit } from "../../audit/log";
 import { emitDomainEvent } from "../../jobs/queue";
-import { findVisibleEvent, lockVisibleEvent, visibleEvents } from "../events/events";
+import { findVisibleEvent, lockVisibleEvent, requireEventClient, visibleEvents } from "../events/events";
 import { findVisibleProposal, markProposalSigned } from "./proposals";
 import { defaultBusinessDefaults, businessDefaultsSchema } from "../../../shared/settings";
 
@@ -46,6 +46,7 @@ export async function recordContract(db: Db, actor: Actor, proposalId: string, i
   return db.transaction(async (tx) => {
     const [current] = await tx.select().from(proposals).where(eq(proposals.id, proposalId)).for("update");
     const event = await lockVisibleEvent(tx, actor, proposal.eventId);
+    await requireEventClient(tx, event.id);
     if (!current || !current.sentAt || !current.currentVersionId)
       throw new ApiError(409, "INVALID_TRANSITION", "Record a sent proposal before signing its contract.");
     if (input.attachmentId) {
@@ -85,6 +86,7 @@ export async function recordAddendum(db: Db, actor: Actor, eventId: string, inpu
   await findVisibleEvent(db, actor, eventId);
   return db.transaction(async (tx) => {
     await lockVisibleEvent(tx, actor, eventId);
+    await requireEventClient(tx, eventId);
     const [version] = await tx.select({ proposalId: proposalVersions.proposalId }).from(proposalVersions).where(eq(proposalVersions.id, input.proposalVersionId));
     const [proposal] = version ? await tx.select({ eventId: proposals.eventId }).from(proposals).where(eq(proposals.id, version.proposalId)) : [];
     if (proposal?.eventId !== eventId) throw notFound("Proposal version");

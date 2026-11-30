@@ -27,10 +27,9 @@ type EventFieldChange = Partial<Pick<EventInput, "title" | "date" | "startTime" 
 
 export async function saveEventFields(eventId: string, change: EventFieldChange) {
   const current = await eventsApi.get(eventId);
-  if (!current.client) throw new Error("The event needs a client before editing its fields.");
   await eventsApi.update(eventId, {
     title: current.title, date: current.date, startTime: current.startTime,
-    endTime: current.endTime, clientId: current.client.id, pocContactId: current.pocContactId,
+    endTime: current.endTime, clientId: current.client?.id ?? null, pocContactId: current.pocContactId,
     venueId: current.venue?.id ?? null, address: current.address,
     eventType: current.eventType, serviceType: current.serviceType,
     foodServiceStyle: current.foodServiceStyle, guestCount: current.guestCount,
@@ -38,7 +37,7 @@ export async function saveEventFields(eventId: string, change: EventFieldChange)
     dressCode: current.dressCode, arrivalTime: current.arrivalTime,
     transportationNotes: current.transportationNotes, internalNotes: current.internalNotes,
     status: current.status, updatedAt: current.updatedAt,
-    ...(change.clientId && change.clientId !== current.client.id && { pocContactId: null }),
+    ...(change.clientId !== undefined && change.clientId !== (current.client?.id ?? null) && { pocContactId: null }),
     ...(change.venueId && change.venueId !== current.venue?.id && { address: "" }),
     ...change,
   });

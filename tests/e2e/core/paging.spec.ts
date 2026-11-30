@@ -31,7 +31,7 @@ test("a client beyond the first page is found by searching", async ({ page }) =>
   await page.getByRole("button", { name: "New event", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Continue without a lead" }).click();
   const dialog = page.getByRole("dialog");
-  const picker = dialog.getByLabel(/^Client \*/);
+  const picker = dialog.getByLabel(/^Client(?! (name|type|email|phone)$)/);
   await expect.poll(() => optionTexts(picker)).not.toContain("Zinnia Hall");
   await dialog.getByLabel("Find client", { exact: true }).fill("Zinnia");
   await expect.poll(() => optionTexts(picker)).toContain("Zinnia Hall");

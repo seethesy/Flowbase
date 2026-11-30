@@ -3543,3 +3543,7 @@ button.layout-box-remove { color: var(--info); }
 .block-heading-wrap { display: contents; }
 .block-heading { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
 .layout-title-hidden .block-heading { display: none; }
+
+/* FLOW-370: Create client on the event form and the event page. */
+.quick-client { display: grid; gap: 6px; }
+.quick-client-actions { display: flex; gap: 8px; }
