@@ -1,5 +1,5 @@
 import { LayoutHeader } from "../app/live-edit/layout-deletion";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../app/queryClient";
@@ -11,7 +11,7 @@ import { usePermissions } from "../app/permissions";
 import { cardRequestPath, cardsApi } from "../services/layout";
 import { BoxesView } from "./layout-boxes";
 import { FieldLabel, FieldValue } from "./layout-fields";
-import { ErrorText } from "./shared";
+import { ErrorText, rowOpenProps } from "./shared";
 
 // A custom card (FLOW-256): a title, a source (this record, a related list or a
 // main list), and a table or boxes. The config is the same for everyone; the
@@ -51,6 +51,7 @@ export function cardProblem(
 // layout controls.
 export function CustomCard({ card, cardId, record, preview = false }: { card: CardConfig; cardId: string; record: Record_; preview?: boolean }) {
   const { actor } = usePermissions();
+  const navigate = useNavigate();
   const target = cardTarget(card, record);
   const path = target ? cardRequestPath(card, target.source, record?.id ?? null, target.relationPath) : null;
   const rows = useQuery({
@@ -111,7 +112,9 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
               {rows.data.map((row, index) => {
                 const href = fieldRegistry[source].recordRoute(row);
                 return (
-                  <tr key={typeof row.id === "string" ? row.id : index}>
+                  <tr key={typeof row.id === "string" ? row.id : index}
+                    className={href ? "table-row-openable" : undefined}
+                    {...(href ? rowOpenProps(() => navigate(href)) : {})}>
                     {card.display.type === "table" &&
                       card.display.columns
                         .filter((column) => actor !== null && canReadField(actor, source, column.key))
@@ -137,13 +140,11 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
           {rows.data.map((row, index) => {
             const href = card.source.type === "record" ? null : fieldRegistry[source].recordRoute(row);
             return (
-              <div key={typeof row.id === "string" ? row.id : index} className="layout-card-row">
+              // FLOW-369: no Open link; the row itself opens the record.
+              <div key={typeof row.id === "string" ? row.id : index}
+                className={href ? "layout-card-row table-row-openable" : "layout-card-row"}
+                {...(href ? { role: "link", tabIndex: 0, ...rowOpenProps(() => navigate(href)) } : {})}>
                 {card.display.type === "boxes" && <BoxesView boxes={card.display.boxes} source={source} row={row} />}
-                {href && (
-                  <Link to={href} className="layout-card-open">
-                    <T id="layout.custom-card.open">Open</T>
-                  </Link>
-                )}
               </div>
             );
           })}

@@ -25,6 +25,7 @@ import {
   Section,
   ErrorText,
   FormDrawer,
+  rowOpenProps,
 } from "../../components/shared";
 import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
 import { uploadAttachment } from "../../services/attachments";
@@ -189,10 +190,12 @@ function ProposalRow({
   onOpen: () => void;
 }) {
   return (
-    <li className="proposal-row" aria-label={proposal.title}>
+    // FLOW-369: no Open button; the row (or its title) opens the proposal.
+    <li className="proposal-row proposal-row--openable" aria-label={proposal.title}
+      {...rowOpenProps(onOpen)}>
       <FileText size={18} aria-hidden />
       <span className="proposal-row-title">
-        <strong>{proposal.title}</strong>
+        <button type="button" className="table-link proposal-row-open" onClick={onOpen}><strong>{proposal.title}</strong></button>
         <small>
           {proposal.assignedSalesperson?.name || <T id="event-proposals.proposal-row.no-salesperson">No salesperson</T>} ·{" "}
           {proposal.currentVersion
@@ -202,9 +205,6 @@ function ProposalRow({
       </span>
       <StatusPill status={proposal.stage} />
       {proposal.approvalStatus && <span className="badge neutral">{proposal.approvalStatus === "pending" ? <T id="event-proposals.proposal-row.awaiting-approval">Awaiting approval</T> : proposal.approvalStatus === "approved" ? <T id="event-proposals.proposal-row.approved">Approved</T> : proposal.approvalStatus}</span>}
-      <Button variant="outline" onClick={onOpen}>
-        <T id="event-proposals.proposal-row.open">Open</T>
-      </Button>
     </li>
   );
 }

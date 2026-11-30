@@ -201,7 +201,7 @@ export function ClientList() {
       ) : (
         <PageGrid pageKey="clients.list">
           <Block id="list" name="List" h={24}>
-          <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="clients.client-list" openColumn
+          <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="clients.client-list"
             data={data}
             columns={columns}
             onRow={(client) => navigate(`/clients/${client.id}`)}

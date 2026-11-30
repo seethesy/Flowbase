@@ -24,7 +24,7 @@ test("reviews a Word proposal, suggests a recipe and blocks an unmatched rental"
   });
   await page.route(/proposal\.docx\?/, (route) => route.fulfill({ status: 200, body: word, contentType: DOCX_TYPE, headers: { "access-control-allow-origin": "*" } }));
   await page.goto(`/#/events/${fallGala().id}`);
-  await page.getByRole("listitem", { name: "Gala proposal" }).getByRole("button", { name: "Open" }).click();
+  await page.getByRole("listitem", { name: "Gala proposal" }).getByRole("button", { name: "Gala proposal" }).click();
   const dialog = page.getByRole("dialog", { name: "Gala proposal" });
   await expect(dialog.getByRole("heading", { name: "Review and map" })).toBeVisible();
   await dialog.getByLabel("Proposal total (USD) *").fill("1250.00");

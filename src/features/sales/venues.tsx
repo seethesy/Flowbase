@@ -123,7 +123,7 @@ export function VenueList() {
       ) : (
         <PageGrid pageKey="venues.list">
           <Block id="list" name="List" h={24}>
-          <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="venues.venue-list" openColumn
+          <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="venues.venue-list"
             data={data}
             columns={columns}
             onRow={(venue) => navigate(`/venues/${venue.id}`)}

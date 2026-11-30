@@ -199,7 +199,7 @@ test("the events table lists the events in view and follows navigation and filte
   await page.reload();
   await expect(row).toBeVisible();
   // A row opens the event.
-  await row.getByRole("button", { name: "Open" }).click();
+  await row.getByRole("cell").first().click();
   await expect(page).toHaveURL(new RegExp(`#/events/${fallGala().id}$`));
 });
 

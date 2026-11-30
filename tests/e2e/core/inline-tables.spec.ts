@@ -33,17 +33,19 @@ async function pickInline(page: Page, trigger: Locator, option: string, path: st
   expect((await saved).ok()).toBeTruthy();
 }
 
-test("client table saves an inline name and keeps Open", async ({ page }) => {
+test("client table saves an inline field; the name opens the client (FLOW-369)", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   await page.goto("/#/clients");
   const row = page.getByRole("row", { name: /Juniper & Co\./ });
-  await expect(row.getByRole("button", { name: "Open" })).toBeVisible();
-  await row.getByRole("button", { name: "Juniper & Co." }).click();
-  await page.locator("tbody tr input.table-edit-input").fill("Juniper Events");
+  await expect(page.getByRole("columnheader", { name: "Open" })).toHaveCount(0);
+  await row.getByRole("cell").last().getByRole("button").click();
+  await page.locator("tbody tr input.table-edit-input").fill("vip");
   await saveInline(page, `/api/clients/${juniper().id}`);
-  await expect(page.getByRole("row", { name: /Juniper Events/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /vip/ })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("row", { name: /Juniper Events/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /vip/ })).toBeVisible();
+  await page.getByRole("row", { name: /Juniper & Co\./ }).getByRole("cell").first().click();
+  await expect(page.getByRole("heading", { name: "Juniper & Co.", level: 1 })).toBeVisible();
 });
 
 test("event table saves an inline title", async ({ page }) => {

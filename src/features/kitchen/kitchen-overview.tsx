@@ -77,7 +77,6 @@ export function KitchenOverviewPage() {
           {data && data.rows.length > 0 && (
             <DataTable
               copyKey="kitchen-overview.table"
-              openColumn
               data={data.rows}
               columns={columns}
               onRow={(row) => navigate(`/events/${row.eventId}`)}

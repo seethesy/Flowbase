@@ -3360,9 +3360,6 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
 }
-.layout-card-open {
-  font-size: 13px;
-}
 .layout-box-frame {
   height: 100%;
   padding: 4px 6px;

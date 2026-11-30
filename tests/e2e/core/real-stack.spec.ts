@@ -63,7 +63,7 @@ for (const role of ["admin", "salesperson"] as const) {
     ).toHaveCount(role === "admin" ? 1 : 0);
     await page.getByPlaceholder("Search clients or contacts…").fill("Juniper");
     await page.getByRole("row", { name: /Juniper & Co\./ })
-      .getByRole("button", { name: "Open", exact: true }).click();
+      .getByRole("cell").first().click();
     await expect(
       page.getByRole("heading", { name: "Juniper & Co.", level: 1 }),
     ).toBeVisible();

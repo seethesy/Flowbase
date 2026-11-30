@@ -374,7 +374,6 @@ type DataTableProps<Row> = {
   // table selects rows; Delete shows only when onDelete is given (the caller
   // passes it only to users who can edit the records).
   selection?: TableSelection<Row>;
-  openColumn?: boolean;
   // Extra classes for a row, e.g. the task tables' overdue and done colors (FLOW-345).
   rowClassName?: (row: Row) => string | undefined;
 };
@@ -434,7 +433,6 @@ function DataTableView<Row>({
   data,
   columns,
   onRow,
-  openColumn,
   selection,
   label = <T id="shared.data-table.records">records</T>,
   exportName,
@@ -453,11 +451,8 @@ function DataTableView<Row>({
   // Rows fetched so far while an export runs; null when none is running.
   const [exporting, setExporting] = useState<number | null>(null);
   const [exportError, setExportError] = useState("");
-  const renderedColumns: ColumnDef<Row, unknown>[] = (openColumn && onRow ? [
-    { id: "open", header: "Open", enableSorting: false, meta: { exportable: false },
-      cell: ({ row }: { row: { original: Row } }) => <button className="table-link" onClick={() => onRow(row.original)}><T id="shared.data-table.open">Open</T></button> },
-    ...columns,
-  ] : columns).map((column) => ({ ...column, meta: { ...column.meta, edit: column.meta?.edit ?? "none" } }));
+  // FLOW-369: no Open column; the row (and its first cell's button) opens it.
+  const renderedColumns: ColumnDef<Row, unknown>[] = columns.map((column) => ({ ...column, meta: { ...column.meta, edit: column.meta?.edit ?? "none" } }));
   const table = useReactTable({
     data,
     columns: renderedColumns,
@@ -556,7 +551,19 @@ function DataTableView<Row>({
               >
                 {row.getVisibleCells().map((cell, i) => (
                   <td key={cell.id}>
-                    {cell.column.columnDef.meta?.edit && cell.column.columnDef.meta.edit !== "none" && cell.column.columnDef.meta.onEdit &&
+                    {/* FLOW-369: with no Open column the first cell opens the
+                        record, so it is never an inline editor. */}
+                    {i === 0 && onRow && !cell.column.columnDef.meta?.opensRecord ? (
+                      <button
+                        className="table-link"
+                        onClick={(event) => { if (!fromRowControl(event)) onRow(row.original); }}
+                      >
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext(),
+                        )}
+                      </button>
+                    ) : cell.column.columnDef.meta?.edit && cell.column.columnDef.meta.edit !== "none" && cell.column.columnDef.meta.onEdit &&
                       (cell.column.columnDef.meta.canEdit?.(row.original) ?? true) ? (
                       <EditableCell
                         value={cell.column.columnDef.meta.editValue?.(row.original) ?? cell.getValue()} row={row.original}
@@ -569,16 +576,6 @@ function DataTableView<Row>({
                         multiple={cell.column.columnDef.meta.editMultiple}
                         displayText={cell.column.columnDef.meta.editDisplay?.(row.original)}
                       />
-                    ) : i === 0 && onRow && !openColumn && !cell.column.columnDef.meta?.opensRecord ? (
-                      <button
-                        className="table-link"
-                        onClick={(event) => { if (!fromRowControl(event)) onRow(row.original); }}
-                      >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext(),
-                        )}
-                      </button>
                     ) : (
                       flexRender(cell.column.columnDef.cell, cell.getContext())
                     )}

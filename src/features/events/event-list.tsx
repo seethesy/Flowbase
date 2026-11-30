@@ -176,7 +176,7 @@ export function EventTable({
   return (
     <>
     {statusError && <p role="alert" className="table-edit-error">{statusError}</p>}
-    <DataTable copyKey="events.event-table" openColumn
+    <DataTable copyKey="events.event-table"
       data={events}
       columns={columns}
       onRow={(event) => navigate(`/events/${event.id}`)}

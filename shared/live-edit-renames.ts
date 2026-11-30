@@ -56,6 +56,12 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-369: no Open columns or links; rows open their record.
+      "shared.data-table.open",
+      "imports.import-log-table.open",
+      "imports.import-log-table.open-record",
+      "event-proposals.proposal-row.open",
+      "layout.custom-card.open",
       // FLOW-342: Reports became the Sales Time Tracking tab.
       "nav.reports",
       // FLOW-340: Clients and Venues became Sales › Network, the Sales tracker
