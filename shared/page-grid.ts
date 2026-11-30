@@ -660,6 +660,10 @@ export function rowPixels(rows: number[], screen: number): number[] {
 }
 // CSS grid rows of exact pixel heights.
 export const rowTemplate = (pixels: number[]) => pixels.map((px) => `${px}px`).join(" ");
+// View mode (FLOW-368): each row's set height is its minimum; a row grows to fit
+// a card whose rows don't fit, pushing the rows below it down. Edit mode keeps
+// the exact heights (rowTemplate) so the Admin resizes what they see.
+export const growingRowTemplate = (pixels: number[]) => pixels.map((px) => `minmax(${px}px, auto)`).join(" ");
 // Each column's pixel size: (usable width − gaps) × share.
 export function trackPixels(size: number, shares: number[], gap: number): number[] {
   const free = Math.max(0, size - gap * (shares.length - 1));

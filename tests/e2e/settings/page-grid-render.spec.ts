@@ -1,7 +1,9 @@
 import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper, lead } from "../fixtures";
-import { seedLeads, seedRecords } from "../database";
+import { browserDb, seedLeads, seedRecords } from "../database";
+import { createTask } from "../../../worker/records/tasks/tasks";
+import { taskInputSchema } from "../../../shared/tasks";
 import {
   boxOf,
   builtin,
@@ -203,4 +205,28 @@ test("field boxes show at their exact pixel top and height, in view and edit mod
   await item.focus();
   await page.keyboard.press("Shift+ArrowDown");
   await expect.poll(async () => Math.round((await boxOf(item)).height)).toBe(105);
+});
+
+// FLOW-368: a row's set height is a minimum in view mode. A card with more rows
+// than fit grows, with no inner scroll, and pushes the next row down.
+test("a card grows past its row height to fit its rows and pushes the next row down (FLOW-368)", async ({ page }) => {
+  const admin = seedUsers[0];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/tasks");
+  await browserDb(async (db) => {
+    for (let index = 0; index < 10; index += 1)
+      await createTask(db, null, taskInputSchema.parse({ title: `Synthetic task ${index + 1}`, assigneeIds: [admin.id], managerIds: [] }));
+  });
+  const doc = gridDoc([10000], [1000, 1000], [builtin("my-tasks", 0, 0), builtin("overseeing", 0, 1)]);
+  expect((await putLayout(page, "tasks.dashboard", doc)).status).toBe(200);
+  await page.reload();
+  const mine = viewBlock(page, "tasks.dashboard", "my-tasks");
+  // The table's first page (8 rows) shows in full.
+  await expect(mine.locator("tbody tr")).toHaveCount(8);
+  const screen = await screenHeight(page);
+  const first = await boxOf(mine);
+  expect(first.height).toBeGreaterThan(screen * 0.1 + 2);
+  expect(await mine.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+  const second = await boxOf(viewBlock(page, "tasks.dashboard", "overseeing"));
+  expect(second.y).toBeGreaterThanOrEqual(first.y + first.height + GAP - 1);
 });

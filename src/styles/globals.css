@@ -2681,6 +2681,11 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   min-height: 0;
   overflow: auto;
 }
+/* FLOW-368: in view mode a card shows all its rows; its grid row grows to fit
+   (growingRowTemplate) instead of the card scrolling inside a fixed box. */
+.page-grid > .page-grid-block {
+  overflow: visible;
+}
 .page-grid-block > .panel,
 .page-grid-block > .dashboard-card,
 .page-grid-block > section {
@@ -3353,7 +3358,6 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   gap: 6px;
 }
 .layout-card-scroll {
-  max-height: 420px;
   overflow: auto;
 }
 .layout-card-row {
