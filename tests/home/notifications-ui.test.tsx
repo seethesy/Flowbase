@@ -80,6 +80,26 @@ it("shows the unread count, and opening a notification marks it read and goes to
   ).not.toHaveTextContent("1");
 });
 
+// FLOW-374: no Email settings button; dates and times show only on request,
+// and are hidden again the next time the bell opens.
+it("hides dates and times until View date & time, and has no Email settings button", async () => {
+  mountBell();
+  const bell = await screen.findByRole("button", { name: "Notifications, 1 unread" });
+  fireEvent.click(bell);
+  expect(await screen.findByText("Task assigned: Order ice")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Email settings" })).not.toBeInTheDocument();
+  const item = screen.getByText("Task assigned: Order ice").closest("button")!;
+  expect(item.querySelector("small")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "View date & time" }));
+  expect(item.querySelector("small")).not.toBeNull();
+  expect(screen.getByRole("button", { name: "Hide date & time" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Hide date & time" }));
+  expect(item.querySelector("small")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "View date & time" }));
+  fireEvent.click(bell);
+  expect(screen.getByRole("button", { name: "View date & time" })).toBeInTheDocument();
+});
+
 it("shows no count when the notifications can't load", async () => {
   vi.mocked(fetch).mockImplementation(async () =>
     Response.json(

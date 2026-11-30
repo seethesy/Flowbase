@@ -1832,7 +1832,7 @@
     "nav.venue": [],
     "nav.website": [],
     "nav.workspace": [],
-    "notifications.notification-bell.email-settings": [],
+    "notifications.notification-bell.hide-date-time": [],
     "notifications.notification-bell.mark-all-as-read": [],
     "notifications.notification-bell.notifications": [],
     "notifications.notification-bell.notifications-couldn-t-load": [
@@ -1843,6 +1843,7 @@
       "unread"
     ],
     "notifications.notification-bell.unread-2": [],
+    "notifications.notification-bell.view-date-time": [],
     "notifications.notification-bell.you-re-all-caught-up": [],
     "notifications.notification-settings.urgent": [],
     "notifications.settings.hint": [],
@@ -2483,6 +2484,7 @@
     "settings.settings-history.unable-to-load-the-change": [],
     "settings.settings-page.archived": [],
     "settings.settings-page.deleted-records": [],
+    "settings.settings-page.email-settings": [],
     "settings.settings-page.how-flowbase-works-for-the": [],
     "settings.settings-page.how-flowbase-works-for-you": [],
     "settings.settings-page.imports": [],
@@ -3626,6 +3628,7 @@
         "company",
         "defaults",
         "deleted-records",
+        "email-settings",
         "history",
         "lists",
         "staff-access",
