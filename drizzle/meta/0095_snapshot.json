@@ -1,6 +1,6 @@
 {
-  "id": "276f990a-3823-4e6f-8786-0a3041141166",
-  "prevId": "fe06141c-034d-434e-a4a9-972caad02c49",
+  "id": "cf2755ff-7e23-4287-b612-9d5b93bff0f7",
+  "prevId": "276f990a-3823-4e6f-8786-0a3041141166",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14646,7 +14646,7 @@
       "checkConstraints": {
         "task_template_items_type_check": {
           "name": "task_template_items_type_check",
-          "value": "\"task_template_items\".\"type\" in ('general', 'delegated', 'kitchen', 'production', 'truck_load', 'misc')"
+          "value": "\"task_template_items\".\"type\" in ('none', 'sales', 'core_team', 'kitchen', 'prep', 'production', 'misc')"
         }
       },
       "isRLSEnabled": true
@@ -14936,7 +14936,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'general'"
+          "default": "'none'"
         },
         "status": {
           "name": "status",
@@ -14944,6 +14944,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'todo'"
+        },
+        "needs_approval": {
+          "name": "needs_approval",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "priority": {
           "name": "priority",
@@ -15109,11 +15116,11 @@
       "checkConstraints": {
         "tasks_type_check": {
           "name": "tasks_type_check",
-          "value": "\"tasks\".\"type\" in ('general', 'delegated', 'kitchen', 'production', 'truck_load', 'misc')"
+          "value": "\"tasks\".\"type\" in ('none', 'sales', 'core_team', 'kitchen', 'prep', 'production', 'misc')"
         },
         "tasks_status_check": {
           "name": "tasks_status_check",
-          "value": "\"tasks\".\"status\" in ('todo', 'in_progress', 'blocked', 'done')"
+          "value": "\"tasks\".\"status\" in ('todo', 'in_progress', 'blocked', 'awaiting_approval', 'done')"
         },
         "tasks_priority_check": {
           "name": "tasks_priority_check",

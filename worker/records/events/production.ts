@@ -1,3 +1,4 @@
+import { productionTaskTypes } from "../../../shared/tasks";
 import { and, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { mayViewAllProduction } from "../../../shared/policy";
@@ -48,7 +49,7 @@ export async function getProductionLists(db: DbLike, actor: Actor, eventIds: str
   const [taskRows, pullRows, menuRows, slotRows, assignmentRows, conflictRows, shortageRows, listRows, readiness] = await Promise.all([
     db.select({ task: tasks, assigneeId: taskAssignees.userId }).from(tasks)
       .leftJoin(taskAssignees, and(eq(taskAssignees.taskId, tasks.id), isNull(taskAssignees.archivedAt)))
-      .where(and(inArray(tasks.eventId, ids), inArray(tasks.type, ["production", "kitchen", "truck_load"]), isNull(tasks.archivedAt))),
+      .where(and(inArray(tasks.eventId, ids), inArray(tasks.type, [...productionTaskTypes]), isNull(tasks.archivedAt))),
     db.select().from(pullLists).where(and(inArray(pullLists.eventId, ids), isNull(pullLists.archivedAt))),
     db.select().from(kitchenMenus).where(and(inArray(kitchenMenus.eventId, ids), isNull(kitchenMenus.archivedAt))),
     db.select({ slot: eventStaffSlots, shift: eventShifts }).from(eventStaffSlots)

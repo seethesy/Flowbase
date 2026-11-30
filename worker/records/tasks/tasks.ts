@@ -14,7 +14,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { z } from "zod";
-import type { Actor } from "../../../shared/access";
+import { taskManagerRoles, type Actor } from "../../../shared/access";
 import { businessDefaultsSchema, defaultBusinessDefaults } from "../../../shared/settings";
 import {
   completion,
@@ -202,8 +202,9 @@ async function assertManagers(db: DbLike, ids: string[]) {
   const wanted = [...new Set(ids)];
   if (!wanted.length) return;
   const found = await db.select({ id: users.id }).from(users).where(and(inArray(users.id, wanted),
-    eq(users.status, "active"), eq(users.role, "admin"), eq(users.hasAccount, true), isNull(users.archivedAt)));
-  if (found.length !== wanted.length) throw new ApiError(400, "INVALID_REQUEST", "Choose active Admin accounts as managers.");
+    eq(users.status, "active"), inArray(users.role, [...taskManagerRoles]), eq(users.hasAccount, true), isNull(users.archivedAt)));
+  // FLOW-365: Admin, Technical, Sales Manager, Salesperson or Marketing accounts.
+  if (found.length !== wanted.length) throw new ApiError(400, "INVALID_REQUEST", "Choose active Admin, Technical, Sales Manager, Salesperson or Marketing accounts as managers.");
 }
 
 // Linked records must exist, and a person may link only records they can open.
@@ -328,7 +329,7 @@ async function emitCompleted(db: DbLike, actor: Actor | null, taskId: string) {
 export async function createTask(
   db: DbLike,
   actor: Actor | null,
-  input: Omit<NewTask, "sopId" | "notes"> & { sopId?: string | null; notes?: string },
+  input: Omit<NewTask, "sopId" | "notes" | "needsApproval"> & { sopId?: string | null; notes?: string; needsApproval?: boolean },
   { templateItemId = null }: { templateItemId?: string | null } = {},
 ): Promise<string> {
   const managerIds = input.managerIds ?? (input.overseerId ? [input.overseerId] : await defaultManagerIds(db));
@@ -349,6 +350,7 @@ export async function createTask(
       type: input.type,
       status: input.status,
       priority: input.priority,
+      needsApproval: input.needsApproval ?? false,
       dueAt: input.dueAt ? new Date(input.dueAt) : null,
       eventId: input.eventId,
       clientId: input.clientId,
@@ -407,6 +409,7 @@ const managedFields: (keyof TaskUpdate)[] = [
   "description",
   "type",
   "priority",
+  "needsApproval",
   "dueAt",
   "assigneeIds",
   "overseerId",
@@ -454,6 +457,16 @@ export async function updateTask(
         : undefined,
     sopId: patch.sopId !== row.sopId ? patch.sopId : undefined,
   });
+  // FLOW-365: a "needs approval" task its assignee finishes waits in
+  // awaiting_approval; only one of its managers (or an Admin) approves it into
+  // done or sends it back.
+  const approver = !actor || actor.role === "admin" || currentManagers.includes(actor.userId);
+  const needsApproval = patch.needsApproval ?? row.needsApproval;
+  let status = patch.status;
+  if (status !== undefined && row.status === "awaiting_approval" && status !== "awaiting_approval" && !approver)
+    throw new ApiError(403, "APPROVAL_REQUIRED", "Only a manager of this task can approve it.");
+  if (status === "done" && needsApproval && row.status !== "done" && row.status !== "awaiting_approval" && !approver)
+    status = "awaiting_approval";
   const by = actor?.userId ?? null;
   const now = new Date();
   const fields = {
@@ -461,7 +474,8 @@ export async function updateTask(
     description: patch.description,
     notes: patch.notes,
     type: patch.type,
-    status: patch.status,
+    status,
+    needsApproval: patch.needsApproval,
     priority: patch.priority,
     eventId: patch.eventId,
     clientId: patch.clientId,
@@ -478,7 +492,7 @@ export async function updateTask(
       ...(patch.dueAt !== undefined && {
         dueAt: patch.dueAt ? new Date(patch.dueAt) : null,
       }),
-      ...(patch.status !== undefined && completion(row, patch.status, by, now)),
+      ...(status !== undefined && completion(row, status, by, now)),
       updatedBy: by,
     })
     .where(eq(tasks.id, id));
@@ -513,7 +527,7 @@ export async function updateTask(
     after: await taskSnapshot(db, id),
   });
   await emitAssigned(db, actor, id, added, removed);
-  if (patch.status === "done" && row.status !== "done")
+  if (status === "done" && row.status !== "done")
     await emitCompleted(db, actor, id);
 }
 
@@ -805,6 +819,7 @@ async function toSummaries(
       type: row.type,
       status: row.status,
       priority: row.priority,
+      needsApproval: row.needsApproval,
       dueAt: row.dueAt?.toISOString() ?? null,
       assignees: (assignedBy.get(row.id) ?? []).map((a) => person(a.userId)!),
       overseer: (managersBy.get(row.id) ?? []).map((m) => person(m.userId)!),
@@ -979,6 +994,12 @@ export async function taskDashboard(
       db,
       actor,
       and(listWhere(actor, { mine: "true", overseerId: actor.userId, includeDone: "true" }, now), keep),
+      now,
+    ),
+    needsApproval: await section(
+      db,
+      actor,
+      listWhere(actor, actor.role === "admin" ? { status: "awaiting_approval" } : { status: "awaiting_approval", overseerId: actor.userId }, now),
       now,
     ),
     needsDelegation: can(actor, "tasks.triage")

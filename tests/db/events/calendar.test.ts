@@ -412,7 +412,7 @@ describe("calendar layers (FLOW-67)", () => {
     });
     await newTask({
       title: "Count linens",
-      type: "general",
+      type: "core_team",
       dueAt: "2026-09-16T15:00:00.000Z",
       assigneeIds: [people.casey],
     });

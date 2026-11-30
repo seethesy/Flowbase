@@ -58,6 +58,11 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-365/366: the Tasks page's Team tasks / All tasks and Templates buttons, and the New task form's SOP.
+      "task-lists.task-dashboard-page.all-tasks",
+      "task-lists.task-dashboard-page.team-tasks",
+      "task-lists.task-dashboard-page.templates",
+      "task-lists.new-task-drawer.sop",
       // FLOW-372: the client page's Upcoming events card is its Events card.
       "clients.client-detail.upcoming-events",
       // FLOW-370: the client is optional on the event form.

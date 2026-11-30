@@ -1,16 +1,16 @@
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { type TaskDashboardSection, type TaskFilter, type TaskSummary } from "../../../shared/tasks";
 import type { StaffMember } from "../../../shared/staff";
-import { taskScope } from "../../../shared/policy";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
 import { Button, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
 import { tasksApi } from "../../services/tasks";
 import { T } from "../../app/copy";
 import { NewTaskDrawer, useActiveStaff } from "./task-form";
+import { peopleOptions } from "../../components/ui/people-picker";
 import { TaskTable } from "./task-table";
 import "./tasks.css";
 
@@ -58,6 +58,33 @@ function DashboardCard({
           : <p className="task-empty">{empty}</p>}
       </Section>
     </div>
+  );
+}
+
+// FLOW-365: Approve (done) or Send back (in progress) a finished task.
+function ApprovalActions({ task, onChanged, onError }: { task: TaskSummary; onChanged: () => void; onError: (message: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const set = async (status: "done" | "in_progress") => {
+    setBusy(true);
+    onError("");
+    try {
+      await tasksApi.update(task.id, { status });
+      onChanged();
+    } catch (err) {
+      onError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="task-approval-actions">
+      <Button disabled={busy} aria-label={`Approve ${task.title}`} onClick={() => void set("done")}>
+        <T id="task-lists.approval-actions.approve">Approve</T>
+      </Button>
+      <Button variant="outline" disabled={busy} aria-label={`Send back ${task.title}`} onClick={() => void set("in_progress")}>
+        <T id="task-lists.approval-actions.send-back">Send back</T>
+      </Button>
+    </span>
   );
 }
 
@@ -121,35 +148,37 @@ function QuickAssign({
 // Delegation. Done tasks stay for the Settings' "hide completed tasks after N
 // days" (the API keeps them).
 export function TaskDashboardPage() {
-  const { actor, can } = usePermissions();
+  const { actor } = usePermissions();
   const dashboard = useResource(["tasks", "dashboard"], () => tasksApi.dashboard());
   const staff = useActiveStaff();
+  const [params, setParams] = useSearchParams();
+  const manager = params.get("manager") ?? "";
+  const managerOptions = peopleOptions(staff, "managers").map((person) => ({ value: person.id, label: person.name, text: person.name }));
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   if (dashboard.error) return <ErrorText message={dashboard.error} />;
   if (!dashboard.data || !actor) return <LoadingSkeleton />;
   const data = dashboard.data;
+  const managed = data.all.tasks.filter((task) => task.managers.some((person) => person.id === manager));
+  const all = manager ? { count: managed.length, tasks: managed } : data.all;
   const reload = () => dashboard.reload();
   const card = { staff, onChanged: reload, onError: setError };
   return (
     <>
       <PageHeader pageKey="tasks.dashboard" title={<T id="task-lists.task-dashboard-page.tasks">Tasks</T>} subtitle={<T id="task-lists.task-dashboard-page.your-tasks-and-the-ones">Your tasks and the ones you manage.</T>}>
-        <Button asChild variant="outline">
-          <Link to="/tasks/all">
-            {taskScope(actor) === "all" ? <T id="task-lists.task-dashboard-page.team-tasks">Team tasks</T> : <T id="task-lists.task-dashboard-page.all-tasks">All tasks</T>}
-          </Link>
-        </Button>
-        {can("tasks.templates") && (
-          <Button asChild variant="outline">
-            <Link to="/tasks/templates"><T id="task-lists.task-dashboard-page.templates">Templates</T></Link>
-          </Button>
-        )}
+        {/* FLOW-365: a Manager filter for the All tasks card replaces the All tasks
+            and Templates buttons (Templates stays at /tasks/templates). */}
+        <label className="task-manager-filter">
+          <span><T id="task-lists.task-dashboard-page.manager">Manager</T></span>
+          <Dropdown aria-label="Manager" value={manager} onValueChange={(value) => setParams(value ? { manager: value } : {})}
+            options={[{ value: "", label: "Anyone" }, ...managerOptions]} />
+        </label>
         <Button onClick={() => setAdding(true)}><T id="task-lists.task-dashboard-page.new-task">New task</T></Button>
       </PageHeader>
       <ErrorText message={error} />
       <PageGrid pageKey="tasks.dashboard">
         <Block id="all-tasks" name="All tasks" h={16}>
-          <DashboardCard {...card} section={data.all} filter={{ includeDone: "true" }}
+          <DashboardCard {...card} section={all} filter={manager ? { overseerId: manager, includeDone: "true" } : { includeDone: "true" }}
             label="All Tasks" title={<T id="task-lists.task-dashboard-page.all-tasks-card">All tasks</T>}
             empty={<T id="task-lists.task-dashboard-page.no-tasks-yet">No tasks yet.</T>} />
         </Block>
@@ -171,6 +200,13 @@ export function TaskDashboardPage() {
               actions={(task) => <QuickAssign task={task} staff={staff} onChanged={reload} onError={setError} />} />
           </Block>
         )}
+        {/* FLOW-365: finished "needs approval" tasks waiting for this person (Admin: all). */}
+        <Block id="needs-approval" name="Needs approval" h={12}>
+          <DashboardCard {...card} section={data.needsApproval} filter={{ status: "awaiting_approval" }}
+            label="Needs Approval" title={<T id="task-lists.task-dashboard-page.needs-approval">Needs approval</T>}
+            empty={<T id="task-lists.task-dashboard-page.nothing-waiting-for-approval">Nothing is waiting for your approval.</T>}
+            actions={(task) => <ApprovalActions task={task} onChanged={reload} onError={setError} />} />
+        </Block>
       </PageGrid>
       {adding && (
         <NewTaskDrawer open onClose={() => setAdding(false)} onCreated={reload} />

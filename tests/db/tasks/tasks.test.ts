@@ -9,7 +9,7 @@ import type { RunWithDb } from "../../../worker/hono";
 import type { EmploymentType, Role } from "../../../shared/access";
 import type { HistoryEntry } from "../../../shared/audit";
 import type { Client, FlowEvent } from "../../../shared/core-records";
-import type { Task, TaskInput, TaskSummary } from "../../../shared/tasks";
+import type { Task, TaskDashboard, TaskInput, TaskSummary } from "../../../shared/tasks";
 import { completion } from "../../../shared/tasks";
 import { createTask, emitDueTaskEvents, updateTask } from "../../../worker/records/tasks/tasks";
 import { defaultBusinessDefaults } from "../../../shared/settings";
@@ -121,6 +121,28 @@ describe("service API", () => {
     expect(edited.description).toBe("Follow the setup plan");
     expect(edited.notes).toBe("Bring spare linens");
     expect((await admin.send<Task>("GET", `/api/tasks/${task.id}`)).notes).toBe("Bring spare linens");
+  });
+
+  // FLOW-365: Salesperson (and Technical, Sales Manager, Marketing) accounts
+  // may manage tasks; a "needs approval" task its assignee finishes waits for a
+  // manager, who approves it into done.
+  it("FLOW-365: a needs-approval task waits for its manager", async () => {
+    const task = await newTask({ title: "Polish the urns", assigneeIds: [people.casey], managerIds: [people.sam], needsApproval: true });
+    expect(task.needsApproval).toBe(true);
+    const finished = await casey.send<Task>("PATCH", `/api/tasks/${task.id}`, { status: "done" }, 200);
+    expect(finished.status).toBe("awaiting_approval");
+    expect(finished.completedAt).toBeNull();
+    expect((await casey.call("PATCH", `/api/tasks/${task.id}`, { status: "done" })).status).toBe(403);
+    const waiting = await sam.send<TaskDashboard>("GET", "/api/tasks/dashboard");
+    expect(waiting.needsApproval.tasks.map((row) => row.id)).toEqual([task.id]);
+    expect((await admin.send<TaskDashboard>("GET", "/api/tasks/dashboard")).needsApproval.tasks.map((row) => row.id)).toEqual([task.id]);
+    expect((await casey.send<TaskDashboard>("GET", "/api/tasks/dashboard")).needsApproval.tasks).toEqual([]);
+    const approved = await sam.send<Task>("PATCH", `/api/tasks/${task.id}`, { status: "done" }, 200);
+    expect(approved.status).toBe("done");
+    expect(approved.completedBy?.id).toBe(people.sam);
+    // A task without the flag completes as before.
+    const plain = await newTask({ title: "Fold napkins", assigneeIds: [people.casey], managerIds: [people.sam] });
+    expect((await casey.send<Task>("PATCH", `/api/tasks/${plain.id}`, { status: "done" }, 200)).status).toBe("done");
   });
 
   it("FLOW-344: archive and restore retain assignees", async () => {
@@ -242,7 +264,7 @@ describe("AC1: one task list for every module", () => {
     await db.transaction(async (tx) => {
       await createTask(tx, null, { ...base, title: "Prep 40 crab cakes", type: "kitchen" });
       await createTask(tx, null, { ...base, title: "Build the bar", type: "production" });
-      await createTask(tx, null, { ...base, title: "Load linens", type: "truck_load" });
+      await createTask(tx, null, { ...base, title: "Load linens", type: "prep" });
     });
     await newTask({ title: "Call the florist", assigneeIds: [people.casey] });
     const all = await casey.send<TaskSummary[]>("GET", "/api/tasks");
@@ -250,8 +272,8 @@ describe("AC1: one task list for every module", () => {
       expect.arrayContaining([
         ["Prep 40 crab cakes", "kitchen", null],
         ["Build the bar", "production", null],
-        ["Load linens", "truck_load", null],
-        ["Call the florist", "general", { id: people.admin, name: "Admin" }],
+        ["Load linens", "prep", null],
+        ["Call the florist", "none", { id: people.admin, name: "Admin" }],
       ]),
     );
     expect(all).toHaveLength(4);
@@ -370,7 +392,7 @@ describe("visibility and delegation", () => {
     ).toBe("Restock nitrile gloves");
     // A full-time staff member delegates.
     const delegated = await newTask(
-      { title: "Pat, restock the bar", type: "delegated", assigneeIds: [people.pat], overseerId: people.admin },
+      { title: "Pat, restock the bar", type: "core_team", assigneeIds: [people.pat], overseerId: people.admin },
       casey,
     );
     expect(delegated.managers).toEqual([{ id: people.admin, name: "Admin" }]);
