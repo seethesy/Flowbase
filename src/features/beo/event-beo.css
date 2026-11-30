@@ -129,3 +129,11 @@
     display: none;
   }
 }
+
+/* FLOW-361: the pull lists by location and the photos of the space. */
+.beo-pull-table { width: 100%; border-collapse: collapse; }
+.beo-pull-table th, .beo-pull-table td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+.beo-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.beo-photos figure { margin: 0; }
+.beo-photos figcaption { font-weight: 600; margin-bottom: 4px; }
+.beo-photo { display: block; width: 100%; height: auto; border-radius: 6px; margin-bottom: 6px; }

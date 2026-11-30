@@ -291,6 +291,8 @@ export const pullListLines = pgTable(
     sectionId: uuid("section_id").references(() => inventoryLocations.id),
     quantity: quantity("quantity"),
     notes: text("notes").notNull().default(""),
+    // FLOW-361: where the line is unloaded on site (buffet, bar, kitchen…).
+    unload: text("unload").notNull().default(""),
     status: text("status", { enum: pullStatuses }).notNull().default("to_pull"),
     setupDay: boolean("setup_day").notNull().default(false),
     sourceKey: text("source_key"),

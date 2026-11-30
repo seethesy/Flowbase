@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { databaseTest, expect, mockBrowserAuth, test } from "../auth-fixture";
 import * as s from "../../../worker/db/schema";
-import { beoSectionLabels, beoSections } from "../../../shared/beo";
+import { beoPartLabels, beoParts } from "../../../shared/beo";
 import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
@@ -24,19 +24,34 @@ const approvedBeo = async () => {
       section: "Load-out",
       label: "Strip linens",
     });
+    // FLOW-361: a pull line, printed under its location with its Unload area.
+    const [pull] = await db.insert(s.pullLists).values({ eventId: fallGala().id }).returning();
+    await db.insert(s.pullListLines).values({ pullListId: pull.id, group: "kitchen_equipment", name: "Synthetic chafers", quantity: 4, unload: "buffet", status: "loaded" });
+    await db.update(s.beos).set({ components: "food, drinks, staffing", setupStart: "15:00", setupEnd: "17:00" }).where(eq(s.beos.id, beo.id));
     return beo;
   });
 };
 
-test("the printed BEO has every section in order and a status and print-time footer", async ({ page }) => {
+test("the printed BEO follows the team's layout and has a status and print-time footer (FLOW-361)", async ({ page }) => {
   await approvedBeo();
   await page.goto(`/#/print/events/${fallGala().id}/beo`);
-  await expect(page.getByRole("heading", { name: "Banquet event order", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "BEO Fall gala", level: 1 })).toBeVisible();
   await page.emulateMedia({ media: "print" });
-  // AC1: the same sections as the BEO, in the same order.
+  // FLOW-361 AC2: the sample BEO's sections, in its order.
   const headings = await page.locator(".beo-print-section > h2").allTextContents();
-  expect(headings).toEqual(beoSections.map((section, i) => `${i + 1}. ${beoSectionLabels[section]}`));
-  await expect(page.locator(".beo-print-section").nth(0)).toHaveAttribute("data-section", "header");
+  expect(headings).toEqual(beoParts.filter((part) => part !== "header").map((part) => beoPartLabels[part].toUpperCase()));
+  await expect(page.locator(".beo-print-section").nth(0)).toHaveAttribute("data-section", "summary");
+  const summary = page.locator('[data-section="summary"]');
+  await expect(summary).toContainText("food, drinks, staffing");
+  await expect(summary).toContainText("15:00–17:00 Set Up");
+  // AC5: the schedule as a list and as a Time / Event / Details table.
+  await expect(page.getByTestId("beo-schedule-list")).toBeAttached();
+  await expect(page.getByTestId("beo-schedule-table").locator("thead th")).toHaveText(["TIME", "EVENT", "DETAILS"]);
+  // AC6: the pull list by location with Left / Arrived / Qty / Item / Unload.
+  const pull = page.getByTestId("beo-pull-list");
+  await expect(pull.locator("thead th")).toHaveText(["Left", "Arrived", "Qty", "Item", "Unload"]);
+  await expect(pull.getByRole("row", { name: /Synthetic chafers/ })).toContainText("☑");
+  await expect(pull.getByRole("row", { name: /Synthetic chafers/ })).toContainText("buffet");
   await expect(page.getByText("Strip linens")).toBeVisible();
   // The print button is not printed; the footer repeats on every page.
   await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeHidden();

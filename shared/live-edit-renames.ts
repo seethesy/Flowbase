@@ -58,6 +58,15 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-361: the BEO in the team's sample layout replaces these lines and the old section labels.
+      "event-beo.event-beo-section.client",
+      "event-beo.event-beo-section.edit-setup-details-and-notes",
+      "event-beo.event-beo-section.no-equipment-on-the-pull",
+      "event-beo.event-beo-section.no-venue",
+      "event-beo.event-beo-section.service",
+      "event-beo.event-beo-section.transportation",
+      "event-beo.event-beo-section.venue",
+      "event-beo.event-beo-section.when",
       // FLOW-360: Leads › Proposals lists every proposal, not one file per event.
       "proposals.library.empty",
       "proposals.library.empty-description",
@@ -325,6 +334,8 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.edit.title",
     ],
     blocks: [
+      // FLOW-361: the BEO's Event, client and venue part is in its Event summary.
+      "events.beo/event",
       // FLOW-372: the client page has no Proposal tracker and one Events card.
       "clients.detail/proposal-tracker",
       "clients.detail/upcoming-events",

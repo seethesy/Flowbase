@@ -57,6 +57,13 @@ export const beoNotesInputSchema = z
     // Room for a whole imported BEO's notes (FLOW-338).
     setupDetails: text(20_000),
     additionalNotes: text(20_000),
+    // FLOW-361: the Event summary's Components (e.g. food, drinks, staffing,
+    // rentals) and the Set Up and Breakdown times around the event's own times.
+    components: text(500),
+    setupStart: localTime.nullable(),
+    setupEnd: localTime.nullable(),
+    breakdownStart: localTime.nullable(),
+    breakdownEnd: localTime.nullable(),
   })
   .partial()
   .strict();
@@ -225,6 +232,14 @@ export const beoContentSchema = z.object({
     servings: z.number().nullable(),
     dressCode: z.string(),
     salesperson: z.string().nullable(),
+    // FLOW-361. Defaults let a BEO saved offline before them still read.
+    components: z.string().default(""),
+    // The event's assigned trucks, by name.
+    transportation: z.array(z.string()).default([]),
+    setupStart: z.string().nullable().default(null),
+    setupEnd: z.string().nullable().default(null),
+    breakdownStart: z.string().nullable().default(null),
+    breakdownEnd: z.string().nullable().default(null),
   }),
   foodSetup: z.object({
     leavesKitchenTime: z.string().nullable(),
@@ -301,8 +316,74 @@ export const beoContentSchema = z.object({
     ),
   }),
   notes: z.object({ additionalNotes: z.string() }),
+  // FLOW-361: the pull list by storage location, as the team's sample BEO
+  // prints it (Left / Arrived / Qty / Item / Unload). Left is ticked once the
+  // line is loaded; Arrived is ticked by hand on the printout.
+  pullLists: z.array(z.object({
+    location: z.string(),
+    lines: z.array(z.object({
+      name: z.string(),
+      quantity: z.number().nullable(),
+      tbd: z.boolean(),
+      left: z.boolean(),
+      unload: z.string(),
+    })),
+  })).default([]),
 });
 export type BeoContent = z.infer<typeof beoContentSchema>;
+
+// --- The team's BEO layout (FLOW-361) ---------------------------------------------
+
+// The order the BEO page and the printout show the BEO in, after the team's
+// sample BEO. Each part draws on one or more of the stored sections, whose
+// changes since approval it marks.
+export const beoParts = [
+  "header",
+  "summary",
+  "menu",
+  "drinks",
+  "staff",
+  "schedule",
+  "layout",
+  "setup_decor",
+  "pull_lists",
+  "photos",
+  "notes",
+] as const;
+export type BeoPart = (typeof beoParts)[number];
+export const beoPartLabels: Record<BeoPart, string> = {
+  header: "BEO",
+  summary: "Event summary",
+  menu: "Menu",
+  drinks: "Drinks",
+  staff: "Staff",
+  schedule: "Schedule",
+  layout: "Layout",
+  setup_decor: "Setup/Decor list",
+  pull_lists: "Inventory pull lists",
+  photos: "Photos of space",
+  notes: "Additional notes",
+};
+export const beoPartSections: Record<BeoPart, readonly BeoSection[]> = {
+  header: ["header"],
+  summary: ["event", "summary"],
+  menu: ["food_setup"],
+  drinks: ["food_setup"],
+  staff: ["staff"],
+  schedule: ["timeline"],
+  layout: ["layout"],
+  setup_decor: ["setup_cleanup"],
+  pull_lists: ["equipment"],
+  photos: [],
+  notes: ["notes"],
+};
+// A kitchen menu course that is drinks rather than food prints under Drinks.
+export const isDrinkCourse = (course: string) =>
+  /\b(drinks?|bar|beverages?|cocktails|mocktails?|wines?|beers?|alcohol|sodas?)\b/i.test(course);
+// "2:00pm-3:00pm" style range; empty when either end is missing.
+export const timeRange = (start: string | null, end: string | null) => (start && end ? `${start}–${end}` : "");
+// Each staff slot's line on the BEO: "Server 1 - Donald".
+export const staffLine = (slot: { label: string; assignee: string | null }) => `${slot.label} - ${slot.assignee ?? "OPEN"}`;
 
 // --- Fields ---------------------------------------------------------------------
 
@@ -346,6 +427,10 @@ export function beoFields(content: BeoContent): BeoField[] {
     field("service_type", "Service type", "summary", summary.serviceType),
     field("food_service_style", "Food service style", "summary", summary.foodServiceStyle),
     field("dress_code", "Dress code", "summary", summary.dressCode),
+    // FLOW-361: empty until filled, so BEOs from before them show no change.
+    field("components", "Components", "summary", summary.components ?? ""),
+    field("setup_time", "Set up time", "summary", timeRange(summary.setupStart ?? null, summary.setupEnd ?? null)),
+    field("breakdown_time", "Breakdown time", "summary", timeRange(summary.breakdownStart ?? null, summary.breakdownEnd ?? null)),
     field(
       "menu",
       "Menu",

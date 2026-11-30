@@ -374,26 +374,40 @@
     "event-activity.event-history-section.yes": [],
     "event-beo.event-beo-page.back-to-event": [],
     "event-beo.event-beo-section.additional-notes": [],
+    "event-beo.event-beo-section.address": [],
     "event-beo.event-beo-section.allergens": [],
     "event-beo.event-beo-section.approve": [],
     "event-beo.event-beo-section.approved": [
       "when"
     ],
+    "event-beo.event-beo-section.arrived": [],
     "event-beo.event-beo-section.assistants": [
       "join"
     ],
     "event-beo.event-beo-section.banquet-event-order": [],
+    "event-beo.event-beo-section.beo-title": [
+      "title"
+    ],
+    "event-beo.event-beo-section.breakdown": [],
+    "event-beo.event-beo-section.breakdown-from": [],
+    "event-beo.event-beo-section.breakdown-to": [],
     "event-beo.event-beo-section.by": [
       "name"
     ],
     "event-beo.event-beo-section.cancel": [],
     "event-beo.event-beo-section.changes-after-approval": [],
-    "event-beo.event-beo-section.client": [],
+    "event-beo.event-beo-section.client-name": [],
+    "event-beo.event-beo-section.components": [],
+    "event-beo.event-beo-section.components-field": [],
+    "event-beo.event-beo-section.components.placeholder": [],
     "event-beo.event-beo-section.crew-arrives": [],
+    "event-beo.event-beo-section.date": [],
     "event-beo.event-beo-section.dietary": [],
     "event-beo.event-beo-section.dress-code": [],
-    "event-beo.event-beo-section.edit-setup-details-and-notes": [],
+    "event-beo.event-beo-section.edit-summary-setup-and-notes": [],
     "event-beo.event-beo-section.empty": [],
+    "event-beo.event-beo-section.event-time": [],
+    "event-beo.event-beo-section.event-type": [],
     "event-beo.event-beo-section.food-leaves-the-kitchen-at": [
       "leavesKitchenTime"
     ],
@@ -403,13 +417,16 @@
     ],
     "event-beo.event-beo-section.generate-beo": [],
     "event-beo.event-beo-section.guests": [],
+    "event-beo.event-beo-section.item": [],
+    "event-beo.event-beo-section.left": [],
     "event-beo.event-beo-section.load-in": [
       "loadInNotes"
     ],
     "event-beo.event-beo-section.no-dishes-yet": [],
-    "event-beo.event-beo-section.no-equipment-on-the-pull": [],
+    "event-beo.event-beo-section.no-drinks-yet": [],
+    "event-beo.event-beo-section.no-photos-yet": [],
+    "event-beo.event-beo-section.no-pull-list-yet": [],
     "event-beo.event-beo-section.no-setup-details-yet": [],
-    "event-beo.event-beo-section.no-venue": [],
     "event-beo.event-beo-section.none": [],
     "event-beo.event-beo-section.open": [
       "openSlots"
@@ -421,18 +438,18 @@
     "event-beo.event-beo-section.phone-numbers-and-emails-are": [],
     "event-beo.event-beo-section.print": [],
     "event-beo.event-beo-section.production-lead": [],
+    "event-beo.event-beo-section.qty": [],
     "event-beo.event-beo-section.request-approval": [],
     "event-beo.event-beo-section.save": [],
-    "event-beo.event-beo-section.service": [],
     "event-beo.event-beo-section.servings": [],
+    "event-beo.event-beo-section.set-up": [],
+    "event-beo.event-beo-section.set-up-from": [],
+    "event-beo.event-beo-section.set-up-to": [],
     "event-beo.event-beo-section.setup-details": [],
     "event-beo.event-beo-section.someone": [],
     "event-beo.event-beo-section.this-is-a-preview-generate": [],
-    "event-beo.event-beo-section.transportation": [
-      "transportationNotes"
-    ],
-    "event-beo.event-beo-section.venue": [],
-    "event-beo.event-beo-section.when": [],
+    "event-beo.event-beo-section.transportation-label": [],
+    "event-beo.event-beo-section.unload": [],
     "event-beo.marks.changed-since-approval": [],
     "event-beo.offline-status.available-offline-last-synced": [
       "when"
@@ -709,6 +726,7 @@
     ],
     "event-preparation.event-pull-list-section.tbd": [],
     "event-preparation.event-pull-list-section.tbd.placeholder": [],
+    "event-preparation.event-pull-list-section.unload.placeholder": [],
     "event-preparation.refresh-planning-output.cancel": [],
     "event-preparation.refresh-planning-output.no-derived-values-changed-manual": [],
     "event-preparation.refresh-planning-output.preview-regeneration": [
@@ -3036,7 +3054,7 @@
     "labels.beo-import-summary.",
     "labels.beo-list-status.",
     "labels.beo-list-when.",
-    "labels.beo-section.",
+    "labels.beo-part.",
     "labels.beo-status.",
     "labels.calendar-layer.",
     "labels.calendar-status.",
@@ -3185,13 +3203,14 @@
     "events.beo": {
       "blocks": [
         "changes",
+        "drinks",
         "edit-notes",
         "equipment",
-        "event",
         "food-setup",
         "header",
         "layout",
         "notes",
+        "photos",
         "setup-cleanup",
         "staff",
         "status",

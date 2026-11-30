@@ -1,8 +1,8 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import type { BeoContent } from "../../../shared/beo";
+import { isDrinkCourse, type BeoContent } from "../../../shared/beo";
 
 // A fixed, role-safe PDF is produced on the Worker at approval time. It uses
-// the same assembled BEO sections as the browser print view, in their order.
+// the same assembled BEO and part order as the browser print view (FLOW-361).
 export async function renderBeoPdf(content: BeoContent): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
@@ -37,73 +37,89 @@ export async function renderBeoPdf(content: BeoContent): Promise<Uint8Array> {
   };
   const section = (title: string) => { y -= 10; line(title, true); };
   const pair = (label: string, value: unknown) => { if (value !== null && value !== undefined && value !== "") line(`${label}: ${value}`); };
-  line("BANQUET EVENT ORDER", true);
-  pair("Event", content.event.title);
+  // FLOW-361: the team's sample BEO layout, as the browser print view.
+  const summary = content.summary;
+  const range = (start: string | null | undefined, end: string | null | undefined) => (start && end ? `${start}-${end}` : "");
+  const drink = (course: string) => isDrinkCourse(course);
+  line(`BEO ${content.event.title}`, true);
   pair("Date", content.header.eventDate);
 
-  section("Event, client and venue");
-  pair("Client", content.event.client);
-  pair("Venue", content.event.venue);
-  pair("Address", content.event.address);
+  section("EVENT SUMMARY");
+  pair("Client Name", content.event.client);
+  pair("Date", summary.date);
+  pair("Address", [content.event.venue, content.event.address].filter(Boolean).join(", "));
+  pair("# of Guests", summary.guestCount);
+  pair("Event Type", [summary.eventType, summary.serviceType, summary.foodServiceStyle].filter(Boolean).join(", "));
+  pair("Components", summary.components);
+  pair("Transportation", (summary.transportation ?? []).join(" & ") || content.setupCleanup.transportationNotes);
+  pair("Crew arrives", summary.arrivalTime);
+  pair("Dress code", summary.dressCode);
+  line("Duration", true);
+  pair("Set Up", range(summary.setupStart, summary.setupEnd) || "TBD");
+  pair("Event", `${summary.startTime}${summary.endTime ? `-${summary.endTime}` : ""}`);
+  pair("Breakdown", range(summary.breakdownStart, summary.breakdownEnd) || "TBD");
   pair("Point of contact", content.event.pointOfContact?.name);
   for (const contact of content.event.venueContacts) line(`${contact.name} - ${contact.role}`);
 
-  section("Event summary");
-  pair("Event type", content.summary.eventType);
-  pair("Service", content.summary.serviceType);
-  pair("Food service", content.summary.foodServiceStyle);
-  pair("Time", `${content.summary.startTime}${content.summary.endTime ? ` - ${content.summary.endTime}` : ""}`);
-  pair("Arrival", content.summary.arrivalTime);
-  pair("Guests", content.summary.guestCount);
-  pair("Servings", content.summary.servings);
-  pair("Dress code", content.summary.dressCode);
-  pair("Salesperson", content.summary.salesperson);
-
-  section("Food setup");
+  const courses = (keep: boolean) => {
+    for (const course of content.foodSetup.courses.filter((c) => drink(c.course) === keep)) {
+      line(course.course, true);
+      course.lines.forEach((item, i) => line(`${i + 1}. ${item.name}${item.tbd || item.quantity === null ? "" : ` x ${item.quantity}`}${item.notes ? ` - ${item.notes}` : ""}${item.dietaryTags.map((t) => ` *${t}`).join("")}${item.allergens.map((a) => ` **${a} allergy`).join("")}`));
+    }
+  };
+  section("MENU");
   pair("Leaves kitchen", content.foodSetup.leavesKitchenTime);
-  for (const course of content.foodSetup.courses) {
-    line(course.course, true);
-    for (const item of course.lines) line(`${item.name} - ${item.tbd ? "TBD" : item.quantity ?? ""}${item.notes ? ` - ${item.notes}` : ""}`);
-  }
+  courses(false);
+  section("DRINKS");
+  courses(true);
 
-  section("Staff roster");
-  pair("Production lead", content.staff.productionLead);
+  section("STAFF");
+  pair("Captain", content.staff.productionLead);
   pair("Assistant leads", content.staff.assistantLeads.join(", "));
   for (const shift of content.staff.shifts) {
     line(`${shift.date} ${shift.kindLabel} ${shift.startTime}-${shift.endTime}`, true);
     pair("Activities", shift.activities);
-    for (const slot of shift.slots) line(`${slot.label}: ${slot.assignee ?? "Open"}`);
+    for (const slot of shift.slots) line(`${slot.label} - ${slot.assignee ?? "OPEN"}`);
   }
 
-  section("Timeline");
+  section("SCHEDULE");
   for (const day of content.timeline) {
-    line(day.date, true);
-    for (const entry of day.entries) line(`${entry.startTime}-${entry.endTime} ${entry.activity} - ${entry.who} ${entry.where}`);
+    if (!day.isEventDay) line(day.date, true);
+    for (const shift of day.shifts) line(`${shift.startTime}-${shift.endTime} ${shift.kindLabel}${shift.activities ? `: ${shift.activities}` : ""}`);
+    for (const entry of day.entries) line(`${entry.startTime}-${entry.endTime} ${entry.activity}`);
   }
+  line("TIME | EVENT | DETAILS", true);
+  for (const day of content.timeline)
+    for (const entry of day.entries) line(`${entry.startTime}-${entry.endTime} | ${entry.activity} | ${[entry.who, entry.where].filter(Boolean).join(", ")}`);
   if (content.runOfShow.enabled) {
-    section("Run of show");
+    line("Run of show", true);
     for (const row of content.runOfShow.rows) line(`${row.time} ${row.cue} - ${row.owner} ${row.notes}`);
   }
 
-  section("Kitchen and decor equipment");
-  for (const group of content.equipment.groups) {
-    line(group.label, true);
-    for (const item of group.lines) line(`${item.name} - ${item.tbd ? "TBD" : item.quantity ?? ""} ${item.notes}`);
-  }
-  section("Venue layout");
+  section("LAYOUT");
   for (const area of content.layout.areas) line(`${area.name}: ${area.notes}`);
   pair("Load-in", content.layout.loadInNotes);
   pair("Parking", content.layout.parkingNotes);
 
-  section("Setup details and cleanup checklist");
-  pair("Transportation", content.setupCleanup.transportationNotes);
+  section("SETUP/DECOR LIST");
   pair("Setup", content.setupCleanup.setupDetails);
   for (const area of content.setupCleanup.areas) line(`${area.name}: ${area.notes}`);
   for (const group of content.setupCleanup.cleanup) {
     line(group.section, true);
     for (const item of group.items) line(`[${item.checkedAt ? "x" : " "}] ${item.label}`);
   }
-  section("Additional notes");
+
+  section("INVENTORY PULL LISTS");
+  for (const list of content.pullLists ?? []) {
+    line(`Inventory - ${list.location}`, true);
+    line("Left | Arrived | Qty | Item | Unload");
+    for (const item of list.lines) line(`[${item.left ? "x" : " "}] | [ ] | ${item.tbd ? "TBD" : item.quantity ?? ""} | ${item.name} | ${item.unload}`);
+  }
+
+  section("PHOTOS OF SPACE");
+  for (const area of content.layout.areas) line(area.name);
+
+  section("ADDITIONAL NOTES");
   line(content.notes.additionalNotes);
   return pdf.save();
 }

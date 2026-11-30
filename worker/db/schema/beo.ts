@@ -26,6 +26,13 @@ export const beos = pgTable(
     setupDetails: text("setup_details").notNull().default(""),
     cleanupChecklist: jsonb("cleanup_checklist").$type<string[]>().notNull().default([]),
     additionalNotes: text("additional_notes").notNull().default(""),
+    // FLOW-361: the Event summary's Components and the Set Up and Breakdown
+    // times (New York wall clock, HH:MM).
+    components: text("components").notNull().default(""),
+    setupStart: text("setup_start"),
+    setupEnd: text("setup_end"),
+    breakdownStart: text("breakdown_start"),
+    breakdownEnd: text("breakdown_end"),
     snapshot: jsonb("snapshot").$type<Record<string, string>>().notNull().default({}),
     // Whether the run of show is on: by guest count (auto) or by hand (FLOW-145).
     runOfShowMode: text("run_of_show_mode", { enum: runOfShowModes }).notNull().default("auto"),

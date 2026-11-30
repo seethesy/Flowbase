@@ -389,5 +389,6 @@ export function projectBeo(actor: Actor, content: BeoContent): BeoContent {
     layout: { ...content.layout },
     setupCleanup: { ...content.setupCleanup },
     notes: { ...content.notes },
+    pullLists: content.pullLists ?? [],
   };
 }

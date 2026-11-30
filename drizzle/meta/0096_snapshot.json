@@ -1,6 +1,6 @@
 {
-  "id": "cf2755ff-7e23-4287-b612-9d5b93bff0f7",
-  "prevId": "276f990a-3823-4e6f-8786-0a3041141166",
+  "id": "e2c935fd-6008-4ebf-9c70-2d4de17b6a75",
+  "prevId": "cf2755ff-7e23-4287-b612-9d5b93bff0f7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7683,6 +7683,13 @@
           "notNull": true,
           "default": "''"
         },
+        "unload": {
+          "name": "unload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -9067,6 +9074,37 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "components": {
+          "name": "components",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "setup_start": {
+          "name": "setup_start",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "setup_end": {
+          "name": "setup_end",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "breakdown_start": {
+          "name": "breakdown_start",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "breakdown_end": {
+          "name": "breakdown_end",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "snapshot": {
           "name": "snapshot",

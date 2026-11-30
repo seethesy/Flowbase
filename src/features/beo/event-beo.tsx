@@ -4,13 +4,20 @@ import { Link, useParams } from "react-router-dom";
 import { Check, Printer, Send } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import {
-  beoSectionLabels,
-  beoSections,
+  ANNOTATED_GROUP,
+  areaPhotoGroups,
+  beoPartLabels,
+  beoPartSections,
+  beoParts,
   beoStatusLabels,
+  isDrinkCourse,
+  staffLine,
+  timeRange,
   type BeoContact,
-  type BeoSection,
+  type BeoPart,
   type BeoView,
 } from "../../../shared/beo";
+import { AreaPhotos } from "./beo-photos";
 import { useResource } from "../../app/useResource";
 import { Button, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
 import { cachedBeo, isNetworkError } from "../../offline/db";
@@ -18,13 +25,14 @@ import { beoApi } from "../../services/beo";
 import { eventsApi } from "../../services/core";
 import { BeoAreaList, BeoCleanup } from "./beo-areas";
 import { BeoSchedule } from "./beo-schedule";
-import { T, LabelT } from "../../app/copy";
+import { T, LabelT, useCopy } from "../../app/copy";
 import "./event-beo.css";
 import { ImportBeoButton } from "./import-beo";
 
-// The banquet event order (FLOW-143, 144, 148): the ten sections in order, what is
-// still open or TBD marked, and what changed since approval marked until the next
-// approval. Contacts arrive already limited to what this role may see.
+// The banquet event order (FLOW-143, 144, 148): its parts in the team's sample BEO
+// order (FLOW-361, beoParts), what is still open or TBD marked, and what changed
+// since approval marked until the next approval. Contacts arrive already limited
+// to what this role may see.
 
 const Tbd = () => <span className="beo-tbd"><T id="event-beo.tbd.tbd">TBD</T></span>;
 const Open = () => <span className="beo-open"><T id="event-beo.open.open">OPEN</T></span>;
@@ -62,9 +70,10 @@ export function EventBeoSection({
   event: FlowEvent;
   standalone?: boolean;
 }) {
+  const componentsPlaceholder = useCopy("event-beo.event-beo-section.components.placeholder", "food, drinks, staffing, rentals");
   const beo = useResource(["event-beo", event.id], () => beoApi.get(event.id));
   const [error, setError] = useState("");
-  const [notes, setNotes] = useState<{ setup: string; extra: string } | null>(null);
+  const [notes, setNotes] = useState<{ setup: string; extra: string; components: string; setupStart: string; setupEnd: string; breakdownStart: string; breakdownEnd: string } | null>(null);
   if (beo.error)
     return (
       <Section title={<T id="event-beo.event-beo-section.banquet-event-order">Banquet event order</T>}>
@@ -83,43 +92,93 @@ export function EventBeoSection({
       setError((e as Error).message);
     }
   };
-  const changed = (section: BeoSection) => data.changedFields.filter((field) => field.section === section);
-  const marks = (section: BeoSection) =>
-    changed(section).length > 0 && (
+  const changed = (part: BeoPart) => data.changedFields.filter((field) => beoPartSections[part].includes(field.section));
+  const marks = (part: BeoPart) =>
+    changed(part).length > 0 && (
       <p className="beo-changed" role="note">
-        <T id="event-beo.marks.changed-since-approval">{"Changed since approval: "}</T>{changed(section).map((field) => field.label).join(", ")}
+        <T id="event-beo.marks.changed-since-approval">{"Changed since approval: "}</T>{changed(part).map((field) => field.label).join(", ")}
       </p>
     );
-  const part = (section: BeoSection, body: ReactNode) => (
-    <div className="beo-section" key={section} data-section={section}>
+  const part = (key: BeoPart, body: ReactNode) => (
+    <div className="beo-section" key={key} data-section={key}>
       <h3>
-        {beoSections.indexOf(section) + 1}. <LabelT id="labels.beo-section" value={section}>{beoSectionLabels[section]}</LabelT>
+        <LabelT id="labels.beo-part" value={key}>{beoPartLabels[key]}</LabelT>
       </h3>
-      {marks(section)}
+      {marks(key)}
       {body}
     </div>
   );
+  const courseList = (drinks: boolean) => {
+    const courses = content.foodSetup.courses.filter((course) => isDrinkCourse(course.course) === drinks);
+    return (
+      <>
+        {courses.length === 0 && (
+          <p className="muted">{drinks ? <T id="event-beo.event-beo-section.no-drinks-yet">No drinks yet.</T> : <T id="event-beo.event-beo-section.no-dishes-yet">No dishes yet.</T>}</p>
+        )}
+        {courses.map((course) => (
+          <div key={course.course}>
+            <h4>{course.course}</h4>
+            <ol className="beo-list">
+              {course.lines.map((line, i) => (
+                <li key={`${line.name}${i}`}>
+                  <strong>{line.name}</strong> × {line.tbd ? <Tbd /> : line.quantity}
+                  <small>
+                    {[line.notes, ...line.dietaryTags.map((tag) => `*${tag}`), ...line.allergens.map((allergen) => `**${allergen} allergy`)]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </small>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </>
+    );
+  };
   const hidden = content.event.contactHidden;
-  const sectionBodies: Record<BeoSection, ReactNode> = {
+  const summary = content.summary;
+  const transportation = (summary.transportation ?? []).join(" & ") || content.setupCleanup.transportationNotes;
+  const bodies: Record<BeoPart, ReactNode> = {
     header: (
       <p>
-        <strong>{content.event.title}</strong> · {content.header.eventDate}
+        <strong><T id="event-beo.event-beo-section.beo-title" values={{ title: content.event.title }}>{"BEO {title}"}</T></strong> · {content.header.eventDate}
       </p>
     ),
-    event: (
+    summary: (
       <>
-        <p>
-          <T id="event-beo.event-beo-section.client">{"Client: "}</T><strong>{content.event.client}</strong>
-        </p>
+        <dl className="beo-facts">
+          <dt><T id="event-beo.event-beo-section.client-name">Client name</T></dt>
+          <dd>{content.event.client || "—"}</dd>
+          <dt><T id="event-beo.event-beo-section.date">Date</T></dt>
+          <dd>{summary.date}</dd>
+          <dt><T id="event-beo.event-beo-section.address">Address</T></dt>
+          <dd>{[content.event.venue, content.event.address].filter(Boolean).join(" · ") || "—"}</dd>
+          <dt><T id="event-beo.event-beo-section.guests">Guests</T></dt>
+          <dd>{summary.guestCount ?? <Tbd />}</dd>
+          <dt><T id="event-beo.event-beo-section.event-type">Event type</T></dt>
+          <dd>{[summary.eventType, summary.serviceType, summary.foodServiceStyle].filter(Boolean).join(" · ") || "—"}</dd>
+          <dt><T id="event-beo.event-beo-section.components">Components</T></dt>
+          <dd>{summary.components || "—"}</dd>
+          <dt><T id="event-beo.event-beo-section.transportation-label">Transportation</T></dt>
+          <dd>{transportation || "—"}</dd>
+          <dt><T id="event-beo.event-beo-section.set-up">Set up</T></dt>
+          <dd>{timeRange(summary.setupStart ?? null, summary.setupEnd ?? null) || <Tbd />}</dd>
+          <dt><T id="event-beo.event-beo-section.event-time">Event</T></dt>
+          <dd>{summary.startTime}{summary.endTime && `–${summary.endTime}`}</dd>
+          <dt><T id="event-beo.event-beo-section.breakdown">Breakdown</T></dt>
+          <dd>{timeRange(summary.breakdownStart ?? null, summary.breakdownEnd ?? null) || <Tbd />}</dd>
+          <dt><T id="event-beo.event-beo-section.crew-arrives">Crew arrives</T></dt>
+          <dd>{summary.arrivalTime ?? <Tbd />}</dd>
+          <dt><T id="event-beo.event-beo-section.servings">Servings</T></dt>
+          <dd>{summary.servings ?? <Tbd />}</dd>
+          <dt><T id="event-beo.event-beo-section.dress-code">Dress code</T></dt>
+          <dd>{summary.dressCode || "—"}</dd>
+        </dl>
         {content.event.pointOfContact && (
           <ul className="beo-list">
             <Contact contact={content.event.pointOfContact} hidden={hidden} />
           </ul>
         )}
-        <p>
-          <T id="event-beo.event-beo-section.venue">{"Venue: "}</T>{content.event.venue || <T id="event-beo.event-beo-section.no-venue">No venue</T>}
-          {content.event.address && ` · ${content.event.address}`}
-        </p>
         {hidden && <p className="muted"><T id="event-beo.event-beo-section.phone-numbers-and-emails-are">Phone numbers and emails are for full-time staff.</T></p>}
         {content.event.clientContacts.length > 0 && (
           <ul className="beo-list" aria-label="Client contacts">
@@ -137,50 +196,10 @@ export function EventBeoSection({
         )}
       </>
     ),
-    summary: (
-      <dl className="beo-facts">
-        <dt><T id="event-beo.event-beo-section.when">When</T></dt>
-        <dd>
-          {content.summary.date} {content.summary.startTime}
-          {content.summary.endTime && `–${content.summary.endTime}`}
-        </dd>
-        <dt><T id="event-beo.event-beo-section.crew-arrives">Crew arrives</T></dt>
-        <dd>{content.summary.arrivalTime ?? <Tbd />}</dd>
-        <dt><T id="event-beo.event-beo-section.guests">Guests</T></dt>
-        <dd>{content.summary.guestCount ?? <Tbd />}</dd>
-        <dt><T id="event-beo.event-beo-section.servings">Servings</T></dt>
-        <dd>{content.summary.servings ?? <Tbd />}</dd>
-        <dt><T id="event-beo.event-beo-section.service">Service</T></dt>
-        <dd>
-          {[content.summary.eventType, content.summary.serviceType, content.summary.foodServiceStyle]
-            .filter(Boolean)
-            .join(" · ") || "—"}
-        </dd>
-        <dt><T id="event-beo.event-beo-section.dress-code">Dress code</T></dt>
-        <dd>{content.summary.dressCode || "—"}</dd>
-      </dl>
-    ),
-    food_setup: (
+    menu: (
       <>
         {content.foodSetup.leavesKitchenTime && <p><T id="event-beo.event-beo-section.food-leaves-the-kitchen-at" values={{ leavesKitchenTime: content.foodSetup.leavesKitchenTime }}>{"Food leaves the kitchen at {leavesKitchenTime}."}</T></p>}
-        {content.foodSetup.courses.length === 0 && <p className="muted"><T id="event-beo.event-beo-section.no-dishes-yet">No dishes yet.</T></p>}
-        {content.foodSetup.courses.map((course) => (
-          <div key={course.course}>
-            <h4>{course.course}</h4>
-            <ul className="beo-list">
-              {course.lines.map((line, i) => (
-                <li key={`${line.name}${i}`}>
-                  <strong>{line.name}</strong> × {line.tbd ? <Tbd /> : line.quantity}
-                  <small>
-                    {[line.dietaryTags.join(", "), line.allergens.length ? `Allergens: ${line.allergens.join(", ")}` : "", line.notes]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </small>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {courseList(false)}
         {content.foodSetup.allergens.length > 0 && (
           <p>
             <strong><T id="event-beo.event-beo-section.allergens">Allergens:</T></strong> {content.foodSetup.allergens.join(", ")}
@@ -193,6 +212,7 @@ export function EventBeoSection({
         )}
       </>
     ),
+    drinks: courseList(true),
     staff: (
       <>
         <p>
@@ -207,9 +227,7 @@ export function EventBeoSection({
             {shift.activities && <p>{shift.activities}</p>}
             <ul className="beo-list">
               {shift.slots.map((slot, j) => (
-                <li key={`${slot.label}${j}`}>
-                  {slot.label}: {slot.assignee ?? <Open />}
-                </li>
+                <li key={`${slot.label}${j}`} className={slot.assignee ? undefined : "beo-open"}>{staffLine(slot)}</li>
               ))}
             </ul>
           </div>
@@ -217,25 +235,7 @@ export function EventBeoSection({
         {content.staff.openSlots > 0 && <p className="beo-open"><T id="event-beo.event-beo-section.open" values={{ openSlots: content.staff.openSlots }}>{"{openSlots} open"}</T></p>}
       </>
     ),
-    timeline: <BeoSchedule eventId={event.id} data={data} onChange={beo.replace} />,
-    equipment: (
-      <>
-        {content.equipment.groups.length === 0 && <p className="muted"><T id="event-beo.event-beo-section.no-equipment-on-the-pull">No equipment on the pull list yet.</T></p>}
-        {content.equipment.groups.map((group) => (
-          <div key={group.label}>
-            <h4>{group.label}</h4>
-            <ul className="beo-list">
-              {group.lines.map((line, i) => (
-                <li key={`${line.name}${i}`}>
-                  {line.name} × {line.tbd ? <Tbd /> : line.quantity}
-                  {line.notes && <small>{line.notes}</small>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </>
-    ),
+    schedule: <BeoSchedule eventId={event.id} data={data} onChange={beo.replace} />,
     layout: (
       <>
         <BeoAreaList kind="layout" event={event} data={data} areas={content.layout.areas} onChange={beo.replace} />
@@ -243,15 +243,62 @@ export function EventBeoSection({
         {content.layout.parkingNotes && <p><T id="event-beo.event-beo-section.parking" values={{ parkingNotes: content.layout.parkingNotes }}>{"Parking: {parkingNotes}"}</T></p>}
       </>
     ),
-    setup_cleanup: (
+    setup_decor: (
       <>
-        {content.setupCleanup.transportationNotes && <p><T id="event-beo.event-beo-section.transportation" values={{ transportationNotes: content.setupCleanup.transportationNotes }}>{"Transportation: {transportationNotes}"}</T></p>}
         <p>{content.setupCleanup.setupDetails || <span className="muted"><T id="event-beo.event-beo-section.no-setup-details-yet">No setup details yet.</T></span>}</p>
         <BeoAreaList kind="setup" event={event} data={data} areas={content.setupCleanup.areas} onChange={beo.replace} />
         <BeoCleanup eventId={event.id} data={data} onChange={beo.replace} />
       </>
     ),
+    pull_lists: (
+      <>
+        {(content.pullLists ?? []).length === 0 && <p className="muted"><T id="event-beo.event-beo-section.no-pull-list-yet">No pull list yet. It is built when planning starts.</T></p>}
+        {(content.pullLists ?? []).map((list) => (
+          <div key={list.location} className="table-scroll">
+            <h4>{list.location}</h4>
+            <table className="beo-pull-table" aria-label={`Pull list: ${list.location}`}>
+              <thead>
+                <tr>
+                  <th><T id="event-beo.event-beo-section.left">Left</T></th>
+                  <th><T id="event-beo.event-beo-section.arrived">Arrived</T></th>
+                  <th><T id="event-beo.event-beo-section.qty">Qty</T></th>
+                  <th><T id="event-beo.event-beo-section.item">Item</T></th>
+                  <th><T id="event-beo.event-beo-section.unload">Unload</T></th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.lines.map((line, i) => (
+                  <tr key={`${line.name}${i}`}>
+                    <td>{line.left ? "☑" : "☐"}</td>
+                    <td>☐</td>
+                    <td>{line.tbd ? <Tbd /> : line.quantity}</td>
+                    <td>{line.name}</td>
+                    <td>{line.unload || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </>
+    ),
+    photos: (
+      <div className="beo-photos">
+        {content.layout.areas.length === 0 && <p className="muted"><T id="event-beo.event-beo-section.no-photos-yet">No photos yet. Add them to the layout areas.</T></p>}
+        {content.layout.areas.map((area) => (
+          <figure key={area.id}>
+            <figcaption>{area.name}</figcaption>
+            <AreaPhotos area={area} groups={[...areaPhotoGroups.layout.map((g) => g.group), ANNOTATED_GROUP]} className="beo-photo" />
+          </figure>
+        ))}
+      </div>
+    ),
     notes: <p>{content.notes.additionalNotes || <span className="muted"><T id="event-beo.event-beo-section.none">None.</T></span>}</p>,
+  };
+  // The page grid's block for each part; earlier ids are kept so saved layouts follow.
+  const blockIds: Record<BeoPart, string> = {
+    header: "header", summary: "summary", menu: "food-setup", drinks: "drinks", staff: "staff", schedule: "timeline",
+    layout: "layout", setup_decor: "setup-cleanup", pull_lists: "equipment", photos: "photos", notes: "notes",
   };
 
   return (
@@ -292,7 +339,7 @@ export function EventBeoSection({
       }
     >
       <ErrorText message={error} />
-      <PageGrid pageKey="events.beo" blockIds={["status", "header", "event", "summary", "food-setup", "staff", "timeline", "equipment", "layout", "setup-cleanup", "notes", "edit-notes", "changes"]}>
+      <PageGrid pageKey="events.beo" blockIds={["status", "header", "summary", "food-setup", "drinks", "staff", "timeline", "layout", "setup-cleanup", "equipment", "photos", "notes", "edit-notes", "changes"]}>
       <Block id="status" name="BEO status" h={4}>
       <OfflineStatus eventId={event.id} />
       {!data.exists && <p className="muted"><T id="event-beo.event-beo-section.this-is-a-preview-generate">This is a preview. Generate the BEO to start working on it.</T></p>}
@@ -309,7 +356,7 @@ export function EventBeoSection({
         </p>
       )}
       </Block>
-      {beoSections.map((section) => <Block key={section} id={section.replaceAll("_", "-")} name={beoSectionLabels[section]} h={12}>{part(section, sectionBodies[section])}</Block>)}
+      {beoParts.map((key) => <Block key={key} id={blockIds[key]} name={beoPartLabels[key]} h={12}>{part(key, bodies[key])}</Block>)}
       <Block id="edit-notes" name="Edit BEO notes" h={8}>
       {data.exists && data.canEdit && (
         <div className="beo-edit">
@@ -321,10 +368,35 @@ export function EventBeoSection({
                   beoApi.saveNotes(event.id, {
                     setupDetails: notes.setup,
                     additionalNotes: notes.extra,
+                    components: notes.components,
+                    setupStart: notes.setupStart || null,
+                    setupEnd: notes.setupEnd || null,
+                    breakdownStart: notes.breakdownStart || null,
+                    breakdownEnd: notes.breakdownEnd || null,
                   }),
                 );
               }}
             >
+              {/* FLOW-361: the Event summary's Components and Set Up / Breakdown times. */}
+              <label className="form-field">
+                <span><T id="event-beo.event-beo-section.components-field">Components</T></span>
+                <input value={notes.components} maxLength={500} placeholder={componentsPlaceholder}
+                  data-copy-id="event-beo.event-beo-section.components.placeholder"
+                  onChange={(e) => setNotes({ ...notes, components: e.target.value })} />
+              </label>
+              <div className="form-grid">
+                {([
+                  ["setupStart", "Set up from", <T key="a" id="event-beo.event-beo-section.set-up-from">Set up from</T>],
+                  ["setupEnd", "Set up to", <T key="b" id="event-beo.event-beo-section.set-up-to">Set up to</T>],
+                  ["breakdownStart", "Breakdown from", <T key="c" id="event-beo.event-beo-section.breakdown-from">Breakdown from</T>],
+                  ["breakdownEnd", "Breakdown to", <T key="d" id="event-beo.event-beo-section.breakdown-to">Breakdown to</T>],
+                ] as const).map(([key, name, label]) => (
+                  <label className="form-field" key={key}>
+                    <span>{label}</span>
+                    <input type="time" aria-label={name} value={notes[key]} onChange={(e) => setNotes({ ...notes, [key]: e.target.value })} />
+                  </label>
+                ))}
+              </div>
               <label className="form-field">
                 <span><T id="event-beo.event-beo-section.setup-details">Setup details</T></span>
                 <textarea value={notes.setup} onChange={(e) => setNotes({ ...notes, setup: e.target.value })} />
@@ -345,10 +417,15 @@ export function EventBeoSection({
                 setNotes({
                   setup: content.setupCleanup.setupDetails,
                   extra: content.notes.additionalNotes,
+                  components: content.summary.components ?? "",
+                  setupStart: content.summary.setupStart ?? "",
+                  setupEnd: content.summary.setupEnd ?? "",
+                  breakdownStart: content.summary.breakdownStart ?? "",
+                  breakdownEnd: content.summary.breakdownEnd ?? "",
                 })
               }
             >
-              <T id="event-beo.event-beo-section.edit-setup-details-and-notes">Edit setup details and notes</T>
+              <T id="event-beo.event-beo-section.edit-summary-setup-and-notes">Edit summary times, setup details and notes</T>
             </Button>
           )}
         </div>
