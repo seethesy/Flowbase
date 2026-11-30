@@ -120,6 +120,7 @@ function visible(actor: Actor, rule: string, context: ViewContext): boolean {
 export const canSeeRentalCosts = (actor: Actor, context: ViewContext = {}) =>
   actor.role !== "staff" &&
   actor.role !== "kitchen_staff" &&
+  actor.role !== "marketing" &&
   canSeeField(actor, "internal_cost", context);
 function project(
   actor: Actor,

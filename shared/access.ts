@@ -11,6 +11,8 @@ export const roles = [
   "kitchen_staff",
   "staff",
   "part_time_staff",
+  // FLOW-362. Last, so the seed's stable user ids for the other roles stay put.
+  "marketing",
 ] as const;
 export const roleSchema = z.enum(roles);
 export type Role = z.infer<typeof roleSchema>;

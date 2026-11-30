@@ -1,0 +1,8 @@
+ALTER TABLE "role_nav_hidden" DROP CONSTRAINT "role_nav_hidden_role_check";--> statement-breakpoint
+ALTER TABLE "role_permissions" DROP CONSTRAINT "role_permissions_role_check";--> statement-breakpoint
+ALTER TABLE "users" DROP CONSTRAINT "users_role_check";--> statement-breakpoint
+ALTER TABLE "approval_requests" DROP CONSTRAINT "approval_requests_approver_role_check";--> statement-breakpoint
+ALTER TABLE "role_nav_hidden" ADD CONSTRAINT "role_nav_hidden_role_check" CHECK ("role_nav_hidden"."role" in ('admin', 'technical', 'sales_manager', 'salesperson', 'kitchen_lead', 'kitchen_staff', 'staff', 'part_time_staff', 'marketing'));--> statement-breakpoint
+ALTER TABLE "role_permissions" ADD CONSTRAINT "role_permissions_role_check" CHECK ("role_permissions"."role" in ('admin', 'technical', 'sales_manager', 'salesperson', 'kitchen_lead', 'kitchen_staff', 'staff', 'part_time_staff', 'marketing'));--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_role_check" CHECK ("users"."role" in ('admin', 'technical', 'sales_manager', 'salesperson', 'kitchen_lead', 'kitchen_staff', 'staff', 'part_time_staff', 'marketing'));--> statement-breakpoint
+ALTER TABLE "approval_requests" ADD CONSTRAINT "approval_requests_approver_role_check" CHECK ("approval_requests"."approver_role" in ('admin', 'technical', 'sales_manager', 'salesperson', 'kitchen_lead', 'kitchen_staff', 'staff', 'part_time_staff', 'marketing'));

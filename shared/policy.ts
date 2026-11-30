@@ -213,6 +213,17 @@ export const permissionMap: Record<Role, Partial<Record<Action, Rule>>> = {
     "tasks.delegate": isFtPlus,
   },
   part_time_staff: grants(common),
+  // FLOW-362: Staff's access plus Marketing editing and assigning tasks; no
+  // Leads, Clients, Proposals or Sales.
+  marketing: {
+    ...grants(common, ["marketing.write", "tasks.delegate"]),
+    "recipes.write": isFtPlus,
+    "inventory.count": isFtPlus,
+    "inventory.move": isFtPlus,
+    "inventory.rentals.move": isFtPlus,
+    "inventory.consumables.count": isFtPlus,
+    "inventory.changes.request": isFtPlus,
+  },
 };
 const defaultCan = (actor: Actor, action: Action): boolean =>
   permissionMap[actor.role]?.[action]?.(actor) ?? false;
@@ -263,6 +274,7 @@ export const recordScopes: Record<Role, { client: Scope; lead: Scope; event: Sco
     kitchen_staff: { client: "none", lead: "none", event: "staffed" },
     staff: { client: "none", lead: "none", event: "staffed" },
     part_time_staff: { client: "none", lead: "none", event: "staffed" },
+    marketing: { client: "none", lead: "none", event: "staffed" },
   };
 export const clientScope = (actor: Actor): Scope =>
   hooks?.scope(actor, "client") ?? recordScopes[actor.role].client;
