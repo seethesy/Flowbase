@@ -185,6 +185,7 @@ it("lets managers and the kitchen lead manage inventory, and only Admin sections
     kitchen_staff: [false, false],
     staff: [false, false],
     part_time_staff: [false, false],
+    marketing: [false, false],
   });
 });
 
@@ -209,6 +210,7 @@ it("lets the kitchen count ingredients and FT+ count bar stock and supplies (FLO
     kitchen_staff: [true, true],
     staff: [false, false],
     part_time_staff: [false, false],
+    marketing: [false, false],
   });
   for (const subtype of ["bar", "supply"])
     expect(who({ kind: "consumable", subtype })).toEqual({
@@ -220,6 +222,7 @@ it("lets the kitchen count ingredients and FT+ count bar stock and supplies (FLO
       kitchen_staff: [true, true],
       staff: [true, true],
       part_time_staff: [false, false],
+      marketing: [true, true],
     });
   expect(
     Object.fromEntries(
@@ -237,6 +240,7 @@ it("lets the kitchen count ingredients and FT+ count bar stock and supplies (FLO
     kitchen_staff: true,
     staff: true,
     part_time_staff: false,
+    marketing: true,
   });
 });
 
@@ -263,6 +267,7 @@ it("lets Admin, sales, the kitchen and FT+ update rental stock", () => {
     kitchen_staff: [true, true],
     staff: [true, true],
     part_time_staff: [false, false],
+    marketing: [true, true],
   };
   const rental = { kind: "rental", subtype: "furniture" };
   expect(who(canCountItem, rental)).toEqual(rentalStock);
@@ -277,6 +282,7 @@ it("lets Admin, sales, the kitchen and FT+ update rental stock", () => {
     kitchen_staff: [false, false],
     staff: [false, false],
     part_time_staff: [false, false],
+    marketing: [false, false],
   });
 });
 

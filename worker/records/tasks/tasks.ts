@@ -49,7 +49,7 @@ import {
 } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
-import { can, mayManageTask, taskScope } from "../../policy";
+import { approvesEveryTask, can, mayApproveTask, mayManageTask, taskScope } from "../../policy";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { findVisibleClient } from "../sales/clients";
 import { findVisibleEvent, visibleEvents } from "../events/events";
@@ -460,7 +460,7 @@ export async function updateTask(
   // FLOW-365: a "needs approval" task its assignee finishes waits in
   // awaiting_approval; only one of its managers (or an Admin) approves it into
   // done or sends it back.
-  const approver = !actor || actor.role === "admin" || currentManagers.includes(actor.userId);
+  const approver = !actor || mayApproveTask(actor, currentManagers);
   const needsApproval = patch.needsApproval ?? row.needsApproval;
   let status = patch.status;
   if (status !== undefined && row.status === "awaiting_approval" && status !== "awaiting_approval" && !approver)
@@ -999,7 +999,7 @@ export async function taskDashboard(
     needsApproval: await section(
       db,
       actor,
-      listWhere(actor, actor.role === "admin" ? { status: "awaiting_approval" } : { status: "awaiting_approval", overseerId: actor.userId }, now),
+      listWhere(actor, approvesEveryTask(actor) ? { status: "awaiting_approval" } : { status: "awaiting_approval", overseerId: actor.userId }, now),
       now,
     ),
     needsDelegation: can(actor, "tasks.triage")
