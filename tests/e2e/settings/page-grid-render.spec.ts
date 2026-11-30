@@ -161,8 +161,10 @@ test("a client page's grid spans the full content width, in view and edit mode (
   await edit(page);
   const frame = await measure(editGrid(page, "clients.detail"));
   expect(Math.abs(frame.box.width - view.box.width)).toBeLessThanOrEqual(1);
-  // Edit mode draws every authored row at the view's heights (FLOW-357).
-  expectRowHeights(frame.rows, [30, 30, 30], await screenHeight(page), "edit");
+  // Edit mode draws every authored row at exactly its height (FLOW-357); the
+  // page's other cards (Communications, Files) follow in rows of their own.
+  expect(frame.rows).toHaveLength(5);
+  expectRowHeights(frame.rows.slice(0, 3), [30, 30, 30], await screenHeight(page), "edit");
 });
 
 test("lead and event pages' grids span the full content width (FLOW-358 AC2)", async ({ page }) => {
