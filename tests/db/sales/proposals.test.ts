@@ -557,13 +557,13 @@ describe("Proposals library (FLOW-276)", () => {
     db.update(schema.proposalVersions).set({ completedAt: new Date(completedAt) })
       .where(eq(schema.proposalVersions.id, versionId));
 
-  // AC1
-  it("lists one file per event: the latest uploaded version among its proposals", async () => {
+  // AC1, FLOW-360: every proposal, each with its latest uploaded version.
+  it("lists every proposal with its latest uploaded version, and those with none yet (FLOW-360)", async () => {
     const gala = await newEvent();
     const brunch = await newEvent("Spring brunch");
     const dinner = await newProposal(gala, "Gala dinner");
     const cocktails = await newProposal(gala, "Gala cocktails");
-    await newProposal(brunch, "Brunch, never uploaded");
+    const never = await newProposal(brunch, "Brunch, never uploaded");
     const first = await upload(dinner, { docx: docx("Dinner v1.docx"), pdf: pdf("Dinner v1.pdf") });
     const second = await upload(dinner, { docx: docx("Dinner v2.docx") });
     const other = await upload(cocktails, { docx: docx("Cocktails.docx") });
@@ -571,10 +571,11 @@ describe("Proposals library (FLOW-276)", () => {
     await age(second.versions[0].id, "2026-10-03T12:00:00.000Z");
     await age(other.versions[0].id, "2026-10-02T12:00:00.000Z");
     const listed = await files();
-    // The brunch has no uploaded version, so it doesn't appear.
-    expect(listed).toHaveLength(1);
-    expect(listed[0]).toMatchObject({
-      proposalId: dinner.id,
+    // Both of the gala's proposals and the brunch's, newest upload first; the
+    // never-uploaded one (newest created, no upload) sorts by its creation.
+    expect(listed).toHaveLength(3);
+    const byId = new Map(listed.map((row) => [row.proposalId, row]));
+    expect(byId.get(dinner.id)).toMatchObject({
       title: "Gala dinner",
       event: { id: gala.id, name: "Fall gala" },
       versionNumber: 2,
@@ -584,15 +585,15 @@ describe("Proposals library (FLOW-276)", () => {
       approved: false,
       final: false,
     });
+    expect(byId.get(cocktails.id)).toMatchObject({ versionNumber: 1, docx: { fileName: "Cocktails.docx" } });
+    expect(byId.get(never.id)).toMatchObject({ versionId: null, versionNumber: null, uploadedAt: null, docx: null, pdf: null });
+    expect(listed.filter((row) => row.uploadedAt).map((row) => row.proposalId)).toEqual([dinner.id, cocktails.id]);
     // No event details beyond the name.
     expect(Object.keys(listed[0].event).sort()).toEqual(["id", "name"]);
-    expect(new URL(listed[0].docx.url).searchParams.get("X-Amz-Expires")).toBe("300");
-    // A newer upload on the other proposal takes its place.
-    await age(other.versions[0].id, "2026-10-04T12:00:00.000Z");
-    expect((await files()).map((row) => [row.proposalId, row.docx.fileName])).toEqual([[cocktails.id, "Cocktails.docx"]]);
-    // An archived proposal's files leave the library.
+    expect(new URL(byId.get(dinner.id)!.docx!.url).searchParams.get("X-Amz-Expires")).toBe("300");
+    // An archived proposal leaves the library.
     await db.update(schema.proposals).set({ archivedAt: new Date() }).where(eq(schema.proposals.id, cocktails.id));
-    expect((await files()).map((row) => row.docx.fileName)).toEqual(["Dinner v2.docx"]);
+    expect((await files()).map((row) => row.proposalId).sort()).toEqual([dinner.id, never.id].sort());
   });
 
   // AC2

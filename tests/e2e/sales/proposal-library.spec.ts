@@ -121,3 +121,21 @@ test("the Sales tracker and its reports are Sales › Analytics", async ({ page 
   await expect(page).toHaveURL(/#\/sales\/analytics\?view=reports$/);
   await expect(page.getByRole("heading", { name: "Sales reports", exact: true })).toBeVisible();
 });
+
+// FLOW-360: every proposal shows, including a second one on the same event and
+// one with no file uploaded yet.
+test("lists every proposal, including one with no file yet", async ({ page }) => {
+  await seedLibrary();
+  const draft = "f0000000-0000-4000-8000-000000000360";
+  await browserDb(async (db) => {
+    await db.insert(proposals).values({ id: draft, eventId: fallGala().id, clientId: juniper().id, title: "Gala draft proposal" });
+  });
+  await page.goto("/#/proposals");
+  const table = page.getByRole("table", { name: "Proposal files" });
+  await expect(table.getByRole("row")).toHaveCount(4);
+  const row = table.getByRole("row", { name: /Gala draft proposal/ });
+  await expect(row).toContainText("No file yet");
+  await expect(row.getByRole("link", { name: /\(DOCX\)/ })).toHaveCount(0);
+  await expect(row.getByRole("link", { name: "Fall gala" })).toHaveAttribute("href", `#/events/${fallGala().id}?proposal=${draft}`);
+  await expect(table.getByRole("row", { name: /Gala proposal/ }).first()).toBeVisible();
+});

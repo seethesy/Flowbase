@@ -58,6 +58,10 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-360: Leads › Proposals lists every proposal, not one file per event.
+      "proposals.library.empty",
+      "proposals.library.empty-description",
+      "proposals.library.subtitle",
       // FLOW-374: the bell's Email settings button (Settings has an Email settings card).
       "notifications.notification-bell.email-settings",
       // FLOW-373: the calendar's status line and the upcoming-events table's inline edits and bulk actions.
