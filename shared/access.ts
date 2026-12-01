@@ -53,6 +53,7 @@ export const roleInfoSchema = z.object({
   archived: z.boolean(),
 });
 export type RoleInfo = z.infer<typeof roleInfoSchema>;
+export const roleHolderSchema = z.object({ id: z.uuid(), role: roleKeySchema, name: z.string() });
 
 export const builtinRoleInfos = (): RoleInfo[] =>
   roles.map((key, index) => ({

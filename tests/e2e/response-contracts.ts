@@ -122,7 +122,7 @@ import {
 
 import { kitchenLineResultSchema, kitchenOverviewSchema } from "../../shared/kitchen-overview";
 import { fieldAvailabilitySchema } from "../../shared/field-availability";
-import { roleInfoSchema } from "../../shared/access";
+import { roleHolderSchema, roleInfoSchema } from "../../shared/access";
 import { areaNoteSchema } from "../../shared/area-notes";
 
 export function responseSchema(
@@ -406,7 +406,7 @@ export function responseSchema(
   // Shared Marketing notes (FLOW-341 A2).
   if (resource === "area-notes") return areaNoteSchema;
   // Stored roles (FLOW-393).
-  if (resource === "roles") return !id && method === "GET" ? roleInfoSchema.array() : roleInfoSchema;
+  if (resource === "roles") return id === "holders" ? roleHolderSchema.array() : !id && method === "GET" ? roleInfoSchema.array() : roleInfoSchema;
   // Notes docs (FLOW-355/356).
   if (resource === "notes") {
     if (!id && method === "GET") return noteDocSummarySchema.array();

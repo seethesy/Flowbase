@@ -66,6 +66,11 @@ export async function readRoles(db: DbLike): Promise<RoleInfo[]> {
     .orderBy(asc(roleRecords.sortOrder), asc(roleRecords.key));
   return rows.length ? rows.map(toRoleInfo) : builtinRoleInfos();
 }
+export async function readRoleHolders(db: DbLike) {
+  const rows = await db.select({ id: users.id, role: users.role, name: users.name, email: users.email })
+    .from(users).where(isNull(users.archivedAt));
+  return rows.map((row) => ({ id: row.id, role: row.role, name: row.name || row.email || "Staff member" }));
+}
 const toRoleInfo = (row: typeof roleRecords.$inferSelect): RoleInfo => ({
   key: row.key,
   label: row.label,
@@ -262,6 +267,29 @@ export async function setRoleArchived(db: Db, actor: Actor, key: string, archive
       after: { archived },
     });
     return info;
+  });
+  invalidatePolicy();
+  return result;
+}
+
+// One transaction moves every holder, including staff without accounts, and
+// archives the source only after the updates succeed.
+export async function reassignAndArchiveRole(db: Db, actor: Actor, key: string, targetRole: string): Promise<RoleInfo> {
+  if (key === "admin" || key === targetRole) throw new ApiError(400, "INVALID_ROLE", "Choose a different role.");
+  const result = await db.transaction(async (tx) => {
+    const source = await lockedRole(tx, key);
+    if (source.archivedAt) throw new ApiError(409, "ROLE_ARCHIVED", "This role is already removed.");
+    const target = await lockedRole(tx, targetRole);
+    if (target.archivedAt) throw new ApiError(400, "INVALID_ROLE", "Choose an active role.");
+    const holders = await tx.select({ id: users.id }).from(users)
+      .where(and(eq(users.role, key), isNull(users.archivedAt))).for("update");
+    if (holders.length) await tx.update(users).set({ role: targetRole, updatedBy: actor.userId })
+      .where(and(eq(users.role, key), isNull(users.archivedAt)));
+    const [saved] = await tx.update(roleRecords)
+      .set({ archivedAt: new Date(), updatedBy: actor.userId }).where(eq(roleRecords.id, source.id)).returning();
+    await writeAudit(tx, actor, { entityType: "role", entityId: source.id, action: "archive",
+      before: { archived: false, holders: holders.length }, after: { archived: true, reassignedTo: targetRole, holders: holders.length } });
+    return toRoleInfo(saved);
   });
   invalidatePolicy();
   return result;
