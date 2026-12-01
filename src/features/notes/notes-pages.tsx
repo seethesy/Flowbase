@@ -196,16 +196,3 @@ export function NoteDocPage() {
     </>
   );
 }
-
-// Staffing › Schedule (FLOW-355): the pinned Notes card until the schedule
-// itself is built (FLOW-410 adds its blocks to this page).
-export function StaffingSchedulePage() {
-  return (
-    <>
-      <PageHeader pageKey="staffing.schedule" eyebrow={<T id="notes.schedule.eyebrow">Staffing</T>} title={<T id="notes.schedule.title">Schedule</T>} />
-      <PageGrid pageKey="staffing.schedule">
-        <Block id="pinned-note" name="Notes" h={12}><PinnedNoteBlock /></Block>
-      </PageGrid>
-    </>
-  );
-}

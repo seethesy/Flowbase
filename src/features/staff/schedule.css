@@ -1,0 +1,5 @@
+/* Staffing › Schedule (FLOW-410). */
+.shift-open {
+  font-weight: 600;
+  color: var(--muted);
+}

@@ -13,3 +13,17 @@
 A mobile number shows to FT+ and to the person themselves (`staff_contact` in `shared/visibility.ts`); notes show to FT+ only. Email stays the sign-in identity and isn't editable here: revoke and re-invite to change it. A name Admin sets before the first sign-in is kept; otherwise the Google name is used. The profile page shows the signed-in user's own profile.
 
 **Read-only directory, in-place Edit mode (FLOW-407).** No directory cell is an inline editor; a row (or its name) opens the staff page. The page's **Edit** (in the heading; on My profile above the cards) turns it into Edit mode in place, following the page layout (`docs/page-layouts.md`, shared `useRecordEdit`): Admin changes name, role (not their own), positions, phone, secondary email, SMS consent, status (staff without an account), address, drives, has a car and notes, and the primary email through its own Change flow; a person changes their own phone, secondary email and SMS consent only. Save sends one `PATCH /api/staff/<id>` with only the fields the viewer may change; Cancel and the leave guard work as on other record pages. The Staff ID stays worked out from the phone, and pay changes on Staffing › Payroll. The directory's bulk Change role (a selection action) stays.
+
+## Staffing › Schedule (FLOW-410)
+
+`/staffing/schedule` (`src/features/staff/schedule.tsx`, grid page `staffing.schedule`) has three blocks: **My shifts**, **All shifts** and the pinned **Notes** card (FLOW-355). Rows come from event staff assignments (`event_staff_slots` on `event_shifts`, `worker/records/staff/schedule.ts`) and are read-only: a row opens the event's Staff section (`/events/<id>?tab=staff`), where assignments change.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/schedule/my-shifts` | The signed-in person's slots whose shift ends today or later (`?past=1`: earlier ones, newest first); `staff.read` |
+| `GET /api/schedule/all-shifts?from=&to=` | Every slot, assigned or open, whose shift starts in the local-date range (default today to 30 days out, at most 400 days). Admin and Sales Manager only (A1; a custom role acts as its based-on role), 403 for everyone else |
+
+- Columns: Date, Event, (All shifts: Staff, "Open" for an unfilled slot), Position, Start, End and Call time (the event's arrival time) in 12-hour business time, Venue (and address) and the event's Status. Today's shifts and past ones take the task tables' row colors (FLOW-345). Both tables are layout-aware (`staffing.schedule.my-shifts`, `staffing.schedule.all-shifts`): columns can be picked and resized in live edit.
+- My shifts has a **Show past** toggle. All shifts filters by date range (server) and by event, position and staff (multi-selects on the loaded rows; Staff includes Open).
+- Other roles get All shifts through role permissions later (FLOW-410 A1).
+
