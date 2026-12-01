@@ -29,6 +29,7 @@ import {
 } from "../../components/shared";
 import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
 import { uploadAttachment } from "../../services/attachments";
+import { useUploadError } from "../common/upload-error";
 import { ProposalReview } from "../sales/proposal-review";
 import { GenerateBeoButton } from "../beo/generate-from-proposal";
 import "./event-proposals.css";
@@ -301,6 +302,7 @@ function ProposalDrawer({
   const [addendumDate, setAddendumDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [addendumChanges, setAddendumChanges] = useState<string[]>([]);
   const [newAddendum, setNewAddendum] = useState(false);
+  const uploadError = useUploadError();
   const run = async (change: () => Promise<ProposalDetail>) => {
     setError("");
     setBusy(true);
@@ -309,7 +311,7 @@ function ProposalDrawer({
       onChanged();
       return true;
     } catch (e) {
-      setError((e as Error).message);
+      setError(uploadError(e));
       return false;
     } finally {
       setBusy(false);
@@ -391,7 +393,7 @@ function ProposalDrawer({
                     noFullCardNumberConfirmed: noFullCard,
                   });
                   detail.reload(); onChanged();
-                } catch (cause) { setError((cause as Error).message); }
+                } catch (cause) { setError(uploadError(cause)); }
                 finally { setBusy(false); }
               }}><h3><T id="event-proposals.proposal-drawer.record-signed-contract">Record signed contract</T></h3>
                 <FormField label={<T id="event-proposals.proposal-drawer.client-signed-date">Client signed date</T>}><input type="date" required value={contractDate} onChange={(e) => setContractDate(e.target.value)} /></FormField>

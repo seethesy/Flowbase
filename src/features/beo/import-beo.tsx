@@ -12,6 +12,7 @@ import {
 } from "../../../shared/beo-import";
 import { beoApi } from "../../services/beo";
 import { uploadDocument } from "../../services/documents";
+import { useUploadError } from "../common/upload-error";
 import { Button, FormDrawer, FormField } from "../../components/shared";
 import { RoundCheck } from "../../components/ui/round-check";
 import { Allowed } from "../../app/permissions";
@@ -94,6 +95,7 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<BeoImportResult | null>(null);
+  const uploadError = useUploadError();
 
   const read = async () => {
     if (!createEvent && !event) return setError("Choose the event, or create one from the file.");
@@ -146,7 +148,7 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
       onClose();
     } catch (cause) {
       setSaved(result);
-      setError(`The BEO was saved, but the file wasn't stored in Documents: ${(cause as Error).message}`);
+      setError(`The BEO was saved, but the file wasn't stored in Documents: ${uploadError(cause)}`);
     } finally {
       setBusy(false);
     }
