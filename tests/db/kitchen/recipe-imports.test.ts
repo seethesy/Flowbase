@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -91,10 +91,17 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await db.execute(sql`truncate table kitchen_menu_lines, kitchen_menus, attachments, recipe_lines, recipes, stock_count_lines, stock_counts, stock_movements, inventory_stock, inventory_cost_history, inventory_bar_details, inventory_consumable_details, inventory_rental_details, inventory_service_details, master_inventory_items, bar_inventory_items, kitchen_ingredients, import_keys, import_logs, ingest_receipts, jobs cascade`);
-  await db.execute(sql`delete from list_values where list_key = 'recipe_category' and label not in ('Appetizers', 'Mains', 'Sides', 'Desserts', 'Drinks', 'Additional items')`);
+  await resetCategories();
   catalog = {};
   for (const name of ["Baguette", "Goat Cheese", "Tomato", "Basil Leaves", "Mozzarella Cheese", "Egg Yolk"])
     catalog[name] = (await admin<InventoryItem>("POST", "/api/inventory/items", ingredient(name), 201)).id;
+});
+// The categories an import added are removed again: other files expect the
+// seeded lists.
+const resetCategories = () =>
+  db.execute(sql`delete from list_values where list_key = 'recipe_category' and label not in ('Appetizers', 'Mains', 'Sides', 'Desserts', 'Drinks', 'Additional items')`);
+afterEach(async () => {
+  await resetCategories();
 });
 afterAll(async () => {
   await client.end();
