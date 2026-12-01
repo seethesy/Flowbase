@@ -2034,6 +2034,29 @@
     "photos.details.date": [],
     "photos.details.label": [],
     "photos.details.save": [],
+    "photos.folders.add": [],
+    "photos.folders.back": [],
+    "photos.folders.count.one": [
+      "count"
+    ],
+    "photos.folders.count.other": [
+      "count"
+    ],
+    "photos.folders.edit-title": [],
+    "photos.folders.empty": [],
+    "photos.folders.empty-description": [],
+    "photos.folders.move": [],
+    "photos.folders.name": [],
+    "photos.folders.next": [],
+    "photos.folders.page": [
+      "page",
+      "total"
+    ],
+    "photos.folders.previous": [],
+    "photos.folders.rename": [],
+    "photos.folders.save": [],
+    "photos.folders.unsorted": [],
+    "photos.folders.upload": [],
     "photos.gallery.approve-for-marketing": [],
     "photos.gallery.approved": [],
     "photos.gallery.approved-for-marketing-only": [],

@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
+  Folder,
   Image as ImageIcon,
   Plus,
   Trash2,
@@ -32,6 +33,7 @@ import {
   type Photo,
   type PhotoArea,
   type PhotoFilter,
+  type PhotoFolder,
 } from "../../../shared/photos";
 import { utcToBusinessTime } from "../../../shared/time";
 import "./photos.css";
@@ -60,8 +62,13 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
         .filter((at): at is string => Boolean(at))
         .sort()[0],
   });
+  const folders = useResource(["photo-folders"], () => photosApi.folders(), { enabled: marketing });
   const settings = useBusinessSettings();
   const [filter, setFilter] = useState<PhotoFilter>({});
+  const [selectedFolder, setSelectedFolder] = useState<string | null | undefined>(undefined);
+  const [folderEdit, setFolderEdit] = useState<PhotoFolder | "new" | null>(null);
+  const [folderName, setFolderName] = useState("");
+  const [folderPage, setFolderPage] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -70,11 +77,33 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const all = photos.data ?? [];
-  const shown = marketing ? filterPhotos(all, filter) : all;
+  const folderTiles: (PhotoFolder | null)[] = [
+    ...(all.some((photo) => !photo.folderId) ? [null] : []),
+    ...(folders.data ?? []),
+  ];
+  const shown = marketing
+    ? filterPhotos(all.filter((photo) => photo.folderId === selectedFolder), filter)
+    : all;
   const picked = selected.filter((id) => shown.some((photo) => photo.id === id));
   const index = shown.findIndex((photo) => photo.id === openId);
   const current = index >= 0 ? shown[index] : undefined;
   const reload = () => photos.reload();
+  const openFolderEdit = (folder: PhotoFolder | "new") => {
+    setFolderName(folder === "new" ? "" : folder.name);
+    setFolderEdit(folder);
+  };
+  const saveFolder = () => run(async () => {
+    const name = folderName.trim();
+    if (!name) throw new Error("Enter a folder name.");
+    if (folderEdit === "new") await photosApi.createFolder(name);
+    else if (folderEdit) await photosApi.renameFolder(folderEdit.id, name);
+    folders.reload();
+    setFolderEdit(null);
+  });
+  const uploadToFolder = (files: FileList | File[]) => run(async () => {
+    for (const file of Array.from(files)) await uploadPhoto(file, { area: "marketing", folderId: selectedFolder ?? undefined });
+    reload();
+  });
 
   useEffect(() => {
     if (!undo) return;
@@ -166,7 +195,15 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
   return (
     <>
       <PageHeader pageKey={`${area}.photos`} title={title} subtitle={subtitle}>
-        {canWrite && (
+        {marketing && selectedFolder !== undefined && (
+          <Button variant="outline" onClick={() => { setSelectedFolder(undefined); setSelected([]); setFilter({}); }}>
+            <ChevronLeft size={16} /><T id="photos.folders.back">Folders</T>
+          </Button>
+        )}
+        {marketing && selectedFolder === undefined && canWrite && (
+          <Button onClick={() => openFolderEdit("new")}><Plus size={16} /><T id="photos.folders.add">Add folder</T></Button>
+        )}
+        {!marketing && canWrite && (
           <Button onClick={() => setUploadOpen(true)}>
             <Plus size={16} />
             <T id="photos.gallery.upload-photos">Upload photos</T>
@@ -175,7 +212,7 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
       </PageHeader>
       <ErrorText message={error} />
       <ErrorText message={photos.error} />
-      <GalleryOrganizers area={area} filters={<>      {marketing && (
+      <GalleryOrganizers area={area} filters={<>      {marketing && selectedFolder !== undefined && (
         <FilterBar>
           <Dropdown aria-label="Event" value={filter.eventId ?? ""} onValueChange={(value) => setFilter({ ...filter, eventId: value || undefined })}>
             <option value="">Any event</option>
@@ -195,7 +232,45 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
           </label>
         </FilterBar>
       )}
-</>} gallery={<>      {picked.length > 0 && (
+</>} gallery={<>
+      {marketing && selectedFolder === undefined ? (
+        <>
+          <ErrorText message={folders.error} />
+          {folders.loading && !folders.data ? <LoadingSkeleton /> : (
+            <>
+              {(folders.data?.length ?? 0) === 0 && !all.some((photo) => !photo.folderId) && (
+                <section className="panel"><EmptyState title={<T id="photos.folders.empty">No folders yet</T>}
+                  description={<T id="photos.folders.empty-description">Add a folder to organize Marketing photos.</T>} /></section>
+              )}
+              <ul className="photo-folder-grid" aria-label="Photo folders">
+                {folderTiles.slice(folderPage * 9, (folderPage + 1) * 9).map((folder) => (
+                  <li className="photo-folder-tile" key={folder?.id ?? "unsorted"}>
+                    <button type="button" onClick={() => setSelectedFolder(folder?.id ?? null)}>
+                      <Folder size={36} /><strong>{folder ? folder.name : <T id="photos.folders.unsorted">Unsorted</T>}</strong>
+                      <Plural id="photos.folders.count" count={all.filter((photo) => photo.folderId === (folder?.id ?? null)).length} one="{count} photo" other="{count} photos" />
+                    </button>
+                    {folder && canWrite && <Button variant="ghost" onClick={() => openFolderEdit(folder)}><T id="photos.folders.rename">Rename</T></Button>}
+                  </li>
+                ))}
+              </ul>
+              {folderTiles.length > 9 && <nav className="photo-folder-pages" aria-label="Folder pages">
+                <Button variant="outline" disabled={folderPage === 0} onClick={() => setFolderPage((page) => page - 1)}><T id="photos.folders.previous">Previous</T></Button>
+                <span><T id="photos.folders.page" values={{ page: folderPage + 1, total: Math.ceil(folderTiles.length / 9) }}>{"Page {page} of {total}"}</T></span>
+                <Button variant="outline" disabled={(folderPage + 1) * 9 >= folderTiles.length} onClick={() => setFolderPage((page) => page + 1)}><T id="photos.folders.next">Next</T></Button>
+              </nav>}
+            </>
+          )}
+        </>
+      ) : <>
+      {marketing && canWrite && (
+        <label className="document-drop-zone photo-folder-upload" onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => { event.preventDefault(); void uploadToFolder(event.dataTransfer.files); }}>
+          <T id="photos.folders.upload">Drop photos here or choose files</T>
+          <input aria-label="Upload photos to folder" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic"
+            onChange={(event) => { if (event.target.files) void uploadToFolder(event.target.files); event.target.value = ""; }} />
+        </label>
+      )}
+      {picked.length > 0 && (
         <div className="bulk-bar" role="region" aria-label="Selected photos">
           <strong>
             <Plural id="photos.gallery.selected" count={picked.length} one="{count} selected" other="{count} selected" />
@@ -259,7 +334,8 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
           ))}
         </ul>
       )}
-</>} />
+      </>}
+      </>} />
       <Dialog.Root open={Boolean(current)} onOpenChange={(open) => !open && setOpenId(null)}>
         <Dialog.Portal>
           <Dialog.Overlay className="dialog-overlay" />
@@ -338,6 +414,16 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
                   })}
                 </div>
               )}
+              {marketing && canWrite && selectedFolder !== undefined && (
+                <label className="photo-lightbox__folder">
+                  <T id="photos.folders.move">Folder</T>
+                  <Dropdown aria-label="Photo folder" value={current.folderId ?? ""}
+                    onValueChange={(value) => void run(async () => { await photosApi.update(current.id, { folderId: value || null }); reload(); setOpenId(null); })}>
+                    <option value="">Unsorted</option>
+                    {(folders.data ?? []).map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+                  </Dropdown>
+                </label>
+              )}
               {!marketing && canWrite && <PhotoDetails photo={current} onSaved={reload} />}
               <ErrorText message={error} />
             </Dialog.Content>
@@ -379,6 +465,20 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
         </div>
       )}
       {uploadOpen && <PhotoUpload area={area} onClose={() => setUploadOpen(false)} onSaved={reload} />}
+      <Dialog.Root open={Boolean(folderEdit)} onOpenChange={(open) => !open && setFolderEdit(null)}>
+        <Dialog.Portal><Dialog.Overlay className="dialog-overlay" />
+          <Dialog.Content className="photo-folder-dialog" aria-describedby={undefined}>
+            <Dialog.Title><T id="photos.folders.edit-title">Photo folder</T></Dialog.Title>
+            <form onSubmit={(event) => { event.preventDefault(); void saveFolder(); }}>
+              <label><T id="photos.folders.name">Name</T>
+                <input autoFocus required maxLength={100} value={folderName} onChange={(event) => setFolderName(event.target.value)} />
+              </label>
+              <Button type="submit" disabled={busy}><T id="photos.folders.save">Save folder</T></Button>
+            </form>
+            <ErrorText message={error} />
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </>
   );
 }

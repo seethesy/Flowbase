@@ -60,6 +60,7 @@ export const uploadRequestSchema = z
     caption: z.string().trim().max(500).default(""),
     // A gallery photo's date (FLOW-298); left out, it is the upload date.
     photoDate: localDate.optional(),
+    photoFolderId: z.string().uuid().optional(),
     variants: z.array(variantInput).min(1).max(2),
   })
   .superRefine((value, ctx) => {

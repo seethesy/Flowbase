@@ -28,6 +28,10 @@ export const isPhotoArea = (group: string): group is PhotoArea =>
 // The Marketing tag list (Settings › Lists, "photo_tag"); Admins edit it.
 export const defaultPhotoTags = ["Food", "Venue", "Decor", "Setup", "Bar", "Team"];
 
+export const photoFolderSchema = z.object({ id, name: text(100).min(1), createdAt: timestamp });
+export type PhotoFolder = z.infer<typeof photoFolderSchema>;
+export const photoFolderInputSchema = z.object({ name: text(100).min(1) }).strict();
+
 export const photoSchema = z.object({
   // The document id (FLOW-263); the latest version's attachment id is attachmentId.
   id,
@@ -40,6 +44,7 @@ export const photoSchema = z.object({
   recordId: id,
   // The gallery an unlinked photo was uploaded to.
   area: photoAreaSchema.nullable(),
+  folderId: id.nullable(),
   eventId: id.nullable(),
   eventTitle: z.string().nullable(),
   tags: z.string().array(),
@@ -60,6 +65,7 @@ export const photoChangeSchema = z
     tags: z.array(text(40).min(1)).max(20).optional(),
     label: text(500).optional(),
     date: localDate.optional(),
+    folderId: id.nullable().optional(),
   })
   .strict();
 export type PhotoChange = z.infer<typeof photoChangeSchema>;
