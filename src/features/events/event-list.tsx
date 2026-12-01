@@ -1,4 +1,5 @@
 import { usePermissions } from "../../app/permissions";
+import { useUnsentCheck } from "./unsent-check";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { type ColumnDef } from "@tanstack/react-table";
@@ -76,6 +77,7 @@ export function EventTable({
   const navigate = useNavigate();
   const { actor, can } = usePermissions();
   const [statusError, setStatusError] = useState("");
+  const unsent = useUnsentCheck();
   const clientOptions = useResource(["clients", "event-table-options"], () => allPages((cursor) => clientsApi.list({}, cursor)), { reference: true });
   const venueOptions = useResource(["venues", "event-table-options"], () => allPages((cursor) => venuesApi.list({}, cursor)), { reference: true });
   const edit = async (event: FlowEvent, change: EventFieldChange) => {
@@ -130,8 +132,12 @@ export function EventTable({
         ? <StatusSelect label={`Status for ${row.original.title}`} value={row.original.status} includeEventStages
           options={eventStatusSchema.options}
           onChange={async (value) => {
-            try { await eventsApi.setStatus(row.original.id, { status: eventStatusSchema.parse(value), reason: "" }); onSaved?.(); }
-            catch (cause) { setStatusError((cause as Error).message); }
+            const status = eventStatusSchema.parse(value);
+            // FLOW-395: asks first when the proposal isn't sent or signed.
+            await unsent.check(row.original.id, status, async () => {
+              try { await eventsApi.setStatus(row.original.id, { status, reason: "" }); onSaved?.(); }
+              catch (cause) { setStatusError((cause as Error).message); }
+            });
           }} />
         : <StatusPill status={row.original.status} />,
     },
@@ -174,6 +180,7 @@ export function EventTable({
   return (
     <>
     {statusError && <p role="alert" className="table-edit-error">{statusError}</p>}
+    {unsent.alert}
     <DataTable copyKey="events.event-table"
       data={events}
       columns={columns}

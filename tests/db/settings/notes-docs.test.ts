@@ -116,8 +116,10 @@ describe("notes docs (FLOW-355/356)", () => {
   it("lists every doc pinned first and keeps one pinned (FLOW-356 AC1, AC3)", async () => {
     const alpha = await admin.send<NoteDoc>("POST", "/api/notes", { title: "Alpha" }, 201);
     const beta = await marketer.send<NoteDoc>("POST", "/api/notes", { title: "Beta" }, 201);
-    expect(beta.editRoles).toBeNull();
-    await staff.send("POST", `/api/notes/${beta.id}/pin`);
+    // A new doc: Admin, Technical and Sales Manager edit it (Ash, 2026-12-01),
+    // so its author in Marketing reads it until an Admin adds Marketing.
+    expect(beta).toMatchObject({ editRoles: ["admin", "technical", "sales_manager"], canEdit: false });
+    await admin.send("POST", `/api/notes/${beta.id}/pin`);
     expect((await staff.send<NoteDoc>("GET", "/api/notes/pinned")).id).toBe(beta.id);
     await admin.send("POST", `/api/notes/${alpha.id}/pin`);
     const list = await staff.send<NoteDocSummary[]>("GET", "/api/notes");

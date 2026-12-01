@@ -487,15 +487,17 @@ export async function updateProposal(
 const SYNCED_FROM_PROPOSAL = "Synced from proposal";
 const SYNCED_FROM_EVENT = "Synced from event";
 // The record statuses a proposal's manual move may move the record between.
+// The record statuses a person's move carries to the primary proposal.
+const eventSyncedProposalStages = [...manualProposalStages, "p_sent", "closed"] as const;
 const pipelineSyncStatuses = ["inquiry", "pitching", "p_creation", "p_sent", "negotiation", "closing"] as const;
 
-// FLOW-395 Q1 (A), Q2 (A): a person moving the record's status moves its
-// proposal too. For P Creation, Negotiation and Closing, the most recently
-// updated open proposal follows; P Sent and Closed still need their action
-// (sending, signing), so the proposal stays. Lost marks every open proposal
-// Lost with the record's reason. Each move is recorded as "Synced from event"
-// and doesn't move the record back (no loop). Runs in the status change's
-// transaction.
+// FLOW-395 (Ash, 2026-12-01): a person moving the record's status moves its
+// primary proposal too: the most recently created open one. That covers every
+// stage a proposal can share with the record, P Sent and Closed included (the
+// browser first asks when the proposal isn't sent or the contract isn't
+// signed). Lost marks every open proposal Lost with the record's reason. Each
+// move is recorded as "Synced from event" and doesn't move the record back (no
+// loop). Runs in the status change's transaction.
 export async function syncProposalsFromEvent(
   tx: DbLike,
   actor: Actor,
@@ -505,7 +507,7 @@ export async function syncProposalsFromEvent(
   const open = await tx.select().from(proposals)
     .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt),
       sql`${proposals.stage} not in ('closed', 'lost')`))
-    .orderBy(desc(proposals.updatedAt), desc(proposals.id))
+    .orderBy(desc(proposals.createdAt), desc(proposals.id))
     .for("update");
   if (change.to === "lost") {
     for (const proposal of open)
@@ -513,7 +515,7 @@ export async function syncProposalsFromEvent(
     return;
   }
   const follower = open[0];
-  if (follower && (manualProposalStages as readonly string[]).includes(change.to) && follower.stage !== change.to)
+  if (follower && (eventSyncedProposalStages as readonly string[]).includes(change.to) && follower.stage !== change.to)
     await changeStage(tx, actor, follower, { to: change.to as ProposalStage, reason: SYNCED_FROM_EVENT, manual: false, synced: true });
 }
 

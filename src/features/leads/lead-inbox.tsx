@@ -1,4 +1,5 @@
 import { useDeletable } from "../../app/live-edit/deletable";
+import { useUnsentCheck } from "../events/unsent-check";
 import { formatPhone } from "../../../shared/phone";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed } from "../../app/permissions";
@@ -89,6 +90,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
   useEffect(() => { setPageSize(Number(localStorage.getItem(`flowbase.leads.page-size.${userId}`)) || 25); }, [userId]);
   useEffect(() => { setPageNumber(1); }, [status, source, owner, search]);
   const [error, setError] = useState("");
+  const unsent = useUnsentCheck();
   const term = useDebounced(search.trim());
   const owners = useResource(["lead-owners"], leadsApi.owners);
   const listed = status || shownByDefault.join(",");
@@ -110,8 +112,11 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
       catch (cause) { setError((cause as Error).message); }
       return;
     }
-    try { await leadsApi.setStatus(lead.id, { status: next }); leads.reload(); }
-    catch (cause) { setError((cause as Error).message); }
+    // FLOW-395: asks first when the proposal isn't sent or signed.
+    await unsent.check(lead.id, next, async () => {
+      try { await leadsApi.setStatus(lead.id, { status: next }); leads.reload(); }
+      catch (cause) { setError((cause as Error).message); }
+    });
   };
   // FLOW-260 selection: drag, Shift+click and Ctrl/Cmd+click select rows instead
   // of opening them. Preparation and Finished aren't offered (the event moves
@@ -172,6 +177,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
         <span className="result-count"><T id="leads.inbox.lead-count" values={{ count: data.length }}>{"{count} leads"}</T></span>
       </FilterBar>
       <ErrorText message={error} />
+      {unsent.alert}
       {selection.bar}
       {leads.error ? <ErrorText message={leads.error} /> : leads.loading && !leads.data ? <LoadingSkeleton /> :
         <TableLayout tableKey="leads.inbox.table" codeColumns={leadColumns.map((column) => ({ key: column.key, header: column.heading }))}>

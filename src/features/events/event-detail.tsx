@@ -36,6 +36,7 @@ import { EventHistorySection } from "./event-activity";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
 import { fieldAvailable } from "../../../shared/field-availability";
+import { useUnsentCheck } from "./unsent-check";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import { refreshCards } from "../../components/custom-card";
 import { T, LabelT, useCopy } from "../../app/copy";
@@ -140,6 +141,7 @@ export function EventDetail() {
   const [editError, setEditError] = useState("");
   const [archive, setArchive] = useOpenFor(id);
   const [statusError, setStatusError] = useState("");
+  const unsent = useUnsentCheck();
   const requiredText = useCopy("events.event-detail.required", "Required.");
   // Edit shows the fields the page shows (FLOW-255): every one with the code
   // default, else the card's visible boxes.
@@ -479,11 +481,15 @@ export function EventDetail() {
                     reason = window.prompt("Why was this lost?")?.trim() ?? "";
                     if (!reason) return;
                   }
-                  try {
-                    setEvent(await eventsApi.setStatus(e.id, { status, reason }));
-                  } catch (cause) {
-                    setStatusError((cause as Error).message);
-                  }
+                  // FLOW-395: P Sent or Closed before the proposal is sent or
+                  // the contract signed asks first.
+                  await unsent.check(e.id, status, async () => {
+                    try {
+                      setEvent(await eventsApi.setStatus(e.id, { status, reason }));
+                    } catch (cause) {
+                      setStatusError((cause as Error).message);
+                    }
+                  });
                 }}
               />
             ) : (
@@ -492,6 +498,7 @@ export function EventDetail() {
             {e.archivedAt && <span className="badge error"><T id="events.event-detail.archived">Archived</T></span>}
           </div>
           <ErrorText message={statusError} />
+          {unsent.alert}
         </div>
         {canEdit && editing && (
           <div className="page-actions">

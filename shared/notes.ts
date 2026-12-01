@@ -28,6 +28,11 @@ export type NoteEditRoles = z.infer<typeof noteEditRolesSchema>;
 export const mayEditNote = (actor: Actor, editRoles: string[] | null) =>
   actor.role === "admin" || editRoles === null || editRoles.includes(roleKeyOf(actor));
 
+// Who may edit a new notes doc (Ash, 2026-12-01): Admin, Technical and Sales
+// Manager. Only an Admin changes a doc's edit roles, in live edit.
+export const defaultNoteEditRoles = ["admin", "technical", "sales_manager"];
+export const mayChangeNoteAccess = (actor: Actor) => actor.role === "admin";
+
 export const noteTitleSchema = text(200).min(1, "Enter a title.");
 
 export const noteDocSummarySchema = z.object({

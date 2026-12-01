@@ -3635,3 +3635,22 @@ button.layout-box-remove { color: var(--info); }
 .notes-list__main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 .notes-list__title { font-weight: 600; }
 .notes-list__actions { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* FLOW-395: the small "not sent" alert before a manual move to P Sent or Closed. */
+.unsent-alert {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  max-width: min(360px, calc(100vw - 32px));
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--warning, #b45309);
+  border-radius: 8px;
+  background: var(--surface, white);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+}
+.unsent-alert p { margin: 0; }
+.unsent-alert__actions { display: flex; flex-wrap: wrap; gap: 6px; }
