@@ -1,6 +1,7 @@
 import {
   checkProposalFiles,
   DOCX_TYPE,
+  proposalDeleteResultSchema,
   proposalDetailSchema,
   proposalLibraryFileSchema,
   proposalSchema,
@@ -24,6 +25,8 @@ export const proposalsApi = {
   list: (eventId: string) =>
     request(proposalSchema.array(), `/api/proposals${query({ eventId })}`),
   get: (id: string) => request(proposalDetailSchema, at("proposals", id)),
+  // FLOW-400: archives it with its versions; Settings › Archived restores it.
+  remove: (id: string) => request(proposalDeleteResultSchema, at("proposals", id), "DELETE"),
   files: () => request(proposalLibraryFileSchema.array(), "/api/proposals/files"),
   // FLOW-376 AC4: whether the Admin has uploaded a proposal template.
   templateStatus: () => request(proposalTemplateStatusSchema, "/api/proposals/template"),

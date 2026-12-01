@@ -26,6 +26,7 @@ import type { Bindings } from "../../bindings";
 import type { Db, DbLike } from "../../db/client";
 import {
   attachments,
+  beos,
   contracts,
   events,
   approvalRequests,
@@ -38,11 +39,11 @@ import {
   users,
   type ProposalFile,
 } from "../../db/schema";
-import { ApiError, notFound } from "../../hono";
+import { ApiError, forbidden, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
-import { eventScope } from "../../policy";
+import { can, eventScope } from "../../policy";
 import { advanceEventStatus, changeEventStatus, eventSnapshot, findVisibleEvent, requireEventClient, visibleEvents } from "../events/events";
-import { registerApprovalSubject, requestApproval } from "../inventory/approvals";
+import { closeForDeletedSubject, registerApprovalSubject, requestApproval } from "../inventory/approvals";
 import { syncProposalRentalHolds } from "../inventory/reservations";
 import { indexBy } from "../core/paging";
 import { markPlanningStale } from "../events/planning-stale";
@@ -64,7 +65,13 @@ async function userNames(db: DbLike, ids: (string | null)[]) {
   return indexBy(rows, (row) => row.id);
 }
 
-async function toProposals(db: DbLike, rows: ProposalRow[]): Promise<Proposal[]> {
+// FLOW-400 A1: the Admin and the record's salesperson may delete a proposal.
+const isAdmin = (actor: Actor) => can(actor, "settings.manage");
+export const mayDeleteProposal = (actor: Actor, row: { assignedSalespersonId: string | null }) =>
+  can(actor, "proposals.write") &&
+  (isAdmin(actor) || (!!row.assignedSalespersonId && row.assignedSalespersonId === actor.userId));
+
+async function toProposals(db: DbLike, rows: ProposalRow[], actor?: Actor): Promise<Proposal[]> {
   if (!rows.length) return [];
   const versionIds = rows
     .map((row) => row.currentVersionId)
@@ -111,6 +118,7 @@ async function toProposals(db: DbLike, rows: ProposalRow[]): Promise<Proposal[]>
       const draft = row.currentVersionId ? numberOf.get(row.currentVersionId)?.draft : null;
       return draft ? draftUnfinished(draft) : false;
     })(),
+    canDelete: actor ? mayDeleteProposal(actor, row) : false,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }));
@@ -125,6 +133,7 @@ async function proposalSnapshot(db: DbLike, id: string) {
     assignedSalespersonId: row.assignedSalespersonId,
   };
   delete snapshot.assignedSalesperson;
+  delete snapshot.canDelete;
   return snapshot;
 }
 
@@ -155,7 +164,7 @@ export async function listProposals(
     .from(proposals)
     .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt)))
     .orderBy(asc(proposals.createdAt), asc(proposals.id));
-  return toProposals(db, rows);
+  return toProposals(db, rows, actor);
 }
 
 const file = async (
@@ -179,7 +188,7 @@ export async function getProposal(
 ): Promise<ProposalDetail> {
   const row = await findVisibleProposal(db, actor, id);
   const [[proposal], versions, history, approvals, changes] = await Promise.all([
-    toProposals(db, [row]),
+    toProposals(db, [row], actor),
     db
       .select()
       .from(proposalVersions)
@@ -266,6 +275,7 @@ export async function listProposalFiles(
       proposalId: proposals.id,
       title: proposals.title,
       stage: proposals.stage,
+      assignedSalespersonId: proposals.assignedSalespersonId,
       createdAt: proposals.createdAt,
       eventId: events.id,
       eventName: events.title,
@@ -326,6 +336,7 @@ export async function listProposalFiles(
       final: version ? signed.has(version.versionId) : false,
       unfinished: version?.draft ? draftUnfinished(version.draft) : false,
       eventProposalCount: perEvent.get(row.eventId) ?? 1,
+      canDelete: mayDeleteProposal(actor, row),
     };
   }));
   // Latest upload (or, without one, creation) first.
@@ -834,6 +845,105 @@ export async function cancelProposalUpload(
     .delete(proposalVersions)
     .where(and(eq(proposalVersions.id, versionId), eq(proposalVersions.status, "pending")));
   return { id: versionId, cancelled: true as const };
+}
+
+// FLOW-400: deleting a proposal (through Settings › Deletions, FLOW-260). Its
+// label, read through the proposal's visibility; only the Admin and the record's
+// salesperson may delete it (A1), anyone else is refused (403).
+export async function proposalDeleteName(db: DbLike, actor: Actor, id: string) {
+  const row = await findVisibleProposal(db, actor, id);
+  if (!mayDeleteProposal(actor, row)) throw forbidden();
+  return row.title;
+}
+
+// A2: a proposal with a signed contract, or one that produced a BEO, is kept
+// unless an Admin deletes it.
+export async function proposalDeleteBlocked(db: DbLike, actor: Actor, id: string) {
+  if (isAdmin(actor)) return null;
+  const [contract] = await db.select({ id: contracts.id }).from(contracts)
+    .where(and(eq(contracts.proposalId, id), isNull(contracts.archivedAt))).limit(1);
+  if (contract) return "has a signed contract";
+  const [beo] = await db.select({ id: beos.id }).from(beos)
+    .where(and(eq(beos.sourceProposalId, id), isNull(beos.archivedAt))).limit(1);
+  return beo ? "produced a BEO" : null;
+}
+
+// Archives (or restores) the proposal, its versions and its files on the event's
+// Documents, all with the same timestamp, so a restore brings back exactly what
+// the delete took. Stage history, change log and approval rows stay; a pending
+// approval is withdrawn. The audit log records the delete and the restore.
+export async function setProposalArchived(db: Db, actor: Actor, id: string, archived: boolean) {
+  return db.transaction(async (tx) => {
+    const row = await lockProposal(tx, id);
+    if (Boolean(row.archivedAt) === archived) throw notFound("Proposal");
+    await findVisibleEvent(tx, actor, row.eventId).catch((error: unknown) => {
+      throw error instanceof ApiError && error.status === 404 ? notFound("Proposal") : error;
+    });
+    if (archived) {
+      if (!mayDeleteProposal(actor, row)) throw forbidden();
+      const reason = await proposalDeleteBlocked(tx, actor, id);
+      if (reason) throw new ApiError(409, "PROPOSAL_KEPT", `This proposal ${reason}, so only an Admin can delete it.`);
+    }
+    const at = archived ? new Date() : null;
+    // Restore takes back only what this delete archived.
+    const versions = await tx.update(proposalVersions).set({ archivedAt: at, updatedBy: actor.userId })
+      .where(and(eq(proposalVersions.proposalId, id),
+        archived ? isNull(proposalVersions.archivedAt) : eq(proposalVersions.archivedAt, row.archivedAt!)))
+      .returning({ id: proposalVersions.id });
+    await tx.update(attachments).set({ archivedAt: at, updatedBy: actor.userId })
+      .where(and(eq(attachments.documentId, id), eq(attachments.docType, "proposal"),
+        archived ? isNull(attachments.archivedAt) : eq(attachments.archivedAt, row.archivedAt!)));
+    if (archived && versions.length) {
+      const pending = await tx.select({ id: approvalRequests.id }).from(approvalRequests)
+        .where(and(eq(approvalRequests.subjectType, "proposal_version"), eq(approvalRequests.status, "pending"),
+          inArray(approvalRequests.subjectId, versions.map((version) => version.id))));
+      for (const request of pending) await closeForDeletedSubject(tx, actor, request.id);
+    }
+    await tx.update(proposals).set({ archivedAt: at, updatedBy: actor.userId }).where(eq(proposals.id, id));
+    await writeAudit(tx, actor, {
+      entityType: "proposal",
+      entityId: id,
+      action: archived ? "archive" : "restore",
+      before: { title: row.title, archivedAt: row.archivedAt?.toISOString() ?? null },
+      after: { title: row.title, archivedAt: at?.toISOString() ?? null },
+    });
+    await emitDomainEvent(tx, { name: "proposal.updated", entityId: id, data: { eventId: row.eventId } });
+    return { id };
+  });
+}
+
+// Permanent delete from Settings › Archived (Admin): removes every file of the
+// deleted proposal from storage and its rows on the event's Documents. The
+// archived proposal, its versions, stage history and audit rows stay as the
+// record of what happened; it can no longer be restored.
+export async function purgeProposal(db: Db, actor: Actor, env: Partial<Bindings>, id: string) {
+  if (!isAdmin(actor)) throw forbidden();
+  const [row] = await db.select().from(proposals).where(eq(proposals.id, id));
+  if (!row?.archivedAt) throw notFound("Deleted proposal");
+  const [versions, documents] = await Promise.all([
+    db.select({ docx: proposalVersions.docx, pdf: proposalVersions.pdf }).from(proposalVersions)
+      .where(eq(proposalVersions.proposalId, id)),
+    db.select({ variants: attachments.variants }).from(attachments).where(eq(attachments.documentId, id)),
+  ]);
+  const keys = [...new Set([
+    ...versions.flatMap((version) => [version.docx.key, ...(version.pdf ? [version.pdf.key] : [])]),
+    ...documents.flatMap((document) => document.variants.map((variant) => variant.key)),
+  ])];
+  if (keys.length) {
+    if (!env.FILES) throw new ApiError(503, "STORAGE_UNAVAILABLE", "File storage isn't available, so the files can't be deleted yet.");
+    await env.FILES.delete(keys);
+  }
+  await db.transaction(async (tx) => {
+    await tx.delete(attachments).where(eq(attachments.documentId, id));
+    await writeAudit(tx, actor, {
+      entityType: "proposal",
+      entityId: id,
+      action: "update",
+      before: { title: row.title, files: keys.length },
+      after: { title: row.title, files: 0 },
+    });
+  });
+  return { id, filesDeleted: keys.length };
 }
 
 registerApprovalSubject("proposal_version", {

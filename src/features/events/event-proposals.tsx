@@ -31,6 +31,7 @@ import { uploadAttachment } from "../../services/attachments";
 import { useUploadError } from "../common/upload-error";
 import { ProposalReview } from "../sales/proposal-review";
 import { GenerateBeoButton } from "../beo/generate-from-proposal";
+import { DeleteProposalButton } from "../sales/delete-proposal";
 import "./event-proposals.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T, LabelT } from "../../app/copy";
@@ -106,6 +107,7 @@ export function EventProposalsSection({
               key={proposal.id}
               proposal={proposal}
               onOpen={() => setOpen(proposal.id)}
+              onDeleted={() => { list.reload(); onEventChanged(); }}
             />
           ))}
         </ul>
@@ -179,9 +181,11 @@ function EventProposalPlan({ proposal }: { proposal: Proposal }) {
 function ProposalRow({
   proposal,
   onOpen,
+  onDeleted,
 }: {
   proposal: Proposal;
   onOpen: () => void;
+  onDeleted: () => void;
 }) {
   return (
     // FLOW-369: no Open button; the row (or its title) opens the proposal.
@@ -201,6 +205,8 @@ function ProposalRow({
       {/* FLOW-376 AC3: a generated draft not ready to send, in grey. */}
       {proposal.unfinished && <span className="badge proposal-file-unfinished"><T id="event-proposals.proposal-row.unfinished">Unfinished</T></span>}
       {proposal.approvalStatus && <span className="badge neutral">{proposal.approvalStatus === "pending" ? <T id="event-proposals.proposal-row.awaiting-approval">Awaiting approval</T> : proposal.approvalStatus === "approved" ? <T id="event-proposals.proposal-row.approved">Approved</T> : proposal.approvalStatus}</span>}
+      {/* FLOW-400: the Admin and the record's salesperson. */}
+      <DeleteProposalButton proposal={proposal} onDeleted={onDeleted} />
     </li>
   );
 }
@@ -451,6 +457,7 @@ function ProposalDrawer({
                   <Button variant="outline" onClick={() => setEditing(true)}>
                     <T id="event-proposals.proposal-drawer.edit-details">Edit details</T>
                   </Button>
+                  <DeleteProposalButton proposal={p} onDeleted={() => { onChanged(); onClose(); }} />
                 </div>
               )}
               {losing && (
