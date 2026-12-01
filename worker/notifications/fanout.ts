@@ -13,7 +13,6 @@ import {
   events,
   eventShifts,
   eventStaffSlots,
-  leads,
   notificationPreferences,
   notifications,
   taskAssignees,
@@ -274,15 +273,16 @@ const leadAssigned: Subscriber = async (job, db) => {
   if (typeof payload.assignedSalespersonId !== "string" || typeof payload.entityId !== "string")
     return [];
   const [lead] = await db
-    .select({ id: leads.id, name: leads.name })
-    .from(leads)
-    .where(eq(leads.id, payload.entityId));
+    .select({ id: events.id, name: events.contactName })
+    .from(events)
+    .where(eq(events.id, payload.entityId));
   if (!lead) return [];
   return [{
     userId: payload.assignedSalespersonId,
     title: `Lead assigned: ${lead.name || "New lead"}`,
     body: "A lead has been assigned to you.",
-    link: `/leads/${lead.id}`,
+    // FLOW-386: every record opens the Event page.
+    link: `/events/${lead.id}`,
   }];
 };
 

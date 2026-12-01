@@ -34,7 +34,6 @@ import {
 } from "../../components/shared";
 import { useListLabels } from "../common/list-fields";
 import "./leads.css";
-import { ConvertLeadForm } from "./lead-convert";
 import { NewLeadForm } from "./lead-entry";
 import {
   AssignForm,
@@ -69,14 +68,14 @@ function notesText(node: JSONContent | null | undefined): string {
   return [node.text ?? "", ...(node.content ?? []).map(notesText)].join(node.type === "paragraph" ? " " : "").trim();
 }
 
-// The shared pipeline table. A lead can have several events; the detail lists all
-// of them while this table shows the lead's latest event name and date. Each
+// The shared pipeline table. Each row is an Events record (FLOW-375) and opens
+// the Event page (FLOW-386). Each
 // heading's Overview lists its own pipeline stages (FLOW-328): `statuses` are
 // the ones its status filter offers, `shownByDefault` the ones listed while the
 // filter is empty. The table goes in a page Block; `overlays` (drawers, the undo
 // toast) go outside the page grid.
-type LeadTableOptions = { statuses: readonly LeadStatus[]; shownByDefault?: readonly LeadStatus[] };
-export function useLeadTable({ statuses, shownByDefault = statuses }: LeadTableOptions) {
+type LeadTableOptions = { heading: "leads" | "sales"; statuses: readonly LeadStatus[]; shownByDefault?: readonly LeadStatus[] };
+export function useLeadTable({ heading, statuses, shownByDefault = statuses }: LeadTableOptions) {
   const searchPlaceholder = useCopy("leads.inbox.search-placeholder", "Search leads");
   const navigate = useNavigate();
   const [status, setStatus] = useState("");
@@ -88,15 +87,14 @@ export function useLeadTable({ statuses, shownByDefault = statuses }: LeadTableO
   const [pageNumber, setPageNumber] = useState(1);
   useEffect(() => { setPageSize(Number(localStorage.getItem(`flowbase.leads.page-size.${userId}`)) || 25); }, [userId]);
   useEffect(() => { setPageNumber(1); }, [status, source, owner, search]);
-  const [closing, setClosing] = useState<Lead | null>(null);
   const [error, setError] = useState("");
   const term = useDebounced(search.trim());
   const owners = useResource(["lead-owners"], leadsApi.owners);
   const listed = status || shownByDefault.join(",");
-  const leads = useResource(["leads", "table", listed, source, owner, term],
+  const leads = useResource(["leads", "table", heading, listed, source, owner, term],
     () => loadEveryPage((cursor) =>
       leadsApi.list({
-        status: listed, source: source || undefined, assigned: owner || undefined,
+        status: listed, heading, source: source || undefined, assigned: owner || undefined,
         search: term || undefined }, cursor)));
   const data = leads.data ?? [];
   const pageCount = Math.max(1, Math.ceil(data.length / pageSize));
@@ -104,7 +102,6 @@ export function useLeadTable({ statuses, shownByDefault = statuses }: LeadTableO
   const listedSources = useListLabels("lead_source");
   const sources = [...new Set([...listedSources, ...data.map((lead) => lead.source)])];
   const changeStatus = async (lead: Lead, next: Lead["status"]) => {
-    if (next === "closing") { setClosing(lead); return; }
     if (next === "lost") {
       const reason = window.prompt("Why was this lead lost?");
       if (!reason?.trim()) return;
@@ -116,7 +113,8 @@ export function useLeadTable({ statuses, shownByDefault = statuses }: LeadTableO
     catch (cause) { setError((cause as Error).message); }
   };
   // FLOW-260 selection: drag, Shift+click and Ctrl/Cmd+click select rows instead
-  // of opening them. Closing and Closed aren't offered in bulk (they need a client).
+  // of opening them. Preparation and Finished aren't offered (the event moves
+  // there on its own, FLOW-56), nor Closed (it follows Closing).
   const deletable = useDeletable("lead", () => leads.reload());
   const selection = useTableSelection({
     ...deletable,
@@ -130,7 +128,7 @@ export function useLeadTable({ statuses, shownByDefault = statuses }: LeadTableO
         if (next === "lost" && !reason?.trim()) return;
         try { await Promise.all(ids.map((id) => leadsApi.setStatus(id, { status: next, reason: reason ?? "" }))); clear(); leads.reload(); }
         catch (cause) { setError((cause as Error).message); }
-      }}><option value="">Change status</option>{leadStatusSchema.options.filter((value) => value !== "closing" && value !== "closed")
+      }}><option value="">Change status</option>{leadStatusSchema.options.filter((value) => value !== "closed" && value !== "preparation" && value !== "finished")
         .map((value) => <option key={value} value={value}>{leadStatusLabels[value]}</option>)}</Dropdown>
     </>,
   }, shown.map((lead) => lead.id));
@@ -138,14 +136,14 @@ export function useLeadTable({ statuses, shownByDefault = statuses }: LeadTableO
   // row's controls, including a dropdown menu they opened (FLOW-296).
   const openRow = (lead: Lead, event: MouseEvent<HTMLTableRowElement>) => {
     if (fromRowControl(event) || (event.target as HTMLElement).closest(".lead-status-cell")) return;
-    navigate(`/leads/${lead.id}`);
+    navigate(`/events/${lead.id}`);
   };
   // The table's code columns (FLOW-254) remain configurable while row
   // selection and navigation use the same behavior for every visible column.
   const leadColumns: { key: string; heading: string; cell: (lead: Lead) => ReactNode }[] = [
     { key: "status", heading: "Status", cell: (lead) => <StatusSelect label={`Status for ${leadTitle(lead)}`} value={lead.status} onChange={(value) => void changeStatus(lead, value as Lead["status"])} /> },
     { key: "updatedAt", heading: "Last updated", cell: (lead) => businessDate(lead.updatedAt) },
-    { key: "name", heading: "Client", cell: (lead) => <><Link className="lead-client-link" draggable={false} to={`/leads/${lead.id}`}>{leadTitle(lead)}</Link>{(lead.needsReview || lead.possibleDuplicate) &&
+    { key: "name", heading: "Client", cell: (lead) => <><Link className="lead-client-link" draggable={false} to={`/events/${lead.id}`}>{leadTitle(lead)}</Link>{(lead.needsReview || lead.possibleDuplicate) &&
       <span className="badge warning" title={lead.possibleDuplicate ? "Possible duplicate" : "Needs review"}><T id="leads.inbox.needs-review">Needs review</T></span>}</> },
     { key: "eventName", heading: "Event", cell: (lead) => lead.latestEvent?.title ?? lead.eventName ?? "—" },
     { key: "phone", heading: "Phone", cell: (lead) => lead.phone || "—" },
@@ -193,7 +191,7 @@ export function useLeadTable({ statuses, shownByDefault = statuses }: LeadTableO
                   return <tr key={lead.id} {...row}
                     className={[row.className, "lead-row", lead.needsReview || lead.possibleDuplicate ? "lead-needs-review" : ""].filter(Boolean).join(" ")}
                     onClick={(event) => openRow(lead, event)}
-                    onAuxClick={(event) => { if (event.button === 1 && !fromRowControl(event)) window.open(`#/leads/${lead.id}`, "_blank", "noopener"); }}>
+                    onAuxClick={(event) => { if (event.button === 1 && !fromRowControl(event)) window.open(`#/events/${lead.id}`, "_blank", "noopener"); }}>
                     {visible.map((column) => <td key={column.key} className={column.key === "status" ? "lead-status-cell" : column.key === "notes" ? "lead-notes-cell" : undefined}>
                       {code(column.key)?.cell(lead) ?? <FieldValue source="leads" field={column.key} row={lead as unknown as Record<string, unknown>} />}
                     </td>)}
@@ -217,17 +215,16 @@ export function useLeadTable({ statuses, shownByDefault = statuses }: LeadTableO
       </div>
   </>;
   const overlays = <>
-    {closing && <ConvertLeadForm lead={closing} onClose={() => setClosing(null)} onConverted={(result) => navigate(`/events/${result.event.id}`)} />}
     {selection.toast}
   </>;
   return { table, overlays, reload: leads.reload };
 }
 
-// Leads › Overview (FLOW-328): the early pipeline stages. Lost leads show only
-// when the status filter picks Lost (A2).
+// Leads › Overview (FLOW-328): Inquiry and Pitching only (FLOW-399); every
+// later status, Lost included, is under Sales.
 export function LeadInbox() {
   const [entering, setEntering] = useState(false);
-  const leads = useLeadTable({ statuses: leadsHeadingStatuses, shownByDefault: leadsHeadingDefaultStatuses });
+  const leads = useLeadTable({ heading: "leads", statuses: leadsHeadingStatuses, shownByDefault: leadsHeadingDefaultStatuses });
   return <>
     <PageHeader pageKey="leads.inbox" title={<T id="leads.inbox.title">Leads</T>} subtitle={<T id="leads.inbox.subtitle">Every inquiry from every source, in one place.</T>} eyebrow={<T id="leads.inbox.eyebrow">Leads</T>}>
       <Allowed action="leads.create"><Button onClick={() => setEntering(true)}><T id="leads.inbox.new-lead">New lead</T></Button></Allowed>

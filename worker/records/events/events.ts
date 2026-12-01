@@ -32,6 +32,7 @@ import {
   mayOverrideStatus,
 } from "../../../shared/event-lifecycle";
 import type { EventHub, HubSection } from "../../../shared/event-hub";
+import { eventsHeadingStatuses } from "../../../shared/leads";
 import {
   addLocalDays,
   businessTimeToUtc,
@@ -75,6 +76,18 @@ import { notDeleted } from "../settings/deleted";
 // events with a shift they are assigned to (FLOW-140).
 type EventRow = typeof events.$inferSelect;
 type EventInput = z.output<typeof eventInputSchema>;
+
+// FLOW-399: the records the Events heading lists: Negotiation onward, plus Lost
+// records that had reached Negotiation (a lead lost at Inquiry is never an event).
+export function inEventsHeading(): SQL {
+  return or(
+    inArray(events.status, [...eventsHeadingStatuses]),
+    and(
+      eq(events.status, "lost"),
+      sql`exists (select 1 from ${eventStatusHistory} where ${eventStatusHistory.eventId} = ${events.id} and ${eventStatusHistory.toStatus} in ('negotiation', 'closing', 'closed', 'preparation', 'finished'))`,
+    ),
+  )!;
+}
 
 export function visibleEvents(actor: Actor): SQL | undefined {
   const scope = eventScope(actor);
@@ -174,6 +187,14 @@ async function toEvents(db: DbLike, rows: EventRow[]): Promise<FlowEvent[]> {
       status: row.status,
       bookedAt: row.bookedAt?.toISOString() ?? null,
       planningStaleAt: row.planningStaleAt?.toISOString() ?? null,
+      // FLOW-375: the record's lead details (contact details stay on the lead
+      // view, GET /api/leads/<id>, which applies their visibility rule).
+      dateTbd: row.dateTbd,
+      source: row.source,
+      channel: row.channel,
+      receivedAt: row.receivedAt.toISOString(),
+      firstRespondedAt: row.firstRespondedAt?.toISOString() ?? null,
+      lostReason: row.lostReason,
       archivedAt: row.archivedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -198,6 +219,9 @@ export async function listEvents(
     // Sales › Past Events (FLOW-340 A2): dated before today in New York and
     // reached Closed (past) or never did / Lost (lost), newest first.
     period?: EventPeriod;
+    // FLOW-399: the Events heading's lists show Negotiation onward only, and a
+    // Lost record only when it had reached Negotiation before it was lost.
+    heading?: "events";
   },
   page: PageRequest = {},
 ): Promise<Page<FlowEvent>> {
@@ -221,6 +245,7 @@ export async function listEvents(
         filter.statuses?.length
           ? inArray(events.status, filter.statuses)
           : undefined,
+        filter.heading === "events" ? inEventsHeading() : undefined,
         filter.from
           ? gte(events.startsAt, businessTimeToUtc(filter.from, "00:00"))
           : undefined,
@@ -441,8 +466,7 @@ async function replaceAreas(tx: DbLike, eventId: string, names: string[]) {
 }
 
 // Inserts the event, its areas, its first status history row, its audit row and the
-// event.created outbox row inside the caller's transaction (lead conversion shares
-// it); returns the new id.
+// event.created outbox row inside the caller's transaction; returns the new id.
 export async function insertEvent(
   tx: DbLike,
   actor: Actor,
@@ -475,66 +499,12 @@ export async function insertEvent(
     after: await eventSnapshot(tx, row.id),
   });
   await emitDomainEvent(tx, { name: "event.created", entityId: row.id });
-  return row.id;
-}
-
-// A lead may have events and proposals before Closing creates its client.
-export async function insertLeadEvent(
-  tx: DbLike,
-  actor: Actor,
-  lead: {
-    id: string; convertedClientId: string | null; assignedSalespersonId: string | null;
-    location: string; eventType: string; guestCount: number | null; message: string;
-  },
-  input: { title: string; date: string; startTime: string },
-): Promise<string> {
-  const [row] = await tx.insert(events).values({
-    title: input.title,
-    ...instants({ date: input.date, startTime: input.startTime, endTime: null }),
-    clientId: lead.convertedClientId,
-    leadId: lead.id,
-    assignedSalespersonId: lead.assignedSalespersonId,
-    address: lead.location.slice(0, 500),
-    eventType: lead.eventType,
-    guestCount: lead.guestCount,
-    internalNotes: lead.message.slice(0, 5000),
-    status: "inquiry",
-    createdBy: actor.userId,
-    updatedBy: actor.userId,
-  }).returning({ id: events.id });
-  await tx.insert(eventStatusHistory).values({
-    eventId: row.id, fromStatus: null, toStatus: "inquiry", createdBy: actor.userId,
-    updatedBy: actor.userId,
-  });
-  await writeAudit(tx, actor, { entityType: "event", entityId: row.id,
-    action: "create", before: null, after: await eventSnapshot(tx, row.id) });
-  await emitDomainEvent(tx, { name: "event.created", entityId: row.id });
-  return row.id;
-}
-
-export async function updateLeadEventBasics(tx: DbLike, actor: Actor, id: string,
-  input: { title?: string; date?: string | null; startTime?: string }) {
-  const current = await lockEvent(tx, id);
-  const before = await eventSnapshot(tx, id);
-  const local = utcToBusinessTime(current.startsAt);
-  const startsAt = input.date || input.startTime
-    ? businessTimeToUtc(input.date ?? local.date, input.startTime ?? local.time)
-    : current.startsAt;
-  const duration = current.endsAt ? current.endsAt.getTime() - current.startsAt.getTime() : null;
-  await tx.update(events).set({
-    ...(input.title !== undefined && { title: input.title }),
-    startsAt,
-    endsAt: duration === null ? null : new Date(startsAt.getTime() + duration),
-    updatedBy: actor.userId,
-  }).where(eq(events.id, id));
-  await writeAudit(tx, actor, { entityType: "event", entityId: id,
-    action: "update", before, after: await eventSnapshot(tx, id) });
-  await emitDomainEvent(tx, { name: "event.updated", entityId: id });
-  if (startsAt.getTime() !== current.startsAt.getTime()) {
-    await markPlanningStale(tx, actor, id, "Event date or time changed");
-    await syncEventHolds(tx, id);
-    await requestEventRecompute(tx, id);
+  // FLOW-398: created at P Creation, it starts with its proposal.
+  if (input.status === "p_creation") {
+    const { startProposalAtPCreation } = await import("../sales/proposals");
+    await startProposalAtPCreation(tx, actor, row.id);
   }
+  return row.id;
 }
 
 export async function createEvent(
@@ -560,12 +530,16 @@ export async function updateEvent(
     requireVersion(current.updatedAt, input.updatedAt, "event");
     const resolved = await resolveReferences(tx, actor, input, current);
     const before = await eventSnapshot(tx, id);
+    const values = eventValues(input, actor);
     await tx
       .update(events)
       .set({
-        ...eventValues(input, actor),
+        ...values,
         address: resolved.address,
         assignedSalespersonId: resolved.salesperson,
+        // FLOW-375: a record with no date yet keeps that until its date or start
+        // time is changed.
+        dateTbd: current.dateTbd && new Date(values.startsAt).getTime() === current.startsAt.getTime(),
       })
       .where(eq(events.id, id));
     if (resolved.areas) await replaceAreas(tx, id, resolved.areas);
@@ -636,6 +610,10 @@ async function changeStatus(
     .update(events)
     .set({
       status: to,
+      // FLOW-375: the record is the lead too. Lost keeps its reason; the first
+      // move on from Inquiry is the first response (FLOW-111).
+      ...(to === "lost" && reason && { lostReason: reason }),
+      ...(from === "inquiry" && to !== "lost" && !current.firstRespondedAt && { firstRespondedAt: new Date() }),
       updatedBy: actor?.userId ?? null,
     })
     .where(eq(events.id, current.id));
@@ -664,6 +642,32 @@ async function changeStatus(
   // changes what it draws from consumable stock (FLOW-85).
   await syncEventHolds(tx, current.id, { reevaluateAll: true });
   await requestEventRecompute(tx, current.id);
+  // FLOW-398: reaching P Creation by any path starts the record's proposal,
+  // unless it already has an open one; its draft is made from the template.
+  if (to === "p_creation") {
+    const { startProposalAtPCreation } = await import("../sales/proposals");
+    await startProposalAtPCreation(tx, actor, current.id);
+  }
+}
+
+// A status change inside the caller's transaction, for the lead routes (FLOW-375):
+// locks the record and records the change like any other.
+export async function changeEventStatus(
+  tx: DbLike,
+  id: string,
+  change: { to: EventStatus; reason: string; manual: boolean; actor: Actor | null },
+) {
+  const current = await lockEvent(tx, id);
+  if (current.status === change.to) throw sameStatus(change.to);
+  await changeStatus(tx, current, change);
+}
+
+// What a change to the record's date, guests or type sets off (as updateEvent):
+// planning goes stale, holds move and needs are recomputed.
+export async function eventChangedEffects(tx: DbLike, actor: Actor, id: string, cause: string) {
+  await markPlanningStale(tx, actor, id, cause);
+  await syncEventHolds(tx, id);
+  await requestEventRecompute(tx, id);
 }
 
 // Locked so two changes to the same event can't both succeed.

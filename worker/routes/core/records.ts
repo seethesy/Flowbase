@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { getEventDocs } from "../../records/events/event-docs";
-import { draftNewEventProposal } from "../../records/sales/proposals";
+import { draftEventProposals } from "../../records/sales/proposals";
 import {
   clientCreateSchema,
   clientInputSchema,
@@ -155,6 +155,8 @@ export function recordRoutes(options: {
       to: queryParam(c, "to"),
       search: queryParam(c, "search"),
       period: eventPeriodSchema.safeParse(c.req.query("period")).data,
+      // ?heading=events (FLOW-399): only what the Events heading lists.
+      heading: c.req.query("heading") === "events" ? ("events" as const) : undefined,
       // ?status=a,b: events in any of these statuses; unknown values are ignored.
       statuses: (c.req.query("status") ?? "")
         .split(",")
@@ -192,8 +194,8 @@ export function recordRoutes(options: {
     return c.json(
       await record(c, async (db, actor) => {
         const event = await createEvent(db, actor, input);
-        // FLOW-376 AC1: its first proposal, drafted from the template.
-        await draftNewEventProposal(db, actor, c.env ?? {}, event.id);
+        // FLOW-398: an event created at P Creation starts with its proposal.
+        if (event.status === "p_creation") await draftEventProposals(db, c.env ?? {}, event.id);
         return event;
       }),
       201,
@@ -215,9 +217,12 @@ export function recordRoutes(options: {
       const id = idParam(c, "Event");
       const input = await parseBody(c, eventTransitionSchema);
       return c.json(
-        await record(c, (db, actor) =>
-          overrideEventStatus(db, actor, id, input),
-        ),
+        await record(c, async (db, actor) => {
+          const event = await overrideEventStatus(db, actor, id, input);
+          // FLOW-398: the proposal started at P Creation gets its draft now.
+          if (event.status === "p_creation") await draftEventProposals(db, c.env ?? {}, event.id);
+          return event;
+        }),
       );
     },
   );

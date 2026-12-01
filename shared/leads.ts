@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { email, id, localDate, text, timestamp } from "./schema-primitives";
-import { pipelineLabels, pipelineStatusSchema, pipelineStatuses } from "./pipeline";
 import { sopContentSchema } from "./sops";
-import { localTime } from "./core-records";
+import { eventStatusLabels, eventStatusSchema, eventStatuses, localTime, type EventStatus } from "./core-records";
 
 // Leads (FLOW-100 inbox, FLOW-111 triage and status, FLOW-112 conversion), shared by
 // the API and the app. Every lead source (collector, webhook, manual entry, import)
 // writes the same record through createLead on the worker.
 
-export const leadChannelSchema = z.enum(["collector", "webhook", "manual", "import"]);
+export const leadChannels = ["collector", "webhook", "manual", "import"] as const;
+export const leadChannelSchema = z.enum(leadChannels);
 export type LeadChannel = z.infer<typeof leadChannelSchema>;
 export const leadChannelLabels: Record<LeadChannel, string> = {
   collector: "Collector",
@@ -33,24 +33,31 @@ export const defaultLeadSources = [
   "Other",
 ] as const;
 
-export const leadStatusSchema = pipelineStatusSchema;
-export type LeadStatus = z.infer<typeof leadStatusSchema>;
-export const leadStatusLabels = pipelineLabels;
-export const openLeadStatuses = pipelineStatuses.filter((status) => status !== "closed" && status !== "lost");
-export const isOpenLeadStatus = (status: LeadStatus) =>
-  (openLeadStatuses as readonly string[]).includes(status);
+// A lead is an Events record (FLOW-375): its status is the record's status.
+export const leadStatusSchema = eventStatusSchema;
+export type LeadStatus = EventStatus;
+export const leadStatusLabels = eventStatusLabels;
+// Still being worked: not Closed or later, and not Lost.
+export const openLeadStatuses: readonly LeadStatus[] = ["inquiry", "pitching", "p_creation", "p_sent", "negotiation", "closing"];
+export const isOpenLeadStatus = (status: LeadStatus) => openLeadStatuses.includes(status);
 
-// The pipeline stages each sidebar heading's Overview lists (FLOW-328): Leads
-// keeps every lead for its whole life, whatever its status (FLOW-351); Sales
-// lists only the closing stages. Lost leads show on Leads only when its status
-// filter picks Lost (FLOW-351 A1).
-export const leadsHeadingStatuses: readonly LeadStatus[] = pipelineStatuses;
-export const leadsHeadingDefaultStatuses: readonly LeadStatus[] = leadsHeadingStatuses.filter((status) => status !== "lost");
-export const salesHeadingStatuses: readonly LeadStatus[] = ["negotiation", "closing", "closed"];
+// Each sidebar heading lists one slice of the one pipeline (FLOW-399): Leads ›
+// Overview the records at Inquiry or Pitching; Sales › Overview everything from P
+// Creation on (Lost behind its status filter, FLOW-399 Q1 A); the Events heading
+// Negotiation onward. The list endpoints enforce the same sets.
+export const leadsHeadingStatuses: readonly LeadStatus[] = ["inquiry", "pitching"];
+export const leadsHeadingDefaultStatuses: readonly LeadStatus[] = leadsHeadingStatuses;
+export const salesHeadingStatuses: readonly LeadStatus[] = eventStatuses.filter((status) => !leadsHeadingStatuses.includes(status));
+export const salesHeadingDefaultStatuses: readonly LeadStatus[] = salesHeadingStatuses.filter((status) => status !== "lost");
+export const eventsHeadingStatuses: readonly LeadStatus[] = ["negotiation", "closing", "closed", "preparation", "finished"];
 
+// Moves from the Leads and Sales tables: any status to any other, except that
+// Closed comes only from Closing, Preparation and Finished belong to the event's
+// own lifecycle, and Closed or later and Lost are changed on the record's page.
+const finalForLeads: readonly LeadStatus[] = ["closed", "preparation", "finished", "lost"];
 export const leadStatusTransitions: Record<LeadStatus, readonly LeadStatus[]> = Object.fromEntries(
-  pipelineStatuses.map((from) => [from, from === "closed" || from === "lost" ? [] :
-    pipelineStatuses.filter((to) => to !== from && (to !== "closed" || from === "closing"))]),
+  eventStatuses.map((from) => [from, finalForLeads.includes(from) ? [] :
+    eventStatuses.filter((to) => to !== from && to !== "preparation" && to !== "finished" && (to !== "closed" || from === "closing"))]),
 ) as unknown as Record<LeadStatus, readonly LeadStatus[]>;
 
 export const lostReasonRequired = "A reason is required when marking a lead lost.";
@@ -192,6 +199,8 @@ export const leadSchema = z.object({
   // Seconds from received to the first move to "contacted".
   firstResponseSeconds: z.number().nullable(),
   assignedSalespersonId: id.nullable(),
+  // The record's client (FLOW-375: set on the record, no conversion step) and the
+  // record itself, kept for screens that link a lead to its event.
   convertedClientId: id.nullable(),
   convertedEventId: id.nullable(),
   needsReview: z.boolean(),
@@ -243,12 +252,6 @@ export const leadManualSchema = leadIntakeSchema
 export type LeadManualInput = z.input<typeof leadManualSchema>;
 
 export const leadAssignSchema = z.object({ assignedSalespersonId: id });
-export const leadEventInputSchema = z.object({
-  title: text(200).min(1, "Event name is required."),
-  date: localDate,
-  startTime: localTime,
-});
-export type LeadEventInput = z.infer<typeof leadEventInputSchema>;
 // The lead page's Edit mode (FLOW-334): every stored field the page shows. The
 // status moves through POST /:id/status; calculated values (first response,
 // needs review, linked events) are never accepted: .strict() answers 400.
@@ -279,42 +282,6 @@ export const leadBulkAssignSchema = z.object({
   leadIds: z.array(id).min(1, "Pick at least one lead.").max(200),
   assignedSalespersonId: id,
 });
-
-export const leadConvertSchema = z.object({
-  client: z
-    .discriminatedUnion("mode", [
-      z.object({
-        mode: z.literal("create"),
-        // Empty takes the lead's name.
-        name: text(200).default(""),
-        kind: z.enum(["person", "organization"]).default("person"),
-        // Set after the user has seen the duplicate warning and chosen to continue.
-        allowDuplicate: z.boolean().default(false),
-      }),
-      z.object({ mode: z.literal("link"), clientId: id }),
-    ])
-    .default({ mode: "create", name: "", kind: "person", allowDuplicate: false }),
-  event: z.object({
-    existingEventId: id.optional(),
-    // Empty takes "<client> - <event type>".
-    title: text(200).default(""),
-    // Empty takes the lead's event date.
-    date: localDate.optional(),
-    startTime: z
-      .string()
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a start time.").optional(),
-  }),
-});
-export type LeadConvertInput = z.input<typeof leadConvertSchema>;
-
-export const leadConversionSchema = z.object({
-  lead: leadSchema,
-  client: z.object({ id, name: z.string() }),
-  event: z.object({ id, title: z.string() }),
-  // The event's first proposal, in Client communication (FLOW-163).
-  proposal: z.object({ id, title: z.string() }),
-});
-export type LeadConversion = z.infer<typeof leadConversionSchema>;
 
 // Lead dashboard (FLOW-113): which sources are worth paying for, over a date range of
 // received dates (New York days, inclusive). Money is an estimate until proposals

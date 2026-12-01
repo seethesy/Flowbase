@@ -168,12 +168,13 @@ test("a client page's grid spans the full content width, in view and edit mode (
 });
 
 test("lead and event pages' grids span the full content width (FLOW-358 AC2)", async ({ page }) => {
+  // A lead opens the Event page (FLOW-386), so a lead's grid is that page's.
   const picked = lead();
   await seedLeads([picked]);
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const [path, key, id] of [
-    [`/#/leads/${picked.id}`, "leads.detail", "lead-facts"],
+    [`/#/events/${picked.id}`, "events.detail", "lead-contact"],
     [`/#/events/${fallGala().id}`, "events.detail", "details"],
   ] as const) {
     await seed(page, gridDoc([10000], [4000], [builtin(id, 0, 0)]), path, key);
@@ -185,19 +186,18 @@ test("lead and event pages' grids span the full content width (FLOW-358 AC2)", a
 // FLOW-357 A2: a card's boxes sit at their saved top and height in pixels,
 // with no snapping to rows, in view mode and in the field card editor alike.
 test("field boxes show at their exact pixel top and height, in view and edit mode (FLOW-357 A2)", async ({ page }) => {
-  const picked = lead();
-  await seedLeads([picked]);
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.setViewportSize({ width: 1440, height: 900 });
   const doc = {
-    ...gridDoc([10000], [8000], [builtin("lead-facts", 0, 0)]),
-    fieldBoxes: { "lead-facts": { boxes: [
-      { id: "field-1", kind: "field", field: "name", x: 0, y: 0, w: 6, h: 50 },
-      { id: "field-2", kind: "field", field: "email", x: 6, y: 0, w: 6, h: 97 },
+    ...gridDoc([10000], [8000], [builtin("details", 0, 0)]),
+    fieldBoxes: { "event-facts": { boxes: [
+      { id: "field-1", kind: "field", field: "title", x: 0, y: 0, w: 6, h: 50 },
+      { id: "field-2", kind: "field", field: "guestCount", x: 6, y: 0, w: 6, h: 97 },
       { id: "note-1", kind: "note", text: "Exact", x: 0, y: 113, w: 12, h: 41 },
     ] } },
   };
-  await seed(page, doc, `/#/leads/${picked.id}`, "leads.detail");
-  const box = (id: string) => page.locator(`[data-field-card="lead-facts"] [data-box-id="${id}"]`);
+  await seed(page, doc, `/#/events/${fallGala().id}`, "events.detail");
+  const box = (id: string) => page.locator(`[data-field-card="event-facts"] [data-box-id="${id}"]`);
   await expect(box("note-1")).toBeVisible();
   const [name, email, note] = [await boxOf(box("field-1")), await boxOf(box("field-2")), await boxOf(box("note-1"))];
   expect(Math.abs(name.height - 50)).toBeLessThanOrEqual(1);
@@ -206,7 +206,7 @@ test("field boxes show at their exact pixel top and height, in view and edit mod
   expect(Math.abs(note.y - name.y - 113)).toBeLessThanOrEqual(1);
   // Edit mode: the same heights; Shift and the down arrow adds exactly 8px.
   await edit(page);
-  const item = page.locator(`[data-field-card="lead-facts"] .layout-grid-item[data-layout-id="field-2"]`);
+  const item = page.locator(`[data-field-card="event-facts"] .layout-grid-item[data-layout-id="field-2"]`);
   expect(Math.abs((await boxOf(item)).height - 97)).toBeLessThanOrEqual(1);
   await item.focus();
   await page.keyboard.press("Shift+ArrowDown");

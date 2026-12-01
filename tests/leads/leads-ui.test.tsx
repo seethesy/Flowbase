@@ -5,13 +5,11 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
-import { ConvertLeadForm, LeadInbox } from "../../src/features/leads/leads";
+import { LeadInbox } from "../../src/features/leads/leads";
 import { CommunicationLog } from "../../src/features/common/communications";
 import { NewLeadForm } from "../../src/features/leads/lead-entry";
-import type { Client } from "../../shared/core-records";
 import type { Lead } from "../../shared/leads";
 
-const requestId = "81449b27-3ebd-41b3-bdad-58f725d7f319";
 const now = "2026-10-22T09:00:00.000Z";
 const lead = (overrides: Partial<Lead> = {}): Lead => ({
   id: "d0000000-0000-4000-8000-000000000001",
@@ -44,19 +42,6 @@ const lead = (overrides: Partial<Lead> = {}): Lead => ({
   updatedAt: now,
   ...overrides,
 });
-const juniper: Client = {
-  id: "c0000000-0000-4000-8000-000000000001",
-  name: "Juniper & Co.",
-  kind: "organization",
-  assignedSalespersonId: null,
-  notes: "",
-  tags: [],
-  contacts: [],
-  possibleDuplicateOf: null,
-  archivedAt: null,
-  createdAt: now,
-  updatedAt: now,
-};
 type Handler = (
   init?: RequestInit,
   url?: URL,
@@ -128,102 +113,13 @@ it("asks for owner and status filters from the API", async () => {
   await choose(user, screen.getByLabelText("Owners"), "unassigned");
   await choose(user, screen.getByLabelText("Statuses"), "Pitching");
   // The inbox also loads business settings (lead sources, FLOW-45). With no
-  // status picked, Leads › Overview asks for every stage, Lost aside (FLOW-351).
+  // status picked, Leads › Overview asks for Inquiry and Pitching, the Leads
+  // heading's statuses (FLOW-399), which the API also keeps to.
   expect(requested.filter((path) => path.startsWith("/api/leads"))).toEqual([
     "/api/leads/owners",
-    "/api/leads?status=inquiry%2Cpitching%2Cp_creation%2Cp_sent%2Cnegotiation%2Cclosing%2Cclosed",
-    "/api/leads?status=inquiry%2Cpitching%2Cp_creation%2Cp_sent%2Cnegotiation%2Cclosing%2Cclosed&assigned=unassigned",
-    "/api/leads?status=pitching&assigned=unassigned",
-  ]);
-});
-
-it("warns about a matching client on convert and offers to link instead", async () => {
-  const posts: unknown[] = [];
-  const converted = lead({
-    status: "closing",
-    convertedClientId: juniper.id,
-    convertedEventId: "e0000000-0000-4000-8000-000000000001",
-  });
-  mockApi({
-    "GET /api/clients": () => Response.json([juniper]),
-    "POST /api/leads/d0000000-0000-4000-8000-000000000001/convert": (init) => {
-      const body = JSON.parse(String(init?.body));
-      posts.push(body);
-      return body.client.mode === "link"
-        ? Response.json({
-            lead: converted,
-            client: { id: juniper.id, name: juniper.name },
-            event: {
-              id: "e0000000-0000-4000-8000-000000000001",
-              title: "Juniper & Co. — Wedding",
-            },
-            proposal: {
-              id: "f0000000-0000-4000-8000-000000000001",
-              title: "Juniper & Co. — Wedding",
-            },
-          })
-        : Response.json(
-            {
-              error: {
-                code: "POSSIBLE_DUPLICATE",
-                message: "A client with this email or phone already exists.",
-                requestId,
-              },
-              duplicates: [{ id: juniper.id, name: juniper.name }],
-            },
-            { status: 409 },
-          );
-    },
-  });
-  const onConverted = vi.fn();
-  const user = userEvent.setup();
-  mount(
-    <ConvertLeadForm
-      lead={lead()}
-      onClose={() => {}}
-      onConverted={onConverted}
-    />,
-  );
-  const dialog = screen.getByRole("dialog");
-  // A Person client (the default) is named for its point of contact (FLOW-352).
-  expect(within(dialog).getByLabelText("Point of contact name *")).toHaveValue(
-    "Maya Ortiz",
-  );
-  expect(within(dialog).getByLabelText("Event date *")).toHaveValue(
-    "2026-12-05",
-  );
-  fireEvent.change(within(dialog).getByLabelText("Start time *"), {
-    target: { value: "18:00" },
-  });
-  await user.click(
-    within(dialog).getByRole("button", { name: "Confirm Closing" }),
-  );
-  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-    "A client with this email or phone already exists",
-  );
-  await user.click(
-    within(dialog).getByRole("button", { name: "Link to Juniper & Co." }),
-  );
-  const picker = await within(dialog).findByLabelText("Existing client");
-  await vi.waitFor(() => expect(picker).toHaveAttribute("data-value", juniper.id));
-  await user.click(
-    within(dialog).getByRole("button", { name: "Confirm Closing" }),
-  );
-  await vi.waitFor(() => expect(onConverted).toHaveBeenCalled());
-  expect(posts).toEqual([
-    {
-      client: {
-        mode: "create",
-        name: "Maya Ortiz",
-        kind: "person",
-        allowDuplicate: false,
-      },
-      event: { title: "", date: "2026-12-05", startTime: "18:00" },
-    },
-    {
-      client: { mode: "link", clientId: juniper.id },
-      event: { title: "", date: "2026-12-05", startTime: "18:00" },
-    },
+    "/api/leads?status=inquiry%2Cpitching&heading=leads",
+    "/api/leads?status=inquiry%2Cpitching&heading=leads&assigned=unassigned",
+    "/api/leads?status=pitching&heading=leads&assigned=unassigned",
   ]);
 });
 

@@ -14,6 +14,10 @@ describe("proposal template placeholders", () => {
     expect(placeholderKey("Client Name:")).toBe("clientName");
     expect(placeholderKey("EVENT DATE")).toBe("date");
     expect(placeholderKey("Menu option")).toBeUndefined();
+    // FLOW-398: the record's event type, budget and salesperson too.
+    expect(placeholderKey("Event Type")).toBe("eventType");
+    expect(placeholderKey("Budget:")).toBe("budget");
+    expect(placeholderKey("Sales Rep")).toBe("salesperson");
   });
 
   it("fills known placeholders and reports the rest", () => {

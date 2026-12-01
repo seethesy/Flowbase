@@ -1,6 +1,7 @@
 // Events, staffing, timeline, planning, trucks, pull lists, closeout and Google Calendar copies.
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { type JSONContent } from "@tiptap/core";
 import { eventStatuses } from "../../../shared/core-records";
 import { departments, shiftKinds } from "../../../shared/event-staff";
 import { timelineKinds, timelineWhoKinds } from "../../../shared/event-timeline";
@@ -8,11 +9,12 @@ import { planningStepStatuses, planningSteps } from "../../../shared/planning";
 import { pullGroups, pullStatuses } from "../../../shared/pull-list";
 import { type RentalRequestSettings } from "../../../shared/rental-requests";
 import { truckStatuses } from "../../../shared/trucks";
-import { baseColumns, oneOf, timestamptz } from "../conventions";
+import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 import { users } from "./access";
 import { quantity, trigram } from "./common";
 import { inventoryLocations, masterInventoryItems, vendors } from "./inventory";
-import { leads } from "./leads";
+import { leadChannels } from "../../../shared/leads";
+import { retiredLeads } from "./leads";
 import { clientContacts, clients, proposals, venues } from "./sales";
 import { tasks } from "./tasks";
 
@@ -31,7 +33,9 @@ export const events = pgTable(
     guestCount: integer("guest_count"),
     servingsCount: integer("servings_count"),
     clientId: uuid("client_id").references(() => clients.id),
-    leadId: uuid("lead_id").references((): AnyPgColumn => leads.id),
+    // The retired leads row this record was made from (FLOW-375), so old lead ids
+    // and URLs still resolve. Null for records created since.
+    leadId: uuid("lead_id").references((): AnyPgColumn => retiredLeads.id),
     pocContactId: uuid("poc_contact_id").references(() => clientContacts.id),
     assignedSalespersonId: uuid("assigned_salesperson_id"),
     productionLeadId: uuid("production_lead_id"),
@@ -52,9 +56,44 @@ export const events = pgTable(
     bookedAt: timestamptz("booked_at"),
     planningStaleAt: timestamptz("planning_stale_at"),
     rentalRequests: jsonb("rental_requests").$type<RentalRequestSettings[]>().notNull().default([]),
+    // FLOW-375: a lead is an Events record from its first inquiry, so the lead's
+    // own details live here too. title is the lead's event name; address its
+    // location; contact_* the person who inquired (before any client exists).
+    receivedAt: timestamptz("received_at").notNull().defaultNow(),
+    channel: text("channel", { enum: leadChannels }).notNull().default("manual"),
+    source: text("source").notNull().default(""),
+    sourceLeadId: text("source_lead_id").notNull().default(""),
+    sourceLeadUrl: text("source_lead_url").notNull().default(""),
+    purchased: boolean("purchased").notNull().default(false),
+    contactName: text("contact_name").notNull().default(""),
+    contactEmail: text("contact_email").notNull().default(""),
+    contactPhone: text("contact_phone").notNull().default(""),
+    // Digits only, for search and duplicate matching.
+    contactPhoneDigits: text("contact_phone_digits").notNull().default(""),
+    // No event date given yet: starts_at holds the received date as a stand-in
+    // and the lead's event date reads as empty.
+    dateTbd: boolean("date_tbd").notNull().default(false),
+    notes: jsonb("notes").$type<JSONContent>(),
+    budgetCents: moneyCents("budget_cents"),
+    message: text("message").notNull().default(""),
+    rawPayload: jsonb("raw_payload"),
+    lostReason: text("lost_reason").notNull().default(""),
+    firstRespondedAt: timestamptz("first_responded_at"),
+    // Set when this record was merged into another (FLOW-110). The merged one is
+    // archived but kept, with its source record and raw payload.
+    mergedIntoEventId: uuid("merged_into_event_id").references((): AnyPgColumn => events.id),
+    mergedAt: timestamptz("merged_at"),
+    mergedBy: uuid("merged_by"),
   },
   (table) => [
     index("events_starts_at_idx").on(table.startsAt),
+    index("events_received_at_idx").on(table.receivedAt),
+    index("events_status_idx").on(table.status),
+    index("events_source_idx").on(table.source, table.sourceLeadId),
+    index("events_contact_email_lower_idx").on(sql`lower(${table.contactEmail})`),
+    index("events_contact_phone_idx").on(table.contactPhoneDigits),
+    trigram("events_contact_name_trgm_idx", table.contactName),
+    oneOf("events_channel_check", table.channel, leadChannels),
     index("events_client_idx").on(table.clientId),
     index("events_lead_idx").on(table.leadId),
     index("events_venue_idx").on(table.venueId),

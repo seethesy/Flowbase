@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
-import { clients, events, leads } from "../../../worker/db/schema";
+import { clients, events } from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import { createLead } from "../../../worker/records/leads/leads";
 import type { RunWithDb } from "../../../worker/hono";
@@ -71,37 +71,27 @@ async function seed(
     },
     { assignedSalespersonId: salesperson },
   );
-  let convertedEventId: string | null = null;
-  let convertedClientId: string | null = null;
+  // A lead is an Events record (FLOW-375): one that went on to be an event has
+  // a client and that event's status.
+  let clientId: string | null = null;
   if (eventStatus) {
     const [row] = await db
       .insert(clients)
       .values({ name: `Client ${n}`, kind: "person" })
       .returning({ id: clients.id });
-    const [event] = await db
-      .insert(events)
-      .values({
-        title: `Event ${n}`,
-        startsAt: new Date("2026-12-01T23:00:00Z"),
-        clientId: row.id,
-        status: eventStatus,
-      })
-      .returning({ id: events.id });
-    convertedClientId = row.id;
-    convertedEventId = event.id;
+    clientId = row.id;
   }
   await db
-    .update(leads)
+    .update(events)
     .set({
-      status: status ?? (eventStatus ? "closing" : "inquiry"),
-      convertedClientId,
-      convertedEventId,
+      status: eventStatus ?? status ?? "inquiry",
+      clientId,
       firstRespondedAt:
         respondedAfterHours === undefined
           ? null
           : new Date(Date.parse(receivedAt) + respondedAfterHours * 3_600_000),
     })
-    .where(eq(leads.id, id));
+    .where(eq(events.id, id));
   return id;
 }
 
@@ -169,7 +159,8 @@ describe("lead dashboard (FLOW-113)", () => {
     expect(Object.fromEntries(dashboard.byStatus.map((row) => [row.status, row.leads]))).toEqual({
       inquiry: 1,
       pitching: 1,
-      closing: 2,
+      closed: 1,
+      finished: 1,
       lost: 1,
     });
     expect(dashboard.byChannel.map((row) => [row.channel, row.leads])).toEqual([

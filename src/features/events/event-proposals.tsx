@@ -3,8 +3,6 @@ import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FileText, Plus, Upload } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
-import { leadsApi } from "../../services/leads";
-import { ConvertLeadForm } from "../leads/lead-convert";
 import { StatusPill } from "../../components/ui/status-pill";
 import {
   manualProposalTargets,
@@ -141,7 +139,6 @@ export function EventProposalsSection({
       {open && (
         <ProposalDrawer
           id={open}
-          event={event}
           guestCount={event.guestCount}
           canWrite={canWrite}
           onChanged={() => {
@@ -264,14 +261,12 @@ function ProposalForm({
 
 function ProposalDrawer({
   id,
-  event,
   guestCount,
   canWrite,
   onChanged,
   onClose,
 }: {
   id: string;
-  event: FlowEvent;
   guestCount: number | null;
   canWrite: boolean;
   onChanged: () => void;
@@ -284,9 +279,6 @@ function ProposalDrawer({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [losing, setLosing] = useState(false);
-  const [closingLead, setClosingLead] = useState(false);
-  const linkedLead = useResource(["proposal-linked-lead", event.leadId],
-    () => leadsApi.get(event.leadId!), { enabled: Boolean(event.leadId) });
   const [reason, setReason] = useState("");
   const [editing, setEditing] = useState(false);
   const [sentAt, setSentAt] = useState(() => new Date().toISOString().slice(0, 10));
@@ -428,10 +420,6 @@ function ProposalDrawer({
                           const stage = e.target.value as ManualProposalTarget | "";
                           if (!stage) return;
                           if (stage === "lost") return setLosing(true);
-                          if (stage === "closing" && event.leadId &&
-                              linkedLead.data?.status !== "closing" && linkedLead.data?.status !== "closed") {
-                            setClosingLead(true); return;
-                          }
                           void run(() =>
                             proposalsApi.changeStage(id, { stage, reason: "" }),
                           );
@@ -584,9 +572,6 @@ function ProposalDrawer({
           );
         })()}
     </DetailDrawer>
-    {closingLead && linkedLead.data && <ConvertLeadForm lead={linkedLead.data}
-      preferredEventId={event.id} onClose={() => setClosingLead(false)}
-      onConverted={() => { setClosingLead(false); void run(() => proposalsApi.changeStage(id, { stage: "closing", reason: "" })); }} />}
     </>
   );
 }

@@ -28,9 +28,10 @@ export const ingestReceipts = pgTable(
     ),
   ],
 ).enableRLS();
-// Leads (FLOW-100). One record for every source: collector, webhook, manual entry and
-// import. assigned_salesperson_id is a plain uuid until the users table exists
-// (FLOW-37). raw_payload is the source's data as received, for debugging (FT+ only).
+// The retired leads table (FLOW-375). Leads are Events records now: migration
+// 0098 copied every lead onto the events table and made this one read-only (a
+// trigger refuses writes). Kept so old lead ids resolve (events.lead_id) and as
+// the migration's record; nothing reads or writes it.
 export const leadChannels = [
   "collector",
   "webhook",
@@ -38,7 +39,7 @@ export const leadChannels = [
   "import",
 ] as const;
 export const leadStatuses = pipelineStatuses;
-export const leads = pgTable(
+export const retiredLeads = pgTable(
   "leads",
   {
     ...baseColumns(),
@@ -71,7 +72,7 @@ export const leads = pgTable(
     // Set when this lead was merged into another (FLOW-110). The merged lead is
     // archived but kept, with its source record and raw payload.
     mergedIntoLeadId: uuid("merged_into_lead_id").references(
-      (): AnyPgColumn => leads.id,
+      (): AnyPgColumn => retiredLeads.id,
     ),
     mergedAt: timestamptz("merged_at"),
     mergedBy: uuid("merged_by"),
@@ -138,10 +139,11 @@ export const leadDuplicates = pgTable(
   "lead_duplicates",
   {
     ...baseColumns(),
+    // Both are Events records since FLOW-375 (the column names stay).
     leadId: uuid("lead_id")
       .notNull()
-      .references(() => leads.id),
-    matchedLeadId: uuid("matched_lead_id").references(() => leads.id),
+      .references(() => events.id),
+    matchedLeadId: uuid("matched_lead_id").references(() => events.id),
     matchedClientId: uuid("matched_client_id").references(() => clients.id),
     reason: text("reason", { enum: leadDuplicateReasons }).notNull(),
     status: text("status", { enum: leadDuplicateStatuses })

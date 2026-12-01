@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
+import { eventsHeadingStatuses } from "../../../shared/leads";
 import type { DbLike } from "../../db/client";
 import { beos, eventShifts, eventStaffSlots, events, jobs, paymentScheduleItems, payments, truckAssignments, users } from "../../db/schema";
 import { emitDomainEvent } from "../../jobs/queue";
@@ -24,7 +25,8 @@ export async function scanProductionAlerts(db: DbLike, now = new Date(), onlyEve
   const { defaults } = await getSettings(db);
   const end = businessTimeToUtc(addLocalDays(today, 30), "00:00");
   const candidates = onlyEventId ? await db.select().from(events).where(and(eq(events.id, onlyEventId), isNull(events.archivedAt)))
-    : await db.select().from(events).where(and(isNull(events.archivedAt), gte(events.startsAt, businessTimeToUtc(addLocalDays(today, -1), "00:00")), lt(events.startsAt, end)));
+    // FLOW-399: only records the Events heading shows (Negotiation onward).
+    : await db.select().from(events).where(and(isNull(events.archivedAt), inArray(events.status, [...eventsHeadingStatuses]), gte(events.startsAt, businessTimeToUtc(addLocalDays(today, -1), "00:00")), lt(events.startsAt, end)));
   const active = candidates.filter((event) => event.status !== "lost" && event.status !== "finished");
   if (!active.length) return 0;
   const managers = await db.select({ id: users.id }).from(users).where(and(eq(users.role, "sales_manager"), eq(users.status, "active"), isNull(users.archivedAt)));

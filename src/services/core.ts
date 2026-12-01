@@ -211,6 +211,9 @@ export const eventsApi = {
       statuses?: EventStatus[];
       // Sales › Past Events (FLOW-340): before today, Past or Lost, newest first.
       period?: EventPeriod;
+      // FLOW-399: only what the Events heading lists (Negotiation onward, and
+      // Lost records that got that far).
+      heading?: "events";
     } = {},
     cursor?: string,
   ) => {

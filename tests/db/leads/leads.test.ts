@@ -5,23 +5,18 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
 import {
-  clients,
+  eventStatusHistory,
   events,
   jobs,
-  leads,
   proposals,
-  proposalStageHistory,
 } from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import { createLead } from "../../../worker/records/leads/leads";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, EmploymentType, Role } from "../../../shared/access";
-import type { Client, FlowEvent } from "../../../shared/core-records";
-import type {
-  Lead,
-  LeadConversion,
-  LeadIntake,
-} from "../../../shared/leads";
+import type { FlowEvent } from "../../../shared/core-records";
+import type { Lead, LeadIntake } from "../../../shared/leads";
+import { eq } from "drizzle-orm";
 
 const url = process.env.DATABASE_URL;
 if (!url)
@@ -105,10 +100,6 @@ const seed = async (overrides: Partial<LeadIntake> = {}) =>
 const names = (rows: Lead[]) => rows.map((row) => row.name);
 const jobTypes = async () =>
   (await db.select({ type: jobs.type }).from(jobs)).map((row) => row.type);
-const qualify = async (id: string) => {
-  await admin.post<Lead>(`/api/leads/${id}/status`, { status: "pitching" });
-  await admin.post<Lead>(`/api/leads/${id}/status`, { status: "p_creation" });
-};
 
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
@@ -395,16 +386,18 @@ describe("triage and status (FLOW-111)", () => {
     expect((await again.json()).error.code).toBe("INVALID_TRANSITION");
   });
 
-  it("allows pipeline moves but requires the Closing action", async () => {
+  it("allows pipeline moves, Closing included: there is no Convert step (FLOW-375)", async () => {
     const id = await seed();
     const skip = await admin.call("POST", `/api/leads/${id}/status`, {
       status: "p_creation",
     });
     expect(skip.status).toBe(200);
+    // Closed only follows Closing.
     expect(
-      (await admin.call("POST", `/api/leads/${id}/status`, { status: "closing" }))
+      (await admin.call("POST", `/api/leads/${id}/status`, { status: "closed" }))
         .status,
     ).toBe(409);
+    await admin.post(`/api/leads/${id}/status`, { status: "inquiry" });
     await admin.post(`/api/leads/${id}/assign`, {
       assignedSalespersonId: people.sam,
     });
@@ -421,7 +414,7 @@ describe("triage and status (FLOW-111)", () => {
       .select({ payload: jobs.payload })
       .from(jobs)
       .where(sql`${jobs.type} = 'event:lead.status_changed'`);
-    expect(changes).toHaveLength(3);
+    expect(changes).toHaveLength(4);
   });
 
   it("records first-response time as received to the first move to contacted", async () => {
@@ -446,355 +439,98 @@ describe("triage and status (FLOW-111)", () => {
   });
 });
 
-describe("conversion (FLOW-112)", () => {
-  const convertBody = (overrides: Record<string, unknown> = {}) => ({
-    event: { startTime: "18:00" },
-    ...overrides,
-  });
-
-  // FLOW-352: a Person client and its Primary POC are one person, so the name
-  // entered on Closing names both; an Organization keeps the lead as its POC.
-  it("names a Person client and its Primary POC with the name entered on Closing", async () => {
-    const id = await seed();
-    await qualify(id);
-    const result = await admin.post<LeadConversion>(
-      `/api/leads/${id}/convert`,
-      convertBody({ client: { mode: "create", name: "Maya Ortiz-Reyes", kind: "person" } }),
-    );
-    expect(result.client.name).toBe("Maya Ortiz-Reyes");
-    const created = await admin.get<Client>(`/api/clients/${result.client.id}`);
-    expect(created.name).toBe("Maya Ortiz-Reyes");
-    expect(created.contacts).toEqual([expect.objectContaining({ name: "Maya Ortiz-Reyes", role: "primary_poc" })]);
-  });
-
-  it("names a contactless Person client for the lead added as its Primary POC on link", async () => {
-    const existing = await admin.post<Client>(
-      "/api/clients",
-      { name: "Placeholder", kind: "person", contacts: [] },
-      201,
-    );
-    const id = await seed();
-    await qualify(id);
-    const linked = await admin.post<LeadConversion>(
-      `/api/leads/${id}/convert`,
-      convertBody({ client: { mode: "link", clientId: existing.id } }),
-    );
-    expect(linked.client.name).toBe("Maya Ortiz");
-    const after = await admin.get<Client>(`/api/clients/${existing.id}`);
-    expect(after.name).toBe("Maya Ortiz");
-  });
-
-  it("creates a client, contact and inquiry event pre-filled from the lead", async () => {
-    const id = await seed();
-    await admin.post(`/api/leads/${id}/assign`, {
-      assignedSalespersonId: people.sam,
-    });
-    await qualify(id);
-    const result = await admin.post<LeadConversion>(
-      `/api/leads/${id}/convert`,
-      convertBody(),
-    );
-    expect(result.lead).toMatchObject({
-      status: "closing",
-      convertedClientId: result.client.id,
-      convertedEventId: result.event.id,
-    });
-    expect(result.client.name).toBe("Maya Ortiz");
-    expect(result.event.title).toBe("Maya Ortiz — Wedding");
-
-    const event = await admin.get<FlowEvent>(`/api/events/${result.event.id}`);
-    expect(event).toMatchObject({
-      status: "inquiry",
-      date: "2026-11-14",
-      startTime: "18:00",
-      guestCount: 80,
-      eventType: "Wedding",
-      address: "Brooklyn, NY",
-      internalNotes: "Plated dinner for 80.",
-      assignedSalespersonId: people.sam,
-    });
-    const created = await admin.get<Client>(`/api/clients/${result.client.id}`);
-    expect(created).toMatchObject({ kind: "person", assignedSalespersonId: people.sam });
-    expect(created.contacts).toEqual([
-      expect.objectContaining({
-        name: "Maya Ortiz",
-        role: "primary_poc",
-        email: "maya@example.com",
-        phone: "(202) 555-0142",
-      }),
-    ]);
-    expect(event.pocContactId).toBe(created.contacts[0].id);
-    const types = await jobTypes();
-    expect(types).toEqual(
-      expect.arrayContaining([
-        "event:client.created",
-        "event:event.created",
-        "event:proposal.created",
-        "event:lead.converted",
-      ]),
-    );
-  });
-
-  // FLOW-163 AC1
-  it("creates exactly one proposal in Client communication for the new event", async () => {
-    const id = await seed();
-    await admin.post(`/api/leads/${id}/assign`, {
-      assignedSalespersonId: people.sam,
-    });
-    await qualify(id);
-    const result = await admin.post<LeadConversion>(
-      `/api/leads/${id}/convert`,
-      convertBody(),
-    );
-    const rows = await db.select().from(proposals);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      id: result.proposal.id,
-      eventId: result.event.id,
-      clientId: result.client.id,
-      title: "Maya Ortiz — Wedding",
-      stage: "p_creation",
-      assignedSalespersonId: people.sam,
-      currentVersionId: null,
-    });
-    expect(
-      await db
-        .select({ from: proposalStageHistory.fromStage, to: proposalStageHistory.toStage })
-        .from(proposalStageHistory),
-    ).toEqual([{ from: null, to: "p_creation" }]);
-  });
-
-  // FLOW-163: linking to an existing client creates the proposal the same way.
-  it("creates the proposal when the lead is linked to an existing client", async () => {
-    const existing = await admin.post<Client>(
-      "/api/clients",
-      { name: "Juniper & Co.", kind: "organization", contacts: [] },
-      201,
-    );
-    const id = await seed();
-    await qualify(id);
-    const result = await admin.post<LeadConversion>(
-      `/api/leads/${id}/convert`,
-      convertBody({ client: { mode: "link", clientId: existing.id } }),
-    );
-    const rows = await db.select().from(proposals);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      id: result.proposal.id,
-      eventId: result.event.id,
-      clientId: existing.id,
-      stage: "p_creation",
-    });
-  });
-
-  it("converts a lead with a date and guest count into an event with both", async () => {
-    const id = await seed({ eventDate: "2027-02-06", guestCount: 125 });
-    await qualify(id);
-    const result = await admin.post<LeadConversion>(
-      `/api/leads/${id}/convert`,
-      convertBody({ event: { startTime: "12:30", title: "Winter gala" } }),
-    );
-    const event = await admin.get<FlowEvent>(`/api/events/${result.event.id}`);
-    expect(event).toMatchObject({
-      title: "Winter gala",
-      date: "2027-02-06",
-      guestCount: 125,
-    });
-  });
-
-  it("moves an open lead to Closing only once", async () => {
-    const id = await seed();
-    const early = await admin.call("POST", `/api/leads/${id}/convert`, convertBody());
-    expect(early.status).toBe(200);
-    const twice = await admin.call("POST", `/api/leads/${id}/convert`, convertBody());
-    expect(twice.status).toBe(409);
-    expect(await db.select().from(clients)).toHaveLength(1);
-    expect(await db.select().from(events)).toHaveLength(1);
-  });
-
-  it("asks for an event date when the lead has none", async () => {
-    const id = await seed({ eventDate: null });
-    await qualify(id);
-    const missing = await admin.call("POST", `/api/leads/${id}/convert`, convertBody());
-    expect(missing.status).toBe(400);
-    expect((await missing.json()).error.message).toBe("Enter an event date and start time.");
-    const result = await admin.post<LeadConversion>(
-      `/api/leads/${id}/convert`,
-      convertBody({ event: { startTime: "18:00", date: "2026-12-12" } }),
-    );
-    expect(
-      (await admin.get<FlowEvent>(`/api/events/${result.event.id}`)).date,
-    ).toBe("2026-12-12");
-  });
-
-  it("warns about a matching client and lets the user link or create anyway", async () => {
-    const existing = await admin.post<Client>(
-      "/api/clients",
-      {
-        name: "Ortiz Family",
-        kind: "organization",
-        contacts: [
-          { name: "Maya", role: "primary_poc", email: "MAYA@example.com" },
-        ],
-      },
-      201,
-    );
-    const id = await seed();
-    await qualify(id);
-    const warned = await admin.call("POST", `/api/leads/${id}/convert`, convertBody());
-    expect(warned.status).toBe(409);
-    const body = await warned.json();
-    expect(body.error.code).toBe("POSSIBLE_DUPLICATE");
-    expect(body.duplicates).toEqual([{ id: existing.id, name: "Ortiz Family" }]);
-    expect(await db.select().from(clients)).toHaveLength(1);
-
-    const linked = await admin.post<LeadConversion>(
-      `/api/leads/${id}/convert`,
-      convertBody({ client: { mode: "link", clientId: existing.id } }),
-    );
-    expect(linked.client).toEqual({ id: existing.id, name: "Ortiz Family" });
-    expect(await db.select().from(clients)).toHaveLength(1);
-    const after = await admin.get<Client>(`/api/clients/${existing.id}`);
-    // The matching contact is reused, not duplicated.
-    expect(after.contacts).toHaveLength(1);
-    const event = await admin.get<FlowEvent>(`/api/events/${linked.event.id}`);
-    expect(event.client!.id).toBe(existing.id);
-    expect(event.pocContactId).toBe(after.contacts[0].id);
-  });
-
-  it("adds the lead as a contact when linking to a client without a match", async () => {
-    const existing = await admin.post<Client>(
-      "/api/clients",
-      { name: "Hudson Events", kind: "organization", contacts: [] },
-      201,
-    );
-    const id = await seed();
-    await qualify(id);
-    await admin.post(
-      `/api/leads/${id}/convert`,
-      convertBody({ client: { mode: "link", clientId: existing.id } }),
-    );
-    const after = await admin.get<Client>(`/api/clients/${existing.id}`);
-    expect(after.contacts).toEqual([
-      expect.objectContaining({ name: "Maya Ortiz", role: "primary_poc" }),
-    ]);
-  });
-
-  it("creates the client anyway after the warning", async () => {
-    await admin.post(
-      "/api/clients",
-      {
-        name: "Ortiz Family",
-        kind: "organization",
-        contacts: [{ name: "Maya", role: "primary_poc", phone: "202-555-0142" }],
-      },
-      201,
-    );
-    const id = await seed();
-    await qualify(id);
-    await admin.post(
-      `/api/leads/${id}/convert`,
-      convertBody({
-        client: { mode: "create", allowDuplicate: true, kind: "organization" },
-      }),
-    );
-    expect(await db.select().from(clients)).toHaveLength(2);
-  });
-
-  it("lets a salesperson convert their own lead into their own client", async () => {
-    const id = await seed();
-    await admin.post(`/api/leads/${id}/assign`, {
-      assignedSalespersonId: people.sam,
-    });
-    await qualify(id);
-    expect(
-      (await sue.call("POST", `/api/leads/${id}/convert`, convertBody())).status,
-    ).toBe(404);
-    const result = await sam.post<LeadConversion>(
-      `/api/leads/${id}/convert`,
-      convertBody(),
-    );
-    expect(
-      (await sam.get<Client>(`/api/clients/${result.client.id}`))
-        .assignedSalespersonId,
-    ).toBe(people.sam);
-    expect(
-      (await sam.get<FlowEvent>(`/api/events/${result.event.id}`))
-        .assignedSalespersonId,
-    ).toBe(people.sam);
-  });
-
-  it("is all or nothing: a failure late in the transaction leaves nothing behind", async () => {
-    const id = await seed();
-    await qualify(id);
-    await db.execute(sql`
-      create function fail_lead_converted() returns trigger language plpgsql as $$
-      begin
-        if new.type = 'event:lead.converted' then
-          raise exception 'simulated failure';
-        end if;
-        return new;
-      end $$`);
-    await db.execute(sql`
-      create trigger fail_lead_converted before insert on jobs
-      for each row execute function fail_lead_converted()`);
-    try {
-      const response = await admin.call(
-        "POST",
-        `/api/leads/${id}/convert`,
-        convertBody(),
-      );
-      expect(response.status).toBe(500);
-    } finally {
-      await db.execute(sql`drop trigger if exists fail_lead_converted on jobs`);
-      await db.execute(sql`drop function if exists fail_lead_converted()`);
-    }
-    expect(await db.select().from(clients)).toHaveLength(0);
-    expect(await db.select().from(events)).toHaveLength(0);
-    // FLOW-163 AC2: the proposal goes with them.
-    expect(await db.select().from(proposals)).toHaveLength(0);
-    expect(await db.select().from(proposalStageHistory)).toHaveLength(0);
-    const [row] = await db.select().from(leads);
+// FLOW-375: a lead and its event are one Events record. The lead API answers
+// with the same shapes, reading that record.
+describe("one record (FLOW-375)", () => {
+  it("creates an Events record at Inquiry for every new lead, with the lead's fields", async () => {
+    const id = await seed({ eventName: "Ortiz wedding" });
+    const [row] = await db.select().from(events).where(eq(events.id, id));
     expect(row).toMatchObject({
-      status: "p_creation",
-      convertedClientId: null,
-      convertedEventId: null,
+      status: "inquiry",
+      title: "Ortiz wedding",
+      contactName: "Maya Ortiz",
+      contactEmail: "maya@example.com",
+      guestCount: 80,
+      address: "Brooklyn, NY",
+      eventType: "Wedding",
+      budgetCents: 1_200_000,
+      source: "Bark",
+      channel: "webhook",
+      dateTbd: false,
+      clientId: null,
     });
-    const types = await jobTypes();
-    expect(types).not.toContain("event:lead.converted");
-    expect(types).not.toContain("event:client.created");
-    expect(types).not.toContain("event:event.created");
-    expect(types).not.toContain("event:proposal.created");
+    expect(await db.select().from(eventStatusHistory).where(eq(eventStatusHistory.eventId, id))).toHaveLength(1);
+    // The same record through both APIs.
+    const lead = await admin.get<Lead>(`/api/leads/${id}`);
+    expect(lead).toMatchObject({ id, eventName: "Ortiz wedding", eventDate: "2026-11-14", convertedEventId: id });
+    const event = await admin.get<FlowEvent>(`/api/events/${id}`);
+    expect(event).toMatchObject({ id, title: "Ortiz wedding", date: "2026-11-14", status: "inquiry", dateTbd: false });
   });
 
-  // FLOW-163 AC2: a failure while creating the proposal itself keeps nothing.
-  it("keeps no client, contact, event or lead change when the proposal insert fails", async () => {
+  it("keeps a lead with no event date as a record with no date yet", async () => {
+    const id = await seed({ name: "Noah Kim", eventDate: null });
+    const lead = await admin.get<Lead>(`/api/leads/${id}`);
+    expect(lead).toMatchObject({ eventDate: null, eventName: "Noah Kim", needsReview: true });
+    expect(await admin.get<FlowEvent>(`/api/events/${id}`)).toMatchObject({ dateTbd: true });
+    // Giving it a date clears "no date yet".
+    expect((await admin.call("PUT", `/api/leads/${id}`, { eventDate: "2026-12-01" })).status).toBe(200);
+    expect(await admin.get<Lead>(`/api/leads/${id}`)).toMatchObject({ eventDate: "2026-12-01" });
+    expect(await admin.get<FlowEvent>(`/api/events/${id}`)).toMatchObject({ date: "2026-12-01", dateTbd: false });
+  });
+
+  it("moves to Closing and Closed in place, with no Convert step and no second record", async () => {
     const id = await seed();
-    await qualify(id);
-    await db.execute(sql`
-      create function fail_proposal_insert() returns trigger language plpgsql as $$
-      begin
-        raise exception 'simulated proposal failure';
-      end $$`);
-    await db.execute(sql`
-      create trigger fail_proposal_insert before insert on proposals
-      for each row execute function fail_proposal_insert()`);
-    try {
-      const response = await admin.call(
-        "POST",
-        `/api/leads/${id}/convert`,
-        convertBody(),
-      );
-      expect(response.status).toBe(500);
-    } finally {
-      await db.execute(sql`drop trigger if exists fail_proposal_insert on proposals`);
-      await db.execute(sql`drop function if exists fail_proposal_insert()`);
-    }
-    expect(await db.select().from(clients)).toHaveLength(0);
-    expect(await db.select().from(events)).toHaveLength(0);
-    expect(await db.select().from(proposals)).toHaveLength(0);
-    const [row] = await db.select().from(leads);
-    expect(row).toMatchObject({ status: "p_creation", convertedEventId: null });
+    for (const status of ["pitching", "negotiation", "closing", "closed"])
+      expect((await admin.call("POST", `/api/leads/${id}/status`, { status })).status).toBe(200);
+    expect(await db.select({ id: events.id }).from(events)).toEqual([{ id }]);
+    expect((await admin.get<FlowEvent>(`/api/events/${id}`)).status).toBe("closed");
+    expect((await admin.call("POST", `/api/leads/${id}/convert`, {})).status).toBe(404);
+  });
+
+  it("lists only each heading's statuses, whatever ?status= asks for (FLOW-399)", async () => {
+    await seed({ name: "Early" });
+    const late = await seed({ name: "Late" });
+    const gone = await seed({ name: "Gone" });
+    await admin.post<Lead>(`/api/leads/${late}/status`, { status: "negotiation" });
+    await admin.post<Lead>(`/api/leads/${gone}/status`, { status: "lost", reason: "Booked elsewhere" });
+    const listed = async (query: string) => names(await admin.get<Lead[]>(`/api/leads?${query}`)).sort();
+    expect(await listed("heading=leads")).toEqual(["Early"]);
+    expect(await listed("heading=leads&status=negotiation")).toEqual([]);
+    expect(await listed("heading=sales")).toEqual(["Gone", "Late"]);
+    expect(await listed("heading=sales&status=negotiation,closing,closed")).toEqual(["Late"]);
+    expect(await listed("heading=sales&status=lost")).toEqual(["Gone"]);
+    // The Events heading: Negotiation onward, and Lost only once it got there.
+    const listedEvents = async () => (await admin.get<FlowEvent[]>("/api/events?heading=events")).map((row) => row.title).sort();
+    expect(await listedEvents()).toEqual(["Late"]);
+    await admin.post<Lead>(`/api/leads/${late}/status`, { status: "lost", reason: "Went quiet" });
+    expect(await listedEvents()).toEqual(["Late"]);
+  });
+});
+
+// FLOW-398: a record reaching P Creation by any path, with no open proposal, gets
+// one; moving back and forth never makes a second.
+describe("proposal at P Creation (FLOW-398)", () => {
+  const live = async (eventId: string) =>
+    (await db.select().from(proposals).where(eq(proposals.eventId, eventId))).filter((row) => row.archivedAt === null);
+
+  it("starts one proposal when the lead API moves a record to P Creation", async () => {
+    const id = await seed({ eventName: "Ortiz wedding" });
+    await admin.post(`/api/leads/${id}/status`, { status: "pitching" });
+    expect(await live(id)).toHaveLength(0);
+    await admin.post(`/api/leads/${id}/status`, { status: "p_creation" });
+    const [proposal] = await live(id);
+    expect(proposal).toMatchObject({ title: "Ortiz wedding", clientId: null });
+    await admin.post(`/api/leads/${id}/status`, { status: "pitching" });
+    await admin.post(`/api/leads/${id}/status`, { status: "p_creation" });
+    expect(await live(id)).toHaveLength(1);
+  });
+
+  it("starts it through the events API and the import path alike, and the status change never fails for want of a template", async () => {
+    const id = await seed();
+    const response = await admin.call("POST", `/api/events/${id}/status`, { status: "p_creation", reason: "" });
+    expect(response.status).toBe(200);
+    expect(await live(id)).toHaveLength(1);
+    expect((await admin.get<FlowEvent>(`/api/events/${id}`)).status).toBe("p_creation");
   });
 });
 
@@ -846,7 +582,7 @@ describe("manual entry (FLOW-101)", () => {
     expect((await admin.call("POST", "/api/leads", { ...phoneCall, name: " " })).status).toBe(400);
     expect((await admin.call("POST", "/api/leads", { ...phoneCall, source: "" })).status).toBe(400);
     expect((await kitchen.call("POST", "/api/leads", phoneCall)).status).toBe(403);
-    expect(await db.select().from(leads)).toHaveLength(0);
+    expect(await db.select().from(events)).toHaveLength(0);
   });
 });
 

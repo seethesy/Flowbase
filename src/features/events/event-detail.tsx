@@ -38,6 +38,7 @@ import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { statusLabels, when } from "./event-list";
 import { countOf, draftOf, type EventDraft } from "./event-form";
 import { QuickClient } from "./quick-client";
+import { useEventLeadCards } from "./event-lead";
 
 // The client and point of contact in the event page's Edit mode (FLOW-335), as
 // the event form picks them: a search of the server as you type, the chosen
@@ -156,6 +157,8 @@ export function EventDetail() {
     if (!tab || !loaded) return;
     document.querySelector(`[data-hub-section="${CSS.escape(tab.replace(/-/g, "_"))}"]`)?.scrollIntoView({ block: "start" });
   }, [tab, loaded]);
+  // FLOW-386: a lead is this record (FLOW-375), so its lead cards are here.
+  const lead = useEventLeadCards(id, hub.data ? `${hub.data.event.updatedAt}:${hub.data.event.status}` : "", () => hub.reload());
   const back = (
     <Link to="/events/overview" className="back-link">
       <T id="events.event-detail.all-events">← All events</T>
@@ -442,8 +445,15 @@ export function EventDetail() {
                 options={eventStatusSchema.options}
                 onChange={async (value) => {
                   setStatusError("");
+                  const status = eventStatusSchema.parse(value);
+                  // A record marked Lost keeps why (FLOW-375: the lead's lost reason).
+                  let reason = "";
+                  if (status === "lost") {
+                    reason = window.prompt("Why was this lost?")?.trim() ?? "";
+                    if (!reason) return;
+                  }
                   try {
-                    setEvent(await eventsApi.setStatus(e.id, { status: eventStatusSchema.parse(value), reason: "" }));
+                    setEvent(await eventsApi.setStatus(e.id, { status, reason }));
                   } catch (cause) {
                     setStatusError((cause as Error).message);
                   }
@@ -500,12 +510,19 @@ export function EventDetail() {
         pageKey="events.detail"
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["docs", "details", "client", "proposal", "booking", "payments", "beo", "planning", "pull-list", "kitchen-menu", "inventory", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
+        blockIds={["docs", "lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "details", "client", "proposal", "booking", "payments", "beo", "planning", "pull-list", "kitchen-menu", "inventory", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
       >
         {/* FLOW-379: the Docs card, one short full-width row near the top. */}
         <Block id="docs" name="Docs" h={3}>
           <EventDocsCard eventId={e.id} />
         </Block>
+        {/* FLOW-386: the lead cards, for those who may see leads. */}
+        {lead?.duplicates && <Block id="lead-duplicates" name="Possible duplicates" h={8}>{lead.duplicates}</Block>}
+        {lead && <Block id="lead-contact" name="Lead contact" w={6} h={10}>{lead.contact}</Block>}
+        {lead && <Block id="lead-source" name="Lead source" w={6} h={10}>{lead.source}</Block>}
+        {lead && <Block id="lead-assignment" name="Salesperson" w={6} h={8}>{lead.assignment}</Block>}
+        {lead && <Block id="lead-notes" name="Lead notes" w={6} h={10}>{lead.notes}</Block>}
+        {lead?.payload && <Block id="lead-payload" name="Raw payload" h={8}>{lead.payload}</Block>}
         {sections.filter((section) => render[section]).map((section) => (
           <Block key={section} id={section.replace(/_/g, "-")} name={hubSectionNames[section]} h={section === "details" ? 18 : 12}>
             <div className="event-hub-section" data-hub-section={section}>

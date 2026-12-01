@@ -326,7 +326,6 @@ export const controlColumns = new Set(["actions"]);
 // Record pages: the page's record source ("This record" for cards) and its
 // field-box cards.
 export const recordPages: Record<string, { source: SourceKey; fieldCards: string[] }> = {
-  "leads.detail": { source: "leads", fieldCards: ["lead-facts"] },
   "events.detail": { source: "events", fieldCards: ["event-facts"] },
   "clients.detail": { source: "clients", fieldCards: ["client-facts"] },
   "venues.detail": { source: "venues", fieldCards: ["venue-facts"] },

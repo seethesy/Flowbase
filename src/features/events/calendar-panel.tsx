@@ -41,9 +41,6 @@ export function CalendarEventPanel({ event, onClose }: { event: CalendarEvent; o
         {event.beoId && (
           <Button variant="outline" asChild><Link to={`/events/${event.id}/beo/${event.beoId}`}><T id="calendar.event-panel.open-beo">Open BEO</T></Link></Button>
         )}
-        {event.leadId && can("leads.read") && (
-          <Button variant="outline" asChild><Link to={`/leads/${event.leadId}`}><T id="calendar.event-panel.open-lead">Open lead</T></Link></Button>
-        )}
       </div>
     </DetailDrawer>
   );

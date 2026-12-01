@@ -15,7 +15,6 @@ import {
   clients,
   events,
   allInventoryItems,
-  leads,
   recipes,
   vendorContacts,
   vendors,
@@ -104,27 +103,29 @@ async function searchClients(db: DbLike, actor: Actor, q: Query) {
     .limit(PER_TYPE);
 }
 
+// FLOW-375: leads are Events records; a lead result is the record found by the
+// name or contact of the person who inquired (it opens the Event page).
 async function searchLeads(db: DbLike, actor: Actor, q: Query) {
   if (leadScope(actor) === "none") return [];
   const score = best(
-    textScore(leads.name, q),
+    textScore(events.contactName, q),
     ...(canSeeField(actor, "lead_contact")
-      ? [exactScore(leads.email, q), phoneScore(leads.phoneDigits, q)]
+      ? [exactScore(events.contactEmail, q), phoneScore(events.contactPhoneDigits, q)]
       : []),
   );
   return db
     .select({
-      id: leads.id,
-      title: sql<string>`case when ${leads.name} = '' then 'Unnamed lead'
-        else ${leads.name} end`,
-      subtitle: leads.source,
+      id: events.id,
+      title: sql<string>`case when ${events.contactName} = '' then 'Unnamed lead'
+        else ${events.contactName} end`,
+      subtitle: events.source,
       score: toNumber(score),
     })
-    .from(leads)
+    .from(events)
     .where(
       and(
         visibleLeads(actor),
-        isNull(leads.archivedAt),
+        isNull(events.archivedAt),
         sql`${score} >= ${SEARCH_THRESHOLD}`,
       ),
     )
@@ -275,10 +276,14 @@ export async function globalSearch(
     like: `%${escapeLike(text)}%`,
     digits: /\d/.test(text) && !/[a-z@]/i.test(text) ? phoneDigits(text) : "",
   };
+  // FLOW-375: a lead is an Events record, so one record can match as both; it
+  // shows once, as the lead (both open the same Event page).
+  const leadRows = await searchLeads(db, actor, q);
+  const leadIds = new Set(leadRows.map((row) => row.id));
   const groups: [SearchResultType, Row[]][] = [
     ["client", await searchClients(db, actor, q)],
-    ["lead", await searchLeads(db, actor, q)],
-    ["event", await searchEvents(db, actor, q)],
+    ["lead", leadRows],
+    ["event", (await searchEvents(db, actor, q)).filter((row) => !leadIds.has(row.id))],
     ["venue", await searchVenues(db, q)],
     ["item", await searchItems(db, q)],
     ["vendor", await searchVendors(db, actor, q)],

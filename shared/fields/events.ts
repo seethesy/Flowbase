@@ -1,4 +1,5 @@
 import { eventStatusLabels } from "../core-records";
+import { leadChannelLabels } from "../leads";
 import { nested, type SourceDef } from "./types";
 
 export const eventFields: SourceDef = {
@@ -64,6 +65,21 @@ export const eventFields: SourceDef = {
     { key: "arrivalTime", label: "Arrival at venue", type: "text", sortable: true },
     { key: "transportationNotes", label: "Transportation notes", type: "text" },
     { key: "internalNotes", label: "Internal notes", type: "text" },
+    // FLOW-375: the lead fields every record has. The contact and budget stay
+    // on the Leads source, where their visibility rules apply.
+    { key: "source", label: "Source", type: "text", sortable: true, filterable: true },
+    {
+      key: "channel",
+      label: "Channel",
+      type: "status",
+      options: { labels: leadChannelLabels, copyId: "labels.lead-channel" },
+      sortable: true,
+      filterable: true,
+    },
+    { key: "receivedAt", label: "Received", type: "datetime", sortable: true, filterable: true },
+    { key: "firstRespondedAt", label: "First response", type: "datetime", sortable: true, filterable: true },
+    { key: "lostReason", label: "Lost reason", type: "text" },
+    { key: "dateTbd", label: "No date yet", type: "boolean", filterable: true },
     { key: "bookedAt", label: "Booked", type: "datetime", sortable: true, filterable: true },
     { key: "createdAt", label: "Created", type: "datetime", sortable: true, filterable: true },
     { key: "updatedAt", label: "Last updated", type: "datetime", sortable: true, filterable: true },

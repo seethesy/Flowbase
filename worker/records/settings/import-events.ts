@@ -11,36 +11,35 @@ import {
 import { businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { writeAudit } from "../../audit/log";
 import type { DbLike } from "../../db/client";
-import { eventStatusHistory, events, leads } from "../../db/schema";
+import { events } from "../../db/schema";
 import { ApiError } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { insertClient } from "../sales/clients";
-import { eventSnapshot, insertLeadEvent, updateLeadEventBasics } from "../events/events";
+import { changeEventStatus, eventChangedEffects, eventSnapshot } from "../events/events";
 import { defineImportModule } from "./imports";
-import { auditLead, leadSnapshot } from "../leads/lead-audit";
+import { leadSnapshot } from "../leads/lead-audit";
 import { createLead } from "../leads/leads";
 import { phoneDigits } from "../core/sync";
 
-// The Events importer (FLOW-299), in Settings › Imports (FLOW-290). Q1 (pending
-// Art's confirmation): each row becomes a lead at the row's status plus its
-// event, and the client once the status is Closing or later, linked the way
-// Closing links them (FLOW-112). The record an import key points at is the event,
-// so re-running the file updates the same lead and event and, when nothing in
-// the row changed, nothing at all (AC2).
+// The Events importer (FLOW-299), in Settings › Imports (FLOW-290). Each row
+// becomes one Events record (FLOW-375: a lead and its event are one record) at
+// the row's status, with the client once the status is Closing or later. The
+// import key points at the record, so re-running the file updates the same
+// record and, when nothing in the row changed, nothing at all (AC2).
 
 const source = "Events import";
 
-// What the lead holds from the row.
-const leadValues = (row: EventImportRow) => ({
-  name: row.contactName || row.clientName,
-  email: row.email,
-  phone: row.phone,
-  eventDate: row.date,
+// What the record holds from the row, by its column.
+const rowValues = (row: EventImportRow) => ({
+  title: row.title,
+  contactName: row.contactName || row.clientName,
+  contactEmail: row.email,
+  contactPhone: row.phone,
   guestCount: row.guestCount,
-  location: row.venue,
+  address: row.venue,
   eventType: row.eventType,
-  eventName: row.title,
   message: row.notes,
+  internalNotes: row.notes,
 });
 
 async function eventOf(db: DbLike, id: string) {
@@ -48,56 +47,32 @@ async function eventOf(db: DbLike, id: string) {
   if (!event) throw new ApiError(409, "IMPORT_RECORD_MISSING", "The event this row imported before is gone.");
   return event;
 }
-async function leadOf(db: DbLike, id: string | null) {
-  const [lead] = id ? await db.select().from(leads).where(eq(leads.id, id)) : [];
-  if (!lead) throw new ApiError(409, "IMPORT_RECORD_MISSING", "The lead this row imported before is gone.");
-  return lead;
-}
 
-// The lead and event move straight to the row's status: the sheet is history,
-// not a walk through the pipeline.
-async function setStatus(tx: DbLike, actor: Actor, leadId: string, eventId: string, row: EventImportRow) {
-  const lead = await leadOf(tx, leadId);
-  if (lead.status !== row.status) {
-    const before = await leadSnapshot(tx, leadId);
-    await tx
-      .update(leads)
-      .set({
-        status: row.status,
-        lostReason: row.status === "lost" ? lead.lostReason || "Imported as Lost." : lead.lostReason,
-        updatedBy: actor.userId,
-      })
-      .where(eq(leads.id, leadId));
-    await auditLead(tx, actor, leadId, before);
-    await emitDomainEvent(tx, {
-      name: "lead.status_changed",
-      entityId: leadId,
-      data: { from: lead.status, to: row.status, imported: true },
-    });
-  }
+// The record moves straight to the row's status: the sheet is history, not a
+// walk through the pipeline. It is recorded like any status change, so a row at
+// P Creation starts its proposal (FLOW-398).
+async function setStatus(tx: DbLike, actor: Actor, eventId: string, row: EventImportRow) {
   const event = await eventOf(tx, eventId);
-  if (event.status !== row.status) {
-    const before = await eventSnapshot(tx, eventId);
-    await tx.update(events).set({ status: row.status, updatedBy: actor.userId }).where(eq(events.id, eventId));
-    await tx.insert(eventStatusHistory).values({
-      eventId,
-      fromStatus: event.status,
-      toStatus: row.status,
-      reason: "Imported",
-      createdBy: actor.userId,
-      updatedBy: actor.userId,
-    });
-    await writeAudit(tx, actor, { entityType: "event", entityId: eventId, action: "update", before, after: await eventSnapshot(tx, eventId) });
-    await emitDomainEvent(tx, { name: "event.updated", entityId: eventId });
-  }
+  if (event.status === row.status) return;
+  await changeEventStatus(tx, eventId, {
+    to: row.status,
+    reason: row.status === "lost" ? event.lostReason || "Imported as Lost." : "Imported",
+    manual: true,
+    actor,
+  });
+  await emitDomainEvent(tx, {
+    name: "lead.status_changed",
+    entityId: eventId,
+    data: { from: event.status, to: row.status, imported: true },
+  });
 }
 
 // Closing or later: the client, with the row's contact as its primary POC,
-// linked to the lead and its events as Closing does. Created once.
-async function ensureClient(tx: DbLike, actor: Actor, leadId: string, eventId: string, row: EventImportRow) {
+// attached to the record. Created once.
+async function ensureClient(tx: DbLike, actor: Actor, eventId: string, row: EventImportRow) {
   if (!createsClient(row.status)) return;
-  const lead = await leadOf(tx, leadId);
-  if (lead.convertedClientId) return;
+  const event = await eventOf(tx, eventId);
+  if (event.clientId) return;
   const hasContact = Boolean(row.contactName || row.email || row.phone);
   const clientId = await insertClient(
     tx,
@@ -117,37 +92,44 @@ async function ensureClient(tx: DbLike, actor: Actor, leadId: string, eventId: s
             notes: "",
           }]
         : [],
-      assignedSalespersonId: lead.assignedSalespersonId,
+      assignedSalespersonId: event.assignedSalespersonId,
     },
     [],
   );
-  const before = await leadSnapshot(tx, leadId);
-  await tx
-    .update(leads)
-    .set({ convertedClientId: clientId, convertedEventId: eventId, updatedBy: actor.userId })
-    .where(eq(leads.id, leadId));
-  await auditLead(tx, actor, leadId, before);
-  await tx
-    .update(events)
-    .set({ clientId, updatedBy: actor.userId })
-    .where(and(eq(events.leadId, leadId), isNull(events.archivedAt)));
+  const before = await eventSnapshot(tx, eventId);
+  await tx.update(events).set({ clientId, updatedBy: actor.userId }).where(eq(events.id, eventId));
+  await writeAudit(tx, actor, { entityType: "event", entityId: eventId, action: "update", before, after: await eventSnapshot(tx, eventId) });
 }
 
-// The event details the lead doesn't carry to an existing event.
-async function updateEventDetails(tx: DbLike, actor: Actor, eventId: string, row: EventImportRow) {
-  const event = await eventOf(tx, eventId);
+// The row's date and start time as the record's start, keeping its length.
+function startFor(event: typeof events.$inferSelect, row: EventImportRow) {
+  const startsAt = businessTimeToUtc(row.date, row.startTime);
+  const endsAt = event.endsAt ? new Date(startsAt.getTime() + (event.endsAt.getTime() - event.startsAt.getTime())) : null;
+  return { startsAt, endsAt, dateTbd: false };
+}
+
+const changed = (event: typeof events.$inferSelect, row: EventImportRow) => {
   const local = utcToBusinessTime(event.startsAt);
-  if (event.title !== row.title || local.date !== row.date || local.time !== row.startTime)
-    await updateLeadEventBasics(tx, actor, eventId, { title: row.title, date: row.date, startTime: row.startTime });
-  if (event.guestCount !== row.guestCount || event.address !== row.venue || event.eventType !== row.eventType || event.internalNotes !== row.notes) {
-    const before = await eventSnapshot(tx, eventId);
-    await tx
-      .update(events)
-      .set({ guestCount: row.guestCount, address: row.venue, eventType: row.eventType, internalNotes: row.notes, updatedBy: actor.userId })
-      .where(eq(events.id, eventId));
-    await writeAudit(tx, actor, { entityType: "event", entityId: eventId, action: "update", before, after: await eventSnapshot(tx, eventId) });
-    await emitDomainEvent(tx, { name: "event.updated", entityId: eventId });
-  }
+  const wanted = rowValues(row);
+  return {
+    start: event.dateTbd || local.date !== row.date || local.time !== row.startTime,
+    details: (Object.keys(wanted) as (keyof typeof wanted)[]).some((field) => event[field] !== wanted[field]),
+  };
+};
+
+async function updateRecord(tx: DbLike, actor: Actor, eventId: string, row: EventImportRow) {
+  const event = await eventOf(tx, eventId);
+  const { start, details } = changed(event, row);
+  if (!start && !details) return;
+  const before = await eventSnapshot(tx, eventId);
+  const wanted = rowValues(row);
+  await tx
+    .update(events)
+    .set({ ...wanted, contactPhoneDigits: phoneDigits(wanted.contactPhone), ...(start && startFor(event, row)), updatedBy: actor.userId })
+    .where(eq(events.id, eventId));
+  await writeAudit(tx, actor, { entityType: "event", entityId: eventId, action: "update", before, after: await eventSnapshot(tx, eventId) });
+  await emitDomainEvent(tx, { name: "event.updated", entityId: eventId });
+  if (start) await eventChangedEffects(tx, actor, eventId, "Event date or time changed");
 }
 
 export const eventsImporter = defineImportModule<EventImportRow>({
@@ -179,6 +161,7 @@ export const eventsImporter = defineImportModule<EventImportRow>({
           sql`lower(${events.title}) = lower(${row.title})`,
           gte(events.startsAt, start),
           lt(events.startsAt, end),
+          eq(events.dateTbd, false),
           isNull(events.archivedAt),
         ),
       );
@@ -188,60 +171,40 @@ export const eventsImporter = defineImportModule<EventImportRow>({
   },
   wouldChange: async (db, _actor, eventId, row) => {
     const [event] = await db.select().from(events).where(eq(events.id, eventId));
-    if (!event?.leadId) return true;
-    const [lead] = await db.select().from(leads).where(eq(leads.id, event.leadId));
-    if (!lead) return true;
-    const local = utcToBusinessTime(event.startsAt);
-    const wanted = leadValues(row);
-    return (
-      event.title !== row.title ||
-      local.date !== row.date ||
-      local.time !== row.startTime ||
-      event.status !== row.status ||
-      event.guestCount !== row.guestCount ||
-      event.address !== row.venue ||
-      event.eventType !== row.eventType ||
-      event.internalNotes !== row.notes ||
-      lead.status !== row.status ||
-      (createsClient(row.status) && !lead.convertedClientId) ||
-      (Object.keys(wanted) as (keyof typeof wanted)[]).some((field) => lead[field] !== wanted[field])
-    );
+    if (!event) return true;
+    const { start, details } = changed(event, row);
+    return start || details || event.status !== row.status || (createsClient(row.status) && !event.clientId);
   },
   create: async (tx, actor, row, context) => {
-    const { id: leadId } = await createLead(
+    const { id: eventId } = await createLead(
       tx,
       {
         channel: "import",
         source,
-        // Ties the lead to its row, so createLead never makes a second one.
+        // Ties the record to its row, so createLead never makes a second one.
         sourceLeadId: eventExternalKey(row),
-        ...leadValues(row),
+        name: row.contactName || row.clientName,
+        email: row.email,
+        phone: row.phone,
+        eventDate: row.date,
+        guestCount: row.guestCount,
+        location: row.venue,
+        eventType: row.eventType,
+        eventName: row.title,
+        message: row.notes,
         rawPayload: { importId: context.importId, fileName: context.fileName },
       },
       { createdBy: actor.userId },
     );
-    await writeAudit(tx, actor, { entityType: "lead", entityId: leadId, action: "create", before: null, after: await leadSnapshot(tx, leadId) });
-    const lead = await leadOf(tx, leadId);
-    const eventId = await insertLeadEvent(tx, actor, lead, { title: row.title, date: row.date, startTime: row.startTime });
-    await setStatus(tx, actor, leadId, eventId, row);
-    await ensureClient(tx, actor, leadId, eventId, row);
+    await writeAudit(tx, actor, { entityType: "lead", entityId: eventId, action: "create", before: null, after: await leadSnapshot(tx, eventId) });
+    await updateRecord(tx, actor, eventId, row);
+    await setStatus(tx, actor, eventId, row);
+    await ensureClient(tx, actor, eventId, row);
     return eventId;
   },
   update: async (tx, actor, eventId, row) => {
-    const event = await eventOf(tx, eventId);
-    const lead = await leadOf(tx, event.leadId);
-    const wanted = leadValues(row);
-    if ((Object.keys(wanted) as (keyof typeof wanted)[]).some((field) => lead[field] !== wanted[field])) {
-      const before = await leadSnapshot(tx, lead.id);
-      await tx
-        .update(leads)
-        .set({ ...wanted, phoneDigits: phoneDigits(wanted.phone), updatedBy: actor.userId })
-        .where(eq(leads.id, lead.id));
-      await auditLead(tx, actor, lead.id, before);
-      await emitDomainEvent(tx, { name: "lead.updated", entityId: lead.id });
-    }
-    await updateEventDetails(tx, actor, eventId, row);
-    await setStatus(tx, actor, lead.id, eventId, row);
-    await ensureClient(tx, actor, lead.id, eventId, row);
+    await updateRecord(tx, actor, eventId, row);
+    await setStatus(tx, actor, eventId, row);
+    await ensureClient(tx, actor, eventId, row);
   },
 });

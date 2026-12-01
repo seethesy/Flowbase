@@ -381,7 +381,7 @@ function CalendarList({
   // A calendar status filters by the pipeline statuses it groups (FLOW-354).
   const statuses = status ? [...calendarGroupStatuses[status]] : [...calendarListStatuses];
   const list = usePagedList(["events", "calendar-list", from, to, statuses.join(",")], (cursor) =>
-    eventsApi.list({ from, to, statuses }, cursor),
+    eventsApi.list({ from, to, statuses, heading: "events" }, cursor),
   );
   const rows = (list.data ?? []).filter((event) => !owner || event.assignedSalespersonId === owner);
   // FLOW-373: read-only; a row opens the event, where its details are edited.

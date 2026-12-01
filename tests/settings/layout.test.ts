@@ -148,7 +148,7 @@ describe("layout document (FLOW-253)", () => {
   });
 
   it("rejects unknown sources, relations, fields, operators and sorts (FLOW-256 AC6)", () => {
-    const problems = (overrides: Record<string, unknown>, page = "leads.detail") =>
+    const problems = (overrides: Record<string, unknown>, page = "events.detail") =>
       layoutProblems(page, doc({ blocks: [card(overrides)] })).map((problem) => problem.message);
     expect(problems({})).toEqual([]);
     expect(problems({ display: { type: "table", columns: [{ key: "nope" }] } })[0]).toMatch(/Unknown field/);
@@ -156,7 +156,7 @@ describe("layout document (FLOW-253)", () => {
     expect(problems({ filters: [{ field: "internalNotes", op: "contains", value: "x" }] })[0]).toMatch(/Can't filter/);
     expect(problems({ sort: { field: "internalNotes", dir: "asc" } })[0]).toMatch(/Can't sort/);
     expect(problems({ source: { type: "related", relation: "nope" } })[0]).toMatch(/Unknown related list/);
-    expect(problems({ source: { type: "related", relation: "events" }, display: { type: "table", columns: [{ key: "title" }] } })).toEqual([]);
+    expect(problems({ source: { type: "related", relation: "tasks" }, display: { type: "table", columns: [{ key: "title" }] } })).toEqual([]);
     expect(problems({ source: { type: "record" } }, "dashboard.home")[0]).toMatch(/no record/);
   });
 
@@ -171,13 +171,14 @@ describe("layout document (FLOW-253)", () => {
   });
 
   it("keeps required field boxes and checks box fields (FLOW-255)", () => {
-    const boxes = (list: unknown[], page = "leads.detail") =>
-      layoutProblems(page, doc({ fieldBoxes: { "lead-facts": { boxes: list } } })).map((problem) => problem.message);
-    const name = { id: "field-1", kind: "field", field: "name", x: 0, y: 0, w: 6, h: 2 };
+    const boxes = (list: unknown[], page = "events.detail") =>
+      layoutProblems(page, doc({ fieldBoxes: { "event-facts": { boxes: list } } })).map((problem) => problem.message);
+    const name = { id: "field-1", kind: "field", field: "title", x: 0, y: 0, w: 6, h: 2 };
     expect(boxes([name, { id: "note-1", kind: "note", text: "Call first", x: 0, y: 2, w: 12, h: 2 }])).toEqual([]);
-    expect(boxes([{ ...name, field: "email" }])[0]).toMatch(/Client can't be hidden/);
+    expect(boxes([{ ...name, field: "guestCount" }])[0]).toMatch(/Event can't be hidden/);
     expect(boxes([name, { ...name, id: "field-2", field: "nope" }])[0]).toMatch(/Unknown field/);
-    expect(boxes([name], "events.detail")[0]).toMatch(/Unknown field card/);
+    // FLOW-386: the lead page and its field card are retired.
+    expect(boxes([name], "leads.detail")[0]).toMatch(/Unknown field card/);
   });
 });
 
@@ -305,8 +306,9 @@ describe("card queries in SQL", () => {
       take: "10",
     });
     expect(query.limit).toBe(10);
-    expect(text(query.where)).toContain('"leads"."status"');
-    expect(text(query.where)).toContain('"leads"."guest_count"');
+    // FLOW-375: the leads source reads the Events table.
+    expect(text(query.where)).toContain('"events"."status"');
+    expect(text(query.where)).toContain('"events"."guest_count"');
     expect(query.orderBy).toHaveLength(1);
     expect(text(query.orderBy[0])).toContain("nulls last");
   });

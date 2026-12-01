@@ -1,12 +1,10 @@
 import { Hono } from "hono";
-import { draftNewEventProposal } from "../../records/sales/proposals";
+import { draftEventProposals } from "../../records/sales/proposals";
 import {
   leadAssignSchema,
   leadBulkAssignSchema,
-  leadConvertSchema,
   leadManualSchema,
   leadMergeSchema,
-  leadEventInputSchema,
   leadUpdateSchema,
   leadStatusChangeSchema,
 } from "../../../shared/leads";
@@ -27,13 +25,10 @@ import {
   assignLead,
   bulkAssignLeads,
   changeLeadStatus,
-  createLeadEvent,
-  convertLead,
   createManualLead,
   getLead,
   leadHistory,
   listLeads,
-  listLeadEvents,
   listLeadBeos,
   listLeadOwners,
   updateLead,
@@ -45,9 +40,12 @@ import {
   mergeLeadDuplicate,
 } from "../../records/leads/lead-duplicates";
 
-// Leads API (FLOW-100/111/112), mounted at /api/leads. Every route needs a signed-in
+// Leads API (FLOW-100/111), mounted at /api/leads. Every route needs a signed-in
 // user; leads the user can't see answer 404. POST / is manual entry (FLOW-101); every
-// other source (collector, webhook, import) goes through createLead directly.
+// other source (collector, webhook, import) goes through createLead directly. Since
+// FLOW-375 every lead is an Events record and these routes read and write it; old
+// lead ids still resolve. There is no conversion step (the convert and "Add
+// event" routes are gone).
 export function leadRoutes(options: {
   withDb?: RunWithDb;
   resolveActor?: ResolveActor;
@@ -63,6 +61,7 @@ export function leadRoutes(options: {
       await record(c, (db, actor) =>
         listLeads(db, actor, {
           status: queryParam(c, "status"),
+          heading: queryParam(c, "heading") === "leads" ? "leads" : queryParam(c, "heading") === "sales" ? "sales" : undefined,
           source: queryParam(c, "source"),
           channel: queryParam(c, "channel"),
           assigned: queryParam(c, "assigned"),
@@ -163,33 +162,17 @@ export function leadRoutes(options: {
     const id = idParam(c, "Lead");
     const input = await parseBody(c, leadStatusChangeSchema);
     return c.json(
-      await record(c, (db, actor) => changeLeadStatus(db, actor, id, input)),
+      await record(c, async (db, actor) => {
+        const lead = await changeLeadStatus(db, actor, id, input);
+        // FLOW-398: the proposal started at P Creation gets its draft now.
+        if (lead.status === "p_creation") await draftEventProposals(db, c.env ?? {}, lead.id);
+        return lead;
+      }),
     );
-  });
-  routes.post("/:id/events", requirePermission("leads.update"), async (c) => {
-    const id = idParam(c, "Lead");
-    const input = await parseBody(c, leadEventInputSchema);
-    return c.json(await record(c, (db, actor) => createLeadEvent(db, actor, id, input)), 201);
-  });
-  routes.get("/:id/events", requirePermission("leads.read"), async (c) => {
-    const id = idParam(c, "Lead");
-    return c.json(await record(c, (db, actor) => listLeadEvents(db, actor, id)));
   });
   routes.get("/:id/beos", requirePermission("leads.read"), async (c) => {
     const id = idParam(c, "Lead");
     return c.json(await record(c, (db, actor) => listLeadBeos(db, actor, id)));
-  });
-  routes.post("/:id/convert", requirePermission("leads.convert"), async (c) => {
-    const id = idParam(c, "Lead");
-    const input = await parseBody(c, leadConvertSchema);
-    return c.json(
-      await record(c, async (db, actor) => {
-        const conversion = await convertLead(db, actor, id, input);
-        // FLOW-376 AC1: the new event's proposal starts as a template draft.
-        await draftNewEventProposal(db, actor, c.env ?? {}, conversion.event.id);
-        return conversion;
-      }),
-    );
   });
   return routes;
 }

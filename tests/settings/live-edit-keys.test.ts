@@ -48,7 +48,7 @@ describe("live-edit key manifest", () => {
   it("lists wording, placeholders, blocks, field cards and tables", () => {
     expect(manifest.copy["nav.beos"]).toEqual([]);
     expect(Object.keys(manifest.copy).length).toBeGreaterThan(1000);
-    expect(manifest.layout["leads.detail"].fieldCards).toEqual(["lead-facts"]);
+    expect(manifest.layout["events.detail"].fieldCards).toEqual(["event-facts"]);
     expect(manifest.layout["dashboard.home"].blocks).toContain("my-leads");
     expect(manifest.tables).toContain("leads.inbox.table");
     // Sidebar heading and tab keys (FLOW-284), with each heading's Overview tab.
@@ -57,9 +57,10 @@ describe("live-edit key manifest", () => {
     expect(manifest.nav).toContain("sales.time-tracking");
     expect(manifest.nav).toContain("events.overview");
     // Event hub blocks come from blockIds: one per hub section, plus the Docs
-    // card (FLOW-379).
+    // card (FLOW-379) and the lead cards (FLOW-386).
+    const leadCards = ["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload"];
     expect(manifest.layout["events.detail"].blocks).toEqual(
-      [...hubSectionSchema.options.map((section) => section.replace(/_/g, "-")), "docs"].sort(),
+      [...hubSectionSchema.options.map((section) => section.replace(/_/g, "-")), "docs", ...leadCards].sort(),
     );
   });
 
