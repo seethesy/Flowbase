@@ -163,3 +163,74 @@
   align-items: center;
   gap: 8px;
 }
+/* Layer colors (FLOW-408): each layer's entries and its swatch in the Layers
+   filter share a color. Tasks keep their amber. */
+.calendar-panel .calendar-production { background: #e0ecff; border-color: #3b6fd8; color: #1d3f86; }
+.calendar-panel .calendar-shift { background: #efe7fb; border-color: #7c4dce; color: #46237f; }
+.calendar-panel .calendar-kitchen { background: #fde8e4; border-color: #d4553b; color: #7a2615; }
+.calendar-panel .calendar-production .fc-event-title,
+.calendar-panel .calendar-production .fc-event-time { color: #1d3f86; }
+.calendar-panel .calendar-shift .fc-event-title,
+.calendar-panel .calendar-shift .fc-event-time { color: #46237f; }
+.calendar-panel .calendar-kitchen .fc-event-title,
+.calendar-panel .calendar-kitchen .fc-event-time { color: #7a2615; }
+.calendar-layer-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.calendar-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid;
+}
+.calendar-swatch-production { background: #e0ecff; border-color: #3b6fd8; }
+.calendar-swatch-shifts { background: #efe7fb; border-color: #7c4dce; }
+.calendar-swatch-kitchen { background: #fde8e4; border-color: #d4553b; }
+.calendar-swatch-tasks { background: #fef3c7; border-color: #f59e0b; }
+/* Default views (FLOW-66): save my view, clear it, and the Admin's role default. */
+.calendar-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+/* The month grid (FLOW-412): full width, square day cells; entries beyond what
+   fits show as "+N more". Week and day views are unchanged. */
+.calendar-panel.calendar-month .fc-daygrid-body,
+.calendar-panel.calendar-month .fc-scrollgrid-sync-table,
+.calendar-panel.calendar-month .fc-col-header {
+  width: 100% !important;
+}
+.calendar-panel.calendar-month .fc-daygrid-day-frame {
+  aspect-ratio: 1 / 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.calendar-panel.calendar-month .fc-daygrid-more-link {
+  font-size: 12px;
+}
+/* A phone: seven small squares; entries are dots, the link "+N". */
+.calendar-panel.calendar-month-small .fc-daygrid-event-harness .calendar-chip .fc-event-time,
+.calendar-panel.calendar-month-small .fc-daygrid-event-harness .calendar-chip .fc-event-title,
+.calendar-panel.calendar-month-small .fc-daygrid-event-harness .fc-event-main {
+  display: none;
+}
+.calendar-panel.calendar-month-small .fc-daygrid-event-harness .calendar-chip {
+  padding: 0;
+}
+.calendar-panel.calendar-month-small .fc-daygrid-event-harness .fc-event {
+  width: 8px;
+  height: 8px;
+  min-height: 8px;
+  margin: 1px 2px;
+  border-radius: 50%;
+  padding: 0;
+  background: var(--status-dot, var(--status-bg, #9aa5a0));
+}
+.calendar-panel.calendar-month-small .fc-daygrid-day-number {
+  padding: 2px;
+  font-size: 11px;
+}

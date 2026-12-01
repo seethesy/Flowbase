@@ -1,6 +1,8 @@
 // Events, staffing, timeline, planning, trucks, pull lists, closeout and Google Calendar copies.
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { roles } from "../../../shared/access";
+import type { CalendarFilter } from "../../../shared/calendar";
 import { eventStatuses } from "../../../shared/core-records";
 import { departments, shiftKinds } from "../../../shared/event-staff";
 import { timelineKinds, timelineWhoKinds } from "../../../shared/event-timeline";
@@ -391,5 +393,22 @@ export const googleCalendarEventLinks = pgTable(
     uniqueIndex("google_calendar_event_links_event_idx")
       .on(table.connectionId, table.eventId)
       .where(sql`${table.archivedAt} is null`),
+  ],
+).enableRLS();
+// Calendar default views (FLOW-66): a person's own saved filters (userId) or
+// the Admin's default for a role (role), one each. A person's own view wins.
+export const calendarViews = pgTable(
+  "calendar_views",
+  {
+    ...baseColumns(),
+    userId: uuid("user_id").references(() => users.id),
+    role: text("role", { enum: roles }),
+    filter: jsonb("filter").$type<CalendarFilter>().notNull(),
+  },
+  (table) => [
+    check("calendar_views_owner_check", sql`num_nonnulls(${table.userId}, ${table.role}) = 1`),
+    oneOf("calendar_views_role_check", table.role, roles),
+    uniqueIndex("calendar_views_user_idx").on(table.userId).where(sql`${table.archivedAt} is null and ${table.userId} is not null`),
+    uniqueIndex("calendar_views_role_idx").on(table.role).where(sql`${table.archivedAt} is null and ${table.role} is not null`),
   ],
 ).enableRLS();

@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
-import { calendarEventStatuses, type Calendar, type CalendarRange } from "../../../shared/calendar";
+import { calendarEventStatuses, type Calendar, type CalendarEvent, type CalendarRange } from "../../../shared/calendar";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import type { DbLike } from "../../db/client";
 import {
@@ -9,8 +9,9 @@ import {
   eventShifts,
   eventStaffSlots,
   events,
+  kitchenMenuLines,
+  kitchenMenus,
   proposals,
-  reservations,
   tasks,
   users,
   venues,
@@ -21,12 +22,14 @@ import { involving, visibleTasks } from "../tasks/tasks";
 
 // Basic calendar (FLOW-63): the events the viewer may open (salespeople their
 // own, staff the events they work, FT+ roles all: visibleEvents) that overlap the
-// range, and the viewer's own open tasks due in it. Times are New York wall-clock
-// times, so the page draws them the same in any browser time zone.
+// range. Times are New York wall-clock times, so the page draws them the same in
+// any browser time zone.
 //
 // Overview mode (FLOW-64) adds each event's guest count, salesperson and staff
-// count. Layers (FLOW-67) add production tasks, tentative holds and staff shifts;
-// they come with every response so the page can toggle them without a request.
+// count. Layers (FLOW-67, FLOW-408) add production tasks, staff shifts, kitchen
+// menus and the viewer's tasks; they come with every response so the page can
+// toggle them without a request. Each event carries its type, venue and staff
+// for the filters (FLOW-66).
 
 // Enough for any real month; a guard against an unbounded response.
 const MAX_ROWS = 1000;
@@ -36,13 +39,9 @@ const wallClock = (instant: Date) => {
   return `${date}T${time}`;
 };
 
-export async function getCalendar(
-  db: DbLike,
-  actor: Actor,
-  range: CalendarRange,
-): Promise<Calendar> {
-  const start = businessTimeToUtc(range.from, "00:00");
-  const end = businessTimeToUtc(addLocalDays(range.to, 1), "00:00");
+// The calendar's events matching `where` among those the viewer may open, with
+// what the side panel and the filters need.
+async function calendarEvents(db: DbLike, actor: Actor, where: SQL | undefined): Promise<CalendarEvent[]> {
   const eventRows = await db
     .select({
       id: events.id,
@@ -52,60 +51,27 @@ export async function getCalendar(
       endsAt: events.endsAt,
       clientName: clients.name,
       venueName: venues.name,
+      venueId: events.venueId,
+      eventType: events.eventType,
       guestCount: events.guestCount,
       salespersonName: users.name,
       salespersonEmail: users.email,
       salespersonId: events.assignedSalespersonId,
       leadId: events.leadId,
-      staffCount: sql<number>`(select count(distinct ${eventStaffSlots.assigneeId}) from ${eventStaffSlots} join ${eventShifts} on ${eventShifts.id} = ${eventStaffSlots.shiftId} where ${eventShifts.eventId} = ${events.id} and ${eventShifts.archivedAt} is null and ${eventStaffSlots.archivedAt} is null)`.mapWith(Number),
+      // People assigned to the event's staffing slots, each once.
+      staffIds: sql<string[]>`(select coalesce(json_agg(distinct ${eventStaffSlots.assigneeId}), '[]'::json) from ${eventStaffSlots} join ${eventShifts} on ${eventShifts.id} = ${eventStaffSlots.shiftId} where ${eventShifts.eventId} = ${events.id} and ${eventShifts.archivedAt} is null and ${eventStaffSlots.archivedAt} is null and ${eventStaffSlots.assigneeId} is not null)`,
     })
     .from(events)
     .leftJoin(clients, eq(clients.id, events.clientId))
     .leftJoin(venues, eq(venues.id, events.venueId))
     .leftJoin(users, eq(users.id, events.assignedSalespersonId))
-    .where(
-      and(
-        isNull(events.archivedAt),
-        visibleEvents(actor),
-        // FLOW-265 AC1: Negotiation or later, never Lost.
-        inArray(events.status, [...calendarEventStatuses]),
-        // Overlaps the range: starts before its end and ends (or, without an end
-        // time, starts) on or after its start. Compared column by column, so each
-        // Date is sent the way its column's type encodes it.
-        lt(events.startsAt, end),
-        or(
-          gte(events.endsAt, start),
-          and(isNull(events.endsAt), gte(events.startsAt, start)),
-        ),
-      ),
-    )
+    .where(and(isNull(events.archivedAt), visibleEvents(actor), where))
     .orderBy(asc(events.startsAt), asc(events.id))
     .limit(MAX_ROWS);
-  const taskRows = await db
-    .select({
-      id: tasks.id,
-      title: tasks.title,
-      status: tasks.status,
-      priority: tasks.priority,
-      dueAt: tasks.dueAt,
-      eventId: tasks.eventId,
-    })
-    .from(tasks)
-    .where(
-      and(
-        isNull(tasks.archivedAt),
-        ne(tasks.status, "done"),
-        involving(actor.userId),
-        gte(tasks.dueAt, start),
-        lt(tasks.dueAt, end),
-      ),
-    )
-    .orderBy(asc(tasks.dueAt), asc(tasks.id))
-    .limit(MAX_ROWS);
-  const layers = await getLayers(db, actor, range, start, end);
   const eventIds = eventRows.map((row) => row.id);
   // The newest proposal and the BEO of each event, for the side panel.
-  // Proposals only for those who may read them (Admin and sales by default).
+  // Proposals only for those who may read them (Admin and sales by default),
+  // BEOs for those who may read BEOs (FLOW-409).
   const proposalRows = eventIds.length && can(actor, "proposals.read")
     ? await db
         .select({ id: proposals.id, title: proposals.title, eventId: proposals.eventId })
@@ -116,60 +82,103 @@ export async function getCalendar(
   const proposalOf = new Map<string, { id: string; title: string }>();
   for (const row of proposalRows)
     if (!proposalOf.has(row.eventId)) proposalOf.set(row.eventId, { id: row.id, title: row.title });
-  const beoRows = eventIds.length
+  const beoRows = eventIds.length && can(actor, "beos.read")
     ? await db
         .select({ id: beos.id, eventId: beos.eventId })
         .from(beos)
         .where(and(inArray(beos.eventId, eventIds), isNull(beos.archivedAt)))
     : [];
   const beoOf = new Map(beoRows.map((row) => [row.eventId, row.id]));
+  return eventRows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    status: row.status,
+    start: wallClock(row.startsAt),
+    end: row.endsAt ? wallClock(row.endsAt) : null,
+    clientName: row.clientName ?? "",
+    venueName: row.venueName,
+    guestCount: row.guestCount,
+    // A user without a name shows as their email, as on the roster.
+    salespersonName: row.salespersonName || row.salespersonEmail || null,
+    staffCount: row.staffIds.length,
+    salespersonId: row.salespersonId,
+    leadId: row.leadId,
+    proposal: proposalOf.get(row.id) ?? null,
+    beoId: beoOf.get(row.id) ?? null,
+    eventType: row.eventType,
+    venueId: row.venueId,
+    staffIds: row.staffIds,
+  }));
+}
+
+export async function getCalendar(
+  db: DbLike,
+  actor: Actor,
+  range: CalendarRange,
+): Promise<Calendar> {
+  const start = businessTimeToUtc(range.from, "00:00");
+  const end = businessTimeToUtc(addLocalDays(range.to, 1), "00:00");
+  const calendarRows = await calendarEvents(
+    db,
+    actor,
+    and(
+      // FLOW-265 AC1: Negotiation or later, never Lost.
+      inArray(events.status, [...calendarEventStatuses]),
+      // Overlaps the range: starts before its end and ends (or, without an end
+      // time, starts) on or after its start. Compared column by column, so each
+      // Date is sent the way its column's type encodes it.
+      lt(events.startsAt, end),
+      or(
+        gte(events.endsAt, start),
+        and(isNull(events.endsAt), gte(events.startsAt, start)),
+      ),
+    ),
+  );
+  // The Staff filter's names (FLOW-66): the people working the events in view.
+  const staffIds = [...new Set(calendarRows.flatMap((event) => event.staffIds))];
+  const staffRows = staffIds.length
+    ? await db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(inArray(users.id, staffIds))
+    : [];
   return {
-    events: eventRows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      status: row.status,
-      start: wallClock(row.startsAt),
-      end: row.endsAt ? wallClock(row.endsAt) : null,
-      clientName: row.clientName ?? "",
-      venueName: row.venueName,
-      guestCount: row.guestCount,
-      // A user without a name shows as their email, as on the roster.
-      salespersonName: row.salespersonName || row.salespersonEmail || null,
-      staffCount: row.staffCount,
-      salespersonId: row.salespersonId,
-      leadId: row.leadId,
-      proposal: proposalOf.get(row.id) ?? null,
-      beoId: beoOf.get(row.id) ?? null,
-    })),
-    tasks: taskRows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      status: row.status,
-      priority: row.priority,
-      // Rows without a due time are filtered out above.
-      due: wallClock(row.dueAt as Date),
-      eventId: row.eventId,
-    })),
-    layers,
+    events: calendarRows,
+    staff: staffRows
+      .map((row) => ({ id: row.id, name: row.name || row.email }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    layers: await getLayers(db, actor, start, end),
   };
 }
+
+// One event as the calendar's side panel shows it (FLOW-409), for a row of the
+// events table: any status, as long as the viewer may open it.
+export async function getCalendarEvent(db: DbLike, actor: Actor, id: string): Promise<CalendarEvent | null> {
+  const [event] = await calendarEvents(db, actor, eq(events.id, id));
+  return event ?? null;
+}
+
+// Open tasks the viewer is assigned to, manages or created (involving), or that
+// belong to an event they are the salesperson of (FLOW-408).
+const tasksForCalendar = (userId: string) =>
+  or(
+    involving(userId),
+    sql`exists (select 1 from ${events} where ${events.id} = ${tasks.eventId} and ${events.assignedSalespersonId} = ${userId} and ${events.archivedAt} is null)`,
+  );
 
 async function getLayers(
   db: DbLike,
   actor: Actor,
-  range: CalendarRange,
   start: Date,
   end: Date,
 ): Promise<Calendar["layers"]> {
+  const taskColumns = {
+    id: tasks.id,
+    title: tasks.title,
+    status: tasks.status,
+    priority: tasks.priority,
+    dueAt: tasks.dueAt,
+    eventId: tasks.eventId,
+  };
   const productionRows = await db
-    .select({
-      id: tasks.id,
-      title: tasks.title,
-      status: tasks.status,
-      priority: tasks.priority,
-      dueAt: tasks.dueAt,
-      eventId: tasks.eventId,
-    })
+    .select(taskColumns)
     .from(tasks)
     .where(
       and(
@@ -183,37 +192,19 @@ async function getLayers(
     )
     .orderBy(asc(tasks.dueAt), asc(tasks.id))
     .limit(MAX_ROWS);
-  // One entry per event and window: an event's items share a window unless their
-  // buffer days differ. A kit counts once; its parts' holds stand behind it.
-  const holdRows = await db
-    .select({
-      eventId: reservations.eventId,
-      eventTitle: events.title,
-      start: reservations.windowStart,
-      end: reservations.windowEnd,
-      items: sql<number>`count(distinct ${reservations.itemId})`.mapWith(Number),
-      quantity: sql<number>`sum(${reservations.quantity})`.mapWith(Number),
-    })
-    .from(reservations)
-    .innerJoin(events, eq(events.id, reservations.eventId))
+  const taskRows = await db
+    .select(taskColumns)
+    .from(tasks)
     .where(
       and(
-        isNull(reservations.archivedAt),
-        isNull(reservations.kitReservationId),
-        eq(reservations.status, "tentative"),
-        isNull(events.archivedAt),
-        visibleEvents(actor),
-        lte(reservations.windowStart, range.to),
-        gte(reservations.windowEnd, range.from),
+        isNull(tasks.archivedAt),
+        ne(tasks.status, "done"),
+        tasksForCalendar(actor.userId),
+        gte(tasks.dueAt, start),
+        lt(tasks.dueAt, end),
       ),
     )
-    .groupBy(
-      reservations.eventId,
-      events.title,
-      reservations.windowStart,
-      reservations.windowEnd,
-    )
-    .orderBy(asc(reservations.windowStart), asc(reservations.eventId))
+    .orderBy(asc(tasks.dueAt), asc(tasks.id))
     .limit(MAX_ROWS);
   const shiftRows = await db
     .select({
@@ -239,16 +230,44 @@ async function getLayers(
     )
     .orderBy(asc(eventShifts.startsAt), asc(eventShifts.id))
     .limit(MAX_ROWS);
+  // Kitchen menus (FLOW-408), for whoever may open Kitchen › Overview (events
+  // and recipes): at the time food leaves the kitchen, else the event's start.
+  const ready = sql`coalesce(${kitchenMenus.leavesKitchenAt}, ${events.startsAt})`;
+  const kitchenRows = can(actor, "events.read") && can(actor, "recipes.read")
+    ? await db
+        .select({
+          id: kitchenMenus.id,
+          eventId: kitchenMenus.eventId,
+          eventTitle: events.title,
+          ready: sql<Date>`${ready}`.mapWith((value: Date | string) => new Date(value)),
+          items: sql<number>`(select count(*) from ${kitchenMenuLines} where ${kitchenMenuLines.menuId} = ${kitchenMenus.id} and ${kitchenMenuLines.archivedAt} is null)`.mapWith(Number),
+        })
+        .from(kitchenMenus)
+        .innerJoin(events, eq(events.id, kitchenMenus.eventId))
+        .where(
+          and(
+            isNull(kitchenMenus.archivedAt),
+            isNull(events.archivedAt),
+            visibleEvents(actor),
+            inArray(events.status, [...calendarEventStatuses]),
+            sql`${ready} >= ${start.toISOString()}::timestamptz`,
+            sql`${ready} < ${end.toISOString()}::timestamptz`,
+          ),
+        )
+        .orderBy(asc(ready), asc(kitchenMenus.id))
+        .limit(MAX_ROWS)
+    : [];
+  const toTask = (row: (typeof productionRows)[number]) => ({
+    id: row.id,
+    title: row.title,
+    status: row.status,
+    priority: row.priority,
+    // Rows without a due time are filtered out above.
+    due: wallClock(row.dueAt as Date),
+    eventId: row.eventId,
+  });
   return {
-    production: productionRows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      status: row.status,
-      priority: row.priority,
-      due: wallClock(row.dueAt as Date),
-      eventId: row.eventId,
-    })),
-    holds: holdRows,
+    production: productionRows.map(toTask),
     shifts: shiftRows.map((row) => ({
       id: row.id,
       eventId: row.eventId,
@@ -259,5 +278,13 @@ async function getLayers(
       slots: row.slots,
       staffed: row.staffed,
     })),
+    kitchen: kitchenRows.map((row) => ({
+      id: row.id,
+      eventId: row.eventId,
+      eventTitle: row.eventTitle,
+      ready: wallClock(row.ready),
+      items: row.items,
+    })),
+    tasks: taskRows.map(toTask),
   };
 }
