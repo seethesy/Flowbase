@@ -32,6 +32,8 @@ import { EventTasksSection } from "../tasks/task-lists";
 import { EventHistorySection } from "./event-activity";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
+import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
+import { refreshCards } from "../../components/custom-card";
 import { T, LabelT, useCopy } from "../../app/copy";
 import { copySlug } from "../../../shared/copy";
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
@@ -133,6 +135,7 @@ export function EventDetail() {
   const [editError, setEditError] = useState("");
   const [archive, setArchive] = useOpenFor(id);
   const [statusError, setStatusError] = useState("");
+  const requiredText = useCopy("events.event-detail.required", "Required.");
   // Edit shows the fields the page shows (FLOW-255): every one with the code
   // default, else the card's visible boxes.
   const shows = useShownFields("events.detail", "event-facts");
@@ -203,8 +206,10 @@ export function EventDetail() {
         updatedAt: e.updatedAt,
       });
       setDraft(null);
-      // The client may have changed, so reload the whole hub.
+      // The client may have changed, so reload the whole hub, and the page's
+      // "This record" cards (FLOW-388).
       hub.reload();
+      void refreshCards();
     } catch (cause) {
       if (isStale(cause)) {
         // FLOW-186: start again from the current version.
@@ -278,6 +283,26 @@ export function EventDetail() {
     { label: "Status", value: <LabelT id="labels.pipeline-status" value={e.status}>{statusLabels[e.status]}</LabelT> },
     ...(e.planningStaleAt ? [{ label: "Planning outputs", value: <T id="events.event-detail.needs-refresh-since" values={{ date: new Date(e.planningStaleAt).toLocaleDateString() }}>{"Needs refresh since {date}"}</T> }] : []),
   ];
+  // FLOW-388: Edit mode keeps the page's layout; each shown field box (in this
+  // card or a "This record" card) becomes its input, from the facts above.
+  const editor = draft
+    ? recordFieldEditor({
+        source: "events",
+        inputs: {
+          ...Object.fromEntries(facts.flatMap((fact) => (fact.field ? [[fact.field, fact.input ?? null]] : []))),
+          title: <input aria-label="Event" value={draft.title} onChange={(event) => set("title", event.target.value)} />,
+          startsAt: timeInput("startTime", "Start time"),
+          endsAt: timeInput("endTime", "End time"),
+          transportationNotes: <textarea aria-label="Transportation" rows={2} value={draft.transportationNotes} onChange={(event) => set("transportationNotes", event.target.value)} />,
+          internalNotes: <textarea aria-label="Internal" rows={3} value={draft.internalNotes} onChange={(event) => set("internalNotes", event.target.value)} />,
+          // The status changes in the Status panel (FLOW-388 AC6).
+          status: null,
+        },
+        errors: editError && (!draft.title.trim() || !draft.date || !draft.startTime)
+          ? { title: draft.title.trim() ? undefined : requiredText, date: draft.date && draft.startTime ? undefined : requiredText }
+          : {},
+      })
+    : null;
   const factGrid = (
     <div className="info-grid">
       {facts.filter((fact) => !editing || !fact.field || shows(fact.field)).map((fact) => (
@@ -296,11 +321,8 @@ export function EventDetail() {
       <Fragment key="details">
         <FoldableSections defaultOpen>
         <div className="detail-grid">
-          {/* In Edit mode the facts show as inputs whatever the card's saved
-              boxes; only the fields the card shows (FLOW-255). */}
-          {editing ? (
-            <Section title={<T id="events.event-detail.event-details">Event details</T>}>{factGrid}</Section>
-          ) : (
+          {/* Edit mode shows the card as view mode does (FLOW-388): its saved
+              boxes become inputs; with none, the facts show their inputs. */}
           <FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
             title={<T id="events.event-detail.event-details">Event details</T>}
             fields={["title", "date", "client", "venue", "address", "eventType", "serviceType", "foodServiceStyle", "guestCount", "servingsCount", "dressCode", "arrivalTime", "status"]}>
@@ -313,7 +335,6 @@ export function EventDetail() {
             )}
           </Section>
           </FieldCard>
-          )}
           <Section title={<T id="events.event-detail.notes">Notes</T>}>
             {draft ? (
               <>
@@ -496,6 +517,7 @@ export function EventDetail() {
       </div>
       <ErrorText message={editError} />
       {editing && <UnsavedLeaveGuard dirty={dirty} />}
+      <RecordEditing source="events" editor={editor}>
       <PageGrid
         pageKey="events.detail"
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
@@ -514,6 +536,7 @@ export function EventDetail() {
           </Block>
         ))}
       </PageGrid>
+      </RecordEditing>
       <ConfirmationDialog
         open={archive}
         onClose={() => setArchive(false)}
