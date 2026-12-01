@@ -237,6 +237,19 @@ export type ProposalUploadTicket = z.infer<typeof proposalUploadTicketSchema>;
 // A pending version whose files never reached storage, removed (FLOW-381).
 export const proposalUploadCancelSchema = z.object({ id, cancelled: z.literal(true) });
 
+// FLOW-401: one editor at a time. POST /api/proposals/:id/edit-lock takes (or
+// renews) it, or with { takeOver: true } takes it from someone else; it answers
+// who holds it. A lock not renewed for EDIT_LOCK_SECONDS is free.
+export const EDIT_LOCK_SECONDS = 120;
+export const EDIT_LOCK_RENEW_SECONDS = 45;
+export const proposalEditLockInputSchema = z.object({ takeOver: z.boolean().default(false) }).strict();
+export const proposalEditLockSchema = z.object({
+  mine: z.boolean(),
+  holder: z.object({ id, name: z.string() }).nullable(),
+  since: timestamp.nullable(),
+});
+export type ProposalEditLock = z.infer<typeof proposalEditLockSchema>;
+
 export const proposalSentSchema = z.object({
   sentAt: timestamp,
   method: z.enum(["email", "google_docs", "other"]),

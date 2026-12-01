@@ -32,6 +32,7 @@ import { BeoSchedule } from "./beo-schedule";
 import { T, LabelT, useCopy } from "../../app/copy";
 import "./event-beo.css";
 import { ImportBeoButton } from "./import-beo";
+import { BeoDownloadMenu } from "./beo-download";
 
 // The banquet event order (FLOW-143, 144, 148): its parts in the team's sample BEO
 // order (FLOW-361, beoParts), what is still open or TBD marked, and what changed
@@ -322,6 +323,8 @@ export function EventBeoSection({
               <T id="event-beo.event-beo-section.print">Print</T>
             </Link>
           </Button>
+          {/* FLOW-402: the print layout as a PDF, or the BEO as Word. */}
+          <BeoDownloadMenu view={data} />
           {/* FLOW-338: a Word or PDF BEO into this event's BEO. */}
           {data.canEdit && <ImportBeoButton event={event} onImported={() => beo.reload()} />}
           {!data.exists && data.canEdit && (

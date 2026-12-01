@@ -44,6 +44,7 @@ import {
   proposalTemplateStatusSchema,
   proposalSchema,
   proposalUploadTicketSchema,
+  proposalEditLockSchema,
   proposalDeleteResultSchema,
 } from "../../shared/proposals";
 import { proposalCatalogSchema, proposalMappingSchema } from "../../shared/proposal-mapping";
@@ -321,6 +322,8 @@ export function responseSchema(
       if (tail.includes("addendums")) return method === "GET" ? addendumSchema.array() : addendumSchema;
     }
     if (!id && method === "GET") return proposalSchema.array();
+    // FLOW-401: the document editor's lock.
+    if (action === "edit-lock") return proposalEditLockSchema;
     // FLOW-400: Delete.
     if (method === "DELETE" && !action) return proposalDeleteResultSchema;
     if (action === "mapping") return proposalMappingSchema.nullable();

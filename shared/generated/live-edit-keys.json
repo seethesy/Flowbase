@@ -145,6 +145,7 @@
     "beo-schedule.beo-schedule.time": [],
     "beo-schedule.beo-schedule.where": [],
     "beo-schedule.beo-schedule.who": [],
+    "beo.download.browser-pdf-note": [],
     "beo.generate-from-proposal.button": [],
     "beo.import.all-recognized": [],
     "beo.import.button": [],
@@ -346,6 +347,10 @@
     "dashboard.home.view-all-staff": [],
     "dashboard.home.view-all-tasks": [],
     "dashboard.home.working-staff": [],
+    "documents.download-menu.download": [],
+    "documents.download-menu.pdf": [],
+    "documents.download-menu.preparing": [],
+    "documents.download-menu.word": [],
     "documents.library.all": [],
     "documents.library.cancel-link": [],
     "documents.library.deleted": [],
@@ -804,6 +809,7 @@
       "status"
     ],
     "event-proposals.proposal-drawer.edit-details": [],
+    "event-proposals.proposal-drawer.edit-document": [],
     "event-proposals.proposal-drawer.edit-proposal": [],
     "event-proposals.proposal-drawer.i-confirm-the-pdf-shows": [],
     "event-proposals.proposal-drawer.lost": [
@@ -2157,6 +2163,50 @@
     "production.production-overview-page.no-matching-work": [],
     "production.production-overview-page.staff-shifts-overlap": [],
     "production.production-overview-page.truck-assignments-overlap": [],
+    "proposal-editor.draft.discard": [],
+    "proposal-editor.draft.offer": [
+      "at"
+    ],
+    "proposal-editor.draft.restore": [],
+    "proposal-editor.leave.body": [],
+    "proposal-editor.leave.confirm": [],
+    "proposal-editor.leave.title": [],
+    "proposal-editor.lock.held": [
+      "name",
+      "since"
+    ],
+    "proposal-editor.lock.lost": [
+      "name"
+    ],
+    "proposal-editor.lock.take-over": [],
+    "proposal-editor.lock.take-over-body": [
+      "name"
+    ],
+    "proposal-editor.lock.take-over-title": [],
+    "proposal-editor.page.back": [],
+    "proposal-editor.page.loading-title": [],
+    "proposal-editor.page.no-access": [],
+    "proposal-editor.page.no-version": [],
+    "proposal-editor.page.no-version-hint": [],
+    "proposal-editor.page.subtitle": [
+      "number"
+    ],
+    "proposal-editor.page.title": [
+      "title"
+    ],
+    "proposal-editor.save.save": [],
+    "proposal-editor.save.saving": [],
+    "proposal-editor.save.unsaved": [],
+    "proposal-editor.toolbar.add-column": [],
+    "proposal-editor.toolbar.add-row": [],
+    "proposal-editor.toolbar.borders": [],
+    "proposal-editor.toolbar.delete-column": [],
+    "proposal-editor.toolbar.delete-row": [],
+    "proposal-editor.toolbar.delete-table": [],
+    "proposal-editor.toolbar.merge": [],
+    "proposal-editor.toolbar.split": [],
+    "proposal-editor.toolbar.text-color": [],
+    "proposal-editor.warnings.intro": [],
     "proposal-review.list-section.add-line": [
       "title"
     ],
@@ -2192,6 +2242,7 @@
     "proposals.delete.button": [],
     "proposals.delete.confirm": [],
     "proposals.delete.title": [],
+    "proposals.download.browser-pdf-note": [],
     "proposals.library.actions": [],
     "proposals.library.approved": [],
     "proposals.library.docx": [],
@@ -3613,6 +3664,12 @@
       "fieldCards": [
         "proposal-facts"
       ]
+    },
+    "proposals.editor": {
+      "blocks": [
+        "document"
+      ],
+      "fieldCards": []
     },
     "proposals.library": {
       "blocks": [

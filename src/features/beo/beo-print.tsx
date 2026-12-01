@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import { formatBusinessDateTime, formatBusinessTime } from "../../../shared/time";
-import { formatPhone } from "../../../shared/phone";
 import { useParams } from "react-router-dom";
 import {
   ANNOTATED_GROUP,
@@ -13,7 +12,10 @@ import {
   staffLine,
   type BeoContact,
   type BeoPart,
+  type BeoView,
 } from "../../../shared/beo";
+import { box, contactLine, marks, qty } from "./beo-print-text";
+import { BeoDownloadMenu } from "./beo-download";
 import { useResource } from "../../app/useResource";
 import { LoadingSkeleton, ErrorText } from "../../components/shared";
 import { PrintLayout } from "../../components/print/PrintLayout";
@@ -27,24 +29,9 @@ import "./beo-print.css";
 // beoParts (FLOW-361); the footer shows the BEO status and when it was printed,
 // so an outdated printout can be recognised.
 
-const qty = (quantity: number | null, tbd: boolean) => (tbd || quantity === null ? "TBD" : quantity);
-
 function Contact({ contact, hidden }: { contact: BeoContact; hidden: boolean }) {
-  const details = [formatPhone(contact.phone), contact.email].filter(Boolean).join(" · ");
-  return (
-    <li>
-      {contact.name} ({contact.role})
-      {!hidden && details && ` · ${details}`}
-    </li>
-  );
+  return <li>{contactLine(contact, hidden)}</li>;
 }
-
-const box = (ticked: boolean) => (ticked ? "☑" : "☐");
-// "*GF", "**nut allergy" style marks after a menu or drink line, as the team writes them.
-const marks = (line: { dietaryTags: string[]; allergens: string[]; notes: string }) =>
-  [line.notes, ...line.dietaryTags.map((tag) => `*${tag}`), ...line.allergens.map((allergen) => `**${allergen} allergy`)]
-    .filter(Boolean)
-    .join(", ");
 
 // The printable BEO in the team's sample layout (FLOW-361): Event summary, Menu,
 // Drinks, Staff, Schedule (the short list, then the Time / Event / Details
@@ -57,7 +44,13 @@ export function BeoPrint() {
   const [printedAt] = useState(() => formatBusinessDateTime(new Date()));
   if (beo.error) return <ErrorText message={beo.error} />;
   if (!beo.data) return <LoadingSkeleton />;
-  const { content, status } = beo.data;
+  // FLOW-402: Download (PDF of this layout, or Word) beside Print.
+  return <BeoPrintDocument view={beo.data} printedAt={printedAt} toolbar={<BeoDownloadMenu view={beo.data} />} />;
+}
+
+// The printout itself, also drawn off-screen for the PDF download (FLOW-402).
+export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; printedAt: string; toolbar?: ReactNode }) {
+  const { content, status } = view;
   const hidden = content.event.contactHidden;
   const summary = content.summary;
   const courses = content.foodSetup.courses.filter((course) => !isDrinkCourse(course.course));
@@ -281,6 +274,7 @@ export function BeoPrint() {
     <PrintLayout
       title={`BEO ${content.event.title}`}
       subtitle={content.header.eventDate}
+      toolbar={toolbar}
       footer={
         <p data-testid="beo-print-footer">
           BEO status: {status ? beoStatusLabels[status] : "Not generated (preview)"} · Printed at {printedAt}
