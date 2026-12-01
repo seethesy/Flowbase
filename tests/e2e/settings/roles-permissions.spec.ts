@@ -104,8 +104,9 @@ test("an Admin creates, renames, assigns, removes and restores a role (FLOW-394)
   await page.getByRole("button", { name: "Move and remove" }).click();
   await expect(page.getByRole("table", { name: "Roles" }).getByRole("row", { name: /Event Lead/ })).toHaveCount(0);
   await page.goto("/#/settings/archived");
-  await expect(page.getByText("Event Lead", { exact: true })).toBeVisible();
-  await page.getByRole("listitem").filter({ hasText: "Event Lead" }).getByRole("button", { name: "Restore role" }).click();
+  const archivedRole = page.getByRole("listitem").filter({ hasText: "Event Lead" });
+  await expect(archivedRole).toBeVisible();
+  await archivedRole.getByRole("button", { name: "Restore role" }).click();
   await page.goto("/#/settings/permissions");
   await expect(page.getByRole("table", { name: "Roles" }).getByRole("row", { name: /Event Lead/ })).toBeVisible();
 });
