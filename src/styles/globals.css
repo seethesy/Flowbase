@@ -3178,11 +3178,6 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   font-size: 1.25rem;
   font-weight: 600;
 }
-.layout-field-card.editing .layout-box {
-  height: 100%;
-  border: 1px dashed var(--border-dark);
-  background: var(--surface);
-}
 .layout-field-card-actions,
 .layout-box-adds {
   display: inline-flex;
@@ -3314,14 +3309,6 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
 }
-.layout-box-frame {
-  height: 100%;
-  padding: 4px 6px;
-  border: 1px dashed var(--border-dark);
-  border-radius: 6px;
-  font-size: 13px;
-}
-.layout-field-card.editing .layout-box { position: relative; }
 
 /* A side panel's label / value list and its buttons (FLOW-265: the calendar's
    event panel and the BEO preview). */
