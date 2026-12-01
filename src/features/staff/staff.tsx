@@ -1,10 +1,12 @@
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
+import { FieldCard } from "../../app/live-edit/field-card";
+import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
+import { RecordEditActions, useRecordEdit } from "../../components/shared/record-edit";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { formatPhone } from "../../../shared/phone";
 
-import { useEffect, useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { usePermissions } from "../../app/permissions";
@@ -27,6 +29,7 @@ import {
   SearchInput,
   Section,
   ErrorText,
+  InfoItem,
 } from "../../components/shared";
 import { FilterItem } from "../../components/table-filters";
 import { ListCheckboxes, useListLabels } from "../common/list-fields";
@@ -336,7 +339,10 @@ export function StaffDetail() {
 }
 
 // One staff member's profile. Admin edits everything; the person edits their own
-// phone number and SMS consent; everyone else reads it.
+// phone number and SMS consent; everyone else reads it. Edit mode is in place
+// and follows the page layout (FLOW-415, as on the client page, FLOW-413):
+// each field box shows its input where the field shows, with one Save and
+// Cancel for the whole page.
 export function StaffProfile({
   id,
   heading = true,
@@ -345,124 +351,57 @@ export function StaffProfile({
   heading?: boolean;
 }) {
   const permissions = usePermissions();
-  const [editing, setEditing] = useState(false);
   const member = useResource(
     ["staff", id],
     () => staffApi.get(id),
   );
+  const manage = permissions.can("users.manage");
+  const own = permissions.actor?.userId === id;
+  const edit = useRecordEdit({
+    record: member.data,
+    draftOf: staffDraftOf,
+    save: (record, draft) => staffApi.update(record.id, staffInputOf(record, draft, manage, own)),
+    load: staffApi.get,
+    onSaved: member.replace,
+    what: "staff member",
+  });
   if (member.error) return <ErrorText message={member.error} />;
   if (!member.data) return <LoadingSkeleton />;
   const data = member.data;
-  const manage = permissions.can("users.manage");
-  const own = permissions.actor?.userId === data.id;
+  const actions = (manage || own) && (
+    <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
+      onEdit={edit.start} onCancel={edit.cancel}
+      onSave={() => void edit.submit((draft) => staffDraftProblem(data, draft, manage))} />
+  );
   return (
     <>
-      {heading && (
+      {heading ? (
         <PageHeader pageKey="staff.detail"
           title={data.name}
           subtitle={data.role ? <RoleText role={data.role} /> : <T id="staff.staff-profile.no-account">No Flowbase account</T>}
-        />
-      )}
-      {(manage || own) && editing ? (
-        <StaffForm
-          member={data}
-          manage={manage}
-          onSaved={(saved) => { member.replace(saved); setEditing(false); }}
-          onCancel={() => setEditing(false)}
-        />
-      ) : (
-        <StaffSummary member={data} canEdit={manage || own} manage={manage} onEdit={() => setEditing(true)} onSaved={member.replace} />
-      )}
+        >{actions}</PageHeader>
+      ) : actions && <div className="page-actions">{actions}</div>}
+      <ErrorText message={edit.error} />
+      <StaffSummary member={data} manage={manage} own={own} draft={edit.draft} set={edit.set} />
     </>
   );
 }
 
-function StaffSummary({ member, canEdit, manage, onEdit, onSaved }: {
-  member: StaffMember; canEdit: boolean; manage: boolean; onEdit: () => void; onSaved: (member: StaffMember) => void;
-}) {
-  const positions = useListLabels("staff_position");
-  return (
-    <PageGrid pageKey="staff.detail" record={{ source: "staff", id: member.id, row: member as unknown as Record<string, unknown> }}>
-      <Block id="staff-facts" name="Employee profile" w={6} h={12}>
-      <FieldCard cardKey="staff-facts" source="staff" row={member as unknown as Record<string, unknown>}
-        title={<T id="staff.staff-summary.employee-profile">Employee profile</T>}
-        fields={["name", "email", "mobile", "role"]}>
-      <Section title={<T id="staff.staff-summary.employee-profile">Employee profile</T>}>
-        {canEdit && <Button variant="outline" onClick={onEdit}><T id="staff.staff-summary.edit">Edit</T></Button>}
-        <dl className="employee-profile-grid staff-profile-readonly">
-          <div><dt><T id="staff.staff-summary.name">Name</T></dt><dd>{member.name}</dd></div>
-          <div><dt><T id="staff.staff-summary.primary-email">Primary email</T></dt><dd>{member.email || "—"}</dd></div>
-          <div><dt><T id="staff.staff-summary.mobile">Phone number</T></dt><dd>{mobileLabel(member.mobile)}</dd></div>
-          <div><dt><T id="staff.staff-summary.secondary-email">Secondary email (optional)</T></dt><dd>{member.secondaryEmail || "—"}</dd></div>
-        </dl>
-      </Section>
-      </FieldCard>
-      </Block>
-      <Block id="staff-positions" name="Staff profile" w={6} h={12}>
-      <Section title={<T id="staff.staff-profile.staff-profile">Staff profile</T>}>
-        <p className="staff-role">{member.role ? <RoleText role={member.role} /> : <T id="staff.staff-profile.no-account">No Flowbase account</T>}</p>
-        <div className="staff-positions-grid">{[...new Set([...positions, ...member.positions])].map((position) =>
-          <label key={position}><RoundCheck checked={member.positions.includes(position)} disabled readOnly />{position}</label>)}</div>
-      </Section>
-      </Block>
-      <Block id="staff-details" name="Details" w={6} h={10}>
-      <Section title={<T id="staff.staff-summary.details">Details</T>}>
-        {manage && <Button variant="outline" onClick={onEdit}><T id="staff.staff-summary.edit-details">Edit</T></Button>}
-        <dl className="employee-profile-grid staff-profile-readonly">
-          <div><dt><T id="staff.staff-summary.staff-id">Staff ID</T></dt><dd title="Last digits of the phone number">{hiddenLabel(member.employeeId)}</dd></div>
-          <div><dt><T id="staff.staff-summary.address">Address</T></dt><dd className="staff-address">{hiddenLabel(member.address)}</dd></div>
-          <div><dt><T id="staff.staff-summary.drives">Drives</T></dt><dd>{yesNoLabel(member.drives)}</dd></div>
-          <div><dt><T id="staff.staff-summary.has-a-car">Has a car</T></dt><dd>{yesNoLabel(member.hasCar)}</dd></div>
-        </dl>
-      </Section>
-      </Block>
-      {member.notes !== null && (
-        <Block id="staff-notes" name="Notes" w={6} h={10}>
-        <StaffNotes member={member} manage={manage} onSaved={onSaved} />
-        </Block>
-      )}
-    </PageGrid>
-  );
-}
-
-// Notes on the profile (FLOW-333): FT+ read them, Admin edits them, like the
-// lead page's Notes card.
-function StaffNotes({ member, manage, onSaved }: { member: StaffMember; manage: boolean; onSaved: (member: StaffMember) => void }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(member.notes ?? "");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const save = async () => {
-    setSaving(true); setError("");
-    try { onSaved(await staffApi.update(member.id, { notes: draft })); setEditing(false); }
-    catch (e) { setError((e as Error).message); }
-    finally { setSaving(false); }
-  };
-  return (
-    <Section title={<T id="staff.staff-notes.notes">Notes</T>}>
-      {editing ? (
-        <form className="settings-form" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
-          <ErrorText message={error} />
-          <FormField label="Staff notes"><textarea rows={5} value={draft} maxLength={5000} onChange={(event) => setDraft(event.target.value)} /></FormField>
-          <div className="form-actions">
-            <Button type="submit" disabled={saving}><T id="staff.staff-notes.save">Save notes</T></Button>
-            <Button type="button" variant="outline" onClick={() => setEditing(false)}><T id="staff.staff-notes.cancel">Cancel</T></Button>
-          </div>
-        </form>
-      ) : (
-        <>
-          {manage && <Button variant="outline" onClick={() => { setDraft(member.notes ?? ""); setEditing(true); }}><T id="staff.staff-notes.edit">Edit notes</T></Button>}
-          <p className="staff-notes">{member.notes || "—"}</p>
-        </>
-      )}
-    </Section>
-  );
-}
-
-type Draft = Required<Omit<StaffUpdate, "notes" | "status" | "role" | "address" | "drives" | "hasCar">> & {
-  role: Role | null; address: string; drives: boolean | null; hasCar: boolean | null;
+type Draft = {
+  name: string;
+  mobile: string;
+  secondaryEmail: string;
+  role: Role | null;
+  positions: string[];
+  smsConsent: boolean;
+  address: string;
+  drives: boolean | null;
+  hasCar: boolean | null;
+  notes: string;
+  // Active or Inactive, for staff without an account (FLOW-270 A3).
+  status: "active" | "deactivated";
 };
-const draftOf = (member: StaffMember): Draft => ({
+const staffDraftOf = (member: StaffMember): Draft => ({
   name: member.name,
   mobile: member.mobile ?? "",
   secondaryEmail: member.secondaryEmail ?? "",
@@ -472,100 +411,198 @@ const draftOf = (member: StaffMember): Draft => ({
   address: member.address ?? "",
   drives: member.drives,
   hasCar: member.hasCar,
+  notes: member.notes ?? "",
+  status: member.status === "deactivated" ? "deactivated" : "active",
 });
-
-function StaffForm({
-  member,
-  manage,
-  onSaved,
-  onCancel,
-}: {
-  member: StaffMember;
-  manage: boolean;
-  onSaved: (member: StaffMember) => void;
-  onCancel: () => void;
-}) {
-  const shownFacts = useShownFields("staff.detail", "staff-facts");
-  const shows = (field: string) => shownFacts(field);
-  const [draft, setDraft] = useState(() => draftOf(member));
-  useEffect(() => setDraft(draftOf(member)), [member]);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [emailDraft, setEmailDraft] = useState(member.email);
-  const [editingEmail, setEditingEmail] = useState(false);
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((current) => ({ ...current, [key]: value }));
-  const save = async () => {
-    // Staff without an account may have no phone number yet (FLOW-270 A3).
-    if (member.hasAccount && !draft.mobile.trim()) return setError("Mobile number is required.");
-    if (manage && !draft.name.trim()) return setError("Name is required.");
-    const { role, ...rest } = draft;
-    const input: StaffUpdate = manage
-      ? { ...rest, ...(role && member.hasAccount ? { role } : {}), name: draft.name.trim(), mobile: draft.mobile.trim() }
-      : { mobile: draft.mobile.trim(), secondaryEmail: draft.secondaryEmail,
-          smsConsent: draft.smsConsent };
-    setSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      onSaved(await staffApi.update(member.id, input));
-      setNotice("Profile saved.");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
+const staffDraftProblem = (member: StaffMember, draft: Draft, manage: boolean) =>
+  // Staff without an account may have no phone number yet (FLOW-270 A3).
+  member.hasAccount && member.mobile !== null && !draft.mobile.trim()
+    ? "Mobile number is required."
+    : manage && !draft.name.trim()
+      ? "Name is required."
+      : null;
+// One request for the whole page. Admin sends everything they can see; the
+// person sends their own phone, secondary email and SMS consent. Nobody
+// changes their own role.
+function staffInputOf(member: StaffMember, draft: Draft, manage: boolean, own: boolean): StaffUpdate {
+  const mobile = draft.mobile.trim();
+  const contact = {
+    ...(member.mobile !== null && (mobile || member.hasAccount) ? { mobile } : {}),
+    secondaryEmail: draft.secondaryEmail,
+    smsConsent: draft.smsConsent,
   };
+  if (!manage) return contact;
+  return {
+    ...contact,
+    name: draft.name.trim(),
+    positions: draft.positions,
+    drives: draft.drives,
+    hasCar: draft.hasCar,
+    ...(member.address !== null ? { address: draft.address } : {}),
+    ...(member.notes !== null ? { notes: draft.notes } : {}),
+    ...(draft.role && member.hasAccount && !own && draft.role !== member.role ? { role: roleKeySchema.parse(draft.role) } : {}),
+    ...(!member.hasAccount && draft.status !== staffDraftOf(member).status ? { status: draft.status } : {}),
+  };
+}
+
+// The page's inputs by field key (FLOW-415): each shows in the box that shows
+// its field; null shows the value (not this person's to change, or calculated).
+function staffInputs(member: StaffMember, draft: Draft, set: <K extends keyof Draft>(key: K, value: Draft[K]) => void, manage: boolean, own: boolean): Partial<Record<string, ReactNode | null>> {
+  const yesNo = (key: "drives" | "hasCar", label: string) => (
+    <Dropdown aria-label={label} variant="field" value={yesNoValue(draft[key])} options={yesNoOptions}
+      onValueChange={(next) => set(key, yesNoParse(next))} />
+  );
+  return {
+    name: manage ? <input aria-label="Name" value={draft.name} maxLength={200} onChange={(event) => set("name", event.target.value)} /> : null,
+    email: manage && member.hasAccount ? <StaffEmailChange member={member} /> : null,
+    mobile: (manage || own) && member.mobile !== null
+      ? <input aria-label="Mobile" type="tel" value={draft.mobile} maxLength={40} onChange={(event) => set("mobile", event.target.value)} />
+      : null,
+    role: manage && member.hasAccount && !own ? (
+      <Dropdown aria-label="Role" variant="field" value={draft.role ?? ""}
+        options={assignableRoles(true).map((role) => ({ value: role, label: roleLabel(role) }))}
+        onValueChange={(next) => set("role", next)} />
+    ) : null,
+    positions: manage ? <ListCheckboxes list="staff_position" legend="Positions" values={draft.positions} onChange={(positions) => set("positions", positions)} /> : null,
+    status: manage && !member.hasAccount ? (
+      <Dropdown aria-label="Account status" variant="field" value={draft.status}
+        options={[{ value: "active", label: "Active" }, { value: "deactivated", label: "Inactive" }]}
+        onValueChange={(next) => set("status", next === "deactivated" ? "deactivated" : "active")} />
+    ) : null,
+    active: null,
+    address: manage && member.address !== null
+      ? <textarea aria-label="Address" rows={3} value={draft.address} maxLength={1000} onChange={(event) => set("address", event.target.value)} />
+      : null,
+    employeeId: null,
+    drives: manage ? yesNo("drives", "Drives") : null,
+    hasCar: manage ? yesNo("hasCar", "Has a car") : null,
+    notes: manage && member.notes !== null
+      ? <textarea aria-label="Notes" rows={5} value={draft.notes} maxLength={5000} onChange={(event) => set("notes", event.target.value)} />
+      : null,
+    payType: null,
+    payRate: null,
+  };
+}
+
+// An account's contact email changes on its own (the existing email-change
+// flow): the user is notified and keeps their Google sign-in.
+function StaffEmailChange({ member }: { member: StaffMember }) {
+  const [changing, setChanging] = useState(false);
+  const [email, setEmail] = useState(member.email);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const saveEmail = async () => {
-    setSaving(true); setError(""); setNotice("");
+    setSaving(true); setError("");
     try {
-      await request(userSchema, `/api/admin/users/${member.id}/email`, "PUT", { email: emailDraft });
-      setEditingEmail(false);
-      setNotice("Contact email changed. The existing Google sign-in remains linked, and the user was notified.");
+      await request(userSchema, `/api/admin/users/${member.id}/email`, "PUT", { email });
       window.location.reload();
     } catch (cause) { setError((cause as Error).message); }
     finally { setSaving(false); }
   };
   return (
-    <form className="settings-form" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    <span className="email-edit-row">
+      {changing ? (
+        <>
+          <input aria-label="Email" type="email" value={email} maxLength={254} onChange={(event) => setEmail(event.target.value)} />
+          <Button type="button" disabled={saving} onClick={() => void saveEmail()}><T id="staff.staff-form.save-email">Save email</T></Button>
+          <Button type="button" variant="outline" onClick={() => setChanging(false)}><T id="staff.staff-form.cancel-email">Cancel</T></Button>
+        </>
+      ) : (
+        <>
+          <input aria-label="Email" type="email" value={member.email} readOnly />
+          <Button type="button" variant="outline" onClick={() => setChanging(true)}><T id="staff.staff-form.change-email">Change</T></Button>
+        </>
+      )}
       <ErrorText message={error} />
-      {notice && <p role="status">{notice}</p>}
-      <Section title={<T id="staff.staff-form.employee-profile">Employee profile</T>}>
-        <div className="employee-profile-grid">
-          <FormField label="Name"><input value={draft.name} readOnly={!manage} maxLength={200} onChange={(event) => set("name", event.target.value)} /></FormField>
-          {member.hasAccount && <FormField label="Primary email">{editingEmail ? <span className="email-edit-row">
-            <input type="email" value={emailDraft} maxLength={254} onChange={(event) => setEmailDraft(event.target.value)} />
-            <Button type="button" disabled={saving} onClick={() => void saveEmail()}><T id="staff.staff-form.save-email">Save email</T></Button>
-            <Button type="button" variant="outline" onClick={() => setEditingEmail(false)}><T id="staff.staff-form.cancel-email">Cancel</T></Button>
-          </span> : <span className="email-edit-row"><input type="email" value={member.email} readOnly />
-            {manage && <Button type="button" variant="outline" onClick={() => setEditingEmail(true)}><T id="staff.staff-form.change-email">Change</T></Button>}</span>}</FormField>}
-          {shows("mobile") && (<FormField label="Phone number"><input type="tel" value={draft.mobile} maxLength={40} onChange={(event) => set("mobile", event.target.value)} /></FormField>)}
-          <FormField label="Secondary email (optional)"><input type="email" value={draft.secondaryEmail ?? ""} maxLength={254} onChange={(event) => set("secondaryEmail", event.target.value)} /></FormField>
-        </div>
-      </Section>
-      <Section title={<T id="staff.staff-form.staff-profile">Staff profile</T>}>
-        <p className="staff-role">{draft.role ? <RoleText role={draft.role} /> : <T id="staff.staff-profile.no-account">No Flowbase account</T>}</p>
-        {manage && member.hasAccount && <FormField label="Role"><Dropdown value={draft.role ?? ""} onChange={(event) => set("role", event.target.value as Role)}>
-          {activeRoleKeys().map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}
-        </Dropdown></FormField>}
-        {manage ? <ListCheckboxes list="staff_position" legend="Positions" values={draft.positions} onChange={(positions) => set("positions", positions)} /> :
-          <p><T id="staff.staff-form.positions">Positions: </T>{member.positions.join(", ") || "—"}</p>}
-        <label className="staff-consent"><RoundCheck checked={draft.smsConsent} onChange={(event) => set("smsConsent", event.target.checked)} /><T id="staff.staff-form.sms-consent">Text me work updates (SMS)</T></label>
-        {manage && (
-          <div className="employee-profile-grid">
-            <FormField label="Address"><textarea rows={3} value={draft.address} maxLength={1000} onChange={(event) => set("address", event.target.value)} /></FormField>
-            <FormField label="Drives"><Dropdown aria-label="Drives" value={yesNoValue(draft.drives)} onChange={(event) => set("drives", yesNoParse(event.target.value))}>
-              {yesNoOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </Dropdown></FormField>
-            <FormField label="Has a car"><Dropdown aria-label="Has a car" value={yesNoValue(draft.hasCar)} onChange={(event) => set("hasCar", yesNoParse(event.target.value))}>
-              {yesNoOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </Dropdown></FormField>
+    </span>
+  );
+}
+
+function StaffSummary({ member, manage, own, draft, set }: {
+  member: StaffMember; manage: boolean; own: boolean; draft: Draft | null;
+  set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+}) {
+  const positions = useListLabels("staff_position");
+  const inputs = draft ? staffInputs(member, draft, set, manage, own) : {};
+  const editor = draft ? recordFieldEditor({ source: "staff", inputs }) : null;
+  const input = (field: string) => (field in inputs ? (inputs[field] ?? undefined) : undefined);
+  const row = member as unknown as Record<string, unknown>;
+  return (
+    <RecordEditing source="staff" editor={editor}>
+    <PageGrid pageKey="staff.detail" record={{ source: "staff", id: member.id, row }}>
+      <Block id="staff-facts" name="Employee profile" w={6} h={12}>
+      <FieldCard cardKey="staff-facts" source="staff" row={row}
+        title={<T id="staff.staff-summary.employee-profile">Employee profile</T>}
+        fields={["name", "email", "mobile", "role"]}>
+      <Section title={<T id="staff.staff-summary.employee-profile">Employee profile</T>}>
+        {draft ? (
+          <div className="info-grid">
+            <InfoItem label={<T id="staff.staff-summary.name">Name</T>} editing input={input("name")}>{member.name}</InfoItem>
+            <InfoItem label={<T id="staff.staff-summary.primary-email">Primary email</T>} editing input={input("email")}>{member.email || "—"}</InfoItem>
+            <InfoItem label={<T id="staff.staff-summary.mobile">Phone number</T>} editing input={input("mobile")}>{mobileLabel(member.mobile)}</InfoItem>
+            <InfoItem label={<T id="staff.staff-summary.secondary-email">Secondary email (optional)</T>} editing
+              input={<input aria-label="Secondary email (optional)" type="email" value={draft.secondaryEmail} maxLength={254} onChange={(event) => set("secondaryEmail", event.target.value)} />}>
+              {member.secondaryEmail || "—"}
+            </InfoItem>
           </div>
+        ) : (
+          <dl className="employee-profile-grid staff-profile-readonly">
+            <div><dt><T id="staff.staff-summary.name">Name</T></dt><dd>{member.name}</dd></div>
+            <div><dt><T id="staff.staff-summary.primary-email">Primary email</T></dt><dd>{member.email || "—"}</dd></div>
+            <div><dt><T id="staff.staff-summary.mobile">Phone number</T></dt><dd>{mobileLabel(member.mobile)}</dd></div>
+            <div><dt><T id="staff.staff-summary.secondary-email">Secondary email (optional)</T></dt><dd>{member.secondaryEmail || "—"}</dd></div>
+          </dl>
         )}
-        {member.smsConsentAt && <p className="settings-hint"><T id="staff.staff-form.opted-in">Opted in </T>{dateTimeLabel(member.smsConsentAt)}.</p>}
-        <div className="form-actions"><Button type="submit" disabled={saving}><T id="staff.staff-form.save">Save profile</T></Button><Button type="button" variant="outline" onClick={onCancel}><T id="staff.staff-form.cancel">Cancel</T></Button></div>
       </Section>
-    </form>
+      </FieldCard>
+      </Block>
+      <Block id="staff-positions" name="Staff profile" w={6} h={12}>
+      <Section title={<T id="staff.staff-profile.staff-profile">Staff profile</T>}>
+        {draft && input("role") ? (
+          <InfoItem label={<T id="staff.staff-form.role">Role</T>} editing input={input("role")}>{roleOf(member)}</InfoItem>
+        ) : (
+          <p className="staff-role">{member.role ? <RoleText role={member.role} /> : <T id="staff.staff-profile.no-account">No Flowbase account</T>}</p>
+        )}
+        {draft && input("status") && (
+          <InfoItem label={<T id="staff.staff-form.status">Status</T>} editing input={input("status")}>{statusLabel(member)}</InfoItem>
+        )}
+        {draft && input("positions") ? input("positions") : (
+          <div className="staff-positions-grid">{[...new Set([...positions, ...member.positions])].map((position) =>
+            <label key={position}><RoundCheck checked={member.positions.includes(position)} disabled readOnly />{position}</label>)}</div>
+        )}
+        {draft && (
+          <label className="staff-consent"><RoundCheck checked={draft.smsConsent} onChange={(event) => set("smsConsent", event.target.checked)} /><T id="staff.staff-form.sms-consent">Text me work updates (SMS)</T></label>
+        )}
+        {draft && member.smsConsentAt && <p className="settings-hint"><T id="staff.staff-form.opted-in">Opted in </T>{dateTimeLabel(member.smsConsentAt)}.</p>}
+      </Section>
+      </Block>
+      <Block id="staff-details" name="Details" w={6} h={10}>
+      <Section title={<T id="staff.staff-summary.details">Details</T>}>
+        {draft ? (
+          <div className="info-grid">
+            <InfoItem label={<T id="staff.staff-summary.staff-id">Staff ID</T>} editing>{hiddenLabel(member.employeeId)}</InfoItem>
+            <InfoItem wide label={<T id="staff.staff-summary.address">Address</T>} editing input={input("address")}>{hiddenLabel(member.address)}</InfoItem>
+            <InfoItem label={<T id="staff.staff-summary.drives">Drives</T>} editing input={input("drives")}>{yesNoLabel(member.drives)}</InfoItem>
+            <InfoItem label={<T id="staff.staff-summary.has-a-car">Has a car</T>} editing input={input("hasCar")}>{yesNoLabel(member.hasCar)}</InfoItem>
+          </div>
+        ) : (
+          <dl className="employee-profile-grid staff-profile-readonly">
+            <div><dt><T id="staff.staff-summary.staff-id">Staff ID</T></dt><dd title="Last digits of the phone number">{hiddenLabel(member.employeeId)}</dd></div>
+            <div><dt><T id="staff.staff-summary.address">Address</T></dt><dd className="staff-address">{hiddenLabel(member.address)}</dd></div>
+            <div><dt><T id="staff.staff-summary.drives">Drives</T></dt><dd>{yesNoLabel(member.drives)}</dd></div>
+            <div><dt><T id="staff.staff-summary.has-a-car">Has a car</T></dt><dd>{yesNoLabel(member.hasCar)}</dd></div>
+          </dl>
+        )}
+      </Section>
+      </Block>
+      {member.notes !== null && (
+        <Block id="staff-notes" name="Notes" w={6} h={10}>
+        <Section title={<T id="staff.staff-notes.notes">Notes</T>}>
+          {draft && input("notes") ? input("notes") : <p className="staff-notes">{member.notes || "—"}</p>}
+        </Section>
+        </Block>
+      )}
+    </PageGrid>
+    </RecordEditing>
   );
 }
