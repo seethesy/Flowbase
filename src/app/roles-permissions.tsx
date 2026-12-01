@@ -35,6 +35,7 @@ import { arrangedGroups, type NavGroup, type NavTab } from "./navigation";
 import { headingBlocked, keyOf, tabBlocked, withCell } from "./live-edit/nav-visibility-editor";
 import { RoundCheck } from "../components/ui/round-check";
 import "./roles-permissions.css";
+import { RoleManager } from "./role-manager";
 
 // Settings › Roles & permissions (FLOW-269): a grid of areas × roles, each cell a
 // colored pill dropdown (None / Read / Own / Write), and a second grid for which
@@ -70,7 +71,7 @@ function cardRolesOf(doc: LayoutDoc | null): CardRoles {
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function RolesPermissionsPage() {
-  const { can } = usePermissions();
+  const { can, actor } = usePermissions();
   const loaded = useResource(["permissions", "editor"], async () => {
     const [{ matrix }, layout, { hidden }] = await Promise.all([
       request(permissionsSchema, "/api/permissions"),
@@ -93,7 +94,7 @@ export function RolesPermissionsPage() {
   }, [loaded.data]);
   const rows = useMemo(() => cardRows(loaded.data?.doc ?? null), [loaded.data]);
 
-  if (!can("users.manage")) return <p role="alert">Only Admin can change roles and permissions.</p>;
+  if (actor?.role !== "admin" || !can("users.manage")) return <p role="alert">Only Admin can change roles and permissions.</p>;
 
   const savedMatrix = loaded.data?.matrix;
   const savedCards = cardRolesOf(loaded.data?.doc ?? null);
@@ -170,6 +171,7 @@ export function RolesPermissionsPage() {
       ) : (
         <>
           <PageGrid pageKey="settings.permissions">
+          <Block id="roles" name="Roles" h={12}><RoleManager onChanged={loaded.reload} /></Block>
           <Block id="areas" name="Area permissions" h={24}>
           <Section title="Areas">
             <p className="muted">
@@ -181,7 +183,7 @@ export function RolesPermissionsPage() {
                 <thead>
                   <tr>
                     <th scope="col">Area</th>
-                    {activeRoleKeys().map((role) => (
+                    {activeRoleKeys().filter((role) => matrix[role]).map((role) => (
                       <th scope="col" key={role}>
                         {roleLabel(role)}
                       </th>
@@ -192,7 +194,7 @@ export function RolesPermissionsPage() {
                   {areas.map((area) => (
                     <tr key={area.key}>
                       <th scope="row">{area.label}</th>
-                      {activeRoleKeys().map((role) => (
+                      {activeRoleKeys().filter((role) => matrix[role]).map((role) => (
                         <td key={role}>
                           {role === "admin" ? (
                             <span

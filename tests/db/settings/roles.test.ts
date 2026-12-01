@@ -100,6 +100,21 @@ describe("the roles table", () => {
 });
 
 describe("custom roles", () => {
+  it("FLOW-394: lists every holder and atomically moves them before archiving", async () => {
+    await admin("POST", "/api/roles", { key: "event_captain", label: "Event Captain", basedOn: "staff" });
+    await addPerson("event_captain");
+    expect((await staff("GET", "/api/roles/holders")).status).toBe(403);
+    const holders = await (await admin("GET", "/api/roles/holders")).json() as { id: string; role: string }[];
+    expect(holders).toEqual(expect.arrayContaining([{ id: PERSON_ID, role: "event_captain", name: "Role Person" }]));
+    expect((await staff("POST", "/api/roles/event_captain/reassign-and-archive", { targetRole: "staff" })).status).toBe(403);
+    expect((await admin("POST", "/api/roles/event_captain/reassign-and-archive", { targetRole: "event_captain" })).status).toBe(400);
+    const moved = await admin("POST", "/api/roles/event_captain/reassign-and-archive", { targetRole: "staff" });
+    expect(moved.status).toBe(200);
+    expect((await moved.json()).archived).toBe(true);
+    const [person] = await db.select().from(schema.users).where(eq(schema.users.id, PERSON_ID));
+    expect(person.role).toBe("staff");
+    expect((await admin("POST", "/api/roles/event_captain/restore")).status).toBe(200);
+  });
   it("AC2: a role based on Salesperson gets Salesperson's cells, can be assigned and is offered as Salesperson", async () => {
     await addPerson("admin", ADMIN_ID);
     // Salesperson's current cells, with one changed, are what the new role copies.

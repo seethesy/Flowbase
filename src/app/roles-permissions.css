@@ -2,6 +2,7 @@
   border-collapse: collapse;
   width: 100%;
 }
+.role-manager-actions { display: flex; gap: 6px; }
 .perm-grid th,
 .perm-grid td {
   padding: 6px 8px;

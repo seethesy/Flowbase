@@ -43,6 +43,9 @@
     "archived.archived-page.restore": [],
     "archived.archived-page.subtitle": [],
     "archived.archived-page.title": [],
+    "archived.roles.empty": [],
+    "archived.roles.restore": [],
+    "archived.roles.title": [],
     "attachments.attachments.add-files": [],
     "attachments.attachments.loading-files": [],
     "attachments.attachments.no-files-yet": [],
@@ -2365,6 +2368,37 @@
     "rich-text-editor.rich-text-editor.link-url": [],
     "rich-text-editor.rich-text-editor.remove-link": [],
     "rich-text-editor.rich-text-editor.use-an-http-https-mailto": [],
+    "roles.manager.add": [],
+    "roles.manager.add-title": [],
+    "roles.manager.based-on": [],
+    "roles.manager.built-in": [],
+    "roles.manager.cancel": [],
+    "roles.manager.column-actions": [],
+    "roles.manager.column-based-on": [],
+    "roles.manager.column-role": [],
+    "roles.manager.column-users": [],
+    "roles.manager.confirm-remove": [],
+    "roles.manager.confirm-remove-empty": [],
+    "roles.manager.description": [],
+    "roles.manager.dialog-description": [],
+    "roles.manager.move-first": [],
+    "roles.manager.move-to": [],
+    "roles.manager.name": [],
+    "roles.manager.remove": [],
+    "roles.manager.remove-confirm": [
+      "role"
+    ],
+    "roles.manager.remove-title": [],
+    "roles.manager.rename": [],
+    "roles.manager.rename-title": [],
+    "roles.manager.save": [],
+    "roles.manager.title": [],
+    "roles.manager.user-count.one": [
+      "count"
+    ],
+    "roles.manager.user-count.other": [
+      "count"
+    ],
     "sales.client-sales-tracker.booked": [
       "day"
     ],
@@ -2954,6 +2988,7 @@
     "usage.usage-page.source-estimate": [],
     "usage.usage-page.unable-to-load-usage": [],
     "usage.usage-page.worker-and-query-counts-are": [],
+    "users.user-list.assigned-role": [],
     "users.user-list.cancel-email": [],
     "users.user-list.change-email": [],
     "users.user-list.email": [],
@@ -3682,7 +3717,8 @@
     },
     "settings.archived": {
       "blocks": [
-        "records"
+        "records",
+        "roles"
       ],
       "fieldCards": []
     },
@@ -3725,7 +3761,8 @@
       "blocks": [
         "areas",
         "cards",
-        "navigation"
+        "navigation",
+        "roles"
       ],
       "fieldCards": []
     },

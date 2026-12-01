@@ -72,3 +72,40 @@ databaseTest("only Admin reaches the editor", async ({ page }) => {
   await page.goto("/#/settings/permissions");
   await expect(page.getByText("Only Admin can change roles and permissions.")).toBeVisible();
 });
+
+test("an Admin creates, renames, assigns, removes and restores a role (FLOW-394)", async ({ page }) => {
+  await page.goto("/#/settings/permissions");
+  const roles = page.getByRole("table", { name: "Roles" });
+  await expect(roles).toBeVisible();
+  await expect(roles.getByRole("row", { name: /Staff.*Built-in/ })).toBeVisible();
+  await page.getByRole("button", { name: "Add role" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Event Captain");
+  await choose(page.getByLabel("Based on"), { label: "Staff" });
+  await page.getByRole("button", { name: "Save role" }).click();
+  const row = roles.getByRole("row", { name: /Event Captain/ });
+  await expect(row).toContainText("Staff");
+  await expect(page.getByLabel("Inventory and Bar for Event Captain", { exact: true })).toContainText("Read");
+
+  await row.getByRole("button", { name: "Rename" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Event Lead");
+  await page.getByRole("button", { name: "Save role" }).click();
+  await expect(roles.getByRole("row", { name: /Event Lead/ })).toBeVisible();
+  await expect(page.getByLabel("Inventory and Bar for Event Lead", { exact: true })).toBeVisible();
+
+  await page.goto("/#/settings/users");
+  await choose(page.getByLabel(`Role for ${staff.name}`), { label: "Event Lead" });
+  await expect(page.getByLabel(`Role for ${staff.name}`)).toContainText("Event Lead");
+  await page.goto("/#/settings/permissions");
+  const assigned = page.getByRole("table", { name: "Roles" }).getByRole("row", { name: /Event Lead/ });
+  await expect(assigned).toContainText("1 user");
+  await assigned.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText(staff.name, { exact: true })).toBeVisible();
+  await choose(page.getByLabel("Move to role"), { label: "Staff" });
+  await page.getByRole("button", { name: "Move and remove" }).click();
+  await expect(page.getByRole("table", { name: "Roles" }).getByRole("row", { name: /Event Lead/ })).toHaveCount(0);
+  await page.goto("/#/settings/archived");
+  await expect(page.getByText("Event Lead", { exact: true })).toBeVisible();
+  await page.getByRole("listitem").filter({ hasText: "Event Lead" }).getByRole("button", { name: "Restore role" }).click();
+  await page.goto("/#/settings/permissions");
+  await expect(page.getByRole("table", { name: "Roles" }).getByRole("row", { name: /Event Lead/ })).toBeVisible();
+});

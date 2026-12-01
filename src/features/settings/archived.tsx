@@ -7,6 +7,8 @@ import { Button, DateTimeCell, EmptyState, LoadingSkeleton, PageHeader, Section,
 import { deletableLabels } from "../../../shared/deletions";
 import { utcToBusinessTime } from "../../../shared/time";
 import { deletionsApi } from "../../services/deletions";
+import { rolesApi } from "../../services/roles";
+import { setRoles } from "../../../shared/access";
 
 // FLOW-296: the day with the time beneath it.
 const deletedOn = (iso: string) => {
@@ -19,6 +21,7 @@ const deletedOn = (iso: string) => {
 export function ArchivedPage() {
   const { can } = usePermissions();
   const deleted = useResource(["deletions"], deletionsApi.list);
+  const roles = useResource(["roles"], rolesApi.list);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   if (!can("settings.manage"))
@@ -73,6 +76,26 @@ export function ArchivedPage() {
           </table></div></div>
         </Section>
       )}
+      </Block>
+      <Block id="roles" name="Archived roles" h={10}>
+        <Section title={<T id="archived.roles.title">Archived roles</T>}>
+          <ErrorText message={roles.error} />
+          {(roles.data ?? []).filter((role) => role.archived).length === 0 ?
+            <p className="muted"><T id="archived.roles.empty">No archived roles.</T></p> :
+            <ul>{(roles.data ?? []).filter((role) => role.archived).map((role) => <li key={role.key}>
+              {role.label} <Button variant="outline" disabled={busy === role.key}
+                onClick={async () => {
+                  setBusy(role.key); setError("");
+                  try {
+                    await rolesApi.restore(role.key);
+                    const next = await roles.refresh();
+                    if (next) setRoles(next);
+                    window.dispatchEvent(new Event("flowbase:policy-changed"));
+                  } catch (cause) { setError((cause as Error).message); }
+                  finally { setBusy(""); }
+                }}><T id="archived.roles.restore">Restore role</T></Button>
+            </li>)}</ul>}
+        </Section>
       </Block>
       </PageGrid>
     </>
