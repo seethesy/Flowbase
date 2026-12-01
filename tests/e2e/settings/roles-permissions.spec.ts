@@ -77,7 +77,7 @@ test("an Admin creates, renames, assigns, removes and restores a role (FLOW-394)
   await page.goto("/#/settings/permissions");
   const roles = page.getByRole("table", { name: "Roles" });
   await expect(roles).toBeVisible();
-  await expect(roles.getByRole("row", { name: /Staff.*Built-in/ })).toBeVisible();
+  await expect(roles.getByRole("row", { name: /^Staff Built-in Staff / })).toBeVisible();
   await page.getByRole("button", { name: "Add role" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Event Captain");
   await choose(page.getByLabel("Based on"), { label: "Staff" });
