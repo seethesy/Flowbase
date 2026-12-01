@@ -74,7 +74,7 @@ import {
 } from "../../shared/time-tracking";
 import { attachmentSchema, uploadTicketSchema } from "../../shared/attachments";
 import { documentSchema, documentUploadCancelSchema, documentUploadTicketSchema } from "../../shared/documents";
-import { photoSchema } from "../../shared/photos";
+import { photoFolderSchema, photoSchema } from "../../shared/photos";
 import { communicationSchema } from "../../shared/communications";
 import { sopSchema, sopSummarySchema } from "../../shared/sops";
 import { historyEntrySchema } from "../../shared/audit";
@@ -201,7 +201,8 @@ export function responseSchema(
           ? z.object({ id: z.string(), restored: z.boolean() }) : documentSchema;
   // Photo galleries (FLOW-271, FLOW-298).
   if (resource === "photos")
-    return !id ? photoSchema.array()
+    return id === "folders" ? (action || method !== "GET" ? photoFolderSchema : photoFolderSchema.array())
+      : !id ? photoSchema.array()
       : action === "archive" || action === "restore"
         ? z.object({ id: z.string(), restored: z.boolean() }) : photoSchema;
   if (resource === "communications")
