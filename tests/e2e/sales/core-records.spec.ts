@@ -24,12 +24,10 @@ test("client create, edit, archive and restore", async ({ page }) => {
     page.getByRole("heading", { name: "Orchard Events", level: 1 }),
   ).toBeVisible();
 
+  // Edit mode is in place (FLOW-413).
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page
-    .getByRole("dialog")
-    .getByLabel("Name *", { exact: true })
-    .fill("Orchard Events Co.");
-  await page.getByRole("button", { name: "Save client" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Orchard Events Co.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Orchard Events Co.", level: 1 }),
   ).toBeVisible();
@@ -122,32 +120,28 @@ test("a stale client save from a second page shows the conflict and the current 
   const second = await context.newPage();
   await page.goto(`/#/clients/${client.id}`);
   await second.goto(`/#/clients/${client.id}`);
-  // Both pages open the edit form on the same version.
+  // Both pages enter Edit mode on the same version (in place, FLOW-413).
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await second.getByRole("button", { name: "Edit", exact: true }).click();
 
-  await second
-    .getByRole("dialog")
-    .getByLabel("Name *", { exact: true })
-    .fill("Juniper Holdings");
-  await second.getByRole("button", { name: "Save client" }).click();
+  await second.getByLabel("Name", { exact: true }).fill("Juniper Holdings");
+  await second.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     second.getByRole("heading", { name: "Juniper Holdings", level: 1 }),
   ).toBeVisible();
 
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Name *", { exact: true }).fill("Juniper Events");
-  await dialog.getByRole("button", { name: "Save client" }).click();
-  await expect(dialog.getByRole("alert")).toContainText(
+  await page.getByLabel("Name", { exact: true }).fill("Juniper Events");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
     "This client changed since you opened it",
   );
-  await expect(dialog.getByLabel("Name *", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
     "Juniper Holdings",
   );
   // Saving from the current version works.
-  await dialog.getByLabel("Name *", { exact: true }).fill("Juniper Events");
-  await dialog.getByRole("button", { name: "Save client" }).click();
-  await expect(dialog).toHaveCount(0);
+  await page.getByLabel("Name", { exact: true }).fill("Juniper Events");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Juniper Events", level: 1 }),
   ).toBeVisible();
@@ -165,18 +159,19 @@ test("a Person client takes its POC's name, and renaming the POC renames it (FLO
   await dialog.getByRole("button", { name: "Save client" }).click();
   await expect(page.getByRole("heading", { name: "Rowan Hale", level: 1 })).toBeVisible();
 
+  // Edit mode is in place (FLOW-413): the name isn't an input; the POC's is.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByRole("dialog").getByLabel("Name *", { exact: true })).toHaveCount(0);
-  await page.getByRole("dialog").getByLabel("Contact name *", { exact: true }).fill("Rowan Hale-Ito");
-  await page.getByRole("button", { name: "Save client" }).click();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
+  await page.getByLabel("Contact name *", { exact: true }).fill("Rowan Hale-Ito");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Rowan Hale-Ito", level: 1 })).toBeVisible();
 
   // Back to Organization: the name stays and is editable again.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await choose(page.getByRole("dialog").getByLabel("Type"), { label: "Organization" });
-  await expect(page.getByRole("dialog").getByLabel("Name *", { exact: true })).toHaveValue("Rowan Hale-Ito");
-  await page.getByRole("dialog").getByLabel("Name *", { exact: true }).fill("Hale Events");
-  await page.getByRole("button", { name: "Save client" }).click();
+  await choose(page.getByLabel("Type", { exact: true }), { label: "Organization" });
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Rowan Hale-Ito");
+  await page.getByLabel("Name", { exact: true }).fill("Hale Events");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Hale Events", level: 1 })).toBeVisible();
 });
 

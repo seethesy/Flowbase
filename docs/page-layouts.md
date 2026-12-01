@@ -134,8 +134,8 @@ wording. With no saved layout a page renders exactly as its code does.
   `nav` in `shared/generated/live-edit-keys.json`, and the API refuses others.
 - It only narrows: a role sees a tab only if it isn't hidden **and** its own
   rule passes (area permission or `visible`). Hiding a heading hides every tab
-  under it, and a heading with no visible tab is hidden. Admin always sees
-  everything.
+  under it, and a heading with no visible tab is hidden. Hiding something from
+  Admin hides it in Admin's normal view only (FLOW-406, below).
 - The sidebar, the tab bar, the breadcrumb and the landing page all follow it.
   A direct link to a hidden page shows "Not available for your role" with a link
   to the role's first visible page; `/` goes to that page when the Dashboard's
@@ -427,10 +427,17 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
   read-only one shows its value. List and related-list cards never turn into
   inputs. One Save sends one request; Cancel discards every card's edits;
   "This record" cards reload their values after Save.
-- Done on the event and lead pages. Client, venue, vendor, staff, inventory
-  item and the proposal drawer still edit in their drawer forms (follow-up).
+- Done on the event and lead pages, and (FLOW-413) the client, venue and
+  vendor pages, which share `useRecordEdit` and `RecordEditActions`
+  (`src/components/shared/record-edit.tsx`): a draft from the record, one save
+  through its update API with the loaded `updatedAt` (a stale save reloads the
+  current version and says so), and "This record" cards reloaded after Save.
+  Their contacts and a venue's areas edit in place in their own cards; the
+  create drawers stay. Staff, inventory item and the proposal drawer still edit
+  in their drawer forms (FLOW-415).
 - Tests: `tests/settings/record-edit-boxes.test.tsx`; Playwright in
-  `tests/e2e/settings/card-grid.spec.ts`.
+  `tests/e2e/settings/card-grid.spec.ts` and
+  `tests/e2e/settings/record-edit-pages.spec.ts`.
 
 ## Every card and table editable, or says why (FLOW-392)
 
@@ -446,3 +453,75 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
 - `tests/settings/layout-editability.test.ts` fails for a block on a page grid
   (from the key manifest) that is neither editable nor listed, a stale entry,
   or a DataTable in neither `layoutTables` nor `fixedTables`.
+
+## Arranging the sidebar (FLOW-405)
+
+- In live edit an Admin adds, renames, removes and reorders sidebar headings
+  and the tabs under each heading. The arrangement is one document,
+  `NavLayoutDoc` (`shared/navigation-layout.ts`), stored in `ui_layout` under
+  the reserved key `app.navigation` (no migration; `GET /api/layout` skips it
+  and `/api/layout/app.navigation` is refused). It is delivered with
+  `GET /api/permissions` and saved with `PUT /api/permissions/navigation-layout`
+  (`layout.edit`, audit-logged, validated by `navLayoutProblem`), in the same
+  live-edit Save and Cancel as everything else.
+- `mergeNav` puts the document's order first and appends any code heading or
+  tab it doesn't name, so tabs added in code later show at the end. Removing a
+  built-in hides it for everyone (its route shows "Not available"); removing an
+  Admin's own heading or tab deletes it. Both go to the sidebar's **Removed**
+  tray, where Restore brings them back; a removed custom tab keeps its page
+  layout. The first tab of a heading is where the heading's link goes.
+- An Admin's own tab is a blank grid page at `/<heading>/p/<tab>` (page key
+  `custom.<heading>.<tab>`, `CustomTabPage` in `src/app/router.tsx`) filled
+  with cards, notes and tables like an Overview page. A new heading starts with
+  one such Overview tab. Ids are slugs of the first name; renaming keeps them.
+- Reorder with the arrow buttons beside each heading and tab (keyboard
+  operable); there is no drag handle. Role visibility (FLOW-284) applies to
+  custom headings and tabs too.
+- Code: `src/app/live-edit/nav-editor.tsx`, `src/app/navigation.ts`
+  (`arrangedGroups`, `setNavLayoutPreview`), `src/components/layout/AppShell.tsx`.
+  Tests: `tests/settings/navigation-layout.test.ts`,
+  `tests/e2e/settings/nav-layout.spec.ts`.
+
+## Hidden from Admin (FLOW-406)
+
+- The role visibility controls and a block's "Visible to" include Admin.
+  Hiding an item from Admin hides it in Admin's normal view only.
+- Live edit shows the Admin everything (`setNavShowingAll`): items hidden from
+  any role show dimmed (`nav-is-hidden`, `is-hidden-from`) with a "Hidden"
+  badge whose tooltip lists the roles. A hidden page opened by URL offers
+  Admins "Show in live edit". Settings and live edit can't be hidden from Admin.
+
+## Table filters (FLOW-391)
+
+- Every layout-aware table's filter bar can be arranged in live edit
+  (the Filters button in the bar): add a filter on any `filterable` field of the
+  table's source the Admin can read, rename an added filter, hide or show a
+  built-in, remove an added one, and reorder them. Saved in
+  `LayoutDoc.tableFilters[tableKey]` (checked by `layoutProblems`); Reset page
+  layout brings the code's filters back.
+- `<FilterBar table="…">` renders the arrangement (`LayoutFilterBar` in
+  `src/components/table-filters.tsx`); a built-in filter is wrapped in
+  `<FilterItem id name>` to be hideable and movable (Staff does; other bars keep
+  their code filters fixed and take added filters after them). Search and
+  toggles stay built-in.
+- An added filter's control comes from its field type (`filterControl`):
+  choices for a status, Any/Yes/No/Not set, a from–to date range, a people
+  picker, a min–max number (money in dollars), or contains for text. What each
+  viewer picks isn't saved to the layout.
+- Filters combine with AND and a field the viewer can't read doesn't filter
+  for them (`rowMatches` in `shared/table-filters.ts`). Tables that already
+  have their rows filter in memory (`DataTable`). Paged lists send
+  `tableWhere=<json>`: `worker/fields.ts` adds what it can to the list query as
+  SQL (`tableWhereSql` in `worker/card-sql.ts`, plain columns only) and filters
+  each page again in memory, keeping the paging headers. Lists without SQL
+  columns (inventory) filter each page in memory, so a page can come back
+  short; Load more continues.
+- Tests: `tests/settings/table-filters.test.ts`,
+  `tests/worker/layout-routes.test.ts`, `tests/e2e/staff/staff-table-filters.spec.ts`.
+
+## Every card and table opens its editor (FLOW-414)
+
+- `tests/e2e/settings/edit-every-card.spec.ts` opens every `builtinCards`
+  pencil (the card builder must open) and every sourced `layoutTables` table's
+  Columns editor on its page, and fails if a card or table is added without a
+  place in the sweep.

@@ -165,7 +165,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     { key: "latestBeo", heading: "BEO", cell: (lead) => lead.latestBeo ? <Link draggable={false} to={`/events/${lead.latestBeo.eventId}/beo/${lead.latestBeo.id}`}><T id="leads.inbox.beo-version" values={{ version: lead.latestBeo.version }}>{"BEO v{version}"}</T></Link> : "—" },
   ];
   const table = <>
-      <FilterBar>
+      <FilterBar table="leads.inbox.table">
         <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="leads.inbox.search-placeholder" />
         {/* FLOW-332: the same filter dropdown as Statuses and Sources (Select), with owner ids as values. */}
         <Dropdown variant="filter" aria-label="Owners" value={owner} onChange={(event) => setOwner(event.target.value)}>

@@ -6,6 +6,7 @@ import manifestJson from "../../../shared/generated/live-edit-keys.json";
 import { requirePermission } from "../../auth";
 import { ApiError, parseBody, recordRunner, type AppContext, type AppEnv, type RunWithDb } from "../../hono";
 import { getLayout, resetLayout, saveLayout } from "../../records/settings/layout";
+import { NAV_LAYOUT_KEY } from "../../../shared/navigation-layout";
 import { unchanged } from "../../realtime";
 
 // Every layout block id the code has (FLOW-277), built by scripts/live-edit-keys.mjs.
@@ -27,7 +28,8 @@ export function layoutRoutes(options: { withDb?: RunWithDb }) {
   const record = recordRunner(options.withDb);
   const pageKey = (c: AppContext) => {
     const key = layoutKeySchema.safeParse(c.req.param("pageKey"));
-    if (!key.success) throw new ApiError(400, "INVALID_KEY", "Invalid page key.");
+    // The navigation arrangement (FLOW-405) has its own route.
+    if (!key.success || key.data === NAV_LAYOUT_KEY) throw new ApiError(400, "INVALID_KEY", "Invalid page key.");
     return key.data;
   };
   // Renamed block and field-card ids (FLOW-277) read under their new ids; the

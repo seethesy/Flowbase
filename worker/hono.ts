@@ -8,6 +8,7 @@ import type { Bindings } from "./bindings";
 import type { Db } from "./db/client";
 import { DatabaseNotConfiguredError } from "./db/errors";
 import type { CardSql, Page, PageRequest } from "./records/core/paging";
+import type { SQL } from "drizzle-orm";
 
 export type AppEnv = {
   Bindings: Bindings;
@@ -24,6 +25,9 @@ export type AppEnv = {
     // A custom card's filters, sort and limit for the list query (FLOW-308,
     // worker/fields.ts); pageRequest hands it to the list's keyset paging.
     card?: CardSql;
+    // A table's picked filters as SQL on the list's own table (FLOW-391 AC5,
+    // worker/fields.ts); added to every page's query.
+    tableFilter?: SQL;
     db?: RunWithDb
   };
 };
@@ -120,11 +124,13 @@ export function historyRoute<T>(
 // (unchanged shape) with X-Has-More and, when there is one, X-Next-Cursor.
 export function pageRequest(c: AppContext): PageRequest {
   const card = c.get("card");
-  if (card) return { card };
+  const filter = c.get("tableFilter");
+  if (card) return { card, filter };
   const limit = Number(c.req.query("limit"));
   return {
     cursor: queryParam(c, "cursor"),
     limit: Number.isFinite(limit) && limit > 0 ? limit : undefined,
+    filter,
   };
 }
 export function sendPage<T>(c: AppContext, page: Page<T>) {

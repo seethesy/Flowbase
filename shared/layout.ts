@@ -3,6 +3,7 @@ import { roleKeySchema } from "./access";
 import { fieldDef, fieldRegistry, isSourceKey, sourceKeys, type SourceKey } from "./fields";
 import { styleContrastOk } from "./contrast";
 import { asLatest, gridProblems, SHARE_TOTAL } from "./page-grid";
+import { MAX_TABLE_FILTERS, tableFilterItemSchema } from "./table-filters";
 
 // Saved page layouts (FLOW-253): one LayoutDoc per page, shared by everyone, live
 // on Save through the same live-edit session as wording (FLOW-240). Table column
@@ -257,6 +258,8 @@ const docShape = {
   tables: z.record(layoutKeySchema, tableConfigSchema).default({}),
   fieldBoxes: z.record(layoutKeySchema, fieldBoxesSchema).default({}),
   headers: z.record(layoutKeySchema, z.object({ ...lifecycleShape }).strict()).optional(),
+  // Each layout-aware table's filter bar (FLOW-391), in order. Absent: the code's.
+  tableFilters: z.record(layoutKeySchema, tableFilterItemSchema.array().max(MAX_TABLE_FILTERS)).optional(),
 };
 
 // Versions 1 and 2, read from saved rows only.
@@ -574,6 +577,22 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
     for (const field of target.source ? fieldRegistry[target.source].fields.filter((f) => f.required) : [])
       if (!keys.includes(field.key))
         problems.push({ path: `tables.${key}`, message: `${field.label} can't be hidden.` });
+  }
+  // Table filters (FLOW-391): a known table; an added filter names a
+  // filterable field of its source; each id once.
+  for (const [key, items] of Object.entries(doc.tableFilters ?? {})) {
+    const target = layoutTables[key];
+    if (!target) {
+      problems.push({ path: `tableFilters.${key}`, message: `Unknown table "${key}".` });
+      continue;
+    }
+    const ids = items.map((item) => item.id);
+    if (new Set(ids).size !== ids.length) problems.push({ path: `tableFilters.${key}`, message: "A filter is listed twice." });
+    items.forEach((item, i) => {
+      if (item.field === undefined) return;
+      if (!target.source || !fieldDef(target.source, item.field)?.filterable)
+        problems.push({ path: `tableFilters.${key}.${i}.field`, message: `Can't filter this table on "${item.field}".` });
+    });
   }
   for (const [key, boxes] of Object.entries(doc.fieldBoxes)) {
     if (!recordSource || !recordPages[pageKey].fieldCards.includes(key)) {

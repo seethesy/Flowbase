@@ -44,6 +44,7 @@ import { IngredientBulkActions, IngredientStockPill, KitchenHeading, ingredientS
 import { InventoryHeading, StockPill, stockLabel, stockState } from "./inventory-screen";
 import { StartCount } from "./stock-counts";
 import { RoundCheck } from "../../components/ui/round-check";
+import { useTableWhere } from "../../components/table-filters";
 import { T, useCopy, LabelT, joined } from "../../app/copy";
 
 // Unit cost in a CSV file: dollars without formatting, blank when unknown.
@@ -232,8 +233,9 @@ export function InventoryList() {
   const [create, setCreate] = useState(false);
   const [bulkError, setBulkError] = useState("");
   // Filters run on the server across every item (FLOW-179/180).
+  const tableWhere = useTableWhere("inventory-lists.inventory-list");
   const items = usePagedList(
-    ["inventory-items", "list", archived, categoryId, typeId, sectionId, vendor, belowPar],
+    ["inventory-items", "list", tableWhere, archived, categoryId, typeId, sectionId, vendor, belowPar],
     (cursor) =>
       inventoryApi.list(
         {
@@ -244,6 +246,7 @@ export function InventoryList() {
           sectionId: sectionId || undefined,
           vendor: vendor || undefined,
           belowPar: belowPar || undefined,
+          tableWhere,
         },
         cursor,
       ),
@@ -367,7 +370,7 @@ export function InventoryList() {
       </InventoryHeading>
       <PageGrid pageKey="inventory.list">
         <Block id="filters" name="Filters" h={3}>
-          <FilterBar>
+          <FilterBar table="inventory-lists.inventory-list">
             <ClassificationFilters kind="master" categoryId={categoryId} typeId={typeId} onCategory={setCategoryId} onType={setTypeId} />
             <Dropdown
               variant="filter"
@@ -458,8 +461,9 @@ export function IngredientList() {
   const [bulkError, setBulkError] = useState("");
   const term = useDebounced(search.trim());
   const vendorTerm = useDebounced(vendor.trim());
+  const tableWhere = useTableWhere("inventory-lists.ingredient-list");
   const items = usePagedList(
-    ["inventory-items", "ingredients", category, categoryId, typeId, sectionId, belowPar, term, vendorTerm],
+    ["inventory-items", "ingredients", tableWhere, category, categoryId, typeId, sectionId, belowPar, term, vendorTerm],
     (cursor) =>
       inventoryApi.list(
         {
@@ -471,6 +475,7 @@ export function IngredientList() {
           belowPar,
           search: term || undefined,
           vendor: vendorTerm || undefined,
+          tableWhere,
         },
         cursor,
       ),
@@ -593,7 +598,7 @@ export function IngredientList() {
       {bulkError && <ErrorText message={<T id="inventory-lists.ingredient-list.not-changed" values={{ names: bulkError }}>{"Not changed: {names}"}</T>} />}
       <PageGrid pageKey="inventory.consumables">
         <Block id="filters" name="Filters" h={3}>
-      <FilterBar>
+      <FilterBar table="inventory-lists.ingredient-list">
         <SearchInput
           value={search}
           onChange={setSearch}
@@ -692,8 +697,9 @@ export function BarList() {
   const [create, setCreate] = useState(false);
   const term = useDebounced(search.trim());
   const distributorTerm = useDebounced(distributor.trim());
+  const tableWhere = useTableWhere("inventory-lists.bar-list");
   const items = usePagedList(
-    ["inventory-items", "bar", category, categoryId, typeId, subcategory, tier, belowPar, term, distributorTerm],
+    ["inventory-items", "bar", tableWhere, category, categoryId, typeId, subcategory, tier, belowPar, term, distributorTerm],
     (cursor) =>
       inventoryApi.list(
         {
@@ -706,6 +712,7 @@ export function BarList() {
           belowPar,
           search: term || undefined,
           vendor: distributorTerm || undefined,
+          tableWhere,
         },
         cursor,
       ),
@@ -848,7 +855,7 @@ export function BarList() {
       {bulkError && <ErrorText message={<T id="inventory-lists.bar-list.not-changed" values={{ names: bulkError }}>{"Not changed: {names}"}</T>} />}
       <PageGrid pageKey="inventory.bar">
         <Block id="filters" name="Filters" h={3}>
-      <FilterBar>
+      <FilterBar table="inventory-lists.bar-list">
         <SearchInput
           value={search}
           onChange={setSearch}

@@ -84,12 +84,13 @@ describe("navigation by role", () => {
     expect(firstVisiblePage(admin)).toBe("/");
   });
 
-  it("keeps Admin's list empty and every key a real heading or tab (AC4)", () => {
+  it("checks every key is a real heading or tab; Admin may hide one from their normal view (AC4, FLOW-406)", () => {
     const known = new Set(manifest.nav);
-    expect(navHiddenProblem({ ...emptyNavHidden(), admin: ["sales"] }, known)).toMatch(/Admin always sees/);
+    expect(navHiddenProblem({ ...emptyNavHidden(), admin: ["sales"] }, known)).toBeNull();
     expect(navHiddenProblem(hiding(["sales.nowhere"]), known)).toMatch(/no heading or tab/);
     expect(navHiddenProblem(hiding(["sales.network", "sales.time-tracking"]), known)).toBeNull();
     expect(navHides(hiding(["sales"]), "admin", "sales")).toBe(false);
+    expect(navHides({ ...emptyNavHidden(), admin: ["sales"] }, "admin", "sales")).toBe(true);
     expect(navHides(hiding(["sales"]), "part_time_staff", "sales", "time-tracking")).toBe(true);
   });
 
@@ -98,7 +99,7 @@ describe("navigation by role", () => {
     expect(next.part_time_staff).toEqual(["sales.network", "sales.time-tracking"]);
     expect(withCell(next, "part_time_staff", "sales.time-tracking", true).part_time_staff).toEqual(["sales.network"]);
     expect(normalizeNavHidden({ part_time_staff: ["b", "a", "b"], admin: ["x"] })).toMatchObject({
-      admin: [],
+      admin: ["x"],
       part_time_staff: ["a", "b"],
     });
   });

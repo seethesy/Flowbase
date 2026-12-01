@@ -1,7 +1,12 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useBlocker } from "react-router-dom";
 import { clsx } from "clsx";
+import { Pencil } from "lucide-react";
 import { useUnsavedEdits } from "../../app/unsavedEdits";
+import { T } from "../../app/copy";
+import { refreshCards } from "../custom-card";
+import { isStale } from "../stale-reload";
+import { Button } from "../ui/button";
 
 // In-place editing of a record page (FLOW-334, FLOW-335). The page's Edit
 // button turns every stored field it shows into an input where the value was,
@@ -66,4 +71,112 @@ export function UnsavedLeaveGuard({ dirty, message = "Discard your unsaved chang
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [dirty]);
   return null;
+}
+
+// A record page's Edit mode state (FLOW-413, as on the event and lead pages,
+// FLOW-388): a draft made from the record, one Save through the record's own
+// update API, and stale-save handling (FLOW-186): a save refused because the
+// record changed starts again from the current version, saying so. After a
+// save, the page's "This record" cards reload.
+export function useRecordEdit<R extends { id: string; updatedAt: string }, D>({
+  record,
+  draftOf,
+  save,
+  load,
+  onSaved,
+  what,
+}: {
+  record: R | undefined;
+  draftOf: (record: R) => D;
+  save: (record: R, draft: D) => Promise<R>;
+  load: (id: string) => Promise<R>;
+  onSaved: (record: R) => void;
+  // "client", "venue", "vendor", "item", "staff member".
+  what: string;
+}) {
+  const [draft, setDraft] = useState<D | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  // A different record (same page component) leaves Edit mode.
+  const [draftFor, setDraftFor] = useState(record?.id);
+  if (draftFor !== record?.id) {
+    setDraftFor(record?.id);
+    setDraft(null);
+    setError("");
+  }
+  const editing = draft !== null;
+  const dirty = editing && record !== undefined && JSON.stringify(draft) !== JSON.stringify(draftOf(record));
+  const set = <K extends keyof D>(key: K, value: D[K]) =>
+    setDraft((current) => (current ? { ...current, [key]: value } : current));
+  const start = () => {
+    if (!record) return;
+    setError("");
+    setDraft(draftOf(record));
+  };
+  const cancel = () => {
+    if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+    setDraft(null);
+    setError("");
+  };
+  const submit = async (check?: (draft: D) => string | null) => {
+    if (!record || !draft) return;
+    const problem = check?.(draft);
+    if (problem) return setError(problem);
+    setSaving(true);
+    setError("");
+    try {
+      onSaved(await save(record, draft));
+      setDraft(null);
+      void refreshCards();
+    } catch (cause) {
+      if (!isStale(cause)) return setError((cause as Error).message);
+      try {
+        const current = await load(record.id);
+        onSaved(current);
+        setDraft(draftOf(current));
+        setError(`This ${what} changed since you opened it, so your changes weren't saved. The page now shows the current version: make your changes again and save.`);
+      } catch (reload) {
+        setError((reload as Error).message);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+  return { draft, setDraft, editing, dirty, set, start, cancel, submit, error, setError, saving };
+}
+
+// The heading's Edit, or Save and Cancel while editing, with the leave guard.
+export function RecordEditActions({
+  editing,
+  dirty,
+  saving,
+  onEdit,
+  onSave,
+  onCancel,
+}: {
+  editing: boolean;
+  dirty: boolean;
+  saving: boolean;
+  onEdit: () => void;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  if (!editing)
+    return (
+      <Button variant="outline" onClick={onEdit}>
+        <Pencil size={14} />
+        <T id="shared.record-edit.edit">Edit</T>
+      </Button>
+    );
+  return (
+    <>
+      <UnsavedLeaveGuard dirty={dirty} />
+      <Button variant="outline" onClick={onCancel}>
+        <T id="shared.record-edit.cancel">Cancel</T>
+      </Button>
+      <Button disabled={saving} onClick={onSave}>
+        <T id="shared.record-edit.save">Save</T>
+      </Button>
+    </>
+  );
 }

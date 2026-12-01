@@ -16,10 +16,10 @@ export const navHiddenSchema = z
   .refine((hidden) => roles.every((role) => role in hidden), "Every built-in role needs a list.") as unknown as z.ZodType<NavHidden>;
 export const navVisibilitySchema = z.object({ hidden: navHiddenSchema });
 
-// Why a setting can't be saved, or null. Admin always sees everything (AC4), and
-// every key must be a heading or tab that exists.
+// Why a setting can't be saved, or null. Every key must be a heading or tab that
+// exists. Admin may hide them from their own normal view (FLOW-406); Settings
+// and live edit aren't headings or tabs, so they can't be hidden.
 export function navHiddenProblem(hidden: NavHidden, known: ReadonlySet<string>): string | null {
-  if (hidden.admin.length) return "Admin always sees every heading and tab.";
   for (const role of Object.keys(hidden))
     for (const key of hidden[role] ?? [])
       if (!known.has(key)) return `There is no heading or tab "${key}".`;

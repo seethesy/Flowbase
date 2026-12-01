@@ -25,9 +25,10 @@ test("an open venue page shows another session's saved change", async ({
     await mockBrowserAuth(editor);
     await editor.goto(`/#/venues/${seedId(5, 1)}`);
     await editor.getByRole("button", { name: "Edit", exact: true }).click();
-    await editor.getByRole("dialog").getByLabel("Parking notes").fill(note);
-    await editor.getByRole("button", { name: "Save venue" }).click();
-    await expect(editor.getByRole("dialog")).toHaveCount(0);
+    // Edit mode is in place (FLOW-413).
+    await editor.getByLabel("Parking notes", { exact: true }).fill(note);
+    await editor.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(editor.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
     await expect(editor.getByText(note, { exact: true })).toBeVisible();
   } finally {
     await other.close();

@@ -164,7 +164,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     event.target.value = "";
   };
   const upload = can("attachments.write") && <Button onClick={() => setUploadOpen(true)}><Upload size={16} /><T id="documents.library.upload">Upload</T></Button>;
-  const filters = <FilterBar>
+  const filters = <FilterBar table="documents.library">
       <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="documents.library.search.placeholder" />
       <Dropdown aria-label="Linked to" value={linked} onValueChange={setLinked}><option value="">Any link</option>
         {linkTypes.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}

@@ -304,7 +304,7 @@ export function TaskList() {
       <ErrorText message={error} />
       <PageGrid pageKey="tasks.all">
       <Block id="filters" name="Filters" h={6}>
-      <FilterBar>
+      <FilterBar table="tasks.all.table">
         <Dropdown
           aria-label="Saved view"
           value={matchingView?.id ?? ""}

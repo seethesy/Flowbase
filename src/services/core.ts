@@ -165,7 +165,7 @@ export const at = (resource: string, id: string, action = "") =>
 
 export const clientsApi = {
   list: (
-    filter: { archived?: boolean; flagged?: boolean; search?: string } = {},
+    filter: { archived?: boolean; flagged?: boolean; search?: string; tableWhere?: string } = {},
     cursor?: string,
   ) => requestPage(clientSchema, `/api/clients${query({ ...filter, cursor })}`),
   get: (id: string) => request(clientSchema, at("clients", id)),
@@ -184,7 +184,7 @@ export const clientsApi = {
 };
 
 export const venuesApi = {
-  list: (filter: { archived?: boolean; search?: string } = {}, cursor?: string) =>
+  list: (filter: { archived?: boolean; search?: string; tableWhere?: string } = {}, cursor?: string) =>
     requestPage(venueSchema, `/api/venues${query({ ...filter, cursor })}`),
   get: (id: string) => request(venueSchema, at("venues", id)),
   create: (input: VenueInput) =>
@@ -288,6 +288,8 @@ export const inventoryApi = {
       search?: string;
       tier?: string;
       subcategory?: string;
+      // Layout-added filters the viewer picked (FLOW-391).
+      tableWhere?: string;
     } = {},
     cursor?: string,
   ) =>

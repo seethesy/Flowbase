@@ -25,7 +25,7 @@ export const normalizeNavHidden = (hidden: Partial<Record<string, readonly unkno
   Object.fromEntries(
     [...new Set([...navRoleKeys(), ...Object.keys(hidden)])].map((role) => [
       role,
-      role === "admin" || !Array.isArray(hidden[role])
+      !Array.isArray(hidden[role])
         ? []
         : [...new Set(hidden[role]!.filter((key): key is string => typeof key === "string"))].sort(),
     ]),
@@ -39,10 +39,22 @@ export function setNavHidden(next: NavHidden) {
   current = normalizeNavHidden(next);
 }
 
-// Whether a role's setting hides a heading, or a tab under it. Admin never
-// hides anything.
+// Live edit shows every heading and tab, hidden ones dimmed (FLOW-406): set
+// while an Admin edits the screen.
+let showingAll = false;
+export const navShowingAll = () => showingAll;
+export function setNavShowingAll(on: boolean) {
+  showingAll = on;
+}
+
+// Whether a role's setting hides a heading, or a tab under it. An Admin's own
+// setting hides it in their normal view only (FLOW-406); live edit shows it.
 export function navHides(hidden: NavHidden, role: string, groupId: string, tabId?: string) {
-  if (role === "admin") return false;
+  if (role === "admin" && showingAll) return false;
+  return navHiddenBy(hidden, role, groupId, tabId);
+}
+// The setting alone, whatever mode the screen is in.
+export function navHiddenBy(hidden: NavHidden, role: string, groupId: string, tabId?: string) {
   const list = hidden[role] ?? [];
   return list.includes(groupId) || (tabId !== undefined && list.includes(navTabKey(groupId, tabId)));
 }

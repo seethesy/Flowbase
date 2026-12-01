@@ -15,7 +15,8 @@ import {
   type CardFilter,
 } from "../shared/layout";
 import { ApiError, type AppEnv } from "./hono";
-import { CARD_MEMORY_ROWS, compileCardSql } from "./card-sql";
+import { CARD_MEMORY_ROWS, compileCardSql, tableWhereSql } from "./card-sql";
+import { filterRows, tableWhereSchema, type TableFilterValue } from "../shared/table-filters";
 
 // `fields=` on list and detail endpoints (FLOW-253) and card queries (FLOW-256).
 //
@@ -194,9 +195,47 @@ export function salesProposals(body: unknown): Row[] {
     }));
 }
 
+// A table's filters (FLOW-391 AC5): `tableWhere=<json>` on a source's list
+// endpoint filters each page the endpoint answers, as the viewer, so a paged
+// table filters across all its pages (the paging headers are kept). A field the
+// viewer can't read doesn't filter for them.
+function tableWhere(c: Parameters<MiddlewareHandler<AppEnv>>[0]): { source: SourceKey; values: TableFilterValue[] } | null {
+  const raw = c.req.query("tableWhere");
+  if (raw === undefined || c.req.method !== "GET") return null;
+  const route = fieldRoute(c.req.path);
+  if (!route || route.detail) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new ApiError(400, "INVALID_FILTER", "Invalid table filters.");
+  }
+  const result = tableWhereSchema.safeParse(parsed);
+  if (!result.success) throw new ApiError(400, "INVALID_FILTER", "Invalid table filters.");
+  for (const value of result.data)
+    if (!fieldDef(route.source, value.field)?.filterable)
+      throw new ApiError(400, "INVALID_FILTER", `Can't filter on "${value.field}".`);
+  return { source: route.source, values: result.data };
+}
+
 export function fieldProjection(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const fields = c.req.query("fields");
+    const table = tableWhere(c);
+    if (table) {
+      if (c.req.path === fieldRegistry[table.source].listPath) {
+        const where = tableWhereSql(table.source, table.values);
+        if (where) c.set("tableFilter", where);
+      }
+      await next();
+      if (c.res.status !== 200 || !c.res.headers.get("content-type")?.includes("application/json")) return;
+      const body = (await c.res.clone().json()) as unknown;
+      if (!Array.isArray(body)) return;
+      const headers = new Headers(c.res.headers);
+      headers.delete("content-length");
+      c.res = new Response(JSON.stringify(filterRows(c.get("actor"), table.source, body as Row[], table.values)), { status: 200, headers });
+      return;
+    }
     if (c.req.method !== "GET" || fields === undefined) return next();
     const route = fieldRoute(c.req.path);
     if (!route) return next();

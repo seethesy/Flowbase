@@ -14,6 +14,8 @@ import {
   setPolicyMatrix,
 } from "../../shared/role-permissions";
 import { navHidden, setNavHidden, type NavHidden } from "../../shared/nav-visibility";
+import type { NavLayoutDoc } from "../../shared/navigation-layout";
+import { savedNavigationLayout, setNavLayout } from "./navigation";
 import { roleInfoSchema, setRoles, storedRoles } from "../../shared/access";
 import { fieldAvailability, normalizeFieldAvailability, setFieldAvailability } from "../../shared/field-availability";
 import { authClient, authFetch, configureAuthRequest } from "../services/auth";
@@ -36,8 +38,8 @@ async function refreshPolicy(): Promise<boolean> {
       authFetch("/api/settings/fields").catch(() => null),
     ]);
     if (!response.ok) return false;
-    const body = (await response.json()) as { navHidden?: NavHidden; roles?: unknown };
-    const before = JSON.stringify([policyMatrix(), navHidden(), storedRoles(), fieldAvailability()]);
+    const body = (await response.json()) as { navHidden?: NavHidden; navLayout?: NavLayoutDoc | null; roles?: unknown };
+    const before = JSON.stringify([policyMatrix(), navHidden(), storedRoles(), fieldAvailability(), savedNavigationLayout()]);
     if (fields?.ok) setFieldAvailability(normalizeFieldAvailability((await fields.json()) as Record<string, unknown>));
     // The stored roles (FLOW-393) first: the matrix and sidebar setting are
     // keyed by them, and a custom role acts as its based-on role.
@@ -47,7 +49,9 @@ async function refreshPolicy(): Promise<boolean> {
     setPolicyMatrix(matrix);
     // No schema here: setNavHidden keeps only each role's string keys.
     if (body.navHidden && typeof body.navHidden === "object") setNavHidden(body.navHidden);
-    return JSON.stringify([policyMatrix(), navHidden(), storedRoles(), fieldAvailability()]) !== before;
+    // The Admin's arrangement of headings and tabs (FLOW-405), checked on save.
+    if (body.navLayout !== undefined) setNavLayout(body.navLayout && Array.isArray(body.navLayout.groups) ? body.navLayout : null);
+    return JSON.stringify([policyMatrix(), navHidden(), storedRoles(), fieldAvailability(), savedNavigationLayout()]) !== before;
   } catch {
     return false;
   }

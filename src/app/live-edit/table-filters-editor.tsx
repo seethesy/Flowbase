@@ -1,0 +1,122 @@
+import { useState } from "react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, SlidersHorizontal, Trash2 } from "lucide-react";
+import { fieldDef, readableFields, type SourceKey } from "../../../shared/fields";
+import { MAX_TABLE_FILTERS, type TableFilterItem } from "../../../shared/table-filters";
+import { moved, navSlug } from "../../../shared/navigation-layout";
+import { Button } from "../../components/ui/button";
+import { Dropdown } from "../../components/ui/Dropdown";
+import { arrangedFilters } from "../../components/table-filters";
+import { usePageLayoutContext } from "./layout-context";
+import { usePermissions } from "../permissions";
+
+// A table's filters in live edit (FLOW-391): add a filter on any filterable
+// field of the table's source, rename an added one, hide or show a built-in,
+// delete an added one, and reorder them. Saved in the page layout with the
+// live-edit Save; Reset page layout brings the code's filters back. Edit
+// chrome: its wording isn't wrapped in <T>.
+export default function TableFiltersEditor({
+  table,
+  source,
+  builtins,
+}: {
+  table: string;
+  source: SourceKey;
+  builtins: { id: string; name: string }[];
+}) {
+  const layout = usePageLayoutContext()!;
+  const { actor } = usePermissions();
+  const [open, setOpen] = useState(false);
+  const items = arrangedFilters(layout.doc?.tableFilters?.[table], builtins);
+  const set = (next: TableFilterItem[]) =>
+    layout.update((doc) => ({ ...doc, tableFilters: { ...doc.tableFilters, [table]: next } }));
+  const patch = (index: number, values: Partial<TableFilterItem>) =>
+    set(items.map((item, k) => (k === index ? { ...item, ...values } : item)));
+  const nameOf = (item: TableFilterItem) =>
+    item.field ? (item.label ?? fieldDef(source, item.field)?.label ?? item.field) : (builtins.find((each) => each.id === item.id)?.name ?? item.id);
+  const live = items.filter((item) => !item.removed);
+  const used = new Set(live.flatMap((item) => (item.field ? [item.field] : [])));
+  const addable = actor ? readableFields(actor, source).filter((field) => field.filterable && !used.has(field.key)) : [];
+  return (
+    <span className="table-filters-editor">
+      <Button variant="outline" aria-expanded={open} aria-label={`Edit filters of ${table}`} onClick={() => setOpen(!open)}>
+        <SlidersHorizontal size={14} /> Filters
+      </Button>
+      {open && (
+        <div className="table-filters-popover" role="dialog" aria-label="Filters">
+          <ul>
+            {items.map((item, index) => {
+              if (item.removed) return null;
+              const name = nameOf(item);
+              const position = live.indexOf(item);
+              return (
+                <li key={item.id} className={item.hidden ? "is-hidden" : undefined}>
+                  {item.field ? (
+                    <input
+                      aria-label={`Label of ${name} filter`}
+                      defaultValue={name}
+                      maxLength={60}
+                      onBlur={(event) => {
+                        const label = event.target.value.trim();
+                        const field = fieldDef(source, item.field!)?.label;
+                        if (label && label !== name) patch(index, { label: label === field ? undefined : label });
+                      }}
+                    />
+                  ) : (
+                    <span>{name}</span>
+                  )}
+                  <span className="table-filters-actions">
+                    <button type="button" aria-label={`Move ${name} filter up`} disabled={position <= 0}
+                      onClick={() => set(moved(items, index, items.indexOf(live[position - 1]) - index))}>
+                      <ArrowUp size={13} />
+                    </button>
+                    <button type="button" aria-label={`Move ${name} filter down`} disabled={position >= live.length - 1}
+                      onClick={() => set(moved(items, index, items.indexOf(live[position + 1]) - index))}>
+                      <ArrowDown size={13} />
+                    </button>
+                    {item.field ? (
+                      <button type="button" className="layout-delete" aria-label={`Remove ${name} filter`} onClick={() => patch(index, { removed: true })}>
+                        <Trash2 size={13} />
+                      </button>
+                    ) : item.hidden ? (
+                      <button type="button" aria-label={`Show ${name} filter`} onClick={() => patch(index, { hidden: undefined })}>
+                        <Eye size={13} />
+                      </button>
+                    ) : (
+                      <button type="button" className="layout-action-hide" aria-label={`Hide ${name} filter`} onClick={() => patch(index, { hidden: true })}>
+                        <EyeOff size={13} />
+                      </button>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {addable.length > 0 && live.length < MAX_TABLE_FILTERS && (
+            <Dropdown
+              aria-label="Add filter"
+              value=""
+              onChange={(event) => {
+                const field = event.target.value;
+                if (!field) return;
+                const id = navSlug(`f-${field}`, items.map((item) => item.id));
+                set([...items, { id, field }]);
+              }}
+            >
+              <option value="">Add filter…</option>
+              {addable.map((field) => (
+                <option key={field.key} value={field.key}>
+                  {field.label}
+                </option>
+              ))}
+            </Dropdown>
+          )}
+          <div className="form-actions">
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Done
+            </Button>
+          </div>
+        </div>
+      )}
+    </span>
+  );
+}

@@ -52,6 +52,9 @@ import { LabelT, Plural, T, useCopy } from "../../app/copy";
 import { roleLabel } from "../../services/users";
 import { copySlug } from "../../../shared/copy";
 import { usePageLayoutContext } from "../../app/live-edit/layout-context";
+import { layoutTables } from "../../../shared/layout";
+import { filterRows } from "../../../shared/table-filters";
+import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
 import { fieldAvailable } from "../../../shared/field-availability";
 import type { SourceKey } from "../../../shared/fields/types";
 import { FoldAllContext, SectionFoldContext, useCardFold } from "./card-fold";
@@ -282,7 +285,11 @@ export function SearchInput({
     </div>
   );
 }
-export function FilterBar({ children }: { children: ReactNode }) {
+// `table`: the layout key of the table it filters (FLOW-391), so the Admin can
+// add, hide and reorder its filters in live edit; its <FilterItem>s are the
+// built-in filters that can be hidden and moved.
+export function FilterBar({ table, children }: { table?: string; children: ReactNode }) {
+  if (table) return <LayoutFilterBar table={table}>{children}</LayoutFilterBar>;
   return <div className="filter-bar">{children}</div>;
 }
 export function Select({
@@ -394,9 +401,18 @@ export const useTableRemove = () => useContext(TableRemoveContext);
 // A table's code columns without those whose field is unavailable (FLOW-387).
 const availableColumns = <Row,>(columns: ColumnDef<Row, unknown>[]) =>
   columns.filter((column) => !column.meta?.field || fieldAvailable(column.meta.field.source, column.meta.field.key));
-export function DataTable<Row>(props: DataTableProps<Row>) {
+export function DataTable<Row>(input: DataTableProps<Row>) {
   const layout = usePageLayoutContext();
-  const tableKey = props.tableKey ?? props.copyKey ?? "shared.data-table";
+  const tableKey = input.tableKey ?? input.copyKey ?? "shared.data-table";
+  // The Admin's added filters (FLOW-391), as this viewer set them. A table that
+  // pages from the API also sends them (tableWhere), so this only narrows rows
+  // it already has.
+  const { actor } = usePermissions();
+  const filterValues = useTableFilterValues(layout ? tableKey : undefined);
+  const filterSource = layoutTables[tableKey]?.source;
+  const props: DataTableProps<Row> = filterValues.length && filterSource
+    ? { ...input, data: filterRows(actor, filterSource, input.data as unknown as Record<string, unknown>[], filterValues) as unknown as Row[] }
+    : input;
   if (!layout || !(layout.editing || layout.doc?.tables[tableKey])) {
     // Columns a table leaves out by default (FLOW-404) until a column set is
     // saved, and columns of unavailable fields (FLOW-387).

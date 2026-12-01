@@ -180,3 +180,35 @@ it("filters, sorts and limits a card's rows on readable fields only", async () =
   expect((await mini.request(`/api/leads?fields=name&where=${unfilterable}`)).status).toBe(400);
   expect((await mini.request("/api/leads?fields=name&take=500")).status).toBe(400);
 });
+
+// Table filters (FLOW-391 AC5): tableWhere= filters each page of a list, as
+// the viewer, keeps the paging headers, and hands the list query its SQL.
+it("filters a paged list by the viewer's picked table filters", async () => {
+  let filterSet = false;
+  const paged = new Hono<AppEnv>();
+  paged.onError((error, c) =>
+    error instanceof ApiError ? c.json({ error: error.message }, error.status) : c.json({ error: String(error) }, 500),
+  );
+  paged.use("*", async (c, next) => {
+    c.set("actor", actor);
+    await next();
+  });
+  paged.use("/api/*", fieldProjection());
+  paged.get("/api/leads", (c) => {
+    filterSet = c.get("tableFilter") !== undefined;
+    c.header("X-Has-More", "true");
+    c.header("X-Next-Cursor", "next-page");
+    return c.json(leadRows);
+  });
+  actor = { userId, role: "salesperson" };
+  const where = (value: unknown) => encodeURIComponent(JSON.stringify(value));
+  const response = await paged.request(`/api/leads?tableWhere=${where([{ field: "name", text: "bla" }])}`);
+  expect(await response.json()).toEqual([leadRows[1]]);
+  expect(response.headers.get("X-Has-More")).toBe("true");
+  expect(response.headers.get("X-Next-Cursor")).toBe("next-page");
+  expect(filterSet).toBe(true);
+  // Nothing picked: every row.
+  expect(await (await paged.request(`/api/leads?tableWhere=${where([])}`)).json()).toEqual(leadRows);
+  expect((await paged.request(`/api/leads?tableWhere=${where([{ field: "nope", text: "x" }])}`)).status).toBe(400);
+  expect((await paged.request("/api/leads?tableWhere=not-json")).status).toBe(400);
+});

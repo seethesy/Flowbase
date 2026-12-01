@@ -310,7 +310,7 @@ export function CalendarPage() {
       <EventsHeading tab="overview"><NewEventButton /></EventsHeading>
       <PageGrid pageKey="calendar.page">
       <Block id="layers" name="Filters and layers" h={3}>
-      <FilterBar>
+      <FilterBar table="events.event-table">
         <Dropdown
           multiple
           checkboxes

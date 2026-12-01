@@ -8,13 +8,19 @@ import { ApiError, parseBody, recordRunner, type AppEnv, type RunWithDb } from "
 import { loadMatrix, readRoles, saveMatrix } from "../../records/settings/permissions";
 import { loadNavHidden, saveNavHidden } from "../../records/settings/nav-visibility";
 import { normalizeNavHidden, type NavHidden } from "../../../shared/nav-visibility";
+import { customNavKeys } from "../../../shared/navigation-layout";
+import { navLayoutProblem, navLayoutSchema } from "../../../shared/navigation-layout-schema";
+import { loadNavLayout, resetNavLayout, saveNavLayout } from "../../records/settings/navigation-layout";
+import type { DbLike } from "../../db/client";
 
 // Every sidebar heading and tab key (FLOW-284), from the live-edit manifest.
 const navKeys = new Set((manifestJson as { nav: string[] }).nav);
 // A saved key for a tab that was since removed (e.g. Inventory › Purchasing,
 // FLOW-291) is left out, so the Admin's next save isn't refused for it.
-const onlyKnown = (hidden: NavHidden): NavHidden =>
-  normalizeNavHidden(Object.fromEntries(Object.entries(hidden).map(([role, keys]) => [role, keys.filter((key) => navKeys.has(key))])));
+// The Admin's custom headings and tabs (FLOW-405) are keys too.
+const knownKeys = async (db: DbLike) => new Set([...navKeys, ...customNavKeys(await loadNavLayout(db))]);
+const onlyKnown = (hidden: NavHidden, known: ReadonlySet<string>): NavHidden =>
+  normalizeNavHidden(Object.fromEntries(Object.entries(hidden).map(([role, keys]) => [role, keys.filter((key) => known.has(key))])));
 
 // Roles and permissions (FLOW-269). Everyone signed in reads the matrix, because
 // the browser evaluates the same policy to show or hide screens; only users.manage
@@ -22,10 +28,10 @@ const onlyKnown = (hidden: NavHidden): NavHidden =>
 export function permissionRoutes(options: { withDb?: RunWithDb }) {
   const routes = new Hono<AppEnv>();
   const record = recordRunner(options.withDb);
-  // The browser's sidebar setting (FLOW-284) and the stored roles (FLOW-393)
-  // ride along, saving it requests.
+  // The browser's sidebar setting (FLOW-284), the stored roles (FLOW-393) and
+  // the navigation arrangement (FLOW-405) ride along, saving it requests.
   routes.get("/", requirePermission("auth.read"), async (c) =>
-    c.json(await record(c, async (db) => ({ matrix: await loadMatrix(db), navHidden: await loadNavHidden(db), roles: await readRoles(db) }))));
+    c.json(await record(c, async (db) => ({ matrix: await loadMatrix(db), navHidden: await loadNavHidden(db), roles: await readRoles(db), navLayout: await loadNavLayout(db) }))));
   routes.put("/", requirePermission("users.manage"), async (c) => {
     const { matrix } = await parseBody(c, z.object({ matrix: matrixSchema }));
     // Admin is locked to Write on every area, and a level must be one the area
@@ -38,12 +44,27 @@ export function permissionRoutes(options: { withDb?: RunWithDb }) {
   // reads it, because the browser builds the sidebar from it; only Admin saves.
   // It only hides navigation: the API above still answers by area.
   routes.get("/navigation", requirePermission("auth.read"), async (c) =>
-    c.json({ hidden: onlyKnown(await record(c, (db) => loadNavHidden(db))) }));
+    c.json({ hidden: await record(c, async (db) => onlyKnown(await loadNavHidden(db), await knownKeys(db))) }));
   routes.put("/navigation", requirePermission("users.manage"), async (c) => {
     const { hidden } = await parseBody(c, navVisibilitySchema);
-    const problem = navHiddenProblem(hidden, navKeys);
+    const problem = navHiddenProblem(hidden, await record(c, (db) => knownKeys(db)));
     if (problem) throw new ApiError(400, "INVALID_NAV_VISIBILITY", problem);
     return c.json({ hidden: await record(c, (db, actor) => saveNavHidden(db, actor, hidden)) });
+  });
+  // The Admin's arrangement of headings and tabs (FLOW-405): everyone signed in
+  // reads it with the matrix above; layout.edit (Admin) saves or resets it, as
+  // part of the live-edit Save.
+  routes.get("/navigation-layout", requirePermission("auth.read"), async (c) =>
+    c.json({ layout: await record(c, (db) => loadNavLayout(db)) }));
+  routes.put("/navigation-layout", requirePermission("layout.edit"), async (c) => {
+    const layout = await parseBody(c, navLayoutSchema);
+    const problem = navLayoutProblem(layout, navKeys);
+    if (problem) throw new ApiError(400, "INVALID_NAV_LAYOUT", problem);
+    return c.json({ layout: await record(c, (db, actor) => saveNavLayout(db, actor, layout)) });
+  });
+  routes.delete("/navigation-layout", requirePermission("layout.edit"), async (c) => {
+    await record(c, (db, actor) => resetNavLayout(db, actor));
+    return c.body(null, 204);
   });
   return routes;
 }

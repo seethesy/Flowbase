@@ -3613,6 +3613,164 @@ button.layout-box-remove { color: var(--info); }
   display: block;
 }
 
+/* Live edit shows everything (FLOW-406): a heading, tab or block hidden from
+   any role, Admin included, is dimmed with a "Hidden" badge naming who. */
+.nav-is-hidden,
+.layout-block-frame.is-hidden-from > .layout-block-body {
+  opacity: 0.55;
+}
+.nav-hidden-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 18px;
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--soft);
+  border: 1px dashed var(--border-dark);
+}
+/* Navigation editing (FLOW-405): move, rename and remove controls, Add tab,
+   Add heading and the Removed list. */
+.nav-edit-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+}
+.nav-edit-controls button,
+.nav-edit-name button {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.nav-edit-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.nav-edit-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.nav-edit-name input {
+  width: 10em;
+  font: inherit;
+  font-size: 12px;
+}
+.nav-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0;
+  padding: 2px 8px;
+  font-size: 12px;
+  border: 1px dashed var(--border-dark);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  cursor: pointer;
+}
+.nav-removed {
+  position: relative;
+  display: inline-block;
+}
+.nav-removed-list {
+  position: absolute;
+  z-index: 70;
+  min-width: 240px;
+  padding: 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-dark);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #0002;
+}
+.nav-removed-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.nav-removed-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Layout-arranged table filters (FLOW-391). */
+.filter-slot,
+.added-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.range-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.range-filter input,
+.text-filter {
+  font-size: 11px;
+  min-height: 39px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+.range-filter input { width: 130px; }
+.text-filter { min-width: 170px; }
+.table-filters-editor {
+  position: relative;
+  display: inline-block;
+}
+.table-filters-popover {
+  position: absolute;
+  z-index: 70;
+  min-width: 280px;
+  padding: 10px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-dark);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+}
+.table-filters-popover ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.table-filters-popover li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.table-filters-popover li.is-hidden > span:first-child { opacity: 0.5; }
+.table-filters-actions {
+  display: inline-flex;
+  gap: 2px;
+}
+.table-filters-actions button {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 4px;
+}
+.table-filters-actions button:disabled { opacity: 0.35; }
+.table-filters-actions button:not(:disabled):hover { background: var(--hover, rgb(0 0 0 / 6%)); color: var(--text); }
 /* Notes docs (FLOW-355/356). */
 .layout-text-note:has(.note-doc),
 .layout-box-note:has(.note-doc) { white-space: normal; }

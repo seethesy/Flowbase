@@ -23,6 +23,7 @@ import {
   Settings,
   CircleHelp,
   ChevronDown,
+  Eye,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -44,20 +45,23 @@ import { LiveEditControls, LiveEditLayer } from "../../app/live-edit/live-edit";
 import { T, useCopy, useLiveEdit } from "../../app/copy";
 import { useAuth } from "../../app/auth";
 import {
+  arrangedGroups,
   breadcrumbTrail,
   firstVisiblePage,
   matchNavigation,
-  navigationGroups,
   navKey,
   pageHiddenFrom,
   secondaryPages,
   visibleGroups,
   visibleTabs,
+  useNavigationVersion,
   type Crumb,
   type NavGroup,
   type NavTab,
   type RecordKind,
 } from "../../app/navigation";
+import { navHidden, navHiddenBy } from "../../../shared/nav-visibility";
+import { roles } from "../../../shared/access";
 const groupIcons: Record<string, LucideIcon> = {
   Dashboard: LayoutDashboard,
   Sales: Inbox,
@@ -83,7 +87,22 @@ function useNavMatch() {
     match: matchNavigation(location.pathname, state?.navGroup),
   };
 }
+// A heading's or tab's name: live wording for built-ins, plain text for an
+// Admin's own (FLOW-405).
+function NavName({ item }: { item: { copyId: string; name: string; custom?: boolean } }) {
+  return item.custom ? <>{item.name}</> : <T id={navKey(item.copyId)}>{item.name}</T>;
+}
+// In live edit, a heading or tab hidden from any role, Admin included, shows
+// dimmed with a "Hidden" badge (FLOW-406).
+function useHiddenClass(group: NavGroup, tab?: NavTab) {
+  const live = useLiveEdit();
+  if (!live.editing) return "";
+  const setting = live.navPending ?? navHidden();
+  return roles.some((role) => navHiddenBy(setting, role, group.copyId, tab?.copyId)) ? " nav-is-hidden" : "";
+}
+
 export function Breadcrumbs() {
+  useNavigationVersion();
   const { pathname, preferredGroup } = useNavMatch();
   const { actor } = usePermissions();
   const trail = useNavigationTrail();
@@ -101,7 +120,7 @@ export function Breadcrumbs() {
         const label = crumb.record ? (
           <RecordName key={pathname} {...crumb.record} fallback={crumb.label} />
         ) : (
-          crumb.copyId === "trail" ? crumb.label : <T id={navKey(crumb.copyId)}>{crumb.label}</T>
+          crumb.copyId === "trail" || crumb.plain ? crumb.label : <T id={navKey(crumb.copyId)}>{crumb.label}</T>
         );
         return (
           <span className={index === 0 ? "crumb crumb-root" : "crumb"} key={`${index}:${crumb.label}`}>
@@ -169,6 +188,8 @@ function Sidebar({
   const { actor } = usePermissions();
   const { match, pathname } = useNavMatch();
   const displayName = auth?.user.name ?? "Profile";
+  useNavigationVersion();
+  const { editing } = useLiveEdit();
   const groups = visibleGroups(actor);
   const logoAlt = useCopy("app-shell.sidebar.logo-alt", "Events by DMV Cater");
   return (
@@ -193,31 +214,12 @@ function Sidebar({
         </Link>
         <div className="nav-label sidebar-text"><T id="app-shell.sidebar.workspace">WORKSPACE</T></div>
         <nav className="primary-nav" aria-label="Main">
-          {groups.map(({ copyId, name, tabs }) => {
-            const Icon = groupIcons[name] ?? LayoutDashboard;
-            // The heading stays highlighted on any of its tabs or record pages.
-            const active = match?.group.name === name;
-            const group = navigationGroups.find((each) => each.copyId === copyId);
-            return (
-              <Fragment key={name}>
-                <Link
-                  to={tabs[0].to}
-                  state={{ navGroup: name }}
-                  title={name}
-                  className={active ? "active" : undefined}
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => setMobile(false)}
-                >
-                  <Icon size={19} />
-                  <span className="sidebar-text">
-                    <T id={navKey(copyId)}>{name}</T>
-                  </span>
-                </Link>
-                {/* Live edit (FLOW-284): which roles see this heading. */}
-                {group && <NavWhoSees group={group} />}
-              </Fragment>
-            );
-          })}
+          {groups.map((shown) => (
+            <SidebarHeading key={shown.copyId} shown={shown} active={match?.group.copyId === shown.copyId} close={() => setMobile(false)} />
+          ))}
+          {/* Live edit (FLOW-405): add a heading; restore removed ones. */}
+          {editing && <NavEdit kind="add-heading" />}
+          {editing && <NavEdit kind="removed" />}
         </nav>
         <div className="sidebar-bottom">
           <nav className="secondary-nav" aria-label="Settings and help">
@@ -237,6 +239,15 @@ function Sidebar({
                   <span className="sidebar-text">
                     <T id={navKey(copyId)}>{name}</T>
                   </span>
+                  {/* FLOW-406 AC3: Settings and live edit always show for Admin. */}
+                  {editing && to === "/settings" && (
+                    <span className="nav-who-sees">
+                      <button type="button" className="nav-who-sees-toggle" disabled aria-label="Who sees Settings"
+                        title="Settings and live edit are always shown to Admin, so nothing can be locked out.">
+                        <Eye size={14} />
+                      </button>
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -272,33 +283,92 @@ function Sidebar({
     </>
   );
 }
+// One heading in the sidebar, with its live-edit controls (FLOW-284, 405, 406).
+function SidebarHeading({ shown, active, close }: { shown: NavGroup; active: boolean; close: () => void }) {
+  const { editing } = useLiveEdit();
+  const group = arrangedGroups(true).find((each) => each.copyId === shown.copyId) ?? shown;
+  const hidden = useHiddenClass(group);
+  const Icon = groupIcons[shown.name] ?? LayoutDashboard;
+  return (
+    <>
+      <Link
+        to={shown.tabs[0].to}
+        state={{ navGroup: shown.name }}
+        title={shown.name}
+        className={`${active ? "active" : ""}${hidden}` || undefined}
+        aria-current={active ? "page" : undefined}
+        onClick={close}
+      >
+        <Icon size={19} />
+        <span className="sidebar-text">
+          <NavName item={shown} />
+        </span>
+        {hidden && <NavEdit kind="hidden" group={group} />}
+      </Link>
+      {/* Live edit (FLOW-284): which roles see this heading. */}
+      <NavWhoSees group={group} />
+      {editing && <NavEdit kind="heading" group={group} />}
+    </>
+  );
+}
+function SectionTab({ group, tab, active }: { group: NavGroup; tab: NavTab; active: boolean }) {
+  const { editing } = useLiveEdit();
+  const hidden = useHiddenClass(group, tab);
+  return (
+    <>
+      <Link
+        to={tab.to}
+        state={{ navGroup: group.name }}
+        className={`${active ? "active" : ""}${hidden}` || undefined}
+        aria-current={active ? "page" : undefined}
+      >
+        <NavName item={tab} />
+        {hidden && <NavEdit kind="hidden" group={group} tab={tab} />}
+      </Link>
+      {/* Live edit (FLOW-284): which roles see this tab. */}
+      <NavWhoSees group={group} tab={tab} />
+      {editing && <NavEdit kind="tab" group={group} tab={tab} />}
+    </>
+  );
+}
 // The current heading's sub-pages, as tabs at the top of the page (FLOW-246).
+// In live edit they are always shown, with Add tab (FLOW-405).
 function SectionTabs() {
+  useNavigationVersion();
   const { actor } = usePermissions();
+  const { editing } = useLiveEdit();
   const { match } = useNavMatch();
   if (!match) return null;
   const tabs = visibleTabs(match.group, actor);
-  if (tabs.length < 2) return null;
+  if (tabs.length < 2 && !editing) return null;
   return (
     <nav className="section-tabs" aria-label={`${match.group.name} pages`}>
-      {tabs.map((tab) => {
-        const active = tab.to === match.tab.to;
-        return (
-          <Fragment key={tab.to}>
-            <Link
-              to={tab.to}
-              state={{ navGroup: match.group.name }}
-              className={active ? "active" : undefined}
-              aria-current={active ? "page" : undefined}
-            >
-              <T id={navKey(tab.copyId)}>{tab.name}</T>
-            </Link>
-            {/* Live edit (FLOW-284): which roles see this tab. */}
-            <NavWhoSees group={match.group} tab={tab} />
-          </Fragment>
-        );
-      })}
+      {tabs.map((tab) => (
+        <Fragment key={tab.to}>
+          <SectionTab group={match.group} tab={tab} active={tab.to === match.tab.to} />
+        </Fragment>
+      ))}
+      {editing && <NavEdit kind="add-tab" group={match.group} />}
     </nav>
+  );
+}
+// The navigation's live-edit pieces (FLOW-405, FLOW-406), loaded only in edit mode.
+const NavEditPieces = lazy(() => import("../../app/live-edit/nav-editor").then((module) => ({
+  default: ({ kind, group, tab }: { kind: "heading" | "tab" | "add-tab" | "add-heading" | "removed" | "hidden"; group?: NavGroup; tab?: NavTab }) =>
+    kind === "heading" ? <module.NavHeadingControls group={group!} />
+    : kind === "tab" ? <module.NavTabControls group={group!} tab={tab!} />
+    : kind === "add-tab" ? <module.NavAddTab group={group!} />
+    : kind === "add-heading" ? <module.NavAddHeading />
+    : kind === "hidden" ? <module.HiddenBadge group={group!} tab={tab} />
+    : <module.NavRemovedTray />,
+})));
+function NavEdit(props: { kind: "heading" | "tab" | "add-tab" | "add-heading" | "removed" | "hidden"; group?: NavGroup; tab?: NavTab }) {
+  const { editing } = useLiveEdit();
+  if (!editing) return null;
+  return (
+    <Suspense fallback={null}>
+      <NavEditPieces {...props} />
+    </Suspense>
   );
 }
 // What a hidden page shows (FLOW-284), loaded only when one is opened.
@@ -325,6 +395,7 @@ function NavWhoSees(props: { group: NavGroup; tab?: NavTab }) {
 // empty state with a link to the role's first page. The landing page (/) goes
 // straight to that first page. The API still answers by area permissions.
 function HiddenPageGuard({ children }: { children: ReactNode }) {
+  useNavigationVersion();
   const { actor } = usePermissions();
   const { match, pathname } = useNavMatch();
   if (!actor || !match || !pageHiddenFrom(match, actor)) return <>{children}</>;

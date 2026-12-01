@@ -31,7 +31,7 @@ import { usePermissions } from "./permissions";
 import { codeDefault, withBuiltins, type BuiltinBlock } from "./live-edit/layout-state";
 import { layoutQueryKey } from "./copy";
 import { queryClient } from "./queryClient";
-import { navigationGroups, type NavGroup, type NavTab } from "./navigation";
+import { arrangedGroups, type NavGroup, type NavTab } from "./navigation";
 import { headingBlocked, keyOf, tabBlocked, withCell } from "./live-edit/nav-visibility-editor";
 import { RoundCheck } from "../components/ui/round-check";
 import "./roles-permissions.css";
@@ -294,8 +294,6 @@ export function RolesPermissionsPage() {
 function NavigationSection({ hidden, onChange }: { hidden: NavHidden; onChange: (next: NavHidden) => void }) {
   const cell = (group: NavGroup, tab: NavTab | undefined, role: Role) => {
     const name = tab ? `${group.name} › ${tab.name}` : group.name;
-    if (role === "admin")
-      return <RoundCheck checked disabled aria-label={`${name} for ${roleLabel(role)}: always shown`} readOnly />;
     const headingOff = !!tab && (hidden[role] ?? []).includes(group.copyId);
     const blocked = headingOff ? `${group.name} is hidden` : tab ? tabBlocked(group, tab, role) : headingBlocked(group, role);
     const shown = !headingOff && !(hidden[role] ?? []).includes(keyOf(group, tab));
@@ -316,7 +314,8 @@ function NavigationSection({ hidden, onChange }: { hidden: NavHidden; onChange: 
       <p className="muted">
         Choose which roles see each sidebar heading and tab. A role sees a tab only if it is checked here and the role
         can open it. This only hides navigation: it isn't a security boundary, and what a role can read or write still
-        follows the areas above. Admin always sees everything.
+        follows the areas above. Hiding something from Admin hides it in Admin's normal view only: live edit always
+        shows everything to Admin (FLOW-406), and Settings can't be hidden.
       </p>
       <div className="table-scroll">
         <table className="perm-grid perm-nav-grid" aria-label="Navigation by role">
@@ -331,7 +330,7 @@ function NavigationSection({ hidden, onChange }: { hidden: NavHidden; onChange: 
             </tr>
           </thead>
           <tbody>
-            {navigationGroups.flatMap((group) => [
+            {arrangedGroups().flatMap((group) => [
               <tr key={group.copyId} className="perm-nav-heading">
                 <th scope="row">{group.name}</th>
                 {activeRoleKeys().map((role) => (

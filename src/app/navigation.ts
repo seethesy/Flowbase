@@ -1,6 +1,8 @@
 import { roleKeyOf, type Actor } from "../../shared/access";
 import { can, type Action } from "../../shared/policy";
-import { navHidden, navHides } from "../../shared/nav-visibility";
+import { useSyncExternalStore } from "react";
+import { navHidden, navHides, navShowingAll, setNavShowingAll } from "../../shared/nav-visibility";
+import { customTabPath, mergeNav, type NavLayoutDoc, type NavRemoval } from "../../shared/navigation-layout";
 import { canSeePayments } from "../../shared/visibility";
 
 // The app's navigation map (FLOW-246). The sidebar headings, the tabs at the top
@@ -19,8 +21,12 @@ export type NavTab = {
   // Other URL prefixes this tab owns, e.g. event pages live under Calendar.
   also?: string[];
   visible?: Visibility;
+  // An Admin's own tab (FLOW-405): its name is plain text, not live wording.
+  custom?: boolean;
+  // Removed for everyone in live edit (FLOW-405): listed only to restore it.
+  removed?: NavRemoval;
 };
-export type NavGroup = { copyId: string; name: string; tabs: NavTab[] };
+export type NavGroup = { copyId: string; name: string; tabs: NavTab[]; custom?: boolean; removed?: NavRemoval };
 
 // The wording key of a nav name (FLOW-240, FLOW-277).
 export const navKey = (copyId: string) => `nav.${copyId}`;
@@ -173,6 +179,69 @@ export const navigationGroups: NavGroup[] = [
   },
 ];
 
+// ---- The Admin's arrangement (FLOW-405) --------------------------------------------
+// The saved document (loaded with the permissions matrix, src/app/auth.tsx) and,
+// while live edit stages a change, its preview. Screens re-render on a change.
+let savedNavLayout: NavLayoutDoc | null = null;
+let previewNavLayout: NavLayoutDoc | null | undefined;
+let navVersion = 0;
+const navListeners = new Set<() => void>();
+const navChanged = () => {
+  navVersion += 1;
+  for (const listener of navListeners) listener();
+};
+export const savedNavigationLayout = () => savedNavLayout;
+export function setNavLayout(doc: NavLayoutDoc | null) {
+  if (JSON.stringify(doc) === JSON.stringify(savedNavLayout)) return;
+  savedNavLayout = doc;
+  navChanged();
+}
+// undefined: no preview, the saved arrangement shows.
+export function setNavLayoutPreview(doc: NavLayoutDoc | null | undefined) {
+  if (JSON.stringify(doc) === JSON.stringify(previewNavLayout)) return;
+  previewNavLayout = doc;
+  navChanged();
+}
+// Live edit showing everything to the Admin (FLOW-406) changes what shows too.
+export function setNavShowingEverything(on: boolean) {
+  if (navShowingAll() === on) return;
+  setNavShowingAll(on);
+  navChanged();
+}
+export function useNavigationVersion() {
+  return useSyncExternalStore(
+    (listener) => {
+      navListeners.add(listener);
+      return () => navListeners.delete(listener);
+    },
+    () => navVersion,
+    () => navVersion,
+  );
+}
+export const currentNavLayout = () => (previewNavLayout !== undefined ? previewNavLayout : savedNavLayout);
+
+// The headings and tabs in force: the code's, in the Admin's order, with the
+// Admin's own headings and tabs; removed ones only when `removed` is asked for.
+export function arrangedGroups(removed = false): NavGroup[] {
+  return mergeNav(navigationGroups, currentNavLayout()).flatMap((group): NavGroup[] => {
+    if (group.removed && !removed) return [];
+    const code = navigationGroups.find((each) => each.copyId === group.id);
+    const tabs = group.tabs.flatMap((tab): NavTab[] => {
+      if (tab.removed && !removed) return [];
+      const builtin = code?.tabs.find((each) => each.copyId === tab.id);
+      const base: NavTab = builtin ?? { copyId: tab.id, name: tab.name ?? tab.id, to: customTabPath(group.id, tab.id) };
+      return [{ ...base, ...(tab.custom ? { custom: true, name: tab.name ?? base.name } : {}), ...(tab.removed ? { removed: tab.removed } : {}) }];
+    });
+    return [{
+      copyId: group.id,
+      name: code?.name ?? group.name ?? group.id,
+      tabs,
+      ...(group.custom ? { custom: true } : {}),
+      ...(group.removed ? { removed: group.removed } : {}),
+    }];
+  });
+}
+
 // Pages outside the headings: the bottom of the sidebar and the profile link.
 const otherPages: Record<string, NavLabel> = {
   "/settings": { copyId: "settings", label: "Settings" },
@@ -257,10 +326,10 @@ export function canSee(tab: NavTab, actor: Actor | null) {
 export const navHiddenFor = (group: NavGroup, tab: NavTab, actor: Actor | null) =>
   !!actor && navHides(navHidden(), roleKeyOf(actor), group.copyId, tab.copyId);
 export const visibleTabs = (group: NavGroup, actor: Actor | null) =>
-  group.tabs.filter((tab) => canSee(tab, actor) && !navHiddenFor(group, tab, actor));
+  group.tabs.filter((tab) => !tab.removed && canSee(tab, actor) && !navHiddenFor(group, tab, actor));
 // Headings with no tab the user may open are hidden (FLOW-246 AC4).
 export const visibleGroups = (actor: Actor | null) =>
-  navigationGroups
+  arrangedGroups()
     .map((group) => ({ ...group, tabs: visibleTabs(group, actor) }))
     .filter((group) => group.tabs.length > 0);
 
@@ -279,7 +348,8 @@ export type NavMatch = { group: NavGroup; tab: NavTab; prefix: string };
 // otherwise to the first heading.
 export function matchNavigation(pathname: string, preferredGroup?: string): NavMatch | null {
   let best: NavMatch | null = null;
-  for (const group of navigationGroups)
+  // Removed tabs too: their pages show "Not available" (FLOW-405).
+  for (const group of arrangedGroups(true))
     for (const tab of group.tabs)
       for (const prefix of [tab.to, ...(tab.also ?? [])]) {
         if (!owns(prefix, pathname)) continue;
@@ -295,12 +365,15 @@ export function matchNavigation(pathname: string, preferredGroup?: string): NavM
 // (FLOW-284). A page under two headings stays open while one still shows it.
 export function pageHiddenFrom(match: NavMatch, actor: Actor | null) {
   if (!actor) return false;
-  const owners = navigationGroups.flatMap((group) =>
+  const owners = arrangedGroups(true).flatMap((group) =>
     group.tabs
       .filter((tab) => [tab.to, ...(tab.also ?? [])].includes(match.prefix))
       .map((tab) => ({ group, tab })),
   );
-  return owners.every(({ group, tab }) => navHiddenFor(group, tab, actor));
+  // A tab or heading removed for everyone (FLOW-405) is hidden too, except in
+  // live edit, which shows everything (FLOW-406).
+  const removed = (group: NavGroup, tab: NavTab) => !navShowingAll() && Boolean(group.removed || tab.removed);
+  return owners.every(({ group, tab }) => removed(group, tab) || navHiddenFor(group, tab, actor));
 }
 
 export type Crumb = {
@@ -311,6 +384,8 @@ export type Crumb = {
   to?: string;
   // A record whose name replaces the label once it loads.
   record?: { kind: RecordKind; id: string };
+  // An Admin's own heading or tab (FLOW-405): plain text, not live wording.
+  plain?: boolean;
 };
 
 // Workspace / <Heading> / <Tab> / <Record> (FLOW-247). Every crumb but the last
@@ -330,8 +405,9 @@ export function breadcrumbTrail(
   if (match) {
     // Without a signed-in user (tests, sign-in) every tab is listed.
     const tabs = actor ? visibleTabs(match.group, actor) : match.group.tabs;
-    crumbs.push({ copyId: match.group.copyId, label: match.group.name, to: (tabs[0] ?? match.tab).to });
-    if (match.group.tabs.length > 1) crumbs.push({ copyId: match.tab.copyId, label: match.tab.name, to: match.tab.to });
+    crumbs.push({ copyId: match.group.copyId, label: match.group.name, to: (tabs[0] ?? match.tab).to, ...(match.group.custom ? { plain: true } : {}) });
+    if (match.group.tabs.length > 1)
+      crumbs.push({ copyId: match.tab.copyId, label: match.tab.name, to: match.tab.to, ...(match.tab.custom ? { plain: true } : {}) });
     covered = match.prefix;
     // A tab's other list page, e.g. All events under Calendar. Its records skip
     // it: Events / Calendar / <event>.
