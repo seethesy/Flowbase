@@ -43,8 +43,8 @@ test("Admin adds an Account status filter and hides Has a car; everyone gets the
   await expect(filtersBar(page).getByLabel("Has a car", { exact: true })).toHaveCount(0);
   const status = filtersBar(page).getByLabel("Account status", { exact: true });
   await expect(status).toBeVisible();
-  // A pending member is inactive: show them, then filter to Pending.
-  await expect(rowOf(page, salesperson.name)).toBeVisible();
+  // A pending member is inactive: show them, then filter to Pending. (The
+  // table shows 8 rows a page, so the check is on the filtered rows.)
   await page.getByLabel("Show inactive", { exact: true }).check();
   await choose(status, ["pending"]);
   await expect(rowOf(page, pending.name)).toBeVisible();
