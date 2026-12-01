@@ -415,7 +415,8 @@ databaseTest("opens a Kitchen Staff user with the kitchen default, and keeps a s
   await page.goto("about:blank");
   await page.goto("/#/events/overview?date=2026-09-17");
   await expect(layers).toHaveText("Show: 1 layer");
-  await expect(page.locator(".calendar-shift")).toBeVisible();
+  // The setup day and the event day the cook works.
+  await expect(page.locator(".calendar-shift")).toHaveCount(2);
   await expect(page.locator(".calendar-kitchen")).toHaveCount(0);
 });
 
