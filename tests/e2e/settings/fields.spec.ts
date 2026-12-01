@@ -17,8 +17,8 @@ test("an unavailable field leaves the Event page and Edit mode, and comes back w
   await page.goto("/#/settings/fields");
   const events = page.getByRole("table", { name: "Event fields" });
   // AC3: a required field's toggle is disabled.
-  await expect(events.getByRole("checkbox", { name: "Event available" })).toBeDisabled();
-  await events.getByRole("checkbox", { name: "Budget available" }).uncheck();
+  await expect(events.getByRole("checkbox", { name: "Event available", exact: true })).toBeDisabled();
+  await events.getByRole("checkbox", { name: "Budget available", exact: true }).uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 
@@ -32,7 +32,7 @@ test("an unavailable field leaves the Event page and Edit mode, and comes back w
 
   // AC4: available again, the stored value shows where it was.
   await page.goto("/#/settings/fields");
-  await page.getByRole("table", { name: "Event fields" }).getByRole("checkbox", { name: "Budget available" }).check();
+  await page.getByRole("table", { name: "Event fields" }).getByRole("checkbox", { name: "Budget available", exact: true }).check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await page.goto(`/#/events/${seeded.id}`);
