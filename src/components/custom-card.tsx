@@ -9,7 +9,7 @@ import type { Actor } from "../../shared/access";
 import { T } from "../app/copy";
 import { usePermissions } from "../app/permissions";
 import { cardRequestPath, cardsApi } from "../services/layout";
-import { BoxesView } from "./layout-boxes";
+import { BoxesView, FieldEditorContext } from "./layout-boxes";
 import { FieldLabel, FieldValue } from "./layout-fields";
 import { ErrorText, rowOpenProps } from "./shared";
 
@@ -46,6 +46,10 @@ export function cardProblem(
   const shown = card.display.boxes.filter((box) => !layoutItemGone(box));
   return shown.some((box) => box.kind !== "field" || readable(box.field!)) ? null : "no-fields";
 }
+
+// Reloads every card's rows: after a record page saves its Edit mode
+// (FLOW-388), its "This record" cards show the saved values.
+export const refreshCards = () => queryClient.invalidateQueries({ queryKey: ["layout-card"] });
 
 // preview (FLOW-327): the card builder's live preview, without the header's
 // layout controls.
@@ -144,7 +148,10 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
               <div key={typeof row.id === "string" ? row.id : index}
                 className={href ? "layout-card-row table-row-openable" : "layout-card-row"}
                 {...(href ? { role: "link", tabIndex: 0, ...rowOpenProps(() => navigate(href)) } : {})}>
-                {card.display.type === "boxes" && <BoxesView boxes={card.display.boxes} source={source} row={row} />}
+                {/* Record Edit mode (FLOW-388) reaches only "This record" boxes. */}
+                {card.display.type === "boxes" && (card.source.type === "record"
+                  ? <BoxesView boxes={card.display} source={source} row={row} />
+                  : <FieldEditorContext.Provider value={null}><BoxesView boxes={card.display} source={source} row={row} /></FieldEditorContext.Provider>)}
               </div>
             );
           })}

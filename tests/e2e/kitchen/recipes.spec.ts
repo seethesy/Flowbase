@@ -166,7 +166,8 @@ test("an allergen and a category added in Settings are used on a recipe", async 
   });
   await expect(tags.getByText("Coconut", { exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: "← Recipe book" }).click();
+  // The back arrow names the page the recipe was opened from (FLOW-397).
+  await page.getByRole("link", { name: "← Recipes" }).click();
   await choose(page.getByLabel("Category", { exact: true }), "Brunch");
   await expect(page.getByRole("button", { name: "Coconut Pancakes" })).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import type { LayoutBlock, LayoutBox, LayoutDoc, LayoutDocV1, LayoutDocV2 } from "./layout";
+import type { BoxGrid, LayoutBlock, LayoutBox, LayoutDoc, LayoutDocV1, LayoutDocV2, LayoutDocV3 } from "./layout";
 
 // The page grid (FLOW-319): a page's blocks sit on explicit rows and columns,
 // with merged rectangular regions. Each shown block fills one cell or one
@@ -32,7 +32,12 @@ export type Refusal = { ok: false; reason: string; highlight?: Rect[]; needsPlac
 export type SharesResult = { ok: true; shares: number[] } | Refusal;
 export type Move = { id: string; from: Rect | null; to: Rect };
 export type Outcome = { message: string; moves: Move[]; highlight: Rect[] };
-export type GridResult = { ok: true; doc: LayoutDoc; outcome: Outcome } | Refusal;
+// Anything placed on a grid: page blocks, and boxes on a card's grid (FLOW-390).
+export type GridItem = Rect & { id: string; kind: string; hidden?: boolean; deleted?: unknown; removed?: true };
+// A grid and what sits on it: a page (LayoutDoc) or a card's boxes as
+// { grid, blocks } (boxGridDoc). The operations below work on either.
+export type GridDoc<I extends GridItem = GridItem> = { grid: PageGridSpec; blocks: I[] };
+export type GridResult<D = LayoutDoc> = { ok: true; doc: D; outcome: Outcome } | Refusal;
 // A block's name in outcome messages.
 export type Names = (id: string) => string;
 export type Target = { x: number; y: number } | "bottom";
@@ -72,10 +77,10 @@ const listNames = (names: string[]) =>
 
 // ---- Blocks -------------------------------------------------------------------
 
-const gone = (block: LayoutBlock) => Boolean(block.deleted || block.removed);
+const gone = (block: GridItem) => Boolean(block.deleted || block.removed);
 // Shown on the grid: not deleted, removed or hidden. Hidden and deleted blocks
 // keep their last placement only as a restore hint.
-export const blockShown = (block: LayoutBlock) => !gone(block) && !(block.kind === "builtin" && block.hidden);
+export const blockShown = (block: GridItem) => !gone(block) && !(block.kind === "builtin" && block.hidden);
 // A block's place on the grid; null for a permanently removed one.
 export const placementOf = (block: LayoutBlock): Rect | null => (block.removed ? null : rectOf(block));
 
@@ -210,14 +215,14 @@ export function allSlots(grid: PageGridSpec): Rect[] {
     }
   return result;
 }
-export const occupant = (doc: LayoutDoc, r: Rect) => doc.blocks.find((block) => blockShown(block) && sameRect(block, r));
-export const emptySlots = (doc: LayoutDoc) => allSlots(doc.grid).filter((slot) => !occupant(doc, slot));
+export const occupant = <D extends GridDoc>(doc: D, r: Rect): D["blocks"][number] | undefined => doc.blocks.find((block) => blockShown(block) && sameRect(block, r));
+export const emptySlots = (doc: GridDoc) => allSlots(doc.grid).filter((slot) => !occupant(doc, slot));
 
 // ---- Validation (schema and server, FLOW-319 AC1) ------------------------------------
 
 export type GridProblem = { path: string; message: string };
 
-export function gridProblems(doc: LayoutDoc): GridProblem[] {
+export function gridProblems(doc: GridDoc): GridProblem[] {
   const problems: GridProblem[] = [];
   const { grid } = doc;
   const axis = (key: Axis, max: number) => {
@@ -271,12 +276,12 @@ export function gridProblems(doc: LayoutDoc): GridProblem[] {
 
 // ---- Editing operations (FLOW-319 12–18) -------------------------------------------
 
-const withBlocks = (doc: LayoutDoc, blocks: LayoutBlock[], grid = doc.grid): LayoutDoc => ({ ...doc, grid, blocks });
-const findShown = (doc: LayoutDoc, id: string) => doc.blocks.find((block) => block.id === id && blockShown(block));
-const place = <B extends LayoutBlock>(block: B, r: Rect): B => ({ ...block, ...rectOf(r) });
+const withBlocks = <D extends GridDoc>(doc: D, blocks: D["blocks"][number][], grid = doc.grid): D => ({ ...doc, grid, blocks });
+const findShown = <D extends GridDoc>(doc: D, id: string): D["blocks"][number] | undefined => doc.blocks.find((block) => block.id === id && blockShown(block));
+const place = <B extends GridItem>(block: B, r: Rect): B => ({ ...block, ...rectOf(r) });
 
 // Place or move a block into a cell or region; an occupied one swaps.
-export function moveBlock(doc: LayoutDoc, id: string, x: number, y: number, names: Names = plainName): GridResult {
+export function moveBlock<D extends GridDoc>(doc: D, id: string, x: number, y: number, names: Names = plainName): GridResult<D> {
   const block = findShown(doc, id);
   if (!block) return refuse("That block isn't on the grid.");
   if (!insideGrid(doc.grid, { x, y, w: 1, h: 1 })) return refuse("That place is outside the grid.");
@@ -295,7 +300,7 @@ export function moveBlock(doc: LayoutDoc, id: string, x: number, y: number, name
 // Merge a rectangle of cells into one region, absorbing any region it touches.
 // A merged region holds one block: with several inside, the merge is refused
 // (FLOW-319 A1) and the blocks to move out are named.
-export function mergeCells(doc: LayoutDoc, area: Rect, names: Names = plainName): GridResult {
+export function mergeCells<D extends GridDoc>(doc: D, area: Rect, names: Names = plainName): GridResult<D> {
   if (!insideGrid(doc.grid, area)) return refuse("Pick cells inside the grid.");
   let merged = rectOf(area);
   for (let changed = true; changed; ) {
@@ -326,7 +331,7 @@ export function mergeCells(doc: LayoutDoc, area: Rect, names: Names = plainName)
 }
 
 // Unmerge the region holding cell (x, y); its block moves to the top-left cell.
-export function unmergeRegion(doc: LayoutDoc, x: number, y: number, names: Names = plainName): GridResult {
+export function unmergeRegion<D extends GridDoc>(doc: D, x: number, y: number, names: Names = plainName): GridResult<D> {
   const region = doc.grid.regions.find((r) => containsCell(r, x, y));
   if (!region) return refuse("That cell isn't merged.");
   const corner = { x: region.x, y: region.y, w: 1, h: 1 };
@@ -354,7 +359,7 @@ const shiftForInsert = <R extends Rect>(r: R, axis: Axis, at: number): R => {
 };
 
 // Add a track at position `at` (0 = before the first, n = after the last).
-export function addTrack(doc: LayoutDoc, axis: Axis, at: number): GridResult {
+export function addTrack<D extends GridDoc>(doc: D, axis: Axis, at: number): GridResult<D> {
   const shares = insertShare(doc.grid[axis], at, axis);
   if (!shares.ok) return shares;
   const regions = doc.grid.regions.map((region) => shiftForInsert(region, axis, at));
@@ -379,7 +384,7 @@ export function addTrack(doc: LayoutDoc, axis: Axis, at: number): GridResult {
 // Remove a track; a column's share goes to the others, the other rows keep
 // their heights. Regions that cross it shrink. A
 // block that sits only in it must move first (FLOW-319 A2).
-export function removeTrack(doc: LayoutDoc, axis: Axis, index: number, names: Names = plainName): GridResult {
+export function removeTrack<D extends GridDoc>(doc: D, axis: Axis, index: number, names: Names = plainName): GridResult<D> {
   const count = doc.grid[axis].length;
   const track = axis === "cols" ? { x: index, y: 0, w: 1, h: doc.grid.rows.length } : { x: 0, y: index, w: doc.grid.cols.length, h: 1 };
   const inside = doc.blocks.filter((block) => blockShown(block) && start(block, axis) === index && span(block, axis) === 1);
@@ -410,8 +415,8 @@ export function removeTrack(doc: LayoutDoc, axis: Axis, index: number, names: Na
 
 // Puts a block (new, or restored) into an empty slot, or into a new row at the
 // bottom spanning every column. Replaces a block of the same id in place.
-function putBlock(doc: LayoutDoc, block: LayoutBlock, target: Target, names: Names, verb: string): GridResult {
-  let base = doc;
+function putBlock<D extends GridDoc>(doc: D, block: D["blocks"][number], target: Target, names: Names, verb: string): GridResult<D> {
+  let base: D = doc;
   let slot: Rect;
   if (target === "bottom") {
     const added = addTrack(doc, "rows", doc.grid.rows.length);
@@ -441,16 +446,16 @@ function putBlock(doc: LayoutDoc, block: LayoutBlock, target: Target, names: Nam
 
 // Add a new block (Add card, Add text) into a chosen empty slot, or a new row
 // at the bottom.
-export function addBlock(doc: LayoutDoc, block: LayoutBlock, target: Target, names: Names = plainName): GridResult {
+export function addBlock<D extends GridDoc>(doc: D, block: D["blocks"][number], target: Target, names: Names = plainName): GridResult<D> {
   return putBlock(doc, block, target, names, "goes into");
 }
 
 // Show a hidden block or restore a deleted one: to its last place when that
 // is still one empty slot, else to the place the Admin picks (FLOW-319 A3).
-export function restoreBlock(doc: LayoutDoc, id: string, target?: Target, names: Names = plainName): GridResult {
+export function restoreBlock<D extends GridDoc>(doc: D, id: string, target?: Target, names: Names = plainName): GridResult<D> {
   const block = doc.blocks.find((b) => b.id === id);
   if (!block || block.removed) return refuse("That block can't be restored.");
-  const restored = { ...block } as LayoutBlock & { hidden?: boolean };
+  const restored = { ...block } as D["blocks"][number];
   delete restored.hidden;
   delete restored.deleted;
   if (target) return putBlock(doc, restored, target, names, "returns to");
@@ -610,7 +615,7 @@ const blockBoxesToPx = (block: LayoutBlock): LayoutBlock => {
     return { ...block, data: { ...block.data, display: { type: "boxes", boxes: boxesToPx(block.data.display.boxes) } } };
   return block;
 };
-export function convertV2(doc: LayoutDocV2): LayoutDoc {
+export function convertV2(doc: LayoutDocV2): LayoutDocV3 {
   return {
     ...doc,
     version: 3,
@@ -620,10 +625,143 @@ export function convertV2(doc: LayoutDocV2): LayoutDoc {
   };
 }
 
-// Any saved version as the current one. Idempotent: a version 3 document is
-// returned as it is.
-export const asLatest = (doc: LayoutDoc | LayoutDocV2 | LayoutDocV1): LayoutDoc =>
-  doc.version === 3 ? doc : convertV2(doc.version === 2 ? doc : convertV1(doc));
+// ---- Card grids (FLOW-390) -----------------------------------------------------------
+
+// A card's boxes sit on their own grid with the page grid's rules: columns as
+// shares of the card's width, each row a percentage of the screen height that
+// grows to fit its boxes (FLOW-390 A1), merged areas, one box per cell or
+// merged area. The page grid's operations work on it as { grid, blocks }.
+
+// A new card row: 6% of the screen height (about one field box); rows grow to
+// fit their boxes anyway.
+export const BOX_ROW = 600;
+// The screen height a version 3 card's pixel rows are measured against when
+// they convert (a typical laptop screen less the app header).
+export const CONVERT_SCREEN_PX = 800;
+// Version 3 box edges closer than this many pixels are one grid line.
+const SNAP_PX = 12;
+const V3_BOX_COLUMNS = 12;
+
+export const boxGridDoc = (boxes: BoxGrid): GridDoc<LayoutBox> => ({ grid: boxes.grid, blocks: boxes.boxes });
+export const fromBoxGridDoc = (doc: GridDoc<LayoutBox>): BoxGrid => ({ grid: doc.grid, boxes: doc.blocks });
+
+// The code's default field card (FLOW-390): two equal columns, the fields two
+// to a row in order.
+export function defaultBoxGrid(fields: string[]): BoxGrid {
+  const rows = Math.max(1, Math.ceil(fields.length / 2));
+  return {
+    grid: { cols: [SHARE_TOTAL / 2, SHARE_TOTAL / 2], rows: Array.from({ length: Math.min(rows, MAX_GRID_ROWS) }, () => BOX_ROW), regions: [] },
+    boxes: fields.slice(0, MAX_GRID_ROWS * 2).map((field, index): LayoutBox => ({
+      id: `field-${index + 1}`, kind: "field", field, x: index % 2, y: Math.floor(index / 2), w: 1, h: 1,
+    })),
+  };
+}
+
+// Version 3 boxes (12 columns, pixel tops and heights) on a card grid, keeping
+// their arrangement (FLOW-390 AC2): column lines at the boxes' left and right
+// edges, row lines at their tops and bottoms (lines closer than 12px are one),
+// each box in the cell or merged area covering its old rectangle, gaps as empty
+// cells. A box that would share cells with an earlier one in reading order
+// goes into a new row at the bottom, so every box stays and none overlap. Row
+// heights are their pixels' share of an 800px screen, kept between 5% and
+// 200%. Deleted boxes keep a place only as a restore hint.
+export function convertBoxes(boxes: LayoutBox[]): BoxGrid {
+  const shown = boxes.filter((box) => !gone(box)).sort((a, b) => a.y - b.y || a.x - b.x);
+  if (!shown.length)
+    return { grid: { cols: [SHARE_TOTAL], rows: [BOX_ROW], regions: [] }, boxes: boxes.map((box) => ({ ...box, x: 0, y: 0, w: 1, h: 1 })) };
+  const clampX = (box: LayoutBox) => {
+    const x = Math.min(Math.max(0, box.x), V3_BOX_COLUMNS - 1);
+    return { x, w: Math.max(1, Math.min(V3_BOX_COLUMNS - x, box.w)) };
+  };
+  const colEdges = [...new Set([0, V3_BOX_COLUMNS, ...shown.flatMap((box) => { const c = clampX(box); return [c.x, c.x + c.w]; })])].sort((a, b) => a - b);
+  const raw = [...new Set([0, ...shown.flatMap((box) => [box.y, box.y + box.h])])].sort((a, b) => a - b);
+  const rowEdges: number[] = [];
+  for (const edge of raw) if (!rowEdges.length || edge - rowEdges[rowEdges.length - 1] >= SNAP_PX) rowEdges.push(edge);
+  if (rowEdges.length === 1) rowEdges.push(rowEdges[0] + BOX_ROW);
+  const nearest = (edges: number[], value: number) =>
+    edges.reduce((best, edge, index) => (Math.abs(edge - value) < Math.abs(edges[best] - value) ? index : best), 0);
+  const cols = colEdges.slice(1).map((edge, k) => edge - colEdges[k]);
+  const heights = rowEdges.slice(1).map((edge, k) => edge - rowEdges[k]);
+  const toTracks = (box: LayoutBox): Rect => {
+    const c = clampX(box);
+    const x = colEdges.indexOf(c.x);
+    const y = Math.min(nearest(rowEdges, box.y), heights.length - 1);
+    const bottom = Math.max(y + 1, Math.min(nearest(rowEdges, box.y + box.h), heights.length));
+    return { x, y, w: colEdges.indexOf(c.x + c.w) - x, h: bottom - y };
+  };
+  const placed = new Map<string, Rect>();
+  for (const box of shown) {
+    let r = toTracks(box);
+    if ([...placed.values()].some((other) => intersects(other, r))) {
+      r = { x: r.x, y: heights.length, w: r.w, h: 1 };
+      heights.push(box.h);
+    }
+    placed.set(box.id, r);
+  }
+  // At most 40 rows: the extra boxes share the last row's cells, in order.
+  const rows = heights.slice(0, MAX_GRID_ROWS).map((px) => clampRow((px * SHARE_TOTAL) / CONVERT_SCREEN_PX));
+  const grid: PageGridSpec = { cols: withMinimum(apportion(cols, SHARE_TOTAL)), rows, regions: [] };
+  for (const [id, r] of placed) {
+    if (r.y + r.h <= rows.length) continue;
+    const free = allSlots(grid).find((slot) => ![...placed.values()].some((other) => other !== r && intersects(other, slot)));
+    placed.set(id, free ?? { x: 0, y: rows.length - 1, w: 1, h: 1 });
+  }
+  grid.regions = [...placed.values()].filter((r) => r.w * r.h > 1);
+  return {
+    grid,
+    boxes: boxes.map((box) => {
+      const r = placed.get(box.id);
+      if (r) return { ...box, ...r };
+      if (box.removed) return { ...box, x: 0, y: 0, w: 1, h: 1 };
+      const hint = toTracks(box);
+      return { ...box, ...rectOf({ ...hint, y: Math.min(hint.y, rows.length - 1), h: 1, w: Math.min(hint.w, grid.cols.length - hint.x) }) };
+    }),
+  };
+}
+
+// A restored box (FLOW-390): back to its last cell when that is still one free
+// cell or merged area, else the first empty cell, else a new row at the bottom.
+export function placeRestoredBox(container: BoxGrid, id: string): BoxGrid {
+  const doc = boxGridDoc(container);
+  const box = doc.blocks.find((b) => b.id === id);
+  if (!box) return container;
+  const others = { ...doc, blocks: doc.blocks.filter((b) => b.id !== id) };
+  if (isSlot(doc.grid, box) && !occupant(others, box)) return container;
+  const empty = emptySlots(others)[0];
+  const result = addBlock(others, { ...box, x: 0, y: 0, w: 1, h: 1 }, empty ? { x: empty.x, y: empty.y } : "bottom");
+  return result.ok ? fromBoxGridDoc(result.doc) : container;
+}
+
+// A card's boxes on their grid: as saved (version 4), or converted from
+// version 3 pixel boxes.
+export const boxGridOf = (container: { grid?: BoxGrid["grid"]; boxes: LayoutBox[] }): BoxGrid =>
+  container.grid ? { grid: container.grid, boxes: container.boxes } : convertBoxes(container.boxes);
+
+const blockBoxGrids = (block: LayoutBlock): LayoutBlock => {
+  if (block.kind === "card" && block.card.display.type === "boxes")
+    return { ...block, card: { ...block.card, display: { type: "boxes", ...boxGridOf(block.card.display) } } };
+  if (block.kind === "builtin" && block.data?.display.type === "boxes")
+    return { ...block, data: { ...block.data, display: { type: "boxes", ...boxGridOf(block.data.display) } } };
+  return block;
+};
+// Every card's boxes on a grid: version 3 to version 4 (FLOW-390). Idempotent.
+export function withBoxGrids(doc: LayoutDoc | LayoutDocV3): LayoutDoc {
+  const displays = doc.blocks.flatMap((block) =>
+    block.kind === "card" ? [block.card.display] : block.kind === "builtin" && block.data ? [block.data.display] : []);
+  const gridded = [...displays, ...Object.values(doc.fieldBoxes)].every((container) => !("boxes" in container) || container.grid);
+  if (doc.version === 4 && gridded) return doc;
+  return {
+    ...doc,
+    version: 4,
+    blocks: doc.blocks.map(blockBoxGrids),
+    fieldBoxes: Object.fromEntries(Object.entries(doc.fieldBoxes).map(([key, value]) => [key, boxGridOf(value)])),
+  };
+}
+
+// Any saved version as the current one. Idempotent: a version 4 document is
+// returned as it is (any card without a grid gets one).
+export const asLatest = (doc: LayoutDoc | LayoutDocV3 | LayoutDocV2 | LayoutDocV1): LayoutDoc =>
+  withBoxGrids(doc.version === 4 || doc.version === 3 ? doc : convertV2(doc.version === 2 ? doc : convertV1(doc)));
 
 // ---- Rendering (FLOW-320) ----------------------------------------------------------
 
@@ -664,6 +802,14 @@ export const rowTemplate = (pixels: number[]) => pixels.map((px) => `${px}px`).j
 // a card whose rows don't fit, pushing the rows below it down. Edit mode keeps
 // the exact heights (rowTemplate) so the Admin resizes what they see.
 export const growingRowTemplate = (pixels: number[]) => pixels.map((px) => `minmax(${px}px, auto)`).join(" ");
+// The height a block's cell or merged area is set to, in pixels: its kept
+// rows' heights plus the gaps between them (FLOW-389). In view mode a card is
+// at least this tall and grows only for its own content; a taller neighbour
+// grows the row but never stretches it.
+export function spanPixels(r: Rect, kept: Record<Axis, number[]>, keptRowPixels: number[], gap: number): number {
+  const rows = kept.rows.map((index, k) => ({ index, px: keptRowPixels[k] })).filter(({ index }) => index >= r.y && index < r.y + r.h);
+  return rows.reduce((total, row) => total + row.px, 0) + gap * Math.max(0, rows.length - 1);
+}
 // Each column's pixel size: (usable width − gaps) × share.
 export function trackPixels(size: number, shares: number[], gap: number): number[] {
   const free = Math.max(0, size - gap * (shares.length - 1));

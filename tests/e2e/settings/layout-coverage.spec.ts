@@ -148,6 +148,8 @@ test("event page: hide a field with Edit mode matching, required fields have no 
   // A heading inside the card, and a note on the page.
   const card = page.locator('[data-field-card="event-facts"]');
   await choose(card.locator("xpath=ancestor::section[1]").getByRole("combobox", { name: "Add text" }), "heading");
+  // The card's grid asks where it goes (FLOW-390): a new row at the bottom.
+  await card.getByRole("button", { name: "New row at bottom" }).click();
   await page.getByRole("textbox", { name: "Heading text" }).first().fill("Gala facts");
   await choose(page.locator('[data-page-layout="events.detail"] > [role="toolbar"]').getByRole("combobox", { name: "Add text" }), "note");
   await page.getByRole("textbox", { name: "Note text" }).last().fill("Confirm the load-in window");
@@ -182,6 +184,10 @@ test("a restricted role never sees a field box it can't read (AC4)", async ({ pa
   await page.goto(`/#/staff/${member.id}`);
   await edit(page);
   await choose(page.getByRole("combobox", { name: "Add field" }), { label: "Notes" });
+  // Into an empty cell or a new row at the bottom (FLOW-390); straight to the
+  // bottom when the card has no empty cell.
+  const bottom = page.locator('[data-field-card="staff-facts"]').getByRole("button", { name: "New row at bottom" });
+  if (await bottom.isVisible()) await bottom.click();
   await save(page);
   await expect(page.locator('[data-field-card="staff-facts"]').getByText("Notes", { exact: true })).toBeVisible();
 

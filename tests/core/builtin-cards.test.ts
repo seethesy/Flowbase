@@ -41,12 +41,12 @@ describe("built-in cards (AC1, AC2)", () => {
       ...data,
     });
     expect(builtinCard("dashboard.home", "my-leads", undefined)).toBe(builtinCards["dashboard.home/my-leads"]);
-    expect(builtinCard("dashboard.home", "my-tasks", data)).toBeNull();
+    expect(builtinCard("dashboard.home", "not-a-card", data)).toBeNull();
   });
 
   it("refuses an override on a card that can't be edited, or with unknown fields", () => {
     const data = { filters: [], limit: 10, display: { type: "table", columns: [{ key: "name" }] } };
-    expect(layoutProblems("dashboard.home", doc([{ ...myLeads(data), id: "my-tasks" }])).map((p) => p.path)).toEqual(["blocks.0.data"]);
+    expect(layoutProblems("dashboard.home", doc([{ ...myLeads(data), id: "not-a-card" }])).map((p) => p.path)).toEqual(["blocks.0.data"]);
     expect(
       layoutProblems("dashboard.home", doc([myLeads({ ...data, display: { type: "table", columns: [{ key: "nope" }] } })])).map((p) => p.path),
     ).toEqual(["blocks.0.data.display.columns.0"]);

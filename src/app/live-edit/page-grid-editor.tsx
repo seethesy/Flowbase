@@ -1,11 +1,10 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { EyeOff, GripHorizontal, Palette, Pencil, Plus, X } from "lucide-react";
+import { EyeOff, GripHorizontal, Info, Palette, Pencil } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Button } from "../../components/ui/button";
 import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, textVariants, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import {
   addBlock,
-  addTrack,
   allSlots,
   containsCell,
   dragDivider,
@@ -15,7 +14,6 @@ import {
   moveBlock,
   occupant,
   placeName,
-  removeTrack,
   resizeRow,
   restoreBlock,
   rowPixels,
@@ -34,12 +32,14 @@ import {
   type Target,
 } from "../../../shared/page-grid";
 import { fieldRegistry } from "../../../shared/fields";
+import { blockFixedReason, fixedReasonText } from "../../../shared/layout-editability";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { newBoxId, variantNames } from "./box-editor";
 import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
 import { StylePopover } from "./layout-style";
 import { BlockContent, blockName, GRID_GAP, GridNesting, useGridFrame } from "./page-grid";
+import { bounds, gridArea, neighbour, pct, rowMessage, TrackControls, type Cell } from "./grid-editor-parts";
 const DeletedItemsTray = lazy(() => import("./layout-deleted-tray").then((module) => ({ default: module.DeletedItemsTray })));
 const CardBuilder = lazy(() => import("./card-builder").then((module) => ({ default: module.CardBuilder })));
 
@@ -68,7 +68,6 @@ const newCard = (record: boolean): CardConfig => ({
   display: { type: "table", columns: [] },
 });
 
-type Cell = { x: number; y: number };
 // What an Add or Restore will put into the cell the Admin picks.
 type Placing = { kind: "card" } | { kind: "text"; variant: (typeof textVariants)[number] } | { kind: "restore"; id: string; deleted: boolean };
 // A previewed edit waiting for Apply, or a refusal shown with no change.
@@ -77,26 +76,6 @@ type Preview = { result: GridResult };
 type Carry = { id: string; to: Cell | null; pointer: boolean };
 type DividerDrag = { axis: Axis; index: number; startShares: number[]; startAt: number; pixels: number; shares: number[] };
 
-const pct = (share: number) => (share / 100).toFixed(2).replace(/\.?0+$/, "");
-const rowMessage = (index: number, height: number) =>
-  `${trackName("rows", index)} is ${pct(height)}% of the screen height; the other rows keep theirs.`;
-const gridArea = (r: Rect) => ({ gridColumn: `${r.x + 1} / span ${r.w}`, gridRow: `${r.y + 1} / span ${r.h}` });
-const bounds = (a: Rect, b: Rect): Rect => {
-  const x = Math.min(a.x, b.x);
-  const y = Math.min(a.y, b.y);
-  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
-};
-const steps: Record<string, Cell> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
-
-// The slot next to `from` in an arrow key's direction, or null at the edge.
-function neighbour(doc: LayoutDoc, from: Rect, key: string): Rect | null {
-  const step = steps[key];
-  if (!step) return null;
-  const x = step.x > 0 ? from.x + from.w : step.x < 0 ? from.x - 1 : from.x;
-  const y = step.y > 0 ? from.y + from.h : step.y < 0 ? from.y - 1 : from.y;
-  if (x < 0 || y < 0 || x >= doc.grid.cols.length || y >= doc.grid.rows.length) return null;
-  return slotAt(doc.grid, x, y);
-}
 
 export default function PageGridEditor({
   layout,
@@ -637,6 +616,13 @@ export default function PageGridEditor({
                       <Pencil size={14} />
                     </button>
                   )}
+                  {/* FLOW-392 AC3: a card whose content can't change here says why. */}
+                  {block.kind === "builtin" && blockFixedReason(layout.pageKey, block.id) && (
+                    <span className="layout-fixed-note" role="note" tabIndex={0} aria-label={`${name}: ${fixedReasonText(blockFixedReason(layout.pageKey, block.id)!)}`}>
+                      <Info size={14} aria-hidden="true" />
+                      <span className="layout-fixed-note__text">{fixedReasonText(blockFixedReason(layout.pageKey, block.id)!)}</span>
+                    </span>
+                  )}
                   <DeleteLayoutButton name={name} onDelete={() => remove(block)} />
                 </span>
               </div>
@@ -764,65 +750,5 @@ export default function PageGridEditor({
         </Suspense>
       )}
     </div>
-  );
-}
-
-// A track's label: its exact percentage, and add and remove buttons, each
-// previewed before it applies.
-function TrackControls({
-  axis,
-  index,
-  share,
-  count,
-  onShare,
-  onAsk,
-  doc,
-  names,
-  locked,
-}: {
-  axis: Axis;
-  index: number;
-  share: number;
-  count: number;
-  onShare: (axis: Axis, index: number, value: string, input: HTMLInputElement) => void;
-  onAsk: (result: GridResult) => void;
-  doc: LayoutDoc;
-  names: (id: string) => string;
-  // While another edit is previewed.
-  locked: boolean;
-}) {
-  const name = trackName(axis, index);
-  const [before, after] = axis === "cols" ? ["left of", "right of"] : ["above", "below"];
-  const noun = axis === "cols" ? "column" : "row";
-  return (
-    <span className="layout-track-controls">
-      <button type="button" aria-label={`Add ${noun} ${before} ${name.toLowerCase()}`} title={`Add a ${noun} ${before} this one`} disabled={locked} onClick={() => onAsk(addTrack(doc, axis, index))}>
-        <Plus size={12} aria-hidden="true" />
-      </button>
-      <label className="layout-track-share">
-        <input
-          key={`${axis}-${index}-${share}`}
-          aria-label={`${name} ${axis === "cols" ? "width" : "height"} (%)`}
-          defaultValue={pct(share)}
-          inputMode="decimal"
-          readOnly={locked}
-          size={5}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              onShare(axis, index, event.currentTarget.value, event.currentTarget);
-            } else if (event.key === "Escape") event.currentTarget.value = pct(share);
-          }}
-          onBlur={(event) => onShare(axis, index, event.currentTarget.value, event.currentTarget)}
-        />
-        <span aria-hidden="true">%</span>
-      </label>
-      <button type="button" aria-label={`Add ${noun} ${after} ${name.toLowerCase()}`} title={`Add a ${noun} ${after} this one`} disabled={locked} onClick={() => onAsk(addTrack(doc, axis, index + 1))}>
-        <Plus size={12} aria-hidden="true" />
-      </button>
-      <button type="button" aria-label={`Remove ${name.toLowerCase()}`} title={`Remove this ${noun}`} disabled={locked || count === 1} onClick={() => onAsk(removeTrack(doc, axis, index, names))}>
-        <X size={12} aria-hidden="true" />
-      </button>
-    </span>
   );
 }

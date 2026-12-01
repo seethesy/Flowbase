@@ -49,6 +49,8 @@ import {
 import { T, LabelT } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
+import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
+import { refreshCards } from "../../components/custom-card";
 import type { JSONContent } from "@tiptap/core";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { RichTextView } from "../../components/rich-text/RichTextView";
@@ -193,6 +195,8 @@ export function LeadDetail() {
         saved = await leadsApi.setStatus(l.id, { status: movesTo, reason: movesTo === "lost" ? draft.lostReason.trim() : "" });
       lead.replace(saved);
       setDraft(null);
+      // The page's "This record" cards show the saved values (FLOW-388).
+      void refreshCards();
       // Closing creates the client and event: its own dialog takes over.
       if (movesTo === "closing") setConvert(true);
     } catch (cause) {
@@ -233,6 +237,35 @@ export function LeadDetail() {
     }
   };
   const duplicates = l.duplicates ?? [];
+  // FLOW-388: Edit mode keeps the page's layout; each shown field box (in the
+  // lead's field card or a "This record" card) becomes its input.
+  const editor = draft
+    ? recordFieldEditor({
+        source: "leads",
+        inputs: {
+          name: field("name", "Name"),
+          email: contactHidden ? null : field("email", "Email", "email"),
+          phone: contactHidden ? null : field("phone", "Phone", "tel"),
+          eventName: field("eventName", "Event name"),
+          // The time is the start time of the lead's latest event, when it has one.
+          eventDate: (
+            <span className="info-item-inputs">
+              <input aria-label="Event date" type="date" value={draft.eventDate} onChange={(event) => set("eventDate", event.target.value)} />
+              {l.latestEvent && <input aria-label="Event time" type="time" value={draft.eventTime} onChange={(event) => set("eventTime", event.target.value)} />}
+            </span>
+          ),
+          guestCount: <input aria-label="Guests" type="number" min={0} value={draft.guestCount} onChange={(event) => set("guestCount", event.target.value)} />,
+          eventType: field("eventType", "Event type"),
+          location: field("location", "Location"),
+          budgetCents: <input aria-label="Budget" type="number" min={0} step="0.01" value={draft.budget} onChange={(event) => set("budget", event.target.value)} />,
+          message: <textarea aria-label="Message" rows={4} value={draft.message} onChange={(event) => set("message", event.target.value)} />,
+          source: <Dropdown aria-label="Source" variant="field" value={draft.source} options={sources.map((value) => ({ value, label: value }))} onValueChange={(value) => set("source", value)} />,
+          sourceLeadId: field("sourceLeadId", "Source lead"),
+          // The status changes in the heading's own control (FLOW-388 AC6).
+          status: null,
+        },
+      })
+    : null;
   const factCards = (
       <>
         <Section title={<T id="lead-detail.lead-detail.contact">Contact</T>}>
@@ -378,6 +411,7 @@ export function LeadDetail() {
         </p>
       )}
       <div className="detail-grid">
+        <RecordEditing source="leads" editor={editor}>
         <PageGrid pageKey="leads.detail" record={{ source: "leads", id: l.id, row: l as unknown as Record<string, unknown> }}>
         <Block id="linked-events" name="Linked events" w={6} h={8}>
         <Section title={<T id="lead-detail.events.title">Linked events</T>}>
@@ -404,15 +438,13 @@ export function LeadDetail() {
         </Section></section>
         </Block>
         <Block id="lead-facts" name="Contact and event" h={14}>
-        {/* In Edit mode the facts show as inputs whatever the card's saved boxes;
-            only the fields the card shows (FLOW-255). */}
-        {editing ? factCards : (
+        {/* Edit mode shows the card as view mode does (FLOW-388): its saved
+            boxes become inputs; with none, the facts show their inputs. */}
         <FieldCard cardKey="lead-facts" source="leads" row={l as unknown as Record<string, unknown>}
           title={<T id="lead-detail.lead-facts.title">Lead details</T>}
           fields={["name", "email", "phone", "eventName", "eventDate", "guestCount", "eventType", "location", "budgetCents", "source", "message"]}>
           {factCards}
         </FieldCard>
-        )}
         </Block>
         <Block id="source" name="Source" w={6} h={10}>
         <Section title={<T id="lead-detail.lead-detail.source">Source</T>}>
@@ -510,6 +542,7 @@ export function LeadDetail() {
         </Section>
         </Block>
         </PageGrid>
+        </RecordEditing>
       </div>
       <CommunicationLog target={{ leadId: l.id }} />
       {l.rawPayload !== null && l.rawPayload !== undefined && (

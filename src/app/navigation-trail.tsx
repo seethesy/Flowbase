@@ -29,7 +29,11 @@ export function NavigationTrail({ children }: { children: ReactNode }) {
     if (previous.current === path) return;
     previous.current = path;
     const saved = (location.state as { navigationTrail?: TrailEntry[] } | null)?.navigationTrail;
-    const next = pending.current ?? saved ?? [];
+    // A heading's own tab page (a list such as Clients) starts a new trail,
+    // as a sidebar click does: the trail never leads into a list page, so a
+    // record just archived from its page isn't left in it.
+    const top = matchNavigation(location.pathname);
+    const next = top?.prefix === location.pathname ? [] : pending.current ?? saved ?? [];
     pending.current = null;
     setEntries(next);
     try { sessionStorage.setItem(storageKey, JSON.stringify({ path, entries: next })); } catch { /* storage unavailable */ }
@@ -42,8 +46,12 @@ export function NavigationTrail({ children }: { children: ReactNode }) {
       else delete usr.navigationTrail;
       window.history.replaceState({ ...state, usr }, "");
     }
-  }, [path, location.state]);
+  }, [path, location.pathname, location.state]);
+  // A creation form ("…/new") is left behind once saved: it never becomes a
+  // page to go back to, so the trail stays as it was before it.
+  const creating = /\/new$/.test(location.pathname);
   const currentEntries = (): TrailEntry[] => {
+    if (creating) return entries;
     const base = entries.length ? entries : breadcrumbTrail(location.pathname, actor).slice(1, -1)
       .filter((crumb) => crumb.to).map((crumb) => ({ to: crumb.to!, label: crumb.label }));
     const match = matchNavigation(location.pathname);
