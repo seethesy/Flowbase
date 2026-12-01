@@ -40,10 +40,12 @@ import {
 } from "../../records/sales/proposals";
 import { getPreviousProposalMapping, getProposalCatalog, getProposalMapping, saveProposalMapping } from "../../records/sales/proposal-mapping";
 import { listContracts, listEventContracts, recordContract, listEventAddendums, listOpenAddendums, recordAddendum, signAddendum } from "../../records/sales/contracts";
+import { deleteRecord } from "../../records/settings/deletions";
 
 // /api/proposals (FLOW-122/123). Proposals on events the user can't open answer
 // 404. Versions are created by uploading and are never changed or deleted: there is
-// no route that edits or removes one (FLOW-123 AC2).
+// no route that edits or removes one (FLOW-123 AC2); deleting the proposal
+// (FLOW-400) archives them with it.
 export function proposalRoutes(options: { withDb?: RunWithDb }) {
   const routes = new Hono<AppEnv>();
   const record = recordRunner(options.withDb);
@@ -151,6 +153,13 @@ export function proposalRoutes(options: { withDb?: RunWithDb }) {
   routes.delete("/:id/edit-lock", requirePermission("proposals.write"), async (c) => {
     const id = proposalId(c);
     return c.json(await record(c, (db, actor) => releaseProposalEditLock(db, actor, id)));
+  });
+  // FLOW-400: Delete archives the proposal with its versions (Settings ›
+  // Archived restores it). 403 for anyone but the Admin and the record's
+  // salesperson; 409 with the reason for a signed or BEO'd one (non-Admin).
+  routes.delete("/:id", requirePermission("proposals.write"), async (c) => {
+    const id = proposalId(c);
+    return c.json(await record(c, (db, actor) => deleteRecord(db, actor, "proposal", id)));
   });
   routes.post("/:id/stage", requirePermission("proposals.write"), async (c) => {
     const id = proposalId(c);

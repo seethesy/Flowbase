@@ -288,6 +288,9 @@ export const deletions = pgTable(
     deletedBy: uuid("deleted_by"),
     restoredAt: timestamptz("restored_at"),
     restoredBy: uuid("restored_by"),
+    // FLOW-400: deleted permanently from Settings › Archived (files removed).
+    purgedAt: timestamptz("purged_at"),
+    purgedBy: uuid("purged_by"),
   },
   (table) => [
     index("deletions_entity_idx").on(table.entityType, table.entityId),

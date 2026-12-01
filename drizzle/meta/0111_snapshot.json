@@ -1,6 +1,6 @@
 {
-  "id": "72fb8121-05df-4653-bf2b-d146c984b06a",
-  "prevId": "1605e7cc-7ec2-4b4f-a1f4-fd39077a9fa8",
+  "id": "05dd7678-7709-4e78-b21f-c1589b0d21ff",
+  "prevId": "1ac5b192-bf5b-445c-a785-ee0e71420938",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1058,6 +1058,18 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "purged_at": {
+          "name": "purged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "purged_by": {
+          "name": "purged_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1106,7 +1118,7 @@
       "checkConstraints": {
         "deletions_entity_type_check": {
           "name": "deletions_entity_type_check",
-          "value": "\"deletions\".\"entity_type\" in ('lead', 'client', 'venue', 'event', 'vendor', 'inventory_item', 'recipe', 'staff_member', 'sop', 'beo', 'order_list')"
+          "value": "\"deletions\".\"entity_type\" in ('lead', 'client', 'venue', 'event', 'vendor', 'inventory_item', 'recipe', 'staff_member', 'sop', 'beo', 'order_list', 'proposal')"
         }
       },
       "isRLSEnabled": true

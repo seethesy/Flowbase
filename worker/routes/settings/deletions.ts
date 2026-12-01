@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { deletableEntities, deletePermission, MAX_BULK_DELETE } from "../../../shared/deletions";
+import { deletableEntities, deletePermission, MAX_BULK_DELETE, purgeableEntities } from "../../../shared/deletions";
 import { id } from "../../../shared/schema-primitives";
 import { requireActor, requirePermission, type ResolveActor } from "../../auth";
 import { parseBody, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
-import { deleteRecords, listDeleted, restoreRecords } from "../../records/settings/deletions";
+import { deleteRecords, listDeleted, purgeRecords, restoreRecords } from "../../records/settings/deletions";
 
 // Bulk delete and restore for every table (FLOW-260), mounted at /api/deletions:
 // POST /:entityType and /:entityType/restore with { ids } (at most 100), each
@@ -28,5 +28,11 @@ export function deletionRoutes(options: { withDb?: RunWithDb; resolveActor?: Res
       return c.json(await record(c, (db, actor) => restoreRecords(db, actor, { entityType, ids })));
     });
   }
+  // FLOW-400: Delete permanently from Settings › Archived (Admin).
+  for (const entityType of purgeableEntities)
+    routes.post(`/${entityType}/purge`, requirePermission("settings.manage"), async (c) => {
+      const { ids } = await parseBody(c, idsSchema);
+      return c.json(await record(c, (db, actor) => purgeRecords(db, actor, c.env ?? {}, { entityType, ids })));
+    });
   return routes;
 }

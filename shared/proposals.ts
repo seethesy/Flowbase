@@ -170,6 +170,8 @@ export const proposalSchema = z.object({
   // FLOW-376 AC3: the current version is a generated draft with details or
   // [placeholders] still missing (grey "Unfinished").
   unfinished: z.boolean().default(false),
+  // FLOW-400 A1: the viewer may delete it (the Admin or the record's salesperson).
+  canDelete: z.boolean().default(false),
   createdAt: timestamp,
   updatedAt: timestamp,
 });
@@ -213,8 +215,12 @@ export const proposalLibraryFileSchema = z.object({
   unfinished: z.boolean(),
   // FLOW-377: live proposals on this proposal's event; an event should have one.
   eventProposalCount: z.number().int().positive(),
+  // FLOW-400 A1: the viewer may delete the proposal.
+  canDelete: z.boolean().default(false),
 });
 export type ProposalLibraryFile = z.infer<typeof proposalLibraryFileSchema>;
+// FLOW-400: DELETE /api/proposals/:id.
+export const proposalDeleteResultSchema = z.object({ id, deleted: z.literal(true) });
 
 export const proposalUploadTicketSchema = z.object({
   versionId: id,
