@@ -235,6 +235,7 @@
         "shared/copy.ts",
         "shared/deletions.ts",
         "shared/import-events.ts",
+        "shared/import-file-match.ts",
         "shared/imports.ts",
         "shared/layout-deletion.ts",
         "shared/layout-editability.ts",

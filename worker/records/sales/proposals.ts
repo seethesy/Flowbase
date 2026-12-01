@@ -615,6 +615,22 @@ export async function markProposalSigned(tx: DbLike, actor: Actor, id: string) {
   if (isForward(proposal.stage, "closed")) await changeStage(tx, actor, proposal, { to: "closed", reason: "Contract signed", manual: false });
 }
 
+// Bulk proposal import (FLOW-403 A1): sets an imported proposal's stage, by
+// default its event's status. The files are history, so this is not a move
+// through the stages: the record's status is left as it is (recorded like a
+// move synced from the record) and nothing follows from it.
+const IMPORTED = "Imported";
+export async function setImportedProposalStage(db: Db, actor: Actor, env: Partial<Bindings>, id: string, stage: ProposalStage) {
+  if (!can(actor, "imports.run")) throw forbidden();
+  await findVisibleProposal(db, actor, id);
+  await db.transaction(async (tx) => {
+    const current = await lockProposal(tx, id);
+    if (current.stage !== stage)
+      await changeStage(tx, actor, current, { to: stage, reason: IMPORTED, manual: false, synced: true });
+  });
+  return getProposal(db, actor, env, id);
+}
+
 // A person moving a proposal (AC1): only between the manual stages, back to
 // Revisions, or to Lost with a reason. Losing the event's last open proposal also
 // moves the event to Lost (AC2); a signed proposal keeps the event too.

@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from "fflate";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 
 // A Word BEO in the company template's layout (FLOW-338) with invented values
 // only: title line, Event summary with Duration, Menu with courses, Drinks,
@@ -50,11 +51,41 @@ export const syntheticBeoBody = [
   table([["Left", "Arrived", "Qty", "Item", "Unload"], ["", "", "8", "Sample linens", "floor"]]),
 ];
 
-export function syntheticBeoDocx(): Uint8Array {
+// FLOW-403: the same BEO under another title line, for bulk imports.
+export function syntheticBeoDocx(title = "BEO Sample Harbor Reunion"): Uint8Array {
+  const body = [p(title), ...syntheticBeoBody.slice(1)];
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${syntheticBeoBody.join("")}</w:body></w:document>`;
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join("")}</w:body></w:document>`;
   return zipSync({
     "[Content_Types].xml": strToU8('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
     "word/document.xml": strToU8(document),
   });
+}
+
+// FLOW-403 AC2: a text PDF BEO (as a PDF export of the template would read),
+// one line per row, invented values only.
+export const syntheticBeoPdfLines = (title = "BEO Sample Garden Lunch", date = "06/12/2027") => [
+  title,
+  "EVENT SUMMARY",
+  "Client Name: Sampleton Group",
+  `Date: ${date}`,
+  "# of Guests: 40",
+  "MENU",
+  "Invented salad - bowls",
+  "DRINKS",
+  "Sample lemonade - dispensers",
+  "STAFF",
+  "Captain- Lee Example (captain)",
+  "Schedule",
+  "11AM Guests Arrive",
+  "12PM Lunch Served",
+  "Setup/Decor List",
+  "Linen runners - 5 tables",
+];
+export async function syntheticBeoPdf(lines = syntheticBeoPdfLines()): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const page = pdf.addPage([612, 792]);
+  lines.forEach((line, index) => page.drawText(line, { x: 50, y: 740 - index * 18, size: 11, font }));
+  return pdf.save();
 }

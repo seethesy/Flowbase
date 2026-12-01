@@ -1,4 +1,4 @@
-import { beoImportKind, type BeoImportBlock } from "../../../shared/beo-import";
+import { beoImportKind, pdfTextLines, type BeoImportBlock } from "../../../shared/beo-import";
 import { parseProposalDocx } from "../sales/proposal-docx";
 
 // Reads a BEO file in the browser into blocks for extractBeo (FLOW-338): a Word
@@ -30,22 +30,7 @@ async function pdfLines(file: File): Promise<BeoImportBlock[]> {
     for (let number = 1; number <= pdf.numPages; number += 1) {
       const page = await pdf.getPage(number);
       const content = await page.getTextContent();
-      // Text runs on the same baseline make one line.
-      let line = "";
-      let y: number | null = null;
-      const flush = () => {
-        if (line.trim()) blocks.push({ id: `block-${blocks.length}`, kind: "paragraph", text: line.trim() });
-        line = "";
-      };
-      for (const item of content.items) {
-        if (!("str" in item)) continue;
-        const top = Math.round(item.transform[5]);
-        if (y !== null && Math.abs(top - y) > 2) flush();
-        y = top;
-        line += (line && !line.endsWith(" ") && !item.str.startsWith(" ") ? " " : "") + item.str;
-        if (item.hasEOL) flush();
-      }
-      flush();
+      for (const text of pdfTextLines(content.items)) blocks.push({ id: `block-${blocks.length}`, kind: "paragraph", text });
     }
   } finally {
     await pdf.destroy();

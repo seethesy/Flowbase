@@ -51,6 +51,16 @@ export const proposalStageChangeSchema = z
   });
 export type ProposalStageChangeInput = z.input<typeof proposalStageChangeSchema>;
 
+// Bulk proposal import (FLOW-403 A1): an imported proposal takes its event's
+// status as its stage (Preparation and Finished are past Closed, so Closed),
+// unless the row picks another; with no event, the usual first stage.
+export function importedProposalStage(eventStatus: string | null | undefined): ProposalStage {
+  if (eventStatus === "preparation" || eventStatus === "finished") return "closed";
+  return (proposalStages as readonly string[]).includes(eventStatus ?? "") ? (eventStatus as ProposalStage) : "p_creation";
+}
+export const proposalImportStageSchema = z.object({ stage: proposalStageSchema }).strict();
+export type ProposalImportStageInput = z.input<typeof proposalImportStageSchema>;
+
 export const proposalInputSchema = z.object({
   title: text(200).min(1, "Title is required."),
   // Defaults to the event's salesperson; only Admin, Technical and the Sales

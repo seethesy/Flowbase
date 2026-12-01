@@ -241,3 +241,26 @@ export function beoImportKind(file: { name: string; type: string }): "docx" | "p
   if (extension === "pdf" || file.type === beoImportTypes.pdf) return "pdf";
   return null;
 }
+
+// A PDF page's text runs (pdfjs-dist getTextContent items) as lines: runs on the
+// same baseline make one line (FLOW-338 Q3, and the bulk import, FLOW-403).
+type PdfTextItem = { str: string; transform: number[]; hasEOL?: boolean } | { type: string };
+export function pdfTextLines(items: readonly PdfTextItem[]): string[] {
+  const lines: string[] = [];
+  let line = "";
+  let y: number | null = null;
+  const flush = () => {
+    if (line.trim()) lines.push(line.trim());
+    line = "";
+  };
+  for (const item of items) {
+    if (!("str" in item)) continue;
+    const top = Math.round(item.transform[5]);
+    if (y !== null && Math.abs(top - y) > 2) flush();
+    y = top;
+    line += (line && !line.endsWith(" ") && !item.str.startsWith(" ") ? " " : "") + item.str;
+    if (item.hasEOL) flush();
+  }
+  flush();
+  return lines;
+}

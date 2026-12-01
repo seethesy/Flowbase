@@ -52,6 +52,14 @@ const importerDescriptions: Record<string, ReactNode> = {
 // Importers Settings › Imports offers that aren't built yet (FLOW-290): their
 // card says so until the Worker registers them. Leads is FLOW-239.
 const plannedImporters = [{ key: "leads", label: "Leads" }];
+// Bulk file imports (FLOW-403): many Word or PDF files at once, each matched to
+// its event and reviewed before anything is saved.
+const fileImporters = [
+  { path: "/settings/imports/files/proposals", label: <T id="imports.import-list.proposal-files">Proposal files</T>,
+    description: <T id="imports.import-list.proposal-files-description">Many proposal .docx and PDF files, each added to its event.</T> },
+  { path: "/settings/imports/files/beos", label: <T id="imports.import-list.beo-files">BEO files</T>,
+    description: <T id="imports.import-list.beo-files-description">{"Many BEO .docx and PDF files, each read into its event's BEO."}</T> },
+];
 const importPath = (key: string) => `/settings/imports/${encodeURIComponent(key)}`;
 
 const adminOnly = <p role="alert"><T id="imports.import-list.admin-only">Only an Admin can import spreadsheets.</T></p>;
@@ -97,6 +105,15 @@ function ImportListPage() {
                 </li>
               );
             })}
+            {fileImporters.map((importer) => (
+              <li key={importer.path}>
+                <h3><Link to={importer.path}>{importer.label}</Link></h3>
+                <p>{importer.description}</p>
+                <Button variant="outline" asChild>
+                  <Link to={importer.path}><T id="imports.import-list.import-files">Import files</T></Link>
+                </Button>
+              </li>
+            ))}
             {plannedImporters
               .filter((planned) => !modules.data?.some((module) => module.key === planned.key))
               .map((planned) => (
