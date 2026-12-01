@@ -75,6 +75,10 @@ export function ProposalLibrary() {
   const searchPlaceholder = useCopy("proposals.library.search.placeholder", "Search files…");
   const { actor } = usePermissions();
   const files = useResource(["proposals", "files"], proposalsApi.files);
+  // FLOW-376 AC4: with no proposal template, new proposals aren't drafted; the
+  // Admin is asked to upload one.
+  const isAdmin = actor?.role === "admin";
+  const template = useResource(["proposals", "template"], proposalsApi.templateStatus, { enabled: isAdmin });
   const [view, setView] = useState<View>(() => readView(actor?.userId));
   const [search, setSearch] = useState("");
   const [uploaded, setUploaded] = useState("");
@@ -110,6 +114,10 @@ export function ProposalLibrary() {
     </FilterBar>
     </Block>
     <Block id="files" name="Proposal files" h={20}>
+    {isAdmin && template.data && !template.data.exists && <p role="status" className="warning-message proposal-template-missing">
+      <T id="proposals.library.no-template">No proposal template yet, so new proposals aren't drafted for you.</T>{" "}
+      <Link to="/documents/templates"><T id="proposals.library.upload-template">Upload one in Documents › Templates</T></Link>
+    </p>}
     {duplicateEvents > 0 && <p role="status" className="warning-message proposal-duplicate-count">
       <Plural id="proposals.library.duplicate-events" count={duplicateEvents}
         one="{count} event has more than one proposal." other="{count} events have more than one proposal." />

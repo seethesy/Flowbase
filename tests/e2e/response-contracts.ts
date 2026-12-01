@@ -39,6 +39,7 @@ import {
 import {
   proposalDetailSchema,
   proposalLibraryFileSchema,
+  proposalTemplateStatusSchema,
   proposalSchema,
   proposalUploadTicketSchema,
 } from "../../shared/proposals";
@@ -305,6 +306,8 @@ export function responseSchema(
     if (id === "addendums" && action === "open") return openAddendumSchema.array();
     // The Proposals library (FLOW-276).
     if (id === "files" && !action) return proposalLibraryFileSchema.array();
+    // FLOW-376 AC4: whether a proposal template exists.
+    if (id === "template" && !action) return proposalTemplateStatusSchema;
     if (id === "event") {
       const tail = path.split("/");
       if (tail.includes("contracts")) return contractSchema.array();

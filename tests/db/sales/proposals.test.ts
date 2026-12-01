@@ -677,9 +677,10 @@ describe("Generated proposal drafts and duplicate proposals (FLOW-377)", () => {
   };
 
   it("drafts a file-less proposal from the template and tags it Unfinished until it is complete", async () => {
-    await uploadTemplate();
+    // Made before the template existed (FLOW-377: existing proposals too).
     const event = await newEvent();
     const proposal = await newProposal(event);
+    await uploadTemplate();
     const [first] = await library();
     expect(first).toMatchObject({ proposalId: proposal.id, versionNumber: 1, unfinished: true, eventProposalCount: 1 });
     expect(first.docx?.fileName).toBe("Gala-dinner-draft.docx");
@@ -711,15 +712,39 @@ describe("Generated proposal drafts and duplicate proposals (FLOW-377)", () => {
   });
 
   it("clears Unfinished when every detail and placeholder is filled", async () => {
-    await uploadTemplate();
-    objects.set(templateKey, zipSync({ "word/document.xml": strToU8(templateXml.replace("Option A: [Menu option]", "Option A: Buffet")) }));
     const event = await newEvent();
     const [contact] = await db.insert(schema.clientContacts).values({ clientId: event.client!.id, name: "Olivia Park", role: "primary_poc",
       phone: "555-0100", email: "olivia@juniper.example" }).returning();
     await db.update(schema.events).set({ pocContactId: contact.id, address: "1 Synthetic Way", guestCount: 120,
       endsAt: new Date("2026-11-15T03:00:00.000Z") }).where(eq(schema.events.id, event.id));
-    await newProposal(event);
+    const proposal = await newProposal(event);
+    await uploadTemplate();
+    objects.set(templateKey, zipSync({ "word/document.xml": strToU8(templateXml.replace("Option A: [Menu option]", "Option A: Buffet")) }));
     expect((await library())[0]).toMatchObject({ unfinished: false, versionNumber: 1 });
+    expect(await sam.send<ProposalDetail>("GET", `/api/proposals/${proposal.id}`)).toMatchObject({ unfinished: false, currentVersion: 1 });
+  });
+
+  // FLOW-376 AC1–AC3: a new event starts with one proposal drafted from the template.
+  it("creating an event drafts its one proposal from the template, shown Unfinished", async () => {
+    await uploadTemplate();
+    const event = await newEvent();
+    const made = await db.select().from(schema.proposals).where(eq(schema.proposals.eventId, event.id));
+    expect(made).toHaveLength(1);
+    expect(made[0]).toMatchObject({ title: "Fall gala", stage: "p_creation" });
+    const detail = await sam.send<ProposalDetail>("GET", `/api/proposals/${made[0].id}`);
+    expect(detail).toMatchObject({ currentVersion: 1, unfinished: true });
+    const [version] = await db.select().from(schema.proposalVersions).where(eq(schema.proposalVersions.proposalId, made[0].id));
+    expect(unzipText(objects.get(version.docx.key)!)).toContain("Proposal for Fall gala");
+    expect((await library())).toHaveLength(1);
+  });
+
+  // FLOW-376 AC4: no template, no proposal; the Admin's page asks for one.
+  it("makes no proposal without a template and reports the template missing", async () => {
+    const event = await newEvent();
+    expect(await db.select().from(schema.proposals).where(eq(schema.proposals.eventId, event.id))).toEqual([]);
+    expect(await admin.send("GET", "/api/proposals/template")).toEqual({ exists: false });
+    await uploadTemplate();
+    expect(await admin.send("GET", "/api/proposals/template")).toEqual({ exists: true });
   });
 
   it("makes no draft without a template", async () => {

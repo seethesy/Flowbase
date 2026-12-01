@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { getEventDocs } from "../../records/events/event-docs";
+import { draftNewEventProposal } from "../../records/sales/proposals";
 import {
   clientCreateSchema,
   clientInputSchema,
@@ -189,7 +190,12 @@ export function recordRoutes(options: {
   routes.post("/events", requirePermission("events.write"), async (c) => {
     const input = await parseBody(c, eventInputSchema);
     return c.json(
-      await record(c, (db, actor) => createEvent(db, actor, input)),
+      await record(c, async (db, actor) => {
+        const event = await createEvent(db, actor, input);
+        // FLOW-376 AC1: its first proposal, drafted from the template.
+        await draftNewEventProposal(db, actor, c.env ?? {}, event.id);
+        return event;
+      }),
       201,
     );
   });

@@ -28,6 +28,7 @@ import {
   createProposal,
   getProposal,
   listProposalFiles,
+  proposalTemplateStatus,
   listProposals,
   startProposalUpload,
   updateProposal,
@@ -55,6 +56,10 @@ export function proposalRoutes(options: { withDb?: RunWithDb }) {
   // The Proposals library (FLOW-276): one file per event the user can open.
   routes.get("/files", requirePermission("proposals.read"), async (c) =>
     c.json(await record(c, (db, actor) => listProposalFiles(db, actor, env(c)))),
+  );
+  // FLOW-376 AC4: whether the Admin has uploaded a proposal template.
+  routes.get("/template", requirePermission("proposals.read"), async (c) =>
+    c.json(await record(c, (db) => proposalTemplateStatus(db))),
   );
 
   routes.get("/event/:eventId/contracts", requirePermission("proposals.read"), async (c) =>

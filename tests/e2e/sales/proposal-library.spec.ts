@@ -155,6 +155,10 @@ test("warns about an event with two proposals and tags an unfinished generated d
   await page.goto("/#/proposals");
   const table = page.getByRole("table", { name: "Proposal files" });
   await expect(table.getByRole("row")).toHaveCount(4);
+  // FLOW-376 AC4: with no template uploaded, the Admin is asked for one.
+  await expect(page.locator(".proposal-template-missing")).toContainText("No proposal template yet");
+  await expect(page.locator(".proposal-template-missing").getByRole("link", { name: "Upload one in Documents › Templates" }))
+    .toHaveAttribute("href", "#/documents/templates");
   // AC1: both brunch rows warn; the gala's single proposal doesn't.
   await expect(page.locator(".proposal-duplicate-count")).toHaveText("1 event has more than one proposal.");
   for (const name of [/Brunch proposal/, /Brunch second proposal/]) {
@@ -167,6 +171,10 @@ test("warns about an event with two proposals and tags an unfinished generated d
   const draft = table.getByRole("row", { name: /Brunch second proposal/ });
   await expect(draft.getByText("Unfinished", { exact: true })).toHaveCSS("background-color", "rgb(231, 231, 234)");
   await expect(table.getByRole("row", { name: /Gala proposal/ }).getByText("Unfinished", { exact: true })).toHaveCount(0);
+  // FLOW-376 AC3: the event page shows the same grey tag on the proposal.
+  await page.goto(`/#/events/${brunch.event}`);
+  await expect(page.locator(".proposal-row", { hasText: "Brunch second proposal" }).getByText("Unfinished", { exact: true })).toBeVisible();
+  await page.goto("/#/proposals");
   // The list/grid toggle keeps both.
   await page.getByRole("button", { name: "Grid" }).click();
   await expect(page.locator(".proposal-file-card", { hasText: "Brunch second proposal" }).getByText("Unfinished", { exact: true })).toBeVisible();

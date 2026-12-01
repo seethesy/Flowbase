@@ -167,6 +167,9 @@ export const proposalSchema = z.object({
   // The number of the current version; null before the first upload.
   currentVersion: z.number().nullable(),
   approvalStatus: z.enum(["pending", "approved", "rejected", "withdrawn"]).nullable().optional(),
+  // FLOW-376 AC3: the current version is a generated draft with details or
+  // [placeholders] still missing (grey "Unfinished").
+  unfinished: z.boolean().default(false),
   createdAt: timestamp,
   updatedAt: timestamp,
 });
@@ -231,3 +234,6 @@ export const proposalSentSchema = z.object({
   method: z.enum(["email", "google_docs", "other"]),
 });
 export type ProposalSentInput = z.input<typeof proposalSentSchema>;
+
+// FLOW-376 AC4: GET /api/proposals/template, whether a proposal template exists.
+export const proposalTemplateStatusSchema = z.object({ exists: z.boolean() });

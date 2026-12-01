@@ -4,6 +4,7 @@ import {
   proposalDetailSchema,
   proposalLibraryFileSchema,
   proposalSchema,
+  proposalTemplateStatusSchema,
   proposalUploadTicketSchema,
   type ProposalCreateInput,
   type ProposalInput,
@@ -22,6 +23,8 @@ export const proposalsApi = {
     request(proposalSchema.array(), `/api/proposals${query({ eventId })}`),
   get: (id: string) => request(proposalDetailSchema, at("proposals", id)),
   files: () => request(proposalLibraryFileSchema.array(), "/api/proposals/files"),
+  // FLOW-376 AC4: whether the Admin has uploaded a proposal template.
+  templateStatus: () => request(proposalTemplateStatusSchema, "/api/proposals/template"),
   mapping: (id: string) => request(proposalMappingSchema.nullable(), at("proposals", id, "mapping")),
   previousMapping: (id: string) => request(proposalMappingSchema.nullable(), at("proposals", id, "previous-mapping")),
   catalog: (id: string) => request(proposalCatalogSchema, at("proposals", id, "catalog")),

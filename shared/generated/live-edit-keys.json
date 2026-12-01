@@ -428,7 +428,6 @@
     "event-beo.event-beo-section.no-pull-list-yet": [],
     "event-beo.event-beo-section.no-setup-details-yet": [],
     "event-beo.event-beo-section.none": [],
-    "event-beo.event-beo-section.not-in-inventory-pick-an-item": [],
     "event-beo.event-beo-section.open": [
       "openSlots"
     ],
@@ -699,8 +698,8 @@
     "event-preparation.event-pull-list-section.lines-need-a-quantity.other": [
       "count"
     ],
+    "event-preparation.event-pull-list-section.name.placeholder": [],
     "event-preparation.event-pull-list-section.no-pull-list-yet-start": [],
-    "event-preparation.event-pull-list-section.not-in-inventory-pick-an-item": [],
     "event-preparation.event-pull-list-section.nothing-to-pull": [],
     "event-preparation.event-pull-list-section.of-lines-pulled-or-further": [
       "linesCount"
@@ -840,6 +839,7 @@
     "event-proposals.proposal-row.awaiting-approval": [],
     "event-proposals.proposal-row.no-salesperson": [],
     "event-proposals.proposal-row.no-version-yet": [],
+    "event-proposals.proposal-row.unfinished": [],
     "event-proposals.proposal-row.version": [
       "currentVersion"
     ],
@@ -2177,10 +2177,12 @@
     "proposals.library.no-file-yet": [],
     "proposals.library.no-proposals": [],
     "proposals.library.no-proposals-description": [],
+    "proposals.library.no-template": [],
     "proposals.library.pdf": [],
     "proposals.library.search.placeholder": [],
     "proposals.library.title": [],
     "proposals.library.unfinished": [],
+    "proposals.library.upload-template": [],
     "proposals.library.uploaded": [],
     "proposals.new-proposal.cancel": [],
     "proposals.new-proposal.description": [],
