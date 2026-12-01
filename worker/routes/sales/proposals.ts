@@ -5,7 +5,9 @@ import {
   proposalStageChangeSchema,
   proposalUploadSchema,
   proposalSentSchema,
+  proposalEditLockInputSchema,
 } from "../../../shared/proposals";
+import { releaseProposalEditLock, takeProposalEditLock } from "../../records/sales/proposal-edit-locks";
 import { id as uuid } from "../../../shared/schema-primitives";
 import { proposalMappingSchema } from "../../../shared/proposal-mapping";
 import { recordContractSchema, recordAddendumSchema, signAddendumSchema } from "../../../shared/contracts";
@@ -139,6 +141,16 @@ export function proposalRoutes(options: { withDb?: RunWithDb }) {
     return c.json(
       await record(c, (db, actor) => updateProposal(db, actor, env(c), id, input)),
     );
+  });
+  // FLOW-401: the document editor's lock (whoever may upload a version may edit).
+  routes.post("/:id/edit-lock", requirePermission("proposals.write"), async (c) => {
+    const id = proposalId(c);
+    const input = await parseBody(c, proposalEditLockInputSchema);
+    return c.json(await record(c, (db, actor) => takeProposalEditLock(db, actor, id, input)));
+  });
+  routes.delete("/:id/edit-lock", requirePermission("proposals.write"), async (c) => {
+    const id = proposalId(c);
+    return c.json(await record(c, (db, actor) => releaseProposalEditLock(db, actor, id)));
   });
   routes.post("/:id/stage", requirePermission("proposals.write"), async (c) => {
     const id = proposalId(c);

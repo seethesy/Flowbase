@@ -206,6 +206,21 @@ export const proposalVersions = pgTable(
     ),
   ],
 ).enableRLS();
+// FLOW-401: who is editing a proposal's document in Flowbase. One row per
+// proposal; the editor renews heartbeat_at while open, and a lock not renewed
+// for two minutes is free. started_at is when this person began. No foreign
+// key, so clearing proposals in tests and imports never trips on a lock.
+export const proposalEditLocks = pgTable(
+  "proposal_edit_locks",
+  {
+    ...baseColumns(),
+    proposalId: uuid("proposal_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    startedAt: timestamptz("started_at").notNull().defaultNow(),
+    heartbeatAt: timestamptz("heartbeat_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("proposal_edit_locks_proposal_idx").on(table.proposalId)],
+).enableRLS();
 // The confirmed mapping for a proposal's current Word version (FLOW-125).
 export const proposalMappings = pgTable(
   "proposal_mappings",

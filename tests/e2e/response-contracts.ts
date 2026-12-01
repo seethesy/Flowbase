@@ -44,6 +44,7 @@ import {
   proposalTemplateStatusSchema,
   proposalSchema,
   proposalUploadTicketSchema,
+  proposalEditLockSchema,
 } from "../../shared/proposals";
 import { proposalCatalogSchema, proposalMappingSchema } from "../../shared/proposal-mapping";
 import { addendumSchema, contractListSchema, contractSchema, openAddendumSchema } from "../../shared/contracts";
@@ -317,6 +318,8 @@ export function responseSchema(
       if (tail.includes("addendums")) return method === "GET" ? addendumSchema.array() : addendumSchema;
     }
     if (!id && method === "GET") return proposalSchema.array();
+    // FLOW-401: the document editor's lock.
+    if (action === "edit-lock") return proposalEditLockSchema;
     if (action === "mapping") return proposalMappingSchema.nullable();
     if (action === "previous-mapping") return proposalMappingSchema.nullable();
     if (action === "catalog") return proposalCatalogSchema;

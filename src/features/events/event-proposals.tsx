@@ -31,6 +31,7 @@ import { uploadAttachment } from "../../services/attachments";
 import { useUploadError } from "../common/upload-error";
 import { ProposalReview } from "../sales/proposal-review";
 import { GenerateBeoButton } from "../beo/generate-from-proposal";
+import { ProposalDownloadMenu } from "../sales/proposal-download";
 import "./event-proposals.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T, LabelT } from "../../app/copy";
@@ -136,6 +137,7 @@ export function EventProposalsSection({
       {open && (
         <ProposalDrawer
           id={open}
+          eventTitle={event.title}
           guestCount={event.guestCount}
           canWrite={canWrite}
           onChanged={() => {
@@ -258,12 +260,15 @@ function ProposalForm({
 
 function ProposalDrawer({
   id,
+  eventTitle,
   guestCount,
   canWrite,
   onChanged,
   onClose,
 }: {
   id: string;
+  // Download names start with it (FLOW-402).
+  eventTitle: string;
   guestCount: number | null;
   canWrite: boolean;
   onChanged: () => void;
@@ -355,6 +360,15 @@ function ProposalDrawer({
               {p.stage === "lost" && (
                 <p className="demo-callout"><T id="event-proposals.proposal-drawer.lost" values={{ lostReason: p.lostReason }}>{"Lost: {lostReason}"}</T></p>
               )}
+              {/* FLOW-402: the proposal (its current version) as Word or PDF; FLOW-401: edit it here. */}
+              {currentVersion && <div className="proposal-actions">
+                <ProposalDownloadMenu eventTitle={eventTitle} title={p.title} version={currentVersion} />
+                {canWrite && mayUpload && (
+                  <Button variant="outline" asChild>
+                    <Link to={`/proposals/${p.id}/edit`}><T id="event-proposals.proposal-drawer.edit-document">Edit document</T></Link>
+                  </Button>
+                )}
+              </div>}
               {/* FLOW-337: at Closing or Closed; an unreviewed version goes to its review first. */}
               <GenerateBeoButton proposal={p}
                 onNeedsReview={() => document.getElementById(`proposal-review-${id}`)?.scrollIntoView({ block: "start" })} />
@@ -519,6 +533,8 @@ function ProposalDrawer({
                         {stamp(version.uploadedAt)}
                       </small>
                       {version.sentAt && <small><T id="event-proposals.proposal-drawer.sent-by" values={{ stamp: stamp(version.sentAt), sentMethod: version.sentMethod }}>{"Sent {stamp} by {sentMethod}"}</T></small>}
+                      {/* FLOW-402: Word or PDF of this version. */}
+                      <ProposalDownloadMenu eventTitle={eventTitle} title={p.title} version={version} />
                     </li>
                   ))}
                 </ul>
