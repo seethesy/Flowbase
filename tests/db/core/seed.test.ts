@@ -53,7 +53,8 @@ it("seeds repeatable counts, all roles and employment types, lifecycle stages an
     for (const [table, expected] of [
       ["clients", 35],
       ["client_contacts", 45],
-      ["events", 10],
+      // Ten events plus the seed lead, an Events record (FLOW-375).
+      ["events", 11],
       ["all_inventory_items", 50],
     ] as const) {
       const rows = await client.unsafe(

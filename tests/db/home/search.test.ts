@@ -178,7 +178,8 @@ describe("global search (FLOW-46)", () => {
     const [lead] = (await admin.search("Priya Raman")).filter(
       (r) => r.type === "lead",
     );
-    expect(lead.path).toBe(`/leads/${lead.id}`);
+    // A lead opens its Events record (FLOW-375).
+    expect(lead.path).toBe(`/events/${lead.id}`);
   });
 
   it("never shows a salesperson another salesperson's leads or clients (AC2)", async () => {
