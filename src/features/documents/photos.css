@@ -14,6 +14,13 @@
 }
 .photo-folder-tile strong { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .photo-folder-upload { display: block; margin-bottom: 14px; }
+.photo-folder-dialog {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  z-index: 61; width: min(420px, calc(100vw - 32px)); padding: 22px;
+  border-radius: 12px; background: #fff; box-shadow: 0 12px 48px #14251c33;
+}
+.photo-folder-dialog form { display: grid; gap: 14px; margin-top: 14px; }
+.photo-folder-dialog label { display: grid; gap: 6px; }
 .photo-folder-pages { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
 .photo-lightbox__folder { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 640px) { .photo-folder-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -467,7 +467,7 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
       {uploadOpen && <PhotoUpload area={area} onClose={() => setUploadOpen(false)} onSaved={reload} />}
       <Dialog.Root open={Boolean(folderEdit)} onOpenChange={(open) => !open && setFolderEdit(null)}>
         <Dialog.Portal><Dialog.Overlay className="dialog-overlay" />
-          <Dialog.Content className="dialog-content" aria-describedby={undefined}>
+          <Dialog.Content className="photo-folder-dialog" aria-describedby={undefined}>
             <Dialog.Title><T id="photos.folders.edit-title">Photo folder</T></Dialog.Title>
             <form onSubmit={(event) => { event.preventDefault(); void saveFolder(); }}>
               <label><T id="photos.folders.name">Name</T>
