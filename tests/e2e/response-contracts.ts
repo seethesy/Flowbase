@@ -7,6 +7,7 @@ import { copyOverridesSchema } from "../../shared/copy";
 import { orphansSchema } from "../../shared/live-edit-orphans";
 import { savedLayoutSchema } from "../../shared/layout";
 import { permissionsSchema } from "../../shared/role-permissions";
+import { navLayoutSchema } from "../../shared/navigation-layout-schema";
 import { navVisibilitySchema } from "../../shared/nav-visibility-schema";
 import { authConfigSchema, userSchema } from "../../shared/users";
 import { recordSchemas } from "../../shared/records";
@@ -142,6 +143,8 @@ export function responseSchema(
   if (resource === "layout") return savedLayoutSchema;
   // Which roles see each heading and tab (FLOW-284): GET and PUT answer with every list.
   if (resource === "permissions" && id === "navigation") return navVisibilitySchema;
+  // The sidebar's arrangement (FLOW-405): GET and PUT answer with it, or null.
+  if (resource === "permissions" && id === "navigation-layout") return z.object({ layout: navLayoutSchema.nullable() });
   // Roles and permissions (FLOW-269): GET and PUT answer with the matrix.
   if (resource === "permissions") return permissionsSchema;
   if (resource === "home" && id === "dashboard") return homeDashboardSchema;

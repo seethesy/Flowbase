@@ -22,6 +22,8 @@ async function seedEverything() {
     const date = addLocalDays(utcToBusinessTime(new Date()).date, 2);
     await db.insert(s.tasks).values({ id: taskId, eventId: fallGala().id, title: "Build arch", dueAt: businessTimeToUtc(date, "09:00") });
     await db.insert(s.taskAssignees).values({ taskId, userId: signedInUser.id });
+    // The SOP table shows only with a procedure.
+    await db.insert(s.sops).values({ title: "Close the kitchen", category: "Kitchen", content: { type: "doc", content: [] } });
   });
 }
 
