@@ -31,16 +31,16 @@ test("an Admin sets address, notes, drives and has a car; they show after reload
   await page.goto(`/#/staff/${id}`);
   await expect(page.getByRole("heading", { name: "Robin Driver" })).toBeVisible();
   await expect(page.getByText("(202) 555-7714", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+  // One in-place Edit mode for the whole page (FLOW-407).
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Address").fill("12 Example Lane\nSpringfield");
   await choose(page.getByLabel("Drives", { exact: true }), { label: "Yes" });
   await choose(page.getByLabel("Has a car", { exact: true }), { label: "No" });
-  const saved = page.waitForResponse((r) => r.url().endsWith(`/api/staff/${id}`) && r.request().method() === "PATCH");
-  await page.getByRole("button", { name: "Save profile" }).click();
-  expect((await saved).ok()).toBeTruthy();
-  await page.getByRole("button", { name: "Edit notes" }).click();
   await page.getByLabel("Staff notes").fill("Prefers weekend shifts");
-  await page.getByRole("button", { name: "Save notes" }).click();
+  const saved = page.waitForResponse((r) => r.url().endsWith(`/api/staff/${id}`) && r.request().method() === "PATCH");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).ok()).toBeTruthy();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText("12 Example Lane")).toBeVisible();
   await expect(page.getByText("Prefers weekend shifts")).toBeVisible();
@@ -78,6 +78,6 @@ test("Part Time Staff can't read another person's address or staff ID, but sees 
   await expect(page.getByRole("heading", { name: "Robin Driver" })).toBeVisible();
   await expect(page.getByText("12 Example Lane")).toHaveCount(0);
   await expect(page.getByText("7714", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Edit notes" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
   await context.close();
 });
