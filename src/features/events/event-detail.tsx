@@ -1,6 +1,6 @@
 import { Allowed } from "../../app/permissions";
-import { Fragment, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Pencil, Archive, RotateCcw } from "lucide-react";
 import { contactRoleLabels, eventStatusSchema, type Client, type FlowEvent } from "../../../shared/core-records";
 import { type HubSection } from "../../../shared/event-hub";
@@ -27,6 +27,7 @@ import { EventStaffSection } from "./event-staff";
 import { EventTimelineSection } from "./event-timeline";
 import { EventKitchenMenuSection, EventPlanningProgressSection, EventPullListSection } from "./event-preparation";
 import { EventProposalsSection } from "./event-proposals";
+import { EventDocsCard } from "./event-docs";
 import { EventTasksSection } from "../tasks/task-lists";
 import { EventHistorySection } from "./event-activity";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
@@ -146,6 +147,15 @@ export function EventDetail() {
     setDraft(null);
     setEditError("");
   }
+  // ?tab=<card> (Leads › Payment, the Docs card's Payment link) scrolls to that
+  // card once the page has loaded (FLOW-379).
+  const [params] = useSearchParams();
+  const tab = params.get("tab");
+  const loaded = Boolean(hub.data);
+  useEffect(() => {
+    if (!tab || !loaded) return;
+    document.querySelector(`[data-hub-section="${CSS.escape(tab.replace(/-/g, "_"))}"]`)?.scrollIntoView({ block: "start" });
+  }, [tab, loaded]);
   const back = (
     <Link to="/events/overview" className="back-link">
       <T id="events.event-detail.all-events">← All events</T>
@@ -490,11 +500,17 @@ export function EventDetail() {
         pageKey="events.detail"
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["details", "client", "proposal", "booking", "payments", "beo", "planning", "pull-list", "kitchen-menu", "inventory", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
+        blockIds={["docs", "details", "client", "proposal", "booking", "payments", "beo", "planning", "pull-list", "kitchen-menu", "inventory", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
       >
+        {/* FLOW-379: the Docs card, one short full-width row near the top. */}
+        <Block id="docs" name="Docs" h={3}>
+          <EventDocsCard eventId={e.id} />
+        </Block>
         {sections.filter((section) => render[section]).map((section) => (
           <Block key={section} id={section.replace(/_/g, "-")} name={hubSectionNames[section]} h={section === "details" ? 18 : 12}>
-            <FoldableSections defaultOpen={openByDefault.has(section)}>{render[section]!()}</FoldableSections>
+            <div className="event-hub-section" data-hub-section={section}>
+              <FoldableSections defaultOpen={openByDefault.has(section)}>{render[section]!()}</FoldableSections>
+            </div>
           </Block>
         ))}
       </PageGrid>

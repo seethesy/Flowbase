@@ -167,6 +167,9 @@ export const proposalSchema = z.object({
   // The number of the current version; null before the first upload.
   currentVersion: z.number().nullable(),
   approvalStatus: z.enum(["pending", "approved", "rejected", "withdrawn"]).nullable().optional(),
+  // FLOW-376 AC3: the current version is a generated draft with details or
+  // [placeholders] still missing (grey "Unfinished").
+  unfinished: z.boolean().default(false),
   createdAt: timestamp,
   updatedAt: timestamp,
 });
@@ -205,6 +208,11 @@ export const proposalLibraryFileSchema = z.object({
   // approved, as on the event page. Final: the client signed a contract for it.
   approved: z.boolean(),
   final: z.boolean(),
+  // FLOW-377: the file is a draft Flowbase generated from the proposal template
+  // and it still lacks details or has [placeholders] left (grey "Unfinished").
+  unfinished: z.boolean(),
+  // FLOW-377: live proposals on this proposal's event; an event should have one.
+  eventProposalCount: z.number().int().positive(),
 });
 export type ProposalLibraryFile = z.infer<typeof proposalLibraryFileSchema>;
 
@@ -226,3 +234,6 @@ export const proposalSentSchema = z.object({
   method: z.enum(["email", "google_docs", "other"]),
 });
 export type ProposalSentInput = z.input<typeof proposalSentSchema>;
+
+// FLOW-376 AC4: GET /api/proposals/template, whether a proposal template exists.
+export const proposalTemplateStatusSchema = z.object({ exists: z.boolean() });

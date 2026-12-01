@@ -698,6 +698,7 @@
     "event-preparation.event-pull-list-section.lines-need-a-quantity.other": [
       "count"
     ],
+    "event-preparation.event-pull-list-section.name.placeholder": [],
     "event-preparation.event-pull-list-section.no-pull-list-yet-start": [],
     "event-preparation.event-pull-list-section.nothing-to-pull": [],
     "event-preparation.event-pull-list-section.of-lines-pulled-or-further": [
@@ -838,6 +839,7 @@
     "event-proposals.proposal-row.awaiting-approval": [],
     "event-proposals.proposal-row.no-salesperson": [],
     "event-proposals.proposal-row.no-version-yet": [],
+    "event-proposals.proposal-row.unfinished": [],
     "event-proposals.proposal-row.version": [
       "currentVersion"
     ],
@@ -939,6 +941,11 @@
     "events-screen.calendar.new-event": [],
     "events-screen.events-heading.events": [],
     "events-screen.production.upcoming-work-across-events": [],
+    "events.docs.beo": [],
+    "events.docs.contract": [],
+    "events.docs.payment": [],
+    "events.docs.proposal": [],
+    "events.docs.title": [],
     "events.event-detail.all-events": [],
     "events.event-detail.archive": [],
     "events.event-detail.archive-this-event": [],
@@ -2150,6 +2157,15 @@
     "proposals.library.actions": [],
     "proposals.library.approved": [],
     "proposals.library.docx": [],
+    "proposals.library.duplicate-events.one": [
+      "count"
+    ],
+    "proposals.library.duplicate-events.other": [
+      "count"
+    ],
+    "proposals.library.duplicate-warning": [
+      "count"
+    ],
     "proposals.library.event": [],
     "proposals.library.every-proposal": [],
     "proposals.library.file": [],
@@ -2161,9 +2177,12 @@
     "proposals.library.no-file-yet": [],
     "proposals.library.no-proposals": [],
     "proposals.library.no-proposals-description": [],
+    "proposals.library.no-template": [],
     "proposals.library.pdf": [],
     "proposals.library.search.placeholder": [],
     "proposals.library.title": [],
+    "proposals.library.unfinished": [],
+    "proposals.library.upload-template": [],
     "proposals.library.uploaded": [],
     "proposals.new-proposal.cancel": [],
     "proposals.new-proposal.description": [],
@@ -3234,6 +3253,7 @@
         "client",
         "closeout",
         "details",
+        "docs",
         "files",
         "history",
         "inventory",

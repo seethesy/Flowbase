@@ -242,17 +242,26 @@ describe("calendar statuses (FLOW-354, FLOW-373)", () => {
     ]);
   });
 
-  it("groups Inquiry through Closing as Pending, then Confirmed, Prep, Done and Lost", () => {
-    for (const status of ["inquiry", "pitching", "p_creation", "p_sent", "negotiation", "closing"])
+  it("groups Negotiation and Closing as Pending, then Confirmed, Prep, Done and Lost (FLOW-380)", () => {
+    for (const status of ["negotiation", "closing"])
       expect(calendarStatusGroup(status), status).toBe("pending");
+    expect(calendarGroupStatuses.pending).toEqual(["negotiation", "closing"]);
     expect(calendarStatusGroup("closed")).toBe("confirmed");
     expect(calendarStatusGroup("preparation")).toBe("preparation");
     expect(calendarStatusGroup("finished")).toBe("done");
     expect(calendarStatusGroup("lost")).toBe("lost");
   });
 
-  it("covers every pipeline status once, and the table also lists Lost events", () => {
-    expect(Object.values(calendarGroupStatuses).flat().sort()).toEqual([...eventStatuses].sort());
+  it("leaves Inquiry to Proposal Sent out of every calendar status (FLOW-380 AC2)", () => {
+    for (const status of ["inquiry", "pitching", "p_creation", "p_sent"]) {
+      expect(calendarStatusGroup(status), status).toBeNull();
+      expect(calendarListStatuses as readonly string[]).not.toContain(status);
+    }
+  });
+
+  it("covers every status from Negotiation on once, and the table also lists Lost events", () => {
+    const early = ["inquiry", "pitching", "p_creation", "p_sent"];
+    expect(Object.values(calendarGroupStatuses).flat().sort()).toEqual(eventStatuses.filter((status) => !early.includes(status)).sort());
     expect(calendarListStatuses).toEqual([...calendarEventStatuses, "lost"]);
   });
 

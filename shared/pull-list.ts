@@ -34,11 +34,13 @@ export function pullGroupOf(item: { kind: string; subtype: string | null }): Pul
 // a number is entered.
 const quantitySchema = z.number().finite().min(0).max(1_000_000).nullable();
 
+// FLOW-378: a line is an item from the current Inventory List (picked from the
+// list) or, for something not in it, a free-text name.
 export const pullLineInputSchema = z
   .object({
     group: pullGroupSchema,
     itemId: id.nullable().default(null),
-    // A line for something not in the catalog.
+    // A line for something not in the Inventory List.
     name: text(200).default(""),
     sectionId: id.nullable().default(null),
     quantity: quantitySchema.default(null),
@@ -48,7 +50,7 @@ export const pullLineInputSchema = z
     // Goes out the day before.
     setupDay: z.boolean().default(false),
   })
-  .refine((line) => line.itemId !== null || line.name !== "", {
+  .refine((line) => line.itemId !== null || line.name.trim() !== "", {
     message: "Pick an item or enter a name.",
     path: ["itemId"],
   });

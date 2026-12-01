@@ -82,3 +82,6 @@
 /* FLOW-369: the whole row opens the proposal. */
 .proposal-row--openable { cursor: pointer; }
 .proposal-row-open { padding: 0; text-align: left; }
+
+/* FLOW-376 AC3: a generated draft not ready to send, in grey. */
+.proposal-row .proposal-file-unfinished { background: #e7e7ea; color: #55565c; }

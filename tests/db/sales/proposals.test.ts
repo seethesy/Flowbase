@@ -22,6 +22,7 @@ import {
 } from "../../../shared/proposals";
 import { emitAddendumReminders } from "../../../worker/records/sales/contracts";
 import { insertItems } from "../../fixtures/inventory-tables";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
 // Proposals through the real API and database: the record and its stages
 // (FLOW-122) and immutable file versions (FLOW-123).
@@ -636,5 +637,131 @@ describe("Proposals library (FLOW-276)", () => {
     await upload(proposal, { docx: docx() });
     await sam.send("PUT", `/api/proposals/${proposal.id}`, { title: "Gala dinner final" });
     expect((await files())[0].title).toBe("Gala dinner final");
+  });
+});
+
+// FLOW-377 with FLOW-376's generator: a proposal with no uploaded file gets a
+// draft filled in from the Admin's proposal template, tagged "Unfinished" until
+// the details are complete; an event with two proposals is counted on each row.
+describe("Generated proposal drafts and duplicate proposals (FLOW-377)", () => {
+  const objects = new Map<string, Uint8Array>();
+  const files = env.FILES as typeof env.FILES & Record<string, unknown>;
+  const run = (text: string) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
+  // A synthetic look-alike of a proposal template: a placeholder split across
+  // runs, one in a table, and a quote placeholder no event detail fills.
+  const templateXml = `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>`
+    + `<w:p>${run("Proposal for [Event")}${run(" Title]")}</w:p>`
+    + `<w:p>${run("Client: [Client Name] · [Phone] · [Email]")}</w:p>`
+    + `<w:tbl><w:tr><w:tc><w:p>${run("[Date], [Time] at [Location] for [# of Guests] guests ([Duration])")}</w:p></w:tc></w:tr></w:tbl>`
+    + `<w:p>${run("Option A: [Menu option]")}</w:p>`
+    + `</w:body></w:document>`;
+  const templateKey = "documents/template/original.docx";
+  const unzipText = (bytes: Uint8Array) => strFromU8(unzipSync(bytes)["word/document.xml"]);
+  const library = () => sam.send<ProposalLibraryFile[]>("GET", "/api/proposals/files");
+
+  beforeEach(async () => {
+    objects.clear();
+    files.get = async (key: string) => objects.has(key) ? { arrayBuffer: async () => objects.get(key)!.slice().buffer } : null;
+    files.put = async (key: string, value: ArrayBuffer) => { objects.set(key, new Uint8Array(value)); };
+    await db.delete(schema.attachments);
+  });
+  afterAll(() => { delete files.get; delete files.put; });
+
+  const uploadTemplate = async () => {
+    const bytes = zipSync({ "[Content_Types].xml": strToU8("<Types/>"), "word/document.xml": strToU8(templateXml) });
+    objects.set(templateKey, bytes);
+    const documentId = crypto.randomUUID();
+    await db.insert(schema.attachments).values({ recordType: "document", recordId: documentId, documentId,
+      fileName: "Proposal template.docx", displayName: "Proposal template", docType: "template", status: "ready",
+      variants: [{ name: "original", key: templateKey, contentType: DOCX_TYPE, size: bytes.length }] });
+  };
+
+  it("drafts a file-less proposal from the template and tags it Unfinished until it is complete", async () => {
+    // Made before the template existed (FLOW-377: existing proposals too).
+    const event = await newEvent();
+    const proposal = await newProposal(event);
+    await uploadTemplate();
+    const [first] = await library();
+    expect(first).toMatchObject({ proposalId: proposal.id, versionNumber: 1, unfinished: true, eventProposalCount: 1 });
+    expect(first.docx?.fileName).toBe("Gala-dinner-draft.docx");
+    const [version] = await db.select().from(schema.proposalVersions).where(eq(schema.proposalVersions.proposalId, proposal.id));
+    const text = unzipText(objects.get(version.docx.key)!);
+    expect(text).toContain("Proposal for Fall gala");
+    expect(text).toContain("Client: Juniper &amp; Co. · [Phone] · [Email]");
+    expect(text).toContain("November 14, 2026, 6:00 PM at [Location] for [# of Guests] guests ([Duration])");
+    expect(version.draft?.unfilled).toEqual(expect.arrayContaining(["Phone", "Email", "Location", "# of Guests", "Duration", "Menu option"]));
+    // Listing again makes nothing new while the details are unchanged.
+    await library();
+    expect(await db.select().from(schema.proposalVersions).where(eq(schema.proposalVersions.proposalId, proposal.id))).toHaveLength(1);
+    // The details come in: a fresh draft fills them; the menu option still needs a person.
+    const juniper = event.client!.id;
+    const [contact] = await db.insert(schema.clientContacts).values({ clientId: juniper, name: "Olivia Park", role: "primary_poc",
+      phone: "555-0100", email: "olivia@juniper.example" }).returning();
+    await db.update(schema.events).set({ pocContactId: contact.id, address: "1 Synthetic Way", guestCount: 120,
+      endsAt: new Date("2026-11-15T03:00:00.000Z") }).where(eq(schema.events.id, event.id));
+    const [second] = await library();
+    expect(second).toMatchObject({ versionNumber: 2, unfinished: true });
+    const [, latest] = await db.select().from(schema.proposalVersions)
+      .where(eq(schema.proposalVersions.proposalId, proposal.id)).orderBy(schema.proposalVersions.number);
+    expect(unzipText(objects.get(latest.docx.key)!)).toContain("Olivia Park · 555-0100 · olivia@juniper.example");
+    expect(latest.draft?.unfilled).toEqual(["Menu option"]);
+    // AC3: a salesperson's own upload replaces the draft and the tag clears.
+    await upload(proposal, { docx: docx() });
+    const [uploaded] = await library();
+    expect(uploaded).toMatchObject({ versionNumber: 3, unfinished: false });
+  });
+
+  it("clears Unfinished when every detail and placeholder is filled", async () => {
+    const event = await newEvent();
+    const [contact] = await db.insert(schema.clientContacts).values({ clientId: event.client!.id, name: "Olivia Park", role: "primary_poc",
+      phone: "555-0100", email: "olivia@juniper.example" }).returning();
+    await db.update(schema.events).set({ pocContactId: contact.id, address: "1 Synthetic Way", guestCount: 120,
+      endsAt: new Date("2026-11-15T03:00:00.000Z") }).where(eq(schema.events.id, event.id));
+    const proposal = await newProposal(event);
+    await uploadTemplate();
+    objects.set(templateKey, zipSync({ "word/document.xml": strToU8(templateXml.replace("Option A: [Menu option]", "Option A: Buffet")) }));
+    expect((await library())[0]).toMatchObject({ unfinished: false, versionNumber: 1 });
+    expect(await sam.send<ProposalDetail>("GET", `/api/proposals/${proposal.id}`)).toMatchObject({ unfinished: false, currentVersion: 1 });
+  });
+
+  // FLOW-376 AC1–AC3: a new event starts with one proposal drafted from the template.
+  it("creating an event drafts its one proposal from the template, shown Unfinished", async () => {
+    await uploadTemplate();
+    const event = await newEvent();
+    const made = await db.select().from(schema.proposals).where(eq(schema.proposals.eventId, event.id));
+    expect(made).toHaveLength(1);
+    expect(made[0]).toMatchObject({ title: "Fall gala", stage: "p_creation" });
+    const detail = await sam.send<ProposalDetail>("GET", `/api/proposals/${made[0].id}`);
+    expect(detail).toMatchObject({ currentVersion: 1, unfinished: true });
+    const [version] = await db.select().from(schema.proposalVersions).where(eq(schema.proposalVersions.proposalId, made[0].id));
+    expect(unzipText(objects.get(version.docx.key)!)).toContain("Proposal for Fall gala");
+    expect((await library())).toHaveLength(1);
+  });
+
+  // FLOW-376 AC4: no template, no proposal; the Admin's page asks for one.
+  it("makes no proposal without a template and reports the template missing", async () => {
+    const event = await newEvent();
+    expect(await db.select().from(schema.proposals).where(eq(schema.proposals.eventId, event.id))).toEqual([]);
+    expect(await admin.send("GET", "/api/proposals/template")).toEqual({ exists: false });
+    await uploadTemplate();
+    expect(await admin.send("GET", "/api/proposals/template")).toEqual({ exists: true });
+  });
+
+  it("makes no draft without a template", async () => {
+    const event = await newEvent();
+    await newProposal(event);
+    expect((await library())[0]).toMatchObject({ docx: null, unfinished: false });
+  });
+
+  // AC1: every row of an event with two proposals carries the count.
+  it("counts an event's proposals on each of its rows", async () => {
+    const gala = await newEvent();
+    const brunch = await newEvent("Spring brunch");
+    await newProposal(gala, "Gala dinner");
+    await newProposal(gala, "Gala cocktails");
+    await newProposal(brunch, "Brunch");
+    const rows = await library();
+    expect(Object.fromEntries(rows.map((row) => [row.title, row.eventProposalCount])))
+      .toEqual({ "Gala dinner": 2, "Gala cocktails": 2, Brunch: 1 });
   });
 });

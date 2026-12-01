@@ -407,9 +407,23 @@ describe("pull list (FLOW-134)", () => {
 
   it("adds a hand-made line that regeneration never touches", async () => {
     const { event } = await planned();
-    await admin.send("POST", `/api/events/${event.id}/pull-list/lines`, { group: "decor", name: "Candles", quantity: 24 }, 201);
+    const candles = await rental("Candles", "decor");
+    await admin.send("POST", `/api/events/${event.id}/pull-list/lines`, { group: "decor", itemId: candles.id, quantity: 24 }, 201);
     await admin.send("POST", `/api/events/${event.id}/pull-list/regenerate`, { discardEdits: true });
     expect(names(await pullList(event.id))).toContain("decor:Candles:24");
+  });
+
+  // FLOW-378: a line is a current Inventory List item or a free-text name.
+  it("adds a free-text line, refuses a line with neither, and refuses an archived item", async () => {
+    const { event } = await planned();
+    const path = `/api/events/${event.id}/pull-list/lines`;
+    await admin.send("POST", path, { group: "decor", name: "Mystery bowls", quantity: 3 }, 201);
+    expect(names(await pullList(event.id))).toContain("decor:Mystery bowls:3");
+    expect((await admin.call("POST", path, { group: "decor", itemId: null, name: "" })).status).toBe(400);
+    const old = await rental("Old urn", "decor");
+    await db.update(schema.masterInventoryItems).set({ archivedAt: new Date() }).where(eq(schema.masterInventoryItems.id, old.id));
+    expect((await admin.call("POST", path, { group: "decor", itemId: old.id })).status).toBe(400);
+    expect(names(await pullList(event.id)).some((name) => name.includes("Old urn"))).toBe(false);
   });
 });
 

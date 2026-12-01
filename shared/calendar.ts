@@ -37,9 +37,11 @@ export type CalendarEventStatus = (typeof calendarEventStatuses)[number];
 // FLOW-354: the calendar groups those statuses into four plain ones, in this
 // order. The events keep their real status; only the calendar's legend, chips
 // and status filter use these. The events table keeps the pipeline status.
-// FLOW-373: Pending, Confirmed, Prep, Done and Lost; Pending is the whole
-// early pipeline (Inquiry to Closing). The upcoming-events table also lists
-// Lost events (calendarListStatuses); the calendar grid keeps its statuses.
+// FLOW-373: Pending, Confirmed, Prep, Done and Lost. FLOW-380: Pending is
+// Negotiation and Closing only; Inquiry to Proposal Sent never show anywhere in
+// the Events tab (they stay on Leads, Sales and Event Details). The upcoming-
+// events table also lists Lost events (calendarListStatuses); the calendar grid
+// keeps its statuses.
 export const calendarStatusGroups = ["pending", "confirmed", "preparation", "done", "lost"] as const;
 export type CalendarStatusGroup = (typeof calendarStatusGroups)[number];
 export const calendarStatusGroupLabels: Record<CalendarStatusGroup, string> = {
@@ -50,7 +52,7 @@ export const calendarStatusGroupLabels: Record<CalendarStatusGroup, string> = {
   lost: "Lost",
 };
 export const calendarGroupStatuses: Record<CalendarStatusGroup, readonly EventStatus[]> = {
-  pending: ["inquiry", "pitching", "p_creation", "p_sent", "negotiation", "closing"],
+  pending: ["negotiation", "closing"],
   confirmed: ["closed"],
   preparation: ["preparation"],
   done: ["finished"],

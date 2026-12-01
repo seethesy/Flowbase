@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { draftNewEventProposal } from "../../records/sales/proposals";
 import {
   leadAssignSchema,
   leadBulkAssignSchema,
@@ -182,7 +183,12 @@ export function leadRoutes(options: {
     const id = idParam(c, "Lead");
     const input = await parseBody(c, leadConvertSchema);
     return c.json(
-      await record(c, (db, actor) => convertLead(db, actor, id, input)),
+      await record(c, async (db, actor) => {
+        const conversion = await convertLead(db, actor, id, input);
+        // FLOW-376 AC1: the new event's proposal starts as a template draft.
+        await draftNewEventProposal(db, actor, c.env ?? {}, conversion.event.id);
+        return conversion;
+      }),
     );
   });
   return routes;

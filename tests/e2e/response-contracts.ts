@@ -15,7 +15,7 @@ import {
   eventSchema,
   eventStatusChangeSchema,
 } from "../../shared/core-records";
-import { eventHubSchema } from "../../shared/event-hub";
+import { eventDocsSchema, eventHubSchema } from "../../shared/event-hub";
 import { barPlanSchema, itemAllocationSchema, requirementSchema } from "../../shared/allocation";
 import { beoSceneSchema, beoViewSchema, offlineBeosSchema } from "../../shared/beo";
 import { beoListRowSchema } from "../../shared/beo-list";
@@ -39,6 +39,7 @@ import {
 import {
   proposalDetailSchema,
   proposalLibraryFileSchema,
+  proposalTemplateStatusSchema,
   proposalSchema,
   proposalUploadTicketSchema,
 } from "../../shared/proposals";
@@ -260,6 +261,8 @@ export function responseSchema(
     if (action === "history") return historyEntrySchema.array();
     if (action === "status-history") return eventStatusChangeSchema.array();
     if (action === "hub") return eventHubSchema;
+    // The Event Details "Docs" card (FLOW-379).
+    if (resource === "events" && action === "docs") return eventDocsSchema;
     // Staff roster (FLOW-140): every roster call answers with the whole roster.
     if (["roster", "shifts", "slots"].includes(action)) return eventRosterSchema;
     // Timeline (FLOW-126) and payments (FLOW-131): whole-page answers.
@@ -303,6 +306,8 @@ export function responseSchema(
     if (id === "addendums" && action === "open") return openAddendumSchema.array();
     // The Proposals library (FLOW-276).
     if (id === "files" && !action) return proposalLibraryFileSchema.array();
+    // FLOW-376 AC4: whether a proposal template exists.
+    if (id === "template" && !action) return proposalTemplateStatusSchema;
     if (id === "event") {
       const tail = path.split("/");
       if (tail.includes("contracts")) return contractSchema.array();

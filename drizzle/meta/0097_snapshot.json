@@ -1,6 +1,6 @@
 {
-  "id": "e2c935fd-6008-4ebf-9c70-2d4de17b6a75",
-  "prevId": "cf2755ff-7e23-4287-b612-9d5b93bff0f7",
+  "id": "aadca299-2700-4d50-a902-a525e68273e1",
+  "prevId": "e2c935fd-6008-4ebf-9c70-2d4de17b6a75",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4948,6 +4948,12 @@
         "sent_method": {
           "name": "sent_method",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "draft": {
+          "name": "draft",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }

@@ -32,6 +32,7 @@ import type { Db, DbLike } from "../../db/client";
 import {
   events,
   allInventoryItems,
+  masterInventoryItems,
   inventoryLocations,
   proposalMappings,
   proposals,
@@ -530,6 +531,22 @@ async function assertSection(tx: DbLike, sectionId: string | null) {
   if (!row) throw new ApiError(400, "INVALID_REQUEST", "Choose a section that exists.");
 }
 
+// The name of a current Inventory List item (the master list, FLOW-289, which
+// pull lines reference); archived or missing items and services can't be put on
+// a pull list (FLOW-378).
+async function currentItemName(tx: DbLike, itemId: string) {
+  const [item] = await tx
+    .select({ name: masterInventoryItems.name })
+    .from(masterInventoryItems)
+    .where(and(
+      eq(masterInventoryItems.id, itemId),
+      isNull(masterInventoryItems.archivedAt),
+      ne(masterInventoryItems.kind, "service"),
+    ));
+  if (!item) throw new ApiError(400, "INVALID_REQUEST", "Choose an item from the current Inventory List.");
+  return item.name;
+}
+
 export async function addPullLine(
   db: Db,
   actor: Actor,
@@ -539,15 +556,8 @@ export async function addPullLine(
   requireEdit(actor);
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
-    let name = (input.name ?? "").trim();
-    if (input.itemId) {
-      const [item] = await tx
-        .select({ name: allInventoryItems.name })
-        .from(allInventoryItems)
-        .where(and(eq(allInventoryItems.id, input.itemId), isNull(allInventoryItems.archivedAt)));
-      if (!item) throw new ApiError(400, "INVALID_REQUEST", "Choose an item that exists.");
-      name = item.name;
-    }
+    // FLOW-378: an item from the current Inventory List, or a free-text name.
+    const name = input.itemId ? await currentItemName(tx, input.itemId) : (input.name ?? "").trim();
     await assertSection(tx, input.sectionId ?? null);
     const list = await ensureList(tx, actor, eventId);
     const [row] = await tx

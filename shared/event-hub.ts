@@ -42,3 +42,23 @@ export const eventHubSchema = z.object({
   canChangeStatus: z.boolean(),
 });
 export type EventHub = z.infer<typeof eventHubSchema>;
+
+// The Event Details "Docs" card (FLOW-379): one link per document type for this
+// event. allowed is false when the viewer may not see that type; url is null when
+// there is nothing to open yet. A file link (external) is a short-lived signed
+// URL; the others are app paths.
+export const eventDocTypes = ["proposal", "contract", "payment", "beo"] as const;
+export type EventDocType = (typeof eventDocTypes)[number];
+export const eventDocLinkSchema = z.object({
+  allowed: z.boolean(),
+  url: z.string().nullable(),
+  external: z.boolean(),
+});
+export type EventDocLink = z.infer<typeof eventDocLinkSchema>;
+export const eventDocsSchema = z.object({
+  proposal: eventDocLinkSchema,
+  contract: eventDocLinkSchema,
+  payment: eventDocLinkSchema,
+  beo: eventDocLinkSchema,
+});
+export type EventDocs = z.infer<typeof eventDocsSchema>;

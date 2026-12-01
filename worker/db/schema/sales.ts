@@ -174,6 +174,9 @@ export type ProposalFile = {
   contentType: string;
   size: number;
 };
+// FLOW-377 (FLOW-376's generator): a version Flowbase filled in from the Admin's
+// proposal template, with the values it used and the [placeholders] left blank.
+export type ProposalDraft = { values: Record<string, string>; unfilled: string[] };
 const proposalVersionStatuses = ["pending", "ready"] as const;
 export const proposalVersions = pgTable(
   "proposal_versions",
@@ -191,6 +194,8 @@ export const proposalVersions = pgTable(
     completedAt: timestamptz("completed_at"),
     sentAt: timestamptz("sent_at"),
     sentMethod: text("sent_method"),
+    // Null for an uploaded version.
+    draft: jsonb("draft").$type<ProposalDraft>(),
   },
   (table) => [
     uniqueIndex("proposal_versions_number_idx").on(table.proposalId, table.number),

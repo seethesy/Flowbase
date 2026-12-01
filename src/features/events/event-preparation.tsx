@@ -10,6 +10,7 @@ import {
   planningStepStatusLabels,
 } from "../../../shared/planning";
 import {
+  pullGroupOf,
   pullGroups,
   pullGroupLabels,
   pullStatuses,
@@ -23,7 +24,7 @@ import type { KitchenMenu } from "../../../shared/kitchen-menu";
 import { useResource } from "../../app/useResource";
 import { Button, ConfirmationDialog, FormField, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
 import { preparationApi } from "../../services/preparation";
-import { recipesApi, sectionsApi } from "../../services/core";
+import { allPages, inventoryApi, recipesApi, sectionsApi } from "../../services/core";
 import { staffApi } from "../../services/staff";
 import { tasksApi } from "../../services/tasks";
 import { utcToBusinessTime } from "../../../shared/time";
@@ -273,13 +274,23 @@ export function EventPlanningProgressSection({
 export function EventPullListSection({ event }: { event: FlowEvent }) {
   const tbdPlaceholder = useCopy("event-preparation.event-pull-list-section.tbd.placeholder", "TBD");
   const unloadPlaceholder = useCopy("event-preparation.event-pull-list-section.unload.placeholder", "Unload at (buffet, bar…)");
-  const itemPlaceholder = useCopy("event-preparation.event-pull-list-section.item.placeholder", "Item");
+  const itemPlaceholder = useCopy("event-preparation.event-pull-list-section.item.placeholder", "Choose an item");
   const qtyPlaceholder = useCopy("event-preparation.event-pull-list-section.qty.placeholder", "Qty");
   const list = useResource(["event-pull-list", event.id], () => preparationApi.pullList(event.id));
   const sections = useResource(["inventory-sections"], () => sectionsApi.list());
   const staff = useResource(["staff"], () => staffApi.list());
+  // FLOW-378: lines are picked from the current Inventory List (the master
+  // list; the API leaves archived items out). Services aren't pulled.
+  const items = useResource(
+    ["inventory-items", "master"],
+    () => allPages((cursor) => inventoryApi.list({ list: "master" }, cursor)),
+    { reference: true },
+  );
+  const inventory = (items.data ?? []).filter((item) => item.kind !== "service")
+    .sort((a, b) => a.name.localeCompare(b.name));
   const { error, run } = useAction();
-  const [draft, setDraft] = useState({ group: "kitchen_equipment" as PullGroup, name: "", quantity: "" });
+  const namePlaceholder = useCopy("event-preparation.event-pull-list-section.name.placeholder", "Or type a name");
+  const [draft, setDraft] = useState({ group: "kitchen_equipment" as PullGroup, itemId: "", name: "", quantity: "" });
   if (list.error)
     return (
       <Section title={<T id="event-preparation.event-pull-list-section.pull-list">Pull list</T>}>
@@ -495,15 +506,17 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
           className="pull-add"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!draft.name.trim()) return;
+            if (!draft.itemId && !draft.name.trim()) return;
             const quantity = draft.quantity.trim() === "" ? null : Number(draft.quantity);
             void change(async () => {
               const next = await preparationApi.addPullLine(event.id, {
                 group: draft.group,
-                name: draft.name.trim(),
+                // FLOW-378: the picked item, else the typed name.
+                itemId: draft.itemId || null,
+                name: draft.itemId ? "" : draft.name.trim(),
                 quantity: quantity !== null && Number.isFinite(quantity) ? quantity : null,
               });
-              setDraft({ group: draft.group, name: "", quantity: "" });
+              setDraft({ group: draft.group, itemId: "", name: "", quantity: "" });
               return next;
             });
           }}
@@ -519,12 +532,25 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
               </option>
             ))}
           </Dropdown>
+          {/* FLOW-378: pick an Inventory List item (its kind sets the group), or
+              type a name for something not in the list. */}
+          <Dropdown
+            aria-label="New line item"
+            value={draft.itemId}
+            onChange={(e) => {
+              const item = inventory.find((option) => option.id === e.target.value);
+              setDraft({ ...draft, itemId: e.target.value, name: "", group: item ? pullGroupOf(item) : draft.group });
+            }}
+          >
+            <option value="">{itemPlaceholder}</option>
+            {inventory.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </Dropdown>
           <input
             aria-label="New line name"
-            placeholder={itemPlaceholder} data-copy-id="event-preparation.event-pull-list-section.item.placeholder"
+            placeholder={namePlaceholder} data-copy-id="event-preparation.event-pull-list-section.name.placeholder"
             maxLength={200}
             value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value, itemId: e.target.value.trim() ? "" : draft.itemId })}
           />
           <input
             aria-label="New line quantity"

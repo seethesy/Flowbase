@@ -46,6 +46,8 @@ import { registerApprovalSubject, requestApproval } from "../inventory/approvals
 import { syncProposalRentalHolds } from "../inventory/reservations";
 import { indexBy } from "../core/paging";
 import { markPlanningStale } from "../events/planning-stale";
+import { draftUnfinished } from "../../../shared/proposal-drafts";
+import { ensureProposalDrafts, findProposalTemplate } from "./proposal-drafts";
 
 // Proposals (FLOW-122) and their versions (FLOW-123). A proposal belongs to one
 // event and is visible to whoever can open that event and read proposals.
@@ -74,7 +76,7 @@ async function toProposals(db: DbLike, rows: ProposalRow[]): Promise<Proposal[]>
     ),
     versionIds.length
       ? db
-          .select({ id: proposalVersions.id, number: proposalVersions.number })
+          .select({ id: proposalVersions.id, number: proposalVersions.number, draft: proposalVersions.draft })
           .from(proposalVersions)
           .where(inArray(proposalVersions.id, versionIds))
       : Promise.resolve([]),
@@ -104,6 +106,11 @@ async function toProposals(db: DbLike, rows: ProposalRow[]): Promise<Proposal[]>
       (row.currentVersionId && numberOf.get(row.currentVersionId)?.number) ||
       null,
     approvalStatus: row.currentVersionId ? approvalOf.get(row.currentVersionId)?.status ?? null : null,
+    // FLOW-376 AC3: the current version is a generated draft that isn't complete.
+    unfinished: (() => {
+      const draft = row.currentVersionId ? numberOf.get(row.currentVersionId)?.draft : null;
+      return draft ? draftUnfinished(draft) : false;
+    })(),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }));
@@ -247,7 +254,7 @@ export async function getProposal(
 // The Proposals library (FLOW-276): for each event the actor can open, the most
 // recently uploaded ready version among its live proposals, with signed links.
 export async function listProposalFiles(
-  db: DbLike,
+  db: Db,
   actor: Actor,
   env: Partial<Bindings>,
   now = new Date(),
@@ -268,6 +275,13 @@ export async function listProposalFiles(
     .where(and(isNull(proposals.archivedAt), isNull(events.archivedAt), visibleEvents(actor)))
     .orderBy(desc(proposals.createdAt), desc(proposals.id));
   if (!listed.length) return [];
+  // FLOW-377: file-less proposals get a generated draft first (FLOW-376's
+  // generator); a failure never keeps the list from loading.
+  await ensureProposalDrafts(db, env, listed.map((row) => row.proposalId)).catch((error: unknown) => {
+      console.error(JSON.stringify({ message: "proposal draft generation failed", error: String(error) }));
+    });
+  const perEvent = new Map<string, number>();
+  for (const row of listed) perEvent.set(row.eventId, (perEvent.get(row.eventId) ?? 0) + 1);
   const versions = await db
     .select({
       proposalId: proposalVersions.proposalId,
@@ -276,6 +290,7 @@ export async function listProposalFiles(
       completedAt: proposalVersions.completedAt,
       docx: proposalVersions.docx,
       pdf: proposalVersions.pdf,
+      draft: proposalVersions.draft,
     })
     .from(proposalVersions)
     .where(and(eq(proposalVersions.status, "ready"), inArray(proposalVersions.proposalId, listed.map((row) => row.proposalId))))
@@ -309,6 +324,8 @@ export async function listProposalFiles(
       pdf: version?.pdf ? await file(storage, version.pdf, now) : null,
       approved: version ? approvalOf.get(version.versionId)?.status === "approved" : false,
       final: version ? signed.has(version.versionId) : false,
+      unfinished: version?.draft ? draftUnfinished(version.draft) : false,
+      eventProposalCount: perEvent.get(row.eventId) ?? 1,
     };
   }));
   // Latest upload (or, without one, creation) first.
@@ -394,6 +411,35 @@ export async function createProposal(
     }),
   );
   return getProposal(db, actor, env, id);
+}
+
+// FLOW-376 AC1: a new event (made directly or by converting a lead) starts with
+// one proposal, version 1 drafted from the Admin's proposal template. With no
+// template (AC4) nothing is made; the Admin is prompted on Leads › Proposals.
+// A failure here never undoes the event.
+export async function draftNewEventProposal(db: Db, actor: Actor, env: Partial<Bindings>, eventId: string) {
+  try {
+    if (!env.FILES?.get || !env.FILES.put || !(await findProposalTemplate(db))) return;
+    const [event] = await db.select({ id: events.id, title: events.title, clientId: events.clientId,
+      salespersonId: events.assignedSalespersonId }).from(events).where(eq(events.id, eventId));
+    if (!event) return;
+    let live = await db.select({ id: proposals.id }).from(proposals)
+      .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt)));
+    if (!live.length) {
+      const id = await db.transaction((tx) => insertProposal(tx, actor, {
+        eventId, clientId: event.clientId, title: event.title, assignedSalespersonId: event.salespersonId, notes: "",
+      }));
+      live = [{ id }];
+    }
+    await ensureProposalDrafts(db, env, live.map((row) => row.id));
+  } catch (error) {
+    console.error(JSON.stringify({ message: "proposal draft at event creation failed", eventId, error: String(error) }));
+  }
+}
+
+// FLOW-376 AC4: whether the Admin has uploaded a proposal template.
+export async function proposalTemplateStatus(db: DbLike) {
+  return { exists: (await findProposalTemplate(db)) !== null };
 }
 
 export async function updateProposal(

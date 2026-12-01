@@ -1,0 +1,6 @@
+/* FLOW-379: one short row of four links side by side. */
+.event-docs { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 14px; }
+.event-docs h2 { margin: 0; font-size: 15px; }
+.event-docs-links { display: flex; gap: 18px; flex-wrap: wrap; }
+.event-doc-link { font-weight: 600; font-size: 14px; }
+.event-doc-link--muted { color: var(--muted, #8a8b91); font-weight: 500; cursor: default; }
