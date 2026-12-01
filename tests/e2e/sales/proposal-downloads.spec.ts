@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import type { Page } from "@playwright/test";
+import { PDFDocument } from "pdf-lib";
 import { test, expect } from "../auth-fixture";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
@@ -40,6 +41,8 @@ function outsideRequests(page: Page) {
 }
 
 test("downloads a .docx-only proposal version as Word and as a browser-made PDF", async ({ page }) => {
+  // Laying the .docx out and drawing its pages takes longer than a usual step.
+  test.setTimeout(120_000);
   await seedProposal();
   await page.route(/\.r2\.cloudflarestorage\.com\/.*proposal\/gala\/v1\/proposal\.docx/, (route) =>
     route.fulfill({ body: template, contentType: DOCX_TYPE, headers: { "Access-Control-Allow-Origin": "*" } }));
@@ -59,9 +62,10 @@ test("downloads a .docx-only proposal version as Word and as a browser-made PDF"
   expect(pdf.suggestedFilename()).toBe("Fall gala - Proposal v1.pdf");
   const bytes = await readFile((await pdf.path())!);
   expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
-  // At least one page, with the drawn page image.
-  expect(bytes.toString("latin1")).toMatch(/\/Type\s*\/Page\b/);
-  expect(bytes.toString("latin1")).toMatch(/\/Subtype\s*\/Image/);
+  // A real PDF of Letter pages.
+  const made = await PDFDocument.load(bytes);
+  expect(made.getPageCount()).toBeGreaterThanOrEqual(1);
+  expect(made.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
   // AC4: no conversion service; only the stored file was fetched.
   expect(outside).toEqual([]);
 

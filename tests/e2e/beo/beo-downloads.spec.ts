@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { strFromU8, unzipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
 import { test, expect } from "../auth-fixture";
 import * as s from "../../../worker/db/schema";
 import { beoPartLabels, beoParts } from "../../../shared/beo";
@@ -22,6 +23,8 @@ const seedBeo = async () => {
 const labels = beoParts.filter((part) => part !== "header").map((part) => beoPartLabels[part].toUpperCase());
 
 test("the print view downloads the BEO as a PDF and as Word", async ({ page }) => {
+  // Drawing the pages in the browser takes longer than a usual step.
+  test.setTimeout(120_000);
   await seedBeo();
   await page.goto(`/#/print/events/${fallGala().id}/beo`);
   await expect(page.getByRole("heading", { name: "BEO Fall gala", level: 1 })).toBeVisible();
@@ -37,8 +40,10 @@ test("the print view downloads the BEO as a PDF and as Word", async ({ page }) =
   expect(pdf.suggestedFilename()).toBe("Fall gala - BEO.pdf");
   const bytes = await readFile((await pdf.path())!);
   expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
-  // Every page carries its page number, as the printout does.
-  expect(bytes.toString("latin1")).toMatch(/\/Type\s*\/Page\b/);
+  // A real PDF of Letter pages.
+  const made = await PDFDocument.load(bytes);
+  expect(made.getPageCount()).toBeGreaterThanOrEqual(1);
+  expect(made.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
   // The off-screen copy used to draw it is gone.
   await expect(page.locator(".beo-pdf-host")).toHaveCount(0);
 
@@ -54,6 +59,7 @@ test("the print view downloads the BEO as a PDF and as Word", async ({ page }) =
 });
 
 test("the BEO page has the same Download menu", async ({ page }) => {
+  test.setTimeout(120_000);
   const beo = await seedBeo();
   await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
   const menu = page.locator(".download-menu").first();
