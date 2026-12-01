@@ -241,7 +241,11 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   expect(m.cols).toHaveLength(2);
   // The saved three rows, plus Communications, which the old layout didn't have.
   expect(m.rows).toHaveLength(4);
-  expectSameBox(await boxOf(viewBlock(page, "clients.detail", "events")), cellBox(m, { x: 1, y: 0, w: 1, h: 1 }), "client events");
+  // Events starts at its cell and is its own height at most the row's (FLOW-389).
+  const events = await boxOf(viewBlock(page, "clients.detail", "events"));
+  const eventsCell = cellBox(m, { x: 1, y: 0, w: 1, h: 1 });
+  expectSameBox({ ...events, height: eventsCell.height }, eventsCell, "client events");
+  expect(events.height).toBeLessThanOrEqual(eventsCell.height + 1);
   await expect(viewBlock(page, "clients.detail", "files")).toBeVisible();
   await edit(page);
   await page.getByRole("button", { name: "Hide on phone: Files" }).click();

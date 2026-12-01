@@ -313,7 +313,7 @@ test("keyboard only: resize, exact percentage, move, merge, unmerge and add a ca
   await expect(viewGrid(page, KEY).getByRole("heading", { name: "Keyboard card" })).toBeVisible();
 });
 
-test("a saved version 1 layout renders converted, restores, saves as version 3 and resets; a version 1 PUT is refused (AC7)", async ({ page }) => {
+test("a saved version 1 layout renders converted, restores, saves as version 4 and resets; a version 1 PUT is refused (AC7)", async ({ page }) => {
   const deleted = { at: "2026-11-24T10:00:00.000Z", by: seedUsers[0].id, name: "Working Staff" };
   await browserDb((db) =>
     db.insert(uiLayout).values({
@@ -360,7 +360,7 @@ test("a saved version 1 layout renders converted, restores, saves as version 3 a
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "working-staff")), cellBox(m, { x: 1, y: 1, w: 1, h: 1 }), "working staff");
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "upcoming-events")), cellBox(m, { x: 0, y: 1, w: 1, h: 1 }), "upcoming events");
   const stored = await browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, "dashboard.home")))[0]?.layout);
-  expect(stored?.version).toBe(3);
+  expect(stored?.version).toBe(4);
 
   // Reset: back to the native page.
   await edit(page);
@@ -374,7 +374,7 @@ test("a saved version 1 layout renders converted, restores, saves as version 3 a
   expect(refused.status).toBe(400);
 });
 
-test("a saved version 2 layout opens converted: rows keep their percentages, now of the screen height; the first Save writes version 3; a version 2 PUT is refused (FLOW-357 AC5)", async ({ page }) => {
+test("a saved version 2 layout opens converted: rows keep their percentages, now of the screen height; the first Save writes version 4; a version 2 PUT is refused (FLOW-357 AC5)", async ({ page }) => {
   await browserDb((db) =>
     db.insert(uiLayout).values({
       pageKey: KEY,

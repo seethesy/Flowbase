@@ -130,13 +130,13 @@ test("an Admin adds a column, sets it to 30%, merges two cells and places a fiel
   const channel = editor.locator(".layout-card-box-frame").filter({ hasText: "Channel" });
   await expect(channel).toHaveAttribute("data-slot", "2,0");
 
-  // Move Name one cell right with the keyboard: it swaps with Email.
-  const name = editor.locator(".layout-card-box-frame").filter({ hasText: /^Name/ }).first();
+  // Move the lead's name ("Client") one cell right with the keyboard: it swaps with Email.
+  const name = editor.locator(".layout-card-box-frame").filter({ hasText: /^Client/ }).first();
   await name.focus();
   await name.press("Enter");
   await name.press("ArrowRight");
   await name.press("Enter");
-  await expect(editor.locator('[data-slot="1,0"]')).toContainText("Name");
+  await expect(editor.locator('[data-slot="1,0"]')).toContainText("Client");
   await save(page);
 
   const context = await browser.newContext();

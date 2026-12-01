@@ -357,6 +357,16 @@ export default function CardGridEditor({
     setMessage(axis === "rows" ? rowMessage(index, share) : `${trackName(axis, index)} is ${pct(share)}%; the other columns scale to fit.`);
   };
 
+  // A divider never runs across a box that spans its boundary (FLOW-389 AC2):
+  // it is drawn only beside the rows (or columns) where no box crosses it.
+  const shownBoxes = view.blocks.filter((box) => !box.deleted && !box.removed);
+  const crossesCol = (index: number, row: number) =>
+    shownBoxes.some((box) => box.x <= index && box.x + box.w > index + 1 && box.y <= row && box.y + box.h > row);
+  const crossesRow = (index: number, col: number) =>
+    shownBoxes.some((box) => box.y <= index && box.y + box.h > index + 1 && box.x <= col && box.x + box.w > col);
+  const colSegments = (index: number) => rows.map((_, row) => row).filter((row) => !crossesCol(index, row));
+  const rowSegments = (index: number) => cols.map((_, col) => col).filter((col) => !crossesRow(index, col));
+
   const highlights: { rect: Rect; kind: string }[] = [];
   if (preview) {
     const result = preview.result;
@@ -528,45 +538,62 @@ export default function CardGridEditor({
                 <TrackControls axis="rows" index={index} share={share} count={rows.length} onShare={exactShare} onAsk={ask} doc={doc} names={name} locked={Boolean(preview)} />
               </div>
             ))}
-            {cols.slice(0, -1).map((_, index) => (
-              <div
-                key={`col-divider-${index}`}
-                className={`layout-divider is-col${divider?.axis === "cols" && divider.index === index ? " is-dragging" : ""}`}
-                style={{ left: colAt[index] + colPx[index] }}
-                role="separator"
-                tabIndex={0}
-                aria-orientation="vertical"
-                aria-label={`Divider between column ${index + 1} and column ${index + 2}`}
-                aria-valuenow={Number(pct(cols[index]))}
-                aria-valuemin={1}
-                aria-valuemax={Number(pct(cols[index] + cols[index + 1] - 100))}
-                aria-valuetext={`Column ${index + 1} ${pct(cols[index])}%, column ${index + 2} ${pct(cols[index + 1])}%`}
-                onPointerDown={(event) => onDividerDown(event, "cols", index)}
-                onPointerMove={onDividerMove}
-                onPointerUp={onDividerUp}
-                onKeyDown={(event) => onDividerKey(event, "cols", index)}
-              />
-            ))}
-            {rows.map((_, index) => (
-              <div
-                key={`row-divider-${index}`}
-                className={`layout-divider is-row${divider?.axis === "rows" && divider.index === index ? " is-dragging" : ""}`}
-                // In the gap below the row (FLOW-389: never over a box's content).
-                style={{ top: rowAt[index] + rowPx[index] }}
-                role="separator"
-                tabIndex={0}
-                aria-orientation="horizontal"
-                aria-label={`Lower edge of row ${index + 1}`}
-                aria-valuenow={Number(pct(rows[index]))}
-                aria-valuemin={MIN_ROW / 100}
-                aria-valuemax={MAX_ROW / 100}
-                aria-valuetext={`Row ${index + 1} ${pct(rows[index])}% of the screen height`}
-                onPointerDown={(event) => onDividerDown(event, "rows", index)}
-                onPointerMove={onDividerMove}
-                onPointerUp={onDividerUp}
-                onKeyDown={(event) => onDividerKey(event, "rows", index)}
-              />
-            ))}
+            {cols.slice(0, -1).map((_, index) => {
+              const segments = colSegments(index);
+              const props = (first: boolean) => ({
+                onPointerDown: (event: PointerEvent<HTMLElement>) => onDividerDown(event, "cols", index),
+                onPointerMove: onDividerMove,
+                onPointerUp: onDividerUp,
+                ...(first
+                  ? {
+                      role: "separator",
+                      tabIndex: 0,
+                      "aria-orientation": "vertical" as const,
+                      "aria-label": `Divider between column ${index + 1} and column ${index + 2}`,
+                      "aria-valuenow": Number(pct(cols[index])),
+                      "aria-valuemin": 1,
+                      "aria-valuemax": Number(pct(cols[index] + cols[index + 1] - 100)),
+                      "aria-valuetext": `Column ${index + 1} ${pct(cols[index])}%, column ${index + 2} ${pct(cols[index + 1])}%`,
+                      onKeyDown: (event: KeyboardEvent<HTMLElement>) => onDividerKey(event, "cols", index),
+                    }
+                  : { "aria-hidden": true }),
+              });
+              const className = `layout-divider is-col${divider?.axis === "cols" && divider.index === index ? " is-dragging" : ""}`;
+              const left = colAt[index] + colPx[index];
+              // Every row crossed by a box: the divider sits in the margin above the grid.
+              if (!segments.length) return <div key={`col-divider-${index}`} className={className} style={{ left, top: -14, bottom: "auto", height: 12 }} {...props(true)} />;
+              return segments.map((row, k) => (
+                <div key={`col-divider-${index}-${row}`} className={className} style={{ left, top: rowAt[row], bottom: "auto", height: rowPx[row] }} {...props(k === 0)} />
+              ));
+            })}
+            {rows.map((_, index) => {
+              const segments = index === rows.length - 1 ? cols.map((_, col) => col) : rowSegments(index);
+              const props = (first: boolean) => ({
+                onPointerDown: (event: PointerEvent<HTMLElement>) => onDividerDown(event, "rows", index),
+                onPointerMove: onDividerMove,
+                onPointerUp: onDividerUp,
+                ...(first
+                  ? {
+                      role: "separator",
+                      tabIndex: 0,
+                      "aria-orientation": "horizontal" as const,
+                      "aria-label": `Lower edge of row ${index + 1}`,
+                      "aria-valuenow": Number(pct(rows[index])),
+                      "aria-valuemin": MIN_ROW / 100,
+                      "aria-valuemax": MAX_ROW / 100,
+                      "aria-valuetext": `Row ${index + 1} ${pct(rows[index])}% of the screen height`,
+                      onKeyDown: (event: KeyboardEvent<HTMLElement>) => onDividerKey(event, "rows", index),
+                    }
+                  : { "aria-hidden": true }),
+              });
+              const className = `layout-divider is-row${divider?.axis === "rows" && divider.index === index ? " is-dragging" : ""}`;
+              // In the gap below the row (FLOW-389: never over a box's content).
+              const top = rowAt[index] + rowPx[index];
+              if (!segments.length) return <div key={`row-divider-${index}`} className={className} style={{ top, left: -14, right: "auto", width: 12 }} {...props(true)} />;
+              return segments.map((col, k) => (
+                <div key={`row-divider-${index}-${col}`} className={className} style={{ top, left: colAt[col], right: "auto", width: colPx[col] }} {...props(k === 0)} />
+              ));
+            })}
           </div>
         </div>
       </div>
