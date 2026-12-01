@@ -10,6 +10,9 @@ import { seedUsers } from "../../../worker/db/seed";
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
 const pending = seedUsers.find((user) => user.role === "kitchen_staff")!;
 
+// A row by its member's name (the name cell is an inline editor for Admin).
+const rowOf = (page: import("@playwright/test").Page, name: string) =>
+  page.getByRole("row", { name: new RegExp(name.replace(/[()]/g, "\\$&")) });
 const filtersBar = (page: import("@playwright/test").Page) => page.locator(".filter-bar").first();
 
 test("Admin adds an Account status filter and hides Has a car; everyone gets them and the table filters (FLOW-391 AC1)", async ({
@@ -41,11 +44,11 @@ test("Admin adds an Account status filter and hides Has a car; everyone gets the
   const status = filtersBar(page).getByLabel("Account status", { exact: true });
   await expect(status).toBeVisible();
   // A pending member is inactive: show them, then filter to Pending.
-  await expect(page.getByRole("row").filter({ hasText: salesperson.name })).toBeVisible();
+  await expect(rowOf(page, salesperson.name)).toBeVisible();
   await page.getByLabel("Show inactive", { exact: true }).check();
   await choose(status, ["pending"]);
-  await expect(page.getByRole("row").filter({ hasText: pending.name })).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: salesperson.name })).toHaveCount(0);
+  await expect(rowOf(page, pending.name)).toBeVisible();
+  await expect(rowOf(page, salesperson.name)).toHaveCount(0);
 
   // Another user gets the same filters.
   const context = await browser.newContext();
