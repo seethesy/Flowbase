@@ -33,31 +33,31 @@ async function pickInline(page: Page, trigger: Locator, option: string, path: st
   expect((await saved).ok()).toBeTruthy();
 }
 
-test("client table saves an inline name and keeps Open", async ({ page }) => {
+test("client table saves an inline field; the name opens the client (FLOW-369)", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   await page.goto("/#/clients");
   const row = page.getByRole("row", { name: /Juniper & Co\./ });
-  await expect(row.getByRole("button", { name: "Open" })).toBeVisible();
-  await row.getByRole("button", { name: "Juniper & Co." }).click();
-  await page.locator("tbody tr input.table-edit-input").fill("Juniper Events");
+  await expect(page.getByRole("columnheader", { name: "Open" })).toHaveCount(0);
+  await row.getByRole("cell").last().getByRole("button").click();
+  await page.locator("tbody tr input.table-edit-input").fill("vip");
   await saveInline(page, `/api/clients/${juniper().id}`);
-  await expect(page.getByRole("row", { name: /Juniper Events/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /vip/ })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("row", { name: /Juniper Events/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /vip/ })).toBeVisible();
+  await page.getByRole("row", { name: /Juniper & Co\./ }).getByRole("cell").first().click();
+  await expect(page.getByRole("heading", { name: "Juniper & Co.", level: 1 })).toBeVisible();
 });
 
-test("event table saves an inline title", async ({ page }) => {
+test("event table saves an inline field on the client page (FLOW-373: the calendar's table is read-only)", async ({ page }) => {
   const event = { ...fallGala(), date: utcToBusinessTime(new Date()).date };
   await seedRecords({ clients: [juniper()], events: [event] });
-  // The events table on Events › Overview (FLOW-349 retired the /events list).
-  await page.goto("/#/events/overview");
-  const row = page.getByRole("row", { name: /Fall gala/ });
-  await row.getByRole("button", { name: "Fall gala" }).click();
-  await page.locator("tbody tr input.table-edit-input").fill("Winter gala");
+  await page.goto(`/#/clients/${juniper().id}`);
+  const cell = await cellOf(page, /Fall gala/, "Guests");
+  await cell.getByRole("button").click();
+  await page.locator("tbody tr input.table-edit-input").fill("140");
   await saveInline(page, `/api/events/${event.id}`);
-  await expect(page.getByRole("row", { name: /Winter gala/ })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("row", { name: /Winter gala/ })).toBeVisible();
+  await expect(await cellOf(page, /Fall gala/, "Guests")).toHaveText("140");
 });
 
 test("venue table saves an inline address", async ({ page }) => {
@@ -69,7 +69,8 @@ test("venue table saves an inline address", async ({ page }) => {
   await expect(page).toHaveURL(/#\/venues\/[^/]+$/);
   await page.goto("/#/venues");
   const row = page.getByRole("row", { name: /Synthetic venue/ });
-  await row.getByRole("cell").nth(2).getByRole("button").click();
+  // FLOW-369: no Open column, so Address is the second cell.
+  await row.getByRole("cell").nth(1).getByRole("button").click();
   await page.locator("tbody tr input.table-edit-input").fill("100 Test Lane");
   await saveInline(page, "/api/venues/");
   await page.reload();
@@ -143,7 +144,8 @@ test("SOP library saves an inline title", async ({ page }) => {
   await expect(page.getByRole("row", { name: /Set up guest tables/ })).toBeVisible();
 });
 
-test("vendor table saves an inline name", async ({ page }) => {
+// FLOW-369: the vendor's name opens it (renamed on its page); no Open column.
+test("vendor table opens a vendor from its name", async ({ page }) => {
   await page.goto("/#/vendors");
   await page.getByRole("button", { name: "New Vendor", exact: true }).click();
   const drawer = page.getByRole("dialog");
@@ -152,11 +154,9 @@ test("vendor table saves an inline name", async ({ page }) => {
   await expect(page).toHaveURL(/#\/vendors\/[^/]+$/);
   await page.goto("/#/vendors");
   const row = page.getByRole("row", { name: /Synthetic distributor/ });
+  await expect(page.getByRole("columnheader", { name: "Open" })).toHaveCount(0);
   await row.getByRole("button", { name: "Synthetic distributor" }).click();
-  await page.locator("tbody tr input.table-edit-input").fill("Synthetic supplier");
-  await saveInline(page, "/api/vendors/");
-  await page.reload();
-  await expect(page.getByRole("row", { name: /Synthetic supplier/ })).toBeVisible();
+  await expect(page).toHaveURL(/#\/vendors\/[^/]+$/);
 });
 
 test("recipe table saves an inline dish name", async ({ page }) => {
@@ -285,8 +285,8 @@ test("Ingredients save how an item is bought inline", async ({ page }) => {
 test("event table changes an event's status with the pill dropdown", async ({ page }) => {
   const event = { ...fallGala(), date: utcToBusinessTime(new Date()).date };
   await seedRecords({ clients: [juniper()], events: [event] });
-  // The events table on Events › Overview (FLOW-349 retired the /events list).
-  await page.goto("/#/events/overview");
+  // A client's Events card (the calendar's table is read-only, FLOW-373).
+  await page.goto(`/#/clients/${juniper().id}`);
   await pickInline(page, page.getByRole("combobox", { name: "Status for Fall gala" }), "Negotiation", `/api/events/${event.id}/status`, "POST");
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Status for Fall gala" })).toHaveAttribute("data-value", "negotiation");

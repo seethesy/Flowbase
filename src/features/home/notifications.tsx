@@ -1,5 +1,5 @@
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
@@ -27,6 +27,8 @@ const POLL_MS = 60_000;
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
+  // Hidden again each time the bell opens (FLOW-374).
+  const [showTimes, setShowTimes] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const inbox = useQuery(
@@ -74,6 +76,7 @@ export function NotificationBell() {
         className="notification-button"
         onClick={() => {
           setOpen(true);
+          setShowTimes(false);
           void inbox.refetch();
         }}
       >
@@ -105,14 +108,12 @@ export function NotificationBell() {
                   <T id="notifications.notification-bell.mark-all-as-read">Mark all as read</T>
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setOpen(false);
-                  navigate("/profile");
-                }}
-              >
-                <T id="notifications.notification-bell.email-settings">Email settings</T>
+              {/* FLOW-374: dates and times are hidden until asked for; email
+                  preferences moved to Settings › Email settings. */}
+              <Button variant="ghost" aria-pressed={showTimes} onClick={() => setShowTimes((shown) => !shown)}>
+                {showTimes
+                  ? <T id="notifications.notification-bell.hide-date-time">Hide date & time</T>
+                  : <T id="notifications.notification-bell.view-date-time">View date & time</T>}
               </Button>
             </div>
             {inbox.data.notifications.length ? (
@@ -132,7 +133,7 @@ export function NotificationBell() {
                       <span>
                         <strong>{notification.title}</strong>
                         {notification.body && <span>{notification.body}</span>}
-                        <small>{dateTimeLabel(notification.createdAt)}</small>
+                        {showTimes && <small>{dateTimeLabel(notification.createdAt)}</small>}
                       </span>
                     </button>
                   </li>
@@ -151,6 +152,18 @@ export function NotificationBell() {
 // Email on or off per notification type, on the profile page. In-app
 // notifications are always on.
 export function NotificationSettings() {
+  return (
+    <PageGrid pageKey="notifications.settings">
+    <Block id="preferences" name="Notification preferences" h={18}>
+      <EmailSettings title={<T id="notifications.settings.title">Notifications</T>} />
+    </Block>
+    </PageGrid>
+  );
+}
+
+// The same preferences as a folding card of their own: Settings' Email
+// settings card (FLOW-374), which replaced the bell's Email settings button.
+export function EmailSettings({ title, collapsible = false }: { title: ReactNode; collapsible?: boolean }) {
   const preferences = useResource(["notifications", "preferences"], () =>
     notificationsApi.preferences(),
   );
@@ -183,9 +196,7 @@ export function NotificationSettings() {
     }
   };
   return (
-    <PageGrid pageKey="notifications.settings">
-    <Block id="preferences" name="Notification preferences" h={18}>
-    <Section title={<T id="notifications.settings.title">Notifications</T>}>
+    <Section title={title} collapsible={collapsible}>
         <form
           className="notification-settings"
           noValidate
@@ -231,7 +242,5 @@ export function NotificationSettings() {
           </div>
         </form>
     </Section>
-    </Block>
-    </PageGrid>
   );
 }

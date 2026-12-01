@@ -30,6 +30,7 @@ import {
   restoreBlock,
   rowPixels,
   rowTemplate,
+  growingRowTemplate,
   setShare,
   SHARE_TOTAL,
   trackPixels,
@@ -387,6 +388,10 @@ describe("rendering (FLOW-320)", () => {
     expect(rowPixels([2500], 628)).toEqual([157]);
     expect(rowPixels([500, 15000], 1000)).toEqual([50, 1500]);
     expect(rowTemplate(rowPixels([2500, 3333], 1000))).toBe("250px 333.3px");
+  });
+
+  it("lets view-mode rows grow past their set height to fit their cards (FLOW-368)", () => {
+    expect(growingRowTemplate(rowPixels([2500, 3333], 1000))).toBe("minmax(250px, auto) minmax(333.3px, auto)");
   });
 
   it("collapses a track whose only occupants are absent and keeps tracks authored empty", () => {

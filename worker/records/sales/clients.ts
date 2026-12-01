@@ -11,7 +11,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import type { Actor } from "../../../shared/access";
+import { salespersonRoles, type Actor } from "../../../shared/access";
 import {
   clientCreateSchema,
   clientInputSchema,
@@ -22,7 +22,7 @@ import type { z } from "zod";
 import type { Version } from "../../../shared/schema-primitives";
 import { fullView, listHistoryPage, writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
-import { clientContacts, clients } from "../../db/schema";
+import { clientContacts, clients, users } from "../../db/schema";
 import { ApiError, forbidden, notFound, requireVersion } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { clientScope, type Scope } from "../../policy";
@@ -403,6 +403,15 @@ export async function updateClient(
     const current = await findVisibleClient(tx, actor, id, "update");
     requireVersion(current.updatedAt, input.updatedAt, "client");
     const before = await clientSnapshot(tx, id);
+    // A new Salesperson must be an active Admin, Sales Manager, Salesperson or
+    // Marketing user (FLOW-372); keeping the current one is always allowed.
+    const salesperson = input.assignedSalespersonId;
+    if (scope === "all" && salesperson && salesperson !== current.assignedSalespersonId) {
+      const [owner] = await tx.select({ id: users.id }).from(users).where(and(
+        eq(users.id, salesperson), inArray(users.role, [...salespersonRoles]),
+        eq(users.status, "active"), isNull(users.archivedAt)));
+      if (!owner) throw new ApiError(400, "INVALID_OWNER", "Choose an active Admin, Sales Manager, Salesperson or Marketing user.");
+    }
     await tx
       .update(clients)
       .set({

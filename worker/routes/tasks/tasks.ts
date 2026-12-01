@@ -10,6 +10,7 @@ import {
   taskTemplateInputSchema,
   taskUpdateSchema,
   taskViewInputSchema,
+  productionTaskTypes,
 } from "../../../shared/tasks";
 import { requirePermission } from "../../auth";
 import { enqueueJob } from "../../jobs/queue";
@@ -158,7 +159,7 @@ export function taskRoutes(options: { withDb?: RunWithDb }) {
     return c.json(
       await record(c, async (db, actor) => {
         const id = await db.transaction((tx) => createTask(tx, actor, input));
-        if (c.env?.HYPERDRIVE && input.eventId && ["production", "kitchen", "truck_load"].includes(input.type))
+        if (c.env?.HYPERDRIVE && input.eventId && (productionTaskTypes as readonly string[]).includes(input.type))
           await enqueueJob(db, productionScanJob(input.eventId));
         return getTask(db, actor, id);
       }),

@@ -78,3 +78,7 @@
     flex-wrap: wrap;
   }
 }
+
+/* FLOW-369: the whole row opens the proposal. */
+.proposal-row--openable { cursor: pointer; }
+.proposal-row-open { padding: 0; text-align: left; }

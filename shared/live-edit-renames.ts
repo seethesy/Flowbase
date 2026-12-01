@@ -47,6 +47,8 @@ export const liveEditRenames: LiveEditRenames = {
     "inventory-sections.section-list.show-archived": "inventory-sections.locations-page.show-archived",
     "inventory-lists.inventory-list.start-stock-count": "stock-counts.start-count.start-stock-count",
     "stock-counts.count-list.all-inventory": "stock-counts.count-mode.all-inventory",
+    // FLOW-372: the client page's Client information card is Account info.
+    "clients.client-detail.client-information": "clients.client-detail.account-info",
   },
   blocks: { "documents.library/list": "documents-table" },
   removed: {
@@ -56,6 +58,41 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-361: the BEO in the team's sample layout replaces these lines and the old section labels.
+      "event-beo.event-beo-section.client",
+      "event-beo.event-beo-section.edit-setup-details-and-notes",
+      "event-beo.event-beo-section.no-equipment-on-the-pull",
+      "event-beo.event-beo-section.no-venue",
+      "event-beo.event-beo-section.service",
+      "event-beo.event-beo-section.transportation",
+      "event-beo.event-beo-section.venue",
+      "event-beo.event-beo-section.when",
+      // FLOW-360: Leads › Proposals lists every proposal, not one file per event.
+      "proposals.library.empty",
+      "proposals.library.empty-description",
+      "proposals.library.subtitle",
+      // FLOW-374: the bell's Email settings button (Settings has an Email settings card).
+      "notifications.notification-bell.email-settings",
+      // FLOW-373: the calendar's status line and the upcoming-events table's inline edits and bulk actions.
+      "calendar.calendar-list.change-owner",
+      "calendar.calendar-list.change-status",
+      "calendar.calendar-list.click-a-cell-to-edit",
+      "calendar.calendar-page.status",
+      // FLOW-365/366: the Tasks page's Team tasks / All tasks and Templates buttons, and the New task form's SOP.
+      "task-lists.task-dashboard-page.all-tasks",
+      "task-lists.task-dashboard-page.team-tasks",
+      "task-lists.task-dashboard-page.templates",
+      "task-lists.new-task-drawer.sop",
+      // FLOW-372: the client page's Upcoming events card is its Events card.
+      "clients.client-detail.upcoming-events",
+      // FLOW-370: the client is optional on the event form.
+      "events.event-form-fields.only-title-date-start-time",
+      // FLOW-369: no Open columns or links; rows open their record.
+      "shared.data-table.open",
+      "imports.import-log-table.open",
+      "imports.import-log-table.open-record",
+      "event-proposals.proposal-row.open",
+      "layout.custom-card.open",
       // FLOW-342: Reports became the Sales Time Tracking tab.
       "nav.reports",
       // FLOW-340: Clients and Venues became Sales › Network, the Sales tracker
@@ -297,6 +334,11 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.edit.title",
     ],
     blocks: [
+      // FLOW-361: the BEO's Event, client and venue part is in its Event summary.
+      "events.beo/event",
+      // FLOW-372: the client page has no Proposal tracker and one Events card.
+      "clients.detail/proposal-tracker",
+      "clients.detail/upcoming-events",
       // FLOW-349: the retired events list page.
       "events.list/list",
       "events.detail/day-of",

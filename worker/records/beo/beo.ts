@@ -28,6 +28,8 @@ import {
   eventStaffSlots,
   proposals,
   proposalVersions,
+  truckAssignments,
+  trucks,
   users,
   venueContacts,
   venues,
@@ -78,7 +80,7 @@ export async function assembleBeo(
   tx: DbLike,
   actor: Actor,
   eventId: string,
-  stored?: Pick<BeoRow, "id" | "setupDetails" | "additionalNotes" | "runOfShowMode"> | null,
+  stored?: Pick<BeoRow, "id" | "setupDetails" | "additionalNotes" | "runOfShowMode" | "components" | "setupStart" | "setupEnd" | "breakdownStart" | "breakdownEnd"> | null,
 ): Promise<BeoContent> {
   const all = reader(actor);
   const db = asDb(tx);
@@ -89,6 +91,11 @@ export async function assembleBeo(
     getKitchenMenu(db, all, eventId),
     getPullList(db, all, eventId),
   ]);
+  // FLOW-361: the Event summary's Transportation is the event's trucks.
+  const truckNames = (await tx.select({ name: trucks.name }).from(truckAssignments)
+    .innerJoin(trucks, eq(trucks.id, truckAssignments.truckId))
+    .where(and(eq(truckAssignments.eventId, eventId), isNull(truckAssignments.archivedAt)))
+    .orderBy(asc(truckAssignments.departsAt), asc(trucks.name))).map((row) => row.name);
   const [clientRows, venueRows, venue, salesperson] = await Promise.all([
     event.client ? tx
       .select()
@@ -160,6 +167,12 @@ export async function assembleBeo(
       servings: event.servingsCount,
       dressCode: event.dressCode,
       salesperson,
+      components: found?.components ?? "",
+      transportation: [...new Set(truckNames)],
+      setupStart: found?.setupStart ?? null,
+      setupEnd: found?.setupEnd ?? null,
+      breakdownStart: found?.breakdownStart ?? null,
+      breakdownEnd: found?.breakdownEnd ?? null,
     },
     foodSetup: {
       leavesKitchenTime: menu.leavesKitchenTime,
@@ -235,7 +248,29 @@ export async function assembleBeo(
       cleanup: extra.cleanup,
     },
     notes: { additionalNotes: found?.additionalNotes ?? "" },
+    // FLOW-361: every pull line (supplies too), by storage location.
+    pullLists: [...byLocation(pull.groups.flatMap((group) => group.lines)).entries()]
+      .map(([location, lines]) => ({
+        location,
+        lines: lines.map((line) => ({
+          name: line.name,
+          quantity: line.quantity,
+          tbd: line.quantity === null,
+          left: line.status === "loaded" || line.status === "returned",
+          unload: line.unload,
+        })),
+      })),
   };
+}
+
+// Pull lines by storage location, in first-seen order (FLOW-361).
+function byLocation<L extends { sectionName: string | null }>(lines: L[]) {
+  const groups = new Map<string, L[]>();
+  for (const line of lines) {
+    const key = line.sectionName ?? "No location";
+    groups.set(key, [...(groups.get(key) ?? []), line]);
+  }
+  return groups;
 }
 
 // The key fields from business settings (FLOW-144 AC2).
@@ -455,6 +490,11 @@ export async function updateBeoNotes(
       .set({
         ...(input.setupDetails !== undefined && { setupDetails: input.setupDetails }),
         ...(input.additionalNotes !== undefined && { additionalNotes: input.additionalNotes }),
+        ...(input.components !== undefined && { components: input.components }),
+        ...(input.setupStart !== undefined && { setupStart: input.setupStart }),
+        ...(input.setupEnd !== undefined && { setupEnd: input.setupEnd }),
+        ...(input.breakdownStart !== undefined && { breakdownStart: input.breakdownStart }),
+        ...(input.breakdownEnd !== undefined && { breakdownEnd: input.breakdownEnd }),
         updatedBy: actor.userId,
       })
       .where(eq(beos.id, beo.id));

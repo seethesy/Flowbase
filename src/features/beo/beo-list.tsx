@@ -156,7 +156,6 @@ export function BeoListPage() {
       {beos.data && (
         <DataTable
           copyKey="beo-list.table"
-          openColumn
           data={beos.data}
           columns={columns}
           onRow={setSelected}

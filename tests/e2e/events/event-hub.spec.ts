@@ -11,7 +11,7 @@ test("the event hub opens from the client page and the event list", async ({
   const event = { ...fallGala(), date: utcToBusinessTime(new Date()).date };
   await seedRecords({ clients: [juniper()], events: [event] });
   await page.goto(`/#/clients/${juniper().id}`);
-  await page.getByRole("row", { name: /Fall gala/ }).getByRole("button", { name: "Open" }).click();
+  await page.getByRole("row", { name: /Fall gala/ }).getByRole("cell").first().click();
   await expect(page).toHaveURL(new RegExp(`#/events/${event.id}$`));
   await expect(
     page.getByRole("heading", { name: "Fall gala", level: 1 }),
@@ -31,7 +31,7 @@ test("the event hub opens from the client page and the event list", async ({
 
   // The events table on Events › Overview (FLOW-349 retired the /events list).
   await page.goto("/#/events/overview");
-  await page.locator(".calendar-events-table").getByRole("row", { name: /Fall gala/ }).getByRole("button", { name: "Open" }).click();
+  await page.locator(".calendar-events-table").getByRole("row", { name: /Fall gala/ }).getByRole("cell").first().click();
   await expect(
     page.getByRole("heading", { name: "Event files", exact: true }),
   ).toBeVisible();

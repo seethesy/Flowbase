@@ -374,7 +374,6 @@ type DataTableProps<Row> = {
   // table selects rows; Delete shows only when onDelete is given (the caller
   // passes it only to users who can edit the records).
   selection?: TableSelection<Row>;
-  openColumn?: boolean;
   // Extra classes for a row, e.g. the task tables' overdue and done colors (FLOW-345).
   rowClassName?: (row: Row) => string | undefined;
 };
@@ -434,7 +433,6 @@ function DataTableView<Row>({
   data,
   columns,
   onRow,
-  openColumn,
   selection,
   label = <T id="shared.data-table.records">records</T>,
   exportName,
@@ -453,11 +451,9 @@ function DataTableView<Row>({
   // Rows fetched so far while an export runs; null when none is running.
   const [exporting, setExporting] = useState<number | null>(null);
   const [exportError, setExportError] = useState("");
-  const renderedColumns: ColumnDef<Row, unknown>[] = (openColumn && onRow ? [
-    { id: "open", header: "Open", enableSorting: false, meta: { exportable: false },
-      cell: ({ row }: { row: { original: Row } }) => <button className="table-link" onClick={() => onRow(row.original)}><T id="shared.data-table.open">Open</T></button> },
-    ...columns,
-  ] : columns).map((column) => ({ ...column, meta: { ...column.meta, edit: column.meta?.edit ?? "none" } }));
+  // FLOW-369: no Open column; the row (a plain cell, or the first cell when it
+  // isn't an inline editor) opens it.
+  const renderedColumns: ColumnDef<Row, unknown>[] = columns.map((column) => ({ ...column, meta: { ...column.meta, edit: column.meta?.edit ?? "none" } }));
   const table = useReactTable({
     data,
     columns: renderedColumns,
@@ -569,7 +565,9 @@ function DataTableView<Row>({
                         multiple={cell.column.columnDef.meta.editMultiple}
                         displayText={cell.column.columnDef.meta.editDisplay?.(row.original)}
                       />
-                    ) : i === 0 && onRow && !openColumn && !cell.column.columnDef.meta?.opensRecord ? (
+                    ) : i === 0 && onRow && !cell.column.columnDef.meta?.opensRecord ? (
+                      /* FLOW-369: with no Open column a first cell that isn't an
+                         inline editor opens the record (so does a plain cell). */
                       <button
                         className="table-link"
                         onClick={(event) => { if (!fromRowControl(event)) onRow(row.original); }}

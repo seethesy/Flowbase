@@ -35,6 +35,6 @@ databaseTest("a role without events.write sees no New BEO button", async ({ page
   const staff = seedUsers.find((user) => user.role === "staff")!;
   await mockBrowserAuth(page, { userId: staff.id });
   await page.goto("/#/beos");
-  await expect(page.getByRole("heading", { name: "Events", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All BEOs", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "New BEO" })).toHaveCount(0);
 });

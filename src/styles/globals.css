@@ -2681,6 +2681,11 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   min-height: 0;
   overflow: auto;
 }
+/* FLOW-368: in view mode a card shows all its rows; its grid row grows to fit
+   (growingRowTemplate) instead of the card scrolling inside a fixed box. */
+.page-grid > .page-grid-block {
+  overflow: visible;
+}
 .page-grid-block > .panel,
 .page-grid-block > .dashboard-card,
 .page-grid-block > section {
@@ -3353,15 +3358,11 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   gap: 6px;
 }
 .layout-card-scroll {
-  max-height: 420px;
   overflow: auto;
 }
 .layout-card-row {
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
-}
-.layout-card-open {
-  font-size: 13px;
 }
 .layout-box-frame {
   height: 100%;
@@ -3540,3 +3541,13 @@ button.layout-box-remove { color: var(--info); }
 .btn-outline.layout-btn-accent:hover { background: #eef3fd; }
 .btn-ghost.layout-btn-muted { color: var(--muted); }
 .btn-ghost.layout-btn-muted:hover { background: var(--soft); color: var(--text); }
+
+/* FLOW-363: the heading line of a card that has none of its own. The wrapper
+   adds no box, so pages without a saved layout keep their own flow. */
+.block-heading-wrap { display: contents; }
+.block-heading { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.layout-title-hidden .block-heading { display: none; }
+
+/* FLOW-370: Create client on the event form and the event page. */
+.quick-client { display: grid; gap: 6px; }
+.quick-client-actions { display: flex; gap: 8px; }

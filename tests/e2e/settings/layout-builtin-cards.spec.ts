@@ -72,7 +72,6 @@ test("edits My Leads' columns, filter, sort and rows for everyone, then resets i
 test("edits a client's Events related list (AC2)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/clients/${juniper().id}`);
-  await page.getByRole("tab", { name: "Events" }).click();
   await edit(page);
   await page.getByRole("button", { name: "Edit Events", exact: true }).click();
   const builder = page.getByRole("dialog", { name: "Card builder" });
@@ -81,7 +80,6 @@ test("edits a client's Events related list (AC2)", async ({ page }) => {
   await builder.getByRole("button", { name: "Save card" }).click();
   await save(page);
   await page.reload();
-  await page.getByRole("tab", { name: "Events" }).click();
   const card = page.locator('[data-card-id="events"]');
   await expect(card.getByText("Fall gala")).toBeVisible();
   await expect(card.getByRole("columnheader", { name: "Venue" })).toBeVisible();
@@ -114,7 +112,6 @@ for (const table of inventoryTables)
 
 for (const entry of [
   { name: "Working Staff", id: "working-staff", path: "/#/", tab: "", field: "Position" },
-  { name: "Proposal tracker", id: "proposal-tracker", path: `/#/clients/${juniper().id}`, tab: "Proposal tracker", field: "Version" },
 ]) {
   test(`FLOW-281: ${entry.name} opens prefilled, shares and resets`, async ({ page, browser }) => {
     await seedRecords({ clients: [juniper()], events: [fallGala()] });

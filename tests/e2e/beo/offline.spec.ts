@@ -76,7 +76,7 @@ test("an assigned BEO opens with the network off, shows when it was synced, and 
   await expect(page.getByRole("heading", { name: "Fall gala", level: 1 })).toBeVisible();
   await expect(page.getByText("Banquet event order").first()).toBeVisible();
   // It is read-only offline.
-  await expect(page.getByRole("button", { name: "Edit setup details and notes" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Edit summary times, setup details and notes" })).toHaveCount(0);
   // AC2: the last-synced time.
   await expect(page.getByTestId("offline-status")).toContainText("Available offline · last synced");
 

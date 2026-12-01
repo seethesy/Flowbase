@@ -81,6 +81,7 @@ it("scopes leads by role", () => {
     kitchen_staff: ["none", false, false, false],
     staff: ["none", false, false, false],
     part_time_staff: ["none", false, false, false],
+    marketing: ["none", false, false, false],
   });
 });
 

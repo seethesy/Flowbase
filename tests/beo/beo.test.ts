@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { roles, type Actor, type EmploymentType } from "../../shared/access";
 import {
   beoFields,
+  beoPartSections,
+  beoParts,
   beoSections,
+  isDrinkCourse,
+  staffLine,
+  timeRange,
   defaultBeoKeyFields,
   diffBeoFields,
   snapshotOfFields,
@@ -37,6 +42,12 @@ const content: BeoContent = {
     servings: null,
     dressCode: "Black tie",
     salesperson: "Sam",
+    components: "",
+    transportation: [],
+    setupStart: null,
+    setupEnd: null,
+    breakdownStart: null,
+    breakdownEnd: null,
   },
   foodSetup: {
     leavesKitchenTime: null,
@@ -72,6 +83,7 @@ const content: BeoContent = {
   layout: { areas: [], loadInNotes: "", parkingNotes: "" },
   setupCleanup: { transportationNotes: "", setupDetails: "", areas: [], cleanup: [] },
   notes: { additionalNotes: "" },
+  pullLists: [],
 };
 const actor = (role: Actor["role"], employmentType: EmploymentType): Actor => ({
   userId: "a0000000-0000-4000-8000-000000000001",
@@ -160,5 +172,35 @@ describe("projectBeo (FLOW-148 AC3)", () => {
     expect(JSON.stringify(view)).not.toMatch(/price|cost|payment|amount/i);
     // The ten sections stay whole for everyone.
     expect(Object.keys(view)).toEqual(Object.keys(content));
+  });
+});
+
+// FLOW-361: the team's sample BEO layout.
+describe("BEO layout (FLOW-361)", () => {
+  it("orders the parts as the sample BEO and maps each to the sections it marks", () => {
+    expect(beoParts).toEqual(["header", "summary", "menu", "drinks", "staff", "schedule", "layout", "setup_decor", "pull_lists", "photos", "notes"]);
+    expect(beoPartSections.summary).toEqual(["event", "summary"]);
+    expect(beoPartSections.pull_lists).toEqual(["equipment"]);
+  });
+
+  it("prints drink courses under Drinks", () => {
+    for (const course of ["Drinks", "Bar", "Cocktail hour drinks", "Mocktails", "Beer & wine"]) expect(isDrinkCourse(course), course).toBe(true);
+    for (const course of ["Dinner - Buffet", "Dessert", "Cocktail Hour Apps"]) expect(isDrinkCourse(course), course).toBe(false);
+  });
+
+  it("tracks Components and the Set Up and Breakdown times, empty until filled", () => {
+    const fields = beoFields(content);
+    expect(fields.find((field) => field.key === "components")?.value).toBe("");
+    expect(diffBeoFields({}, fields).map((change) => change.key)).not.toContain("components");
+    const filled = beoFields({ ...content, summary: { ...content.summary, components: "food", setupStart: "15:00", setupEnd: "17:00" } });
+    expect(filled.find((field) => field.key === "setup_time")?.value).toBe("15:00–17:00");
+    expect(timeRange("15:00", null)).toBe("");
+    expect(staffLine({ label: "Server 1", assignee: null })).toBe("Server 1 - OPEN");
+  });
+
+  it("passes the pull lists through the role projection", () => {
+    const pullLists = [{ location: "Warehouse", lines: [{ name: "Chafers", quantity: 4, tbd: false, left: true, unload: "buffet" }] }];
+    const part: Actor = { userId: "c0000000-0000-4000-8000-000000000001", role: "part_time_staff" };
+    expect(projectBeo(part, { ...content, pullLists }).pullLists).toEqual(pullLists);
   });
 });

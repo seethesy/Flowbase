@@ -11,6 +11,8 @@ export const roles = [
   "kitchen_staff",
   "staff",
   "part_time_staff",
+  // FLOW-362. Last, so the seed's stable user ids for the other roles stay put.
+  "marketing",
 ] as const;
 export const roleSchema = z.enum(roles);
 export type Role = z.infer<typeof roleSchema>;
@@ -26,3 +28,8 @@ export type Actor = z.infer<typeof actorSchema> & { employmentType?: EmploymentT
 
 // The former part-time Staff permission boundary is now a dedicated role.
 export const isFtPlus = (actor: Actor) => actor.role !== "part_time_staff";
+
+// Who can be a client's Salesperson (FLOW-372).
+export const salespersonRoles = ["admin", "sales_manager", "salesperson", "marketing"] as const satisfies readonly Role[];
+// Who the Tasks page's Manager filter lists (FLOW-365).
+export const taskManagerRoles = ["admin", "technical", "sales_manager", "salesperson", "marketing"] as const satisfies readonly Role[];

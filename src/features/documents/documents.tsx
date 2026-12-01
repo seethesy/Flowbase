@@ -179,7 +179,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     </FilterBar>;
   const table = <>
     <ErrorText message={files.error} />
-    {files.loading && !files.data ? <LoadingSkeleton /> : <DataTable tableKey="documents.library" exportName={onlyType ? "templates" : "documents"} data={data} columns={columns} onRow={(row) => setSelectedId(row.id)} openColumn
+    {files.loading && !files.data ? <LoadingSkeleton /> : <DataTable tableKey="documents.library" exportName={onlyType ? "templates" : "documents"} data={data} columns={columns} onRow={(row) => setSelectedId(row.id)}
       selection={{ rowId: (row) => row.id, onDelete: can("attachments.write") ? remove : undefined,
         onRestore: can("attachments.write") ? async (ids) => { await Promise.all(ids.map((id) => documentsApi.restore(id))); reload(); } : undefined }} />}
   </>;

@@ -3,6 +3,7 @@ import { PeoplePicker } from "../../components/ui/people-picker";
 import { useState, type FormEvent } from "react";
 import { taskPriorities, taskPriorityLabels, taskTypeLabels, taskTypes, type TaskPriority, type TaskType } from "../../../shared/tasks";
 import { businessTimeToUtc, isBusinessTime } from "../../../shared/time";
+import { taskManagerRoles } from "../../../shared/access";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
 import { Button, DetailDrawer, FormField, ErrorText } from "../../components/shared";
@@ -10,7 +11,6 @@ import { eventsApi } from "../../services/core";
 import { staffApi } from "../../services/staff";
 import { tasksApi } from "../../services/tasks";
 import { useBusinessSettings } from "../../services/settings";
-import { sopsApi } from "../../services/sops";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T } from "../../app/copy";
 import "./tasks.css";
@@ -54,21 +54,25 @@ export function NewTaskDrawer({
   const staff = useActiveStaff();
   const defaults = useBusinessSettings().defaults.defaultTaskManagers;
   const events = useUpcomingEvents();
-  const sops = useResource(["sops", "options"], () => sopsApi.list(), { reference: true });
   const delegates = can("tasks.delegate");
+  // FLOW-366: Type, Due date, Due time and Event start empty (-); Managers and
+  // Assign to start as the current user only; Notes; no SOP field.
   const [title, setTitle] = useState("");
-  const [type, setType] = useState<TaskType>(delegates ? "delegated" : "general");
+  const [type, setType] = useState<TaskType>("none");
   const [priority, setPriority] = useState<TaskPriority>("normal");
   const [dueDate, setDueDate] = useState("");
-  const [dueTime, setDueTime] = useState("17:00");
+  const [dueTime, setDueTime] = useState("");
   const [event, setEvent] = useState(eventId ?? "");
-  const [sopId, setSopId] = useState("");
-  const [assignees, setAssignees] = useState<string[]>([]);
+  const [notes, setNotes] = useState("");
+  const [needsApproval, setNeedsApproval] = useState(false);
+  const [assignees, setAssignees] = useState<string[]>(() => (actor ? [actor.userId] : []));
   const [managers, setManagers] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   if (!actor) return null;
-  const defaultManagers = defaults.mode === "all_admins"
+  // The current user when they can manage tasks; otherwise the configured defaults.
+  const mayManage = (taskManagerRoles as readonly string[]).includes(actor.role);
+  const defaultManagers = mayManage ? [actor.userId] : defaults.mode === "all_admins"
     ? staff.filter((member) => member.role === "admin" && member.hasAccount).map((member) => member.id)
     : defaults.userIds.filter((id) => staff.some((member) => member.id === id && member.hasAccount && member.role === "admin"));
   const selectedManagers = managers ?? defaultManagers;
@@ -85,17 +89,19 @@ export function NewTaskDrawer({
         title,
         type,
         priority,
+        notes,
+        needsApproval,
         dueAt: dueDate
           ? businessTimeToUtc(dueDate, dueTime || "17:00").toISOString()
           : null,
         eventId: event || null,
-        sopId: sopId || null,
         assigneeIds: assignees,
         ...(delegates && (managers !== null || staff.length) ? { managerIds: selectedManagers } : {}),
       });
       setTitle("");
-      setSopId("");
-      setAssignees([]);
+      setNotes("");
+      setNeedsApproval(false);
+      setAssignees([actor.userId]);
       setManagers(null);
       onCreated();
       onClose();
@@ -143,12 +149,6 @@ export function NewTaskDrawer({
             ))}
           </Dropdown>
         </FormField>
-        <FormField label={<T id="task-lists.new-task-drawer.sop">SOP</T>}>
-          <Dropdown value={sopId} onChange={(e) => setSopId(e.target.value)}>
-            <option value="">No SOP</option>
-            {(sops.data ?? []).map((sop) => <option key={sop.id} value={sop.id}>{sop.title} ({sop.category})</option>)}
-          </Dropdown>
-        </FormField>
         <FormField label={<T id="task-lists.new-task-drawer.due-date">Due date</T>}>
           <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </FormField>
@@ -158,7 +158,7 @@ export function NewTaskDrawer({
         {!eventId && (
           <FormField label={<T id="task-lists.new-task-drawer.event">Event</T>}>
             <Dropdown value={event} onChange={(e) => setEvent(e.target.value)}>
-              <option value="">No event</option>
+              <option value="">-</option>
               {events.map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.title} ({option.date})
@@ -188,6 +188,13 @@ export function NewTaskDrawer({
             <T id="task-lists.new-task-drawer.assign-to-me">Assign to me</T>
           </label>
         )}
+        <FormField label={<T id="task-lists.new-task-drawer.notes">Notes</T>}>
+          <textarea rows={3} maxLength={5000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </FormField>
+        <label className="task-check">
+          <RoundCheck checked={needsApproval} onChange={(e) => setNeedsApproval(e.target.checked)} />
+          <T id="task-lists.new-task-drawer.mark-needs-approval">Mark needs approval</T>
+        </label>
         <div className="form-actions">
           <Button type="button" variant="outline" onClick={onClose}>
             <T id="task-lists.new-task-drawer.cancel">Cancel</T>

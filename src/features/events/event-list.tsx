@@ -8,7 +8,8 @@ import { useResource } from "../../app/useResource";
 import { DataTable, DateTimeCell, dateTimeSortKey, type TableSelection, ErrorText } from "../../components/shared";
 import { date, time } from "./event-format";
 import { calendarWhen, calendarWhenParts } from "./calendar-entries";
-import { T } from "../../app/copy";
+import { LabelT, T } from "../../app/copy";
+import { calendarStatusGroup, calendarStatusGroupLabels } from "../../../shared/calendar";
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { mayOverrideStatus } from "../../../shared/policy";
 
@@ -27,10 +28,9 @@ type EventFieldChange = Partial<Pick<EventInput, "title" | "date" | "startTime" 
 
 export async function saveEventFields(eventId: string, change: EventFieldChange) {
   const current = await eventsApi.get(eventId);
-  if (!current.client) throw new Error("The event needs a client before editing its fields.");
   await eventsApi.update(eventId, {
     title: current.title, date: current.date, startTime: current.startTime,
-    endTime: current.endTime, clientId: current.client.id, pocContactId: current.pocContactId,
+    endTime: current.endTime, clientId: current.client?.id ?? null, pocContactId: current.pocContactId,
     venueId: current.venue?.id ?? null, address: current.address,
     eventType: current.eventType, serviceType: current.serviceType,
     foodServiceStyle: current.foodServiceStyle, guestCount: current.guestCount,
@@ -38,7 +38,7 @@ export async function saveEventFields(eventId: string, change: EventFieldChange)
     dressCode: current.dressCode, arrivalTime: current.arrivalTime,
     transportationNotes: current.transportationNotes, internalNotes: current.internalNotes,
     status: current.status, updatedAt: current.updatedAt,
-    ...(change.clientId && change.clientId !== current.client.id && { pocContactId: null }),
+    ...(change.clientId !== undefined && change.clientId !== (current.client?.id ?? null) && { pocContactId: null }),
     ...(change.venueId && change.venueId !== current.venue?.id && { address: "" }),
     ...change,
   });
@@ -79,7 +79,8 @@ export function EventTable({
   };
   if (error) return <ErrorText message={error} />;
   const listColumns: ColumnDef<FlowEvent, unknown>[] = [
-    { accessorKey: "title", header: "Event", meta: { edit: "text", canEdit: () => can("events.write"), onEdit: (row, value) => edit(row, { title: value }) } },
+    // FLOW-369: with no Open column the name opens the record; rename it there.
+    { accessorKey: "title", header: "Event" },
     // FLOW-296: the date with the start time beneath it, sorted by both and
     // edited together.
     { id: "date", header: "Date", accessorFn: (row) => dateTimeSortKey(row.date, row.startTime),
@@ -130,53 +131,45 @@ export function EventTable({
         : <StatusPill status={row.original.status} />,
     },
   ];
-  const column = (id: string) => listColumns.find((entry) => {
-    const named = entry as { id?: string; accessorKey?: string };
-    return (named.id ?? named.accessorKey) === id;
-  })!;
   const ownerName = (event: FlowEvent) =>
     owners.find((owner) => owner.id === event.assignedSalespersonId)?.name ?? "—";
+  // Events › Calendar's upcoming events (FLOW-373): read-only (edits happen on
+  // the event page), Status as the calendar's plain status, then Date & Time,
+  // Event Type, the event, client, Address, guests and owner.
+  const calendarStatus = (event: FlowEvent) => calendarStatusGroup(event.status);
   const columns: ColumnDef<FlowEvent, unknown>[] = variant === "list" ? listColumns : [
-    column("status"),
+    {
+      id: "status",
+      header: "Status",
+      accessorFn: (event) => { const group = calendarStatus(event); return group ? calendarStatusGroupLabels[group] : ""; },
+      cell: ({ row }) => {
+        const group = calendarStatus(row.original);
+        return group ? <span className={`status-pill status-pill--calendar-${group}`}>
+          <LabelT id="labels.calendar-status" value={group}>{calendarStatusGroupLabels[group]}</LabelT>
+        </span> : null;
+      },
+    },
     {
       id: "when",
       header: "Date & Time",
       accessorFn: (event) => event.startsAt,
-      // FLOW-296: the date with the time beneath it, both edited in place.
       cell: ({ row }) => {
         const parts = calendarWhenParts({ start: `${row.original.date}T${row.original.startTime}` });
         return <DateTimeCell date={parts.date} time={parts.time} />;
       },
-      meta: { edit: "datetime", canEdit: () => can("events.write"), editValue: (row) => dateTimeSortKey(row.date, row.startTime),
-        editDisplay: (row) => {
-          const parts = calendarWhenParts({ start: `${row.date}T${row.startTime}` });
-          return <DateTimeCell date={parts.date} time={parts.time} />;
-        },
-        csv: (row) => calendarWhen({ start: `${row.date}T${row.startTime}` }),
-        onEdit: (row, value) => {
-          const [date, startTime] = value.split("T");
-          if (!date || !startTime) return Promise.reject(new Error("An event needs a date and a start time."));
-          return edit(row, { date, startTime });
-        } },
+      meta: { csv: (row) => calendarWhen({ start: `${row.date}T${row.startTime}` }) },
     },
-    column("title"),
-    column("client"),
-    column("venue"),
-    column("guests"),
-    {
-      id: "owner",
-      header: "Owner",
-      accessorFn: ownerName,
-      meta: { edit: "select", canEdit: () => can("events.write") && owners.length > 0,
-        editValue: (row) => row.assignedSalespersonId ?? "",
-        editOptions: [{ value: "", label: "No owner" }, ...owners.map((owner) => ({ value: owner.id, label: owner.name }))],
-        onEdit: (row, value) => edit(row, { assignedSalespersonId: value || null }) },
-    },
+    { id: "eventType", header: "Event Type", accessorFn: (event) => event.eventType || "—" },
+    { accessorKey: "title", header: "Event" },
+    { id: "client", header: "Client", accessorFn: (event) => event.client?.name ?? "—" },
+    { id: "address", header: "Address", accessorFn: (event) => event.address || event.venue?.name || "—" },
+    { id: "guests", header: "Guests", accessorFn: (event) => event.guestCount ?? "" },
+    { id: "owner", header: "Owner", accessorFn: ownerName },
   ];
   return (
     <>
     {statusError && <p role="alert" className="table-edit-error">{statusError}</p>}
-    <DataTable copyKey="events.event-table" openColumn
+    <DataTable copyKey="events.event-table"
       data={events}
       columns={columns}
       onRow={(event) => navigate(`/events/${event.id}`)}

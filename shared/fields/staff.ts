@@ -13,6 +13,7 @@ const roleLabels = {
   kitchen_staff: "Kitchen Staff",
   staff: "Staff",
   part_time_staff: "Part Time Staff",
+  marketing: "Marketing",
 };
 
 export const staffFields: SourceDef = {

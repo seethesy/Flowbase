@@ -312,6 +312,7 @@ export async function applyTaskTemplate(
           type: item.type,
           status: "todo",
           priority: "normal",
+          needsApproval: false,
           dueAt: templateDueAt(event.startsAt, item).toISOString(),
           assigneeIds: [],
           overseerId: null,

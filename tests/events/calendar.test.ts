@@ -2,8 +2,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { calendarRange, calendarWhen, toCalendarEntries } from "../../src/features/events/calendar-entries";
+import { eventStatuses } from "../../shared/core-records";
 import {
+  calendarEventStatuses,
   calendarGroupStatuses,
+  calendarListStatuses,
   calendarSchema,
   calendarStatusGroup,
   calendarStatusGroupLabels,
@@ -232,27 +235,25 @@ describe("the range the calendar and its events table show (FLOW-348)", () => {
 });
 
 // FLOW-354: the calendar's four statuses group the pipeline statuses it shows.
-describe("calendar statuses (FLOW-354)", () => {
-  it("are Pending, Confirmed, Preparation and Done, in that order (AC1)", () => {
+describe("calendar statuses (FLOW-354, FLOW-373)", () => {
+  it("are Pending, Confirmed, Prep, Done and Lost, in that order (FLOW-373 AC1)", () => {
     expect(calendarStatusGroups.map((group) => calendarStatusGroupLabels[group])).toEqual([
-      "Pending", "Confirmed", "Preparation", "Done",
+      "Pending", "Confirmed", "Prep", "Done", "Lost",
     ]);
   });
 
-  it("groups Negotiation and Closing as Pending and Finished as Done (AC2, AC4)", () => {
-    expect(calendarStatusGroup("negotiation")).toBe("pending");
-    expect(calendarStatusGroup("closing")).toBe("pending");
+  it("groups Inquiry through Closing as Pending, then Confirmed, Prep, Done and Lost", () => {
+    for (const status of ["inquiry", "pitching", "p_creation", "p_sent", "negotiation", "closing"])
+      expect(calendarStatusGroup(status), status).toBe("pending");
     expect(calendarStatusGroup("closed")).toBe("confirmed");
     expect(calendarStatusGroup("preparation")).toBe("preparation");
     expect(calendarStatusGroup("finished")).toBe("done");
-    expect(calendarStatusGroup("lost")).toBeNull();
+    expect(calendarStatusGroup("lost")).toBe("lost");
   });
 
-  it("filters Pending by both of its pipeline statuses (AC3)", () => {
-    expect(calendarGroupStatuses.pending).toEqual(["negotiation", "closing"]);
-    expect(Object.values(calendarGroupStatuses).flat().sort()).toEqual(
-      ["closed", "closing", "finished", "negotiation", "preparation"],
-    );
+  it("covers every pipeline status once, and the table also lists Lost events", () => {
+    expect(Object.values(calendarGroupStatuses).flat().sort()).toEqual([...eventStatuses].sort());
+    expect(calendarListStatuses).toEqual([...calendarEventStatuses, "lost"]);
   });
 
   it("draws Negotiation and Closing chips alike as pending, and Finished as Done", () => {

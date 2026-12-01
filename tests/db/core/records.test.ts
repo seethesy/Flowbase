@@ -431,6 +431,24 @@ describe("events", () => {
     expect(event.startsAt).toBe("2026-11-14T23:00:00.000Z");
   });
 
+  // FLOW-370: the client is optional; a point of contact still needs one.
+  it("creates an event with no client and attaches one later", async () => {
+    const event = await sam.post<FlowEvent>("/api/events", { title: "Open house", date: "2026-11-20", startTime: "10:00" });
+    expect(event.client).toBeNull();
+    expect(event.assignedSalespersonId).toBe(people.sam);
+    const owner = await sam.post<Client>("/api/clients", newClient());
+    const contact = owner.contacts[0]?.id ?? null;
+    expect((await sam.call("PUT", `/api/events/${event.id}`, {
+      title: "Open house", date: "2026-11-20", startTime: "10:00", clientId: null, pocContactId: contact, updatedAt: event.updatedAt,
+    })).status).toBe(400);
+    const response = await sam.call("PUT", `/api/events/${event.id}`, {
+      title: "Open house", date: "2026-11-20", startTime: "10:00", clientId: owner.id, updatedAt: event.updatedAt,
+    });
+    expect(response.status).toBe(200);
+    const updated = (await response.json()) as FlowEvent;
+    expect(updated.client).toEqual({ id: owner.id, name: "Juniper & Co." });
+  });
+
   it("rejects an event without a title or time", async () => {
     const owner = await admin.post<Client>("/api/clients", newClient());
     for (const body of [

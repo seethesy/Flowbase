@@ -37,20 +37,26 @@ export type CalendarEventStatus = (typeof calendarEventStatuses)[number];
 // FLOW-354: the calendar groups those statuses into four plain ones, in this
 // order. The events keep their real status; only the calendar's legend, chips
 // and status filter use these. The events table keeps the pipeline status.
-export const calendarStatusGroups = ["pending", "confirmed", "preparation", "done"] as const;
+// FLOW-373: Pending, Confirmed, Prep, Done and Lost; Pending is the whole
+// early pipeline (Inquiry to Closing). The upcoming-events table also lists
+// Lost events (calendarListStatuses); the calendar grid keeps its statuses.
+export const calendarStatusGroups = ["pending", "confirmed", "preparation", "done", "lost"] as const;
 export type CalendarStatusGroup = (typeof calendarStatusGroups)[number];
 export const calendarStatusGroupLabels: Record<CalendarStatusGroup, string> = {
   pending: "Pending",
   confirmed: "Confirmed",
-  preparation: "Preparation",
+  preparation: "Prep",
   done: "Done",
+  lost: "Lost",
 };
-export const calendarGroupStatuses: Record<CalendarStatusGroup, readonly CalendarEventStatus[]> = {
-  pending: ["negotiation", "closing"],
+export const calendarGroupStatuses: Record<CalendarStatusGroup, readonly EventStatus[]> = {
+  pending: ["inquiry", "pitching", "p_creation", "p_sent", "negotiation", "closing"],
   confirmed: ["closed"],
   preparation: ["preparation"],
   done: ["finished"],
+  lost: ["lost"],
 };
+export const calendarListStatuses = [...calendarEventStatuses, "lost"] as const satisfies readonly EventStatus[];
 // The calendar status an event shows as; null for statuses the calendar leaves out.
 export function calendarStatusGroup(status: string): CalendarStatusGroup | null {
   return calendarStatusGroups.find((group) => (calendarGroupStatuses[group] as readonly string[]).includes(status)) ?? null;

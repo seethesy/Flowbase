@@ -7,8 +7,8 @@
 .dashboard-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .dashboard-card h2 { margin: 0; font-size: 16px; }.dashboard-card h2 span { color: var(--muted); font-size: 12px; }
 .dashboard-card header a { color: var(--primary); white-space: nowrap; }
-.dashboard-card__scroll { max-height: 280px; overflow: auto; }
-.dashboard-card--all-tasks .dashboard-card__scroll { max-height: 580px; }
+/* FLOW-368: cards grow to fit their rows. */
+.dashboard-card__scroll { overflow-x: auto; }
 .dashboard-card table { width: 100%; border-collapse: collapse; text-align: left; }
 .dashboard-card th, .dashboard-card td { padding: 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .dashboard-card th { color: var(--muted); font-size: 12px; font-weight: 500; }

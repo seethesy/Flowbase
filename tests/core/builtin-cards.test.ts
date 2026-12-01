@@ -132,9 +132,11 @@ for (const [table, source, fields] of [
   });
 }
 
-it("FLOW-281: registers the four existing record lists without inventing absent cards", () => {
-  for (const key of ["dashboard.home/working-staff", "clients.detail/proposal-tracker", "vendors.detail/vendor-items", "venues.detail/event-history"])
+it("FLOW-281: registers the existing record lists without inventing absent cards", () => {
+  for (const key of ["dashboard.home/working-staff", "vendors.detail/vendor-items", "venues.detail/event-history"])
     expect(builtinCards[key]).toBeDefined();
   expect(builtinCards["staff.detail/shifts"]).toBeUndefined();
   expect(builtinCards["inventory.detail/events"]).toBeUndefined();
+  // FLOW-372: the client page has no Proposal tracker.
+  expect(builtinCards["clients.detail/proposal-tracker"]).toBeUndefined();
 });

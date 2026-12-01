@@ -97,11 +97,11 @@ test("Imports shows the Recent imports table of the preview and opens a record r
   await expect(cards.getByRole("listitem").filter({ hasText: "Test rentals" })).toContainText(`by ${adminName}`);
 
   const table = page.getByRole("table", { name: "Recent imports" });
-  await expect(table.locator("thead th")).toHaveText(["Open", "Date", "Importer", "File", "New", "Updated", "Errors", "By"]);
+  await expect(table.locator("thead th")).toHaveText(["Date", "Importer", "File", "New", "Updated", "Errors", "By"]);
   const row = table.getByRole("row", { name: /synthetic-rentals\.csv/ });
   await expect(row).toContainText("Test rentals");
   await expect(row).toContainText(adminName);
-  await row.getByRole("button", { name: "Open" }).click();
+  await row.getByRole("cell").first().click();
   const record = page.getByRole("dialog", { name: "synthetic-rentals.csv" });
   await expect(record.getByRole("definition")).toHaveCount(9);
   await expect(record).toContainText("can't be edited or deleted");

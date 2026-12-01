@@ -6,14 +6,13 @@ import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import type { EventClickArg, EventContentArg } from "@fullcalendar/core";
 import {
-  calendarEventStatuses,
+  calendarListStatuses,
   calendarGroupStatuses,
   calendarLayerLabels,
   calendarLayers,
   calendarStatusGroup,
   calendarStatusGroupLabels,
   calendarStatusGroups,
-  type CalendarEventStatus,
   type CalendarLayer,
   type CalendarStatusGroup,
 } from "../../../shared/calendar";
@@ -24,15 +23,13 @@ import type { GoogleEvent } from "../../../shared/google-calendar";
 import { leadsApi } from "../../services/leads";
 import { useResource } from "../../app/useResource";
 import { LoadMore, usePagedList } from "../../app/paging";
-import { useDeletable } from "../../app/live-edit/deletable";
 import { usePermissions } from "../../app/permissions";
 import { Button, FilterBar, ErrorText } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { statusLabel } from "../../components/ui/status-pill";
 import { T, LabelT, Plural } from "../../app/copy";
 import { CalendarEventPanel } from "./calendar-panel";
 import { calendarRange, toCalendarEntries, type CalendarView } from "./calendar-entries";
-import { EventTable, saveEventFields } from "./event-list";
+import { EventTable } from "./event-list";
 import { EventsHeading } from "./events-heading";
 import { NewEventButton } from "./new-event";
 import "./calendar.css";
@@ -146,14 +143,6 @@ const googleResults: Record<string, string> = {
   failed: "Google Calendar couldn't be connected. Try again.",
 };
 
-// A calendar status in its color (FLOW-354), for the legend.
-function CalendarStatusPill({ group }: { group: CalendarStatusGroup }) {
-  return (
-    <span className={`status-pill status-pill--calendar-${group}`}>
-      <LabelT id="labels.calendar-status" value={group}>{calendarStatusGroupLabels[group]}</LabelT>
-    </span>
-  );
-}
 
 // An event chip: time and name, in the status color (FLOW-251). A pending event
 // has no fill and a dot in its status color first (FLOW-294). Layer entries draw
@@ -338,10 +327,6 @@ export function CalendarPage() {
           </button>
         </div>
       </div>
-      <p className="calendar-legend">
-        <T id="calendar.calendar-page.status">Status:</T>
-        {calendarStatusGroups.map((value) => <CalendarStatusPill key={value} group={value} />)}
-      </p>
       <ErrorText message={calendar.error} />
       <div className="calendar-panel">
         <FullCalendar
@@ -393,79 +378,23 @@ function CalendarList({
   status: CalendarStatusGroup | "";
   owners: { id: string; name: string }[];
 }) {
-  const { can } = usePermissions();
   // A calendar status filters by the pipeline statuses it groups (FLOW-354).
-  const statuses = status ? [...calendarGroupStatuses[status]] : [...calendarEventStatuses];
+  const statuses = status ? [...calendarGroupStatuses[status]] : [...calendarListStatuses];
   const list = usePagedList(["events", "calendar-list", from, to, statuses.join(",")], (cursor) =>
     eventsApi.list({ from, to, statuses }, cursor),
   );
   const rows = (list.data ?? []).filter((event) => !owner || event.assignedSalespersonId === owner);
-  const deletable = useDeletable("event", () => list.reload());
-  const [error, setError] = useState("");
-  const bulk = async (ids: string[], clear: () => void, change: (id: string) => Promise<unknown>) => {
-    setError("");
-    const failed: string[] = [];
-    for (const id of ids) {
-      try { await change(id); }
-      catch (cause) { failed.push(`${rows.find((row) => row.id === id)?.title ?? id}: ${(cause as Error).message}`); }
-    }
-    if (failed.length) setError(failed.join(" "));
-    clear();
-    list.reload();
-  };
+  // FLOW-373: read-only; a row opens the event, where its details are edited.
   return (
     <div className="calendar-events-table">
-      <ErrorText message={error} />
       <EventTable
         variant="calendar"
         events={rows}
         error={list.error}
         owners={owners}
-        onSaved={() => list.reload()}
         exportName="events"
-        selection={{
-          rowId: (row) => row.id,
-          ...deletable,
-          actions: can("events.write")
-            ? (ids, clear) => (
-                <>
-                  {owners.length > 0 && (
-                    <Dropdown
-                      variant="dark"
-                      aria-label="Change owner"
-                      value=""
-                      options={[
-                        { value: "", label: <T id="calendar.calendar-list.change-owner">Change owner</T>, text: "Change owner" },
-                        ...owners.map((person) => ({ value: person.id, label: person.name })),
-                      ]}
-                      onValueChange={(next) => next && void bulk(ids, clear, (id) => saveEventFields(id, { assignedSalespersonId: next }))}
-                    />
-                  )}
-                  <Dropdown
-                    variant="dark"
-                    aria-label="Change status"
-                    value=""
-                    options={[
-                      { value: "", label: <T id="calendar.calendar-list.change-status">Change status</T>, text: "Change status" },
-                      ...calendarEventStatuses.map((value) => ({
-                        value,
-                        label: <LabelT id="labels.pipeline-status" value={value}>{statusLabel(value)}</LabelT>,
-                        text: statusLabel(value),
-                      })),
-                    ]}
-                    onValueChange={(next) =>
-                      next && void bulk(ids, clear, (id) => eventsApi.setStatus(id, { status: next as CalendarEventStatus, reason: "" }))
-                    }
-                  />
-                </>
-              )
-            : undefined,
-        }}
       />
       <LoadMore list={list} label={<T id="calendar.calendar-list.load-more-events">Load more events</T>} />
-      <p className="muted calendar-list-hint">
-        <T id="calendar.calendar-list.click-a-cell-to-edit">Click a cell to edit it. Drag across rows to select, Shift+click to extend, Ctrl/Cmd+click or drag to add more rows. Delete key or the Delete button removes them; Ctrl+Z undoes.</T>
-      </p>
     </div>
   );
 }

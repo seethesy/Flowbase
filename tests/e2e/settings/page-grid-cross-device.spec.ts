@@ -11,7 +11,8 @@ import {
   edit,
   editBlock,
   editGrid,
-  expectRowHeights,
+  expectRowsAtLeast,
+  expectSameColumns,
   expectSameBox,
   GAP,
   measure,
@@ -81,7 +82,7 @@ test("an authored grid keeps its shares, merged area, empty cell and empty row a
     await expect(viewBlock(page, KEY, "list")).toBeVisible();
     const view = await measure(grid);
     // Rows: 30% as typed, 60% (List's code height), and two new 20% rows.
-    expectRowHeights(view.rows, [30, 60, 20, 20], await screenHeight(page), label);
+    expectRowsAtLeast(view.rows, [30, 60, 20, 20], await screenHeight(page), label);
     expect(Math.abs(view.cols[0] - (view.box.width - 12) * 0.4), `${label} column 1`).toBeLessThanOrEqual(1);
     const viewBoxes: Record<string, Awaited<ReturnType<typeof boxOf>>> = {};
     for (const [id, cell] of Object.entries(layoutCells)) {
@@ -91,11 +92,13 @@ test("an authored grid keeps its shares, merged area, empty cell and empty row a
 
     await edit(page);
     const frame = await measure(editGrid(page, KEY));
-    expectSameBox(frame.box, view.box, `${label} frame`);
-    for (const id of Object.keys(layoutCells)) expectSameBox(await boxOf(editBlock(page, KEY, id)), viewBoxes[id], `${label} edit ${id}`);
+    // Edit mode draws the exact heights; a view row may have grown to fit its
+    // card (FLOW-368), so view and edit agree on columns.
+    expectSameColumns(frame.box, view.box, `${label} frame`);
+    for (const id of Object.keys(layoutCells)) expectSameColumns(await boxOf(editBlock(page, KEY, id)), viewBoxes[id], `${label} edit ${id}`);
     for (const [key, cell] of Object.entries(emptyCells)) {
       const [x, y] = key.split(",").map(Number);
-      expectSameBox(await boxOf(emptyCell(page, x, y)), cellBox(view, cell), `${label} empty ${key}`);
+      expectSameColumns(await boxOf(emptyCell(page, x, y)), cellBox(view, cell), `${label} empty ${key}`);
     }
     await page.getByRole("group", { name: "Editing screen text" }).getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
@@ -129,7 +132,7 @@ test("Inventory Bar: a card added below List starts on the previewed boundary at
     const list = await boxOf(viewBlock(page, KEY, "list"));
     expect(Math.abs((await boxOf(card)).y - (list.y + list.height + 12)), label).toBeLessThanOrEqual(1);
     // Nothing outside the authored tracks: 7.5%, 60% and the new 20% row.
-    expectRowHeights(m.rows, [7.5, 60, 20], await screenHeight(page), label);
+    expectRowsAtLeast(m.rows, [7.5, 60, 20], await screenHeight(page), label);
     expect(Math.abs(m.box.height - (m.rows.reduce((a, b) => a + b, 0) + GAP * 2)), label).toBeLessThanOrEqual(1);
   }
 });
@@ -177,7 +180,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
           version: 1,
           blocks: [
             { kind: "builtin", id: "client-facts", x: 0, y: 0, w: 6, h: 12 },
-            { kind: "builtin", id: "upcoming-events", x: 6, y: 0, w: 6, h: 12 },
+            { kind: "builtin", id: "events", x: 6, y: 0, w: 6, h: 12 },
             { kind: "builtin", id: "contacts", x: 0, y: 12, w: 12, h: 12 },
             { kind: "builtin", id: "files", x: 0, y: 24, w: 12, h: 12 },
           ],
@@ -194,7 +197,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   // Inventory Bar: rows 11.11% and 88.89% of the screen height.
   await page.goto(PATH);
   let m = await measure(viewGrid(page, KEY));
-  expectRowHeights(m.rows, [11.11, 88.89], await screenHeight(page));
+  expectRowsAtLeast(m.rows, [11.11, 88.89], await screenHeight(page));
   await edit(page);
   await expect(page.getByRole("textbox", { name: "Row 1 height (%)" })).toHaveValue("11.11");
   await page.getByRole("button", { name: "Hide on phone: Filters" }).click();
@@ -230,21 +233,20 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   await expect(dash).toHaveCount(0);
   expect(await stored("dashboard.home")).toBeUndefined();
 
-  // A client: blocks on several tabs keep their places; each tab collapses
-  // the others' rows.
+  // A client: one page of cards (FLOW-372); every block keeps its place.
   await page.goto(`/#/clients/${juniper().id}`);
   const client = viewGrid(page, "clients.detail");
   await expect(viewBlock(page, "clients.detail", "client-facts")).toBeVisible();
   m = await measure(client);
   expect(m.cols).toHaveLength(2);
-  expect(m.rows).toHaveLength(1);
-  expectSameBox(await boxOf(viewBlock(page, "clients.detail", "upcoming-events")), cellBox(m, { x: 1, y: 0, w: 1, h: 1 }), "client upcoming events");
-  await page.getByRole("tab", { name: "Files" }).click();
+  // The saved three rows, plus Communications, which the old layout didn't have.
+  expect(m.rows).toHaveLength(4);
+  expectSameBox(await boxOf(viewBlock(page, "clients.detail", "events")), cellBox(m, { x: 1, y: 0, w: 1, h: 1 }), "client events");
   await expect(viewBlock(page, "clients.detail", "files")).toBeVisible();
   await edit(page);
   await page.getByRole("button", { name: "Hide on phone: Files" }).click();
   await save(page);
   const client2 = await stored("clients.detail");
   expect(client2?.version).toBe(3);
-  expect(client2?.blocks.map((block) => block.id)).toEqual(expect.arrayContaining(["client-facts", "contacts", "files", "upcoming-events"]));
+  expect(client2?.blocks.map((block) => block.id)).toEqual(expect.arrayContaining(["client-facts", "contacts", "files", "events"]));
 });

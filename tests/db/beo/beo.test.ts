@@ -237,6 +237,8 @@ describe("FLOW-143: generating the BEO", () => {
       "layout",
       "setupCleanup",
       "notes",
+      // FLOW-361: the pull list by storage location.
+      "pullLists",
     ]);
     expect(beo.content.event).toMatchObject({ title: "Fall gala", client: "Juniper & Co.", venue: "The Atrium" });
     expect(beo.content.summary).toMatchObject({ guestCount: 80, dressCode: "Black tie" });

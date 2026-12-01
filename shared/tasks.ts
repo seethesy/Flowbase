@@ -8,32 +8,41 @@ import { addLocalDays, businessTimeToUtc, isBusinessTime, utcToBusinessTime } fr
 // update tasks through the service in worker/records/tasks/tasks.ts, never through
 // tables of their own.
 
+// FLOW-366: none (shown "-") is the default; General, Delegated and Truck
+// loading were retired and their tasks became none.
 export const taskTypes = [
-  "general",
-  "delegated",
+  "none",
+  "sales",
+  "core_team",
   "kitchen",
+  "prep",
   "production",
-  "truck_load",
   "misc",
 ] as const;
 export const taskTypeSchema = z.enum(taskTypes);
 export type TaskType = z.infer<typeof taskTypeSchema>;
 export const taskTypeLabels: Record<TaskType, string> = {
-  general: "General",
-  delegated: "Delegated",
+  none: "-",
+  sales: "Sales",
+  core_team: "Core team",
   kitchen: "Kitchen",
+  prep: "Prep",
   production: "Production",
-  truck_load: "Truck loading",
   misc: "Misc",
 };
+// The types the production overview and the production alerts read.
+export const productionTaskTypes = ["production", "kitchen", "prep"] as const satisfies readonly TaskType[];
 
-export const taskStatuses = ["todo", "in_progress", "blocked", "done"] as const;
+// awaiting_approval (FLOW-365): a "needs approval" task its assignee finished,
+// waiting for one of its managers (or an Admin) to approve it into done.
+export const taskStatuses = ["todo", "in_progress", "blocked", "awaiting_approval", "done"] as const;
 export const taskStatusSchema = z.enum(taskStatuses);
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 export const taskStatusLabels: Record<TaskStatus, string> = {
   todo: "To do",
   in_progress: "In progress",
   blocked: "Blocked",
+  awaiting_approval: "Needs approval",
   done: "Done",
 };
 
@@ -68,8 +77,10 @@ export const taskInputSchema = z.object({
   title: text(200).min(1, "Enter a title."),
   description: text(5000).default(""),
   notes: text(5000).default(""),
-  type: taskTypeSchema.default("general"),
+  type: taskTypeSchema.default("none"),
   status: taskStatusSchema.default("todo"),
+  // FLOW-365: finishing it takes a manager's approval.
+  needsApproval: z.boolean().default(false),
   priority: taskPrioritySchema.default("normal"),
   dueAt: timestamp.nullable().default(null),
   assigneeIds: uniqueIds(20, "List each assignee once.").default([]),
@@ -95,6 +106,7 @@ export const taskUpdateSchema = z
     type: taskTypeSchema,
     status: taskStatusSchema,
     priority: taskPrioritySchema,
+    needsApproval: z.boolean(),
     dueAt: timestamp.nullable(),
     assigneeIds: uniqueIds(20, "List each assignee once."),
     overseerId: id.nullable(),
@@ -234,6 +246,7 @@ export const taskSummarySchema = z.object({
   type: taskTypeSchema,
   status: taskStatusSchema,
   priority: taskPrioritySchema,
+  needsApproval: z.boolean(),
   dueAt: timestamp.nullable(),
   assignees: z.array(person),
   // The historical field key remains for Admin-saved layouts.
@@ -307,6 +320,8 @@ export const taskDashboardSchema = z.object({
   overseeing: dashboardSection,
   // Null for people who don't delegate from the dashboard (mayTriageTasks).
   needsDelegation: dashboardSection.nullable(),
+  // FLOW-365: finished "needs approval" tasks this person approves (Admin: all).
+  needsApproval: dashboardSection,
 });
 export type TaskDashboard = z.infer<typeof taskDashboardSchema>;
 

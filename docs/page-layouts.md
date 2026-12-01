@@ -355,3 +355,11 @@ a restore hint; a permanently removed block has none. `gridProblems`
 - Playwright coverage: `tests/e2e/settings/page-grid-render.spec.ts`,
   `page-grid-editor.spec.ts` and `page-grid-cross-device.spec.ts`; model tests
   in `tests/settings/page-grid.test.ts`.
+
+## Card headings (FLOW-363)
+
+Every block on a page grid has a heading line. A built-in block whose content already has a heading (`h1`–`h4` or `role="heading"`) keeps it. One without gets `BlockHeading` (`src/app/live-edit/block-heading.tsx`): an `h2` reading "Heading" whose wording key is `layout.block-heading.<page key>.<block id>`, so the Admin renames it live like any other text. The wrapper is `display: contents`, so pages with no saved layout keep their own flow. The card style's "Hide title bar" hides it. A card added in the layout editor starts titled "Heading".
+
+## Cards grow to fit (FLOW-368)
+
+In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`shared/page-grid.ts`) sets `minmax(<px>, auto)`, and `.page-grid > .page-grid-block` doesn't scroll, so a card whose rows don't fit grows and pushes the rows below it down. The dashboard cards, custom cards and the calendar's events table dropped their fixed-height inner scrolls for the same reason; tables still page (8 rows). Edit mode keeps the exact heights (`rowTemplate`) so the Admin resizes what they see.

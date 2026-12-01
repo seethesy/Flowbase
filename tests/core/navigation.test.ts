@@ -32,7 +32,8 @@ describe("navigation groups", () => {
       "Dashboard", "Leads", "Sales", "Events", "Staffing", "Inventory", "Kitchen", "Marketing", "Documents",
     ]);
     expect(headings(admin)).toHaveLength(9);
-    expect(tabs(admin, "Dashboard")).toEqual(["Overview", "Tasks", "Approvals"]);
+    // FLOW-365: no Approvals tab.
+    expect(tabs(admin, "Dashboard")).toEqual(["Overview", "Tasks"]);
     // FLOW-328: Leads (early stages) and Sales (late stages); FLOW-329: Pricing.
     expect(tabs(admin, "Leads")).toEqual(["Overview", "Proposals", "Contracts", "Payment", "BEO"]);
     // FLOW-340: Overview, Past Events, Network, Analytics, Pricing, then Time Tracking.
@@ -126,7 +127,9 @@ describe("navigation groups", () => {
 
 describe("breadcrumb trail", () => {
   it("builds Workspace / Heading / Tab with every segment but the last linked", () => {
-    expect(trail("/approvals")).toEqual(["Workspace>/", "Dashboard>/", "Approvals"]);
+    expect(trail("/tasks")).toEqual(["Workspace>/", "Dashboard>/", "Tasks"]);
+    // FLOW-365: the approval queue is a page of its own, outside the headings.
+    expect(trail("/approvals")).toEqual(["Workspace>/", "Approvals"]);
     expect(trail("/")).toEqual(["Workspace>/", "Dashboard>/", "Overview"]);
     expect(trail("/leads")).toEqual(["Workspace>/", "Leads>/leads", "Overview"]);
     expect(trail("/proposals")).toEqual(["Workspace>/", "Leads>/leads", "Proposals"]);
@@ -216,6 +219,6 @@ describe("nav wording keys", () => {
   });
 
   it("keys a crumb by its id, so renaming its name keeps the key", () => {
-    expect(breadcrumbTrail("/approvals", admin).map((crumb) => crumb.copyId)).toEqual(["workspace", "dashboard", "approvals"]);
+    expect(breadcrumbTrail("/tasks", admin).map((crumb) => crumb.copyId)).toEqual(["workspace", "dashboard", "tasks"]);
   });
 });

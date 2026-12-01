@@ -123,11 +123,10 @@
   font-size: 12px;
   color: var(--muted);
 }
-/* The events table under the calendar (FLOW-294): a fixed-height scroll with
-   a sticky header. */
+/* The events table under the calendar (FLOW-294); it grows to fit its rows
+   (FLOW-368). */
 .calendar-events-table .table-scroll {
-  max-height: 440px;
-  overflow: auto;
+  overflow-x: auto;
 }
 .calendar-events-table thead th {
   position: sticky;

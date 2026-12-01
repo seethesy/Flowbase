@@ -192,10 +192,14 @@ export const proposalLibraryFileSchema = z.object({
   // Generate BEO is offered at Closing or Closed (FLOW-337).
   stage: proposalStageSchema,
   event: z.object({ id, name: z.string() }),
-  versionId: id,
-  versionNumber: z.number().int().positive(),
-  uploadedAt: timestamp,
-  docx: proposalFileSchema,
+  // FLOW-360: every proposal is listed; one with no uploaded version yet has
+  // null version, upload time and files.
+  versionId: id.nullable(),
+  versionNumber: z.number().int().positive().nullable(),
+  uploadedAt: timestamp.nullable(),
+  // When the proposal was created, for ordering proposals with no file.
+  createdAt: timestamp,
+  docx: proposalFileSchema.nullable(),
   pdf: proposalFileSchema.nullable(),
   // Both false by default. Approved: the shown version's latest approval is
   // approved, as on the event page. Final: the client signed a contract for it.

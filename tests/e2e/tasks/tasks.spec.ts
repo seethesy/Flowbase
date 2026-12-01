@@ -4,7 +4,7 @@ import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
 import { seedUsers } from "../../../worker/db/seed";
 import { and, eq, isNull } from "drizzle-orm";
-import { taskAssignees, users } from "../../../worker/db/schema";
+import { taskAssignees, tasks as taskRows, users } from "../../../worker/db/schema";
 import { createTask } from "../../../worker/records/tasks/tasks";
 import { taskInputSchema, type TaskInput } from "../../../shared/tasks";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
@@ -62,7 +62,7 @@ test("adds, claims, completes and filters tasks, and saves a view (FLOW-59)", as
 }) => {
   await seedTasks([
     { title: "Polish chafing dishes", type: "kitchen", overseerId: kitchenLead.id },
-    { title: "Load truck 2", type: "truck_load", assigneeIds: [fullTimeStaff.id] },
+    { title: "Load truck 2", type: "prep", assigneeIds: [fullTimeStaff.id] },
   ]);
   await page.goto("/#/tasks/all");
   await expect(page.getByRole("heading", { name: "Team tasks" })).toBeVisible();
@@ -73,7 +73,7 @@ test("adds, claims, completes and filters tasks, and saves a view (FLOW-59)", as
   await page.getByRole("button", { name: "New task" }).click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Title").fill("Call the florist");
-  await choose(form.getByLabel("Type"), { label: "General" });
+  await choose(form.getByLabel("Type"), { label: "Core team" });
   await form.getByRole("button", { name: "Add task" }).click();
   await expect(form).toBeHidden();
   await expect(tasks.getByRole("link", { name: "Call the florist" })).toBeVisible();
@@ -102,16 +102,23 @@ test("adds, claims, completes and filters tasks, and saves a view (FLOW-59)", as
   await expect(tasks.locator("a.task-title")).toHaveText(["Polish chafing dishes"]);
 });
 
-test("FLOW-324: new tasks prefill Admins, then use the saved named managers", async ({ page }) => {
-  const admins = seedUsers.filter((user) => user.role === "admin");
+// FLOW-366: the form starts with the current user as manager and assignee and
+// empty Type, Event, Due date and Due time; roles that can't manage tasks still
+// get the configured default managers (FLOW-324).
+test("FLOW-366: new tasks default to me, then FLOW-324's saved managers for others", async ({ page, browser }) => {
   await page.goto("/#/tasks/all");
   await page.getByRole("button", { name: "New task" }).click();
   const drawer = page.getByRole("dialog");
-  const managers = drawer.getByLabel("Managers");
-  await expect.poll(async () => (await managers.getAttribute("data-value"))?.split(",").sort())
-    .toEqual(admins.map((user) => user.id).sort());
+  await expect.poll(async () => drawer.getByLabel("Managers").getAttribute("data-value")).toBe(admin.id);
+  await expect.poll(async () => drawer.getByLabel("Assign to").getAttribute("data-value")).toBe(admin.id);
+  await expect(drawer.getByLabel("Type")).toHaveAttribute("data-value", "none");
+  await expect(drawer.getByLabel("Event")).toHaveAttribute("data-value", "");
+  await expect(drawer.getByLabel("Due date")).toHaveValue("");
+  await expect(drawer.getByLabel("Due time")).toHaveValue("");
+  await expect(drawer.getByLabel("SOP")).toHaveCount(0);
   await drawer.getByRole("button", { name: "Cancel" }).click();
 
+  const admins = seedUsers.filter((user) => user.role === "admin");
   await page.goto("/#/settings");
   await choose(page.getByLabel("Default task managers"), { label: "Specific people" });
   const named = admins.slice(0, 2);
@@ -119,10 +126,28 @@ test("FLOW-324: new tasks prefill Admins, then use the saved named managers", as
   await page.getByRole("button", { name: "Save defaults" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Defaults saved." })).toBeVisible();
 
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await mockBrowserAuth(other, { userId: kitchenLead.id });
+  await other.goto("/#/tasks/all");
+  await other.getByRole("button", { name: "New task" }).click();
+  await expect.poll(async () => (await other.getByRole("dialog").getByLabel("Managers").getAttribute("data-value"))?.split(",").sort())
+    .toEqual(named.map((user) => user.id).sort());
+  await context.close();
+});
+
+test("FLOW-366: a new task saves its notes and type none", async ({ page }) => {
   await page.goto("/#/tasks/all");
   await page.getByRole("button", { name: "New task" }).click();
-  await expect.poll(async () => (await page.getByRole("dialog").getByLabel("Managers").getAttribute("data-value"))?.split(",").sort())
-    .toEqual(named.map((user) => user.id).sort());
+  const drawer = page.getByRole("dialog");
+  await drawer.getByLabel("Title").fill("Count the chairs");
+  await drawer.getByLabel("Notes").fill("Folding chairs only.");
+  await drawer.getByRole("button", { name: "Add task" }).click();
+  await expect(drawer).toBeHidden();
+  await page.getByRole("link", { name: "Count the chairs" }).click();
+  await expect(page.getByLabel("Task notes")).toHaveValue("Folding chairs only.");
+  const [row] = await browserDb((db) => db.select().from(taskRows).where(eq(taskRows.title, "Count the chairs")));
+  expect(row.type).toBe("none");
 });
 
 databaseTest("part-time staff see their own and unassigned tasks, and pick one up (FLOW-59 AC1, FLOW-272)", async ({ page }) => {
@@ -136,7 +161,7 @@ databaseTest("part-time staff see their own and unassigned tasks, and pick one u
   await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Team tasks" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "My Tasks" })).toContainText("Fold napkins");
-  await page.getByRole("link", { name: "All tasks" }).first().click();
+  await page.getByRole("region", { name: "All Tasks" }).getByRole("link", { name: "View all" }).click();
   await expect(page.getByRole("heading", { name: "All tasks" })).toBeVisible();
   const tasks = page.getByRole("region", { name: "Tasks" });
   await expect(tasks.locator("a.task-title")).toHaveText(["Sweep the loading dock", "Fold napkins"]);
@@ -334,4 +359,69 @@ databaseTest("someone who doesn't manage a task sees no Delete task, and Drop re
   const assignees = await browserDb((db) => db.select({ userId: taskAssignees.userId }).from(taskAssignees)
     .where(and(eq(taskAssignees.taskId, taskId), isNull(taskAssignees.archivedAt))));
   expect(assignees.map((row) => row.userId)).toEqual([kitchenLead.id]);
+});
+
+test("FLOW-364: an event name on My Dashboard opens its Event Details page", async ({ page }) => {
+  const event = { ...fallGala(), date: addLocalDays(today(), 5) };
+  await seedRecords({ clients: [juniper()], events: [event] });
+  await seedTasks([{ title: "Fold napkins", assigneeIds: [admin.id], eventId: event.id }]);
+  await page.goto("/#/");
+  const mine = page.locator(".dashboard-card--my-tasks");
+  await mine.getByRole("link", { name: event.title }).click();
+  await expect(page).toHaveURL(new RegExp(`#/events/${event.id}`));
+  await expect(page.getByRole("heading", { name: event.title, level: 1 })).toBeVisible();
+});
+
+// FLOW-365: no Templates or All tasks buttons; a Manager filter for All tasks;
+// a "needs approval" task waits for its manager after the assignee finishes it.
+test("FLOW-365: Manager filter, and a needs-approval task waits for its manager", async ({ page, browser }) => {
+  const salesperson = seedUsers.find((u) => u.role === "salesperson")!;
+  await seedTasks([
+    { title: "Admin-managed task", assigneeIds: [fullTimeStaff.id], managerIds: [admin.id] },
+    { title: "Sales-managed task", assigneeIds: [fullTimeStaff.id], managerIds: [salesperson.id] },
+    { title: "Polish the urns", assigneeIds: [fullTimeStaff.id], managerIds: [admin.id], needsApproval: true },
+  ]);
+  await page.goto("/#/tasks");
+  await expect(page.getByRole("link", { name: "Templates" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^(All|Team) tasks$/ })).toHaveCount(0);
+  const manager = page.getByRole("combobox", { name: "Manager" });
+  await manager.click();
+  const offered = await page.getByRole("listbox").last().getByRole("option").allTextContents();
+  expect(offered.some((text) => text.includes(kitchenLead.name))).toBe(false);
+  expect(offered.some((text) => text.includes(salesperson.name))).toBe(true);
+  await page.keyboard.press("Escape");
+  await choose(manager, salesperson.id);
+  const all = page.getByRole("region", { name: "All Tasks" });
+  await expect(all.getByRole("link", { name: "Sales-managed task" })).toBeVisible();
+  await expect(all.getByRole("link", { name: "Admin-managed task" })).toHaveCount(0);
+
+  // The assignee finishes it: it waits for approval instead of being done.
+  const context = await browser.newContext();
+  const staffPage = await context.newPage();
+  await mockBrowserAuth(staffPage, { userId: fullTimeStaff.id });
+  await staffPage.goto("/#/tasks");
+  await staffPage.getByRole("region", { name: "My Tasks" }).getByRole("checkbox", { name: "Done: Polish the urns" }).check();
+  await expect.poll(async () => (await browserDb((db) => db.select().from(taskRows).where(eq(taskRows.title, "Polish the urns"))))[0].status)
+    .toBe("awaiting_approval");
+  await context.close();
+
+  // Its manager approves it from Needs approval.
+  await page.reload();
+  const approvals = page.getByRole("region", { name: "Needs Approval" });
+  await approvals.getByRole("button", { name: "Approve Polish the urns" }).click();
+  await expect(approvals).toContainText("Nothing is waiting for your approval.");
+  const [row] = await browserDb((db) => db.select().from(taskRows).where(eq(taskRows.title, "Polish the urns")));
+  expect(row.status).toBe("done");
+});
+
+test("FLOW-365: New task's \"Mark needs approval\" is saved", async ({ page }) => {
+  await page.goto("/#/tasks");
+  await page.getByRole("button", { name: "New task" }).click();
+  const drawer = page.getByRole("dialog");
+  await drawer.getByLabel("Title").fill("Check the linens");
+  await drawer.getByRole("checkbox", { name: "Mark needs approval" }).check();
+  await drawer.getByRole("button", { name: "Add task" }).click();
+  await expect(drawer).toBeHidden();
+  const [row] = await browserDb((db) => db.select().from(taskRows).where(eq(taskRows.title, "Check the linens")));
+  expect(row.needsApproval).toBe(true);
 });

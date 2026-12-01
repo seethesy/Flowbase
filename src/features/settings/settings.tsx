@@ -34,6 +34,7 @@ import { dateTimeLabel } from "../inventory/inventory-labels";
 import "./settings.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T, useCopy } from "../../app/copy";
+import { EmailSettings } from "../home/notifications";
 
 // Settings (FLOW-45). Everyone sees how time tracking works; Admin also edits the
 // company profile, the defaults and the configurable lists. Every change is audited.
@@ -78,6 +79,10 @@ export function SettingsPage() {
       {manage && <Block id="defaults" name="Defaults" h={16}><DefaultSettings /></Block>}
       {manage && <Block id="history" name="History" h={12}><SettingsHistory /></Block>}
       <Block id="time-tracking" name="Time tracking" h={8}><TimeTrackingSettings /></Block>
+      {/* FLOW-374: each person's own email (and SMS) preferences, folding like the others. */}
+      <Block id="email-settings" name="Email settings" h={14}>
+        <EmailSettings collapsible title={<T id="settings.settings-page.email-settings">Email settings</T>} />
+      </Block>
       </PageGrid>
     </>
   );

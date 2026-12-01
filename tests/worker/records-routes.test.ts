@@ -112,6 +112,7 @@ it("scopes records by role", () => {
     kitchen_staff: ["none", "staffed", false],
     staff: ["none", "staffed", false],
     part_time_staff: ["none", "staffed", false],
+    marketing: ["none", "staffed", false],
   });
 });
 it("converts New York wall-clock times across daylight saving", () => {

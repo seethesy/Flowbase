@@ -1,6 +1,6 @@
 // Tasks, task lists, templates and SOPs.
 import { sql } from "drizzle-orm";
-import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { proposalLineKinds } from "../../../shared/proposal-mapping";
 import { taskPriorities, taskStatuses, taskTypes, type TaskFilter } from "../../../shared/tasks";
 import { type JSONContent } from "@tiptap/core";
@@ -43,8 +43,10 @@ export const tasks = pgTable(
     title: text("title").notNull(),
     description: text("description").notNull().default(""),
     notes: text("notes").notNull().default(""),
-    type: text("type", { enum: taskTypes }).notNull().default("general"),
+    type: text("type", { enum: taskTypes }).notNull().default("none"),
     status: text("status", { enum: taskStatuses }).notNull().default("todo"),
+    // FLOW-365: finishing it takes a manager's approval (status awaiting_approval).
+    needsApproval: boolean("needs_approval").notNull().default(false),
     priority: text("priority", { enum: taskPriorities })
       .notNull()
       .default("normal"),

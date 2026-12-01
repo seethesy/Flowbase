@@ -127,6 +127,19 @@ export function expectRowHeights(rows: number[], percents: number[], screen: num
   percents.forEach((percent, index) =>
     expect(Math.abs(rows[index] - (screen * percent) / 100), `${label} row ${index + 1}: ${rows[index]}px`).toBeLessThanOrEqual(1));
 }
+// View mode (FLOW-368): each row is at least its percentage of the screen height;
+// it grows to fit a card that doesn't fit.
+export function expectRowsAtLeast(rows: number[], percents: number[], screen: number, label = "") {
+  expect(rows, label).toHaveLength(percents.length);
+  percents.forEach((percent, index) =>
+    expect(rows[index], `${label} row ${index + 1}: ${rows[index]}px`).toBeGreaterThanOrEqual((screen * percent) / 100 - 1));
+}
+// Two boxes in the same columns (x and width within 1px): view and edit agree on
+// columns; a view row may have grown (FLOW-368).
+export function expectSameColumns(actual: Box, expected: Box, label: string) {
+  for (const key of ["x", "width"] as const)
+    expect(Math.abs(actual[key] - expected[key]), `${label} ${key}: ${actual[key]} vs ${expected[key]}`).toBeLessThanOrEqual(1);
+}
 // The main area's content width: what a full-width page grid spans (FLOW-358).
 export async function contentWidth(page: Page) {
   return page.locator("main#main-content").evaluate((main) => {

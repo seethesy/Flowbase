@@ -21,6 +21,7 @@ import {
   PageHeader,
   Section,
   ErrorText,
+  rowOpenProps,
 } from "../../components/shared";
 import { readImportFile, type NamedSheet } from "../../services/import-files";
 import { usePermissions } from "../../app/permissions";
@@ -587,7 +588,6 @@ function ImportLogTable({
           <table className="stock-table" aria-label="Recent imports">
             <thead>
               <tr>
-                <th><T id="imports.import-log-table.open">Open</T></th>
                 <th><T id="imports.import-log-table.date">Date</T></th>
                 <th><T id="imports.import-log-table.importer">Importer</T></th>
                 <th><T id="imports.import-log-table.file">File</T></th>
@@ -599,13 +599,13 @@ function ImportLogTable({
             </thead>
             <tbody>
               {logs.data.map((log) => (
-                <tr key={log.id}>
+                // FLOW-369: no Open column; the row (or its date) opens the record.
+                <tr key={log.id} className="table-row-openable" {...rowOpenProps(() => setOpen(log))}>
                   <td>
                     <button type="button" className="table-link" onClick={() => setOpen(log)}>
-                      <T id="imports.import-log-table.open-record">Open</T>
+                      {dateTimeLabel(log.createdAt)}
                     </button>
                   </td>
-                  <td>{dateTimeLabel(log.createdAt)}</td>
                   <td>{importerLabel(log.module, modules.data)}</td>
                   <td>{log.fileName}</td>
                   <td>{log.created}</td>

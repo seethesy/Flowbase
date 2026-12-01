@@ -55,12 +55,10 @@ test("client tracker includes finished and preparation events with balances", as
       await db.insert(payments).values({ eventId: event.id, method: "cash", receivedOn: "2026-11-10", amountCents: 20_000 });
     }
   });
+  // FLOW-372: the client page has no Proposal tracker.
   await page.goto(`/#/clients/${juniper().id}`);
-  await page.getByRole("tab", { name: "Proposal tracker" }).click();
-  await expect(page.getByText("3 events · Lifetime booked total: $6,000.00")).toBeVisible();
-  await expect(page.getByText("Balance due $800.00")).toBeVisible();
-  await expect(page.getByText("Balance due $1,800.00")).toBeVisible();
-  await expect(page.getByText("Balance due $2,800.00")).toBeVisible();
+  await expect(page.getByRole("heading", { name: juniper().name, level: 1 })).toBeVisible();
+  await expect(page.getByText("Proposal tracker")).toHaveCount(0);
   await page.goto("/#/sales/reports");
   await expect(page.getByRole("heading", { name: "Sales reports" })).toBeVisible();
   await expect(page.getByRole("table").first().getByText("Closed")).toBeVisible();

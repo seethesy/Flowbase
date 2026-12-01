@@ -62,7 +62,7 @@ test("My Dashboard tasks are a table: status changes in place, the row opens the
   await expect(page).toHaveURL(new RegExp(`#/tasks/${taskId}$`));
 });
 
-test("the events table shows the date with the start time beneath, and edits both (FLOW-296 AC2)", async ({ page }) => {
+test("the events table shows the date with the start time beneath, read-only (FLOW-296 AC2, FLOW-373)", async ({ page }) => {
   const event = { ...fallGala(), date: today(), startTime: "18:00" };
   await seedRecords({ clients: [juniper()], events: [event] });
   // The events table on Events › Overview (FLOW-349 retired the /events list).
@@ -71,19 +71,8 @@ test("the events table shows the date with the start time beneath, and edits bot
   await expect(page.getByRole("columnheader", { name: "Start" })).toHaveCount(0);
   await expect(row.locator(".date-time-cell__date")).toHaveText(calendarWhenParts({ start: `${today()}T18:00` }).date);
   await expect(row.locator(".date-time-cell__time")).toHaveText("6:00 PM");
-
-  const next = addLocalDays(today(), 1);
-  await row.locator(".table-edit-trigger").filter({ has: page.locator(".date-time-cell") }).click();
-  await row.getByLabel("Date", { exact: true }).fill(next);
-  await row.getByLabel("Time", { exact: true }).fill("19:30");
-  const saved = page.waitForResponse((response) =>
-    response.url().includes(`/api/events/${event.id}`) && response.request().method() === "PUT");
-  await row.getByLabel("Time", { exact: true }).press("Enter");
-  expect((await saved).ok()).toBeTruthy();
-  await page.reload();
-  const after = page.getByRole("row", { name: /Fall gala/ });
-  await expect(after.locator(".date-time-cell__date")).toHaveText(calendarWhenParts({ start: `${next}T19:30` }).date);
-  await expect(after.locator(".date-time-cell__time")).toHaveText("7:30 PM");
+  // FLOW-373: edits happen on the event page.
+  await expect(row.locator(".table-edit-trigger")).toHaveCount(0);
 });
 
 test("an Admin resizes columns on SOPs and My Dashboard tasks, for everyone (FLOW-296 AC1)", async ({ page }) => {

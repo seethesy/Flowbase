@@ -180,3 +180,7 @@ button.back-link {
 .task-deleted { display: flex; flex-direction: column; gap: 8px; }
 /* Delete task at the bottom of the task page (FLOW-345 A1). */
 .task-delete-footer { display: flex; justify-content: flex-start; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border, #d9e0dc); }
+
+/* FLOW-365: the Manager filter beside New task, and Approve / Send back. */
+.task-manager-filter { display: inline-flex; align-items: center; gap: 8px; }
+.task-approval-actions { display: inline-flex; gap: 6px; }

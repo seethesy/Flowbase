@@ -272,6 +272,7 @@ export function EventPlanningProgressSection({
 
 export function EventPullListSection({ event }: { event: FlowEvent }) {
   const tbdPlaceholder = useCopy("event-preparation.event-pull-list-section.tbd.placeholder", "TBD");
+  const unloadPlaceholder = useCopy("event-preparation.event-pull-list-section.unload.placeholder", "Unload at (buffet, bar…)");
   const itemPlaceholder = useCopy("event-preparation.event-pull-list-section.item.placeholder", "Item");
   const qtyPlaceholder = useCopy("event-preparation.event-pull-list-section.qty.placeholder", "Qty");
   const list = useResource(["event-pull-list", event.id], () => preparationApi.pullList(event.id));
@@ -441,6 +442,23 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
                       {(sections.data ?? []).filter((section) => !section.archivedAt || section.id === line.sectionId)
                         .map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
                     </Dropdown>
+                  )}
+                  {/* FLOW-361: where it is unloaded on site, the BEO pull list's Unload. */}
+                  {data.canEdit ? (
+                    <input
+                      className="pull-unload"
+                      aria-label={`Unload ${line.name} at`}
+                      maxLength={100}
+                      placeholder={unloadPlaceholder} data-copy-id="event-preparation.event-pull-list-section.unload.placeholder"
+                      defaultValue={line.unload}
+                      onBlur={(e) => {
+                        const next = e.target.value.trim();
+                        if (next !== line.unload)
+                          void change(() => preparationApi.updatePullLine(event.id, line.id, { unload: next }));
+                      }}
+                    />
+                  ) : (
+                    line.unload && <span className="pull-unload">{line.unload}</span>
                   )}
                   <Dropdown
                     aria-label={`Status of ${line.name}`}

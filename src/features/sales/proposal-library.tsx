@@ -13,8 +13,9 @@ import { NewProposalButton } from "./new-proposal";
 import { GenerateBeoButton } from "../beo/generate-from-proposal";
 import "./proposal-library.css";
 
-// The Proposals library (FLOW-276): one file per event, its latest uploaded
-// proposal version, as a list or a grid. No event details beyond its name. A
+// The Proposals library (FLOW-276): every proposal (FLOW-360) with its latest
+// uploaded version's files, as a list or a grid; one with no upload yet shows
+// "No file yet" and opens on its event. No event details beyond its name. A
 // proposal is renamed on its event page; New proposal adds one (FLOW-336).
 type View = "list" | "grid";
 const viewKey = (userId: string | undefined) => `flowbase.proposals.view.${userId ?? "anonymous"}`;
@@ -26,7 +27,7 @@ const readView = (userId: string | undefined): View => {
 const writeView = (userId: string | undefined, view: View) => {
   try { localStorage.setItem(viewKey(userId), view); } catch { /* not remembered */ }
 };
-const uploadedOn = (row: ProposalLibraryFile) => new Date(row.uploadedAt).toLocaleDateString();
+const uploadedOn = (row: ProposalLibraryFile) => (row.uploadedAt ? new Date(row.uploadedAt).toLocaleDateString() : "—");
 
 function Labels({ row }: { row: ProposalLibraryFile }) {
   return <span className="proposal-file-labels">
@@ -36,6 +37,7 @@ function Labels({ row }: { row: ProposalLibraryFile }) {
 }
 
 function FileLinks({ row }: { row: ProposalLibraryFile }) {
+  if (!row.docx) return <span className="proposal-file-links muted"><T id="proposals.library.no-file-yet">No file yet</T></span>;
   return <span className="proposal-file-links">
     <a href={row.docx.url} target="_blank" rel="noreferrer" download={row.docx.fileName}
       aria-label={`Download ${row.title} (DOCX)`}><T id="proposals.library.docx">DOCX</T></a>
@@ -48,6 +50,8 @@ function FileLinks({ row }: { row: ProposalLibraryFile }) {
 // the review is (A1).
 function GenerateBeo({ row }: { row: ProposalLibraryFile }) {
   const navigate = useNavigate();
+  // Nothing to generate from before a version is uploaded (FLOW-360).
+  if (!row.versionId) return null;
   return <GenerateBeoButton proposal={{ id: row.proposalId, eventId: row.event.id, stage: row.stage }}
     onNeedsReview={() => navigate(`/events/${row.event.id}?proposal=${row.proposalId}`)} />;
 }
@@ -67,11 +71,11 @@ export function ProposalLibrary() {
   const all = files.data ?? [];
   const term = search.trim().toLowerCase();
   const rows = all.filter((row) =>
-    (!term || `${row.title} ${row.docx.fileName} ${row.pdf?.fileName ?? ""}`.toLowerCase().includes(term)) &&
-    (!uploaded || Date.parse(row.uploadedAt) >= Date.now() - Number(uploaded) * 86_400_000));
+    (!term || `${row.title} ${row.docx?.fileName ?? ""} ${row.pdf?.fileName ?? ""}`.toLowerCase().includes(term)) &&
+    (!uploaded || (row.uploadedAt !== null && Date.parse(row.uploadedAt) >= Date.now() - Number(uploaded) * 86_400_000)));
   return <>
     <PageHeader title={<T id="proposals.library.title">Proposals</T>}
-      subtitle={<T id="proposals.library.subtitle">The latest proposal file for each event.</T>}>
+      subtitle={<T id="proposals.library.every-proposal">Every proposal, with its latest file.</T>}>
       <NewProposalButton onCreated={() => files.reload()} />
       <div className="proposal-view-toggle" role="group" aria-label="View">
         <Button variant={view === "list" ? "default" : "outline"} aria-pressed={view === "list"} onClick={() => choose("list")}>
@@ -93,8 +97,8 @@ export function ProposalLibrary() {
     </Block>
     <Block id="files" name="Proposal files" h={20}>
     {files.loading && !files.data ? <LoadingSkeleton />
-      : !rows.length ? <EmptyState title={<T id="proposals.library.empty">No proposal files</T>}
-        description={<T id="proposals.library.empty-description">Files appear here once a proposal version is uploaded on its event.</T>} />
+      : !rows.length ? <EmptyState title={<T id="proposals.library.no-proposals">No proposals</T>}
+        description={<T id="proposals.library.no-proposals-description">Proposals appear here once they are added to an event.</T>} />
       : view === "list"
         ? <div className="table-scroll"><table className="proposal-file-table" aria-label="Proposal files">
           <thead><tr>

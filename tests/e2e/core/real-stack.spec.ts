@@ -63,11 +63,10 @@ for (const role of ["admin", "salesperson"] as const) {
     ).toHaveCount(role === "admin" ? 1 : 0);
     await page.getByPlaceholder("Search clients or contacts…").fill("Juniper");
     await page.getByRole("row", { name: /Juniper & Co\./ })
-      .getByRole("button", { name: "Open", exact: true }).click();
+      .getByRole("cell").first().click();
     await expect(
       page.getByRole("heading", { name: "Juniper & Co.", level: 1 }),
     ).toBeVisible();
-    await page.getByRole("tab", { name: "Contacts", exact: true }).click();
     await expect(
       page.getByText("Olivia Bennett", { exact: true }),
     ).toBeVisible();
@@ -94,10 +93,7 @@ for (const role of ["admin", "salesperson"] as const) {
     await page.goto(`/#/events/overview?date=${otherEventDate}`);
     await eventsLoaded;
     await expect(
-      page.getByRole("table").getByRole("button", {
-        name: "Other salesperson event",
-        exact: true,
-      }),
+      page.getByRole("table").getByRole("row", { name: /Other salesperson event/ }),
     ).toHaveCount(role === "admin" ? 1 : 0);
     await page.goto(`/#/events/${seedId(7, 1)}`);
     const eventHeading = page.getByRole("heading", {

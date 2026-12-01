@@ -186,7 +186,8 @@ export const eventInputSchema = z.object({
   date: localDate,
   startTime: localTime,
   endTime: localTime.nullable().default(null),
-  clientId: id,
+  // Optional (FLOW-370): an event can be saved before its client is known.
+  clientId: id.nullable().default(null),
   pocContactId: id.nullable().default(null),
   venueId: id.nullable().default(null),
   // Empty takes the venue's address.

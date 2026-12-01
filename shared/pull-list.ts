@@ -43,6 +43,8 @@ export const pullLineInputSchema = z
     sectionId: id.nullable().default(null),
     quantity: quantitySchema.default(null),
     notes: text(1000).default(""),
+    // Where it is unloaded on site (FLOW-361).
+    unload: text(100).default(""),
     // Goes out the day before.
     setupDay: z.boolean().default(false),
   })
@@ -57,6 +59,7 @@ export const pullLineUpdateSchema = z
     sectionId: id.nullable(),
     quantity: quantitySchema,
     notes: text(1000),
+    unload: text(100),
     setupDay: z.boolean(),
   })
   .partial()
@@ -98,6 +101,7 @@ export const pullLineSchema = z.object({
   quantity: z.number().nullable(),
   tbd: z.boolean(),
   notes: z.string(),
+  unload: z.string(),
   status: pullStatusSchema,
   setupDay: z.boolean(),
   // Built from the proposal rather than added by hand.

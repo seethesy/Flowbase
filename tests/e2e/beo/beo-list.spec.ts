@@ -19,7 +19,7 @@ test("lists BEOs with working filters, and Saved PDF opens the file in Documents
     });
   });
   await page.goto("/#/beos");
-  await expect(page.getByRole("heading", { name: "Events", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All BEOs", level: 1 })).toBeVisible();
   const row = page.getByRole("row", { name: /Fall gala/ });
   await expect(row).toContainText("Approved");
   await expect(row).toContainText("v1");
@@ -34,7 +34,7 @@ test("lists BEOs with working filters, and Saved PDF opens the file in Documents
   await expect(row).toBeVisible();
 
   // Open: the side preview.
-  await row.getByRole("button", { name: "Open" }).click();
+  await row.getByRole("cell").first().click();
   const preview = page.getByRole("dialog", { name: /Fall gala/ });
   await expect(preview.getByRole("link", { name: "Open in Documents" })).toBeVisible();
   await preview.getByRole("button", { name: "Close dialog" }).click();

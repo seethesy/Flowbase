@@ -133,7 +133,7 @@ it("picks the category list for each kind of inventory item", () => {
 
 it("keeps the built-in fallback valid and the seed migrations in step with it", () => {
   expect(businessSettingsSchema.parse(fallbackSettings)).toEqual(fallbackSettings);
-  const rows = ["0021_seed_settings_lists.sql", "0040_recipe_settings_lists.sql", "0070_flow_271_photo_tags.sql"]
+  const rows = ["0021_seed_settings_lists.sql", "0040_recipe_settings_lists.sql", "0070_flow_271_photo_tags.sql", "0092_flow_371_private_event_type.sql"]
     .flatMap((file) => [
       ...readFileSync(`drizzle/${file}`, "utf8").matchAll(/\('([a-z_]+)', '((?:[^']|'')*)', (\d+)\)/g),
     ].map(([, key, label, order]) => [key, label.replaceAll("''", "'"), Number(order)] as const))
@@ -158,4 +158,11 @@ it("accepts only known staff profile fields", () => {
   ])
     expect(staffUpdateSchema.safeParse(input).success, JSON.stringify(input)).toBe(false);
   expect(staffUpdateSchema.parse({ status: "deactivated" })).toEqual({ status: "deactivated" });
+});
+
+it("offers Private as an event type by default (FLOW-371)", () => {
+  expect(defaultListValues.event_type).toContain("Private");
+  const migration = readFileSync("drizzle/0092_flow_371_private_event_type.sql", "utf8");
+  expect(migration).toMatch(/'event_type', 'Private'/);
+  expect(migration).toMatch(/NOT EXISTS/);
 });

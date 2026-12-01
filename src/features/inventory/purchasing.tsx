@@ -136,7 +136,6 @@ export function OrderListsTable() {
           ) : (
             <DataTable
               copyKey="purchasing.table"
-              openColumn
               selection={{ rowId: (list) => list.id, ...deletable }}
               data={rows}
               columns={columns}

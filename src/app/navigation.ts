@@ -46,7 +46,7 @@ export const navigationGroups: NavGroup[] = [
     tabs: [
       { copyId: "overview", name: "Overview", to: "/" },
       { copyId: "tasks", name: "Tasks", to: "/tasks", visible: "tasks.read" },
-      { copyId: "approvals", name: "Approvals", to: "/approvals", visible: "approvals.read" },
+      // FLOW-365: no Approvals tab; the queue stays at /approvals (Inventory › Order links it).
     ],
   },
   // FLOW-328: getting and pitching leads (Leads) and closing them (Sales) have
@@ -171,6 +171,7 @@ const otherPages: Record<string, NavLabel> = {
   "/settings": { copyId: "settings", label: "Settings" },
   "/help": { copyId: "help-resources", label: "Help & resources" },
   "/profile": { copyId: "employee-profile", label: "Employee profile" },
+  "/approvals": { copyId: "approvals", label: "Approvals" },
 };
 
 // Pages below a tab that aren't records.

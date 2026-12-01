@@ -213,6 +213,17 @@ export const permissionMap: Record<Role, Partial<Record<Action, Rule>>> = {
     "tasks.delegate": isFtPlus,
   },
   part_time_staff: grants(common),
+  // FLOW-362: Staff's access plus Marketing editing and assigning tasks; no
+  // Leads, Clients, Proposals or Sales.
+  marketing: {
+    ...grants(common, ["marketing.write", "tasks.delegate"]),
+    "recipes.write": isFtPlus,
+    "inventory.count": isFtPlus,
+    "inventory.move": isFtPlus,
+    "inventory.rentals.move": isFtPlus,
+    "inventory.consumables.count": isFtPlus,
+    "inventory.changes.request": isFtPlus,
+  },
 };
 const defaultCan = (actor: Actor, action: Action): boolean =>
   permissionMap[actor.role]?.[action]?.(actor) ?? false;
@@ -263,6 +274,7 @@ export const recordScopes: Record<Role, { client: Scope; lead: Scope; event: Sco
     kitchen_staff: { client: "none", lead: "none", event: "staffed" },
     staff: { client: "none", lead: "none", event: "staffed" },
     part_time_staff: { client: "none", lead: "none", event: "staffed" },
+    marketing: { client: "none", lead: "none", event: "staffed" },
   };
 export const clientScope = (actor: Actor): Scope =>
   hooks?.scope(actor, "client") ?? recordScopes[actor.role].client;
@@ -286,6 +298,11 @@ export const approvalScope = (actor: Actor): "all" | "own_and_role" =>
   actor.role === "admin" ? "all" : "own_and_role";
 export const mayDecideApproval = (actor: Actor, approverRole: Role) =>
   actor.role === "admin" || actor.role === approverRole;
+// FLOW-365: one of a "needs approval" task's managers, or an Admin, approves it
+// (or sends it back); Admin sees every task waiting for approval.
+export const mayApproveTask = (actor: Actor, managerIds: string[]) =>
+  actor.role === "admin" || managerIds.includes(actor.userId);
+export const approvesEveryTask = (actor: Actor) => actor.role === "admin";
 export const mayManageTask = (
   actor: Actor,
   task: { createdBy: string | null; managerIds: string[] },
@@ -377,5 +394,6 @@ export function projectBeo(actor: Actor, content: BeoContent): BeoContent {
     layout: { ...content.layout },
     setupCleanup: { ...content.setupCleanup },
     notes: { ...content.notes },
+    pullLists: content.pullLists ?? [],
   };
 }

@@ -1,7 +1,9 @@
 import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper, lead } from "../fixtures";
-import { seedLeads, seedRecords } from "../database";
+import { browserDb, seedLeads, seedRecords } from "../database";
+import { createTask } from "../../../worker/records/tasks/tasks";
+import { taskInputSchema } from "../../../shared/tasks";
 import {
   boxOf,
   builtin,
@@ -10,6 +12,7 @@ import {
   edit,
   editGrid,
   expectRowHeights,
+  expectRowsAtLeast,
   expectSameBox,
   gridDoc,
   GAP,
@@ -54,10 +57,10 @@ for (const viewport of [
       const grid = viewGrid(page, KEY);
       await expect(viewBlock(page, KEY, "list")).toBeVisible();
       const m = await measure(grid);
-      // A 25% row is 25% of the screen height (±1px), the 70% row 70%: no
-      // floor, minimum or stretching changes them.
-      expectRowHeights(m.rows, [25, 70], screen, pass);
-      expect(Math.abs(m.box.height - (screen * 0.95 + GAP)), pass).toBeLessThanOrEqual(1);
+      // A 25% row is at least 25% of the screen height, the 70% row 70%; a
+      // row grows only to fit its cards (FLOW-368).
+      expectRowsAtLeast(m.rows, [25, 70], screen, pass);
+      expect(m.box.height, pass).toBeGreaterThanOrEqual(screen * 0.95 + GAP - 1);
       expect(Math.abs(m.cols[0] - (m.box.width - 12) * 0.25), pass).toBeLessThanOrEqual(1);
       // List fills its merged column; a long list scrolls inside it (A2).
       expectSameBox(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 1, y: 0, w: 1, h: 2 }), `${pass} list`);
@@ -73,7 +76,7 @@ test("rows adding up to more than the screen make the page scroll; nothing is sq
   await seed(page, gridDoc([10000], [8000, 9000], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
   const screen = await screenHeight(page);
   const m = await measure(viewGrid(page, KEY));
-  expectRowHeights(m.rows, [80, 90], screen);
+  expectRowsAtLeast(m.rows, [80, 90], screen);
   expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
 });
 
@@ -86,7 +89,7 @@ test("a block fills its 2×2 merged area; an empty cell and an empty row keep th
     gridDoc([5000, 5000], [2000, 2000, 3000, 3000], [builtin("list", 0, 0, 2, 2), builtin("filters", 0, 3)], [{ x: 0, y: 0, w: 2, h: 2 }]),
   );
   const m = await measure(viewGrid(page, KEY));
-  expectRowHeights(m.rows, [20, 20, 30, 30], await screenHeight(page));
+  expectRowsAtLeast(m.rows, [20, 20, 30, 30], await screenHeight(page));
   expectSameBox(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 0, y: 0, w: 2, h: 2 }), "list");
   expectSameBox(await boxOf(viewBlock(page, KEY, "filters")), cellBox(m, { x: 0, y: 3, w: 1, h: 1 }), "filters");
   expect(Math.abs(share(m.cols, 1) - 0.5)).toBeLessThan(0.005);
@@ -96,7 +99,7 @@ test("a phone keeps the arrangement, column shares and row percentages, with no 
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, rows2570);
   const m = await measure(viewGrid(page, KEY));
-  expectRowHeights(m.rows, [25, 70], await screenHeight(page));
+  expectRowsAtLeast(m.rows, [25, 70], await screenHeight(page));
   expect(Math.abs(share(m.cols, 0) - 0.25)).toBeLessThan(0.01);
   const filters = await boxOf(viewBlock(page, KEY, "filters"));
   const list = await boxOf(viewBlock(page, KEY, "list"));
@@ -110,26 +113,24 @@ test("a track whose only blocks are absent collapses; the other rows keep their 
   await seedRecords({ clients: [juniper()] });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/#/clients/${juniper().id}`);
-  // Row 1: the Overview facts. Row 2: Contacts (its own tab). Row 3: Upcoming
-  // events, for Admins only. Rows 20/30/50% of the screen.
-  const doc = gridDoc([10000], [2000, 3000, 5000], [
+  // Row 1: Account info. Row 2: Files, shown to Kitchen Leads only (absent for
+  // Admins). Row 3: Contacts, for Admins only. Rows 40/20/40% of the screen.
+  const doc = gridDoc([10000], [4000, 2000, 4000], [
     builtin("client-facts", 0, 0),
-    builtin("contacts", 0, 1),
-    builtin("upcoming-events", 0, 2, 1, 1, { visibleTo: ["admin"] }),
+    builtin("files", 0, 1, 1, 1, { visibleTo: ["kitchen_lead"] }),
+    builtin("contacts", 0, 2, 1, 1, { visibleTo: ["admin"] }),
   ]);
   expect((await putLayout(page, "clients.detail", doc)).status).toBe(200);
   await page.reload();
   const grid = viewGrid(page, "clients.detail");
   await expect(viewBlock(page, "clients.detail", "client-facts")).toBeVisible();
   const screen = await screenHeight(page);
-  // Overview: Contacts isn't rendered, so its row collapses; 20% and 50% hold.
-  let m = await measure(grid);
-  expectRowHeights(m.rows, [20, 50], screen);
-  // Contacts tab: only its row is left.
-  await page.getByRole("tab", { name: "Contacts" }).click();
-  await expect(viewBlock(page, "clients.detail", "contacts")).toBeVisible();
-  m = await measure(grid);
-  expectRowHeights(m.rows, [30], screen);
+  // The hidden block's row collapses; 40% and 40% hold. The page's other cards
+  // (Events, Communications), missing from the saved layout, follow below.
+  const m = await measure(grid);
+  expect(m.rows).toHaveLength(4);
+  expectRowsAtLeast(m.rows.slice(0, 2), [40, 40], screen);
+  await expect(viewBlock(page, "clients.detail", "files")).toHaveCount(0);
 
   // A role the card is hidden from: its row collapses too.
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -137,34 +138,33 @@ test("a track whose only blocks are absent collapses; the other rows keep their 
   await mockBrowserAuth(other, { userId: seedUsers.find((user) => user.role === "sales_manager")!.id });
   await other.goto(`/#/clients/${juniper().id}`);
   await expect(viewBlock(other, "clients.detail", "client-facts")).toBeVisible();
-  await expect(viewBlock(other, "clients.detail", "upcoming-events")).toHaveCount(0);
-  m = await measure(viewGrid(other, "clients.detail"));
-  expect(m.rows).toHaveLength(1);
+  await expect(viewBlock(other, "clients.detail", "contacts")).toHaveCount(0);
+  expect((await measure(viewGrid(other, "clients.detail"))).rows).toHaveLength(3);
   await context.close();
 });
 
 // FLOW-358: the record heading and tab bar stay above (A1); the grid below
 // spans the content area's full width, on every tab and in edit mode too.
-test("a client page's grid spans the full content width on every tab, in view and edit mode (FLOW-358 AC1, AC3)", async ({ page }) => {
+test("a client page's grid spans the full content width, in view and edit mode (FLOW-358 AC1, AC3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   await page.setViewportSize({ width: 1440, height: 900 });
-  const doc = gridDoc([10000], [3000, 3000, 3000], [builtin("client-facts", 0, 0), builtin("upcoming-events", 0, 1), builtin("contacts", 0, 2)]);
+  const doc = gridDoc([10000], [3000, 3000, 3000], [builtin("client-facts", 0, 0), builtin("events", 0, 1), builtin("contacts", 0, 2)]);
   await seed(page, doc, `/#/clients/${juniper().id}`, "clients.detail");
   const width = await contentWidth(page);
-  for (const tab of ["Overview", "Contacts"]) {
-    await page.getByRole("tab", { name: tab }).click();
-    const block = viewBlock(page, "clients.detail", tab === "Overview" ? "client-facts" : "contacts");
+  for (const id of ["client-facts", "contacts"]) {
+    const block = viewBlock(page, "clients.detail", id);
     await expect(block).toBeVisible();
-    expect(Math.abs((await boxOf(viewGrid(page, "clients.detail"))).width - width), tab).toBeLessThanOrEqual(1);
-    expect(Math.abs((await boxOf(block)).width - width), `${tab} block`).toBeLessThanOrEqual(1);
+    expect(Math.abs((await boxOf(viewGrid(page, "clients.detail"))).width - width), id).toBeLessThanOrEqual(1);
+    expect(Math.abs((await boxOf(block)).width - width), `${id} block`).toBeLessThanOrEqual(1);
   }
-  await page.getByRole("tab", { name: "Overview" }).click();
   const view = await measure(viewGrid(page, "clients.detail"));
   await edit(page);
   const frame = await measure(editGrid(page, "clients.detail"));
   expect(Math.abs(frame.box.width - view.box.width)).toBeLessThanOrEqual(1);
-  // Edit mode draws every authored row at the view's heights (FLOW-357).
-  expectRowHeights(frame.rows, [30, 30, 30], await screenHeight(page), "edit");
+  // Edit mode draws every authored row at exactly its height (FLOW-357); the
+  // page's other cards (Communications, Files) follow in rows of their own.
+  expect(frame.rows).toHaveLength(5);
+  expectRowHeights(frame.rows.slice(0, 3), [30, 30, 30], await screenHeight(page), "edit");
 });
 
 test("lead and event pages' grids span the full content width (FLOW-358 AC2)", async ({ page }) => {
@@ -211,4 +211,28 @@ test("field boxes show at their exact pixel top and height, in view and edit mod
   await item.focus();
   await page.keyboard.press("Shift+ArrowDown");
   await expect.poll(async () => Math.round((await boxOf(item)).height)).toBe(105);
+});
+
+// FLOW-368: a row's set height is a minimum in view mode. A card with more rows
+// than fit grows, with no inner scroll, and pushes the next row down.
+test("a card grows past its row height to fit its rows and pushes the next row down (FLOW-368)", async ({ page }) => {
+  const admin = seedUsers[0];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/tasks");
+  await browserDb(async (db) => {
+    for (let index = 0; index < 10; index += 1)
+      await createTask(db, null, taskInputSchema.parse({ title: `Synthetic task ${index + 1}`, assigneeIds: [admin.id], managerIds: [] }));
+  });
+  const doc = gridDoc([10000], [1000, 1000], [builtin("my-tasks", 0, 0), builtin("overseeing", 0, 1)]);
+  expect((await putLayout(page, "tasks.dashboard", doc)).status).toBe(200);
+  await page.reload();
+  const mine = viewBlock(page, "tasks.dashboard", "my-tasks");
+  // The table's first page (8 rows) shows in full.
+  await expect(mine.locator("tbody tr")).toHaveCount(8);
+  const screen = await screenHeight(page);
+  const first = await boxOf(mine);
+  expect(first.height).toBeGreaterThan(screen * 0.1 + 2);
+  expect(await mine.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+  const second = await boxOf(viewBlock(page, "tasks.dashboard", "overseeing"));
+  expect(second.y).toBeGreaterThanOrEqual(first.y + first.height + GAP - 1);
 });

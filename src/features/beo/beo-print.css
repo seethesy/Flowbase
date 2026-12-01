@@ -45,3 +45,22 @@
 .beo-print-section img {
   max-width: 100%;
 }
+/* FLOW-361: the schedule, setup/decor and pull-list tables are ruled grids. */
+.beo-print-grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+.beo-print-grid th,
+.beo-print-grid td {
+  border: 1px solid #c9d1cc;
+  padding: 3px 6px;
+  vertical-align: top;
+}
+.beo-print-section ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.beo-print-grid {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}

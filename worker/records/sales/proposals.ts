@@ -41,7 +41,7 @@ import {
 import { ApiError, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { eventScope } from "../../policy";
-import { advanceEventStatus, findVisibleEvent, visibleEvents } from "../events/events";
+import { advanceEventStatus, findVisibleEvent, requireEventClient, visibleEvents } from "../events/events";
 import { registerApprovalSubject, requestApproval } from "../inventory/approvals";
 import { syncProposalRentalHolds } from "../inventory/reservations";
 import { indexBy } from "../core/paging";
@@ -252,13 +252,25 @@ export async function listProposalFiles(
   env: Partial<Bindings>,
   now = new Date(),
 ): Promise<ProposalLibraryFile[]> {
-  const rows = await db
+  // FLOW-360: every proposal the caller can open, with its latest uploaded
+  // version when it has one.
+  const listed = await db
     .select({
       proposalId: proposals.id,
       title: proposals.title,
       stage: proposals.stage,
+      createdAt: proposals.createdAt,
       eventId: events.id,
       eventName: events.title,
+    })
+    .from(proposals)
+    .innerJoin(events, eq(events.id, proposals.eventId))
+    .where(and(isNull(proposals.archivedAt), isNull(events.archivedAt), visibleEvents(actor)))
+    .orderBy(desc(proposals.createdAt), desc(proposals.id));
+  if (!listed.length) return [];
+  const versions = await db
+    .select({
+      proposalId: proposalVersions.proposalId,
       versionId: proposalVersions.id,
       number: proposalVersions.number,
       completedAt: proposalVersions.completedAt,
@@ -266,39 +278,41 @@ export async function listProposalFiles(
       pdf: proposalVersions.pdf,
     })
     .from(proposalVersions)
-    .innerJoin(proposals, eq(proposals.id, proposalVersions.proposalId))
-    .innerJoin(events, eq(events.id, proposals.eventId))
-    .where(and(eq(proposalVersions.status, "ready"), isNull(proposals.archivedAt),
-      isNull(events.archivedAt), visibleEvents(actor)))
+    .where(and(eq(proposalVersions.status, "ready"), inArray(proposalVersions.proposalId, listed.map((row) => row.proposalId))))
     .orderBy(desc(proposalVersions.completedAt), desc(proposalVersions.number));
-  // Newest first, so the first row per event is the one shown.
-  const latest = [...indexBy(rows, (row) => row.eventId).values()];
-  if (!latest.length) return [];
-  const approvals = await db.select({ subjectId: approvalRequests.subjectId, status: approvalRequests.status })
+  // Newest first, so the first row per proposal is the one shown.
+  const latestOf = indexBy(versions, (row) => row.proposalId);
+  const versionIds = [...latestOf.values()].map((row) => row.versionId);
+  const approvals = versionIds.length ? await db.select({ subjectId: approvalRequests.subjectId, status: approvalRequests.status })
     .from(approvalRequests)
-    .where(and(eq(approvalRequests.subjectType, "proposal_version"),
-      inArray(approvalRequests.subjectId, latest.map((row) => row.versionId))))
-    .orderBy(desc(approvalRequests.createdAt));
+    .where(and(eq(approvalRequests.subjectType, "proposal_version"), inArray(approvalRequests.subjectId, versionIds)))
+    .orderBy(desc(approvalRequests.createdAt)) : [];
   // indexBy keeps the first row: the newest request per version.
   const approvalOf = indexBy(approvals, (row) => row.subjectId);
   // Final: the client signed a contract for this exact version (FLOW-129).
-  const signed = new Set((await db.select({ versionId: contracts.versionId }).from(contracts)
-    .where(and(inArray(contracts.versionId, latest.map((row) => row.versionId)), isNull(contracts.archivedAt))))
-    .map((row) => row.versionId));
+  const signed = new Set(versionIds.length ? (await db.select({ versionId: contracts.versionId }).from(contracts)
+    .where(and(inArray(contracts.versionId, versionIds), isNull(contracts.archivedAt))))
+    .map((row) => row.versionId) : []);
   const storage = fileStorage(env);
-  return Promise.all(latest.map(async (row): Promise<ProposalLibraryFile> => ({
-    proposalId: row.proposalId,
-    title: row.title,
-    stage: row.stage,
-    event: { id: row.eventId, name: row.eventName },
-    versionId: row.versionId,
-    versionNumber: row.number!,
-    uploadedAt: row.completedAt!.toISOString(),
-    docx: await file(storage, row.docx, now),
-    pdf: row.pdf ? await file(storage, row.pdf, now) : null,
-    approved: approvalOf.get(row.versionId)?.status === "approved",
-    final: signed.has(row.versionId),
-  })));
+  const rows = await Promise.all(listed.map(async (row): Promise<ProposalLibraryFile> => {
+    const version = latestOf.get(row.proposalId);
+    return {
+      proposalId: row.proposalId,
+      title: row.title,
+      stage: row.stage,
+      event: { id: row.eventId, name: row.eventName },
+      versionId: version?.versionId ?? null,
+      versionNumber: version?.number ?? null,
+      uploadedAt: version?.completedAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+      docx: version?.docx ? await file(storage, version.docx, now) : null,
+      pdf: version?.pdf ? await file(storage, version.pdf, now) : null,
+      approved: version ? approvalOf.get(version.versionId)?.status === "approved" : false,
+      final: version ? signed.has(version.versionId) : false,
+    };
+  }));
+  // Latest upload (or, without one, creation) first.
+  return rows.sort((a, b) => (b.uploadedAt ?? b.createdAt).localeCompare(a.uploadedAt ?? a.createdAt));
 }
 
 // The salesperson a proposal is assigned to: whoever the caller names when they
@@ -743,6 +757,7 @@ export async function recordProposalSent(db: Db, actor: Actor, env: Partial<Bind
     const proposal = await lockProposal(tx, id);
     if (proposal.stage === "lost" || !proposal.currentVersionId)
       throw new ApiError(409, "INVALID_TRANSITION", "The current version must be approved before it is recorded as sent.");
+    await requireEventClient(tx, proposal.eventId);
     const [approved] = await tx.select({ id: approvalRequests.id }).from(approvalRequests)
       .where(and(eq(approvalRequests.subjectType, "proposal_version"), eq(approvalRequests.subjectId, proposal.currentVersionId), eq(approvalRequests.status, "approved")));
     if (!approved) throw new ApiError(409, "APPROVAL_REQUIRED", "The current version must be approved.");

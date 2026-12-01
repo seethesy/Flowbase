@@ -357,12 +357,15 @@ async function resolveReferences(
 ) {
   // Locked for share (FLOW-199): the client can't be reassigned away from the
   // actor between this check and the event's commit.
-  const client = await findVisibleClient(db, actor, input.clientId, "share").catch(
-    () => {
-      throw new ApiError(400, "INVALID_REQUEST", "Choose a client you can see.");
-    },
-  );
-  if (input.pocContactId) {
+  // The client is optional (FLOW-370); with none there is no point of contact.
+  const client = input.clientId
+    ? await findVisibleClient(db, actor, input.clientId, "share").catch(() => {
+        throw new ApiError(400, "INVALID_REQUEST", "Choose a client you can see.");
+      })
+    : null;
+  if (input.pocContactId && !client)
+    throw new ApiError(400, "INVALID_REQUEST", "Choose a client before its point of contact.");
+  if (input.pocContactId && client) {
     const [contact] = await db
       .select({ id: clientContacts.id })
       .from(clientContacts)
@@ -395,7 +398,7 @@ async function resolveReferences(
   const salesperson =
     eventScope(actor) === "all"
       ? input.assignedSalespersonId === undefined
-        ? (current?.assignedSalespersonId ?? client.assignedSalespersonId)
+        ? (current?.assignedSalespersonId ?? client?.assignedSalespersonId ?? null)
         : input.assignedSalespersonId
       : actor.userId;
   return {
@@ -678,6 +681,14 @@ async function lockEvent(tx: DbLike, id: string) {
 // lock waits for any concurrent reassignment to commit, and the next statement
 // sees it, so a change authorized against the previous owner can't commit.
 // Not visible answers 404, as before.
+// FLOW-370: an event may have no client, but nothing is sent or signed for it
+// until one is attached.
+export async function requireEventClient(db: DbLike, eventId: string) {
+  const [row] = await db.select({ clientId: events.clientId }).from(events).where(eq(events.id, eventId));
+  if (!row?.clientId)
+    throw new ApiError(409, "CLIENT_REQUIRED", "Attach a client to the event first.");
+}
+
 export async function lockVisibleEvent(tx: DbLike, actor: Actor, id: string) {
   await lockEvent(tx, id);
   return findVisibleEvent(tx, actor, id);

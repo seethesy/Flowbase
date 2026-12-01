@@ -194,8 +194,8 @@ describe("FLOW-59 communal task list", () => {
     await newTask({ title: "Polish trays", assigneeIds: [people.casey] });
     const open = await newTask({ title: "Sweep the dock" });
     const finished = await newTask({ title: "Mop", status: "done" });
-    expect(ids(await list(pat, "?type=general"))).toEqual(ids([theirs, open]));
-    expect(ids(await list(pat, "?type=general&includeDone=true"))).toEqual(ids([theirs, open]));
+    expect(ids(await list(pat, "?type=none"))).toEqual(ids([theirs, open]));
+    expect(ids(await list(pat, "?type=none&includeDone=true"))).toEqual(ids([theirs, open]));
     expect(ids(await list(pat, "?mine=true"))).toEqual([theirs.id]);
     expect(ids(await list(pat, "?unassigned=true"))).toEqual([open.id]);
     expect((await pat.call("GET", `/api/tasks/${finished.id}`)).status).toBe(404);
@@ -347,7 +347,7 @@ describe("FLOW-60 task delegation", () => {
     const task = await newTask(
       {
         title: "Iron tablecloths",
-        type: "delegated",
+        type: "core_team",
         assigneeIds: [people.pat, people.casey],
         overseerId: people.lead,
         dueAt: at(2),
@@ -579,7 +579,7 @@ describe("FLOW-62 task templates", () => {
         ...balloonArch,
         items: [
           ...template.items,
-          { title: "Pack the pump", type: "truck_load", offsetDays: -1, time: "08:00" },
+          { title: "Pack the pump", type: "prep", offsetDays: -1, time: "08:00" },
         ],
       },
       200,

@@ -12,8 +12,9 @@ import {
   type ReactNode,
 } from "react";
 import { builtinCard, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
-import { blockShown, gridTemplate, keptPlace, keptTracks, rowPixels, rowTemplate } from "../../../shared/page-grid";
+import { blockShown, gridTemplate, growingRowTemplate, keptPlace, keptTracks, rowPixels } from "../../../shared/page-grid";
 import { CustomCard } from "../../components/custom-card";
+import { BlockHeading } from "./block-heading";
 import { variantNames } from "./box-editor";
 import {
   codeDefault,
@@ -102,7 +103,7 @@ type BlockProps = {
 
 // A marker: PageGrid reads its props and places its children.
 export function Block({ id, children }: BlockProps) {
-  return <LayoutBlockContext.Provider value={id}>{children}</LayoutBlockContext.Provider>;
+  return <LayoutBlockContext.Provider value={id}><BlockHeading blockId={id}>{children}</BlockHeading></LayoutBlockContext.Provider>;
 }
 
 export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
@@ -200,8 +201,8 @@ export function PageGrid({
 // render this time (another tab, a permission) or that this role can't see is
 // absent: a row or column holding only absent blocks collapses, the other
 // columns keep their ratios and the other rows their heights; tracks authored
-// empty keep their space (FLOW-320 A3). Each row is exactly its percentage of
-// the screen height (FLOW-357).
+// empty keep their space (FLOW-320 A3). Each row is its percentage of the
+// screen height (FLOW-357) at least, and grows to fit its cards (FLOW-368).
 function GridView({
   pageKey,
   doc,
@@ -228,7 +229,7 @@ function GridView({
       data-page-layout={pageKey}
       style={{
         gridTemplateColumns: gridTemplate(kept.cols.map((index) => doc.grid.cols[index])),
-        gridTemplateRows: rowTemplate(rowPixels(kept.rows.map((index) => doc.grid.rows[index]), frame.screen)),
+        gridTemplateRows: growingRowTemplate(rowPixels(kept.rows.map((index) => doc.grid.rows[index]), frame.screen)),
       }}
     >
       {readingOrder(present).map((block) => (
@@ -262,7 +263,7 @@ export function BlockContent({
     // A built-in card whose values the Admin edited (FLOW-279) renders through
     // the custom-card path, which asks only for fields the viewer may read.
     const edited = block.data ? builtinCard(pageKey, block.id, block.data) : null;
-    if (!edited) return <LayoutBlockContext.Provider value={block.id}>{content.get(block.id)}</LayoutBlockContext.Provider>;
+    if (!edited) return <LayoutBlockContext.Provider value={block.id}><BlockHeading blockId={block.id}>{content.get(block.id)}</BlockHeading></LayoutBlockContext.Provider>;
     return <CustomCard card={edited} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
   }
   if (block.kind === "card")

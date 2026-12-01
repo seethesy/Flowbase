@@ -54,6 +54,7 @@ describe("manual overrides", () => {
     kitchen_staff: { own: false, other: false },
     staff: { own: false, other: false },
     part_time_staff: { own: false, other: false },
+    marketing: { own: false, other: false },
   };
   it("covers every role", () => {
     expect(Object.keys(expected).sort()).toEqual([...roleSchema.options].sort());

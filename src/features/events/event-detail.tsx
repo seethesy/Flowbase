@@ -2,7 +2,7 @@ import { Allowed } from "../../app/permissions";
 import { Fragment, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Pencil, Archive, RotateCcw } from "lucide-react";
-import { contactRoleLabels, eventStatusSchema, type FlowEvent } from "../../../shared/core-records";
+import { contactRoleLabels, eventStatusSchema, type Client, type FlowEvent } from "../../../shared/core-records";
 import { type HubSection } from "../../../shared/event-hub";
 import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
@@ -36,6 +36,7 @@ import { copySlug } from "../../../shared/copy";
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { statusLabels, when } from "./event-list";
 import { countOf, draftOf, type EventDraft } from "./event-form";
+import { QuickClient } from "./quick-client";
 
 // The client and point of contact in the event page's Edit mode (FLOW-335), as
 // the event form picks them: a search of the server as you type, the chosen
@@ -59,7 +60,9 @@ function EventClientInput({
   );
   const listed = clients.data?.find((client) => client.id === clientId);
   const fetched = useResource(["clients", clientId], () => clientsApi.get(clientId), { enabled: Boolean(clientId && !listed) });
-  const chosen = listed ?? (fetched.data?.id === clientId ? fetched.data : undefined);
+  // A client made with Create client (FLOW-370) before the search list has it.
+  const [created, setCreated] = useState<Client | null>(null);
+  const chosen = listed ?? (fetched.data?.id === clientId ? fetched.data : created?.id === clientId ? created : undefined);
   const options = [...(chosen && !listed ? [chosen] : []), ...(clients.data ?? [])];
   return (
     <span className="info-item-inputs">
@@ -72,13 +75,14 @@ function EventClientInput({
         data-copy-id="events.event-form-fields.type-a-client-or-contact.placeholder"
       />
       <Dropdown aria-label="Client" value={clientId} onChange={(event) => onChange({ clientId: event.target.value, pocContactId: null })}>
-        <option value="">Choose a client</option>
+        <option value="">No client</option>
         {options.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
       </Dropdown>
       <Dropdown aria-label="Point of contact" value={pocContactId ?? ""} onChange={(event) => onChange({ clientId, pocContactId: event.target.value || null })}>
         <option value="">No point of contact</option>
         {(chosen?.contacts ?? []).map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
       </Dropdown>
+      <QuickClient onCreated={(client) => { setCreated(client); onChange({ clientId: client.id, pocContactId: client.contacts[0]?.id ?? null }); }} />
       <ErrorText message={clients.error ?? ""} />
     </span>
   );
@@ -174,13 +178,14 @@ export function EventDetail() {
   };
   const saveEditing = async () => {
     if (!draft) return;
-    if (!draft.title.trim() || !draft.date || !draft.startTime || !draft.clientId)
-      return setEditError("Title, date, start time and client are required.");
+    if (!draft.title.trim() || !draft.date || !draft.startTime)
+      return setEditError("Title, date and start time are required.");
     setSaving(true);
     setEditError("");
     try {
       await eventsApi.update(e.id, {
         ...draft,
+        clientId: draft.clientId || null,
         guestCount: countOf(draft.guestCount),
         servingsCount: countOf(draft.servingsCount),
         // Left untouched, areas follow a newly picked venue (the API copies its).
@@ -234,7 +239,7 @@ export function EventDetail() {
       </span>
     ) },
     // FLOW-350: outside Edit mode the client's name opens the client's page.
-    { label: "Client", value: e.client ? <Link to={`/clients/${e.client.id}`}>{e.client.name}</Link> : "—", field: "client", input: draft && (
+    { label: "Client", value: e.client ? <Link to={`/clients/${e.client.id}`}>{e.client.name}</Link> : <T id="events.event-detail.no-client">No client</T>, field: "client", input: draft && (
       <EventClientInput clientId={draft.clientId} pocContactId={draft.pocContactId ?? null}
         onChange={(change) => setDraft((current) => (current ? { ...current, ...change } : current))} />
     ) },

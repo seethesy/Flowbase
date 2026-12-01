@@ -229,12 +229,12 @@ it("creates an event from just a title, date, time and client", async () => {
   const dialog = screen.getByRole("dialog");
   await user.click(within(dialog).getByRole("button", { name: "Save event" }));
   expect(within(dialog).getByRole("alert")).toHaveTextContent(
-    "Title, date, start time and client are required.",
+    "Title, date and start time are required.",
   );
   await user.type(within(dialog).getByLabelText("Title *"), "Fall gala");
   await user.type(within(dialog).getByLabelText("Date *"), "2026-11-14");
   await user.type(within(dialog).getByLabelText("Start time *"), "18:00");
-  await choose(user, within(dialog).getByLabelText("Client *"), client().id);
+  await choose(user, within(dialog).getByLabelText("Client"), client().id);
   await user.click(within(dialog).getByRole("button", { name: "Save event" }));
   await waitFor(() => expect(sent).toBeDefined());
   expect(sent).toMatchObject({
@@ -286,7 +286,7 @@ it("offers every status when creating an event, and none when editing it", async
   await user.type(within(dialog).getByLabelText("Title *"), "Fall gala");
   await user.type(within(dialog).getByLabelText("Date *"), "2026-11-14");
   await user.type(within(dialog).getByLabelText("Start time *"), "18:00");
-  await choose(user, within(dialog).getByLabelText("Client *"), client().id);
+  await choose(user, within(dialog).getByLabelText("Client"), client().id);
   await user.click(within(dialog).getByRole("button", { name: "Save event" }));
   await waitFor(() => expect(sent).toMatchObject({ status: "negotiation" }));
   unmount();
