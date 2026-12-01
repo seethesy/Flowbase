@@ -152,6 +152,11 @@ export type AttachmentVariant = {
   contentType: string;
   size: number;
 };
+export const photoFolders = pgTable("photo_folders", {
+  ...baseColumns(),
+  name: text("name").notNull(),
+}, (table) => [uniqueIndex("photo_folders_name_idx").on(table.name)]).enableRLS();
+
 export const attachments = pgTable(
   "attachments",
   {
@@ -173,6 +178,7 @@ export const attachments = pgTable(
     approvedForMarketing: boolean("approved_for_marketing").notNull().default(false),
     tags: jsonb("tags").$type<string[]>().notNull().default([]),
     photoDate: date("photo_date", { mode: "string" }),
+    photoFolderId: uuid("photo_folder_id").references(() => photoFolders.id),
     status: text("status", { enum: attachmentStatuses })
       .notNull()
       .default("pending"),

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zipSync } from "fflate";
-import { photoSchema, zipNames, type Photo, type PhotoArea, type PhotoChange } from "../../shared/photos";
+import { photoFolderSchema, photoSchema, zipNames, type Photo, type PhotoArea, type PhotoChange } from "../../shared/photos";
 import { uploadAttachment } from "./attachments";
 import { query, request } from "./core";
 
@@ -12,13 +12,16 @@ export const photosApi = {
   update: (id: string, change: PhotoChange) => request(photoSchema, `/api/photos/${id}`, "PATCH", change),
   archive: (id: string) => request(archived, `/api/photos/${id}/archive`, "POST", {}),
   restore: (id: string) => request(archived, `/api/photos/${id}/restore`, "POST", {}),
+  folders: () => request(photoFolderSchema.array(), "/api/photos/folders"),
+  createFolder: (name: string) => request(photoFolderSchema, "/api/photos/folders", "POST", { name }),
+  renameFolder: (id: string, name: string) => request(photoFolderSchema, `/api/photos/folders/${id}`, "PATCH", { name }),
 };
 
 // Uploads one photo: resized in the browser to a thumbnail and a display size
 // (FLOW-42), linked to an event, or to the gallery itself when none is picked.
 export function uploadPhoto(
   file: File,
-  target: { area: PhotoArea; eventId?: string; label?: string; date?: string },
+  target: { area: PhotoArea; eventId?: string; label?: string; date?: string; folderId?: string },
 ) {
   return uploadAttachment(file, {
     ...(target.eventId
@@ -26,6 +29,7 @@ export function uploadPhoto(
       : { recordType: "document" as const, recordId: crypto.randomUUID(), group: target.area }),
     caption: target.label ?? "",
     photoDate: target.date,
+    photoFolderId: target.folderId,
   });
 }
 

@@ -27,6 +27,7 @@ function synthetic(overrides: Partial<Photo> & { id: string; title: string }): P
     recordType: "event",
     recordId: randomUUID(),
     area: null,
+    folderId: null,
     eventId: null,
     eventTitle: null,
     tags: [],
@@ -44,7 +45,8 @@ function synthetic(overrides: Partial<Photo> & { id: string; title: string }): P
 // A stand-in for /api/photos and /api/attachments that keeps state in memory.
 async function mockPhotos(page: Page, photos: Photo[]) {
   const archived = new Map<string, Photo>();
-  const pending = new Map<string, { group: string; caption: string; photoDate?: string; fileName: string; recordId: string }>();
+  const folders: { id: string; name: string; createdAt: string }[] = [];
+  const pending = new Map<string, { group: string; caption: string; photoDate?: string; photoFolderId?: string; fileName: string; recordId: string }>();
   await page.route("**/r2-mock/**", (route) =>
     route.fulfill({ status: 200, body: PNG, contentType: "image/png", headers: { "Access-Control-Allow-Origin": "*" } }));
   await page.route("**/api/photos**", async (route) => {
@@ -52,6 +54,20 @@ async function mockPhotos(page: Page, photos: Photo[]) {
     const url = new URL(request.url());
     const [, , , id, action] = url.pathname.split("/");
     const area = url.searchParams.get("area");
+    if (id === "folders") {
+      if (request.method() === "GET") return route.fulfill({ json: folders });
+      const input = request.postDataJSON() as { name: string };
+      if (request.method() === "POST") {
+        const folder = { id: randomUUID(), name: input.name, createdAt: now };
+        folders.push(folder);
+        return route.fulfill({ status: 201, json: folder });
+      }
+      const folder = folders.find((entry) => entry.id === action);
+      if (request.method() === "PATCH" && folder) {
+        folder.name = input.name;
+        return route.fulfill({ json: folder });
+      }
+    }
     if (request.method() === "GET" && !id)
       return route.fulfill({
         json: photos
@@ -85,7 +101,7 @@ async function mockPhotos(page: Page, photos: Photo[]) {
       caption: input.caption, kind: "photo", urls: {}, urlsExpireAt: null, createdAt: now,
     });
     if (request.method() === "POST" && !id) {
-      const input = request.postDataJSON() as { group: string; caption: string; photoDate?: string; fileName: string; recordId: string };
+      const input = request.postDataJSON() as { group: string; caption: string; photoDate?: string; photoFolderId?: string; fileName: string; recordId: string };
       const attachmentId = randomUUID();
       pending.set(attachmentId, input);
       return route.fulfill({
@@ -104,6 +120,7 @@ async function mockPhotos(page: Page, photos: Photo[]) {
       photos.push(synthetic({
         id, title: input.caption || input.fileName, label: input.caption, fileName: input.fileName,
         recordType: "document", recordId: input.recordId, area: input.group as Photo["area"],
+        folderId: input.photoFolderId ?? null,
         date: input.photoDate ?? "2026-11-20",
       }));
       return route.fulfill({ json: attachment(id, input) });
@@ -114,6 +131,33 @@ async function mockPhotos(page: Page, photos: Photo[]) {
 
 const tiles = (page: Page) => page.getByRole("list", { name: "Photos" }).getByRole("listitem");
 
+test("Marketing folders start empty, can be named, and keep uploaded photos together (FLOW-359)", async ({ page }) => {
+  const photos: Photo[] = [];
+  await mockPhotos(page, photos);
+  await page.goto("/#/marketing");
+  await expect(page.getByRole("list", { name: "Photo folders" }).getByRole("listitem")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add folder" }).click();
+  await page.getByRole("dialog").getByRole("textbox", { name: "Name" }).fill("Events");
+  await page.getByRole("dialog").getByRole("button", { name: "Save folder" }).click();
+  await expect(page.getByRole("list", { name: "Photo folders" }).getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: /Events.*0 photos/ }).click();
+  await page.getByLabel("Upload photos to folder").setInputFiles({ name: "party.png", mimeType: "image/png", buffer: PNG });
+  await expect(tiles(page)).toHaveCount(1);
+  await expect(tiles(page).first()).toContainText("party.png");
+  await page.locator(".photo-folder-upload").evaluate((element, bytes) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(bytes)], "dropped.png", { type: "image/png" }));
+    element.dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer: transfer }));
+  }, [...PNG]);
+  await expect(tiles(page)).toHaveCount(2);
+  await page.getByRole("button", { name: "Folders" }).click();
+  await expect(page.getByRole("button", { name: /Events.*2 photos/ })).toBeVisible();
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByRole("dialog").getByRole("textbox", { name: "Name" }).fill("Celebrations");
+  await page.getByRole("dialog").getByRole("button", { name: "Save folder" }).click();
+  await expect(page.getByRole("button", { name: /Celebrations.*2 photos/ })).toBeVisible();
+});
+
 test("Marketing › Photos: icon, filters, bulk approve, download and delete with Undo (FLOW-271)", async ({ page, isMobile }) => {
   const photos = [
     synthetic({ id: randomUUID(), title: "Gala dessert", eventId: randomUUID(), eventTitle: "Synthetic gala", tags: ["Food"] }),
@@ -122,6 +166,7 @@ test("Marketing › Photos: icon, filters, bulk approve, download and delete wit
   ];
   await mockPhotos(page, photos);
   await page.goto("/#/marketing");
+  await page.getByRole("button", { name: /Unsorted/ }).click();
   await expect(page.getByRole("heading", { name: "Photos", level: 1 })).toBeVisible();
   // AC1: Marketing's sidebar icon is the image icon.
   if (!isMobile)
@@ -173,6 +218,7 @@ test("the lightbox moves with the mouse and the keyboard, and approves (FLOW-271
     synthetic({ id: randomUUID(), title, createdAt: `2026-11-2${index}T15:00:00.000Z` }));
   await mockPhotos(page, photos);
   await page.goto("/#/marketing");
+  await page.getByRole("button", { name: /Unsorted/ }).click();
   await page.getByRole("button", { name: "Open First" }).click();
   const lightbox = page.getByRole("dialog");
   const heading = lightbox.getByRole("heading");

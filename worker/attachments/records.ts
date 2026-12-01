@@ -11,7 +11,7 @@ import {
 } from "../../shared/attachments";
 import type { Bindings } from "../bindings";
 import type { Db, DbLike } from "../db/client";
-import { attachments, type AttachmentVariant } from "../db/schema";
+import { attachments, photoFolders, type AttachmentVariant } from "../db/schema";
 import { ApiError, forbidden, notFound } from "../hono";
 import { can, attachmentWriteActions, type Action } from "../policy";
 import { findVisibleClient } from "../records/sales/clients";
@@ -147,6 +147,14 @@ export async function startUpload(
 ): Promise<UploadTicket> {
   const storage = fileStorage(env);
   await requireParent(db, actor, input.recordType, input.recordId, true, input.group);
+  if (input.photoFolderId) {
+    if (input.group !== "marketing" || input.recordType !== "document" ||
+        !input.variants.some((variant) => variant.name === "thumb"))
+      throw new ApiError(400, "INVALID_FOLDER", "A folder can only contain Marketing photos.");
+    const [folder] = await db.select({ id: photoFolders.id }).from(photoFolders)
+      .where(and(eq(photoFolders.id, input.photoFolderId), isNull(photoFolders.archivedAt)));
+    if (!folder) throw notFound("Photo folder");
+  }
   const id = crypto.randomUUID();
   const variants: AttachmentVariant[] = input.variants.map((variant) => ({
     name: variant.name,
@@ -167,6 +175,7 @@ export async function startUpload(
       fileName: input.fileName,
       caption: input.caption,
       photoDate: input.photoDate ?? null,
+      photoFolderId: input.photoFolderId ?? null,
       variants,
       createdBy: actor.userId,
       updatedBy: actor.userId,

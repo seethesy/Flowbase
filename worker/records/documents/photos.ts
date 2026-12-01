@@ -11,7 +11,7 @@ import {
 import { utcToBusinessTime } from "../../../shared/time";
 import type { Bindings } from "../../bindings";
 import type { Db, DbLike } from "../../db/client";
-import { attachments, beoAreas, events, listValues, users } from "../../db/schema";
+import { attachments, beoAreas, events, listValues, photoFolders, users } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { can } from "../../policy";
 import { requireParent } from "../../attachments/records";
@@ -111,6 +111,7 @@ async function toPhotos(db: DbLike, env: Partial<Bindings>, rows: Row[], now = n
         recordType: row.recordType as AttachmentRecordType,
         recordId: row.recordId,
         area: row.recordType === "document" && isPhotoArea(row.group) ? row.group : null,
+        folderId: row.photoFolderId,
         eventId,
         eventTitle: eventId ? titles.get(eventId) ?? null : null,
         tags: row.tags,
@@ -159,6 +160,30 @@ export async function listPhotos(db: Db, actor: Actor, env: Partial<Bindings>, a
   return (await toPhotos(db, env, shown)).sort(newestFirst);
 }
 
+export async function listPhotoFolders(db: Db, actor: Actor) {
+  assertCan(actor, "marketing.read");
+  const rows = await db.select().from(photoFolders).where(isNull(photoFolders.archivedAt)).orderBy(photoFolders.name);
+  return rows.map((row) => ({ id: row.id, name: row.name, createdAt: row.createdAt.toISOString() }));
+}
+
+export async function createPhotoFolder(db: Db, actor: Actor, name: string) {
+  assertCan(actor, "marketing.write");
+  const existing = await db.select({ id: photoFolders.id }).from(photoFolders).where(eq(photoFolders.name, name));
+  if (existing.length) throw new ApiError(409, "DUPLICATE_FOLDER", "A folder with that name already exists.");
+  const [row] = await db.insert(photoFolders).values({ name, createdBy: actor.userId }).returning();
+  return { id: row.id, name: row.name, createdAt: row.createdAt.toISOString() };
+}
+
+export async function renamePhotoFolder(db: Db, actor: Actor, id: string, name: string) {
+  assertCan(actor, "marketing.write");
+  const [row] = await db.select().from(photoFolders).where(and(eq(photoFolders.id, id), isNull(photoFolders.archivedAt)));
+  if (!row) throw notFound("Photo folder");
+  const existing = await db.select({ id: photoFolders.id }).from(photoFolders).where(eq(photoFolders.name, name));
+  if (existing.some((folder) => folder.id !== id)) throw new ApiError(409, "DUPLICATE_FOLDER", "A folder with that name already exists.");
+  const [updated] = await db.update(photoFolders).set({ name, updatedBy: actor.userId }).where(eq(photoFolders.id, id)).returning();
+  return { id: updated.id, name: updated.name, createdAt: updated.createdAt.toISOString() };
+}
+
 async function findPhoto(db: DbLike, actor: Actor, id: string, archived = false) {
   const rows = await db
     .select()
@@ -187,6 +212,15 @@ export async function changePhoto(db: Db, actor: Actor, env: Partial<Bindings>, 
   const row = await findPhoto(db, actor, id);
   if (change.approvedForMarketing !== undefined || change.tags !== undefined) assertCan(actor, "marketing.write");
   if (change.label !== undefined || change.date !== undefined) assertCan(actor, photoAreaActions[galleryOf(row)].write);
+  if (change.folderId !== undefined) {
+    assertCan(actor, "marketing.write");
+    if (galleryOf(row) !== "marketing") throw new ApiError(400, "INVALID_FOLDER", "Only Marketing photos can be moved to folders.");
+    if (change.folderId) {
+      const [folder] = await db.select({ id: photoFolders.id }).from(photoFolders)
+        .where(and(eq(photoFolders.id, change.folderId), isNull(photoFolders.archivedAt)));
+      if (!folder) throw notFound("Photo folder");
+    }
+  }
   const tags = change.tags === undefined ? undefined : await checkTags(db, change.tags, row.tags);
   await db
     .update(attachments)
@@ -195,6 +229,7 @@ export async function changePhoto(db: Db, actor: Actor, env: Partial<Bindings>, 
       ...(tags !== undefined && { tags }),
       ...(change.label !== undefined && { caption: change.label }),
       ...(change.date !== undefined && { photoDate: change.date }),
+      ...(change.folderId !== undefined && { photoFolderId: change.folderId }),
       updatedBy: actor.userId,
     })
     .where(eq(attachments.documentId, id));
