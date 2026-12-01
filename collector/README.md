@@ -66,8 +66,8 @@ Eventective's range and per-person budgets are retained as `raw.budgetText`;
 `budgetCents` stays empty when the page does not state an exact total.
 
 The workflow checks out Flowbase at the tag `ops-v1`, not `main` (FLOW-175), so a
-merged change to `collector/` runs with these secrets only after you review it and
-move the tag. Steps: [Update the scripts the ops repo runs](../docs/restore.md#update-the-scripts-the-ops-repo-runs).
+merged change to `collector/`, or to a `shared/` file it imports, runs with these
+secrets only after you review it and move the tag. Steps: [Update the scripts the ops repo runs](../docs/restore.md#update-the-scripts-the-ops-repo-runs).
 
 ## Tests
 

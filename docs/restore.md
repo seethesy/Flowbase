@@ -30,9 +30,9 @@ The job runs nightly at 07:15 UTC and uses about 2 Actions minutes per run from 
 
 ## Update the scripts the ops repo runs
 
-The ops workflows (`backup.yml` and `collector.yml`) check out Flowbase at the tag `ops-v1`, not `main` (FLOW-175). They run with production secrets, so a merged change to `scripts/backup.sh`, `scripts/backup-retention.mjs` or `collector/` reaches them only when you move the tag after reviewing it.
+The ops workflows (`backup.yml` and `collector.yml`) check out Flowbase at the tag `ops-v1`, not `main` (FLOW-175). They run with production secrets, so a merged change to `scripts/backup.sh`, `scripts/backup-retention.mjs`, `collector/` or the `shared/` files the collector imports reaches them only when you move the tag after reviewing it.
 
-1. Review what changed since the tag: `git fetch origin --tags && git diff ops-v1 origin/main -- scripts/ collector/ package.json package-lock.json`.
+1. Review what changed since the tag: `git fetch origin --tags && git diff ops-v1 origin/main -- scripts/ collector/ shared/collector.ts shared/leads.ts shared/core-records.ts shared/sops.ts shared/schema-primitives.ts package.json package-lock.json`. Those `shared/` files are the ones `collector/src/main.ts` imports, directly or through each other; if the collector starts importing another `shared/` file, add it here. Plain Node runs the collector and fails on a relative import without its `.ts` extension, so check that the reviewed commit's CI passed: `tests/leads/collector-node-imports.test.ts` loads the collector's imports the way Node does.
 2. Move the tag to the reviewed commit and push it:
 
    ```sh
