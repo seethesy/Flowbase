@@ -8,6 +8,8 @@ import {
   useParams,
 } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
+import { arrangedGroups, useNavigationVersion } from "./navigation";
+import { customTabPageKey } from "../../shared/navigation-layout";
 import { RouteError } from "../components/RouteError";
 const Dashboard = lazy(() =>
   import("../features/home/dashboard").then((module) => ({ default: module.Dashboard })),
@@ -186,6 +188,23 @@ function Placeholder() {
     </>
   );
 }
+// An Admin's own tab (FLOW-405): a blank grid page they fill with cards, notes
+// and tables in live edit, like an Overview page (FLOW-295). Its layout is
+// saved under custom.<heading>.<tab>. A tab that doesn't exist (or no longer
+// does) shows the not-found placeholder.
+function CustomTabPage() {
+  useNavigationVersion();
+  const { group = "", tab = "" } = useParams();
+  const heading = arrangedGroups(true).find((each) => each.copyId === group);
+  const page = heading?.tabs.find((each) => each.copyId === tab && each.custom);
+  if (!heading || !page) return <Placeholder />;
+  return (
+    <>
+      <PageHeader title={<>{page.name}</>} />
+      <PageGrid pageKey={customTabPageKey(group, tab)}>{null}</PageGrid>
+    </>
+  );
+}
 // Schedule has a place in the navigation before it has a screen (FLOW-246).
 function ComingSoon({ title }: { title: string }) {
   return (
@@ -358,6 +377,8 @@ export const getRouter = () =>
         { path: "/settings/users", element: <UserManagement /> },
         { path: "/settings/permissions", element: <RolesPermissionsPage /> },
         { path: "/settings/archived", element: <ArchivedPage /> },
+        // FLOW-405: the Admin's own tabs.
+        { path: "/:group/p/:tab", element: <CustomTabPage /> },
         ...["help", "*"].map((path) => ({
           path,
           element: <Placeholder />,

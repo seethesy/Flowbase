@@ -1,0 +1,98 @@
+// The Admin's arrangement of the sidebar headings and the tabs under them
+// (FLOW-405): order, names of custom headings and tabs, removed (hidden for
+// everyone) built-ins and deleted custom ones. One document for the whole app,
+// stored with the page layouts under a reserved key (no table of its own),
+// saved by the live-edit Save. With no document the navigation is the code's.
+// No schemas here, so the browser's first load stays small (the schema is in
+// navigation-layout-schema.ts).
+
+export const NAV_LAYOUT_KEY = "app.navigation";
+export const NAV_LAYOUT_VERSION = 1;
+
+export type NavRemoval = { at: string; by: string };
+export type NavLayoutTab = {
+  id: string;
+  // A custom tab's name; a built-in tab's name is its live wording (nav.<copyId>).
+  name?: string;
+  custom?: true;
+  // A built-in removed for everyone (restorable); a custom one deleted (restorable).
+  removed?: NavRemoval;
+};
+export type NavLayoutGroup = NavLayoutTab & { tabs: NavLayoutTab[] };
+export type NavLayoutDoc = { version: typeof NAV_LAYOUT_VERSION; groups: NavLayoutGroup[] };
+
+// The code's navigation as the document needs it: ids in order.
+export type CodeNav = { copyId: string; tabs: { copyId: string }[] }[];
+
+export const emptyNavLayout = (): NavLayoutDoc => ({ version: NAV_LAYOUT_VERSION, groups: [] });
+
+// A custom tab's page: a blank grid page (FLOW-295) at /<heading>/p/<tab>,
+// whose layout is saved under custom.<heading>.<tab>.
+export const customTabPath = (groupId: string, tabId: string) => `/${groupId}/p/${tabId}`;
+export const customTabPageKey = (groupId: string, tabId: string) => `custom.${groupId}.${tabId}`;
+
+// An id from a name: lowercase words joined by hyphens, unique among `taken`.
+export function navSlug(name: string, taken: Iterable<string>): string {
+  const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "page";
+  const used = new Set(taken);
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n += 1) if (!used.has(`${base}-${n}`)) return `${base}-${n}`;
+}
+
+// The arrangement in force: the document's headings and tabs in its order,
+// then any heading or tab the code has that the document doesn't name, at the
+// end of its place (code added later). Ids the code no longer has are dropped,
+// unless custom. Each entry says whether it is custom or removed.
+export type MergedTab = { id: string; name?: string; custom: boolean; removed: NavRemoval | null };
+export type MergedGroup = MergedTab & { tabs: MergedTab[] };
+export function mergeNav(code: CodeNav, doc: NavLayoutDoc | null): MergedGroup[] {
+  const tab = (entry: NavLayoutTab): MergedTab => ({ id: entry.id, name: entry.name, custom: Boolean(entry.custom), removed: entry.removed ?? null });
+  const groups: MergedGroup[] = [];
+  for (const entry of doc?.groups ?? []) {
+    const builtin = code.find((group) => group.copyId === entry.id);
+    if (!entry.custom && !builtin) continue;
+    if (groups.some((group) => group.id === entry.id)) continue;
+    const tabs: MergedTab[] = [];
+    for (const each of entry.tabs) {
+      if (!each.custom && !builtin?.tabs.some((t) => t.copyId === each.id)) continue;
+      if (tabs.some((t) => t.id === each.id)) continue;
+      tabs.push(tab(each));
+    }
+    for (const codeTab of builtin?.tabs ?? [])
+      if (!tabs.some((t) => t.id === codeTab.copyId)) tabs.push({ id: codeTab.copyId, custom: false, removed: null });
+    groups.push({ ...tab(entry), tabs });
+  }
+  for (const group of code)
+    if (!groups.some((g) => g.id === group.copyId))
+      groups.push({ id: group.copyId, custom: false, removed: null, tabs: group.tabs.map((t) => ({ id: t.copyId, custom: false, removed: null })) });
+  return groups;
+}
+
+// The document for an arrangement (what the editor saves).
+export function navDocOf(groups: MergedGroup[]): NavLayoutDoc {
+  const entry = (each: MergedTab): NavLayoutTab => ({
+    id: each.id,
+    ...(each.custom ? { custom: true as const, name: each.name ?? each.id } : {}),
+    ...(each.removed ? { removed: each.removed } : {}),
+  });
+  return { version: NAV_LAYOUT_VERSION, groups: groups.map((group) => ({ ...entry(group), tabs: group.tabs.map(entry) })) };
+}
+
+// Every heading and tab key a custom entry adds to the "Who sees this"
+// setting (FLOW-284 keys: "<heading>" and "<heading>.<tab>").
+export function customNavKeys(doc: NavLayoutDoc | null): string[] {
+  return (doc?.groups ?? []).flatMap((group) => [
+    ...(group.custom ? [group.id] : []),
+    ...group.tabs.filter((tab) => tab.custom).map((tab) => `${group.id}.${tab.id}`),
+  ]);
+}
+
+// Moves one item of a list by `by` places (keyboard or the move buttons).
+export function moved<T>(items: T[], index: number, by: number): T[] {
+  const to = Math.max(0, Math.min(items.length - 1, index + by));
+  if (to === index) return items;
+  const next = [...items];
+  const [item] = next.splice(index, 1);
+  next.splice(to, 0, item);
+  return next;
+}

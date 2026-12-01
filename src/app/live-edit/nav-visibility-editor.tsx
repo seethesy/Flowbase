@@ -112,22 +112,23 @@ export function NavWhoSees({ group, tab }: { group: NavGroup; tab?: NavTab }) {
           }}
         >
           <strong>Who sees this</strong>
-          <p className="muted">Hides it from the sidebar, tabs and breadcrumb. The role's permissions still apply.</p>
+          <p className="muted">Hides it from the sidebar, tabs and breadcrumb. The role's permissions still apply. Live edit always shows it to Admin.</p>
           <ul>
             {roles.map((role) => {
               const headingOff = !!tab && current[role].includes(group.copyId);
-              const blocked = role === "admin" ? null : headingOff ? `${group.name} is hidden` : tab ? tabBlocked(group, tab, role) : headingBlocked(group, role);
-              const shown = role === "admin" || (!headingOff && !current[role].includes(key));
+              const blocked = headingOff ? `${group.name} is hidden` : tab ? tabBlocked(group, tab, role) : headingBlocked(group, role);
+              const shown = !headingOff && !current[role].includes(key);
               return (
                 <li key={role}>
                   <label title={blocked ?? undefined}>
                     <RoundCheck
                       checked={shown && !blocked}
-                      disabled={role === "admin" || !!blocked}
+                      disabled={!!blocked}
                       onChange={(event) => set(role, event.target.checked)}
                     />
                     {roleLabel(role)}
-                    {role === "admin" ? <small> always</small> : blocked ? <small> {blocked}</small> : null}
+                    {/* FLOW-406: hiding it from Admin hides it in Admin's normal view only. */}
+                    {role === "admin" ? <small> normal view only</small> : blocked ? <small> {blocked}</small> : null}
                   </label>
                 </li>
               );
@@ -150,6 +151,7 @@ export async function saveNavHidden(next: NavHidden) {
 // A page the Admin hid from this role (FLOW-284 req. 5), with a link to the
 // role's first visible page. The API still answers by area permissions.
 export function HiddenPage({ first }: { first: string | null }) {
+  const live = useLiveEdit();
   return (
     <section className="panel hidden-page">
       <EmptyState
@@ -161,6 +163,14 @@ export function HiddenPage({ first }: { first: string | null }) {
           <Link to={first}>
             <T id="app-shell.hidden-page.go-to-first-page">Go to your first page</T>
           </Link>
+        </p>
+      )}
+      {/* An Admin can always reach it in live edit, which shows everything (FLOW-406). */}
+      {live.canEditLayout && (
+        <p className="hidden-page-link">
+          <button type="button" className="link-button" onClick={() => live.setEditing(true)}>
+            <T id="app-shell.hidden-page.show-in-live-edit">Show in live edit</T>
+          </button>
         </p>
       )}
     </section>

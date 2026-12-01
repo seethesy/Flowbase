@@ -14,6 +14,8 @@ import {
   setPolicyMatrix,
 } from "../../shared/role-permissions";
 import { navHidden, setNavHidden, type NavHidden } from "../../shared/nav-visibility";
+import type { NavLayoutDoc } from "../../shared/navigation-layout";
+import { savedNavigationLayout, setNavLayout } from "./navigation";
 import { authClient, authFetch, configureAuthRequest } from "../services/auth";
 import { Button } from "../components/shared";
 import { queryClient } from "./queryClient";
@@ -30,13 +32,15 @@ async function refreshPolicy(): Promise<boolean> {
   try {
     const response = await authFetch("/api/permissions");
     if (!response.ok) return false;
-    const body = (await response.json()) as { navHidden?: NavHidden };
+    const body = (await response.json()) as { navHidden?: NavHidden; navLayout?: NavLayoutDoc | null };
     const { matrix } = permissionsSchema.parse(body);
-    const before = JSON.stringify([policyMatrix(), navHidden()]);
+    const before = JSON.stringify([policyMatrix(), navHidden(), savedNavigationLayout()]);
     setPolicyMatrix(matrix);
     // No schema here: setNavHidden keeps only each role's string keys.
     if (body.navHidden && typeof body.navHidden === "object") setNavHidden(body.navHidden);
-    return JSON.stringify([policyMatrix(), navHidden()]) !== before;
+    // The Admin's arrangement of headings and tabs (FLOW-405), checked on save.
+    if (body.navLayout !== undefined) setNavLayout(body.navLayout && Array.isArray(body.navLayout.groups) ? body.navLayout : null);
+    return JSON.stringify([policyMatrix(), navHidden(), savedNavigationLayout()]) !== before;
   } catch {
     return false;
   }

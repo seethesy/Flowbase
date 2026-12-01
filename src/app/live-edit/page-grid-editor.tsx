@@ -32,6 +32,8 @@ import {
   type Target,
 } from "../../../shared/page-grid";
 import { fieldRegistry } from "../../../shared/fields";
+import { roles } from "../../../shared/access";
+import { roleLabel } from "../../services/users";
 import { blockFixedReason, fixedReasonText } from "../../../shared/layout-editability";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { newBoxId, variantNames } from "./box-editor";
@@ -553,10 +555,13 @@ export default function PageGridEditor({
               />
             );
           const name = blockName(block, builtins);
+          // FLOW-406: a block hidden from any role, Admin included, shows dimmed
+          // with who it's hidden from; normal mode leaves it out for them.
+          const hiddenFrom = block.kind !== "text" && block.visibleTo ? roles.filter((role) => !block.visibleTo!.includes(role)) : [];
           return (
             <div
               key={block.id}
-              className={`layout-block-frame ${styleClass(block.style)}${carry?.id === block.id ? " is-carried" : ""}`}
+              className={`layout-block-frame ${styleClass(block.style)}${carry?.id === block.id ? " is-carried" : ""}${hiddenFrom.length ? " is-hidden-from" : ""}`}
               data-hide-phone={block.hidePhone ? "true" : undefined}
               style={{ ...gridArea(slot), ...styleVars(block.style) }}
               data-block-id={block.id}
@@ -581,6 +586,11 @@ export default function PageGridEditor({
                   <GripHorizontal size={14} aria-hidden="true" />
                   {name}
                 </span>
+                {hiddenFrom.length > 0 && (
+                  <span className="nav-hidden-badge" title={`Hidden from: ${hiddenFrom.map(roleLabel).join(", ")}`}>
+                    Hidden
+                  </span>
+                )}
                 <span className="layout-block-actions">
                   <span className="layout-size-presets">
                     <button

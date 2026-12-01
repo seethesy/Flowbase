@@ -3607,3 +3607,92 @@ button.layout-box-remove { color: var(--info); }
 .layout-fixed-note:focus-visible .layout-fixed-note__text {
   display: block;
 }
+
+/* Live edit shows everything (FLOW-406): a heading, tab or block hidden from
+   any role, Admin included, is dimmed with a "Hidden" badge naming who. */
+.nav-is-hidden,
+.layout-block-frame.is-hidden-from > .layout-block-body {
+  opacity: 0.55;
+}
+.nav-hidden-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 18px;
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--soft);
+  border: 1px dashed var(--border-dark);
+}
+/* Navigation editing (FLOW-405): move, rename and remove controls, Add tab,
+   Add heading and the Removed list. */
+.nav-edit-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+}
+.nav-edit-controls button,
+.nav-edit-name button {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.nav-edit-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.nav-edit-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.nav-edit-name input {
+  width: 10em;
+  font: inherit;
+  font-size: 12px;
+}
+.nav-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0;
+  padding: 2px 8px;
+  font-size: 12px;
+  border: 1px dashed var(--border-dark);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  cursor: pointer;
+}
+.nav-removed {
+  position: relative;
+  display: inline-block;
+}
+.nav-removed-list {
+  position: absolute;
+  z-index: 70;
+  min-width: 240px;
+  padding: 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-dark);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #0002;
+}
+.nav-removed-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.nav-removed-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
