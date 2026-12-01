@@ -433,11 +433,25 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
   through its update API with the loaded `updatedAt` (a stale save reloads the
   current version and says so), and "This record" cards reloaded after Save.
   Their contacts and a venue's areas edit in place in their own cards; the
-  create drawers stay. Staff, inventory item and the proposal drawer still edit
-  in their drawer forms (FLOW-415).
+  create drawers stay.
+- FLOW-415: the inventory item page, the staff page and the proposal drawer's
+  facts edit in place the same way. The item page's field-card fields (name,
+  code, category, group, unit, description, and color or tier when placed in
+  a card) are inputs where they show; its kind and classification, ratio,
+  rental or service details and Active sit in a "More details" section under
+  the field card while editing, and a consumable's purchasing in Purchasing
+  (`src/features/inventory/inventory-item-edit.tsx`). A non-Admin's change to
+  a Master item is still submitted for approval, not saved. The staff page's
+  one Edit mode covers its facts, role, positions, SMS consent, details and
+  notes in one request (Admin everything; the person their own phone,
+  secondary email and SMS consent; nobody their own role); an account's email
+  still changes through its own Change button. The proposal drawer edits its
+  title and notes (notes moved into the facts card). `useRecordEdit` no longer
+  needs `updatedAt` (staff records have none).
 - Tests: `tests/settings/record-edit-boxes.test.tsx`; Playwright in
-  `tests/e2e/settings/card-grid.spec.ts` and
-  `tests/e2e/settings/record-edit-pages.spec.ts`.
+  `tests/e2e/settings/card-grid.spec.ts`,
+  `tests/e2e/settings/record-edit-pages.spec.ts` and
+  `tests/e2e/settings/record-edit-more-pages.spec.ts`.
 
 ## Every card and table editable, or says why (FLOW-392)
 

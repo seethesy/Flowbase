@@ -18,23 +18,24 @@ test("edits rental details and maintains separate color stock on one item", asyn
 }) => {
   await seedInventory({ items: [chairs()] });
   await page.goto(`/#/inventory/${chairs().id}`);
+  // FLOW-415: the item page edits in place.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog
+  await page
     .getByLabel("Dimensions", { exact: true })
     .fill("18 × 18 × 36 inches");
-  await dialog
+  await page
     .getByLabel("Assembly notes", { exact: true })
     .fill("Attach cushion");
-  await dialog.getByLabel("Buffer days before", { exact: true }).fill("2");
-  await dialog.getByLabel("Internal cost ($)", { exact: true }).fill("12.50");
-  await dialog.getByLabel("Replacement cost ($)", { exact: true }).fill("80");
-  await dialog.getByLabel(/^Colors/).fill("Gold\nSilver");
+  await page.getByLabel("Buffer days before", { exact: true }).fill("2");
+  await page.getByLabel("Internal cost ($)", { exact: true }).fill("12.50");
+  await page.getByLabel("Replacement cost ($)", { exact: true }).fill("80");
+  await page.getByLabel(/^Colors/).fill("Gold\nSilver");
   await expect(
-    dialog.getByLabel("Price ($ per unit)", { exact: true }),
+    page.getByLabel("Price ($ per unit)", { exact: true }),
   ).toBeEnabled();
-  await dialog.getByRole("button", { name: "Save item" }).click();
-  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   await page.reload();
   await expect(
     page.getByText("18 × 18 × 36 inches", { exact: true }),
@@ -110,11 +111,11 @@ test("creates and edits fixed, per-person and quoted services with includes and 
       page.getByRole("link", { name: "Chiavari Chair", exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await dialog
+    await page
       .getByLabel("Description", { exact: true })
       .fill("Updated offering");
-    await dialog.getByRole("button", { name: "Save item" }).click();
-    await expect(dialog).toHaveCount(0);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
     await page.reload();
     await expect(
       page.getByText("Updated offering", { exact: true }),
@@ -281,10 +282,9 @@ test("creates, edits and filters ingredients", async ({ page }) => {
     page.getByRole("heading", { name: "Heavy Cream", level: 1 }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Preferred vendor", { exact: true }).fill("Sysco");
-  await dialog.getByRole("button", { name: "Save item" }).click();
-  await expect(dialog).toHaveCount(0);
+  await page.getByLabel("Preferred vendor", { exact: true }).fill("Sysco");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   await expect(page.getByText("Sysco", { exact: true })).toBeVisible();
   await expect(page.getByText("Fridge", { exact: true })).toBeVisible();
   await expect(page.getByText("$24.00 per case")).toBeVisible();
@@ -356,19 +356,14 @@ test("explains that an item with stock history can't change its stock unit", asy
   await expect(dialog).toHaveCount(0);
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await choose(dialog.getByLabel(/^Stock unit/), "dozen");
-  // On the mobile project, Playwright's hit test after picking from the native
-  // select reports the form over the Save button (the other item edits in this
-  // file click it normally), so press it directly.
-  await dialog
-    .getByRole("button", { name: "Save item" })
-    .evaluate((button: HTMLButtonElement) => button.click());
-  await expect(dialog.getByRole("alert")).toContainText(
+  await choose(page.getByLabel("Stock unit", { exact: true }), "dozen");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
     "stock history is recorded in each, so its stock unit can't change",
   );
   // Nothing was saved. (Other edits still saving is covered in
   // tests/db/core/concurrency.test.ts.)
   await page.reload();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(dialog.getByLabel(/^Stock unit/)).toHaveAttribute("data-value", "each");
+  await expect(page.getByLabel("Stock unit", { exact: true })).toHaveAttribute("data-value", "each");
 });

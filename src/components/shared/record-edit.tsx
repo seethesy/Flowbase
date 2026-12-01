@@ -78,7 +78,7 @@ export function UnsavedLeaveGuard({ dirty, message = "Discard your unsaved chang
 // update API, and stale-save handling (FLOW-186): a save refused because the
 // record changed starts again from the current version, saying so. After a
 // save, the page's "This record" cards reload.
-export function useRecordEdit<R extends { id: string; updatedAt: string }, D>({
+export function useRecordEdit<R extends { id: string }, D>({
   record,
   draftOf,
   save,

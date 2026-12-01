@@ -25,6 +25,7 @@ import {
   ErrorText,
   FormDrawer,
   rowOpenProps,
+  InfoItem,
 } from "../../components/shared";
 import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
 import { uploadAttachment } from "../../services/attachments";
@@ -38,6 +39,8 @@ import { RoundCheck } from "../../components/ui/round-check";
 import { T, LabelT } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard } from "../../app/live-edit/field-card";
+import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
+import { RecordEditActions, useRecordEdit } from "../../components/shared/record-edit";
 
 // The event's proposals (FLOW-122) on the event hub: each one's stage, salesperson
 // and current version, and a drawer to move its stage, upload a new version
@@ -288,7 +291,16 @@ function ProposalDrawer({
   const [busy, setBusy] = useState(false);
   const [losing, setLosing] = useState(false);
   const [reason, setReason] = useState("");
-  const [editing, setEditing] = useState(false);
+  // FLOW-415: the drawer's facts edit in place and follow the page layout, as
+  // the record pages do (FLOW-413): title and notes, in the boxes that show them.
+  const edit = useRecordEdit({
+    record: detail.data,
+    draftOf: (proposal: ProposalDetail) => ({ title: proposal.title, notes: proposal.notes }),
+    save: (record, draft) => proposalsApi.update(record.id, draft),
+    load: proposalsApi.get,
+    onSaved: (next) => { detail.replace(next); onChanged(); },
+    what: "proposal",
+  });
   const [sentAt, setSentAt] = useState(() => new Date().toISOString().slice(0, 10));
   const [sentMethod, setSentMethod] = useState<"email" | "google_docs" | "other">("email");
   const [contractDate, setContractDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -336,15 +348,35 @@ function ProposalDrawer({
             uploadableProposalStages as readonly ProposalStage[]
           ).includes(p.stage);
           const currentVersion = p.versions.find((version) => version.current);
+          const { draft, set } = edit;
+          const inputs: Partial<Record<string, ReactNode | null>> = draft
+            ? {
+                title: <input aria-label="Title" value={draft.title} maxLength={200} onChange={(e) => set("title", e.target.value)} />,
+                notes: <textarea aria-label="Notes" value={draft.notes} maxLength={5000} onChange={(e) => set("notes", e.target.value)} />,
+              }
+            : {};
+          const editor = draft ? recordFieldEditor({ source: "proposals", inputs }) : null;
           return (
             <div className="proposal-detail">
               <ErrorText message={error} />
+              {canWrite && (
+                <div className="page-actions">
+                  <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
+                    onEdit={edit.start} onCancel={edit.cancel}
+                    onSave={() => void edit.submit((next) => (next.title.trim() ? null : "Title is required."))} />
+                </div>
+              )}
+              <ErrorText message={edit.error} />
+              <RecordEditing source="proposals" editor={editor}>
               <PageGrid pageKey="proposals.detail" record={{ source: "proposals", id: p.id, row: p as unknown as Record<string, unknown> }}>
                 <Block id="proposal-facts" name="Proposal details" w={12} h={6}>
                   <FieldCard cardKey="proposal-facts" source="proposals" row={p as unknown as Record<string, unknown>}
                     title={<T id="event-proposals.proposal-drawer.proposal-details">Proposal details</T>}
-                    fields={["title", "stage", "assignedSalesperson", "currentVersion"]}>
+                    fields={["title", "stage", "assignedSalesperson", "currentVersion", "notes"]}>
               <div className="info-grid">
+                {draft && (
+                  <InfoItem label={<T id="event-proposals.proposal-form.title">Title *</T>} editing input={inputs.title ?? undefined}>{p.title}</InfoItem>
+                )}
                 <div>
                   <small><T id="event-proposals.proposal-drawer.stage">Stage</T></small>
                   <strong><LabelT id="labels.proposal-stage" value={p.stage}>{proposalStageLabels[p.stage]}</LabelT></strong>
@@ -359,10 +391,12 @@ function ProposalDrawer({
                     {p.currentVersion ? <T id="event-proposals.proposal-drawer.version" values={{ currentVersion: p.currentVersion }}>{"Version {currentVersion}"}</T> : <T id="event-proposals.proposal-drawer.none-yet">None yet</T>}
                   </strong>
                 </div>
+                <InfoItem wide label={<T id="event-proposals.proposal-drawer.notes">Notes</T>} editing={Boolean(draft)} input={inputs.notes ?? undefined}>{p.notes || "—"}</InfoItem>
               </div>
                   </FieldCard>
                 </Block>
               </PageGrid>
+              </RecordEditing>
               {p.stage === "lost" && (
                 <p className="demo-callout"><T id="event-proposals.proposal-drawer.lost" values={{ lostReason: p.lostReason }}>{"Lost: {lostReason}"}</T></p>
               )}
@@ -425,8 +459,6 @@ function ProposalDrawer({
                   <Button type="submit" disabled={busy || !addendumChanges.length}><T id="event-proposals.proposal-drawer.save-addendum">Save addendum</T></Button>
                 </form>}
               </section>}
-              <small><T id="event-proposals.proposal-drawer.notes">Notes</T></small>
-              <p>{p.notes || "—"}</p>
               {canWrite && (
                 <div className="proposal-actions">
                   {targets.length > 0 && (
@@ -468,9 +500,6 @@ function ProposalDrawer({
                       />
                     </FormField>
                   )}
-                  <Button variant="outline" onClick={() => setEditing(true)}>
-                    <T id="event-proposals.proposal-drawer.edit-details">Edit details</T>
-                  </Button>
                   <DeleteProposalButton proposal={p} onDeleted={() => { onChanged(); onClose(); }} />
                 </div>
               )}
@@ -576,19 +605,6 @@ function ProposalDrawer({
                   </li>
                 ))}
               </ul>
-              {editing && (
-                <ProposalForm
-                  heading={<T id="event-proposals.proposal-drawer.edit-proposal">Edit proposal</T>}
-                  title={p.title}
-                  notes={p.notes}
-                  onClose={() => setEditing(false)}
-                  onSave={async (input) => {
-                    detail.replace(await proposalsApi.update(id, input));
-                    onChanged();
-                    setEditing(false);
-                  }}
-                />
-              )}
             </div>
           );
         })()}
