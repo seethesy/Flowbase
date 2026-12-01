@@ -11,6 +11,10 @@ const brunch = "c4100000-0000-4000-8000-0000000000f2";
 const today = utcToBusinessTime(new Date()).date;
 const on = (days: number, time: string) => businessTimeToUtc(addLocalDays(today, days), time);
 
+// A card by its title (with no saved layout the page has no grid frames).
+const sectionOf = (page: import("@playwright/test").Page, title: string) =>
+  page.locator("section", { has: page.getByRole("heading", { name: title, exact: true }) }).last();
+
 async function seedShifts() {
   await browserDb(async (db) => {
     await db.insert(s.events).values([
@@ -35,7 +39,7 @@ test("a staff member sees both upcoming shifts with 12-hour times, not All shift
   const page = await context.newPage();
   await mockBrowserAuth(page, { userId: staffUser.id });
   await page.goto("/#/staffing/schedule");
-  const mine = page.locator('[data-block-id="my-shifts"]');
+  const mine = sectionOf(page, "My shifts");
   const galaRow = mine.getByRole("row", { name: /Fall gala/ });
   await expect(galaRow).toContainText("4:00 PM");
   await expect(galaRow).toContainText("11:00 PM");
@@ -51,8 +55,8 @@ test("a staff member sees both upcoming shifts with 12-hour times, not All shift
 test("an Admin sees All shifts with the unfilled slot as Open; a shift opens the event's Staff section (AC2, AC4)", async ({ page }) => {
   await seedShifts();
   await page.goto("/#/staffing/schedule");
-  const all = page.locator('[data-block-id="all-shifts"]');
-  await expect(all.getByRole("heading", { name: "All shifts" })).toBeVisible();
+  const all = sectionOf(page, "All shifts");
+  await expect(all).toBeVisible();
   await expect(all.getByRole("row", { name: /Fall gala.*Open.*Bartender/ })).toBeVisible();
   await expect(all.getByRole("row", { name: /Fall gala/ })).toHaveCount(2);
   await expect(all.getByRole("row", { name: /Spring brunch/ })).toHaveCount(1);

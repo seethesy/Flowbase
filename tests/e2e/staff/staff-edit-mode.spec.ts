@@ -79,7 +79,8 @@ test("a Staff user editing their own page changes only their phone, secondary em
   await expect(page.getByRole("checkbox", { name: /Text me work updates/ })).toBeEnabled();
   for (const label of ["Name", "Address", "Staff notes", "Drives", "Has a car", "Role", "Status"])
     await expect(page.getByLabel(label, { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: "Server", exact: true })).toHaveCount(0);
+  // Positions show as read-only checks.
+  await expect(page.getByRole("checkbox", { name: "Server", exact: true })).toBeDisabled();
 
   await page.getByLabel("Phone number", { exact: true }).fill("202-555-0177");
   await page.getByRole("checkbox", { name: /Text me work updates/ }).check();
