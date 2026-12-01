@@ -1,0 +1,134 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import * as schema from "../../../worker/db/schema";
+import { createApp } from "../../../worker/app";
+import type { RunWithDb } from "../../../worker/hono";
+import type { Actor, Role } from "../../../shared/access";
+import { emptyLayout, type LayoutDoc } from "../../../shared/layout";
+import { noteFromText, type NoteDoc, type NoteDocSummary } from "../../../shared/notes";
+
+// Notes docs (FLOW-355/356) through the real API and database: per-note edit
+// roles enforced on every write, static notes converted on read, the stale-save
+// refusal, live-edit saves keeping docs in step, and at most one pinned doc.
+// Synthetic people and text only.
+
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
+const client = postgres(url, { max: 1 });
+const db = drizzle(client, { schema });
+const withDb: RunWithDb = (_env, run) => run(db);
+const env = { ASSETS: { fetch } };
+
+const as = (userId: string, role: Role) => {
+  const actor: Actor = { userId, role };
+  const app = createApp({ withDb, resolveActor: async () => actor });
+  const call = (method: string, path: string, body?: unknown) =>
+    app.request(path, {
+      method,
+      ...(body !== undefined && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+    }, env);
+  const send = async <T>(method: string, path: string, body?: unknown, status = 200) => {
+    const response = await call(method, path, body);
+    expect(response.status, await response.clone().text()).toBe(status);
+    return (await response.json()) as T;
+  };
+  return { call, send };
+};
+const admin = as("c3550000-0000-4000-8000-000000000001", "admin");
+const marketer = as("c3550000-0000-4000-8000-000000000002", "marketing");
+const staff = as("c3550000-0000-4000-8000-000000000003", "staff");
+
+const page = "marketing.socials";
+const withNote = (over: Partial<Extract<LayoutDoc["blocks"][number], { kind: "text" }>> = {}): LayoutDoc => ({
+  ...emptyLayout(),
+  blocks: [{ kind: "text", id: "note-1", variant: "note", text: "Post on Fridays", x: 0, y: 0, w: 1, h: 1, ...over }],
+});
+const body = (value: string) => noteFromText(value);
+
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: "drizzle" });
+});
+beforeEach(async () => {
+  await db.execute(sql`truncate table notes_docs, ui_layout, audit_log cascade`);
+});
+afterAll(async () => {
+  await db.execute(sql`truncate table notes_docs, ui_layout, audit_log cascade`);
+  await client.end();
+});
+
+describe("notes docs (FLOW-355/356)", () => {
+  it("gives a Note placed in live edit its doc, editable by the roles the Admin picked (AC1)", async () => {
+    await admin.send("PUT", `/api/layout/${page}`, withNote({ noteTitle: "Socials plan", editRoles: ["marketing"] }));
+    const doc = await marketer.send<NoteDoc>("POST", "/api/notes/source", { pageKey: page, itemId: "note-1" });
+    expect(doc).toMatchObject({ title: "Socials plan", editRoles: ["marketing"], canEdit: true, source: `${page}:note-1` });
+    const saved = await marketer.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("Post on Thursdays"), updatedAt: doc.updatedAt });
+    expect(JSON.stringify(saved.content)).toContain("Post on Thursdays");
+    // Staff reads it but may not write it.
+    const read = await staff.send<NoteDoc>("GET", `/api/notes/${doc.id}`);
+    expect(read.canEdit).toBe(false);
+    expect((await staff.call("PUT", `/api/notes/${doc.id}`, { content: body("Mine"), updatedAt: saved.updatedAt })).status).toBe(403);
+    expect((await staff.call("PATCH", `/api/notes/${doc.id}`, { title: "Mine" })).status).toBe(403);
+    expect((await staff.call("POST", `/api/notes/${doc.id}/archive`)).status).toBe(403);
+    // Admin always may.
+    expect((await admin.call("PATCH", `/api/notes/${doc.id}`, { title: "Socials" })).status).toBe(200);
+  });
+
+  it("converts a static note on read, Admin-only until changed (AC3)", async () => {
+    await db.insert(schema.uiLayout).values({ pageKey: page, layout: withNote() });
+    const doc = await staff.send<NoteDoc>("POST", "/api/notes/source", { pageKey: page, itemId: "note-1" });
+    expect(doc).toMatchObject({ title: "Note", editRoles: ["admin"], canEdit: false });
+    expect(JSON.stringify(doc.content)).toContain("Post on Fridays");
+    // A second read returns the same doc.
+    expect((await admin.send<NoteDoc>("POST", "/api/notes/source", { pageKey: page, itemId: "note-1" })).id).toBe(doc.id);
+    const saved = await admin.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("Post daily"), updatedAt: doc.updatedAt });
+    expect(saved.canEdit).toBe(true);
+    expect((await admin.call("POST", "/api/notes/source", { pageKey: page, itemId: "missing" })).status).toBe(404);
+  });
+
+  it("refuses a stale save unless the person overwrites (AC5)", async () => {
+    const doc = await admin.send<NoteDoc>("POST", "/api/notes", { title: "Weekly" }, 201);
+    const first = await marketer.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("First"), updatedAt: doc.updatedAt });
+    const stale = await staff.call("PUT", `/api/notes/${doc.id}`, { content: body("Second"), updatedAt: doc.updatedAt });
+    expect(stale.status).toBe(409);
+    expect(((await stale.json()) as { code: string }).code).toBe("STALE");
+    const forced = await staff.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("Second"), updatedAt: doc.updatedAt, force: true });
+    expect(JSON.stringify(forced.content)).toContain("Second");
+    expect(Date.parse(forced.updatedAt)).toBeGreaterThanOrEqual(Date.parse(first.updatedAt));
+  });
+
+  it("keeps the docs in step with live edit: settings, delete and restore", async () => {
+    await admin.send("PUT", `/api/layout/${page}`, withNote());
+    const [row] = await db.select().from(schema.notesDocs).where(eq(schema.notesDocs.source, `${page}:note-1`));
+    expect(row).toMatchObject({ title: "Note", editRoles: ["admin"], archivedAt: null });
+    await admin.send("PUT", `/api/layout/${page}`, withNote({ noteTitle: "Plan", editRoles: null }));
+    const [renamed] = await db.select().from(schema.notesDocs).where(eq(schema.notesDocs.id, row.id));
+    expect(renamed).toMatchObject({ title: "Plan", editRoles: null });
+    const deleted = { at: new Date().toISOString(), by: "c3550000-0000-4000-8000-000000000001", name: "Admin" };
+    await admin.send("PUT", `/api/layout/${page}`, withNote({ deleted }));
+    expect((await db.select().from(schema.notesDocs).where(eq(schema.notesDocs.id, row.id)))[0].archivedAt).not.toBeNull();
+    await admin.send("PUT", `/api/layout/${page}`, withNote());
+    expect((await db.select().from(schema.notesDocs).where(eq(schema.notesDocs.id, row.id)))[0].archivedAt).toBeNull();
+  });
+
+  it("lists every doc pinned first and keeps one pinned (FLOW-356 AC1, AC3)", async () => {
+    const alpha = await admin.send<NoteDoc>("POST", "/api/notes", { title: "Alpha" }, 201);
+    const beta = await marketer.send<NoteDoc>("POST", "/api/notes", { title: "Beta" }, 201);
+    expect(beta.editRoles).toBeNull();
+    await staff.send("POST", `/api/notes/${beta.id}/pin`);
+    expect((await staff.send<NoteDoc>("GET", "/api/notes/pinned")).id).toBe(beta.id);
+    await admin.send("POST", `/api/notes/${alpha.id}/pin`);
+    const list = await staff.send<NoteDocSummary[]>("GET", "/api/notes");
+    expect(list.map((note) => [note.title, note.pinned])).toEqual([["Alpha", true], ["Beta", false]]);
+    expect((await staff.send<NoteDoc>("GET", "/api/notes/pinned")).id).toBe(alpha.id);
+    // The database refuses a second pinned doc.
+    await expect(db.update(schema.notesDocs).set({ pinned: true }).where(eq(schema.notesDocs.id, beta.id))).rejects.toThrow();
+    // Deleting unpins; Undo restores.
+    await admin.send("POST", `/api/notes/${alpha.id}/archive`);
+    expect(await staff.send("GET", "/api/notes/pinned")).toBeNull();
+    await admin.send("POST", `/api/notes/${alpha.id}/restore`);
+    expect((await staff.send<NoteDocSummary[]>("GET", "/api/notes")).map((note) => note.title)).toEqual(["Alpha", "Beta"]);
+  });
+});

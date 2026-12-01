@@ -1,3 +1,4 @@
+import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
 import { z } from "zod";
 import { operationalReportSchema } from "../../shared/operational-reports";
 import { homeDashboardSchema } from "../../shared/home-dashboard";
@@ -394,5 +395,12 @@ export function responseSchema(
   if (resource === "area-notes") return areaNoteSchema;
   // Stored roles (FLOW-393).
   if (resource === "roles") return !id && method === "GET" ? roleInfoSchema.array() : roleInfoSchema;
+  // Notes docs (FLOW-355/356).
+  if (resource === "notes") {
+    if (!id && method === "GET") return noteDocSummarySchema.array();
+    if (id === "pinned") return noteDocSchema.nullable();
+    if (path.endsWith("/archive") || path.endsWith("/restore")) return noteDocSummarySchema;
+    return noteDocSchema;
+  }
   throw new Error(`Missing shared response contract for ${method} ${path}`);
 }

@@ -67,6 +67,9 @@ const MarketingMovies = lazy(() => import("../features/home/heading-overview").t
 const MarketingOtherEvents = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingOtherEvents })));
 const MarketingSeo = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingSeo })));
 const MarketingWebsite = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingWebsite })));
+const NotesListPage = lazy(() => import("../features/notes/notes-pages").then((module) => ({ default: module.NotesListPage })));
+const NoteDocPage = lazy(() => import("../features/notes/notes-pages").then((module) => ({ default: module.NoteDocPage })));
+const StaffingSchedulePage = lazy(() => import("../features/notes/notes-pages").then((module) => ({ default: module.StaffingSchedulePage })));
 const DocumentsOverview = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.DocumentsOverview })));
 const SettingsPage = lazy(() =>
   import("../features/settings/settings").then((module) => ({ default: module.SettingsPage })),
@@ -127,7 +130,7 @@ const ClientRecipePrint = lazy(() => import("../features/kitchen/recipe-books").
 const KitchenOverviewPage = lazy(() => import("../features/kitchen/kitchen-overview").then((module) => ({ default: module.KitchenOverviewPage })));
 const MenusPage = lazy(() => import("../features/kitchen/kitchen-screen").then((module) => ({ default: module.MenusPage })));
 const KitchenRecipePrint = lazy(() => import("../features/kitchen/recipe-books").then((module) => ({ default: module.KitchenRecipePrint })));
-import { Button, EmptyState, PageHeader, Section } from "../components/shared";
+import { Button, PageHeader, Section } from "../components/shared";
 import { Leaf } from "lucide-react";
 import { useAuth } from "./auth";
 const NotificationSettings = lazy(() =>
@@ -183,19 +186,6 @@ function Placeholder() {
           </Button>
         </div>
       </Section>
-      </Block></PageGrid>
-    </>
-  );
-}
-// Schedule has a place in the navigation before it has a screen (FLOW-246).
-function ComingSoon({ title }: { title: string }) {
-  return (
-    <>
-      <PageHeader pageKey="coming-soon.page" title={title} subtitle="This page is on its way." />
-      <PageGrid pageKey="coming-soon.page"><Block id="content" name="Page content" h={6}>
-      <section className="panel">
-        <EmptyState title="Coming soon" description={`${title} isn't available yet.`} />
-      </section>
       </Block></PageGrid>
     </>
   );
@@ -327,7 +317,13 @@ export const getRouter = () =>
         { path: "/vendors/:id", element: <VendorDetail /> },
         { path: "/staff", element: <StaffDirectory /> },
         { path: "/staff/:id", element: <StaffDetail /> },
-        { path: "/staffing/schedule", element: <ComingSoon title="Schedule" /> },
+        // FLOW-355: the pinned Notes card until the schedule itself lands (FLOW-410).
+        { path: "/staffing/schedule", element: <StaffingSchedulePage /> },
+        // Notes tabs and a notes doc's page (FLOW-355/356).
+        { path: "/staffing/notes", element: <NotesListPage heading="staffing" /> },
+        { path: "/marketing/notes", element: <NotesListPage heading="marketing" /> },
+        { path: "/documents/notes", element: <NotesListPage heading="documents" /> },
+        { path: "/notes/:id", element: <NoteDocPage /> },
         // Payroll (FLOW-270): Admin and Technical; the API refuses everyone else.
         { path: "/staffing/payroll", element: <PayrollPage /> },
         { path: "/marketing", element: <MarketingPhotosPage /> },

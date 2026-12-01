@@ -40,6 +40,7 @@ import { roleKeyOf } from "../../../shared/access";
 
 // The entire layout toolbar and editor are loaded only when an Admin edits.
 const PageGridEditor = lazy(() => import("./page-grid-editor"));
+import { LazyPageNote } from "../../features/notes/lazy-page-note";
 
 // A page's arrangeable layout (FLOW-253). Each <Block> is one of the page's
 // built-in sections. With no saved layout and outside edit mode the page renders
@@ -133,9 +134,10 @@ export function blockClass(block: LayoutBlock) {
   return [styleClass(block.style), block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
 }
 
-function TextBlock({ block }: { block: Extract<LayoutBlock, { kind: "text" }> }) {
+function TextBlock({ pageKey, block }: { pageKey: string; block: Extract<LayoutBlock, { kind: "text" }> }) {
   if (block.variant === "heading") return <h2 className="layout-text-heading">{block.text}</h2>;
-  if (block.variant === "note") return <p className="layout-text-note">{block.text}</p>;
+  // FLOW-355: a Note is a notes doc, read and edited here in normal mode.
+  if (block.variant === "note") return <LazyPageNote pageKey={pageKey} itemId={block.id} fallback={block.text} className="layout-text-note" />;
   return <p className="layout-text-body">{block.text}</p>;
 }
 
@@ -267,6 +269,6 @@ export function BlockContent({
   }
   if (block.kind === "card")
     return <CustomCard card={block.card} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
-  return <TextBlock block={block} />;
+  return <TextBlock pageKey={pageKey} block={block} />;
 }
 

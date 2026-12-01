@@ -7,6 +7,7 @@ import { Button, EmptyState, ErrorText, LoadingSkeleton, PageHeader, Section } f
 import type { AreaNote, AreaNoteKey } from "../../../shared/area-notes";
 import { areaNotesApi } from "../../services/area-notes";
 import { dateTimeLabel } from "../inventory/inventory-labels";
+import { PinnedNoteBlock } from "../notes/notes-pages";
 import "./heading-overview.css";
 
 // The Overview tab that opens the Marketing, Documents and Reports headings
@@ -86,6 +87,8 @@ export function MarketingOverview() {
       <PageHeader title={<T id="heading-overview.marketing.title">Marketing overview</T>} eyebrow={<T id="heading-overview.marketing.eyebrow">Marketing</T>} />
       <PageGrid pageKey="marketing.overview">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.overview" /></Block>
+        {/* FLOW-355: the pinned notes doc. */}
+        <Block id="pinned-note" name="Pinned note" h={12}><PinnedNoteBlock /></Block>
       </PageGrid>
     </>
   );
@@ -95,7 +98,10 @@ export function DocumentsOverview() {
   return (
     <>
       <PageHeader title={<T id="heading-overview.documents.title">Documents overview</T>} eyebrow={<T id="heading-overview.documents.eyebrow">Documents</T>} />
-      <PageGrid pageKey="documents.overview"><NothingYet /></PageGrid>
+      <PageGrid pageKey="documents.overview">
+        {/* FLOW-355: the pinned notes doc. */}
+        <Block id="pinned-note" name="Pinned note" h={12}><PinnedNoteBlock /></Block>
+      </PageGrid>
     </>
   );
 }

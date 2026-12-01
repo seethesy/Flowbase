@@ -3612,3 +3612,26 @@ button.layout-box-remove { color: var(--info); }
 .layout-fixed-note:focus-visible .layout-fixed-note__text {
   display: block;
 }
+
+/* Notes docs (FLOW-355/356). */
+.layout-text-note:has(.note-doc),
+.layout-box-note:has(.note-doc) { white-space: normal; }
+.note-doc { display: grid; gap: 8px; }
+.note-doc-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.note-doc-heading h3 { margin: 0; font-size: 1rem; }
+.note-doc-editor { display: grid; gap: 6px; }
+.note-doc-status { margin: 0; font-size: 0.85rem; }
+.note-doc-stale { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 6px; background: var(--soft); }
+.note-doc-stale p { margin: 0; flex-basis: 100%; }
+.note-doc-page { display: grid; gap: 12px; }
+.layout-note-settings { display: grid; gap: 8px; margin-top: 8px; }
+.layout-note-roles { display: flex; flex-wrap: wrap; gap: 6px 14px; border: 0; padding: 0; margin: 0; }
+.layout-note-roles legend { font-weight: 600; margin-bottom: 4px; }
+.notes-list { display: grid; gap: 12px; }
+.notes-list__new, .notes-list__rename { display: flex; flex-wrap: wrap; gap: 8px; }
+.notes-list__new input, .notes-list__rename input { flex: 1 1 220px; min-width: 0; }
+.notes-list__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.notes-list__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line, var(--soft)); }
+.notes-list__main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.notes-list__title { font-weight: 600; }
+.notes-list__actions { display: flex; flex-wrap: wrap; gap: 4px; }

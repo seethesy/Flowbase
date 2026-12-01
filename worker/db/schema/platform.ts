@@ -8,6 +8,7 @@ import { notificationTypes } from "../../../shared/notifications";
 import { deletableEntities } from "../../../shared/deletions";
 import { areaNoteKeys } from "../../../shared/area-notes";
 import { fieldRecordTypes } from "../../../shared/field-availability";
+import { type JSONContent } from "@tiptap/core";
 import { baseColumns, oneOf, timestamptz } from "../conventions";
 
 const attachmentStatuses = ["pending", "ready"] as const;
@@ -317,4 +318,22 @@ export const fieldAvailability = pgTable(
     unavailable: jsonb("unavailable").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   },
   (table) => [oneOf("field_availability_record_type_check", table.recordType, fieldRecordTypes)],
+).enableRLS();
+
+// Notes docs (FLOW-355/356): a Note placed in live edit (source "<page>:<item>")
+// or one made on a Notes tab (no source). edit_roles: role keys that may edit,
+// null for every role. At most one live doc is pinned (the Notes cards' doc).
+export const notesDocs = pgTable(
+  "notes_docs",
+  {
+    ...baseColumns(),
+    title: text("title").notNull(),
+    content: jsonb("content").$type<JSONContent>().notNull(),
+    editRoles: jsonb("edit_roles").$type<string[] | null>(),
+    pinned: boolean("pinned").notNull().default(false),
+    source: text("source").unique(),
+  },
+  (table) => [
+    uniqueIndex("notes_docs_one_pinned_idx").on(table.pinned).where(sql`${table.pinned} and ${table.archivedAt} is null`),
+  ],
 ).enableRLS();

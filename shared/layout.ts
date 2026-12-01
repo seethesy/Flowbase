@@ -120,6 +120,10 @@ export const boxSchema = z
     kind: z.enum(["field", "heading", "text", "note"]),
     field: z.string().max(60).optional(),
     text: plainText(2000).optional(),
+    // A note box's notes doc settings (FLOW-355): its title and who may edit
+    // (role keys; absent on a note made before FLOW-355: Admin only).
+    noteTitle: plainText(200).optional(),
+    editRoles: z.array(roleKeySchema).max(60).nullable().optional(),
     x: z.number().int().min(0).max(100),
     y: z.number().int().min(0).max(MAX_BOX_TOP),
     w: z.number().int().min(1).max(100),
@@ -238,6 +242,9 @@ export const blockSchema = z
         ...blockOptions,
         variant: z.enum(textVariants),
         text: plainText(2000),
+        // A Note's notes doc settings (FLOW-355), as on a note box.
+        noteTitle: plainText(200).optional(),
+        editRoles: z.array(roleKeySchema).max(60).nullable().optional(),
       })
       .strict(),
   ])

@@ -1,6 +1,6 @@
 {
-  "id": "cc6033dc-7f94-4f86-ae82-2ce53e406990",
-  "prevId": "16aa9fd4-93b6-4fb6-9a16-414bd2c3bae2",
+  "id": "9c88cc04-cd60-4997-b105-8145f3f9c6e8",
+  "prevId": "aa599c81-a0b0-404a-81f4-51cd71d7d406",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -62,7 +62,21 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "role_nav_hidden_role_roles_key_fk": {
+          "name": "role_nav_hidden_role_roles_key_fk",
+          "tableFrom": "role_nav_hidden",
+          "tableTo": "roles",
+          "columnsFrom": [
+            "role"
+          ],
+          "columnsTo": [
+            "key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "cascade"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "role_nav_hidden_role_unique": {
@@ -74,12 +88,7 @@
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "role_nav_hidden_role_check": {
-          "name": "role_nav_hidden_role_check",
-          "value": "\"role_nav_hidden\".\"role\" in ('admin', 'technical', 'sales_manager', 'salesperson', 'kitchen_lead', 'kitchen_staff', 'staff', 'part_time_staff', 'marketing')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "public.role_permissions": {
@@ -167,15 +176,25 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "role_permissions_role_roles_key_fk": {
+          "name": "role_permissions_role_roles_key_fk",
+          "tableFrom": "role_permissions",
+          "tableTo": "roles",
+          "columnsFrom": [
+            "role"
+          ],
+          "columnsTo": [
+            "key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "cascade"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "role_permissions_role_check": {
-          "name": "role_permissions_role_check",
-          "value": "\"role_permissions\".\"role\" in ('admin', 'technical', 'sales_manager', 'salesperson', 'kitchen_lead', 'kitchen_staff', 'staff', 'part_time_staff', 'marketing')"
-        },
         "role_permissions_area_check": {
           "name": "role_permissions_area_check",
           "value": "\"role_permissions\".\"area\" in ('leads', 'clients', 'proposals', 'events', 'beos', 'production', 'tasks', 'staff_directory', 'staff_pay', 'inventory_bar', 'purchasing', 'vendors', 'recipes_menus', 'documents', 'marketing_photos', 'reports', 'settings_users', 'live_editing')"
@@ -449,7 +468,21 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "users_role_roles_key_fk": {
+          "name": "users_role_roles_key_fk",
+          "tableFrom": "users",
+          "tableTo": "roles",
+          "columnsFrom": [
+            "role"
+          ],
+          "columnsTo": [
+            "key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "cascade"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "users_auth_id_unique": {
@@ -462,10 +495,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "users_role_check": {
-          "name": "users_role_check",
-          "value": "\"users\".\"role\" in ('admin', 'technical', 'sales_manager', 'salesperson', 'kitchen_lead', 'kitchen_staff', 'staff', 'part_time_staff', 'marketing')"
-        },
         "users_status_check": {
           "name": "users_status_check",
           "value": "\"users\".\"status\" in ('pending', 'active', 'deactivated', 'revoked')"
@@ -1062,6 +1091,84 @@
       },
       "isRLSEnabled": true
     },
+    "public.field_availability": {
+      "name": "field_availability",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "record_type": {
+          "name": "record_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unavailable": {
+          "name": "unavailable",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "field_availability_record_type_unique": {
+          "name": "field_availability_record_type_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "record_type"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "field_availability_record_type_check": {
+          "name": "field_availability_record_type_check",
+          "value": "\"field_availability\".\"record_type\" in ('event', 'client')"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.import_keys": {
       "name": "import_keys",
       "schema": "",
@@ -1575,6 +1682,114 @@
           "value": "\"list_values\".\"list_key\" in ('staff_position', 'event_type', 'service_type', 'food_service_style', 'dress_code', 'lead_source', 'vehicle', 'recipe_category', 'allergen', 'dietary_tag', 'rental_category', 'decor_category', 'kitchen_equipment_category', 'ingredient_category', 'supply_category', 'photo_tag')"
         }
       },
+      "isRLSEnabled": true
+    },
+    "public.notes_docs": {
+      "name": "notes_docs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "edit_roles": {
+          "name": "edit_roles",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pinned": {
+          "name": "pinned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "notes_docs_one_pinned_idx": {
+          "name": "notes_docs_one_pinned_idx",
+          "columns": [
+            {
+              "expression": "pinned",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"notes_docs\".\"pinned\" and \"notes_docs\".\"archived_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "notes_docs_source_unique": {
+          "name": "notes_docs_source_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "source"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "public.notification_preferences": {
@@ -9852,15 +10067,25 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "approval_requests_approver_role_roles_key_fk": {
+          "name": "approval_requests_approver_role_roles_key_fk",
+          "tableFrom": "approval_requests",
+          "tableTo": "roles",
+          "columnsFrom": [
+            "approver_role"
+          ],
+          "columnsTo": [
+            "key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "cascade"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "approval_requests_approver_role_check": {
-          "name": "approval_requests_approver_role_check",
-          "value": "\"approval_requests\".\"approver_role\" in ('admin', 'technical', 'sales_manager', 'salesperson', 'kitchen_lead', 'kitchen_staff', 'staff', 'part_time_staff', 'marketing')"
-        },
         "approval_requests_status_check": {
           "name": "approval_requests_status_check",
           "value": "\"approval_requests\".\"status\" in ('pending', 'approved', 'rejected', 'withdrawn')"
@@ -13796,6 +14021,121 @@
       },
       "isRLSEnabled": true
     },
+    "public.kitchen_menu_line_assignees": {
+      "name": "kitchen_menu_line_assignees",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "line_id": {
+          "name": "line_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "kitchen_menu_line_assignees_line_user_idx": {
+          "name": "kitchen_menu_line_assignees_line_user_idx",
+          "columns": [
+            {
+              "expression": "line_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "kitchen_menu_line_assignees_user_idx": {
+          "name": "kitchen_menu_line_assignees_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "kitchen_menu_line_assignees_line_id_kitchen_menu_lines_id_fk": {
+          "name": "kitchen_menu_line_assignees_line_id_kitchen_menu_lines_id_fk",
+          "tableFrom": "kitchen_menu_line_assignees",
+          "tableTo": "kitchen_menu_lines",
+          "columnsFrom": [
+            "line_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
     "public.kitchen_menu_lines": {
       "name": "kitchen_menu_lines",
       "schema": "",
@@ -13888,6 +14228,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "progress": {
+          "name": "progress",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'not_started'"
         }
       },
       "indexes": {
@@ -13964,6 +14311,10 @@
         "kitchen_menu_lines_quantity_check": {
           "name": "kitchen_menu_lines_quantity_check",
           "value": "\"kitchen_menu_lines\".\"planned_quantity\" is null or \"kitchen_menu_lines\".\"planned_quantity\" >= 0"
+        },
+        "kitchen_menu_lines_progress_check": {
+          "name": "kitchen_menu_lines_progress_check",
+          "value": "\"kitchen_menu_lines\".\"progress\" in ('not_started', 'in_progress', 'done')"
         }
       },
       "isRLSEnabled": true

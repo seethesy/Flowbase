@@ -8,6 +8,8 @@ import { styleClass, styleVars } from "../app/live-edit/layout-style-view";
 import { useScreenHeight } from "../app/live-edit/screen-height";
 import { FieldLabel, FieldValue } from "./layout-fields";
 import { EventDocsRow } from "../features/events/event-docs";
+import { usePageLayoutContext } from "../app/live-edit/layout-context";
+import { LazyPageNote } from "../features/notes/lazy-page-note";
 
 // Field boxes (label + value) and free-text boxes on a card's own grid
 // (FLOW-255/256, FLOW-390), as everyone sees them: columns as shares of the
@@ -33,8 +35,13 @@ export const FieldEditorContext = createContext<{ source: SourceKey; editor: Fie
 
 export function BoxContent({ box, source, row }: { box: LayoutBox; source: SourceKey; row: Record<string, unknown> | null }) {
   const editing = useContext(FieldEditorContext);
+  const page = usePageLayoutContext();
   if (box.kind === "heading") return <h3 className="layout-box-heading">{box.text}</h3>;
-  if (box.kind === "note") return <p className="layout-box-note">{box.text}</p>;
+  // FLOW-355: a note box is a notes doc in normal mode; live edit shows its text.
+  if (box.kind === "note")
+    return page && !page.editing && page.saved
+      ? <LazyPageNote pageKey={page.pageKey} itemId={box.id} fallback={box.text ?? ""} className="layout-box-note" />
+      : <p className="layout-box-note">{box.text}</p>;
   if (box.kind === "text") return <p className="layout-box-text">{box.text}</p>;
   if (source === "events" && box.field === "documents") return <EventDocsRow eventId={String(row?.id ?? "")} />;
   const input = editing && editing.source === source ? editing.editor(box.field!) : null;

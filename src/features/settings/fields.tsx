@@ -64,7 +64,7 @@ export function FieldsSettingsPage() {
         subtitle={<T id="settings-fields.page.subtitle">Choose which fields each record type offers in layouts, tables, cards and Edit mode. Stored values are kept.</T>}
       />
       <ErrorText message={stored.error || error} />
-      <PageGrid pageKey="settings.fields">
+      <PageGrid pageKey="settings.fields" blockIds={["fields-event", "fields-client"]}>
         {fieldRecordTypes.map((type) => (
           <Block key={type} id={`fields-${type}`} name={`${fieldRecordTypeLabels[type]} fields`} h={20}>
             <Section title={<LabelT id="labels.field-record-type" value={type}>{fieldRecordTypeLabels[type]}</LabelT>}>

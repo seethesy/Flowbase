@@ -101,6 +101,9 @@ export const navigationGroups: NavGroup[] = [
       { copyId: "sops", name: "SOPs", to: "/sops", visible: "sops.read" },
       // Pay (FLOW-270): Admin and Technical by default (the Staff pay area).
       { copyId: "payroll", name: "Payroll", to: "/staffing/payroll", visible: "staff.pay.read" },
+      // Notes docs (FLOW-356): the same list on Staffing, Marketing and Documents.
+      { copyId: "notes", name: "Notes", to: "/staffing/notes", also: ["/notes"],
+        visible: (actor) => can(actor, "staff.read") || can(actor, "sops.read") },
     ],
   },
   {
@@ -151,6 +154,7 @@ export const navigationGroups: NavGroup[] = [
       { copyId: "photos", name: "Photos", to: "/marketing", visible: "marketing.read" },
       // The same page as Sales › Analytics › Marketing analytics (FLOW-341 A1).
       { copyId: "analytics", name: "Analytics", to: "/marketing/analytics", visible: "marketing.read" },
+      { copyId: "notes", name: "Notes", to: "/marketing/notes", visible: "marketing.read" },
     ]),
   },
   {
@@ -161,6 +165,9 @@ export const navigationGroups: NavGroup[] = [
       // Template documents only (FLOW-330): hidden from a role the Admin hid the
       // Documents tab from (FLOW-284), and can be hidden on its own too.
       { copyId: "templates", name: "Templates", to: "/documents/templates",
+        visible: (actor) => !navHides(navHidden(), roleKeyOf(actor), "documents", "documents") },
+      // Like Templates, hidden from a role the Documents tab is hidden from.
+      { copyId: "notes", name: "Notes", to: "/documents/notes",
         visible: (actor) => !navHides(navHidden(), roleKeyOf(actor), "documents", "documents") },
     ]),
   },

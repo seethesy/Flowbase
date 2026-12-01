@@ -1,0 +1,58 @@
+import { Hono } from "hono";
+import { noteCreateSchema, noteRenameSchema, noteSaveSchema, noteSourceSchema } from "../../shared/notes";
+import { requirePermission } from "../auth";
+import { idParam, parseBody, recordRunner, type AppEnv, type RunWithDb } from "../hono";
+import {
+  createNote,
+  ensureSourceNote,
+  getNote,
+  getPinnedNote,
+  listNotes,
+  renameNote,
+  saveNote,
+  setNoteArchived,
+  setNotePinned,
+} from "../records/notes/notes-docs";
+
+// Notes docs (FLOW-355/356). Everyone signed in reads them (a Note shows to
+// whoever can see its page); every write checks the doc's edit roles.
+export function notesRoutes(options: { withDb?: RunWithDb }) {
+  const routes = new Hono<AppEnv>();
+  const record = recordRunner(options.withDb);
+  const signedIn = requirePermission("auth.read");
+  routes.get("/", signedIn, async (c) => c.json(await record(c, (db, actor) => listNotes(db, actor))));
+  routes.get("/pinned", signedIn, async (c) => c.json(await record(c, (db, actor) => getPinnedNote(db, actor))));
+  routes.post("/", signedIn, async (c) => {
+    const input = await parseBody(c, noteCreateSchema);
+    return c.json(await record(c, (db, actor) => createNote(db, actor, input)), 201);
+  });
+  routes.post("/source", signedIn, async (c) => {
+    const input = await parseBody(c, noteSourceSchema);
+    return c.json(await record(c, (db, actor) => ensureSourceNote(db, actor, input)));
+  });
+  routes.get("/:id", signedIn, async (c) => {
+    const id = idParam(c, "Note");
+    return c.json(await record(c, (db, actor) => getNote(db, actor, id)));
+  });
+  routes.put("/:id", signedIn, async (c) => {
+    const id = idParam(c, "Note");
+    const input = await parseBody(c, noteSaveSchema);
+    return c.json(await record(c, (db, actor) => saveNote(db, actor, id, input)));
+  });
+  routes.patch("/:id", signedIn, async (c) => {
+    const id = idParam(c, "Note");
+    const input = await parseBody(c, noteRenameSchema);
+    return c.json(await record(c, (db, actor) => renameNote(db, actor, id, input)));
+  });
+  for (const [action, value] of [["archive", true], ["restore", false]] as const)
+    routes.post(`/:id/${action}`, signedIn, async (c) => {
+      const id = idParam(c, "Note");
+      return c.json(await record(c, (db, actor) => setNoteArchived(db, actor, id, value)));
+    });
+  for (const [action, value] of [["pin", true], ["unpin", false]] as const)
+    routes.post(`/:id/${action}`, signedIn, async (c) => {
+      const id = idParam(c, "Note");
+      return c.json(await record(c, (db, actor) => setNotePinned(db, actor, id, value)));
+    });
+  return routes;
+}

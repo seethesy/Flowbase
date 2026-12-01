@@ -7,6 +7,7 @@ import type { LayoutDoc, SavedLayout, StoredLayoutDoc } from "../../../shared/la
 import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
 import { uiLayout } from "../../db/schema";
+import { syncLayoutNotes } from "../notes/notes-docs";
 
 // Saved page layouts (FLOW-253): one row per page, shared by everyone. No row
 // means the page's code default. Save and reset are audit-logged. A row saved
@@ -48,6 +49,8 @@ export async function saveLayout(db: Db, actor: Actor, pageKey: string, layout: 
       before: before ? { pageKey, layout: before.layout } : null,
       after: { pageKey, layout, lifecycle: layoutLifecycleChanges(before?.layout ?? emptyLayout(), layout) },
     });
+    // FLOW-355: the page's Notes keep their notes docs in step.
+    await syncLayoutNotes(tx, actor, pageKey, layout);
     return saved(row);
   });
 }
@@ -65,6 +68,7 @@ export async function resetLayout(db: Db, actor: Actor, pageKey: string): Promis
       before: { pageKey, layout: row.layout },
       after: { pageKey, layout: null },
     });
+    await syncLayoutNotes(tx, actor, pageKey, null);
     return true;
   });
 }
