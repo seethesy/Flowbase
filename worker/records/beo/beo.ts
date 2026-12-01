@@ -258,6 +258,7 @@ export async function assembleBeo(
           tbd: line.quantity === null,
           left: line.status === "loaded" || line.status === "returned",
           unload: line.unload,
+          notInInventory: line.itemId === null,
         })),
       })),
   };

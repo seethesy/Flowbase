@@ -34,28 +34,26 @@ export function pullGroupOf(item: { kind: string; subtype: string | null }): Pul
 // a number is entered.
 const quantitySchema = z.number().finite().min(0).max(1_000_000).nullable();
 
-export const pullLineInputSchema = z
-  .object({
-    group: pullGroupSchema,
-    itemId: id.nullable().default(null),
-    // A line for something not in the catalog.
-    name: text(200).default(""),
-    sectionId: id.nullable().default(null),
-    quantity: quantitySchema.default(null),
-    notes: text(1000).default(""),
-    // Where it is unloaded on site (FLOW-361).
-    unload: text(100).default(""),
-    // Goes out the day before.
-    setupDay: z.boolean().default(false),
-  })
-  .refine((line) => line.itemId !== null || line.name !== "", {
-    message: "Pick an item or enter a name.",
-    path: ["itemId"],
-  });
+// FLOW-378: every new line is an item from the current Inventory List; free-text
+// names are no longer accepted. Lines added before that may still have no item
+// (notInInventory) and are flagged until an item replaces them.
+export const pullLineInputSchema = z.object({
+  group: pullGroupSchema,
+  itemId: id,
+  sectionId: id.nullable().default(null),
+  quantity: quantitySchema.default(null),
+  notes: text(1000).default(""),
+  // Where it is unloaded on site (FLOW-361).
+  unload: text(100).default(""),
+  // Goes out the day before.
+  setupDay: z.boolean().default(false),
+});
 export type PullLineInput = z.input<typeof pullLineInputSchema>;
 
 export const pullLineUpdateSchema = z
   .object({
+    // FLOW-378: replaces a line's item, e.g. a free-text line with a real one.
+    itemId: id,
     sectionId: id.nullable(),
     quantity: quantitySchema,
     notes: text(1000),
@@ -106,6 +104,8 @@ export const pullLineSchema = z.object({
   setupDay: z.boolean(),
   // Built from the proposal rather than added by hand.
   generated: z.boolean(),
+  // FLOW-378: no inventory item behind it (an older free-text line).
+  notInInventory: z.boolean(),
   // Changed by hand since it was generated.
   edited: z.boolean(),
   // Who moved it to its current status, and when.

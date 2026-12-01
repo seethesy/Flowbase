@@ -407,9 +407,35 @@ describe("pull list (FLOW-134)", () => {
 
   it("adds a hand-made line that regeneration never touches", async () => {
     const { event } = await planned();
-    await admin.send("POST", `/api/events/${event.id}/pull-list/lines`, { group: "decor", name: "Candles", quantity: 24 }, 201);
+    const candles = await rental("Candles", "decor");
+    await admin.send("POST", `/api/events/${event.id}/pull-list/lines`, { group: "decor", itemId: candles.id, quantity: 24 }, 201);
     await admin.send("POST", `/api/events/${event.id}/pull-list/regenerate`, { discardEdits: true });
     expect(names(await pullList(event.id))).toContain("decor:Candles:24");
+  });
+
+  // FLOW-378: every new line is a current Inventory List item.
+  it("rejects a line with no item, a free-text name, or an archived item", async () => {
+    const { event } = await planned();
+    const path = `/api/events/${event.id}/pull-list/lines`;
+    expect((await admin.call("POST", path, { group: "decor", name: "Candles", quantity: 24 })).status).toBe(400);
+    expect((await admin.call("POST", path, { group: "decor", itemId: null, name: "Candles" })).status).toBe(400);
+    const old = await rental("Old urn", "decor");
+    await db.update(schema.masterInventoryItems).set({ archivedAt: new Date() }).where(eq(schema.masterInventoryItems.id, old.id));
+    expect((await admin.call("POST", path, { group: "decor", itemId: old.id })).status).toBe(400);
+    expect(names(await pullList(event.id)).some((name) => name.includes("Old urn"))).toBe(false);
+  });
+
+  it("flags an older free-text line until an item replaces it", async () => {
+    const { event } = await planned();
+    const [list] = await db.select().from(schema.pullLists).where(eq(schema.pullLists.eventId, event.id));
+    const [line] = await db.insert(schema.pullListLines)
+      .values({ pullListId: list.id, group: "decor", name: "Mystery bowls", quantity: 3 }).returning();
+    const flagged = (await pullList(event.id)).groups.flatMap((group) => group.lines).find((row) => row.id === line.id);
+    expect(flagged).toMatchObject({ itemId: null, notInInventory: true });
+    const bowls = await rental("Glass bowls", "decor");
+    const fixed = await admin.send<PullList>("PATCH", `/api/events/${event.id}/pull-list/lines/${line.id}`, { itemId: bowls.id });
+    expect(fixed.groups.flatMap((group) => group.lines).find((row) => row.id === line.id))
+      .toMatchObject({ itemId: bowls.id, name: "Glass bowls", notInInventory: false, quantity: 3 });
   });
 });
 

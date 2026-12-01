@@ -327,6 +327,8 @@ export const beoContentSchema = z.object({
       tbd: z.boolean(),
       left: z.boolean(),
       unload: z.string(),
+      // FLOW-378: an older free-text line with no Inventory List item behind it.
+      notInInventory: z.boolean().default(false),
     })),
   })).default([]),
 });

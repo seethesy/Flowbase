@@ -32,6 +32,7 @@ import type { Db, DbLike } from "../../db/client";
 import {
   events,
   allInventoryItems,
+  masterInventoryItems,
   inventoryLocations,
   proposalMappings,
   proposals,
@@ -465,6 +466,7 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
       status: line.status,
       setupDay: line.setupDay,
       generated: line.sourceKey !== null,
+      notInInventory: line.itemId === null,
       edited: line.edited,
       statusBy: by,
       statusAt: line.statusAt?.toISOString() ?? null,
@@ -530,6 +532,22 @@ async function assertSection(tx: DbLike, sectionId: string | null) {
   if (!row) throw new ApiError(400, "INVALID_REQUEST", "Choose a section that exists.");
 }
 
+// The name of a current Inventory List item (the master list, FLOW-289, which
+// pull lines reference); archived or missing items and services can't be put on
+// a pull list (FLOW-378).
+async function currentItemName(tx: DbLike, itemId: string) {
+  const [item] = await tx
+    .select({ name: masterInventoryItems.name })
+    .from(masterInventoryItems)
+    .where(and(
+      eq(masterInventoryItems.id, itemId),
+      isNull(masterInventoryItems.archivedAt),
+      ne(masterInventoryItems.kind, "service"),
+    ));
+  if (!item) throw new ApiError(400, "INVALID_REQUEST", "Choose an item from the current Inventory List.");
+  return item.name;
+}
+
 export async function addPullLine(
   db: Db,
   actor: Actor,
@@ -539,15 +557,8 @@ export async function addPullLine(
   requireEdit(actor);
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
-    let name = (input.name ?? "").trim();
-    if (input.itemId) {
-      const [item] = await tx
-        .select({ name: allInventoryItems.name })
-        .from(allInventoryItems)
-        .where(and(eq(allInventoryItems.id, input.itemId), isNull(allInventoryItems.archivedAt)));
-      if (!item) throw new ApiError(400, "INVALID_REQUEST", "Choose an item that exists.");
-      name = item.name;
-    }
+    // FLOW-378: only current (not archived) Inventory List items.
+    const name = await currentItemName(tx, input.itemId);
     await assertSection(tx, input.sectionId ?? null);
     const list = await ensureList(tx, actor, eventId);
     const [row] = await tx
@@ -555,7 +566,7 @@ export async function addPullLine(
       .values({
         pullListId: list.id,
         group: input.group,
-        itemId: input.itemId ?? null,
+        itemId: input.itemId,
         name,
         sectionId: input.sectionId ?? null,
         quantity: input.quantity ?? null,
@@ -590,9 +601,11 @@ export async function updatePullLine(
   await db.transaction(async (tx) => {
     const before = await findLine(tx, eventId, lineId);
     if (input.sectionId !== undefined) await assertSection(tx, input.sectionId);
+    // FLOW-378: picking an item takes its name (and clears the free-text flag).
+    const item = input.itemId !== undefined ? { name: await currentItemName(tx, input.itemId) } : {};
     const [row] = await tx
       .update(pullListLines)
-      .set({ ...input, edited: before.sourceKey !== null ? true : before.edited, updatedBy: actor.userId })
+      .set({ ...input, ...item, edited: before.sourceKey !== null ? true : before.edited, updatedBy: actor.userId })
       .where(eq(pullListLines.id, lineId))
       .returning();
     await writeAudit(tx, actor, {
