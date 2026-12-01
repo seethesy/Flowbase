@@ -5,6 +5,7 @@ import {
   proposalLibraryFileSchema,
   proposalSchema,
   proposalTemplateStatusSchema,
+  proposalUploadCancelSchema,
   proposalUploadTicketSchema,
   type ProposalCreateInput,
   type ProposalInput,
@@ -13,6 +14,7 @@ import {
   type ProposalSentInput,
 } from "../../shared/proposals";
 import { at, query, request } from "./core";
+import { putToStorage } from "./attachments";
 import { beoViewSchema } from "../../shared/beo";
 import { proposalCatalogSchema, proposalMappingSchema, type ProposalMapping } from "../../shared/proposal-mapping";
 import { contractSchema, addendumSchema, openAddendumSchema, type RecordContractInput } from "../../shared/contracts";
@@ -61,10 +63,20 @@ export const proposalsApi = {
       "POST",
       {},
     ),
+  // Removes a version whose files never reached storage (FLOW-381).
+  cancelUpload: (id: string, versionId: string) =>
+    request(
+      proposalUploadCancelSchema,
+      `${at("proposals", id, "versions")}/${encodeURIComponent(versionId)}/cancel`,
+      "POST",
+      {},
+    ),
 };
 
 // Checks the picked files, uploads the .docx and the optional PDF straight to R2
-// with their signed URLs, then completes the version.
+// with their signed URLs, then completes the version. A file that can't reach
+// storage raises StorageUnreachableError (FLOW-381) and the pending version is
+// removed, so no half-uploaded version is left.
 export async function uploadProposalVersion(id: string, files: File[]) {
   const problem = checkProposalFiles(files);
   if (problem) throw new Error(problem);
@@ -79,14 +91,12 @@ export async function uploadProposalVersion(id: string, files: File[]) {
     docx: describe(docx),
     ...(pdf && { pdf: describe(pdf) }),
   });
-  for (const upload of ticket.uploads) {
-    const response = await fetch(upload.url, {
-      method: "PUT",
-      headers: upload.headers,
-      body: upload.name === "docx" ? docx : pdf,
-    });
-    if (!response.ok)
-      throw new Error(`The upload failed (${response.status}). Please retry.`);
+  try {
+    for (const upload of ticket.uploads)
+      await putToStorage(upload.url, upload.headers, upload.name === "docx" ? docx : pdf);
+  } catch (error) {
+    await proposalsApi.cancelUpload(id, ticket.versionId).catch(() => undefined);
+    throw error;
   }
   return proposalsApi.completeUpload(id, ticket.versionId);
 }
