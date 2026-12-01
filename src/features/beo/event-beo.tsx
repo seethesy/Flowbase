@@ -272,15 +272,7 @@ export function EventBeoSection({
                     <td>{line.left ? "☑" : "☐"}</td>
                     <td>☐</td>
                     <td>{line.tbd ? <Tbd /> : line.quantity}</td>
-                    <td>
-                      {line.name}
-                      {/* FLOW-378: older free-text lines ask for a real item. */}
-                      {line.notInInventory && (
-                        <small className="warning-message pull-not-in-inventory">
-                          {" "}<T id="event-beo.event-beo-section.not-in-inventory-pick-an-item">Not in inventory, pick an item</T>
-                        </small>
-                      )}
-                    </td>
+                    <td>{line.name}</td>
                     <td>{line.unload || "—"}</td>
                   </tr>
                 ))}

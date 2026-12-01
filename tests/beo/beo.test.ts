@@ -199,7 +199,7 @@ describe("BEO layout (FLOW-361)", () => {
   });
 
   it("passes the pull lists through the role projection", () => {
-    const pullLists = [{ location: "Warehouse", lines: [{ name: "Chafers", quantity: 4, tbd: false, left: true, unload: "buffet", notInInventory: false }] }];
+    const pullLists = [{ location: "Warehouse", lines: [{ name: "Chafers", quantity: 4, tbd: false, left: true, unload: "buffet" }] }];
     const part: Actor = { userId: "c0000000-0000-4000-8000-000000000001", role: "part_time_staff" };
     expect(projectBeo(part, { ...content, pullLists }).pullLists).toEqual(pullLists);
   });

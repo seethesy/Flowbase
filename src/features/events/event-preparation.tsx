@@ -289,7 +289,8 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
   const inventory = (items.data ?? []).filter((item) => item.kind !== "service")
     .sort((a, b) => a.name.localeCompare(b.name));
   const { error, run } = useAction();
-  const [draft, setDraft] = useState({ group: "kitchen_equipment" as PullGroup, itemId: "", quantity: "" });
+  const namePlaceholder = useCopy("event-preparation.event-pull-list-section.name.placeholder", "Or type a name");
+  const [draft, setDraft] = useState({ group: "kitchen_equipment" as PullGroup, itemId: "", name: "", quantity: "" });
   if (list.error)
     return (
       <Section title={<T id="event-preparation.event-pull-list-section.pull-list">Pull list</T>}>
@@ -414,25 +415,6 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
                         ) : null,
                       ])}
                     </small>
-                    {/* FLOW-378: an older free-text line until an item replaces it. */}
-                    {line.notInInventory && (
-                      <small className="warning-message pull-not-in-inventory">
-                        <T id="event-preparation.event-pull-list-section.not-in-inventory-pick-an-item">Not in inventory, pick an item</T>
-                      </small>
-                    )}
-                    {line.notInInventory && data.canEdit && (
-                      <Dropdown
-                        aria-label={`Inventory item for ${line.name}`}
-                        value=""
-                        onChange={(e) => {
-                          if (e.target.value)
-                            void change(() => preparationApi.updatePullLine(event.id, line.id, { itemId: e.target.value }));
-                        }}
-                      >
-                        <option value="">{itemPlaceholder}</option>
-                        {inventory.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                      </Dropdown>
-                    )}
                     {line.shortfall !== null && (
                       <small className="warning-message">
                         <T id="event-preparation.event-pull-list-section.short" values={{ shortfall: line.shortfall }}>{"{shortfall} short. "}</T>{joined(line.suggestions.map((s) => <LabelT id="labels.pull-suggestion" value={s}>{pullSuggestionLabels[s]}</LabelT>))}
@@ -524,15 +506,17 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
           className="pull-add"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!draft.itemId) return;
+            if (!draft.itemId && !draft.name.trim()) return;
             const quantity = draft.quantity.trim() === "" ? null : Number(draft.quantity);
             void change(async () => {
               const next = await preparationApi.addPullLine(event.id, {
                 group: draft.group,
-                itemId: draft.itemId,
+                // FLOW-378: the picked item, else the typed name.
+                itemId: draft.itemId || null,
+                name: draft.itemId ? "" : draft.name.trim(),
                 quantity: quantity !== null && Number.isFinite(quantity) ? quantity : null,
               });
-              setDraft({ group: draft.group, itemId: "", quantity: "" });
+              setDraft({ group: draft.group, itemId: "", name: "", quantity: "" });
               return next;
             });
           }}
@@ -548,18 +532,26 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
               </option>
             ))}
           </Dropdown>
-          {/* FLOW-378: no free-text entry; the item's kind sets its group. */}
+          {/* FLOW-378: pick an Inventory List item (its kind sets the group), or
+              type a name for something not in the list. */}
           <Dropdown
             aria-label="New line item"
             value={draft.itemId}
             onChange={(e) => {
               const item = inventory.find((option) => option.id === e.target.value);
-              setDraft({ ...draft, itemId: e.target.value, group: item ? pullGroupOf(item) : draft.group });
+              setDraft({ ...draft, itemId: e.target.value, name: "", group: item ? pullGroupOf(item) : draft.group });
             }}
           >
             <option value="">{itemPlaceholder}</option>
             {inventory.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </Dropdown>
+          <input
+            aria-label="New line name"
+            placeholder={namePlaceholder} data-copy-id="event-preparation.event-pull-list-section.name.placeholder"
+            maxLength={200}
+            value={draft.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value, itemId: e.target.value.trim() ? "" : draft.itemId })}
+          />
           <input
             aria-label="New line quantity"
             placeholder={qtyPlaceholder} data-copy-id="event-preparation.event-pull-list-section.qty.placeholder"

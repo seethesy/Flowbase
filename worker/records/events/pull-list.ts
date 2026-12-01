@@ -466,7 +466,6 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
       status: line.status,
       setupDay: line.setupDay,
       generated: line.sourceKey !== null,
-      notInInventory: line.itemId === null,
       edited: line.edited,
       statusBy: by,
       statusAt: line.statusAt?.toISOString() ?? null,
@@ -557,8 +556,8 @@ export async function addPullLine(
   requireEdit(actor);
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
-    // FLOW-378: only current (not archived) Inventory List items.
-    const name = await currentItemName(tx, input.itemId);
+    // FLOW-378: an item from the current Inventory List, or a free-text name.
+    const name = input.itemId ? await currentItemName(tx, input.itemId) : (input.name ?? "").trim();
     await assertSection(tx, input.sectionId ?? null);
     const list = await ensureList(tx, actor, eventId);
     const [row] = await tx
@@ -566,7 +565,7 @@ export async function addPullLine(
       .values({
         pullListId: list.id,
         group: input.group,
-        itemId: input.itemId,
+        itemId: input.itemId ?? null,
         name,
         sectionId: input.sectionId ?? null,
         quantity: input.quantity ?? null,
@@ -601,11 +600,9 @@ export async function updatePullLine(
   await db.transaction(async (tx) => {
     const before = await findLine(tx, eventId, lineId);
     if (input.sectionId !== undefined) await assertSection(tx, input.sectionId);
-    // FLOW-378: picking an item takes its name (and clears the free-text flag).
-    const item = input.itemId !== undefined ? { name: await currentItemName(tx, input.itemId) } : {};
     const [row] = await tx
       .update(pullListLines)
-      .set({ ...input, ...item, edited: before.sourceKey !== null ? true : before.edited, updatedBy: actor.userId })
+      .set({ ...input, edited: before.sourceKey !== null ? true : before.edited, updatedBy: actor.userId })
       .where(eq(pullListLines.id, lineId))
       .returning();
     await writeAudit(tx, actor, {
