@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { httpIngest, leadRecordId } from "../../collector/src/ingest.ts";
 import { runCollector } from "../../collector/src/run.ts";
-import { siteModules } from "../../collector/src/sites/index.ts";
+import { siteDefinitions } from "../../collector/src/sites/index.ts";
 import { decryptState, encryptState } from "../../collector/src/state.ts";
 import { isCollectionSlot, newYorkHour } from "../../collector/src/window.ts";
 import { collectedLeadSchema, collectorRunSchema } from "../../shared/collector.ts";
@@ -125,10 +125,17 @@ describe("posting to the Worker", () => {
     ).rejects.toThrow("answered 401");
   });
 
-  it("enables only site modules with a configured base URL", () => {
-    const known = ["bark", "perfect_venue", "weddingpro", "eventective"];
-    expect(siteModules.every((module) => known.includes(module.site))).toBe(true);
-    expect(new Set(siteModules.map((module) => module.site)).size).toBe(siteModules.length);
+  it("registers each of the four sites once, under its module's own id", () => {
+    expect(siteDefinitions.map((definition) => definition.site)).toEqual([
+      "bark",
+      "perfect_venue",
+      "weddingpro",
+      "eventective",
+    ]);
+    for (const definition of siteDefinitions) {
+      expect(definition.create(definition.origin).site).toBe(definition.site);
+      expect(new URL(definition.origin).origin).toBe(definition.origin);
+    }
   });
 });
 

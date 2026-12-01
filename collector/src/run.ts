@@ -11,7 +11,7 @@ import {
 } from "../../shared/collector.ts";
 import { stopIfBlocked } from "./blocked.ts";
 import { leadRecordId, type Ingest } from "./ingest.ts";
-import type { StateStore } from "./state.ts";
+import type { SiteState, StateStore } from "./state.ts";
 import { SiteStopped, type SiteContext, type SiteModule } from "./types.ts";
 import { isCollectionSlot } from "./window.ts";
 
@@ -31,8 +31,11 @@ export type RunOptions = {
   // Pause between pages, picked between these bounds.
   pauseMs?: [number, number];
   sleep?: (ms: number) => Promise<void>;
-  // No new site starts after this long, so the run fits the 5-minute time box.
+  // No new site starts after this long.
   budgetMs?: number;
+  // No new lead is read after this long (from the run's start); the rest wait for
+  // the next run. Keeps a slow site inside the workflow's time box.
+  stopReadingMs?: number;
   // Where failure screenshots and HTML go (uploaded as short-lived artifacts).
   artifactsDir?: string;
   // Runs even outside a collection slot (a manual run).
@@ -44,9 +47,18 @@ export type RunResult = { skipped: boolean; runs: CollectorRun[] };
 
 const DEFAULT_PAGE_LIMIT = 40;
 const DEFAULT_PAUSE: [number, number] = [2_000, 6_000];
-const DEFAULT_BUDGET_MS = 4 * 60_000;
+// The workflow's job has 5 minutes, about one of which goes to setup.
+const DEFAULT_BUDGET_MS = 3 * 60_000;
+const DEFAULT_STOP_READING_MS = 3.5 * 60_000;
 
-class PageLimitReached extends Error {}
+// Plain Node strips types but can't run parameter properties, so the field is spelled out.
+class PageLimitReached extends Error {
+  readonly reason: "pages" | "time";
+  constructor(reason: "pages" | "time" = "pages") {
+    super(reason);
+    this.reason = reason;
+  }
+}
 
 const sleepFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -83,7 +95,8 @@ export async function runCollector(options: RunOptions): Promise<RunResult> {
         log({ event: "collector_out_of_time", site: module.site });
         break;
       }
-      const run = await runSite(browser, module, runId, options, now);
+      const deadline = started + (options.stopReadingMs ?? DEFAULT_STOP_READING_MS);
+      const run = await runSite(browser, module, runId, options, now, deadline);
       runs.push(run);
       log({ event: "collector_site", ...run });
       await options.ingest
@@ -102,14 +115,17 @@ async function runSite(
   runId: string,
   options: RunOptions,
   now: () => Date,
+  deadline: number,
 ): Promise<CollectorRun> {
   const startedAt = now();
-  const saved = await options.state.load(module.site);
-  const context = await browser.newContext(
-    saved.storageState
-      ? { storageState: saved.storageState as BrowserContextOptions["storageState"] }
-      : {},
-  );
+  const saved = await options.state.load(module.site).catch(() => ({}) as SiteState);
+  // A saved session Playwright can't use (damaged, older format) starts signed out
+  // instead of stopping every site.
+  const context = await (saved.storageState
+    ? browser
+        .newContext({ storageState: saved.storageState as BrowserContextOptions["storageState"] })
+        .catch(() => browser.newContext())
+    : browser.newContext());
   const page = await context.newPage();
   const [minPause, maxPause] = options.pauseMs ?? DEFAULT_PAUSE;
   const sleep = options.sleep ?? sleepFor;
@@ -158,6 +174,7 @@ async function runSite(
     );
     try {
       for (const { id } of due) {
+        if (now().getTime() > deadline) throw new PageLimitReached("time");
         const read = await module.readLead(site, id);
         const sourceLeadId = read.sourceLeadId || id;
         const details = { ...read, source: module.source, sourceLeadId };
@@ -168,12 +185,16 @@ async function runSite(
             sourceRecordId: leadRecordId(module.site, sourceLeadId, details),
           }),
         );
+        // Posted as it is read, so a run cut short keeps what it already read.
+        await post();
       }
       complete = true;
     } catch (error) {
       // The rest wait for the next run; the last successful run stays where it was.
       if (!(error instanceof PageLimitReached)) throw error;
-      message = `Page limit reached; ${due.length - collected.length} leads left for the next run.`;
+      const left = `${due.length - collected.length} leads left for the next run.`;
+      message =
+        error.reason === "time" ? `Time limit reached; ${left}` : `Page limit reached; ${left}`;
     }
     await post();
     await options.state.save(module.site, {

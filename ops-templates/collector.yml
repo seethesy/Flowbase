@@ -19,6 +19,8 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
+    # Setup takes about a minute; the collector starts no site after 3 minutes and
+    # reads no lead after 3.5, which leaves room for the last page and saving state.
     timeout-minutes: 5
     steps:
       # ops-v1 is a tag the developer moves after reviewing script changes
@@ -31,16 +33,20 @@ jobs:
           path: flowbase
           token: ${{ secrets.FLOWBASE_READ_TOKEN }}
           persist-credentials: false
+      # Optional, and never stops the collection below.
       - name: Report account-wide Actions minutes
+        continue-on-error: true
         env:
           GITHUB_BILLING_TOKEN: ${{ secrets.GITHUB_BILLING_TOKEN }}
           FLOWBASE_URL: ${{ secrets.FLOWBASE_URL }}
           INGEST_TOKEN_LEADS: ${{ secrets.INGEST_TOKEN_LEADS }}
         run: |
-          if [ -z "$GITHUB_BILLING_TOKEN" ]; then
-            echo "GITHUB_BILLING_TOKEN is not configured; skipping usage report."
+          if [ -z "$GITHUB_BILLING_TOKEN" ] || [ -z "$INGEST_TOKEN_LEADS" ]; then
+            echo "GITHUB_BILLING_TOKEN or INGEST_TOKEN_LEADS is not configured; skipping usage report."
             exit 0
           fi
+          # The production Worker unless the FLOWBASE_URL secret overrides it.
+          if [ -z "$FLOWBASE_URL" ]; then FLOWBASE_URL=https://flowbase.sybertechlabs.workers.dev; fi
           year=$(date -u +%Y)
           month=$(date -u +%-m)
           period=$(date -u +%Y-%m)

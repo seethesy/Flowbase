@@ -4,16 +4,36 @@ import { eventectiveModule } from "./eventective.ts";
 import { perfectVenueModule } from "./perfect-venue.ts";
 import { weddingProModule } from "./weddingpro.ts";
 
-// The site modules the collector runs, in order. FLOW-103 (Bark), FLOW-104 (Perfect
-// Venue), FLOW-105 (WeddingPro) and FLOW-106 (Eventective) each add theirs here.
-const configured = (name: string, create: (url: string) => SiteModule) => {
-  const url = process.env[`COLLECTOR_${name}_BASE_URL`];
-  return url ? [create(url)] : [];
+// The lead sites the collector knows, in the order it runs them. FLOW-103 (Bark),
+// FLOW-104 (Perfect Venue), FLOW-105 (WeddingPro) and FLOW-106 (Eventective) each
+// add theirs here. `env` is the secret-name part (COLLECTOR_<env>_USERNAME);
+// `origin` is the signed-in site's public origin, used unless
+// COLLECTOR_<env>_BASE_URL overrides it. src/config.ts decides which run.
+export type SiteDefinition = {
+  site: string;
+  env: string;
+  origin: string;
+  create: (origin: string) => SiteModule;
 };
 
-export const siteModules: SiteModule[] = [
-  ...configured("BARK", barkModule),
-  ...configured("PERFECT_VENUE", perfectVenueModule),
-  ...configured("WEDDINGPRO", weddingProModule),
-  ...configured("EVENTECTIVE", eventectiveModule),
+export const siteDefinitions: SiteDefinition[] = [
+  { site: "bark", env: "BARK", origin: "https://www.bark.com", create: barkModule },
+  {
+    site: "perfect_venue",
+    env: "PERFECT_VENUE",
+    origin: "https://app.perfectvenue.com",
+    create: perfectVenueModule,
+  },
+  {
+    site: "weddingpro",
+    env: "WEDDINGPRO",
+    origin: "https://www.weddingpro.com",
+    create: weddingProModule,
+  },
+  {
+    site: "eventective",
+    env: "EVENTECTIVE",
+    origin: "https://www.eventective.com",
+    create: eventectiveModule,
+  },
 ];

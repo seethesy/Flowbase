@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import { chromium } from "@playwright/test";
+import { CollectorConfigError, readCollectorConfig } from "./config.ts";
 import { httpIngest } from "./ingest.ts";
 import { runCollector } from "./run.ts";
-import { siteModules } from "./sites/index.ts";
 import { fileStateStore } from "./state.ts";
 import { isCollectionSlot } from "./window.ts";
 
@@ -11,36 +11,39 @@ import { isCollectionSlot } from "./window.ts";
 //   node collector/src/main.ts --any-time manual run
 // Configuration comes from the environment; collector/README.md lists the names.
 const anyTime = process.argv.includes("--any-time");
+const log = (event: Record<string, unknown>) => console.log(JSON.stringify(event));
 
 async function main() {
   // Checked first, so a run outside 8am–8pm New York time opens nothing.
   if (!anyTime && !isCollectionSlot(new Date())) {
-    console.log(JSON.stringify({ event: "collector_skipped", reason: "outside_window" }));
+    log({ event: "collector_skipped", reason: "outside_window" });
     return;
   }
-  const env = (name: string) => {
-    const value = process.env[name];
-    if (!value) throw new Error(`${name} is not set.`);
-    return value;
-  };
-  const credentials = (site: string) => {
-    const prefix = `COLLECTOR_${site.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
-    const username = process.env[`${prefix}_USERNAME`];
-    const password = process.env[`${prefix}_PASSWORD`];
-    return username && password ? { username, password } : undefined;
-  };
-  if (siteModules.length === 0) throw new Error("No collector site base URLs are configured.");
+  const config = readCollectorConfig(process.env);
+  log({
+    event: "collector_config",
+    flowbaseUrl: config.flowbaseUrl,
+    sites: config.sites.map(({ module, origin, originFrom, hasCredentials }) => ({
+      site: module.site,
+      origin,
+      originFrom,
+      hasCredentials,
+    })),
+  });
+  for (const warning of config.warnings) log({ event: "collector_config_warning", warning });
+
+  const ingest = httpIngest({ baseUrl: config.flowbaseUrl, token: config.ingestToken });
+  // Before Chromium starts, so a wrong URL or token fails in seconds with its name.
+  await ingest.check?.();
   const result = await runCollector({
-    modules: siteModules,
-    ingest: httpIngest({ baseUrl: env("FLOWBASE_URL"), token: env("INGEST_TOKEN_LEADS") }),
-    state: fileStateStore(
-      process.env.COLLECTOR_STATE_DIR ?? ".collector-state",
-      env("COLLECTOR_STATE_KEY"),
-    ),
+    modules: config.sites.map((site) => site.module),
+    ingest,
+    state: fileStateStore(config.stateDir, config.stateKey),
     launch: () => chromium.launch({ headless: true }),
-    credentials,
-    artifactsDir: process.env.COLLECTOR_ARTIFACTS_DIR ?? "collector-artifacts",
+    credentials: config.credentials,
+    artifactsDir: config.artifactsDir,
     anyTime,
+    log,
   });
   // A site that needs a login or is blocked is reported, not a failed run; an
   // error is, so the workflow keeps the failure screenshots.
@@ -48,6 +51,12 @@ async function main() {
 }
 
 main().catch((error: Error) => {
-  console.error(JSON.stringify({ event: "collector_failed", error: error.message }));
+  console.error(
+    JSON.stringify({
+      event: "collector_failed",
+      error: error.message,
+      ...(error instanceof CollectorConfigError ? { problems: error.problems } : {}),
+    }),
+  );
   process.exitCode = 1;
 });

@@ -15,19 +15,31 @@ CI, and never with credentials in this repo (ADR-21, ADR-26).
 - Each site is a module (`src/types.ts`, registered in `src/sites/index.ts`) with
   `checkLogin`, optional `logIn`, `listLeads` (new or updated since the last
   successful run) and `readLead(id)`, which returns the normalized lead fields
-  (F-09-01). FLOW-103 to FLOW-106 add the four site modules. Each module is
-  enabled when its `COLLECTOR_<SITE>_BASE_URL` is set; use the signed-in site's
-  origin, without a path. Missing URLs leave that site disabled.
+  (F-09-01). FLOW-103 to FLOW-106 add the four site modules.
+- **Configuration** (`src/config.ts`): a site runs when its login
+  (`COLLECTOR_<SITE>_USERNAME` and `_PASSWORD`) or its `COLLECTOR_<SITE>_BASE_URL`
+  is set. Each site has a built-in origin (`src/sites/index.ts`: `www.bark.com`,
+  `app.perfectvenue.com`, `www.weddingpro.com`, `www.eventective.com`); a
+  `BASE_URL` overrides it (only the origin is used) and `BASE_URL=off` turns that
+  site off. `FLOWBASE_URL` defaults to the production Worker. Blank values count as
+  unset. Every missing or malformed setting is reported in one `collector_failed`
+  line (`problems`), and the run logs `collector_config` with the sites it will run.
+- **Preflight:** before Chromium starts, an empty `POST /api/ingest/collector-runs`
+  proves `FLOWBASE_URL` reaches the Worker and the token is accepted (it answers
+  400 and stores nothing); a wrong URL or token fails in seconds with its name.
 - `src/run.ts` drives them with one Chromium and one page at a time, a 2–6 s pause
   between page visits or in-page detail selections and a page limit per site (40). Leads left over at the limit wait
-  for the next run. No new site starts after 4 minutes, inside the workflow's
-  5-minute time box.
+  for the next run. Setup takes about a minute of the workflow's 5-minute time
+  box, so no new site starts after 3 minutes and no new lead is read after 3.5;
+  the rest wait for the next run.
 - **Read-only:** modules only open and read pages. They never buy, answer or dismiss
   a lead.
 - **Stops, never bypasses:** a CAPTCHA, block (403/429, "unusual traffic") or
   two-factor prompt stops that site with `blocked` or `needs_login`
   (`src/blocked.ts`). The other sites still run.
-- Leads post one per request to `POST /api/ingest/leads` with the collector token.
+- Leads post one per request to `POST /api/ingest/leads` with the collector token,
+  each as soon as it is read, so a site that fails or runs out of time keeps
+  what it already read.
   Each version of a lead has its own record id (site, lead id and a hash of its
   details), so unchanged leads are ignored and changed ones update the stored lead.
 - After each site, a `CollectorRun` (start, finish, leads found, status
@@ -49,11 +61,11 @@ repo and add these Actions secrets (names only here; values never enter Flowbase
 | Secret | What it is |
 | --- | --- |
 | `FLOWBASE_READ_TOKEN` | Fine-grained PAT with read-only access to `seethesy/Flowbase` contents |
-| `FLOWBASE_URL` | The production Worker URL, e.g. `https://flowbase.<account>.workers.dev` |
+| `FLOWBASE_URL` | Optional. The Worker URL; defaults to the production Worker |
 | `INGEST_TOKEN_LEADS` | Same value as the Worker secret `INGEST_TOKEN_LEADS` |
 | `COLLECTOR_STATE_KEY` | A long random string that encrypts saved sessions |
 | `COLLECTOR_<SITE>_USERNAME`, `COLLECTOR_<SITE>_PASSWORD` | Each site's login, for `BARK`, `PERFECT_VENUE`, `WEDDINGPRO`, `EVENTECTIVE` (added as each site module lands) |
-| `COLLECTOR_<SITE>_BASE_URL` | Signed-in origin for each of those four sites. Set explicitly from the account's browser URL; the fixtures contain relative paths only. |
+| `COLLECTOR_<SITE>_BASE_URL` | Optional. Overrides a site's built-in origin; `off` turns the site off |
 | `GITHUB_BILLING_TOKEN` | Fine-grained PAT for the account's billing usage summary with Plan (read) permission. The ops workflow posts account-wide Actions minutes to Flowbase; without it, the usage metric is unavailable. |
 
 The saved fixtures contain signed-in pages, not login forms. On an expired session,
