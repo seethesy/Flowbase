@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { email, id, localDate, text, timestamp } from "./schema-primitives";
+import { email, id, localDate, text, timestamp } from "./schema-primitives.ts";
 
 // Core records (FLOW-53 clients, FLOW-54 venues, FLOW-55 events), shared by the API
 // and the app. Contact email and phone come back as null when the caller isn't FT+
