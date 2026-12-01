@@ -72,7 +72,9 @@ test("a Note the Admin let Marketing edit is edited in normal mode, autosaved an
   await expect(page.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
   // Autosave after a minute.
   await page.clock.runFor(60_000);
-  await expect(page.getByRole("status").filter({ hasText: "Saved at" })).toBeVisible();
+  // Let the save's request and its timers run in real time from here.
+  await page.clock.resume();
+  await expect(page.getByRole("status").filter({ hasText: "Saved at" })).toBeVisible({ timeout: 15_000 });
   // Ctrl+S saves at once.
   await editor.click();
   await page.keyboard.type(".");
