@@ -29,7 +29,9 @@ import {
   InfoItem,
   LoadingSkeleton,
   PageHeader,
+  UnsavedLeaveGuard,
 } from "../../components/shared";
+import { refreshCards } from "../../components/custom-card";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { StatusPill } from "../../components/ui/status-pill";
 import { RoundCheck } from "../../components/ui/round-check";
@@ -207,6 +209,8 @@ export function ProposalPage() {
       else detail.reload();
       setDraft(null);
       setBase(null);
+      // The page's "This record" cards show the saved values (as useRecordEdit does).
+      void refreshCards();
     } catch (cause) {
       setEditError(uploadError(cause));
     } finally {
@@ -323,6 +327,7 @@ export function ProposalPage() {
           <T id="proposal-page.replace.body">The current version was uploaded or edited by hand. Saving makes a new version from the proposal template, so that wording is kept only in the earlier versions.</T>
         </ConfirmationDialog>
       )}
+      {editing && <UnsavedLeaveGuard dirty={dirty} />}
       <RecordEditing source="proposals" editor={editor}>
         <PageGrid pageKey="proposals.detail" record={{ source: "proposals", id: p.id, row: p as unknown as Record<string, unknown> }}>
           <Block id="document" name="Document" w={12} h={30}>
