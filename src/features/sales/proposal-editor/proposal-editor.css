@@ -1,0 +1,38 @@
+/* FLOW-401: the proposal document editor: a toolbar and a Letter-width page. */
+.doc-editor { display: flex; flex-direction: column; gap: 10px; }
+.doc-editor-bar {
+  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, white);
+}
+.doc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.doc-toolbar select { max-width: 130px; }
+.doc-toolbar-color input { width: 32px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; }
+.doc-toolbar-table { display: inline-flex; flex-wrap: wrap; gap: 2px; padding-left: 6px; border-left: 1px solid var(--border); }
+.doc-editor-save { display: inline-flex; align-items: center; gap: 8px; }
+.doc-editor-lock, .doc-editor-draft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.doc-editor-draft { padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.doc-editor-warnings ul { margin: 4px 0 0; padding-left: 18px; }
+
+.doc-page {
+  width: min(100%, 8.5in); margin: 0 auto; padding: 0.6in 0.8in; box-sizing: border-box;
+  background: white; color: #111; border: 1px solid var(--border); box-shadow: 0 2px 12px rgb(0 0 0 / 8%);
+  font-family: Calibri, Arial, sans-serif; font-size: 11pt; line-height: 1.35;
+}
+.doc-page-header, .doc-page-footer { color: #444; font-size: 10pt; }
+.doc-page-header { padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px dashed #c9d1cc; }
+.doc-page-footer { padding-top: 8px; margin-top: 16px; border-top: 1px dashed #c9d1cc; }
+.doc-editor-content { outline: none; min-height: 1.5em; }
+.doc-page .tiptap p { margin: 0 0 6pt; }
+.doc-page .tiptap img { max-width: 100%; height: auto; vertical-align: middle; }
+.doc-page .tiptap img.ProseMirror-selectednode { outline: 2px solid #3b6fb6; }
+.doc-page .tiptap table { width: 100%; border-collapse: collapse; margin: 6pt 0; table-layout: fixed; }
+.doc-page .tiptap td, .doc-page .tiptap th { vertical-align: top; padding: 3px 6px; border: 1px dashed #d7dcd9; position: relative; }
+.doc-page .tiptap table[data-borders="true"] td, .doc-page .tiptap table[data-borders="true"] th { border: 1px solid #999; }
+.doc-page .tiptap th { font-weight: bold; text-align: left; }
+.doc-page .tiptap .selectedCell::after { content: ""; position: absolute; inset: 0; background: rgb(59 111 182 / 15%); pointer-events: none; }
+.doc-page .tiptap td p, .doc-page .tiptap th p { margin: 0; }
+.doc-page-break {
+  margin: 12px -0.8in; border-top: 2px dashed #9aa5a0; text-align: center; color: #6b7570; font-size: 9pt; user-select: none;
+}
+.doc-page-break span { position: relative; top: -0.75em; padding: 0 8px; background: white; }
+.doc-page .tiptap[contenteditable="false"] { cursor: default; }

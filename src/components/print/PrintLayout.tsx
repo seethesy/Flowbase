@@ -12,10 +12,13 @@ export function PrintLayout({
   title,
   subtitle,
   footer,
+  toolbar,
   children,
 }: {
   title: string;
   subtitle?: string;
+  // More actions beside Print (FLOW-402: the BEO's Download menu).
+  toolbar?: ReactNode;
   // Repeated at the bottom of every printed page (a table footer group), e.g. the
   // BEO's status and print time.
   footer?: ReactNode;
@@ -30,6 +33,7 @@ export function PrintLayout({
           <Printer size={16} />
           Print or save as PDF
         </Button>
+        {toolbar}
       </div>
       <table className="print-page">
         <thead>

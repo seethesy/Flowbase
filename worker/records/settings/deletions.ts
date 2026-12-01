@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import {
   deletePermission,
+  isPurgeable,
   type BulkDelete,
   type DeletableEntity,
   type DeleteResult,
@@ -18,7 +19,9 @@ import {
   users,
   vendorOrders,
 } from "../../db/schema";
-import { ApiError, forbidden } from "../../hono";
+import type { Bindings } from "../../bindings";
+import { ApiError, forbidden, notFound } from "../../hono";
+import { proposalDeleteBlocked, proposalDeleteName, purgeProposal, setProposalArchived } from "../sales/proposals";
 import { beoDeleteBlocked, beoDeleteName, setBeoArchived } from "../beo/beo";
 import { getClient, setClientArchived } from "../sales/clients";
 import { getEvent, setEventArchived } from "../events/events";
@@ -44,6 +47,8 @@ type Entity = {
   // Why the record can't be deleted, or null.
   blocked?: (db: DbLike, actor: Actor, id: string) => Promise<string | null>;
   archive: (db: Db, actor: Actor, id: string, archived: boolean) => Promise<unknown>;
+  // FLOW-400: deletes the archived record's files for good (Admin).
+  purge?: (db: Db, actor: Actor, env: Partial<Bindings>, id: string) => Promise<unknown>;
 };
 
 const exists = async (db: DbLike, query: SQL) => {
@@ -141,12 +146,43 @@ const entities: Record<DeletableEntity, Entity> = {
     blocked: orderListDeleteBlocked,
     archive: setOrderListArchived,
   },
+  // FLOW-400: a proposal with its versions; signed or BEO'd ones only by an Admin.
+  proposal: {
+    name: proposalDeleteName,
+    blocked: proposalDeleteBlocked,
+    archive: setProposalArchived,
+    purge: purgeProposal,
+  },
 };
 
 const reasonOf = (error: unknown) => {
   if (error instanceof ApiError) return error.status === 404 ? "was not found" : error.message;
   return error instanceof Error ? error.message : String(error);
 };
+
+async function archiveAndRecord(db: Db, actor: Actor, entityType: DeletableEntity, id: string, name: string) {
+  await entities[entityType].archive(db, actor, id, true);
+  await db.insert(deletions).values({
+    entityType,
+    entityId: id,
+    name,
+    deletedBy: actor.userId,
+    createdBy: actor.userId,
+    updatedBy: actor.userId,
+  });
+}
+
+// One record's Delete (FLOW-400's proposal Delete): refused with 403 or 409 and
+// the reason instead of being skipped.
+export async function deleteRecord(db: Db, actor: Actor, entityType: DeletableEntity, id: string) {
+  if (!can(actor, deletePermission[entityType])) throw forbidden();
+  const entity = entities[entityType];
+  const name = await entity.name(db, actor, id);
+  const reason = await entity.blocked?.(db, actor, id);
+  if (reason) throw new ApiError(409, "DELETE_BLOCKED", `"${name}" can't be deleted: it ${reason}.`, { reason });
+  await archiveAndRecord(db, actor, entityType, id, name);
+  return { id, deleted: true as const };
+}
 
 export async function deleteRecords(db: Db, actor: Actor, input: BulkDelete): Promise<DeleteResult> {
   if (!can(actor, deletePermission[input.entityType])) throw forbidden();
@@ -161,15 +197,7 @@ export async function deleteRecords(db: Db, actor: Actor, input: BulkDelete): Pr
         result.skipped.push({ id, name, reason });
         continue;
       }
-      await entity.archive(db, actor, id, true);
-      await db.insert(deletions).values({
-        entityType: input.entityType,
-        entityId: id,
-        name,
-        deletedBy: actor.userId,
-        createdBy: actor.userId,
-        updatedBy: actor.userId,
-      });
+      await archiveAndRecord(db, actor, input.entityType, id, name);
       result.deleted.push(id);
     } catch (error) {
       result.skipped.push({ id, name, reason: reasonOf(error) });
@@ -191,6 +219,7 @@ export async function restoreRecords(db: Db, actor: Actor, input: BulkDelete): P
         eq(deletions.entityType, input.entityType),
         inArray(deletions.entityId, input.ids),
         isNull(deletions.restoredAt),
+        isNull(deletions.purgedAt),
       ),
     );
   // Undo is for the person who deleted it; after that, Admins restore.
@@ -205,6 +234,35 @@ export async function restoreRecords(db: Db, actor: Actor, input: BulkDelete): P
     restored.push(row.entityId);
   }
   return { restored };
+}
+
+// FLOW-400: Settings › Archived's Delete permanently (Admin): removes the deleted
+// record's files for good; it leaves the Archived list and can't be restored.
+export async function purgeRecords(db: Db, actor: Actor, env: Partial<Bindings>, input: BulkDelete): Promise<{ purged: string[] }> {
+  if (!isAdmin(actor)) throw forbidden();
+  const purge = entities[input.entityType].purge;
+  if (!isPurgeable(input.entityType) || !purge) throw notFound("Deleted record");
+  const open = await db
+    .select()
+    .from(deletions)
+    .where(
+      and(
+        eq(deletions.entityType, input.entityType),
+        inArray(deletions.entityId, input.ids),
+        isNull(deletions.restoredAt),
+        isNull(deletions.purgedAt),
+      ),
+    );
+  const purged: string[] = [];
+  for (const row of open) {
+    await purge(db, actor, env, row.entityId);
+    await db
+      .update(deletions)
+      .set({ purgedAt: new Date(), purgedBy: actor.userId, updatedBy: actor.userId })
+      .where(eq(deletions.id, row.id));
+    purged.push(row.entityId);
+  }
+  return { purged };
 }
 
 // Settings › Archived: every deleted record not yet restored, newest first.
@@ -222,7 +280,7 @@ export async function listDeleted(db: DbLike, actor: Actor): Promise<DeletedReco
     })
     .from(deletions)
     .leftJoin(users, eq(users.id, deletions.deletedBy))
-    .where(isNull(deletions.restoredAt))
+    .where(and(isNull(deletions.restoredAt), isNull(deletions.purgedAt)))
     .orderBy(desc(deletions.deletedAt), desc(deletions.id))
     .limit(500);
   return rows.map((row) => ({
