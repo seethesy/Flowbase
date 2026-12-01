@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { getEventDocs } from "../../records/events/event-docs";
 import {
   clientCreateSchema,
   clientInputSchema,
@@ -179,6 +180,11 @@ export function recordRoutes(options: {
   routes.get("/events/:id/hub", requirePermission("events.read"), async (c) => {
     const id = idParam(c, "Event");
     return c.json(await record(c, (db, actor) => getEventHub(db, actor, id)));
+  });
+  // The Event Details "Docs" card (FLOW-379).
+  routes.get("/events/:id/docs", requirePermission("events.read"), async (c) => {
+    const id = idParam(c, "Event");
+    return c.json(await record(c, (db, actor) => getEventDocs(db, actor, c.env ?? {}, id)));
   });
   routes.post("/events", requirePermission("events.write"), async (c) => {
     const input = await parseBody(c, eventInputSchema);

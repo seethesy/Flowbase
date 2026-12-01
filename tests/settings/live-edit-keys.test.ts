@@ -56,9 +56,10 @@ describe("live-edit key manifest", () => {
     expect(manifest.nav).toContain("sales.network");
     expect(manifest.nav).toContain("sales.time-tracking");
     expect(manifest.nav).toContain("events.overview");
-    // Event hub blocks come from blockIds: one per hub section.
+    // Event hub blocks come from blockIds: one per hub section, plus the Docs
+    // card (FLOW-379).
     expect(manifest.layout["events.detail"].blocks).toEqual(
-      hubSectionSchema.options.map((section) => section.replace(/_/g, "-")).sort(),
+      [...hubSectionSchema.options.map((section) => section.replace(/_/g, "-")), "docs"].sort(),
     );
   });
 

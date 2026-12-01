@@ -21,7 +21,7 @@ import {
   type EventTransitionInput,
   type VenueInput,
 } from "../../shared/core-records";
-import { eventHubSchema } from "../../shared/event-hub";
+import { eventDocsSchema, eventHubSchema } from "../../shared/event-hub";
 import { historyEntrySchema } from "../../shared/audit";
 import { calendarSchema } from "../../shared/calendar";
 import {
@@ -222,6 +222,8 @@ export const eventsApi = {
   },
   get: (id: string) => request(eventSchema, at("events", id)),
   hub: (id: string) => request(eventHubSchema, at("events", id, "hub")),
+  // The Event Details "Docs" card (FLOW-379).
+  docs: (id: string) => request(eventDocsSchema, at("events", id, "docs")),
   create: (input: EventInput) =>
     request(eventSchema, "/api/events", "POST", input),
   update: (id: string, input: EventInput & Version) =>
