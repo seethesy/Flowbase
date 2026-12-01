@@ -10,6 +10,8 @@ import {
 import { releaseProposalEditLock, takeProposalEditLock } from "../../records/sales/proposal-edit-locks";
 import { id as uuid } from "../../../shared/schema-primitives";
 import { proposalMappingSchema } from "../../../shared/proposal-mapping";
+import { proposalGenerateSchema } from "../../../shared/proposal-pricing";
+import { generateProposalVersion } from "../../records/sales/proposal-generate";
 import { recordContractSchema, recordAddendumSchema, signAddendumSchema } from "../../../shared/contracts";
 import { requirePermission } from "../../auth";
 import { salesProposals } from "../../fields";
@@ -169,6 +171,13 @@ export function proposalRoutes(options: { withDb?: RunWithDb }) {
         changeProposalStage(db, actor, env(c), id, input),
       ),
     );
+  });
+  // FLOW-420: Save on the proposal page's Edit fields makes a new version from
+  // the template with the priced lines.
+  routes.post("/:id/generate", requirePermission("proposals.write"), async (c) => {
+    const id = proposalId(c);
+    const input = await parseBody(c, proposalGenerateSchema);
+    return c.json(await record(c, (db, actor) => generateProposalVersion(db, actor, env(c), id, input)));
   });
   routes.post("/:id/versions", requirePermission("proposals.write"), async (c) => {
     const id = proposalId(c);

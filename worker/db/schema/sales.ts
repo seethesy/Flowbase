@@ -176,6 +176,7 @@ export type ProposalFile = {
 };
 // FLOW-377 (FLOW-376's generator): a version Flowbase filled in from the Admin's
 // proposal template, with the values it used and the [placeholders] left blank.
+import type { ProposalPricing } from "../../../shared/proposal-pricing";
 export type ProposalDraft = { values: Record<string, string>; unfilled: string[] };
 const proposalVersionStatuses = ["pending", "ready"] as const;
 export const proposalVersions = pgTable(
@@ -196,6 +197,9 @@ export const proposalVersions = pgTable(
     sentMethod: text("sent_method"),
     // Null for an uploaded version.
     draft: jsonb("draft").$type<ProposalDraft>(),
+    // FLOW-420: the priced line items and totals a generated version was made
+    // with. Null for a version uploaded or saved from the document editor.
+    pricing: jsonb("pricing").$type<ProposalPricing>(),
   },
   (table) => [
     uniqueIndex("proposal_versions_number_idx").on(table.proposalId, table.number),

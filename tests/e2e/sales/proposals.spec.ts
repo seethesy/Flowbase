@@ -24,8 +24,10 @@ test("tracks proposal stages independently of the event", async ({
   await form.getByLabel("Title *").fill("Gala dinner");
   await form.getByRole("button", { name: "Save proposal" }).click();
 
-  const drawer = page.getByRole("dialog", { name: "Gala dinner" });
-  await expect(drawer).toBeVisible();
+  // FLOW-419: a new proposal opens on its own page.
+  await expect(page).toHaveURL(/#\/proposals\/[0-9a-f-]{36}$/);
+  const drawer = page.locator("#main-content");
+  await expect(drawer.getByRole("heading", { name: "Gala dinner", level: 1 })).toBeVisible();
   const history = drawer.getByRole("list", { name: "Stage history" });
   await expect(history).toContainText("Created in P Creation");
 
@@ -35,7 +37,12 @@ test("tracks proposal stages independently of the event", async ({
   for (const name of ["Inquiry", "Pitching", "P Sent", "Closed"]) expect(stages).not.toContain(name);
   await choose(stage, { label: "Negotiation" });
   await expect(history).toContainText("P Creation → Negotiation");
+  // FLOW-418 AC5: Closing asks only for an optional payment method.
   await choose(stage, { label: "Closing" });
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("Move to Closing?");
+  await choose(confirm.getByLabel("Payment method"), { label: "Zelle" });
+  await confirm.getByRole("button", { name: "Confirm" }).click();
   await expect(history).toContainText("Negotiation → Closing");
 
   // FLOW-123 AC3: a PDF alone is refused with the export hint; nothing uploads.
@@ -64,7 +71,7 @@ test("tracks proposal stages independently of the event", async ({
   await expect(drawer.getByText("Lost: Booked another caterer")).toBeVisible();
   await expect(history).toContainText("Closing → Lost");
   await expect(drawer.getByLabel("Move to stage")).toHaveCount(0);
-  await drawer.getByRole("button", { name: "Close dialog" }).click();
+  await page.goto(`/#/events/${fallGala().id}`);
 
   const row = page.getByRole("listitem", { name: "Gala dinner" });
   await expect(row).toContainText("Lost");
@@ -98,7 +105,8 @@ test("a version upload that can't reach storage shows the storage message", asyn
   const form = page.getByRole("dialog", { name: "New proposal" });
   await form.getByLabel("Title *").fill("Storage check");
   await form.getByRole("button", { name: "Save proposal" }).click();
-  const drawer = page.getByRole("dialog", { name: "Storage check" });
+  await expect(page).toHaveURL(/#\/proposals\/[0-9a-f-]{36}$/);
+  const drawer = page.locator("#main-content");
   await drawer.getByLabel("Upload version (.docx, optional PDF)").setInputFiles({
     name: "Storage check.docx", mimeType: DOCX_TYPE, buffer: Buffer.from("PK synthetic"),
   });

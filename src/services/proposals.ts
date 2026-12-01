@@ -18,6 +18,7 @@ import {
 import { at, query, request } from "./core";
 import { putToStorage } from "./attachments";
 import { beoViewSchema } from "../../shared/beo";
+import type { ProposalGenerateInput } from "../../shared/proposal-pricing";
 import { proposalCatalogSchema, proposalMappingSchema, type ProposalMapping } from "../../shared/proposal-mapping";
 import { contractSchema, addendumSchema, openAddendumSchema, type RecordContractInput } from "../../shared/contracts";
 
@@ -55,6 +56,9 @@ export const proposalsApi = {
     request(proposalDetailSchema, "/api/proposals", "POST", input),
   update: (id: string, input: ProposalInput) =>
     request(proposalDetailSchema, at("proposals", id), "PUT", input),
+  // FLOW-420: a new version from the template with these priced lines.
+  generate: (id: string, input: ProposalGenerateInput) =>
+    request(proposalDetailSchema, at("proposals", id, "generate"), "POST", input),
   changeStage: (id: string, input: ProposalStageChangeInput) =>
     request(proposalDetailSchema, at("proposals", id, "stage"), "POST", input),
   startUpload: (id: string, input: ProposalUploadInput) =>

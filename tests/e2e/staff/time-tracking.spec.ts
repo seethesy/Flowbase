@@ -149,20 +149,17 @@ test("time in a proposal is credited to the proposal, then to its event", async 
   const form = page.getByRole("dialog", { name: "New proposal" });
   await form.getByLabel("Title *").fill("Gala dinner");
   await form.getByRole("button", { name: "Save proposal" }).click();
-  const drawer = page.getByRole("dialog", { name: "Gala dinner" });
-  await expect(drawer).toBeVisible();
-  await expect(page).toHaveURL(/[?&]proposal=[0-9a-f-]{36}/);
-  const proposalId = new URL(
-    new URL(page.url()).hash.slice(1),
-    "http://flowbase",
-  ).searchParams.get("proposal");
+  // FLOW-419: the proposal opens on its own page, credited to the proposal.
+  await expect(page).toHaveURL(/#\/proposals\/[0-9a-f-]{36}$/);
+  const proposalId = new URL(page.url()).hash.split("/").pop();
+  const title = page.getByRole("heading", { name: "Gala dinner", level: 1 });
+  await expect(title).toBeVisible();
 
   for (let i = 0; i < 6; i++) {
-    await drawer.getByRole("heading", { name: "Gala dinner" }).click();
+    await title.click();
     await advance(10 * SECOND);
   }
-  await drawer.getByRole("button", { name: "Close dialog" }).click();
-  await expect(page).not.toHaveURL(/proposal=/);
+  await page.goto(`/#/events/${fallGala().id}`);
   const heading = page.getByRole("heading", { name: "Fall gala", level: 1 });
   for (let i = 0; i < 6; i++) {
     await heading.click();

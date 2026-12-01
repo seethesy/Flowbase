@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm";
 import type { z } from "zod";
 import type { Version } from "../../../shared/schema-primitives";
+import type { PaymentMethod } from "../../../shared/payments";
 import { baseRole, type Actor } from "../../../shared/access";
 import { canSeePayments } from "../../../shared/visibility";
 import {
@@ -187,6 +188,7 @@ async function toEvents(db: DbLike, rows: EventRow[]): Promise<FlowEvent[]> {
       arrivalTime: row.arrivesAt ? utcToBusinessTime(row.arrivesAt).time : null,
       transportationNotes: row.transportationNotes,
       internalNotes: row.internalNotes,
+      paymentMethod: row.paymentMethod,
       status: row.status,
       bookedAt: row.bookedAt?.toISOString() ?? null,
       planningStaleAt: row.planningStaleAt?.toISOString() ?? null,
@@ -453,6 +455,8 @@ const eventValues = (input: EventInput, actor: Actor) => ({
     : null,
   transportationNotes: input.transportationNotes,
   internalNotes: input.internalNotes,
+  // FLOW-418: omitted keeps the saved method.
+  ...(input.paymentMethod !== undefined && { paymentMethod: input.paymentMethod }),
   // Status is set on create and then only by the status changes below.
   updatedBy: actor.userId,
 });
@@ -723,7 +727,7 @@ export async function overrideEventStatus(
   db: Db,
   actor: Actor,
   id: string,
-  input: { status: EventStatus; reason: string },
+  input: { status: EventStatus; reason: string; paymentMethod?: PaymentMethod | null },
 ): Promise<FlowEvent> {
   await findVisibleEvent(db, actor, id);
   await db.transaction(async (tx) => {
@@ -736,8 +740,22 @@ export async function overrideEventStatus(
       manual: true,
       actor,
     });
+    await savePaymentMethodAtClosing(tx, actor, id, input.status, input.paymentMethod);
   });
   return getEvent(db, actor, id);
+}
+
+// FLOW-418: the payment method picked when the record moved to Closing, saved
+// on the event. None picked leaves the field as it was.
+export async function savePaymentMethodAtClosing(
+  tx: DbLike,
+  actor: Actor | null,
+  eventId: string,
+  to: string,
+  paymentMethod: PaymentMethod | null | undefined,
+) {
+  if (to !== "closing" || !paymentMethod) return;
+  await tx.update(events).set({ paymentMethod, updatedBy: actor?.userId ?? null }).where(eq(events.id, eventId));
 }
 
 // The system moving an event along the forward chain (A1), for the features that

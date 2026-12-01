@@ -56,6 +56,9 @@ const PrintSample = lazy(() =>
 const ProposalEditorPage = lazy(() =>
   import("../features/sales/proposal-editor/proposal-editor").then((module) => ({ default: module.ProposalEditorPage })),
 );
+const ProposalPage = lazy(() =>
+  import("../features/sales/proposal-page").then((module) => ({ default: module.ProposalPage })),
+);
 const ProposalLibrary = lazy(() =>
   import("../features/sales/proposal-library").then((module) => ({ default: module.ProposalLibrary })),
 );
@@ -278,6 +281,8 @@ export const getRouter = () =>
         { path: "/proposals", element: <ProposalLibrary /> },
         // FLOW-401: edit the proposal's current .docx and save it as a new version.
         { path: "/proposals/:id/edit", element: <ProposalEditorPage /> },
+        // FLOW-419: every proposal opens its own page.
+        { path: "/proposals/:id", element: <ProposalPage /> },
         // The headings' Overview tabs (FLOW-295).
         { path: "/sales/overview", element: <SalesOverview /> },
         { path: "/marketing/overview", element: <MarketingOverview /> },

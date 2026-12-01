@@ -1,0 +1,48 @@
+/* The proposal page (FLOW-419) and its Edit fields (FLOW-420). */
+.proposal-page-event { margin: -8px 0 12px; color: var(--muted); }
+.proposal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.proposal-toolbar__start,
+.proposal-toolbar__end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.proposal-pdf { display: grid; gap: 8px; height: 100%; min-height: 0; }
+.proposal-pdf-pages {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-height: calc(100vh - 220px);
+  min-height: 320px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--surface-muted, #f3f4f6);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.proposal-pdf-page { display: block; max-width: 100%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
+.proposal-edit-fields { display: grid; gap: 20px; }
+.proposal-lines-scroll { overflow-x: auto; }
+.proposal-lines-table { width: 100%; border-collapse: collapse; }
+.proposal-lines-table th,
+.proposal-lines-table td { padding: 4px 6px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.proposal-lines-table .numeric { text-align: right; white-space: nowrap; }
+.proposal-lines-table input { width: 100%; min-width: 72px; }
+.proposal-lines-table td.numeric input { max-width: 110px; text-align: right; }
+.proposal-line-actions { display: flex; gap: 2px; }
+.proposal-line--unpriced td { background: var(--warning-soft, #fff7e6); }
+.proposal-line-flag { display: block; color: var(--warning, #a15c00); }
+.proposal-totals { display: grid; justify-content: end; gap: 4px; margin: 12px 0 0; }
+.proposal-totals div { display: flex; gap: 24px; justify-content: space-between; }
+.proposal-totals dt { color: var(--muted); }
+.proposal-totals dd { margin: 0; font-variant-numeric: tabular-nums; }
+.proposal-totals__grand dt,
+.proposal-totals__grand dd { font-weight: 600; color: inherit; }
+.closing-confirm__method { display: grid; gap: 4px; }
+.proposal-lines-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.proposal-percent-row dt { display: flex; align-items: center; gap: 6px; }
+.proposal-percent-row dt input { width: 220px; }
+.proposal-percent-row dt input.proposal-percent-input { width: 72px; text-align: right; }

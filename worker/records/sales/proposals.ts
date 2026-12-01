@@ -8,6 +8,8 @@ import {
   manualProposalTargets,
   proposalStageLabels,
   uploadableProposalStages,
+  proposalPath,
+  proposalUploadRefusal,
   type Proposal,
   type ProposalDetail,
   type ProposalLibraryFile,
@@ -42,7 +44,7 @@ import {
 import { ApiError, forbidden, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { can, eventScope } from "../../policy";
-import { advanceEventStatus, changeEventStatus, eventSnapshot, findVisibleEvent, requireEventClient, visibleEvents } from "../events/events";
+import { advanceEventStatus, changeEventStatus, eventSnapshot, findVisibleEvent, requireEventClient, savePaymentMethodAtClosing, visibleEvents } from "../events/events";
 import { closeForDeletedSubject, registerApprovalSubject, requestApproval } from "../inventory/approvals";
 import { syncProposalRentalHolds } from "../inventory/reservations";
 import { indexBy } from "../core/paging";
@@ -218,8 +220,11 @@ export async function getProposal(
   const person = (userId: string | null) =>
     userId ? (names.get(userId) ?? { id: userId, name: "" }) : null;
   const storage = versions.length ? fileStorage(env) : undefined;
+  const currentRow = versions.find((version) => version.id === row.currentVersionId);
   return {
     ...proposal,
+    pricing: currentRow?.pricing ?? null,
+    currentGenerated: Boolean(currentRow?.draft),
     approval: approvals[0] ? { id: approvals[0].id, status: approvals[0].status, versionId: approvals[0].subjectId } : null,
     sentAt: row.sentAt?.toISOString() ?? null,
     sentMethod: row.sentMethod,
@@ -648,6 +653,8 @@ export async function changeProposalStage(
       reason: input.reason,
       manual: true,
     });
+    // FLOW-418 AC5: the payment method picked with the move, on its event.
+    await savePaymentMethodAtClosing(tx, actor, current.eventId, input.stage, input.paymentMethod);
     // FLOW-395 Q1 (A): the record's status is the one pipeline. Moving a
     // proposal back between the manual stages moves the record with it (moving
     // forward already does, above); a record that is Lost, Closed or past it
@@ -661,15 +668,9 @@ export async function changeProposalStage(
   return getProposal(db, actor, env, id);
 }
 
-const uploadRefusal = (stage: ProposalStage) =>
-  new ApiError(
-    409,
-    "INVALID_TRANSITION",
-    stage === "p_sent"
-      ? "This proposal was sent. Move it back to Revisions before uploading a new version."
-      : `A ${proposalStageLabels[stage]} proposal takes no new versions.`,
-  );
-const mayUpload = (stage: ProposalStage) =>
+export const uploadRefusal = (stage: ProposalStage) =>
+  new ApiError(409, "INVALID_TRANSITION", proposalUploadRefusal(stage));
+export const mayUpload = (stage: ProposalStage) =>
   (uploadableProposalStages as readonly ProposalStage[]).includes(stage);
 
 // Starts a version upload (FLOW-123): records it as pending and returns signed PUT
@@ -965,7 +966,7 @@ registerApprovalSubject("proposal_version", {
       await emitDomainEvent(tx, { name: "approval.decided", entityId: request.id,
         idempotencyKey: `proposal.rejected:${request.id}`, data: {
           recipientIds: [proposal.assignedSalespersonId], title: `Proposal rejected: ${proposal.title}`,
-          body: comment, link: `/events/${proposal.eventId}?proposal=${proposal.id}`,
+          body: comment, link: proposalPath(proposal.id),
         } });
   },
 });
@@ -987,7 +988,7 @@ export async function submitProposalForApproval(db: Db, actor: Actor, env: Parti
       .from(proposalVersions).where(eq(proposalVersions.id, proposal.currentVersionId));
     await requestApproval(tx, actor, { subjectType: "proposal_version", subjectId: proposal.currentVersionId,
       summary: `${proposal.title} · version ${version.number} · ${Object.entries(mapping.data.fields).map(([key, field]) => `${key}: ${field.value}`).join(", ")} · ${version.docx.fileName}`,
-      link: `/events/${proposal.eventId}?proposal=${id}` });
+      link: proposalPath(id) });
   });
   return getProposal(db, actor, env, id);
 }

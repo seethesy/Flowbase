@@ -299,6 +299,7 @@ export function EventPaymentsSection({ event }: { event: FlowEvent }) {
       {payForm && (
         <PaymentDrawer
           today={data.today}
+          defaultMethod={event.paymentMethod}
           onClose={() => setPayForm(false)}
           onSave={async (input) => {
             payments.replace(await paymentsApi.record(event.id, input));
@@ -394,14 +395,17 @@ function ScheduleItemDrawer({
 
 function PaymentDrawer({
   today,
+  defaultMethod,
   onClose,
   onSave,
 }: {
   today: string;
+  // FLOW-418: the event's payment method, pre-selected (still changeable).
+  defaultMethod?: PaymentMethod | null;
   onClose: () => void;
   onSave: (input: PaymentInput) => Promise<void>;
 }) {
-  const [method, setMethod] = useState<PaymentMethod>("card");
+  const [method, setMethod] = useState<PaymentMethod>(defaultMethod ?? "card");
   const [amount, setAmount] = useState("");
   const [receivedOn, setReceivedOn] = useState(today);
   const [reference, setReference] = useState("");

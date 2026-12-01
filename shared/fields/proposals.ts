@@ -1,4 +1,4 @@
-import { proposalStageLabels } from "../proposals";
+import { proposalPath, proposalStageLabels } from "../proposals";
 import { type SourceDef } from "./types";
 
 export const proposalFields: SourceDef = {
@@ -10,7 +10,7 @@ export const proposalFields: SourceDef = {
   listPath: "/api/proposals",
   detailPath: (id) => `/api/proposals/${encodeURIComponent(id)}`,
   recordRoute: (row) =>
-    typeof row.eventId === "string" && typeof row.id === "string" ? `/events/${row.eventId}?proposal=${row.id}` : null,
+    typeof row.id === "string" ? proposalPath(row.id) : null,
   titleField: "title",
   fields: [
     { key: "title", label: "Proposal", type: "text", required: true, sortable: true, filterable: true },

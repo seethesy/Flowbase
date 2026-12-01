@@ -2,6 +2,9 @@ import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { T } from "../../app/copy";
 import { Button } from "../../components/shared";
+import { Dropdown } from "../../components/ui/Dropdown";
+import { paymentMethodLabels, paymentMethods, type PaymentMethod } from "../../../shared/payments";
+import { proposalPath } from "../../../shared/proposals";
 import { paymentsApi } from "../../services/payments";
 import { proposalsApi } from "../../services/proposals";
 
@@ -11,9 +14,14 @@ import { proposalsApi } from "../../services/proposals";
 // has been recorded (Closed), a small alert asks first: "Yes, send" opens the
 // primary proposal (the most recently created one) or, for a payment, the
 // event page; "Already Sent" makes the move; "Dismiss" leaves the status.
+// FLOW-418: a move to Closing first asks "Move to Closing?" with one optional
+// Payment method; Confirm makes the move with it, Cancel leaves the status.
 
 export type UnsentKind = "proposal" | "payment";
-type Pending = { kind: UnsentKind; eventId: string; proposalId: string | null; proceed: () => void };
+// What the confirmation adds to the status change (FLOW-418).
+export type StatusExtras = { paymentMethod?: PaymentMethod | null };
+type Proceed = (extras: StatusExtras) => void;
+type Pending = { kind: UnsentKind; eventId: string; proposalId: string | null; proceed: Proceed };
 
 // What hasn't happened yet for a move to `to`, or null when nothing is missing
 // (or the check can't be made: it never blocks the move).
@@ -36,15 +44,50 @@ export async function unsentFor(eventId: string, to: string): Promise<{ kind: Un
   }
 }
 
-export function useUnsentCheck(): { check: (eventId: string, to: string, proceed: () => void) => Promise<void>; alert: ReactNode } {
+// FLOW-418: "Move to Closing?" with an optional payment method.
+export function ClosingConfirm({ onConfirm, onCancel }: { onConfirm: (paymentMethod: PaymentMethod | null) => void; onCancel: () => void }) {
+  const [method, setMethod] = useState<PaymentMethod | "">("");
+  return (
+    <div className="unsent-alert closing-confirm" role="alertdialog" aria-labelledby="closing-confirm-text">
+      <p id="closing-confirm-text"><T id="events.closing-confirm.title">Move to Closing?</T></p>
+      <label className="closing-confirm__method">
+        <span><T id="events.closing-confirm.payment-method">Payment method</T></span>
+        <Dropdown aria-label="Payment method" value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod | "")}>
+          <option value="">—</option>
+          {paymentMethods.map((value) => <option key={value} value={value}>{paymentMethodLabels[value]}</option>)}
+        </Dropdown>
+      </label>
+      <div className="unsent-alert__actions">
+        <Button onClick={() => onConfirm(method || null)}><T id="events.closing-confirm.confirm">Confirm</T></Button>
+        <Button variant="outline" onClick={onCancel}><T id="events.closing-confirm.cancel">Cancel</T></Button>
+      </div>
+    </div>
+  );
+}
+
+export function useUnsentCheck(): { check: (eventId: string, to: string, proceed: Proceed) => Promise<void>; alert: ReactNode } {
   const [pending, setPending] = useState<Pending | null>(null);
+  const [closing, setClosing] = useState<Proceed | null>(null);
   const navigate = useNavigate();
-  const check = async (eventId: string, to: string, proceed: () => void) => {
+  const check = async (eventId: string, to: string, proceed: Proceed) => {
+    if (to === "closing") {
+      setClosing(() => proceed);
+      return;
+    }
     const missing = await unsentFor(eventId, to);
-    if (!missing) proceed();
+    if (!missing) proceed({});
     else setPending({ ...missing, eventId, proceed });
   };
-  const alert = pending && (
+  const confirmClosing = closing && (
+    <ClosingConfirm
+      onCancel={() => setClosing(null)}
+      onConfirm={(paymentMethod) => {
+        setClosing(null);
+        closing({ paymentMethod });
+      }}
+    />
+  );
+  const alert = confirmClosing || pending && (
     <div className="unsent-alert" role="alertdialog" aria-labelledby="unsent-alert-text">
       <p id="unsent-alert-text">
         {pending.kind === "proposal" ? (
@@ -58,7 +101,7 @@ export function useUnsentCheck(): { check: (eventId: string, to: string, proceed
           onClick={() => {
             const { eventId, proposalId, kind } = pending;
             setPending(null);
-            navigate(`/events/${eventId}${kind === "proposal" && proposalId ? `?proposal=${proposalId}` : ""}`);
+            navigate(kind === "proposal" && proposalId ? proposalPath(proposalId) : `/events/${eventId}`);
           }}
         >
           <T id="events.unsent-alert.send">Yes, send</T>
@@ -68,7 +111,7 @@ export function useUnsentCheck(): { check: (eventId: string, to: string, proceed
           onClick={() => {
             const { proceed } = pending;
             setPending(null);
-            proceed();
+            proceed({});
           }}
         >
           <T id="events.unsent-alert.already-sent">Already Sent</T>

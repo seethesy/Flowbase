@@ -3,7 +3,7 @@ import { formatPhone } from "../../../shared/phone";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Allowed } from "../../app/permissions";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Pencil, Archive, RotateCcw } from "lucide-react";
 import { contactRoleLabels, eventStatusSchema, type Client, type FlowEvent } from "../../../shared/core-records";
 import { type HubSection } from "../../../shared/event-hub";
@@ -41,6 +41,8 @@ import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-edi
 import { refreshCards } from "../../components/custom-card";
 import { T, LabelT, useCopy } from "../../app/copy";
 import { copySlug } from "../../../shared/copy";
+import { legacyProposalRedirect } from "../../../shared/proposals";
+import { paymentMethodLabels, paymentMethods, type PaymentMethod } from "../../../shared/payments";
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { statusLabels, when } from "./event-list";
 import { countOf, draftOf, type EventDraft } from "./event-form";
@@ -50,7 +52,7 @@ import { useEventLeadCards } from "./event-lead";
 // The client and point of contact in the event page's Edit mode (FLOW-335), as
 // the event form picks them: a search of the server as you type, the chosen
 // client kept selectable, and that client's contacts.
-function EventClientInput({
+export function EventClientInput({
   clientId,
   pocContactId,
   onChange,
@@ -173,6 +175,10 @@ export function EventDetail() {
       <T id="events.event-detail.all-events">← All events</T>
     </TrailBackLink>
   );
+  // FLOW-419: an old link to the proposal drawer (?proposal=<id>) lands on
+  // the proposal's own page.
+  const legacyProposal = legacyProposalRedirect(`?${params.toString()}`);
+  if (legacyProposal) return <Navigate to={legacyProposal} replace />;
   if (hub.error)
     return (
       <>
@@ -289,6 +295,13 @@ export function EventDetail() {
       </>
     ) },
     { label: "Arrival at venue", value: e.arrivalTime ? time(e.arrivalTime) : "—", field: "arrivalTime", input: draft && timeInput("arrivalTime", "Arrival at venue") },
+    // FLOW-418: picked when the record moved to Closing; editable here.
+    { label: "Payment method", value: e.paymentMethod ? <LabelT id="labels.payment-method" value={e.paymentMethod}>{paymentMethodLabels[e.paymentMethod]}</LabelT> : "—", field: "paymentMethod", input: draft && (
+      <Dropdown aria-label="Payment method" value={draft.paymentMethod ?? ""} onChange={(event) => set("paymentMethod", (event.target.value || null) as PaymentMethod | null)}>
+        <option value="">—</option>
+        {paymentMethods.map((method) => <option key={method} value={method}>{paymentMethodLabels[method]}</option>)}
+      </Dropdown>
+    ) },
     { label: "Documents", value: <EventDocsRow eventId={e.id} />, field: "documents" },
     { label: "Status", value: <LabelT id="labels.pipeline-status" value={e.status}>{statusLabels[e.status]}</LabelT> },
     ...(e.planningStaleAt ? [{ label: "Planning outputs", value: <T id="events.event-detail.needs-refresh-since" values={{ date: new Date(e.planningStaleAt).toLocaleDateString() }}>{"Needs refresh since {date}"}</T> }] : []),
@@ -336,7 +349,7 @@ export function EventDetail() {
               boxes become inputs; with none, the facts show their inputs. */}
           <FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
             title={<T id="events.event-detail.event-details">Event details</T>}
-            fields={["title", "date", "client", "venue", "address", "eventType", "serviceType", "foodServiceStyle", "guestCount", "servingsCount", "dressCode", "arrivalTime", "documents", "status"]}>
+            fields={["title", "date", "client", "venue", "address", "eventType", "serviceType", "foodServiceStyle", "guestCount", "servingsCount", "dressCode", "arrivalTime", "paymentMethod", "documents", "status"]}>
           <Section title={<T id="events.event-detail.event-details">Event details</T>}>
             {factGrid}
             {e.venue && (
@@ -483,9 +496,10 @@ export function EventDetail() {
                   }
                   // FLOW-395: P Sent or Closed before the proposal is sent or
                   // the contract signed asks first.
-                  await unsent.check(e.id, status, async () => {
+                  // FLOW-418: Closing asks for an optional payment method.
+                  await unsent.check(e.id, status, async ({ paymentMethod }) => {
                     try {
-                      setEvent(await eventsApi.setStatus(e.id, { status, reason }));
+                      setEvent(await eventsApi.setStatus(e.id, { status, reason, paymentMethod }));
                     } catch (cause) {
                       setStatusError((cause as Error).message);
                     }

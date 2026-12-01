@@ -22,8 +22,8 @@ test("Generate BEO from a Closing proposal opens the BEO page with its source", 
         timeline: [{ value: "6:00 PM - Guests arrive", sourceBlockId: "t1" }] }) });
   });
 
-  await page.goto(`/#/events/${fallGala().id}?proposal=${ids.proposal}`);
-  const drawer = page.getByRole("dialog", { name: "Gala proposal" });
+  await page.goto(`/#/proposals/${ids.proposal}`);
+  const drawer = page.locator("#main-content");
   await drawer.getByRole("button", { name: "Generate BEO" }).click();
 
   await expect(page).toHaveURL(new RegExp(`#/events/${fallGala().id}/beo/`));
@@ -33,8 +33,8 @@ test("Generate BEO from a Closing proposal opens the BEO page with its source", 
 test("Generate BEO isn't offered before Closing", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await browserDb((db) => db.insert(proposals).values({ id: ids.proposal, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal", stage: "negotiation" }));
-  await page.goto(`/#/events/${fallGala().id}?proposal=${ids.proposal}`);
-  const drawer = page.getByRole("dialog", { name: "Gala proposal" });
+  await page.goto(`/#/proposals/${ids.proposal}`);
+  const drawer = page.locator("#main-content");
   await expect(drawer.getByText("Stage", { exact: true })).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Generate BEO" })).toHaveCount(0);
 });
