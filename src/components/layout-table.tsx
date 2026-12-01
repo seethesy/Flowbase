@@ -32,12 +32,21 @@ export default function LayoutColumns<Row>({
   const codeColumns = columns.map((column) => ({
     key: columnKey(column),
     header: typeof column.header === "string" ? column.header : columnKey(column),
+    hidden: Boolean(column.meta?.defaultHidden),
   }));
   const layout = useTableLayout(copyKey, codeColumns);
   const configKey = JSON.stringify(layout.custom ? layout.columns : null);
   const shown = useMemo(() => {
-    if (!target || !layout.custom) return columns;
+    // Columns left out by default (FLOW-404) stay out until a column set is saved.
+    if (!target || !layout.custom) return columns.filter((column) => !column.meta?.defaultHidden);
     const source = target.source;
+    // A sourceless table whose code columns can be picked (FLOW-404): the saved
+    // set, in its order, with its widths.
+    if (!source && target.codePicker)
+      return layout.columns.flatMap((config) => {
+        const existing = columns.find((column) => columnKey(column) === config.key);
+        return existing ? [{ ...existing, meta: { ...existing.meta, width: config.width } }] : [];
+      });
     // A table with no source (FLOW-296) keeps its code's columns in their order;
     // only the saved widths apply.
     if (!source)

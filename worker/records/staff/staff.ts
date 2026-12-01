@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, isNull, ne, sql } from "drizzle-orm";
-import type { Actor } from "../../../shared/access";
+import { activeRoleKeys, type Actor } from "../../../shared/access";
 import { can } from "../../../shared/policy";
 import {
   selfEditableStaffFields,
@@ -257,7 +257,9 @@ export async function updateStaffMember(
         throw new ApiError(409, "NO_ACCOUNT", "Staff without a Flowbase account have no role.");
       // Only an Admin grants or removes Admin.
       if (!manages && (input.role === "admin" || row.role === "admin"))
-        throw new ApiError(403, "FORBIDDEN", "Only an Admin can grant or remove the Admin role.");
+        throw new ApiError(403, "FORBIDDEN", "Only an Admin can grant or remove the Admin role.");      // Only a stored, active role can be given (FLOW-393).
+      if (!activeRoleKeys().includes(input.role))
+        throw new ApiError(400, "INVALID_ROLE", "Choose an active role.");
     }
     if (input.status && input.status !== row.status && row.hasAccount)
       throw new ApiError(409, "HAS_ACCOUNT", "Change this person's account status in Settings › Users.");

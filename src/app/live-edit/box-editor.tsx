@@ -40,8 +40,12 @@ export function addBox(container: BoxGrid, box: LayoutBox, target?: Target): Box
 export const fieldBox = (boxes: LayoutBox[], field: string): LayoutBox => ({
   id: newBoxId("field", boxes.map((box) => box.id)), kind: "field", field, x: 0, y: 0, w: 1, h: 1,
 });
+// A note box's id is unique on the page too (FLOW-355: it names its notes doc),
+// so it carries a time stamp; a new Note's doc is titled "Note" and every role
+// may edit it.
 export const textBox = (boxes: LayoutBox[], kind: (typeof textVariants)[number]): LayoutBox => ({
-  id: newBoxId(kind, boxes.map((box) => box.id)), kind, text: variantNames[kind], x: 0, y: 0, w: 1, h: 1,
+  id: newBoxId(kind === "note" ? `note-${Date.now().toString(36)}` : kind, boxes.map((box) => box.id)), kind, text: variantNames[kind], x: 0, y: 0, w: 1, h: 1,
+  ...(kind === "note" && { noteTitle: "Note", editRoles: null }),
 });
 export const addFieldBox = (container: BoxGrid, field: string, target?: Target) =>
   addBox(container, fieldBox(container.boxes, field), target);

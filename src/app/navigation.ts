@@ -1,4 +1,4 @@
-import type { Actor } from "../../shared/access";
+import { roleKeyOf, type Actor } from "../../shared/access";
 import { can, type Action } from "../../shared/policy";
 import { navHidden, navHides } from "../../shared/nav-visibility";
 import { canSeePayments } from "../../shared/visibility";
@@ -34,7 +34,7 @@ const withOverview = (groupId: string, to: string, tabs: NavTab[]): NavTab[] => 
     copyId: "overview",
     name: "Overview",
     to,
-    visible: (actor) => tabs.some((tab) => canSee(tab, actor) && !navHides(navHidden(), actor.role, groupId, tab.copyId)),
+    visible: (actor) => tabs.some((tab) => canSee(tab, actor) && !navHides(navHidden(), roleKeyOf(actor), groupId, tab.copyId)),
   },
   ...tabs,
 ];
@@ -101,6 +101,9 @@ export const navigationGroups: NavGroup[] = [
       { copyId: "sops", name: "SOPs", to: "/sops", visible: "sops.read" },
       // Pay (FLOW-270): Admin and Technical by default (the Staff pay area).
       { copyId: "payroll", name: "Payroll", to: "/staffing/payroll", visible: "staff.pay.read" },
+      // Notes docs (FLOW-356): the same list on Staffing, Marketing and Documents.
+      { copyId: "notes", name: "Notes", to: "/staffing/notes", also: ["/notes"],
+        visible: (actor) => can(actor, "staff.read") || can(actor, "sops.read") },
     ],
   },
   {
@@ -151,6 +154,7 @@ export const navigationGroups: NavGroup[] = [
       { copyId: "photos", name: "Photos", to: "/marketing", visible: "marketing.read" },
       // The same page as Sales › Analytics › Marketing analytics (FLOW-341 A1).
       { copyId: "analytics", name: "Analytics", to: "/marketing/analytics", visible: "marketing.read" },
+      { copyId: "notes", name: "Notes", to: "/marketing/notes", visible: "marketing.read" },
     ]),
   },
   {
@@ -161,7 +165,10 @@ export const navigationGroups: NavGroup[] = [
       // Template documents only (FLOW-330): hidden from a role the Admin hid the
       // Documents tab from (FLOW-284), and can be hidden on its own too.
       { copyId: "templates", name: "Templates", to: "/documents/templates",
-        visible: (actor) => !navHides(navHidden(), actor.role, "documents", "documents") },
+        visible: (actor) => !navHides(navHidden(), roleKeyOf(actor), "documents", "documents") },
+      // Like Templates, hidden from a role the Documents tab is hidden from.
+      { copyId: "notes", name: "Notes", to: "/documents/notes",
+        visible: (actor) => !navHides(navHidden(), roleKeyOf(actor), "documents", "documents") },
     ]),
   },
 ];
@@ -186,6 +193,7 @@ const subPages: Record<string, NavLabel> = {
   "/recipes/client": { copyId: "client-recipe-book", label: "Client recipe book" },
   "/settings/users": { copyId: "users", label: "Users" },
   "/settings/permissions": { copyId: "roles-permissions", label: "Roles & permissions" },
+  "/settings/fields": { copyId: "fields", label: "Fields" },
   "/settings/collector": { copyId: "collector-health", label: "Collector health" },
   "/settings/usage": { copyId: "usage", label: "Usage" },
   "/settings/operations": { copyId: "operations", label: "Operations" },
@@ -247,7 +255,7 @@ export function canSee(tab: NavTab, actor: Actor | null) {
 // Settings › Roles & permissions (FLOW-284). It only narrows: a tab that isn't
 // hidden still needs canSee.
 export const navHiddenFor = (group: NavGroup, tab: NavTab, actor: Actor | null) =>
-  !!actor && navHides(navHidden(), actor.role, group.copyId, tab.copyId);
+  !!actor && navHides(navHidden(), roleKeyOf(actor), group.copyId, tab.copyId);
 export const visibleTabs = (group: NavGroup, actor: Actor | null) =>
   group.tabs.filter((tab) => canSee(tab, actor) && !navHiddenFor(group, tab, actor));
 // Headings with no tab the user may open are hidden (FLOW-246 AC4).

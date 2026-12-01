@@ -1,5 +1,5 @@
 import { isNull, sql } from "drizzle-orm";
-import { roles, type Actor } from "../../../shared/access";
+import { allRoleKeys, type Actor } from "../../../shared/access";
 import { normalizeNavHidden, type NavHidden } from "../../../shared/nav-visibility";
 import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
@@ -25,15 +25,16 @@ export async function saveNavHidden(db: Db, actor: Actor, next: NavHidden): Prom
   const saved = normalizeNavHidden(next);
   return db.transaction(async (tx) => {
     const before = await loadNavHidden(tx);
-    const changed = roles.filter((role) => JSON.stringify(before[role]) !== JSON.stringify(saved[role]));
+    // Every stored role, custom ones too (FLOW-393); an unknown key is ignored.
+    const changed = allRoleKeys().filter((role) => JSON.stringify(before[role] ?? []) !== JSON.stringify(saved[role] ?? []));
     if (!changed.length) return before;
     for (const role of changed)
       await tx
         .insert(roleNavHidden)
-        .values({ role, hidden: saved[role], createdBy: actor.userId, updatedBy: actor.userId })
+        .values({ role, hidden: saved[role] ?? [], createdBy: actor.userId, updatedBy: actor.userId })
         .onConflictDoUpdate({
           target: roleNavHidden.role,
-          set: { hidden: saved[role], archivedAt: null, updatedBy: actor.userId, updatedAt: sql`now()` },
+          set: { hidden: saved[role] ?? [], archivedAt: null, updatedBy: actor.userId, updatedAt: sql`now()` },
         });
     await writeAudit(tx, actor, {
       entityType: "role_nav_hidden",

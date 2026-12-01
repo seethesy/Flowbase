@@ -39,13 +39,13 @@ describe("navigation groups", () => {
     // FLOW-340: Overview, Past Events, Network, Analytics, Pricing, then Time Tracking.
     expect(tabs(admin, "Sales")).toEqual(["Overview", "Past Events", "Network", "Analytics", "Pricing", "Time Tracking"]);
     expect(tabs(admin, "Events")).toEqual(["Overview", "Production"]);
-    expect(tabs(admin, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Payroll"]);
+    expect(tabs(admin, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Payroll", "Notes"]);
     expect(tabs(admin, "Inventory")).toEqual(["Inventory", "Bar Inventory", "Order", "Vendors", "Photos"]);
     expect(tabs(admin, "Kitchen")).toEqual(["Overview", "Recipes", "Ingredients", "Menus", "Photos"]);
     // FLOW-341: the working areas before Photos, and Analytics after it (A1).
-    expect(tabs(admin, "Marketing")).toEqual(["Overview", "Socials", "Movies", "Other Events", "SEO", "Website", "Photos", "Analytics"]);
+    expect(tabs(admin, "Marketing")).toEqual(["Overview", "Socials", "Movies", "Other Events", "SEO", "Website", "Photos", "Analytics", "Notes"]);
     // FLOW-330: Templates after Documents.
-    expect(tabs(admin, "Documents")).toEqual(["Overview", "Documents", "Templates"]);
+    expect(tabs(admin, "Documents")).toEqual(["Overview", "Documents", "Templates", "Notes"]);
   });
 
   it("hides tabs a role can't open, and headings left with none (AC4)", () => {
@@ -56,13 +56,13 @@ describe("navigation groups", () => {
     expect(tabs(staff, "Leads")).toEqual(["BEO"]);
     // Network for the venues they may read (FLOW-340).
     expect(tabs(staff, "Sales")).toEqual(["Overview", "Past Events", "Network", "Time Tracking"]);
-    expect(tabs(staff, "Marketing")).toEqual(["Overview", "Socials", "Movies", "Other Events", "SEO", "Website", "Photos", "Analytics"]);
-    expect(tabs(staff, "Documents")).toEqual(["Overview", "Documents", "Templates"]);
+    expect(tabs(staff, "Marketing")).toEqual(["Overview", "Socials", "Movies", "Other Events", "SEO", "Website", "Photos", "Analytics", "Notes"]);
+    expect(tabs(staff, "Documents")).toEqual(["Overview", "Documents", "Templates", "Notes"]);
     expect(tabs(staff, "Inventory")).toEqual(["Inventory", "Bar Inventory", "Order", "Vendors", "Photos"]);
     // Payroll is Admin and Technical only (FLOW-270 AC2).
-    expect(tabs(staff, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs"]);
-    expect(tabs(salesperson, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs"]);
-    expect(tabs(actor("technical"), "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Payroll"]);
+    expect(tabs(staff, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Notes"]);
+    expect(tabs(salesperson, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Notes"]);
+    expect(tabs(actor("technical"), "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Payroll", "Notes"]);
     expect(headings(staff)).toHaveLength(9);
     // Signed out, only pages that need no permission remain.
     expect(visibleGroups(null).map((group) => group.name)).toEqual(["Dashboard", "Documents"]);

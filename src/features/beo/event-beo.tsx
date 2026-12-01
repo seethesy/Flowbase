@@ -77,7 +77,7 @@ export function EventBeoSection({
   const componentsPlaceholder = useCopy("event-beo.event-beo-section.components.placeholder", "food, drinks, staffing, rentals");
   const beo = useResource(["event-beo", event.id], () => beoApi.get(event.id));
   const [error, setError] = useState("");
-  const [notes, setNotes] = useState<{ setup: string; extra: string; components: string; setupStart: string; setupEnd: string; breakdownStart: string; breakdownEnd: string } | null>(null);
+  const [notes, setNotes] = useState<{ setup: string; extra: string; components: string; setupStart: string; setupEnd: string; breakdownStart: string; breakdownEnd: string; guests: string } | null>(null);
   if (beo.error)
     return (
       <Section title={<T id="event-beo.event-beo-section.banquet-event-order">Banquet event order</T>}>
@@ -377,10 +377,17 @@ export function EventBeoSection({
                     setupEnd: notes.setupEnd || null,
                     breakdownStart: notes.breakdownStart || null,
                     breakdownEnd: notes.breakdownEnd || null,
+                    guestCount: notes.guests.trim() === "" ? null : Number(notes.guests),
                   }),
                 );
               }}
             >
+              {/* FLOW-395: the event's guest count; saving updates the Events record. */}
+              <label className="form-field">
+                <span><T id="event-beo.event-beo-section.guests-field">Guests</T></span>
+                <input type="number" min={0} max={100000} step={1} value={notes.guests}
+                  onChange={(e) => setNotes({ ...notes, guests: e.target.value })} />
+              </label>
               {/* FLOW-361: the Event summary's Components and Set Up / Breakdown times. */}
               <label className="form-field">
                 <span><T id="event-beo.event-beo-section.components-field">Components</T></span>
@@ -426,6 +433,7 @@ export function EventBeoSection({
                   setupEnd: content.summary.setupEnd ?? "",
                   breakdownStart: content.summary.breakdownStart ?? "",
                   breakdownEnd: content.summary.breakdownEnd ?? "",
+                  guests: summary.guestCount == null ? "" : String(summary.guestCount),
                 })
               }
             >

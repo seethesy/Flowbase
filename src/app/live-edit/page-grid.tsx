@@ -36,10 +36,11 @@ import {
   policyMatrix,
   sourceArea,
 } from "../../../shared/role-permissions";
-import type { Role } from "../../../shared/access";
+import { roleKeyOf } from "../../../shared/access";
 
 // The entire layout toolbar and editor are loaded only when an Admin edits.
 const PageGridEditor = lazy(() => import("./page-grid-editor"));
+import { LazyPageNote } from "../../features/notes/lazy-page-note";
 
 // A page's arrangeable layout (FLOW-253). Each <Block> is one of the page's
 // built-in sections. With no saved layout and outside edit mode the page renders
@@ -112,7 +113,7 @@ export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
 // Whether a block shows to this role (FLOW-269): the card's visibleTo roles, and
 // the role must be able to read the card's source area. Edit mode shows every
 // block so an Admin can always reach them.
-export function blockVisible(pageKey: string, block: LayoutBlock, role: Role | undefined): boolean {
+export function blockVisible(pageKey: string, block: LayoutBlock, role: string | undefined): boolean {
   if (!role || block.kind === "text") return true;
   if (!cardShown(block.visibleTo, role)) return false;
   const matrix = policyMatrix();
@@ -133,9 +134,10 @@ export function blockClass(block: LayoutBlock) {
   return [styleClass(block.style), block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
 }
 
-function TextBlock({ block }: { block: Extract<LayoutBlock, { kind: "text" }> }) {
+function TextBlock({ pageKey, block }: { pageKey: string; block: Extract<LayoutBlock, { kind: "text" }> }) {
   if (block.variant === "heading") return <h2 className="layout-text-heading">{block.text}</h2>;
-  if (block.variant === "note") return <p className="layout-text-note">{block.text}</p>;
+  // FLOW-355: a Note is a notes doc, read and edited here in normal mode.
+  if (block.variant === "note") return <LazyPageNote pageKey={pageKey} itemId={block.id} fallback={block.text} className="layout-text-note" />;
   return <p className="layout-text-body">{block.text}</p>;
 }
 
@@ -177,7 +179,7 @@ export function PageGrid({
           (child) =>
             !isValidElement<BlockProps>(child) ||
             child.type !== Block ||
-            blockVisible(pageKey, { kind: "builtin", id: child.props.id, x: 0, y: 0, w: 1, h: 1 }, actor?.role),
+            blockVisible(pageKey, { kind: "builtin", id: child.props.id, x: 0, y: 0, w: 1, h: 1 }, actor ? roleKeyOf(actor) : undefined),
         )}
       </PageLayoutProvider>
     );
@@ -187,7 +189,7 @@ export function PageGrid({
       {layout.editing ? (
         <Suspense fallback={null}><PageGridEditor layout={layout} doc={doc} builtins={builtins} content={content} /></Suspense>
       ) : (
-        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={actor?.role} />
+        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={actor ? roleKeyOf(actor) : undefined} />
       )}
     </PageLayoutProvider>
   );
@@ -210,7 +212,7 @@ function GridView({
   doc: LayoutDoc;
   content: Map<string, ReactNode>;
   record: PageLayout["record"];
-  role: Role | undefined;
+  role: string | undefined;
 }) {
   const shown = doc.blocks.filter(blockShown);
   const present = shown.filter(
@@ -267,6 +269,6 @@ export function BlockContent({
   }
   if (block.kind === "card")
     return <CustomCard card={block.card} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
-  return <TextBlock block={block} />;
+  return <TextBlock pageKey={pageKey} block={block} />;
 }
 

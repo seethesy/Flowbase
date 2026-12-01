@@ -1,10 +1,10 @@
 import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import type { Actor } from "../../../shared/access";
+import { roleKeysBasedOn, type Actor } from "../../../shared/access";
 import { calendarEventStatuses } from "../../../shared/calendar";
 import {
   KITCHEN_OVERVIEW_DAYS,
   kitchenRoles,
-  type KitchenInChargeInput,
+  type KitchenLineInput,
   type KitchenOverview,
   type KitchenOverviewRow,
 } from "../../../shared/kitchen-overview";
@@ -12,7 +12,7 @@ import { mayEditKitchenMenu } from "../../../shared/policy";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
-import { events, kitchenMenuLines, kitchenMenus, recipes, users } from "../../db/schema";
+import { events, kitchenMenuLineAssignees, kitchenMenuLines, kitchenMenus, recipes, users } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { visibleEvents } from "../events/events";
 
@@ -20,14 +20,15 @@ import { visibleEvents } from "../events/events";
 // viewer may open that starts today through the next 14 days (New York time) at
 // Negotiation or later, never Lost. Sorted by date, food ready time, event.
 
-// Active staff whose role is a kitchen role or who hold a Kitchen position.
-const kitchenStaff = and(
-  eq(users.status, "active"),
-  or(
-    inArray(users.role, [...kitchenRoles]),
-    sql`exists (select 1 from jsonb_array_elements_text(${users.positions}) as held(name) where held.name ilike '%kitchen%')`,
-  ),
-);
+// Active Kitchen Lead and Kitchen Staff users, custom roles based on them too
+// (FLOW-404).
+const kitchenStaff = () =>
+  and(
+    eq(users.status, "active"),
+    eq(users.hasAccount, true),
+    isNull(users.archivedAt),
+    inArray(users.role, roleKeysBasedOn(kitchenRoles)),
+  );
 
 export async function getKitchenOverview(db: DbLike, actor: Actor, now = new Date()): Promise<KitchenOverview> {
   const today = utcToBusinessTime(now).date;
@@ -39,7 +40,7 @@ export async function getKitchenOverview(db: DbLike, actor: Actor, now = new Dat
       course: kitchenMenuLines.course,
       plannedQuantity: kitchenMenuLines.plannedQuantity,
       notes: kitchenMenuLines.notes,
-      inChargeStaffId: kitchenMenuLines.inChargeStaffId,
+      progress: kitchenMenuLines.progress,
       createdAt: kitchenMenuLines.createdAt,
       menuItem: recipes.name,
       allergens: recipes.allergens,
@@ -65,6 +66,7 @@ export async function getKitchenOverview(db: DbLike, actor: Actor, now = new Dat
       ),
     )
     .orderBy(asc(events.startsAt), asc(kitchenMenuLines.course), asc(kitchenMenuLines.createdAt), asc(kitchenMenuLines.id));
+  const assignees = await assigneesOf(db, found.map((row) => row.lineId));
 
   const rows: KitchenOverviewRow[] = found.map((row) => {
     const ready = utcToBusinessTime(row.leavesKitchenAt ?? row.startsAt);
@@ -80,7 +82,9 @@ export async function getKitchenOverview(db: DbLike, actor: Actor, now = new Dat
       servingSize: row.plannedQuantity,
       specialRequests: row.notes,
       allergies: row.allergens,
-      inChargeStaffId: row.inChargeStaffId,
+      notes: row.notes,
+      assigneeIds: assignees.get(row.lineId) ?? [],
+      progress: row.progress,
     };
   });
   // Date, then food ready time, then event; a stable order within an event.
@@ -92,20 +96,34 @@ export async function getKitchenOverview(db: DbLike, actor: Actor, now = new Dat
       a.eventId.localeCompare(b.eventId),
   );
 
-  const assigned = [...new Set(rows.flatMap((row) => (row.inChargeStaffId ? [row.inChargeStaffId] : [])))];
+  const assigned = [...new Set(rows.flatMap((row) => row.assigneeIds))];
   const people = await db
-    .select({ id: users.id, name: users.name, email: users.email })
+    .select({ id: users.id, name: users.name, email: users.email, kitchen: sql<boolean>`${kitchenStaff()}` })
     .from(users)
-    .where(assigned.length ? or(kitchenStaff, inArray(users.id, assigned)) : kitchenStaff);
+    .where(assigned.length ? or(kitchenStaff(), inArray(users.id, assigned)) : kitchenStaff());
   const staff = people
-    .map((person) => ({ id: person.id, name: person.name || person.email }))
+    .map((person) => ({ id: person.id, name: person.name || person.email, kitchen: Boolean(person.kitchen) }))
     .sort((a, b) => a.name.localeCompare(b.name));
   return { rows, staff, canEdit: mayEditKitchenMenu(actor) };
 }
 
-// Sets who in the kitchen is in charge of a menu line; anyone who may edit the
-// kitchen menu can (FLOW-293). Only kitchen staff can be chosen.
-export async function setKitchenInCharge(db: Db, actor: Actor, lineId: string, input: KitchenInChargeInput) {
+// Each line's assignees, in the order they were added.
+async function assigneesOf(db: DbLike, lineIds: string[]) {
+  const result = new Map<string, string[]>();
+  if (!lineIds.length) return result;
+  const rows = await db
+    .select({ lineId: kitchenMenuLineAssignees.lineId, userId: kitchenMenuLineAssignees.userId })
+    .from(kitchenMenuLineAssignees)
+    .where(and(inArray(kitchenMenuLineAssignees.lineId, lineIds), isNull(kitchenMenuLineAssignees.archivedAt)))
+    .orderBy(asc(kitchenMenuLineAssignees.createdAt), asc(kitchenMenuLineAssignees.userId));
+  for (const row of rows) result.set(row.lineId, [...(result.get(row.lineId) ?? []), row.userId]);
+  return result;
+}
+
+// Changes a menu line's Who, Progress or Notes from Kitchen › Overview
+// (FLOW-404); anyone who may edit the kitchen menu can. Only kitchen staff can be
+// added to Who (someone already on it may stay). Audit-logged.
+export async function updateKitchenLine(db: Db, actor: Actor, lineId: string, input: KitchenLineInput) {
   if (!mayEditKitchenMenu(actor)) throw forbidden();
   return db.transaction(async (tx) => {
     const [line] = await tx
@@ -117,21 +135,42 @@ export async function setKitchenInCharge(db: Db, actor: Actor, lineId: string, i
       .where(and(eq(kitchenMenuLines.id, lineId), isNull(kitchenMenuLines.archivedAt), visibleEvents(actor)))
       .for("update", { of: kitchenMenuLines });
     if (!line) throw notFound("Menu line");
-    if (input.staffId) {
-      const [person] = await tx.select({ id: users.id }).from(users).where(and(eq(users.id, input.staffId), kitchenStaff));
-      if (!person) throw new ApiError(400, "INVALID_REQUEST", "Choose someone on the kitchen staff.");
+    const before = (await assigneesOf(tx, [lineId])).get(lineId) ?? [];
+    let after = before;
+    if (input.assigneeIds) {
+      const wanted = [...new Set(input.assigneeIds)];
+      const added = wanted.filter((id) => !before.includes(id));
+      if (added.length) {
+        const found = await tx.select({ id: users.id }).from(users).where(and(inArray(users.id, added), kitchenStaff()));
+        if (found.length !== added.length)
+          throw new ApiError(400, "INVALID_REQUEST", "Choose people on the kitchen staff.");
+      }
+      const removed = before.filter((id) => !wanted.includes(id));
+      if (removed.length)
+        await tx
+          .delete(kitchenMenuLineAssignees)
+          .where(and(eq(kitchenMenuLineAssignees.lineId, lineId), inArray(kitchenMenuLineAssignees.userId, removed)));
+      if (added.length)
+        await tx
+          .insert(kitchenMenuLineAssignees)
+          .values(added.map((userId) => ({ lineId, userId, createdBy: actor.userId, updatedBy: actor.userId })))
+          .onConflictDoNothing();
+      after = [...before.filter((id) => wanted.includes(id)), ...added];
     }
-    await tx
-      .update(kitchenMenuLines)
-      .set({ inChargeStaffId: input.staffId, updatedBy: actor.userId })
-      .where(eq(kitchenMenuLines.id, lineId));
+    const progress = input.progress ?? line.line.progress;
+    const notes = input.notes !== undefined ? input.notes.trim() : line.line.notes;
+    if (progress !== line.line.progress || notes !== line.line.notes)
+      await tx
+        .update(kitchenMenuLines)
+        .set({ progress, notes, updatedBy: actor.userId })
+        .where(eq(kitchenMenuLines.id, lineId));
     await writeAudit(tx, actor, {
       entityType: "kitchen_menu_line",
       entityId: lineId,
       action: "update",
-      before: { name: line.name, inChargeStaffId: line.line.inChargeStaffId },
-      after: { name: line.name, inChargeStaffId: input.staffId },
+      before: { name: line.name, assigneeIds: before, progress: line.line.progress, notes: line.line.notes },
+      after: { name: line.name, assigneeIds: after, progress, notes },
     });
-    return { lineId, inChargeStaffId: input.staffId };
+    return { lineId, assigneeIds: after, progress, notes };
   });
 }

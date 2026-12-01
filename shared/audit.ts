@@ -50,6 +50,12 @@ export type AuditEntity =
   | "role_permissions"
   // Which roles see each sidebar heading and tab (FLOW-284): one row per save.
   | "role_nav_hidden"
+  // Stored roles (FLOW-393): created, renamed, archived and restored.
+  | "role"
+  // Which registry fields each record type offers (FLOW-387): one row per save.
+  | "field_availability"
+  // Notes docs (FLOW-355): created, edited, archived, restored, pinned.
+  | "notes_doc"
   // Sales › Pricing's price list (FLOW-329).
   | "price_list_item"
   // Proposals and their stage changes and versions (FLOW-122/123).

@@ -1,7 +1,7 @@
 // Vendors, the three inventory tables and their details, stock, counts, orders, reservations and allocations.
 import { getViewSelectedFields, sql, type SQL } from "drizzle-orm";
 import { boolean, check, date, index, integer, jsonb, pgTable, pgView, text, uniqueIndex, uuid, type AnyPgColumn, type ExtraConfigColumn } from "drizzle-orm/pg-core";
-import { roles } from "../../../shared/access";
+import { roleRecords } from "./access";
 import { type z } from "zod";
 import { pullOwners, type includedItemSchema } from "../../../shared/inventory";
 import { vendorTypes } from "../../../shared/vendors";
@@ -414,7 +414,8 @@ export const approvalRequests = pgTable(
     // Field -> { from, to }; null when the request approves the subject itself.
     proposedChange: jsonb("proposed_change").$type<ProposedChange>(),
     requesterId: uuid("requester_id"),
-    approverRole: text("approver_role", { enum: roles }).notNull(),
+    // A stored role (FLOW-393); the requests the code makes name built-in roles.
+    approverRole: text("approver_role").notNull().references(() => roleRecords.key, { onUpdate: "cascade" }),
     status: text("status", { enum: approvalStatuses })
       .notNull()
       .default("pending"),
@@ -430,7 +431,6 @@ export const approvalRequests = pgTable(
     ),
     index("approval_requests_subject_idx").on(table.subjectType, table.subjectId),
     index("approval_requests_requester_idx").on(table.requesterId, table.createdAt),
-    oneOf("approval_requests_approver_role_check", table.approverRole, roles),
     oneOf("approval_requests_status_check", table.status, approvalStatuses),
   ],
 ).enableRLS();

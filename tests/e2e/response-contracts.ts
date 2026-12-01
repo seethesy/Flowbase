@@ -1,3 +1,4 @@
+import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
 import { z } from "zod";
 import { operationalReportSchema } from "../../shared/operational-reports";
 import { homeDashboardSchema } from "../../shared/home-dashboard";
@@ -116,7 +117,9 @@ import {
   importRowPlanSchema,
 } from "../../shared/imports";
 
-import { kitchenInChargeResultSchema, kitchenOverviewSchema } from "../../shared/kitchen-overview";
+import { kitchenLineResultSchema, kitchenOverviewSchema } from "../../shared/kitchen-overview";
+import { fieldAvailabilitySchema } from "../../shared/field-availability";
+import { roleInfoSchema } from "../../shared/access";
 import { areaNoteSchema } from "../../shared/area-notes";
 
 export function responseSchema(
@@ -326,6 +329,8 @@ export function responseSchema(
     if (id === "history") return settingsHistoryEntrySchema.array();
     if (id === "company") return companyProfileSchema;
     if (id === "defaults") return businessDefaultsSchema;
+    // Settings › Fields (FLOW-387).
+    if (id === "fields") return fieldAvailabilitySchema;
     if (id === "lists" && path.split("/")[5] === "order")
       return listValueSchema.array();
     return listValueSchema;
@@ -383,10 +388,19 @@ export function responseSchema(
   if (resource === "approvals")
     return !id ? approvalRequestSchema.array() : approvalRequestSchema;
   // Kitchen › Overview and its In charge dropdown (FLOW-293).
-  if (resource === "kitchen") return id === "overview" ? kitchenOverviewSchema : kitchenInChargeResultSchema;
+  if (resource === "kitchen") return id === "overview" ? kitchenOverviewSchema : kitchenLineResultSchema;
   if (resource === "order-lists")
     return !id && method === "GET" ? orderListSchema.array() : orderListSchema;
   // Shared Marketing notes (FLOW-341 A2).
   if (resource === "area-notes") return areaNoteSchema;
+  // Stored roles (FLOW-393).
+  if (resource === "roles") return !id && method === "GET" ? roleInfoSchema.array() : roleInfoSchema;
+  // Notes docs (FLOW-355/356).
+  if (resource === "notes") {
+    if (!id && method === "GET") return noteDocSummarySchema.array();
+    if (id === "pinned") return noteDocSchema.nullable();
+    if (path.endsWith("/archive") || path.endsWith("/restore")) return noteDocSummarySchema;
+    return noteDocSchema;
+  }
   throw new Error(`Missing shared response contract for ${method} ${path}`);
 }

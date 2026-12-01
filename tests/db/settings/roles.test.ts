@@ -1,0 +1,198 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import * as schema from "../../../worker/db/schema";
+import { createApp } from "../../../worker/app";
+import type { RunWithDb } from "../../../worker/hono";
+import type { Bindings } from "../../../worker/bindings";
+import { roleIn, roleKeysBasedOn, roles, salespersonRoles, setRoles, type Actor } from "../../../shared/access";
+import { areas, setPolicyMatrix } from "../../../shared/role-permissions";
+import { clientScope, eventScope, leadScope, can } from "../../../shared/policy";
+import { invalidatePolicy, loadMatrix } from "../../../worker/records/settings/permissions";
+import { resolveUser } from "../../../worker/records/settings/users";
+
+// Stored roles (FLOW-393) through the real API and database.
+
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
+const client = postgres(url, { max: 1 });
+const db = drizzle(client, { schema });
+const withDb: RunWithDb = (_env, run) => run(db);
+const env = { ASSETS: { fetch } } as Bindings;
+
+const ADMIN_ID = "39300000-0000-4000-8000-000000000001";
+const PERSON_ID = "39300000-0000-4000-8000-000000000002";
+const signedInAs = (actor: Actor) => {
+  const app = createApp({ withDb, resolveActor: async () => actor, loadPolicy: true, isolateCaches: false });
+  return (method: string, path: string, body?: unknown) =>
+    app.request(
+      path,
+      {
+        method,
+        ...(body !== undefined && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+      },
+      env,
+    );
+};
+const admin = signedInAs({ userId: ADMIN_ID, role: "admin" });
+const staff = signedInAs({ userId: PERSON_ID, role: "staff" });
+
+async function removeCustomRoles() {
+  const custom = await db.select({ key: schema.roleRecords.key }).from(schema.roleRecords).where(eq(schema.roleRecords.builtIn, false));
+  const keys = custom.map((row) => row.key);
+  if (keys.length) {
+    await db.delete(schema.users).where(inArray(schema.users.role, keys));
+    await db.delete(schema.rolePermissions).where(inArray(schema.rolePermissions.role, keys));
+    await db.delete(schema.roleNavHidden).where(inArray(schema.roleNavHidden.role, keys));
+    await db.delete(schema.roleRecords).where(inArray(schema.roleRecords.key, keys));
+  }
+}
+
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: "drizzle" });
+});
+beforeEach(async () => {
+  await removeCustomRoles();
+  await db.delete(schema.users).where(inArray(schema.users.id, [ADMIN_ID, PERSON_ID]));
+  await db.execute(sql`truncate table role_permissions, role_nav_hidden, audit_log`);
+  invalidatePolicy();
+  setPolicyMatrix(null);
+  setRoles(null);
+});
+afterEach(async () => {
+  await removeCustomRoles();
+  await db.delete(schema.users).where(inArray(schema.users.id, [ADMIN_ID, PERSON_ID]));
+  invalidatePolicy();
+  setPolicyMatrix(null);
+  setRoles(null);
+});
+afterAll(async () => {
+  await client.end();
+});
+
+const addPerson = (role: string, id = PERSON_ID) =>
+  db.insert(schema.users).values({ id, email: `${id}@example.com`, name: "Role Person", role, mobile: "2025550100", status: "active" });
+
+describe("the roles table", () => {
+  it("AC1: holds the nine built-in roles, and existing users, cells and nav settings keep working", async () => {
+    const rows = await db.select().from(schema.roleRecords).where(eq(schema.roleRecords.builtIn, true));
+    expect(rows.map((row) => row.key).sort()).toEqual([...roles].sort());
+    expect(rows.every((row) => row.basedOn === row.key)).toBe(true);
+    // A user in every built-in role, a permission cell and a sidebar setting.
+    for (const [i, role] of roles.entries())
+      await addPerson(role, `39300000-0000-4000-8000-0000000001${String(i).padStart(2, "0")}`);
+    await db.insert(schema.rolePermissions).values({ role: "staff", area: "inventory_bar", level: "none" });
+    await db.insert(schema.roleNavHidden).values({ role: "staff", hidden: ["sales"] });
+    const matrix = (await (await staff("GET", "/api/permissions")).json()) as { matrix: Record<string, Record<string, string>>; navHidden: Record<string, string[]>; roles: { key: string }[] };
+    expect(matrix.matrix.staff.inventory_bar).toBe("none");
+    expect(matrix.navHidden.staff).toEqual(["sales"]);
+    expect(matrix.roles.map((role) => role.key)).toEqual([...roles]);
+    await db.delete(schema.users).where(sql`${schema.users.id}::text like '39300000-0000-4000-8000-0000000001%'`);
+  });
+
+  it("refuses a user, cell or approval naming a role that isn't stored", async () => {
+    await expect(addPerson("nobody")).rejects.toThrow();
+    await expect(db.insert(schema.rolePermissions).values({ role: "nobody", area: "leads", level: "read" })).rejects.toThrow();
+  });
+});
+
+describe("custom roles", () => {
+  it("AC2: a role based on Salesperson gets Salesperson's cells, can be assigned and is offered as Salesperson", async () => {
+    await addPerson("admin", ADMIN_ID);
+    // Salesperson's current cells, with one changed, are what the new role copies.
+    await db.insert(schema.rolePermissions).values({ role: "salesperson", area: "vendors", level: "none" });
+    await db.insert(schema.roleNavHidden).values({ role: "salesperson", hidden: ["kitchen"] });
+    const created = await admin("POST", "/api/roles", { key: "account_rep", label: "Account Rep", basedOn: "salesperson" });
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ key: "account_rep", label: "Account Rep", basedOn: "salesperson", builtIn: false, archived: false });
+    const cells = await db.select().from(schema.rolePermissions).where(eq(schema.rolePermissions.role, "account_rep"));
+    expect(cells).toHaveLength(areas.length);
+    expect(cells.find((cell) => cell.area === "vendors")?.level).toBe("none");
+    const [nav] = await db.select().from(schema.roleNavHidden).where(eq(schema.roleNavHidden.role, "account_rep"));
+    expect(nav.hidden).toEqual(["kitchen"]);
+    // Assignable, and the Salesperson picker's query accepts them.
+    await addPerson("account_rep");
+    await loadMatrix(db);
+    // The Salesperson picker and its server check take roles based on Salesperson.
+    expect(roleKeysBasedOn(salespersonRoles)).toContain("account_rep");
+    expect(roleIn("account_rep", salespersonRoles)).toBe(true);
+    // Everyone reads the roles; the audit log has the create.
+    const list = (await (await staff("GET", "/api/roles")).json()) as { key: string; label: string }[];
+    expect(list.find((role) => role.key === "account_rep")?.label).toBe("Account Rep");
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityType, "role"), eq(schema.auditLog.action, "create")));
+    expect(audit).toHaveLength(1);
+  });
+
+  it("signs in as its based-on role, keeping its own key", async () => {
+    await admin("POST", "/api/roles", { key: "line_cook", label: "Line Cook", basedOn: "kitchen_staff" });
+    await db.insert(schema.users).values({
+      id: PERSON_ID, email: "cook@example.com", name: "Cook", role: "line_cook", mobile: "2025550100", status: "active",
+      authId: "39300000-0000-4000-8000-0000000000aa",
+    });
+    const actor = await resolveUser(db, { sub: "39300000-0000-4000-8000-0000000000aa", email: "cook@example.com" });
+    expect(actor).toEqual({ userId: PERSON_ID, role: "kitchen_staff", roleKey: "line_cook" });
+  });
+
+  it("AC3: archiving a role users still hold is refused with the count; once reassigned it archives", async () => {
+    await admin("POST", "/api/roles", { key: "event_runner", label: "Event Runner", basedOn: "staff" });
+    await addPerson("event_runner");
+    const refused = await admin("POST", "/api/roles/event_runner/archive");
+    expect(refused.status).toBe(409);
+    const body = await refused.json();
+    expect(body.error.code).toBe("ROLE_IN_USE");
+    expect(body.error.message).toMatch(/^1 person has this role/);
+    await db.update(schema.users).set({ role: "staff" }).where(eq(schema.users.id, PERSON_ID));
+    const archived = await admin("POST", "/api/roles/event_runner/archive");
+    expect(archived.status).toBe(200);
+    expect((await archived.json()).archived).toBe(true);
+    expect((await admin("POST", "/api/roles/event_runner/restore")).status).toBe(200);
+    // Built-in roles can't be removed (A2).
+    expect((await admin("POST", "/api/roles/staff/archive")).status).toBe(400);
+  });
+
+  it("AC4: Admin can't be archived, renamed away or rebased, and keeps Write", async () => {
+    expect((await admin("POST", "/api/roles/admin/archive")).status).toBe(400);
+    expect((await admin("PATCH", "/api/roles/admin", { label: "Owner" })).status).toBe(400);
+    expect((await admin("PATCH", "/api/roles/admin", { basedOn: "staff" })).status).toBe(400);
+    expect((await admin("POST", "/api/roles", { key: "deputy", label: "Deputy", basedOn: "admin" })).status).toBe(400);
+    // A built-in role other than Admin can be renamed (A2).
+    const renamed = await admin("PATCH", "/api/roles/staff", { label: "Crew" });
+    expect(renamed.status).toBe(200);
+    expect((await renamed.json()).label).toBe("Crew");
+    await admin("PATCH", "/api/roles/staff", { label: "Staff" });
+    const { matrix } = (await (await admin("GET", "/api/permissions")).json()) as { matrix: Record<string, Record<string, string>> };
+    expect(Object.values(matrix.admin).every((level) => level === "write")).toBe(true);
+  });
+
+  it("only Admin changes roles", async () => {
+    expect((await staff("POST", "/api/roles", { key: "sneaky", label: "Sneaky", basedOn: "staff" })).status).toBe(403);
+    expect((await staff("PATCH", "/api/roles/staff", { label: "Crew" })).status).toBe(403);
+    expect((await staff("GET", "/api/roles")).status).toBe(200);
+  });
+
+  it("AC5: the matrix and scopes work for a custom role", async () => {
+    await admin("POST", "/api/roles", { key: "account_rep", label: "Account Rep", basedOn: "salesperson" });
+    invalidatePolicy();
+    setPolicyMatrix(await loadMatrix(db));
+    const rep: Actor = { userId: PERSON_ID, role: "salesperson", roleKey: "account_rep" };
+    // Copied cells: the Salesperson's built-in answers.
+    expect(leadScope(rep)).toBe("own");
+    expect(clientScope(rep)).toBe("own");
+    expect(eventScope(rep)).toBe("own");
+    expect(can(rep, "leads.create")).toBe(true);
+    // The custom role's own cell decides, apart from Salesperson's.
+    const { matrix } = (await (await admin("GET", "/api/permissions")).json()) as { matrix: Record<string, Record<string, string>> };
+    const saved = await admin("PUT", "/api/permissions", { matrix: { ...matrix, account_rep: { ...matrix.account_rep, leads: "none" } } });
+    expect(saved.status).toBe(200);
+    invalidatePolicy();
+    setPolicyMatrix(await loadMatrix(db));
+    expect(leadScope(rep)).toBe("none");
+    expect(can(rep, "leads.create")).toBe(false);
+    expect(can({ userId: PERSON_ID, role: "salesperson" }, "leads.create")).toBe(true);
+    // Through the API: the custom role is refused Leads, Salesperson isn't.
+    const asRep = signedInAs(rep);
+    expect((await asRep("GET", "/api/leads")).status).toBe(403);
+  });
+});

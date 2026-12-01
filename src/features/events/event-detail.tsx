@@ -35,6 +35,7 @@ import { EventTasksSection } from "../tasks/task-lists";
 import { EventHistorySection } from "./event-activity";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
+import { fieldAvailable } from "../../../shared/field-availability";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import { refreshCards } from "../../components/custom-card";
 import { T, LabelT, useCopy } from "../../app/copy";
@@ -312,7 +313,7 @@ export function EventDetail() {
     : null;
   const factGrid = (
     <div className="info-grid">
-      {facts.filter((fact) => !editing || !fact.field || shows(fact.field)).map((fact) => (
+      {facts.filter((fact) => !fact.field || (fieldAvailable("events", fact.field) && (!editing || shows(fact.field)))).map((fact) => (
         fact.field === "documents" ? <div key={fact.label} className="info-item">{fact.value}</div> :
         <InfoItem key={fact.label} label={<T id={`events.event-detail.${copySlug(fact.label)}`}>{fact.label}</T>}
           editing={editing} input={fact.input ?? undefined}>

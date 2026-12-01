@@ -14,7 +14,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { z } from "zod";
-import { taskManagerRoles, type Actor } from "../../../shared/access";
+import { roleKeysBasedOn, taskManagerRoles, type Actor } from "../../../shared/access";
 import { businessDefaultsSchema, defaultBusinessDefaults } from "../../../shared/settings";
 import {
   completion,
@@ -202,7 +202,7 @@ async function assertManagers(db: DbLike, ids: string[]) {
   const wanted = [...new Set(ids)];
   if (!wanted.length) return;
   const found = await db.select({ id: users.id }).from(users).where(and(inArray(users.id, wanted),
-    eq(users.status, "active"), inArray(users.role, [...taskManagerRoles]), eq(users.hasAccount, true), isNull(users.archivedAt)));
+    eq(users.status, "active"), inArray(users.role, roleKeysBasedOn(taskManagerRoles)), eq(users.hasAccount, true), isNull(users.archivedAt)));
   // FLOW-365: Admin, Technical, Sales Manager, Salesperson or Marketing accounts.
   if (found.length !== wanted.length) throw new ApiError(400, "INVALID_REQUEST", "Choose active Admin, Technical, Sales Manager, Salesperson or Marketing accounts as managers.");
 }

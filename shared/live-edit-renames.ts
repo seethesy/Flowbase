@@ -399,6 +399,9 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.lead-facts.title",
     ],
     blocks: [
+      // FLOW-355: Staffing › Schedule's placeholder page is the schedule page
+      // (staffing.schedule) now.
+      "coming-soon.page/content",
       "events.detail/docs",
       // FLOW-386: the lead page is retired; its cards are on the Event page.
       "leads.detail/assignment",

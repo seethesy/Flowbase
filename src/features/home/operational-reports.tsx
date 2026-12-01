@@ -1,3 +1,4 @@
+import { baseRole } from "../../../shared/access";
 import { useState } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Link } from "react-router-dom";
@@ -30,11 +31,11 @@ const exportCsv = (rows: (string | number)[][]) => {
 export function OperationalReports({ embedded = false }: { embedded?: boolean } = {}) {
   const user = useAuth()?.user;
   const { can } = usePermissions();
-  if (user?.role === "technical") return <>
+  if (user && baseRole(user.role) === "technical") return <>
     {!embedded && <PageHeader title={<T id="operational-reports.operational-reports.operational-reports">Operational reports</T>} />}
     <CollectorHealthPage embedded /><UsagePage embedded />
   </>;
-  return <OperationalReportsContent userRole={user?.role} embedded={embedded} allowed={can("reports.operations.read")} />;
+  return <OperationalReportsContent userRole={user ? baseRole(user.role) : undefined} embedded={embedded} allowed={can("reports.operations.read")} />;
 }
 
 function OperationalReportsContent({ userRole, embedded, allowed }: { userRole?: string; embedded: boolean; allowed: boolean }) {

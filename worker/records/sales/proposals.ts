@@ -4,6 +4,7 @@ import type { Actor } from "../../../shared/access";
 import { isForward, pipelineStatuses, type PipelineStatus } from "../../../shared/pipeline";
 import { DOWNLOAD_URL_SECONDS, UPLOAD_URL_SECONDS } from "../../../shared/attachments";
 import {
+  manualProposalStages,
   manualProposalTargets,
   proposalStageLabels,
   uploadableProposalStages,
@@ -40,7 +41,7 @@ import {
 import { ApiError, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { eventScope } from "../../policy";
-import { advanceEventStatus, findVisibleEvent, requireEventClient, visibleEvents } from "../events/events";
+import { advanceEventStatus, changeEventStatus, eventSnapshot, findVisibleEvent, requireEventClient, visibleEvents } from "../events/events";
 import { registerApprovalSubject, requestApproval } from "../inventory/approvals";
 import { syncProposalRentalHolds } from "../inventory/reservations";
 import { indexBy } from "../core/paging";
@@ -396,19 +397,17 @@ export async function createProposal(
   input: z.output<typeof proposalCreateSchema>,
 ): Promise<ProposalDetail> {
   const event = await findVisibleEvent(db, actor, input.eventId);
-  const id = await db.transaction((tx) =>
-    insertProposal(tx, actor, {
+  const id = await db.transaction(async (tx) => {
+    const salesperson = salespersonFor(actor, input.assignedSalespersonId, event.assignedSalespersonId);
+    await setEventSalesperson(tx, actor, event.id, salesperson);
+    return insertProposal(tx, actor, {
       eventId: event.id,
       clientId: event.clientId,
       title: input.title,
-      assignedSalespersonId: salespersonFor(
-        actor,
-        input.assignedSalespersonId,
-        event.assignedSalespersonId,
-      ),
+      assignedSalespersonId: salesperson,
       notes: input.notes,
-    }),
-  );
+    });
+  });
   return getProposal(db, actor, env, id);
 }
 
@@ -461,16 +460,15 @@ export async function updateProposal(
   const current = await findVisibleProposal(db, actor, id);
   await db.transaction(async (tx) => {
     const before = await proposalSnapshot(tx, id);
+    // FLOW-395: the salesperson is the record's; choosing one here writes the
+    // Events record, and every proposal of it follows (migration 0106).
+    await setEventSalesperson(tx, actor, current.eventId,
+      salespersonFor(actor, input.assignedSalespersonId, current.assignedSalespersonId));
     await tx
       .update(proposals)
       .set({
         title: input.title,
         notes: input.notes,
-        assignedSalespersonId: salespersonFor(
-          actor,
-          input.assignedSalespersonId,
-          current.assignedSalespersonId,
-        ),
         updatedBy: actor.userId,
       })
       .where(eq(proposals.id, id));
@@ -484,6 +482,53 @@ export async function updateProposal(
     await emitDomainEvent(tx, { name: "proposal.updated", entityId: id });
   });
   return getProposal(db, actor, env, id);
+}
+
+const SYNCED_FROM_PROPOSAL = "Synced from proposal";
+const SYNCED_FROM_EVENT = "Synced from event";
+// The record statuses a proposal's manual move may move the record between.
+const pipelineSyncStatuses = ["inquiry", "pitching", "p_creation", "p_sent", "negotiation", "closing"] as const;
+
+// FLOW-395 Q1 (A), Q2 (A): a person moving the record's status moves its
+// proposal too. For P Creation, Negotiation and Closing, the most recently
+// updated open proposal follows; P Sent and Closed still need their action
+// (sending, signing), so the proposal stays. Lost marks every open proposal
+// Lost with the record's reason. Each move is recorded as "Synced from event"
+// and doesn't move the record back (no loop). Runs in the status change's
+// transaction.
+export async function syncProposalsFromEvent(
+  tx: DbLike,
+  actor: Actor,
+  eventId: string,
+  change: { to: string; reason: string },
+) {
+  const open = await tx.select().from(proposals)
+    .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt),
+      sql`${proposals.stage} not in ('closed', 'lost')`))
+    .orderBy(desc(proposals.updatedAt), desc(proposals.id))
+    .for("update");
+  if (change.to === "lost") {
+    for (const proposal of open)
+      await changeStage(tx, actor, proposal, { to: "lost", reason: SYNCED_FROM_EVENT, lostReason: change.reason, manual: false, synced: true });
+    return;
+  }
+  const follower = open[0];
+  if (follower && (manualProposalStages as readonly string[]).includes(change.to) && follower.stage !== change.to)
+    await changeStage(tx, actor, follower, { to: change.to as ProposalStage, reason: SYNCED_FROM_EVENT, manual: false, synced: true });
+}
+
+// FLOW-395: one source per fact. A proposal's client and salesperson are its
+// Events record's: a database trigger copies them to the proposals whenever the
+// record changes (from any page, import or merge), and a proposal always takes
+// them from its record. Choosing a salesperson on a proposal writes the record.
+async function setEventSalesperson(tx: DbLike, actor: Actor, eventId: string, salespersonId: string | null) {
+  const [event] = await tx.select({ salesperson: events.assignedSalespersonId }).from(events)
+    .where(eq(events.id, eventId)).for("update");
+  if (!event || event.salesperson === salespersonId) return;
+  const before = await eventSnapshot(tx, eventId);
+  await tx.update(events).set({ assignedSalespersonId: salespersonId, updatedBy: actor.userId }).where(eq(events.id, eventId));
+  await writeAudit(tx, actor, { entityType: "event", entityId: eventId, action: "update", before, after: await eventSnapshot(tx, eventId) });
+  await emitDomainEvent(tx, { name: "event.updated", entityId: eventId, data: { reason: "Synced from proposal" } });
 }
 
 // Locked so two changes to the same proposal can't both succeed.
@@ -504,7 +549,9 @@ async function changeStage(
   tx: DbLike,
   actor: Actor,
   current: ProposalRow,
-  change: { to: ProposalStage; reason: string; manual: boolean },
+  // synced: set by the record's own status change (FLOW-395), so the record is
+  // not moved back in turn; lostReason: the record's reason, when it differs.
+  change: { to: ProposalStage; reason: string; manual: boolean; synced?: boolean; lostReason?: string },
 ) {
   const { to, reason, manual } = change;
   const before = await proposalSnapshot(tx, current.id);
@@ -512,7 +559,7 @@ async function changeStage(
     .update(proposals)
     .set({
       stage: to,
-      lostReason: to === "lost" ? reason : current.lostReason,
+      lostReason: to === "lost" ? (change.lostReason ?? reason) : current.lostReason,
       updatedBy: actor.userId,
     })
     .where(eq(proposals.id, current.id));
@@ -537,14 +584,14 @@ async function changeStage(
     entityId: current.id,
     data: { eventId: current.eventId, from: current.stage, to, reason, manual },
   });
-  if (isForward(current.stage, to)) {
+  if (!change.synced && isForward(current.stage, to)) {
     const [event] = await tx.select({ status: events.status }).from(events).where(eq(events.id, current.eventId));
     if (event && event.status !== "lost" && event.status !== "finished") {
       const chain = pipelineStatuses.slice(0, -1);
       const start = chain.indexOf(event.status as PipelineStatus);
       const end = chain.indexOf(to);
       if (start >= 0) for (let index = start + 1; index <= end; index++)
-        await advanceEventStatus(tx, current.eventId, chain[index], "Proposal status advanced");
+        await advanceEventStatus(tx, current.eventId, chain[index], SYNCED_FROM_PROPOSAL);
     }
   }
 }
@@ -588,6 +635,15 @@ export async function changeProposalStage(
       reason: input.reason,
       manual: true,
     });
+    // FLOW-395 Q1 (A): the record's status is the one pipeline. Moving a
+    // proposal back between the manual stages moves the record with it (moving
+    // forward already does, above); a record that is Lost, Closed or past it
+    // stays. The change is recorded as automatic, so it doesn't sync back.
+    if (!isForward(current.stage, input.stage) && (manualProposalStages as readonly string[]).includes(input.stage)) {
+      const [event] = await tx.select({ status: events.status }).from(events).where(eq(events.id, current.eventId));
+      if (event && event.status !== input.stage && (pipelineSyncStatuses as readonly string[]).includes(event.status))
+        await changeEventStatus(tx, current.eventId, { to: input.stage, reason: SYNCED_FROM_PROPOSAL, manual: false, actor });
+    }
   });
   return getProposal(db, actor, env, id);
 }

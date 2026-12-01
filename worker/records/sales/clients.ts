@@ -11,7 +11,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import { salespersonRoles, type Actor } from "../../../shared/access";
+import { roleKeysBasedOn, salespersonRoles, type Actor } from "../../../shared/access";
 import {
   clientCreateSchema,
   clientInputSchema,
@@ -408,7 +408,7 @@ export async function updateClient(
     const salesperson = input.assignedSalespersonId;
     if (scope === "all" && salesperson && salesperson !== current.assignedSalespersonId) {
       const [owner] = await tx.select({ id: users.id }).from(users).where(and(
-        eq(users.id, salesperson), inArray(users.role, [...salespersonRoles]),
+        eq(users.id, salesperson), inArray(users.role, roleKeysBasedOn(salespersonRoles)),
         eq(users.status, "active"), isNull(users.archivedAt)));
       if (!owner) throw new ApiError(400, "INVALID_OWNER", "Choose an active Admin, Sales Manager, Salesperson or Marketing user.");
     }

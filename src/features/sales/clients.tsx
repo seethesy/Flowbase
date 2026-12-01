@@ -1,3 +1,4 @@
+import { fieldAvailable } from "../../../shared/field-availability";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { formatPhone } from "../../../shared/phone";
@@ -52,7 +53,7 @@ import "./clients.css";
 import { initials, hidden } from "../../components/record-display";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T, useCopy, LabelT } from "../../app/copy";
-import { salespersonRoles } from "../../../shared/access";
+import { roleIn, salespersonRoles } from "../../../shared/access";
 import { clientScope } from "../../../shared/policy";
 import { useActiveStaff } from "../tasks/task-form";
 
@@ -91,7 +92,7 @@ function AccountInfo({ client, onSaved }: { client: Client; onSaved: (client: Cl
   const writable = can("clients.write");
   const reassigns = writable && actor !== null && clientScope(actor) === "all";
   const salespeople = staff
-    .filter((member) => member.role !== null && (salespersonRoles as readonly string[]).includes(member.role))
+    .filter((member) => member.role !== null && roleIn(member.role, salespersonRoles))
     .map((member) => ({ value: member.id, label: member.name }));
   const owner = staff.find((member) => member.id === client.assignedSalespersonId);
   const save = (change: (value: string) => ClientChange) => async (_row: Client, value: string) =>
@@ -109,14 +110,14 @@ function AccountInfo({ client, onSaved }: { client: Client; onSaved: (client: Cl
           <EditableCell label="Name" row={client} edit="text" value={client.name}
             save={save((value) => (client.kind === "person" ? { contactName: value } : { name: value }))} />
         ))}
-        {field(<T id="clients.client-detail.type">Type</T>,
+        {fieldAvailable("clients", "kind") && field(<T id="clients.client-detail.type">Type</T>,
           client.kind === "person" ? <T id="clients.client-detail.person">Person</T> : <T id="clients.client-detail.organization">Organization</T>,
           writable && (
             <EditableCell label="Type" row={client} edit="select" value={client.kind}
               options={[{ value: "person", label: "Person" }, { value: "organization", label: "Organization" }]}
               save={save((value) => ({ kind: value === "person" ? "person" : "organization" }))} />
           ))}
-        {field(<T id="clients.client-detail.salesperson">Salesperson</T>, owner?.name ?? <T id="clients.client-detail.none">None</T>, reassigns && (
+        {fieldAvailable("clients", "assignedSalespersonId") && field(<T id="clients.client-detail.salesperson">Salesperson</T>, owner?.name ?? <T id="clients.client-detail.none">None</T>, reassigns && (
           <EditableCell label="Salesperson" row={client} edit="select" value={client.assignedSalespersonId ?? ""}
             options={[{ value: "", label: "None" }, ...salespeople]}
             displayText={owner?.name ?? <T id="clients.client-detail.none">None</T>}
@@ -128,6 +129,8 @@ function AccountInfo({ client, onSaved }: { client: Client; onSaved: (client: Cl
         ))}
         {field(<T id="clients.client-detail.contacts">Contacts</T>, client.contacts.length, false)}
       </div>
+      {/* Settings › Fields (FLOW-387) can make Notes unavailable for Clients. */}
+      {fieldAvailable("clients", "notes") && <>
       <h3 className="form-subheading"><T id="clients.client-detail.notes">Notes</T></h3>
       {writable ? (
         <EditableCell label="Notes" row={client} edit="text" value={client.notes}
@@ -136,6 +139,7 @@ function AccountInfo({ client, onSaved }: { client: Client; onSaved: (client: Cl
       ) : (
         <p>{client.notes || <T id="clients.client-detail.no-notes-yet">No notes yet.</T>}</p>
       )}
+      </>}
     </>
   );
 }
@@ -184,7 +188,7 @@ export function ClientList() {
       header: "Type",
       accessorFn: (client) =>
         client.kind === "person" ? "Person" : "Organization",
-      meta: { edit: "select", canEdit: () => can("clients.write"), editValue: (row) => row.kind,
+      meta: { field: { source: "clients", key: "kind" }, edit: "select", canEdit: () => can("clients.write"), editValue: (row) => row.kind,
         editOptions: [{ value: "person", label: "Person" }, { value: "organization", label: "Organization" }],
         onEdit: (row, value) => editClient(row, { kind: value === "person" ? "person" : "organization" }) },
       cell: ({ row }) =>

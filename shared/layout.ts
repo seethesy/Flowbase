@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { roleSchema, roles } from "./access";
+import { roleKeySchema } from "./access";
 import { fieldDef, fieldRegistry, isSourceKey, sourceKeys, type SourceKey } from "./fields";
 import { styleContrastOk } from "./contrast";
 import { asLatest, gridProblems, SHARE_TOTAL } from "./page-grid";
@@ -81,7 +81,8 @@ export type BlockStyle = z.infer<typeof styleSchema>;
 
 // The roles a dashboard or custom card is limited to (FLOW-269); absent means
 // every role. A card still hides from a role that can't read its source area.
-export const visibleToSchema = roleSchema.array().max(roles.length);
+// Stored role keys, custom roles too (FLOW-393).
+export const visibleToSchema = roleKeySchema.array().max(200);
 
 // Admin-entered text is plain text: rendered as text, never as HTML.
 const plainText = (max: number) => z.string().max(max);
@@ -119,6 +120,10 @@ export const boxSchema = z
     kind: z.enum(["field", "heading", "text", "note"]),
     field: z.string().max(60).optional(),
     text: plainText(2000).optional(),
+    // A note box's notes doc settings (FLOW-355): its title and who may edit
+    // (role keys; absent on a note made before FLOW-355: Admin only).
+    noteTitle: plainText(200).optional(),
+    editRoles: z.array(roleKeySchema).max(60).nullable().optional(),
     x: z.number().int().min(0).max(100),
     y: z.number().int().min(0).max(MAX_BOX_TOP),
     w: z.number().int().min(1).max(100),
@@ -237,6 +242,9 @@ export const blockSchema = z
         ...blockOptions,
         variant: z.enum(textVariants),
         text: plainText(2000),
+        // A Note's notes doc settings (FLOW-355), as on a note box.
+        noteTitle: plainText(200).optional(),
+        editRoles: z.array(roleKeySchema).max(60).nullable().optional(),
       })
       .strict(),
   ])
@@ -296,7 +304,14 @@ export type SavedLayout = z.infer<typeof savedLayoutSchema>;
 // (kept by key, e.g. Leads Notes and BEO). A table whose rows aren't records of
 // one source (source null, FLOW-296) keeps only its code's columns, which the
 // Admin resizes; a saved key its code no longer has is dropped when shown.
-export type LayoutTable = { source: SourceKey | null; locked: string[]; code: string[] };
+export type LayoutTable = {
+  source: SourceKey | null;
+  locked: string[];
+  code: string[];
+  // A table with no source whose code columns can be shown, hidden and
+  // reordered in Columns, not only resized (FLOW-404).
+  codePicker?: boolean;
+};
 export const layoutTables: Record<string, LayoutTable> = {
   "leads.inbox.table": { source: "leads", locked: [], code: ["notes", "latestBeo"] },
   "events.event-table": { source: "events", locked: [], code: ["when", "guests"] },
@@ -342,7 +357,9 @@ export const layoutTables: Record<string, LayoutTable> = {
   "inventory-order.reorder-kitchen": { source: null, locked: [], code: [] },
   // FLOW-392: every other DataTable on a routed page.
   "tasks.all.table": { source: "tasks", locked: [], code: [] },
-  "kitchen-overview.table": { source: null, locked: [], code: [] },
+  // FLOW-404: its columns can be picked; Serving size, Special requests and
+  // Allergies left the default set (meta.defaultHidden).
+  "kitchen-overview.table": { source: null, locked: [], code: [], codePicker: true },
   "payroll.pay": { source: null, locked: [], code: [] },
   "payroll.exceptions": { source: null, locked: [], code: [] },
 };

@@ -1,8 +1,12 @@
 import { z } from "zod";
 
-// Roles from the architecture terms. shared/policy.ts owns
-// the role/action matrix. The Worker loads both from the stored user on every request.
-export const roles = [
+// The built-in roles from the architecture terms. shared/policy.ts owns the
+// role/action matrix. Since FLOW-393 roles are stored records (the `roles`
+// table): these nine are seeded with these keys and labels, and an Admin can add
+// more. Code that hard-wires behavior to a role (who is offered as Salesperson,
+// part-time limits, kitchen screens, record scopes) reads a custom role through
+// the built-in role it is "based on" (FLOW-393 A1).
+export const builtinRoles = [
   "admin",
   "technical",
   "sales_manager",
@@ -14,17 +18,109 @@ export const roles = [
   // FLOW-362. Last, so the seed's stable user ids for the other roles stay put.
   "marketing",
 ] as const;
+// The built-in roles, as before FLOW-393: every place that needs one entry per
+// built-in role (the seeded matrix, record scopes, the seed) iterates these.
+export const roles = builtinRoles;
 export const roleSchema = z.enum(roles);
 export type Role = z.infer<typeof roleSchema>;
+export type BuiltinRole = Role;
+
+// A stored role's key: a built-in key or a custom one (FLOW-393). Lowercase,
+// digits and underscores, so it reads like the built-in keys.
+export const roleKeyPattern = /^[a-z][a-z0-9_]{1,47}$/;
+export const roleKeySchema = z.string().regex(roleKeyPattern, "Unknown role.");
+export type RoleKey = string;
+
+export const builtinRoleLabels: Record<Role, string> = {
+  admin: "Admin",
+  technical: "Technical",
+  sales_manager: "Sales Manager",
+  salesperson: "Salesperson",
+  kitchen_lead: "Kitchen Lead",
+  kitchen_staff: "Kitchen Staff",
+  staff: "Staff",
+  part_time_staff: "Part Time Staff",
+  marketing: "Marketing",
+};
+
+// A stored role as the API returns it (GET /api/roles).
+export const roleInfoSchema = z.object({
+  key: roleKeySchema,
+  label: z.string(),
+  builtIn: z.boolean(),
+  basedOn: roleSchema,
+  sortOrder: z.number().int(),
+  archived: z.boolean(),
+});
+export type RoleInfo = z.infer<typeof roleInfoSchema>;
+
+export const builtinRoleInfos = (): RoleInfo[] =>
+  roles.map((key, index) => ({
+    key,
+    label: builtinRoleLabels[key],
+    builtIn: true,
+    basedOn: key,
+    sortOrder: index,
+    archived: false,
+  }));
+
+// The stored roles in force: the Worker sets them with the policy matrix (same
+// cache), the browser after sign-in. Until then, only the built-in roles.
+let registry: RoleInfo[] = builtinRoleInfos();
+let byKey = new Map(registry.map((role) => [role.key, role]));
+export function setRoles(next: readonly RoleInfo[] | null) {
+  const list = next?.length ? [...next] : builtinRoleInfos();
+  // The built-in roles always exist, whatever was stored.
+  for (const builtin of builtinRoleInfos())
+    if (!list.some((role) => role.key === builtin.key)) list.push(builtin);
+  registry = list.sort((a, b) => a.sortOrder - b.sortOrder || a.key.localeCompare(b.key));
+  byKey = new Map(registry.map((role) => [role.key, role]));
+}
+export const storedRoles = (): readonly RoleInfo[] => registry;
+export const roleInfo = (key: string): RoleInfo | undefined => byKey.get(key);
+// Every role that may be assigned (not archived), in the Admin's order.
+export const activeRoleKeys = (): string[] => registry.filter((role) => !role.archived).map((role) => role.key);
+// Every stored role, archived ones too (their matrix rows are kept).
+export const allRoleKeys = (): string[] => registry.map((role) => role.key);
+export const isBuiltinRole = (key: string): key is Role => (roles as readonly string[]).includes(key);
+// The built-in role whose hard-wired behavior a role has: itself for a built-in
+// role, the based-on role for a custom one, and the least privileged role for
+// a key nobody knows (never more access than that).
+export const baseRole = (key: string | null | undefined): Role =>
+  !key ? "part_time_staff" : isBuiltinRole(key) ? key : (byKey.get(key)?.basedOn ?? "part_time_staff");
+// Every stored role key whose behavior comes from one of these built-in roles:
+// for queries that pick users by role (Salesperson picker, approvers).
+export const roleKeysBasedOn = (bases: readonly Role[]): string[] =>
+  registry.filter((role) => bases.includes(role.basedOn)).map((role) => role.key);
+export const roleLabelOf = (key: string): string =>
+  byKey.get(key)?.label ??
+  key
+    .split("_")
+    .map((s) => (s ? s[0].toUpperCase() + s.slice(1) : s))
+    .join(" ");
+
+// A role that may be given to someone now: stored and not archived (FLOW-393).
+export const assignableRoleSchema = roleKeySchema.refine((key) => activeRoleKeys().includes(key), "Choose an active role.");
+
+// The signed-in person. `role` is the built-in role whose behavior they get
+// (their own role, or the one their custom role is based on); `roleKey` is the
+// stored role when it differs, which the permissions matrix and the sidebar
+// settings are keyed by (FLOW-393).
 export const actorSchema = z.object({
   userId: z.string().uuid(),
   role: roleSchema,
+  roleKey: roleKeySchema.optional(),
 });
 // Older test fixtures still pass the former employment category. Authorization
 // reads only role; the parsed actor and persisted user no longer contain it.
 export type EmploymentType = "full_time" | "part_time";
 export const employmentTypes = ["full_time", "part_time"] as const;
 export type Actor = z.infer<typeof actorSchema> & { employmentType?: EmploymentType };
+// The actor's stored role key.
+export const roleKeyOf = (actor: Actor): string => actor.roleKey ?? actor.role;
+// The actor for a stored role key.
+export const actorFor = (userId: string, roleKey: string): Actor =>
+  isBuiltinRole(roleKey) ? { userId, role: roleKey } : { userId, role: baseRole(roleKey), roleKey };
 
 // The former part-time Staff permission boundary is now a dedicated role.
 export const isFtPlus = (actor: Actor) => actor.role !== "part_time_staff";
@@ -33,3 +129,6 @@ export const isFtPlus = (actor: Actor) => actor.role !== "part_time_staff";
 export const salespersonRoles = ["admin", "sales_manager", "salesperson", "marketing"] as const satisfies readonly Role[];
 // Who the Tasks page's Manager filter lists (FLOW-365).
 export const taskManagerRoles = ["admin", "technical", "sales_manager", "salesperson", "marketing"] as const satisfies readonly Role[];
+// Whether a stored role key's base role is in a list (custom roles included).
+export const roleIn = (key: string | null | undefined, list: readonly Role[]) =>
+  Boolean(key) && list.includes(baseRole(key));

@@ -18,7 +18,8 @@ export function ColumnPicker({
   extra = [],
   onChange,
 }: {
-  source: SourceKey;
+  // Null for a table whose columns are all its code's (FLOW-404).
+  source: SourceKey | null;
   columns: ColumnConfig[];
   locked?: string[];
   // Names of pseudo-columns that aren't registry fields, e.g. { open: "Open" }.
@@ -29,7 +30,7 @@ export function ColumnPicker({
 }) {
   const { actor } = usePermissions();
   const [dragging, setDragging] = useState<string | null>(null);
-  const fields = actor ? readableFields(actor, source) : [];
+  const fields = actor && source ? readableFields(actor, source) : [];
   const shown = new Set(columns.map((column) => column.key));
   // Visible columns in their order, then every hidden field.
   const rows = [

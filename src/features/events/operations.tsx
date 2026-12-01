@@ -1,3 +1,4 @@
+import { baseRole } from "../../../shared/access";
 import { z } from "zod";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useAuth } from "../../app/auth";
@@ -8,7 +9,8 @@ import { T } from "../../app/copy";
 
 const itemSchema = z.object({ id: z.string(), status: z.string().optional(), source: z.string().optional(), lastError: z.string().nullable().optional() });
 export function OperationsPage() {
-  const role = useAuth()?.user.role;
+  // A custom role acts as its based-on role (FLOW-393).
+  const role = baseRole(useAuth()?.user.role);
   const jobs = useResource(["operations-jobs"], () => request(itemSchema.array(), "/api/admin/jobs?status=failed"));
   const receipts = useResource(["operations-receipts"], () => request(itemSchema.array(), "/api/admin/ingest-receipts?status=failed"));
   if (role !== "admin" && role !== "technical") return <p role="alert"><T id="operations.operations-page.you-do-not-have-access">You do not have access to operations.</T></p>;

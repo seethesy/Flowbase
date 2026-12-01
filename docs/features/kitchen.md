@@ -1,0 +1,9 @@
+## Kitchen › Overview
+
+Kitchen › Overview (`/kitchen/overview`, FLOW-293, FLOW-404; `src/features/kitchen/kitchen-overview.tsx`, API `GET /api/kitchen/overview` and `PATCH /api/kitchen/lines/:id`, records in `worker/records/kitchen/kitchen-overview.ts`) is the kitchen's working list: one row per kitchen menu line of every event the viewer may open from today through the next 14 days (New York time) at Negotiation or later, sorted by date (food ready time), then event.
+
+- **Default columns:** Date (event date with the food ready time), Event, Menu item, # Guests, Who, Progress, Notes. Serving size, Special requests and Allergies have `meta.defaultHidden`: they stay out until an Admin adds them in live edit's Columns. The table is in `layoutTables` with `codePicker: true`, so its code columns can be shown, hidden and reordered there, not only resized.
+- **Who** (replaces In charge): several people per line in `kitchen_menu_line_assignees`, picked with the searchable multi-select. Only active Kitchen Lead and Kitchen Staff users (and custom roles based on them, FLOW-393) are offered or accepted; someone already on a row can stay. Migration 0104 copied each line's `in_charge_staff_id` into Who; that column is no longer read or written and goes in a later release.
+- **Progress:** `kitchen_menu_lines.progress` (`not_started`, `in_progress`, `done`; CHECK), new lines Not started; shown as pastel red, yellow and green pills (`--progress-*` tokens) with the label always shown. A **Hide done** check above the table hides Done rows.
+- **Notes:** the line's `notes` (the same text the Special requests column shows), edited inline.
+- **Who may edit:** anyone who may edit the kitchen menu (`mayEditKitchenMenu`); everyone else sees read-only cells and the API answers 403. Every change is audit-logged as `kitchen_menu_line` with Who, Progress and Notes before and after.

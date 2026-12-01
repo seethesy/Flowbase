@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, ne, or, type SQL } from "drizzle-orm";
-import type { Actor, Role } from "../../../shared/access";
+import { roleKeysBasedOn, type Actor, type Role } from "../../../shared/access";
 import {
   proposedChangeSchema,
   type ApprovalFilter,
@@ -161,7 +161,8 @@ export async function requestApproval(
     .from(users)
     .where(
       and(
-        eq(users.role, subject.approverRole),
+        // Custom roles based on the approver role approve too (FLOW-393).
+        inArray(users.role, roleKeysBasedOn([subject.approverRole])),
         eq(users.status, "active"),
         isNull(users.archivedAt),
         ne(users.id, actor.userId),

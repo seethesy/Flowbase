@@ -24,13 +24,15 @@ test("admin sees every heading and tab, and tabs deep-link", async ({ page, isMo
   await expect(page.getByRole("link", { name: "Help & resources", exact: true })).toBeVisible();
 });
 
-test("a heading opens its first tab; placeholders say Coming soon", async ({ page, isMobile }) => {
+test("a heading opens its first tab", async ({ page, isMobile }) => {
   await page.goto("/");
   if (isMobile) await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Staffing", exact: true }).click();
   await expect(page).toHaveURL(/#\/staffing\/schedule$/);
-  await expect(page.getByRole("heading", { name: "Coming soon" })).toBeVisible();
-  await expect(tabs(page, "Staffing")).toHaveText(["Schedule", "Staff directory", "SOPs", "Payroll"]);
+  // FLOW-355: Schedule holds the pinned Notes card until the schedule lands.
+  await expect(page.getByRole("heading", { name: "Schedule", level: 1 })).toBeVisible();
+  await expect(page.getByText("No pinned note. Pin one from a Notes tab.")).toBeVisible();
+  await expect(tabs(page, "Staffing")).toHaveText(["Schedule", "Staff directory", "SOPs", "Payroll", "Notes"]);
   // Marketing is the Photos gallery since FLOW-271, no longer a placeholder.
   await page.goto("/#/marketing");
   await expect(page.getByRole("heading", { name: "Photos", level: 1 })).toBeVisible();

@@ -10,8 +10,8 @@ import type { Actor, Role } from "../../../shared/access";
 import type { KitchenOverview } from "../../../shared/kitchen-overview";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 
-// Kitchen › Overview (FLOW-293) through the real API and database: which menu
-// items show, their order, and In charge.
+// Kitchen › Overview (FLOW-293, FLOW-404) through the real API and database:
+// which menu items show, their order, and Who, Progress and Notes.
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
 const client = postgres(url, { max: 1 });
@@ -65,7 +65,7 @@ beforeEach(async () => {
       role: roles[who],
       mobile: "2025550100",
       status: who === "gone" ? ("deactivated" as const) : ("active" as const),
-      // A staff member whose position is Kitchen counts; a server doesn't.
+      // Who offers kitchen roles only (FLOW-404): a Kitchen position isn't enough.
       positions: who === "chef" ? ["Kitchen prep"] : who === "server" ? ["Server"] : [],
     })),
   );
@@ -141,42 +141,79 @@ describe("FLOW-293: Kitchen › Overview", () => {
       servingSize: null,
       specialRequests: "No pepper",
       allergies: ["Milk"],
-      inChargeStaffId: null,
+      notes: "No pepper",
+      assigneeIds: [],
+      progress: "not_started",
     });
     expect(overview.rows[2].foodReadyTime).toBe("20:00");
     expect(overview.canEdit).toBe(true);
-    // Active kitchen roles and Kitchen positions only.
-    expect(overview.staff.map((person) => person.name)).toEqual(["Chef", "Cook", "Lead"]);
+    // Active Kitchen Lead and Kitchen Staff users only (FLOW-404 AC2).
+    expect(overview.staff.map((person) => person.name)).toEqual(["Cook", "Lead"]);
   });
 
-  it("saves In charge for kitchen staff only, and keeps it (AC3)", async () => {
+  it("FLOW-404 AC2: saves several kitchen staff in Who, and keeps them", async () => {
     const rib = await dish("Short rib");
     const { menu } = await eventWithMenu("Gala", 4);
     const [line] = await db.insert(schema.kitchenMenuLines).values({ menuId: menu.id, recipeId: rib.id, course: "Mains" }).returning();
 
     // The Admin edits the kitchen menu of any event (the Kitchen Lead only of
     // events they are staffed on).
-    const lead = admin;
-    expect(await lead("PATCH", `/api/kitchen/lines/${line.id}/in-charge`, { staffId: people.cook })).toEqual({
+    expect(await admin("PATCH", `/api/kitchen/lines/${line.id}`, { assigneeIds: [people.cook, people.lead] })).toEqual({
       lineId: line.id,
-      inChargeStaffId: people.cook,
+      assigneeIds: [people.cook, people.lead],
+      progress: "not_started",
+      notes: "",
     });
-    expect((await admin<KitchenOverview>("GET", "/api/kitchen/overview")).rows[0].inChargeStaffId).toBe(people.cook);
+    const reloaded = await admin<KitchenOverview>("GET", "/api/kitchen/overview");
+    expect([...reloaded.rows[0].assigneeIds].sort()).toEqual([people.cook, people.lead].sort());
     const [stored] = await db.select().from(schema.kitchenMenuLines).where(eq(schema.kitchenMenuLines.id, line.id));
-    expect(stored).toMatchObject({ inChargeStaffId: people.cook, edited: false });
+    expect(stored).toMatchObject({ edited: false });
 
-    // Not kitchen staff, or no longer active.
-    await lead("PATCH", `/api/kitchen/lines/${line.id}/in-charge`, { staffId: people.server }, 400);
-    await lead("PATCH", `/api/kitchen/lines/${line.id}/in-charge`, { staffId: people.gone }, 400);
-    // Clearing it.
-    await lead("PATCH", `/api/kitchen/lines/${line.id}/in-charge`, { staffId: null });
-    expect((await admin<KitchenOverview>("GET", "/api/kitchen/overview")).rows[0].inChargeStaffId).toBeNull();
+    // Not kitchen staff (a Kitchen position isn't enough), or no longer active.
+    await admin("PATCH", `/api/kitchen/lines/${line.id}`, { assigneeIds: [people.server] }, 400);
+    await admin("PATCH", `/api/kitchen/lines/${line.id}`, { assigneeIds: [people.chef] }, 400);
+    await admin("PATCH", `/api/kitchen/lines/${line.id}`, { assigneeIds: [people.gone] }, 400);
+    // Taking one off, then clearing it.
+    expect((await admin<{ assigneeIds: string[] }>("PATCH", `/api/kitchen/lines/${line.id}`, { assigneeIds: [people.lead] })).assigneeIds).toEqual([people.lead]);
+    await admin("PATCH", `/api/kitchen/lines/${line.id}`, { assigneeIds: [] });
+    expect((await admin<KitchenOverview>("GET", "/api/kitchen/overview")).rows[0].assigneeIds).toEqual([]);
+    // Every change is audit-logged.
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, line.id));
+    expect(audit).toHaveLength(3);
   });
 
-  it("refuses In charge to people who can't edit the kitchen menu", async () => {
+  it("FLOW-404 AC3: Progress takes the three choices and Notes saves", async () => {
     const rib = await dish("Short rib");
     const { menu } = await eventWithMenu("Gala", 4);
     const [line] = await db.insert(schema.kitchenMenuLines).values({ menuId: menu.id, recipeId: rib.id, course: "Mains" }).returning();
-    await as("server")("PATCH", `/api/kitchen/lines/${line.id}/in-charge`, { staffId: people.cook }, 403);
+    for (const progress of ["in_progress", "done", "not_started"] as const)
+      expect((await admin<{ progress: string }>("PATCH", `/api/kitchen/lines/${line.id}`, { progress })).progress).toBe(progress);
+    await admin("PATCH", `/api/kitchen/lines/${line.id}`, { progress: "started" }, 400);
+    await admin("PATCH", `/api/kitchen/lines/${line.id}`, { notes: "  Plate at 6:15  " });
+    const row = (await admin<KitchenOverview>("GET", "/api/kitchen/overview")).rows[0];
+    expect(row).toMatchObject({ notes: "Plate at 6:15", specialRequests: "Plate at 6:15", progress: "not_started" });
+    // The database refuses a progress it doesn't know.
+    await expect(db.update(schema.kitchenMenuLines).set({ progress: "started" as never }).where(eq(schema.kitchenMenuLines.id, line.id))).rejects.toThrow();
+  });
+
+  it("FLOW-404 AC5: refuses writes to people who can't edit the kitchen menu", async () => {
+    const rib = await dish("Short rib");
+    const { menu } = await eventWithMenu("Gala", 4);
+    const [line] = await db.insert(schema.kitchenMenuLines).values({ menuId: menu.id, recipeId: rib.id, course: "Mains" }).returning();
+    await as("server")("PATCH", `/api/kitchen/lines/${line.id}`, { assigneeIds: [people.cook] }, 403);
+    await as("server")("PATCH", `/api/kitchen/lines/${line.id}`, { progress: "done" }, 403);
+    await as("server")("PATCH", `/api/kitchen/lines/${line.id}`, { notes: "x" }, 403);
+  });
+
+  it("FLOW-404 AC4: migration 0104 moved In charge into Who", async () => {
+    const rib = await dish("Short rib");
+    const { menu } = await eventWithMenu("Gala", 4);
+    const [line] = await db.insert(schema.kitchenMenuLines).values({ menuId: menu.id, recipeId: rib.id, course: "Mains", inChargeStaffId: people.cook }).returning();
+    // Re-run the migration's statement on a line that has In charge.
+    const migration = (await import("node:fs")).readFileSync("drizzle/0104_flow_404_in_charge_to_who.sql", "utf8");
+    await db.execute(sql.raw(migration));
+    await db.execute(sql.raw(migration));
+    expect((await admin<KitchenOverview>("GET", "/api/kitchen/overview")).rows[0].assigneeIds).toEqual([people.cook]);
+    expect(await db.select().from(schema.kitchenMenuLineAssignees).where(eq(schema.kitchenMenuLineAssignees.lineId, line.id))).toHaveLength(1);
   });
 });

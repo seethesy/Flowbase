@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { roles, type Actor, type Role } from "./access";
+import { allRoleKeys, baseRole, roleKeyOf, roleKeySchema, roles, type Actor, type Role } from "./access";
 import {
   builtInCan,
   recordScopes,
@@ -109,7 +109,9 @@ export function levelsFor(area: AreaDef): Level[] {
   );
 }
 
-export type Matrix = Record<Role, Record<AreaKey, Level>>;
+// One row per stored role key (FLOW-393): the built-in roles, always present,
+// and any custom role, whose row starts as a copy of its based-on role's.
+export type Matrix = Record<Role, Record<AreaKey, Level>> & Record<string, Record<AreaKey, Level>>;
 
 // Records whose scope helpers read the matrix; proposals and BEOs follow the
 // event they belong to.
@@ -140,17 +142,17 @@ export const defaultMatrix: Matrix = Object.fromEntries(
   ]),
 ) as Matrix;
 
-// What GET/PUT /api/permissions carry: a level for every role and area.
+// What GET/PUT /api/permissions carry: a level for every role and area. Every
+// built-in role must be there; a custom role (FLOW-393) is any other key.
+const areaLevelsSchema = z.object(Object.fromEntries(areaKeys.map((key) => [key, levelSchema]))).strict() as unknown as z.ZodType<
+  Record<AreaKey, Level>
+>;
 export const matrixSchema = z
-  .object(
-    Object.fromEntries(
-      roles.map((role) => [
-        role,
-        z.object(Object.fromEntries(areaKeys.map((key) => [key, levelSchema]))).strict(),
-      ]),
-    ) as unknown as Record<Role, z.ZodType<Record<AreaKey, Level>>>,
-  )
-  .strict() as unknown as z.ZodType<Matrix>;
+  .record(roleKeySchema, areaLevelsSchema)
+  .refine((matrix) => roles.every((role) => role in matrix), "Every built-in role needs a row.") as unknown as z.ZodType<Matrix>;
+
+// A role's seeded level: a custom role's is its based-on role's.
+export const defaultLevel = (role: string, area: AreaKey): Level => defaultMatrix[baseRole(role)][area];
 
 // Why a matrix can't be saved, or null. Admin must stay at Write everywhere (the
 // API answers 400), and a level must be one the area offers.
@@ -158,22 +160,26 @@ export function matrixProblem(matrix: Matrix): string | null {
   for (const area of areas) {
     if (matrix.admin[area.key] !== "write")
       return `Admin always has Write on ${area.label}.`;
-    for (const role of roles)
+    for (const role of Object.keys(matrix))
       if (role !== "admin" && !levelsFor(area).includes(matrix[role][area.key]))
         return `${area.label} has no ${levelLabels[matrix[role][area.key]]} level.`;
   }
   return null;
 }
 
-// Fills in any role or area a stored matrix lacks with the seeded level.
-export function completeMatrix(partial: Partial<Record<Role, Partial<Record<AreaKey, Level>>>>): Matrix {
+// Fills in any role or area a stored matrix lacks with the seeded level. The
+// roles are the built-in ones plus every stored role (FLOW-393).
+export function completeMatrix(
+  partial: Partial<Record<string, Partial<Record<AreaKey, Level>>>>,
+  keys: readonly string[] = allRoleKeys(),
+): Matrix {
   return Object.fromEntries(
-    roles.map((role) => [
+    [...new Set([...roles, ...keys])].map((role) => [
       role,
       Object.fromEntries(
         areas.map((area) => {
           const stored = partial[role]?.[area.key];
-          const level = role === "admin" ? "write" : stored && levelsFor(area).includes(stored) ? stored : defaultMatrix[role][area.key];
+          const level = role === "admin" ? "write" : stored && levelsFor(area).includes(stored) ? stored : defaultLevel(role, area.key);
           return [area.key, level];
         }),
       ),
@@ -181,15 +187,17 @@ export function completeMatrix(partial: Partial<Record<Role, Partial<Record<Area
   ) as Matrix;
 }
 
-export const levelOf = (matrix: Matrix, role: Role, area: AreaKey): Level =>
-  role === "admin" ? "write" : (matrix[role]?.[area] ?? defaultMatrix[role][area]);
+export const levelOf = (matrix: Matrix, role: string, area: AreaKey): Level =>
+  role === "admin" ? "write" : (matrix[role]?.[area] ?? defaultLevel(role, area));
 
 // The matrix's answer for one action, or null where the role keeps its built-in
 // rule (Admin, actions outside the areas, and cells left at their seeded level).
 export function matrixCan(matrix: Matrix, actor: Actor, action: Action): boolean | null {
   const area = areaByAction.get(action);
   if (!area || actor.role === "admin") return null;
-  const level = levelOf(matrix, actor.role, area.key);
+  // A custom role's cells are its own; where one equals its based-on role's
+  // seeded level the based-on role's built-in rule answers (FLOW-393).
+  const level = levelOf(matrix, roleKeyOf(actor), area.key);
   if (level === defaultMatrix[actor.role][area.key]) return null;
   if (level === "none") return false;
   if (level === "read") return area.read.includes(action);
@@ -199,7 +207,7 @@ export function matrixCan(matrix: Matrix, actor: Actor, action: Action): boolean
 export function matrixScope(matrix: Matrix, actor: Actor, record: "client" | "lead" | "event"): Scope | null {
   if (actor.role === "admin") return null;
   const key: AreaKey = record === "client" ? "clients" : record === "lead" ? "leads" : "events";
-  const level = levelOf(matrix, actor.role, key);
+  const level = levelOf(matrix, roleKeyOf(actor), key);
   if (level === defaultMatrix[actor.role][key]) return null;
   if (level === "none") return "none";
   if (level === "own") {
@@ -241,16 +249,16 @@ export const dashboardCards: { key: string; label: string; area: AreaKey }[] = [
 ];
 export const DASHBOARD_PAGE_KEY = "dashboard.home";
 
-export const cardShown = (visibleTo: readonly Role[] | undefined, role: Role) =>
+export const cardShown = (visibleTo: readonly string[] | undefined, role: string) =>
   !visibleTo || visibleTo.includes(role);
 
 // A card shows only if it is visible to the role and the role can read its
 // source area (FLOW-269).
 export const cardVisibleTo = (
   matrix: Matrix,
-  role: Role,
+  role: string,
   area: AreaKey,
-  visibleTo: readonly Role[] | undefined,
+  visibleTo: readonly string[] | undefined,
 ) => cardShown(visibleTo, role) && levelOf(matrix, role, area) !== "none";
 
 // The API's response and the Settings screen's draft.

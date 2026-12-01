@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { roleSchema } from "./access";
+import { roleKeySchema } from "./access";
 import { id, text, timestamp } from "./schema-primitives";
 
 // Approval workflow engine (FLOW-44): one approval mechanism (design principle 4)
@@ -76,7 +76,7 @@ export const approvalRequestSchema = z.object({
   proposedChange: proposedChangeSchema.nullable(),
   requester: person.nullable(),
   // The role that approves it; Admin can act on any request.
-  approverRole: roleSchema,
+  approverRole: roleKeySchema,
   status: approvalStatusSchema,
   // The approver's comment, or empty.
   comment: z.string(),

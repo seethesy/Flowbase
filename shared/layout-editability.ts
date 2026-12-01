@@ -81,7 +81,6 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("calendar.page", "controls", ["layers"]),
   ...fixed("clients.detail", "no-source", ["communications", "contacts"]),
   ...fixed("clients.detail", "files", ["files"]),
-  ...fixed("coming-soon.page", "placeholder", ["content"]),
   ...fixed("documents.library", "controls", ["filters", "types"]),
   ...fixed("documents.templates", "controls", ["filters"]),
   ...fixed("events.activity", "history", ["history", "status-history"]),
@@ -143,7 +142,14 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("leads.payment", "no-source", ["list"]),
   ...fixed("marketing.movies", "notes", ["notes"]),
   ...fixed("marketing.other-events", "notes", ["notes"]),
-  ...fixed("marketing.overview", "notes", ["notes"]),
+  ...fixed("marketing.overview", "notes", ["notes", "pinned-note"]),
+  // Notes docs (FLOW-355/356): rich text, and the Notes tab's list and controls.
+  ...fixed("documents.overview", "notes", ["pinned-note"]),
+  ...fixed("staffing.schedule", "notes", ["pinned-note"]),
+  ...fixed("notes.doc", "notes", ["note"]),
+  ...fixed("notes.list", "mixed", ["notes-list"]),
+  // Settings › Fields (FLOW-387): one Available toggle per field.
+  ...fixed("settings.fields", "controls", ["fields-client", "fields-event"]),
   ...fixed("marketing.photos", "controls", ["filters"]),
   ...fixed("marketing.photos", "photos", ["gallery"]),
   ...fixed("marketing.seo", "notes", ["notes"]),

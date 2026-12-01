@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { EyeOff, GripHorizontal, Palette } from "lucide-react";
 import { fieldDef, type SourceKey } from "../../../shared/fields";
 import { layoutItemGone, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
+import { NoteSettings } from "./note-settings";
 import {
   addBlock,
   allSlots,
@@ -505,14 +506,19 @@ export default function CardGridEditor({
                   {box.kind === "field" ? (
                     <BoxContent box={box} source={source} row={row} />
                   ) : (
-                    <textarea
-                      className={`layout-text-input layout-text-input--${box.kind}`}
-                      aria-label={`${boxName} text`}
-                      value={box.text ?? ""}
-                      maxLength={2000}
-                      rows={box.kind === "heading" ? 1 : 2}
-                      onChange={(event) => patch(box.id, { text: event.target.value })}
-                    />
+                    <>
+                      <textarea
+                        className={`layout-text-input layout-text-input--${box.kind}`}
+                        aria-label={`${boxName} text`}
+                        value={box.text ?? ""}
+                        maxLength={2000}
+                        rows={box.kind === "heading" ? 1 : 2}
+                        onChange={(event) => patch(box.id, { text: event.target.value })}
+                      />
+                      {box.kind === "note" && (
+                        <NoteSettings name={boxName} title={box.noteTitle} editRoles={box.editRoles} onChange={(change) => patch(box.id, change)} />
+                      )}
+                    </>
                   )}
                 </div>
               </div>

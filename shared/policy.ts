@@ -296,7 +296,8 @@ export const taskScope = (actor: Actor): "all" | "own" =>
 // role approves; Admin sees all. Only the approver role or Admin decides one (AC3).
 export const approvalScope = (actor: Actor): "all" | "own_and_role" =>
   actor.role === "admin" ? "all" : "own_and_role";
-export const mayDecideApproval = (actor: Actor, approverRole: Role) =>
+// A custom role decides what its based-on role decides (FLOW-393).
+export const mayDecideApproval = (actor: Actor, approverRole: string) =>
   actor.role === "admin" || actor.role === approverRole;
 // FLOW-365: one of a "needs approval" task's managers, or an Admin, approves it
 // (or sends it back); Admin sees every task waiting for approval.

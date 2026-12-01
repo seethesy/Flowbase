@@ -1,6 +1,6 @@
 // Staff accounts and the roles and permissions matrix (FLOW-269, FLOW-284).
 import { sql } from "drizzle-orm";
-import { boolean, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { roles } from "../../../shared/access";
 import { areaKeys, levels } from "../../../shared/role-permissions";
 import { userStatuses } from "../../../shared/users";
@@ -8,6 +8,24 @@ import { baseColumns, oneOf, timestamptz } from "../conventions";
 
 // Every table: spread baseColumns() and finish with .enableRLS() (see conventions.ts).
 // CI fails if a migrated table in the public schema lacks RLS.
+
+// Roles as stored records (FLOW-393). The nine built-in roles are seeded with
+// their keys and labels (migration); an Admin adds more. A custom role is "based
+// on" a built-in role, which supplies the behavior code still hard-wires (A1).
+// Built-in roles can be renamed but not removed (A2). Every table that names a
+// role refers to roles.key, so an unknown role can't be stored.
+export const roleRecords = pgTable(
+  "roles",
+  {
+    ...baseColumns(),
+    key: text("key").notNull().unique(),
+    label: text("label").notNull(),
+    builtIn: boolean("built_in").notNull().default(false),
+    basedOn: text("based_on", { enum: roles }).notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [oneOf("roles_based_on_check", table.basedOn, roles)],
+).enableRLS();
 
 // Allowlist and durable staff identity. Never delete on deactivation: assignments
 // and audit entries continue to refer to this id and stored Google display name.
@@ -19,7 +37,7 @@ export const users = pgTable(
     secondaryEmail: text("secondary_email"),
     name: text("name").notNull().default(""),
     authId: uuid("auth_id").unique(),
-    role: text("role", { enum: roles }).notNull(),
+    role: text("role").notNull().references(() => roleRecords.key, { onUpdate: "cascade" }),
     mobile: text("mobile").notNull(),
     status: text("status", { enum: userStatuses }).notNull().default("pending"),
     invitedAt: timestamptz("invited_at").notNull().defaultNow(),
@@ -43,7 +61,6 @@ export const users = pgTable(
   (table) => [
     // Staff without accounts have no email, so only real addresses are unique.
     uniqueIndex("users_email_idx").on(sql`lower(${table.email})`).where(sql`${table.email} <> ''`),
-    oneOf("users_role_check", table.role, roles),
     oneOf("users_status_check", table.status, userStatuses),
   ],
 ).enableRLS();
@@ -55,13 +72,12 @@ export const rolePermissions = pgTable(
   "role_permissions",
   {
     ...baseColumns(),
-    role: text("role", { enum: roles }).notNull(),
+    role: text("role").notNull().references(() => roleRecords.key, { onUpdate: "cascade" }),
     area: text("area", { enum: areaKeys as [string, ...string[]] }).notNull(),
     level: text("level", { enum: levels }).notNull(),
   },
   (table) => [
     uniqueIndex("role_permissions_role_area_idx").on(table.role, table.area),
-    oneOf("role_permissions_role_check", table.role, roles),
     oneOf("role_permissions_area_check", table.area, areaKeys),
     oneOf("role_permissions_level_check", table.level, levels),
   ],
@@ -73,8 +89,8 @@ export const roleNavHidden = pgTable(
   "role_nav_hidden",
   {
     ...baseColumns(),
-    role: text("role", { enum: roles }).notNull().unique(),
+    role: text("role").notNull().unique().references(() => roleRecords.key, { onUpdate: "cascade" }),
     hidden: jsonb("hidden").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   },
-  (table) => [oneOf("role_nav_hidden_role_check", table.role, roles)],
+  () => [],
 ).enableRLS();
