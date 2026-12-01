@@ -74,7 +74,7 @@ const MarketingSeo = lazy(() => import("../features/home/heading-overview").then
 const MarketingWebsite = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingWebsite })));
 const NotesListPage = lazy(() => import("../features/notes/notes-pages").then((module) => ({ default: module.NotesListPage })));
 const NoteDocPage = lazy(() => import("../features/notes/notes-pages").then((module) => ({ default: module.NoteDocPage })));
-const StaffingSchedulePage = lazy(() => import("../features/notes/notes-pages").then((module) => ({ default: module.StaffingSchedulePage })));
+const StaffingSchedulePage = lazy(() => import("../features/staff/schedule").then((module) => ({ default: module.StaffingSchedulePage })));
 const DocumentsOverview = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.DocumentsOverview })));
 const SettingsPage = lazy(() =>
   import("../features/settings/settings").then((module) => ({ default: module.SettingsPage })),
@@ -341,7 +341,7 @@ export const getRouter = () =>
         { path: "/vendors/:id", element: <VendorDetail /> },
         { path: "/staff", element: <StaffDirectory /> },
         { path: "/staff/:id", element: <StaffDetail /> },
-        // FLOW-355: the pinned Notes card until the schedule itself lands (FLOW-410).
+        // My shifts, All shifts (FLOW-410) and the pinned Notes card (FLOW-355).
         { path: "/staffing/schedule", element: <StaffingSchedulePage /> },
         // Notes tabs and a notes doc's page (FLOW-355/356).
         { path: "/staffing/notes", element: <NotesListPage heading="staffing" /> },

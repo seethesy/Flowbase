@@ -45,6 +45,7 @@ import { setPolicyMatrix } from "../shared/role-permissions";
 import { fieldProjection } from "./fields";
 import { staffRoutes } from "./routes/staff/staff";
 import { staffPayRoutes } from "./routes/staff/staff-pay";
+import { scheduleRoutes } from "./routes/staff/schedule";
 import { eventStaffRoutes } from "./routes/events/event-staff";
 import { eventTimelineRoutes } from "./routes/events/event-timeline";
 import { preparationRoutes } from "./routes/events/preparation";
@@ -364,6 +365,8 @@ export function createApp(options: Options = {}) {
   app.route("/api/notes", notesRoutes(options));
   app.route("/api/staff", staffRoutes(options));
   app.route("/api/staff-pay", staffPayRoutes(options));
+  // Staffing › Schedule (FLOW-410).
+  app.route("/api/schedule", scheduleRoutes(options));
   app.route("/api/events", eventStaffRoutes(options));
   app.route("/api/events", eventTimelineRoutes(options));
   app.route("/api/events", preparationRoutes(options));

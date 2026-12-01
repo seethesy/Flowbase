@@ -123,21 +123,18 @@ export function StaffDirectory() {
     clear();
     staff.reload();
   };
+  // FLOW-407: the directory is read-only; every change is made on the staff
+  // page's Edit mode. A row (or its name) opens the page.
   const roleColumn: ColumnDef<StaffMember, unknown> = {
       id: "role",
       header: "Role",
       accessorFn: roleOf,
       cell: ({ row }) => row.original.role ? <RoleText role={row.original.role} /> : "",
-      meta: { edit: "select", editValue: (row) => row.role ?? "",
-        canEdit: (row) => row.hasAccount && row.id !== actor?.userId && (manage || row.role !== "admin"),
-        editOptions: assignableRoles(manage).map((value) => ({ value, label: roleLabel(value) })),
-        onEdit: async (row, value) => { await staffApi.update(row.id, { role: roleKeySchema.parse(value) }); staff.reload(); } },
   };
   const columns: ColumnDef<StaffMember, unknown>[] = [
-    { accessorKey: "name", header: "Name", meta: { edit: "text", canEdit: () => manage,
-      onEdit: async (row, value) => { await staffApi.update(row.id, { name: value }); staff.reload(); } } },
+    { accessorKey: "name", header: "Name" },
     {
-      // Positions show as chips and are edited on the profile.
+      // Positions show as chips.
       id: "positions",
       header: "Positions",
       accessorFn: (member) => member.positions.join(", "),
@@ -151,42 +148,20 @@ export function StaffDirectory() {
       id: "mobile",
       header: "Phone",
       accessorFn: (member) => mobileLabel(member.mobile),
-      meta: {
-        fieldGroup: "staff_contact",
-        csv: (member) => member.mobile ?? "",
-        editDisplay: (member) => mobileLabel(member.mobile),
-        edit: "text", editValue: (row) => row.mobile ?? "",
-        canEdit: (row) => row.mobile !== null && (manage || row.id === actor?.userId),
-        onEdit: async (row, value) => { await staffApi.update(row.id, { mobile: value }); staff.reload(); },
-      },
+      meta: { fieldGroup: "staff_contact", csv: (member) => member.mobile ?? "" },
     },
-    { accessorKey: "email", header: "Email", meta: { edit: "text", canEdit: (row) => manage && row.hasAccount,
-      onEdit: async (row, value) => { await request(userSchema, `/api/admin/users/${row.id}/email`, "PUT", { email: value }); staff.reload(); } } },
-    { id: "status", header: "Status", accessorFn: statusLabel,
-      // Active or Inactive for staff without an account; accounts change in Settings › Users.
-      meta: { edit: "select", editValue: (row) => row.status,
-        canEdit: (row) => manage && !row.hasAccount,
-        editOptions: [{ value: "active", label: "Active" }, { value: "deactivated", label: "Inactive" }],
-        onEdit: async (row, value) => { await staffApi.update(row.id, { status: value === "active" ? "active" : "deactivated" }); staff.reload(); } } },
+    { accessorKey: "email", header: "Email" },
+    { id: "status", header: "Status", accessorFn: statusLabel },
     // Profile details (FLOW-333): staff ID and address follow the phone
-    // number's rule; drives and has a car show to everyone. Admin edits them,
-    // except the staff ID, which comes from the phone number (A1).
+    // number's rule; drives and has a car show to everyone.
     { id: "employeeId", header: "Staff ID", accessorFn: (member) => hiddenLabel(member.employeeId),
       meta: { fieldGroup: "staff_contact", csv: (member) => member.employeeId ?? "" } },
     { id: "address", header: "Address", accessorFn: (member) => hiddenLabel(member.address),
-      meta: { fieldGroup: "staff_contact", csv: (member) => member.address ?? "",
-        edit: "text", editValue: (row) => row.address ?? "", canEdit: (row) => manage && row.address !== null,
-        onEdit: async (row, value) => { await staffApi.update(row.id, { address: value }); staff.reload(); } } },
+      meta: { fieldGroup: "staff_contact", csv: (member) => member.address ?? "" } },
     { id: "drives", header: "Drives", accessorFn: (member) => yesNoLabel(member.drives),
-      meta: { csv: (member) => (member.drives === null ? "" : yesNoLabel(member.drives)),
-        edit: "select", editValue: (row) => yesNoValue(row.drives), editOptions: yesNoOptions, canEdit: () => manage,
-        editDisplay: (row) => yesNoLabel(row.drives),
-        onEdit: async (row, value) => { await staffApi.update(row.id, { drives: yesNoParse(value) }); staff.reload(); } } },
+      meta: { csv: (member) => (member.drives === null ? "" : yesNoLabel(member.drives)) } },
     { id: "hasCar", header: "Has a car", accessorFn: (member) => yesNoLabel(member.hasCar),
-      meta: { csv: (member) => (member.hasCar === null ? "" : yesNoLabel(member.hasCar)),
-        edit: "select", editValue: (row) => yesNoValue(row.hasCar), editOptions: yesNoOptions, canEdit: () => manage,
-        editDisplay: (row) => yesNoLabel(row.hasCar),
-        onEdit: async (row, value) => { await staffApi.update(row.id, { hasCar: yesNoParse(value) }); staff.reload(); } } },
+      meta: { csv: (member) => (member.hasCar === null ? "" : yesNoLabel(member.hasCar)) } },
   ];
   return (
     <>

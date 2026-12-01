@@ -118,16 +118,6 @@ test("task list edits a title inline and keeps its record link", async ({ page }
   await expect(page.getByRole("link", { name: "Pack checked crates" })).toBeVisible();
 });
 
-test("staff directory saves an inline name", async ({ page }) => {
-  await page.goto("/#/staff");
-  const row = page.getByRole("row", { name: /Jamie Park/ });
-  await row.getByRole("button", { name: "Jamie Park (staff)" }).click();
-  await page.locator("tbody tr input.table-edit-input").fill("Jamie Tester");
-  await saveInline(page, "/api/staff/", "PATCH");
-  await page.reload();
-  await expect(page.getByRole("row", { name: /Jamie Tester/ })).toBeVisible();
-});
-
 test("SOP library saves an inline title", async ({ page }) => {
   await page.goto("/#/sops/new");
   await page.getByLabel("Title").fill("Set up tables");

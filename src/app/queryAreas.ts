@@ -92,6 +92,8 @@ export const QUERY_AREAS: Record<string, readonly ChangeArea[]> = {
   recipes: ["kitchen", "inventory"],
   sales: ["sales", "proposals", "events", "leads", "clients"],
   sections: ["inventory"],
+  // Staffing › Schedule (FLOW-410): event staff slots and the people on them.
+  schedule: ["events", "staff"],
   "settings-history": ["settings"],
   "sms-outbox": ["leads", "communications", "settings"],
   sops: ["documents"],

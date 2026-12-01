@@ -58,6 +58,8 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "sales.past-events/table": { tables: ["events.event-table"] },
   "sops.library/procedures": { tables: ["sops.library"] },
   "staff.list/list": { tables: ["staff.staff-directory"] },
+  "staffing.schedule/all-shifts": { tables: ["staffing.schedule.all-shifts"] },
+  "staffing.schedule/my-shifts": { tables: ["staffing.schedule.my-shifts"] },
   "staff.payroll/exceptions": { tables: ["payroll.exceptions"] },
   "staff.payroll/pay": { tables: ["payroll.pay"] },
   "tasks.all/list": { tables: ["tasks.all.table"] },
