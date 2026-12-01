@@ -78,13 +78,16 @@ type EventRow = typeof events.$inferSelect;
 type EventInput = z.output<typeof eventInputSchema>;
 
 // FLOW-399: the records the Events heading lists: Negotiation onward, plus Lost
-// records that had reached Negotiation (a lead lost at Inquiry is never an event).
+// records that weren't lost as leads. A record lost from a lead stage (Inquiry
+// to P Sent), or a lead that came over Lost (FLOW-375 migration: no from
+// status), is never an event; a Lost record with no such move (lost after
+// Negotiation, or recorded Lost without a history) is.
 export function inEventsHeading(): SQL {
   return or(
     inArray(events.status, [...eventsHeadingStatuses]),
     and(
       eq(events.status, "lost"),
-      sql`exists (select 1 from ${eventStatusHistory} where ${eventStatusHistory.eventId} = ${events.id} and ${eventStatusHistory.toStatus} in ('negotiation', 'closing', 'closed', 'preparation', 'finished'))`,
+      sql`not exists (select 1 from ${eventStatusHistory} where ${eventStatusHistory.eventId} = ${events.id} and ${eventStatusHistory.toStatus} = 'lost' and (${eventStatusHistory.fromStatus} is null or ${eventStatusHistory.fromStatus} in ('inquiry', 'pitching', 'p_creation', 'p_sent')))`,
     ),
   )!;
 }

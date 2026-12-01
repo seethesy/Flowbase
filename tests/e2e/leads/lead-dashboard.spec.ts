@@ -16,8 +16,8 @@ test("the lead dashboard shows real conversion, estimated value and response tim
     lead({
       receivedAt,
       firstRespondedAt,
-      status: "closing",
-      // Converted means the lead has a client (FLOW-250).
+      // Its own record reached Closed (FLOW-375): converted and closed business.
+      status: "closed",
       convertedClientId: juniper().id,
       budgetCents: 1_000_000,
       purchased: true,
@@ -25,8 +25,8 @@ test("the lead dashboard shows real conversion, estimated value and response tim
     lead({
       receivedAt,
       firstRespondedAt,
-      status: "closing",
-      // Converted means the lead has a client (FLOW-250).
+      // Its own record reached Closed (FLOW-375): converted and closed business.
+      status: "closed",
       convertedClientId: juniper().id,
     }),
     lead({ receivedAt }),

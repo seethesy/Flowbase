@@ -47,7 +47,8 @@ for (const entry of [
   await page.getByRole("button", { name: "Deleted items (3)", exact: true }).click();
   const tray = page.getByRole("dialog", { name: "Deleted items", exact: true });
   await expect(tray.getByText(/Deleted by/)).toHaveCount(3);
-  await expect(page.getByRole("button", { name: "Hidden items (0)", exact: true })).toBeVisible();
+  // The page's own toolbar comes first; the Event page's sections have their own.
+  await expect(page.getByRole("button", { name: "Hidden items (0)", exact: true }).first()).toBeVisible();
   await save(page);
   const otherContext = await browser.newContext(); const other = await otherContext.newPage();
   await mockBrowserAuth(other, { userId: seedUsers.find((u) => u.role === "sales_manager")!.id });
