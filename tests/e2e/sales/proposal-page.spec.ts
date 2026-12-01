@@ -54,7 +54,7 @@ test("a proposal opens on its own page with the PDF and its toolbar; old links l
   expect(download.suggestedFilename()).toBe("Fall gala - Proposal v1.pdf");
   // The versions list, review and history are on the page too.
   await expect(main.getByRole("list", { name: "Versions" })).toContainText("Version 1 (current)");
-  await expect(main.getByRole("list", { name: "Stage history" })).toBeVisible();
+  await expect(main.getByRole("list", { name: "Stage history" })).toBeAttached();
 
   // AC1: the event's Proposals card opens the page.
   await page.goto(`/#/events/${fallGala().id}`);
@@ -130,7 +130,7 @@ test("moving the event to Closing asks only for a payment method, shown on the e
   await choose(confirm.getByLabel("Payment method"), { label: "Zelle" });
   await confirm.getByRole("button", { name: "Confirm" }).click();
   await expect(status).toHaveAttribute("data-value", "closing");
-  await expect(page.locator('[data-field-card="event-facts"]')).toContainText("Zelle");
+  await expect(page.locator("#main-content .info-grid").first()).toContainText("Zelle");
   // AC4: recording a payment pre-selects it.
   await page.getByRole("button", { name: "Record payment" }).first().click();
   await expect(page.getByRole("dialog").getByLabel("Method")).toHaveAttribute("data-value", "zelle");

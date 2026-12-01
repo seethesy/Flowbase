@@ -2242,6 +2242,7 @@
     "proposal-page.lines.unpriced": [
       "count"
     ],
+    "proposal-page.no-pdf-yet": [],
     "proposal-page.pdf.loading": [],
     "proposal-page.percent.add": [],
     "proposal-page.percent.name.placeholder": [],

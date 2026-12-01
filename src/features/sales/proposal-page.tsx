@@ -340,7 +340,7 @@ export function ProposalPage() {
             ) : currentVersion ? (
               <ProposalPdfView pdf={pdf.pdf} error={pdf.error} loading={pdf.loading} />
             ) : (
-              <p className="muted"><T id="event-proposals.proposal-drawer.no-versions-uploaded-yet">No versions uploaded yet.</T></p>
+              <p className="muted"><T id="proposal-page.no-pdf-yet">Upload a version to see its PDF here.</T></p>
             )}
           </Block>
           <Block id="proposal-facts" name="Proposal details" w={12} h={6}>
