@@ -8,6 +8,7 @@ import {
   batches,
   headingIndex,
   mapRows,
+  type ImportChoice,
   type ImportLog,
   type ImportModuleInfo,
   type ImportRowPlan,
@@ -48,6 +49,7 @@ const importerDescriptions: Record<string, ReactNode> = {
   bar_inventory: <T id="imports.import-list.bar-inventory-description">Liquor, wine, beer and mixers with tiers, containers and distributors.</T>,
   kitchen_inventory: <T id="imports.import-list.kitchen-inventory-description">Ingredients with categories, subcategories, kitchen storage, quantities, costs and distributors.</T>,
   events: <T id="imports.import-list.events-description">Events with their lead, client, date, guests and venue.</T>,
+  recipes: <T id="imports.import-list.recipes-description">{"Dishes from the recipe book's Menu tab, with their ingredients, allergens and method."}</T>,
 };
 // Importers Settings › Imports offers that aren't built yet (FLOW-290): their
 // card says so until the Worker registers them. Leads is FLOW-239.
@@ -176,6 +178,8 @@ function ImportFlow({ module }: { module: ImportModuleInfo }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [logVersion, setLogVersion] = useState(0);
+  // FLOW-99: the review's decisions by choice key, and which keys each row asks.
+  const [decisions, setDecisions] = useState<Record<string, string>>({});
 
   const sheet = file && file.index !== null ? file.sheets[file.index] : null;
   const headings = useMemo(() => {
@@ -196,6 +200,18 @@ function ImportFlow({ module }: { module: ImportModuleInfo }) {
       ? `${file.name} › ${sheet.name}`.slice(0, 255)
       : (file?.name ?? "");
   const rows = transformed.rows;
+  const choiceKeys = useMemo(
+    () => new Map((plans ?? []).map((plan) => [plan.rowNumber, (plan.choices ?? []).map((choice) => choice.key)])),
+    [plans],
+  );
+  // Each row goes with the decisions it asked for, as `choice:<key>`.
+  const withChoices = (part: typeof rows) =>
+    part.map((row) => {
+      const keys = (choiceKeys.get(row.rowNumber) ?? []).filter((key) => decisions[key]);
+      return keys.length
+        ? { ...row, values: { ...row.values, ...Object.fromEntries(keys.map((key) => [`choice:${key}`, decisions[key]])) } }
+        : row;
+    });
   const missing = module.fields.filter(
     (field) => field.required && (mapping[field.key] ?? null) === null,
   );
@@ -247,9 +263,14 @@ function ImportFlow({ module }: { module: ImportModuleInfo }) {
       const parts = batches(rows);
       for (const [index, part] of parts.entries()) {
         setBusy(`Checking rows… ${index + 1} of ${parts.length}`);
-        all.push(...(await importsApi.dryRun(module.key, part)));
+        all.push(...(await importsApi.dryRun(module.key, withChoices(part))));
       }
       setPlans(all);
+      // What each choice is now: the decision made, else the importer's default.
+      const next: Record<string, string> = {};
+      for (const choice of all.flatMap((plan) => plan.choices ?? []))
+        if (!(choice.key in next) && (decisions[choice.key] ?? choice.value)) next[choice.key] = decisions[choice.key] ?? choice.value!;
+      setDecisions(next);
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -271,7 +292,7 @@ function ImportFlow({ module }: { module: ImportModuleInfo }) {
       const parts = batches(rows);
       for (const [index, part] of parts.entries()) {
         setBusy(`Importing… ${index + 1} of ${parts.length}`);
-        const result = await importsApi.batch(log.id, part);
+        const result = await importsApi.batch(log.id, withChoices(part));
         failures.push(
           ...result.results.filter((row) => row.outcome === "failed"),
         );
@@ -392,6 +413,8 @@ function ImportFlow({ module }: { module: ImportModuleInfo }) {
           dropped={transformed.notes}
           busy={Boolean(busy)}
           onImport={() => void commit()}
+          decisions={decisions}
+          onDecide={(key, value) => setDecisions((current) => ({ ...current, [key]: value }))}
         />
       )}
 
@@ -409,13 +432,26 @@ function DryRunReport({
   dropped,
   busy,
   onImport,
+  decisions,
+  onDecide,
 }: {
   plans: ImportRowPlan[];
   // Rows the importer's row rules skipped, merged or renamed before the check.
   dropped: { rowNumber: number; text: string }[];
   busy: boolean;
   onImport: () => void;
+  decisions: Record<string, string>;
+  onDecide: (key: string, value: string) => void;
 }) {
+  // FLOW-99: one decision per key, however many rows ask it.
+  const choices = new Map<string, { choice: ImportChoice; rows: number[] }>();
+  for (const plan of plans)
+    for (const choice of plan.choices ?? []) {
+      const entry = choices.get(choice.key) ?? { choice, rows: [] };
+      entry.rows.push(plan.rowNumber);
+      choices.set(choice.key, entry);
+    }
+  const undecided = [...choices.keys()].filter((key) => !decisions[key]).length;
   const count = (action: ImportRowPlan["action"]) =>
     plans.filter((plan) => plan.action === action).length;
   const errors = plans.filter((plan) => plan.action === "error");
@@ -510,10 +546,48 @@ function DryRunReport({
           />
         </>
       )}
+      {choices.size > 0 && (
+        <>
+          <h3><T id="imports.dry-run-report.decisions">Decisions</T></h3>
+          <p className="muted">
+            <T id="imports.dry-run-report.decisions-hint" values={{ count: undecided }}>{"Each applies to every row listed. {count} still to choose; nothing imports until every one is chosen."}</T>
+          </p>
+          <div className="table-scroll">
+            <table className="stock-table" aria-label="Decisions">
+              <thead>
+                <tr>
+                  <th><T id="imports.dry-run-report.decision">Decision</T></th>
+                  <th><T id="imports.dry-run-report.decision-rows">Rows</T></th>
+                  <th><T id="imports.dry-run-report.decision-choice">Choice</T></th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...choices.values()].map(({ choice, rows }) => (
+                  <tr key={choice.key}>
+                    <td>{choice.label}</td>
+                    <td>{rows.join(", ")}</td>
+                    <td>
+                      <Dropdown
+                        aria-label={choice.label}
+                        value={decisions[choice.key] ?? ""}
+                        options={[
+                          { value: "", label: "Choose…", text: "Choose…" },
+                          ...choice.options.map((option) => ({ value: option.value, label: option.label, text: option.label })),
+                        ]}
+                        onValueChange={(value) => value && onDecide(choice.key, value)}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       <div className="import-actions">
         <Button
           type="button"
-          disabled={!importable || busy}
+          disabled={!importable || busy || undecided > 0}
           onClick={onImport}
         >
           <T id="imports.dry-run-report.import" values={{ importable: plural(importable, "row") }}>{"Import {importable}"}</T>

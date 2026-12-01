@@ -150,6 +150,10 @@ export function RecipeList() {
     <>
       <KitchenHeading tab="recipes">
         <Button asChild variant="outline"><Link to="/recipes/client"><T id="recipes.recipe-list.client-recipe-book">Client recipe book</T></Link></Button>
+        {/* FLOW-99 AC5: the Recipes importer, for whoever may run imports (Admin). */}
+        <Allowed action="imports.run">
+          <Button asChild variant="outline"><Link to="/settings/imports/recipes"><T id="recipes.recipe-list.import-recipes">Import recipes</T></Link></Button>
+        </Allowed>
         <Allowed action="recipes.write">
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />

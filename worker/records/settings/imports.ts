@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import type {
+  ImportChoice,
   ImportField,
   ImportLog,
   ImportModuleInfo,
@@ -26,6 +27,7 @@ import { can, type Action } from "../../policy";
 
 export type ImportContext = { importId: string; fileName: string };
 export type ImportDuplicate = { id: string; label: string };
+export type ImportDescription = { summary: string; notes: string[]; choices?: ImportChoice[] };
 
 export type ImportModule<Row = unknown> = {
   key: string;
@@ -47,7 +49,12 @@ export type ImportModule<Row = unknown> = {
   ) => Promise<string[]>;
   // What the dry run shows for a valid row: a one-line summary and anything to
   // review (FLOW-78, FLOW-91).
-  describe?: (row: Row) => { summary: string; notes: string[] };
+  // FLOW-99: may look things up, and may ask the review for choices.
+  describe?: (
+    row: Row,
+    db: DbLike,
+    actor: Actor,
+  ) => ImportDescription | Promise<ImportDescription>;
   // Records a new row may duplicate without sharing its key (e.g. same name).
   findDuplicates?: (
     db: DbLike,
@@ -148,7 +155,7 @@ export async function planImportRows(
       plans.push({ ...base, action: "error", externalKey, errors });
       continue;
     }
-    const described = module.describe?.(parsed.row);
+    const described = await module.describe?.(parsed.row, db, actor);
     if (link) {
       const changes =
         (await module.wouldChange?.(db, actor, link.recordId, parsed.row)) ?? true;

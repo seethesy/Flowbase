@@ -1085,6 +1085,13 @@
       "skipped",
       "updated"
     ],
+    "imports.dry-run-report.decision": [],
+    "imports.dry-run-report.decision-choice": [],
+    "imports.dry-run-report.decision-rows": [],
+    "imports.dry-run-report.decisions": [],
+    "imports.dry-run-report.decisions-hint": [
+      "count"
+    ],
     "imports.dry-run-report.dry-run": [],
     "imports.dry-run-report.import": [
       "importable"
@@ -1196,6 +1203,7 @@
     "imports.import-list.not-available-yet": [],
     "imports.import-list.proposal-files": [],
     "imports.import-list.proposal-files-description": [],
+    "imports.import-list.recipes-description": [],
     "imports.import-list.settings-imports": [],
     "imports.import-log-detail.by": [],
     "imports.import-log-detail.date": [],
@@ -2481,6 +2489,7 @@
     "recipes.recipe-form.yield-servings": [],
     "recipes.recipe-list.click-a-cell-to-edit": [],
     "recipes.recipe-list.client-recipe-book": [],
+    "recipes.recipe-list.import-recipes": [],
     "recipes.recipe-list.new-recipe": [],
     "recipes.recipe-list.recipes": [
       "dataCount"
