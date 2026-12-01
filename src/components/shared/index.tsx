@@ -82,6 +82,9 @@ declare module "@tanstack/react-table" {
     // FLOW-297: the cell already links to the record, so a first column isn't
     // wrapped in the table's open button.
     opensRecord?: boolean;
+    // FLOW-404: left out of the table until an Admin adds it in live edit's
+    // Columns (a table with codePicker in layoutTables).
+    defaultHidden?: boolean;
   }
 }
 
@@ -386,7 +389,10 @@ export const useTableRemove = () => useContext(TableRemoveContext);
 export function DataTable<Row>(props: DataTableProps<Row>) {
   const layout = usePageLayoutContext();
   const tableKey = props.tableKey ?? props.copyKey ?? "shared.data-table";
-  if (!layout || !(layout.editing || layout.doc?.tables[tableKey])) return <DataTableView {...props} />;
+  if (!layout || !(layout.editing || layout.doc?.tables[tableKey])) {
+    // Columns a table leaves out by default (FLOW-404) until a column set is saved.
+    return <DataTableView {...props} columns={props.columns.filter((column) => !column.meta?.defaultHidden)} />;
+  }
   return (
     <Suspense fallback={<LoadingSkeleton />}>
       <LayoutColumns copyKey={tableKey} columns={props.columns as unknown as ColumnDef<unknown, unknown>[]}>

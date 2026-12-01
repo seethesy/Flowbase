@@ -116,7 +116,7 @@ import {
   importRowPlanSchema,
 } from "../../shared/imports";
 
-import { kitchenInChargeResultSchema, kitchenOverviewSchema } from "../../shared/kitchen-overview";
+import { kitchenLineResultSchema, kitchenOverviewSchema } from "../../shared/kitchen-overview";
 import { areaNoteSchema } from "../../shared/area-notes";
 
 export function responseSchema(
@@ -383,7 +383,7 @@ export function responseSchema(
   if (resource === "approvals")
     return !id ? approvalRequestSchema.array() : approvalRequestSchema;
   // Kitchen › Overview and its In charge dropdown (FLOW-293).
-  if (resource === "kitchen") return id === "overview" ? kitchenOverviewSchema : kitchenInChargeResultSchema;
+  if (resource === "kitchen") return id === "overview" ? kitchenOverviewSchema : kitchenLineResultSchema;
   if (resource === "order-lists")
     return !id && method === "GET" ? orderListSchema.array() : orderListSchema;
   // Shared Marketing notes (FLOW-341 A2).

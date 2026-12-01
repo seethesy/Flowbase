@@ -58,6 +58,11 @@
 .status-pill--lost { --status-bg: var(--status-lost-bg); --status-fg: var(--status-lost-fg); }
 .status-pill--preparation { --status-bg: #edf3ee; --status-fg: #20543f; }
 .status-pill--finished { --status-bg: #e2e8e3; --status-fg: #202c27; }
+/* Kitchen › Overview Progress (FLOW-404). */
+.status-pill--progress-not_started { --status-bg: var(--progress-not_started-bg); --status-fg: var(--progress-not_started-fg); }
+.status-pill--progress-in_progress { --status-bg: var(--progress-in_progress-bg); --status-fg: var(--progress-in_progress-fg); }
+.status-pill--progress-done { --status-bg: var(--progress-done-bg); --status-fg: var(--progress-done-fg); }
+.kitchen-overview-hide-done { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 * {
   box-sizing: border-box;
 }

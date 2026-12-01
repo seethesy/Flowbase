@@ -297,7 +297,14 @@ export type SavedLayout = z.infer<typeof savedLayoutSchema>;
 // (kept by key, e.g. Leads Notes and BEO). A table whose rows aren't records of
 // one source (source null, FLOW-296) keeps only its code's columns, which the
 // Admin resizes; a saved key its code no longer has is dropped when shown.
-export type LayoutTable = { source: SourceKey | null; locked: string[]; code: string[] };
+export type LayoutTable = {
+  source: SourceKey | null;
+  locked: string[];
+  code: string[];
+  // A table with no source whose code columns can be shown, hidden and
+  // reordered in Columns, not only resized (FLOW-404).
+  codePicker?: boolean;
+};
 export const layoutTables: Record<string, LayoutTable> = {
   "leads.inbox.table": { source: "leads", locked: [], code: ["notes", "latestBeo"] },
   "events.event-table": { source: "events", locked: [], code: ["when", "guests"] },
@@ -343,7 +350,9 @@ export const layoutTables: Record<string, LayoutTable> = {
   "inventory-order.reorder-kitchen": { source: null, locked: [], code: [] },
   // FLOW-392: every other DataTable on a routed page.
   "tasks.all.table": { source: "tasks", locked: [], code: [] },
-  "kitchen-overview.table": { source: null, locked: [], code: [] },
+  // FLOW-404: its columns can be picked; Serving size, Special requests and
+  // Allergies left the default set (meta.defaultHidden).
+  "kitchen-overview.table": { source: null, locked: [], code: [], codePicker: true },
   "payroll.pay": { source: null, locked: [], code: [] },
   "payroll.exceptions": { source: null, locked: [], code: [] },
 };

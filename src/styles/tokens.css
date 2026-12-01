@@ -34,6 +34,14 @@
   --task-overdue-bg: #fde4e1;
   --task-today-bg: #fdf3c8;
   --task-done-bg: #e0f2e4;
+  /* Kitchen › Overview Progress (FLOW-404): pastel red, yellow and green with
+     dark text (all above 4.5:1); the label always shows. */
+  --progress-not_started-bg: #fde4e1;
+  --progress-not_started-fg: #7a271f;
+  --progress-in_progress-bg: #fdf3c8;
+  --progress-in_progress-fg: #5c4813;
+  --progress-done-bg: #e0f2e4;
+  --progress-done-fg: #1f5130;
   /* The Drop button (FLOW-345/346), white text on it. */
   --task-drop-bg: #92400e;
 }
