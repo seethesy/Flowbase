@@ -1,5 +1,5 @@
 {
-  "id": "13018de3-f0a0-442d-8d41-cad38ad314b8",
+  "id": "e40fedcc-e018-44a7-be0f-3450a0e2727e",
   "prevId": "aadca299-2700-4d50-a902-a525e68273e1",
   "version": "7",
   "dialect": "postgresql",
@@ -5724,21 +5724,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "calendar_views_user_id_users_id_fk": {
-          "name": "calendar_views_user_id_users_id_fk",
-          "tableFrom": "calendar_views",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

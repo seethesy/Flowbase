@@ -397,11 +397,12 @@ export const googleCalendarEventLinks = pgTable(
 ).enableRLS();
 // Calendar default views (FLOW-66): a person's own saved filters (userId) or
 // the Admin's default for a role (role), one each. A person's own view wins.
+// No foreign key on userId, as with saved task and sales views.
 export const calendarViews = pgTable(
   "calendar_views",
   {
     ...baseColumns(),
-    userId: uuid("user_id").references(() => users.id),
+    userId: uuid("user_id"),
     role: text("role", { enum: roles }),
     filter: jsonb("filter").$type<CalendarFilter>().notNull(),
   },

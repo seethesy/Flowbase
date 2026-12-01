@@ -13,6 +13,5 @@ CREATE TABLE "calendar_views" (
 );
 --> statement-breakpoint
 ALTER TABLE "calendar_views" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-ALTER TABLE "calendar_views" ADD CONSTRAINT "calendar_views_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "calendar_views_user_idx" ON "calendar_views" USING btree ("user_id") WHERE "calendar_views"."archived_at" is null and "calendar_views"."user_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "calendar_views_role_idx" ON "calendar_views" USING btree ("role") WHERE "calendar_views"."archived_at" is null and "calendar_views"."role" is not null;

@@ -210,7 +210,7 @@ describe("calendar layers (FLOW-67, FLOW-408)", () => {
 
   it("hides every task entry when Tasks is off (FLOW-408 AC4)", () => {
     const withTasks = { ...calendar, layers: { ...calendar.layers, tasks: calendar.layers.production } };
-    expect(ids(on()).some((id) => id.startsWith("task:"))).toBe(false);
+    expect(ids(on()).some((id) => id?.startsWith("task:"))).toBe(false);
     expect(toCalendarEntries(withTasks, on("production")).map((entry) => entry.id)).not.toContain(`task:${taskId}`);
     expect(toCalendarEntries(withTasks, on("tasks")).map((entry) => entry.id)).toContain(`task:${taskId}`);
   });
