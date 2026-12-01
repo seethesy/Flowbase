@@ -8,7 +8,7 @@ import { DOCX_TYPE, PDF_TYPE } from "../../../shared/proposals";
 
 // FLOW-379: the Event Details "Docs" card, four links side by side, each opening
 // this event's own document; one with nothing to open is muted.
-const docs = (page: import("@playwright/test").Page) => page.locator('[data-block-id="docs"]');
+const docs = (page: import("@playwright/test").Page) => page.locator("section.event-docs");
 const ids = { proposal: "f0000000-0000-4000-8000-000000000379", version: "a0000000-0000-4000-8000-000000003791" };
 
 async function seedDocuments() {
@@ -29,6 +29,8 @@ test("an event with no documents shows four muted links (AC1–AC3)", async ({ p
   await page.goto(`/#/events/${fallGala().id}`);
   const card = docs(page);
   await expect(card.getByRole("heading", { name: "Docs" })).toBeVisible();
+  // It sits above the hub's cards, as one short row.
+  await expect(page.locator("section.event-docs, [data-hub-section]").first()).toHaveClass(/event-docs/);
   await expect(card.locator(".event-doc-link")).toHaveText(["Proposal", "Contract", "Payment", "BEO"]);
   await expect(card.locator(".event-doc-link--muted")).toHaveCount(4);
   await expect(card.getByRole("link")).toHaveCount(0);

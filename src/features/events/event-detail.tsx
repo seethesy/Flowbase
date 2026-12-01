@@ -154,7 +154,7 @@ export function EventDetail() {
   const loaded = Boolean(hub.data);
   useEffect(() => {
     if (!tab || !loaded) return;
-    document.querySelector(`[data-block-id="${CSS.escape(tab.replace(/_/g, "-"))}"]`)?.scrollIntoView({ block: "start" });
+    document.querySelector(`[data-hub-section="${CSS.escape(tab.replace(/-/g, "_"))}"]`)?.scrollIntoView({ block: "start" });
   }, [tab, loaded]);
   const back = (
     <Link to="/events/overview" className="back-link">
@@ -508,7 +508,9 @@ export function EventDetail() {
         </Block>
         {sections.filter((section) => render[section]).map((section) => (
           <Block key={section} id={section.replace(/_/g, "-")} name={hubSectionNames[section]} h={section === "details" ? 18 : 12}>
-            <FoldableSections defaultOpen={openByDefault.has(section)}>{render[section]!()}</FoldableSections>
+            <div className="event-hub-section" data-hub-section={section}>
+              <FoldableSections defaultOpen={openByDefault.has(section)}>{render[section]!()}</FoldableSections>
+            </div>
           </Block>
         ))}
       </PageGrid>
