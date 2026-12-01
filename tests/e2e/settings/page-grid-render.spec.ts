@@ -182,36 +182,8 @@ test("lead and event pages' grids span the full content width (FLOW-358 AC2)", a
   }
 });
 
-// FLOW-357 A2: a card's boxes sit at their saved top and height in pixels,
-// with no snapping to rows, in view mode and in the field card editor alike.
-test("field boxes show at their exact pixel top and height, in view and edit mode (FLOW-357 A2)", async ({ page }) => {
-  const picked = lead();
-  await seedLeads([picked]);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const doc = {
-    ...gridDoc([10000], [8000], [builtin("lead-facts", 0, 0)]),
-    fieldBoxes: { "lead-facts": { boxes: [
-      { id: "field-1", kind: "field", field: "name", x: 0, y: 0, w: 6, h: 50 },
-      { id: "field-2", kind: "field", field: "email", x: 6, y: 0, w: 6, h: 97 },
-      { id: "note-1", kind: "note", text: "Exact", x: 0, y: 113, w: 12, h: 41 },
-    ] } },
-  };
-  await seed(page, doc, `/#/leads/${picked.id}`, "leads.detail");
-  const box = (id: string) => page.locator(`[data-field-card="lead-facts"] [data-box-id="${id}"]`);
-  await expect(box("note-1")).toBeVisible();
-  const [name, email, note] = [await boxOf(box("field-1")), await boxOf(box("field-2")), await boxOf(box("note-1"))];
-  expect(Math.abs(name.height - 50)).toBeLessThanOrEqual(1);
-  expect(Math.abs(email.height - 97)).toBeLessThanOrEqual(1);
-  expect(Math.abs(note.height - 41)).toBeLessThanOrEqual(1);
-  expect(Math.abs(note.y - name.y - 113)).toBeLessThanOrEqual(1);
-  // Edit mode: the same heights; Shift and the down arrow adds exactly 8px.
-  await edit(page);
-  const item = page.locator(`[data-field-card="lead-facts"] .layout-grid-item[data-layout-id="field-2"]`);
-  expect(Math.abs((await boxOf(item)).height - 97)).toBeLessThanOrEqual(1);
-  await item.focus();
-  await page.keyboard.press("Shift+ArrowDown");
-  await expect.poll(async () => Math.round((await boxOf(item)).height)).toBe(105);
-});
+// FLOW-357 A2's pixel boxes now convert to a card grid (FLOW-390):
+// tests/e2e/settings/card-grid.spec.ts.
 
 // FLOW-368: a row's set height is a minimum in view mode. A card with more rows
 // than fit grows, with no inner scroll, and pushes the next row down.

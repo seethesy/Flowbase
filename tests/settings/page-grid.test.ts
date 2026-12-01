@@ -283,7 +283,7 @@ describe("conversion of saved layouts (AC5)", () => {
 
   it("is idempotent, and FLOW-277 renames still apply", () => {
     const doc = asLatest(v1([builtin("old-details", 0, 0, 12, 4), builtin("notes", 0, 4, 12, 4)]));
-    expect(doc.version).toBe(3);
+    expect(doc.version).toBe(4);
     expect(asLatest(doc)).toBe(doc);
     expect(asLatest(asLatest(doc))).toEqual(doc);
     const renames = { copy: {}, blocks: { "events.detail/old-details": "details" }, removed: { copy: [], blocks: [] } };
@@ -311,17 +311,17 @@ describe("conversion of saved layouts (AC5)", () => {
     expect(merged.grid.rows).toEqual([5000, 5000]);
   });
 
-  it("the client schema reads any version as a version 3 page grid", () => {
+  it("the client schema reads any version as a version 4 page grid", () => {
     const saved = savedLayoutSchema.parse({ pageKey: "inventory.bar", updatedAt: "2026-11-24", updatedBy: null,
       layout: v1([builtin("filters", 0, 0, 12, 3), builtin("list", 0, 3, 12, 24)]) });
-    expect(saved?.layout.version).toBe(3);
+    expect(saved?.layout.version).toBe(4);
     expect(saved?.layout.grid.rows).toEqual([1111, 8889]);
   });
 
   it("a saved version 2 layout converts on read: row shares become the same % of the screen height (FLOW-357 AC5)", () => {
     const v2 = { ...grid([5000, 5000], [2500, 7400, 100], [builtin("a", 0, 0)]), version: 2 as const };
     const saved = savedLayoutSchema.parse({ pageKey: "leads.detail", updatedAt: "2026-11-24", updatedBy: null, layout: v2 });
-    expect(saved?.layout.version).toBe(3);
+    expect(saved?.layout.version).toBe(4);
     expect(saved?.layout.grid.cols).toEqual([5000, 5000]);
     // A share under 5% rises to the 5% floor.
     expect(saved?.layout.grid.rows).toEqual([2500, 7400, MIN_ROW]);

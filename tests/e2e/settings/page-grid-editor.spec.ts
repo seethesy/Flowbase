@@ -398,7 +398,7 @@ test("a saved version 2 layout opens converted: rows keep their percentages, now
   await input(page, "Row 1 height (%)").press("Enter");
   await save(page);
   const stored = await browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, KEY)))[0]?.layout);
-  expect(stored).toMatchObject({ version: 3, grid: { rows: [2500, 7000] } });
+  expect(stored).toMatchObject({ version: 4, grid: { rows: [2500, 7000] } });
   const refused = await putLayout(page, KEY, { version: 2, grid: { cols: [10000], rows: [10000], regions: [] }, blocks: [], tables: {}, fieldBoxes: {} });
   expect(refused.status).toBe(400);
 });
