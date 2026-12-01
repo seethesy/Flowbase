@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "../auth-fixture";
+import { test, expect, signedInUser, type Page } from "../auth-fixture";
+import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
@@ -10,12 +11,17 @@ import { edit } from "./page-grid-helpers";
 // opens its Columns editor (AC1), on the real Worker and database.
 const venueId = "d0000000-0000-4000-8000-000000000414";
 const vendorId = "e0000000-0000-4000-8000-000000000414";
+const taskId = "f0000000-0000-4000-8000-000000000414";
 
 async function seedEverything() {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await browserDb(async (db) => {
     await db.insert(s.venues).values({ id: venueId, name: "The Glasshouse" });
     await db.insert(s.vendors).values({ id: vendorId, name: "Imperio", type: "food_distributor" });
+    // Task tables show only with a task: one of mine, due in two days.
+    const date = addLocalDays(utcToBusinessTime(new Date()).date, 2);
+    await db.insert(s.tasks).values({ id: taskId, eventId: fallGala().id, title: "Build arch", dueAt: businessTimeToUtc(date, "09:00") });
+    await db.insert(s.taskAssignees).values({ taskId, userId: signedInUser.id });
   });
 }
 

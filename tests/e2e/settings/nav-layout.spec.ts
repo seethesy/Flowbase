@@ -10,8 +10,10 @@ import { builtin, edit, editBlock, gridDoc, putLayout, save, viewBlock } from ".
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main" });
 const salesTabs = (page: Page) => page.getByRole("navigation", { name: "Sales pages" });
-const tabNames = async (page: Page) =>
-  (await salesTabs(page).getByRole("link").allTextContents()).map((text) => text.replace(/Hidden$/, "").trim());
+const tabNames = async (page: Page) => {
+  await expect(salesTabs(page).getByRole("link").first()).toBeVisible();
+  return (await salesTabs(page).getByRole("link").allTextContents()).map((text) => text.replace(/Hidden$/, "").trim());
+};
 
 test("Admin adds a Vendors notes tab under Sales with a note; everyone who sees Sales gets it (FLOW-405 AC1)", async ({
   page,
@@ -22,9 +24,13 @@ test("Admin adds a Vendors notes tab under Sales with a note; everyone who sees 
   await salesTabs(page).getByRole("button", { name: "Add tab under Sales" }).click();
   await page.getByRole("textbox", { name: "New tab under Sales" }).fill("Vendors notes");
   await page.getByRole("textbox", { name: "New tab under Sales" }).press("Enter");
+  await expect(salesTabs(page).getByRole("link", { name: "Vendors notes" })).toBeVisible();
+  // Live edit doesn't leave a page with unsaved changes: save, then open the tab.
+  await save(page);
   await salesTabs(page).getByRole("link", { name: "Vendors notes" }).click();
   await expect(page).toHaveURL(/#\/sales\/p\/vendors-notes$/);
   await expect(page.getByRole("heading", { name: "Vendors notes" })).toBeVisible();
+  await edit(page);
   await choose(
     page.locator('[data-page-layout="custom.sales.vendors-notes"] > [role="toolbar"]').getByRole("combobox", { name: "Add text" }),
     "note",
@@ -53,7 +59,7 @@ test("reordering Sales tabs with the keyboard changes the order and the heading'
   expect(before[0]).toBe("Overview");
   await edit(page);
   // Keyboard only: focus the control and press Enter.
-  const right = salesTabs(page).getByRole("button", { name: "Move Overview right" });
+  const right = salesTabs(page).getByRole("button", { name: "Move Sales › Overview right" });
   await right.focus();
   await page.keyboard.press("Enter");
   await save(page);
@@ -72,7 +78,7 @@ test("reordering Sales tabs with the keyboard changes the order and the heading'
 test("removing a tab hides it for everyone and Restore brings it back; Cancel discards (FLOW-405 AC3, AC4)", async ({ page, browser }) => {
   await page.goto("/#/sales/overview");
   await edit(page);
-  await salesTabs(page).getByRole("button", { name: "Remove Pricing" }).click();
+  await salesTabs(page).getByRole("button", { name: "Remove Sales › Pricing" }).click();
   await expect(salesTabs(page).getByRole("link", { name: "Pricing" })).toHaveCount(0);
   await save(page);
   await expect(salesTabs(page).getByRole("link", { name: "Pricing" })).toHaveCount(0);
@@ -92,7 +98,7 @@ test("removing a tab hides it for everyone and Restore brings it back; Cancel di
 
   // Cancel discards the session's tab changes.
   await edit(page);
-  await salesTabs(page).getByRole("button", { name: "Remove Analytics" }).click();
+  await salesTabs(page).getByRole("button", { name: "Remove Sales › Analytics" }).click();
   await page.getByRole("group", { name: "Editing screen text" }).getByRole("button", { name: "Cancel" }).click();
   await expect(salesTabs(page).getByRole("link", { name: "Analytics" })).toBeVisible();
   await page.reload();

@@ -24,12 +24,10 @@ test("client create, edit, archive and restore", async ({ page }) => {
     page.getByRole("heading", { name: "Orchard Events", level: 1 }),
   ).toBeVisible();
 
+  // Edit mode is in place (FLOW-413).
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page
-    .getByRole("dialog")
-    .getByLabel("Name *", { exact: true })
-    .fill("Orchard Events Co.");
-  await page.getByRole("button", { name: "Save client" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Orchard Events Co.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Orchard Events Co.", level: 1 }),
   ).toBeVisible();

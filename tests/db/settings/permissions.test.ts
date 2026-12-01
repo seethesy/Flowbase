@@ -202,16 +202,16 @@ describe("navigation by role", () => {
     expect((await partTime("GET", "/api/venues")).status).toBe(200);
   });
 
-  it("AC4: Admin's list stays empty, keys must exist, and only Admin saves", async () => {
-    const locked = await admin("PUT", "/api/permissions/navigation", { hidden: { ...emptyNavHidden(), admin: ["sales"] } });
-    expect(locked.status).toBe(400);
-    expect((await locked.json()).error.code).toBe("INVALID_NAV_VISIBILITY");
+  it("AC4: keys must exist and only Admin saves; Admin's own list hides from Admin's normal view (FLOW-406)", async () => {
     expect(
       (await admin("PUT", "/api/permissions/navigation", { hidden: { ...emptyNavHidden(), staff: ["sales.nowhere"] } })).status,
     ).toBe(400);
     expect((await admin("PUT", "/api/permissions/navigation", { hidden: { staff: [] } })).status).toBe(400);
     expect((await staff("PUT", "/api/permissions/navigation", { hidden })).status).toBe(403);
     expect(await db.select().from(schema.roleNavHidden)).toEqual([]);
+    const own = await admin("PUT", "/api/permissions/navigation", { hidden: { ...emptyNavHidden(), admin: ["marketing.seo"] } });
+    expect(own.status).toBe(200);
+    expect((await own.json()).hidden.admin).toEqual(["marketing.seo"]);
   });
 
   it("is audit-logged with each changed role's list before and after", async () => {
