@@ -1,6 +1,6 @@
 {
-  "id": "9c88cc04-cd60-4997-b105-8145f3f9c6e8",
-  "prevId": "aa599c81-a0b0-404a-81f4-51cd71d7d406",
+  "id": "93d7d67a-71a2-4997-b71d-31fdebe92447",
+  "prevId": "9c88cc04-cd60-4997-b105-8145f3f9c6e8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14115,21 +14115,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "kitchen_menu_line_assignees_line_id_kitchen_menu_lines_id_fk": {
-          "name": "kitchen_menu_line_assignees_line_id_kitchen_menu_lines_id_fk",
-          "tableFrom": "kitchen_menu_line_assignees",
-          "tableTo": "kitchen_menu_lines",
-          "columnsFrom": [
-            "line_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

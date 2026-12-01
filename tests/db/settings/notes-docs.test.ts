@@ -93,7 +93,7 @@ describe("notes docs (FLOW-355/356)", () => {
     const first = await marketer.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("First"), updatedAt: doc.updatedAt });
     const stale = await staff.call("PUT", `/api/notes/${doc.id}`, { content: body("Second"), updatedAt: doc.updatedAt });
     expect(stale.status).toBe(409);
-    expect(((await stale.json()) as { code: string }).code).toBe("STALE");
+    expect(((await stale.json()) as { error: { code: string } }).error.code).toBe("STALE");
     const forced = await staff.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("Second"), updatedAt: doc.updatedAt, force: true });
     expect(JSON.stringify(forced.content)).toContain("Second");
     expect(Date.parse(forced.updatedAt)).toBeGreaterThanOrEqual(Date.parse(first.updatedAt));

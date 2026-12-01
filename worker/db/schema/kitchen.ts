@@ -106,9 +106,9 @@ export const kitchenMenuLineAssignees = pgTable(
   "kitchen_menu_line_assignees",
   {
     ...baseColumns(),
-    lineId: uuid("line_id")
-      .notNull()
-      .references(() => kitchenMenuLines.id),
+    // No foreign key, like the other kitchen and event ids here: the DB suite
+    // truncates kitchen_menu_lines without CASCADE. Lines are never deleted.
+    lineId: uuid("line_id").notNull(),
     userId: uuid("user_id").notNull(),
   },
   (table) => [
