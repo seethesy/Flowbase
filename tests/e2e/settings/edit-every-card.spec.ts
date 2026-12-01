@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "../auth-fixture";
-import { fallGala, juniper, lead } from "../fixtures";
-import { browserDb, seedLeads, seedRecords } from "../database";
+import { fallGala, juniper } from "../fixtures";
+import { browserDb, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
 import { builtinCards, layoutTables } from "../../../shared/layout";
 import { edit } from "./page-grid-helpers";
@@ -10,11 +10,9 @@ import { edit } from "./page-grid-helpers";
 // opens its Columns editor (AC1), on the real Worker and database.
 const venueId = "d0000000-0000-4000-8000-000000000414";
 const vendorId = "e0000000-0000-4000-8000-000000000414";
-const seededLead = lead({ name: "Maya Ortiz" });
 
 async function seedEverything() {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await seedLeads([seededLead]);
   await browserDb(async (db) => {
     await db.insert(s.venues).values({ id: venueId, name: "The Glasshouse" });
     await db.insert(s.vendors).values({ id: vendorId, name: "Imperio", type: "food_distributor" });
@@ -32,7 +30,6 @@ const cardPages: Record<string, { path: () => string; name: string }> = {
   "venues.detail/event-history": { path: () => `/#/venues/${venueId}`, name: "Event history" },
   "events.detail/tasks": { path: () => `/#/events/${fallGala().id}`, name: "Tasks" },
   "events.detail/proposal": { path: () => `/#/events/${fallGala().id}`, name: "Proposals" },
-  "leads.detail/linked-events": { path: () => `/#/leads/${seededLead.id}`, name: "Linked events" },
   "clients.detail/events": { path: () => `/#/clients/${juniper().id}`, name: "Events" },
 };
 
