@@ -1,0 +1,86 @@
+import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { breadcrumbTrail, matchNavigation, pageHiddenFrom } from "./navigation";
+import { usePermissions } from "./permissions";
+
+export type TrailEntry = { to: string; label: string };
+const storageKey = "flowbase.navigation-trail";
+const Context = createContext<TrailEntry[]>([]);
+
+export function collapseTrail<T>(entries: T[]): (T | null)[] {
+  return entries.length <= 5 ? entries : [...entries.slice(0, 2), null, ...entries.slice(-2)];
+}
+
+export function NavigationTrail({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { actor } = usePermissions();
+  const path = `${location.pathname}${location.search}`;
+  const pending = useRef<TrailEntry[] | null>(null);
+  const [entries, setEntries] = useState<TrailEntry[]>(() => {
+    // A direct address starts fresh; a reload restores only its own page.
+    try {
+      const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? "null") as { path: string; entries: TrailEntry[] } | null;
+      return navigation?.type === "reload" && saved?.path === path ? saved.entries : [];
+    } catch { return []; }
+  });
+  const previous = useRef(path);
+  useEffect(() => {
+    if (previous.current === path) return;
+    previous.current = path;
+    const saved = (location.state as { navigationTrail?: TrailEntry[] } | null)?.navigationTrail;
+    const next = pending.current ?? saved ?? [];
+    pending.current = null;
+    setEntries(next);
+    try { sessionStorage.setItem(storageKey, JSON.stringify({ path, entries: next })); } catch { /* storage unavailable */ }
+    // Replace the current router state; this creates no extra history entry.
+    if (next.length) navigate(path, { replace: true, state: { ...location.state, navigationTrail: next } });
+  }, [path, navigate, location.state]);
+  const currentEntries = (): TrailEntry[] => {
+    const base = entries.length ? entries : breadcrumbTrail(location.pathname, actor).slice(1, -1)
+      .filter((crumb) => crumb.to).map((crumb) => ({ to: crumb.to!, label: crumb.label }));
+    const match = matchNavigation(location.pathname);
+    if (match && pageHiddenFrom(match, actor)) return [];
+    const fallback = breadcrumbTrail(location.pathname, actor).at(-1)?.label ?? "Page";
+    const label = match?.tab.to === location.pathname ? match.tab.name
+      : document.querySelector("#main-content h1")?.textContent?.trim() || fallback;
+    return [...base, { to: path, label }];
+  };
+  const capture = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const anchor = (event.target as HTMLElement).closest("a[href]") as HTMLAnchorElement | null;
+    if (!anchor) {
+      // Table rows and action buttons often call navigate() instead of using
+      // links. Capture their source page before those handlers run.
+      if ((event.target as HTMLElement).closest("#main-content")) {
+        pending.current = currentEntries();
+        window.setTimeout(() => { if (previous.current === path) pending.current = null; }, 500);
+      }
+      return;
+    }
+    if (!anchor || anchor.target === "_blank" || anchor.origin !== locationOrigin()) return;
+    const next = new URL(anchor.href).hash.replace(/^#/, "");
+    if (!next.startsWith("/")) return;
+    if (anchor.closest(".sidebar, .section-tabs")) {
+      pending.current = [];
+      setEntries([]);
+      try { sessionStorage.removeItem(storageKey); } catch { /* storage unavailable */ }
+      return;
+    }
+    if (next === path) return;
+    const existing = entries.findIndex((entry) => entry.to === next);
+    if (existing >= 0) { pending.current = entries.slice(0, existing); return; }
+    pending.current = currentEntries();
+  };
+  return <Context.Provider value={entries}><div className="navigation-trail-root" onClickCapture={capture}>{children}</div></Context.Provider>;
+}
+
+function locationOrigin() { return window.location.origin; }
+export const useNavigationTrail = () => useContext(Context);
+
+export function TrailBackLink({ to, children, className = "back-link" }: { to: string; children: ReactNode; className?: string }) {
+  const trail = useNavigationTrail();
+  const previous = trail.at(-1);
+  return <Link className={className} to={previous?.to ?? to}>{previous ? `← ${previous.label}` : children}</Link>;
+}

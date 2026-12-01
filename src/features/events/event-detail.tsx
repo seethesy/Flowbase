@@ -1,3 +1,6 @@
+import { TimeInput } from "../../components/shared/time-input";
+import { formatPhone } from "../../../shared/phone";
+import { TrailBackLink } from "../../app/navigation-trail";
 import { Allowed } from "../../app/permissions";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -27,7 +30,7 @@ import { EventStaffSection } from "./event-staff";
 import { EventTimelineSection } from "./event-timeline";
 import { EventKitchenMenuSection, EventPlanningProgressSection, EventPullListSection } from "./event-preparation";
 import { EventProposalsSection } from "./event-proposals";
-import { EventDocsCard } from "./event-docs";
+import { EventDocsRow } from "./event-docs";
 import { EventTasksSection } from "../tasks/task-lists";
 import { EventHistorySection } from "./event-activity";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
@@ -157,9 +160,9 @@ export function EventDetail() {
     document.querySelector(`[data-hub-section="${CSS.escape(tab.replace(/-/g, "_"))}"]`)?.scrollIntoView({ block: "start" });
   }, [tab, loaded]);
   const back = (
-    <Link to="/events/overview" className="back-link">
+    <TrailBackLink to="/events/overview">
       <T id="events.event-detail.all-events">← All events</T>
-    </Link>
+    </TrailBackLink>
   );
   if (hub.error)
     return (
@@ -226,7 +229,7 @@ export function EventDetail() {
     <input aria-label={label} value={draft?.[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
   );
   const timeInput = (key: "startTime" | "endTime" | "arrivalTime", label: string) => (
-    <input aria-label={label} type="time" value={draft?.[key] ?? ""}
+    <TimeInput aria-label={label} value={draft?.[key] ?? ""}
       onChange={(event) => set(key, (event.target.value || (key === "startTime" ? "" : null)) as never)} />
   );
   const countInput = (key: "guestCount" | "servingsCount", label: string) => (
@@ -275,12 +278,14 @@ export function EventDetail() {
       </>
     ) },
     { label: "Arrival at venue", value: e.arrivalTime ? time(e.arrivalTime) : "—", field: "arrivalTime", input: draft && timeInput("arrivalTime", "Arrival at venue") },
+    { label: "Documents", value: <EventDocsRow eventId={e.id} />, field: "documents" },
     { label: "Status", value: <LabelT id="labels.pipeline-status" value={e.status}>{statusLabels[e.status]}</LabelT> },
     ...(e.planningStaleAt ? [{ label: "Planning outputs", value: <T id="events.event-detail.needs-refresh-since" values={{ date: new Date(e.planningStaleAt).toLocaleDateString() }}>{"Needs refresh since {date}"}</T> }] : []),
   ];
   const factGrid = (
     <div className="info-grid">
       {facts.filter((fact) => !editing || !fact.field || shows(fact.field)).map((fact) => (
+        fact.field === "documents" ? <div key={fact.label} className="info-item">{fact.value}</div> :
         <InfoItem key={fact.label} label={<T id={`events.event-detail.${copySlug(fact.label)}`}>{fact.label}</T>}
           editing={editing} input={fact.input ?? undefined}>
           {fact.value}
@@ -303,7 +308,7 @@ export function EventDetail() {
           ) : (
           <FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
             title={<T id="events.event-detail.event-details">Event details</T>}
-            fields={["title", "date", "client", "venue", "address", "eventType", "serviceType", "foodServiceStyle", "guestCount", "servingsCount", "dressCode", "arrivalTime", "status"]}>
+            fields={["title", "date", "client", "venue", "address", "eventType", "serviceType", "foodServiceStyle", "guestCount", "servingsCount", "dressCode", "arrivalTime", "documents", "status"]}>
           <Section title={<T id="events.event-detail.event-details">Event details</T>}>
             {factGrid}
             {e.venue && (
@@ -366,7 +371,7 @@ export function EventDetail() {
                 </strong>
                 <small>
                   <LabelT id="labels.contact-role" value={contact.role}>{contactRoleLabels[contact.role]}</LabelT> · {hidden(contact.email)} ·{" "}
-                  {hidden(contact.phone)}
+                  {contact.phone === null ? hidden(contact.phone) : formatPhone(contact.phone) || "—"}
                 </small>
               </div>
             </div>
@@ -453,7 +458,6 @@ export function EventDetail() {
               <StatusPill status={e.status} />
             )}
             {e.archivedAt && <span className="badge error"><T id="events.event-detail.archived">Archived</T></span>}
-            <span>{when(e)}</span>
           </div>
           <ErrorText message={statusError} />
         </div>
@@ -500,12 +504,8 @@ export function EventDetail() {
         pageKey="events.detail"
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["docs", "details", "client", "proposal", "booking", "payments", "beo", "planning", "pull-list", "kitchen-menu", "inventory", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
+        blockIds={["details", "client", "proposal", "booking", "payments", "beo", "planning", "pull-list", "kitchen-menu", "inventory", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
       >
-        {/* FLOW-379: the Docs card, one short full-width row near the top. */}
-        <Block id="docs" name="Docs" h={3}>
-          <EventDocsCard eventId={e.id} />
-        </Block>
         {sections.filter((section) => render[section]).map((section) => (
           <Block key={section} id={section.replace(/_/g, "-")} name={hubSectionNames[section]} h={section === "details" ? 18 : 12}>
             <div className="event-hub-section" data-hub-section={section}>

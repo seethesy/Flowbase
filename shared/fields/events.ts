@@ -62,6 +62,7 @@ export const eventFields: SourceDef = {
     { key: "productionLeadId", label: "Production Lead", type: "person", sortable: true, filterable: true },
     { key: "dressCode", label: "Dress code", type: "text" },
     { key: "arrivalTime", label: "Arrival at venue", type: "text", sortable: true },
+    { key: "documents", label: "Documents", type: "link" },
     { key: "transportationNotes", label: "Transportation notes", type: "text" },
     { key: "internalNotes", label: "Internal notes", type: "text" },
     { key: "bookedAt", label: "Booked", type: "datetime", sortable: true, filterable: true },

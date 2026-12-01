@@ -1,3 +1,4 @@
+import { TimeInput } from "../../components/shared/time-input";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
@@ -220,8 +221,7 @@ export function ConvertLeadForm({
           />
         </FormField>
         <FormField label={<T id="lead-convert.convert-lead-form.start-time">Start time *</T>}>
-          <input
-            type="time"
+          <TimeInput aria-label="Start time *"
             value={startTime}
             onChange={(e) => setStartTime(e.target.value)}
           />

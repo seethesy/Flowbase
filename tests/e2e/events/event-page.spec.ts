@@ -16,9 +16,22 @@ test("the client's name opens the client's page (AC1)", async ({ page }) => {
   await page.goto(`/#/events/${fallGala().id}`);
   await card(page, "Event details").getByRole("link", { name: "Juniper & Co." }).click();
   await expect(page).toHaveURL(new RegExp(`#/clients/${juniper().id}$`));
+  await expect(page.locator(".back-link")).toHaveText("← Fall gala");
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Fall gala");
+  await page.reload();
+  await expect(page.locator(".back-link")).toHaveText("← Fall gala");
   await page.goBack();
   await card(page, "Client").getByRole("link", { name: "Juniper & Co." }).click();
   await expect(page).toHaveURL(new RegExp(`#/clients/${juniper().id}$`));
+});
+
+test("the event heading has no date or time; Event details keeps them", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(page.locator(".back-link")).toHaveText("← All events");
+  await expect(page.locator(".record-heading-meta")).not.toContainText(fallGala().date);
+  await expect(page.locator(".record-heading-meta")).not.toContainText("2:30 PM");
+  await expect(card(page, "Event details")).toContainText("When");
 });
 
 test("the status changes in the dropdown under the title; the Status card is gone (AC2)", async ({ page }) => {

@@ -941,6 +941,10 @@
     "events-screen.production.upcoming-work-across-events": [],
     "events.docs.beo": [],
     "events.docs.contract": [],
+    "events.docs.more": [
+      "count"
+    ],
+    "events.docs.none-yet": [],
     "events.docs.payment": [],
     "events.docs.proposal": [],
     "events.docs.title": [],
@@ -2560,6 +2564,8 @@
     "shared.file-list.sample-attachment-preview-only": [
       "size"
     ],
+    "shared.fold-all.collapse": [],
+    "shared.fold-all.expand": [],
     "shared.people-picker.no-account": [],
     "shared.search-input.placeholder": [],
     "shared.section.fold": [
@@ -2587,6 +2593,7 @@
       "reasons"
     ],
     "shared.table-selection.undo": [],
+    "shared.time-input.clear": [],
     "sops.sop-detail.cancel": [],
     "sops.sop-detail.category": [],
     "sops.sop-detail.edit-history": [],
@@ -3133,6 +3140,7 @@
     "tasks.all.table.",
     "tasks.dashboard.table.",
     "time-tracking.time-reports.",
+    "trail.",
     "vendors.vendor-list.",
     "venues.venue-list."
   ],
@@ -3248,7 +3256,6 @@
         "client",
         "closeout",
         "details",
-        "docs",
         "files",
         "history",
         "inventory",

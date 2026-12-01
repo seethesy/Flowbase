@@ -1,3 +1,5 @@
+import { TrailBackLink } from "../../app/navigation-trail";
+import { formatBusinessDateTime } from "../../../shared/time";
 import { useState, type FormEvent } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -108,7 +110,7 @@ function SopRecord({ id }: { id: string }) {
   };
   const selected = data?.history.find((version) => version.version === shownVersion);
   return <>
-    <Link className="back-link" to="/sops"><T id="sops.sop-detail.sop-library">← SOP library</T></Link>
+    <TrailBackLink to="/sops"><T id="sops.sop-detail.sop-library">← SOP library</T></TrailBackLink>
     <PageHeader pageKey="sops.detail" title={creating ? <T id="sops.sop-detail.new-sop">New SOP</T> : data?.title ?? <T id="sops.sop-detail.sop">SOP</T>}>
       {data && can("sops.write") && !editing && <Button onClick={beginEdit}><T id="sops.sop-detail.edit-sop">Edit SOP</T></Button>}
     </PageHeader>
@@ -131,7 +133,7 @@ function SopRecord({ id }: { id: string }) {
       <Section title={<T id="sops.sop-detail.edit-history">Edit history</T>}>
         <ol>{data.history.map((version) => <li key={version.id}>
           <button type="button" onClick={() => setShownVersion(version.version)}>
-            <T id="sops.sop-detail.version-2" values={{ version: version.version }}>{"Version {version} · "}</T>{version.editorName ?? <T id="sops.sop-detail.unknown-editor">Unknown editor</T>} · {new Date(version.editedAt).toLocaleString()}
+            <T id="sops.sop-detail.version-2" values={{ version: version.version }}>{"Version {version} · "}</T>{version.editorName ?? <T id="sops.sop-detail.unknown-editor">Unknown editor</T>} · {formatBusinessDateTime(version.editedAt)}
           </button>
         </li>)}</ol>
         {selected && <div><h3><T id="sops.sop-detail.version-3" values={{ version: selected.version, title: selected.title }}>{"Version {version}: {title}"}</T></h3><p>{selected.category}</p><RichTextView doc={selected.content} /></div>}

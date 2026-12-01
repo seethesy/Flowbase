@@ -1,6 +1,34 @@
 // Times are stored in UTC and shown in America/New_York (design principle 8).
 export const BUSINESS_TIME_ZONE = "America/New_York";
 
+// Stored HH:mm values are already New York wall time. Instants must first be
+// converted to that zone; neither display depends on the viewer's device.
+export function formatBusinessTime(value: string | null | undefined): string {
+  if (!value) return "";
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!match) return value;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return value;
+  return `${hour % 12 || 12}:${match[2]} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+export function formatBusinessInstant(value: string | Date | null | undefined): string {
+  if (!value) return "";
+  const instant = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(instant.getTime()) ? "" : formatBusinessTime(utcToBusinessTime(instant).time);
+}
+
+export function formatBusinessDateTime(value: string | Date | null | undefined): string {
+  if (!value) return "";
+  const instant = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(instant.getTime())) return "";
+  const date = new Intl.DateTimeFormat("en-US", {
+    timeZone: BUSINESS_TIME_ZONE, month: "short", day: "numeric", year: "numeric",
+  }).format(instant);
+  return `${date}, ${formatBusinessInstant(instant)}`;
+}
+
 const parts = new Intl.DateTimeFormat("en-US", {
   timeZone: BUSINESS_TIME_ZONE,
   hourCycle: "h23",

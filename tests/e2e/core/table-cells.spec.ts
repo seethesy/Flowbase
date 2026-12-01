@@ -49,7 +49,7 @@ test("My Dashboard tasks are a table: status changes in place, the row opens the
   const assignee = (r: typeof row) => r.getByRole("cell").nth(headers.indexOf("Assignee"));
   await expect(assignee(row)).not.toHaveText("Unassigned");
   // The due date with its time beneath it (FLOW-296 AC2).
-  await expect(row.locator(".date-time-cell__time")).toHaveText("14:30");
+  await expect(row.locator(".date-time-cell__time")).toHaveText("2:30 PM");
 
   const saved = page.waitForResponse((response) =>
     response.url().includes(`/api/tasks/${taskId}`) && response.request().method() === "PATCH");

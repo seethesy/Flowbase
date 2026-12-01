@@ -1,3 +1,4 @@
+import { setTime } from "../time-input";
 import { choose, optionTexts } from "../dropdown";
 import { test, expect, type Page } from "../auth-fixture";
 import { lead } from "../fixtures";
@@ -51,7 +52,7 @@ test("a lead moved to Closing, then Closed, stays on Leads › Overview (FLOW-35
   await page.getByRole("combobox", { name: "Lead status" }).click();
   await page.getByRole("option", { name: "Closing" }).click();
   const dialog = page.getByRole("dialog", { name: "Move to Closing" });
-  await dialog.getByLabel("Start time *").fill("18:00");
+  await setTime(dialog, "Start time *", "18:00");
   await dialog.getByRole("button", { name: "Confirm Closing" }).click();
   await expect(page).toHaveURL(/#\/events\/[0-9a-f-]+$/);
 

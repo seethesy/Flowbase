@@ -1,4 +1,5 @@
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
+import { TrailBackLink } from "../../app/navigation-trail";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { PeoplePicker } from "../../components/ui/people-picker";
 import { useState, type FormEvent } from "react";
@@ -149,9 +150,9 @@ export function TaskDetail() {
   };
   return (
     <>
-      <button type="button" className="back-link" onClick={() => navigate(-1)}>
+      <TrailBackLink to="/tasks">
         <T id="tasks.task-detail.back">← Back</T>
-      </button>
+      </TrailBackLink>
       <PageHeader pageKey="tasks.detail"
         eyebrow={<T id="tasks.task-detail.task">Task</T>}
         title={data.title}

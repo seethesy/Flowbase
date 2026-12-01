@@ -5,6 +5,7 @@ import { usePermissions } from "../app/permissions";
 import { readingOrder } from "../app/live-edit/layout-state";
 import { styleClass, styleVars } from "../app/live-edit/layout-style-view";
 import { FieldLabel, FieldValue } from "./layout-fields";
+import { EventDocsRow } from "../features/events/event-docs";
 
 // Field boxes (label + value) and free-text boxes on a card's inner 12-column
 // grid (FLOW-255/256), as everyone sees them. The grid's rows are 1px, so a
@@ -20,6 +21,7 @@ export function BoxContent({ box, source, row }: { box: LayoutBox; source: Sourc
   if (box.kind === "heading") return <h3 className="layout-box-heading">{box.text}</h3>;
   if (box.kind === "note") return <p className="layout-box-note">{box.text}</p>;
   if (box.kind === "text") return <p className="layout-box-text">{box.text}</p>;
+  if (source === "events" && box.field === "documents") return <EventDocsRow eventId={String(row?.id ?? "")} />;
   return (
     <>
       <small>

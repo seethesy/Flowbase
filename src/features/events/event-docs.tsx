@@ -17,23 +17,26 @@ const labels: Record<EventDocType, ReactNode> = {
   beo: <T id="events.docs.beo">BEO</T>,
 };
 
-function DocLink({ type, link }: { type: EventDocType; link: EventDocLink | undefined }) {
-  if (!link?.allowed || !link.url)
-    return <span className="event-doc-link event-doc-link--muted" aria-disabled="true" data-doc={type}>{labels[type]}</span>;
-  return link.external
-    ? <a className="event-doc-link" data-doc={type} href={link.url} target="_blank" rel="noreferrer">{labels[type]}</a>
-    : <Link className="event-doc-link" data-doc={type} to={link.url}>{labels[type]}</Link>;
+function DocLink({ type, link, eventId }: { type: EventDocType; link: EventDocLink | undefined; eventId: string }) {
+  return <span className="event-doc-item" data-doc={type}>
+    {!link?.allowed || !link.url
+      ? <><span>{labels[type]}</span><span className="event-doc-link--muted"><T id="events.docs.none-yet">None yet</T></span></>
+      : link.external
+        ? <a className="event-doc-link" href={link.url} target="_blank" rel="noreferrer">{labels[type]}</a>
+        : <Link className="event-doc-link" to={link.url}>{labels[type]}</Link>}
+    {type === "proposal" && Boolean(link?.more) && <Link to={`/events/${eventId}?tab=proposal`}><T id="events.docs.more" values={{ count: link!.more }}>{"+{count}"}</T></Link>}
+  </span>;
 }
 
-export function EventDocsCard({ eventId }: { eventId: string }) {
+export function EventDocsRow({ eventId }: { eventId: string }) {
   const docs = useResource(["event-docs", eventId], () => eventsApi.docs(eventId));
   return (
-    <section className="event-docs" aria-label="Docs">
-      <h2><T id="events.docs.title">Docs</T></h2>
+    <div className="event-docs" aria-label="Event documents">
+      <strong><T id="events.docs.title">Documents</T></strong>
       <ErrorText message={docs.error} />
-      <nav className="event-docs-links" aria-label="Event documents">
-        {eventDocTypes.map((type) => <DocLink key={type} type={type} link={docs.data?.[type]} />)}
+      <nav className="event-docs-links" aria-label="Event document links">
+        {eventDocTypes.map((type) => <DocLink key={type} type={type} link={docs.data?.[type]} eventId={eventId} />)}
       </nav>
-    </section>
+    </div>
   );
 }

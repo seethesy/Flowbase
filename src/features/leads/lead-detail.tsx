@@ -1,3 +1,7 @@
+import { TrailBackLink } from "../../app/navigation-trail";
+import { DateTimeInput, TimeInput } from "../../components/shared/time-input";
+import { formatPhone } from "../../../shared/phone";
+import { formatBusinessTime } from "../../../shared/time";
 import { Allowed } from "../../app/permissions";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -147,9 +151,9 @@ export function LeadDetail() {
   if (lead.error)
     return (
       <>
-        <Link to="/leads" className="back-link">
+        <TrailBackLink to="/leads">
           <T id="lead-detail.lead-detail.all-leads">← All leads</T>
-        </Link>
+        </TrailBackLink>
         <ErrorText message={lead.error} />
       </>
     );
@@ -235,7 +239,7 @@ export function LeadDetail() {
           <div className="info-grid">
             <InfoItem label={<T id="lead-detail.lead-detail.name">Name</T>} editing={editing} input={field("name", "Name")}>{l.name || "—"}</InfoItem>
             {shows("email") && <InfoItem label={<T id="lead-detail.lead-detail.email">Email</T>} editing={editing} input={contactHidden ? undefined : field("email", "Email", "email")}>{l.email || "—"}</InfoItem>}
-            {shows("phone") && <InfoItem label={<T id="lead-detail.lead-detail.phone">Phone</T>} editing={editing} input={contactHidden ? undefined : field("phone", "Phone", "tel")}>{l.phone || "—"}</InfoItem>}
+            {shows("phone") && <InfoItem label={<T id="lead-detail.lead-detail.phone">Phone</T>} editing={editing} input={contactHidden ? undefined : field("phone", "Phone", "tel")}>{formatPhone(l.phone) || "—"}</InfoItem>}
           </div>
         </Section>
         <Section title={<T id="lead-detail.lead-detail.event">Event</T>}>
@@ -245,7 +249,7 @@ export function LeadDetail() {
               input={<input aria-label="Event date" type="date" value={draft?.eventDate ?? ""} onChange={(event) => set("eventDate", event.target.value)} />}>{eventDay(l.eventDate)}</InfoItem>}
             {/* The time is the start time of the lead's latest event, when it has one. */}
             {l.latestEvent && shows("eventDate") && <InfoItem label={<T id="lead-detail.lead-detail.event-time">Event time</T>} editing={editing}
-              input={<input aria-label="Event time" type="time" value={draft?.eventTime ?? ""} onChange={(event) => set("eventTime", event.target.value)} />}>{original.eventTime || "—"}</InfoItem>}
+              input={<TimeInput aria-label="Event time" value={draft?.eventTime ?? ""} onChange={(event) => set("eventTime", event.target.value)} />}>{formatBusinessTime(original.eventTime) || "—"}</InfoItem>}
             {shows("guestCount") && <InfoItem label={<T id="lead-detail.lead-detail.guests">Guests</T>} editing={editing}
               input={<input aria-label="Guests" type="number" min={0} value={draft?.guestCount ?? ""} onChange={(event) => set("guestCount", event.target.value)} />}>{l.guestCount ?? "—"}</InfoItem>}
             {shows("eventType") && <InfoItem label={<T id="lead-detail.lead-detail.event-type">Event type</T>} editing={editing} input={field("eventType", "Event type")}>{l.eventType || "—"}</InfoItem>}
@@ -261,9 +265,9 @@ export function LeadDetail() {
   );
   return (
     <>
-      <Link to="/leads" className="back-link">
+      <TrailBackLink to="/leads">
         <T id="lead-detail.lead-detail.all-leads">← All leads</T>
-      </Link>
+      </TrailBackLink>
       <div className="record-heading">
         <div>
           <h1>{draft ? draft.name || leadTitle(l) : leadTitle(l)}</h1>
@@ -427,7 +431,7 @@ export function LeadDetail() {
               <LabelT id="labels.lead-channel" value={l.channel}>{leadChannelLabels[l.channel]}</LabelT>
             </InfoItem>
             <InfoItem label={<T id="lead-detail.lead-detail.received">Received</T>} editing={editing}
-              input={<input aria-label="Received" type="datetime-local" value={draft?.received ?? ""} onChange={(event) => set("received", event.target.value)} />}>
+              input={<DateTimeInput aria-label="Received" value={draft?.received ?? ""} onChange={(event) => set("received", event.target.value)} />}>
               {businessDate(l.receivedAt)}
             </InfoItem>
             {/* Calculated from Received and the first move to Contacted: never an input. */}

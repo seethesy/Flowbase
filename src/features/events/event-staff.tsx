@@ -1,3 +1,4 @@
+import { TimeInput } from "../../components/shared/time-input";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
@@ -513,15 +514,13 @@ function ShiftForm({
           />
         </FormField>
         <FormField label={<T id="event-staff.shift-form.start-time">Start time</T>}>
-          <input
-            type="time"
+          <TimeInput aria-label="Start time"
             value={draft.startTime}
             onChange={(e) => set("startTime", e.target.value)}
           />
         </FormField>
         <FormField label={<T id="event-staff.shift-form.end-time">End time</T>}>
-          <input
-            type="time"
+          <TimeInput aria-label="End time"
             value={draft.endTime}
             onChange={(e) => set("endTime", e.target.value)}
           />

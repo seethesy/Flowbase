@@ -38,7 +38,7 @@ export const staffFields: SourceDef = {
     {
       key: "mobile",
       label: "Mobile",
-      type: "text",
+      type: "phone",
       // FT+ and the person themselves (FLOW-40 AC3).
       read: (actor, row) =>
         canSeeField(actor, "staff_contact", { subjectUserId: row ? (row.id as string) : null }),

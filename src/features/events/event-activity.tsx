@@ -1,7 +1,7 @@
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import type { HistoryEntry } from "../../../shared/audit";
 import { eventStatusDetailLabels, type EventStatus } from "../../../shared/core-records";
-import { BUSINESS_TIME_ZONE } from "../../../shared/time";
+import { formatBusinessDateTime } from "../../../shared/time";
 import { LoadMore, usePagedList } from "../../app/paging";
 import { LoadingSkeleton, Section, ErrorText } from "../../components/shared";
 import { eventsApi } from "../../services/core";
@@ -13,12 +13,7 @@ import "./event-activity.css";
 // (FLOW-56, here since FLOW-350) and change history, for anyone who can open
 // the event. (The tasks section is FLOW-59's, in task-lists.)
 
-const stamp = (at: string) =>
-  new Date(at).toLocaleString("en-US", {
-    timeZone: BUSINESS_TIME_ZONE,
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+const stamp = formatBusinessDateTime;
 
 // Field names as the event form labels them.
 const fieldLabels: Record<string, string> = {

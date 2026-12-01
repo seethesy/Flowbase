@@ -1,3 +1,5 @@
+import { TrailBackLink } from "../../app/navigation-trail";
+import { formatBusinessDateTime } from "../../../shared/time";
 import { Allowed, usePermissions } from "../../app/permissions";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard } from "../../app/live-edit/field-card";
@@ -73,17 +75,17 @@ export function InventoryDetail() {
   // Back to the item's own list (FLOW-289).
   const list = item.data?.list;
   const back = list === "kitchen" ? (
-    <Link to="/kitchen/ingredients" className="back-link">
+    <TrailBackLink to="/kitchen/ingredients">
       <T id="inventory-detail.inventory-detail.all-ingredients">← All ingredients</T>
-    </Link>
+    </TrailBackLink>
   ) : list === "bar" ? (
-    <Link to="/inventory/bar" className="back-link">
+    <TrailBackLink to="/inventory/bar">
       <T id="inventory-detail.inventory-detail.all-bar-inventory">← Bar Inventory</T>
-    </Link>
+    </TrailBackLink>
   ) : (
-    <Link to="/inventory" className="back-link">
+    <TrailBackLink to="/inventory">
       <T id="inventory-detail.inventory-detail.all-inventory">← All inventory</T>
-    </Link>
+    </TrailBackLink>
   );
   if (item.error)
     return (
@@ -151,7 +153,7 @@ export function InventoryDetail() {
       {changeNotice && <p role="status">{changeNotice}</p>}
       {!!pending.data?.length && <Section title={<T id="inventory-detail.inventory-detail.pending-changes">Pending changes</T>}><ul>{pending.data.map((change) => (
         <li key={`${change.approvalId}:${change.field}`}>
-          <T id="inventory-detail.inventory-detail.proposed-by-on" values={{ field: change.field, proposedBy: change.proposedBy, toLocaleString: new Date(change.proposedAt).toLocaleString() }}>{"{field} proposed by {proposedBy} on {toLocaleString}"}</T>
+          <T id="inventory-detail.inventory-detail.proposed-by-on" values={{ field: change.field, proposedBy: change.proposedBy, toLocaleString: formatBusinessDateTime(change.proposedAt) }}>{"{field} proposed by {proposedBy} on {toLocaleString}"}</T>
         </li>
       ))}</ul></Section>}
       <div className="detail-grid">

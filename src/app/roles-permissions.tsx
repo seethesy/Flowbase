@@ -1,6 +1,6 @@
+import { TrailBackLink } from "./navigation-trail";
 import { Block, PageGrid } from "./live-edit/page-grid";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { Dropdown } from "../components/ui/Dropdown";
 import { Button, LoadingSkeleton, PageHeader, Section, ErrorText } from "../components/shared";
 import { roles, type Role } from "../../shared/access";
@@ -153,9 +153,9 @@ export function RolesPermissionsPage() {
 
   return (
     <>
-      <Link className="back-link" to="/settings">
+      <TrailBackLink to="/settings">
         ← Settings
-      </Link>
+      </TrailBackLink>
       <PageHeader pageKey="settings.permissions"
         title="Roles & permissions"
         subtitle="What each role can read or write, area by area, and which roles see each dashboard card, sidebar heading and tab."

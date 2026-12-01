@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import { formatBusinessDateTime, formatBusinessTime } from "../../../shared/time";
+import { formatPhone } from "../../../shared/phone";
 import { useParams } from "react-router-dom";
 import {
   ANNOTATED_GROUP,
@@ -7,8 +9,8 @@ import {
   beoParts,
   beoStatusLabels,
   isDrinkCourse,
+  displayTimeRange,
   staffLine,
-  timeRange,
   type BeoContact,
   type BeoPart,
 } from "../../../shared/beo";
@@ -28,7 +30,7 @@ import "./beo-print.css";
 const qty = (quantity: number | null, tbd: boolean) => (tbd || quantity === null ? "TBD" : quantity);
 
 function Contact({ contact, hidden }: { contact: BeoContact; hidden: boolean }) {
-  const details = [contact.phone, contact.email].filter(Boolean).join(" · ");
+  const details = [formatPhone(contact.phone), contact.email].filter(Boolean).join(" · ");
   return (
     <li>
       {contact.name} ({contact.role})
@@ -52,7 +54,7 @@ export function BeoPrint() {
   const { id = "" } = useParams();
   const beo = useResource(["event-beo", id], () => beoApi.get(id));
   // Taken when the page opens, which is when the printout is made.
-  const [printedAt] = useState(() => new Date().toLocaleString());
+  const [printedAt] = useState(() => formatBusinessDateTime(new Date()));
   if (beo.error) return <ErrorText message={beo.error} />;
   if (!beo.data) return <LoadingSkeleton />;
   const { content, status } = beo.data;
@@ -96,15 +98,15 @@ export function BeoPrint() {
             <tr><th>Event Type</th><td>{[summary.eventType, summary.serviceType, summary.foodServiceStyle].filter(Boolean).join(" · ") || "—"}</td></tr>
             <tr><th>Components</th><td>{summary.components || "—"}</td></tr>
             <tr><th>Transportation</th><td>{transportation || "—"}</td></tr>
-            <tr><th>Crew arrives</th><td>{summary.arrivalTime ?? "TBD"}</td></tr>
+            <tr><th>Crew arrives</th><td>{formatBusinessTime(summary.arrivalTime) || "TBD"}</td></tr>
             <tr><th>Dress code</th><td>{summary.dressCode || "—"}</td></tr>
           </tbody>
         </table>
         <h3>Duration</h3>
         <ul className="beo-print-checklist">
-          <li><strong>{timeRange(summary.setupStart ?? null, summary.setupEnd ?? null) || "TBD"}</strong> Set Up</li>
-          <li><strong>{summary.startTime}{summary.endTime ? `–${summary.endTime}` : ""}</strong> Event</li>
-          <li><strong>{timeRange(summary.breakdownStart ?? null, summary.breakdownEnd ?? null) || "TBD"}</strong> Breakdown</li>
+          <li><strong>{displayTimeRange(summary.setupStart ?? null, summary.setupEnd ?? null) || "TBD"}</strong> Set Up</li>
+          <li><strong>{formatBusinessTime(summary.startTime)}{summary.endTime ? `–${formatBusinessTime(summary.endTime)}` : ""}</strong> Event</li>
+          <li><strong>{displayTimeRange(summary.breakdownStart ?? null, summary.breakdownEnd ?? null) || "TBD"}</strong> Breakdown</li>
         </ul>
         {(content.event.pointOfContact || content.event.clientContacts.length > 0 || content.event.venueContacts.length > 0) && (
           <>
@@ -121,7 +123,7 @@ export function BeoPrint() {
     ),
     menu: (
       <>
-        {content.foodSetup.leavesKitchenTime && <p>Food leaves the kitchen at {content.foodSetup.leavesKitchenTime}.</p>}
+        {content.foodSetup.leavesKitchenTime && <p>Food leaves the kitchen at {formatBusinessTime(content.foodSetup.leavesKitchenTime)}.</p>}
         {courseList(courses, "No dishes yet.")}
       </>
     ),
@@ -135,7 +137,7 @@ export function BeoPrint() {
         {content.staff.shifts.map((shift, i) => (
           <div key={`${shift.kind}${i}`}>
             <h3>
-              {shift.kindLabel} · {shift.date} {shift.startTime}–{shift.endTime}
+              {shift.kindLabel} · {shift.date} {formatBusinessTime(shift.startTime)}–{formatBusinessTime(shift.endTime)}
             </h3>
             {shift.activities && <p>{shift.activities}</p>}
             <ul className="beo-print-checklist">
@@ -152,13 +154,13 @@ export function BeoPrint() {
           {content.timeline.flatMap((day) => [
             ...day.shifts.map((shift, i) => (
               <li key={`${day.date}s${i}`}>
-                {!day.isEventDay && `${day.date} `}{shift.startTime}–{shift.endTime} {shift.kindLabel}
+                {!day.isEventDay && `${day.date} `}{formatBusinessTime(shift.startTime)}–{formatBusinessTime(shift.endTime)} {shift.kindLabel}
                 {shift.activities && `: ${shift.activities}`}
               </li>
             )),
             ...day.entries.map((entry, i) => (
               <li key={`${day.date}e${i}`}>
-                {!day.isEventDay && `${day.date} `}{entry.startTime}{entry.endTime ? `–${entry.endTime}` : ""} {entry.activity}
+                {!day.isEventDay && `${day.date} `}{formatBusinessTime(entry.startTime)}{entry.endTime ? `–${formatBusinessTime(entry.endTime)}` : ""} {entry.activity}
               </li>
             )),
           ])}
@@ -171,7 +173,7 @@ export function BeoPrint() {
           <tbody>
             {entries.map((entry, i) => (
               <tr key={i}>
-                <td>{!entry.isEventDay && `${entry.date} `}{entry.startTime}{entry.endTime ? `–${entry.endTime}` : ""}</td>
+                <td>{!entry.isEventDay && `${entry.date} `}{formatBusinessTime(entry.startTime)}{entry.endTime ? `–${formatBusinessTime(entry.endTime)}` : ""}</td>
                 <td>{entry.activity}</td>
                 <td>{[entry.who, entry.where].filter(Boolean).join(" · ")}</td>
               </tr>
@@ -187,7 +189,7 @@ export function BeoPrint() {
               </thead>
               <tbody>
                 {content.runOfShow.rows.map((row, i) => (
-                  <tr key={i}><td>{row.time}</td><td>{row.cue}</td><td>{row.owner}</td><td>{row.notes}</td></tr>
+                  <tr key={i}><td>{formatBusinessTime(row.time)}</td><td>{row.cue}</td><td>{row.owner}</td><td>{row.notes}</td></tr>
                 ))}
               </tbody>
             </table>

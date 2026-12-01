@@ -4,3 +4,4 @@
 .event-docs-links { display: flex; gap: 18px; flex-wrap: wrap; }
 .event-doc-link { font-weight: 600; font-size: 14px; }
 .event-doc-link--muted { color: var(--muted, #8a8b91); font-weight: 500; cursor: default; }
+.event-doc-item { display: flex; gap: 6px; align-items: baseline; }

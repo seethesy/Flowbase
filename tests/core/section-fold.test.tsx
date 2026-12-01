@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, it } from "vitest";
 import { TestAuth } from "../auth-provider";
 import { Section } from "../../src/components/shared";
+import { FoldAllButton, FoldAllProvider } from "../../src/components/shared/card-fold";
 
 // Folding cards (FLOW-347): the arrow at a card's top right, its states and
 // what assistive technology hears.
@@ -59,4 +60,22 @@ it("has no arrow unless the card is collapsible", () => {
   mount(<Section title="History"><p>Recent</p></Section>);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
   expect(screen.getByText("Recent")).toBeVisible();
+});
+
+it("expands and collapses every card, persists, and follows manual folds", async () => {
+  const user = userEvent.setup();
+  const view = mount(<FoldAllProvider><FoldAllButton />
+    <Section title="One" collapsible defaultOpen={false}><p>First body</p></Section>
+    <Section title="Two" collapsible><p>Second body</p></Section>
+  </FoldAllProvider>);
+  await user.click(await screen.findByRole("button", { name: "Expand all" }));
+  expect(screen.getByText("First body")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Collapse all" })).toHaveAttribute("aria-pressed", "true");
+  await user.click(screen.getByRole("button", { name: "Fold Two" }));
+  expect(screen.getByRole("button", { name: "Expand all" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Expand all" }));
+  await user.click(screen.getByRole("button", { name: "Collapse all" }));
+  view.unmount();
+  mount(<Section title="One" collapsible><p>First body</p></Section>);
+  expect(screen.getByText("First body")).not.toBeVisible();
 });

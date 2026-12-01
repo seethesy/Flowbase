@@ -1,9 +1,11 @@
+import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
 import { Dropdown } from "../../components/ui/Dropdown";
+import { formatPhone } from "../../../shared/phone";
 
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
@@ -44,7 +46,7 @@ const statusLabel = (member: StaffMember) =>
       ? "Invited"
       : "Inactive";
 const mobileLabel = (mobile: string | null) =>
-  mobile === null ? "Hidden" : mobile || "—";
+  mobile === null ? "Hidden" : mobile ? formatPhone(mobile) : "—";
 // Drives / Has a car (FLOW-333): Yes, No or not set.
 const yesNoLabel = (value: boolean | null) => (value === null ? "—" : value ? "Yes" : "No");
 const yesNoValue = (value: boolean | null) => (value === null ? "" : value ? "yes" : "no");
@@ -311,9 +313,9 @@ export function StaffDetail() {
   const { id = "" } = useParams();
   return (
     <>
-      <Link to="/staff" className="back-link">
+      <TrailBackLink to="/staff">
         <T id="staff.staff-detail.all-staff">← All staff</T>
-      </Link>
+      </TrailBackLink>
       <StaffProfile id={id} />
     </>
   );

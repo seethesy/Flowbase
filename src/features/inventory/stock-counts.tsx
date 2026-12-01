@@ -1,7 +1,8 @@
+import { TrailBackLink } from "../../app/navigation-trail";
 import { useState } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
 import {
   barCountStep,
@@ -197,9 +198,9 @@ export function CountMode() {
   );
   const [completing, setCompleting] = useState(false);
   const back = (
-    <Link to="/inventory" className="back-link">
+    <TrailBackLink to="/inventory">
       <T id="stock-counts.count-mode.all-inventory">← All inventory</T>
-    </Link>
+    </TrailBackLink>
   );
   if (count.error)
     return (

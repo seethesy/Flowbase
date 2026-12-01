@@ -1,4 +1,6 @@
+import { TrailBackLink } from "../../app/navigation-trail";
 import { useDeletable } from "../../app/live-edit/deletable";
+import { formatPhone } from "../../../shared/phone";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed, usePermissions } from "../../app/permissions";
 import { InventoryHeading } from "./inventory-screen";
@@ -150,8 +152,8 @@ export function VendorList() {
     {
       id: "phone",
       header: "Phone",
-      accessorFn: (vendor) => vendor.contacts?.find((contact) => contact.phone)?.phone ?? "—",
-      meta: { edit: "text", editValue: (row) => row.contacts?.find((contact) => contact.phone)?.phone ?? "",
+      accessorFn: (vendor) => formatPhone(vendor.contacts?.find((contact) => contact.phone)?.phone) || "—",
+      meta: { csv: (row) => row.contacts?.find((contact) => contact.phone)?.phone ?? "", edit: "text", editValue: (row) => row.contacts?.find((contact) => contact.phone)?.phone ?? "",
         canEdit: (row) => can("inventory.write") && row.contacts !== null,
         onEdit: (row, value) => editPhone(row, value.trim()) },
     },
@@ -508,9 +510,9 @@ export function VendorDetail() {
   const [edit, setEdit] = useOpenFor(id);
   const [archive, setArchive] = useOpenFor(id);
   const back = (
-    <Link to="/vendors" className="back-link">
+    <TrailBackLink to="/vendors">
       <T id="vendors.vendor-detail.all-vendors">← All vendors</T>
-    </Link>
+    </TrailBackLink>
   );
   if (vendor.error)
     return (
@@ -609,7 +611,7 @@ export function VendorDetail() {
                 <div>
                   <strong>{contact.name}</strong>
                   <small>
-                    {[contact.role, contact.email, contact.phone]
+                    {[contact.role, contact.email, formatPhone(contact.phone)]
                       .filter(Boolean)
                       .join(" · ") || "—"}
                   </small>

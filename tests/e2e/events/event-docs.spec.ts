@@ -6,9 +6,8 @@ import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
 import { DOCX_TYPE, PDF_TYPE } from "../../../shared/proposals";
 
-// FLOW-379: the Event Details "Docs" card, four links side by side, each opening
-// this event's own document; one with nothing to open is muted.
-const docs = (page: import("@playwright/test").Page) => page.locator("section.event-docs");
+// FLOW-396: Documents lives in Event details as a field box.
+const docs = (page: import("@playwright/test").Page) => page.locator('[data-hub-section="details"] .event-docs');
 const ids = { proposal: "f0000000-0000-4000-8000-000000000379", version: "a0000000-0000-4000-8000-000000003791" };
 
 async function seedDocuments() {
@@ -24,14 +23,14 @@ async function seedDocuments() {
   });
 }
 
-test("an event with no documents shows four muted links (AC1–AC3)", async ({ page }) => {
+test("an event with no documents shows four missing items in Event details", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   const card = docs(page);
-  await expect(card.getByRole("heading", { name: "Docs" })).toBeVisible();
-  // It sits above the hub's cards, as one short row.
-  await expect(page.locator("section.event-docs, [data-hub-section]").first()).toHaveClass(/event-docs/);
-  await expect(card.locator(".event-doc-link")).toHaveText(["Proposal", "Contract", "Payment", "BEO"]);
+  await expect(card).toBeVisible();
+  await expect(page.locator('[data-hub-section="details"]')).toContainText("Documents");
+  await expect(page.locator('section.event-docs')).toHaveCount(0);
+  await expect(card.locator(".event-doc-item")).toHaveCount(4);
   await expect(card.locator(".event-doc-link--muted")).toHaveCount(4);
   await expect(card.getByRole("link")).toHaveCount(0);
 });
@@ -41,11 +40,11 @@ test("each link opens this event's document; a contract without a file stays mut
   const beo = await seedDocuments();
   await page.goto(`/#/events/${fallGala().id}`);
   const card = docs(page);
-  await expect(card.getByRole("link", { name: "Proposal" })).toHaveAttribute("href", /proposal\/gala\/v1\/proposal\.pdf/);
-  await expect(card.getByRole("link", { name: "Payment" })).toHaveAttribute("href", `#/events/${fallGala().id}?tab=payments`);
-  await expect(card.getByRole("link", { name: "BEO" })).toHaveAttribute("href", `#/events/${fallGala().id}/beo/${beo.id}`);
-  await expect(card.locator('[data-doc="contract"]')).toHaveClass(/event-doc-link--muted/);
-  await card.getByRole("link", { name: "BEO" }).click();
+  await expect(card.locator('[data-doc="proposal"] a')).toHaveAttribute("href", /proposal\/gala\/v1\/proposal\.pdf/);
+  await expect(card.locator('[data-doc="payment"] a')).toHaveAttribute("href", `#/events/${fallGala().id}?tab=payments`);
+  await expect(card.locator('[data-doc="beo"] a')).toHaveAttribute("href", `#/events/${fallGala().id}/beo/${beo.id}`);
+  await expect(card.locator('[data-doc="contract"] .event-doc-link--muted')).toBeVisible();
+  await card.locator('[data-doc="beo"] a').click();
   await expect(page).toHaveURL(new RegExp(`#/events/${fallGala().id}/beo/${beo.id}$`));
 });
 
@@ -57,7 +56,6 @@ databaseTest("a viewer who can't see payments gets no working Payment link (AC4)
   await seedDocuments();
   await page.goto(`/#/events/${fallGala().id}`);
   const card = docs(page);
-  await expect(card.locator(".event-doc-link")).toHaveCount(4);
-  await expect(card.locator('[data-doc="payment"]')).toHaveClass(/event-doc-link--muted/);
-  await expect(card.getByRole("link", { name: "Payment" })).toHaveCount(0);
+  await expect(card.locator('[data-doc="payment"] .event-doc-link--muted')).toBeVisible();
+  await expect(card.locator('[data-doc="payment"] a')).toHaveCount(0);
 });

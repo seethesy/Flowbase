@@ -1,7 +1,7 @@
 import type { EventInput } from "@fullcalendar/core";
 import { calendarStatusGroup, type Calendar, type CalendarLayer } from "../../../shared/calendar";
 import { shiftKindLabels } from "../../../shared/event-staff";
-import { addLocalDays } from "../../../shared/time";
+import { addLocalDays, formatBusinessTime } from "../../../shared/time";
 
 // The calendar API's events and task due dates as FullCalendar entries (FLOW-63).
 // Times stay New York wall-clock strings; the calendar runs in UTC so it draws
@@ -15,9 +15,7 @@ const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
 const clock = (wallClock: string) => {
-  const [hours, minutes] = wallClock.slice(11, 16).split(":").map(Number);
-  const suffix = hours < 12 ? "AM" : "PM";
-  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+  return formatBusinessTime(wallClock.slice(11, 16));
 };
 // "Sat, Nov 28" for a New York date.
 export const weekday = (date: string) =>

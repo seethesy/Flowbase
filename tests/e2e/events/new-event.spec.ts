@@ -1,3 +1,4 @@
+import { setTime } from "../time-input";
 import { eq } from "drizzle-orm";
 import { choose } from "../dropdown";
 import { test, expect, databaseTest, mockBrowserAuth } from "../auth-fixture";
@@ -19,7 +20,7 @@ test("New event with a chosen lead creates an event linked to the lead and opens
   await choose(drawer.getByRole("combobox", { name: "Lead" }), { label: "Harbor reunion lead" });
   await drawer.getByLabel("Event name *", { exact: true }).fill("Harbor reunion");
   await drawer.getByLabel("Date *", { exact: true }).fill("2027-05-08");
-  await drawer.getByLabel("Start time *", { exact: true }).fill("18:00");
+  await setTime(drawer, "Start time *", "18:00");
   await drawer.getByRole("button", { name: "Save event" }).click();
 
   await expect(page.getByRole("heading", { name: "Harbor reunion", level: 1 })).toBeVisible();
@@ -39,7 +40,7 @@ test("New event without a lead continues to the event form and opens the event",
   await form.getByLabel("Date *", { exact: true }).fill("2027-04-02");
   // A label that wraps a dropdown also holds its option text.
   await choose(form.getByLabel(/^Client(?! (name|type|email|phone)$)/), { label: juniper().name });
-  await form.getByLabel("Start time *", { exact: true }).fill("12:00");
+  await setTime(form, "Start time *", "12:00");
   await form.getByRole("button", { name: "Save event" }).click();
 
   await expect(page.getByRole("heading", { name: "Walk-in luncheon", level: 1 })).toBeVisible();
@@ -63,7 +64,7 @@ test("saves an event with no client, then attaches a client made from the form",
   const form = page.getByRole("dialog", { name: "New event" });
   await form.getByLabel("Title *", { exact: true }).fill("Open house");
   await form.getByLabel("Date *", { exact: true }).fill("2027-04-09");
-  await form.getByLabel("Start time *", { exact: true }).fill("10:00");
+  await setTime(form, "Start time *", "10:00");
   await form.getByRole("button", { name: "Save event" }).click();
   await expect(page.getByRole("heading", { name: "Open house", level: 1 })).toBeVisible();
   const [saved] = await browserDb((db) => db.select().from(events).where(eq(events.title, "Open house")));
@@ -74,7 +75,7 @@ test("saves an event with no client, then attaches a client made from the form",
   await page.getByRole("dialog", { name: "New event" }).getByRole("button", { name: "Continue without a lead" }).click();
   await form.getByLabel("Title *", { exact: true }).fill("Garden brunch");
   await form.getByLabel("Date *", { exact: true }).fill("2027-04-10");
-  await form.getByLabel("Start time *", { exact: true }).fill("11:00");
+  await setTime(form, "Start time *", "11:00");
   await form.getByRole("button", { name: "Create client" }).click();
   await form.getByLabel("Client name").fill("Maple Synthetic Co.");
   await form.getByLabel("Client email").fill("maple@example.test");

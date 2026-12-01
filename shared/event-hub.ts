@@ -53,6 +53,7 @@ export const eventDocLinkSchema = z.object({
   allowed: z.boolean(),
   url: z.string().nullable(),
   external: z.boolean(),
+  more: z.number().int().nonnegative().optional(),
 });
 export type EventDocLink = z.infer<typeof eventDocLinkSchema>;
 export const eventDocsSchema = z.object({

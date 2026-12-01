@@ -1,8 +1,9 @@
+import { DateTimeInput } from "../../components/shared/time-input";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
 import type { FlowEvent } from "../../../shared/core-records";
-import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
+import { addLocalDays, businessTimeToUtc, formatBusinessTime, utcToBusinessTime } from "../../../shared/time";
 import { truckStatuses, type TruckAssignmentInput } from "../../../shared/trucks";
 import { useResource } from "../../app/useResource";
 import { Button, FormField, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
@@ -11,9 +12,9 @@ import { staffApi } from "../../services/staff";
 import { ApiRequestError } from "../../services/core";
 import { T } from "../../app/copy";
 
-const localInput = (instant: string) => {
+const localLabel = (instant: string) => {
   const { date, time } = utcToBusinessTime(new Date(instant));
-  return `${date}T${time}`;
+  return `${date} ${formatBusinessTime(time)}`;
 };
 const toInstant = (value: string) => {
   const [date, time] = value.split("T");
@@ -73,7 +74,7 @@ export function EventTruckSection({ event }: { event: FlowEvent }) {
     </ul>
     {data.assignments.map((assignment) => <div key={assignment.id} className="planning-row">
       <strong>{assignment.truckName}</strong>
-      <span>{localInput(assignment.departsAt).replace("T", " ")} – {localInput(assignment.returnsAt).replace("T", " ")}</span>
+      <span>{localLabel(assignment.departsAt)} – {localLabel(assignment.returnsAt)}</span>
       <span><T id="event-trucks.event-truck-section.driver">{"Driver: "}</T>{assignment.driverName ?? <T id="event-trucks.event-truck-section.unassigned">Unassigned</T>}</span>
       {assignment.conflictMessage && <small><T id="event-trucks.event-truck-section.conflict-acknowledged" values={{ conflictMessage: assignment.conflictMessage }}>{"Conflict acknowledged: {conflictMessage}"}</T></small>}
       {data.canEdit && <Button variant="ghost" disabled={busy}
@@ -86,8 +87,8 @@ export function EventTruckSection({ event }: { event: FlowEvent }) {
           <option value="">Choose a truck</option>
           {data.trucks.filter((truck) => !assigned.has(truck.id)).map((truck) => <option key={truck.id} value={truck.id}>{truck.name}</option>)}
         </Dropdown></FormField>
-        <FormField label={<T id="event-trucks.event-truck-section.departure">Departure</T>}><input type="datetime-local" value={departsAt} onChange={(e) => { setDepartsAt(e.target.value); setConflict(""); }} /></FormField>
-        <FormField label={<T id="event-trucks.event-truck-section.back-at-warehouse">Back at warehouse</T>}><input type="datetime-local" value={returnsAt} onChange={(e) => { setReturnsAt(e.target.value); setConflict(""); }} /></FormField>
+        <FormField label={<T id="event-trucks.event-truck-section.departure">Departure</T>}><DateTimeInput aria-label="Departure" value={departsAt} onChange={(e) => { setDepartsAt(e.target.value); setConflict(""); }} /></FormField>
+        <FormField label={<T id="event-trucks.event-truck-section.back-at-warehouse">Back at warehouse</T>}><DateTimeInput aria-label="Back at warehouse" value={returnsAt} onChange={(e) => { setReturnsAt(e.target.value); setConflict(""); }} /></FormField>
         <FormField label={<T id="event-trucks.event-truck-section.driver-2">Driver</T>}><Dropdown value={driverId} onChange={(e) => setDriverId(e.target.value)}>
           <option value="">Unassigned</option>
           {(staff.data ?? []).filter((person) => person.active).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
