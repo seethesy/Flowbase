@@ -85,3 +85,22 @@ describe("NoteBody (FLOW-355)", () => {
     expect(screen.getByText("Hello")).toBeInTheDocument();
   });
 });
+
+describe("NoteBody autosave timer (FLOW-355)", () => {
+  it("is not reset by re-renders", async () => {
+    vi.useFakeTimers();
+    save.mockResolvedValue({ ...doc, updatedAt: "2026-12-01T15:01:00.000Z" });
+    const router = createMemoryRouter([{ path: "/", element: <NoteBody doc={doc} onSaved={() => undefined} /> }]);
+    const view = render(<RouterProvider router={router} />);
+    fireEvent.change(screen.getByLabelText("Weekly"), { target: { value: "Changed" } });
+    await act(async () => {
+      vi.advanceTimersByTime(AUTOSAVE_MS / 2);
+    });
+    // A new onSaved on every render, as a page's data hooks give.
+    view.rerender(<RouterProvider router={router} />);
+    await act(async () => {
+      vi.advanceTimersByTime(AUTOSAVE_MS / 2);
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+});

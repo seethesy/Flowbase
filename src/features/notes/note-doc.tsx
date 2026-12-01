@@ -53,11 +53,16 @@ export function NoteBody({ doc, onSaved, label }: { doc: NoteDoc; onSaved: (doc:
     }
   }, [onSaved]);
 
+  // The timer starts when the note becomes dirty and isn't reset by
+  // re-renders (a refetch or live update elsewhere on the page), so a change
+  // is saved a minute later at most.
+  const saveRef = useRef(save);
+  saveRef.current = save;
   useEffect(() => {
     if (!dirty) return;
-    const timer = window.setInterval(() => void save(), AUTOSAVE_MS);
+    const timer = window.setInterval(() => void saveRef.current(), AUTOSAVE_MS);
     return () => window.clearInterval(timer);
-  }, [dirty, save]);
+  }, [dirty]);
 
   const reload = async () => {
     const fresh = await notesApi.get(doc.id);
