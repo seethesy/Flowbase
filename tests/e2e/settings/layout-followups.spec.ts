@@ -47,29 +47,6 @@ test("adds Guests, hides Source and resizes a column on Leads, for everyone (FLO
   await context.close();
 });
 
-test("the lead page's Edit mode shows an input for each field box the card shows (FLOW-255 AC1, FLOW-334)", async ({ page }) => {
-  const seeded = lead({ name: "Maya Ortiz", guestCount: 80, location: "Brooklyn, NY" });
-  await seedLeads([seeded]);
-  await page.goto(`/#/leads/${seeded.id}`);
-  // The code default: every field the page shows is an input, Guests and Location too (FLOW-334).
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByRole("spinbutton", { name: "Guests" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Location" })).toBeVisible();
-  await page.getByRole("button", { name: "Cancel", exact: true }).first().click();
-
-  // Customize the facts in layout edit mode (hide Location): the card now has saved
-  // boxes, Guests among them.
-  await page.getByRole("button", { name: "Edit screen text" }).click();
-  await page.getByRole("button", { name: "Hide Location" }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
-
-  // Now Edit mode matches: no Location input; a Guests input with the stored value, which saves.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Location" })).toHaveCount(0);
-  const guests = page.getByRole("spinbutton", { name: "Guests" });
-  await expect(guests).toHaveValue("80");
-  await guests.fill("95");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("95", { exact: true }).first()).toBeVisible();
-});
+// The lead page and its field-box layout (FLOW-255 AC1 on leads.detail) were
+// retired by FLOW-386: a lead opens the Event page, whose lead cards edit the
+// lead fields (tests/e2e/leads/leads.spec.ts).

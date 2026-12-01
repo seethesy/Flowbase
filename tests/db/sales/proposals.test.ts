@@ -731,7 +731,7 @@ describe("Generated proposal drafts and duplicate proposals (FLOW-377)", () => {
     const event = await newEvent();
     // Created at Inquiry, a lead stage: no proposal yet (FLOW-398).
     expect(await db.select().from(schema.proposals).where(eq(schema.proposals.eventId, event.id))).toHaveLength(0);
-    await sam.send("POST", `/api/events/${event.id}/status`, { status: "p_creation" });
+    await sam.send("POST", `/api/events/${event.id}/status`, { status: "p_creation" }, 200);
     const made = await db.select().from(schema.proposals).where(eq(schema.proposals.eventId, event.id));
     expect(made).toHaveLength(1);
     expect(made[0]).toMatchObject({ title: "Fall gala", stage: "p_creation" });

@@ -141,9 +141,10 @@ for (const role of ["admin", "salesperson"] as const) {
     await expect(page).toHaveURL(new RegExp(`#/events/${seedId(20, 1)}$`));
     await page.getByRole("combobox", { name: "Event status" }).click();
     await page.getByRole("option", { name: "Pitching" }).click();
-    await expect(page.getByText("Pitching", { exact: true })).toBeVisible();
+    const status = page.locator(".record-heading").getByRole("combobox", { name: "Event status" });
+    await expect(status).toHaveAttribute("data-value", "pitching");
     await page.reload();
-    await expect(page.getByText("Pitching", { exact: true })).toBeVisible();
+    await expect(status).toHaveAttribute("data-value", "pitching");
 
     await page.goto(`/#/inventory/${seedId(8, 3)}`);
     await expect(

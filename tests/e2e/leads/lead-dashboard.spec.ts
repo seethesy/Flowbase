@@ -1,11 +1,13 @@
 import { test, expect } from "../auth-fixture";
-import { fallGala, juniper, lead } from "../fixtures";
+import { juniper, lead } from "../fixtures";
 import { seedRecords, seedLeads } from "../database";
 
 test("the lead dashboard shows real conversion, estimated value and response time by source", async ({
   page,
 }) => {
-  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  // Each lead is its own Events record (FLOW-375), so no separate event is
+  // seeded: it would count as one more lead.
+  await seedRecords({ clients: [juniper()] });
   const receivedAt = new Date(Date.now() - 86_400_000).toISOString();
   const firstRespondedAt = new Date(
     Date.parse(receivedAt) + 7_200_000,
@@ -17,7 +19,6 @@ test("the lead dashboard shows real conversion, estimated value and response tim
       status: "closing",
       // Converted means the lead has a client (FLOW-250).
       convertedClientId: juniper().id,
-      convertedEventId: fallGala().id,
       budgetCents: 1_000_000,
       purchased: true,
     }),
@@ -27,7 +28,6 @@ test("the lead dashboard shows real conversion, estimated value and response tim
       status: "closing",
       // Converted means the lead has a client (FLOW-250).
       convertedClientId: juniper().id,
-      convertedEventId: fallGala().id,
     }),
     lead({ receivedAt }),
     lead({

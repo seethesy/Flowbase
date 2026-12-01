@@ -34,7 +34,8 @@ test("choosing a Leads status keeps the table open; a click on the row opens the
   await expect(page.getByRole("combobox", { name: "Status for Maya Ortiz" })).toHaveAttribute("data-value", "pitching");
 
   await page.getByRole("row", { name: /Maya Ortiz/ }).getByRole("cell", { name: "202-555-0177" }).click();
-  await expect(page).toHaveURL(new RegExp(`#/leads/${maya.id}$`));
+  // A lead opens its Event page (FLOW-386).
+  await expect(page).toHaveURL(new RegExp(`#/events/${maya.id}$`));
 });
 
 test("My Dashboard tasks are a table: status changes in place, the row opens the task (FLOW-297, FLOW-296 AC3)", async ({ page }) => {
