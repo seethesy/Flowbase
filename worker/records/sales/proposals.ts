@@ -628,12 +628,8 @@ export async function changeProposalStage(
   await findVisibleProposal(db, actor, id);
   await db.transaction(async (tx) => {
     const current = await lockProposal(tx, id);
-    if (input.stage === "closing") {
-      const [linked] = await tx.select({ clientId: events.clientId }).from(events)
-        .where(eq(events.id, current.eventId));
-      if (!linked?.clientId)
-        throw new ApiError(409, "CLOSING_ACTION_REQUIRED", "Confirm Closing and link a client first.");
-    }
+    // FLOW-417: Closing no longer needs a client; one is linked at intake or
+    // made when the record reaches Finished.
     if (!manualProposalTargets(current.stage).includes(input.stage))
       throw new ApiError(
         409,

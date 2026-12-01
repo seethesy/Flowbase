@@ -196,6 +196,13 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
                         </Button>
                       </Allowed>
                     )}
+                    {match.client && !l.convertedClientId && (
+                      <Allowed action="leads.merge">
+                        <Button variant="outline" disabled={busy} onClick={() => void resolve(() => leadsApi.linkClient(match.duplicateId))}>
+                          <T id="lead-detail.lead-detail.link-client">Link client</T>
+                        </Button>
+                      </Allowed>
+                    )}
                     <Allowed action="leads.merge">
                       <Button variant="ghost" disabled={busy} onClick={() => void resolve(() => leadsApi.dismiss(match.duplicateId))}>
                         <T id="lead-detail.lead-detail.not-a-duplicate">Not a duplicate</T>

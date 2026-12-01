@@ -1,5 +1,5 @@
 import type { ImportField } from "./imports";
-import { pipelineLabels, pipelineStatuses, type PipelineStatus } from "./pipeline";
+import { eventStatuses, eventStatusLabels, type EventStatus } from "./core-records";
 import { isLocalDate } from "./schema-primitives";
 
 // Row parsing for the Events importer (FLOW-299). Pure, so the browser, the
@@ -9,9 +9,9 @@ import { isLocalDate } from "./schema-primitives";
 // Assumption: no sanitized sample of the events sheet exists yet, so the
 // columns below are a working layout (one row per event) that column mapping can
 // fit to the real sheet; revisit them when the sample lands in Flowbase-Data.
-// Q1 (developer, 2026-11-24, pending Art's confirmation): each row becomes a
-// lead at the row's status plus its event, and a client once the status is
-// Closing or later.
+// Each row becomes one Events record (FLOW-375) at the row's status, any status
+// from Inquiry to Finished or Lost. FLOW-417: a row is linked to the client its
+// contact matches, at any status; only a Finished row creates a client.
 
 export const eventImportFields: ImportField[] = [
   { key: "event", label: "Event", required: true, aliases: ["Event Name", "Title"] },
@@ -32,7 +32,7 @@ export type EventImportRow = {
   title: string;
   date: string;
   startTime: string;
-  status: PipelineStatus;
+  status: EventStatus;
   // The client's name: the Client column, else the contact's name.
   clientName: string;
   contactName: string;
@@ -50,13 +50,12 @@ const clean = (value: string | undefined) => (value ?? "").trim();
 const key = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
 const pad = (value: number) => String(value).padStart(2, "0");
 
-// Statuses at which Closing has created the client.
-const clientStatuses: readonly PipelineStatus[] = ["closing", "closed"];
-export const createsClient = (status: PipelineStatus) => clientStatuses.includes(status);
+// FLOW-417: only a Finished row creates a client (when none matches).
+export const createsClient = (status: EventStatus) => status === "finished";
 
-const statusByName = new Map<string, PipelineStatus>(
-  pipelineStatuses.flatMap((status) => [
-    [key(pipelineLabels[status]), status],
+const statusByName = new Map<string, EventStatus>(
+  eventStatuses.flatMap((status) => [
+    [key(eventStatusLabels[status]), status],
     [key(status.replace("_", " ")), status],
   ]),
 );
@@ -126,7 +125,7 @@ export function parseEventRow(
   const status = statusText ? statusByName.get(key(statusText)) : "inquiry";
   if (!status)
     errors.push(
-      `Status "${statusText}" isn't one of ${pipelineStatuses.map((value) => pipelineLabels[value]).join(", ")}.`,
+      `Status "${statusText}" isn't one of ${eventStatuses.map((value) => eventStatusLabels[value]).join(", ")}.`,
     );
 
   const contactName = clean(values.contact);
@@ -168,9 +167,9 @@ export const eventExternalKey = (row: EventImportRow) =>
   `event:${key(row.clientName)}|${row.date}|${key(row.title)}`.slice(0, 200);
 
 export function describeEventRow(row: EventImportRow) {
-  const creates = createsClient(row.status) ? "lead, event and client" : "lead and event";
+  const creates = createsClient(row.status) ? "event and client (unless one matches)" : "event";
   return {
-    summary: `${row.title} · ${row.date} ${row.startTime} · ${pipelineLabels[row.status]} · ${row.clientName}${row.guestCount === null ? "" : ` · ${row.guestCount} guests`} · ${creates}`,
+    summary: `${row.title} · ${row.date} ${row.startTime} · ${eventStatusLabels[row.status]} · ${row.clientName}${row.guestCount === null ? "" : ` · ${row.guestCount} guests`} · ${creates}`,
     notes: row.review,
   };
 }

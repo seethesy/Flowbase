@@ -660,6 +660,12 @@ async function changeStatus(
     const { startProposalAtPCreation } = await import("../sales/proposals");
     await startProposalAtPCreation(tx, actor, current.id);
   }
+  // FLOW-417: a record reaching Finished without a client gets its matching
+  // client, or one made from its lead contact.
+  if (to === "finished") {
+    const { ensureFinishedClient } = await import("../leads/client-link");
+    await ensureFinishedClient(tx, actor, current.id);
+  }
 }
 
 // A status change inside the caller's transaction, for the lead routes (FLOW-375):

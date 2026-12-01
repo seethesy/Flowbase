@@ -1663,6 +1663,7 @@
     "lead-detail.lead-detail.contact": [],
     "lead-detail.lead-detail.email": [],
     "lead-detail.lead-detail.first-response": [],
+    "lead-detail.lead-detail.link-client": [],
     "lead-detail.lead-detail.lost-reason-2": [],
     "lead-detail.lead-detail.merge-into-this-lead": [],
     "lead-detail.lead-detail.merged-by": [

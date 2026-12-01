@@ -54,6 +54,9 @@ export const leadsApi = {
     request(leadSchema, at("leads/duplicates", duplicateId, "merge"), "POST", {
       keepLeadId,
     }),
+  // FLOW-417 A1: links the matched client to the record; returns the record.
+  linkClient: (duplicateId: string) =>
+    request(leadSchema, at("leads/duplicates", duplicateId, "link-client"), "POST", {}),
   dismiss: (duplicateId: string) =>
     request(z.null(), at("leads/duplicates", duplicateId, "dismiss"), "POST", {}),
 };

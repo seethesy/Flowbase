@@ -158,7 +158,7 @@ describe("matching (FLOW-110)", () => {
     expect(reasons).toContainEqual([byName, byPhone, "name_event_date"]);
   });
 
-  it("links a lead to an existing client with the same email", async () => {
+  it("links a lead to the one existing client with the same email (FLOW-417)", async () => {
     const created = await admin.post<Client>(
       "/api/clients",
       {
@@ -170,9 +170,9 @@ describe("matching (FLOW-110)", () => {
     );
     const lead = await seed(intake());
     const detail = await admin.get<Lead>(`/api/leads/${lead}`);
-    expect(detail.duplicates).toEqual([
-      expect.objectContaining({ reason: "email", lead: null, client: { id: created.id, name: "Maya Ortiz" } }),
-    ]);
+    // Linked at intake, so the client match is settled.
+    expect(detail.convertedClientId).toBe(created.id);
+    expect(detail.duplicates).toEqual([]);
   });
 });
 

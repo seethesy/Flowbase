@@ -230,6 +230,9 @@ export async function createLead(
     });
     const [created] = await selectLeads(tx).where(eq(events.id, row.id));
     await recordLeadDuplicates(tx, created);
+    // FLOW-417: a lead from someone who is already a client is linked to them.
+    const { linkMatchingClient } = await import("./client-link");
+    await linkMatchingClient(tx, null, row.id);
     return { id: row.id, created: true };
   });
 }
@@ -417,12 +420,13 @@ export async function setLeadArchived(db: Db, actor: Actor, id: string, archived
   await setArchived(db, actor, id, archived, {
     lock: async (tx) => {
       const [row] = await tx
-        .select({ status: events.status })
+        .select({ clientId: events.clientId })
         .from(events)
         .where(and(eq(events.id, id), visibleLeads(actor)))
         .for("update");
       if (!row) throw notFound("Lead");
-      if (archived && ["closing", "closed", "preparation", "finished"].includes(row.status))
+      // FLOW-417: a record with a client isn't deleted as a lead, whatever its status.
+      if (archived && row.clientId)
         throw new ApiError(409, "LEAD_CONVERTED", "already has a client record");
     },
     update: (tx, values) => tx.update(events).set(values).where(eq(events.id, id)),
