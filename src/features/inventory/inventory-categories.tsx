@@ -1,6 +1,6 @@
+import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Button, PageHeader, Section, ErrorText } from "../../components/shared";
 import { useResource } from "../../app/useResource";
@@ -25,7 +25,7 @@ export function InventoryCategoriesPage() {
   const categories = (catalog.data?.categories ?? []).filter((row) => row.kind === kind);
   if (!can("inventory.sections")) return <p role="alert"><T id="inventory-categories.forbidden">Only Admins can manage inventory categories.</T></p>;
   return <>
-    <Link to="/settings" className="back-link"><T id="inventory-categories.back">← Settings</T></Link>
+    <TrailBackLink to="/settings"><T id="inventory-categories.back">← Settings</T></TrailBackLink>
     <PageHeader pageKey="inventory.categories" title={<T id="inventory-categories.title">Inventory categories</T>}
       subtitle={<T id="inventory-categories.subtitle">Manage categories and their types. Move items before archiving an entry in use.</T>} />
     <ErrorText message={error} />

@@ -1,4 +1,6 @@
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
+import { formatPhone } from "../../../shared/phone";
+import { formatBusinessDateTime } from "../../../shared/time";
 import { useState } from "react";
 import { z } from "zod";
 import { useResource } from "../../app/useResource";
@@ -63,7 +65,7 @@ export function CollectorHealthPage({ embedded = false }: { embedded?: boolean }
     {manage && <Block id="sms" name="SMS outbox" h={10}><Section title={<T id="collector-health.collector-health-page.sms-outbox">SMS outbox</T>}>
       <p><T id="collector-health.collector-health-page.stub-messages-are-recorded-here">Stub messages are recorded here; no text is sent.</T></p>
       {sms.error && <p role="alert"><T id="collector-health.collector-health-page.unable-to-load-sms-outbox">Unable to load SMS outbox.</T></p>}
-      <ul>{sms.data?.map((message) => <li key={message.id}>{message.createdAt} · {message.mobile} · {message.status} · {message.body}</li>)}</ul>
+      <ul>{sms.data?.map((message) => <li key={message.id}>{formatBusinessDateTime(message.createdAt)} · {formatPhone(message.mobile)} · {message.status} · {message.body}</li>)}</ul>
     </Section></Block>}
     </PageGrid>
   </>;

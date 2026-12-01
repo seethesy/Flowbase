@@ -54,6 +54,7 @@ export function EventTable({
   onSaved,
   variant = "list",
   owners = [],
+  onOpen,
 }: {
   events: FlowEvent[];
   error?: string;
@@ -68,6 +69,9 @@ export function EventTable({
   // Every matching event when the list is paged (FLOW-216).
   exportAll?: (onProgress: (rows: number) => void) => Promise<FlowEvent[]>;
   onSaved?: () => void;
+  // FLOW-409: what a row click does in place of opening the event page (the
+  // calendar opens its side panel).
+  onOpen?: (event: FlowEvent) => void;
 }) {
   const navigate = useNavigate();
   const { actor, can } = usePermissions();
@@ -87,7 +91,7 @@ export function EventTable({
     { id: "date", header: "Date", accessorFn: (row) => dateTimeSortKey(row.date, row.startTime),
       cell: ({ row }) => <DateTimeCell date={row.original.date} time={row.original.startTime} />,
       meta: { edit: "datetime", canEdit: () => can("events.write"), editValue: (row) => dateTimeSortKey(row.date, row.startTime),
-        csv: (row) => `${row.date} ${row.startTime}`,
+        csv: (row) => `${row.date} ${time(row.startTime)}`,
         onEdit: (row, value) => {
           const [date, startTime] = value.split("T");
           if (!date || !startTime) return Promise.reject(new Error("An event needs a date and a start time."));
@@ -173,7 +177,7 @@ export function EventTable({
     <DataTable copyKey="events.event-table"
       data={events}
       columns={columns}
-      onRow={(event) => navigate(`/events/${event.id}`)}
+      onRow={(event) => (onOpen ? onOpen(event) : navigate(`/events/${event.id}`))}
       label={<T id="events.event-table.events">events</T>}
       exportName={exportName}
       exportAll={exportAll}

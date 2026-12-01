@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatBusinessDateTime } from "../../../shared/time";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Link } from "react-router-dom";
 import { allPages } from "../../services/core";
@@ -28,7 +29,7 @@ export function ApprovalQueue() {
     {queue.error ? <ErrorText message={queue.error} /> : queue.loading && !queue.data ? <LoadingSkeleton /> :
       <div className="approval-queue">{queue.data?.map((approval) => <section key={approval.id} className="table-card" style={{ padding: 16, marginBottom: 12 }}>
         <h2>{approval.summary}</h2>
-        <p>{approval.requester?.name ?? <T id="approval-queue.approval-queue.unknown-proposer">Unknown proposer</T>} · {new Date(approval.createdAt).toLocaleString()}</p>
+        <p>{approval.requester?.name ?? <T id="approval-queue.approval-queue.unknown-proposer">Unknown proposer</T>} · {formatBusinessDateTime(approval.createdAt)}</p>
         {approval.link && <Link to={approval.link}><T id="approval-queue.approval-queue.view-record">View record</T></Link>}
         {approval.canDecide && <div className="form-actions">
           <Button onClick={() => void decide(approval.id, "approve")}><T id="approval-queue.approval-queue.approve">Approve</T></Button>

@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { isDrinkCourse, type BeoContent } from "../../../shared/beo";
+import { formatBusinessTime } from "../../../shared/time";
 
 // A fixed, role-safe PDF is produced on the Worker at approval time. It uses
 // the same assembled BEO and part order as the browser print view (FLOW-361).
@@ -39,7 +40,7 @@ export async function renderBeoPdf(content: BeoContent): Promise<Uint8Array> {
   const pair = (label: string, value: unknown) => { if (value !== null && value !== undefined && value !== "") line(`${label}: ${value}`); };
   // FLOW-361: the team's sample BEO layout, as the browser print view.
   const summary = content.summary;
-  const range = (start: string | null | undefined, end: string | null | undefined) => (start && end ? `${start}-${end}` : "");
+  const range = (start: string | null | undefined, end: string | null | undefined) => (start && end ? `${formatBusinessTime(start)}-${formatBusinessTime(end)}` : "");
   const drink = (course: string) => isDrinkCourse(course);
   line(`BEO ${content.event.title}`, true);
   pair("Date", content.header.eventDate);
@@ -52,11 +53,11 @@ export async function renderBeoPdf(content: BeoContent): Promise<Uint8Array> {
   pair("Event Type", [summary.eventType, summary.serviceType, summary.foodServiceStyle].filter(Boolean).join(", "));
   pair("Components", summary.components);
   pair("Transportation", (summary.transportation ?? []).join(" & ") || content.setupCleanup.transportationNotes);
-  pair("Crew arrives", summary.arrivalTime);
+  pair("Crew arrives", formatBusinessTime(summary.arrivalTime));
   pair("Dress code", summary.dressCode);
   line("Duration", true);
   pair("Set Up", range(summary.setupStart, summary.setupEnd) || "TBD");
-  pair("Event", `${summary.startTime}${summary.endTime ? `-${summary.endTime}` : ""}`);
+  pair("Event", `${formatBusinessTime(summary.startTime)}${summary.endTime ? `-${formatBusinessTime(summary.endTime)}` : ""}`);
   pair("Breakdown", range(summary.breakdownStart, summary.breakdownEnd) || "TBD");
   pair("Point of contact", content.event.pointOfContact?.name);
   for (const contact of content.event.venueContacts) line(`${contact.name} - ${contact.role}`);
@@ -68,7 +69,7 @@ export async function renderBeoPdf(content: BeoContent): Promise<Uint8Array> {
     }
   };
   section("MENU");
-  pair("Leaves kitchen", content.foodSetup.leavesKitchenTime);
+  pair("Leaves kitchen", formatBusinessTime(content.foodSetup.leavesKitchenTime));
   courses(false);
   section("DRINKS");
   courses(true);
@@ -77,7 +78,7 @@ export async function renderBeoPdf(content: BeoContent): Promise<Uint8Array> {
   pair("Captain", content.staff.productionLead);
   pair("Assistant leads", content.staff.assistantLeads.join(", "));
   for (const shift of content.staff.shifts) {
-    line(`${shift.date} ${shift.kindLabel} ${shift.startTime}-${shift.endTime}`, true);
+    line(`${shift.date} ${shift.kindLabel} ${formatBusinessTime(shift.startTime)}-${formatBusinessTime(shift.endTime)}`, true);
     pair("Activities", shift.activities);
     for (const slot of shift.slots) line(`${slot.label} - ${slot.assignee ?? "OPEN"}`);
   }
@@ -85,15 +86,15 @@ export async function renderBeoPdf(content: BeoContent): Promise<Uint8Array> {
   section("SCHEDULE");
   for (const day of content.timeline) {
     if (!day.isEventDay) line(day.date, true);
-    for (const shift of day.shifts) line(`${shift.startTime}-${shift.endTime} ${shift.kindLabel}${shift.activities ? `: ${shift.activities}` : ""}`);
-    for (const entry of day.entries) line(`${entry.startTime}-${entry.endTime} ${entry.activity}`);
+    for (const shift of day.shifts) line(`${formatBusinessTime(shift.startTime)}-${formatBusinessTime(shift.endTime)} ${shift.kindLabel}${shift.activities ? `: ${shift.activities}` : ""}`);
+    for (const entry of day.entries) line(`${formatBusinessTime(entry.startTime)}-${formatBusinessTime(entry.endTime)} ${entry.activity}`);
   }
   line("TIME | EVENT | DETAILS", true);
   for (const day of content.timeline)
-    for (const entry of day.entries) line(`${entry.startTime}-${entry.endTime} | ${entry.activity} | ${[entry.who, entry.where].filter(Boolean).join(", ")}`);
+    for (const entry of day.entries) line(`${formatBusinessTime(entry.startTime)}-${formatBusinessTime(entry.endTime)} | ${entry.activity} | ${[entry.who, entry.where].filter(Boolean).join(", ")}`);
   if (content.runOfShow.enabled) {
     line("Run of show", true);
-    for (const row of content.runOfShow.rows) line(`${row.time} ${row.cue} - ${row.owner} ${row.notes}`);
+    for (const row of content.runOfShow.rows) line(`${formatBusinessTime(row.time)} ${row.cue} - ${row.owner} ${row.notes}`);
   }
 
   section("LAYOUT");

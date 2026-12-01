@@ -33,7 +33,7 @@ test("choosing a Leads status keeps the table open; a click on the row opens the
   await expect(page).toHaveURL(/#\/leads$/);
   await expect(page.getByRole("combobox", { name: "Status for Maya Ortiz" })).toHaveAttribute("data-value", "pitching");
 
-  await page.getByRole("row", { name: /Maya Ortiz/ }).getByRole("cell", { name: "202-555-0177" }).click();
+  await page.getByRole("row", { name: /Maya Ortiz/ }).getByRole("cell", { name: "(202) 555-0177" }).click();
   // A lead opens its Event page (FLOW-386).
   await expect(page).toHaveURL(new RegExp(`#/events/${maya.id}$`));
 });
@@ -50,7 +50,7 @@ test("My Dashboard tasks are a table: status changes in place, the row opens the
   const assignee = (r: typeof row) => r.getByRole("cell").nth(headers.indexOf("Assignee"));
   await expect(assignee(row)).not.toHaveText("Unassigned");
   // The due date with its time beneath it (FLOW-296 AC2).
-  await expect(row.locator(".date-time-cell__time")).toHaveText("14:30");
+  await expect(row.locator(".date-time-cell__time")).toHaveText("2:30 PM");
 
   const saved = page.waitForResponse((response) =>
     response.url().includes(`/api/tasks/${taskId}`) && response.request().method() === "PATCH");

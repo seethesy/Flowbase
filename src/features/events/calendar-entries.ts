@@ -1,7 +1,7 @@
 import type { EventInput } from "@fullcalendar/core";
 import { calendarStatusGroup, type Calendar, type CalendarLayer } from "../../../shared/calendar";
 import { shiftKindLabels } from "../../../shared/event-staff";
-import { addLocalDays } from "../../../shared/time";
+import { addLocalDays, formatBusinessTime } from "../../../shared/time";
 
 // The calendar API's events and task due dates as FullCalendar entries (FLOW-63).
 // Times stay New York wall-clock strings; the calendar runs in UTC so it draws
@@ -15,9 +15,7 @@ const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
 const clock = (wallClock: string) => {
-  const [hours, minutes] = wallClock.slice(11, 16).split(":").map(Number);
-  const suffix = hours < 12 ? "AM" : "PM";
-  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+  return formatBusinessTime(wallClock.slice(11, 16));
 };
 // "Sat, Nov 28" for a New York date.
 export const weekday = (date: string) =>
@@ -94,7 +92,9 @@ export function toCalendarEntries(
   calendar: Calendar,
   layers: ReadonlySet<CalendarLayer> = new Set(),
 ): EventInput[] {
-  const own = new Set(calendar.tasks.map((task) => task.id));
+  // FLOW-408: the viewer's tasks are the Tasks layer. A production task already
+  // on it isn't drawn twice.
+  const own = new Set(layers.has("tasks") ? calendar.layers.tasks.map((task) => task.id) : []);
   return [
     ...calendar.events.map((event) => ({
       id: `event:${event.id}`,
@@ -120,14 +120,16 @@ export function toCalendarEntries(
         pending: isPendingStatus(event.status),
       },
     })),
-    ...calendar.tasks.map((task) => ({
-      id: `task:${task.id}`,
-      title: `Task: ${task.title}`,
-      start: task.due,
-      classNames: ["calendar-task"],
-      extendedProps: { path: `/tasks/${task.id}` },
-    })),
-    // Layers (FLOW-67). A production task the viewer is on already shows above.
+    // Layers (FLOW-67, FLOW-408).
+    ...(layers.has("tasks")
+      ? calendar.layers.tasks.map((task) => ({
+          id: `task:${task.id}`,
+          title: `Task: ${task.title}`,
+          start: task.due,
+          classNames: ["calendar-layer", "calendar-task"],
+          extendedProps: { path: `/tasks/${task.id}`, layer: "tasks" },
+        }))
+      : []),
     ...(layers.has("production")
       ? calendar.layers.production
           .filter((task) => !own.has(task.id))
@@ -139,18 +141,6 @@ export function toCalendarEntries(
             extendedProps: { path: `/tasks/${task.id}`, layer: "production" },
           }))
       : []),
-    ...(layers.has("holds")
-      ? calendar.layers.holds.map((hold) => ({
-          id: `hold:${hold.eventId}:${hold.start}:${hold.end}`,
-          title: `Tentative hold: ${hold.eventTitle} · ${plural(hold.items, "item")}`,
-          start: hold.start,
-          // All-day ends are exclusive.
-          end: addLocalDays(hold.end, 1),
-          allDay: true,
-          classNames: ["calendar-layer", "calendar-hold"],
-          extendedProps: { path: `/events/${hold.eventId}`, layer: "holds" },
-        }))
-      : []),
     ...(layers.has("shifts")
       ? calendar.layers.shifts.map((shift) => ({
           id: `shift:${shift.id}`,
@@ -159,6 +149,17 @@ export function toCalendarEntries(
           end: shift.end,
           classNames: ["calendar-layer", "calendar-shift"],
           extendedProps: { path: `/events/${shift.eventId}`, layer: "shifts" },
+        }))
+      : []),
+    // The event's kitchen menu at its food-ready time, opening the menu on the
+    // event page.
+    ...(layers.has("kitchen")
+      ? calendar.layers.kitchen.map((menu) => ({
+          id: `kitchen:${menu.id}`,
+          title: `Kitchen: ${menu.eventTitle} · ${plural(menu.items, "item")}`,
+          start: menu.ready,
+          classNames: ["calendar-layer", "calendar-kitchen"],
+          extendedProps: { path: `/events/${menu.eventId}?tab=kitchen-menu`, layer: "kitchen" },
         }))
       : []),
   ];

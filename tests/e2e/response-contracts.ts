@@ -100,7 +100,7 @@ import {
   taskViewSchema,
 } from "../../shared/tasks";
 import { approvalRequestSchema } from "../../shared/approvals";
-import { calendarSchema } from "../../shared/calendar";
+import { calendarEventSchema, calendarSchema, calendarViewsSchema } from "../../shared/calendar";
 import {
   googleCalendarStatusSchema,
   googleConnectSchema,
@@ -366,8 +366,13 @@ export function responseSchema(
   }
   if (resource === "sops")
     return !id && method === "GET" ? sopSummarySchema.array() : sopSchema;
-  // Basic calendar (FLOW-63).
-  if (resource === "calendar") return calendarSchema;
+  // Basic calendar (FLOW-63), its default views (FLOW-66) and one event for the
+  // side panel (FLOW-409).
+  if (resource === "calendar") {
+    if (id === "views") return calendarViewsSchema;
+    if (id === "events") return calendarEventSchema;
+    return calendarSchema;
+  }
   // The viewer's own Google Calendar (FLOW-268).
   if (resource === "google-calendar") {
     if (id === "events") return googleEventsSchema;

@@ -1,6 +1,7 @@
+import { TrailBackLink } from "../../app/navigation-trail";
 import { useState } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { CircleDollarSign, Clock, Inbox, TrendingUp } from "lucide-react";
 import {
@@ -117,9 +118,9 @@ export function LeadDashboardPage() {
   const data = dashboard.data;
   return (
     <>
-      <Link to="/leads" className="back-link">
+      <TrailBackLink to="/leads">
         <T id="lead-dashboard.lead-dashboard-page.all-leads">← All leads</T>
-      </Link>
+      </TrailBackLink>
       <PageHeader pageKey="leads.dashboard"
         title={<T id="lead-dashboard.lead-dashboard-page.lead-dashboard">Lead dashboard</T>}
         subtitle={

@@ -1,3 +1,5 @@
+import { TrailBackLink } from "../../app/navigation-trail";
+import { TimeInput } from "../../components/shared/time-input";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useState } from "react";
@@ -232,8 +234,7 @@ function TemplateEditor({
               </FormField>
             )}
             <FormField label={<T id="task-templates.template-editor.time">Time</T>} hint={<T id="task-templates.template-editor.blank-the-event-s-start">{"Blank = the event's start time."}</T>}>
-              <input
-                type="time"
+              <TimeInput
                 value={item.time}
                 onChange={(e) => edit(index, { time: e.target.value })}
               />
@@ -278,9 +279,9 @@ export function TaskTemplates() {
   if (!templates.data) return <LoadingSkeleton />;
   return (
     <>
-      <Link className="back-link" to="/tasks">
+      <TrailBackLink to="/tasks">
         <T id="task-templates.task-templates.tasks">← Tasks</T>
-      </Link>
+      </TrailBackLink>
       <PageHeader pageKey="tasks.templates"
         title={<T id="task-templates.task-templates.task-templates">Task templates</T>}
         subtitle={<T id="task-templates.task-templates.reusable-sets-of-tasks-due">{"Reusable sets of tasks, due relative to the event. Apply one from an event's Tasks section."}</T>}

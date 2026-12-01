@@ -95,7 +95,6 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("events.detail", "form", ["lead-assignment"]),
   ...fixed("events.detail", "notes", ["lead-notes"]),
   ...fixed("events.detail", "mixed", ["lead-duplicates"]),
-  ...fixed("events.detail", "controls", ["docs"]),
   ...fixed("events.detail", "files", ["files"]),
   ...fixed("events.detail", "history", ["history"]),
   ...fixed("events.detail", "planning", ["inventory", "planning", "production", "pull-list", "staff", "timeline", "trucks"]),

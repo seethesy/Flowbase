@@ -1,3 +1,4 @@
+import { setTime } from "../time-input";
 import { choose } from "../dropdown";
 import { test, expect } from "../auth-fixture";
 import { fallGala, juniper } from "../fixtures";
@@ -26,8 +27,8 @@ test("adds timeline entries on two days, shows them in order and edits one", asy
     const dialog = page.getByRole("dialog");
     await choose(dialog.getByLabel("Kind"), { label: kind });
     await dialog.getByLabel("Date").fill(day);
-    await dialog.getByLabel("Start time").fill(start);
-    await dialog.getByLabel("End time").fill(end);
+    await setTime(dialog, "Start time", start);
+    await setTime(dialog, "End time", end);
     await dialog.getByLabel("Activity").fill(activity);
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();

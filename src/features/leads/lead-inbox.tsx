@@ -1,4 +1,5 @@
 import { useDeletable } from "../../app/live-edit/deletable";
+import { formatPhone } from "../../../shared/phone";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed } from "../../app/permissions";
 import { Fragment, useEffect, useState, type MouseEvent, type ReactNode } from "react";
@@ -146,7 +147,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     { key: "name", heading: "Client", cell: (lead) => <><Link className="lead-client-link" draggable={false} to={`/events/${lead.id}`}>{leadTitle(lead)}</Link>{(lead.needsReview || lead.possibleDuplicate) &&
       <span className="badge warning" title={lead.possibleDuplicate ? "Possible duplicate" : "Needs review"}><T id="leads.inbox.needs-review">Needs review</T></span>}</> },
     { key: "eventName", heading: "Event", cell: (lead) => lead.latestEvent?.title ?? lead.eventName ?? "—" },
-    { key: "phone", heading: "Phone", cell: (lead) => lead.phone || "—" },
+    { key: "phone", heading: "Phone", cell: (lead) => formatPhone(lead.phone) || "—" },
     { key: "email", heading: "Email", cell: (lead) => lead.email || "—" },
     { key: "eventDate", heading: "Time & Date", cell: (lead) => {
       const startsAt = lead.latestEvent ? utcToBusinessTime(new Date(lead.latestEvent.startsAt)) : null;

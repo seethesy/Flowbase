@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BUSINESS_TIME_ZONE, utcToBusinessTime } from "../../../shared/time";
+import { BUSINESS_TIME_ZONE, formatBusinessInstant, formatBusinessTime, utcToBusinessTime } from "../../../shared/time";
 
 // A table cell holding a date and a time (FLOW-296): the date as the main text,
 // the time beneath it, smaller and muted. A value with only one part shows
@@ -8,11 +8,11 @@ export function DateTimeCell({ date, time }: { date?: ReactNode; time?: ReactNod
   const hasDate = date !== undefined && date !== null && date !== "";
   const hasTime = time !== undefined && time !== null && time !== "";
   if (!hasDate && !hasTime) return <>—</>;
-  if (!hasDate || !hasTime) return <>{hasDate ? date : time}</>;
+  if (!hasDate || !hasTime) return <>{hasDate ? date : typeof time === "string" ? formatBusinessTime(time) : time}</>;
   return (
     <span className="date-time-cell">
       <span className="date-time-cell__date">{date}</span>
-      <small className="date-time-cell__time">{time}</small>
+      <small className="date-time-cell__time">{typeof time === "string" ? formatBusinessTime(time) : time}</small>
     </span>
   );
 }
@@ -33,7 +33,7 @@ export function instantLabels(iso: string): { date: string; time: string } | nul
   if (Number.isNaN(at.getTime())) return null;
   return {
     date: at.toLocaleDateString("en-US", { timeZone: BUSINESS_TIME_ZONE, month: "short", day: "numeric", year: "numeric" }),
-    time: at.toLocaleTimeString("en-US", { timeZone: BUSINESS_TIME_ZONE, hour: "numeric", minute: "2-digit" }),
+    time: formatBusinessInstant(at),
   };
 }
 

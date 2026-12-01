@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { TrailBackLink } from "../../app/navigation-trail";
 import { leadsApi } from "../../services/leads";
 import { useResource } from "../../app/useResource";
 import { ErrorText, LoadingSkeleton } from "../../components/shared";
@@ -19,9 +20,9 @@ export function LeadRedirect() {
   if (lead.error)
     return (
       <>
-        <Link to="/leads" className="back-link">
+        <TrailBackLink to="/leads">
           <T id="lead-detail.lead-detail.all-leads">← All leads</T>
-        </Link>
+        </TrailBackLink>
         <ErrorText message={lead.error} />
       </>
     );

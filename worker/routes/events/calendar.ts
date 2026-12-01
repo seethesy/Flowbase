@@ -1,10 +1,16 @@
 import { Hono } from "hono";
-import { calendarRangeSchema } from "../../../shared/calendar";
+import { z } from "zod";
+import { roleSchema } from "../../../shared/access";
+import { calendarFilterSchema, calendarRangeSchema } from "../../../shared/calendar";
 import { requirePermission } from "../../auth";
-import { ApiError, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
-import { getCalendar } from "../../records/events/calendar";
+import { ApiError, idParam, notFound, parseBody, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
+import { getCalendar, getCalendarEvent } from "../../records/events/calendar";
+import { getCalendarViews, saveMyCalendarView, saveRoleCalendarView } from "../../records/events/calendar-views";
 
-// Basic calendar (FLOW-63), mounted at /api/calendar.
+// Basic calendar (FLOW-63), mounted at /api/calendar. Default views (FLOW-66)
+// under /views; one event for the side panel (FLOW-409) under /events/:id.
+const viewBody = z.object({ filter: calendarFilterSchema.nullable() });
+
 export function calendarRoutes(options: { withDb?: RunWithDb }) {
   const routes = new Hono<AppEnv>();
   const record = recordRunner(options.withDb);
@@ -19,6 +25,27 @@ export function calendarRoutes(options: { withDb?: RunWithDb }) {
     return c.json(
       await record(c, (db, actor) => getCalendar(db, actor, range.data)),
     );
+  });
+  routes.get("/events/:id", requirePermission("events.read"), async (c) => {
+    const id = idParam(c, "Event");
+    const event = await record(c, (db, actor) => getCalendarEvent(db, actor, id));
+    if (!event) throw notFound("Event");
+    return c.json(event);
+  });
+  routes.get("/views", requirePermission("events.read"), async (c) =>
+    c.json(await record(c, (db, actor) => getCalendarViews(db, actor))),
+  );
+  // The viewer's own default; a null filter forgets it.
+  routes.put("/views/mine", requirePermission("events.read"), async (c) => {
+    const { filter } = await parseBody(c, viewBody);
+    return c.json(await record(c, (db, actor) => saveMyCalendarView(db, actor, filter)));
+  });
+  // A role's default, set by the Admin; a null filter clears it.
+  routes.put("/views/roles/:role", requirePermission("settings.manage"), async (c) => {
+    const role = roleSchema.safeParse(c.req.param("role"));
+    if (!role.success) throw notFound("Role");
+    const { filter } = await parseBody(c, viewBody);
+    return c.json(await record(c, (db, actor) => saveRoleCalendarView(db, actor, role.data, filter)));
   });
   return routes;
 }

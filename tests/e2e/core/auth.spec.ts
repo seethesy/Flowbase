@@ -139,12 +139,12 @@ test("Admin can invite staff, resend/revoke pending invites, and deactivate/reac
     "Invitation email sent.",
   );
   await page.getByRole("button", { name: "Revoke invite" }).click();
-  await expect(page.getByText("2025550102 · Revoked")).toBeVisible();
+  await expect(page.getByText("(202) 555-0102 · Revoked")).toBeVisible();
   staff = { ...staff, name: "Staff Person", status: "active" };
   await page.reload();
   await page.getByRole("button", { name: "Deactivate", exact: true }).click();
-  await expect(page.getByText("2025550102 · Deactivated")).toBeVisible();
+  await expect(page.getByText("(202) 555-0102 · Deactivated")).toBeVisible();
   await page.getByRole("button", { name: "Reactivate", exact: true }).click();
   await expect(page.getByText("Staff Person", { exact: true })).toBeVisible();
-  await expect(page.getByText("2025550102 · Active")).toBeVisible();
+  await expect(page.getByText("(202) 555-0102 · Active")).toBeVisible();
 });

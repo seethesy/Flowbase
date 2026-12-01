@@ -1,3 +1,4 @@
+import { setTime } from "../time-input";
 import { test, expect } from "../auth-fixture";
 import { fallGala, juniper } from "../fixtures";
 import { seedRecords } from "../database";
@@ -32,6 +33,8 @@ test("the event hub opens from the client page and the event list", async ({
   // The events table on Events › Overview (FLOW-349 retired the /events list).
   await page.goto("/#/events/overview");
   await page.locator(".calendar-events-table").getByRole("row", { name: /Fall gala/ }).getByRole("cell").first().click();
+  // A row opens the side panel (FLOW-409); Open event opens the page.
+  await page.getByRole("dialog", { name: "Fall gala" }).getByRole("link", { name: "Open event" }).click();
   await expect(
     page.getByRole("heading", { name: "Event files", exact: true }),
   ).toBeVisible();
@@ -68,12 +71,12 @@ test("edits the event's fields in place in each card and keeps them after a relo
   await expect(card("Event details").locator("[data-readonly]", { hasText: "Status" })).toBeVisible();
 
   await heading.getByRole("textbox", { name: "Title" }).fill("Fall gala dinner");
-  await card("Event details").getByLabel("End time").fill("22:30");
+  await setTime(card("Event details"), "End time", "22:30");
   await card("Event details").getByRole("textbox", { name: "Address" }).fill("1 Elm St, Arlington, VA");
   await card("Event details").getByRole("spinbutton", { name: "Guests" }).fill("150");
   // An input with suggestions (a datalist) is a combobox.
   await card("Event details").getByRole("combobox", { name: "Dress code" }).fill("Black tie");
-  await card("Event details").getByLabel("Arrival at venue").fill("15:00");
+  await setTime(card("Event details"), "Arrival at venue", "15:00");
   await card("Event details").getByRole("textbox", { name: "Areas, one per line" }).fill("Ballroom\nTerrace");
   await card("Notes").getByRole("textbox", { name: "Internal" }).fill("Loading dock on the left.");
   await heading.getByRole("button", { name: "Save", exact: true }).click();
@@ -82,11 +85,11 @@ test("edits the event's fields in place in each card and keeps them after a relo
   await page.reload();
   await expect(page.getByRole("heading", { name: "Fall gala dinner", level: 1 })).toBeVisible();
   const details = card("Event details");
-  await expect(details).toContainText("10:30");
+  await expect(details).toContainText("10:30 PM");
   await expect(details).toContainText("1 Elm St, Arlington, VA");
   await expect(details).toContainText("150");
   await expect(details).toContainText("Black tie");
-  await expect(details).toContainText("3:00");
+  await expect(details).toContainText("3:00 PM");
   await expect(details).toContainText("Ballroom, Terrace");
   await expect(card("Notes")).toContainText("Loading dock on the left.");
 });

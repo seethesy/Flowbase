@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import type { EventDocLink, EventDocs } from "../../../shared/event-hub";
 import { DOWNLOAD_URL_SECONDS } from "../../../shared/attachments";
@@ -44,7 +44,11 @@ export async function getEventDocs(db: Db, actor: Actor, env: Partial<Bindings>,
       .orderBy(desc(proposals.createdAt), desc(proposals.id))
       .limit(1);
     const file = await signed((latest?.pdf ?? latest?.docx)?.key);
-    if (file) proposal = { allowed: true, ...file };
+    const [proposalCount] = await db.select({ total: count() }).from(proposals)
+      .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt)));
+    const more = Math.max(0, proposalCount.total - 1);
+    if (file) proposal = { allowed: true, ...file, more };
+    else if (proposalCount.total) proposal = { allowed: true, url: `/events/${eventId}?tab=proposal`, external: false, more };
     const [signedContract] = await db
       .select({ variants: attachments.variants })
       .from(contracts)

@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
+import { formatBusinessDateTime } from "../../../shared/time";
 import { useRef, useState, lazy, Suspense } from "react";
 import { Camera, Plus, Trash2, Upload } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
@@ -327,7 +328,7 @@ export function BeoCleanup({
       return false;
     }
   };
-  const when = (iso: string) => new Date(iso).toLocaleString();
+  const when = formatBusinessDateTime;
   return (
     <div className="beo-cleanup" data-testid="beo-cleanup">
       <h4><T id="beo-areas.beo-cleanup.cleanup-and-breakdown-checklist">Cleanup and breakdown checklist</T></h4>

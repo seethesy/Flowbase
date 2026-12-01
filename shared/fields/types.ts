@@ -11,6 +11,7 @@ export const fieldTypes = [
   "number",
   "date",
   "datetime",
+  "phone",
   "money",
   "status",
   "person",

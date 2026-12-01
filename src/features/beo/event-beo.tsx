@@ -1,3 +1,7 @@
+import { TimeInput } from "../../components/shared/time-input";
+import { formatBusinessDateTime, formatBusinessTime } from "../../../shared/time";
+import { formatPhone } from "../../../shared/phone";
+import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -11,8 +15,8 @@ import {
   beoParts,
   beoStatusLabels,
   isDrinkCourse,
+  displayTimeRange,
   staffLine,
-  timeRange,
   type BeoContact,
   type BeoPart,
   type BeoView,
@@ -36,7 +40,7 @@ import { ImportBeoButton } from "./import-beo";
 
 const Tbd = () => <span className="beo-tbd"><T id="event-beo.tbd.tbd">TBD</T></span>;
 const Open = () => <span className="beo-open"><T id="event-beo.open.open">OPEN</T></span>;
-const when = (iso: string) => new Date(iso).toLocaleString();
+const when = formatBusinessDateTime;
 
 // Says the BEO is saved on this device for reading offline, and when it was last
 // saved (FLOW-150).
@@ -55,7 +59,7 @@ function Contact({ contact, hidden }: { contact: BeoContact; hidden: boolean }) 
     <li>
       <strong>{contact.name}</strong> <small>{contact.role}</small>
       {!hidden && (contact.phone || contact.email) && (
-        <small>{[contact.phone, contact.email].filter(Boolean).join(" · ")}</small>
+        <small>{[formatPhone(contact.phone), contact.email].filter(Boolean).join(" · ")}</small>
       )}
     </li>
   );
@@ -162,13 +166,13 @@ export function EventBeoSection({
           <dt><T id="event-beo.event-beo-section.transportation-label">Transportation</T></dt>
           <dd>{transportation || "—"}</dd>
           <dt><T id="event-beo.event-beo-section.set-up">Set up</T></dt>
-          <dd>{timeRange(summary.setupStart ?? null, summary.setupEnd ?? null) || <Tbd />}</dd>
+          <dd>{displayTimeRange(summary.setupStart ?? null, summary.setupEnd ?? null) || <Tbd />}</dd>
           <dt><T id="event-beo.event-beo-section.event-time">Event</T></dt>
-          <dd>{summary.startTime}{summary.endTime && `–${summary.endTime}`}</dd>
+          <dd>{formatBusinessTime(summary.startTime)}{summary.endTime && `–${formatBusinessTime(summary.endTime)}`}</dd>
           <dt><T id="event-beo.event-beo-section.breakdown">Breakdown</T></dt>
-          <dd>{timeRange(summary.breakdownStart ?? null, summary.breakdownEnd ?? null) || <Tbd />}</dd>
+          <dd>{displayTimeRange(summary.breakdownStart ?? null, summary.breakdownEnd ?? null) || <Tbd />}</dd>
           <dt><T id="event-beo.event-beo-section.crew-arrives">Crew arrives</T></dt>
-          <dd>{summary.arrivalTime ?? <Tbd />}</dd>
+          <dd>{formatBusinessTime(summary.arrivalTime) || <Tbd />}</dd>
           <dt><T id="event-beo.event-beo-section.servings">Servings</T></dt>
           <dd>{summary.servings ?? <Tbd />}</dd>
           <dt><T id="event-beo.event-beo-section.dress-code">Dress code</T></dt>
@@ -198,7 +202,7 @@ export function EventBeoSection({
     ),
     menu: (
       <>
-        {content.foodSetup.leavesKitchenTime && <p><T id="event-beo.event-beo-section.food-leaves-the-kitchen-at" values={{ leavesKitchenTime: content.foodSetup.leavesKitchenTime }}>{"Food leaves the kitchen at {leavesKitchenTime}."}</T></p>}
+        {content.foodSetup.leavesKitchenTime && <p><T id="event-beo.event-beo-section.food-leaves-the-kitchen-at" values={{ leavesKitchenTime: formatBusinessTime(content.foodSetup.leavesKitchenTime) }}>{"Food leaves the kitchen at {leavesKitchenTime}."}</T></p>}
         {courseList(false)}
         {content.foodSetup.allergens.length > 0 && (
           <p>
@@ -222,7 +226,7 @@ export function EventBeoSection({
         {content.staff.shifts.map((shift, i) => (
           <div key={`${shift.kind}${i}`}>
             <h4>
-              {shift.kindLabel} · {shift.date} {shift.startTime}–{shift.endTime}
+              {shift.kindLabel} · {shift.date} {formatBusinessTime(shift.startTime)}–{formatBusinessTime(shift.endTime)}
             </h4>
             {shift.activities && <p>{shift.activities}</p>}
             <ul className="beo-list">
@@ -393,7 +397,7 @@ export function EventBeoSection({
                 ] as const).map(([key, name, label]) => (
                   <label className="form-field" key={key}>
                     <span>{label}</span>
-                    <input type="time" aria-label={name} value={notes[key]} onChange={(e) => setNotes({ ...notes, [key]: e.target.value })} />
+                    <TimeInput aria-label={name} value={notes[key]} onChange={(e) => setNotes({ ...notes, [key]: e.target.value })} />
                   </label>
                 ))}
               </div>
@@ -470,9 +474,9 @@ export function EventBeoPage() {
   });
   const beo = useResource(["event-beo", id], () => beoApi.get(id));
   const back = (
-    <Link to={`/events/${id}`} className="back-link">
+    <TrailBackLink to={`/events/${id}`}>
       <T id="event-beo.event-beo-page.back-to-event">← Back to event</T>
-    </Link>
+    </TrailBackLink>
   );
   if (event.error || beo.error)
     return (

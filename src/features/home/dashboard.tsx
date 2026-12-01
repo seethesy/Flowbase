@@ -16,9 +16,10 @@ import { tasksApi } from "../../services/tasks";
 import { T } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import "./dashboard.css";
+import { formatBusinessInstant } from "../../../shared/time";
 
 const day = (value: string | null) => value ? new Date(value).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) : "—";
-const time = (value: string) => new Date(value).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+const time = formatBusinessInstant;
 
 function TaskRows({ rows, toggle, href, eventHref, pickUp, showAssignee = true }: { rows: TaskSummary[]; toggle: (task: TaskSummary) => void; href: (id: string) => string; eventHref: (id: string) => string; pickUp?: (task: TaskSummary) => void; showAssignee?: boolean }) {
   return <ul className="dashboard-task-list">{rows.map((task) => <li key={task.id} className={task.status === "done" ? "completed" : ""}>

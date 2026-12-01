@@ -1,4 +1,6 @@
 import { Allowed, usePermissions } from "../../app/permissions";
+import { DateTimeInput } from "../../components/shared/time-input";
+import { formatPhone } from "../../../shared/phone";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { TriangleAlert } from "lucide-react";
@@ -219,7 +221,7 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
           <div className="info-grid">
             <InfoItem label={<T id="lead-detail.lead-detail.name">Name</T>} editing={editing} input={field("name", "Name")}>{l.name || "—"}</InfoItem>
             <InfoItem label={<T id="lead-detail.lead-detail.email">Email</T>} editing={editing} input={contactHidden ? undefined : field("email", "Email", "email")}>{l.email || "—"}</InfoItem>
-            <InfoItem label={<T id="lead-detail.lead-detail.phone">Phone</T>} editing={editing} input={contactHidden ? undefined : field("phone", "Phone", "tel")}>{l.phone || "—"}</InfoItem>
+            <InfoItem label={<T id="lead-detail.lead-detail.phone">Phone</T>} editing={editing} input={contactHidden ? undefined : field("phone", "Phone", "tel")}>{formatPhone(l.phone) || "—"}</InfoItem>
             <InfoItem label={<T id="lead-detail.lead-detail.budget">Budget</T>} editing={editing}
               input={<input aria-label="Budget" type="number" min={0} step="0.01" value={draft?.budget ?? ""} onChange={(event) => set("budget", event.target.value)} />}>{money(l.budgetCents)}</InfoItem>
             <InfoItem wide label={<T id="lead-detail.lead-detail.message">Message</T>} editing={editing}
@@ -247,7 +249,7 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
               <LabelT id="labels.lead-channel" value={l.channel}>{leadChannelLabels[l.channel]}</LabelT>
             </InfoItem>
             <InfoItem label={<T id="lead-detail.lead-detail.received">Received</T>} editing={editing}
-              input={<input aria-label="Received" type="datetime-local" value={draft?.received ?? ""} onChange={(event) => set("received", event.target.value)} />}>
+              input={<DateTimeInput aria-label="Received" value={draft?.received ?? ""} onChange={(event) => set("received", event.target.value)} />}>
               {businessDate(l.receivedAt)}
             </InfoItem>
             {/* Calculated from Received and the first move off Inquiry: never an input. */}

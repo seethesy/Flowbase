@@ -1,3 +1,4 @@
+import { setDateTime } from "../time-input";
 import { choose, optionTexts } from "../dropdown";
 import { test, expect } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
@@ -77,7 +78,7 @@ test("edits a field in each lead card on the Event page and keeps it after a rel
   await card(page, "Lead contact").getByRole("textbox", { name: "Message" }).fill("Buffet for 60.");
   await choose(card(page, "Lead source").getByRole("combobox", { name: "Source" }), { label: "Referral" });
   await choose(card(page, "Lead source").getByRole("combobox", { name: "Channel" }), { label: "Manual" });
-  await card(page, "Lead source").getByLabel("Received").fill("2026-10-05T09:30");
+  await setDateTime(card(page, "Lead source"), "Received", "2026-10-05T09:30");
   await card(page, "Lead source").getByRole("textbox", { name: "Source lead", exact: true }).fill("ref-7");
   await card(page, "Lead notes").getByRole("textbox", { name: "Lead notes" }).fill("Call back Friday.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -134,7 +135,7 @@ test("edits lead details and requires a lost reason on the Event page", async ({
   await page.getByRole("button", { name: "Edit lead", exact: true }).click();
   await card(page, "Lead contact").getByLabel("Phone").fill("2025550199");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("2025550199")).toBeVisible();
+  await expect(page.getByText("(202) 555-0199")).toBeVisible();
   await page.getByRole("combobox", { name: "Event status" }).click();
   await page.getByRole("option", { name: "Pitching" }).click();
   await expect(page.getByRole("combobox", { name: "Event status" })).toContainText("Pitching");

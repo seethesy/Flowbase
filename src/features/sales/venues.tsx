@@ -1,10 +1,12 @@
+import { TrailBackLink } from "../../app/navigation-trail";
+import { formatPhone } from "../../../shared/phone";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed, usePermissions } from "../../app/permissions";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Plus, Pencil, Archive, RotateCcw } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -455,9 +457,9 @@ export function VenueDetail() {
   const [edit, setEdit] = useOpenFor(id);
   const [archive, setArchive] = useOpenFor(id);
   const back = (
-    <Link to="/venues" className="back-link">
+    <TrailBackLink to="/venues">
       <T id="venues.venue-detail.all-venues">← All venues</T>
-    </Link>
+    </TrailBackLink>
   );
   if (venue.error)
     return (
@@ -540,7 +542,7 @@ export function VenueDetail() {
                   <strong>{contact.name}</strong>
                   <small>
                     <LabelT id="labels.venue-contact-role" value={contact.role}>{contactRoleLabels[contact.role]}</LabelT> · {contact.email || "—"} ·{" "}
-                    {contact.phone || "—"}
+                    {formatPhone(contact.phone) || "—"}
                   </small>
                 </div>
               </div>
@@ -589,7 +591,7 @@ export function VenueDetail() {
         onConfirm={async () => {
           await venuesApi.setArchived(v.id, true);
           setArchive(false);
-          navigate("/venues");
+          navigate("/sales/network?view=venues");
         }}
       >
         <T id="venues.venue-detail.will-no-longer-be-offered" values={{ name: v.name }}>{"{name} will no longer be offered for new events."}</T>

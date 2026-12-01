@@ -399,6 +399,7 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.lead-facts.title",
     ],
     blocks: [
+      "events.detail/docs",
       // FLOW-386: the lead page is retired; its cards are on the Event page.
       "leads.detail/assignment",
       "leads.detail/lead-facts",

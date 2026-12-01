@@ -1,3 +1,5 @@
+import { TrailBackLink } from "../../app/navigation-trail";
+import { formatBusinessDateTime } from "../../../shared/time";
 import { Link, useParams } from "react-router-dom";
 import { useResource } from "../../app/useResource";
 import { LoadingSkeleton } from "../../components/shared";
@@ -8,7 +10,7 @@ import { EventBeoSection } from "./event-beo";
 // this device, read-only. These screens sit outside the app shell, which needs the
 // network. They open straight from the saved copy.
 
-const when = (iso: string) => new Date(iso).toLocaleString();
+const when = formatBusinessDateTime;
 
 export function OfflineBeoList() {
   const saved = useResource(["offline-beos"], cachedBeos);
@@ -44,9 +46,9 @@ export function OfflineBeoPage() {
   if (!saved.data && saved.loading) return <LoadingSkeleton />;
   return (
     <main className="offline-page">
-      <Link to="/offline" className="back-link">
+      <TrailBackLink to="/offline">
         ← BEOs available offline
-      </Link>
+      </TrailBackLink>
       {saved.data ? (
         <>
           <div className="record-heading">

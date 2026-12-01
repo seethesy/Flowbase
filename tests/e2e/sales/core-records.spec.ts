@@ -1,3 +1,4 @@
+import { setTime } from "../time-input";
 import { choose } from "../dropdown";
 import { test, expect } from "../auth-fixture";
 import { juniper } from "../fixtures";
@@ -72,7 +73,7 @@ test("event created at a venue picks up its address and areas, then edits", asyn
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Title *", { exact: true }).fill("Fall gala");
   await dialog.getByLabel("Date *", { exact: true }).fill("2026-11-14");
-  await dialog.getByLabel("Start time *", { exact: true }).fill("18:00");
+  await setTime(dialog, "Start time *", "18:00");
   // A label that wraps a <select> also contains its option text, so match the
   // start of the label instead of the whole string.
   await choose(dialog

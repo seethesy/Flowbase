@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
+import { formatBusinessDateTime } from "../../../shared/time";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -12,15 +13,7 @@ import { Button, FormField, LoadingSkeleton, Section, ErrorText } from "../../co
 import { T, LabelT } from "../../app/copy";
 import "../leads/leads.css";
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-US", {
-    timeZone: "America/New_York",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+const when = formatBusinessDateTime;
 const day = (value: string) =>
   new Date(`${value}T12:00:00`).toLocaleDateString("en-US", {
     month: "short",

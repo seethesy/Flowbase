@@ -1,6 +1,6 @@
 {
-  "id": "229a9d11-60ff-426f-9f73-d9fce859d7b8",
-  "prevId": "aadca299-2700-4d50-a902-a525e68273e1",
+  "id": "16aa9fd4-93b6-4fb6-9a16-414bd2c3bae2",
+  "prevId": "e40fedcc-e018-44a7-be0f-3450a0e2727e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5624,6 +5624,118 @@
         "venues_jurisdiction_check": {
           "name": "venues_jurisdiction_check",
           "value": "\"venues\".\"jurisdiction\" in ('DC', 'MD', 'VA')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.calendar_views": {
+      "name": "calendar_views",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filter": {
+          "name": "filter",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "calendar_views_user_idx": {
+          "name": "calendar_views_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"calendar_views\".\"archived_at\" is null and \"calendar_views\".\"user_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "calendar_views_role_idx": {
+          "name": "calendar_views_role_idx",
+          "columns": [
+            {
+              "expression": "role",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"calendar_views\".\"archived_at\" is null and \"calendar_views\".\"role\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "calendar_views_owner_check": {
+          "name": "calendar_views_owner_check",
+          "value": "num_nonnulls(\"calendar_views\".\"user_id\", \"calendar_views\".\"role\") = 1"
+        },
+        "calendar_views_role_check": {
+          "name": "calendar_views_role_check",
+          "value": "\"calendar_views\".\"role\" in ('admin', 'technical', 'sales_manager', 'salesperson', 'kitchen_lead', 'kitchen_staff', 'staff', 'part_time_staff', 'marketing')"
         }
       },
       "isRLSEnabled": true

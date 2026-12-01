@@ -43,7 +43,7 @@ test("the printed BEO follows the team's layout and has a status and print-time 
   await expect(page.locator(".beo-print-section").nth(0)).toHaveAttribute("data-section", "summary");
   const summary = page.locator('[data-section="summary"]');
   await expect(summary).toContainText("food, drinks, staffing");
-  await expect(summary).toContainText("15:00–17:00 Set Up");
+  await expect(summary).toContainText("3:00 PM–5:00 PM Set Up");
   // AC5: the schedule as a list and as a Time / Event / Details table.
   await expect(page.getByTestId("beo-schedule-list")).toBeAttached();
   await expect(page.getByTestId("beo-schedule-table").locator("thead th")).toHaveText(["TIME", "EVENT", "DETAILS"]);

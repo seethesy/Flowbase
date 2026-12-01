@@ -30,6 +30,7 @@ test("an Admin sets address, notes, drives and has a car; they show after reload
   const id = await addRobin();
   await page.goto(`/#/staff/${id}`);
   await expect(page.getByRole("heading", { name: "Robin Driver" })).toBeVisible();
+  await expect(page.getByText("(202) 555-7714", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Edit", exact: true }).first().click();
   await page.getByLabel("Address").fill("12 Example Lane\nSpringfield");
   await choose(page.getByLabel("Drives", { exact: true }), { label: "Yes" });
@@ -51,12 +52,14 @@ test("an Admin sets address, notes, drives and has a car; they show after reload
   await choose(page.getByLabel("Has a car", { exact: true }), { label: "Has a car: no" });
   await expect(page.getByText("1 staff", { exact: true })).toBeVisible();
   await expect(page.getByRole("row", { name: /Robin Driver/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Robin Driver/ })).toContainText("(202) 555-7714");
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();
   const lines = (await readFile((await (await download).path())!, "utf8")).replace(/^\ufeff/, "").trimEnd().split("\r\n");
   expect(lines[0]).toContain("Staff ID,Address,Drives,Has a car");
   expect(lines[1]).toContain("7714");
+  expect(lines[1]).toContain("202-555-7714");
   expect(lines[1]).toContain("Yes,No");
 });
 

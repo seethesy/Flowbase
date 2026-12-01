@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
+import { formatPhone } from "../../../shared/phone";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
 import { useState } from "react";
@@ -160,7 +161,7 @@ function UserList() {
                 {user.email} · <RoleText role={user.role} />
               </p>
               <p>
-                {user.mobile} · <RoleText role={user.status} id="labels.user-status" />
+                {formatPhone(user.mobile)} · <RoleText role={user.status} id="labels.user-status" />
               </p>
             </div>
             <div>
