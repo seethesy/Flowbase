@@ -647,6 +647,15 @@ async function changeStatus(
   await requestEventRecompute(tx, current.id);
   // FLOW-398: reaching P Creation by any path starts the record's proposal,
   // unless it already has an open one; its draft is made from the template.
+  // FLOW-395: a person's change moves the record's proposals with it (Q1, Q2);
+  // an automatic change (a proposal, contract or payment moving the record)
+  // never syncs back, so nothing loops. Before P Creation starts a proposal, so
+  // a record moved back to P Creation moves its open proposal rather than
+  // starting a second one.
+  if (manual && actor) {
+    const { syncProposalsFromEvent } = await import("../sales/proposals");
+    await syncProposalsFromEvent(tx, actor, current.id, { to, reason });
+  }
   if (to === "p_creation") {
     const { startProposalAtPCreation } = await import("../sales/proposals");
     await startProposalAtPCreation(tx, actor, current.id);

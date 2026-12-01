@@ -743,6 +743,13 @@
       "when": 1796108228797,
       "tag": "0105_flow_387_field_availability",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796108435879,
+      "tag": "0106_flow_395_proposal_facts_follow_event",
+      "breakpoints": true
     }
   ]
 }
