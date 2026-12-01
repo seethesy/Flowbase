@@ -29,6 +29,7 @@ import {
   SearchInput,
   Section,
   ErrorText,
+  InfoItem,
 } from "../../components/shared";
 import { FilterItem } from "../../components/table-filters";
 import { ListCheckboxes, useListLabels } from "../common/list-fields";
@@ -313,54 +314,10 @@ export function StaffDetail() {
 }
 
 // One staff member's profile. Admin edits everything; the person edits their own
-// phone number, secondary email and SMS consent; everyone else reads it. Edit
-// mode is in place and follows the page layout (FLOW-407, FLOW-388): each shown
-// field is its input where it shows. Nobody changes their own role.
-type StaffDraft = {
-  name: string;
-  mobile: string;
-  secondaryEmail: string;
-  role: Role | null;
-  positions: string[];
-  smsConsent: boolean;
-  address: string;
-  drives: boolean | null;
-  hasCar: boolean | null;
-  notes: string;
-  status: "active" | "deactivated";
-};
-const staffDraftOf = (member: StaffMember): StaffDraft => ({
-  name: member.name,
-  mobile: member.mobile ?? "",
-  secondaryEmail: member.secondaryEmail ?? "",
-  role: member.role,
-  positions: member.positions,
-  smsConsent: member.smsConsent,
-  address: member.address ?? "",
-  drives: member.drives,
-  hasCar: member.hasCar,
-  notes: member.notes ?? "",
-  status: member.active ? "active" : "deactivated",
-});
-// What this viewer may change on this person's page.
-function staffEditable(member: StaffMember, manage: boolean, own: boolean) {
-  return {
-    name: manage,
-    mobile: (manage || own) && member.mobile !== null,
-    secondaryEmail: manage || own,
-    email: manage && member.hasAccount,
-    role: manage && member.hasAccount && !own,
-    positions: manage,
-    smsConsent: manage || own,
-    address: manage && member.address !== null,
-    drives: manage,
-    hasCar: manage,
-    notes: manage && member.notes !== null,
-    // People with an account change status in Settings › Users (FLOW-270 A3).
-    status: manage && !member.hasAccount,
-  };
-}
-
+// phone number and SMS consent; everyone else reads it. Edit mode is in place
+// and follows the page layout (FLOW-415, as on the client page, FLOW-413):
+// each field box shows its input where the field shows, with one Save and
+// Cancel for the whole page.
 export function StaffProfile({
   id,
   heading = true,
@@ -378,23 +335,7 @@ export function StaffProfile({
   const edit = useRecordEdit({
     record: member.data,
     draftOf: staffDraftOf,
-    save: (current: StaffMember, draft: StaffDraft) => {
-      const may = staffEditable(current, manage, own);
-      const input: StaffUpdate = {
-        ...(may.name && { name: draft.name.trim() }),
-        ...(may.mobile && { mobile: draft.mobile.trim() }),
-        ...(may.secondaryEmail && { secondaryEmail: draft.secondaryEmail }),
-        ...(may.role && draft.role && draft.role !== current.role && { role: roleKeySchema.parse(draft.role) }),
-        ...(may.positions && { positions: draft.positions }),
-        ...(may.smsConsent && { smsConsent: draft.smsConsent }),
-        ...(may.address && { address: draft.address }),
-        ...(may.drives && { drives: draft.drives }),
-        ...(may.hasCar && { hasCar: draft.hasCar }),
-        ...(may.notes && { notes: draft.notes }),
-        ...(may.status && { status: draft.status }),
-      };
-      return staffApi.update(current.id, input);
-    },
+    save: (record, draft) => staffApi.update(record.id, staffInputOf(record, draft, manage, own)),
     load: staffApi.get,
     onSaved: member.replace,
     what: "staff member",
@@ -405,10 +346,7 @@ export function StaffProfile({
   const actions = (manage || own) && (
     <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
       onEdit={edit.start} onCancel={edit.cancel}
-      onSave={() => void edit.submit((draft: StaffDraft) =>
-        // Staff without an account may have no phone number yet (FLOW-270 A3).
-        data.hasAccount && staffEditable(data, manage, own).mobile && !draft.mobile.trim() ? "Mobile number is required."
-        : manage && !draft.name.trim() ? "Name is required." : null)} />
+      onSave={() => void edit.submit((draft) => staffDraftProblem(data, draft, manage))} />
   );
   return (
     <>
@@ -417,22 +355,118 @@ export function StaffProfile({
           title={data.name}
           subtitle={data.role ? <RoleText role={data.role} /> : <T id="staff.staff-profile.no-account">No Flowbase account</T>}
         >{actions}</PageHeader>
-      ) : actions && <div className="page-actions staff-profile-actions">{actions}</div>}
+      ) : actions && <div className="page-actions">{actions}</div>}
       <ErrorText message={edit.error} />
-      <StaffSummary member={data} manage={manage} own={own}
-        draft={edit.draft} set={edit.set} />
+      <StaffSummary member={data} manage={manage} own={own} draft={edit.draft} set={edit.set} />
     </>
   );
 }
 
-// The primary email: changed through its own flow (the Google sign-in stays
-// linked and the person is told), from the page's Edit mode.
-function EmailChange({ member }: { member: StaffMember }) {
+type Draft = {
+  name: string;
+  mobile: string;
+  secondaryEmail: string;
+  role: Role | null;
+  positions: string[];
+  smsConsent: boolean;
+  address: string;
+  drives: boolean | null;
+  hasCar: boolean | null;
+  notes: string;
+  // Active or Inactive, for staff without an account (FLOW-270 A3).
+  status: "active" | "deactivated";
+};
+const staffDraftOf = (member: StaffMember): Draft => ({
+  name: member.name,
+  mobile: member.mobile ?? "",
+  secondaryEmail: member.secondaryEmail ?? "",
+  role: member.role,
+  positions: member.positions,
+  smsConsent: member.smsConsent,
+  address: member.address ?? "",
+  drives: member.drives,
+  hasCar: member.hasCar,
+  notes: member.notes ?? "",
+  status: member.status === "deactivated" ? "deactivated" : "active",
+});
+const staffDraftProblem = (member: StaffMember, draft: Draft, manage: boolean) =>
+  // Staff without an account may have no phone number yet (FLOW-270 A3).
+  member.hasAccount && member.mobile !== null && !draft.mobile.trim()
+    ? "Mobile number is required."
+    : manage && !draft.name.trim()
+      ? "Name is required."
+      : null;
+// One request for the whole page. Admin sends everything they can see; the
+// person sends their own phone, secondary email and SMS consent. Nobody
+// changes their own role.
+function staffInputOf(member: StaffMember, draft: Draft, manage: boolean, own: boolean): StaffUpdate {
+  const mobile = draft.mobile.trim();
+  const contact = {
+    ...(member.mobile !== null && (mobile || member.hasAccount) ? { mobile } : {}),
+    secondaryEmail: draft.secondaryEmail,
+    smsConsent: draft.smsConsent,
+  };
+  if (!manage) return contact;
+  return {
+    ...contact,
+    name: draft.name.trim(),
+    positions: draft.positions,
+    drives: draft.drives,
+    hasCar: draft.hasCar,
+    ...(member.address !== null ? { address: draft.address } : {}),
+    ...(member.notes !== null ? { notes: draft.notes } : {}),
+    ...(draft.role && member.hasAccount && !own && draft.role !== member.role ? { role: roleKeySchema.parse(draft.role) } : {}),
+    ...(!member.hasAccount && draft.status !== staffDraftOf(member).status ? { status: draft.status } : {}),
+  };
+}
+
+// The page's inputs by field key (FLOW-415): each shows in the box that shows
+// its field; null shows the value (not this person's to change, or calculated).
+function staffInputs(member: StaffMember, draft: Draft, set: <K extends keyof Draft>(key: K, value: Draft[K]) => void, manage: boolean, own: boolean): Partial<Record<string, ReactNode | null>> {
+  const yesNo = (key: "drives" | "hasCar", label: string) => (
+    <Dropdown aria-label={label} variant="field" value={yesNoValue(draft[key])} options={yesNoOptions}
+      onValueChange={(next) => set(key, yesNoParse(next))} />
+  );
+  return {
+    name: manage ? <input aria-label="Name" value={draft.name} maxLength={200} onChange={(event) => set("name", event.target.value)} /> : null,
+    email: manage && member.hasAccount ? <StaffEmailChange member={member} /> : null,
+    mobile: (manage || own) && member.mobile !== null
+      ? <input aria-label="Mobile" type="tel" value={draft.mobile} maxLength={40} onChange={(event) => set("mobile", event.target.value)} />
+      : null,
+    role: manage && member.hasAccount && !own ? (
+      <Dropdown aria-label="Role" variant="field" value={draft.role ?? ""}
+        options={assignableRoles(true).map((role) => ({ value: role, label: roleLabel(role) }))}
+        onValueChange={(next) => set("role", next)} />
+    ) : null,
+    positions: manage ? <ListCheckboxes list="staff_position" legend="Positions" values={draft.positions} onChange={(positions) => set("positions", positions)} /> : null,
+    status: manage && !member.hasAccount ? (
+      <Dropdown aria-label="Account status" variant="field" value={draft.status}
+        options={[{ value: "active", label: "Active" }, { value: "deactivated", label: "Inactive" }]}
+        onValueChange={(next) => set("status", next === "deactivated" ? "deactivated" : "active")} />
+    ) : null,
+    active: null,
+    address: manage && member.address !== null
+      ? <textarea aria-label="Address" rows={3} value={draft.address} maxLength={1000} onChange={(event) => set("address", event.target.value)} />
+      : null,
+    employeeId: null,
+    drives: manage ? yesNo("drives", "Drives") : null,
+    hasCar: manage ? yesNo("hasCar", "Has a car") : null,
+    notes: manage && member.notes !== null
+      ? <textarea aria-label="Notes" rows={5} value={draft.notes} maxLength={5000} onChange={(event) => set("notes", event.target.value)} />
+      : null,
+    payType: null,
+    payRate: null,
+  };
+}
+
+// An account's contact email changes on its own (the existing email-change
+// flow): the user is notified and keeps their Google sign-in.
+function StaffEmailChange({ member }: { member: StaffMember }) {
   const [changing, setChanging] = useState(false);
   const [email, setEmail] = useState(member.email);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const save = async () => {
+  const saveEmail = async () => {
     setSaving(true); setError("");
     try {
       await request(userSchema, `/api/admin/users/${member.id}/email`, "PUT", { email });
@@ -440,113 +474,106 @@ function EmailChange({ member }: { member: StaffMember }) {
     } catch (cause) { setError((cause as Error).message); }
     finally { setSaving(false); }
   };
-  return changing ? (
+  return (
     <span className="email-edit-row">
-      <input type="email" aria-label="Primary email" value={email} maxLength={254} onChange={(event) => setEmail(event.target.value)} />
-      <Button type="button" disabled={saving} onClick={() => void save()}><T id="staff.staff-form.save-email">Save email</T></Button>
-      <Button type="button" variant="outline" onClick={() => setChanging(false)}><T id="staff.staff-form.cancel-email">Cancel</T></Button>
+      {changing ? (
+        <>
+          <input aria-label="Email" type="email" value={email} maxLength={254} onChange={(event) => setEmail(event.target.value)} />
+          <Button type="button" disabled={saving} onClick={() => void saveEmail()}><T id="staff.staff-form.save-email">Save email</T></Button>
+          <Button type="button" variant="outline" onClick={() => setChanging(false)}><T id="staff.staff-form.cancel-email">Cancel</T></Button>
+        </>
+      ) : (
+        <>
+          <input aria-label="Email" type="email" value={member.email} readOnly />
+          <Button type="button" variant="outline" onClick={() => setChanging(true)}><T id="staff.staff-form.change-email">Change</T></Button>
+        </>
+      )}
       <ErrorText message={error} />
-    </span>
-  ) : (
-    <span className="email-edit-row">
-      {member.email || "—"}
-      <Button type="button" variant="outline" onClick={() => setChanging(true)}><T id="staff.staff-form.change-email">Change</T></Button>
     </span>
   );
 }
 
 function StaffSummary({ member, manage, own, draft, set }: {
-  member: StaffMember; manage: boolean; own: boolean;
-  draft: StaffDraft | null; set: <K extends keyof StaffDraft>(key: K, value: StaffDraft[K]) => void;
+  member: StaffMember; manage: boolean; own: boolean; draft: Draft | null;
+  set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
 }) {
   const positions = useListLabels("staff_position");
-  const may = staffEditable(member, manage, own);
-  const yesNo = (key: "drives" | "hasCar", label: string) => draft && (
-    <Dropdown aria-label={label} variant="field" value={yesNoValue(draft[key])}
-      options={yesNoOptions} onValueChange={(next) => set(key, yesNoParse(next))} />
-  );
-  // Each field's input in Edit mode, null where this viewer can't change it.
-  const inputs: Partial<Record<string, ReactNode | null>> = draft ? {
-    name: may.name ? <input aria-label="Name" value={draft.name} maxLength={200} onChange={(event) => set("name", event.target.value)} /> : null,
-    email: may.email ? <EmailChange member={member} /> : null,
-    mobile: may.mobile ? <input aria-label="Phone number" type="tel" value={draft.mobile} maxLength={40} onChange={(event) => set("mobile", event.target.value)} /> : null,
-    secondaryEmail: may.secondaryEmail ? <input aria-label="Secondary email" type="email" value={draft.secondaryEmail} maxLength={254} onChange={(event) => set("secondaryEmail", event.target.value)} /> : null,
-    role: may.role ? (
-      <Dropdown aria-label="Role" variant="field" value={draft.role ?? ""}
-        options={activeRoleKeys().map((role) => ({ value: role, label: roleLabel(role) }))}
-        onValueChange={(next) => set("role", next)} />
-    ) : null,
-    positions: may.positions ? <ListCheckboxes list="staff_position" legend="Positions" values={draft.positions} onChange={(next) => set("positions", next)} /> : null,
-    smsConsent: may.smsConsent ? (
-      <label className="staff-consent"><RoundCheck checked={draft.smsConsent} onChange={(event) => set("smsConsent", event.target.checked)} /><T id="staff.staff-form.sms-consent">Text me work updates (SMS)</T></label>
-    ) : null,
-    address: may.address ? <textarea aria-label="Address" rows={3} value={draft.address} maxLength={1000} onChange={(event) => set("address", event.target.value)} /> : null,
-    drives: may.drives ? yesNo("drives", "Drives") : null,
-    hasCar: may.hasCar ? yesNo("hasCar", "Has a car") : null,
-    notes: may.notes ? <textarea aria-label="Staff notes" rows={5} value={draft.notes} maxLength={5000} onChange={(event) => set("notes", event.target.value)} /> : null,
-    status: may.status ? (
-      <Dropdown aria-label="Status" variant="field" value={draft.status}
-        options={[{ value: "active", label: "Active" }, { value: "deactivated", label: "Inactive" }]}
-        onValueChange={(next) => set("status", next === "active" ? "active" : "deactivated")} />
-    ) : null,
-    employeeId: null,
-    active: null,
-    // Pay changes on Staffing › Payroll (FLOW-270).
-    payType: null,
-    payRate: null,
-  } : {};
+  const inputs = draft ? staffInputs(member, draft, set, manage, own) : {};
   const editor = draft ? recordFieldEditor({ source: "staff", inputs }) : null;
-  // A fact as its value, or in Edit mode its input where this viewer may change it.
-  const fact = (label: ReactNode, field: string, value: ReactNode, className?: string) => (
-    <div><dt>{label}</dt><dd className={className}>{draft && inputs[field] ? inputs[field] : value}</dd></div>
-  );
+  const input = (field: string) => (field in inputs ? (inputs[field] ?? undefined) : undefined);
+  const row = member as unknown as Record<string, unknown>;
   return (
     <RecordEditing source="staff" editor={editor}>
-    <PageGrid pageKey="staff.detail" record={{ source: "staff", id: member.id, row: member as unknown as Record<string, unknown> }}>
+    <PageGrid pageKey="staff.detail" record={{ source: "staff", id: member.id, row }}>
       <Block id="staff-facts" name="Employee profile" w={6} h={12}>
-      <FieldCard cardKey="staff-facts" source="staff" row={member as unknown as Record<string, unknown>}
+      <FieldCard cardKey="staff-facts" source="staff" row={row}
         title={<T id="staff.staff-summary.employee-profile">Employee profile</T>}
         fields={["name", "email", "mobile", "role"]}>
       <Section title={<T id="staff.staff-summary.employee-profile">Employee profile</T>}>
-        <dl className="employee-profile-grid staff-profile-readonly">
-          {fact(<T id="staff.staff-summary.name">Name</T>, "name", member.name)}
-          {fact(<T id="staff.staff-summary.primary-email">Primary email</T>, "email", member.email || "—")}
-          {fact(<T id="staff.staff-summary.mobile">Phone number</T>, "mobile", mobileLabel(member.mobile))}
-          {fact(<T id="staff.staff-summary.secondary-email">Secondary email (optional)</T>, "secondaryEmail", member.secondaryEmail || "—")}
-        </dl>
+        {draft ? (
+          <div className="info-grid">
+            <InfoItem label={<T id="staff.staff-summary.name">Name</T>} editing input={input("name")}>{member.name}</InfoItem>
+            <InfoItem label={<T id="staff.staff-summary.primary-email">Primary email</T>} editing input={input("email")}>{member.email || "—"}</InfoItem>
+            <InfoItem label={<T id="staff.staff-summary.mobile">Phone number</T>} editing input={input("mobile")}>{mobileLabel(member.mobile)}</InfoItem>
+            <InfoItem label={<T id="staff.staff-summary.secondary-email">Secondary email (optional)</T>} editing
+              input={<input aria-label="Secondary email (optional)" type="email" value={draft.secondaryEmail} maxLength={254} onChange={(event) => set("secondaryEmail", event.target.value)} />}>
+              {member.secondaryEmail || "—"}
+            </InfoItem>
+          </div>
+        ) : (
+          <dl className="employee-profile-grid staff-profile-readonly">
+            <div><dt><T id="staff.staff-summary.name">Name</T></dt><dd>{member.name}</dd></div>
+            <div><dt><T id="staff.staff-summary.primary-email">Primary email</T></dt><dd>{member.email || "—"}</dd></div>
+            <div><dt><T id="staff.staff-summary.mobile">Phone number</T></dt><dd>{mobileLabel(member.mobile)}</dd></div>
+            <div><dt><T id="staff.staff-summary.secondary-email">Secondary email (optional)</T></dt><dd>{member.secondaryEmail || "—"}</dd></div>
+          </dl>
+        )}
       </Section>
       </FieldCard>
       </Block>
       <Block id="staff-positions" name="Staff profile" w={6} h={12}>
       <Section title={<T id="staff.staff-profile.staff-profile">Staff profile</T>}>
-        {draft && inputs.role ? <FormField label="Role">{inputs.role}</FormField> : (
+        {draft && input("role") ? (
+          <InfoItem label={<T id="staff.staff-form.role">Role</T>} editing input={input("role")}>{roleOf(member)}</InfoItem>
+        ) : (
           <p className="staff-role">{member.role ? <RoleText role={member.role} /> : <T id="staff.staff-profile.no-account">No Flowbase account</T>}</p>
         )}
-        {draft && inputs.positions ? inputs.positions : (
+        {draft && input("status") && (
+          <InfoItem label={<T id="staff.staff-form.status">Status</T>} editing input={input("status")}>{statusLabel(member)}</InfoItem>
+        )}
+        {draft && input("positions") ? input("positions") : (
           <div className="staff-positions-grid">{[...new Set([...positions, ...member.positions])].map((position) =>
             <label key={position}><RoundCheck checked={member.positions.includes(position)} disabled readOnly />{position}</label>)}</div>
         )}
-        {draft && inputs.smsConsent ? inputs.smsConsent : (
-          <label className="staff-consent"><RoundCheck checked={member.smsConsent} disabled readOnly /><T id="staff.staff-form.sms-consent">Text me work updates (SMS)</T></label>
+        {draft && (
+          <label className="staff-consent"><RoundCheck checked={draft.smsConsent} onChange={(event) => set("smsConsent", event.target.checked)} /><T id="staff.staff-form.sms-consent">Text me work updates (SMS)</T></label>
         )}
-        {member.smsConsentAt && <p className="settings-hint"><T id="staff.staff-form.opted-in">Opted in </T>{dateTimeLabel(member.smsConsentAt)}.</p>}
+        {draft && member.smsConsentAt && <p className="settings-hint"><T id="staff.staff-form.opted-in">Opted in </T>{dateTimeLabel(member.smsConsentAt)}.</p>}
       </Section>
       </Block>
       <Block id="staff-details" name="Details" w={6} h={10}>
       <Section title={<T id="staff.staff-summary.details">Details</T>}>
-        <dl className="employee-profile-grid staff-profile-readonly">
-          <div><dt><T id="staff.staff-summary.staff-id">Staff ID</T></dt><dd title="Last digits of the phone number">{hiddenLabel(member.employeeId)}</dd></div>
-          {fact(<T id="staff.staff-summary.status">Status</T>, "status", statusLabel(member))}
-          {fact(<T id="staff.staff-summary.address">Address</T>, "address", hiddenLabel(member.address), "staff-address")}
-          {fact(<T id="staff.staff-summary.drives">Drives</T>, "drives", yesNoLabel(member.drives))}
-          {fact(<T id="staff.staff-summary.has-a-car">Has a car</T>, "hasCar", yesNoLabel(member.hasCar))}
-        </dl>
+        {draft ? (
+          <div className="info-grid">
+            <InfoItem label={<T id="staff.staff-summary.staff-id">Staff ID</T>} editing>{hiddenLabel(member.employeeId)}</InfoItem>
+            <InfoItem wide label={<T id="staff.staff-summary.address">Address</T>} editing input={input("address")}>{hiddenLabel(member.address)}</InfoItem>
+            <InfoItem label={<T id="staff.staff-summary.drives">Drives</T>} editing input={input("drives")}>{yesNoLabel(member.drives)}</InfoItem>
+            <InfoItem label={<T id="staff.staff-summary.has-a-car">Has a car</T>} editing input={input("hasCar")}>{yesNoLabel(member.hasCar)}</InfoItem>
+          </div>
+        ) : (
+          <dl className="employee-profile-grid staff-profile-readonly">
+            <div><dt><T id="staff.staff-summary.staff-id">Staff ID</T></dt><dd title="Last digits of the phone number">{hiddenLabel(member.employeeId)}</dd></div>
+            <div><dt><T id="staff.staff-summary.address">Address</T></dt><dd className="staff-address">{hiddenLabel(member.address)}</dd></div>
+            <div><dt><T id="staff.staff-summary.drives">Drives</T></dt><dd>{yesNoLabel(member.drives)}</dd></div>
+            <div><dt><T id="staff.staff-summary.has-a-car">Has a car</T></dt><dd>{yesNoLabel(member.hasCar)}</dd></div>
+          </dl>
+        )}
       </Section>
       </Block>
       {member.notes !== null && (
         <Block id="staff-notes" name="Notes" w={6} h={10}>
         <Section title={<T id="staff.staff-notes.notes">Notes</T>}>
-          {draft && inputs.notes ? inputs.notes : <p className="staff-notes">{member.notes || "—"}</p>}
+          {draft && input("notes") ? input("notes") : <p className="staff-notes">{member.notes || "—"}</p>}
         </Section>
         </Block>
       )}

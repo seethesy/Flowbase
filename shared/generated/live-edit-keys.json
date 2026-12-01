@@ -40,9 +40,18 @@
     "archived.archived-page.empty": [],
     "archived.archived-page.empty-hint": [],
     "archived.archived-page.no-access": [],
+    "archived.archived-page.purge": [],
+    "archived.archived-page.purge-body": [
+      "name"
+    ],
+    "archived.archived-page.purge-confirm": [],
+    "archived.archived-page.purge-title": [],
     "archived.archived-page.restore": [],
     "archived.archived-page.subtitle": [],
     "archived.archived-page.title": [],
+    "archived.roles.empty": [],
+    "archived.roles.restore": [],
+    "archived.roles.title": [],
     "attachments.attachments.add-files": [],
     "attachments.attachments.loading-files": [],
     "attachments.attachments.no-files-yet": [],
@@ -139,6 +148,7 @@
     "beo-schedule.beo-schedule.time": [],
     "beo-schedule.beo-schedule.where": [],
     "beo-schedule.beo-schedule.who": [],
+    "beo.download.browser-pdf-note": [],
     "beo.generate-from-proposal.button": [],
     "beo.import.all-recognized": [],
     "beo.import.button": [],
@@ -340,6 +350,10 @@
     "dashboard.home.view-all-staff": [],
     "dashboard.home.view-all-tasks": [],
     "dashboard.home.working-staff": [],
+    "documents.download-menu.download": [],
+    "documents.download-menu.pdf": [],
+    "documents.download-menu.preparing": [],
+    "documents.download-menu.word": [],
     "documents.library.all": [],
     "documents.library.cancel-link": [],
     "documents.library.deleted": [],
@@ -797,8 +811,7 @@
     "event-proposals.proposal-drawer.current-version-approval": [
       "status"
     ],
-    "event-proposals.proposal-drawer.edit-details": [],
-    "event-proposals.proposal-drawer.edit-proposal": [],
+    "event-proposals.proposal-drawer.edit-document": [],
     "event-proposals.proposal-drawer.i-confirm-the-pdf-shows": [],
     "event-proposals.proposal-drawer.lost": [
       "lostReason"
@@ -1201,7 +1214,6 @@
     "inventory-detail.inventory-detail.description": [],
     "inventory-detail.inventory-detail.dimensions": [],
     "inventory-detail.inventory-detail.distributor": [],
-    "inventory-detail.inventory-detail.edit": [],
     "inventory-detail.inventory-detail.group-variant": [],
     "inventory-detail.inventory-detail.house-pick-for-its-tier": [],
     "inventory-detail.inventory-detail.inactive": [],
@@ -1254,6 +1266,8 @@
       "name"
     ],
     "inventory-detail.inventory-detail.yes": [],
+    "inventory-detail.item-edit.more-details": [],
+    "inventory-detail.item-edit.submitted-for-approval": [],
     "inventory-detail.service-task-templates.applied-when-planning-starts": [],
     "inventory-detail.service-task-templates.no-task-template-is-linked": [],
     "inventory-detail.service-task-templates.task-templates": [],
@@ -2151,6 +2165,50 @@
     "production.production-overview-page.no-matching-work": [],
     "production.production-overview-page.staff-shifts-overlap": [],
     "production.production-overview-page.truck-assignments-overlap": [],
+    "proposal-editor.draft.discard": [],
+    "proposal-editor.draft.offer": [
+      "at"
+    ],
+    "proposal-editor.draft.restore": [],
+    "proposal-editor.leave.body": [],
+    "proposal-editor.leave.confirm": [],
+    "proposal-editor.leave.title": [],
+    "proposal-editor.lock.held": [
+      "name",
+      "since"
+    ],
+    "proposal-editor.lock.lost": [
+      "name"
+    ],
+    "proposal-editor.lock.take-over": [],
+    "proposal-editor.lock.take-over-body": [
+      "name"
+    ],
+    "proposal-editor.lock.take-over-title": [],
+    "proposal-editor.page.back": [],
+    "proposal-editor.page.loading-title": [],
+    "proposal-editor.page.no-access": [],
+    "proposal-editor.page.no-version": [],
+    "proposal-editor.page.no-version-hint": [],
+    "proposal-editor.page.subtitle": [
+      "number"
+    ],
+    "proposal-editor.page.title": [
+      "title"
+    ],
+    "proposal-editor.save.save": [],
+    "proposal-editor.save.saving": [],
+    "proposal-editor.save.unsaved": [],
+    "proposal-editor.toolbar.add-column": [],
+    "proposal-editor.toolbar.add-row": [],
+    "proposal-editor.toolbar.borders": [],
+    "proposal-editor.toolbar.delete-column": [],
+    "proposal-editor.toolbar.delete-row": [],
+    "proposal-editor.toolbar.delete-table": [],
+    "proposal-editor.toolbar.merge": [],
+    "proposal-editor.toolbar.split": [],
+    "proposal-editor.toolbar.text-color": [],
+    "proposal-editor.warnings.intro": [],
     "proposal-review.list-section.add-line": [
       "title"
     ],
@@ -2180,6 +2238,13 @@
     "proposal-review.proposal-review.staffing": [],
     "proposal-review.proposal-review.submit-for-approval": [],
     "proposal-review.source-select.view-source": [],
+    "proposals.delete.body": [
+      "title"
+    ],
+    "proposals.delete.button": [],
+    "proposals.delete.confirm": [],
+    "proposals.delete.title": [],
+    "proposals.download.browser-pdf-note": [],
     "proposals.library.actions": [],
     "proposals.library.approved": [],
     "proposals.library.docx": [],
@@ -2388,6 +2453,37 @@
     "rich-text-editor.rich-text-editor.link-url": [],
     "rich-text-editor.rich-text-editor.remove-link": [],
     "rich-text-editor.rich-text-editor.use-an-http-https-mailto": [],
+    "roles.manager.add": [],
+    "roles.manager.add-title": [],
+    "roles.manager.based-on": [],
+    "roles.manager.built-in": [],
+    "roles.manager.cancel": [],
+    "roles.manager.column-actions": [],
+    "roles.manager.column-based-on": [],
+    "roles.manager.column-role": [],
+    "roles.manager.column-users": [],
+    "roles.manager.confirm-remove": [],
+    "roles.manager.confirm-remove-empty": [],
+    "roles.manager.description": [],
+    "roles.manager.dialog-description": [],
+    "roles.manager.move-first": [],
+    "roles.manager.move-to": [],
+    "roles.manager.name": [],
+    "roles.manager.remove": [],
+    "roles.manager.remove-confirm": [
+      "role"
+    ],
+    "roles.manager.remove-title": [],
+    "roles.manager.rename": [],
+    "roles.manager.rename-title": [],
+    "roles.manager.save": [],
+    "roles.manager.title": [],
+    "roles.manager.user-count.one": [
+      "count"
+    ],
+    "roles.manager.user-count.other": [
+      "count"
+    ],
     "sales.client-sales-tracker.booked": [
       "day"
     ],
@@ -2713,8 +2809,10 @@
     "staff.staff-form.cancel-email": [],
     "staff.staff-form.change-email": [],
     "staff.staff-form.opted-in": [],
+    "staff.staff-form.role": [],
     "staff.staff-form.save-email": [],
     "staff.staff-form.sms-consent": [],
+    "staff.staff-form.status": [],
     "staff.staff-notes.notes": [],
     "staff.staff-profile.no-account": [],
     "staff.staff-profile.staff-profile": [],
@@ -2728,7 +2826,6 @@
     "staff.staff-summary.primary-email": [],
     "staff.staff-summary.secondary-email": [],
     "staff.staff-summary.staff-id": [],
-    "staff.staff-summary.status": [],
     "stock-counts.count-line-row.below-par": [],
     "stock-counts.count-line-row.counted": [
       "changeLabel",
@@ -2982,6 +3079,7 @@
     "usage.usage-page.source-estimate": [],
     "usage.usage-page.unable-to-load-usage": [],
     "usage.usage-page.worker-and-query-counts-are": [],
+    "users.user-list.assigned-role": [],
     "users.user-list.cancel-email": [],
     "users.user-list.change-email": [],
     "users.user-list.email": [],
@@ -3609,6 +3707,12 @@
         "proposal-facts"
       ]
     },
+    "proposals.editor": {
+      "blocks": [
+        "document"
+      ],
+      "fieldCards": []
+    },
     "proposals.library": {
       "blocks": [
         "files",
@@ -3712,7 +3816,8 @@
     },
     "settings.archived": {
       "blocks": [
-        "records"
+        "records",
+        "roles"
       ],
       "fieldCards": []
     },
@@ -3755,7 +3860,8 @@
       "blocks": [
         "areas",
         "cards",
-        "navigation"
+        "navigation",
+        "roles"
       ],
       "fieldCards": []
     },

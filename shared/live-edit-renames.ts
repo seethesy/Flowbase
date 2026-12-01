@@ -58,8 +58,12 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
-      // FLOW-407: the staff page's Edit form, Edit buttons and Notes edit,
-      // now its in-place Edit mode (shared.record-edit.*).
+      // FLOW-415: the inventory item page, staff page and proposal drawer's
+      // Edit buttons and edit forms, now the shared in-place Edit mode's
+      // (shared.record-edit.*).
+      "event-proposals.proposal-drawer.edit-details",
+      "event-proposals.proposal-drawer.edit-proposal",
+      "inventory-detail.inventory-detail.edit",
       "staff.staff-form.cancel",
       "staff.staff-form.employee-profile",
       "staff.staff-form.positions",

@@ -44,6 +44,7 @@ export function ItemClassificationSection({
   setTypeId,
   housePick,
   setHousePick,
+  inPage = false,
 }: {
   form: ItemFieldsProps;
   editing: boolean;
@@ -59,6 +60,9 @@ export function ItemClassificationSection({
   setTypeId: (id: string) => void;
   housePick: boolean;
   setHousePick: (housePick: boolean) => void;
+  // The item page's Edit mode (FLOW-415): name, code, category, group and unit
+  // are inputs in the boxes that show them, so this section leaves them out.
+  inPage?: boolean;
 }) {
   const { fields, set } = form;
   const { can } = usePermissions();
@@ -78,14 +82,14 @@ export function ItemClassificationSection({
   const master = !preset && !(kind === "consumable" && subtype !== "supply");
   return (
     <div className="form-grid">
-      <FormField label={<T id="inventory-item-form.item-form-fields.name">Name *</T>}>
+      {!inPage && <FormField label={<T id="inventory-item-form.item-form-fields.name">Name *</T>}>
         <input
           value={fields.name}
           onChange={(e) => set("name")(e.target.value)}
           autoFocus
         />
-      </FormField>
-      {shows("code") && (<FormField label={<T id="inventory-item-form.item-form-fields.code-sku">Code / SKU</T>}><FieldInput form={form} name="code" /></FormField>)}
+      </FormField>}
+      {!inPage && shows("code") && (<FormField label={<T id="inventory-item-form.item-form-fields.code-sku">Code / SKU</T>}><FieldInput form={form} name="code" /></FormField>)}
       {master && (
         <FormField label={<T id="inventory-item-form.item-form-fields.kind">Kind</T>}>
           {/* Every Master item reads "Rental" (FLOW-289). */}
@@ -163,7 +167,7 @@ export function ItemClassificationSection({
       </FormField>
       {isBar ? (
         <>
-          <FormField label={<T id="inventory-item-form.item-form-fields.bar-category">Bar category</T>}>
+          {!inPage && <FormField label={<T id="inventory-item-form.item-form-fields.bar-category">Bar category</T>}>
             <Dropdown
               value={fields.category}
               onChange={(e) => pickCategory(e.target.value)}
@@ -173,7 +177,7 @@ export function ItemClassificationSection({
                 <option key={option}>{option}</option>
               ))}
             </Dropdown>
-          </FormField>
+          </FormField>}
           {barSubcategories[fields.category] && (
             <FormField label={<T id="inventory-item-form.item-form-fields.subcategory">Subcategory</T>}>
               <Dropdown
@@ -191,7 +195,7 @@ export function ItemClassificationSection({
             <FieldInput form={form} name="brand" />
           </FormField>
         </>
-      ) : (
+      ) : inPage ? null : (
         <FormField label={<T id="inventory-item-form.item-form-fields.legacy-category">Legacy category</T>}>
           <input
             list="item-categories"
@@ -203,14 +207,14 @@ export function ItemClassificationSection({
           )}
         </FormField>
       )}
-      {kind !== "service" && (
+      {!inPage && kind !== "service" && (
         <UnitSelect
           label={<T id="inventory-item-form.item-form-fields.stock-unit">Stock unit</T>}
           value={fields.unit}
           onChange={set("unit")}
         />
       )}
-      {shows("group") && (<FormField label={<T id="inventory-item-form.item-form-fields.group">Group</T>} hint={<T id="inventory-item-form.item-form-fields.e-g-table-linens">e.g. Table Linens</T>}>
+      {!inPage && shows("group") && (<FormField label={<T id="inventory-item-form.item-form-fields.group">Group</T>} hint={<T id="inventory-item-form.item-form-fields.e-g-table-linens">e.g. Table Linens</T>}>
         <FieldInput form={form} name="group" />
       </FormField>)}
       {isBar ? (

@@ -1,7 +1,9 @@
 import {
   checkProposalFiles,
   DOCX_TYPE,
+  proposalDeleteResultSchema,
   proposalDetailSchema,
+  proposalEditLockSchema,
   proposalLibraryFileSchema,
   proposalSchema,
   proposalTemplateStatusSchema,
@@ -24,6 +26,12 @@ export const proposalsApi = {
   list: (eventId: string) =>
     request(proposalSchema.array(), `/api/proposals${query({ eventId })}`),
   get: (id: string) => request(proposalDetailSchema, at("proposals", id)),
+  // FLOW-401: the document editor's lock.
+  editLock: (id: string, takeOver = false) =>
+    request(proposalEditLockSchema, at("proposals", id, "edit-lock"), "POST", { takeOver }),
+  releaseEditLock: (id: string) => request(proposalEditLockSchema, at("proposals", id, "edit-lock"), "DELETE"),
+  // FLOW-400: archives it with its versions; Settings › Archived restores it.
+  remove: (id: string) => request(proposalDeleteResultSchema, at("proposals", id), "DELETE"),
   files: () => request(proposalLibraryFileSchema.array(), "/api/proposals/files"),
   // FLOW-376 AC4: whether the Admin has uploaded a proposal template.
   templateStatus: () => request(proposalTemplateStatusSchema, "/api/proposals/template"),

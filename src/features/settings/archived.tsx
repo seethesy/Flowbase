@@ -3,10 +3,12 @@ import { useState } from "react";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
 import { LabelT, T } from "../../app/copy";
-import { Button, DateTimeCell, EmptyState, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
-import { deletableLabels } from "../../../shared/deletions";
+import { Button, ConfirmationDialog, DateTimeCell, EmptyState, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
+import { deletableLabels, isPurgeable, type DeletedRecord } from "../../../shared/deletions";
 import { utcToBusinessTime } from "../../../shared/time";
 import { deletionsApi } from "../../services/deletions";
+import { rolesApi } from "../../services/roles";
+import { setRoles } from "../../../shared/access";
 
 // FLOW-296: the day with the time beneath it.
 const deletedOn = (iso: string) => {
@@ -19,8 +21,10 @@ const deletedOn = (iso: string) => {
 export function ArchivedPage() {
   const { can } = usePermissions();
   const deleted = useResource(["deletions"], deletionsApi.list);
+  const roles = useResource(["roles"], rolesApi.list);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [purging, setPurging] = useState<DeletedRecord | null>(null);
   if (!can("settings.manage"))
     return <p role="alert"><T id="archived.archived-page.no-access">Only an Admin can restore deleted records.</T></p>;
   return (
@@ -67,6 +71,12 @@ export function ArchivedPage() {
                       setBusy("");
                     }
                   }}><T id="archived.archived-page.restore">Restore</T></Button>
+                  {isPurgeable(row.entityType) && (
+                    <Button variant="destructive" disabled={busy === row.id} aria-label={`Delete ${row.name} permanently`}
+                      onClick={() => setPurging(row)}>
+                      <T id="archived.archived-page.purge">Delete permanently</T>
+                    </Button>
+                  )}
                 </td>
               </tr>
             ))}</tbody>
@@ -74,7 +84,44 @@ export function ArchivedPage() {
         </Section>
       )}
       </Block>
+      <Block id="roles" name="Archived roles" h={10}>
+        <Section title={<T id="archived.roles.title">Archived roles</T>}>
+          <ErrorText message={roles.error} />
+          {(roles.data ?? []).filter((role) => role.archived).length === 0 ?
+            <p className="muted"><T id="archived.roles.empty">No archived roles.</T></p> :
+            <ul>{(roles.data ?? []).filter((role) => role.archived).map((role) => <li key={role.key}>
+              {role.label} <Button variant="outline" disabled={busy === role.key}
+                onClick={async () => {
+                  setBusy(role.key); setError("");
+                  try {
+                    await rolesApi.restore(role.key);
+                    const next = await roles.refresh();
+                    if (next) setRoles(next);
+                    window.dispatchEvent(new Event("flowbase:policy-changed"));
+                  } catch (cause) { setError((cause as Error).message); }
+                  finally { setBusy(""); }
+                }}><T id="archived.roles.restore">Restore role</T></Button>
+            </li>)}</ul>}
+        </Section>
+      </Block>
       </PageGrid>
+      {/* FLOW-400: removes the record's files from storage; no restore after. */}
+      <ConfirmationDialog
+        open={!!purging}
+        onClose={() => setPurging(null)}
+        title={<T id="archived.archived-page.purge-title">Delete permanently?</T>}
+        confirmLabel={<T id="archived.archived-page.purge-confirm">Delete permanently</T>}
+        onConfirm={async () => {
+          if (!purging || !isPurgeable(purging.entityType)) return;
+          await deletionsApi.purge(purging.entityType, [purging.entityId]);
+          setPurging(null);
+          deleted.reload();
+        }}
+      >
+        <T id="archived.archived-page.purge-body" values={{ name: purging?.name ?? "" }}>
+          {"\"{name}\" and all its files will be deleted for good. This can't be undone."}
+        </T>
+      </ConfirmationDialog>
     </>
   );
 }

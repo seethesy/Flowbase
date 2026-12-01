@@ -31,13 +31,13 @@ test("an Admin sets address, notes, drives and has a car; they show after reload
   await page.goto(`/#/staff/${id}`);
   await expect(page.getByRole("heading", { name: "Robin Driver" })).toBeVisible();
   await expect(page.getByText("(202) 555-7714", { exact: true })).toBeVisible();
-  // One in-place Edit mode for the whole page (FLOW-407).
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Address").fill("12 Example Lane\nSpringfield");
   await choose(page.getByLabel("Drives", { exact: true }), { label: "Yes" });
   await choose(page.getByLabel("Has a car", { exact: true }), { label: "No" });
-  await page.getByLabel("Staff notes").fill("Prefers weekend shifts");
   const saved = page.waitForResponse((r) => r.url().endsWith(`/api/staff/${id}`) && r.request().method() === "PATCH");
+  // FLOW-415: notes edit in the same in-place Edit mode, saved in the same request.
+  await page.getByLabel("Notes", { exact: true }).fill("Prefers weekend shifts");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).ok()).toBeTruthy();
   await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();

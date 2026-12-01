@@ -170,6 +170,8 @@ export const proposalSchema = z.object({
   // FLOW-376 AC3: the current version is a generated draft with details or
   // [placeholders] still missing (grey "Unfinished").
   unfinished: z.boolean().default(false),
+  // FLOW-400 A1: the viewer may delete it (the Admin or the record's salesperson).
+  canDelete: z.boolean().default(false),
   createdAt: timestamp,
   updatedAt: timestamp,
 });
@@ -213,8 +215,12 @@ export const proposalLibraryFileSchema = z.object({
   unfinished: z.boolean(),
   // FLOW-377: live proposals on this proposal's event; an event should have one.
   eventProposalCount: z.number().int().positive(),
+  // FLOW-400 A1: the viewer may delete the proposal.
+  canDelete: z.boolean().default(false),
 });
 export type ProposalLibraryFile = z.infer<typeof proposalLibraryFileSchema>;
+// FLOW-400: DELETE /api/proposals/:id.
+export const proposalDeleteResultSchema = z.object({ id, deleted: z.literal(true) });
 
 export const proposalUploadTicketSchema = z.object({
   versionId: id,
@@ -230,6 +236,19 @@ export const proposalUploadTicketSchema = z.object({
 export type ProposalUploadTicket = z.infer<typeof proposalUploadTicketSchema>;
 // A pending version whose files never reached storage, removed (FLOW-381).
 export const proposalUploadCancelSchema = z.object({ id, cancelled: z.literal(true) });
+
+// FLOW-401: one editor at a time. POST /api/proposals/:id/edit-lock takes (or
+// renews) it, or with { takeOver: true } takes it from someone else; it answers
+// who holds it. A lock not renewed for EDIT_LOCK_SECONDS is free.
+export const EDIT_LOCK_SECONDS = 120;
+export const EDIT_LOCK_RENEW_SECONDS = 45;
+export const proposalEditLockInputSchema = z.object({ takeOver: z.boolean().default(false) }).strict();
+export const proposalEditLockSchema = z.object({
+  mine: z.boolean(),
+  holder: z.object({ id, name: z.string() }).nullable(),
+  since: timestamp.nullable(),
+});
+export type ProposalEditLock = z.infer<typeof proposalEditLockSchema>;
 
 export const proposalSentSchema = z.object({
   sentAt: timestamp,

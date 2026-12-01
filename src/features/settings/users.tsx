@@ -16,6 +16,8 @@ import { request } from "../../services/core";
 import { Button, PageHeader, RoleText, Section } from "../../components/shared";
 
 import { roleLabel } from "../../services/users";
+import { rolesApi } from "../../services/roles";
+import { staffApi } from "../../services/staff";
 import { T } from "../../app/copy";
 const actions: Record<User["status"], UserAction[]> = {
   pending: ["resend", "revoke"],
@@ -38,6 +40,8 @@ export function UserManagement() {
 }
 
 function UserList() {
+  const { actor } = usePermissions();
+  const roles = useResource(["roles"], rolesApi.list);
   // One key: after a change the list reloads in place (FLOW-189), keeping the
   // current rows on screen until the new ones arrive.
   const resource = useResource(
@@ -124,7 +128,7 @@ function UserList() {
           <label>
             <T id="users.user-list.role">Role</T>
             <Dropdown name="role" defaultValue="staff">
-              {activeRoleKeys().map((r) => (
+              {(roles.data?.filter((role) => !role.archived).map((role) => role.key) ?? activeRoleKeys()).map((r) => (
                 <option key={r} value={r}>
                   {roleLabel(r)}
                 </option>
@@ -165,6 +169,19 @@ function UserList() {
               </p>
             </div>
             <div>
+              {user.status !== "revoked" && <label>
+                <T id="users.user-list.assigned-role">Assigned role</T>
+                <Dropdown aria-label={`Role for ${user.name}`} value={user.role} disabled={busy || user.id === actor?.userId}
+                  onValueChange={async (role) => {
+                    setBusy(true); setError("");
+                    try { await staffApi.update(user.id, { role }); resource.reload(); }
+                    catch (cause) { setError((cause as Error).message); }
+                    finally { setBusy(false); }
+                  }}>
+                  {(roles.data ?? []).filter((role) => !role.archived).map((role) =>
+                    <option key={role.key} value={role.key}>{role.label}</option>)}
+                </Dropdown>
+              </label>}
               {actions[user.status].map((action) => (
                 <Button
                   key={action}
