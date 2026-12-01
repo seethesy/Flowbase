@@ -186,6 +186,7 @@ const subPages: Record<string, NavLabel> = {
   "/recipes/client": { copyId: "client-recipe-book", label: "Client recipe book" },
   "/settings/users": { copyId: "users", label: "Users" },
   "/settings/permissions": { copyId: "roles-permissions", label: "Roles & permissions" },
+  "/settings/fields": { copyId: "fields", label: "Fields" },
   "/settings/collector": { copyId: "collector-health", label: "Collector health" },
   "/settings/usage": { copyId: "usage", label: "Usage" },
   "/settings/operations": { copyId: "operations", label: "Operations" },

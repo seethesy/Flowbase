@@ -13,6 +13,7 @@ const Dashboard = lazy(() =>
   import("../features/home/dashboard").then((module) => ({ default: module.Dashboard })),
 );
 const ArchivedPage = lazy(() => import("../features/settings/archived").then((module) => ({ default: module.ArchivedPage })));
+const FieldsSettingsPage = lazy(() => import("../features/settings/fields").then((module) => ({ default: module.FieldsSettingsPage })));
 const RolesPermissionsPage = lazy(() => import("./roles-permissions").then((module) => ({ default: module.RolesPermissionsPage })));
 const OperationsPage = lazy(() => import("../features/events/operations").then((module) => ({ default: module.OperationsPage })));
 const ClientDetail = lazy(() =>
@@ -357,6 +358,7 @@ export const getRouter = () =>
         { path: "/settings/operations", element: <OperationsPage /> },
         { path: "/settings/users", element: <UserManagement /> },
         { path: "/settings/permissions", element: <RolesPermissionsPage /> },
+        { path: "/settings/fields", element: <FieldsSettingsPage /> },
         { path: "/settings/archived", element: <ArchivedPage /> },
         ...["help", "*"].map((path) => ({
           path,

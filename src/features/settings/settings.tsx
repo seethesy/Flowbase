@@ -58,6 +58,7 @@ export function SettingsPage() {
           <p>
             <Link to="/settings/users"><T id="settings.settings-page.manage-users">Manage users</T></Link> ·{" "}
             <Link to="/settings/permissions"><T id="settings.settings-page.roles-permissions">Roles & permissions</T></Link> ·{" "}
+            {permissions.actor?.role === "admin" && <><Link to="/settings/fields"><T id="settings.settings-page.fields">Fields</T></Link> ·{" "}</>}
             <Link to="/staff"><T id="settings.settings-page.staff-directory">Staff directory</T></Link>
           </p>
         </Section>

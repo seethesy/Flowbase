@@ -117,6 +117,8 @@ import {
 } from "../../shared/imports";
 
 import { kitchenLineResultSchema, kitchenOverviewSchema } from "../../shared/kitchen-overview";
+import { fieldAvailabilitySchema } from "../../shared/field-availability";
+import { roleInfoSchema } from "../../shared/access";
 import { areaNoteSchema } from "../../shared/area-notes";
 
 export function responseSchema(
@@ -326,6 +328,8 @@ export function responseSchema(
     if (id === "history") return settingsHistoryEntrySchema.array();
     if (id === "company") return companyProfileSchema;
     if (id === "defaults") return businessDefaultsSchema;
+    // Settings › Fields (FLOW-387).
+    if (id === "fields") return fieldAvailabilitySchema;
     if (id === "lists" && path.split("/")[5] === "order")
       return listValueSchema.array();
     return listValueSchema;
@@ -388,5 +392,7 @@ export function responseSchema(
     return !id && method === "GET" ? orderListSchema.array() : orderListSchema;
   // Shared Marketing notes (FLOW-341 A2).
   if (resource === "area-notes") return areaNoteSchema;
+  // Stored roles (FLOW-393).
+  if (resource === "roles") return !id && method === "GET" ? roleInfoSchema.array() : roleInfoSchema;
   throw new Error(`Missing shared response contract for ${method} ${path}`);
 }

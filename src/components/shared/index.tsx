@@ -52,6 +52,8 @@ import { LabelT, Plural, T, useCopy } from "../../app/copy";
 import { roleLabel } from "../../services/users";
 import { copySlug } from "../../../shared/copy";
 import { usePageLayoutContext } from "../../app/live-edit/layout-context";
+import { fieldAvailable } from "../../../shared/field-availability";
+import type { SourceKey } from "../../../shared/fields/types";
 import { FoldAllContext, SectionFoldContext, useCardFold } from "./card-fold";
 export { Button };
 
@@ -85,6 +87,9 @@ declare module "@tanstack/react-table" {
     // FLOW-404: left out of the table until an Admin adds it in live edit's
     // Columns (a table with codePicker in layoutTables).
     defaultHidden?: boolean;
+    // FLOW-387: the registry field a code column shows; the column is left out
+    // where the Admin made that field unavailable (Settings › Fields).
+    field?: { source: SourceKey; key: string };
   }
 }
 
@@ -386,16 +391,20 @@ type DataTableProps<Row> = {
 // Null outside a table, or when the table has no onDelete.
 const TableRemoveContext = createContext<((ids: string[]) => Promise<void>) | null>(null);
 export const useTableRemove = () => useContext(TableRemoveContext);
+// A table's code columns without those whose field is unavailable (FLOW-387).
+const availableColumns = <Row,>(columns: ColumnDef<Row, unknown>[]) =>
+  columns.filter((column) => !column.meta?.field || fieldAvailable(column.meta.field.source, column.meta.field.key));
 export function DataTable<Row>(props: DataTableProps<Row>) {
   const layout = usePageLayoutContext();
   const tableKey = props.tableKey ?? props.copyKey ?? "shared.data-table";
   if (!layout || !(layout.editing || layout.doc?.tables[tableKey])) {
-    // Columns a table leaves out by default (FLOW-404) until a column set is saved.
-    return <DataTableView {...props} columns={props.columns.filter((column) => !column.meta?.defaultHidden)} />;
+    // Columns a table leaves out by default (FLOW-404) until a column set is
+    // saved, and columns of unavailable fields (FLOW-387).
+    return <DataTableView {...props} columns={availableColumns(props.columns).filter((column) => !column.meta?.defaultHidden)} />;
   }
   return (
     <Suspense fallback={<LoadingSkeleton />}>
-      <LayoutColumns copyKey={tableKey} columns={props.columns as unknown as ColumnDef<unknown, unknown>[]}>
+      <LayoutColumns copyKey={tableKey} columns={availableColumns(props.columns) as unknown as ColumnDef<unknown, unknown>[]}>
         {(columns, editor, resize) => (
           <DataTableView {...props} columns={columns as unknown as ColumnDef<Row, unknown>[]} editor={editor} onResize={resize} />
         )}

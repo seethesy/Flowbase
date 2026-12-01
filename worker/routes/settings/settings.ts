@@ -9,8 +9,11 @@ import {
   listValueUpdateSchema,
 } from "../../../shared/settings";
 import { requirePermission } from "../../auth";
+import { fieldAvailabilitySchema } from "../../../shared/field-availability";
+import { loadFieldAvailability, saveFieldAvailability } from "../../records/settings/field-availability";
 import {
   archiveRoutes,
+  forbidden,
   idParam,
   notFound,
   parseBody,
@@ -49,6 +52,16 @@ export function settingsRoutes(options: { withDb?: RunWithDb; isolateCaches?: bo
   routes.get("/", requirePermission("settings.read"), async (c) =>
     c.json(await record(c, (db) => cached(c) ? getCachedSettings(db) : getSettings(db))),
   );
+  // Settings › Fields (FLOW-387): everyone signed in reads which fields each
+  // record type offers, because the browser applies it; only an Admin saves.
+  routes.get("/fields", requirePermission("auth.read"), async (c) =>
+    c.json(await record(c, (db) => loadFieldAvailability(db))),
+  );
+  routes.put("/fields", requirePermission("settings.manage"), async (c) => {
+    if (c.get("actor").role !== "admin") throw forbidden();
+    const input = await parseBody(c, fieldAvailabilitySchema);
+    return c.json(await record(c, (db, actor) => saveFieldAvailability(db, actor, input)));
+  });
   routes.get("/history", requirePermission("settings.manage"), async (c) =>
     c.json(await record(c, (db) => settingsHistory(db))),
   );

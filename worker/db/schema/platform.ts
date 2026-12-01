@@ -7,6 +7,7 @@ import { importStatuses } from "../../../shared/imports";
 import { notificationTypes } from "../../../shared/notifications";
 import { deletableEntities } from "../../../shared/deletions";
 import { areaNoteKeys } from "../../../shared/area-notes";
+import { fieldRecordTypes } from "../../../shared/field-availability";
 import { baseColumns, oneOf, timestamptz } from "../conventions";
 
 const attachmentStatuses = ["pending", "ready"] as const;
@@ -305,4 +306,15 @@ export const areaNotes = pgTable(
     body: text("body").notNull().default(""),
   },
   (table) => [oneOf("area_notes_key_check", table.key, areaNoteKeys)],
+).enableRLS();
+// Settings › Fields (FLOW-387): per record type, the registry field keys the
+// Admin made unavailable. No row means every field is available.
+export const fieldAvailability = pgTable(
+  "field_availability",
+  {
+    ...baseColumns(),
+    recordType: text("record_type", { enum: fieldRecordTypes }).notNull().unique(),
+    unavailable: jsonb("unavailable").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  },
+  (table) => [oneOf("field_availability_record_type_check", table.recordType, fieldRecordTypes)],
 ).enableRLS();

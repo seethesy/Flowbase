@@ -1,3 +1,4 @@
+import { fieldAvailable } from "../../../shared/field-availability";
 import { Allowed, usePermissions } from "../../app/permissions";
 import { DateTimeInput } from "../../components/shared/time-input";
 import { formatPhone } from "../../../shared/phone";
@@ -120,6 +121,8 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
   );
   // Contact details the viewer may not see come back empty (null): not editable.
   const contactHidden = (l.email as string | null) === null || (l.phone as string | null) === null;
+  // Fields the Admin made unavailable for Events (FLOW-387) don't show and have no input.
+  const avail = (key: string) => fieldAvailable("leads", key);
   const sources = [...new Set([...(listedSources.length ? listedSources : defaultLeadSources), l.source, ...(draft ? [draft.source] : [])])];
   const saved = (next: Lead) => {
     lead.replace(next);
@@ -220,13 +223,13 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
           </p>
           <div className="info-grid">
             <InfoItem label={<T id="lead-detail.lead-detail.name">Name</T>} editing={editing} input={field("name", "Name")}>{l.name || "—"}</InfoItem>
-            <InfoItem label={<T id="lead-detail.lead-detail.email">Email</T>} editing={editing} input={contactHidden ? undefined : field("email", "Email", "email")}>{l.email || "—"}</InfoItem>
-            <InfoItem label={<T id="lead-detail.lead-detail.phone">Phone</T>} editing={editing} input={contactHidden ? undefined : field("phone", "Phone", "tel")}>{formatPhone(l.phone) || "—"}</InfoItem>
-            <InfoItem label={<T id="lead-detail.lead-detail.budget">Budget</T>} editing={editing}
-              input={<input aria-label="Budget" type="number" min={0} step="0.01" value={draft?.budget ?? ""} onChange={(event) => set("budget", event.target.value)} />}>{money(l.budgetCents)}</InfoItem>
-            <InfoItem wide label={<T id="lead-detail.lead-detail.message">Message</T>} editing={editing}
+            {avail("email") && <InfoItem label={<T id="lead-detail.lead-detail.email">Email</T>} editing={editing} input={contactHidden ? undefined : field("email", "Email", "email")}>{l.email || "—"}</InfoItem>}
+            {avail("phone") && <InfoItem label={<T id="lead-detail.lead-detail.phone">Phone</T>} editing={editing} input={contactHidden ? undefined : field("phone", "Phone", "tel")}>{formatPhone(l.phone) || "—"}</InfoItem>}
+            {avail("budgetCents") && <InfoItem label={<T id="lead-detail.lead-detail.budget">Budget</T>} editing={editing}
+              input={<input aria-label="Budget" type="number" min={0} step="0.01" value={draft?.budget ?? ""} onChange={(event) => set("budget", event.target.value)} />}>{money(l.budgetCents)}</InfoItem>}
+            {avail("message") && <InfoItem wide label={<T id="lead-detail.lead-detail.message">Message</T>} editing={editing}
               input={<textarea aria-label="Message" rows={4} value={draft?.message ?? ""} onChange={(event) => set("message", event.target.value)} />}>
-              {l.message || <T id="lead-detail.lead-detail.no-message">No message.</T>}</InfoItem>
+              {l.message || <T id="lead-detail.lead-detail.no-message">No message.</T>}</InfoItem>}
           </div>
         </Section>
         </>
@@ -235,10 +238,10 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
         <>
         <Section title={<T id="lead-detail.lead-detail.source-card">Lead source</T>}>
           <div className="info-grid">
-            <InfoItem label={<T id="lead-detail.lead-detail.source">Source</T>} editing={editing}
+            {avail("source") && <InfoItem label={<T id="lead-detail.lead-detail.source">Source</T>} editing={editing}
               input={<Dropdown aria-label="Source" variant="field" value={draft?.source ?? l.source}
-                options={sources.map((value) => ({ value, label: value }))} onValueChange={(value) => set("source", value)} />}>{l.source}</InfoItem>
-            <InfoItem label={<T id="lead-detail.lead-detail.channel">Channel</T>} editing={editing}
+                options={sources.map((value) => ({ value, label: value }))} onValueChange={(value) => set("source", value)} />}>{l.source}</InfoItem>}
+            {avail("channel") && <InfoItem label={<T id="lead-detail.lead-detail.channel">Channel</T>} editing={editing}
               input={<Dropdown aria-label="Channel" variant="field" value={draft?.channel ?? l.channel}
                 options={leadChannelSchema.options.map((value) => ({
                   value,
@@ -247,15 +250,15 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
                 }))}
                 onValueChange={(value) => set("channel", value as LeadChannel)} />}>
               <LabelT id="labels.lead-channel" value={l.channel}>{leadChannelLabels[l.channel]}</LabelT>
-            </InfoItem>
-            <InfoItem label={<T id="lead-detail.lead-detail.received">Received</T>} editing={editing}
+            </InfoItem>}
+            {avail("receivedAt") && <InfoItem label={<T id="lead-detail.lead-detail.received">Received</T>} editing={editing}
               input={<DateTimeInput aria-label="Received" value={draft?.received ?? ""} onChange={(event) => set("received", event.target.value)} />}>
               {businessDate(l.receivedAt)}
-            </InfoItem>
+            </InfoItem>}
             {/* Calculated from Received and the first move off Inquiry: never an input. */}
-            <InfoItem label={<T id="lead-detail.lead-detail.first-response">First response</T>} editing={editing}>
+            {avail("firstRespondedAt") && <InfoItem label={<T id="lead-detail.lead-detail.first-response">First response</T>} editing={editing}>
               {l.firstResponseSeconds === null ? <T id="lead-detail.lead-detail.not-yet">Not yet</T> : duration(l.firstResponseSeconds)}
-            </InfoItem>
+            </InfoItem>}
             <InfoItem label={<T id="lead-detail.lead-detail.source-lead">Source lead</T>} editing={editing} input={field("sourceLeadId", "Source lead")}>
               {l.sourceLeadUrl ? (
                 <a href={l.sourceLeadUrl} target="_blank" rel="noreferrer">
@@ -269,7 +272,7 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
               input={<input aria-label="Source lead link" type="url" value={draft?.sourceLeadUrl ?? ""} onChange={(event) => set("sourceLeadUrl", event.target.value)} />}>
               {l.sourceLeadUrl || "—"}
             </InfoItem>}
-            {l.status === "lost" && (
+            {l.status === "lost" && avail("lostReason") && (
               <InfoItem wide label={<T id="lead-detail.lead-detail.lost-reason-2">Lost reason</T>} editing={editing}
                 input={<textarea aria-label="Lost reason" rows={2} value={draft?.lostReason ?? ""} onChange={(event) => set("lostReason", event.target.value)} />}>
                 {l.lostReason}
