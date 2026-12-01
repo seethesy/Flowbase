@@ -57,11 +57,11 @@ test("a delayed record never offers the previous record's data to edit (AC1)", a
 
   releaseBeta();
   await expect(heading(page, beta.name)).toBeVisible();
+  // Edit mode is in place on the page (FLOW-413).
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Name *", { exact: true })).toHaveValue(beta.name);
-  await dialog.getByRole("button", { name: "Save client" }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(beta.name);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   expect(puts).toHaveLength(1);
   expect(puts[0].url).toMatch(exactly(beta.id));
   expect(puts[0].body.name).toBe(beta.name);
@@ -74,18 +74,15 @@ test("navigating away closes an open draft without saving it (AC2)", async ({
   const puts = recordPuts(page);
   await page.goto(`/#/clients/${alpha.id}`);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page
-    .getByRole("dialog")
-    .getByLabel("Name *", { exact: true })
-    .fill("Alpha draft");
+  await page.getByLabel("Name", { exact: true }).fill("Alpha draft");
 
+  // Leaving asks first (UnsavedLeaveGuard); discarding leaves the draft behind.
+  page.once("dialog", (dialog) => void dialog.accept());
   await goTo(page, `#/clients/${beta.id}`);
   await expect(heading(page, beta.name)).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(
-    page.getByRole("dialog").getByLabel("Name *", { exact: true }),
-  ).toHaveValue(beta.name);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(beta.name);
   expect(puts).toEqual([]);
 });
 
@@ -96,13 +93,12 @@ test("a save that finishes after navigating away doesn't replace the record on s
   const puts = recordPuts(page);
   await page.goto(`/#/clients/${alpha.id}`);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page
-    .getByRole("dialog")
-    .getByLabel("Name *", { exact: true })
-    .fill("Juniper Events");
+  await page.getByLabel("Name", { exact: true }).fill("Juniper Events");
   const releaseSave = await hold(page, exactly(alpha.id), "PUT");
-  await page.getByRole("button", { name: "Save client" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
 
+  // The save is still in flight, so leaving asks first.
+  page.once("dialog", (dialog) => void dialog.accept());
   await goTo(page, `#/clients/${beta.id}`);
   await expect(heading(page, beta.name)).toBeVisible();
   releaseSave();

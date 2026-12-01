@@ -75,13 +75,11 @@ for (const role of ["admin", "salesperson"] as const) {
     await expect(
       page.getByRole("heading", { name: "The Glasshouse", level: 1 }),
     ).toBeVisible();
+    // Edit mode is in place (FLOW-413).
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page
-      .getByRole("dialog")
-      .getByLabel("Parking notes")
-      .fill(`Verified by ${role}`);
-    await page.getByRole("button", { name: "Save venue" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByLabel("Parking notes", { exact: true }).fill(`Verified by ${role}`);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
     await page.reload();
     await expect(
       page.getByText(`Verified by ${role}`, { exact: true }),

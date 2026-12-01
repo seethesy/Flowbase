@@ -58,6 +58,11 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-413: the client, venue and vendor pages' Edit button, now the
+      // shared in-place Edit mode's (shared.record-edit.*).
+      "clients.client-detail.edit",
+      "venues.venue-detail.edit",
+      "vendors.vendor-detail.edit",
       // FLOW-382: the lead page's New event button and Add event form (a lead
       // becomes an event at Negotiation instead).
       "lead-detail.edit.new-event",

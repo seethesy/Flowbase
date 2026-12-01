@@ -5,9 +5,10 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed, usePermissions } from "../../app/permissions";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
-import { useState } from "react";
+import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
+import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Plus, Pencil, Archive, RotateCcw } from "lucide-react";
+import { Plus, Archive, RotateCcw } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   jurisdictionSchema,
@@ -32,7 +33,9 @@ import {
   LoadingSkeleton,
   ErrorText,
   FormDrawer,
+  InfoItem,
 } from "../../components/shared";
+import { RecordEditActions, useRecordEdit } from "../../components/shared/record-edit";
 import { EventTable } from "../events/event-list";
 import { Attachments } from "../common/attachments";
 import { RoundCheck } from "../../components/ui/round-check";
@@ -153,6 +156,196 @@ export function VenueList() {
 type Row<T> = T & { key: string };
 let nextKey = 0;
 const keyed = <T,>(value: T): Row<T> => ({ ...value, key: `row-${nextKey++}` });
+
+type AreaRow = Row<{ id?: string; name: string }>;
+type VenueContactRow = Row<NonNullable<VenueInput["contacts"]>[number]>;
+type Setter<T> = (change: (current: T) => T) => void;
+
+// A venue's areas and contacts as inputs: the create drawer and the page's
+// Edit mode (FLOW-413). Contacts null: hidden from this user, left alone.
+function AreaRows({ areas, setAreas }: { areas: AreaRow[]; setAreas: Setter<AreaRow[]> }) {
+  return (
+    <>
+        {areas.map((area, index) => (
+          <div className="inline-row" key={area.key}>
+            <FormField label={<T id="venues.venue-form-fields.area" values={{ value: index + 1 }}>{"Area {value}"}</T>}>
+              <input
+                value={area.name}
+                onChange={(e) =>
+                  setAreas((current) =>
+                    current.map((other) =>
+                      other.key === area.key
+                        ? { ...other, name: e.target.value }
+                        : other,
+                    ),
+                  )
+                }
+              />
+            </FormField>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() =>
+                setAreas((current) =>
+                  current.filter((other) => other.key !== area.key),
+                )
+              }
+            >
+              <T id="venues.venue-form-fields.remove-area">Remove area</T>
+            </Button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setAreas((current) => [...current, keyed({ name: "" })])}
+        >
+          <Plus size={14} /><T id="venues.venue-form-fields.add-area">{" Add area"}</T>
+        </Button>
+    </>
+  );
+}
+function VenueContactRows({ contacts, setContacts }: { contacts: VenueContactRow[] | null; setContacts: Setter<VenueContactRow[] | null> }) {
+  return (
+    <>
+        {contacts === null ? (
+          <p className="muted">
+            <T id="venues.venue-form-fields.venue-contacts-are-visible-to">Venue contacts are visible to full-time staff only.</T>
+          </p>
+        ) : (
+          <>
+            {contacts.map((contact, index) => (
+              <fieldset
+                className="form-group"
+                key={contact.key}
+                aria-label={`Venue contact ${index + 1}`}
+              >
+                <div className="form-grid">
+                  {(["name", "email", "phone"] as const).map((field) => (
+                    <FormField
+                      key={field}
+                      label={
+                        field === "name"
+                          ? <T id="venues.venue-form-fields.contact-name">Contact name *</T>
+                          : field === "email"
+                            ? <T id="venues.venue-form-fields.email">Email</T>
+                            : <T id="venues.venue-form-fields.phone">Phone</T>
+                      }
+                    >
+                      <input
+                        value={contact[field] ?? ""}
+                        onChange={(e) =>
+                          setContacts((current) =>
+                            (current ?? []).map((other) =>
+                              other.key === contact.key
+                                ? { ...other, [field]: e.target.value }
+                                : other,
+                            ),
+                          )
+                        }
+                      />
+                    </FormField>
+                  ))}
+                  <FormField label={<T id="venues.venue-form-fields.role">Role</T>}>
+                    <Dropdown
+                      value={contact.role}
+                      onChange={(e) =>
+                        setContacts((current) =>
+                          (current ?? []).map((other) =>
+                            other.key === contact.key
+                              ? {
+                                  ...other,
+                                  role: venueContactRoleSchema.parse(
+                                    e.target.value,
+                                  ),
+                                }
+                              : other,
+                          ),
+                        )
+                      }
+                    >
+                      {venueContactRoleSchema.options.map((role) => (
+                        <option key={role} value={role}>
+                          {contactRoleLabels[role]}
+                        </option>
+                      ))}
+                    </Dropdown>
+                  </FormField>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() =>
+                    setContacts((current) =>
+                      (current ?? []).filter(
+                        (other) => other.key !== contact.key,
+                      ),
+                    )
+                  }
+                >
+                  <T id="venues.venue-form-fields.remove-contact">Remove contact</T>
+                </Button>
+              </fieldset>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setContacts((current) => [
+                  ...(current ?? []),
+                  keyed({
+                    name: "",
+                    role: "manager" as const,
+                    email: "",
+                    phone: "",
+                  }),
+                ])
+              }
+            >
+              <Plus size={14} /><T id="venues.venue-form-fields.add-venue-contact">{" Add venue contact"}</T>
+            </Button>
+          </>
+        )}
+    </>
+  );
+}
+
+// The venue page's Edit mode (FLOW-413): the record's fields, areas and contacts.
+type VenueDraft = {
+  name: string;
+  address: string;
+  jurisdiction: string;
+  loadInNotes: string;
+  parkingNotes: string;
+  areas: AreaRow[];
+  contacts: VenueContactRow[] | null;
+};
+const venueDraftOf = (venue: Venue): VenueDraft => ({
+  name: venue.name,
+  address: venue.address,
+  jurisdiction: venue.jurisdiction ?? "",
+  loadInNotes: venue.loadInNotes,
+  parkingNotes: venue.parkingNotes,
+  areas: venue.areas.map((area) => ({ id: area.id, name: area.name, key: area.id })),
+  contacts: venue.contacts?.map((contact) => ({ ...contact, key: contact.id })) ?? null,
+});
+const venueDraftProblem = (draft: VenueDraft) => {
+  if (!draft.name.trim()) return "Name is required.";
+  if (draft.areas.some((area) => !area.name.trim())) return "Every area needs a name.";
+  if (draft.contacts?.some((contact) => !contact.name.trim())) return "Every venue contact needs a name.";
+  return null;
+};
+const saveVenueDraft = (venue: Venue, draft: VenueDraft) =>
+  venuesApi.update(venue.id, {
+    name: draft.name,
+    address: draft.address,
+    jurisdiction: draft.jurisdiction ? jurisdictionSchema.parse(draft.jurisdiction) : null,
+    loadInNotes: draft.loadInNotes,
+    parkingNotes: draft.parkingNotes,
+    areas: draft.areas.map(({ id, name }) => ({ id, name })),
+    contacts: draft.contacts?.map(({ id, name, role, email, phone }) => ({ id, name, role, email, phone })),
+    updatedAt: venue.updatedAt,
+  });
 
 type VenueFormProps = {
   venue?: Venue;
@@ -306,141 +499,9 @@ function VenueFormFields({
       </FormField>
       )}
       <h3 className="form-subheading"><T id="venues.venue-form-fields.areas">Areas</T></h3>
-      {areas.map((area, index) => (
-        <div className="inline-row" key={area.key}>
-          <FormField label={<T id="venues.venue-form-fields.area" values={{ value: index + 1 }}>{"Area {value}"}</T>}>
-            <input
-              value={area.name}
-              onChange={(e) =>
-                setAreas((current) =>
-                  current.map((other) =>
-                    other.key === area.key
-                      ? { ...other, name: e.target.value }
-                      : other,
-                  ),
-                )
-              }
-            />
-          </FormField>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() =>
-              setAreas((current) =>
-                current.filter((other) => other.key !== area.key),
-              )
-            }
-          >
-            <T id="venues.venue-form-fields.remove-area">Remove area</T>
-          </Button>
-        </div>
-      ))}
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => setAreas((current) => [...current, keyed({ name: "" })])}
-      >
-        <Plus size={14} /><T id="venues.venue-form-fields.add-area">{" Add area"}</T>
-      </Button>
+      <AreaRows areas={areas} setAreas={setAreas} />
       <h3 className="form-subheading"><T id="venues.venue-form-fields.venue-contacts">Venue contacts</T></h3>
-      {contacts === null ? (
-        <p className="muted">
-          <T id="venues.venue-form-fields.venue-contacts-are-visible-to">Venue contacts are visible to full-time staff only.</T>
-        </p>
-      ) : (
-        <>
-          {contacts.map((contact, index) => (
-            <fieldset
-              className="form-group"
-              key={contact.key}
-              aria-label={`Venue contact ${index + 1}`}
-            >
-              <div className="form-grid">
-                {(["name", "email", "phone"] as const).map((field) => (
-                  <FormField
-                    key={field}
-                    label={
-                      field === "name"
-                        ? <T id="venues.venue-form-fields.contact-name">Contact name *</T>
-                        : field === "email"
-                          ? <T id="venues.venue-form-fields.email">Email</T>
-                          : <T id="venues.venue-form-fields.phone">Phone</T>
-                    }
-                  >
-                    <input
-                      value={contact[field] ?? ""}
-                      onChange={(e) =>
-                        setContacts((current) =>
-                          (current ?? []).map((other) =>
-                            other.key === contact.key
-                              ? { ...other, [field]: e.target.value }
-                              : other,
-                          ),
-                        )
-                      }
-                    />
-                  </FormField>
-                ))}
-                <FormField label={<T id="venues.venue-form-fields.role">Role</T>}>
-                  <Dropdown
-                    value={contact.role}
-                    onChange={(e) =>
-                      setContacts((current) =>
-                        (current ?? []).map((other) =>
-                          other.key === contact.key
-                            ? {
-                                ...other,
-                                role: venueContactRoleSchema.parse(
-                                  e.target.value,
-                                ),
-                              }
-                            : other,
-                        ),
-                      )
-                    }
-                  >
-                    {venueContactRoleSchema.options.map((role) => (
-                      <option key={role} value={role}>
-                        {contactRoleLabels[role]}
-                      </option>
-                    ))}
-                  </Dropdown>
-                </FormField>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() =>
-                  setContacts((current) =>
-                    (current ?? []).filter(
-                      (other) => other.key !== contact.key,
-                    ),
-                  )
-                }
-              >
-                <T id="venues.venue-form-fields.remove-contact">Remove contact</T>
-              </Button>
-            </fieldset>
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() =>
-              setContacts((current) => [
-                ...(current ?? []),
-                keyed({
-                  name: "",
-                  role: "manager" as const,
-                  email: "",
-                  phone: "",
-                }),
-              ])
-            }
-          >
-            <Plus size={14} /><T id="venues.venue-form-fields.add-venue-contact">{" Add venue contact"}</T>
-          </Button>
-        </>
-      )}
+      <VenueContactRows contacts={contacts} setContacts={setContacts} />
     </FormDrawer>
   );
 }
@@ -456,8 +517,15 @@ export function VenueDetail() {
     ["events", { venueId: id }, "all"],
     () => allPages((cursor) => eventsApi.list({ venueId: id }, cursor)),
   );
-  const [edit, setEdit] = useOpenFor(id);
   const [archive, setArchive] = useOpenFor(id);
+  const edit = useRecordEdit({
+    record: venue.data,
+    draftOf: venueDraftOf,
+    save: saveVenueDraft,
+    load: venuesApi.get,
+    onSaved: venue.replace,
+    what: "venue",
+  });
   const back = (
     <TrailBackLink to="/venues">
       <T id="venues.venue-detail.all-venues">← All venues</T>
@@ -472,6 +540,32 @@ export function VenueDetail() {
     );
   const v = venue.data;
   if (!v) return <LoadingSkeleton />;
+  const { draft, set } = edit;
+  const text = (key: "name" | "address" | "loadInNotes" | "parkingNotes", label: string, rows = 0) =>
+    draft &&
+    (rows ? (
+      <textarea aria-label={label} rows={rows} value={draft[key]} onChange={(event) => set(key, event.target.value)} />
+    ) : (
+      <input aria-label={label} value={draft[key]} onChange={(event) => set(key, event.target.value)} />
+    ));
+  const inputs: Partial<Record<string, ReactNode | null>> = draft
+    ? {
+        name: text("name", "Venue"),
+        address: text("address", "Address", 2),
+        jurisdiction: (
+          <Dropdown aria-label="Jurisdiction" variant="field" value={draft.jurisdiction}
+            options={[{ value: "", label: "Not set" }, ...jurisdictionSchema.options.map((option) => ({ value: option, label: option }))]}
+            onValueChange={(next) => set("jurisdiction", next)} />
+        ),
+        loadInNotes: text("loadInNotes", "Load-in notes", 2),
+        parkingNotes: text("parkingNotes", "Parking notes", 2),
+        updatedAt: null,
+      }
+    : {};
+  // FLOW-413: Edit mode keeps the page's layout; each shown field box (in
+  // Venue details or a "This record" card) becomes its input.
+  const editor = draft ? recordFieldEditor({ source: "venues", inputs }) : null;
+  const setDraft = edit.setDraft;
   return (
     <>
       {back}
@@ -488,12 +582,10 @@ export function VenueDetail() {
         </div>
         <div className="page-actions">
           <Allowed action="venues.write">
-            <Button variant="outline" onClick={() => setEdit(true)}>
-              <Pencil size={14} />
-              <T id="venues.venue-detail.edit">Edit</T>
-            </Button>
+            <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
+              onEdit={edit.start} onCancel={edit.cancel} onSave={() => void edit.submit(venueDraftProblem)} />
           </Allowed>
-          {v.archivedAt ? (
+          {!edit.editing && (v.archivedAt ? (
             <Allowed action="venues.write">
               <Button
                 variant="outline"
@@ -512,28 +604,48 @@ export function VenueDetail() {
                 <T id="venues.venue-detail.archive">Archive</T>
               </Button>
             </Allowed>
-          )}
+          ))}
         </div>
       </div>
+      <ErrorText message={edit.error} />
       <div className="detail-grid">
+        <RecordEditing source="venues" editor={editor}>
         <PageGrid pageKey="venues.detail" record={{ source: "venues", id: v.id, row: v as unknown as Record<string, unknown> }}>
         <Block id="venue-facts" name="Venue details" w={6} h={10}>
         <FieldCard cardKey="venue-facts" source="venues" row={v as unknown as Record<string, unknown>}
           title={<T id="venues.venue-detail.venue-details">Venue details</T>}
           fields={["name", "address", "jurisdiction", "loadInNotes", "parkingNotes"]}>
         <Section title={<T id="venues.venue-detail.venue-details">Venue details</T>}>
+          {draft ? (
+            <>
+              <div className="info-grid">
+                <InfoItem label={<T id="venues.venue-form-fields.name">Name *</T>} editing input={inputs.name}>{v.name}</InfoItem>
+                <InfoItem label={<T id="venues.venue-form-fields.jurisdiction">Jurisdiction</T>} editing input={inputs.jurisdiction}>{v.jurisdiction ?? "—"}</InfoItem>
+                <InfoItem wide label={<T id="venues.venue-form-fields.address">Address</T>} editing input={inputs.address}>{v.address || "—"}</InfoItem>
+                <InfoItem wide label={<T id="venues.venue-form-fields.load-in-notes">Load-in notes</T>} editing input={inputs.loadInNotes}>{v.loadInNotes || "—"}</InfoItem>
+                <InfoItem wide label={<T id="venues.venue-form-fields.parking-notes">Parking notes</T>} editing input={inputs.parkingNotes}>{v.parkingNotes || "—"}</InfoItem>
+              </div>
+              <h3 className="form-subheading"><T id="venues.venue-form-fields.areas">Areas</T></h3>
+              <AreaRows areas={draft.areas}
+                setAreas={(change) => setDraft((current) => (current ? { ...current, areas: change(current.areas) } : current))} />
+            </>
+          ) : (<>
           <small><T id="venues.venue-detail.areas">Areas</T></small>
           <p>{v.areas.map((area) => area.name).join(", ") || <T id="venues.venue-detail.no-areas-yet">No areas yet.</T>}</p>
           <small><T id="venues.venue-detail.load-in">Load-in</T></small>
           <p>{v.loadInNotes || "—"}</p>
           <small><T id="venues.venue-detail.parking">Parking</T></small>
           <p>{v.parkingNotes || "—"}</p>
+          </>)}
         </Section>
         </FieldCard>
         </Block>
         <Block id="venue-contacts" name="Venue contacts" w={6} h={10}>
         <Section title={<T id="venues.venue-detail.venue-contacts">Venue contacts</T>}>
-          {v.contacts === null ? (
+          {draft ? (
+            <VenueContactRows contacts={draft.contacts}
+              setContacts={(change) => setDraft((current) => (current ? { ...current, contacts: change(current.contacts) } : current))} />
+          ) : v.contacts === null ? (
             <p className="muted">
               <T id="venues.venue-detail.venue-contacts-are-visible-to">Venue contacts are visible to full-time staff only.</T>
             </p>
@@ -576,16 +688,8 @@ export function VenueDetail() {
         </Section>
         </Block>
         </PageGrid>
+        </RecordEditing>
       </div>
-
-
-      {edit && (
-        <VenueForm
-          venue={v}
-          onClose={() => setEdit(false)}
-          onSaved={venue.replace}
-        />
-      )}
       <ConfirmationDialog
         open={archive}
         onClose={() => setArchive(false)}

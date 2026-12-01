@@ -223,7 +223,6 @@
     "clients.client-detail.archived": [],
     "clients.client-detail.contacts": [],
     "clients.client-detail.created-by-a-salesperson-who": [],
-    "clients.client-detail.edit": [],
     "clients.client-detail.events": [],
     "clients.client-detail.name": [],
     "clients.client-detail.no-contacts": [],
@@ -2580,6 +2579,9 @@
     "shared.fold-all.collapse": [],
     "shared.fold-all.expand": [],
     "shared.people-picker.no-account": [],
+    "shared.record-edit.cancel": [],
+    "shared.record-edit.edit": [],
+    "shared.record-edit.save": [],
     "shared.search-input.placeholder": [],
     "shared.section.fold": [
       "title"
@@ -2973,7 +2975,6 @@
     "vendors.vendor-detail.archived": [],
     "vendors.vendor-detail.contacts": [],
     "vendors.vendor-detail.delivery-days": [],
-    "vendors.vendor-detail.edit": [],
     "vendors.vendor-detail.items-they-supply": [],
     "vendors.vendor-detail.lead-time": [],
     "vendors.vendor-detail.minimum-order": [],
@@ -3029,7 +3030,6 @@
     "venues.venue-detail.archive-this-venue": [],
     "venues.venue-detail.archived": [],
     "venues.venue-detail.areas": [],
-    "venues.venue-detail.edit": [],
     "venues.venue-detail.event-history": [],
     "venues.venue-detail.load-in": [],
     "venues.venue-detail.no-areas-yet": [],

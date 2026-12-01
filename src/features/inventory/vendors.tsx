@@ -6,9 +6,10 @@ import { Allowed, usePermissions } from "../../app/permissions";
 import { InventoryHeading } from "./inventory-screen";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
-import { useState } from "react";
+import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Plus, Pencil, Archive, RotateCcw, ExternalLink } from "lucide-react";
+import { Plus, Archive, RotateCcw, ExternalLink } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   vendorTypeLabels,
@@ -37,7 +38,9 @@ import {
   LoadingSkeleton,
   ErrorText,
   FormDrawer,
+  InfoItem,
 } from "../../components/shared";
+import { RecordEditActions, useRecordEdit } from "../../components/shared/record-edit";
 import { centsLabel, kindLabels, subtypeLabel } from "./inventory-labels";
 import "./vendors.css";
 import { RoundCheck } from "../../components/ui/round-check";
@@ -246,6 +249,142 @@ const dollars = (cents: number | null) =>
 
 // There is deliberately no password field (AC1): portal passwords stay out of
 // Flowbase.
+type VendorContactRow = Row<VendorContactInput>;
+// A vendor's contacts as inputs: the create drawer and the page's Edit mode
+// (FLOW-413). null: hidden from this user, left alone.
+function VendorContactRows({
+  contacts,
+  setContacts,
+}: {
+  contacts: VendorContactRow[] | null;
+  setContacts: (change: (current: VendorContactRow[] | null) => VendorContactRow[] | null) => void;
+}) {
+  const updateContact = (
+    key: string,
+    field: "name" | "role" | "email" | "phone",
+    value: string,
+  ) =>
+    setContacts((current) =>
+      (current ?? []).map((other) =>
+        other.key === key ? { ...other, [field]: value } : other,
+      ),
+    );
+  return (
+    <>
+        {contacts === null ? (
+          <p className="muted"><T id="vendors.vendor-form.vendor-contacts-are" values={{ hiddenNote: hiddenNote.toLowerCase() }}>{"Vendor contacts are {hiddenNote}"}</T></p>
+        ) : (
+          <>
+            {contacts.map((contact, index) => (
+              <fieldset
+                className="form-group"
+                key={contact.key}
+                aria-label={`Vendor contact ${index + 1}`}
+              >
+                <div className="form-grid">
+                  {(["name", "role", "email", "phone"] as const).map((key) => (
+                    <FormField
+                      key={key}
+                      label={
+                        {
+                          name: "Contact name *",
+                          role: "Role",
+                          email: "Email",
+                          phone: "Phone",
+                        }[key]
+                      }
+                    >
+                      <input
+                        value={contact[key] ?? ""}
+                        onChange={(e) =>
+                          updateContact(contact.key, key, e.target.value)
+                        }
+                      />
+                    </FormField>
+                  ))}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() =>
+                    setContacts((current) =>
+                      (current ?? []).filter(
+                        (other) => other.key !== contact.key,
+                      ),
+                    )
+                  }
+                >
+                  <T id="vendors.vendor-form.remove-contact">Remove contact</T>
+                </Button>
+              </fieldset>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setContacts((current) => [
+                  ...(current ?? []),
+                  keyed({ name: "", role: "", email: "", phone: "" }),
+                ])
+              }
+            >
+              <Plus size={14} /><T id="vendors.vendor-form.add-contact">{" Add contact"}</T>
+            </Button>
+          </>
+        )}
+    </>
+  );
+}
+
+// The vendor page's Edit mode (FLOW-413).
+type VendorDraft = {
+  name: string;
+  type: VendorType;
+  portalUrl: string;
+  accountNumber: string | null;
+  orderCutoff: string;
+  deliveryDays: Weekday[];
+  minimumOrder: string;
+  leadTimeDays: string;
+  orderingInstructions: string;
+  notes: string;
+  contacts: VendorContactRow[] | null;
+};
+const vendorDraftOf = (vendor: VendorRecord): VendorDraft => ({
+  name: vendor.name,
+  type: vendor.type,
+  portalUrl: vendor.portalUrl,
+  accountNumber: vendor.accountNumber,
+  orderCutoff: vendor.orderCutoff,
+  deliveryDays: vendor.deliveryDays,
+  minimumOrder: dollars(vendor.minimumOrderCents),
+  leadTimeDays: vendor.leadTimeDays === null ? "" : String(vendor.leadTimeDays),
+  orderingInstructions: vendor.orderingInstructions,
+  notes: vendor.notes,
+  contacts: vendor.contacts?.map((contact) => ({ ...contact, key: contact.id })) ?? null,
+});
+const vendorDraftProblem = (draft: VendorDraft) => {
+  if (!draft.name.trim()) return "Name is required.";
+  if (draft.contacts?.some((contact) => !contact.name.trim())) return "Every contact needs a name.";
+  return null;
+};
+const saveVendorDraft = (vendor: VendorRecord, draft: VendorDraft) =>
+  vendorsApi.update(vendor.id, {
+    name: draft.name,
+    type: draft.type,
+    portalUrl: draft.portalUrl,
+    orderCutoff: draft.orderCutoff,
+    deliveryDays: weekdaySchema.options.filter((day) => draft.deliveryDays.includes(day)),
+    minimumOrderCents: draft.minimumOrder.trim() ? Math.round(Number(draft.minimumOrder) * 100) : null,
+    leadTimeDays: draft.leadTimeDays.trim() ? Number(draft.leadTimeDays) : null,
+    orderingInstructions: draft.orderingInstructions,
+    notes: draft.notes,
+    ...(draft.accountNumber !== null && { accountNumber: draft.accountNumber }),
+    ...(draft.contacts !== null && {
+      contacts: draft.contacts.map(({ id, name, role, email, phone }) => ({ id, name, role, email, phone })),
+    }),
+  });
+
 function VendorForm({
   vendor,
   onClose,
@@ -340,16 +479,6 @@ function VendorForm({
       setSaving(false);
     }
   };
-  const updateContact = (
-    key: string,
-    field: "name" | "role" | "email" | "phone",
-    value: string,
-  ) =>
-    setContacts((current) =>
-      (current ?? []).map((other) =>
-        other.key === key ? { ...other, [field]: value } : other,
-      ),
-    );
   return (
     <FormDrawer
       onClose={onClose}
@@ -441,67 +570,7 @@ function VendorForm({
       </FormField>
       )}
       <h3 className="form-subheading"><T id="vendors.vendor-form.contacts">Contacts</T></h3>
-      {contacts === null ? (
-        <p className="muted"><T id="vendors.vendor-form.vendor-contacts-are" values={{ hiddenNote: hiddenNote.toLowerCase() }}>{"Vendor contacts are {hiddenNote}"}</T></p>
-      ) : (
-        <>
-          {contacts.map((contact, index) => (
-            <fieldset
-              className="form-group"
-              key={contact.key}
-              aria-label={`Vendor contact ${index + 1}`}
-            >
-              <div className="form-grid">
-                {(["name", "role", "email", "phone"] as const).map((key) => (
-                  <FormField
-                    key={key}
-                    label={
-                      {
-                        name: "Contact name *",
-                        role: "Role",
-                        email: "Email",
-                        phone: "Phone",
-                      }[key]
-                    }
-                  >
-                    <input
-                      value={contact[key] ?? ""}
-                      onChange={(e) =>
-                        updateContact(contact.key, key, e.target.value)
-                      }
-                    />
-                  </FormField>
-                ))}
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() =>
-                  setContacts((current) =>
-                    (current ?? []).filter(
-                      (other) => other.key !== contact.key,
-                    ),
-                  )
-                }
-              >
-                <T id="vendors.vendor-form.remove-contact">Remove contact</T>
-              </Button>
-            </fieldset>
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() =>
-              setContacts((current) => [
-                ...(current ?? []),
-                keyed({ name: "", role: "", email: "", phone: "" }),
-              ])
-            }
-          >
-            <Plus size={14} /><T id="vendors.vendor-form.add-contact">{" Add contact"}</T>
-          </Button>
-        </>
-      )}
+      <VendorContactRows contacts={contacts} setContacts={setContacts} />
     </FormDrawer>
   );
 }
@@ -510,8 +579,15 @@ export function VendorDetail() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const vendor = useResource(["vendors", id], () => vendorsApi.get(id));
-  const [edit, setEdit] = useOpenFor(id);
   const [archive, setArchive] = useOpenFor(id);
+  const edit = useRecordEdit({
+    record: vendor.data,
+    draftOf: vendorDraftOf,
+    save: saveVendorDraft,
+    load: vendorsApi.get,
+    onSaved: vendor.replace,
+    what: "vendor",
+  });
   const back = (
     <TrailBackLink to="/vendors">
       <T id="vendors.vendor-detail.all-vendors">← All vendors</T>
@@ -526,6 +602,58 @@ export function VendorDetail() {
     );
   const v = vendor.data;
   if (!v) return <LoadingSkeleton />;
+  const { draft, set, setDraft } = edit;
+  const text = (key: "name" | "portalUrl" | "orderCutoff" | "orderingInstructions" | "notes", label: string, rows = 0) =>
+    draft &&
+    (rows ? (
+      <textarea aria-label={label} rows={rows} value={draft[key]} onChange={(event) => set(key, event.target.value)} />
+    ) : (
+      <input aria-label={label} type={key === "portalUrl" ? "url" : "text"} value={draft[key]} onChange={(event) => set(key, event.target.value)} />
+    ));
+  const inputs: Partial<Record<string, ReactNode | null>> = draft
+    ? {
+        name: text("name", "Vendor"),
+        type: (
+          <Dropdown aria-label="Type" variant="field" value={draft.type}
+            options={vendorTypeSchema.options.map((option) => ({ value: option, label: vendorTypeLabels[option] }))}
+            onValueChange={(next) => set("type", vendorTypeSchema.parse(next))} />
+        ),
+        portalUrl: text("portalUrl", "Vendor portal URL"),
+        // Hidden from this user: shown as its note, not editable.
+        accountNumber: draft.accountNumber === null ? null : (
+          <input aria-label="Account number" value={draft.accountNumber} onChange={(event) => set("accountNumber", event.target.value)} />
+        ),
+        orderCutoff: text("orderCutoff", "Order cutoff"),
+        deliveryDays: (
+          <span className="info-item-inputs" role="group" aria-label="Delivery days">
+            {weekdaySchema.options.map((day) => (
+              <label className="checkbox-filter" key={day}>
+                <RoundCheck
+                  checked={draft.deliveryDays.includes(day)}
+                  onChange={(event) =>
+                    set("deliveryDays", event.target.checked ? [...draft.deliveryDays, day] : draft.deliveryDays.filter((other) => other !== day))
+                  }
+                />
+                <LabelT id="labels.weekday" value={day}>{weekdayLabels[day]}</LabelT>
+              </label>
+            ))}
+          </span>
+        ),
+        minimumOrderCents: (
+          <input aria-label="Minimum order ($)" type="number" step="any" value={draft.minimumOrder} onChange={(event) => set("minimumOrder", event.target.value)} />
+        ),
+        leadTimeDays: (
+          <input aria-label="Lead time (days)" type="number" value={draft.leadTimeDays} onChange={(event) => set("leadTimeDays", event.target.value)} />
+        ),
+        orderingInstructions: text("orderingInstructions", "Ordering instructions", 3),
+        notes: text("notes", "Notes", 2),
+        updatedAt: null,
+      }
+    : {};
+  // FLOW-413: Edit mode keeps the page's layout; each shown field box (in
+  // Ordering or a "This record" card) becomes its input.
+  const editor = draft ? recordFieldEditor({ source: "vendors", inputs }) : null;
+  const factInput = (field: string) => (field in inputs ? (inputs[field] ?? undefined) : undefined);
   return (
     <>
       {back}
@@ -539,13 +667,11 @@ export function VendorDetail() {
         </div>
         <div className="page-actions">
           <Allowed action="inventory.write">
-            <Button variant="outline" onClick={() => setEdit(true)}>
-              <Pencil size={14} />
-              <T id="vendors.vendor-detail.edit">Edit</T>
-            </Button>
+            <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
+              onEdit={edit.start} onCancel={edit.cancel} onSave={() => void edit.submit(vendorDraftProblem)} />
           </Allowed>
           <Allowed action="inventory.write">
-            {v.archivedAt ? (
+            {edit.editing ? null : v.archivedAt ? (
               <Button
                 variant="outline"
                 onClick={async () =>
@@ -564,13 +690,31 @@ export function VendorDetail() {
           </Allowed>
         </div>
       </div>
+      <ErrorText message={edit.error} />
       <div className="detail-grid">
+        <RecordEditing source="vendors" editor={editor}>
         <PageGrid pageKey="vendors.detail" record={{ source: "vendors", id: v.id, row: v as unknown as Record<string, unknown> }}>
         <Block id="vendor-facts" name="Ordering" w={6} h={16}>
         <FieldCard cardKey="vendor-facts" source="vendors" row={v as unknown as Record<string, unknown>}
           title={<T id="vendors.vendor-detail.ordering">Ordering</T>}
           fields={["portalUrl", "accountNumber", "orderCutoff", "deliveryDays", "minimumOrderCents", "leadTimeDays", "orderingInstructions", "notes"]}>
         <Section title={<T id="vendors.vendor-detail.ordering">Ordering</T>}>
+          {draft ? (
+            <div className="info-grid">
+              <InfoItem label={<T id="vendors.vendor-form.name">Name *</T>} editing input={factInput("name")}>{v.name}</InfoItem>
+              <InfoItem label={<T id="vendors.vendor-form.type">Type</T>} editing input={factInput("type")}>{vendorTypeLabels[v.type]}</InfoItem>
+              <InfoItem label={<T id="vendors.vendor-detail.vendor-portal">Vendor portal</T>} editing input={factInput("portalUrl")}>{v.portalUrl || "—"}</InfoItem>
+              <InfoItem label={<T id="vendors.vendor-detail.account-number">Account number</T>} editing input={factInput("accountNumber")}>
+                {v.accountNumber === null ? <span className="muted">{hiddenNote}</span> : v.accountNumber || "—"}
+              </InfoItem>
+              <InfoItem label={<T id="vendors.vendor-detail.order-cutoff">Order cutoff</T>} editing input={factInput("orderCutoff")}>{v.orderCutoff || "—"}</InfoItem>
+              <InfoItem label={<T id="vendors.vendor-detail.minimum-order">Minimum order</T>} editing input={factInput("minimumOrderCents")}>{centsLabel(v.minimumOrderCents)}</InfoItem>
+              <InfoItem label={<T id="vendors.vendor-detail.lead-time">Lead time</T>} editing input={factInput("leadTimeDays")}>{leadTimeLabel(v.leadTimeDays)}</InfoItem>
+              <InfoItem wide label={<T id="vendors.vendor-detail.delivery-days">Delivery days</T>} editing input={factInput("deliveryDays")}><DaysText days={v.deliveryDays} /></InfoItem>
+              <InfoItem wide label={<T id="vendors.vendor-detail.ordering-instructions">Ordering instructions</T>} editing input={factInput("orderingInstructions")}>{v.orderingInstructions || "—"}</InfoItem>
+              <InfoItem wide label={<T id="vendors.vendor-detail.notes">Notes</T>} editing input={factInput("notes")}>{v.notes || "—"}</InfoItem>
+            </div>
+          ) : (<>
           <small><T id="vendors.vendor-detail.vendor-portal">Vendor portal</T></small>
           <p>
             {v.portalUrl ? (
@@ -601,12 +745,16 @@ export function VendorDetail() {
           <p className="vendor-text">{v.orderingInstructions || "—"}</p>
           <small><T id="vendors.vendor-detail.notes">Notes</T></small>
           <p className="vendor-text">{v.notes || "—"}</p>
+          </>)}
         </Section>
         </FieldCard>
         </Block>
         <Block id="vendor-contacts" name="Contacts" w={6} h={10}>
         <Section title={<T id="vendors.vendor-detail.contacts">Contacts</T>}>
-          {v.contacts === null ? (
+          {draft ? (
+            <VendorContactRows contacts={draft.contacts}
+              setContacts={(change) => setDraft((current) => (current ? { ...current, contacts: change(current.contacts) } : current))} />
+          ) : v.contacts === null ? (
             <p className="muted"><T id="vendors.vendor-detail.vendor-contacts-are" values={{ hiddenNote: hiddenNote.toLowerCase() }}>{"Vendor contacts are {hiddenNote}"}</T></p>
           ) : v.contacts.length ? (
             v.contacts.map((contact) => (
@@ -652,14 +800,8 @@ export function VendorDetail() {
       </Section>
         </Block>
         </PageGrid>
+        </RecordEditing>
       </div>
-      {edit && (
-        <VendorForm
-          vendor={v}
-          onClose={() => setEdit(false)}
-          onSaved={vendor.replace}
-        />
-      )}
       <ConfirmationDialog
         open={archive}
         onClose={() => setArchive(false)}

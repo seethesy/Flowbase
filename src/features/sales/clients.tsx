@@ -5,9 +5,10 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed, usePermissions } from "../../app/permissions";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
+import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Plus, Pencil, Archive, RotateCcw, TriangleAlert } from "lucide-react";
+import { Plus, Archive, RotateCcw, TriangleAlert } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   contactRoleLabels,
@@ -42,7 +43,9 @@ import {
   LoadingSkeleton,
   ErrorText,
   FormDrawer,
+  InfoItem,
 } from "../../components/shared";
+import { RecordEditActions, useRecordEdit } from "../../components/shared/record-edit";
 import { EventTable } from "../events/event-list";
 import { Attachments } from "../common/attachments";
 import { CommunicationLog } from "../common/communications";
@@ -86,7 +89,7 @@ const splitTags = (value: string) => value.split(",").map((tag) => tag.trim()).f
 // A Person client's name is its Primary POC's (FLOW-352), so editing it renames
 // that contact. Only managers reassign the Salesperson, to an active Admin,
 // Sales Manager, Salesperson or Marketing user.
-function AccountInfo({ client, onSaved }: { client: Client; onSaved: (client: Client) => void }) {
+function AccountInfo({ client, onSaved, edit }: { client: Client; onSaved: (client: Client) => void; edit?: ClientEdit | null }) {
   const { actor, can } = usePermissions();
   const staff = useActiveStaff();
   const writable = can("clients.write");
@@ -103,6 +106,33 @@ function AccountInfo({ client, onSaved }: { client: Client; onSaved: (client: Cl
       <strong>{editor || value}</strong>
     </div>
   );
+  // Edit mode (FLOW-413): each field is its input where the value was; one
+  // Save in the heading saves them with the contacts.
+  if (edit) {
+    const { draft, inputs } = edit;
+    return (
+      <>
+        <div className="info-grid account-info">
+          <InfoItem label={<T id="clients.client-detail.name">Name</T>} editing input={inputs.name ?? undefined}>
+            {clientNameFor(draft) || "—"}
+          </InfoItem>
+          <InfoItem label={<T id="clients.client-detail.type">Type</T>} editing input={inputs.kind ?? undefined}>
+            {client.kind === "person" ? <T id="clients.client-detail.person">Person</T> : <T id="clients.client-detail.organization">Organization</T>}
+          </InfoItem>
+          <InfoItem label={<T id="clients.client-detail.salesperson">Salesperson</T>} editing input={inputs.assignedSalespersonId ?? undefined}>
+            {owner?.name ?? <T id="clients.client-detail.none">None</T>}
+          </InfoItem>
+          <InfoItem label={<T id="clients.client-detail.tags">Tags</T>} editing input={inputs.tags ?? undefined}>
+            {client.tags.join(", ") || <T id="clients.client-detail.none">None</T>}
+          </InfoItem>
+          <InfoItem label={<T id="clients.client-detail.contacts">Contacts</T>} editing>{draft.contacts.length}</InfoItem>
+        </div>
+        <InfoItem wide label={<T id="clients.client-detail.notes">Notes</T>} editing input={inputs.notes ?? undefined}>
+          {client.notes || <T id="clients.client-detail.no-notes-yet">No notes yet.</T>}
+        </InfoItem>
+      </>
+    );
+  }
   return (
     <>
       <div className="info-grid account-info">
@@ -372,12 +402,6 @@ function ClientFormFields({
     [],
   );
   const [saving, setSaving] = useState(false);
-  const update = (key: string, patch: Partial<ContactDraft>) =>
-    setContacts((current) =>
-      current.map((contact) =>
-        contact.key === key ? { ...contact, ...patch } : contact,
-      ),
-    );
   // A Person client is named for its Primary POC (FLOW-352), so its name isn't
   // entered separately; switching to Organization keeps that name, now editable.
   const person = kind === "person";
@@ -502,94 +526,154 @@ function ClientFormFields({
       </FormField>
       )}
       <h3 className="form-subheading"><T id="clients.client-form-fields.contacts">Contacts</T></h3>
-      {contacts.map((contact, index) => (
-        <fieldset
-          className="form-group"
-          key={contact.key}
-          aria-label={`Contact ${index + 1}`}
-        >
-          <div className="form-grid">
-            <FormField label={<T id="clients.client-form-fields.contact-name">Contact name *</T>}>
-              <input
-                value={contact.name}
-                onChange={(e) => update(contact.key, { name: e.target.value })}
-              />
-            </FormField>
-            <FormField label={<T id="clients.client-form-fields.role">Role</T>}>
-              <Dropdown
-                value={contact.role}
-                onChange={(e) =>
-                  update(contact.key, {
-                    role: contactRoleSchema.parse(e.target.value),
-                  })
-                }
-              >
-                {contactRoleSchema.options.map((role) => (
-                  <option key={role} value={role}>
-                    {contactRoleLabels[role]}
-                  </option>
-                ))}
-              </Dropdown>
-            </FormField>
-            {contact.hiddenDetails ? (
-              <p className="muted">
-                <T id="clients.client-form-fields.email-and-phone-are-visible">Email and phone are visible to full-time staff only.</T>
-              </p>
-            ) : (
-              <>
-                <FormField label={<T id="clients.client-form-fields.email">Email</T>}>
-                  <input
-                    type="email"
-                    value={contact.email ?? ""}
-                    onChange={(e) =>
-                      update(contact.key, { email: e.target.value })
-                    }
-                  />
-                </FormField>
-                <FormField label={<T id="clients.client-form-fields.phone">Phone</T>}>
-                  <input
-                    value={contact.phone ?? ""}
-                    onChange={(e) =>
-                      update(contact.key, { phone: e.target.value })
-                    }
-                  />
-                </FormField>
-              </>
-            )}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() =>
-              setContacts((current) =>
-                current.filter((other) => other.key !== contact.key),
-              )
-            }
-          >
-            <T id="clients.client-form-fields.remove-contact">Remove contact</T>
-          </Button>
-        </fieldset>
-      ))}
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() =>
-          setContacts((current) => [
-            ...current,
-            {
-              key: `new-${Date.now()}`,
-              name: "",
-              role: "billing",
-              email: "",
-              phone: "",
-              hiddenDetails: false,
-            },
-          ])
-        }
-      >
-        <Plus size={14} /><T id="clients.client-form-fields.add-contact">{" Add contact"}</T>
-      </Button>
+      <ContactRows contacts={contacts} setContacts={setContacts} />
     </FormDrawer>
+  );
+}
+
+// The client page's Edit mode (FLOW-413): the record's fields and contacts.
+type ClientDraft = {
+  name: string;
+  kind: Client["kind"];
+  assignedSalespersonId: string | null;
+  tags: string;
+  notes: string;
+  contacts: ContactDraft[];
+};
+type ClientEdit = { draft: ClientDraft; inputs: Partial<Record<string, ReactNode | null>> };
+const clientDraftOf = (client: Client): ClientDraft => ({
+  name: client.name,
+  kind: client.kind,
+  assignedSalespersonId: client.assignedSalespersonId ?? null,
+  tags: client.tags.join(", "),
+  notes: client.notes,
+  contacts: client.contacts.map(draftOf),
+});
+const clientDraftProblem = (draft: ClientDraft) => {
+  if (draft.kind === "person" && !personPoc(draft.contacts)) return "A Person client needs a Primary POC contact.";
+  if (draft.kind !== "person" && !draft.name.trim()) return "Name is required.";
+  if (draft.contacts.some((contact) => !contact.name.trim())) return "Every contact needs a name.";
+  return null;
+};
+// One request through the client's update API, from the version the page loaded.
+const saveClientDraft = (client: Client, draft: ClientDraft) =>
+  clientsApi.update(client.id, {
+    name: clientNameFor(draft),
+    kind: draft.kind,
+    assignedSalespersonId: draft.assignedSalespersonId,
+    notes: draft.notes,
+    tags: splitTags(draft.tags),
+    contacts: draft.contacts.map((contact) => ({
+      id: contact.id,
+      name: contact.name,
+      role: contact.role,
+      email: contact.email,
+      phone: contact.phone,
+      notes: contact.notes,
+    })),
+    allowDuplicate: true,
+    updatedAt: client.updatedAt,
+  });
+
+// A client's contacts as inputs: the create drawer and the page's Edit mode
+// (FLOW-413).
+function ContactRows({ contacts, setContacts }: { contacts: ContactDraft[]; setContacts: (change: (current: ContactDraft[]) => ContactDraft[]) => void }) {
+  const update = (key: string, patch: Partial<ContactDraft>) =>
+    setContacts((current) =>
+      current.map((contact) =>
+        contact.key === key ? { ...contact, ...patch } : contact,
+      ),
+    );
+  return (
+    <>
+        {contacts.map((contact, index) => (
+          <fieldset
+            className="form-group"
+            key={contact.key}
+            aria-label={`Contact ${index + 1}`}
+          >
+            <div className="form-grid">
+              <FormField label={<T id="clients.client-form-fields.contact-name">Contact name *</T>}>
+                <input
+                  value={contact.name}
+                  onChange={(e) => update(contact.key, { name: e.target.value })}
+                />
+              </FormField>
+              <FormField label={<T id="clients.client-form-fields.role">Role</T>}>
+                <Dropdown
+                  value={contact.role}
+                  onChange={(e) =>
+                    update(contact.key, {
+                      role: contactRoleSchema.parse(e.target.value),
+                    })
+                  }
+                >
+                  {contactRoleSchema.options.map((role) => (
+                    <option key={role} value={role}>
+                      {contactRoleLabels[role]}
+                    </option>
+                  ))}
+                </Dropdown>
+              </FormField>
+              {contact.hiddenDetails ? (
+                <p className="muted">
+                  <T id="clients.client-form-fields.email-and-phone-are-visible">Email and phone are visible to full-time staff only.</T>
+                </p>
+              ) : (
+                <>
+                  <FormField label={<T id="clients.client-form-fields.email">Email</T>}>
+                    <input
+                      type="email"
+                      value={contact.email ?? ""}
+                      onChange={(e) =>
+                        update(contact.key, { email: e.target.value })
+                      }
+                    />
+                  </FormField>
+                  <FormField label={<T id="clients.client-form-fields.phone">Phone</T>}>
+                    <input
+                      value={contact.phone ?? ""}
+                      onChange={(e) =>
+                        update(contact.key, { phone: e.target.value })
+                      }
+                    />
+                  </FormField>
+                </>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() =>
+                setContacts((current) =>
+                  current.filter((other) => other.key !== contact.key),
+                )
+              }
+            >
+              <T id="clients.client-form-fields.remove-contact">Remove contact</T>
+            </Button>
+          </fieldset>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() =>
+            setContacts((current) => [
+              ...current,
+              {
+                key: `new-${Date.now()}`,
+                name: "",
+                role: "billing",
+                email: "",
+                phone: "",
+                hiddenDetails: false,
+              },
+            ])
+          }
+        >
+          <Plus size={14} /><T id="clients.client-form-fields.add-contact">{" Add contact"}</T>
+        </Button>
+    </>
   );
 }
 
@@ -604,8 +688,17 @@ export function ClientDetail() {
     ["events", { clientId: id }, "all"],
     () => allPages((cursor) => eventsApi.list({ clientId: id }, cursor)),
   );
-  const [edit, setEdit] = useOpenFor(id);
   const [archive, setArchive] = useOpenFor(id);
+  const { actor, can } = usePermissions();
+  const staff = useActiveStaff();
+  const edit = useRecordEdit({
+    record: client.data,
+    draftOf: clientDraftOf,
+    save: saveClientDraft,
+    load: clientsApi.get,
+    onSaved: client.replace,
+    what: "client",
+  });
   if (client.error)
     return (
       <>
@@ -617,6 +710,39 @@ export function ClientDetail() {
     );
   const c = client.data;
   if (!c) return <LoadingSkeleton />;
+  const { draft, set } = edit;
+  const reassigns = can("clients.write") && actor !== null && clientScope(actor) === "all";
+  const salespeople = staff
+    .filter((member) => member.role !== null && (salespersonRoles as readonly string[]).includes(member.role))
+    .map((member) => ({ value: member.id, label: member.name }));
+  // Each field's input; a Person client's name is its Primary POC's, edited
+  // in Contacts. Created is calculated.
+  const inputs: Partial<Record<string, ReactNode | null>> = draft
+    ? {
+        name: draft.kind === "person" ? null : <input aria-label="Name" value={draft.name} onChange={(event) => set("name", event.target.value)} />,
+        kind: (
+          <Dropdown aria-label="Type" variant="field" value={draft.kind}
+            options={[{ value: "organization", label: "Organization" }, { value: "person", label: "Person" }]}
+            onValueChange={(next) => {
+              const kind = next === "person" ? "person" : "organization";
+              // Leaving Person keeps the POC's name as the client's name.
+              if (draft.kind === "person" && kind === "organization") set("name", clientNameFor(draft));
+              set("kind", kind);
+            }} />
+        ),
+        assignedSalespersonId: reassigns ? (
+          <Dropdown aria-label="Salesperson" variant="field" value={draft.assignedSalespersonId ?? ""}
+            options={[{ value: "", label: "None" }, ...salespeople]}
+            onValueChange={(next) => set("assignedSalespersonId", next || null)} />
+        ) : null,
+        tags: <input aria-label="Tags" value={draft.tags} onChange={(event) => set("tags", event.target.value)} />,
+        notes: <textarea aria-label="Notes" rows={3} value={draft.notes} onChange={(event) => set("notes", event.target.value)} />,
+        createdAt: null,
+      }
+    : {};
+  // FLOW-413: Edit mode keeps the page's layout; each shown field box (in
+  // Account info or a "This record" card) becomes its input.
+  const editor = draft ? recordFieldEditor({ source: "clients", inputs }) : null;
   return (
     <>
       <TrailBackLink to="/clients">
@@ -635,12 +761,10 @@ export function ClientDetail() {
         </div>
         <div className="page-actions">
           <Allowed action="clients.write">
-            <Button variant="outline" onClick={() => setEdit(true)}>
-              <Pencil size={14} />
-              <T id="clients.client-detail.edit">Edit</T>
-            </Button>
+            <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
+              onEdit={edit.start} onCancel={edit.cancel} onSave={() => void edit.submit(clientDraftProblem)} />
           </Allowed>
-          {c.archivedAt ? (
+          {!edit.editing && (c.archivedAt ? (
             <Allowed action="clients.write">
               <Button
                 variant="outline"
@@ -659,9 +783,10 @@ export function ClientDetail() {
                 <T id="clients.client-detail.archive">Archive</T>
               </Button>
             </Allowed>
-          )}
+          ))}
         </div>
       </div>
+      <ErrorText message={edit.error} />
       {c.possibleDuplicateOf && (
         <p role="note" className="demo-callout">
           <T id="clients.client-detail.possible-duplicate-of">{"Possible duplicate of "}</T>
@@ -673,19 +798,23 @@ export function ClientDetail() {
       )}
       {/* FLOW-372: one overview page of cards, no tabs and no proposal tracker. */}
       <div className="detail-grid">
+        <RecordEditing source="clients" editor={editor}>
         <PageGrid pageKey="clients.detail" record={{ source: "clients", id: c.id, row: c as unknown as Record<string, unknown> }}>
           <Block id="client-facts" name="Account info" w={6} h={12}>
             <FieldCard cardKey="client-facts" source="clients" row={c as unknown as Record<string, unknown>}
               title={<T id="clients.client-detail.account-info">Account info</T>}
               fields={["name", "kind", "assignedSalespersonId", "notes", "createdAt"]}>
               <Section title={<T id="clients.client-detail.account-info">Account info</T>}>
-                <AccountInfo client={c} onSaved={client.replace} />
+                <AccountInfo client={c} onSaved={client.replace} edit={draft ? { draft, inputs } : null} />
               </Section>
             </FieldCard>
           </Block>
           <Block id="contacts" name="Contacts" w={6} h={12}>
             <Section title={<T id="clients.client-detail.contacts">Contacts</T>}>
-              {c.contacts.length ? (
+              {draft ? (
+                <ContactRows contacts={draft.contacts}
+                  setContacts={(change) => edit.setDraft((current) => (current ? { ...current, contacts: change(current.contacts) } : current))} />
+              ) : c.contacts.length ? (
                 c.contacts.map((contact) => (
                   <div className="contact-profile" key={contact.id}>
                     <span className="avatar">{initials(contact.name)}</span>
@@ -718,14 +847,8 @@ export function ClientDetail() {
             <Attachments recordType="client" recordId={c.id} title="Client files" />
           </Block>
         </PageGrid>
+        </RecordEditing>
       </div>
-      {edit && (
-        <ClientForm
-          client={c}
-          onClose={() => setEdit(false)}
-          onSaved={client.replace}
-        />
-      )}
       <ConfirmationDialog
         open={archive}
         onClose={() => setArchive(false)}
