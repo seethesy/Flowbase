@@ -7,14 +7,14 @@ import type { LayoutBlock, LayoutDoc } from "../../../shared/layout";
 
 export const GAP = 12;
 
-// A version 3 document (FLOW-357): column shares and row heights (% of the
-// screen height) in basis points, blocks in track coordinates.
+// A version 4 document (FLOW-357, FLOW-390): column shares and row heights (%
+// of the screen height) in basis points, blocks in track coordinates.
 export const gridDoc = (
   cols: number[],
   rows: number[],
   blocks: LayoutBlock[],
   regions: LayoutDoc["grid"]["regions"] = [],
-): LayoutDoc => ({ version: 3, grid: { cols, rows, regions }, blocks, tables: {}, fieldBoxes: {} });
+): LayoutDoc => ({ version: 4, grid: { cols, rows, regions }, blocks, tables: {}, fieldBoxes: {} });
 export const builtin = (id: string, x: number, y: number, w = 1, h = 1, extra: Partial<LayoutBlock> = {}) =>
   ({ kind: "builtin", id, x, y, w, h, ...extra }) as LayoutBlock;
 
