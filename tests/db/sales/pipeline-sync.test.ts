@@ -136,11 +136,12 @@ describe("pipeline sync (FLOW-395)", () => {
     expect((await statusRows(event.id)).some((row) => row.toStatus === "negotiation" && row.reason === "Synced from proposal")).toBe(true);
   });
 
-  it("moves only the most recently updated open proposal (Q2)", async () => {
+  it("moves only the primary proposal: the most recently created open one (Ash, 2026-12-01)", async () => {
     const event = await newEvent();
     const older = await newProposal(event, "Plated");
     const newer = await newProposal(event, "Buffet");
-    await sam.send("PUT", `/api/proposals/${newer.id}`, { title: "Buffet dinner", notes: "" });
+    // Editing the older one doesn't make it the primary one.
+    await sam.send("PUT", `/api/proposals/${older.id}`, { title: "Plated dinner", notes: "" });
     await setStatus(event, "negotiation");
     expect((await proposal(newer.id)).stage).toBe("negotiation");
     expect((await proposal(older.id)).stage).toBe("p_creation");
@@ -160,10 +161,16 @@ describe("pipeline sync (FLOW-395)", () => {
     expect((await statusRows(event.id)).filter((row) => row.toStatus === "lost")).toHaveLength(1);
   });
 
-  it("leaves the proposal alone when the record moves to P Sent or Closed by hand (Q1)", async () => {
+  it("moves the primary proposal to P Sent and Closed when the record is moved there by hand (Ash, 2026-12-01)", async () => {
     const event = await newEvent();
     const first = await newProposal(event);
     await setStatus(event, "p_sent");
-    expect((await proposal(first.id)).stage).toBe("p_creation");
+    expect((await proposal(first.id)).stage).toBe("p_sent");
+    await setStatus(event, "closed");
+    const detail = await proposal(first.id);
+    expect(detail.stage).toBe("closed");
+    expect(detail.history[0]).toMatchObject({ to: "closed", reason: "Synced from event", manual: false });
+    // Nothing bounced back to the record.
+    expect((await statusRows(event.id)).filter((row) => row.toStatus === "closed")).toHaveLength(1);
   });
 });

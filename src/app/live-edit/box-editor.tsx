@@ -1,4 +1,5 @@
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
+import { defaultNoteEditRoles } from "../../../shared/notes";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { X } from "lucide-react";
 import { fieldDef, readableFields, type SourceKey } from "../../../shared/fields";
@@ -45,7 +46,7 @@ export const fieldBox = (boxes: LayoutBox[], field: string): LayoutBox => ({
 // may edit it.
 export const textBox = (boxes: LayoutBox[], kind: (typeof textVariants)[number]): LayoutBox => ({
   id: newBoxId(kind === "note" ? `note-${Date.now().toString(36)}` : kind, boxes.map((box) => box.id)), kind, text: variantNames[kind], x: 0, y: 0, w: 1, h: 1,
-  ...(kind === "note" && { noteTitle: "Note", editRoles: null }),
+  ...(kind === "note" && { noteTitle: "Note", editRoles: [...defaultNoteEditRoles] }),
 });
 export const addFieldBox = (container: BoxGrid, field: string, target?: Target) =>
   addBox(container, fieldBox(container.boxes, field), target);

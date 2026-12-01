@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { defaultNoteEditRoles } from "../../../shared/notes";
 import { EyeOff, GripHorizontal, Info, Palette, Pencil } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Button } from "../../components/ui/button";
@@ -187,7 +188,7 @@ export default function PageGridEditor({
           doc,
           { kind: "text", id: newBoxId(what.variant, doc.blocks.map((block) => block.id)), variant: what.variant, text: variantNames[what.variant], x: 0, y: 0, w: 1, h: 1,
             // FLOW-355: a new Note's doc is titled "Note" and every role may edit it.
-            ...(what.variant === "note" && { noteTitle: "Note", editRoles: null }) },
+            ...(what.variant === "note" && { noteTitle: "Note", editRoles: [...defaultNoteEditRoles] }) },
           target,
           (id) => (id.startsWith(what.variant) ? variantNames[what.variant] : names(id)),
         ),

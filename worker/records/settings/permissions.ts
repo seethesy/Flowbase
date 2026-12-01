@@ -226,12 +226,14 @@ export async function updateRole(db: Db, actor: Actor, key: string, patch: RoleP
   return updated;
 }
 
-// Archives or restores a custom role. Built-in roles can't be removed (A2); a
-// role users still hold can't be archived until they are reassigned (AC3).
+// Archives or restores a role. Built-in roles can be removed too (Ash,
+// 2026-12-01, replacing A2), except Admin; a removed built-in role keeps its
+// behavior for any custom role based on it. A role users still hold can't be
+// archived until they are reassigned (AC3).
 export async function setRoleArchived(db: Db, actor: Actor, key: string, archived: boolean): Promise<RoleInfo> {
   const result = await db.transaction(async (tx) => {
     const row = await lockedRole(tx, key);
-    if (row.builtIn) throw new ApiError(400, "INVALID_ROLE", "A built-in role can't be removed.");
+    if (row.key === "admin") throw new ApiError(400, "INVALID_ROLE", "Admin can't be removed.");
     if (archived) {
       const [{ count }] = await tx
         .select({ count: sql<number>`count(*)::int` })

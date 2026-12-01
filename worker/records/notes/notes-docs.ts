@@ -12,6 +12,8 @@ import {
   type NoteDocSummary,
   type NoteSave,
   type NoteSource,
+  defaultNoteEditRoles,
+  mayChangeNoteAccess,
 } from "../../../shared/notes";
 import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
@@ -83,11 +85,12 @@ export async function getPinnedNote(db: DbLike, actor: Actor): Promise<NoteDoc |
   return row ? toDoc(db, actor, row) : null;
 }
 
-// A new doc from a Notes tab: every role may edit it.
+// A new doc from a Notes tab: Admin, Technical and Sales Manager may edit it
+// until an Admin changes that.
 export async function createNote(db: Db, actor: Actor, input: { title: string }): Promise<NoteDoc> {
   const row = await db.transaction(async (tx) => {
     const [created] = await tx.insert(notesDocs)
-      .values({ title: input.title, content: emptyNote(), editRoles: null, createdBy: actor.userId, updatedBy: actor.userId })
+      .values({ title: input.title, content: emptyNote(), editRoles: [...defaultNoteEditRoles], createdBy: actor.userId, updatedBy: actor.userId })
       .returning();
     await writeAudit(tx, actor, { entityType: "notes_doc", entityId: created.id, action: "create", before: null, after: snapshot(created) });
     return created;
@@ -173,7 +176,7 @@ export async function ensureSourceNote(db: Db, actor: Actor, input: NoteSource):
   const row = await db.transaction(async (tx) => {
     const [created] = await tx.insert(notesDocs)
       .values({
-        title: note.title || "Note", content: noteFromText(note.text), editRoles: note.editRoles ?? ["admin"],
+        title: note.title || "Note", content: noteFromText(note.text), editRoles: note.editRoles === undefined ? ["admin"] : note.editRoles,
         source, createdBy: actor.userId, updatedBy: actor.userId,
       })
       .onConflictDoNothing({ target: notesDocs.source })
@@ -187,6 +190,11 @@ export async function ensureSourceNote(db: Db, actor: Actor, input: NoteSource):
   if (!raced || raced.archivedAt) throw notFound("Note");
   return toDoc(db, actor, raced);
 }
+
+// A Note added in live edit: Admin's choice of who can edit (a Note saved
+// before FLOW-355 has none: Admin only); anyone else's gets the default roles.
+const newNoteEditRoles = (actor: Actor, chosen: string[] | null | undefined): string[] | null =>
+  !mayChangeNoteAccess(actor) ? [...defaultNoteEditRoles] : chosen === undefined ? ["admin"] : chosen;
 
 // Saving a page layout (FLOW-355) keeps its Notes' docs in step, in the same
 // transaction: a new Note gets its doc, a Note's title and Who can edit are
@@ -204,7 +212,7 @@ export async function syncLayoutNotes(tx: DbLike, actor: Actor, pageKey: string,
     if (!row) {
       if (note.gone) continue;
       const [created] = await tx.insert(notesDocs).values({
-        title: note.title || "Note", content: noteFromText(note.text), editRoles: note.editRoles === undefined ? ["admin"] : note.editRoles,
+        title: note.title || "Note", content: noteFromText(note.text), editRoles: newNoteEditRoles(actor, note.editRoles),
         source, createdBy: actor.userId, updatedBy: actor.userId,
       }).returning();
       await writeAudit(tx, actor, { entityType: "notes_doc", entityId: created.id, action: "create", before: null, after: snapshot(created) });
@@ -216,7 +224,8 @@ export async function syncLayoutNotes(tx: DbLike, actor: Actor, pageKey: string,
       if (note.gone) changes.pinned = false;
     }
     if (note.title && note.title !== row.title) changes.title = note.title;
-    if (note.editRoles !== undefined && JSON.stringify(note.editRoles) !== JSON.stringify(row.editRoles)) changes.editRoles = note.editRoles;
+    // Only an Admin changes who can edit (Ash, 2026-12-01).
+    if (mayChangeNoteAccess(actor) && note.editRoles !== undefined && JSON.stringify(note.editRoles) !== JSON.stringify(row.editRoles)) changes.editRoles = note.editRoles;
     if (!Object.keys(changes).length) continue;
     const [updated] = await tx.update(notesDocs).set({ ...changes, updatedBy: actor.userId }).where(eq(notesDocs.id, row.id)).returning();
     await writeAudit(tx, actor, {

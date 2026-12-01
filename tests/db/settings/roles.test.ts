@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
@@ -40,6 +40,7 @@ const admin = signedInAs({ userId: ADMIN_ID, role: "admin" });
 const staff = signedInAs({ userId: PERSON_ID, role: "staff" });
 
 async function removeCustomRoles() {
+  await db.update(schema.roleRecords).set({ archivedAt: null }).where(eq(schema.roleRecords.builtIn, true));
   const custom = await db.select({ key: schema.roleRecords.key }).from(schema.roleRecords).where(eq(schema.roleRecords.builtIn, false));
   const keys = custom.map((row) => row.key);
   if (keys.length) {
@@ -148,8 +149,17 @@ describe("custom roles", () => {
     expect(archived.status).toBe(200);
     expect((await archived.json()).archived).toBe(true);
     expect((await admin("POST", "/api/roles/event_runner/restore")).status).toBe(200);
-    // Built-in roles can't be removed (A2).
-    expect((await admin("POST", "/api/roles/staff/archive")).status).toBe(400);
+    // Built-in roles other than Admin can be removed too (Ash, 2026-12-01),
+    // with the same rule about people who hold them.
+    const [{ holders }] = await db.select({ holders: sql<number>`count(*)::int` }).from(schema.users)
+      .where(and(eq(schema.users.role, "marketing"), isNull(schema.users.archivedAt)));
+    const builtin = await admin("POST", "/api/roles/marketing/archive");
+    if (Number(holders) > 0) expect((await builtin.json()).error.code).toBe("ROLE_IN_USE");
+    else {
+      expect(builtin.status).toBe(200);
+      expect((await builtin.json()).archived).toBe(true);
+      expect((await admin("POST", "/api/roles/marketing/restore")).status).toBe(200);
+    }
   });
 
   it("AC4: Admin can't be archived, renamed away or rebased, and keeps Write", async () => {

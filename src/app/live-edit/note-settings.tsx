@@ -1,9 +1,13 @@
 import { activeRoleKeys, roleLabelOf } from "../../../shared/access";
 import { RoundCheck } from "../../components/ui/round-check";
+import { mayChangeNoteAccess } from "../../../shared/notes";
+import { usePermissions } from "../permissions";
 
 // A Note's notes doc settings in live edit (FLOW-355): its title and Who can
-// edit. Every role is ticked for a new Note (null: every role); Admin can
-// always edit. A Note made before FLOW-355 has no setting: Admin only.
+// edit. A new Note starts with Admin, Technical and Sales Manager ticked (Ash,
+// 2026-12-01; null means every role); Admin can always edit. A Note made
+// before FLOW-355 has no setting: Admin only. Only an Admin changes Who can
+// edit; anyone else sees it read-only (the Worker ignores their change).
 export function NoteSettings({
   name,
   title,
@@ -15,6 +19,8 @@ export function NoteSettings({
   editRoles: string[] | null | undefined;
   onChange: (change: { noteTitle?: string; editRoles?: string[] | null }) => void;
 }) {
+  const { actor } = usePermissions();
+  const locked = !actor || !mayChangeNoteAccess(actor);
   const roles = activeRoleKeys();
   const chosen = editRoles === null ? roles : (editRoles ?? ["admin"]);
   const toggle = (role: string, on: boolean) => {
@@ -29,11 +35,12 @@ export function NoteSettings({
       </label>
       <fieldset className="layout-note-roles">
         <legend>Who can edit</legend>
+        {locked && <p className="muted">Only an Admin can change who can edit.</p>}
         {roles.map((role) => (
           <label key={role} className="task-check">
             <RoundCheck
               checked={role === "admin" || chosen.includes(role)}
-              disabled={role === "admin"}
+              disabled={locked || role === "admin"}
               onChange={(event) => toggle(role, event.target.checked)}
             />
             {roleLabelOf(role)}
