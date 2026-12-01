@@ -5,10 +5,10 @@ import { NAV_LAYOUT_VERSION, type NavLayoutDoc } from "./navigation-layout";
 // checks a save must pass. Kept apart from navigation-layout.ts so the
 // browser's first load doesn't build them.
 
-const id = z.string().max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use an id such as vendors-notes.");
+const slugId = z.string().max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use an id such as vendors-notes.");
 const removal = z.object({ at: z.string().datetime(), by: z.string().min(1).max(200) }).strict();
 const tab = z
-  .object({ id, name: z.string().trim().min(1).max(60).optional(), custom: z.literal(true).optional(), removed: removal.optional() })
+  .object({ id: slugId, name: z.string().trim().min(1).max(60).optional(), custom: z.literal(true).optional(), removed: removal.optional() })
   .strict();
 export const navLayoutSchema: z.ZodType<NavLayoutDoc> = z
   .object({
