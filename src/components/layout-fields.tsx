@@ -7,7 +7,8 @@ import { LabelT, T } from "../app/copy";
 import { copySlug } from "../../shared/copy";
 import { fieldDef, type FieldDef, type SourceKey } from "../../shared/fields";
 import { pipelineStatusSchema } from "../../shared/pipeline";
-import { BUSINESS_TIME_ZONE } from "../../shared/time";
+import { BUSINESS_TIME_ZONE, formatBusinessDateTime } from "../../shared/time";
+import { formatPhone } from "../../shared/phone";
 import { staffApi } from "../services/staff";
 import { StatusPill } from "./ui/status-pill";
 import { DateTimeCell, instantLabels } from "./shared/date-time-cell";
@@ -39,12 +40,7 @@ const day = (value: string) => {
     ? value
     : date.toLocaleDateString("en-US", { timeZone: BUSINESS_TIME_ZONE, month: "short", day: "numeric", year: "numeric" });
 };
-const stamp = (value: string) => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString("en-US", { timeZone: BUSINESS_TIME_ZONE, dateStyle: "medium", timeStyle: "short" });
-};
+const stamp = (value: string) => formatBusinessDateTime(value) || value;
 const named = (value: unknown): string => {
   if (value && typeof value === "object") {
     const record = value as { name?: unknown; title?: unknown };
@@ -80,6 +76,8 @@ export function FieldValue({ source, field, row }: { source: SourceKey; field: s
       const parts = instantLabels(String(value));
       return parts ? <DateTimeCell date={parts.date} time={parts.time} /> : <>{stamp(String(value))}</>;
     }
+    case "phone":
+      return <>{formatPhone(String(value))}</>;
     case "boolean":
       return value ? <T id="fields.value.yes">Yes</T> : <T id="fields.value.no">No</T>;
     case "status":

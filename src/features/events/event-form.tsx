@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
+import { TimeInput } from "../../components/shared/time-input";
 import { useState } from "react";
 import { eventStatusSchema, type Client, type EventInput, type FlowEvent } from "../../../shared/core-records";
 import { QuickClient } from "./quick-client";
@@ -131,7 +132,8 @@ function EventFormFields({
     setDraft((current) => ({ ...current, [key]: value }));
   const text = (key: keyof Draft, label: string, type = "text") => (
     <FormField label={label}>
-      <input
+      {type === "time" ? <TimeInput aria-label={label} value={String(draft[key] ?? "")}
+        onChange={(e) => set(key, (e.target.value || (key === "endTime" || key === "arrivalTime" ? null : "")) as never)} /> : <input
         type={type}
         value={String(draft[key] ?? "")}
         onChange={(e) =>
@@ -141,7 +143,7 @@ function EventFormFields({
               (key === "endTime" || key === "arrivalTime" ? null : "")) as never,
           )
         }
-      />
+      />}
     </FormField>
   );
   // Choices come from business settings (FLOW-45).

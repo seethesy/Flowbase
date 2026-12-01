@@ -1,3 +1,4 @@
+import { TimeInput } from "../../components/shared/time-input";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { PeoplePicker } from "../../components/ui/people-picker";
 import { useState, type FormEvent } from "react";
@@ -153,7 +154,7 @@ export function NewTaskDrawer({
           <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </FormField>
         <FormField label={<T id="task-lists.new-task-drawer.due-time">Due time</T>}>
-          <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
+          <TimeInput aria-label="Due time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
         </FormField>
         {!eventId && (
           <FormField label={<T id="task-lists.new-task-drawer.event">Event</T>}>

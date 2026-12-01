@@ -52,8 +52,8 @@ test("counts kitchen storage on a phone and resumes a partial count", async ({
   await expect(page.getByText("1 of 2 counted")).toBeVisible();
 
   // AC3: leave and come back; the count resumes at the next uncounted item.
-  await page.getByRole("link", { name: "← All inventory" }).click();
-  await expect(page).toHaveURL(/#\/inventory$/);
+  await page.getByRole("link", { name: "← Ingredients" }).click();
+  await expect(page).toHaveURL(/#\/kitchen\/ingredients$/);
   await start();
   await expect(page.getByText("1 of 2 counted")).toBeVisible();
   await expect(

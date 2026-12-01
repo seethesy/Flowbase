@@ -1,3 +1,4 @@
+import { setTime } from "../time-input";
 import { test, expect } from "../auth-fixture";
 import * as s from "../../../worker/db/schema";
 import { fallGala, juniper } from "../fixtures";
@@ -47,14 +48,14 @@ test("the BEO page follows the team's layout and saves components and times (FLO
 
   await page.getByRole("button", { name: "Edit summary times, setup details and notes" }).click();
   await page.getByLabel("Components").fill("food, drinks, staffing");
-  await page.getByLabel("Set up from").fill("15:00");
-  await page.getByLabel("Set up to").fill("17:00");
-  await page.getByLabel("Breakdown from").fill("23:00");
-  await page.getByLabel("Breakdown to").fill("23:59");
+  await setTime(page, "Set up from", "15:00");
+  await setTime(page, "Set up to", "17:00");
+  await setTime(page, "Breakdown from", "23:00");
+  await setTime(page, "Breakdown to", "23:59");
   await page.locator(".beo-edit").getByRole("button", { name: "Save", exact: true }).click();
   await expect(summary).toContainText("food, drinks, staffing");
-  await expect(summary).toContainText("15:00–17:00");
-  await expect(summary).toContainText("23:00–23:59");
+  await expect(summary).toContainText("3:00 PM–5:00 PM");
+  await expect(summary).toContainText("11:00 PM–11:59 PM");
   await page.reload();
   await expect(page.locator('.beo-section[data-section="summary"]')).toContainText("food, drinks, staffing");
 });

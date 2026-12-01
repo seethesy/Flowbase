@@ -1,3 +1,4 @@
+import { TimeInput } from "./time-input";
 import { LayoutHeader, PageSubtitle, useLayoutBlockId } from "../../app/live-edit/layout-deletion";
 import { isValidElement } from "react";
 import { Dropdown } from "../ui/Dropdown";
@@ -51,7 +52,7 @@ import { LabelT, Plural, T, useCopy } from "../../app/copy";
 import { roleLabel } from "../../services/users";
 import { copySlug } from "../../../shared/copy";
 import { usePageLayoutContext } from "../../app/live-edit/layout-context";
-import { SectionFoldContext, useCardFold } from "./card-fold";
+import { FoldAllContext, SectionFoldContext, useCardFold } from "./card-fold";
 export { Button };
 
 // List export (FLOW-48). A column's CSV value is its accessor's value unless meta.csv
@@ -156,7 +157,7 @@ export function EditableCell<Row>({
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) void commit(); }}>
       <input className="table-edit-input" autoFocus type="date" value={datePart} aria-label={label ? `${label} date` : "Date"}
         onChange={(event) => setDraft(join(event.target.value, timePart))} onKeyDown={keys} />
-      <input className="table-edit-input" type="time" value={timePart} aria-label={label ? `${label} time` : "Time"}
+      <TimeInput className="table-edit-input" value={timePart} aria-label={label ? `${label} time` : "Time"}
         onChange={(event) => setDraft(join(datePart, event.target.value))} onKeyDown={keys} />
     </span>;
   }
@@ -895,9 +896,15 @@ export function Section({
   const defaultOpen = defaultOpenProp ?? group?.defaultOpen ?? true;
   const { actor } = usePermissions();
   const pageKey = usePageLayoutContext()?.pageKey ?? "page";
-  const [foldedState, toggle] = useCardFold({ userId: actor?.userId ?? null, pageKey, cardKey: headerKey, defaultOpen });
+  const [foldedState, toggle, setFolded] = useCardFold({ userId: actor?.userId ?? null, pageKey, cardKey: headerKey, defaultOpen });
   const folded = collapsible && foldedState;
   const bodyId = useId();
+  const registerFold = useContext(FoldAllContext)?.register;
+  useEffect(() => {
+    if (!collapsible || !registerFold) return;
+    registerFold(bodyId, { folded, set: setFolded });
+    return () => registerFold(bodyId, null);
+  }, [bodyId, collapsible, folded, registerFold, setFolded]);
   const foldLabel = useCopy("shared.section.fold", "Fold {title}", { title: label });
   const unfoldLabel = useCopy("shared.section.unfold", "Unfold {title}", { title: label });
   const arrow = collapsible ? (

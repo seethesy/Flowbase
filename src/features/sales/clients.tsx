@@ -1,4 +1,6 @@
+import { TrailBackLink } from "../../app/navigation-trail";
 import { useDeletable } from "../../app/live-edit/deletable";
+import { formatPhone } from "../../../shared/phone";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed, usePermissions } from "../../app/permissions";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
@@ -215,11 +217,12 @@ export function ClientList() {
       header: "Phone",
       accessorFn: (client) => {
         const contact = primaryContact(client);
-        return contact ? hidden(contact.phone) : "—";
+        return contact ? contact.phone === null ? hidden(contact.phone) : formatPhone(contact.phone) || "—" : "—";
       },
       meta: {
         fieldGroup: "client_contact",
         csv: (client) => primaryContact(client)?.phone ?? "",
+        editDisplay: (client) => formatPhone(primaryContact(client)?.phone) || "—",
         editValue: (row) => primaryContact(row)?.phone ?? "",
         edit: "text", canEdit: (row) => can("clients.write") && primaryContact(row)?.phone != null,
         onEdit: (row, value) => editClient(row, { contactPhone: value }),
@@ -603,9 +606,9 @@ export function ClientDetail() {
   if (client.error)
     return (
       <>
-        <Link to="/clients" className="back-link">
+        <TrailBackLink to="/clients">
           <T id="clients.client-detail.all-clients">← All clients</T>
-        </Link>
+        </TrailBackLink>
         <ErrorText message={client.error} />
       </>
     );
@@ -613,9 +616,9 @@ export function ClientDetail() {
   if (!c) return <LoadingSkeleton />;
   return (
     <>
-      <Link to="/clients" className="back-link">
+      <TrailBackLink to="/clients">
         <T id="clients.client-detail.all-clients">← All clients</T>
-      </Link>
+      </TrailBackLink>
       <div className="record-heading">
         <span className="company-avatar large">{initials(c.name)}</span>
         <div>
@@ -687,7 +690,7 @@ export function ClientDetail() {
                       <strong>{contact.name}</strong>
                       <small>
                         <LabelT id="labels.contact-role" value={contact.role}>{contactRoleLabels[contact.role]}</LabelT> ·{" "}
-                        {hidden(contact.email)} · {hidden(contact.phone)}
+                        {hidden(contact.email)} · {contact.phone === null ? hidden(contact.phone) : formatPhone(contact.phone) || "—"}
                       </small>
                     </div>
                   </div>
@@ -727,7 +730,7 @@ export function ClientDetail() {
         onConfirm={async () => {
           await clientsApi.setArchived(c.id, true);
           setArchive(false);
-          navigate("/clients");
+          navigate("/sales/network");
         }}
       >
         <T id="clients.client-detail.will-be-hidden-from-the" values={{ name: c.name }}>{"{name} will be hidden from the client list. You can restore it from Show archived."}</T>

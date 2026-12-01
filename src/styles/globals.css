@@ -1280,6 +1280,12 @@ tbody tr.table-row-openable {
   gap: 7px;
   margin-bottom: 17px;
 }
+.time-input, .date-time-input { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; max-width: 100%; }
+.form-field .time-input .fb-select--field, .time-input .fb-select--field { display: inline-flex; width: auto; min-width: 68px; }
+.time-input .fb-select--field:nth-of-type(2) { min-width: 72px; }
+.time-input > button { border: 0; background: none; color: var(--muted); cursor: pointer; }
+.date-time-input > input { min-width: 130px; flex: 1; }
+.fold-all { margin: 8px 0 12px; min-height: 32px; padding: 5px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; }
 .form-field > span {
   font-size: 11px;
   font-weight: 500;

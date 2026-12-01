@@ -2,6 +2,7 @@ import { z } from "zod";
 import { eventSchema, localTime } from "./core-records";
 import { id, text, timestamp } from "./schema-primitives";
 import { cleanupSectionSchema } from "./settings";
+import { formatBusinessTime } from "./time";
 
 // The Banquet Event Order (FLOW-143/144/148, F-15): the one document the whole
 // team works from on an event. It is assembled live from the event's own records
@@ -382,6 +383,8 @@ export const isDrinkCourse = (course: string) =>
   /\b(drinks?|bar|beverages?|cocktails|mocktails?|wines?|beers?|alcohol|sodas?)\b/i.test(course);
 // "2:00pm-3:00pm" style range; empty when either end is missing.
 export const timeRange = (start: string | null, end: string | null) => (start && end ? `${start}–${end}` : "");
+export const displayTimeRange = (start: string | null, end: string | null) =>
+  start && end ? `${formatBusinessTime(start)}–${formatBusinessTime(end)}` : "";
 // Each staff slot's line on the BEO: "Server 1 - Donald".
 export const staffLine = (slot: { label: string; assignee: string | null }) => `${slot.label} - ${slot.assignee ?? "OPEN"}`;
 

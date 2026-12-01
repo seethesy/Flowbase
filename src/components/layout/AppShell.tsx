@@ -33,6 +33,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { DetailDrawer, RoleText } from "../shared";
+import { FoldAllButton, FoldAllProvider } from "../shared/card-fold";
+import { collapseTrail, NavigationTrail, TrailBackLink, useNavigationTrail } from "../../app/navigation-trail";
 import { TrackingNotice } from "../TrackingNotice";
 import { AppUpdateNotice } from "../AppUpdateNotice";
 import { GlobalSearch } from "../../features/home/search";
@@ -51,6 +53,7 @@ import {
   secondaryPages,
   visibleGroups,
   visibleTabs,
+  type Crumb,
   type NavGroup,
   type NavTab,
   type RecordKind,
@@ -83,14 +86,22 @@ function useNavMatch() {
 export function Breadcrumbs() {
   const { pathname, preferredGroup } = useNavMatch();
   const { actor } = usePermissions();
-  const crumbs = breadcrumbTrail(pathname, actor, preferredGroup);
+  const trail = useNavigationTrail();
+  const fallback = breadcrumbTrail(pathname, actor, preferredGroup);
+  const crumbs = collapseTrail(trail.length
+    ? [...trail.filter((entry) => {
+      const match = matchNavigation(entry.to);
+      return !match || !pageHiddenFrom(match, actor);
+    }).map((entry): Crumb => ({ label: entry.label, copyId: "trail", to: entry.to })), fallback.at(-1)!]
+    : fallback);
   return (
     <nav className="breadcrumbs" aria-label="Breadcrumb">
       {crumbs.map((crumb, index) => {
+        if (!crumb) return <span className="crumb" key={`ellipsis-${index}`} aria-label="Earlier pages">…</span>;
         const label = crumb.record ? (
           <RecordName key={pathname} {...crumb.record} fallback={crumb.label} />
         ) : (
-          <T id={navKey(crumb.copyId)}>{crumb.label}</T>
+          crumb.copyId === "trail" ? crumb.label : <T id={navKey(crumb.copyId)}>{crumb.label}</T>
         );
         return (
           <span className={index === 0 ? "crumb crumb-root" : "crumb"} key={`${index}:${crumb.label}`}>
@@ -428,7 +439,7 @@ export function AppShell() {
   const [mobile, setMobile] = useState(false);
   useActivityTracking();
   return (
-    <div className={`app-shell ${collapsed ? "shell-collapsed" : ""}`}>
+    <NavigationTrail><div className={`app-shell ${collapsed ? "shell-collapsed" : ""}`}>
       <a className="skip-link" href="#main-content">
         <T id="app-shell.app-shell.skip-to-content">Skip to content</T>
       </a>
@@ -436,13 +447,16 @@ export function AppShell() {
       <div className="app-main">
         <TopHeader setMobile={setMobile} />
         <main id="main-content">
+          <FoldAllProvider key={location.pathname}>
           <AppUpdateNotice />
           <TrackingNotice />
           <SectionTabs />
-          {dashboardParams.get("fromDashboard") === "1" && <Link className="back-link" to={`/${dashboardRole ? `?role=${encodeURIComponent(dashboardRole)}` : ""}`}><T id="app-shell.app-shell.back-to-dashboard">← Back</T></Link>}
+          <FoldAllButton />
+          {dashboardParams.get("fromDashboard") === "1" && <TrailBackLink to={`/${dashboardRole ? `?role=${encodeURIComponent(dashboardRole)}` : ""}`}><T id="app-shell.app-shell.back-to-dashboard">← Back</T></TrailBackLink>}
           <HiddenPageGuard>
             <Suspense fallback={<p role="status"><T id="app-shell.app-shell.loading-screen">Loading screen…</T></p>}><Outlet /></Suspense>
           </HiddenPageGuard>
+          </FoldAllProvider>
         </main>
         <footer className="app-footer">
           <span>
@@ -461,6 +475,6 @@ export function AppShell() {
           <X size={20} />
         </button>
       )}
-    </div>
+    </div></NavigationTrail>
   );
 }

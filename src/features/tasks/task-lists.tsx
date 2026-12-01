@@ -1,3 +1,4 @@
+import { TrailBackLink } from "../../app/navigation-trail";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -287,9 +288,9 @@ export function TaskList() {
   };
   return (
     <>
-      <Link className="back-link" to="/tasks">
+      <TrailBackLink to="/tasks">
         <T id="task-lists.task-list.tasks">← Tasks</T>
-      </Link>
+      </TrailBackLink>
       <PageHeader pageKey="tasks.all"
         title={communal ? <T id="task-lists.task-list.team-tasks">Team tasks</T> : <T id="task-lists.task-list.all-tasks">All tasks</T>}
         subtitle={

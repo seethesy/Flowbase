@@ -1,3 +1,4 @@
+import { setTime } from "../time-input";
 import { choose, optionTexts } from "../dropdown";
 import { test, expect } from "../auth-fixture";
 import { fallGala, juniper } from "../fixtures";
@@ -30,8 +31,8 @@ test("builds a multi-day roster with open slots, a double-booking warning and Pr
     await page.getByRole("button", { name: "Add shift" }).click();
     const dialog = page.getByRole("dialog");
     await choose(dialog.getByLabel("Day"), { label: day });
-    await dialog.getByLabel("Start time").fill(start);
-    await dialog.getByLabel("End time").fill(end);
+    await setTime(dialog, "Start time", start);
+    await setTime(dialog, "End time", end);
     await dialog.getByRole("button", { name: "Save shift" }).click();
     await expect(dialog).toBeHidden();
   };

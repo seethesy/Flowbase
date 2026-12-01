@@ -1,3 +1,5 @@
+import { TimeInput } from "../../components/shared/time-input";
+import { formatBusinessTime } from "../../../shared/time";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -57,7 +59,7 @@ export function BeoSchedule({
           {day.shifts.map((shift, i) => (
             <div key={i} className="beo-setup-block" data-testid="beo-setup-block">
               <strong>
-                {shift.kindLabel} · {shift.startTime}–{shift.endTime}
+                {shift.kindLabel} · {formatBusinessTime(shift.startTime)}–{formatBusinessTime(shift.endTime)}
               </strong>
               {shift.activities && <p>{shift.activities}</p>}
               <p className="muted"><T id="beo-schedule.beo-schedule.team">{"Team: "}</T>{shift.team.join(", ") || <T id="beo-schedule.beo-schedule.none-assigned">None assigned</T>}</p>
@@ -79,8 +81,8 @@ export function BeoSchedule({
               <tbody>
                 {day.entries.map((entry, i) => (
                   <tr key={i}>
-                    <td>{entry.startTime}</td>
-                    <td>{entry.endTime}</td>
+                    <td>{formatBusinessTime(entry.startTime)}</td>
+                    <td>{formatBusinessTime(entry.endTime)}</td>
                     <td>{entry.activity}</td>
                     <td>{entry.who}</td>
                     <td>{entry.where}</td>
@@ -110,7 +112,7 @@ export function BeoSchedule({
               <tbody>
                 {runOfShow.rows.map((row, i) => (
                   <tr key={i}>
-                    <td>{row.time}</td>
+                    <td>{formatBusinessTime(row.time)}</td>
                     <td>{row.cue}</td>
                     <td>{row.owner}</td>
                     <td>{row.notes}</td>
@@ -150,8 +152,7 @@ export function BeoSchedule({
               </p>
               {draft.rows.map((row, i) => (
                 <div className="beo-run-row" key={i}>
-                  <input
-                    type="time"
+                  <TimeInput
                     aria-label={`Time for cue ${i + 1}`}
                     value={row.time}
                     onChange={(e) => setRow(i, { time: e.target.value })}

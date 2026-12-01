@@ -1,3 +1,4 @@
+import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Allowed } from "../../app/permissions";
 import { useEffect, useState } from "react";
@@ -205,9 +206,9 @@ export function RecipeDetail() {
   const [edit, setEdit] = useOpenFor(id);
   const [archive, setArchive] = useOpenFor(id);
   const back = (
-    <Link to="/recipes" className="back-link">
+    <TrailBackLink to="/recipes">
       <T id="recipes.recipe-detail.recipe-book">← Recipe book</T>
-    </Link>
+    </TrailBackLink>
   );
   if (recipe.error)
     return (

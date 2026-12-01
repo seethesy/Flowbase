@@ -1,8 +1,8 @@
+import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed } from "../../app/permissions";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import {
   sectionKindLabels,
@@ -50,9 +50,9 @@ export function LocationsPage() {
   };
   return (
     <>
-      <Link to="/settings" className="back-link">
+      <TrailBackLink to="/settings">
         <T id="inventory-sections.locations-page.settings">← Settings</T>
-      </Link>
+      </TrailBackLink>
       <PageHeader pageKey="inventory.sections"
         title={<T id="inventory-sections.locations-page.locations">Locations</T>}
         subtitle={<T id="inventory-sections.locations-page.where-stock-lives-vendor-holds">Where stock lives. Vendor holds sub-rented items; the kitchen keeps ingredients in its own storage.</T>}

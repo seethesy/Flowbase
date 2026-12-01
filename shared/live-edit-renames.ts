@@ -344,6 +344,7 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.edit.title",
     ],
     blocks: [
+      "events.detail/docs",
       // FLOW-361: the BEO's Event, client and venue part is in its Event summary.
       "events.beo/event",
       // FLOW-372: the client page has no Proposal tracker and one Events card.

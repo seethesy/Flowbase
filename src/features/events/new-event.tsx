@@ -1,3 +1,4 @@
+import { TimeInput } from "../../components/shared/time-input";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { FlowEvent } from "../../../shared/core-records";
@@ -112,7 +113,7 @@ export function NewEventDrawer({ onClose }: { onClose: () => void }) {
             <input type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
           </FormField>
           <FormField label={<T id="events.new-event.start-time">Start time *</T>}>
-            <input type="time" value={draft.startTime} onChange={(e) => setDraft({ ...draft, startTime: e.target.value })} />
+            <TimeInput aria-label="Start time *" value={draft.startTime} onChange={(e) => setDraft({ ...draft, startTime: e.target.value })} />
           </FormField>
         </div>
       </>}

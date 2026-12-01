@@ -5,7 +5,7 @@ import {
   type InventoryItem,
   type ItemKind,
 } from "../../../shared/inventory";
-import { utcToBusinessTime } from "../../../shared/time";
+import { formatBusinessTime, utcToBusinessTime } from "../../../shared/time";
 import { unitLabel, type Unit } from "../../../shared/units";
 
 // Display labels shared by the inventory screens (FLOW-193).
@@ -38,7 +38,7 @@ export const variantLabel = (item: InventoryItem) =>
   [item.group, item.tier, item.color].filter(Boolean).join(" · ");
 export const dateTimeLabel = (iso: string) => {
   const { date, time } = utcToBusinessTime(new Date(iso));
-  return `${date} ${time}`;
+  return `${date} ${formatBusinessTime(time)}`;
 };
 // A signed change, e.g. "+12" or "−3".
 export const changeLabel = (quantity: number) =>

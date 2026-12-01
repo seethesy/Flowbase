@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
+import { formatBusinessDateTime } from "../../../shared/time";
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FileText, Plus, Upload } from "lucide-react";
@@ -44,12 +45,7 @@ import { FieldCard } from "../../app/live-edit/field-card";
 // ?proposal=<id> in the address, so time spent in it is credited to that proposal
 // (FLOW-167).
 
-const stamp = (value: string) =>
-  new Date(value).toLocaleString("en-US", {
-    timeZone: "America/New_York",
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+const stamp = formatBusinessDateTime;
 const kilobytes = (size: number) => `${Math.max(1, Math.round(size / 1024))} KB`;
 
 // A stage in the history: its label when known, else the stored value (record data).

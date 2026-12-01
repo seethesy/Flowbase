@@ -1,3 +1,5 @@
+import { setTime } from "../time-input";
+import { setDateTime } from "../time-input";
 import { choose, optionTexts } from "../dropdown";
 import { test, expect } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
@@ -77,7 +79,7 @@ test("edits a field in each card of the lead page in place and keeps it after a 
   await card("Event").getByRole("textbox", { name: "Message" }).fill("Buffet for 60.");
   await choose(card("Source").getByRole("combobox", { name: "Source" }), { label: "Referral" });
   await choose(card("Source").getByRole("combobox", { name: "Channel" }), { label: "Manual" });
-  await card("Source").getByLabel("Received").fill("2026-10-05T09:30");
+  await setDateTime(card("Source"), "Received", "2026-10-05T09:30");
   await card("Source").getByRole("textbox", { name: "Source lead", exact: true }).fill("ref-7");
   await card("Notes").getByRole("textbox", { name: "Lead notes" }).fill("Call back Friday.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -138,7 +140,7 @@ test("edits lead details and requires a lost reason", async ({ page }) => {
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Phone").first().fill("2025550199");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("2025550199")).toBeVisible();
+  await expect(page.getByText("(202) 555-0199")).toBeVisible();
   await page.getByRole("combobox", { name: "Lead status" }).click();
   await page.getByRole("option", { name: "Pitching" }).click();
   await expect(page.getByText("Pitching", { exact: true })).toBeVisible();
@@ -157,7 +159,7 @@ test("Closing requires a start time when no event exists", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Move to Closing" });
   await dialog.getByRole("button", { name: "Confirm Closing" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Enter a start time.");
-  await dialog.getByLabel("Start time *").fill("18:00");
+  await setTime(dialog, "Start time *", "18:00");
   await dialog.getByRole("button", { name: "Confirm Closing" }).click();
   await expect(page).toHaveURL(/#\/events\/[0-9a-f-]+$/);
 });

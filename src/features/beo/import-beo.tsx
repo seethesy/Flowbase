@@ -1,3 +1,4 @@
+import { TimeInput } from "../../components/shared/time-input";
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import type { FlowEvent } from "../../../shared/core-records";
@@ -221,7 +222,7 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
               <input aria-label="Event date" type="date" value={newEvent.date} onChange={(e) => setNewEvent({ ...newEvent, date: e.target.value })} />
             </FormField>
             <FormField label={<T id="beo.import.event-start">Start time *</T>}>
-              <input aria-label="Event start time" type="time" value={newEvent.startTime} onChange={(e) => setNewEvent({ ...newEvent, startTime: e.target.value })} />
+              <TimeInput aria-label="Event start time" value={newEvent.startTime} onChange={(e) => setNewEvent({ ...newEvent, startTime: e.target.value })} />
             </FormField>
           </div>
         </section>
@@ -255,7 +256,7 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
           return (
             <div key={index} className="form-grid">
               <RoundCheck checked={row.include} aria-label={`Include ${row.cue}`} onChange={(e) => change({ include: e.target.checked })} />
-              <input aria-label={`Time ${index + 1}`} type="time" value={row.time} onChange={(e) => change({ time: e.target.value })} />
+              <TimeInput aria-label={`Time ${index + 1}`} value={row.time} onChange={(e) => change({ time: e.target.value })} />
               <input aria-label={`Cue ${index + 1}`} value={row.cue} maxLength={300} onChange={(e) => change({ cue: e.target.value })} />
               <input aria-label={`Notes ${index + 1}`} value={row.notes} maxLength={1000} onChange={(e) => change({ notes: e.target.value })} />
             </div>

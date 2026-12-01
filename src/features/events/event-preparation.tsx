@@ -1,3 +1,4 @@
+import { TimeInput } from "../../components/shared/time-input";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useEffect, useState, type ReactNode } from "react";
@@ -350,8 +351,7 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
             />
           </FormField>
           <FormField label={<T id="event-preparation.event-pull-list-section.start-pulling-time">Start pulling (time)</T>}>
-            <input
-              type="time"
+            <TimeInput
               value={data.scheduledTime ?? ""}
               onChange={(e) =>
                 void change(() =>
@@ -647,8 +647,7 @@ export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
       </p>
       {data.canEdit ? (
         <FormField label={<T id="event-preparation.event-kitchen-menu-section.food-leaves-the-kitchen">Food leaves the kitchen</T>}>
-          <input
-            type="time"
+          <TimeInput
             value={data.leavesKitchenTime ?? ""}
             onChange={(e) =>
               void change(() => preparationApi.setLeavesKitchen(event.id, e.target.value || null))

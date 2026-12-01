@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatBusinessTime } from "../../../shared/time";
 import { Link, useNavigate } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -203,8 +204,8 @@ function BeoPreview({ row, onClose, onOpen }: { row: BeoListRow; onClose: () => 
         {content && (
           <>
             <p>
-              {content.summary.date} · {content.summary.startTime}
-              {content.summary.endTime ? `–${content.summary.endTime}` : ""}
+              {content.summary.date} · {formatBusinessTime(content.summary.startTime)}
+              {content.summary.endTime ? `–${formatBusinessTime(content.summary.endTime)}` : ""}
             </p>
             <p>{[content.event.venue, content.event.address].filter(Boolean).join(" · ") || "—"}</p>
             {content.foodSetup.courses.map((course) => (

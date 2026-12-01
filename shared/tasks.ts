@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { id, text, timestamp } from "./schema-primitives";
-import { addLocalDays, businessTimeToUtc, isBusinessTime, utcToBusinessTime } from "./time";
+import { addLocalDays, businessTimeToUtc, formatBusinessTime, isBusinessTime, utcToBusinessTime } from "./time";
 
 // Task engine (FLOW-58): one task model that every module uses (design principle
 // 3). Kitchen, production and truck-loading tasks are rows of the same table with
@@ -414,9 +414,7 @@ export function offsetLabel(item: { offsetDays: number; time: string | null }) {
             ? `T-${days} days`
             : `T+${days} days`;
   if (!item.time) return day;
-  const [hour, minute] = item.time.split(":").map(Number);
-  const clock = `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
-  return `${day} ${clock}`;
+  return `${day} ${formatBusinessTime(item.time)}`;
 }
 
 // When an item is due for an event starting at eventStartsAt (AC1). A time that

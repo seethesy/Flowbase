@@ -192,9 +192,8 @@ it("warns about a matching client on convert and offers to link instead", async 
   expect(within(dialog).getByLabelText("Event date *")).toHaveValue(
     "2026-12-05",
   );
-  fireEvent.change(within(dialog).getByLabelText("Start time *"), {
-    target: { value: "18:00" },
-  });
+  await choose(user, within(dialog).getByRole("combobox", { name: "Start time * hour" }), "6");
+  await choose(user, within(dialog).getByRole("combobox", { name: "Start time * AM or PM" }), "PM");
   await user.click(
     within(dialog).getByRole("button", { name: "Confirm Closing" }),
   );

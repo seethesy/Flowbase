@@ -124,7 +124,7 @@ test("creates, costs, scales and edits a recipe", async ({ page, isMobile }) => 
   await page.getByRole("button", { name: "Scale", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "no yield" })).toBeVisible();
 
-  await page.getByRole("link", { name: "← Recipe book" }).click();
+  await page.getByRole("navigation", { name: "Kitchen pages" }).getByRole("link", { name: "Recipes" }).click();
   await expect(page.getByRole("button", { name: "Tuscan Chicken" })).toBeVisible();
   await expect(
     page.getByRole("row", { name: /Tuscan Chicken/ }),
@@ -166,7 +166,8 @@ test("an allergen and a category added in Settings are used on a recipe", async 
   });
   await expect(tags.getByText("Coconut", { exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: "← Recipe book" }).click();
+  // The back arrow names the page the recipe was opened from (FLOW-397).
+  await page.getByRole("link", { name: "← Recipes" }).click();
   await choose(page.getByLabel("Category", { exact: true }), "Brunch");
   await expect(page.getByRole("button", { name: "Coconut Pancakes" })).toBeVisible();
 });
@@ -196,7 +197,7 @@ test("an archived dietary tag stays marked on a recipe but leaves the new recipe
 
   await page.goto(recipeUrl);
   await expect(page.getByText("Nut-free (archived)", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "← Recipe book" }).click();
+  await page.getByRole("navigation", { name: "Kitchen pages" }).getByRole("link", { name: "Recipes" }).click();
   await page.getByRole("button", { name: "New Recipe", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("group", { name: "Dietary tags" })
     .getByLabel("Nut-free", { exact: true })).toHaveCount(0);

@@ -40,7 +40,7 @@ export const leadFields: SourceDef = {
     {
       key: "phone",
       label: "Phone",
-      type: "text",
+      type: "phone",
       editable: true,
       read: (actor) => canSeeField(actor, "lead_contact"),
       filterable: true,
