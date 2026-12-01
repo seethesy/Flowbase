@@ -297,11 +297,15 @@ test("lists an event in the month grid's trailing days in the events table", asy
 // FLOW-354: the calendar groups events as Pending, Confirmed, Prep, Done;
 // FLOW-373: the table shows those statuses (and Lost) and no status line.
 test("groups events into Pending, Confirmed, Prep, Done and Lost", async ({ page }) => {
-  const at = (n: number, title: string, status: "negotiation" | "closing" | "finished" | "lost") =>
+  const at = (n: number, title: string, status: "inquiry" | "p_sent" | "negotiation" | "closing" | "finished" | "lost") =>
     ({ ...gala(), id: `e0000000-0000-4000-8000-0000000004f${n}`, title, status });
   await seedRecords({
     clients: [juniper()],
-    events: [gala(), at(1, "Negotiating dinner", "negotiation"), at(2, "Closing lunch", "closing"), at(3, "Finished brunch", "finished"), at(4, "Lost tasting", "lost")],
+    events: [
+      gala(), at(1, "Negotiating dinner", "negotiation"), at(2, "Closing lunch", "closing"), at(3, "Finished brunch", "finished"), at(4, "Lost tasting", "lost"),
+      // FLOW-380: Inquiry to Proposal Sent never show in the Events tab.
+      at(5, "Inquiry picnic", "inquiry"), at(6, "Proposal sent social", "p_sent"),
+    ],
   });
   await page.goto("/#/events/overview?date=2026-09-17");
   // FLOW-373: no status line under the month.
@@ -311,6 +315,11 @@ test("groups events into Pending, Confirmed, Prep, Done and Lost", async ({ page
   await expect(statuses.getByRole("row", { name: /Fall gala/ }).locator(".status-pill")).toHaveText("Confirmed");
   await expect(statuses.getByRole("row", { name: /Finished brunch/ }).locator(".status-pill")).toHaveText("Done");
   await expect(statuses.getByRole("row", { name: /Lost tasting/ }).locator(".status-pill")).toHaveText("Lost");
+  // FLOW-380 AC2: no Inquiry to Proposal Sent event anywhere in the Events tab.
+  for (const title of ["Inquiry picnic", "Proposal sent social"]) {
+    await expect(statuses.getByRole("row", { name: new RegExp(title) })).toHaveCount(0);
+    await expect(page.locator(".calendar-event", { hasText: title })).toHaveCount(0);
+  }
   await expect(statuses.getByRole("row", { name: /Closing lunch/ }).locator(".status-pill")).toHaveCSS("background-color", "rgb(251, 228, 167)");
   // AC2: Negotiation and Closing both draw as Pending, with Negotiation's dot.
   for (const title of ["Negotiating dinner", "Closing lunch"]) {
@@ -330,6 +339,9 @@ test("groups events into Pending, Confirmed, Prep, Done and Lost", async ({ page
   await expect(table.getByRole("row", { name: /Closing lunch/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /Fall gala/ })).toHaveCount(0);
   await expect(table.getByRole("row", { name: /Finished brunch/ })).toHaveCount(0);
+  // FLOW-380 AC1: Pending is Negotiation and Closing only.
+  await expect(table.getByRole("row", { name: /Inquiry picnic/ })).toHaveCount(0);
+  await expect(table.getByRole("row", { name: /Proposal sent social/ })).toHaveCount(0);
   await expect(page.locator(".calendar-event", { hasText: "Fall gala" })).toHaveCount(0);
   await expect(page.locator(".calendar-event", { hasText: "Closing lunch" })).toBeVisible();
   // FLOW-373: the table is read-only.
