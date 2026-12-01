@@ -25,6 +25,8 @@ export default defineConfig({
         // chunks are online-only (annotating needs the network), so they are not
         // precached; everything else the app needs is.
         globIgnores: [
+          // FLOW-411: the full-size logo source is kept in the repo, not precached.
+          "brand/*-original.png",
           "**/*Diagram-*.js",
           "**/[a-z][a-z]-[A-Z][A-Z]-*.js",
           "**/{cytoscape,cose-bilkent,katex,cynefin,percentages,subset-shared,swimlanes,image-blob-reduce,pica,timeline-definition,mermaid}*.js",

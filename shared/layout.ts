@@ -422,6 +422,14 @@ export const builtinCards: Record<string, CardConfig> = {
     limit: 10,
     display: { type: "table", columns: [{ key: "title" }, { key: "stage" }, { key: "currentVersion" }, { key: "updatedAt" }] },
   },
+  "leads.detail/linked-events": {
+    title: "Linked events",
+    source: { type: "related", relation: "events" },
+    filters: [],
+    sort: { field: "date", dir: "asc" },
+    limit: 20,
+    display: { type: "table", columns: [{ key: "title" }, { key: "date" }, { key: "status" }] },
+  },
   "clients.detail/events": {
     title: "Events",
     source: { type: "related", relation: "events" },

@@ -245,20 +245,13 @@ strong {
   margin-bottom: 30px;
   white-space: nowrap;
 }
-.brand-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 600;
-  font-style: italic;
-  font-family: Georgia, serif;
-  font-size: 33px;
+/* FLOW-411: the business logo, square with rounded corners baked in. */
+.brand-logo {
+  display: block;
+  flex-shrink: 0;
   width: 32px;
-  height: 34px;
-  background: #a8c4ad;
-  border-radius: 9px 9px 9px 2px;
-  color: #263b2e;
-  line-height: 1;
+  height: 32px;
+  object-fit: contain;
 }
 .logo-text {
   font-weight: 600;
@@ -267,40 +260,6 @@ strong {
 }
 .logo-dot {
   color: #a8c4ad;
-}
-.workspace-switch {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  width: 100%;
-  padding: 10px 8px;
-  border: 1px solid #3b4941;
-  border-radius: 8px;
-  gap: 9px;
-  margin-bottom: 26px;
-}
-.workspace-switch > .sidebar-text {
-  flex: 1;
-}
-.workspace-switch strong {
-  color: #f0f4f1;
-  font-size: 12px;
-}
-.workspace-switch small {
-  display: block;
-  font-size: 10px;
-  color: #a9b6ad;
-  margin-top: 2px;
-}
-.workspace-avatar {
-  display: grid;
-  place-items: center;
-  width: 31px;
-  height: 31px;
-  flex-shrink: 0;
-  border-radius: 7px;
-  color: #c9dacd;
-  background: #394b40;
 }
 .nav-label {
   font-size: 9px;
@@ -445,16 +404,11 @@ strong {
 }
 .collapsed .sidebar-text,
 .collapsed .logo-text,
-.collapsed .workspace-switch > svg,
 .collapsed .profile > svg {
   display: none;
 }
 .collapsed .logo {
   padding: 0 7px;
-}
-.collapsed .workspace-switch {
-  padding: 6px;
-  border: 0;
 }
 .collapsed .primary-nav a,
 .collapsed .secondary-nav a {
@@ -1799,11 +1753,6 @@ tbody tr.table-row-openable {
     justify-content: flex-start;
     padding: 11px 13px;
   }
-  .sidebar.mobile-open .workspace-switch {
-    padding: 10px 8px;
-    border: 1px solid #3b4941;
-  }
-  .sidebar.mobile-open .workspace-switch > svg,
   .sidebar.mobile-open .profile > svg {
     display: block;
   }

@@ -228,6 +228,8 @@ export const proposalUploadTicketSchema = z.object({
   expiresAt: timestamp,
 });
 export type ProposalUploadTicket = z.infer<typeof proposalUploadTicketSchema>;
+// A pending version whose files never reached storage, removed (FLOW-381).
+export const proposalUploadCancelSchema = z.object({ id, cancelled: z.literal(true) });
 
 export const proposalSentSchema = z.object({
   sentAt: timestamp,

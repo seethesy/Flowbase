@@ -5,6 +5,7 @@ import { Button, FormDrawer, FormField } from "../../components/shared";
 import { Allowed } from "../../app/permissions";
 import { T } from "../../app/copy";
 import { EventPicker } from "../events/event-picker";
+import { useUploadError } from "../common/upload-error";
 
 // New proposal on the Proposals library (FLOW-336): pick the event, then the same
 // title and notes as the event's New proposal. The library lists proposal files,
@@ -26,20 +27,27 @@ export function NewProposalDrawer({ onClose, onCreated }: { onClose: () => void;
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  // The proposal made by an earlier Save whose upload failed: a retry uploads to
+  // it and never creates a second one (FLOW-381).
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const uploadError = useUploadError();
   const save = async () => {
     if (!event) return setError("Choose an event.");
     const title = draft.title.trim() || event.title;
     setSaving(true);
     setError("");
     try {
-      const created = await proposalsApi.create({ eventId: event.id, title, notes: draft.notes });
-      // The proposal exists from here on; a failed upload is retried on the event.
-      onCreated();
-      if (files.length) await uploadProposalVersion(created.id, files);
+      let id = createdId;
+      if (!id) {
+        id = (await proposalsApi.create({ eventId: event.id, title, notes: draft.notes })).id;
+        setCreatedId(id);
+        onCreated();
+      }
+      if (files.length) await uploadProposalVersion(id, files);
       onCreated();
       onClose();
     } catch (cause) {
-      setError((cause as Error).message);
+      setError(uploadError(cause));
     } finally {
       setSaving(false);
     }

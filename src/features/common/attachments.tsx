@@ -10,6 +10,7 @@ import { attachmentsApi, uploadAttachment } from "../../services/attachments";
 import { useResource } from "../../app/useResource";
 import { Button, Section, ErrorText } from "../../components/shared";
 import "./attachments.css";
+import { useUploadError } from "./upload-error";
 import { T } from "../../app/copy";
 import { copySlug } from "../../../shared/copy";
 
@@ -53,6 +54,7 @@ export function Attachments({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const uploadError = useUploadError();
   const shown = (files.data ?? []).filter((file) => file.group === group);
   const upload = async (picked: FileList | null) => {
     setError("");
@@ -62,7 +64,7 @@ export function Attachments({
         await uploadAttachment(file, { recordType, recordId, group });
       files.reload();
     } catch (e) {
-      setError((e as Error).message);
+      setError(uploadError(e));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";

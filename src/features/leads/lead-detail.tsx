@@ -22,7 +22,6 @@ import { useOpenFor, useStateFor } from "../../app/useOpenFor";
 import {
   Button,
   Section,
-  FormField,
   InfoItem,
   LoadingSkeleton,
   ErrorText,
@@ -136,15 +135,11 @@ export function LeadDetail() {
   );
   const [error, setError] = useStateFor(id, "");
   const [busy, setBusy] = useState(false);
-  const [newEvent, setNewEvent] = useState(false);
   const [draft, setDraft] = useState<LeadDraft | null>(null);
   const [editingNotes, setEditingNotes] = useState(false);
   const [notes, setNotes] = useState<JSONContent>(emptyRichText);
   const [convert, setConvert] = useOpenFor(id);
   const [linkClientId, setLinkClientId] = useStateFor(id, "");
-  const [eventTitle, setEventTitle] = useStateFor(`${id}-event-title`, "");
-  const [eventDate, setEventDate] = useStateFor(`${id}-event-date`, "");
-  const [eventTime, setEventTime] = useStateFor(`${id}-event-time`, "");
   const events = useResource(["lead-events", id], () => leadsApi.events(id));
   const beos = useResource(["lead-beos", id], () => leadsApi.beos(id));
   // Edit shows the fields the page shows (FLOW-255): every one with the code
@@ -320,7 +315,6 @@ export function LeadDetail() {
             <Button variant="outline" onClick={cancelEditing}><T id="lead-detail.edit.cancel">Cancel</T></Button>
             <Button disabled={busy} onClick={() => void saveEditing()}><T id="lead-detail.edit.save">Save</T></Button>
           </> : <Button variant="outline" onClick={startEditing}><T id="lead-detail.edit.edit">Edit</T></Button>}</Allowed>
-          <Allowed action="leads.update"><Button onClick={() => setNewEvent(true)}><T id="lead-detail.edit.new-event">New event</T></Button></Allowed>
         </div>
       </div>
       <ErrorText message={error} />
@@ -422,16 +416,6 @@ export function LeadDetail() {
             return <li key={event.id}><Link to={`/events/${event.id}`}>{event.title}</Link> · {eventDay(event.date)}
               {beo && <>{" · "}<Link to={`/events/${event.id}/beo/${beo.id}`}><T id="lead-detail.events.beo-version" values={{ version: beo.version, status: beoStatusLabels[beo.status] }}>{"BEO: v{version} ({status})"}</T></Link></>}</li>;
           })}</ul>
-          {newEvent && l.status !== "lost" && <form onSubmit={async (event) => {
-            event.preventDefault(); setBusy(true); setError("");
-            try { await leadsApi.createEvent(id, { title: eventTitle, date: eventDate, startTime: eventTime });
-              setEventTitle(""); setEventDate(""); setEventTime(""); setNewEvent(false); events.reload(); }
-            catch (cause) { setError((cause as Error).message); }
-            finally { setBusy(false); }
-          }}><FormField label="Event name"><input required value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} /></FormField>
-            <FormField label="Date"><input required type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></FormField>
-            <FormField label="Start time"><input required type="time" value={eventTime} onChange={(event) => setEventTime(event.target.value)} /></FormField>
-            <Button disabled={busy}><T id="lead-detail.events.add">Add event</T></Button><Button variant="outline" type="button" onClick={() => setNewEvent(false)}><T id="lead-detail.events.cancel">Cancel</T></Button></form>}
         </Section>
         </Block>
         <Block id="notes" name="Notes" w={6} h={10}>

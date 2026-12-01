@@ -138,7 +138,6 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("leads.dashboard", "controls", ["filters"]),
   ...fixed("leads.dashboard", "report", ["totals"]),
   ...fixed("leads.detail", "form", ["assignment"]),
-  ...fixed("leads.detail", "mixed", ["linked-events"]),
   ...fixed("leads.detail", "notes", ["notes"]),
   ...fixed("leads.detail", "record", ["source"]),
   ...fixed("leads.detail", "no-source", ["source-links"]),
