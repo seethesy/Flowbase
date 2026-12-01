@@ -158,6 +158,8 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("placeholder.page", "placeholder", ["content"]),
   ...fixed("production.overview", "planning", ["days", "readiness"]),
   ...fixed("production.overview", "controls", ["filters"]),
+  // FLOW-401: the proposal document editor.
+  ...fixed("proposals.editor", "form", ["document"]),
   ...fixed("proposals.library", "files", ["files"]),
   ...fixed("proposals.library", "controls", ["filters"]),
   ...fixed("recipes.client-book", "mixed", ["dishes"]),

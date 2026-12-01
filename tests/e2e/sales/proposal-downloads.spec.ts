@@ -48,13 +48,13 @@ test("downloads a .docx-only proposal version as Word and as a browser-made PDF"
   const menu = drawer.locator(".download-menu").first();
   const outside = outsideRequests(page);
 
-  await menu.getByLabel("Download Gala proposal v1").click();
+  await menu.getByLabel("Download Gala proposal v1", { exact: true }).click();
   await expect(menu.getByText("The PDF is made in your browser")).toBeVisible();
   const [word] = await Promise.all([page.waitForEvent("download"), menu.getByRole("button", { name: "Word (.docx)" }).click()]);
   expect(word.suggestedFilename()).toBe("Fall gala - Proposal v1.docx");
   expect(Buffer.compare(await readFile((await word.path())!), template)).toBe(0);
 
-  await menu.getByLabel("Download Gala proposal v1").click();
+  await menu.getByLabel("Download Gala proposal v1", { exact: true }).click();
   const [pdf] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), menu.getByRole("button", { name: "PDF" }).click()]);
   expect(pdf.suggestedFilename()).toBe("Fall gala - Proposal v1.pdf");
   const bytes = await readFile((await pdf.path())!);
@@ -66,5 +66,5 @@ test("downloads a .docx-only proposal version as Word and as a browser-made PDF"
   expect(outside).toEqual([]);
 
   // Each version has the menu too.
-  await expect(drawer.getByRole("list", { name: "Versions" }).getByLabel("Download Gala proposal v1")).toBeVisible();
+  await expect(drawer.getByRole("list", { name: "Versions" }).getByLabel("Download Gala proposal v1", { exact: true })).toBeVisible();
 });

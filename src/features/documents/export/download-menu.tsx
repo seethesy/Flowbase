@@ -19,6 +19,8 @@ export function DownloadMenu({
   const menu = useRef<HTMLDetailsElement>(null);
   const [busy, setBusy] = useState<ExportFormat | null>(null);
   const [error, setError] = useState("");
+  // The choices exist only while the menu is open, so a closed menu takes no room.
+  const [open, setOpen] = useState(false);
   const run = async (format: ExportFormat) => {
     setBusy(format);
     setError("");
@@ -32,11 +34,11 @@ export function DownloadMenu({
     }
   };
   return (
-    <details className="download-menu" ref={menu}>
+    <details className="download-menu" ref={menu} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="btn btn-outline" aria-label={`Download ${label}`}>
         <Download size={14} aria-hidden /> <T id="documents.download-menu.download">Download</T>
       </summary>
-      <div className="download-menu-items" role="group" aria-label={`Download ${label} as`}>
+      {open && <div className="download-menu-items" role="group" aria-label={`Formats for ${label}`}>
         <button type="button" disabled={busy !== null} onClick={() => void run("docx")}>
           {busy === "docx" ? <T id="documents.download-menu.preparing">Preparing…</T> : <T id="documents.download-menu.word">Word (.docx)</T>}
         </button>
@@ -45,7 +47,7 @@ export function DownloadMenu({
         </button>
         {note && <small className="muted">{note}</small>}
         {error && <p role="alert" className="error-message">{error}</p>}
-      </div>
+      </div>}
     </details>
   );
 }

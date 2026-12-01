@@ -32,7 +32,7 @@ test("the print view downloads the BEO as a PDF and as Word", async ({ page }) =
   });
   const menu = page.locator(".print-toolbar .download-menu");
 
-  await menu.getByLabel("Download BEO Fall gala").click();
+  await menu.getByLabel("Download BEO Fall gala", { exact: true }).click();
   const [pdf] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), menu.getByRole("button", { name: "PDF" }).click()]);
   expect(pdf.suggestedFilename()).toBe("Fall gala - BEO.pdf");
   const bytes = await readFile((await pdf.path())!);
@@ -42,7 +42,7 @@ test("the print view downloads the BEO as a PDF and as Word", async ({ page }) =
   // The off-screen copy used to draw it is gone.
   await expect(page.locator(".beo-pdf-host")).toHaveCount(0);
 
-  await menu.getByLabel("Download BEO Fall gala").click();
+  await menu.getByLabel("Download BEO Fall gala", { exact: true }).click();
   const [word] = await Promise.all([page.waitForEvent("download"), menu.getByRole("button", { name: "Word (.docx)" }).click()]);
   expect(word.suggestedFilename()).toBe("Fall gala - BEO.docx");
   const document = strFromU8(unzipSync(await readFile((await word.path())!))["word/document.xml"]);
@@ -57,10 +57,10 @@ test("the BEO page has the same Download menu", async ({ page }) => {
   const beo = await seedBeo();
   await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
   const menu = page.locator(".download-menu").first();
-  await menu.getByLabel("Download BEO Fall gala").click();
+  await menu.getByLabel("Download BEO Fall gala", { exact: true }).click();
   const [word] = await Promise.all([page.waitForEvent("download"), menu.getByRole("button", { name: "Word (.docx)" }).click()]);
   expect(word.suggestedFilename()).toBe("Fall gala - BEO.docx");
-  await menu.getByLabel("Download BEO Fall gala").click();
+  await menu.getByLabel("Download BEO Fall gala", { exact: true }).click();
   const [pdf] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), menu.getByRole("button", { name: "PDF" }).click()]);
   expect(pdf.suggestedFilename()).toBe("Fall gala - BEO.pdf");
 });

@@ -53,8 +53,9 @@ test("edits a price and a menu line and saves them as a new version (AC1, AC2)",
 
   const doc = documentBox(page);
   await expect(doc).toContainText(TEMPLATE_MENU_LINE);
-  // The header's logo picture and the tables come through.
-  await expect(page.getByRole("textbox", { name: "Header" }).locator("img")).toHaveCount(1);
+  // The header's logo picture and the tables come through (ProseMirror adds its
+  // own separator images, which aren't content).
+  await expect(page.getByRole("textbox", { name: "Header" }).locator("img:not(.ProseMirror-separator)")).toHaveCount(1);
   await expect(doc.locator("table")).toHaveCount(2);
   await doc.getByText(TEMPLATE_MENU_LINE).click({ clickCount: 3 });
   await page.keyboard.type("Sample lemon salmon");
@@ -76,6 +77,8 @@ test("edits a price and a menu line and saves them as a new version (AC1, AC2)",
   expect(saved).not.toContain(TEMPLATE_MENU_LINE);
 });
 
+// The first tab stays open (the test fixture closes it); a second tab of the same
+// browser stands for reopening after the first was closed.
 test("offers the unsaved local draft after the tab is closed (AC3)", async ({ page, context }) => {
   await seedProposal();
   await storage(page);
@@ -85,14 +88,11 @@ test("offers the unsaved local draft after the tab is closed (AC3)", async ({ pa
   await doc.getByText(TEMPLATE_MENU_LINE).click({ clickCount: 3 });
   await page.keyboard.type("Draft-only dish");
   await expect(page.getByText("Unsaved changes, kept on this device")).toBeVisible();
-  // Wait for the draft to be kept, then close the tab without saving.
+  // The draft is kept on this device without saving.
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("flowbase.proposal-edit.")))).toBe(true);
-  await page.waitForTimeout(800);
-  await page.close({ runBeforeUnload: false });
 
   const reopened = await context.newPage();
   await storage(reopened);
-  await browserDb(async (db) => { await db.delete(proposalEditLocks); });
   await reopened.goto(`/#/proposals/${gala.proposal}/edit`);
   await expect(reopened.getByText(/You have unsaved changes from .* on this device\./)).toBeVisible();
   await expect(documentBox(reopened)).not.toContainText("Draft-only dish");

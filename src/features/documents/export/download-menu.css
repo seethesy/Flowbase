@@ -3,7 +3,7 @@
 .download-menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .download-menu > summary::-webkit-details-marker { display: none; }
 .download-menu-items {
-  position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 200px;
+  position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 200px; max-width: calc(100vw - 24px);
   display: flex; flex-direction: column; gap: 4px; padding: 8px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--surface, white);
   box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
