@@ -24,6 +24,13 @@ const intersects = (a: Box, b: Box) =>
 const inside = (inner: Box, outer: Box) =>
   inner.x >= outer.x - 1 && inner.y >= outer.y - 1 && inner.x + inner.width <= outer.x + outer.width + 1 && inner.y + inner.height <= outer.y + outer.height + 1;
 const boxes = async (locator: Locator) => Promise.all((await locator.all()).map(boxOf));
+// Every match's box at one moment, in viewport coordinates: the editor may sit
+// in a scrolling cell, so boxes are measured without scrolling between them.
+const rects = (locator: Locator): Promise<Box[]> =>
+  locator.evaluateAll((elements) => elements.map((element) => {
+    const box = element.getBoundingClientRect();
+    return { x: box.x, y: box.y, width: box.width, height: box.height };
+  }));
 
 // Version 3 boxes like the reported lead page: pixel tops and heights on 12
 // columns, some overlapping and too short for their values.
@@ -82,10 +89,10 @@ for (const width of [1280, 1920])
     const editor = page.getByRole("group", { name: "Fields of lead-facts", exact: true });
     const frames = editor.locator(".layout-card-box-frame");
     await expect(frames).toHaveCount(v3Boxes.length);
-    const contents = await boxes(editor.locator(".layout-card-box-frame > .layout-box"));
-    const framed = await boxes(frames);
+    const contents = await rects(editor.locator(".layout-card-box-frame > .layout-box"));
+    const framed = await rects(frames);
     for (const [i, a] of framed.entries()) for (const b of framed.slice(i + 1)) expect(intersects(a, b)).toBe(false);
-    const controls = await boxes(editor.locator(".layout-box-bar, .layout-track-controls, .layout-divider"));
+    const controls = await rects(editor.locator(".layout-box-bar, .layout-track-controls, .layout-divider"));
     for (const control of controls) for (const content of contents) expect(intersects(control, content)).toBe(false);
     for (const content of await editor.locator(".layout-card-box-frame > .layout-box").all())
       expect(await content.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
@@ -116,12 +123,12 @@ test("an Admin adds a column, sets it to 30%, merges two cells and places a fiel
   await toolbar.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(editor.locator('[data-empty-cell="2,0"]')).toHaveClass(/is-merged/);
 
-  // Place Location in the merged area.
-  await choose(toolbar.getByRole("combobox", { name: "Add field" }), { label: "Location" });
+  // Place Channel (not on the card yet) in the merged area.
+  await choose(toolbar.getByRole("combobox", { name: "Add field" }), { label: "Channel" });
   await editor.locator('[data-empty-cell="2,0"]').focus();
   await page.keyboard.press("Enter");
-  const location = editor.locator(".layout-card-box-frame").filter({ hasText: "Location" });
-  await expect(location).toHaveAttribute("data-slot", "2,0");
+  const channel = editor.locator(".layout-card-box-frame").filter({ hasText: "Channel" });
+  await expect(channel).toHaveAttribute("data-slot", "2,0");
 
   // Move Name one cell right with the keyboard: it swaps with Email.
   const name = editor.locator(".layout-card-box-frame").filter({ hasText: /^Name/ }).first();
@@ -138,7 +145,7 @@ test("an Admin adds a column, sets it to 30%, merges two cells and places a fiel
   await other.setViewportSize({ width: 1440, height: 900 });
   await other.goto(`/#/leads/${record.id}`);
   const card = other.locator('[data-field-card="lead-facts"] .layout-boxes');
-  await expect(card.locator("[data-box-id]").filter({ hasText: "Location" })).toHaveAttribute("style", /grid-area: 1 \/ 3 \/ span 2 \/ span 1/);
+  await expect(card.locator("[data-box-id]").filter({ hasText: "Channel" })).toHaveAttribute("style", /grid-area: 1 \/ 3 \/ span 2 \/ span 1/);
   const cols = await card.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").map(parseFloat));
   const total = cols.reduce((a, b) => a + b, 0);
   expect(Math.abs(cols[2] / total - 0.3)).toBeLessThan(0.01);

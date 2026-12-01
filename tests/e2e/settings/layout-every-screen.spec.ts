@@ -128,9 +128,9 @@ test.describe("on a phone (FLOW-278 AC5, FLOW-320 AC4)", () => {
     const gridBox = await phone.locator('.page-grid[data-page-layout="tasks.dashboard"]').boundingBox();
     const box = await block(phone, "tasks.dashboard", "my-tasks").boundingBox();
     expect(Math.abs(box!.width - (gridBox!.width - 12) / 2)).toBeLessThanOrEqual(1);
-    expect(await block(phone, "tasks.dashboard", "my-tasks").getAttribute("style")).toBe(
-      await block(page, "tasks.dashboard", "my-tasks").getAttribute("style"),
-    );
+    // The same cell; its minimum height is its row's share of each screen (FLOW-389).
+    const area = async (p: typeof page) => (await block(p, "tasks.dashboard", "my-tasks").getAttribute("style"))?.replace(/\s*min-height:[^;]*;/, "");
+    expect(await area(phone)).toBe(await area(page));
     await context.close();
   });
 });

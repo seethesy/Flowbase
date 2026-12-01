@@ -215,7 +215,11 @@ test("a dragged block lands exactly on the one highlighted cell, swapping with w
   await page.reload();
   const m = await measure(viewGrid(page, KEY));
   expectSameBox(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 0, y: 0, w: 1, h: 1 }), "list after reload");
-  expectSameBox(await boxOf(viewBlock(page, KEY, "filters")), cellBox(m, { x: 1, y: 0, w: 1, h: 1 }), "filters after reload");
+  // Filters starts at its cell and is its own height, not List's (FLOW-389).
+  const filters = await boxOf(viewBlock(page, KEY, "filters"));
+  const cell = cellBox(m, { x: 1, y: 0, w: 1, h: 1 });
+  expectSameBox({ ...filters, height: cell.height }, cell, "filters after reload");
+  expect(filters.height).toBeLessThanOrEqual(cell.height + 1);
 });
 
 test("Inventory Bar: a card added in the cell below List starts on the previewed boundary, in edit and after reload (AC5)", async ({ page }) => {

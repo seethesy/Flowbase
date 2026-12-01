@@ -137,7 +137,7 @@ test("Inventory Bar: a card added below List starts on the previewed boundary at
   }
 });
 
-test("layouts saved before the page grid convert, keep hidden and deleted items, save as version 3 and reset (AC4)", async ({ page }) => {
+test("layouts saved before the page grid convert, keep hidden and deleted items, save as version 4 and reset (AC4, FLOW-390)", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   const deleted = { at: "2026-11-24T10:00:00.000Z", by: seedUsers[0].id, name: "Working Staff" };
   await browserDb((db) =>
@@ -202,10 +202,10 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   await expect(page.getByRole("textbox", { name: "Row 1 height (%)" })).toHaveValue("11.11");
   await page.getByRole("button", { name: "Hide on phone: Filters" }).click();
   await save(page);
-  expect((await stored(KEY))?.version).toBe(3);
+  expect((await stored(KEY))?.version).toBe(4);
 
   // Dashboard: same arrangement, hidden and deleted items in their trays and
-  // back in their places on restore; saves as version 3; Reset goes native.
+  // back in their places on restore; saves as version 4; Reset goes native.
   await page.goto("/#/");
   const dash = viewGrid(page, "dashboard.home");
   await expect(dash.getByText("Migrated note")).toBeVisible();
@@ -225,7 +225,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   m = await measure(dash);
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "my-tasks")), cellBox(m, { x: 1, y: 0, w: 1, h: 1 }), "my tasks restored");
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "working-staff")), cellBox(m, { x: 1, y: 1, w: 1, h: 1 }), "working staff restored");
-  expect((await stored("dashboard.home"))?.version).toBe(3);
+  expect((await stored("dashboard.home"))?.version).toBe(4);
   await edit(page);
   await page.getByRole("button", { name: "Reset page layout", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Reset page layout?" }).getByRole("button", { name: "Reset" }).click();
@@ -247,6 +247,6 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   await page.getByRole("button", { name: "Hide on phone: Files" }).click();
   await save(page);
   const client2 = await stored("clients.detail");
-  expect(client2?.version).toBe(3);
+  expect(client2?.version).toBe(4);
   expect(client2?.blocks.map((block) => block.id)).toEqual(expect.arrayContaining(["client-facts", "contacts", "files", "events"]));
 });
