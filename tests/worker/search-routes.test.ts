@@ -18,7 +18,8 @@ it("answers 401 without a signed-in user (FLOW-46)", async () => {
 
 it("opens each result type at its record's screen", () => {
   expect(searchResultPath("client", id)).toBe(`/clients/${id}`);
-  expect(searchResultPath("lead", id)).toBe(`/leads/${id}`);
+  // A lead is an Events record and opens the Event page (FLOW-375/386).
+  expect(searchResultPath("lead", id)).toBe(`/events/${id}`);
   expect(searchResultPath("event", id)).toBe(`/events/${id}`);
   expect(searchResultPath("venue", id)).toBe(`/venues/${id}`);
   expect(searchResultPath("item", id)).toBe(`/inventory/${id}`);

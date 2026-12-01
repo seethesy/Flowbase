@@ -108,6 +108,8 @@ beforeEach(async () => {
     clientId,
     startsAt: new Date("2027-03-06T23:00:00Z"),
     assignedSalespersonId: people.sam,
+    // Past the lead stages, so the tracker shows it as an event (FLOW-375).
+    status: "negotiation",
   });
 });
 afterAll(async () => {
@@ -123,8 +125,9 @@ describe("follow-up tasks (AC1)", () => {
       summary: "Wants a tasting before booking.",
       followUpDate: "2026-11-20",
     });
+    // A lead is an Events record (FLOW-375): its log is that record's log.
     expect(entry).toMatchObject({
-      leadId,
+      eventId: leadId,
       kind: "call",
       loggedByName: "Admin",
       followUpDate: "2026-11-20",

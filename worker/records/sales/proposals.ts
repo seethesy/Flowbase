@@ -27,7 +27,6 @@ import {
   attachments,
   contracts,
   events,
-  leads,
   approvalRequests,
   proposalMappings,
   proposalVersionMappings,
@@ -350,7 +349,7 @@ const salespersonFor = (
 // shares it, FLOW-163); returns the new id.
 export async function insertProposal(
   tx: DbLike,
-  actor: Actor,
+  actor: Actor | null,
   input: {
     eventId: string;
     clientId: string | null;
@@ -364,16 +363,16 @@ export async function insertProposal(
     .values({
       ...input,
       stage: "p_creation",
-      createdBy: actor.userId,
-      updatedBy: actor.userId,
+      createdBy: actor?.userId ?? null,
+      updatedBy: actor?.userId ?? null,
     })
     .returning({ id: proposals.id });
   await tx.insert(proposalStageHistory).values({
     proposalId: row.id,
     fromStage: null,
     toStage: "p_creation",
-    createdBy: actor.userId,
-    updatedBy: actor.userId,
+    createdBy: actor?.userId ?? null,
+    updatedBy: actor?.userId ?? null,
   });
   await writeAudit(tx, actor, {
     entityType: "proposal",
@@ -413,27 +412,37 @@ export async function createProposal(
   return getProposal(db, actor, env, id);
 }
 
-// FLOW-376 AC1: a new event (made directly or by converting a lead) starts with
-// one proposal, version 1 drafted from the Admin's proposal template. With no
-// template (AC4) nothing is made; the Admin is prompted on Leads › Proposals.
-// A failure here never undoes the event.
-export async function draftNewEventProposal(db: Db, actor: Actor, env: Partial<Bindings>, eventId: string) {
+// FLOW-398: a record reaching P Creation (by any path: its status control, a
+// table, an import or a proposal moving it along) starts its proposal: one in
+// P Creation with the record's title, client and salesperson, unless it already
+// has an open one, so moving back and forth never makes a second. Runs inside
+// the status change's transaction; the draft from the template follows
+// (draftEventProposals here, or on the next visit to Leads › Proposals).
+export async function startProposalAtPCreation(tx: DbLike, actor: Actor | null, eventId: string) {
+  const [open] = await tx.select({ id: proposals.id }).from(proposals)
+    .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt), sql`${proposals.stage} <> 'lost'`))
+    .limit(1);
+  if (open) return null;
+  const [event] = await tx.select({ title: events.title, clientId: events.clientId,
+    salespersonId: events.assignedSalespersonId }).from(events).where(eq(events.id, eventId));
+  if (!event) return null;
+  return insertProposal(tx, actor, {
+    eventId, clientId: event.clientId, title: event.title, assignedSalespersonId: event.salespersonId, notes: "",
+  });
+}
+
+// FLOW-398: drafts the record's file-less proposals from the Admin's template right
+// after a status change, so the draft is there when the record is opened. With no
+// template (FLOW-376 AC4) or no file storage nothing is drafted; the status change
+// has already been saved and never fails because of this.
+export async function draftEventProposals(db: Db, env: Partial<Bindings>, eventId: string) {
   try {
-    if (!env.FILES?.get || !env.FILES.put || !(await findProposalTemplate(db))) return;
-    const [event] = await db.select({ id: events.id, title: events.title, clientId: events.clientId,
-      salespersonId: events.assignedSalespersonId }).from(events).where(eq(events.id, eventId));
-    if (!event) return;
-    let live = await db.select({ id: proposals.id }).from(proposals)
+    if (!env.FILES?.get || !env.FILES.put) return;
+    const live = await db.select({ id: proposals.id }).from(proposals)
       .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt)));
-    if (!live.length) {
-      const id = await db.transaction((tx) => insertProposal(tx, actor, {
-        eventId, clientId: event.clientId, title: event.title, assignedSalespersonId: event.salespersonId, notes: "",
-      }));
-      live = [{ id }];
-    }
     await ensureProposalDrafts(db, env, live.map((row) => row.id));
   } catch (error) {
-    console.error(JSON.stringify({ message: "proposal draft at event creation failed", eventId, error: String(error) }));
+    console.error(JSON.stringify({ message: "proposal draft after status change failed", eventId, error: String(error) }));
   }
 }
 
@@ -529,18 +538,13 @@ async function changeStage(
     data: { eventId: current.eventId, from: current.stage, to, reason, manual },
   });
   if (isForward(current.stage, to)) {
-    const [event] = await tx.select({ status: events.status, leadId: events.leadId, clientId: events.clientId }).from(events).where(eq(events.id, current.eventId));
+    const [event] = await tx.select({ status: events.status }).from(events).where(eq(events.id, current.eventId));
     if (event && event.status !== "lost" && event.status !== "finished") {
       const chain = pipelineStatuses.slice(0, -1);
       const start = chain.indexOf(event.status as PipelineStatus);
       const end = chain.indexOf(to);
       if (start >= 0) for (let index = start + 1; index <= end; index++)
         await advanceEventStatus(tx, current.eventId, chain[index], "Proposal status advanced");
-    }
-    if (event?.leadId) {
-      const [lead] = await tx.select({ status: leads.status }).from(leads).where(eq(leads.id, event.leadId));
-      if (lead && isForward(lead.status, to) && !(to === "closing" && !event.clientId))
-        await tx.update(leads).set({ status: to, updatedBy: actor.userId }).where(eq(leads.id, event.leadId));
     }
   }
 }
@@ -565,16 +569,10 @@ export async function changeProposalStage(
   await db.transaction(async (tx) => {
     const current = await lockProposal(tx, id);
     if (input.stage === "closing") {
-      const [linked] = await tx.select({ leadId: events.leadId, clientId: events.clientId }).from(events)
+      const [linked] = await tx.select({ clientId: events.clientId }).from(events)
         .where(eq(events.id, current.eventId));
       if (!linked?.clientId)
         throw new ApiError(409, "CLOSING_ACTION_REQUIRED", "Confirm Closing and link a client first.");
-      if (linked?.leadId) {
-        const [lead] = await tx.select({ status: leads.status }).from(leads)
-          .where(eq(leads.id, linked.leadId));
-        if (lead && lead.status !== "closing" && lead.status !== "closed")
-          throw new ApiError(409, "CLOSING_ACTION_REQUIRED", "Confirm Closing on the linked lead first.");
-      }
     }
     if (!manualProposalTargets(current.stage).includes(input.stage))
       throw new ApiError(

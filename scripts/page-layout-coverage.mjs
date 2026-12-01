@@ -78,8 +78,9 @@ export function layoutCoverage(root, overrides = {}) {
             ts.forEachChild(n, collect);
           };
           collect(element);
-          // Redirects render no page of their own.
-          if (!tags.includes("LegacyRoute") && !tags.includes("Navigate")) {
+          // Redirects render no page of their own (LeadRedirect, FLOW-386, opens
+          // the Event page).
+          if (!tags.some((tag) => tag === "LegacyRoute" || tag === "Navigate" || tag.endsWith("Redirect"))) {
             routes.push(route);
             if (!tags.some((name) => covered(router, name))) missing.push(`${route}: ${tags.join(", ")} needs a PageGrid`);
           }

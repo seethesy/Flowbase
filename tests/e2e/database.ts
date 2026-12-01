@@ -217,22 +217,27 @@ export async function seedLeads(
   }[] = [],
 ) {
   await browserDb(async (db) => {
-    for (const row of rows)
-      await db.insert(s.leads).values({
+    // A lead is an Events record (FLOW-375): its event date is the record's
+    // start (noon New York on the received day when it gave none, date_tbd).
+    for (const row of rows) {
+      const day = row.eventDate ?? row.receivedAt.slice(0, 10);
+      await db.insert(s.events).values({
         id: row.id,
+        title: row.eventName || row.name || "New inquiry",
+        startsAt: businessTimeToUtc(day, "12:00"),
+        dateTbd: row.eventDate === null,
         receivedAt: new Date(row.receivedAt),
         channel: row.channel,
         source: row.source,
         sourceLeadId: row.sourceLeadId,
         sourceLeadUrl: row.sourceLeadUrl,
         purchased: row.purchased,
-        name: row.name,
-        email: row.email,
-        phone: row.phone,
-        phoneDigits: row.phone.replace(/\D/g, ""),
-        eventDate: row.eventDate,
+        contactName: row.name,
+        contactEmail: row.email,
+        contactPhone: row.phone,
+        contactPhoneDigits: row.phone.replace(/\D/g, ""),
         guestCount: row.guestCount,
-        location: row.location,
+        address: row.location,
         eventType: row.eventType,
         budgetCents: row.budgetCents,
         message: row.message,
@@ -242,10 +247,10 @@ export async function seedLeads(
           ? new Date(row.firstRespondedAt)
           : null,
         assignedSalespersonId: row.assignedSalespersonId,
-        convertedClientId: row.convertedClientId,
-        convertedEventId: row.convertedEventId,
+        clientId: row.convertedClientId,
         rawPayload: row.rawPayload,
       });
+    }
     if (pairs.length) await db.insert(s.leadDuplicates).values(pairs);
   });
 }

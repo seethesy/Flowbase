@@ -535,7 +535,7 @@ function CalendarList({
     ? filter.status.flatMap((group) => [...calendarGroupStatuses[group]])
     : [...calendarListStatuses];
   const list = usePagedList(["events", "calendar-list", from, to, statuses.join(",")], (cursor) =>
-    eventsApi.list({ from, to, statuses }, cursor),
+    eventsApi.list({ from, to, statuses, heading: "events" }, cursor),
   );
   const staffIds = new Map(staffOf.map((event) => [event.id, event.staffIds]));
   const rows = (list.data ?? []).filter((event) =>

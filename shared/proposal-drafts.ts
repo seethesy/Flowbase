@@ -1,6 +1,7 @@
 // Generated proposal drafts (FLOW-376's generator, used by FLOW-377): Flowbase
-// fills the Admin's proposal template's [placeholders] from the event's details
-// (and its lead's, where the event has none). A draft is "Unfinished" while any
+// fills the Admin's proposal template's [placeholders] from the record's details
+// (FLOW-375: a lead is the same record, so its contact fills in until a client
+// and point of contact are attached). A draft is "Unfinished" while any
 // listed detail is missing or any [placeholder] is left in the document.
 
 // The details a draft fills, by key.
@@ -16,6 +17,11 @@ export const draftValueKeys = [
   "startTime",
   "endTime",
   "time",
+  // FLOW-398: also the event type, the budget and the salesperson, where the
+  // template has a place for them. Not required for a finished draft.
+  "eventType",
+  "budget",
+  "salesperson",
 ] as const;
 export type DraftValueKey = (typeof draftValueKeys)[number];
 export type DraftValues = Partial<Record<DraftValueKey, string>>;
@@ -57,6 +63,9 @@ const aliases: Record<DraftValueKey, readonly string[]> = {
   startTime: ["start time", "start", "begin time"],
   endTime: ["end time", "end", "finish time"],
   time: ["time", "times", "event time", "schedule", "schedule times", "event times"],
+  eventType: ["event type", "type of event", "occasion"],
+  budget: ["budget", "client budget", "event budget"],
+  salesperson: ["salesperson", "sales person", "sales rep", "sales representative", "account manager", "event planner", "planner"],
 };
 const keyOf = new Map<string, DraftValueKey>(
   draftValueKeys.flatMap((key) => aliases[key].map((alias) => [alias, key] as const)),

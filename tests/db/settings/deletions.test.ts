@@ -110,7 +110,8 @@ describe("FLOW-260 bulk delete", () => {
 
   it("skips leads at Closing or Closed: they already have a client record", async () => {
     const lead = await admin<{ id: string }>("POST", "/api/leads", { source: "Referral", name: "Closing lead", email: "c@lead.example", phone: "", eventDate: null }, 201);
-    await db.update(schema.leads).set({ status: "closing" }).where(eq(schema.leads.id, lead.id));
+    // A lead is an Events record (FLOW-375).
+    await db.update(schema.events).set({ status: "closing" }).where(eq(schema.events.id, lead.id));
     const open = await admin<{ id: string }>("POST", "/api/leads", { source: "Referral", name: "Open lead", email: "o@lead.example", phone: "", eventDate: null }, 201);
     const result = await admin<DeleteResult>("POST", "/api/deletions/lead", { ids: [lead.id, open.id] });
     expect(result).toEqual({

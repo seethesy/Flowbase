@@ -8,7 +8,8 @@ import type {
   LeadSummary,
 } from "../../../shared/leads";
 import type { Db, DbLike } from "../../db/client";
-import { clientContacts, clients, leadDuplicates, leads } from "../../db/schema";
+import { clientContacts, clients, communications, events, leadDuplicates, proposals } from "../../db/schema";
+import { leadEventDate, selectLeads, type LeadRow } from "./lead-columns";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { writeAudit } from "../../audit/log";
@@ -22,7 +23,6 @@ import { keyset, type Page, type PageRequest } from "../core/paging";
 // match is stored as an open duplicate until someone merges the leads or dismisses
 // it. A match the caller can't see is never described to them: a salesperson only
 // sees no indication that another salesperson's records exist (FLOW-38).
-type LeadRow = typeof leads.$inferSelect;
 type DuplicateRow = typeof leadDuplicates.$inferSelect;
 type ClientRef = { id: string; name: string; assignedSalespersonId: string | null };
 
@@ -56,13 +56,13 @@ export async function recordLeadDuplicates(tx: DbLike, lead: LeadRow) {
   const email = lead.email.trim().toLowerCase();
   const digits = lead.phoneDigits.length >= 7 ? lead.phoneDigits : "";
   const tests: { reason: LeadDuplicateReason; condition: SQL }[] = [];
-  if (email) tests.push({ reason: "email", condition: sql`lower(${leads.email}) = ${email}` });
-  if (digits) tests.push({ reason: "phone", condition: sql`${leads.phoneDigits} = ${digits}` });
+  if (email) tests.push({ reason: "email", condition: sql`lower(${events.contactEmail}) = ${email}` });
+  if (digits) tests.push({ reason: "phone", condition: sql`${events.contactPhoneDigits} = ${digits}` });
   if (lead.name.trim() && lead.eventDate)
     tests.push({
       reason: "name_event_date",
-      condition: sql`(${leads.eventDate} = ${lead.eventDate}
-        and similarity(${leads.name}, ${lead.name}) >= ${NAME_SIMILARITY})`,
+      condition: sql`(${leadEventDate} = ${lead.eventDate}
+        and similarity(${events.contactName}, ${lead.name}) >= ${NAME_SIMILARITY})`,
     });
   if (!tests.length) return;
   const reason = sql<LeadDuplicateReason>`case ${sql.join(
@@ -70,16 +70,16 @@ export async function recordLeadDuplicates(tx: DbLike, lead: LeadRow) {
     sql` `,
   )} end`;
   const leadMatches = await tx
-    .select({ id: leads.id, reason })
-    .from(leads)
+    .select({ id: events.id, reason })
+    .from(events)
     .where(
       and(
-        ne(leads.id, lead.id),
-        isNull(leads.archivedAt),
+        ne(events.id, lead.id),
+        isNull(events.archivedAt),
         or(...tests.map((test) => test.condition)),
       ),
     )
-    .orderBy(desc(leads.receivedAt))
+    .orderBy(desc(events.receivedAt))
     .limit(MAX_MATCHES);
 
   const contactTests = [
@@ -137,7 +137,7 @@ export async function recordLeadDuplicates(tx: DbLike, lead: LeadRow) {
 async function leadsById(db: DbLike, ids: string[]) {
   const unique = [...new Set(ids)];
   const rows = unique.length
-    ? await db.select().from(leads).where(inArray(leads.id, unique))
+    ? await selectLeads(db).where(inArray(events.id, unique))
     : [];
   return new Map(rows.map((row) => [row.id, row]));
 }
@@ -213,11 +213,9 @@ export async function leadMatchesFor(
 
 // Every source record behind the lead: its own, then each lead merged into it.
 export async function sourceLinksFor(db: DbLike, lead: LeadRow): Promise<LeadSourceLink[]> {
-  const merged = await db
-    .select()
-    .from(leads)
-    .where(eq(leads.mergedIntoLeadId, lead.id))
-    .orderBy(asc(leads.receivedAt));
+  const merged = await selectLeads(db)
+    .where(eq(events.mergedIntoEventId, lead.id))
+    .orderBy(asc(events.receivedAt));
   return [lead, ...merged].map((row) => ({
     leadId: row.id,
     channel: row.channel,
@@ -338,19 +336,20 @@ export async function dismissLeadDuplicate(db: Db, actor: Actor, id: string) {
   });
 }
 
-// The fields a merge copies to the kept lead when it has none of its own.
-const fillable = [
-  "name",
-  "email",
-  "phone",
-  "phoneDigits",
-  "eventDate",
-  "guestCount",
-  "location",
-  "eventType",
-  "budgetCents",
-  "message",
-] as const;
+// The fields a merge copies to the kept lead when it has none of its own, and
+// the record's column each is stored in (FLOW-375).
+const fillColumn = {
+  name: "contactName",
+  email: "contactEmail",
+  phone: "contactPhone",
+  phoneDigits: "contactPhoneDigits",
+  guestCount: "guestCount",
+  location: "address",
+  eventType: "eventType",
+  budgetCents: "budgetCents",
+  message: "message",
+} as const;
+const fillable = Object.keys(fillColumn) as (keyof typeof fillColumn)[];
 const isBlank = (value: unknown) => value === null || value === "";
 
 // Merges two duplicate leads into the one the actor keeps. The other lead is
@@ -365,17 +364,19 @@ export async function mergeLeadDuplicate(
 ): Promise<string> {
   const { row, byId } = await resolvableDuplicate(db, actor, id);
   if (!row.matchedLeadId)
-    throw new ApiError(409, "INVALID_REQUEST", "A client match can't be merged; link it when converting.");
+    throw new ApiError(409, "INVALID_REQUEST", "A client match can't be merged; attach the client on the record's page.");
   const keep = byId.get(keepLeadId);
   const otherId = keepLeadId === row.leadId ? row.matchedLeadId : row.leadId;
   const other = byId.get(otherId);
   if (!keep || !other)
     throw new ApiError(400, "INVALID_REQUEST", "Keep one of the two leads.");
-  if (other.convertedClientId)
+  // A record with a client is an event being sold or produced: it can only be
+  // the one kept, and two of them aren't merged.
+  if (other.clientId)
     throw new ApiError(
       409,
       "INVALID_TRANSITION",
-      keep.convertedClientId
+      keep.clientId
         ? "Both leads were converted; they can't be merged."
         : "Keep the converted lead.",
     );
@@ -384,31 +385,39 @@ export async function mergeLeadDuplicate(
     const keptBefore = await leadSnapshot(tx, keep.id);
     const otherBefore = await leadSnapshot(tx, other.id);
     const archived = await tx
-      .update(leads)
+      .update(events)
       .set({
         archivedAt: now,
-        mergedIntoLeadId: keep.id,
+        mergedIntoEventId: keep.id,
         mergedAt: now,
         mergedBy: actor.userId,
         updatedBy: actor.userId,
       })
-      .where(and(eq(leads.id, other.id), isNull(leads.archivedAt)))
-      .returning({ id: leads.id });
+      .where(and(eq(events.id, other.id), isNull(events.archivedAt)))
+      .returning({ id: events.id });
     if (!archived.length)
       throw new ApiError(409, "STALE_LEAD", "This lead just changed. Reload and try again.");
-    const filled: Partial<typeof leads.$inferInsert> = {};
+    const filled: Partial<typeof events.$inferInsert> = {};
     for (const field of fillable)
       if (isBlank(keep[field]) && !isBlank(other[field]))
-        Object.assign(filled, { [field]: other[field] });
+        Object.assign(filled, { [fillColumn[field]]: other[field] });
+    // The kept record has no date yet: it takes the other's date.
+    if (keep.dateTbd && !other.dateTbd)
+      Object.assign(filled, { startsAt: other.startsAt, endsAt: other.endsAt, dateTbd: false });
     await tx
-      .update(leads)
+      .update(events)
       .set({ ...filled, updatedBy: actor.userId })
-      .where(eq(leads.id, keep.id));
-    // Leads merged earlier into the archived one now belong to the kept one.
+      .where(eq(events.id, keep.id));
+    // Records merged earlier into the archived one now belong to the kept one.
     await tx
-      .update(leads)
-      .set({ mergedIntoLeadId: keep.id })
-      .where(eq(leads.mergedIntoLeadId, other.id));
+      .update(events)
+      .set({ mergedIntoEventId: keep.id })
+      .where(eq(events.mergedIntoEventId, other.id));
+    // Its conversations and open proposals move to the kept record.
+    await tx.update(communications).set({ eventId: keep.id, updatedBy: actor.userId })
+      .where(eq(communications.eventId, other.id));
+    await tx.update(proposals).set({ eventId: keep.id, updatedBy: actor.userId })
+      .where(and(eq(proposals.eventId, other.id), isNull(proposals.archivedAt)));
     const resolved = { resolvedAt: now, resolvedBy: actor.userId, updatedBy: actor.userId };
     await tx
       .update(leadDuplicates)

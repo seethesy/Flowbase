@@ -2,11 +2,11 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
 import { T } from "../../app/copy";
 import { PageHeader } from "../../components/shared";
-import { salesHeadingStatuses } from "../../../shared/leads";
+import { salesHeadingDefaultStatuses, salesHeadingStatuses } from "../../../shared/leads";
 import { useLeadTable } from "../leads/lead-inbox";
 
-// Sales › Overview (FLOW-328): the leads table limited to the late pipeline
-// stages (Negotiation, Closing, Closed). It started as an empty page (FLOW-295),
+// Sales › Overview (FLOW-328): every record past Pitching (FLOW-399). Lost is
+// behind the status filter, hidden by default. It started as an empty page (FLOW-295),
 // so cards an Admin placed around it stay. A role that opens this page through
 // another Sales tab but can't read leads sees only those cards.
 export function SalesOverview() {
@@ -20,7 +20,7 @@ export function SalesOverview() {
 }
 
 function SalesLeads() {
-  const leads = useLeadTable({ statuses: salesHeadingStatuses });
+  const leads = useLeadTable({ heading: "sales", statuses: salesHeadingStatuses, shownByDefault: salesHeadingDefaultStatuses });
   return (
     <>
       <PageGrid pageKey="sales.overview">

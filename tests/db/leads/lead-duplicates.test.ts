@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
-import { jobs, leadDuplicates, leads } from "../../../worker/db/schema";
+import { events, jobs, leadDuplicates } from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import { createLead } from "../../../worker/records/leads/leads";
 import type { RunWithDb } from "../../../worker/hono";
@@ -124,7 +124,8 @@ describe("matching (FLOW-110)", () => {
     const first = await seed(intake({ guestCount: null }));
     const again = await createLead(db, intake({ guestCount: 120, rawPayload: { v: 2 } }));
     expect(again).toEqual({ id: first, created: false });
-    const rows = await db.select().from(leads);
+    // A lead is an Events record (FLOW-375).
+    const rows = await db.select().from(events);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ guestCount: 120, rawPayload: { v: 2 } });
     expect(await openDuplicates()).toEqual([]);
@@ -237,8 +238,8 @@ describe("merge (FLOW-110)", () => {
     expect(merged?.mergedAt).toBeTruthy();
     // Details only the merged lead had move to the kept one.
     expect(kept).toMatchObject({ guestCount: 80, eventDate: "2026-11-14", phone: "(202) 555-0142" });
-    const [archived] = await db.select().from(leads).where(eq(leads.id, bark));
-    expect(archived).toMatchObject({ mergedIntoLeadId: tt, rawPayload: { site: "bark" } });
+    const [archived] = await db.select().from(events).where(eq(events.id, bark));
+    expect(archived).toMatchObject({ mergedIntoEventId: tt, rawPayload: { site: "bark" } });
     expect(archived.archivedAt).not.toBeNull();
     expect((await admin.call("GET", `/api/leads/${bark}`)).status).toBe(404);
     expect((await admin.get<Lead[]>("/api/leads")).map((lead) => lead.id)).toEqual([tt]);
@@ -271,9 +272,9 @@ describe("merge (FLOW-110)", () => {
       .values({ name: "Converted client", kind: "person" })
       .returning({ id: schema.clients.id });
     await db
-      .update(leads)
-      .set({ status: "closed", convertedClientId: client.id })
-      .where(eq(leads.id, converted));
+      .update(events)
+      .set({ status: "closed", clientId: client.id })
+      .where(eq(events.id, converted));
     const [duplicate] = await admin.get<LeadDuplicate[]>("/api/leads/duplicates");
     const refused = await admin.call("POST", `/api/leads/duplicates/${duplicate.id}/merge`, {
       keepLeadId: fresh,

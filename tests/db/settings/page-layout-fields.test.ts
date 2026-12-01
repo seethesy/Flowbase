@@ -55,11 +55,12 @@ const box = (id: string, field: string, index: number) => ({
   w: 6,
   h: 2,
 });
-// The lead page's facts without Source.
+// The Event page's facts without Source. A lead is an Events record and opens
+// the Event page (FLOW-375), so its layout is the Event page's.
 const withoutSource: LayoutDoc = {
   ...emptyLayout(),
   fieldBoxes: {
-    "lead-facts": { boxes: ["name", "email", "phone", "eventDate", "guestCount"].map((field, i) => box(`field-${i + 1}`, field, i)) },
+    "event-facts": { boxes: ["title", "status", "date", "eventType", "guestCount"].map((field, i) => box(`field-${i + 1}`, field, i)) },
   },
 };
 
@@ -67,7 +68,7 @@ beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
 beforeEach(async () => {
-  await db.execute(sql`truncate table ui_layout, leads, audit_log, jobs, users cascade`);
+  await db.execute(sql`truncate table ui_layout, leads, events, audit_log, jobs, users cascade`);
   await db.insert(schema.users).values(
     ([["admin", "admin"], ["sam", "salesperson"], ["kitchen", "kitchen_lead"]] as const).map(([name, role], i) => ({
       id: people[name],
@@ -98,13 +99,13 @@ const newLead = async () => {
 
 it("AC4: saving a layout that hides Source never changes the lead's stored data", async () => {
   const lead = await newLead();
-  const saved = await admin("PUT", "/api/layout/leads.detail", withoutSource);
+  const saved = await admin("PUT", "/api/layout/events.detail", withoutSource);
   expect(saved.status).toBe(200);
   const after = (await (await admin("GET", `/api/leads/${lead.id}`)).json()) as Lead;
   expect(after).toEqual(lead);
   expect(after.source).toBe("Phone");
   // Resetting the layout doesn't touch it either.
-  expect((await admin("DELETE", "/api/layout/leads.detail")).status).toBe(204);
+  expect((await admin("DELETE", "/api/layout/events.detail")).status).toBe(204);
   expect((await (await admin("GET", `/api/leads/${lead.id}`)).json()) as Lead).toEqual(lead);
 });
 
@@ -121,9 +122,9 @@ it("AC4: a field added as a box (Guests) can be changed through the lead update"
 });
 
 it("only a role with layout.edit saves a layout", async () => {
-  expect((await sam("PUT", "/api/layout/leads.detail", withoutSource)).status).toBe(403);
-  expect((await kitchen("PUT", "/api/layout/leads.detail", withoutSource)).status).toBe(403);
-  expect((await admin("PUT", "/api/layout/leads.detail", withoutSource)).status).toBe(200);
+  expect((await sam("PUT", "/api/layout/events.detail", withoutSource)).status).toBe(403);
+  expect((await kitchen("PUT", "/api/layout/events.detail", withoutSource)).status).toBe(403);
+  expect((await admin("PUT", "/api/layout/events.detail", withoutSource)).status).toBe(200);
   // Everyone signed in reads the saved layout.
-  expect((await sam("GET", "/api/layout/leads.detail")).status).toBe(200);
+  expect((await sam("GET", "/api/layout/events.detail")).status).toBe(200);
 });

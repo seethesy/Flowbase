@@ -16,9 +16,9 @@ import {
   clientContacts,
   clients,
   events,
-  leads,
   proposals,
   proposalVersions,
+  users,
   venues,
 } from "../../db/schema";
 import { fillDocxTemplate } from "./proposal-draft-docx";
@@ -54,8 +54,9 @@ export async function findProposalTemplate(db: DbLike) {
   return row && original ? { id: row.id, key: original.key } : null;
 }
 
-// What each event's draft is filled with: the event's own details, else its
-// lead's (the Lead Details page), and the point of contact's phone and email.
+// What each record's draft is filled with (FLOW-398): its details, the point of
+// contact's name, phone and email (else the person who inquired), and no date
+// while the record has none yet.
 export async function draftValuesFor(db: DbLike, eventIds: string[]) {
   const values = new Map<string, DraftValues>();
   if (!eventIds.length) return values;
@@ -73,36 +74,42 @@ export async function draftValuesFor(db: DbLike, eventIds: string[]) {
       pocName: poc.name,
       pocPhone: poc.phone,
       pocEmail: poc.email,
-      leadName: leads.name,
-      leadPhone: leads.phone,
-      leadEmail: leads.email,
-      leadLocation: leads.location,
-      leadGuests: leads.guestCount,
-      leadEventName: leads.eventName,
+      contactName: events.contactName,
+      contactPhone: events.contactPhone,
+      contactEmail: events.contactEmail,
+      dateTbd: events.dateTbd,
+      eventType: events.eventType,
+      budgetCents: events.budgetCents,
+      salesperson: users.name,
     })
     .from(events)
     .leftJoin(venues, eq(venues.id, events.venueId))
     .leftJoin(clients, eq(clients.id, events.clientId))
     .leftJoin(poc, eq(poc.id, events.pocContactId))
-    .leftJoin(leads, eq(leads.id, events.leadId))
+    .leftJoin(users, eq(users.id, events.assignedSalespersonId))
     .where(inArray(events.id, eventIds));
   for (const row of rows) {
     const start = utcToBusinessTime(row.startsAt);
     const end = row.endsAt ? utcToBusinessTime(row.endsAt) : null;
     const minutes = row.endsAt ? Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / 60_000) : 0;
-    const guests = row.guestCount ?? row.leadGuests;
+    const guests = row.guestCount;
+    const timed = !row.dateTbd;
+    const dollars = row.budgetCents === null ? "" : (row.budgetCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     values.set(row.id, {
-      eventTitle: row.title || row.leadEventName || "",
-      clientName: row.pocName || row.client || row.leadName || "",
-      phone: row.pocPhone || row.leadPhone || "",
-      email: row.pocEmail || row.leadEmail || "",
-      location: row.address || row.venue || row.leadLocation || "",
+      eventTitle: row.title || "",
+      clientName: row.pocName || row.client || row.contactName || "",
+      phone: row.pocPhone || row.contactPhone || "",
+      email: row.pocEmail || row.contactEmail || "",
+      location: row.address || row.venue || "",
       guestCount: guests === null || guests === undefined ? "" : String(guests),
-      date: longDate(start.date),
+      date: timed ? longDate(start.date) : "",
       duration: minutes > 0 ? durationText(minutes) : "",
-      startTime: twelveHour(start.time),
-      endTime: end ? twelveHour(end.time) : "",
-      time: end ? `${twelveHour(start.time)} – ${twelveHour(end.time)}` : twelveHour(start.time),
+      startTime: timed ? twelveHour(start.time) : "",
+      endTime: timed && end ? twelveHour(end.time) : "",
+      time: !timed ? "" : end ? `${twelveHour(start.time)} – ${twelveHour(end.time)}` : twelveHour(start.time),
+      eventType: row.eventType,
+      budget: dollars ? "$" + dollars : "",
+      salesperson: row.salesperson ?? "",
     });
   }
   return values;

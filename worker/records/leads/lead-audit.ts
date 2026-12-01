@@ -2,7 +2,8 @@ import { asc, eq } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { writeAudit } from "../../audit/log";
 import type { DbLike } from "../../db/client";
-import { leads } from "../../db/schema";
+import { events } from "../../db/schema";
+import { selectLeads } from "./lead-columns";
 import { notFound } from "../../hono";
 
 // Lead audit snapshots (FLOW-185), shared by leads.ts and lead-duplicates.ts. The
@@ -29,20 +30,19 @@ const audited = [
   "lostReason",
   "firstRespondedAt",
   "assignedSalespersonId",
-  "convertedClientId",
-  "convertedEventId",
+  "clientId",
   "mergedIntoLeadId",
   "archivedAt",
 ] as const;
 
 export async function leadSnapshot(db: DbLike, id: string) {
-  const [row] = await db.select().from(leads).where(eq(leads.id, id));
+  const [row] = await selectLeads(db).where(eq(events.id, id));
   if (!row) throw notFound("Lead");
   const merged = await db
-    .select({ id: leads.id })
-    .from(leads)
-    .where(eq(leads.mergedIntoLeadId, id))
-    .orderBy(asc(leads.id));
+    .select({ id: events.id })
+    .from(events)
+    .where(eq(events.mergedIntoEventId, id))
+    .orderBy(asc(events.id));
   const snapshot: Record<string, unknown> = Object.fromEntries(
     audited.map((key) => {
       const value = row[key];

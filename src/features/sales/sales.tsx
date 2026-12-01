@@ -24,7 +24,7 @@ const download = (name: string, content: string) => {
   link.href = url; link.download = name; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
-const path = (row: SalesRow) => row.kind === "lead" ? `/leads/${row.id}` : row.kind === "client" ? `/clients/${row.id}` : `/events/${row.eventId}${row.kind === "proposal" ? `?proposal=${row.id}` : ""}`;
+const path = (row: SalesRow) => row.kind === "lead" ? `/events/${row.id}` : row.kind === "client" ? `/clients/${row.id}` : `/events/${row.eventId}${row.kind === "proposal" ? `?proposal=${row.id}` : ""}`;
 const stageLabel = (stage: string) => {
   const parsed = pipelineStatusSchema.safeParse(stage);
   return parsed.success ? pipelineLabels[parsed.data] : stage;

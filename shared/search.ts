@@ -38,4 +38,4 @@ export const searchResultSchema = z.object({
 export type SearchResult = z.infer<typeof searchResultSchema>;
 
 export const searchResultPath = (type: SearchResultType, id: string) =>
-  `/${{ client: "clients", lead: "leads", event: "events", venue: "venues", item: "inventory", vendor: "vendors", recipe: "recipes" }[type]}/${id}`;
+  `/${{ client: "clients", lead: "events", event: "events", venue: "venues", item: "inventory", vendor: "vendors", recipe: "recipes" }[type]}/${id}`;

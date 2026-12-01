@@ -1,13 +1,14 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, or } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { roles } from "../../../shared/access";
 import { businessDefaultsSchema } from "../../../shared/settings";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import type { DbLike } from "../../db/client";
-import { eventShifts, eventStaffSlots, events, leads, settings, taskAssignees, tasks, users, venues } from "../../db/schema";
+import { eventShifts, eventStaffSlots, events, settings, taskAssignees, tasks, users, venues } from "../../db/schema";
 import { leadScope } from "../../policy";
-import { visibleEvents } from "../events/events";
+import { inEventsHeading, visibleEvents } from "../events/events";
 import { visibleLeads } from "../leads/leads";
+import { leadsHeadingStatuses } from "../../../shared/leads";
 import { getTaskSummaries, visibleTasks } from "../tasks/tasks";
 
 export async function homeDashboard(db: DbLike, actor: Actor, now = new Date()) {
@@ -37,22 +38,16 @@ export async function homeDashboard(db: DbLike, actor: Actor, now = new Date()) 
     assigneeRoles: [...new Set(task.assignees.flatMap((person) => roleById.get(person.id) ?? []))],
   })) ?? null;
 
+  // FLOW-375: a lead is an Events record; its event name opens the record's page
+  // (FLOW-364), and its date is the record's date unless none was given yet.
   const myLeadRows = leadScope(actor) === "none" ? null : (await db.select({
-    id: leads.id, client: leads.name, event: leads.eventName, date: leads.eventDate, status: leads.status,
-  }).from(leads).where(and(visibleLeads(actor), eq(leads.assignedSalespersonId, actor.userId),
-    isNull(leads.archivedAt), notInArray(leads.status, ["closed", "lost"])))
-    .orderBy(desc(leads.createdAt), desc(leads.id)));
-  const leadEvents = myLeadRows?.length ? await db.select({ id: events.id, leadId: events.leadId,
-    title: events.title, startsAt: events.startsAt }).from(events)
-    .where(and(inArray(events.leadId, myLeadRows.map((row) => row.id)), isNull(events.archivedAt)))
-    .orderBy(desc(events.createdAt), desc(events.id)) : [];
-  const latest = new Map<string, (typeof leadEvents)[number]>();
-  for (const event of leadEvents) if (event.leadId && !latest.has(event.leadId)) latest.set(event.leadId, event);
-  const myLeads = myLeadRows?.map((lead) => ({ ...lead,
-    event: latest.get(lead.id)?.title ?? lead.event,
-    // FLOW-364: the event name opens its Event Details page when there is one.
-    eventId: latest.get(lead.id)?.id ?? null,
-    date: latest.get(lead.id)?.startsAt.toISOString() ?? lead.date })) ?? null;
+    id: events.id, client: events.contactName, event: events.title, date: events.startsAt, dateTbd: events.dateTbd, status: events.status,
+  }).from(events).where(and(visibleLeads(actor), eq(events.assignedSalespersonId, actor.userId),
+    isNull(events.archivedAt), inArray(events.status, [...leadsHeadingStatuses, "p_creation", "p_sent"])))
+    .orderBy(desc(events.createdAt), desc(events.id)));
+  const myLeads = myLeadRows?.map(({ dateTbd, ...lead }) => ({ ...lead,
+    eventId: lead.id,
+    date: dateTbd ? null : lead.date.toISOString() })) ?? null;
 
   const today = utcToBusinessTime(now).date;
   const from = businessTimeToUtc(today, "00:00");
@@ -60,7 +55,7 @@ export async function homeDashboard(db: DbLike, actor: Actor, now = new Date()) 
   const upcomingEvents = (await db.select({ id: events.id, date: events.startsAt,
     event: events.title, venue: venues.name, guests: events.guestCount })
     .from(events).leftJoin(venues, eq(venues.id, events.venueId))
-    .where(and(visibleEvents(actor), isNull(events.archivedAt), gte(events.startsAt, from), lt(events.startsAt, until)))
+    .where(and(visibleEvents(actor), isNull(events.archivedAt), inEventsHeading(), gte(events.startsAt, from), lt(events.startsAt, until)))
     .orderBy(asc(events.startsAt))).map((row) => ({ ...row, date: row.date.toISOString() }));
 
   const workingStaff = (await db.select({ id: users.id, name: users.name,

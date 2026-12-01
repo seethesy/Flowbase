@@ -4,6 +4,7 @@ import type { Actor } from "../../../shared/access";
 import { mayViewAllProduction } from "../../../shared/policy";
 import { completion, type ProductionItem, type ProductionList, type ProductionOverview, type ProductionWindow } from "../../../shared/production";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
+import { eventsHeadingStatuses } from "../../../shared/leads";
 import type { DbLike } from "../../db/client";
 import { consumableAllocations, eventShifts, eventStaffSlots, events, allInventoryItems, kitchenMenus, kitchenMenuLines, orderLists, pullListLines, pullLists, reservationConflicts, taskAssignees, tasks, truckAssignments, trucks, vendorOrders } from "../../db/schema";
 import { forbidden, notFound } from "../../hono";
@@ -165,7 +166,8 @@ export async function getProductionOverview(db: DbLike, actor: Actor, days: Prod
   const startAt = businessTimeToUtc(first, "00:00");
   const endAt = businessTimeToUtc(end, "00:00");
   const [eventRows, taskRows, pullRows, truckWindows, shiftRows, shortageRows, orderRows] = await Promise.all([
-    db.select({ id: events.id }).from(events).where(and(isNull(events.archivedAt), gte(events.startsAt, startAt), lt(events.startsAt, endAt))),
+    // FLOW-399: only records the Events heading shows (Negotiation onward).
+    db.select({ id: events.id }).from(events).where(and(isNull(events.archivedAt), inArray(events.status, [...eventsHeadingStatuses]), gte(events.startsAt, startAt), lt(events.startsAt, endAt))),
     db.select({ id: tasks.eventId }).from(tasks).where(and(gte(tasks.dueAt, startAt), lt(tasks.dueAt, endAt), isNull(tasks.archivedAt))),
     db.select({ id: pullLists.eventId }).from(pullLists).where(and(gte(pullLists.scheduledAt, startAt), lt(pullLists.scheduledAt, endAt), isNull(pullLists.archivedAt))),
     db.select({ id: truckAssignments.eventId, truckId: truckAssignments.truckId, departsAt: truckAssignments.departsAt, returnsAt: truckAssignments.returnsAt })

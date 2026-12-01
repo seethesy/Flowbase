@@ -1,0 +1,348 @@
+import { Allowed, usePermissions } from "../../app/permissions";
+import { DateTimeInput } from "../../components/shared/time-input";
+import { formatPhone } from "../../../shared/phone";
+import { useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { TriangleAlert } from "lucide-react";
+import {
+  assignedElsewhereMessage,
+  defaultLeadSources,
+  leadChannelLabels,
+  leadChannelSchema,
+  leadDuplicateReasonLabels,
+  type Lead,
+  type LeadChannel,
+  type LeadUpdateInput,
+} from "../../../shared/leads";
+import { businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
+import { leadsApi } from "../../services/leads";
+import { useResource } from "../../app/useResource";
+import { Button, Section, InfoItem, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
+import { Dropdown } from "../../components/ui/Dropdown";
+import { useListLabels } from "../common/list-fields";
+import { SummaryLine } from "../leads/lead-inbox";
+import { AssignForm, businessDate, duration, money } from "../leads/lead-shared";
+import { T, LabelT } from "../../app/copy";
+import type { JSONContent } from "@tiptap/core";
+import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
+import { RichTextView } from "../../components/rich-text/RichTextView";
+import { emptyRichText } from "../../components/rich-text/extensions";
+import "../leads/leads.css";
+
+// FLOW-386: a lead is an Events record (FLOW-375), so what the lead page showed
+// lives on the Event page as cards: who inquired, where the inquiry came from,
+// possible duplicates (with Merge), the salesperson, the lead's notes and its
+// raw source payload. The event's own fields (name, date, guests, location,
+// type) are the Event details card; the status is the page's status.
+
+// The lead cards' Edit mode: the lead fields the cards show, as typed. Saved
+// together through PUT /api/leads/:id; only what changed is sent.
+type LeadDraft = {
+  name: string;
+  email: string;
+  phone: string;
+  budget: string;
+  message: string;
+  source: string;
+  channel: LeadChannel;
+  // "YYYY-MM-DDTHH:mm", New York time.
+  received: string;
+  sourceLeadId: string;
+  sourceLeadUrl: string;
+  lostReason: string;
+  notes: JSONContent | null;
+};
+export const leadDraft = (lead: Lead): LeadDraft => {
+  const received = utcToBusinessTime(new Date(lead.receivedAt));
+  return {
+    name: lead.name,
+    email: lead.email ?? "",
+    phone: lead.phone ?? "",
+    budget: lead.budgetCents === null ? "" : String(lead.budgetCents / 100),
+    message: lead.message,
+    source: lead.source,
+    channel: lead.channel,
+    received: `${received.date}T${received.time}`,
+    sourceLeadId: lead.sourceLeadId,
+    sourceLeadUrl: lead.sourceLeadUrl,
+    lostReason: lead.lostReason,
+    notes: lead.notes ?? null,
+  };
+};
+export function leadChanges(before: LeadDraft, after: LeadDraft, status: Lead["status"]): LeadUpdateInput {
+  const changed = (key: keyof LeadDraft) => JSON.stringify(before[key]) !== JSON.stringify(after[key]);
+  const input: LeadUpdateInput = {};
+  for (const key of ["name", "email", "phone", "message", "source", "sourceLeadId", "sourceLeadUrl"] as const)
+    if (changed(key)) input[key] = after[key].trim();
+  if (changed("channel")) input.channel = after.channel;
+  if (changed("budget")) input.budgetCents = after.budget.trim() === "" ? null : Math.round(Number(after.budget) * 100);
+  if (changed("received") && after.received) {
+    const [date, time] = after.received.split("T");
+    input.receivedAt = businessTimeToUtc(date, time).toISOString();
+  }
+  // A Lost record's reason; moving to Lost takes it with the status.
+  if (changed("lostReason") && status === "lost") input.lostReason = after.lostReason.trim();
+  if (changed("notes")) input.notes = after.notes;
+  return input;
+}
+
+// The lead cards, for the Event page to place in its grid. Null for a viewer
+// without lead access (the API answers 403 there too); a card with nothing to
+// show (no duplicates, no raw payload) is null.
+export type LeadCards = {
+  duplicates: ReactNode | null;
+  contact: ReactNode;
+  source: ReactNode;
+  assignment: ReactNode;
+  notes: ReactNode;
+  payload: ReactNode | null;
+};
+export function useEventLeadCards(eventId: string, version: string, onChanged: () => void): LeadCards | null {
+  const permissions = usePermissions();
+  const allowed = permissions.can("leads.read");
+  const navigate = useNavigate();
+  const lead = useResource(["leads", eventId, version], () => leadsApi.get(eventId), { enabled: allowed });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<LeadDraft | null>(null);
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [notes, setNotes] = useState<JSONContent>(emptyRichText);
+  const listedSources = useListLabels("lead_source");
+  const l = lead.data;
+  if (!allowed || !l || l.id !== eventId) return null;
+  const editing = draft !== null;
+  const original = leadDraft(l);
+  const dirty = editing && JSON.stringify(draft) !== JSON.stringify(original);
+  const set = <K extends keyof LeadDraft>(key: K, value: LeadDraft[K]) =>
+    setDraft((current) => (current ? { ...current, [key]: value } : current));
+  const field = (key: "name" | "email" | "phone" | "sourceLeadId", label: string, type = "text") => (
+    <input aria-label={label} type={type} value={draft?.[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
+  );
+  // Contact details the viewer may not see come back empty (null): not editable.
+  const contactHidden = (l.email as string | null) === null || (l.phone as string | null) === null;
+  const sources = [...new Set([...(listedSources.length ? listedSources : defaultLeadSources), l.source, ...(draft ? [draft.source] : [])])];
+  const saved = (next: Lead) => {
+    lead.replace(next);
+    onChanged();
+  };
+  const saveEditing = async () => {
+    if (!draft) return;
+    setBusy(true);
+    setError("");
+    try {
+      const changes = leadChanges(original, draft, l.status);
+      if (Object.keys(changes).length) saved(await leadsApi.update(l.id, changes));
+      setDraft(null);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // A merge keeps one record: when it isn't this one, its page opens.
+  const resolve = async (run: () => Promise<Lead | null>) => {
+    setBusy(true);
+    setError("");
+    try {
+      const kept = await run();
+      if (kept && kept.id !== l.id) navigate(`/events/${kept.id}`);
+      else if (kept) saved(kept);
+      else lead.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const duplicates = l.duplicates ?? [];
+  const editButtons = (
+    <Allowed action="leads.update">{editing ? <span className="page-actions">
+      <Button variant="outline" onClick={() => { if (!dirty || window.confirm("Discard your unsaved changes?")) setDraft(null); }}><T id="lead-detail.edit.cancel">Cancel</T></Button>
+      <Button disabled={busy} onClick={() => void saveEditing()}><T id="lead-detail.edit.save">Save</T></Button>
+    </span> : <Button variant="outline" onClick={() => { setError(""); setDraft(leadDraft(l)); }}><T id="lead-detail.edit.edit">Edit lead</T></Button>}</Allowed>
+  );
+  return {
+      duplicates: duplicates.length === 0 ? null : (
+          <Section title={<T id="lead-detail.lead-detail.possible-duplicates">Possible duplicates</T>}>
+            <ul className="duplicate-list">
+              {duplicates.map((match) => (
+                <li key={match.duplicateId} className="duplicate-pair">
+                  <p>
+                    <strong><LabelT id="labels.lead-duplicate-reason" value={match.reason}>{leadDuplicateReasonLabels[match.reason]}</LabelT></strong>
+                  </p>
+                  {match.lead ? (
+                    <p>
+                      <Link to={`/events/${match.lead.id}`}>
+                        {match.lead.name || <T id="lead-detail.lead-detail.unnamed-lead">Unnamed lead</T>}
+                      </Link>{" "}
+                      <small><SummaryLine lead={match.lead} /></small>
+                    </p>
+                  ) : (
+                    match.client && (
+                      <p>
+                        <T id="lead-detail.lead-detail.client">{"Client "}</T>
+                        <Link to={`/clients/${match.client.id}`}>{match.client.name}</Link>
+                      </p>
+                    )
+                  )}
+                  <div className="page-actions">
+                    {match.lead && (
+                      <Allowed action="leads.merge">
+                        <Button variant="outline" disabled={busy} onClick={() => void resolve(() => leadsApi.merge(match.duplicateId, l.id))}>
+                          <T id="lead-detail.lead-detail.merge-into-this-lead">Merge into this lead</T>
+                        </Button>
+                      </Allowed>
+                    )}
+                    <Allowed action="leads.merge">
+                      <Button variant="ghost" disabled={busy} onClick={() => void resolve(() => leadsApi.dismiss(match.duplicateId))}>
+                        <T id="lead-detail.lead-detail.not-a-duplicate">Not a duplicate</T>
+                      </Button>
+                    </Allowed>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Section>
+      ),
+      contact: (
+        <>
+        <Section title={<T id="lead-detail.lead-detail.contact">Lead contact</T>} action={editButtons}>
+          <ErrorText message={error} />
+          {editing && <UnsavedLeaveGuard dirty={dirty} />}
+          {l.assignedElsewhere && (
+            <p role="note" className="demo-callout">
+              <TriangleAlert size={14} /> {assignedElsewhereMessage}
+            </p>
+          )}
+          <p>
+            {l.needsReview && <span className="badge warning"><T id="lead-detail.lead-detail.needs-review">Needs review</T></span>}
+            {l.purchased && <span className="badge neutral"><T id="lead-detail.lead-detail.purchased">Purchased</T></span>}
+          </p>
+          <div className="info-grid">
+            <InfoItem label={<T id="lead-detail.lead-detail.name">Name</T>} editing={editing} input={field("name", "Name")}>{l.name || "—"}</InfoItem>
+            <InfoItem label={<T id="lead-detail.lead-detail.email">Email</T>} editing={editing} input={contactHidden ? undefined : field("email", "Email", "email")}>{l.email || "—"}</InfoItem>
+            <InfoItem label={<T id="lead-detail.lead-detail.phone">Phone</T>} editing={editing} input={contactHidden ? undefined : field("phone", "Phone", "tel")}>{formatPhone(l.phone) || "—"}</InfoItem>
+            <InfoItem label={<T id="lead-detail.lead-detail.budget">Budget</T>} editing={editing}
+              input={<input aria-label="Budget" type="number" min={0} step="0.01" value={draft?.budget ?? ""} onChange={(event) => set("budget", event.target.value)} />}>{money(l.budgetCents)}</InfoItem>
+            <InfoItem wide label={<T id="lead-detail.lead-detail.message">Message</T>} editing={editing}
+              input={<textarea aria-label="Message" rows={4} value={draft?.message ?? ""} onChange={(event) => set("message", event.target.value)} />}>
+              {l.message || <T id="lead-detail.lead-detail.no-message">No message.</T>}</InfoItem>
+          </div>
+        </Section>
+        </>
+      ),
+      source: (
+        <>
+        <Section title={<T id="lead-detail.lead-detail.source-card">Lead source</T>}>
+          <div className="info-grid">
+            <InfoItem label={<T id="lead-detail.lead-detail.source">Source</T>} editing={editing}
+              input={<Dropdown aria-label="Source" variant="field" value={draft?.source ?? l.source}
+                options={sources.map((value) => ({ value, label: value }))} onValueChange={(value) => set("source", value)} />}>{l.source}</InfoItem>
+            <InfoItem label={<T id="lead-detail.lead-detail.channel">Channel</T>} editing={editing}
+              input={<Dropdown aria-label="Channel" variant="field" value={draft?.channel ?? l.channel}
+                options={leadChannelSchema.options.map((value) => ({
+                  value,
+                  label: <LabelT id="labels.lead-channel" value={value}>{leadChannelLabels[value]}</LabelT>,
+                  text: leadChannelLabels[value],
+                }))}
+                onValueChange={(value) => set("channel", value as LeadChannel)} />}>
+              <LabelT id="labels.lead-channel" value={l.channel}>{leadChannelLabels[l.channel]}</LabelT>
+            </InfoItem>
+            <InfoItem label={<T id="lead-detail.lead-detail.received">Received</T>} editing={editing}
+              input={<DateTimeInput aria-label="Received" value={draft?.received ?? ""} onChange={(event) => set("received", event.target.value)} />}>
+              {businessDate(l.receivedAt)}
+            </InfoItem>
+            {/* Calculated from Received and the first move off Inquiry: never an input. */}
+            <InfoItem label={<T id="lead-detail.lead-detail.first-response">First response</T>} editing={editing}>
+              {l.firstResponseSeconds === null ? <T id="lead-detail.lead-detail.not-yet">Not yet</T> : duration(l.firstResponseSeconds)}
+            </InfoItem>
+            <InfoItem label={<T id="lead-detail.lead-detail.source-lead">Source lead</T>} editing={editing} input={field("sourceLeadId", "Source lead")}>
+              {l.sourceLeadUrl ? (
+                <a href={l.sourceLeadUrl} target="_blank" rel="noreferrer">
+                  {l.sourceLeadId || <T id="lead-detail.lead-detail.open-on-source">Open on source</T>}
+                </a>
+              ) : (
+                l.sourceLeadId || "—"
+              )}
+            </InfoItem>
+            {editing && <InfoItem label={<T id="lead-detail.lead-detail.source-lead-link">Source lead link</T>} editing
+              input={<input aria-label="Source lead link" type="url" value={draft?.sourceLeadUrl ?? ""} onChange={(event) => set("sourceLeadUrl", event.target.value)} />}>
+              {l.sourceLeadUrl || "—"}
+            </InfoItem>}
+            {l.status === "lost" && (
+              <InfoItem wide label={<T id="lead-detail.lead-detail.lost-reason-2">Lost reason</T>} editing={editing}
+                input={<textarea aria-label="Lost reason" rows={2} value={draft?.lostReason ?? ""} onChange={(event) => set("lostReason", event.target.value)} />}>
+                {l.lostReason}
+              </InfoItem>
+            )}
+          </div>
+          {(l.sourceLinks?.length ?? 0) > 1 && (
+            <>
+              <h3><T id="lead-detail.lead-detail.source-links">Source links</T></h3>
+              <ul aria-label="Source links">
+                {l.sourceLinks!.map((link) => (
+                  <li key={link.leadId}>
+                    {link.source} · <LabelT id="labels.lead-channel" value={link.channel}>{leadChannelLabels[link.channel]}</LabelT> ·{" "}
+                    {link.sourceLeadUrl ? (
+                      <a href={link.sourceLeadUrl} target="_blank" rel="noreferrer">
+                        {link.sourceLeadId || <T id="lead-detail.lead-detail.open-on-source">Open on source</T>}
+                      </a>
+                    ) : (
+                      link.sourceLeadId || "—"
+                    )}{" "}
+                    <small>
+                      {link.mergedAt
+                        ? <T id="lead-detail.lead-detail.merged-by" values={{ businessDate: businessDate(link.mergedAt), value: link.mergedBy ?? "—" }}>{"merged {businessDate} by {value}"}</T>
+                        : <T id="lead-detail.lead-detail.received-2" values={{ businessDate: businessDate(link.receivedAt) }}>{"received {businessDate}"}</T>}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Section>
+        </>
+      ),
+      assignment: (
+        <>
+        <Section title={<T id="lead-detail.lead-detail.assignment">Salesperson</T>}>
+          <p>
+            <T id="lead-detail.lead-detail.salesperson">{"Salesperson: "}</T>
+            <strong>{l.assignedSalespersonId ?? <T id="lead-detail.lead-detail.unassigned">Unassigned</T>}</strong>
+          </p>
+          <Allowed action="leads.assign">
+            <AssignForm
+              label={<T id="lead-detail.lead-detail.assign-to-user-id">Assign to (user ID)</T>}
+              button={l.assignedSalespersonId ? <T id="lead-detail.lead-detail.reassign">Reassign</T> : <T id="lead-detail.lead-detail.assign">Assign</T>}
+              onAssign={async (salespersonId) => saved(await leadsApi.assign(l.id, salespersonId))}
+            />
+          </Allowed>
+        </Section>
+        </>
+      ),
+      notes: (
+        <>
+        <Section title={<T id="lead-detail.notes.title">Lead notes</T>}>
+          {draft ? <RichTextEditor label="Lead notes" value={draft.notes ?? emptyRichText} onChange={(value) => set("notes", value)} />
+          : editingNotes ? <form onSubmit={async (event) => {
+            event.preventDefault(); setBusy(true); setError("");
+            try { saved(await leadsApi.update(l.id, { notes })); setEditingNotes(false); }
+            catch (cause) { setError((cause as Error).message); }
+            finally { setBusy(false); }
+          }}><RichTextEditor label="Lead notes" value={notes} onChange={setNotes} />
+            <Button type="submit" disabled={busy}><T id="lead-detail.notes.save">Save notes</T></Button>
+            <Button type="button" variant="outline" onClick={() => setEditingNotes(false)}><T id="lead-detail.notes.cancel">Cancel</T></Button>
+          </form> : <>{l.notes ? <RichTextView doc={l.notes} /> : <p><T id="lead-detail.notes.empty">No notes yet.</T></p>}
+            <Allowed action="leads.update">
+              <Button variant="outline" onClick={() => { setNotes(l.notes ?? emptyRichText); setEditingNotes(true); }}><T id="lead-detail.notes.edit">Edit notes</T></Button>
+            </Allowed></>}
+        </Section>
+        </>
+      ),
+      payload: l.rawPayload === null || l.rawPayload === undefined ? null : (
+          <Section title={<T id="lead-detail.lead-detail.raw-payload">Raw payload</T>}>
+            <pre className="muted">{JSON.stringify(l.rawPayload, null, 2)}</pre>
+          </Section>
+      ),
+  };
+}

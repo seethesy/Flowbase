@@ -46,7 +46,7 @@ beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
 beforeEach(async () => {
-  await db.execute(sql`truncate table leads, audit_log, jobs, users cascade`);
+  await db.execute(sql`truncate table leads, events, audit_log, jobs, users cascade`);
   await db.insert(schema.users).values(
     ([["admin", "admin"], ["sam", "salesperson"], ["riley", "salesperson"]] as const).map(([name, role], i) => ({
       id: people[name],
@@ -57,16 +57,18 @@ beforeEach(async () => {
       status: "active" as const,
     })),
   );
-  // 36 leads: three statuses, guest counts with ties, half of them Sam's.
-  await db.insert(schema.leads).values(
+  // 36 leads: three statuses, guest counts with ties, half of them Sam's. A lead
+  // is an Events record (FLOW-375); its event date is the record's start.
+  await db.insert(schema.events).values(
     Array.from({ length: 36 }, (_, i) => ({
       channel: "manual" as const,
       source: i % 2 ? "Phone" : "Website",
-      name: `${i % 3 ? "lead" : "Lead"} ${String(i).padStart(2, "0")}`,
+      title: `Event ${i}`,
+      contactName: `${i % 3 ? "lead" : "Lead"} ${String(i).padStart(2, "0")}`,
       status: statuses[i % 3],
       guestCount: i % 4 === 0 ? null : (i % 9) * 10,
       budgetCents: 1_000 * (36 - i),
-      eventDate: `2026-12-${String((i % 28) + 1).padStart(2, "0")}`,
+      startsAt: new Date(`2026-12-${String((i % 28) + 1).padStart(2, "0")}T17:00:00Z`),
       assignedSalespersonId: i % 2 ? people.sam : people.riley,
       receivedAt: new Date(Date.UTC(2026, 10, 1, 12, i)),
     })),
@@ -86,8 +88,9 @@ async function expected(actor: Actor, params: Record<string, string>) {
   return applyCardQuery(actor, "leads", all, card).map((row) => projectRecord(actor, "leads", row, fields));
 }
 const cardPath = (params: Record<string, string>) => `/api/leads?${new URLSearchParams(params)}`;
-// Selects that read leads rows with a row limit: the card's own list query.
-const leadReads = () => queries.filter((query) => /from "leads"/.test(query.sql) && /\blimit \$\d+/i.test(query.sql));
+// Selects that read leads rows with a row limit: the card's own list query
+// (leads are Events records, FLOW-375).
+const leadReads = () => queries.filter((query) => /from "events"/.test(query.sql) && /\blimit \$\d+/i.test(query.sql));
 
 it("AC1: filters, a sort and take 10 run as one query with LIMIT 10", async () => {
   const params = {

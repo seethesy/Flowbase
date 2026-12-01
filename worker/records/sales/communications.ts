@@ -28,11 +28,12 @@ type Target = { leadId?: string; clientId?: string; eventId?: string };
 // open it.
 async function findTarget(db: DbLike, actor: Actor, target: Target) {
   if (target.leadId) {
+    // FLOW-375: a lead is an Events record; its log is the record's log.
     const lead = await findVisibleLead(db, actor, target.leadId);
     return {
       name: lead.name || "lead",
       ownerId: lead.assignedSalespersonId,
-      links: {},
+      links: { eventId: lead.id },
     };
   }
   if (target.clientId) {
@@ -101,7 +102,7 @@ export async function listCommunications(
   const parsed = communicationTargetSchema.safeParse(target);
   if (!parsed.success)
     throw new ApiError(400, "INVALID_REQUEST", parsed.error.issues[0].message);
-  await findTarget(db, actor, target);
+  const record = await findTarget(db, actor, target);
   const paging = keyset<Row>(
     [
       {
@@ -123,7 +124,8 @@ export async function listCommunications(
     .where(
       and(
         isNull(communications.archivedAt),
-        target.leadId ? eq(communications.leadId, target.leadId) : undefined,
+        // FLOW-375: a lead's log is its record's (old lead ids resolve to it).
+        target.leadId ? eq(communications.eventId, (record.links as { eventId: string }).eventId) : undefined,
         target.clientId
           ? eq(communications.clientId, target.clientId)
           : undefined,
@@ -167,9 +169,10 @@ export async function logCommunication(
     const [row] = await tx
       .insert(communications)
       .values({
-        leadId: entry.leadId ?? null,
+        // FLOW-375: a lead is an Events record, so its entries are the record's.
+        leadId: null,
         clientId: entry.clientId ?? null,
-        eventId: entry.eventId ?? null,
+        eventId: entry.eventId ?? (entry.leadId ? (record.links as { eventId?: string }).eventId ?? null : null),
         kind: entry.kind,
         occurredAt: entry.occurredAt ? new Date(entry.occurredAt) : new Date(),
         summary: entry.summary,

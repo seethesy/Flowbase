@@ -170,12 +170,13 @@ test("a client page's grid spans the full content width, in view and edit mode (
 });
 
 test("lead and event pages' grids span the full content width (FLOW-358 AC2)", async ({ page }) => {
+  // A lead opens the Event page (FLOW-386), so a lead's grid is that page's.
   const picked = lead();
   await seedLeads([picked]);
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const [path, key, id] of [
-    [`/#/leads/${picked.id}`, "leads.detail", "lead-facts"],
+    [`/#/events/${picked.id}`, "events.detail", "lead-contact"],
     [`/#/events/${fallGala().id}`, "events.detail", "details"],
   ] as const) {
     await seed(page, gridDoc([10000], [4000], [builtin(id, 0, 0)]), path, key);

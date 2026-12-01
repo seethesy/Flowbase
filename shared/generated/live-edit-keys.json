@@ -205,7 +205,6 @@
     "calendar.event-panel.no-proposal": [],
     "calendar.event-panel.open-beo": [],
     "calendar.event-panel.open-event": [],
-    "calendar.event-panel.open-lead": [],
     "calendar.event-panel.open-proposal": [],
     "calendar.event-panel.owner": [],
     "calendar.event-panel.proposal": [],
@@ -1021,18 +1020,6 @@
     "events.event-status-panel.show-older-changes": [],
     "events.event-status-panel.status-history": [],
     "events.event-table.events": [],
-    "events.new-event.cancel": [],
-    "events.new-event.continue-without-lead": [],
-    "events.new-event.date": [],
-    "events.new-event.description": [],
-    "events.new-event.event-name": [],
-    "events.new-event.find-lead": [],
-    "events.new-event.find-lead.placeholder": [],
-    "events.new-event.lead": [],
-    "events.new-event.no-lead": [],
-    "events.new-event.save": [],
-    "events.new-event.start-time": [],
-    "events.new-event.title": [],
     "events.quick-client.add-anyway": [],
     "events.quick-client.add-client": [],
     "events.quick-client.cancel": [],
@@ -1612,31 +1599,6 @@
     "layout.custom-card.no-data": [],
     "layout.custom-card.no-fields": [],
     "layout.custom-card.no-source": [],
-    "lead-convert.client-picker.existing-client": [],
-    "lead-convert.client-picker.find-client": [],
-    "lead-convert.client-picker.type-a-client-or-contact.placeholder": [],
-    "lead-convert.confirm.description": [
-      "name"
-    ],
-    "lead-convert.confirm.linked-event": [],
-    "lead-convert.confirm.submit": [],
-    "lead-convert.confirm.title": [],
-    "lead-convert.convert-lead-form.a-client-with-this-email": [],
-    "lead-convert.convert-lead-form.cancel": [],
-    "lead-convert.convert-lead-form.client": [],
-    "lead-convert.convert-lead-form.client-name": [],
-    "lead-convert.convert-lead-form.client-type": [],
-    "lead-convert.convert-lead-form.create-a-new-client": [],
-    "lead-convert.convert-lead-form.create-anyway": [],
-    "lead-convert.convert-lead-form.event": [],
-    "lead-convert.convert-lead-form.event-date": [],
-    "lead-convert.convert-lead-form.event-title": [],
-    "lead-convert.convert-lead-form.link-to": [
-      "name"
-    ],
-    "lead-convert.convert-lead-form.link-to-an-existing-client": [],
-    "lead-convert.convert-lead-form.poc-name": [],
-    "lead-convert.convert-lead-form.start-time": [],
     "lead-dashboard.lead-dashboard-page.all-leads": [],
     "lead-dashboard.lead-dashboard-page.average-budget-where-none-given": [
       "averageBudgetCents"
@@ -1670,11 +1632,6 @@
     "lead-detail.edit.cancel": [],
     "lead-detail.edit.edit": [],
     "lead-detail.edit.save": [],
-    "lead-detail.events.beo-version": [
-      "status",
-      "version"
-    ],
-    "lead-detail.events.title": [],
     "lead-detail.lead-detail.all-leads": [],
     "lead-detail.lead-detail.assign": [],
     "lead-detail.lead-detail.assign-to-user-id": [],
@@ -1683,19 +1640,8 @@
     "lead-detail.lead-detail.channel": [],
     "lead-detail.lead-detail.client": [],
     "lead-detail.lead-detail.contact": [],
-    "lead-detail.lead-detail.convert-and-link-to": [
-      "name"
-    ],
-    "lead-detail.lead-detail.converted": [],
     "lead-detail.lead-detail.email": [],
-    "lead-detail.lead-detail.event": [],
-    "lead-detail.lead-detail.event-date": [],
-    "lead-detail.lead-detail.event-name": [],
-    "lead-detail.lead-detail.event-time": [],
-    "lead-detail.lead-detail.event-type": [],
     "lead-detail.lead-detail.first-response": [],
-    "lead-detail.lead-detail.guests": [],
-    "lead-detail.lead-detail.location": [],
     "lead-detail.lead-detail.lost-reason-2": [],
     "lead-detail.lead-detail.merge-into-this-lead": [],
     "lead-detail.lead-detail.merged-by": [
@@ -1720,14 +1666,12 @@
     ],
     "lead-detail.lead-detail.salesperson": [],
     "lead-detail.lead-detail.source": [],
+    "lead-detail.lead-detail.source-card": [],
     "lead-detail.lead-detail.source-lead": [],
     "lead-detail.lead-detail.source-lead-link": [],
     "lead-detail.lead-detail.source-links": [],
     "lead-detail.lead-detail.unassigned": [],
     "lead-detail.lead-detail.unnamed-lead": [],
-    "lead-detail.lead-detail.view-client": [],
-    "lead-detail.lead-detail.view-event": [],
-    "lead-detail.lead-facts.title": [],
     "lead-detail.notes.cancel": [],
     "lead-detail.notes.edit": [],
     "lead-detail.notes.empty": [],
@@ -3272,6 +3216,12 @@
         "history",
         "inventory",
         "kitchen-menu",
+        "lead-assignment",
+        "lead-contact",
+        "lead-duplicates",
+        "lead-notes",
+        "lead-payload",
+        "lead-source",
         "payments",
         "planning",
         "production",
@@ -3464,19 +3414,6 @@
         "totals"
       ],
       "fieldCards": []
-    },
-    "leads.detail": {
-      "blocks": [
-        "assignment",
-        "lead-facts",
-        "linked-events",
-        "notes",
-        "source",
-        "source-links"
-      ],
-      "fieldCards": [
-        "lead-facts"
-      ]
     },
     "leads.inbox": {
       "blocks": [

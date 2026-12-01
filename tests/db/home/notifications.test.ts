@@ -313,8 +313,10 @@ describe("fan-out", () => {
   });
 
   it("notifies only the newly assigned salesperson about a lead", async () => {
-    const [lead] = await db.insert(schema.leads).values({
-      channel: "manual", source: "Manual", name: "Juniper inquiry",
+    // A lead is an Events record at Inquiry (FLOW-375).
+    const [lead] = await db.insert(schema.events).values({
+      title: "Juniper inquiry", startsAt: new Date("2026-12-05T17:00:00Z"), dateTbd: true,
+      channel: "manual", source: "Manual", contactName: "Juniper inquiry",
       createdBy: people.admin, updatedBy: people.admin,
     }).returning();
     await admin.send("POST", `/api/leads/${lead.id}/assign`, {
@@ -323,7 +325,8 @@ describe("fan-out", () => {
     await drain();
     expect(await notificationsOf("sam")).toMatchObject([{
       type: "lead_assigned", title: "Lead assigned: Juniper inquiry",
-      link: `/leads/${lead.id}`,
+      // FLOW-386: every record opens the Event page.
+      link: `/events/${lead.id}`,
     }]);
     await admin.send("POST", `/api/leads/${lead.id}/assign`, {
       assignedSalespersonId: people.sam,

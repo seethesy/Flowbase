@@ -2,37 +2,19 @@ import { setTime } from "../time-input";
 import { eq } from "drizzle-orm";
 import { choose } from "../dropdown";
 import { test, expect, databaseTest, mockBrowserAuth } from "../auth-fixture";
-import { juniper, lead } from "../fixtures";
-import { browserDb, seedLeads, seedRecords } from "../database";
+import { juniper } from "../fixtures";
+import { browserDb, seedRecords } from "../database";
 import { seedUsers } from "../../../worker/db/seed";
 import { events } from "../../../worker/db/schema";
 
-// FLOW-336: New event on Events › Overview, with a lead (AC1) or without one
-// (A1), and hidden from roles that can't create events (AC4).
+// FLOW-336: New event on Events › Overview, hidden from roles that can't create
+// events (AC4). A lead and its event are one record (FLOW-375), so the drawer is
+// the event form: there is no lead to pick.
 
-test("New event with a chosen lead creates an event linked to the lead and opens it", async ({ page }) => {
-  const picked = lead({ name: "Harbor reunion lead" });
-  await seedLeads([picked]);
-  await page.goto("/#/events/overview");
-  await page.getByRole("button", { name: "New event" }).click();
-  const drawer = page.getByRole("dialog", { name: "New event" });
-  await drawer.getByRole("searchbox").fill("Harbor");
-  await choose(drawer.getByRole("combobox", { name: "Lead" }), { label: "Harbor reunion lead" });
-  await drawer.getByLabel("Event name *", { exact: true }).fill("Harbor reunion");
-  await drawer.getByLabel("Date *", { exact: true }).fill("2027-05-08");
-  await setTime(drawer, "Start time *", "18:00");
-  await drawer.getByRole("button", { name: "Save event" }).click();
-
-  await expect(page.getByRole("heading", { name: "Harbor reunion", level: 1 })).toBeVisible();
-  const [row] = await browserDb((db) => db.select().from(events).where(eq(events.title, "Harbor reunion")));
-  expect(row.leadId).toBe(picked.id);
-});
-
-test("New event without a lead continues to the event form and opens the event", async ({ page }) => {
+test("New event opens the event form and then the new event", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   await page.goto("/#/events/overview");
   await page.getByRole("button", { name: "New event" }).click();
-  await page.getByRole("dialog", { name: "New event" }).getByRole("button", { name: "Continue without a lead" }).click();
 
   const form = page.getByRole("dialog", { name: "New event" });
   await expect(form.getByText("Only title, date and start time are required.")).toBeVisible();
@@ -60,7 +42,6 @@ databaseTest("a role without events.write sees no New event button", async ({ pa
 test("saves an event with no client, then attaches a client made from the form", async ({ page }) => {
   await page.goto("/#/events/overview");
   await page.getByRole("button", { name: "New event" }).click();
-  await page.getByRole("dialog", { name: "New event" }).getByRole("button", { name: "Continue without a lead" }).click();
   const form = page.getByRole("dialog", { name: "New event" });
   await form.getByLabel("Title *", { exact: true }).fill("Open house");
   await form.getByLabel("Date *", { exact: true }).fill("2027-04-09");
@@ -72,7 +53,6 @@ test("saves an event with no client, then attaches a client made from the form",
 
   await page.goto("/#/events/overview");
   await page.getByRole("button", { name: "New event" }).click();
-  await page.getByRole("dialog", { name: "New event" }).getByRole("button", { name: "Continue without a lead" }).click();
   await form.getByLabel("Title *", { exact: true }).fill("Garden brunch");
   await form.getByLabel("Date *", { exact: true }).fill("2027-04-10");
   await setTime(form, "Start time *", "11:00");
