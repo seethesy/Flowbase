@@ -147,6 +147,7 @@ export function StaffDirectory() {
       meta: {
         fieldGroup: "staff_contact",
         csv: (member) => member.mobile ?? "",
+        editDisplay: (member) => mobileLabel(member.mobile),
         edit: "text", editValue: (row) => row.mobile ?? "",
         canEdit: (row) => row.mobile !== null && (manage || row.id === actor?.userId),
         onEdit: async (row, value) => { await staffApi.update(row.id, { mobile: value }); staff.reload(); },

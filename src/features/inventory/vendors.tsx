@@ -154,6 +154,7 @@ export function VendorList() {
       header: "Phone",
       accessorFn: (vendor) => formatPhone(vendor.contacts?.find((contact) => contact.phone)?.phone) || "—",
       meta: { csv: (row) => row.contacts?.find((contact) => contact.phone)?.phone ?? "", edit: "text", editValue: (row) => row.contacts?.find((contact) => contact.phone)?.phone ?? "",
+        editDisplay: (row) => formatPhone(row.contacts?.find((contact) => contact.phone)?.phone) || "—",
         canEdit: (row) => can("inventory.write") && row.contacts !== null,
         onEdit: (row, value) => editPhone(row, value.trim()) },
     },

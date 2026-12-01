@@ -591,7 +591,7 @@ export function VenueDetail() {
         onConfirm={async () => {
           await venuesApi.setArchived(v.id, true);
           setArchive(false);
-          navigate("/venues");
+          navigate("/sales/network?view=venues");
         }}
       >
         <T id="venues.venue-detail.will-no-longer-be-offered" values={{ name: v.name }}>{"{name} will no longer be offered for new events."}</T>

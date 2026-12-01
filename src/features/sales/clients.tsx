@@ -222,6 +222,7 @@ export function ClientList() {
       meta: {
         fieldGroup: "client_contact",
         csv: (client) => primaryContact(client)?.phone ?? "",
+        editDisplay: (client) => formatPhone(primaryContact(client)?.phone) || "—",
         editValue: (row) => primaryContact(row)?.phone ?? "",
         edit: "text", canEdit: (row) => can("clients.write") && primaryContact(row)?.phone != null,
         onEdit: (row, value) => editClient(row, { contactPhone: value }),
@@ -729,7 +730,7 @@ export function ClientDetail() {
         onConfirm={async () => {
           await clientsApi.setArchived(c.id, true);
           setArchive(false);
-          navigate("/clients");
+          navigate("/sales/network");
         }}
       >
         <T id="clients.client-detail.will-be-hidden-from-the" values={{ name: c.name }}>{"{name} will be hidden from the client list. You can restore it from Show archived."}</T>

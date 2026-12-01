@@ -140,7 +140,7 @@ test("edits lead details and requires a lost reason", async ({ page }) => {
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Phone").first().fill("2025550199");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("2025550199")).toBeVisible();
+  await expect(page.getByText("(202) 555-0199")).toBeVisible();
   await page.getByRole("combobox", { name: "Lead status" }).click();
   await page.getByRole("option", { name: "Pitching" }).click();
   await expect(page.getByText("Pitching", { exact: true })).toBeVisible();

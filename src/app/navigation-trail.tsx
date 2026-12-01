@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { breadcrumbTrail, matchNavigation, pageHiddenFrom } from "./navigation";
 import { usePermissions } from "./permissions";
 
@@ -13,7 +13,6 @@ export function collapseTrail<T>(entries: T[]): (T | null)[] {
 
 export function NavigationTrail({ children }: { children: ReactNode }) {
   const location = useLocation();
-  const navigate = useNavigate();
   const { actor } = usePermissions();
   const path = `${location.pathname}${location.search}`;
   const pending = useRef<TrailEntry[] | null>(null);
@@ -34,9 +33,16 @@ export function NavigationTrail({ children }: { children: ReactNode }) {
     pending.current = null;
     setEntries(next);
     try { sessionStorage.setItem(storageKey, JSON.stringify({ path, entries: next })); } catch { /* storage unavailable */ }
-    // Replace the current router state; this creates no extra history entry.
-    if (next.length) navigate(path, { replace: true, state: { ...location.state, navigationTrail: next } });
-  }, [path, navigate, location.state]);
+    // Record the trail on this history entry without issuing a second route
+    // transition. Legacy routes may be redirecting at the same time.
+    const state = window.history.state as { usr?: Record<string, unknown> } | null;
+    if (state) {
+      const usr = { ...state.usr };
+      if (next.length) usr.navigationTrail = next;
+      else delete usr.navigationTrail;
+      window.history.replaceState({ ...state, usr }, "");
+    }
+  }, [path, location.state]);
   const currentEntries = (): TrailEntry[] => {
     const base = entries.length ? entries : breadcrumbTrail(location.pathname, actor).slice(1, -1)
       .filter((crumb) => crumb.to).map((crumb) => ({ to: crumb.to!, label: crumb.label }));
