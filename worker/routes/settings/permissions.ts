@@ -5,7 +5,7 @@ import { navHiddenProblem, navVisibilitySchema } from "../../../shared/nav-visib
 import manifestJson from "../../../shared/generated/live-edit-keys.json";
 import { requirePermission } from "../../auth";
 import { ApiError, parseBody, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
-import { loadMatrix, saveMatrix } from "../../records/settings/permissions";
+import { loadMatrix, readRoles, saveMatrix } from "../../records/settings/permissions";
 import { loadNavHidden, saveNavHidden } from "../../records/settings/nav-visibility";
 import { normalizeNavHidden, type NavHidden } from "../../../shared/nav-visibility";
 
@@ -22,9 +22,10 @@ const onlyKnown = (hidden: NavHidden): NavHidden =>
 export function permissionRoutes(options: { withDb?: RunWithDb }) {
   const routes = new Hono<AppEnv>();
   const record = recordRunner(options.withDb);
-  // The browser's sidebar setting (FLOW-284) rides along, saving it a request.
+  // The browser's sidebar setting (FLOW-284) and the stored roles (FLOW-393)
+  // ride along, saving it requests.
   routes.get("/", requirePermission("auth.read"), async (c) =>
-    c.json(await record(c, async (db) => ({ matrix: await loadMatrix(db), navHidden: await loadNavHidden(db) }))));
+    c.json(await record(c, async (db) => ({ matrix: await loadMatrix(db), navHidden: await loadNavHidden(db), roles: await readRoles(db) }))));
   routes.put("/", requirePermission("users.manage"), async (c) => {
     const { matrix } = await parseBody(c, z.object({ matrix: matrixSchema }));
     // Admin is locked to Write on every area, and a level must be one the area

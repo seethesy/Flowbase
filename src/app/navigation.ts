@@ -1,4 +1,4 @@
-import type { Actor } from "../../shared/access";
+import { roleKeyOf, type Actor } from "../../shared/access";
 import { can, type Action } from "../../shared/policy";
 import { navHidden, navHides } from "../../shared/nav-visibility";
 import { canSeePayments } from "../../shared/visibility";
@@ -34,7 +34,7 @@ const withOverview = (groupId: string, to: string, tabs: NavTab[]): NavTab[] => 
     copyId: "overview",
     name: "Overview",
     to,
-    visible: (actor) => tabs.some((tab) => canSee(tab, actor) && !navHides(navHidden(), actor.role, groupId, tab.copyId)),
+    visible: (actor) => tabs.some((tab) => canSee(tab, actor) && !navHides(navHidden(), roleKeyOf(actor), groupId, tab.copyId)),
   },
   ...tabs,
 ];
@@ -161,7 +161,7 @@ export const navigationGroups: NavGroup[] = [
       // Template documents only (FLOW-330): hidden from a role the Admin hid the
       // Documents tab from (FLOW-284), and can be hidden on its own too.
       { copyId: "templates", name: "Templates", to: "/documents/templates",
-        visible: (actor) => !navHides(navHidden(), actor.role, "documents", "documents") },
+        visible: (actor) => !navHides(navHidden(), roleKeyOf(actor), "documents", "documents") },
     ]),
   },
 ];
@@ -247,7 +247,7 @@ export function canSee(tab: NavTab, actor: Actor | null) {
 // Settings › Roles & permissions (FLOW-284). It only narrows: a tab that isn't
 // hidden still needs canSee.
 export const navHiddenFor = (group: NavGroup, tab: NavTab, actor: Actor | null) =>
-  !!actor && navHides(navHidden(), actor.role, group.copyId, tab.copyId);
+  !!actor && navHides(navHidden(), roleKeyOf(actor), group.copyId, tab.copyId);
 export const visibleTabs = (group: NavGroup, actor: Actor | null) =>
   group.tabs.filter((tab) => canSee(tab, actor) && !navHiddenFor(group, tab, actor));
 // Headings with no tab the user may open are hidden (FLOW-246 AC4).

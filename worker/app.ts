@@ -38,6 +38,7 @@ import { settingsRoutes } from "./routes/settings/settings";
 import { copyRoutes } from "./routes/settings/copy";
 import { layoutRoutes } from "./routes/settings/layout";
 import { permissionRoutes } from "./routes/settings/permissions";
+import { roleRoutes } from "./routes/settings/roles";
 import { invalidatePolicy, lastMatrix, loadMatrix } from "./records/settings/permissions";
 import { setPolicyMatrix } from "../shared/role-permissions";
 import { fieldProjection } from "./fields";
@@ -358,6 +359,7 @@ export function createApp(options: Options = {}) {
   app.route("/api/copy", copyRoutes(options));
   app.route("/api/layout", layoutRoutes(options));
   app.route("/api/permissions", permissionRoutes(options));
+  app.route("/api/roles", roleRoutes(options));
   app.route("/api/staff", staffRoutes(options));
   app.route("/api/staff-pay", staffPayRoutes(options));
   app.route("/api/events", eventStaffRoutes(options));

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { roleSchema, roles } from "./access";
+import { roleKeySchema } from "./access";
 import { fieldDef, fieldRegistry, isSourceKey, sourceKeys, type SourceKey } from "./fields";
 import { styleContrastOk } from "./contrast";
 import { asLatest, gridProblems, SHARE_TOTAL } from "./page-grid";
@@ -81,7 +81,8 @@ export type BlockStyle = z.infer<typeof styleSchema>;
 
 // The roles a dashboard or custom card is limited to (FLOW-269); absent means
 // every role. A card still hides from a role that can't read its source area.
-export const visibleToSchema = roleSchema.array().max(roles.length);
+// Stored role keys, custom roles too (FLOW-393).
+export const visibleToSchema = roleKeySchema.array().max(200);
 
 // Admin-entered text is plain text: rendered as text, never as HTML.
 const plainText = (max: number) => z.string().max(max);

@@ -701,6 +701,27 @@
       "when": 1796105253020,
       "tag": "0099_flow_375_leads_are_events",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796107263602,
+      "tag": "0100_flow_393_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796107266647,
+      "tag": "0101_flow_393_seed_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796107273414,
+      "tag": "0102_flow_393_role_keys",
+      "breakpoints": true
     }
   ]
 }

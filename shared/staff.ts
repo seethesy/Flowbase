@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { roleSchema } from "./access";
+import { assignableRoleSchema, roleKeySchema } from "./access";
 import { id, text } from "./schema-primitives";
 import { userStatuses } from "./users";
 
@@ -19,7 +19,7 @@ export const staffMemberSchema = z.object({
   // Visible to FT+ and to the person themselves (staff_contact); null otherwise.
   mobile: z.string().nullable(),
   // Blank (null) for staff without an account (FLOW-270 A3).
-  role: roleSchema.nullable(),
+  role: roleKeySchema.nullable(),
   // False for staff added without a Flowbase account: no sign-in, no notifications.
   hasAccount: z.boolean(),
   status: z.enum(userStatuses),
@@ -56,7 +56,7 @@ export const staffUpdateSchema = z
     name: text(200).min(1, "Name is required.").optional(),
     mobile: mobile.optional(),
     secondaryEmail: z.union([z.email(), z.literal("")]).nullable().optional(),
-    role: roleSchema.optional(),
+    role: assignableRoleSchema.optional(),
     positions: z
       .array(text(100).min(1))
       .max(30)

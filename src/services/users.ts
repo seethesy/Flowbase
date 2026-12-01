@@ -1,5 +1,5 @@
-export const roleLabel = (role: string) =>
-  role
-    .split("_")
-    .map((s) => s[0].toUpperCase() + s.slice(1))
-    .join(" ");
+import { roleLabelOf } from "../../shared/access";
+
+// A role's name: its stored label (FLOW-393), so a renamed or custom role shows
+// as the Admin named it.
+export const roleLabel = (role: string) => roleLabelOf(role);

@@ -52,7 +52,7 @@ import "./clients.css";
 import { initials, hidden } from "../../components/record-display";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T, useCopy, LabelT } from "../../app/copy";
-import { salespersonRoles } from "../../../shared/access";
+import { roleIn, salespersonRoles } from "../../../shared/access";
 import { clientScope } from "../../../shared/policy";
 import { useActiveStaff } from "../tasks/task-form";
 
@@ -91,7 +91,7 @@ function AccountInfo({ client, onSaved }: { client: Client; onSaved: (client: Cl
   const writable = can("clients.write");
   const reassigns = writable && actor !== null && clientScope(actor) === "all";
   const salespeople = staff
-    .filter((member) => member.role !== null && (salespersonRoles as readonly string[]).includes(member.role))
+    .filter((member) => member.role !== null && roleIn(member.role, salespersonRoles))
     .map((member) => ({ value: member.id, label: member.name }));
   const owner = staff.find((member) => member.id === client.assignedSalespersonId);
   const save = (change: (value: string) => ClientChange) => async (_row: Client, value: string) =>

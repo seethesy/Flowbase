@@ -1,3 +1,4 @@
+import { baseRole } from "../../../shared/access";
 import { TimeInput } from "../../components/shared/time-input";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
@@ -559,7 +560,7 @@ function LeadsForm({
   // Part-time Staff cannot be the primary Production Lead, and staff without a
   // Flowbase account can't receive its alerts (FLOW-270 A3).
   const fullTime = staff.filter(
-    (member) => member.hasAccount && member.role !== "part_time_staff",
+    (member) => member.hasAccount && baseRole(member.role) !== "part_time_staff",
   );
   return (
     <FormDrawer

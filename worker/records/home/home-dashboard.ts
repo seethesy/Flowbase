@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, ne, or } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
-import { roles } from "../../../shared/access";
+import { activeRoleKeys } from "../../../shared/access";
 import { businessDefaultsSchema } from "../../../shared/settings";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import type { DbLike } from "../../db/client";
@@ -68,5 +68,5 @@ export async function homeDashboard(db: DbLike, actor: Actor, now = new Date()) 
       lte(eventShifts.startsAt, now), gte(eventShifts.endsAt, now)))
     .orderBy(asc(eventShifts.startsAt))).map((row) => ({ ...row, since: row.since.toISOString() }));
 
-  return { myLeads, upcomingEvents, workingStaff, myTasks, allTasks, roles: [...roles], hideCompletedTasksAfterDays: hideDays };
+  return { myLeads, upcomingEvents, workingStaff, myTasks, allTasks, roles: activeRoleKeys(), hideCompletedTasksAfterDays: hideDays };
 }

@@ -36,7 +36,7 @@ import {
   policyMatrix,
   sourceArea,
 } from "../../../shared/role-permissions";
-import type { Role } from "../../../shared/access";
+import { roleKeyOf } from "../../../shared/access";
 
 // The entire layout toolbar and editor are loaded only when an Admin edits.
 const PageGridEditor = lazy(() => import("./page-grid-editor"));
@@ -112,7 +112,7 @@ export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
 // Whether a block shows to this role (FLOW-269): the card's visibleTo roles, and
 // the role must be able to read the card's source area. Edit mode shows every
 // block so an Admin can always reach them.
-export function blockVisible(pageKey: string, block: LayoutBlock, role: Role | undefined): boolean {
+export function blockVisible(pageKey: string, block: LayoutBlock, role: string | undefined): boolean {
   if (!role || block.kind === "text") return true;
   if (!cardShown(block.visibleTo, role)) return false;
   const matrix = policyMatrix();
@@ -177,7 +177,7 @@ export function PageGrid({
           (child) =>
             !isValidElement<BlockProps>(child) ||
             child.type !== Block ||
-            blockVisible(pageKey, { kind: "builtin", id: child.props.id, x: 0, y: 0, w: 1, h: 1 }, actor?.role),
+            blockVisible(pageKey, { kind: "builtin", id: child.props.id, x: 0, y: 0, w: 1, h: 1 }, actor ? roleKeyOf(actor) : undefined),
         )}
       </PageLayoutProvider>
     );
@@ -187,7 +187,7 @@ export function PageGrid({
       {layout.editing ? (
         <Suspense fallback={null}><PageGridEditor layout={layout} doc={doc} builtins={builtins} content={content} /></Suspense>
       ) : (
-        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={actor?.role} />
+        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={actor ? roleKeyOf(actor) : undefined} />
       )}
     </PageLayoutProvider>
   );
@@ -210,7 +210,7 @@ function GridView({
   doc: LayoutDoc;
   content: Map<string, ReactNode>;
   record: PageLayout["record"];
-  role: Role | undefined;
+  role: string | undefined;
 }) {
   const shown = doc.blocks.filter(blockShown);
   const present = shown.filter(

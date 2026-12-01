@@ -12,7 +12,7 @@ import {
 } from "../../../shared/layout";
 import { Button } from "../../components/ui/button";
 import { RoundCheck } from "../../components/ui/round-check";
-import { roles, type Role } from "../../../shared/access";
+import { activeRoleKeys } from "../../../shared/access";
 import { roleLabel } from "../../services/users";
 
 // The look of a block or box: text and background colors (FLOW-253), border,
@@ -154,8 +154,8 @@ export function StylePopover({
   onChange: (style: BlockStyle | undefined) => void;
   // Dashboard and custom cards only (FLOW-269): the roles the card is shown to;
   // undefined means every role.
-  visibleTo?: Role[];
-  onVisibleToChange?: (visibleTo: Role[] | undefined) => void;
+  visibleTo?: string[];
+  onVisibleToChange?: (visibleTo: string[] | undefined) => void;
   onClose: () => void;
 }) {
   // Bumped by a preset or Default, so the hex inputs show the new colors.
@@ -249,19 +249,19 @@ export function StylePopover({
       {onVisibleToChange && (
         <fieldset className="layout-color">
           <legend>Visible to</legend>
-          {roles.map((role) => {
+          {activeRoleKeys().map((role) => {
             const shown = !visibleTo || visibleTo.includes(role);
             return (
               <label key={role} className="layout-visible-to">
                 <RoundCheck
                   checked={shown}
                   onChange={(event) => {
-                    const current = visibleTo ?? [...roles];
+                    const current = visibleTo ?? activeRoleKeys();
                     const next = event.target.checked
-                      ? roles.filter((r) => r === role || current.includes(r))
+                      ? activeRoleKeys().filter((r) => r === role || current.includes(r))
                       : current.filter((r) => r !== role);
                     // Every role again is the same as no limit.
-                    onVisibleToChange(next.length === roles.length ? undefined : next);
+                    onVisibleToChange(next.length === activeRoleKeys().length ? undefined : next);
                   }}
                 />{" "}
                 {roleLabel(role)}

@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm";
 import type { z } from "zod";
 import type { Version } from "../../../shared/schema-primitives";
-import type { Actor } from "../../../shared/access";
+import { baseRole, type Actor } from "../../../shared/access";
 import { canSeePayments } from "../../../shared/visibility";
 import {
   eventStatusDetailLabels,
@@ -829,7 +829,7 @@ export async function setProductionLeads(
       "Production Leads must be active staff members.",
     );
   const primary = people.find((person) => person.id === input.productionLeadId);
-  if (primary && primary.role === "part_time_staff")
+  if (primary && baseRole(primary.role) === "part_time_staff")
     throw new ApiError(
       400,
       "INVALID_REQUEST",
