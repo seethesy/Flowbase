@@ -1,4 +1,5 @@
 import { LayoutBlockContext } from "./layout-deletion";
+import { screenHeight } from "./screen-height";
 import {
   Children,
   createContext,
@@ -12,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { builtinCard, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
-import { blockShown, gridTemplate, growingRowTemplate, keptPlace, keptTracks, rowPixels } from "../../../shared/page-grid";
+import { blockShown, gridTemplate, growingRowTemplate, keptPlace, keptTracks, rowPixels, spanPixels } from "../../../shared/page-grid";
 import { CustomCard } from "../../components/custom-card";
 import { BlockHeading } from "./block-heading";
 import { variantNames } from "./box-editor";
@@ -57,13 +58,8 @@ export const GridNesting = createContext(false);
 // Gap between tracks, px (matches .page-grid).
 export const GRID_GAP = 12;
 
-// The screen height rows are a percentage of (FLOW-357): the window's height
-// less the app header, the same on every page of the device.
-export function screenHeight() {
-  if (typeof window === "undefined") return 0;
-  const header = document.querySelector<HTMLElement>(".top-header");
-  return Math.max(0, window.innerHeight - (header?.offsetHeight ?? 0));
-}
+// The screen height rows are a percentage of (FLOW-357).
+export { screenHeight };
 
 // The grid's frame: its width is the content width (columns' shares of it) and
 // `screen` the screen height (rows' percentages of it). Recomputed on resize.
@@ -222,6 +218,7 @@ function GridView({
   );
   const kept = keptTracks(doc.grid, shown, present);
   const frame = useGridFrame();
+  const rowPx = rowPixels(kept.rows.map((index) => doc.grid.rows[index]), frame.screen);
   return (
     <div
       ref={frame.ref}
@@ -229,14 +226,16 @@ function GridView({
       data-page-layout={pageKey}
       style={{
         gridTemplateColumns: gridTemplate(kept.cols.map((index) => doc.grid.cols[index])),
-        gridTemplateRows: growingRowTemplate(rowPixels(kept.rows.map((index) => doc.grid.rows[index]), frame.screen)),
+        gridTemplateRows: growingRowTemplate(rowPx),
       }}
     >
       {readingOrder(present).map((block) => (
         <div
           key={block.id}
           className={`page-grid-block ${blockClass(block)}`}
-          style={{ ...keptPlace(block, kept), ...styleVars(block.style) }}
+          // FLOW-389: at least its rows' set height, then only as tall as its
+          // own content; a taller card in the same row doesn't stretch it.
+          style={{ ...keptPlace(block, kept), minHeight: spanPixels(block, kept, rowPx, GRID_GAP), ...styleVars(block.style) }}
           data-block-id={block.id}
         >
           <GridNesting.Provider value={true}>

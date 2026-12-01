@@ -28,7 +28,6 @@ import {
   Search,
   Menu,
   X,
-  Leaf,
   Contact,
   Image as ImageIcon,
   type LucideIcon,
@@ -40,7 +39,7 @@ import { GlobalSearch } from "../../features/home/search";
 import { NotificationBell } from "../../features/home/notifications";
 import { useActivityTracking } from "../../app/useActivityTracking";
 import { LiveEditControls, LiveEditLayer } from "../../app/live-edit/live-edit";
-import { T, useLiveEdit } from "../../app/copy";
+import { T, useCopy, useLiveEdit } from "../../app/copy";
 import { useAuth } from "../../app/auth";
 import {
   breadcrumbTrail,
@@ -160,6 +159,7 @@ function Sidebar({
   const { match, pathname } = useNavMatch();
   const displayName = auth?.user.name ?? "Profile";
   const groups = visibleGroups(actor);
+  const logoAlt = useCopy("app-shell.sidebar.logo-alt", "Events by DMV Cater");
   return (
     <>
       {mobile && (
@@ -173,25 +173,13 @@ function Sidebar({
         className={`sidebar ${collapsed ? "collapsed" : ""} ${mobile ? "mobile-open" : ""}`}
       >
         <Link className="logo" to="/" onClick={() => setMobile(false)}>
-          <span className="brand-mark"><T id="app-shell.sidebar.f">f</T></span>
+          {/* The business logo (FLOW-411), kept square; collapsed, only it shows. */}
+          <img className="brand-logo" src="/brand/logo-64.png"
+            srcSet="/brand/logo-64.png 1x, /brand/logo-128.png 2x" width={32} height={32} alt={logoAlt} />
           <span className="logo-text">
             <T id="app-shell.sidebar.flowbase">flowbase</T><span className="logo-dot">.</span>
           </span>
         </Link>
-        <button
-          className="workspace-switch"
-          onClick={() => setCollapsed(!collapsed)}
-          title="Toggle sidebar"
-        >
-          <span className="workspace-avatar">
-            <Leaf size={17} />
-          </span>
-          <span className="sidebar-text">
-            <strong><T id="app-shell.sidebar.coreops">CoreOps</T></strong>
-            <small><T id="app-shell.sidebar.catering-workspace">Catering workspace</T></small>
-          </span>
-          <ChevronDown size={14} />
-        </button>
         <div className="nav-label sidebar-text"><T id="app-shell.sidebar.workspace">WORKSPACE</T></div>
         <nav className="primary-nav" aria-label="Main">
           {groups.map(({ copyId, name, tabs }) => {

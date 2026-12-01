@@ -749,6 +749,35 @@ export async function completeProposalUpload(
   return getProposal(db, actor, env, id);
 }
 
+// Removes a pending version whose files never reached storage (FLOW-381), so a
+// failed upload leaves nothing behind; only its uploader can cancel it, and a
+// ready version is never removed (FLOW-123 AC2).
+export async function cancelProposalUpload(
+  db: Db,
+  actor: Actor,
+  env: Partial<Bindings>,
+  id: string,
+  versionId: string,
+) {
+  await findVisibleProposal(db, actor, id);
+  const [version] = await db
+    .select()
+    .from(proposalVersions)
+    .where(and(eq(proposalVersions.id, versionId), eq(proposalVersions.proposalId, id)));
+  if (!version || version.createdBy !== actor.userId) throw notFound("Proposal version");
+  if (version.status !== "pending")
+    throw new ApiError(409, "ALREADY_UPLOADED", "This version was already uploaded.");
+  try {
+    await env.FILES?.delete([version.docx, version.pdf].flatMap((file) => (file ? [file.key] : [])));
+  } catch {
+    // A partly arrived object is left for the storage cleanup.
+  }
+  await db
+    .delete(proposalVersions)
+    .where(and(eq(proposalVersions.id, versionId), eq(proposalVersions.status, "pending")));
+  return { id: versionId, cancelled: true as const };
+}
+
 registerApprovalSubject("proposal_version", {
   approverRole: "admin",
   onApproved: async (tx, _actor, request) => {

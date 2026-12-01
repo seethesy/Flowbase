@@ -1,46 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { emptyLayout, layoutDocSchema, layoutProblems, MAX_BLOCKS, styleContrastOk, styleSchema } from "../../shared/layout";
-import { keyboardStep, widthPresets, withWidth } from "../../src/app/live-edit/layout-sizes";
 import { cleanStyle, styleClass, stylePresets, styleVars } from "../../src/app/live-edit/layout-style";
 import { blockClass } from "../../src/app/live-edit/page-grid";
 
-// FLOW-278: size controls besides drag (card boxes; page blocks use the page
-// grid since FLOW-321), more appearance options, and hide on phone. Fit content
+// FLOW-278: more appearance options and hide on phone (size controls moved to
+// the page grid, FLOW-321, and the card grid, FLOW-390). Fit content
 // is dropped on the page grid (FLOW-319 A4).
 
-// A card's box: its top and height are pixels (FLOW-357).
-const item = { id: "list", x: 2, y: 40, w: 6, h: 64 };
-
-describe("keyboard move and resize (AC2)", () => {
-  it("moves one column or 8px with the arrow keys and stays on the grid", () => {
-    expect(keyboardStep(item, "ArrowRight", false)).toEqual({ ...item, x: 3 });
-    expect(keyboardStep(item, "ArrowUp", false)).toEqual({ ...item, y: 32 });
-    expect(keyboardStep({ ...item, y: 0 }, "ArrowUp", false)).toBeNull();
-    expect(keyboardStep({ ...item, x: 6 }, "ArrowRight", false)).toBeNull();
-    expect(keyboardStep({ ...item, x: 0 }, "ArrowLeft", false)).toBeNull();
-    expect(keyboardStep(item, "Enter", false)).toBeNull();
-  });
-
-  it("resizes with Shift and the arrow keys", () => {
-    expect(keyboardStep(item, "ArrowRight", true)).toEqual({ ...item, w: 7 });
-    expect(keyboardStep(item, "ArrowDown", true)).toEqual({ ...item, h: 72 });
-    // No box under 16px tall.
-    expect(keyboardStep({ ...item, h: 16 }, "ArrowUp", true)).toBeNull();
-    expect(keyboardStep({ ...item, w: 1 }, "ArrowLeft", true)).toBeNull();
-    expect(keyboardStep({ ...item, x: 6, w: 6 }, "ArrowRight", true)).toBeNull();
-  });
-});
-
-describe("width presets (AC2)", () => {
-  it("offers quarter to full width", () => {
-    expect(widthPresets.map((preset) => preset.w)).toEqual([3, 4, 6, 8, 12]);
-  });
-  it("keeps the column when the new width fits, else moves left", () => {
-    expect(withWidth(item, 4)).toEqual({ ...item, w: 4 });
-    expect(withWidth(item, 12)).toEqual({ ...item, x: 0, w: 12 });
-    expect(withWidth({ ...item, x: 9 }, 6)).toEqual({ ...item, x: 6, w: 6 });
-  });
-});
+// Card boxes no longer have width presets or free arrow-key moves: they sit on
+// the card's own grid (FLOW-390, tests/settings/card-grid.test.ts).
 
 describe("fit content and hide on phone (AC2, AC5; FLOW-319 A4)", () => {
   const block = { kind: "builtin" as const, id: "list", x: 0, y: 3, w: 6, h: 10 };

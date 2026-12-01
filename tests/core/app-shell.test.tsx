@@ -133,3 +133,16 @@ it("links every breadcrumb segment but the last", () => {
   ]);
   expect(within(crumbs).getByText("Network")).toHaveAttribute("aria-current", "page");
 });
+
+// FLOW-411: the logo, then the app name; no CoreOps workspace box.
+it("shows the business logo beside the app name and no workspace box", () => {
+  const view = mount();
+  const home = view.container.querySelector("a.logo")!;
+  const logo = within(home as HTMLElement).getByRole("img", { name: "Events by DMV Cater" });
+  expect(logo).toHaveAttribute("src", "/brand/logo-64.png");
+  expect(logo.getAttribute("srcset")).toContain("/brand/logo-128.png 2x");
+  expect(home.querySelector(".logo-text")).toBeInTheDocument();
+  expect(screen.queryByText("CoreOps")).not.toBeInTheDocument();
+  expect(screen.queryByText("Catering workspace")).not.toBeInTheDocument();
+  expect(view.container.querySelector(".workspace-switch")).toBeNull();
+});

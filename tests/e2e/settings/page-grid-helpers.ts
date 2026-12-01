@@ -7,14 +7,14 @@ import type { LayoutBlock, LayoutDoc } from "../../../shared/layout";
 
 export const GAP = 12;
 
-// A version 3 document (FLOW-357): column shares and row heights (% of the
-// screen height) in basis points, blocks in track coordinates.
+// A version 4 document (FLOW-357, FLOW-390): column shares and row heights (%
+// of the screen height) in basis points, blocks in track coordinates.
 export const gridDoc = (
   cols: number[],
   rows: number[],
   blocks: LayoutBlock[],
   regions: LayoutDoc["grid"]["regions"] = [],
-): LayoutDoc => ({ version: 3, grid: { cols, rows, regions }, blocks, tables: {}, fieldBoxes: {} });
+): LayoutDoc => ({ version: 4, grid: { cols, rows, regions }, blocks, tables: {}, fieldBoxes: {} });
 export const builtin = (id: string, x: number, y: number, w = 1, h = 1, extra: Partial<LayoutBlock> = {}) =>
   ({ kind: "builtin", id, x, y, w, h, ...extra }) as LayoutBlock;
 
@@ -113,6 +113,15 @@ export const dividers = (grid: Locator) => grid.locator("> .layout-grid-guides >
 export function expectSameBox(actual: Box, expected: Box, label: string) {
   for (const key of ["x", "y", "width", "height"] as const)
     expect(Math.abs(actual[key] - expected[key]), `${label} ${key}: ${actual[key]} vs ${expected[key]}`).toBeLessThanOrEqual(1);
+}
+// A view-mode block in its cell or merged area (FLOW-389): its left, top and
+// width are the cell's; it is its rows' set height at least (`setHeight`) and
+// grows only for its own content, so a row grown by a neighbour leaves it
+// shorter than the cell.
+export function expectInCell(actual: Box, cell: Box, label: string, setHeight = 0) {
+  expectSameBox({ ...actual, height: cell.height }, cell, label);
+  expect(actual.height, `${label} height ${actual.height} within ${cell.height}`).toBeLessThanOrEqual(cell.height + 1);
+  expect(actual.height, `${label} height ${actual.height} at least ${setHeight}`).toBeGreaterThanOrEqual(setHeight - 1);
 }
 // The screen height rows are a percentage of (FLOW-357): the window's height
 // less the app header.

@@ -19,8 +19,15 @@ import { asLatest, gridProblems, SHARE_TOTAL } from "./page-grid";
 // screen height, and places a card's boxes in pixels (top and height) instead
 // of 28px rows. Saved version 1 and 2 documents convert on read and save as
 // version 3; PUT /api/layout accepts only version 3.
+//
+// Version 4 (FLOW-390) gives every card's boxes (a field card's, and a custom
+// or built-in card's Boxes display) their own grid, like the page's: columns
+// as shares of the card's width, rows as percentages of the screen height that
+// grow to fit, merged areas; a box's x, y, w and h are then track coordinates.
+// Version 3 boxes (pixel tops and heights on 12 columns) convert on read
+// (convertBoxes); PUT accepts versions 3 and 4 and stores version 4.
 
-export const LAYOUT_VERSION = 3;
+export const LAYOUT_VERSION = 4;
 export const GRID_COLUMNS = 12;
 // Raised from 20 for pages with many sections (FLOW-278).
 export const MAX_BLOCKS = 40;
@@ -88,9 +95,21 @@ const position = {
 const insideGrid = (value: { x: number; w: number }) => value.x + value.w <= GRID_COLUMNS;
 const gridMessage = { message: "A block must fit inside the 12 columns." };
 
-// A box inside a card's inner grid: a field (label + value) or plain text. It
-// spans columns of the card's 12; its top (y) and height (h) are pixels in
-// version 3 (FLOW-357), 28px rows in older saved documents.
+// A rectangle of grid tracks: a merged region, or a block's cell or region.
+const rectSchema = z
+  .object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100), w: z.number().int().min(1).max(100), h: z.number().int().min(1).max(100) })
+  .strict();
+// Column shares and row heights in basis points (1% = 100; rows of the screen
+// height, FLOW-357). Limits and totals are checked by gridProblems, so a 400
+// names the offending path.
+export const gridSchema = z
+  .object({ cols: z.number().int().array().max(100), rows: z.number().int().array().max(100), regions: rectSchema.array().max(400).default([]) })
+  .strict();
+
+// A box inside a card's inner grid: a field (label + value) or plain text. In
+// version 4 (FLOW-390) its x, y, w and h are the card grid's track
+// coordinates, like a page block's; in version 3 it spanned columns of 12 with
+// a pixel top (y) and height (h) (FLOW-357), 28px rows before that.
 export const textVariants = ["heading", "text", "note"] as const;
 export const MAX_BOX_TOP = 20000;
 export const MAX_BOX_HEIGHT = 4000;
@@ -100,14 +119,14 @@ export const boxSchema = z
     kind: z.enum(["field", "heading", "text", "note"]),
     field: z.string().max(60).optional(),
     text: plainText(2000).optional(),
-    ...position,
+    x: z.number().int().min(0).max(100),
     y: z.number().int().min(0).max(MAX_BOX_TOP),
+    w: z.number().int().min(1).max(100),
     h: z.number().int().min(1).max(MAX_BOX_HEIGHT),
     style: styleSchema.optional(),
     ...lifecycleShape,
   })
   .strict()
-  .refine(insideGrid, gridMessage)
   .refine((box) => (box.kind === "field" ? Boolean(box.field) : box.text !== undefined), {
     message: "A field box names a field; a text box has text.",
   });
@@ -120,9 +139,13 @@ export type ColumnConfig = z.infer<typeof columnSchema>;
 // A table's visible columns in order (FLOW-254).
 export const tableConfigSchema = z.object({ columns: columnSchema.array().max(60), ...lifecycleShape }).strict();
 export type TableConfig = z.infer<typeof tableConfigSchema>;
-// A record card's field boxes and free-text boxes (FLOW-255).
-export const fieldBoxesSchema = z.object({ boxes: boxSchema.array().max(60) }).strict();
+// A record card's field boxes and free-text boxes (FLOW-255), on the card's
+// grid (FLOW-390). The grid is absent only in version 3 documents (pixel
+// boxes); version 4 requires it (layoutProblems).
+export const fieldBoxesSchema = z.object({ grid: gridSchema.optional(), boxes: boxSchema.array().max(60) }).strict();
 export type FieldBoxesConfig = z.infer<typeof fieldBoxesSchema>;
+// A card's boxes with their grid (FLOW-390): a field card, or a Boxes display.
+export type BoxGrid = { grid: z.infer<typeof gridSchema>; boxes: LayoutBox[] };
 
 // Custom cards (FLOW-256).
 export const filterOperators = [
@@ -152,7 +175,7 @@ export const cardSourceSchema = z.discriminatedUnion("type", [
 export type CardSource = z.infer<typeof cardSourceSchema>;
 export const cardDisplaySchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("table"), columns: columnSchema.array().min(1).max(30) }).strict(),
-  z.object({ type: z.literal("boxes"), boxes: boxSchema.array().max(30) }).strict(),
+  z.object({ type: z.literal("boxes"), grid: gridSchema.optional(), boxes: boxSchema.array().max(30) }).strict(),
 ]);
 export const cardConfigSchema = z
   .object({
@@ -227,39 +250,37 @@ const docShape = {
   fieldBoxes: z.record(layoutKeySchema, fieldBoxesSchema).default({}),
   headers: z.record(layoutKeySchema, z.object({ ...lifecycleShape }).strict()).optional(),
 };
-// A rectangle of grid tracks: a merged region, or a block's cell or region.
-const rectSchema = z
-  .object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100), w: z.number().int().min(1).max(100), h: z.number().int().min(1).max(100) })
-  .strict();
-// Column shares and row heights in basis points (1% = 100; rows of the screen
-// height, FLOW-357). Limits and totals are checked by gridProblems, so a 400
-// names the offending path.
-export const gridSchema = z
-  .object({ cols: z.number().int().array().max(100), rows: z.number().int().array().max(100), regions: rectSchema.array().max(400).default([]) })
-  .strict();
 
 // Versions 1 and 2, read from saved rows only.
 export const layoutDocV1Schema = z.object({ version: z.literal(1), ...docShape }).strict();
 export type LayoutDocV1 = z.infer<typeof layoutDocV1Schema>;
 export const layoutDocV2Schema = z.object({ version: z.literal(2), grid: gridSchema, ...docShape }).strict();
 export type LayoutDocV2 = z.infer<typeof layoutDocV2Schema>;
-// Version 3 as sent to PUT /api/layout (FLOW-357: the only version it accepts);
-// layoutProblems checks the grid.
-export const layoutDocV3Schema = z.object({ version: z.literal(LAYOUT_VERSION), grid: gridSchema, ...docShape }).strict();
-export type LayoutDoc = z.infer<typeof layoutDocV3Schema>;
-export type LayoutDocInput = z.input<typeof layoutDocV3Schema>;
+// Version 3 (FLOW-357): pixel boxes inside cards. PUT still accepts it and
+// stores it converted (FLOW-390).
+export const layoutDocV3Schema = z.object({ version: z.literal(3), grid: gridSchema, ...docShape }).strict();
+export type LayoutDocV3 = z.infer<typeof layoutDocV3Schema>;
+// Version 4 (FLOW-390): what PUT /api/layout stores; layoutProblems checks the
+// page grid and every card grid.
+export const layoutDocV4Schema = z.object({ version: z.literal(LAYOUT_VERSION), grid: gridSchema, ...docShape }).strict();
+export type LayoutDoc = z.infer<typeof layoutDocV4Schema>;
+export type LayoutDocInput = z.input<typeof layoutDocV4Schema>;
+// What PUT /api/layout reads: version 3 or 4, as version 4.
+export const layoutDocSaveSchema = z
+  .union([layoutDocV3Schema, layoutDocV4Schema])
+  .transform((doc): LayoutDoc => asLatest(doc));
 // A saved row: any version.
-export type StoredLayoutDoc = LayoutDoc | LayoutDocV2 | LayoutDocV1;
-// Any version, as version 3, with the grid's invariants checked: what the
+export type StoredLayoutDoc = LayoutDoc | LayoutDocV3 | LayoutDocV2 | LayoutDocV1;
+// Any version, as version 4, with the grid's invariants checked: what the
 // client reads.
 export const layoutDocSchema = z
-  .union([layoutDocV1Schema, layoutDocV2Schema, layoutDocV3Schema])
+  .union([layoutDocV1Schema, layoutDocV2Schema, layoutDocV3Schema, layoutDocV4Schema])
   .transform((doc): LayoutDoc => asLatest(doc))
   .superRefine((doc, ctx) => {
     for (const problem of gridProblems(doc))
       ctx.addIssue({ code: "custom", path: problem.path.split("."), message: problem.message });
   });
-export const emptyGrid = () => ({ cols: [SHARE_TOTAL], rows: [SHARE_TOTAL], regions: [] });
+export const emptyGrid = () => ({ cols: [SHARE_TOTAL], rows: [SHARE_TOTAL], regions: [] as z.infer<typeof rectSchema>[] });
 export const emptyLayout = (): LayoutDoc => ({ version: LAYOUT_VERSION, grid: emptyGrid(), blocks: [], tables: {}, fieldBoxes: {} });
 
 // GET /api/layout/:pageKey: the saved document, or null for the code default.
@@ -319,6 +340,11 @@ export const layoutTables: Record<string, LayoutTable> = {
   "inventory-order.reorder-master": { source: null, locked: [], code: [] },
   "inventory-order.reorder-bar": { source: null, locked: [], code: [] },
   "inventory-order.reorder-kitchen": { source: null, locked: [], code: [] },
+  // FLOW-392: every other DataTable on a routed page.
+  "tasks.all.table": { source: "tasks", locked: [], code: [] },
+  "kitchen-overview.table": { source: null, locked: [], code: [] },
+  "payroll.pay": { source: null, locked: [], code: [] },
+  "payroll.exceptions": { source: null, locked: [], code: [] },
 };
 // Pseudo-columns a table renders that aren't registry fields (locked controls).
 export const controlColumns = new Set(["actions"]);
@@ -362,6 +388,40 @@ export const builtinCards: Record<string, CardConfig> = {
     limit: 10,
     display: { type: "table", columns: [{ key: "date" }, { key: "title" }, { key: "venue" }, { key: "guestCount" }] },
   },
+  // FLOW-392: the dashboard's task cards and an event's tasks and proposals.
+  "dashboard.home/my-tasks": {
+    title: "My Tasks",
+    source: { type: "list", list: "tasks" },
+    filters: [{ field: "assignees", op: "is_me" }, { field: "status", op: "is_not", value: "done" }],
+    sort: { field: "dueAt", dir: "asc" },
+    limit: 10,
+    display: { type: "table", columns: [{ key: "title" }, { key: "dueAt" }, { key: "priority" }, { key: "eventTitle" }] },
+  },
+  "dashboard.home/all-tasks": {
+    title: "All Tasks",
+    source: { type: "list", list: "tasks" },
+    filters: [{ field: "status", op: "is_not", value: "done" }],
+    sort: { field: "dueAt", dir: "asc" },
+    limit: 20,
+    display: { type: "table", columns: [{ key: "title" }, { key: "assignees" }, { key: "dueAt" }, { key: "status" }] },
+  },
+  "events.detail/tasks": {
+    title: "Tasks",
+    source: { type: "related", relation: "tasks" },
+    filters: [],
+    sort: { field: "dueAt", dir: "asc" },
+    limit: 20,
+    display: { type: "table", columns: [{ key: "title" }, { key: "status" }, { key: "assignees" }, { key: "dueAt" }] },
+  },
+  "events.detail/proposal": {
+    title: "Proposals",
+    source: { type: "related", relation: "proposals" },
+    filters: [],
+    sort: { field: "updatedAt", dir: "desc" },
+    limit: 10,
+    display: { type: "table", columns: [{ key: "title" }, { key: "stage" }, { key: "currentVersion" }, { key: "updatedAt" }] },
+  },
+
   "clients.detail/events": {
     title: "Events",
     source: { type: "related", relation: "events" },
@@ -387,6 +447,17 @@ export { contrastRatio, DEFAULT_BACKGROUND, DEFAULT_TEXT, MIN_CONTRAST, styleCon
 // ---- Server-side validation beyond the schema ----------------------------------
 
 export type LayoutProblem = { path: string; message: string };
+
+// A card's grid (FLOW-390): required in version 4, with the page grid's
+// invariants (tracks, merged areas, one box per cell or merged area).
+function checkBoxGrid(container: { grid?: BoxGrid["grid"]; boxes: LayoutBox[] }, path: string, problems: LayoutProblem[]) {
+  if (!container.grid) {
+    problems.push({ path: `${path}.grid`, message: "A card's boxes need their grid." });
+    return;
+  }
+  for (const problem of gridProblems({ grid: container.grid, blocks: container.boxes }))
+    problems.push({ path: `${path}.${problem.path.replace(/^blocks\./, "boxes.")}`, message: problem.message });
+}
 
 function checkBoxes(boxes: LayoutBox[], source: SourceKey | null, path: string, problems: LayoutProblem[]) {
   boxes.forEach((box, index) => {
@@ -434,7 +505,10 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
         if (!fieldDef(source!, column.key))
           problems.push({ path: `${path}.display.columns.${i}`, message: `Unknown field "${column.key}".` });
       });
-    else checkBoxes(card.display.boxes, source, `${path}.display.boxes`, problems);
+    else {
+      checkBoxGrid(card.display, `${path}.display`, problems);
+      checkBoxes(card.display.boxes, source, `${path}.display.boxes`, problems);
+    }
   };
   // Validate lifecycle combinations even for direct callers, not only HTTP parsing.
   const lifecycle = (value: unknown, path: string) => {
@@ -489,6 +563,7 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
       problems.push({ path: `fieldBoxes.${key}`, message: `Unknown field card "${key}".` });
       continue;
     }
+    checkBoxGrid(boxes, `fieldBoxes.${key}`, problems);
     checkBoxes(boxes.boxes, recordSource, `fieldBoxes.${key}.boxes`, problems);
     // Required fields can't be hidden (FLOW-255 AC2).
     for (const field of fieldRegistry[recordSource].fields.filter((f) => f.required))

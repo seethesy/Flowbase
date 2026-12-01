@@ -58,6 +58,16 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-382: the lead page's New event button and Add event form (a lead
+      // becomes an event at Negotiation instead).
+      "lead-detail.edit.new-event",
+      "lead-detail.events.add",
+      "lead-detail.events.cancel",
+      // FLOW-411: the sidebar's CoreOps / Catering workspace box and the
+      // placeholder "f" mark the logo replaces.
+      "app-shell.sidebar.coreops",
+      "app-shell.sidebar.catering-workspace",
+      "app-shell.sidebar.f",
       // FLOW-361: the BEO in the team's sample layout replaces these lines and the old section labels.
       "event-beo.event-beo-section.client",
       "event-beo.event-beo-section.edit-setup-details-and-notes",

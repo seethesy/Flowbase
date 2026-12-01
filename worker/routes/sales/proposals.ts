@@ -23,6 +23,7 @@ import {
   type RunWithDb,
 } from "../../hono";
 import {
+  cancelProposalUpload,
   changeProposalStage,
   completeProposalUpload,
   createProposal,
@@ -167,6 +168,20 @@ export function proposalRoutes(options: { withDb?: RunWithDb }) {
       return c.json(
         await record(c, (db, actor) =>
           completeProposalUpload(db, actor, env(c), id, versionId),
+        ),
+      );
+    },
+  );
+  // A pending version whose files never reached storage (FLOW-381).
+  routes.post(
+    "/:id/versions/:versionId/cancel",
+    requirePermission("proposals.write"),
+    async (c) => {
+      const id = proposalId(c);
+      const versionId = idParam(c, "Proposal version", "versionId");
+      return c.json(
+        await record(c, (db, actor) =>
+          cancelProposalUpload(db, actor, env(c), id, versionId),
         ),
       );
     },

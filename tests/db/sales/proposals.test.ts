@@ -464,6 +464,25 @@ describe("proposal file upload and versions (FLOW-123)", () => {
     expect(detail.versions.map((version) => version.number)).toEqual([1]);
   });
 
+  // FLOW-381 AC3
+  it("removes a pending version whose files never reached storage, and never a ready one", async () => {
+    const event = await newEvent();
+    const proposal = await newProposal(event);
+    const ticket = await sam.send<ProposalUploadTicket>(
+      "POST", `/api/proposals/${proposal.id}/versions`, { docx: docx(), pdf: pdf() });
+    const version = `/api/proposals/${proposal.id}/versions/${ticket.versionId}`;
+    // Only its uploader cancels it.
+    expect((await admin.call("POST", `${version}/cancel`)).status).toBe(404);
+    expect(await sam.send("POST", `${version}/cancel`, {}, 200)).toEqual({ id: ticket.versionId, cancelled: true });
+    expect(await db.select().from(schema.proposalVersions)).toHaveLength(0);
+    expect((await sam.call("POST", `${version}/complete`)).status).toBe(404);
+    const { versions } = await upload(proposal, { docx: docx() });
+    expect(versions.map((item) => item.number)).toEqual([1]);
+    const ready = `/api/proposals/${proposal.id}/versions/${versions[0].id}/cancel`;
+    expect((await sam.call("POST", ready)).status).toBe(409);
+    expect(await db.select().from(schema.proposalVersions)).toHaveLength(1);
+  });
+
   // AC2
   it("has no API that changes or deletes a version's files", async () => {
     const event = await newEvent();
