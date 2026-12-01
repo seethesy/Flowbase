@@ -10,7 +10,7 @@ import {
   type User,
   type UserAction,
 } from "../../../shared/users";
-import { roleSchema } from "../../../shared/access";
+import { activeRoleKeys } from "../../../shared/access";
 import { useResource } from "../../app/useResource";
 import { request } from "../../services/core";
 import { Button, PageHeader, RoleText, Section } from "../../components/shared";
@@ -124,7 +124,7 @@ function UserList() {
           <label>
             <T id="users.user-list.role">Role</T>
             <Dropdown name="role" defaultValue="staff">
-              {roleSchema.options.map((r) => (
+              {activeRoleKeys().map((r) => (
                 <option key={r} value={r}>
                   {roleLabel(r)}
                 </option>

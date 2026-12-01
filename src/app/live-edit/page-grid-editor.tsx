@@ -37,6 +37,7 @@ import { roleLabel } from "../../services/users";
 import { blockFixedReason, fixedReasonText } from "../../../shared/layout-editability";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { newBoxId, variantNames } from "./box-editor";
+import { NoteSettings } from "./note-settings";
 import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
 import { StylePopover } from "./layout-style";
@@ -186,7 +187,9 @@ export default function PageGridEditor({
       run(
         addBlock(
           doc,
-          { kind: "text", id: newBoxId(what.variant, doc.blocks.map((block) => block.id)), variant: what.variant, text: variantNames[what.variant], x: 0, y: 0, w: 1, h: 1 },
+          { kind: "text", id: newBoxId(what.variant, doc.blocks.map((block) => block.id)), variant: what.variant, text: variantNames[what.variant], x: 0, y: 0, w: 1, h: 1,
+            // FLOW-355: a new Note's doc is titled "Note" and every role may edit it.
+            ...(what.variant === "note" && { noteTitle: "Note", editRoles: null }) },
           target,
           (id) => (id.startsWith(what.variant) ? variantNames[what.variant] : names(id)),
         ),
@@ -648,13 +651,19 @@ export default function PageGridEditor({
               <div className="layout-block-body">
                 <GridNesting.Provider value={true}>
                   {block.kind === "text" ? (
-                    <textarea
-                      className={`layout-text-input layout-text-input--${block.variant}`}
-                      aria-label={`${variantNames[block.variant]} text`}
-                      value={block.text}
-                      maxLength={2000}
-                      onChange={(event) => patch(block.id, { text: event.target.value })}
-                    />
+                    <>
+                      <textarea
+                        className={`layout-text-input layout-text-input--${block.variant}`}
+                        aria-label={`${variantNames[block.variant]} text`}
+                        value={block.text}
+                        maxLength={2000}
+                        onChange={(event) => patch(block.id, { text: event.target.value })}
+                      />
+                      {/* FLOW-355: a Note is a notes doc; its text is the doc's first text. */}
+                      {block.variant === "note" && (
+                        <NoteSettings name={name} title={block.noteTitle} editRoles={block.editRoles} onChange={(change) => patch(block.id, change)} />
+                      )}
+                    </>
                   ) : block.kind === "builtin" && !content.has(block.id) && !block.data ? (
                     <p className="muted layout-absent-note">Not shown on this view.</p>
                   ) : (

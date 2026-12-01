@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Actor } from "../../shared/access";
+import { actorFor, type Actor } from "../../shared/access";
 import {
   can,
   canCountItem,
@@ -10,12 +10,8 @@ import { useAuth } from "./auth";
 
 export function usePermissions() {
   const auth = useAuth();
-  const actor: Actor | null = auth
-    ? {
-        userId: auth.user.id,
-        role: auth.user.role,
-      }
-    : null;
+  // A custom role acts as its based-on role (FLOW-393).
+  const actor: Actor | null = auth ? actorFor(auth.user.id, auth.user.role) : null;
   return {
     actor,
     can: (action: Action) => actor !== null && can(actor, action),

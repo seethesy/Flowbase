@@ -97,12 +97,12 @@ export function EventTable({
           if (!date || !startTime) return Promise.reject(new Error("An event needs a date and a start time."));
           return edit(row, { date, startTime });
         } } },
-    { accessorKey: "endTime", header: "End", meta: { edit: "time", canEdit: () => can("events.write"), onEdit: (row, value) => edit(row, { endTime: value || null }) } },
+    { accessorKey: "endTime", header: "End", meta: { field: { source: "events", key: "endsAt" }, edit: "time", canEdit: () => can("events.write"), onEdit: (row, value) => edit(row, { endTime: value || null }) } },
     {
       id: "client",
       header: "Client",
       accessorFn: (event) => event.client?.name ?? "—",
-      meta: { edit: "select", canEdit: () => can("events.write"), editValue: (row) => row.client?.id ?? "",
+      meta: { field: { source: "events", key: "client" }, edit: "select", canEdit: () => can("events.write"), editValue: (row) => row.client?.id ?? "",
         editOptions: (clientOptions.data ?? []).map((row) => ({ value: row.id, label: row.name })),
         onEdit: (row, value) => edit(row, { clientId: value }) },
     },
@@ -110,7 +110,7 @@ export function EventTable({
       id: "venue",
       header: "Venue",
       accessorFn: (event) => event.venue?.name ?? event.address,
-      meta: { edit: "select", canEdit: () => can("events.write"), editValue: (row) => row.venue?.id ?? "",
+      meta: { field: { source: "events", key: "venue" }, edit: "select", canEdit: () => can("events.write"), editValue: (row) => row.venue?.id ?? "",
         editOptions: [{ value: "", label: "None" }, ...(venueOptions.data ?? []).map((row) => ({ value: row.id, label: row.name }))],
         onEdit: (row, value) => edit(row, { venueId: value || null }) },
     },
@@ -118,7 +118,7 @@ export function EventTable({
       id: "guests",
       header: "Guests",
       accessorFn: (event) => event.guestCount ?? "",
-      meta: { edit: "number", canEdit: () => can("events.write"), onEdit: (row, value) => edit(row, { guestCount: value ? Number(value) : null }) },
+      meta: { field: { source: "events", key: "guestCount" }, edit: "number", canEdit: () => can("events.write"), onEdit: (row, value) => edit(row, { guestCount: value ? Number(value) : null }) },
     },
     {
       id: "status",
@@ -164,12 +164,12 @@ export function EventTable({
       },
       meta: { csv: (row) => calendarWhen({ start: `${row.date}T${row.startTime}` }) },
     },
-    { id: "eventType", header: "Event Type", accessorFn: (event) => event.eventType || "—" },
+    { id: "eventType", header: "Event Type", accessorFn: (event) => event.eventType || "—", meta: { field: { source: "events", key: "eventType" } } },
     { accessorKey: "title", header: "Event" },
-    { id: "client", header: "Client", accessorFn: (event) => event.client?.name ?? "—" },
-    { id: "address", header: "Address", accessorFn: (event) => event.address || event.venue?.name || "—" },
-    { id: "guests", header: "Guests", accessorFn: (event) => event.guestCount ?? "" },
-    { id: "owner", header: "Owner", accessorFn: ownerName },
+    { id: "client", header: "Client", accessorFn: (event) => event.client?.name ?? "—", meta: { field: { source: "events", key: "client" } } },
+    { id: "address", header: "Address", accessorFn: (event) => event.address || event.venue?.name || "—", meta: { field: { source: "events", key: "address" } } },
+    { id: "guests", header: "Guests", accessorFn: (event) => event.guestCount ?? "", meta: { field: { source: "events", key: "guestCount" } } },
+    { id: "owner", header: "Owner", accessorFn: ownerName, meta: { field: { source: "events", key: "assignedSalespersonId" } } },
   ];
   return (
     <>

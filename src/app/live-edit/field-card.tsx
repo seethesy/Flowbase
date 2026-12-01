@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../queryClient";
 import { fieldDef, type SourceKey } from "../../../shared/fields";
+import { fieldAvailable } from "../../../shared/field-availability";
 import { layoutItemGone, recordPages, type BoxGrid, type SavedLayout } from "../../../shared/layout";
 import { boxGridOf, defaultBoxGrid } from "../../../shared/page-grid";
 import { Section } from "../../components/shared";
@@ -41,9 +42,14 @@ export function useFieldBoxes(pageKey: string, cardKey: string): BoxGrid | null 
 
 // Whether the record's Edit mode shows a field: every field with the code
 // default, else only fields with a box (FLOW-255: Edit matches what's visible).
+// A field the Admin made unavailable for the record type (FLOW-387) is never
+// shown and has no input.
 export function useShownFields(pageKey: string, cardKey: string): (field: string) => boolean {
   const boxes = useFieldBoxes(pageKey, cardKey);
-  return (field) => Boolean(recordPages[pageKey] && fieldDef(recordPages[pageKey].source, field)?.required) || !boxes || boxes.boxes.some((box) => box.kind === "field" && box.field === field && !layoutItemGone(box));
+  const source = recordPages[pageKey]?.source;
+  return (field) =>
+    (!source || fieldAvailable(source, field)) &&
+    (Boolean(source && fieldDef(source, field)?.required) || !boxes || boxes.boxes.some((box) => box.kind === "field" && box.field === field && !layoutItemGone(box)));
 }
 
 export function FieldCard({

@@ -55,6 +55,8 @@ import { usePageLayoutContext } from "../../app/live-edit/layout-context";
 import { layoutTables } from "../../../shared/layout";
 import { filterRows } from "../../../shared/table-filters";
 import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
+import { fieldAvailable } from "../../../shared/field-availability";
+import type { SourceKey } from "../../../shared/fields/types";
 import { FoldAllContext, SectionFoldContext, useCardFold } from "./card-fold";
 export { Button };
 
@@ -85,6 +87,12 @@ declare module "@tanstack/react-table" {
     // FLOW-297: the cell already links to the record, so a first column isn't
     // wrapped in the table's open button.
     opensRecord?: boolean;
+    // FLOW-404: left out of the table until an Admin adds it in live edit's
+    // Columns (a table with codePicker in layoutTables).
+    defaultHidden?: boolean;
+    // FLOW-387: the registry field a code column shows; the column is left out
+    // where the Admin made that field unavailable (Settings › Fields).
+    field?: { source: SourceKey; key: string };
   }
 }
 
@@ -390,6 +398,9 @@ type DataTableProps<Row> = {
 // Null outside a table, or when the table has no onDelete.
 const TableRemoveContext = createContext<((ids: string[]) => Promise<void>) | null>(null);
 export const useTableRemove = () => useContext(TableRemoveContext);
+// A table's code columns without those whose field is unavailable (FLOW-387).
+const availableColumns = <Row,>(columns: ColumnDef<Row, unknown>[]) =>
+  columns.filter((column) => !column.meta?.field || fieldAvailable(column.meta.field.source, column.meta.field.key));
 export function DataTable<Row>(input: DataTableProps<Row>) {
   const layout = usePageLayoutContext();
   const tableKey = input.tableKey ?? input.copyKey ?? "shared.data-table";
@@ -402,10 +413,14 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
   const props: DataTableProps<Row> = filterValues.length && filterSource
     ? { ...input, data: filterRows(actor, filterSource, input.data as unknown as Record<string, unknown>[], filterValues) as unknown as Row[] }
     : input;
-  if (!layout || !(layout.editing || layout.doc?.tables[tableKey])) return <DataTableView {...props} />;
+  if (!layout || !(layout.editing || layout.doc?.tables[tableKey])) {
+    // Columns a table leaves out by default (FLOW-404) until a column set is
+    // saved, and columns of unavailable fields (FLOW-387).
+    return <DataTableView {...props} columns={availableColumns(props.columns).filter((column) => !column.meta?.defaultHidden)} />;
+  }
   return (
     <Suspense fallback={<LoadingSkeleton />}>
-      <LayoutColumns copyKey={tableKey} columns={props.columns as unknown as ColumnDef<unknown, unknown>[]}>
+      <LayoutColumns copyKey={tableKey} columns={availableColumns(props.columns) as unknown as ColumnDef<unknown, unknown>[]}>
         {(columns, editor, resize) => (
           <DataTableView {...props} columns={columns as unknown as ColumnDef<Row, unknown>[]} editor={editor} onResize={resize} />
         )}

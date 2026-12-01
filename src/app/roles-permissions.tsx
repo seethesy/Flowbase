@@ -3,7 +3,10 @@ import { Block, PageGrid } from "./live-edit/page-grid";
 import { useEffect, useMemo, useState } from "react";
 import { Dropdown } from "../components/ui/Dropdown";
 import { Button, LoadingSkeleton, PageHeader, Section, ErrorText } from "../components/shared";
-import { roles, type Role } from "../../shared/access";
+import { activeRoleKeys } from "../../shared/access";
+
+// Every assignable role, custom ones too (FLOW-393), in the Admin's order.
+type Role = string;
 import { layoutItemGone, type LayoutBlock, type LayoutDoc } from "../../shared/layout";
 import {
   areas,
@@ -103,9 +106,9 @@ export function RolesPermissionsPage() {
     setMatrix((current) => current && { ...current, [role]: { ...current[role], [area]: level } });
   const toggleCard = (id: string, role: Role, shown: boolean) =>
     setCards((current) => {
-      const base = current[id] ?? [...roles];
-      const next = shown ? roles.filter((r) => r === role || base.includes(r)) : base.filter((r) => r !== role);
-      return { ...current, [id]: next.length === roles.length ? undefined : next };
+      const base = current[id] ?? activeRoleKeys();
+      const next = shown ? activeRoleKeys().filter((r) => r === role || base.includes(r)) : base.filter((r) => r !== role);
+      return { ...current, [id]: next.length === activeRoleKeys().length ? undefined : next };
     });
   const discard = () => {
     if (!loaded.data) return;
@@ -178,7 +181,7 @@ export function RolesPermissionsPage() {
                 <thead>
                   <tr>
                     <th scope="col">Area</th>
-                    {roles.map((role) => (
+                    {activeRoleKeys().map((role) => (
                       <th scope="col" key={role}>
                         {roleLabel(role)}
                       </th>
@@ -189,7 +192,7 @@ export function RolesPermissionsPage() {
                   {areas.map((area) => (
                     <tr key={area.key}>
                       <th scope="row">{area.label}</th>
-                      {roles.map((role) => (
+                      {activeRoleKeys().map((role) => (
                         <td key={role}>
                           {role === "admin" ? (
                             <span
@@ -227,7 +230,7 @@ export function RolesPermissionsPage() {
                 <thead>
                   <tr>
                     <th scope="col">Card</th>
-                    {roles.map((role) => (
+                    {activeRoleKeys().map((role) => (
                       <th scope="col" key={role}>
                         {roleLabel(role)}
                       </th>
@@ -238,7 +241,7 @@ export function RolesPermissionsPage() {
                   {rows.map((row) => (
                     <tr key={row.id}>
                       <th scope="row">{row.name}</th>
-                      {roles.map((role) => (
+                      {activeRoleKeys().map((role) => (
                         <td key={role}>
                           <Dropdown
                             variant="pill"
@@ -291,9 +294,9 @@ export function RolesPermissionsPage() {
 function NavigationSection({ hidden, onChange }: { hidden: NavHidden; onChange: (next: NavHidden) => void }) {
   const cell = (group: NavGroup, tab: NavTab | undefined, role: Role) => {
     const name = tab ? `${group.name} › ${tab.name}` : group.name;
-    const headingOff = !!tab && hidden[role].includes(group.copyId);
+    const headingOff = !!tab && (hidden[role] ?? []).includes(group.copyId);
     const blocked = headingOff ? `${group.name} is hidden` : tab ? tabBlocked(group, tab, role) : headingBlocked(group, role);
-    const shown = !headingOff && !hidden[role].includes(keyOf(group, tab));
+    const shown = !headingOff && !(hidden[role] ?? []).includes(keyOf(group, tab));
     return (
       <span className="perm-nav-cell" title={blocked ?? undefined}>
         <RoundCheck
@@ -319,7 +322,7 @@ function NavigationSection({ hidden, onChange }: { hidden: NavHidden; onChange: 
           <thead>
             <tr>
               <th scope="col">Heading or tab</th>
-              {roles.map((role) => (
+              {activeRoleKeys().map((role) => (
                 <th scope="col" key={role}>
                   {roleLabel(role)}
                 </th>
@@ -330,7 +333,7 @@ function NavigationSection({ hidden, onChange }: { hidden: NavHidden; onChange: 
             {arrangedGroups().flatMap((group) => [
               <tr key={group.copyId} className="perm-nav-heading">
                 <th scope="row">{group.name}</th>
-                {roles.map((role) => (
+                {activeRoleKeys().map((role) => (
                   <td key={role}>{cell(group, undefined, role)}</td>
                 ))}
               </tr>,
@@ -339,7 +342,7 @@ function NavigationSection({ hidden, onChange }: { hidden: NavHidden; onChange: 
                   <th scope="row" className="perm-nav-tab">
                     {tab.name}
                   </th>
-                  {roles.map((role) => (
+                  {activeRoleKeys().map((role) => (
                     <td key={role}>{cell(group, tab, role)}</td>
                   ))}
                 </tr>

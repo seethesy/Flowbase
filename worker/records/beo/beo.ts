@@ -42,7 +42,7 @@ import { writeAudit } from "../../audit/log";
 import { businessDefaults, loadParts, partsContent, seedParts } from "./beo-parts";
 import { getRoster } from "../events/event-staff";
 import { getTimeline } from "../events/event-timeline";
-import { findVisibleEvent, getEvent, lockVisibleEvent } from "../events/events";
+import { eventChangedEffects, eventSnapshot, findVisibleEvent, getEvent, lockVisibleEvent } from "../events/events";
 import { getKitchenMenu } from "../kitchen/kitchen-menu";
 import { getPullList } from "../events/pull-list";
 
@@ -482,9 +482,19 @@ export async function updateBeoNotes(
 ): Promise<BeoView> {
   if (!can(actor, "events.write")) throw forbidden();
   await db.transaction(async (tx) => {
-    await lockVisibleEvent(tx, actor, eventId);
+    const event = await lockVisibleEvent(tx, actor, eventId);
     const beo = await findBeo(tx, eventId, true);
     if (!beo) throw notFound("Banquet event order");
+    // FLOW-395: the guest count belongs to the Events record; the BEO reads it
+    // from there, so the edit writes the record (audit-logged, planning marked
+    // stale) and the BEO sync below logs it after approval as before.
+    if (input.guestCount !== undefined && input.guestCount !== event.guestCount) {
+      const before = await eventSnapshot(tx, eventId);
+      await tx.update(events).set({ guestCount: input.guestCount, updatedBy: actor.userId }).where(eq(events.id, eventId));
+      await writeAudit(tx, actor, { entityType: "event", entityId: eventId, action: "update", before, after: await eventSnapshot(tx, eventId) });
+      await emitDomainEvent(tx, { name: "event.updated", entityId: eventId });
+      await eventChangedEffects(tx, actor, eventId, "Guest count changed");
+    }
     await tx
       .update(beos)
       .set({

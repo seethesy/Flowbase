@@ -6,9 +6,9 @@ import {
   type InviteInput,
   type UserAction,
 } from "../../../shared/users";
-import type { Actor } from "../../../shared/access";
+import { activeRoleKeys, isBuiltinRole, roles as builtinRoles, type Actor, type Role } from "../../../shared/access";
 import type { Db } from "../../db/client";
-import { users } from "../../db/schema";
+import { roleRecords, users } from "../../db/schema";
 import { ApiError, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { writeAudit } from "../../audit/log";
@@ -26,6 +26,8 @@ export const listUsers = async (db: Db) =>
   (await db.select().from(users).where(eq(users.hasAccount, true)).orderBy(desc(users.createdAt))).map(toUser);
 
 export async function inviteUser(db: Db, actor: Actor, input: InviteInput) {
+  // Only a stored, active role can be given (FLOW-393).
+  if (!activeRoleKeys().includes(input.role)) throw new ApiError(400, "INVALID_ROLE", "Choose an active role.");
   // Only revoked invitations may be reissued. Preserve their stable staff id.
   return db.transaction(async (tx) => {
     const existsError = () =>
@@ -136,12 +138,13 @@ export async function resolveUser(
   // Every request of an active, linked account: one plain select, no lock
   // (FLOW-306). Anything else (first sign-in, an invitation to activate, an
   // inactive account or a mismatched identity) takes the locked path below.
-  const [linked] = await db.select({ id: users.id, role: users.role, status: users.status, authId: users.authId })
+  const [linked] = await db.select({ id: users.id, role: users.role, basedOn: roleRecords.basedOn, status: users.status, authId: users.authId })
     .from(users)
+    .leftJoin(roleRecords, eq(roleRecords.key, users.role))
     .where(and(eq(users.authId, identity.sub), eq(users.hasAccount, true), isNull(users.archivedAt)))
     .limit(1);
   if (linked?.status === "active" && linked.authId === identity.sub)
-    return { userId: linked.id, role: linked.role };
+    return actorOf(linked.id, linked.role, linked.basedOn);
   return db.transaction(async (tx) => {
     // Lock the invitation: concurrent first requests cannot claim it twice, and
     // revocation/deactivation cannot be overwritten by a sign-in.
@@ -175,9 +178,17 @@ export async function resolveUser(
         })
         .where(eq(users.id, row.id));
     } else if (row.authId !== identity.sub) return null;
-    return {
-      userId: row.id,
-      role: row.role,
-    };
+    const [stored] = isBuiltinRole(row.role)
+      ? []
+      : await tx.select({ basedOn: roleRecords.basedOn }).from(roleRecords).where(eq(roleRecords.key, row.role));
+    return actorOf(row.id, row.role, stored?.basedOn ?? null);
   });
+}
+
+// A user's actor (FLOW-393): a custom role acts as its based-on built-in role,
+// keeping its own key for the permissions matrix.
+function actorOf(userId: string, role: string, basedOn: string | null): Actor {
+  if (isBuiltinRole(role)) return { userId, role };
+  const base: Role = basedOn && (builtinRoles as readonly string[]).includes(basedOn) ? (basedOn as Role) : "part_time_staff";
+  return { userId, role: base, roleKey: role };
 }

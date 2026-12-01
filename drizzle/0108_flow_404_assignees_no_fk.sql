@@ -1,0 +1,1 @@
+ALTER TABLE "kitchen_menu_line_assignees" DROP CONSTRAINT "kitchen_menu_line_assignees_line_id_kitchen_menu_lines_id_fk";

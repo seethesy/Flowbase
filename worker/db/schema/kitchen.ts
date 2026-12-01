@@ -1,7 +1,8 @@
 // Recipes and kitchen menus.
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { baseColumns, moneyCents, timestamptz } from "../conventions";
+import { kitchenProgresses } from "../../../shared/kitchen-overview";
+import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 import { anyItemReference, quantity, trigram } from "./common";
 import { events } from "./events";
 
@@ -79,9 +80,12 @@ export const kitchenMenuLines = pgTable(
     notes: text("notes").notNull().default(""),
     sourceKey: text("source_key"),
     edited: boolean("edited").notNull().default(false),
-    // Who in the kitchen is in charge of this item (FLOW-293), from Kitchen ›
-    // Overview. A user id; no foreign key, as with other staff links (FLOW-270).
+    // Who in the kitchen was in charge of this item (FLOW-293). Replaced by
+    // kitchen_menu_line_assignees (FLOW-404), which migration 0104 filled from
+    // it; no longer read or written, dropped in a later release.
     inChargeStaffId: uuid("in_charge_staff_id"),
+    // How far along the kitchen is with this item (FLOW-404).
+    progress: text("progress", { enum: kitchenProgresses }).notNull().default("not_started"),
   },
   (table) => [
     index("kitchen_menu_lines_menu_idx").on(table.menuId),
@@ -92,5 +96,23 @@ export const kitchenMenuLines = pgTable(
       "kitchen_menu_lines_quantity_check",
       sql`${table.plannedQuantity} is null or ${table.plannedQuantity} >= 0`,
     ),
+    oneOf("kitchen_menu_lines_progress_check", table.progress, kitchenProgresses),
+  ],
+).enableRLS();
+// Who in the kitchen works on a menu item (FLOW-404, Kitchen › Overview's Who):
+// several people per line. A user id; no foreign key, as with other staff links
+// (FLOW-270).
+export const kitchenMenuLineAssignees = pgTable(
+  "kitchen_menu_line_assignees",
+  {
+    ...baseColumns(),
+    // No foreign key, like the other kitchen and event ids here: the DB suite
+    // truncates kitchen_menu_lines without CASCADE. Lines are never deleted.
+    lineId: uuid("line_id").notNull(),
+    userId: uuid("user_id").notNull(),
+  },
+  (table) => [
+    uniqueIndex("kitchen_menu_line_assignees_line_user_idx").on(table.lineId, table.userId),
+    index("kitchen_menu_line_assignees_user_idx").on(table.userId),
   ],
 ).enableRLS();

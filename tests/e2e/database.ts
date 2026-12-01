@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import type { Db } from "../../worker/db/client";
 import * as s from "../../worker/db/schema";
 import { seedUsers } from "../../worker/db/seed";
+import { builtinRoleInfos } from "../../shared/access";
 import { assertTestDatabaseUrl } from "../db/test-database";
 import type { Client, FlowEvent } from "../../shared/core-records";
 import type { InventoryItem, Section } from "../../shared/inventory";
@@ -35,6 +36,10 @@ export async function resetBrowserDatabase(sections: Section[]) {
       `truncate ${tables.map((t) => `public."${t.tablename.replaceAll('"', '""')}"`).join(", ")} cascade`,
     );
     const db = drizzle(client, { schema: s });
+    // The truncate also clears the built-in roles migration 0101 seeds (FLOW-393).
+    await db.insert(s.roleRecords).values(
+      builtinRoleInfos().map((role) => ({ key: role.key, label: role.label, builtIn: true, basedOn: role.basedOn, sortOrder: role.sortOrder })),
+    );
     await db
       .insert(s.users)
       .values(

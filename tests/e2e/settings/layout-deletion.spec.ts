@@ -70,8 +70,11 @@ for (const entry of [
   expect(permanent.blocks.find((b) => b.id === entry.id)?.removed).toBe(true);
   expect(permanent.blocks.some((b) => b.id === "note-1" || b.id === "card-1")).toBe(false);
   await page.reload(); await edit(page);
-  await expect(page.getByRole("button", { name: "Deleted items (0)", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Reset page layout", exact: true }).click();
+  // The page's own toolbar: cards that hold a page of their own (Staff,
+  // Timeline, …) show their own Deleted items and Reset in edit mode.
+  const toolbar = page.locator(".page-grid-editing:not(.page-grid-editing .page-grid-editing) > .layout-toolbar");
+  await expect(toolbar.getByRole("button", { name: "Deleted items (0)", exact: true })).toBeVisible();
+  await toolbar.getByRole("button", { name: "Reset page layout", exact: true }).click();
   await expect(page.getByRole("alertdialog").getByText(/Permanently removed built-in items return/)).toBeVisible();
   await page.getByRole("button", { name: "Reset", exact: true }).click(); await save(page);
   expect(await saved(entry.key)).toBeUndefined();

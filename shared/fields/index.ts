@@ -13,6 +13,7 @@ import { staffFields } from "./staff";
 import { taskFields } from "./tasks";
 import { sourceKeys, type FieldDef, type SourceDef, type SourceKey } from "./types";
 import { vendorFields } from "./vendors";
+import { fieldAvailable } from "../field-availability";
 import { venueFields } from "./venues";
 
 export * from "./types";
@@ -42,7 +43,9 @@ export function fieldDef(source: SourceKey, key: string): FieldDef | undefined {
 }
 
 // May the viewer read this field (on this row, when given)? Never without read
-// access to the source itself.
+// access to the source itself, nor where the Admin made the field unavailable
+// for its record type (FLOW-387; set in the browser only, so the API still
+// returns the data).
 export function canReadField(
   actor: Actor,
   source: SourceKey,
@@ -50,13 +53,13 @@ export function canReadField(
   row?: Record<string, unknown>,
 ): boolean {
   const def = fieldDef(source, key);
-  if (!def || !can(actor, fieldRegistry[source].readAction)) return false;
+  if (!def || !fieldAvailable(source, key) || !can(actor, fieldRegistry[source].readAction)) return false;
   return def.read ? def.read(actor, row) : true;
 }
 
 export const readableFields = (actor: Actor, source: SourceKey): FieldDef[] =>
   can(actor, fieldRegistry[source].readAction)
-    ? fieldRegistry[source].fields.filter((field) => !field.read || field.read(actor))
+    ? fieldRegistry[source].fields.filter((field) => fieldAvailable(source, field.key) && (!field.read || field.read(actor)))
     : [];
 
 // The row with only the asked-for registry fields the viewer may read on it,

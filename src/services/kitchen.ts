@@ -1,13 +1,14 @@
 import {
-  kitchenInChargeResultSchema,
+  kitchenLineResultSchema,
   kitchenOverviewSchema,
-  type KitchenInChargeInput,
+  type KitchenLineInput,
 } from "../../shared/kitchen-overview";
 import { at, request } from "./core";
 
-// Kitchen › Overview (FLOW-293): the next 14 days' menu items and who is in charge.
+// Kitchen › Overview (FLOW-293, FLOW-404): the next 14 days' menu items, who
+// works on each, its progress and notes.
 export const kitchenApi = {
   overview: () => request(kitchenOverviewSchema, "/api/kitchen/overview"),
-  setInCharge: (lineId: string, input: KitchenInChargeInput) =>
-    request(kitchenInChargeResultSchema, at("kitchen/lines", lineId, "in-charge"), "PATCH", input),
+  updateLine: (lineId: string, input: KitchenLineInput) =>
+    request(kitchenLineResultSchema, at("kitchen/lines", lineId), "PATCH", input),
 };

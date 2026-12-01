@@ -168,7 +168,11 @@ test("a phone keeps the card's columns (FLOW-390 AC5)", async ({ page }) => {
     ] } },
   });
   const card = page.locator('[data-field-card="event-facts"]');
-  const [name, email] = [await boxOf(card.locator('[data-box-id="field-1"]')), await boxOf(card.locator('[data-box-id="field-2"]'))];
+  await expect(card.locator('[data-box-id="field-2"]')).toBeVisible();
+  // Both boxes measured at one moment: the page above the card may still be
+  // settling (other cards loading), which moves the card between two reads.
+  const measured = await rects(card.locator('[data-box-id="field-1"], [data-box-id="field-2"]'));
+  const [name, email] = ["field-1", "field-2"].map((id) => measured.find((box) => box.name.endsWith(` ${id}`))!);
   expect(Math.abs(name.y - email.y)).toBeLessThanOrEqual(1);
   expect(email.x).toBeGreaterThan(name.x + name.width - 1);
 });

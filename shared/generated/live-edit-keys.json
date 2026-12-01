@@ -425,6 +425,7 @@
     ],
     "event-beo.event-beo-section.generate-beo": [],
     "event-beo.event-beo-section.guests": [],
+    "event-beo.event-beo-section.guests-field": [],
     "event-beo.event-beo-section.item": [],
     "event-beo.event-beo-section.left": [],
     "event-beo.event-beo-section.load-in": [
@@ -1552,6 +1553,7 @@
     "inventory-stock-forms.stock-form.to-location": [],
     "inventory-stock-forms.stock-form.transfer": [],
     "inventory-stock-forms.stock-form.transfer-stock": [],
+    "kitchen-overview.table.hide-done": [],
     "kitchen-overview.table.menu-items": [],
     "kitchen-overview.table.no-menu-items": [],
     "kitchen-screen.bulk.move-to-storage": [],
@@ -1756,6 +1758,7 @@
     "nav.employee-profile": [],
     "nav.event": [],
     "nav.events": [],
+    "nav.fields": [],
     "nav.help-resources": [],
     "nav.import": [],
     "nav.imports": [],
@@ -1773,6 +1776,7 @@
     "nav.network": [],
     "nav.new-sop": [],
     "nav.not-available": [],
+    "nav.notes": [],
     "nav.operations": [],
     "nav.order": [],
     "nav.order-list": [],
@@ -1812,6 +1816,45 @@
     "nav.venue": [],
     "nav.website": [],
     "nav.workspace": [],
+    "notes.doc.eyebrow": [],
+    "notes.doc.loading": [],
+    "notes.list.cancel": [],
+    "notes.list.delete": [],
+    "notes.list.deleted": [
+      "title"
+    ],
+    "notes.list.edited": [
+      "name",
+      "when"
+    ],
+    "notes.list.empty": [],
+    "notes.list.empty-description": [],
+    "notes.list.eyebrow.documents": [],
+    "notes.list.eyebrow.marketing": [],
+    "notes.list.eyebrow.staffing": [],
+    "notes.list.new": [],
+    "notes.list.new-title.placeholder": [],
+    "notes.list.pin": [],
+    "notes.list.pinned": [],
+    "notes.list.rename": [],
+    "notes.list.save-title": [],
+    "notes.list.subtitle": [],
+    "notes.list.title": [],
+    "notes.list.undo": [],
+    "notes.list.unpin": [],
+    "notes.note-body.overwrite": [],
+    "notes.note-body.reload": [],
+    "notes.note-body.saved-at": [
+      "at"
+    ],
+    "notes.note-body.saving": [],
+    "notes.note-body.stale": [],
+    "notes.note-body.unsaved": [],
+    "notes.note-card.open": [],
+    "notes.pinned-card.none": [],
+    "notes.pinned-card.title": [],
+    "notes.schedule.eyebrow": [],
+    "notes.schedule.title": [],
     "notifications.notification-bell.hide-date-time": [],
     "notifications.notification-bell.mark-all-as-read": [],
     "notifications.notification-bell.notifications": [],
@@ -2423,6 +2466,15 @@
     "search.global-search.search-clients-leads-events-venues.placeholder": [],
     "search.global-search.try-another-spelling-or-part": [],
     "search.global-search.type-a-name-email-phone": [],
+    "settings-fields.page.discard": [],
+    "settings-fields.page.no-access": [],
+    "settings-fields.page.save": [],
+    "settings-fields.page.saved": [],
+    "settings-fields.page.subtitle": [],
+    "settings-fields.page.title": [],
+    "settings-fields.table.column.available": [],
+    "settings-fields.table.column.field": [],
+    "settings-fields.table.required": [],
     "settings.company-settings.company-name": [],
     "settings.company-settings.company-profile": [],
     "settings.company-settings.e-g-sales-sales-phone": [],
@@ -2478,6 +2530,7 @@
     "settings.settings-page.archived": [],
     "settings.settings-page.deleted-records": [],
     "settings.settings-page.email-settings": [],
+    "settings.settings-page.fields": [],
     "settings.settings-page.how-flowbase-works-for-the": [],
     "settings.settings-page.how-flowbase-works-for-you": [],
     "settings.settings-page.imports": [],
@@ -3057,10 +3110,12 @@
     "labels.deletable-entity.",
     "labels.department.",
     "labels.document-type.",
+    "labels.field-record-type.",
     "labels.hold-status.",
     "labels.item-kind.",
     "labels.item-subtype.",
     "labels.jurisdiction.",
+    "labels.kitchen-progress.",
     "labels.lead-channel.",
     "labels.lead-duplicate-reason.",
     "labels.line-cost-source.",
@@ -3154,12 +3209,6 @@
       ],
       "fieldCards": []
     },
-    "coming-soon.page": {
-      "blocks": [
-        "content"
-      ],
-      "fieldCards": []
-    },
     "dashboard.home": {
       "blocks": [
         "all-tasks",
@@ -3175,6 +3224,12 @@
         "documents-table",
         "filters",
         "types"
+      ],
+      "fieldCards": []
+    },
+    "documents.overview": {
+      "blocks": [
+        "pinned-note"
       ],
       "fieldCards": []
     },
@@ -3455,7 +3510,8 @@
     },
     "marketing.overview": {
       "blocks": [
-        "notes"
+        "notes",
+        "pinned-note"
       ],
       "fieldCards": []
     },
@@ -3475,6 +3531,18 @@
     "marketing.socials": {
       "blocks": [
         "notes"
+      ],
+      "fieldCards": []
+    },
+    "notes.doc": {
+      "blocks": [
+        "note"
+      ],
+      "fieldCards": []
+    },
+    "notes.list": {
+      "blocks": [
+        "notes-list"
       ],
       "fieldCards": []
     },
@@ -3621,6 +3689,13 @@
       ],
       "fieldCards": []
     },
+    "settings.fields": {
+      "blocks": [
+        "fields-client",
+        "fields-event"
+      ],
+      "fieldCards": []
+    },
     "settings.operations": {
       "blocks": [
         "jobs",
@@ -3701,6 +3776,12 @@
       "blocks": [
         "exceptions",
         "pay"
+      ],
+      "fieldCards": []
+    },
+    "staffing.schedule": {
+      "blocks": [
+        "pinned-note"
       ],
       "fieldCards": []
     },
@@ -3809,6 +3890,7 @@
     "dashboard.tasks",
     "documents",
     "documents.documents",
+    "documents.notes",
     "documents.overview",
     "documents.templates",
     "events",
@@ -3835,6 +3917,7 @@
     "marketing",
     "marketing.analytics",
     "marketing.movies",
+    "marketing.notes",
     "marketing.other-events",
     "marketing.overview",
     "marketing.photos",
@@ -3849,6 +3932,7 @@
     "sales.pricing",
     "sales.time-tracking",
     "staffing",
+    "staffing.notes",
     "staffing.payroll",
     "staffing.schedule",
     "staffing.sops",

@@ -69,12 +69,12 @@ describe("navigation by role", () => {
   });
 
   it("hides Documents › Templates from a role the Documents tab is hidden from (FLOW-330 AC3)", () => {
-    expect(tabs(partTime, "Documents")).toEqual(["Overview", "Documents", "Templates"]);
+    expect(tabs(partTime, "Documents")).toEqual(["Overview", "Documents", "Templates", "Notes"]);
     setNavHidden(hiding(["documents.documents"]));
     expect(headings(partTime)).not.toContain("Documents");
     setNavHidden(hiding(["documents.templates"]));
-    expect(tabs(partTime, "Documents")).toEqual(["Overview", "Documents"]);
-    expect(tabs(admin, "Documents")).toEqual(["Overview", "Documents", "Templates"]);
+    expect(tabs(partTime, "Documents")).toEqual(["Overview", "Documents", "Notes"]);
+    expect(tabs(admin, "Documents")).toEqual(["Overview", "Documents", "Templates", "Notes"]);
   });
 
   it("lands a role on its first visible page when the Dashboard is hidden", () => {

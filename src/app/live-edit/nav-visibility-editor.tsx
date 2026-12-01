@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye } from "lucide-react";
-import { roles, type Role } from "../../../shared/access";
+import { activeRoleKeys, actorFor } from "../../../shared/access";
+
+// A stored role key, custom roles too (FLOW-393).
+type Role = string;
 import { Link } from "react-router-dom";
 import { navHidden, navTabKey, normalizeNavHidden, setNavHidden, type NavHidden } from "../../../shared/nav-visibility";
 import { navVisibilitySchema } from "../../../shared/nav-visibility-schema";
@@ -18,7 +21,7 @@ import { usePermissions } from "../permissions";
 // configuration chrome, so its wording isn't wrapped in <T> (like the live-edit
 // chrome in src/app).
 
-const roleActor = (role: Role) => ({ userId: "00000000-0000-4000-8000-000000000000", role });
+const roleActor = (role: Role) => actorFor("00000000-0000-4000-8000-000000000000", role);
 
 // A heading's Overview tab (FLOW-295) opens when another tab under it does.
 const isOverview = (group: NavGroup, tab: NavTab) =>
@@ -46,7 +49,7 @@ export const keyOf = (group: NavGroup, tab?: NavTab) => (tab ? navTabKey(group.c
 // The setting with one cell changed: shown (true) takes the key off the role's
 // hidden list.
 export function withCell(hidden: NavHidden, role: Role, key: string, shown: boolean): NavHidden {
-  const list = hidden[role].filter((each) => each !== key);
+  const list = (hidden[role] ?? []).filter((each) => each !== key);
   return normalizeNavHidden({ ...hidden, [role]: shown ? list : [...list, key] });
 }
 
@@ -114,10 +117,10 @@ export function NavWhoSees({ group, tab }: { group: NavGroup; tab?: NavTab }) {
           <strong>Who sees this</strong>
           <p className="muted">Hides it from the sidebar, tabs and breadcrumb. The role's permissions still apply. Live edit always shows it to Admin.</p>
           <ul>
-            {roles.map((role) => {
-              const headingOff = !!tab && current[role].includes(group.copyId);
+            {activeRoleKeys().map((role) => {
+              const headingOff = !!tab && (current[role] ?? []).includes(group.copyId);
               const blocked = headingOff ? `${group.name} is hidden` : tab ? tabBlocked(group, tab, role) : headingBlocked(group, role);
-              const shown = !headingOff && !current[role].includes(key);
+              const shown = !headingOff && !(current[role] ?? []).includes(key);
               return (
                 <li key={role}>
                   <label title={blocked ?? undefined}>

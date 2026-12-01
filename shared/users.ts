@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { roleSchema } from "./access";
+import { assignableRoleSchema, roleKeySchema } from "./access";
 
 export const userStatuses = [
   "pending",
@@ -12,7 +12,8 @@ export const inviteInputSchema = z.object({
     .email()
     .max(254)
     .transform((email) => email.toLowerCase()),
-  role: roleSchema,
+  // A stored, active role, built-in or custom (FLOW-393).
+  role: assignableRoleSchema,
   mobile: z.string().trim().min(1, "Mobile number is required.").max(40),
 });
 export type InviteInput = z.infer<typeof inviteInputSchema>;
@@ -25,6 +26,8 @@ export const userActionSchema = z.enum([
 ]);
 export type UserAction = z.infer<typeof userActionSchema>;
 export const userSchema = inviteInputSchema.extend({
+  // Any stored role, archived ones too (FLOW-393).
+  role: roleKeySchema,
   id: z.uuid(),
   name: z.string(),
   secondaryEmail: z.email().nullable(),

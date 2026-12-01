@@ -1,16 +1,23 @@
-import { isNull, sql } from "drizzle-orm";
-import { roles, type Actor, type Role } from "../../../shared/access";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import {
+  allRoleKeys,
+  builtinRoleInfos,
+  isBuiltinRole,
+  setRoles,
+  type Actor,
+  type RoleInfo,
+} from "../../../shared/access";
 import {
   areas,
   completeMatrix,
-  defaultMatrix,
   type AreaKey,
   type Level,
   type Matrix,
 } from "../../../shared/role-permissions";
 import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
-import { rolePermissions } from "../../db/schema";
+import { rolePermissions, roleRecords, users } from "../../db/schema";
+import { ApiError, notFound } from "../../hono";
 
 // Roles and permissions (FLOW-269). The matrix lives in role_permissions, one row
 // per role and area, seeded from the built-in rules (shared/policy.ts) so
@@ -20,7 +27,7 @@ import { rolePermissions } from "../../db/schema";
 // (FLOW-306, docs/architecture.md).
 
 export const POLICY_TTL_MS = 60_000;
-let cached: { matrix: Matrix; at: number } | null = null;
+let cached: { matrix: Matrix; roles: RoleInfo[]; at: number } | null = null;
 export const invalidatePolicy = () => {
   cached = null;
 };
@@ -28,7 +35,7 @@ export const invalidatePolicy = () => {
 // Every audit row for a save belongs to this one entity.
 export const PERMISSIONS_AUDIT_ID = "00000000-0000-4000-8000-000000000269";
 
-type Stored = Partial<Record<Role, Partial<Record<AreaKey, Level>>>>;
+type Stored = Partial<Record<string, Partial<Record<AreaKey, Level>>>>;
 async function readStored(db: DbLike): Promise<{ stored: Stored; count: number }> {
   const rows = await db
     .select({ role: rolePermissions.role, area: rolePermissions.area, level: rolePermissions.level })
@@ -42,30 +49,58 @@ async function readStored(db: DbLike): Promise<{ stored: Stored; count: number }
 // Inserts any role and area with no row at its seeded level. Safe to repeat and
 // to run from two requests at once.
 async function seedMissing(db: DbLike, stored: Stored) {
-  const missing = roles.flatMap((role) =>
+  const missing = allRoleKeys().flatMap((role) =>
     areas
       .filter((area) => !stored[role]?.[area.key])
-      .map((area) => ({ role, area: area.key, level: defaultMatrix[role][area.key] })),
+      .map((area) => ({ role, area: area.key, level: completeMatrix({}, [role])[role][area.key] })),
   );
   if (missing.length)
     await db.insert(rolePermissions).values(missing).onConflictDoNothing();
 }
 
+// The stored roles (FLOW-393), archived ones too, in the Admin's order.
+export async function readRoles(db: DbLike): Promise<RoleInfo[]> {
+  const rows = await db
+    .select()
+    .from(roleRecords)
+    .orderBy(asc(roleRecords.sortOrder), asc(roleRecords.key));
+  return rows.length ? rows.map(toRoleInfo) : builtinRoleInfos();
+}
+const toRoleInfo = (row: typeof roleRecords.$inferSelect): RoleInfo => ({
+  key: row.key,
+  label: row.label,
+  builtIn: row.builtIn,
+  basedOn: row.basedOn,
+  sortOrder: row.sortOrder,
+  archived: row.archivedAt !== null,
+});
+
+// The matrix and the stored roles load together, with one cache and TTL
+// (FLOW-393): loading them also makes the roles the ones shared/access.ts
+// resolves custom roles with.
 export async function loadMatrix(db: DbLike, now = Date.now()): Promise<Matrix> {
-  if (cached && now - cached.at < POLICY_TTL_MS) return cached.matrix;
+  if (cached && now - cached.at < POLICY_TTL_MS) {
+    setRoles(cached.roles);
+    return cached.matrix;
+  }
+  const roleList = await readRoles(db);
+  setRoles(roleList);
   const { stored, count } = await readStored(db);
-  if (count < roles.length * areas.length) await seedMissing(db, stored);
+  if (count < allRoleKeys().length * areas.length) await seedMissing(db, stored);
   const matrix = completeMatrix(stored);
-  cached = { matrix, at: now };
+  cached = { matrix, roles: roleList, at: now };
   return matrix;
 }
 
 // The last matrix this isolate loaded, if any (used when a reload fails).
-export const lastMatrix = () => cached?.matrix ?? null;
+export const lastMatrix = () => {
+  if (cached) setRoles(cached.roles);
+  return cached?.matrix ?? null;
+};
 
 const flat = (matrix: Matrix) =>
   Object.fromEntries(
-    roles.flatMap((role) => areas.map((area) => [`${role}.${area.key}`, matrix[role][area.key]])),
+    Object.keys(matrix).flatMap((role) => areas.map((area) => [`${role}.${area.key}`, matrix[role][area.key]])),
   );
 
 // Saves the whole matrix, audit-logged with before and after for every cell that
@@ -75,9 +110,12 @@ export async function saveMatrix(db: Db, actor: Actor, next: Matrix): Promise<Ma
     const { stored } = await readStored(tx);
     await seedMissing(tx, stored);
     const before = completeMatrix((await readStored(tx)).stored);
-    const changed = roles.flatMap((role) =>
-      areas.filter((area) => before[role][area.key] !== next[role][area.key]).map((area) => ({ role, area })),
-    );
+    // Only stored roles: a key nobody created is ignored (FLOW-393).
+    const changed = allRoleKeys()
+      .filter((role) => next[role])
+      .flatMap((role) =>
+        areas.filter((area) => before[role][area.key] !== next[role][area.key]).map((area) => ({ role, area })),
+      );
     for (const { role, area } of changed)
       await tx
         .insert(rolePermissions)
@@ -99,9 +137,130 @@ export async function saveMatrix(db: Db, actor: Actor, next: Matrix): Promise<Ma
       before: flat(before),
       after: flat(next),
     });
-    return next;
+    return completeMatrix({ ...before, ...next });
   });
   invalidatePolicy();
-  cached = { matrix: saved, at: Date.now() };
+  cached = { matrix: saved, roles: [...(await readRoles(db))], at: Date.now() };
   return saved;
+}
+
+// ---- Roles (FLOW-393) -------------------------------------------------------
+
+export type RoleInput = { key: string; label: string; basedOn: RoleInfo["basedOn"] };
+export type RolePatch = { label?: string; basedOn?: RoleInfo["basedOn"]; sortOrder?: number };
+
+const roleSnapshot = (role: RoleInfo) => ({ key: role.key, label: role.label, basedOn: role.basedOn, sortOrder: role.sortOrder });
+
+async function lockedRole(tx: DbLike, key: string) {
+  const [row] = await tx.select().from(roleRecords).where(eq(roleRecords.key, key)).for("update");
+  if (!row) throw notFound("Role");
+  return row;
+}
+
+// Adds a role based on a built-in one (A1). Its permission cells start as a
+// copy of the based-on role's current ones (AC2), and its sidebar setting as a
+// copy of that role's. Admin can't be a base: Admin's behavior is Admin's alone.
+export async function createRole(db: Db, actor: Actor, input: RoleInput): Promise<RoleInfo> {
+  if (input.basedOn === "admin") throw new ApiError(400, "INVALID_ROLE", "A new role can't be based on Admin.");
+  const created = await db.transaction(async (tx) => {
+    const [existing] = await tx.select({ id: roleRecords.id }).from(roleRecords).where(eq(roleRecords.key, input.key));
+    if (existing || isBuiltinRole(input.key))
+      throw new ApiError(409, "ROLE_EXISTS", "A role with this key already exists.");
+    const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${roleRecords.sortOrder}), 0)` }).from(roleRecords);
+    const [row] = await tx
+      .insert(roleRecords)
+      .values({
+        key: input.key,
+        label: input.label.trim(),
+        builtIn: false,
+        basedOn: input.basedOn,
+        sortOrder: Number(max) + 1,
+        createdBy: actor.userId,
+        updatedBy: actor.userId,
+      })
+      .returning();
+    const { stored } = await readStored(tx);
+    const base = completeMatrix(stored, [input.basedOn])[input.basedOn];
+    await tx
+      .insert(rolePermissions)
+      .values(areas.map((area) => ({ role: input.key, area: area.key, level: base[area.key], createdBy: actor.userId, updatedBy: actor.userId })))
+      .onConflictDoNothing();
+    await tx.execute(sql`
+      insert into role_nav_hidden (role, hidden, created_by, updated_by)
+      select ${input.key}, hidden, ${actor.userId}::uuid, ${actor.userId}::uuid
+      from role_nav_hidden where role = ${input.basedOn} and archived_at is null
+      on conflict (role) do nothing`);
+    const info = toRoleInfo(row);
+    await writeAudit(tx, actor, { entityType: "role", entityId: row.id, action: "create", before: null, after: roleSnapshot(info) });
+    return info;
+  });
+  invalidatePolicy();
+  return created;
+}
+
+// Renames, rebases or reorders a role. A built-in role can be renamed (A2) but
+// keeps its own behavior; Admin keeps Admin behavior (AC4).
+export async function updateRole(db: Db, actor: Actor, key: string, patch: RolePatch): Promise<RoleInfo> {
+  const updated = await db.transaction(async (tx) => {
+    const row = await lockedRole(tx, key);
+    if (patch.basedOn !== undefined && patch.basedOn !== row.basedOn) {
+      if (row.builtIn) throw new ApiError(400, "INVALID_ROLE", "A built-in role's behavior can't be changed.");
+      if (patch.basedOn === "admin") throw new ApiError(400, "INVALID_ROLE", "A role can't be based on Admin.");
+    }
+    const before = toRoleInfo(row);
+    const [saved] = await tx
+      .update(roleRecords)
+      .set({
+        ...(patch.label !== undefined ? { label: patch.label.trim() } : {}),
+        ...(patch.basedOn !== undefined ? { basedOn: patch.basedOn } : {}),
+        ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
+        updatedBy: actor.userId,
+      })
+      .where(eq(roleRecords.id, row.id))
+      .returning();
+    const after = toRoleInfo(saved);
+    await writeAudit(tx, actor, { entityType: "role", entityId: row.id, action: "update", before: roleSnapshot(before), after: roleSnapshot(after) });
+    return after;
+  });
+  invalidatePolicy();
+  return updated;
+}
+
+// Archives or restores a custom role. Built-in roles can't be removed (A2); a
+// role users still hold can't be archived until they are reassigned (AC3).
+export async function setRoleArchived(db: Db, actor: Actor, key: string, archived: boolean): Promise<RoleInfo> {
+  const result = await db.transaction(async (tx) => {
+    const row = await lockedRole(tx, key);
+    if (row.builtIn) throw new ApiError(400, "INVALID_ROLE", "A built-in role can't be removed.");
+    if (archived) {
+      const [{ count }] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(users)
+        .where(and(eq(users.role, key), isNull(users.archivedAt)));
+      if (Number(count) > 0)
+        throw new ApiError(
+          409,
+          "ROLE_IN_USE",
+          `${Number(count)} ${Number(count) === 1 ? "person has" : "people have"} this role. Give them another role first.`,
+          { count: Number(count) },
+        );
+    }
+    if ((row.archivedAt !== null) === archived) return toRoleInfo(row);
+    const [saved] = await tx
+      .update(roleRecords)
+      .set({ archivedAt: archived ? new Date() : null, updatedBy: actor.userId })
+      .where(eq(roleRecords.id, row.id))
+      .returning();
+    const info = toRoleInfo(saved);
+    await writeAudit(tx, actor, {
+      entityType: "role",
+      entityId: row.id,
+      action: archived ? "archive" : "restore",
+      before: { archived: !archived },
+      after: { archived },
+    });
+    return info;
+  });
+  invalidatePolicy();
+  return result;
 }

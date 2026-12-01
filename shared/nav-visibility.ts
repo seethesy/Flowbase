@@ -1,4 +1,4 @@
-import { roles, type Role } from "./access";
+import { allRoleKeys, roles, type Role } from "./access";
 
 // Which roles see each sidebar heading and tab (FLOW-284). Each role has a list
 // of hidden nav keys. A heading's key is its copyId ("sales"), and a tab's key is
@@ -11,17 +11,19 @@ import { roles, type Role } from "./access";
 
 export const navTabKey = (groupId: string, tabId: string) => `${groupId}.${tabId}`;
 
-export type NavHidden = Record<Role, string[]>;
+// One list per stored role key: the built-in roles and any custom role (FLOW-393).
+export type NavHidden = Record<Role, string[]> & Record<string, string[]>;
 
+const navRoleKeys = () => [...new Set<string>([...roles, ...allRoleKeys()])];
 export const emptyNavHidden = (): NavHidden =>
-  Object.fromEntries(roles.map((role) => [role, []])) as unknown as NavHidden;
+  Object.fromEntries(navRoleKeys().map((role) => [role, []])) as unknown as NavHidden;
 
 // Sorted and without duplicates, so a save compares and audits cleanly. Keeps
 // only strings, so the browser can take the API's answer without a schema
 // (the schemas are in nav-visibility-schema.ts, off the first load).
-export const normalizeNavHidden = (hidden: Partial<Record<Role, readonly unknown[]>>): NavHidden =>
+export const normalizeNavHidden = (hidden: Partial<Record<string, readonly unknown[]>>): NavHidden =>
   Object.fromEntries(
-    roles.map((role) => [
+    [...new Set([...navRoleKeys(), ...Object.keys(hidden)])].map((role) => [
       role,
       !Array.isArray(hidden[role])
         ? []
@@ -47,12 +49,12 @@ export function setNavShowingAll(on: boolean) {
 
 // Whether a role's setting hides a heading, or a tab under it. An Admin's own
 // setting hides it in their normal view only (FLOW-406); live edit shows it.
-export function navHides(hidden: NavHidden, role: Role, groupId: string, tabId?: string) {
+export function navHides(hidden: NavHidden, role: string, groupId: string, tabId?: string) {
   if (role === "admin" && showingAll) return false;
   return navHiddenBy(hidden, role, groupId, tabId);
 }
 // The setting alone, whatever mode the screen is in.
-export function navHiddenBy(hidden: NavHidden, role: Role, groupId: string, tabId?: string) {
+export function navHiddenBy(hidden: NavHidden, role: string, groupId: string, tabId?: string) {
   const list = hidden[role] ?? [];
   return list.includes(groupId) || (tabId !== undefined && list.includes(navTabKey(groupId, tabId)));
 }

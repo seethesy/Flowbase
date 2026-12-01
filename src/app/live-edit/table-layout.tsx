@@ -12,7 +12,8 @@ const ColumnsEditor = lazy(() => import("./table-columns-editor"));
 // registry column whose field they can't read; code-only columns keep their own
 // rules.
 
-export type CodeColumn = { key: string; header: string };
+// hidden: left out until an Admin adds it in Columns (FLOW-404).
+export type CodeColumn = { key: string; header: string; hidden?: boolean };
 
 export function useTableLayout(tableKey: string, codeColumns: CodeColumn[]) {
   const layout = usePageLayoutContext();
@@ -27,7 +28,7 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[]) {
     controlColumns.has(key) ||
     target.code.includes(key) ||
     (actor !== null && canReadField(actor, target.source, key));
-  const columns: ColumnConfig[] = (saved ?? codeColumns.map((column) => ({ key: column.key }))).filter((column) =>
+  const columns: ColumnConfig[] = (saved ?? codeColumns.filter((column) => !column.hidden).map((column) => ({ key: column.key }))).filter((column) =>
     readable(column.key),
   );
   const setColumns = (next: ColumnConfig[]) =>

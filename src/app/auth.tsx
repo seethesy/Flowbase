@@ -16,6 +16,8 @@ import {
 import { navHidden, setNavHidden, type NavHidden } from "../../shared/nav-visibility";
 import type { NavLayoutDoc } from "../../shared/navigation-layout";
 import { savedNavigationLayout, setNavLayout } from "./navigation";
+import { roleInfoSchema, setRoles, storedRoles } from "../../shared/access";
+import { fieldAvailability, normalizeFieldAvailability, setFieldAvailability } from "../../shared/field-availability";
 import { authClient, authFetch, configureAuthRequest } from "../services/auth";
 import { Button } from "../components/shared";
 import { queryClient } from "./queryClient";
@@ -30,17 +32,26 @@ import { syncOfflineBeos } from "../offline/sync";
 // first load succeeds).
 async function refreshPolicy(): Promise<boolean> {
   try {
-    const response = await authFetch("/api/permissions");
+    // Which fields each record type offers (FLOW-387) loads alongside.
+    const [response, fields] = await Promise.all([
+      authFetch("/api/permissions"),
+      authFetch("/api/settings/fields").catch(() => null),
+    ]);
     if (!response.ok) return false;
-    const body = (await response.json()) as { navHidden?: NavHidden; navLayout?: NavLayoutDoc | null };
+    const body = (await response.json()) as { navHidden?: NavHidden; navLayout?: NavLayoutDoc | null; roles?: unknown };
+    const before = JSON.stringify([policyMatrix(), navHidden(), storedRoles(), fieldAvailability(), savedNavigationLayout()]);
+    if (fields?.ok) setFieldAvailability(normalizeFieldAvailability((await fields.json()) as Record<string, unknown>));
+    // The stored roles (FLOW-393) first: the matrix and sidebar setting are
+    // keyed by them, and a custom role acts as its based-on role.
+    const roleList = roleInfoSchema.array().safeParse(body.roles);
+    if (roleList.success) setRoles(roleList.data);
     const { matrix } = permissionsSchema.parse(body);
-    const before = JSON.stringify([policyMatrix(), navHidden(), savedNavigationLayout()]);
     setPolicyMatrix(matrix);
     // No schema here: setNavHidden keeps only each role's string keys.
     if (body.navHidden && typeof body.navHidden === "object") setNavHidden(body.navHidden);
     // The Admin's arrangement of headings and tabs (FLOW-405), checked on save.
     if (body.navLayout !== undefined) setNavLayout(body.navLayout && Array.isArray(body.navLayout.groups) ? body.navLayout : null);
-    return JSON.stringify([policyMatrix(), navHidden(), savedNavigationLayout()]) !== before;
+    return JSON.stringify([policyMatrix(), navHidden(), storedRoles(), fieldAvailability(), savedNavigationLayout()]) !== before;
   } catch {
     return false;
   }

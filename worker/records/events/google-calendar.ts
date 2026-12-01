@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
-import type { Actor } from "../../../shared/access";
+import { actorFor, type Actor } from "../../../shared/access";
 import { calendarEventStatuses, type CalendarRange } from "../../../shared/calendar";
 import { eventStatuses } from "../../../shared/core-records";
 import {
@@ -322,7 +322,7 @@ export async function syncUserCalendar(db: Db, env: Bindings | undefined, userId
     .where(and(eq(users.id, userId), eq(users.status, "active"), isNull(users.archivedAt)));
   // The matrix decides what this person may see, as on a request.
   setPolicyMatrix(await loadMatrix(db));
-  const actor: Actor | null = user ? { userId: user.id, role: user.role } : null;
+  const actor: Actor | null = user ? actorFor(user.id, user.role) : null;
   const from = new Date(now.getTime() - PAST_DAYS * 86_400_000);
   const to = new Date(now.getTime() + FUTURE_DAYS * 86_400_000);
   const shown = actor

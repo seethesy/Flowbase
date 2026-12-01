@@ -65,6 +65,9 @@ export const beoNotesInputSchema = z
     setupEnd: localTime.nullable(),
     breakdownStart: localTime.nullable(),
     breakdownEnd: localTime.nullable(),
+    // FLOW-395: the guest count is the event's; editing it here writes the
+    // Events record, so the Lead and Event pages and proposals show it too.
+    guestCount: z.number().int().min(0).max(100_000).nullable(),
   })
   .partial()
   .strict();

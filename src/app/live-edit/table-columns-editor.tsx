@@ -24,8 +24,9 @@ export default function ColumnsEditor({
   const [open, setOpen] = useState(false);
   const target = layoutTables[tableKey];
   // A table with no source has no fields to pick (FLOW-296): only its column
-  // widths change, and Reset clears them.
-  if (!target.source)
+  // widths change, and Reset clears them. One with codePicker (FLOW-404) picks
+  // among its code columns.
+  if (!target.source && !target.codePicker)
     return (
       <div className="layout-columns-editor">
         <Button variant="ghost" disabled={!custom} onClick={onReset}>
@@ -34,10 +35,11 @@ export default function ColumnsEditor({
       </div>
     );
   const source = target.source;
-  // Code-only and control columns are named by their header.
+  // Code-only and control columns are named by their header; every column of
+  // a sourceless table is a code column.
   const controls = Object.fromEntries(
     codeColumns
-      .filter((column) => controlColumns.has(column.key) || target.code.includes(column.key))
+      .filter((column) => !source || controlColumns.has(column.key) || target.code.includes(column.key))
       .map((column) => [column.key, column.header]),
   );
   return (

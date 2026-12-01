@@ -9,7 +9,10 @@ import { useNavigate, useParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { roleSchema, type Role } from "../../../shared/access";
+import { activeRoleKeys, roleKeySchema } from "../../../shared/access";
+
+// A stored role key, custom roles too (FLOW-393).
+type Role = string;
 import type { StaffMember, StaffUpdate } from "../../../shared/staff";
 import { staffApi } from "../../services/staff";
 import {
@@ -63,7 +66,7 @@ const hiddenLabel = (value: string | null) => (value === null ? "Hidden" : value
 // Staff without an account have a blank role (FLOW-270 A3).
 const roleOf = (member: StaffMember) => (member.role ? roleLabel(member.role) : "");
 const assignableRoles = (adminToo: boolean) =>
-  roleSchema.options.filter((role) => adminToo || role !== "admin");
+  activeRoleKeys().filter((role) => adminToo || role !== "admin");
 
 // Staffing › Staff directory (FLOW-270): Name, Positions, Role (Admin and
 // Technical only), Phone, Email and Status. Clicking a row opens the profile.
@@ -125,7 +128,7 @@ export function StaffDirectory() {
       meta: { edit: "select", editValue: (row) => row.role ?? "",
         canEdit: (row) => row.hasAccount && row.id !== actor?.userId && (manage || row.role !== "admin"),
         editOptions: assignableRoles(manage).map((value) => ({ value, label: roleLabel(value) })),
-        onEdit: async (row, value) => { await staffApi.update(row.id, { role: roleSchema.parse(value) }); staff.reload(); } },
+        onEdit: async (row, value) => { await staffApi.update(row.id, { role: roleKeySchema.parse(value) }); staff.reload(); } },
   };
   const columns: ColumnDef<StaffMember, unknown>[] = [
     { accessorKey: "name", header: "Name", meta: { edit: "text", canEdit: () => manage,
@@ -216,7 +219,7 @@ export function StaffDirectory() {
           <FilterItem id="role" name="Role">
           <Dropdown aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="">All roles</option>
-            {roleSchema.options.map((option) => <option key={option} value={option}>{roleLabel(option)}</option>)}
+            {activeRoleKeys().map((option) => <option key={option} value={option}>{roleLabel(option)}</option>)}
             <option value="none">No account</option>
           </Dropdown>
           </FilterItem>
@@ -273,7 +276,7 @@ export function StaffDirectory() {
                       { value: "", label: <T id="staff.staff-directory.change-role">Change role</T>, text: "Change role" },
                       ...assignableRoles(manage).map((value) => ({ value, label: <RoleText role={value} />, text: roleLabel(value) })),
                     ]}
-                    onValueChange={(next) => next && void changeRoles(ids, clear, roleSchema.parse(next))}
+                    onValueChange={(next) => next && void changeRoles(ids, clear, roleKeySchema.parse(next))}
                   />
                 )
               : undefined,
@@ -544,7 +547,7 @@ function StaffForm({
       <Section title={<T id="staff.staff-form.staff-profile">Staff profile</T>}>
         <p className="staff-role">{draft.role ? <RoleText role={draft.role} /> : <T id="staff.staff-profile.no-account">No Flowbase account</T>}</p>
         {manage && member.hasAccount && <FormField label="Role"><Dropdown value={draft.role ?? ""} onChange={(event) => set("role", event.target.value as Role)}>
-          {roleSchema.options.map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}
+          {activeRoleKeys().map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}
         </Dropdown></FormField>}
         {manage ? <ListCheckboxes list="staff_position" legend="Positions" values={draft.positions} onChange={(positions) => set("positions", positions)} /> :
           <p><T id="staff.staff-form.positions">Positions: </T>{member.positions.join(", ") || "—"}</p>}

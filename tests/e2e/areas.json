@@ -207,7 +207,12 @@
         "src/services/photos.ts",
         "shared/attachments.ts",
         "shared/documents.ts",
-        "shared/photos.ts"
+        "shared/photos.ts",
+        "src/features/notes/**",
+        "worker/records/notes/**",
+        "worker/routes/notes.ts",
+        "src/services/notes.ts",
+        "shared/notes.ts"
       ],
       "specs": [
         "tests/e2e/documents/**/*.spec.ts"
@@ -242,7 +247,9 @@
         "shared/page-grid.ts",
         "shared/role-permissions.ts",
         "shared/settings.ts",
-        "shared/users.ts"
+        "shared/users.ts",
+        "shared/field-availability.ts",
+        "src/services/field-availability.ts"
       ],
       "specs": [
         "tests/e2e/settings/**/*.spec.ts"
