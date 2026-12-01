@@ -7,20 +7,19 @@ import {
   MAX_CARD_ROWS,
   operatorsFor,
   type CardConfig,
+  type BoxGrid,
   type CardFilter,
-  type LayoutBox,
   layoutItemGone,
 } from "../../../shared/layout";
+import { boxGridOf } from "../../../shared/page-grid";
 import { Button } from "../../components/ui/button";
 import { RoundCheck } from "../../components/ui/round-check";
 import { SegmentedControl } from "../../components/ui/segmented-control";
 import { CustomCard } from "../../components/custom-card";
-import { addFieldBox, BoxEditorList } from "./box-editor";
+import { addFieldBox, BoxEditorList, emptyBoxGrid } from "./box-editor";
 import { usePermissions } from "../permissions";
-import { styleClass, styleVars } from "./layout-style-view";
-import { StylePopover } from "./layout-style";
 
-const LayoutGridEditor = lazy(() => import("./layout-grid-editor"));
+const CardGridEditor = lazy(() => import("./card-grid-editor"));
 
 // The custom card builder (FLOW-256), a side panel in edit mode. FLOW-327 order:
 // Title, Source, Display as (Table | Boxes), Fields (one picker for both
@@ -75,7 +74,10 @@ export function switchCardSource(
   const display: CardConfig["display"] =
     card.display.type === "table"
       ? { type: "table", columns: card.display.columns.filter((column) => keeps(column.key)) }
-      : { type: "boxes", boxes: card.display.boxes.filter((box) => box.kind !== "field" || keeps(box.field!)) };
+      : (() => {
+          const container = boxGridOf(card.display);
+          return { type: "boxes", grid: container.grid, boxes: container.boxes.filter((box) => box.kind !== "field" || keeps(box.field!)) };
+        })();
   return { card: { ...card, source: next, filters, sort, display }, dropped };
 }
 
@@ -94,10 +96,13 @@ export function withPickedFields(card: CardConfig, keys: string[]): CardConfig {
     return { ...card, display: { type: "table", columns: keys.map((key) => columns.find((column) => column.key === key) ?? { key }) } };
   }
   const wanted = new Set(keys);
-  let boxes = card.display.boxes.filter((box) => box.kind !== "field" || layoutItemGone(box) || wanted.has(box.field!));
-  const placed = new Set(pickedFields({ ...card, display: { type: "boxes", boxes } }));
-  for (const key of keys) if (!placed.has(key)) boxes = addFieldBox(boxes, key);
-  return { ...card, display: { type: "boxes", boxes } };
+  const current = boxGridOf(card.display);
+  // An unpicked field's cell is left empty; a picked one goes into the first
+  // empty cell, or a new row at the bottom (FLOW-390).
+  let container: BoxGrid = { ...current, boxes: current.boxes.filter((box) => box.kind !== "field" || layoutItemGone(box) || wanted.has(box.field!)) };
+  const placed = new Set(pickedFields({ ...card, display: { type: "boxes", ...container } }));
+  for (const key of keys) if (!placed.has(key)) container = addFieldBox(container, key);
+  return { ...card, display: { type: "boxes", ...container } };
 }
 
 // Switching Table | Boxes carries the picked fields over.
@@ -106,7 +111,7 @@ export function switchDisplay(card: CardConfig, type: CardConfig["display"]["typ
   const keys = pickedFields(card);
   return type === "table"
     ? { ...card, display: { type: "table", columns: keys.map((key) => ({ key })) } }
-    : { ...card, display: { type: "boxes", boxes: keys.reduce<LayoutBox[]>((boxes, key) => addFieldBox(boxes, key), []) } };
+    : { ...card, display: { type: "boxes", ...keys.reduce<BoxGrid>((container, key) => addFieldBox(container, key), emptyBoxGrid()) } };
 }
 
 // Why Save card is disabled (FLOW-327 AC4), or null when the card can be saved.
@@ -213,8 +218,6 @@ export function CardBuilder({
 }) {
   const { actor } = usePermissions();
   const [card, setCard] = useState<CardConfig>(initial);
-  // The box whose Style popover is open (FLOW-273).
-  const [styling, setStyling] = useState<string | null>(null);
   // What the last source switch dropped (FLOW-279).
   const [dropped, setDropped] = useState<string[]>([]);
   const source = cardSourceKey(card, recordSource);
@@ -234,8 +237,8 @@ export function CardBuilder({
     set({ filters: card.filters.map((current, i) => (i === index ? filter : current)) });
   const problem = cardSaveProblem(card, source);
   const isList = card.source.type !== "record";
-  const boxes = card.display.type === "boxes" ? card.display.boxes : [];
-  const setBoxes = (next: LayoutBox[]) => set({ display: { type: "boxes", boxes: next } });
+  const container = card.display.type === "boxes" ? boxGridOf(card.display) : emptyBoxGrid();
+  const setBoxes = (next: BoxGrid) => set({ display: { type: "boxes", ...next } });
   const picked = pickedFields(card);
   const relations = recordSource ? (fieldRegistry[recordSource].relations ?? []) : [];
   return (
@@ -312,45 +315,10 @@ export function CardBuilder({
           />
           {card.display.type === "boxes" && (
             <>
-              <BoxEditorList source={source} boxes={boxes} onChange={setBoxes} textOnly />
-              {boxes.length > 0 && (
+              <BoxEditorList source={source} container={container} onChange={setBoxes} textOnly />
+              {container.boxes.some((box) => !layoutItemGone(box)) && (
                 <Suspense fallback={null}>
-                  <LayoutGridEditor
-                    label="Box layout"
-                    items={boxes}
-                    itemLabel={(id) => {
-                      const box = boxes.find((b) => b.id === id)!;
-                      return box.kind === "field" ? (fieldDef(source, box.field!)?.label ?? box.field!) : box.text || box.kind;
-                    }}
-                    render={(id) => {
-                      const box = boxes.find((b) => b.id === id)!;
-                      const label = box.kind === "field" ? (fieldDef(source, box.field!)?.label ?? box.field!) : box.text || box.kind;
-                      return (
-                        <div className={`layout-box-frame ${styleClass(box.style)}`} style={styleVars(box.style)}>
-                          <span className="layout-handle">⠿</span>
-                          {label}
-                          <button
-                            type="button"
-                            className="layout-box-style"
-                            aria-label={`Style ${label}`}
-                            onClick={() => setStyling(box.id)}
-                          >
-                            ◐
-                          </button>
-                          {styling === box.id && (
-                            <StylePopover
-                              style={box.style}
-                              onChange={(style) => setBoxes(boxes.map((b) => (b.id === box.id ? { ...b, style } : b)))}
-                              onClose={() => setStyling(null)}
-                            />
-                          )}
-                        </div>
-                      );
-                    }}
-                    onChange={(items) =>
-                      setBoxes(boxes.map((box) => ({ ...box, ...items.find((item) => item.id === box.id) })))
-                    }
-                  />
+                  <CardGridEditor label="Box layout" source={source} container={container} onChange={setBoxes} addFields={false} />
                 </Suspense>
               )}
             </>

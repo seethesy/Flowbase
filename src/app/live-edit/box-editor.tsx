@@ -2,9 +2,9 @@ import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { X } from "lucide-react";
 import { fieldDef, readableFields, type SourceKey } from "../../../shared/fields";
-import { GRID_COLUMNS, layoutItemGone, textVariants, type LayoutBox } from "../../../shared/layout";
+import { layoutItemGone, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
 import { usePermissions } from "../permissions";
-import { BOX_GAP_PX, boxRowsToPx } from "../../../shared/page-grid";
+import { addBlock, boxGridDoc, emptySlots, fromBoxGridDoc, type Target } from "../../../shared/page-grid";
 
 // Adding and removing boxes on a card's inner grid (FLOW-255/256): field boxes
 // from the source's registry and free-text boxes (Heading, Text, Note). Edit
@@ -25,28 +25,28 @@ export function newBoxId(prefix: string, taken: Iterable<string>): string {
   }
 }
 
-// A new box's height in pixels (FLOW-357): two of the former 28px rows.
-export const NEW_BOX_HEIGHT = boxRowsToPx({ y: 0, h: 2 }).h;
+// A card with no boxes yet (FLOW-390): one column, one row.
+export const emptyBoxGrid = (): BoxGrid => ({ grid: { cols: [10000], rows: [600], regions: [] }, boxes: [] });
 
-// The first free spot below every box (8px under it), half width for fields,
-// full for text; top and height in pixels.
-export function placeBox(boxes: LayoutBox[], w: number): { x: number; y: number; w: number; h: number } {
-  const bottom = Math.max(0, ...boxes.map((box) => box.y + box.h));
-  const last = boxes.filter((box) => box.y + box.h === bottom).sort((a, b) => b.x + b.w - (a.x + a.w))[0];
-  if (last && last.x + last.w + w <= GRID_COLUMNS && last.h === NEW_BOX_HEIGHT && w < GRID_COLUMNS)
-    return { x: last.x + last.w, y: last.y, w, h: NEW_BOX_HEIGHT };
-  return { x: 0, y: bottom ? bottom + BOX_GAP_PX : 0, w, h: NEW_BOX_HEIGHT };
+// Puts a box on the card's grid (FLOW-390): into the cell the Admin picked, or
+// the first empty cell, or a new row at the bottom spanning every column.
+// Unchanged when the grid is full (40 rows).
+export function addBox(container: BoxGrid, box: LayoutBox, target?: Target): BoxGrid {
+  const doc = boxGridDoc(container);
+  const empty = emptySlots(doc)[0];
+  const result = addBlock(doc, box, target ?? (empty ? { x: empty.x, y: empty.y } : "bottom"));
+  return result.ok ? fromBoxGridDoc(result.doc) : container;
 }
-
-export function addFieldBox(boxes: LayoutBox[], field: string): LayoutBox[] {
-  return [...boxes, { id: newBoxId("field", boxes.map((box) => box.id)), kind: "field", field, ...placeBox(boxes, 6) }];
-}
-export function addTextBox(boxes: LayoutBox[], kind: (typeof textVariants)[number]): LayoutBox[] {
-  return [
-    ...boxes,
-    { id: newBoxId(kind, boxes.map((box) => box.id)), kind, text: variantNames[kind], ...placeBox(boxes, GRID_COLUMNS) },
-  ];
-}
+export const fieldBox = (boxes: LayoutBox[], field: string): LayoutBox => ({
+  id: newBoxId("field", boxes.map((box) => box.id)), kind: "field", field, x: 0, y: 0, w: 1, h: 1,
+});
+export const textBox = (boxes: LayoutBox[], kind: (typeof textVariants)[number]): LayoutBox => ({
+  id: newBoxId(kind, boxes.map((box) => box.id)), kind, text: variantNames[kind], x: 0, y: 0, w: 1, h: 1,
+});
+export const addFieldBox = (container: BoxGrid, field: string, target?: Target) =>
+  addBox(container, fieldBox(container.boxes, field), target);
+export const addTextBox = (container: BoxGrid, kind: (typeof textVariants)[number], target?: Target) =>
+  addBox(container, textBox(container.boxes, kind), target);
 
 // The Add field menu: readable fields not yet on the card.
 export function AddFieldMenu({
@@ -104,19 +104,21 @@ export function AddTextMenu({ onAdd }: { onAdd: (kind: (typeof textVariants)[num
 // The box list of the card builder's Boxes display: add, edit text, remove.
 export function BoxEditorList({
   source,
-  boxes,
+  container,
   onChange,
   textOnly = false,
 }: {
   source: SourceKey;
-  boxes: LayoutBox[];
-  onChange: (boxes: LayoutBox[]) => void;
+  container: BoxGrid;
+  onChange: (container: BoxGrid) => void;
   // The card builder picks field boxes in its Fields picker (FLOW-327): here
   // only text boxes are listed and added.
   textOnly?: boolean;
 }) {
   const deletion = useDeletion();
-  const remove = (id: string) => onChange(boxes.filter((box) => box.id !== id));
+  const boxes = container.boxes;
+  const set = (next: LayoutBox[]) => onChange({ ...container, boxes: next });
+  const remove = (id: string) => set(boxes.filter((box) => box.id !== id));
   return (
     <div className="layout-box-editor">
       <ul>
@@ -136,20 +138,20 @@ export function BoxEditorList({
                   value={box.text ?? ""}
                   maxLength={2000}
                   onChange={(event) =>
-                    onChange(boxes.map((b) => (b.id === box.id ? { ...b, text: event.target.value } : b)))
+                    set(boxes.map((b) => (b.id === box.id ? { ...b, text: event.target.value } : b)))
                   }
                 />
 
               </>
             )}
             <DeleteLayoutButton name={box.kind === "field" ? (fieldDef(source, box.field!)?.label ?? box.field!) : variantNames[box.kind]}
-              onDelete={() => onChange(boxes.map((b) => b.id === box.id ? { ...b, deleted: deletion(b.kind === "field" ? (fieldDef(source, b.field!)?.label ?? b.field!) : variantNames[b.kind]) } : b))} />
+              onDelete={() => set(boxes.map((b) => b.id === box.id ? { ...b, deleted: deletion(b.kind === "field" ? (fieldDef(source, b.field!)?.label ?? b.field!) : variantNames[b.kind]) } : b))} />
           </li>
         ))}
       </ul>
       <div className="layout-box-adds">
-        {!textOnly && <AddFieldMenu source={source} boxes={boxes} onAdd={(field) => onChange(addFieldBox(boxes, field))} />}
-        <AddTextMenu onAdd={(kind) => onChange(addTextBox(boxes, kind))} />
+        {!textOnly && <AddFieldMenu source={source} boxes={boxes} onAdd={(field) => onChange(addFieldBox(container, field))} />}
+        <AddTextMenu onAdd={(kind) => onChange(addTextBox(container, kind))} />
       </div>
     </div>
   );

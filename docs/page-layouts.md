@@ -17,7 +17,9 @@ wording. With no saved layout a page renders exactly as its code does.
 | `GET/PUT/DELETE /api/layout/:pageKey` (`layout.edit`, Admin), audit-logged | `worker/routes/settings/layout.ts`, `worker/records/settings/layout.ts` |
 | Page grid in view mode and its sizing frame (`useGridFrame`) | `src/app/live-edit/page-grid.tsx` |
 | Page grid editor: guides, dividers, tracks, merge, placement, toolbar, Hidden items, Reset page layout | `src/app/live-edit/page-grid-editor.tsx` |
-| Drag-and-resize grid for boxes inside cards and field cards (lazy-loaded `react-grid-layout`) | `src/app/live-edit/layout-grid-editor.tsx` |
+| Card grid editor for boxes inside cards and field cards (FLOW-390) | `src/app/live-edit/card-grid-editor.tsx`; shared track controls in `grid-editor-parts.tsx` |
+| Record Edit mode in field boxes (FLOW-388) | `src/app/live-edit/record-editing.tsx`, `FieldEditorContext` in `src/components/layout-boxes.tsx` |
+| Which blocks and tables are editable, and why not (FLOW-392) | `shared/layout-editability.ts` |
 | Style popover (text and background colors, 4.5:1 guard) | `src/app/live-edit/layout-style.tsx` |
 | Columns editor and layout-aware tables | `src/app/live-edit/column-picker.tsx`, `src/app/live-edit/table-layout.tsx`, `DataTable` |
 | Field boxes on record pages | `src/app/live-edit/field-card.tsx` |
@@ -346,12 +348,8 @@ a restore hint; a permanently removed block has none. `gridProblems`
   row at bottom"; Show and Restore use the last place or ask the same way.
   Every edit shows its outcome first (the grid draws it, with a line of text,
   also announced); Esc cancels.
-- **Card boxes** (field boxes and text boxes, FLOW-357 A2): a box's `y` and `h`
-  are pixels from version 3; the card's grid has 1px rows with no row gap, so
-  a box shows at exactly its saved top and height, with no snapping, in edit
-  (react-grid-layout with 1px rows) and view alike. The arrow keys move or, with
-  Shift, resize a box 8px at a time; no box is under 16px. Phones still stack
-  boxes in reading order at their content's height.
+- **Card boxes**: see "Card grids (FLOW-390)" below. (Version 3 placed them in
+  pixels on 12 columns, FLOW-357 A2.)
 - Playwright coverage: `tests/e2e/settings/page-grid-render.spec.ts`,
   `page-grid-editor.spec.ts` and `page-grid-cross-device.spec.ts`; model tests
   in `tests/settings/page-grid.test.ts`.
@@ -363,3 +361,88 @@ Every block on a page grid has a heading line. A built-in block whose content al
 ## Cards grow to fit (FLOW-368)
 
 In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`shared/page-grid.ts`) sets `minmax(<px>, auto)`, and `.page-grid > .page-grid-block` doesn't scroll, so a card whose rows don't fit grows and pushes the rows below it down. The dashboard cards, custom cards and the calendar's events table dropped their fixed-height inner scrolls for the same reason; tables still page (8 rows). Edit mode keeps the exact heights (`rowTemplate`) so the Admin resizes what they see.
+
+## Cards keep their own height (FLOW-389)
+
+- View mode: a page block starts at the top of its area (`align-self: start`)
+  with an inline `min-height` of its rows' set height plus the gaps between them
+  (`spanPixels`, `shared/page-grid.ts`). A taller card in the same row grows
+  the row but never stretches its neighbours; a merged area spanning rows
+  follows the same rule. The card inside fills the block.
+- A deletable header's delete button sits on the heading's line
+  (`.layout-header`), never on a line of its own above a card's content.
+- Field boxes never clip: rows of a card grid grow to fit, values wrap, and in
+  the card grid editor each box's controls are in a bar above its label and
+  value, the track labels in a margin outside the grid and the dividers in the
+  gaps.
+
+## Card grids (FLOW-390)
+
+- `LayoutDoc` version 4: every card's boxes (a field card's `fieldBoxes[key]`,
+  a custom or built-in card's Boxes `display`) carry their own `grid` with the
+  page grid's rules: columns as shares of the card's width (exactly 100%),
+  each row a percentage of the screen height (5% to 200%) that grows to fit its
+  boxes (A1: same as pages), merged areas, one box per cell or merged area,
+  empty cells kept. A box's `x`, `y`, `w`, `h` are track coordinates.
+  `layoutProblems` requires the grid and checks it with `gridProblems`, naming
+  `fieldBoxes.<card>.boxes.<n>` or `blocks.<n>.card.display.boxes.<n>`.
+- Version 3 boxes (12 columns, pixel tops and heights) convert on read and on
+  `PUT` (`convertBoxes`, `withBoxGrids`, `asLatest`): column lines at the
+  boxes' left and right edges, row lines at their tops and bottoms (lines
+  closer than 12px are one), rows sized from an 800px screen, each box in the
+  cell or merged area covering its old rectangle; a box that would share cells
+  with an earlier one goes into a new row at the bottom, so every box stays.
+  `PUT` accepts versions 3 and 4 and stores version 4.
+- The page grid's operations (`moveBlock`, `mergeCells`, `unmergeRegion`,
+  `addTrack`, `removeTrack`, `addBlock`, `restoreBlock`, `setShare`,
+  `dragDivider`, `resizeRow`) are generic over `{ grid, blocks }`; a card's
+  boxes use them through `boxGridDoc` / `fromBoxGridDoc`.
+- Editor (`card-grid-editor.tsx`, used by field cards and the card builder's
+  Boxes display): dotted dividers with exact percentages and arrow keys (1%,
+  Shift 5%), add and remove rows and columns, Shift-select and Merge/Unmerge,
+  move a box by its handle or Enter + arrow keys + Enter (onto a box: swap),
+  Add field / Add text into a picked empty cell or "New row at bottom",
+  Hide (field boxes; required fields have no Hide or Delete), Style, Delete,
+  every edit previewed first, Esc cancels. Width presets and free drag are
+  gone (`layout-grid-editor.tsx`, `layout-sizes.ts` removed;
+  `react-grid-layout` is no longer imported).
+- View mode draws the same grid (`BoxesView`); phones keep the card's columns
+  and shares (AC5). A restored box returns to its cell, else the first empty
+  cell or a new row at the bottom (`placeRestoredBox`).
+- Tables inside cards keep their Columns editor (A2).
+- Tests: `tests/settings/card-grid.test.ts`; Playwright
+  `tests/e2e/settings/card-grid.spec.ts`.
+
+## Edit mode follows the layout (FLOW-388)
+
+- A record page in Edit mode keeps its layout: its field card renders as in
+  view mode, and every shown field box (in the field card or any "This record"
+  card) becomes that field's input, in the box where it shows
+  (`FieldEditorContext`, `recordFieldEditor`, `RecordEditing`). A field shown
+  twice edits one draft value in both; a field not shown anywhere has no input.
+  With no saved boxes the page's own facts show their inputs as before.
+- Inputs come from the page by field key (the same inputs its facts use), or
+  from the registry type for an `editable` field the draft has; a field the
+  page marks `null` (a status changed in the page's own control) or a
+  read-only one shows its value. List and related-list cards never turn into
+  inputs. One Save sends one request; Cancel discards every card's edits;
+  "This record" cards reload their values after Save.
+- Done on the event and lead pages. Client, venue, vendor, staff, inventory
+  item and the proposal drawer still edit in their drawer forms (follow-up).
+- Tests: `tests/settings/record-edit-boxes.test.tsx`; Playwright in
+  `tests/e2e/settings/card-grid.spec.ts`.
+
+## Every card and table editable, or says why (FLOW-392)
+
+- `builtinCards` adds the dashboard's My Tasks and All Tasks and an event's
+  Tasks and Proposals; `layoutTables` adds All tasks, the kitchen overview and
+  Payroll's two tables, so every DataTable on a routed page offers Columns
+  (the legacy unrouted Proposals table is listed in `fixedTables`).
+- `shared/layout-editability.ts` lists, per `<pageKey>/<blockId>`, the tables
+  and field cards a block holds (`blockParts`) and every block whose content
+  can't be changed, with its reason (`fixedBlocks`, `fixedReasons`). In live
+  edit such a built-in block shows an info mark whose hover or focus reads
+  "This card's content can't be changed here." and the reason.
+- `tests/settings/layout-editability.test.ts` fails for a block on a page grid
+  (from the key manifest) that is neither editable nor listed, a stale entry,
+  or a DataTable in neither `layoutTables` nor `fixedTables`.

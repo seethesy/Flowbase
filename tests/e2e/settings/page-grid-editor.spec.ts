@@ -215,7 +215,11 @@ test("a dragged block lands exactly on the one highlighted cell, swapping with w
   await page.reload();
   const m = await measure(viewGrid(page, KEY));
   expectSameBox(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 0, y: 0, w: 1, h: 1 }), "list after reload");
-  expectSameBox(await boxOf(viewBlock(page, KEY, "filters")), cellBox(m, { x: 1, y: 0, w: 1, h: 1 }), "filters after reload");
+  // Filters starts at its cell and is its own height, not List's (FLOW-389).
+  const filters = await boxOf(viewBlock(page, KEY, "filters"));
+  const cell = cellBox(m, { x: 1, y: 0, w: 1, h: 1 });
+  expectSameBox({ ...filters, height: cell.height }, cell, "filters after reload");
+  expect(filters.height).toBeLessThanOrEqual(cell.height + 1);
 });
 
 test("Inventory Bar: a card added in the cell below List starts on the previewed boundary, in edit and after reload (AC5)", async ({ page }) => {
@@ -309,7 +313,7 @@ test("keyboard only: resize, exact percentage, move, merge, unmerge and add a ca
   await expect(viewGrid(page, KEY).getByRole("heading", { name: "Keyboard card" })).toBeVisible();
 });
 
-test("a saved version 1 layout renders converted, restores, saves as version 3 and resets; a version 1 PUT is refused (AC7)", async ({ page }) => {
+test("a saved version 1 layout renders converted, restores, saves as version 4 and resets; a version 1 PUT is refused (AC7)", async ({ page }) => {
   const deleted = { at: "2026-11-24T10:00:00.000Z", by: seedUsers[0].id, name: "Working Staff" };
   await browserDb((db) =>
     db.insert(uiLayout).values({
@@ -356,7 +360,7 @@ test("a saved version 1 layout renders converted, restores, saves as version 3 a
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "working-staff")), cellBox(m, { x: 1, y: 1, w: 1, h: 1 }), "working staff");
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "upcoming-events")), cellBox(m, { x: 0, y: 1, w: 1, h: 1 }), "upcoming events");
   const stored = await browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, "dashboard.home")))[0]?.layout);
-  expect(stored?.version).toBe(3);
+  expect(stored?.version).toBe(4);
 
   // Reset: back to the native page.
   await edit(page);
@@ -370,7 +374,7 @@ test("a saved version 1 layout renders converted, restores, saves as version 3 a
   expect(refused.status).toBe(400);
 });
 
-test("a saved version 2 layout opens converted: rows keep their percentages, now of the screen height; the first Save writes version 3; a version 2 PUT is refused (FLOW-357 AC5)", async ({ page }) => {
+test("a saved version 2 layout opens converted: rows keep their percentages, now of the screen height; the first Save writes version 4; a version 2 PUT is refused (FLOW-357 AC5)", async ({ page }) => {
   await browserDb((db) =>
     db.insert(uiLayout).values({
       pageKey: KEY,
@@ -398,7 +402,7 @@ test("a saved version 2 layout opens converted: rows keep their percentages, now
   await input(page, "Row 1 height (%)").press("Enter");
   await save(page);
   const stored = await browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, KEY)))[0]?.layout);
-  expect(stored).toMatchObject({ version: 3, grid: { rows: [2500, 7000] } });
+  expect(stored).toMatchObject({ version: 4, grid: { rows: [2500, 7000] } });
   const refused = await putLayout(page, KEY, { version: 2, grid: { cols: [10000], rows: [10000], regions: [] }, blocks: [], tables: {}, fieldBoxes: {} });
   expect(refused.status).toBe(400);
 });

@@ -27,9 +27,12 @@ export function LayoutHeader({ headerKey, name, children }: { headerKey: string;
   const deletion = useDeletion();
   const state = layout?.doc?.headers?.[headerKey];
   if (state && layoutItemGone(state)) return null;
-  return <>{children}{layout?.editing && <DeleteLayoutButton name={name} onDelete={() => layout.update((doc) => ({
+  if (!layout?.editing) return <>{children}</>;
+  // FLOW-389 AC4: the delete button sits on the heading's own line, never on a
+  // line of its own above the card's content.
+  return <div className="layout-header">{children}<DeleteLayoutButton name={name} onDelete={() => layout.update((doc) => ({
     ...doc, headers: { ...doc.headers, [headerKey]: { deleted: deletion(name) } },
-  }))} />}</>;
+  }))} /></div>;
 }
 export function PageSubtitle({ pageKey, children }: { pageKey: string; children: ReactNode }) {
   const layout = usePageLayout(pageKey, [], null);

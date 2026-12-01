@@ -1,4 +1,5 @@
-import { layoutItemGone, type LayoutLifecycle, type StoredLayoutDoc } from "./layout";
+import { layoutItemGone, type LayoutBox, type LayoutLifecycle, type StoredLayoutDoc } from "./layout";
+import { placeRestoredBox } from "./page-grid";
 
 export type DeletedItem = { key: string; kind: string; builtin: boolean; state: LayoutLifecycle };
 // Stable paths are internal identifiers, never inferred from editable labels.
@@ -26,6 +27,18 @@ export function changeDeletedItem<D extends StoredLayoutDoc>(doc: D, key: string
     if (key.startsWith("block/")) {
       const block = next.blocks.find((block) => `block/${block.id}` === key);
       if (block?.kind === "builtin") delete block.hidden;
+    }
+    // A restored box on a card grid (FLOW-390) returns to its last cell when
+    // that is still one free cell or merged area, else to the first empty
+    // cell or a new row at the bottom.
+    const [type, parent, id] = key.split("/");
+    const block = type === "card-box" ? next.blocks.find((b) => b.id === parent) : undefined;
+    const container = type === "field-box" ? next.fieldBoxes[parent]
+      : block?.kind === "card" ? block.card.display : block?.kind === "builtin" ? block.data?.display : undefined;
+    if (container && "boxes" in container && container.grid) {
+      const placed = placeRestoredBox({ grid: container.grid, boxes: container.boxes as LayoutBox[] }, id);
+      container.grid = placed.grid;
+      container.boxes = placed.boxes;
     }
     return next;
   }
