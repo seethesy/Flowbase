@@ -46,6 +46,8 @@ import { registerApprovalSubject, requestApproval } from "../inventory/approvals
 import { syncProposalRentalHolds } from "../inventory/reservations";
 import { indexBy } from "../core/paging";
 import { markPlanningStale } from "../events/planning-stale";
+import { draftUnfinished } from "../../../shared/proposal-drafts";
+import { ensureProposalDrafts } from "./proposal-drafts";
 
 // Proposals (FLOW-122) and their versions (FLOW-123). A proposal belongs to one
 // event and is visible to whoever can open that event and read proposals.
@@ -247,7 +249,7 @@ export async function getProposal(
 // The Proposals library (FLOW-276): for each event the actor can open, the most
 // recently uploaded ready version among its live proposals, with signed links.
 export async function listProposalFiles(
-  db: DbLike,
+  db: Db,
   actor: Actor,
   env: Partial<Bindings>,
   now = new Date(),
@@ -268,6 +270,13 @@ export async function listProposalFiles(
     .where(and(isNull(proposals.archivedAt), isNull(events.archivedAt), visibleEvents(actor)))
     .orderBy(desc(proposals.createdAt), desc(proposals.id));
   if (!listed.length) return [];
+  // FLOW-377: file-less proposals get a generated draft first (FLOW-376's
+  // generator); a failure never keeps the list from loading.
+  await ensureProposalDrafts(db, env, listed.map((row) => row.proposalId)).catch((error: unknown) => {
+      console.error(JSON.stringify({ message: "proposal draft generation failed", error: String(error) }));
+    });
+  const perEvent = new Map<string, number>();
+  for (const row of listed) perEvent.set(row.eventId, (perEvent.get(row.eventId) ?? 0) + 1);
   const versions = await db
     .select({
       proposalId: proposalVersions.proposalId,
@@ -276,6 +285,7 @@ export async function listProposalFiles(
       completedAt: proposalVersions.completedAt,
       docx: proposalVersions.docx,
       pdf: proposalVersions.pdf,
+      draft: proposalVersions.draft,
     })
     .from(proposalVersions)
     .where(and(eq(proposalVersions.status, "ready"), inArray(proposalVersions.proposalId, listed.map((row) => row.proposalId))))
@@ -309,6 +319,8 @@ export async function listProposalFiles(
       pdf: version?.pdf ? await file(storage, version.pdf, now) : null,
       approved: version ? approvalOf.get(version.versionId)?.status === "approved" : false,
       final: version ? signed.has(version.versionId) : false,
+      unfinished: version?.draft ? draftUnfinished(version.draft) : false,
+      eventProposalCount: perEvent.get(row.eventId) ?? 1,
     };
   }));
   // Latest upload (or, without one, creation) first.

@@ -139,3 +139,35 @@ test("lists every proposal, including one with no file yet", async ({ page }) =>
   await expect(row.getByRole("link", { name: "Fall gala" })).toHaveAttribute("href", `#/events/${fallGala().id}?proposal=${draft}`);
   await expect(table.getByRole("row", { name: /Gala proposal/ }).first()).toBeVisible();
 });
+
+// FLOW-377: an event with two proposals warns on each of its rows and in a count
+// at the top; a generated draft with details missing is tagged "Unfinished".
+test("warns about an event with two proposals and tags an unfinished generated draft", async ({ page }) => {
+  await seedLibrary();
+  const second = { proposal: "f0000000-0000-4000-8000-000000000377", v1: "a0000000-0000-4000-8000-000000003771" };
+  await browserDb(async (db) => {
+    await db.insert(proposals).values({ id: second.proposal, eventId: brunch.event, clientId: juniper().id, title: "Brunch second proposal" });
+    await db.insert(proposalVersions).values({ id: second.v1, proposalId: second.proposal, number: 1, status: "ready", completedAt: daysAgo(1),
+      docx: stored("proposal/brunch2/v1/proposal.docx", "Brunch-second-draft.docx"),
+      draft: { values: { clientName: "Olivia", date: "March 14, 2027" }, unfilled: ["Menu option"] } });
+    await db.update(proposals).set({ currentVersionId: second.v1 }).where(eq(proposals.id, second.proposal));
+  });
+  await page.goto("/#/proposals");
+  const table = page.getByRole("table", { name: "Proposal files" });
+  await expect(table.getByRole("row")).toHaveCount(4);
+  // AC1: both brunch rows warn; the gala's single proposal doesn't.
+  await expect(page.locator(".proposal-duplicate-count")).toHaveText("1 event has more than one proposal.");
+  for (const name of [/Brunch proposal/, /Brunch second proposal/]) {
+    const warning = table.getByRole("row", { name }).getByRole("link", { name: "This event has 2 proposals, it should only have one" });
+    await expect(warning).toBeVisible();
+    await expect(warning).toHaveAttribute("href", new RegExp(`#/events/${brunch.event}\\?proposal=`));
+  }
+  await expect(table.getByRole("row", { name: /Gala proposal/ }).locator(".proposal-file-duplicate")).toHaveCount(0);
+  // AC2: the generated draft is tagged Unfinished in grey; uploaded files aren't.
+  const draft = table.getByRole("row", { name: /Brunch second proposal/ });
+  await expect(draft.getByText("Unfinished", { exact: true })).toHaveCSS("background-color", "rgb(231, 231, 234)");
+  await expect(table.getByRole("row", { name: /Gala proposal/ }).getByText("Unfinished", { exact: true })).toHaveCount(0);
+  // The list/grid toggle keeps both.
+  await page.getByRole("button", { name: "Grid" }).click();
+  await expect(page.locator(".proposal-file-card", { hasText: "Brunch second proposal" }).getByText("Unfinished", { exact: true })).toBeVisible();
+});

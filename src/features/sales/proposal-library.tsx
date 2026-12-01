@@ -5,7 +5,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { Button, EmptyState, FilterBar, LoadingSkeleton, PageHeader, SearchInput, ErrorText } from "../../components/shared";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
-import { T, useCopy } from "../../app/copy";
+import { Plural, T, useCopy } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { proposalsApi } from "../../services/proposals";
 import type { ProposalLibraryFile } from "../../../shared/proposals";
@@ -33,7 +33,19 @@ function Labels({ row }: { row: ProposalLibraryFile }) {
   return <span className="proposal-file-labels">
     {row.approved && <span className="badge success"><T id="proposals.library.approved">Approved</T></span>}
     {row.final && <span className="badge proposal-file-final"><T id="proposals.library.final">Final</T></span>}
+    {/* FLOW-377: a generated draft that isn't ready to send. */}
+    {row.unfinished && <span className="badge proposal-file-unfinished"><T id="proposals.library.unfinished">Unfinished</T></span>}
   </span>;
+}
+
+// FLOW-377: an event should have one proposal; the warning opens the event so
+// the extra one can be removed or merged.
+function DuplicateWarning({ row }: { row: ProposalLibraryFile }) {
+  if (row.eventProposalCount < 2) return null;
+  return <Link className="proposal-file-duplicate warning-message"
+    to={`/events/${row.event.id}?proposal=${row.proposalId}`}>
+    <T id="proposals.library.duplicate-warning" values={{ count: row.eventProposalCount }}>{"This event has {count} proposals, it should only have one"}</T>
+  </Link>;
 }
 
 function FileLinks({ row }: { row: ProposalLibraryFile }) {
@@ -70,6 +82,8 @@ export function ProposalLibrary() {
   if (files.error) return <ErrorText message={files.error} />;
   const all = files.data ?? [];
   const term = search.trim().toLowerCase();
+  // FLOW-377: events with more than one proposal, counted once each.
+  const duplicateEvents = new Set(all.filter((row) => row.eventProposalCount > 1).map((row) => row.event.id)).size;
   const rows = all.filter((row) =>
     (!term || `${row.title} ${row.docx?.fileName ?? ""} ${row.pdf?.fileName ?? ""}`.toLowerCase().includes(term)) &&
     (!uploaded || (row.uploadedAt !== null && Date.parse(row.uploadedAt) >= Date.now() - Number(uploaded) * 86_400_000)));
@@ -96,6 +110,10 @@ export function ProposalLibrary() {
     </FilterBar>
     </Block>
     <Block id="files" name="Proposal files" h={20}>
+    {duplicateEvents > 0 && <p role="status" className="warning-message proposal-duplicate-count">
+      <Plural id="proposals.library.duplicate-events" count={duplicateEvents}
+        one="{count} event has more than one proposal." other="{count} events have more than one proposal." />
+    </p>}
     {files.loading && !files.data ? <LoadingSkeleton />
       : !rows.length ? <EmptyState title={<T id="proposals.library.no-proposals">No proposals</T>}
         description={<T id="proposals.library.no-proposals-description">Proposals appear here once they are added to an event.</T>} />
@@ -110,7 +128,7 @@ export function ProposalLibrary() {
           </tr></thead>
           <tbody>{rows.map((row) => <tr key={row.proposalId}>
             {/* Renamed only on the event page, never here. */}
-            <td>{row.title} <Labels row={row} /></td>
+            <td>{row.title} <Labels row={row} /> <DuplicateWarning row={row} /></td>
             <td><FileLinks row={row} /></td>
             <td>{uploadedOn(row)}</td>
             <td><EventLink row={row} /></td>
@@ -121,6 +139,7 @@ export function ProposalLibrary() {
           <FileText size={28} aria-hidden />
           <strong>{row.title}</strong>
           <Labels row={row} />
+          <DuplicateWarning row={row} />
           <FileLinks row={row} />
           <span className="proposal-file-date">{uploadedOn(row)}</span>
           <EventLink row={row} />

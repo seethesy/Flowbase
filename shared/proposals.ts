@@ -205,6 +205,11 @@ export const proposalLibraryFileSchema = z.object({
   // approved, as on the event page. Final: the client signed a contract for it.
   approved: z.boolean(),
   final: z.boolean(),
+  // FLOW-377: the file is a draft Flowbase generated from the proposal template
+  // and it still lacks details or has [placeholders] left (grey "Unfinished").
+  unfinished: z.boolean(),
+  // FLOW-377: live proposals on this proposal's event; an event should have one.
+  eventProposalCount: z.number().int().positive(),
 });
 export type ProposalLibraryFile = z.infer<typeof proposalLibraryFileSchema>;
 

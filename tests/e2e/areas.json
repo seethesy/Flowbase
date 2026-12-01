@@ -77,6 +77,7 @@
         "shared/pipeline.ts",
         "shared/pricing.ts",
         "shared/proposal-mapping.ts",
+        "shared/proposal-drafts.ts",
         "shared/proposals.ts",
         "shared/sales.ts"
       ],
