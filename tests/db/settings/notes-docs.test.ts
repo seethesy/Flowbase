@@ -40,6 +40,9 @@ const as = (userId: string, role: Role) => {
 const admin = as("c3550000-0000-4000-8000-000000000001", "admin");
 const marketer = as("c3550000-0000-4000-8000-000000000002", "marketing");
 const staff = as("c3550000-0000-4000-8000-000000000003", "staff");
+// Two of the roles a new doc is editable by (Ash, 2026-12-01).
+const manager = as("c3550000-0000-4000-8000-000000000004", "sales_manager");
+const technical = as("c3550000-0000-4000-8000-000000000005", "technical");
 
 const page = "marketing.socials";
 const withNote = (over: Partial<Extract<LayoutDoc["blocks"][number], { kind: "text" }>> = {}): LayoutDoc => ({
@@ -90,11 +93,11 @@ describe("notes docs (FLOW-355/356)", () => {
 
   it("refuses a stale save unless the person overwrites (AC5)", async () => {
     const doc = await admin.send<NoteDoc>("POST", "/api/notes", { title: "Weekly" }, 201);
-    const first = await marketer.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("First"), updatedAt: doc.updatedAt });
-    const stale = await staff.call("PUT", `/api/notes/${doc.id}`, { content: body("Second"), updatedAt: doc.updatedAt });
+    const first = await manager.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("First"), updatedAt: doc.updatedAt });
+    const stale = await technical.call("PUT", `/api/notes/${doc.id}`, { content: body("Second"), updatedAt: doc.updatedAt });
     expect(stale.status).toBe(409);
     expect(((await stale.json()) as { error: { code: string } }).error.code).toBe("STALE");
-    const forced = await staff.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("Second"), updatedAt: doc.updatedAt, force: true });
+    const forced = await technical.send<NoteDoc>("PUT", `/api/notes/${doc.id}`, { content: body("Second"), updatedAt: doc.updatedAt, force: true });
     expect(JSON.stringify(forced.content)).toContain("Second");
     expect(Date.parse(forced.updatedAt)).toBeGreaterThanOrEqual(Date.parse(first.updatedAt));
   });
