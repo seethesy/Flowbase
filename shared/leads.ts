@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { email, id, localDate, text, timestamp } from "./schema-primitives";
-import { sopContentSchema } from "./sops";
-import { eventStatusLabels, eventStatusSchema, eventStatuses, localTime, type EventStatus } from "./core-records";
+import { email, id, localDate, text, timestamp } from "./schema-primitives.ts";
+import { sopContentSchema } from "./sops.ts";
+import { eventStatusLabels, eventStatusSchema, eventStatuses, localTime, type EventStatus } from "./core-records.ts";
 
 // Leads (FLOW-100 inbox, FLOW-111 triage and status, FLOW-112 conversion), shared by
 // the API and the app. Every lead source (collector, webhook, manual entry, import)

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { JSONContent } from "@tiptap/core";
-import { id, text, timestamp } from "./schema-primitives";
+import { id, text, timestamp } from "./schema-primitives.ts";
 
 export const sopContentSchema = z.custom<JSONContent>((value) => {
   if (typeof value !== "object" || value === null || Array.isArray(value) ||
