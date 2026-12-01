@@ -1,4 +1,5 @@
-import { test, expect, mockBrowserAuth } from "../auth-fixture";
+import { databaseTest, test, expect, mockBrowserAuth } from "../auth-fixture";
+import { eq } from "drizzle-orm";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
@@ -215,7 +216,7 @@ test("the events table lists the events in view and follows navigation and filte
 // FLOW-409 AC2: a read-only user sees why there is no BEO. (AC3, a role without
 // beos.read, is in tests/events/calendar-panel.test.tsx: role permissions are
 // cached in the Worker, so changing them here would leak into later tests.)
-test("the side panel says what is missing to a read-only user", async ({ page }) => {
+databaseTest("the side panel says what is missing to a read-only user", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [{ ...gala(), assignedSalespersonId: salesperson.id }] });
   const staffer = seedUsers.find((u) => u.role === "staff")!;
   await browserDb(async (db) => {
@@ -261,7 +262,7 @@ test("toggles calendar layers through the layers dropdown without reloading the 
   await expect(list).toHaveAttribute("aria-multiselectable", "true");
   await expect(list.getByRole("option")).toHaveText(["Production tasks", "Staff shifts", "Kitchen", "Tasks"]);
   for (const layer of ["Production tasks", "Staff shifts", "Kitchen", "Tasks"]) {
-    const option = list.getByRole("option", { name: layer });
+    const option = list.getByRole("option", { name: layer, exact: true });
     await expect(option).toHaveAttribute("aria-selected", "false");
     await expect(option.locator(".fb-select-option__box")).toBeVisible();
   }
@@ -387,7 +388,7 @@ test("filters by several statuses and narrows to mine, and a link reproduces the
   await other.close();
 });
 
-test("opens a Kitchen Staff user with the kitchen default, and keeps a saved view (FLOW-66 AC3, AC4)", async ({ page }) => {
+databaseTest("opens a Kitchen Staff user with the kitchen default, and keeps a saved view (FLOW-66 AC3, AC4)", async ({ page }) => {
   await seedSchedules();
   const cook = seedUsers.find((u) => u.role === "kitchen_staff")!;
   // The cook works the gala, so they may open it.
@@ -423,8 +424,20 @@ test("the Admin saves a role's default view (FLOW-66)", async ({ page }) => {
   await page.goto("/#/events/overview?date=2026-09-17&layers=shifts");
   await choose(page.getByRole("combobox", { name: "Save as role default" }), "salesperson");
   await expect(page.getByRole("status").filter({ hasText: "Saved as the default view for Salesperson." })).toBeVisible();
+  const saved = await browserDb((db) => db.select().from(s.calendarViews).where(eq(s.calendarViews.role, "salesperson")));
+  expect(saved.map((row) => row.filter.layers)).toEqual([["shifts"]]);
+});
+
+// Signing in as someone else needs databaseTest, which signs in no one by itself.
+databaseTest("a salesperson opens with their role's default view (FLOW-66)", async ({ page }) => {
+  await seedSchedules();
+  await browserDb((db) =>
+    db.insert(s.calendarViews).values({
+      role: "salesperson",
+      filter: { status: [], type: [], owner: [], staff: [], venue: [], layers: ["shifts"] },
+    }),
+  );
   await mockBrowserAuth(page, { userId: salesperson.id });
-  await page.goto("about:blank");
   await page.goto("/#/events/overview?date=2026-09-17");
   await expect(page.getByRole("combobox", { name: "Layers" })).toHaveText("Show: 1 layer");
   await expect(page.locator(".calendar-shift")).toBeVisible();
