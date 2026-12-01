@@ -114,6 +114,15 @@ export function expectSameBox(actual: Box, expected: Box, label: string) {
   for (const key of ["x", "y", "width", "height"] as const)
     expect(Math.abs(actual[key] - expected[key]), `${label} ${key}: ${actual[key]} vs ${expected[key]}`).toBeLessThanOrEqual(1);
 }
+// A view-mode block in its cell or merged area (FLOW-389): its left, top and
+// width are the cell's; it is its rows' set height at least (`setHeight`) and
+// grows only for its own content, so a row grown by a neighbour leaves it
+// shorter than the cell.
+export function expectInCell(actual: Box, cell: Box, label: string, setHeight = 0) {
+  expectSameBox({ ...actual, height: cell.height }, cell, label);
+  expect(actual.height, `${label} height ${actual.height} within ${cell.height}`).toBeLessThanOrEqual(cell.height + 1);
+  expect(actual.height, `${label} height ${actual.height} at least ${setHeight}`).toBeGreaterThanOrEqual(setHeight - 1);
+}
 // The screen height rows are a percentage of (FLOW-357): the window's height
 // less the app header.
 export async function screenHeight(page: Page) {

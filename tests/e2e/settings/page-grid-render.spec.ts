@@ -11,9 +11,9 @@ import {
   contentWidth,
   edit,
   editGrid,
+  expectInCell,
   expectRowHeights,
   expectRowsAtLeast,
-  expectSameBox,
   gridDoc,
   GAP,
   measure,
@@ -62,9 +62,10 @@ for (const viewport of [
       expectRowsAtLeast(m.rows, [25, 70], screen, pass);
       expect(m.box.height, pass).toBeGreaterThanOrEqual(screen * 0.95 + GAP - 1);
       expect(Math.abs(m.cols[0] - (m.box.width - 12) * 0.25), pass).toBeLessThanOrEqual(1);
-      // List fills its merged column; a long list scrolls inside it (A2).
-      expectSameBox(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 1, y: 0, w: 1, h: 2 }), `${pass} list`);
-      expectSameBox(await boxOf(viewBlock(page, KEY, "filters")), cellBox(m, { x: 0, y: 0, w: 1, h: 1 }), `${pass} filters`);
+      // List sits in its merged column, at least its rows' set height
+      // (FLOW-389); Filters in its cell.
+      expectInCell(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 1, y: 0, w: 1, h: 2 }), `${pass} list`, screen * 0.95 + GAP);
+      expectInCell(await boxOf(viewBlock(page, KEY, "filters")), cellBox(m, { x: 0, y: 0, w: 1, h: 1 }), `${pass} filters`, screen * 0.25);
       // No guides, labels or controls in view mode (AC7).
       await expect(page.locator(".layout-divider, .layout-grid-cell, .layout-track-label, .layout-grid-highlight")).toHaveCount(0);
       await expect(page.getByRole("toolbar", { name: "Page layout" })).toHaveCount(0);
@@ -90,8 +91,9 @@ test("a block fills its 2×2 merged area; an empty cell and an empty row keep th
   );
   const m = await measure(viewGrid(page, KEY));
   expectRowsAtLeast(m.rows, [20, 20, 30, 30], await screenHeight(page));
-  expectSameBox(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 0, y: 0, w: 2, h: 2 }), "list");
-  expectSameBox(await boxOf(viewBlock(page, KEY, "filters")), cellBox(m, { x: 0, y: 3, w: 1, h: 1 }), "filters");
+  const screen = await screenHeight(page);
+  expectInCell(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 0, y: 0, w: 2, h: 2 }), "list", screen * 0.4 + GAP);
+  expectInCell(await boxOf(viewBlock(page, KEY, "filters")), cellBox(m, { x: 0, y: 3, w: 1, h: 1 }), "filters", screen * 0.3);
   expect(Math.abs(share(m.cols, 1) - 0.5)).toBeLessThan(0.005);
 });
 
@@ -106,7 +108,7 @@ test("a phone keeps the arrangement, column shares and row percentages, with no 
   // Side by side, as authored.
   expect(Math.abs(filters.y - list.y)).toBeLessThanOrEqual(1);
   expect(list.x).toBeGreaterThan(filters.x + filters.width);
-  expectSameBox(list, cellBox(m, { x: 1, y: 0, w: 1, h: 2 }), "list");
+  expectInCell(list, cellBox(m, { x: 1, y: 0, w: 1, h: 2 }), "list", (await screenHeight(page)) * 0.95 + GAP);
 });
 
 test("a track whose only blocks are absent collapses; the other rows keep their heights (AC6)", async ({ page, browser }) => {

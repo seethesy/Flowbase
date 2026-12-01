@@ -16,7 +16,8 @@ import { boxOf, builtin, edit, gridDoc, putLayout, save, screenHeight, viewBlock
 //   it shows, and saves edits from two cards in one request;
 // - FLOW-392: record-list cards have a pencil; a fixed card says why.
 
-const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
+// Sees every lead, without layout.edit.
+const manager = seedUsers.find((user) => user.role === "sales_manager")!;
 const LEAD_KEY = "leads.detail";
 
 const intersects = (a: Box, b: Box) =>
@@ -26,10 +27,11 @@ const inside = (inner: Box, outer: Box) =>
 const boxes = async (locator: Locator) => Promise.all((await locator.all()).map(boxOf));
 // Every match's box at one moment, in viewport coordinates: the editor may sit
 // in a scrolling cell, so boxes are measured without scrolling between them.
-const rects = (locator: Locator): Promise<Box[]> =>
+const rects = (locator: Locator): Promise<(Box & { name: string })[]> =>
   locator.evaluateAll((elements) => elements.map((element) => {
     const box = element.getBoundingClientRect();
-    return { x: box.x, y: box.y, width: box.width, height: box.height };
+    const frame = element.closest("[data-box-id]")?.getAttribute("data-box-id") ?? "";
+    return { x: box.x, y: box.y, width: box.width, height: box.height, name: `${element.className} ${element.getAttribute("aria-label") ?? ""} ${frame}` };
   }));
 
 // Version 3 boxes like the reported lead page: pixel tops and heights on 12
@@ -93,7 +95,9 @@ for (const width of [1280, 1920])
     const framed = await rects(frames);
     for (const [i, a] of framed.entries()) for (const b of framed.slice(i + 1)) expect(intersects(a, b)).toBe(false);
     const controls = await rects(editor.locator(".layout-box-bar, .layout-track-controls, .layout-divider"));
-    for (const control of controls) for (const content of contents) expect(intersects(control, content)).toBe(false);
+    for (const control of controls)
+      for (const content of contents)
+        expect(intersects(control, content), `${JSON.stringify(control)} over ${JSON.stringify(content)}`).toBe(false);
     for (const content of await editor.locator(".layout-card-box-frame > .layout-box").all())
       expect(await content.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
     const section = card.locator("xpath=ancestor::section[1]");
@@ -141,7 +145,7 @@ test("an Admin adds a column, sets it to 30%, merges two cells and places a fiel
 
   const context = await browser.newContext();
   const other = await context.newPage();
-  await mockBrowserAuth(other, { userId: salesperson.id });
+  await mockBrowserAuth(other, { userId: manager.id });
   await other.setViewportSize({ width: 1440, height: 900 });
   await other.goto(`/#/leads/${record.id}`);
   const card = other.locator('[data-field-card="lead-facts"] .layout-boxes');
