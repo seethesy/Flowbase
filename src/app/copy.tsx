@@ -25,9 +25,9 @@ import { z } from "zod";
 import { orphansSchema, type OrphanAction } from "../../shared/live-edit-orphans";
 import type { LayoutDoc } from "../../shared/layout";
 import { styleContrastOk } from "../../shared/contrast";
-import { setNavShowingAll, type NavHidden } from "../../shared/nav-visibility";
+import type { NavHidden } from "../../shared/nav-visibility";
 import type { NavLayoutDoc } from "../../shared/navigation-layout";
-import { setNavLayoutPreview } from "./navigation";
+import { setNavLayoutPreview, setNavShowingEverything } from "./navigation";
 
 // Admin live text editing (FLOW-240). Every built-in string on a screen is a
 // <T id="area.screen.element">Default text</T> (or useCopy for an input
@@ -175,7 +175,7 @@ export function CopyProvider({
   // shows every heading and tab, hidden ones dimmed (FLOW-406).
   const showing = editing && canEdit;
   useEffect(() => setNavLayoutPreview(navLayoutPending ?? undefined), [navLayoutPending]);
-  useEffect(() => setNavShowingAll(showing), [showing]);
+  useEffect(() => setNavShowingEverything(showing), [showing]);
   const setEditing = useCallback(
     (on: boolean) => {
       setEditingState(on && canEdit);

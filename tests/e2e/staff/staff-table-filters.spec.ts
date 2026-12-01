@@ -40,9 +40,12 @@ test("Admin adds an Account status filter and hides Has a car; everyone gets the
   await expect(filtersBar(page).getByLabel("Has a car", { exact: true })).toHaveCount(0);
   const status = filtersBar(page).getByLabel("Account status", { exact: true });
   await expect(status).toBeVisible();
+  // A pending member is inactive: show them, then filter to Pending.
+  await expect(page.getByRole("row").filter({ hasText: salesperson.name })).toBeVisible();
+  await page.getByLabel("Show inactive", { exact: true }).check();
   await choose(status, ["pending"]);
-  await expect(page.getByRole("row").filter({ hasText: pending.email })).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: salesperson.email })).toHaveCount(0);
+  await expect(page.getByRole("row").filter({ hasText: pending.name })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: salesperson.name })).toHaveCount(0);
 
   // Another user gets the same filters.
   const context = await browser.newContext();

@@ -1,7 +1,7 @@
 import { roleKeyOf, type Actor } from "../../shared/access";
 import { can, type Action } from "../../shared/policy";
 import { useSyncExternalStore } from "react";
-import { navHidden, navHides, navShowingAll } from "../../shared/nav-visibility";
+import { navHidden, navHides, navShowingAll, setNavShowingAll } from "../../shared/nav-visibility";
 import { customTabPath, mergeNav, type NavLayoutDoc, type NavRemoval } from "../../shared/navigation-layout";
 import { canSeePayments } from "../../shared/visibility";
 
@@ -200,6 +200,12 @@ export function setNavLayout(doc: NavLayoutDoc | null) {
 export function setNavLayoutPreview(doc: NavLayoutDoc | null | undefined) {
   if (JSON.stringify(doc) === JSON.stringify(previewNavLayout)) return;
   previewNavLayout = doc;
+  navChanged();
+}
+// Live edit showing everything to the Admin (FLOW-406) changes what shows too.
+export function setNavShowingEverything(on: boolean) {
+  if (navShowingAll() === on) return;
+  setNavShowingAll(on);
   navChanged();
 }
 export function useNavigationVersion() {
