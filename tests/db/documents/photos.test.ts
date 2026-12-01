@@ -62,6 +62,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   stored.clear();
   await clearOwnPhotos();
+  await db.execute(sql`delete from photo_folders where name like 'Synthetic folder%'`);
   await db.execute(sql`delete from events where title like 'Synthetic photo event%'`);
   // The tags migration 0070 seeds, in case another file cleared the lists.
   await db
@@ -78,6 +79,7 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await clearOwnPhotos();
+  await db.execute(sql`delete from photo_folders where name like 'Synthetic folder%'`);
   await db.execute(sql`delete from events where title like 'Synthetic photo event%'`);
   await client.end();
 });
@@ -85,7 +87,7 @@ afterAll(async () => {
 // Uploads one resized photo through /api/attachments and completes it.
 async function upload(
   caller: Caller,
-  target: { recordType: string; recordId: string; group?: string; caption?: string; photoDate?: string },
+  target: { recordType: string; recordId: string; group?: string; caption?: string; photoDate?: string; photoFolderId?: string },
 ) {
   const started = await caller("POST", "/api/attachments", {
     group: "",
@@ -112,6 +114,25 @@ const gallery = async (caller: Caller, area: string) => {
   expect(response.status).toBe(200);
   return own((await response.json()) as Photo[]);
 };
+
+it("creates Marketing folders and keeps old photos in Unsorted (FLOW-359)", async () => {
+  const oldId = await upload(admin, { ...loose(), group: "marketing" });
+  expect(typeof oldId).toBe("string");
+  expect((await stan("POST", "/api/photos/folders", { name: "Synthetic folder" })).status).toBe(403);
+  const created = await admin("POST", "/api/photos/folders", { name: "Synthetic folder" });
+  expect(created.status).toBe(201);
+  const folder = await created.json() as { id: string; name: string };
+  expect((await (await stan("GET", "/api/photos/folders")).json()) as unknown[]).toHaveLength(1);
+  const newId = await upload(admin, { ...loose(), group: "marketing", photoFolderId: folder.id });
+  expect(typeof newId).toBe("string");
+  const photos = await gallery(admin, "marketing");
+  expect(photos.find((photo) => photo.id === oldId)?.folderId).toBeNull();
+  expect(photos.find((photo) => photo.id === newId)?.folderId).toBe(folder.id);
+  expect((await stan("PATCH", `/api/photos/${oldId}`, { folderId: folder.id })).status).toBe(403);
+  expect((await admin("PATCH", `/api/photos/${oldId}`, { folderId: folder.id })).status).toBe(200);
+  expect((await admin("PATCH", `/api/photos/${oldId}`, { folderId: crypto.randomUUID() })).status).toBe(404);
+  expect((await admin("PATCH", `/api/photos/folders/${folder.id}`, { name: "Synthetic folder renamed" })).status).toBe(200);
+});
 const loose = () => ({ recordType: "document", recordId: crypto.randomUUID() });
 
 it("shows every photo the viewer can see in Marketing, with approval and tags that persist (FLOW-271)", async () => {

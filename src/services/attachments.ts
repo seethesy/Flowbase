@@ -105,6 +105,7 @@ export async function uploadAttachment(
     caption?: string;
     // A gallery photo's date (FLOW-298).
     photoDate?: string;
+    photoFolderId?: string;
   },
 ) {
   const variants = await prepare(file);
