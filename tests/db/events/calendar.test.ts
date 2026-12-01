@@ -8,14 +8,14 @@ import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, EmploymentType, Role } from "../../../shared/access";
 import type { HistoryEntry } from "../../../shared/audit";
-import type { Calendar } from "../../../shared/calendar";
+import { emptyCalendarFilter, type Calendar, type CalendarEvent, type CalendarViews } from "../../../shared/calendar";
 import type { Client, EventInput, FlowEvent } from "../../../shared/core-records";
 import type { EventHub } from "../../../shared/event-hub";
 import type { EventRoster, ShiftInput } from "../../../shared/event-staff";
 import type { Task, TaskInput, TaskSummary } from "../../../shared/tasks";
-import { insertItems, deleteItems } from "../../fixtures/inventory-tables";
 
-// Basic calendar (FLOW-63), its overview mode (FLOW-64) and layers (FLOW-67), and
+// Basic calendar (FLOW-63), its overview mode (FLOW-64), layers (FLOW-67,
+// FLOW-408), filters and default views (FLOW-66) and side panel (FLOW-409), and
 // the event hub's tasks and history sections (FLOW-166) against Postgres.
 const url = process.env.DATABASE_URL;
 if (!url)
@@ -31,6 +31,7 @@ const people = {
   sue: "c6300000-0000-4000-8000-000000000003",
   helper: "c6300000-0000-4000-8000-000000000004",
   casey: "c6300000-0000-4000-8000-000000000005",
+  kit: "c6300000-0000-4000-8000-000000000006",
 };
 const directory: [keyof typeof people, Role, EmploymentType][] = [
   ["admin", "admin", "full_time"],
@@ -39,6 +40,7 @@ const directory: [keyof typeof people, Role, EmploymentType][] = [
   // Part-time staff: sees the events they work and their own tasks.
   ["helper", "staff", "part_time"],
   ["casey", "staff", "full_time"],
+  ["kit", "kitchen_staff", "full_time"],
 ];
 const signedInAs = (who: keyof typeof people) => {
   const [, role, employmentType] = directory.find(([name]) => name === who)!;
@@ -68,8 +70,9 @@ const sam = signedInAs("sam");
 const sue = signedInAs("sue");
 const helper = signedInAs("helper");
 const casey = signedInAs("casey");
+const kit = signedInAs("kit");
 
-const tables = sql`truncate table reservation_conflicts, reservations, event_staff_slots, event_shifts, task_comments, task_checklist_items, task_assignees, task_managers, tasks, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs cascade`;
+const tables = sql`truncate table calendar_views, kitchen_menu_lines, kitchen_menus, reservation_conflicts, reservations, event_staff_slots, event_shifts, task_comments, task_checklist_items, task_assignees, task_managers, tasks, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
@@ -90,12 +93,8 @@ beforeEach(async () => {
     )
     .onConflictDoNothing({ target: schema.users.id });
 });
-// Rental items the layer tests add, removed at the end.
-const items: string[] = [];
 afterAll(async () => {
   await db.execute(tables);
-  if (items.length)
-    await deleteItems(db, items);
   await db.delete(schema.users).where(inArray(schema.users.id, Object.values(people)));
   await client.end();
 });
@@ -168,6 +167,9 @@ describe("calendar (FLOW-63)", () => {
         leadId: null,
         proposal: null,
         beoId: null,
+        eventType: "",
+        venueId: null,
+        staffIds: [],
       },
       expect.objectContaining({ id: brunch.id, start: "2026-09-20T10:00", end: null }),
       // Past midnight: it ends on the next day.
@@ -247,7 +249,7 @@ describe("calendar (FLOW-63)", () => {
 
     const mine = await helper.get<Calendar>(september);
     expect(mine.events.map((event) => event.id)).toEqual([gala.id]);
-    expect(mine.tasks).toEqual([
+    expect(mine.layers.tasks).toEqual([
       {
         id: prep.id,
         title: "Polish the chafing dishes",
@@ -261,9 +263,9 @@ describe("calendar (FLOW-63)", () => {
     // Full-time staff working no event see no events, and only their own tasks.
     const theirs = await casey.get<Calendar>(september);
     expect(theirs.events).toEqual([]);
-    expect(theirs.tasks.map((task) => task.id)).toEqual([other.id]);
+    expect(theirs.layers.tasks.map((task) => task.id)).toEqual([other.id]);
     // The creator's calendar shows the tasks they made.
-    expect((await admin.get<Calendar>(september)).tasks.map((task) => task.id)).toEqual([
+    expect((await admin.get<Calendar>(september)).layers.tasks.map((task) => task.id)).toEqual([
       prep.id,
       other.id,
     ]);
@@ -334,12 +336,19 @@ describe("calendar overview mode (FLOW-64)", () => {
     await addSlots(day, [people.sue], true);
 
     const events = (await admin.get<Calendar>(september)).events;
-    expect(events.find((event) => event.id === gala.id)).toMatchObject({
+    const galaEvent = events.find((event) => event.id === gala.id)!;
+    expect(galaEvent).toMatchObject({
       guestCount: 120,
       salespersonName: "Sam",
       staffCount: 2,
       venueName: null,
     });
+    // The Staff filter (FLOW-66): who works it, and their names.
+    expect([...galaEvent.staffIds].sort()).toEqual([people.helper, people.casey].sort());
+    expect((await admin.get<Calendar>(september)).staff).toEqual([
+      { id: people.casey, name: "Casey" },
+      { id: people.helper, name: "Helper" },
+    ]);
     expect(events.find((event) => event.id === brunch.id)).toMatchObject({
       guestCount: null,
       salespersonName: "Sue",
@@ -368,32 +377,15 @@ describe("calendar overview mode (FLOW-64)", () => {
         "leadId",
         "proposal",
         "beoId",
+        "eventType",
+        "venueId",
+        "staffIds",
       ].sort(),
     );
   });
 });
 
-describe("calendar layers (FLOW-67)", () => {
-  const rental = async (name: string) => {
-    const [item] = await insertItems(db, { kind: "rental", name, unit: "each" });
-    items.push(item.id);
-    return item.id;
-  };
-  const hold = (
-    eventId: string,
-    itemId: string,
-    window: [string, string],
-    status: "tentative" | "confirmed" = "tentative",
-    quantity = 10,
-  ) =>
-    db.insert(schema.reservations).values({
-      eventId,
-      itemId,
-      quantity,
-      status,
-      windowStart: window[0],
-      windowEnd: window[1],
-    });
+describe("calendar layers (FLOW-67, FLOW-408)", () => {
 
   it("lists open production tasks the viewer may see", async () => {
     const { gala } = await seed();
@@ -439,31 +431,49 @@ describe("calendar layers (FLOW-67)", () => {
     ]);
   });
 
-  it("lists tentative holds per event and window, on the events the viewer may open", async () => {
-    const { gala, brunch } = await seed();
-    const chairs = await rental("Chiavari chairs");
-    const linens = await rental("Ivory linens");
-    await hold(gala.id, chairs, ["2026-09-16", "2026-09-18"], "tentative", 120);
-    await hold(gala.id, linens, ["2026-09-16", "2026-09-18"], "tentative", 12);
-    await hold(brunch.id, chairs, ["2026-09-19", "2026-09-21"], "confirmed");
+  it("puts each kitchen menu on its event's day at the food-ready time (FLOW-408 AC2)", async () => {
+    const { gala, brunch, october } = await seed();
+    const [galaMenu] = await db
+      .insert(schema.kitchenMenus)
+      .values({ eventId: gala.id, leavesKitchenAt: new Date("2026-09-17T20:30:00.000Z") })
+      .returning();
+    // No food-ready time yet: the event's start.
+    const [brunchMenu] = await db.insert(schema.kitchenMenus).values({ eventId: brunch.id }).returning();
     // Outside the range.
-    await hold(brunch.id, linens, ["2026-10-01", "2026-10-03"]);
+    await db.insert(schema.kitchenMenus).values({ eventId: october.id });
+    const kitchen = (await admin.get<Calendar>(september)).layers.kitchen;
+    expect(kitchen).toEqual([
+      { id: galaMenu.id, eventId: gala.id, eventTitle: "Fall gala", ready: "2026-09-17T16:30", items: 0 },
+      { id: brunchMenu.id, eventId: brunch.id, eventTitle: "Board brunch", ready: "2026-09-20T10:00", items: 0 },
+    ]);
+    // The kitchen sees the menus of the events it works (as on Kitchen ›
+    // Overview); a salesperson those of their events.
+    expect((await kit.get<Calendar>(september)).layers.kitchen).toEqual([]);
+    const day = await addShift(gala.id, { kind: "event_day", date: "2026-09-17", startTime: "15:00", endTime: "23:00" });
+    await addSlots(day, [people.kit]);
+    expect((await kit.get<Calendar>(september)).layers.kitchen.map((menu) => menu.id)).toEqual([galaMenu.id]);
+    expect((await sue.get<Calendar>(september)).layers.kitchen.map((menu) => menu.id)).toEqual([brunchMenu.id]);
+  });
 
-    const expected = {
+  it("shows a salesperson the tasks on their events, assigned to anyone (FLOW-408 AC3)", async () => {
+    const { gala, brunch } = await seed();
+    const onSams = await newTask({
+      title: "Confirm the florist",
+      dueAt: "2026-09-16T14:00:00.000Z",
+      assigneeIds: [people.casey],
       eventId: gala.id,
-      eventTitle: "Fall gala",
-      start: "2026-09-16",
-      end: "2026-09-18",
-      items: 2,
-      quantity: 132,
-    };
-    expect((await admin.get<Calendar>(september)).layers.holds).toEqual([expected]);
-    expect((await sam.get<Calendar>(september)).layers.holds).toEqual([expected]);
-    expect((await sue.get<Calendar>(september)).layers.holds).toEqual([]);
-    // A window that starts before the range still shows.
-    expect(
-      (await admin.get<Calendar>("/api/calendar?from=2026-09-18&to=2026-09-18")).layers.holds,
-    ).toEqual([expected]);
+    });
+    const onSues = await newTask({
+      title: "Confirm the caterer",
+      dueAt: "2026-09-19T14:00:00.000Z",
+      assigneeIds: [people.casey],
+      eventId: brunch.id,
+    });
+    expect((await sam.get<Calendar>(september)).layers.tasks.map((task) => task.id)).toEqual([onSams.id]);
+    expect((await sue.get<Calendar>(september)).layers.tasks.map((task) => task.id)).toEqual([onSues.id]);
+    // No relation to either: assigned to neither, manages neither, not the salesperson.
+    expect((await helper.get<Calendar>(september)).layers.tasks).toEqual([]);
+    expect((await casey.get<Calendar>(september)).layers.tasks.map((task) => task.id)).toEqual([onSams.id, onSues.id]);
   });
 
   it("puts a day-before setup shift on its own date (AC2) for everyone who may open the event", async () => {
@@ -562,5 +572,55 @@ describe("event hub tasks and history (FLOW-166)", () => {
     expect(history[0].changes.title).toEqual({ before: "Fall gala", after: "Fall gala 2026" });
     expect((await helper.call("GET", `/api/events/${brunch.id}/history`)).status).toBe(404);
     expect((await sam.call("GET", `/api/events/${brunch.id}/history`)).status).toBe(404);
+  });
+});
+
+describe("calendar default views (FLOW-66)", () => {
+  const views = (who: ReturnType<typeof signedInAs>) => who.get<CalendarViews>("/api/calendar/views");
+  const view = (changes: Partial<ReturnType<typeof emptyCalendarFilter>>) => ({ ...emptyCalendarFilter(), ...changes });
+
+  it("opens a new Kitchen Staff user with the kitchen default (AC3)", async () => {
+    expect(await views(kit)).toEqual({ view: view({ layers: ["kitchen", "tasks"] }), source: "built_in", roles: null });
+    // The Admin's default for the role wins over the built-in one.
+    const kitchenDefault = view({ status: ["confirmed", "preparation"], layers: ["kitchen"] });
+    const saved = await admin.send<CalendarViews>("PUT", "/api/calendar/views/roles/kitchen_staff", { filter: kitchenDefault });
+    expect(saved.roles?.kitchen_staff).toEqual(kitchenDefault);
+    expect(await views(kit)).toMatchObject({ view: kitchenDefault, source: "role" });
+    // Only the Admin sets role defaults, and sees them.
+    expect((await sam.call("PUT", "/api/calendar/views/roles/salesperson", { filter: kitchenDefault })).status).toBe(403);
+    expect((await views(sam)).roles).toBeNull();
+    // Clearing it brings the built-in default back.
+    await admin.send("PUT", "/api/calendar/views/roles/kitchen_staff", { filter: null });
+    expect((await views(kit)).source).toBe("built_in");
+  });
+
+  it("keeps a person's own saved view, over the role default, until they clear it (AC4)", async () => {
+    await admin.send("PUT", "/api/calendar/views/roles/salesperson", { filter: view({ owner: ["me"], layers: ["tasks"] }) });
+    const mine = view({ status: ["pending"], owner: ["me"], layers: ["production", "tasks"] });
+    await sam.send("PUT", "/api/calendar/views/mine", { filter: mine });
+    // A later request (a new session) reads it back; another salesperson keeps the role default.
+    expect(await views(sam)).toMatchObject({ view: mine, source: "mine" });
+    expect(await views(sue)).toMatchObject({ view: view({ owner: ["me"], layers: ["tasks"] }), source: "role" });
+    // Saving again replaces it.
+    const next = view({ status: ["confirmed"] });
+    await sam.send("PUT", "/api/calendar/views/mine", { filter: next });
+    expect((await views(sam)).view).toEqual(next);
+    await sam.send("PUT", "/api/calendar/views/mine", { filter: null });
+    expect((await views(sam)).source).toBe("role");
+  });
+
+  it("refuses a malformed view", async () => {
+    expect((await sam.call("PUT", "/api/calendar/views/mine", { filter: { layers: ["holds"] } })).status).toBe(400);
+    expect((await admin.call("PUT", "/api/calendar/views/roles/owner", { filter: null })).status).toBe(404);
+  });
+});
+
+describe("the side panel for a row of the events table (FLOW-409)", () => {
+  it("answers any event the viewer may open, Lost ones too, and no other", async () => {
+    const { gala, brunch } = await seed();
+    await db.update(schema.events).set({ status: "lost" }).where(eq(schema.events.id, brunch.id));
+    expect(await sue.get<CalendarEvent>(`/api/calendar/events/${brunch.id}`)).toMatchObject({ id: brunch.id, status: "lost", beoId: null });
+    expect((await sue.call("GET", `/api/calendar/events/${gala.id}`)).status).toBe(404);
+    expect((await sam.get<CalendarEvent>(`/api/calendar/events/${gala.id}`)).id).toBe(gala.id);
   });
 });

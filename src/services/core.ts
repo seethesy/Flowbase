@@ -23,7 +23,8 @@ import {
 } from "../../shared/core-records";
 import { eventDocsSchema, eventHubSchema } from "../../shared/event-hub";
 import { historyEntrySchema } from "../../shared/audit";
-import { calendarSchema } from "../../shared/calendar";
+import { calendarEventSchema, calendarSchema, calendarViewsSchema, type CalendarFilter } from "../../shared/calendar";
+import type { Role } from "../../shared/access";
 import {
   costChangeSchema,
   itemSchema,
@@ -255,6 +256,14 @@ export const eventsApi = {
 export const calendarApi = {
   get: (from: string, to: string) =>
     request(calendarSchema, `/api/calendar${query({ from, to })}`),
+  // One event for the side panel (FLOW-409).
+  event: (id: string) => request(calendarEventSchema, `/api/calendar/events/${id}`),
+  // Default views (FLOW-66): the viewer's own, and each role's (Admin).
+  views: () => request(calendarViewsSchema, "/api/calendar/views"),
+  saveMine: (filter: CalendarFilter | null) =>
+    request(calendarViewsSchema, "/api/calendar/views/mine", "PUT", { filter }),
+  saveRole: (role: Role, filter: CalendarFilter | null) =>
+    request(calendarViewsSchema, `/api/calendar/views/roles/${role}`, "PUT", { filter }),
 };
 
 export const inventoryApi = {

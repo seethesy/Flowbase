@@ -3,21 +3,31 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { calendarRange, calendarWhen, toCalendarEntries } from "../../src/features/events/calendar-entries";
 import { eventStatuses } from "../../shared/core-records";
+import { entriesThatFit } from "../../src/features/events/calendar-square";
 import {
+  builtInCalendarView,
   calendarEventStatuses,
+  calendarFilterFromParams,
+  calendarFilterToParams,
+  emptyCalendarFilter,
+  hasCalendarFilterParams,
+  matchesCalendarFilter,
   calendarGroupStatuses,
   calendarListStatuses,
   calendarSchema,
   calendarStatusGroup,
   calendarStatusGroupLabels,
   calendarStatusGroups,
+  calendarLayerLabels,
+  calendarLayers,
   type Calendar,
   type CalendarLayer,
 } from "../../shared/calendar";
 
-// Basic calendar (FLOW-63), overview mode (FLOW-64) and layers (FLOW-67).
+// Basic calendar (FLOW-63), overview mode (FLOW-64), layers (FLOW-67,
+// FLOW-408), filters and default views (FLOW-66) and the square month (FLOW-412).
 
-const noLayers = { production: [], holds: [], shifts: [] };
+const noLayers = { production: [], shifts: [], kitchen: [], tasks: [] };
 const galaId = "e0000000-0000-4000-8000-000000000001";
 const gala = {
   id: galaId,
@@ -34,6 +44,9 @@ const gala = {
   leadId: null,
   proposal: null,
   beoId: null,
+  eventType: "Gala",
+  venueId: null,
+  staffIds: [] as string[],
 };
 
 // AC3: FullCalendar's free standard packages only (ADR-19). Premium plugins
@@ -61,18 +74,21 @@ it("uses no FullCalendar premium plugins (AC3)", () => {
 it("draws events by their New York wall-clock times and opens their pages", () => {
   const entries = toCalendarEntries({
     events: [gala],
-    tasks: [
-      {
-        id: "d0000000-0000-4000-8000-000000000001",
-        title: "Polish the chafing dishes",
-        status: "todo",
-        priority: "high",
-        due: "2026-09-16T10:00",
-        eventId: null,
-      },
-    ],
-    layers: noLayers,
-  });
+    staff: [],
+    layers: {
+      ...noLayers,
+      tasks: [
+        {
+          id: "d0000000-0000-4000-8000-000000000001",
+          title: "Polish the chafing dishes",
+          status: "todo",
+          priority: "high",
+          due: "2026-09-16T10:00",
+          eventId: null,
+        },
+      ],
+    },
+  }, new Set(["tasks"]));
   expect(entries).toEqual([
     expect.objectContaining({
       title: "Fall gala",
@@ -85,14 +101,14 @@ it("draws events by their New York wall-clock times and opens their pages", () =
     expect.objectContaining({
       title: "Task: Polish the chafing dishes",
       start: "2026-09-16T10:00",
-      extendedProps: { path: "/tasks/d0000000-0000-4000-8000-000000000001" },
+      extendedProps: { path: "/tasks/d0000000-0000-4000-8000-000000000001", layer: "tasks" },
     }),
   ]);
 });
 
 describe("event chips and the side panel (FLOW-265)", () => {
   it("draws each event as a status-colored chip and reads its date and time", () => {
-    const [entry] = toCalendarEntries({ events: [gala], tasks: [], layers: noLayers });
+    const [entry] = toCalendarEntries({ events: [gala], staff: [], layers: noLayers });
     expect(entry).toMatchObject({
       title: "Fall gala",
       display: "block",
@@ -123,16 +139,20 @@ describe("event chips and the side panel (FLOW-265)", () => {
         "leadId",
         "proposal",
         "beoId",
+        "eventType",
+        "venueId",
+        "staffIds",
       ].sort(),
     );
   });
 });
 
-describe("calendar layers (FLOW-67)", () => {
+describe("calendar layers (FLOW-67, FLOW-408)", () => {
   const taskId = "d0000000-0000-4000-8000-000000000001";
+  const menuId = "a0000000-0000-4000-8000-000000000001";
   const calendar: Calendar = {
     events: [gala],
-    tasks: [],
+    staff: [],
     layers: {
       production: [
         {
@@ -142,16 +162,6 @@ describe("calendar layers (FLOW-67)", () => {
           priority: "normal",
           due: "2026-09-17T09:00",
           eventId: galaId,
-        },
-      ],
-      holds: [
-        {
-          eventId: galaId,
-          eventTitle: "Fall gala",
-          start: "2026-09-16",
-          end: "2026-09-18",
-          items: 2,
-          quantity: 130,
         },
       ],
       shifts: [
@@ -166,6 +176,8 @@ describe("calendar layers (FLOW-67)", () => {
           staffed: 3,
         },
       ],
+      kitchen: [{ id: menuId, eventId: galaId, eventTitle: "Fall gala", ready: "2026-09-17T16:30", items: 3 }],
+      tasks: [],
     },
   };
   const on = (...layers: CalendarLayer[]) => new Set(layers);
@@ -175,11 +187,32 @@ describe("calendar layers (FLOW-67)", () => {
   it("shows only the layers that are on (AC1)", () => {
     expect(ids(on())).toEqual([`event:${galaId}`]);
     expect(ids(on("production"))).toEqual([`event:${galaId}`, `production:${taskId}`]);
-    expect(ids(on("holds", "shifts"))).toEqual([
+    expect(ids(on("shifts", "kitchen"))).toEqual([
       `event:${galaId}`,
-      `hold:${galaId}:2026-09-16:2026-09-18`,
       "shift:f0000000-0000-4000-8000-000000000001",
+      `kitchen:${menuId}`,
     ]);
+  });
+
+  it("lists Production tasks, Staff shifts, Kitchen and Tasks; no Tentative holds (FLOW-408 AC1)", () => {
+    expect(calendarLayers.map((layer) => calendarLayerLabels[layer])).toEqual([
+      "Production tasks", "Staff shifts", "Kitchen", "Tasks",
+    ]);
+  });
+
+  it("puts a kitchen menu on its event's day at the food-ready time (FLOW-408 AC2)", () => {
+    expect(toCalendarEntries(calendar, on("kitchen")).at(-1)).toMatchObject({
+      title: "Kitchen: Fall gala · 3 items",
+      start: "2026-09-17T16:30",
+      extendedProps: { path: `/events/${galaId}?tab=kitchen-menu`, layer: "kitchen" },
+    });
+  });
+
+  it("hides every task entry when Tasks is off (FLOW-408 AC4)", () => {
+    const withTasks = { ...calendar, layers: { ...calendar.layers, tasks: calendar.layers.production } };
+    expect(ids(on()).some((id) => id?.startsWith("task:"))).toBe(false);
+    expect(toCalendarEntries(withTasks, on("production")).map((entry) => entry.id)).not.toContain(`task:${taskId}`);
+    expect(toCalendarEntries(withTasks, on("tasks")).map((entry) => entry.id)).toContain(`task:${taskId}`);
   });
 
   it("puts a day-before setup shift on its own date, at New York times (AC2)", () => {
@@ -192,19 +225,10 @@ describe("calendar layers (FLOW-67)", () => {
     });
   });
 
-  it("draws a hold over its whole window, inclusive of the last day", () => {
-    expect(toCalendarEntries(calendar, on("holds")).at(-1)).toMatchObject({
-      title: "Tentative hold: Fall gala · 2 items",
-      start: "2026-09-16",
-      end: "2026-09-19",
-      allDay: true,
-    });
-  });
-
-  it("doesn't repeat a production task the viewer already sees as their own", () => {
-    const own = { ...calendar, tasks: calendar.layers.production };
+  it("doesn't repeat a production task the viewer already sees on the Tasks layer", () => {
+    const own = { ...calendar, layers: { ...calendar.layers, tasks: calendar.layers.production } };
     expect(
-      toCalendarEntries(own, on("production")).map((entry) => entry.id),
+      toCalendarEntries(own, on("production", "tasks")).map((entry) => entry.id),
     ).toEqual([`event:${galaId}`, `task:${taskId}`]);
   });
 });
@@ -267,9 +291,73 @@ describe("calendar statuses (FLOW-354, FLOW-373)", () => {
 
   it("draws Negotiation and Closing chips alike as pending, and Finished as Done", () => {
     const at = (status: Calendar["events"][number]["status"]) =>
-      toCalendarEntries({ events: [{ ...gala, status }], tasks: [], layers: noLayers })[0];
+      toCalendarEntries({ events: [{ ...gala, status }], staff: [], layers: noLayers })[0];
     for (const status of ["negotiation", "closing"] as const)
       expect(at(status).classNames).toEqual(expect.arrayContaining(["calendar-group-pending", "calendar-pending"]));
     expect(at("finished").classNames).toEqual(expect.arrayContaining(["calendar-group-done", "calendar-confirmed"]));
+  });
+});
+
+// FLOW-66: every filter is a list; OR within a filter, AND across filters.
+describe("calendar filters (FLOW-66)", () => {
+  const me = "c0000000-0000-4000-8000-000000000001";
+  const other = "c0000000-0000-4000-8000-000000000002";
+  const venue = "b0000000-0000-4000-8000-000000000001";
+  const at = (status: string, salespersonId: string | null) => ({
+    status, eventType: "Wedding", salespersonId, venueId: venue, staffIds: [other],
+  });
+  const filter = (changes: Partial<ReturnType<typeof emptyCalendarFilter>>) => ({ ...emptyCalendarFilter(), ...changes });
+
+  it("shows Negotiation and Closing for Pending, then narrows to mine with Owner = me (AC1)", () => {
+    const events = [at("negotiation", me), at("closing", other), at("closed", me)];
+    const pending = filter({ status: ["pending"] });
+    expect(events.filter((event) => matchesCalendarFilter(event, pending, me)).map((event) => event.status)).toEqual(["negotiation", "closing"]);
+    const both = filter({ status: ["pending", "confirmed"], owner: ["me"] });
+    expect(events.filter((event) => matchesCalendarFilter(event, both, me)).map((event) => event.status)).toEqual(["negotiation", "closed"]);
+  });
+
+  it("treats an empty filter as all, and matches type, venue and staff", () => {
+    const event = at("closed", null);
+    expect(matchesCalendarFilter(event, emptyCalendarFilter(), me)).toBe(true);
+    expect(matchesCalendarFilter(event, filter({ type: ["Gala", "Wedding"] }), me)).toBe(true);
+    expect(matchesCalendarFilter(event, filter({ type: ["Gala"] }), me)).toBe(false);
+    expect(matchesCalendarFilter(event, filter({ venue: [venue] }), me)).toBe(true);
+    expect(matchesCalendarFilter(event, filter({ staff: ["me"] }), me)).toBe(false);
+    expect(matchesCalendarFilter(event, filter({ staff: ["me"] }), other)).toBe(true);
+    // An event without an owner never matches an Owner filter.
+    expect(matchesCalendarFilter(event, filter({ owner: [other] }), me)).toBe(false);
+  });
+
+  it("round-trips through the address (AC2)", () => {
+    const chosen = filter({ status: ["pending", "done"], type: ["Wedding"], owner: ["me", other], staff: [other], venue: [venue], layers: ["kitchen", "tasks"] });
+    const params = new URLSearchParams(calendarFilterToParams(chosen));
+    expect(hasCalendarFilterParams(params)).toBe(true);
+    expect(calendarFilterFromParams(params)).toEqual(chosen);
+  });
+
+  it("keeps every layer off as 'none', and reads an older single pipeline status", () => {
+    const params = new URLSearchParams(calendarFilterToParams(emptyCalendarFilter()));
+    expect(params.get("layers")).toBe("none");
+    expect(calendarFilterFromParams(params).layers).toEqual([]);
+    expect(calendarFilterFromParams(new URLSearchParams("status=closing&layers=holds,shifts"))).toMatchObject({
+      status: ["pending"],
+      layers: ["shifts"],
+    });
+    expect(hasCalendarFilterParams(new URLSearchParams("date=2026-11-01"))).toBe(false);
+  });
+
+  it("starts the kitchen with its menus and everyone with their tasks (AC3)", () => {
+    expect(builtInCalendarView("kitchen_staff").layers).toEqual(["kitchen", "tasks"]);
+    expect(builtInCalendarView("kitchen_lead").layers).toEqual(["kitchen", "tasks"]);
+    expect(builtInCalendarView("salesperson").layers).toEqual(["tasks"]);
+  });
+});
+
+// FLOW-412: square month cells show what fits, then "+N more".
+describe("the square month grid (FLOW-412)", () => {
+  it("fits more entries in bigger cells and always at least one", () => {
+    expect(entriesThatFit(40)).toBe(1);
+    expect(entriesThatFit(150)).toBe(5);
+    expect(entriesThatFit(260)).toBeGreaterThan(entriesThatFit(150));
   });
 });

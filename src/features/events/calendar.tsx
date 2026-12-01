@@ -6,18 +6,26 @@ import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import type { EventClickArg, EventContentArg } from "@fullcalendar/core";
 import {
+  CALENDAR_ME,
+  calendarFilterFromParams,
+  calendarFilterToParams,
   calendarListStatuses,
   calendarGroupStatuses,
   calendarLayerLabels,
   calendarLayers,
-  calendarStatusGroup,
   calendarStatusGroupLabels,
   calendarStatusGroups,
-  type CalendarLayer,
-  type CalendarStatusGroup,
+  emptyCalendarFilter,
+  hasCalendarFilterParams,
+  matchesCalendarFilter,
+  type CalendarEvent,
+  type CalendarFilter,
 } from "../../../shared/calendar";
+import { roles, type Role } from "../../../shared/access";
+import type { FlowEvent } from "../../../shared/core-records";
 import { utcToBusinessTime } from "../../../shared/time";
 import { calendarApi, eventsApi } from "../../services/core";
+import { roleLabel } from "../../services/users";
 import { googleCalendarApi } from "../../services/google-calendar";
 import type { GoogleEvent } from "../../../shared/google-calendar";
 import { leadsApi } from "../../services/leads";
@@ -29,6 +37,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { T, LabelT, Plural } from "../../app/copy";
 import { CalendarEventPanel } from "./calendar-panel";
 import { calendarRange, toCalendarEntries, type CalendarView } from "./calendar-entries";
+import { useSquareMonth } from "./calendar-square";
 import { EventTable } from "./event-list";
 import { EventsHeading } from "./events-heading";
 import { NewEventButton } from "./new-event";
@@ -43,27 +52,18 @@ import "./calendar.css";
 // (FLOW-261) and selection (FLOW-260). The API sends New York wall-clock times
 // and the calendar runs in UTC, so they draw unchanged in any browser time zone.
 //
-// Filters (owner, status), layers (FLOW-67; all off until checked), the view and
-// the date are kept in the address, so a reload or a shared link keeps them.
-// Clicking an event opens its side panel.
+// Filters (FLOW-66: status, event type, owner, staff, venue and layers, each a
+// searchable multi-select; OR within a filter, AND across), the view and the
+// date are kept in the address, so a reload or a shared link keeps them. With
+// no filter in the address the viewer's default view applies: their own saved
+// one, else the Admin's default for their role, else the built-in one. The
+// events table follows the same filters. Clicking an event, on the calendar or
+// in the table, opens its side panel (FLOW-409).
 
 const fullCalendarViews: Record<CalendarView, string> = { month: "dayGridMonth", week: "timeGridWeek", day: "timeGridDay" };
 // Older links used FullCalendar's view names, or the removed List view.
 const viewOf = (value: string | null): CalendarView =>
   value === "week" || value === "timeGridWeek" ? "week" : value === "day" || value === "timeGridDay" ? "day" : "month";
-// The status filter is a calendar status (FLOW-354). Older links named a
-// pipeline status; they filter by its calendar status.
-const statusGroupOf = (value: string | null): CalendarStatusGroup | "" =>
-  calendarStatusGroups.includes(value as CalendarStatusGroup)
-    ? (value as CalendarStatusGroup)
-    : (calendarStatusGroup(value ?? "") ?? "");
-const parseLayers = (value: string | null) =>
-  new Set(
-    (value ?? "")
-      .split(",")
-      .filter((layer): layer is CalendarLayer => calendarLayers.includes(layer as CalendarLayer)),
-  );
-
 const plugins = [dayGridPlugin, timeGridPlugin];
 const eventTimeFormat = { hour: "numeric", minute: "2-digit", meridiem: "short" } as const;
 const nowInNewYork = () => {
@@ -158,18 +158,40 @@ function renderEntry(arg: EventContentArg) {
   );
 }
 
+// A filter's options from the values in view, keeping the chosen ones (a saved
+// view or a link may name one that isn't in this range).
+function filterOptions(values: { value: string; label: string }[], chosen: string[]) {
+  const byValue = new Map(values.filter((option) => option.value).map((option) => [option.value, option.label]));
+  for (const value of chosen) if (!byValue.has(value) && value !== CALENDAR_ME) byValue.set(value, value);
+  return [...byValue].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+}
+
 export function CalendarPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const { actor, can } = usePermissions();
+  const userId = actor?.userId ?? "";
   const today = utcToBusinessTime(new Date()).date;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date")! : today;
   const view = viewOf(params.get("view"));
   const range = calendarRange(view, date);
-  const owner = params.get("owner") ?? "";
-  const status = statusGroupOf(params.get("status"));
+  // Default views (FLOW-66): with no filter in the address, the calendar shows
+  // the viewer's own saved view, else their role's default, else the built-in
+  // one, without writing it into the address. Changing any filter then writes
+  // the whole set there, so the link reproduces what is shown.
+  const views = useResource(["calendar-views"], calendarApi.views);
+  const explicit = hasCalendarFilterParams(params);
+  const filter = explicit ? calendarFilterFromParams(params) : (views.data?.view ?? emptyCalendarFilter());
   // Layers live in state, so a check shows at once; the address follows (a URL
   // update lands a moment later and would let the box flip back first).
-  const [layers, setLayers] = useState(() => parseLayers(params.get("layers")));
+  const [layers, setLayers] = useState(() => new Set(calendarFilterFromParams(params).layers));
+  const applied = useRef(explicit);
+  useEffect(() => {
+    if (applied.current || !views.data) return;
+    applied.current = true;
+    setLayers(new Set(views.data.view.layers));
+  }, [views.data]);
+  const current: CalendarFilter = { ...filter, layers: calendarLayers.filter((layer) => layers.has(layer)) };
   // My Google Calendar (FLOW-268): on by default once connected; "?gcal=0"
   // keeps it off.
   const googleResult = params.get("google") ?? "";
@@ -188,6 +210,8 @@ export function CalendarPage() {
       },
       { replace: true },
     );
+  const setFilter = (key: Exclude<keyof CalendarFilter, "layers">, values: string[]) =>
+    set({ ...calendarFilterToParams(current), [key]: values.join(",") });
   // The layers dropdown (FLOW-332): the calendar layers, and My Google Calendar
   // when it is connected. Google keeps its own "?gcal=0" switch.
   const chooseLayers = (chosen: string[]) => {
@@ -195,10 +219,23 @@ export function CalendarPage() {
     setLayers(next);
     const gcal: Record<string, string> = googleConnected ? { gcal: chosen.includes("google") ? "" : "0", google: "" } : {};
     if (googleConnected) setGoogleOn(chosen.includes("google"));
-    set({ layers: calendarLayers.filter((entry) => next.has(entry)).join(","), ...gcal });
+    set({ ...calendarFilterToParams({ ...current, layers: [...next] }), ...gcal });
   };
 
-  const { can } = usePermissions();
+  const [viewMessage, setViewMessage] = useState("");
+  const [viewError, setViewError] = useState("");
+  const saveView = async (save: () => Promise<unknown>, message: string) => {
+    setViewError("");
+    setViewMessage("");
+    try {
+      await save();
+      views.reload();
+      setViewMessage(message);
+    } catch (cause) {
+      setViewError((cause as Error).message);
+    }
+  };
+
   const grid = range.fetch;
   const calendar = useResource(["calendar", grid.from, grid.to], () => calendarApi.get(grid.from, grid.to), {
     keepPrevious: true,
@@ -213,9 +250,8 @@ export function CalendarPage() {
         byId.set(event.salespersonId, event.salespersonName);
     return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
   }, [people.data, calendar.data]);
-  const shown = (calendar.data?.events ?? []).filter(
-    (event) => (!owner || event.salespersonId === owner) && (!status || calendarStatusGroup(event.status) === status),
-  );
+  const events = calendar.data?.events ?? [];
+  const shown = events.filter((event) => matchesCalendarFilter(event, filter, userId));
   const googleShown = googleOn && googleConnected;
   const googleEvents = useResource(
     ["google-calendar", "events", grid.from, grid.to],
@@ -227,8 +263,28 @@ export function CalendarPage() {
     ...(calendar.data ? toCalendarEntries({ ...calendar.data, events: shown }, layers) : []),
     ...(googleShown && googleEvents.data ? toGoogleEntries(googleEvents.data.events) : []),
   ];
+  // The side panel (FLOW-409): an event on the calendar, or a row of the table
+  // (loaded on its own when the calendar doesn't have it, e.g. a Lost event).
   const [selected, setSelected] = useState<string | null>(null);
-  const panelEvent = shown.find((event) => event.id === selected);
+  const inView = events.find((event) => event.id === selected);
+  const fetched = useResource(["calendar", "event", selected ?? ""], () => calendarApi.event(selected ?? ""), {
+    enabled: Boolean(selected) && !inView,
+  });
+  const panelEvent: CalendarEvent | undefined = inView ?? (fetched.data?.id === selected ? fetched.data : undefined);
+
+  const meOption = { value: CALENDAR_ME, label: <T id="calendar.calendar-page.me">Me</T>, text: "Me" };
+  const typeOptions = filterOptions(events.map((event) => ({ value: event.eventType, label: event.eventType })), filter.type);
+  const venueOptions = filterOptions(
+    events.map((event) => ({ value: event.venueId ?? "", label: event.venueName ?? "" })),
+    filter.venue,
+  );
+  const staffOptions = filterOptions(
+    (calendar.data?.staff ?? []).map((person) => ({ value: person.id, label: person.name })),
+    filter.staff,
+  );
+
+  // The month grid's square day cells (FLOW-412).
+  const square = useSquareMonth(view === "month");
 
   // The calendar follows the address.
   const calendarRef = useRef<FullCalendar>(null);
@@ -247,6 +303,7 @@ export function CalendarPage() {
       if (href) window.open(href, "_blank", "noopener");
     } else navigate(String(click.event.extendedProps.path));
   };
+  const roleDefaults = views.data?.roles ?? null;
 
   return (
     <>
@@ -255,32 +312,73 @@ export function CalendarPage() {
       <Block id="layers" name="Filters and layers" h={3}>
       <FilterBar>
         <Dropdown
-          variant="filter"
-          aria-label="Owner"
-          value={owner}
-          options={[
-            { value: "", label: <T id="calendar.calendar-page.all-owners">All owners</T>, text: "All owners" },
-            ...owners.map((person) => ({ value: person.id, label: person.name })),
-          ]}
-          onValueChange={(next) => set({ owner: next })}
-        />
-        <Dropdown
+          multiple
+          checkboxes
+          searchable
           variant="filter"
           aria-label="Status"
-          value={status}
-          options={[
-            { value: "", label: <T id="calendar.calendar-page.all-statuses">All statuses</T>, text: "All statuses" },
-            ...calendarStatusGroups.map((value) => ({
-              value,
-              label: <LabelT id="labels.calendar-status" value={value}>{calendarStatusGroupLabels[value]}</LabelT>,
-              text: calendarStatusGroupLabels[value],
-            })),
-          ]}
-          onValueChange={(next) => set({ status: next })}
+          data-testid="calendar-status"
+          value={filter.status}
+          placeholder={<T id="calendar.calendar-page.all-statuses">All statuses</T>}
+          options={calendarStatusGroups.map((value) => ({
+            value,
+            label: <LabelT id="labels.calendar-status" value={value}>{calendarStatusGroupLabels[value]}</LabelT>,
+            text: calendarStatusGroupLabels[value],
+          }))}
+          onValueChange={(next) => setFilter("status", next)}
         />
         <Dropdown
           multiple
           checkboxes
+          searchable
+          variant="filter"
+          aria-label="Event type"
+          data-testid="calendar-type"
+          value={filter.type}
+          placeholder={<T id="calendar.calendar-page.all-event-types">All event types</T>}
+          options={typeOptions}
+          onValueChange={(next) => setFilter("type", next)}
+        />
+        <Dropdown
+          multiple
+          checkboxes
+          searchable
+          variant="filter"
+          aria-label="Owner"
+          data-testid="calendar-owner"
+          value={filter.owner}
+          placeholder={<T id="calendar.calendar-page.all-owners">All owners</T>}
+          options={[meOption, ...owners.filter((person) => person.id !== userId).map((person) => ({ value: person.id, label: person.name }))]}
+          onValueChange={(next) => setFilter("owner", next)}
+        />
+        <Dropdown
+          multiple
+          checkboxes
+          searchable
+          variant="filter"
+          aria-label="Staff"
+          data-testid="calendar-staff"
+          value={filter.staff}
+          placeholder={<T id="calendar.calendar-page.all-staff">All staff</T>}
+          options={[meOption, ...staffOptions.filter((person) => person.value !== userId)]}
+          onValueChange={(next) => setFilter("staff", next)}
+        />
+        <Dropdown
+          multiple
+          checkboxes
+          searchable
+          variant="filter"
+          aria-label="Venue"
+          data-testid="calendar-venue"
+          value={filter.venue}
+          placeholder={<T id="calendar.calendar-page.all-venues">All venues</T>}
+          options={venueOptions}
+          onValueChange={(next) => setFilter("venue", next)}
+        />
+        <Dropdown
+          multiple
+          checkboxes
+          searchable
           variant="filter"
           aria-label="Layers"
           data-testid="calendar-layers"
@@ -289,11 +387,18 @@ export function CalendarPage() {
             <Plural id="calendar.calendar-page.show-layers" count={chosenLayers.length} one="Show: {count} layer" other="Show: {count} layers" />
           }
           options={[
-            ...calendarLayers.map((layer) => ({
-              value: layer,
-              label: <LabelT id="labels.calendar-layer" value={layer}>{calendarLayerLabels[layer]}</LabelT>,
-              text: calendarLayerLabels[layer],
-            })),
+            ...calendarLayers
+              .filter((layer) => layer !== "kitchen" || (can("events.read") && can("recipes.read")))
+              .map((layer) => ({
+                value: layer,
+                label: (
+                  <span className="calendar-layer-option">
+                    <span className={`calendar-swatch calendar-swatch-${layer}`} aria-hidden="true" />
+                    <LabelT id="labels.calendar-layer" value={layer}>{calendarLayerLabels[layer]}</LabelT>
+                  </span>
+                ),
+                text: calendarLayerLabels[layer],
+              })),
             ...(googleConnected
               ? [{ value: "google", label: <T id="calendar.google.my-google-calendar">My Google Calendar</T>, text: "My Google Calendar" }]
               : []),
@@ -302,6 +407,41 @@ export function CalendarPage() {
         />
         <GoogleCalendarControls />
       </FilterBar>
+      <div className="calendar-views" data-testid="calendar-views">
+        <Button variant="ghost" onClick={() => void saveView(() => calendarApi.saveMine(current), "Saved as your default view.")}>
+          <T id="calendar.calendar-page.save-my-view">Save as my default view</T>
+        </Button>
+        {views.data?.source === "mine" && (
+          <Button variant="ghost" onClick={() => void saveView(() => calendarApi.saveMine(null), "Your saved view is cleared.")}>
+            <T id="calendar.calendar-page.clear-my-view">Clear my view</T>
+          </Button>
+        )}
+        {roleDefaults && (
+          <Dropdown
+            variant="filter"
+            aria-label="Save as role default"
+            data-testid="calendar-role-default"
+            value=""
+            placeholder={<T id="calendar.calendar-page.save-role-default">Save as default for a role…</T>}
+            options={roles.map((role) => ({
+              value: role,
+              label: (
+                <>
+                  {roleLabel(role)}
+                  {roleDefaults[role] && <small> <T id="calendar.calendar-page.role-has-default">(has a default)</T></small>}
+                </>
+              ),
+              text: roleLabel(role),
+            }))}
+            onValueChange={(role) => {
+              if (!role) return;
+              void saveView(() => calendarApi.saveRole(role as Role, current), `Saved as the default view for ${roleLabel(role)}.`);
+            }}
+          />
+        )}
+        {viewMessage && <span role="status" className="muted">{viewMessage}</span>}
+        <ErrorText message={viewError} />
+      </div>
       {googleResults[googleResult] && (
         <p role="status" className="muted">{googleResults[googleResult]}</p>
       )}
@@ -328,7 +468,10 @@ export function CalendarPage() {
         </div>
       </div>
       <ErrorText message={calendar.error} />
-      <div className="calendar-panel">
+      <div
+        ref={square.ref}
+        className={view === "month" ? `calendar-panel calendar-month${square.small ? " calendar-month-small" : ""}` : "calendar-panel"}
+      >
         <FullCalendar
           ref={calendarRef}
           plugins={plugins}
@@ -339,7 +482,8 @@ export function CalendarPage() {
           headerToolbar={false}
           eventTimeFormat={eventTimeFormat}
           height="auto"
-          dayMaxEvents={false}
+          dayMaxEvents={view === "month" ? square.maxEvents : false}
+          moreLinkContent={(arg: { num: number }) => (square.small ? `+${arg.num}` : `+${arg.num} more`)}
           events={entries}
           eventContent={renderEntry}
           eventClick={open}
@@ -350,41 +494,64 @@ export function CalendarPage() {
       <CalendarList
         from={range.table.from}
         to={range.table.to}
-        owner={owner}
-        status={status}
+        filter={filter}
+        userId={userId}
+        staffOf={events}
         owners={owners}
+        onOpen={(event) => setSelected(event.id)}
       />
       </Block>
       </PageGrid>
       {panelEvent && <CalendarEventPanel event={panelEvent} onClose={() => setSelected(null)} />}
+      {selected && !panelEvent && fetched.error && <ErrorText message={fetched.error} />}
     </>
   );
 }
 
 // The events table below the calendar (FLOW-294): the events in the range the
 // calendar shows, as FLOW-265's List view had them, in a fixed-height scroll with
-// a sticky header. Deleting skips events with a signed contract or an approved
-// BEO (the API says why). Bulk: change owner, change status.
+// a sticky header. It follows the calendar's filters (FLOW-66); the Staff filter
+// reads who works each event from the calendar's events, so it matches only
+// those (never a Lost event). A row opens the side panel (FLOW-409).
 function CalendarList({
   from,
   to,
-  owner,
-  status,
+  filter,
+  userId,
+  staffOf,
   owners,
+  onOpen,
 }: {
   from: string;
   to: string;
-  owner: string;
-  status: CalendarStatusGroup | "";
+  filter: CalendarFilter;
+  userId: string;
+  staffOf: CalendarEvent[];
   owners: { id: string; name: string }[];
+  onOpen: (event: FlowEvent) => void;
 }) {
   // A calendar status filters by the pipeline statuses it groups (FLOW-354).
-  const statuses = status ? [...calendarGroupStatuses[status]] : [...calendarListStatuses];
+  const statuses = filter.status.length
+    ? filter.status.flatMap((group) => [...calendarGroupStatuses[group]])
+    : [...calendarListStatuses];
   const list = usePagedList(["events", "calendar-list", from, to, statuses.join(",")], (cursor) =>
     eventsApi.list({ from, to, statuses }, cursor),
   );
-  const rows = (list.data ?? []).filter((event) => !owner || event.assignedSalespersonId === owner);
-  // FLOW-373: read-only; a row opens the event, where its details are edited.
+  const staffIds = new Map(staffOf.map((event) => [event.id, event.staffIds]));
+  const rows = (list.data ?? []).filter((event) =>
+    matchesCalendarFilter(
+      {
+        status: event.status,
+        eventType: event.eventType,
+        salespersonId: event.assignedSalespersonId,
+        venueId: event.venue?.id ?? null,
+        staffIds: staffIds.get(event.id) ?? [],
+      },
+      filter,
+      userId,
+    ),
+  );
+  // FLOW-373: read-only; a row opens the side panel, and from it the event.
   return (
     <div className="calendar-events-table">
       <EventTable
@@ -393,6 +560,7 @@ function CalendarList({
         error={list.error}
         owners={owners}
         exportName="events"
+        onOpen={onOpen}
       />
       <LoadMore list={list} label={<T id="calendar.calendar-list.load-more-events">Load more events</T>} />
     </div>

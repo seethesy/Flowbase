@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { roles, type Role } from "./access";
 import { eventStatusSchema, type EventStatus } from "./core-records";
 import { shiftKindSchema } from "./event-staff";
 import { id, localDate } from "./schema-primitives";
@@ -87,6 +88,10 @@ export const calendarEventSchema = z.object({
   leadId: id.nullable(),
   proposal: z.object({ id, title: z.string() }).nullable(),
   beoId: id.nullable(),
+  // The filters (FLOW-66): the event type, the venue and the people working it.
+  eventType: z.string(),
+  venueId: id.nullable(),
+  staffIds: z.array(id),
 });
 export type CalendarEvent = z.infer<typeof calendarEventSchema>;
 
@@ -100,30 +105,31 @@ export const calendarTaskSchema = z.object({
 });
 export type CalendarTask = z.infer<typeof calendarTaskSchema>;
 
-// Calendar layers (FLOW-67): event-related schedules the page can show or hide.
-// The API always sends every layer, so toggling one needs no new request. Truck
-// assignments and expected order deliveries join when their modules exist.
-export const calendarLayers = ["production", "holds", "shifts"] as const;
+// Calendar layers (FLOW-67, FLOW-408): event-related schedules the page can
+// show or hide. The API always sends every layer the viewer may see, so toggling
+// one needs no new request. Tentative holds left the calendar (FLOW-408); they
+// stay in inventory availability.
+export const calendarLayers = ["production", "shifts", "kitchen", "tasks"] as const;
 export const calendarLayerSchema = z.enum(calendarLayers);
 export type CalendarLayer = z.infer<typeof calendarLayerSchema>;
 export const calendarLayerLabels: Record<CalendarLayer, string> = {
   production: "Production tasks",
-  holds: "Tentative holds",
   shifts: "Staff shifts",
+  kitchen: "Kitchen",
+  tasks: "Tasks",
 };
 
-// The tentative rental holds of one event over one window of New York dates.
-export const calendarHoldSchema = z.object({
+// An event's kitchen menu (FLOW-408) at the time food leaves the kitchen (the
+// event's start when that isn't set yet).
+export const calendarKitchenMenuSchema = z.object({
+  id,
   eventId: id,
   eventTitle: z.string(),
-  // Inclusive New York dates.
-  start: localDate,
-  end: localDate,
-  // Distinct items held and their total quantity.
+  ready: wallClock,
+  // Menu items on it.
   items: z.number().int(),
-  quantity: z.number(),
 });
-export type CalendarHold = z.infer<typeof calendarHoldSchema>;
+export type CalendarKitchenMenu = z.infer<typeof calendarKitchenMenuSchema>;
 
 // A shift on an event's roster (FLOW-140), including setup days before it.
 export const calendarShiftSchema = z.object({
@@ -141,14 +147,107 @@ export type CalendarShift = z.infer<typeof calendarShiftSchema>;
 
 export const calendarSchema = z.object({
   events: z.array(calendarEventSchema),
-  // Open tasks the viewer is assigned to, oversees or created, by due time.
-  tasks: z.array(calendarTaskSchema),
+  // The people working the events above, for the Staff filter (FLOW-66).
+  staff: z.array(z.object({ id, name: z.string() })),
   layers: z.object({
     // Open production tasks the viewer may see (FT+ all, others their own).
     production: z.array(calendarTaskSchema),
-    // Tentative holds and shifts on the events the viewer may open.
-    holds: z.array(calendarHoldSchema),
+    // Shifts on the events the viewer may open.
     shifts: z.array(calendarShiftSchema),
+    // Kitchen menus of those events, for whoever may open Kitchen › Overview.
+    kitchen: z.array(calendarKitchenMenuSchema),
+    // FLOW-408: open tasks the viewer is assigned to, manages or created, or
+    // that belong to an event they are the salesperson of.
+    tasks: z.array(calendarTaskSchema),
   }),
 });
 export type Calendar = z.infer<typeof calendarSchema>;
+
+// Filters (FLOW-66). Each is a list: values combine OR within a filter and AND
+// across filters; an empty list means all. "me" in Owner or Staff is the viewer,
+// so a role default can say "my events".
+export const CALENDAR_ME = "me";
+export const calendarFilterKeys = ["status", "type", "owner", "staff", "venue", "layers"] as const;
+export type CalendarFilterKey = (typeof calendarFilterKeys)[number];
+const filterList = z.array(z.string().max(200)).max(100).default([]);
+export const calendarFilterSchema = z.object({
+  status: z.array(z.enum(calendarStatusGroups)).max(20).default([]),
+  type: filterList,
+  owner: filterList,
+  staff: filterList,
+  venue: filterList,
+  layers: z.array(z.enum(calendarLayers)).max(20).default([]),
+});
+export type CalendarFilter = z.infer<typeof calendarFilterSchema>;
+export const emptyCalendarFilter = (): CalendarFilter => ({ status: [], type: [], owner: [], staff: [], venue: [], layers: [] });
+
+// "me" becomes the viewer's id.
+const resolveMe = (values: readonly string[], userId: string) =>
+  values.map((value) => (value === CALENDAR_ME ? userId : value));
+const anyOf = (chosen: readonly string[], value: string | null) => chosen.length === 0 || (value !== null && chosen.includes(value));
+
+// Whether an event passes the filters (layers aside).
+export function matchesCalendarFilter(
+  event: { status: string; eventType: string; salespersonId: string | null; venueId: string | null; staffIds?: readonly string[] },
+  filter: Omit<CalendarFilter, "layers">,
+  userId: string,
+) {
+  const owners = resolveMe(filter.owner, userId);
+  const staff = resolveMe(filter.staff, userId);
+  return (
+    anyOf(filter.status, calendarStatusGroup(event.status)) &&
+    anyOf(filter.type, event.eventType) &&
+    anyOf(owners, event.salespersonId) &&
+    anyOf(filter.venue, event.venueId) &&
+    (staff.length === 0 || (event.staffIds ?? []).some((person) => staff.includes(person)))
+  );
+}
+
+// The filters as address parameters (comma-separated) and back. An older link's
+// single pipeline status filters by its calendar status (FLOW-354). Layers are
+// "none" when the viewer turned every one off, so the default doesn't come back.
+export function calendarFilterToParams(filter: CalendarFilter): Record<CalendarFilterKey, string> {
+  return {
+    status: filter.status.join(","),
+    type: filter.type.join(","),
+    owner: filter.owner.join(","),
+    staff: filter.staff.join(","),
+    venue: filter.venue.join(","),
+    layers: filter.layers.length ? filter.layers.join(",") : "none",
+  };
+}
+export function calendarFilterFromParams(params: { get(key: string): string | null }): CalendarFilter {
+  const list = (key: CalendarFilterKey) => [...new Set((params.get(key) ?? "").split(",").filter(Boolean))];
+  const status = [...new Set(list("status").map((value) =>
+    calendarStatusGroups.includes(value as CalendarStatusGroup) ? (value as CalendarStatusGroup) : calendarStatusGroup(value),
+  ).filter((value): value is CalendarStatusGroup => value !== null))];
+  return {
+    status,
+    type: list("type"),
+    owner: list("owner"),
+    staff: list("staff"),
+    venue: list("venue"),
+    layers: list("layers").filter((layer): layer is CalendarLayer => calendarLayers.includes(layer as CalendarLayer)),
+  };
+}
+// Whether the address names any filter; when it doesn't, the saved view applies.
+export const hasCalendarFilterParams = (params: { has(key: string): boolean }) =>
+  calendarFilterKeys.some((key) => params.has(key));
+
+// Default views (FLOW-66): the Admin sets one per role; anyone may save their
+// own, which wins. Without either, a role starts from its built-in default: the
+// kitchen sees its menus, everyone their tasks.
+export function builtInCalendarView(role: Role): CalendarFilter {
+  const filter = emptyCalendarFilter();
+  filter.layers = role === "kitchen_lead" || role === "kitchen_staff" ? ["kitchen", "tasks"] : ["tasks"];
+  return filter;
+}
+export const calendarViewSourceSchema = z.enum(["mine", "role", "built_in"]);
+export const calendarViewsSchema = z.object({
+  // The view the calendar opens with, and where it came from.
+  view: calendarFilterSchema,
+  source: calendarViewSourceSchema,
+  // Every role's default, for those who may set them (null: the built-in one).
+  roles: z.record(z.enum(roles), calendarFilterSchema.nullable()).nullable(),
+});
+export type CalendarViews = z.infer<typeof calendarViewsSchema>;
