@@ -44,6 +44,7 @@ import {
   proposalTemplateStatusSchema,
   proposalSchema,
   proposalUploadTicketSchema,
+  proposalDeleteResultSchema,
 } from "../../shared/proposals";
 import { proposalCatalogSchema, proposalMappingSchema } from "../../shared/proposal-mapping";
 import { addendumSchema, contractListSchema, contractSchema, openAddendumSchema } from "../../shared/contracts";
@@ -133,7 +134,9 @@ export function responseSchema(
   if (resource === "health") return healthSchema;
   // Bulk delete and restore (FLOW-260).
   if (resource === "deletions")
-    return !id ? deletedRecordSchema.array() : action === "restore" ? z.object({ restored: z.array(z.string()) }) : deleteResultSchema;
+    return !id ? deletedRecordSchema.array() : action === "restore" ? z.object({ restored: z.array(z.string()) })
+      // FLOW-400: Delete permanently (Admin).
+      : action === "purge" ? z.object({ purged: z.array(z.string()) }) : deleteResultSchema;
   // Admin live text editing (FLOW-240): GET and PUT answer with every override.
   // Saved edits no screen matches (FLOW-277); POST answers 204.
   if (resource === "copy" && id === "orphans") return orphansSchema;
@@ -317,6 +320,8 @@ export function responseSchema(
       if (tail.includes("addendums")) return method === "GET" ? addendumSchema.array() : addendumSchema;
     }
     if (!id && method === "GET") return proposalSchema.array();
+    // FLOW-400: Delete.
+    if (method === "DELETE" && !action) return proposalDeleteResultSchema;
     if (action === "mapping") return proposalMappingSchema.nullable();
     if (action === "previous-mapping") return proposalMappingSchema.nullable();
     if (action === "catalog") return proposalCatalogSchema;

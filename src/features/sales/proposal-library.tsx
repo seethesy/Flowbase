@@ -11,6 +11,7 @@ import { proposalsApi } from "../../services/proposals";
 import type { ProposalLibraryFile } from "../../../shared/proposals";
 import { NewProposalButton } from "./new-proposal";
 import { GenerateBeoButton } from "../beo/generate-from-proposal";
+import { DeleteProposalButton } from "./delete-proposal";
 import "./proposal-library.css";
 
 // The Proposals library (FLOW-276): every proposal (FLOW-360) with its latest
@@ -67,6 +68,10 @@ function GenerateBeo({ row }: { row: ProposalLibraryFile }) {
   return <GenerateBeoButton proposal={{ id: row.proposalId, eventId: row.event.id, stage: row.stage }}
     onNeedsReview={() => navigate(`/events/${row.event.id}?proposal=${row.proposalId}`)} />;
 }
+
+// FLOW-400: a row action for the Admin and the record's salesperson.
+const DeleteProposal = ({ row, onDeleted }: { row: ProposalLibraryFile; onDeleted: () => void }) =>
+  <DeleteProposalButton proposal={{ id: row.proposalId, title: row.title, canDelete: row.canDelete }} onDeleted={onDeleted} />;
 
 const EventLink = ({ row }: { row: ProposalLibraryFile }) =>
   <Link className="proposal-file-event" to={`/events/${row.event.id}?proposal=${row.proposalId}`}>{row.event.name}</Link>;
@@ -140,7 +145,7 @@ export function ProposalLibrary() {
             <td><FileLinks row={row} /></td>
             <td>{uploadedOn(row)}</td>
             <td><EventLink row={row} /></td>
-            <td><GenerateBeo row={row} /></td>
+            <td><GenerateBeo row={row} /><DeleteProposal row={row} onDeleted={() => files.reload()} /></td>
           </tr>)}</tbody>
         </table></div>
         : <ul className="proposal-file-grid" aria-label="Proposal files">{rows.map((row) => <li key={row.proposalId} className="proposal-file-card">
@@ -152,6 +157,7 @@ export function ProposalLibrary() {
           <span className="proposal-file-date">{uploadedOn(row)}</span>
           <EventLink row={row} />
           <GenerateBeo row={row} />
+          <DeleteProposal row={row} onDeleted={() => files.reload()} />
         </li>)}</ul>}
     </Block>
     </PageGrid>

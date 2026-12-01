@@ -40,6 +40,12 @@
     "archived.archived-page.empty": [],
     "archived.archived-page.empty-hint": [],
     "archived.archived-page.no-access": [],
+    "archived.archived-page.purge": [],
+    "archived.archived-page.purge-body": [
+      "name"
+    ],
+    "archived.archived-page.purge-confirm": [],
+    "archived.archived-page.purge-title": [],
     "archived.archived-page.restore": [],
     "archived.archived-page.subtitle": [],
     "archived.archived-page.title": [],
@@ -2157,6 +2163,12 @@
     "proposal-review.proposal-review.staffing": [],
     "proposal-review.proposal-review.submit-for-approval": [],
     "proposal-review.source-select.view-source": [],
+    "proposals.delete.body": [
+      "title"
+    ],
+    "proposals.delete.button": [],
+    "proposals.delete.confirm": [],
+    "proposals.delete.title": [],
     "proposals.library.actions": [],
     "proposals.library.approved": [],
     "proposals.library.docx": [],
