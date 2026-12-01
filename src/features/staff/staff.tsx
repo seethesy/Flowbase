@@ -25,6 +25,7 @@ import {
   Section,
   ErrorText,
 } from "../../components/shared";
+import { FilterItem } from "../../components/table-filters";
 import { ListCheckboxes, useListLabels } from "../common/list-fields";
 import { roleLabel } from "../../services/users";
 import { dateTimeLabel } from "../inventory/inventory-labels";
@@ -192,12 +193,14 @@ export function StaffDirectory() {
       </PageHeader>
       <PageGrid pageKey="staff.list">
       <Block id="filters" name="Filters" h={5}>
-      <FilterBar>
+      {/* FLOW-391: the Admin adds, hides and reorders these filters in live edit. */}
+      <FilterBar table="staff.staff-directory">
         <SearchInput
           value={search}
           onChange={setSearch}
           placeholder={searchNameOrEmailPlaceholder} copyId="staff.staff-directory.search-name-or-email.placeholder"
         />
+        <FilterItem id="position" name="Position">
         <Dropdown
           aria-label="Position"
           value={position}
@@ -208,25 +211,32 @@ export function StaffDirectory() {
             <option key={option}>{option}</option>
           ))}
         </Dropdown>
+        </FilterItem>
         {roles && (
+          <FilterItem id="role" name="Role">
           <Dropdown aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="">All roles</option>
             {roleSchema.options.map((option) => <option key={option} value={option}>{roleLabel(option)}</option>)}
             <option value="none">No account</option>
           </Dropdown>
+          </FilterItem>
         )}
+        <FilterItem id="drives" name="Drives">
         <Dropdown aria-label="Drives" value={drives} onChange={(e) => setDrives(e.target.value)}>
           <option value="">Drives: any</option>
           <option value="yes">Drives: yes</option>
           <option value="no">Drives: no</option>
           <option value="unset">Drives: not set</option>
         </Dropdown>
+        </FilterItem>
+        <FilterItem id="has-car" name="Has a car">
         <Dropdown aria-label="Has a car" value={hasCar} onChange={(e) => setHasCar(e.target.value)}>
           <option value="">Has a car: any</option>
           <option value="yes">Has a car: yes</option>
           <option value="no">Has a car: no</option>
           <option value="unset">Has a car: not set</option>
         </Dropdown>
+        </FilterItem>
         <label className="checkbox-filter">
           <RoundCheck
             checked={inactive}

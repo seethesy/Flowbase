@@ -2,6 +2,7 @@ import { sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { Actor } from "../shared/access";
 import { fieldDef, type SourceKey } from "../shared/fields";
 import type { CardFilter } from "../shared/layout";
+import { filterValueActive, type TableFilterValue } from "../shared/table-filters";
 import { BUSINESS_TIME_ZONE } from "../shared/time";
 import { clients, events, leads, tasks, vendors, venues } from "./db/schema";
 import type { CardSql } from "./records/core/paging";
@@ -216,4 +217,56 @@ export function compileCardSql(
     orderBy: sort ? [sort] : [],
     limit: exact ? query.take : CARD_MEMORY_ROWS,
   };
+}
+
+// A table's picked filters (FLOW-391 AC5) as SQL on the list's own table, with
+// the same meaning as `rowMatches` in shared/table-filters.ts, or undefined
+// when none can run in SQL. Like a card, only plain columns with no read rule
+// go into SQL; worker/fields.ts filters every page again in memory, so a filter
+// left out here still applies (the page may then come back short).
+export function tableWhereSql(source: SourceKey, values: TableFilterValue[]): SQL | undefined {
+  const parts = values.filter(filterValueActive).map((value) => tableValueSql(source, value));
+  const inSql = parts.filter((part): part is SQL => part !== undefined);
+  return inSql.length ? sql`(${sql.join(inSql, sql` and `)})` : undefined;
+}
+
+function tableValueSql(source: SourceKey, value: TableFilterValue): SQL | undefined {
+  const column_ = column(source, value.field);
+  const def = fieldDef(source, value.field);
+  if (!column_ || !def) return undefined;
+  const { type } = def;
+  if ("in" in value) {
+    if (type !== "status" && type !== "person" && type !== "text") return undefined;
+    return sql`coalesce(${column_}::text in (${sql.join(value.in.map((each) => sql`${each}`), sql`, `)}), false)`;
+  }
+  if ("yesNo" in value) {
+    if (type !== "boolean") return undefined;
+    if (value.yesNo === "unset") return sql`(${column_} is null)`;
+    return sql`coalesce(${column_} = ${value.yesNo === "yes"}::boolean, false)`;
+  }
+  if ("text" in value) {
+    if (type === "date" || type === "datetime" || type === "number" || type === "money" || type === "boolean") return undefined;
+    return sql`(strpos(${lowered(column_)}, ${value.text.trim().toLowerCase()}) > 0)`;
+  }
+  const given = (bound: string | number | undefined) => bound !== undefined && bound !== "";
+  const bounds: SQL[] = [];
+  if (type === "date" || type === "datetime") {
+    const day = (bound: string | number, end: boolean) =>
+      parsedTime(`${String(bound).slice(0, 10)}T${end ? "23:59:59.999" : "00:00:00"}Z`);
+    for (const [bound, end] of [[value.from, false], [value.to, true]] as const) {
+      if (!given(bound)) continue;
+      const at = day(bound!, end);
+      if (!at) return no;
+      bounds.push(sql`${instant(column_, type)} ${sql.raw(end ? "<=" : ">=")} ${at}::timestamptz`);
+    }
+  } else if (type === "number" || type === "money") {
+    const scale = type === "money" ? 100 : 1;
+    for (const [bound, end] of [[value.from, false], [value.to, true]] as const) {
+      if (!given(bound)) continue;
+      const number = Number(bound) * scale;
+      if (!Number.isFinite(number)) return no;
+      bounds.push(sql`${column_} ${sql.raw(end ? "<=" : ">=")} ${number}::numeric`);
+    }
+  } else return undefined;
+  return bounds.length ? sql`coalesce(${sql.join(bounds, sql` and `)}, false)` : undefined;
 }

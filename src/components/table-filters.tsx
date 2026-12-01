@@ -1,0 +1,199 @@
+import { Children, isValidElement, lazy, Suspense, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
+import { canReadField, fieldDef, type SourceKey } from "../../shared/fields";
+import { layoutTables } from "../../shared/layout";
+import { filterControl, tableWhereParam, type TableFilterItem, type TableFilterValue } from "../../shared/table-filters";
+import { T, useCopy } from "../app/copy";
+import { usePageLayoutContext } from "../app/live-edit/layout-context";
+import { usePermissions } from "../app/permissions";
+import { useResource } from "../app/useResource";
+import { staffApi } from "../services/staff";
+import { Dropdown } from "./ui/Dropdown";
+import { PeoplePicker } from "./ui/people-picker";
+import { FieldLabel } from "./layout-fields";
+
+// A table's filter bar as the Admin set it up in live edit (FLOW-391): the
+// code's filters (each a <FilterItem>) in the saved order, minus hidden ones,
+// plus added filters on registry fields, each with a control for its type.
+// Search, toggles and the result count (children that aren't FilterItems) stay
+// where the code puts them. With no saved setup the bar is exactly the code's.
+
+// ---- What each viewer picked, per table (not saved to the layout) ----------------
+const picked = new Map<string, TableFilterValue[]>();
+const listeners = new Set<() => void>();
+let version = 0;
+function setPicked(table: string, field: string, value: TableFilterValue | null) {
+  const rest = (picked.get(table) ?? []).filter((each) => each.field !== field);
+  picked.set(table, value ? [...rest, value] : rest);
+  version += 1;
+  for (const listener of listeners) listener();
+}
+function usePickedVersion() {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => version,
+    () => version,
+  );
+}
+// The viewer's picks for a table's added filters, only on filters that are
+// still on the bar.
+export function useTableFilterValues(table: string | undefined): TableFilterValue[] {
+  usePickedVersion();
+  const layout = usePageLayoutContext();
+  if (!table) return [];
+  const items = layout?.doc?.tableFilters?.[table] ?? [];
+  const fields = new Set(items.filter((item) => item.field && !item.hidden && !item.removed).map((item) => item.field!));
+  return (picked.get(table) ?? []).filter((value) => fields.has(value.field));
+}
+// The `tableWhere=` a paged table adds to its list request (AC5).
+export const useTableWhere = (table: string) => tableWhereParam(useTableFilterValues(table));
+
+// A built-in filter the Admin can hide and reorder: its id is saved, its name
+// shows in the live-edit filter list.
+export function FilterItem({ children }: { id: string; name: string; children: ReactNode }) {
+  return <>{children}</>;
+}
+type ItemProps = { id: string; name: string; children: ReactNode };
+const isItem = (child: unknown): child is ReactElement<ItemProps> => isValidElement(child) && child.type === FilterItem;
+
+// The filters in force: the saved order, then any built-in the code added since.
+export function arrangedFilters(saved: TableFilterItem[] | undefined, builtins: { id: string; name: string }[]): TableFilterItem[] {
+  const items = (saved ?? []).filter((item) => item.field || builtins.some((builtin) => builtin.id === item.id));
+  for (const builtin of builtins) if (!items.some((item) => item.id === builtin.id)) items.push({ id: builtin.id });
+  return items;
+}
+
+const FiltersEditor = lazy(() => import("../app/live-edit/table-filters-editor"));
+
+export function LayoutFilterBar({ table, children }: { table: string; children: ReactNode }) {
+  const layout = usePageLayoutContext();
+  const { actor } = usePermissions();
+  const source = layoutTables[table]?.source ?? null;
+  const all = Children.toArray(children);
+  const items = all.filter(isItem);
+  const saved = layout?.doc?.tableFilters?.[table];
+  const editing = Boolean(layout?.editing);
+  if (!saved && !editing) return <div className="filter-bar">{children}</div>;
+  const builtins = items.map((item) => ({ id: item.props.id, name: item.props.name }));
+  const arranged = arrangedFilters(saved, builtins);
+  const first = all.findIndex(isItem);
+  const last = all.length - 1 - [...all].reverse().findIndex(isItem);
+  const before = first === -1 ? all : all.slice(0, first);
+  const after = first === -1 ? [] : all.slice(last + 1).filter((child) => !isItem(child));
+  const shown = arranged.flatMap((item) => {
+    if (item.hidden || item.removed) return [];
+    if (!item.field) {
+      const builtin = items.find((each) => each.props.id === item.id);
+      return builtin ? [<FilterSlot key={item.id} id={item.id}>{builtin.props.children}</FilterSlot>] : [];
+    }
+    // A field the viewer can't read isn't a filter for them (AC3).
+    if (!source || !actor || !canReadField(actor, source, item.field)) return [];
+    return [<FilterSlot key={item.id} id={item.id}><AddedFilter table={table} source={source} item={item} /></FilterSlot>];
+  });
+  return (
+    <div className="filter-bar" data-table-filters={table}>
+      {before}
+      {shown}
+      {after}
+      {editing && source && (
+        <Suspense fallback={null}>
+          <FiltersEditor table={table} source={source} builtins={builtins} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+const FilterSlot = ({ id, children }: { id: string; children: ReactNode }) => (
+  <span className="filter-slot" data-filter-id={id}>{children}</span>
+);
+
+// An added filter's control, from its field's type (AC4).
+export function AddedFilter({ table, source, item }: { table: string; source: SourceKey; item: TableFilterItem }) {
+  usePickedVersion();
+  const field = item.field!;
+  const def = fieldDef(source, field);
+  const value = (picked.get(table) ?? []).find((each) => each.field === field);
+  const set = (next: TableFilterValue | null) => setPicked(table, field, next);
+  const label = item.label ?? def?.label ?? field;
+  if (!def) return null;
+  const control = filterControl(def.type);
+  return (
+    <span className="added-filter" data-filter-field={field}>
+      <FilterControlFor control={control} label={label} source={source} field={field} options={def.options?.labels} value={value} set={set} />
+    </span>
+  );
+}
+
+export function FilterControlFor({
+  control,
+  label,
+  source,
+  field,
+  options,
+  value,
+  set,
+}: {
+  control: ReturnType<typeof filterControl>;
+  label: string;
+  source: SourceKey;
+  field: string;
+  options?: Record<string, string>;
+  value: TableFilterValue | undefined;
+  set: (next: TableFilterValue | null) => void;
+}) {
+  const fromLabel = useCopy("shared.table-filter.from", "{label} from", { label });
+  const toLabel = useCopy("shared.table-filter.to", "{label} to", { label });
+  const containsPlaceholder = useCopy("shared.table-filter.contains", "{label} contains…", { label });
+  const name = <FieldLabel source={source} field={field} />;
+  if (control === "choices")
+    return (
+      <Dropdown multiple checkboxes searchable variant="filter" aria-label={label} placeholder={<>{label}</>}
+        value={value && "in" in value ? value.in : []}
+        onValueChange={(values) => set(values.length ? { field, in: values } : null)}
+        options={Object.entries(options ?? {}).map(([key, text]) => ({ value: key, label: text, text }))} />
+    );
+  if (control === "yes-no")
+    return (
+      <Dropdown variant="filter" aria-label={label} value={value && "yesNo" in value ? value.yesNo : ""}
+        onValueChange={(next) => set(next ? { field, yesNo: next as "yes" | "no" | "unset" } : null)}
+        options={[
+          { value: "", label: <><span>{label}: </span><T id="shared.table-filter.any">any</T></>, text: `${label}: any` },
+          { value: "yes", label: <><span>{label}: </span><T id="shared.table-filter.yes">yes</T></>, text: `${label}: yes` },
+          { value: "no", label: <><span>{label}: </span><T id="shared.table-filter.no">no</T></>, text: `${label}: no` },
+          { value: "unset", label: <><span>{label}: </span><T id="shared.table-filter.not-set">not set</T></>, text: `${label}: not set` },
+        ]} />
+    );
+  if (control === "people") return <PeopleFilter label={label} field={field} value={value} set={set} />;
+  if (control === "dates" || control === "numbers") {
+    const range = value && "from" in value ? value : { field };
+    const type = control === "dates" ? "date" : "number";
+    const update = (key: "from" | "to", next: string) => {
+      const merged = { ...range, [key]: next === "" ? undefined : control === "numbers" ? Number(next) : next };
+      set(merged.from === undefined && merged.to === undefined ? null : merged);
+    };
+    return (
+      <span className="range-filter">
+        <small>{name}</small>
+        <input type={type} aria-label={fromLabel} value={range.from ?? ""} onChange={(event) => update("from", event.target.value)} />
+        <span aria-hidden="true">–</span>
+        <input type={type} aria-label={toLabel} value={range.to ?? ""} onChange={(event) => update("to", event.target.value)} />
+      </span>
+    );
+  }
+  return (
+    <input type="search" className="text-filter" aria-label={label} placeholder={containsPlaceholder}
+      value={value && "text" in value ? value.text : ""}
+      onChange={(event) => set(event.target.value ? { field, text: event.target.value } : null)} />
+  );
+}
+
+function PeopleFilter({ label, field, value, set }: { label: string; field: string; value: TableFilterValue | undefined; set: (next: TableFilterValue | null) => void }) {
+  const staff = useResource(["staff", "people-filter"], () => staffApi.list(), { reference: true });
+  return (
+    <PeoplePicker staff={staff.data ?? []} kind="assignees" label={label}
+      value={value && "in" in value ? value.in : []}
+      onChange={(ids) => set(ids.length ? { field, in: ids } : null)} />
+  );
+}

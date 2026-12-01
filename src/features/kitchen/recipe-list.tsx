@@ -159,7 +159,7 @@ export function RecipeList() {
       </KitchenHeading>
       <PageGrid pageKey="recipes.list">
       <Block id="filters" name="Filters" h={4}>
-      <FilterBar>
+      <FilterBar table="recipes.recipe-list">
         <SearchInput
           value={search}
           onChange={setSearch}

@@ -36,6 +36,7 @@ import {
 import { EventTable } from "../events/event-list";
 import { Attachments } from "../common/attachments";
 import { RoundCheck } from "../../components/ui/round-check";
+import { useTableWhere } from "../../components/table-filters";
 import { T, useCopy, LabelT } from "../../app/copy";
 
 const contactRoleLabels = { manager: "Manager", coordinator: "Coordinator" };
@@ -50,9 +51,10 @@ export function VenueList() {
   const [create, setCreate] = useState(false);
   // The API searches names and addresses across every venue (FLOW-179).
   const term = useDebounced(search.trim());
+  const tableWhere = useTableWhere("venues.venue-list");
   const venues = usePagedList(
-    ["venues", "list", archived, term],
-    (cursor) => venuesApi.list({ archived, search: term || undefined }, cursor),
+    ["venues", "list", archived, term, tableWhere],
+    (cursor) => venuesApi.list({ archived, search: term || undefined, tableWhere }, cursor),
   );
   const deletable = useDeletable("venue", () => venues.reload());
   const data = venues.data ?? [];
@@ -102,7 +104,7 @@ export function VenueList() {
           </Button>
         </Allowed>
       </PageHeader>
-      <FilterBar>
+      <FilterBar table="venues.venue-list">
         <SearchInput
           value={search}
           onChange={setSearch}

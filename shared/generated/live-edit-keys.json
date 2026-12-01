@@ -2587,6 +2587,19 @@
     "shared.section.unfold": [
       "title"
     ],
+    "shared.table-filter.any": [],
+    "shared.table-filter.contains": [
+      "label"
+    ],
+    "shared.table-filter.from": [
+      "label"
+    ],
+    "shared.table-filter.no": [],
+    "shared.table-filter.not-set": [],
+    "shared.table-filter.to": [
+      "label"
+    ],
+    "shared.table-filter.yes": [],
     "shared.table-selection.clear": [],
     "shared.table-selection.delete": [],
     "shared.table-selection.deleted.one": [

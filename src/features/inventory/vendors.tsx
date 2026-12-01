@@ -41,6 +41,7 @@ import {
 import { centsLabel, kindLabels, subtypeLabel } from "./inventory-labels";
 import "./vendors.css";
 import { RoundCheck } from "../../components/ui/round-check";
+import { useTableWhere } from "../../components/table-filters";
 import { T, useCopy, LabelT, joined } from "../../app/copy";
 
 const daysLabel = (days: Weekday[]) =>
@@ -63,11 +64,12 @@ export function VendorList() {
   const [archived, setArchived] = useState(false);
   const [create, setCreate] = useState(false);
   const term = useDebounced(search.trim());
+  const tableWhere = useTableWhere("vendors.vendor-list");
   const vendors = usePagedList(
-    ["vendors", "list", archived, type, term],
+    ["vendors", "list", archived, type, term, tableWhere],
     (cursor) =>
       vendorsApi.list(
-        { archived, type: type || undefined, search: term || undefined },
+        { archived, type: type || undefined, search: term || undefined, tableWhere },
         cursor,
       ),
   );
@@ -177,7 +179,7 @@ export function VendorList() {
           </Button>
         </Allowed>
       </InventoryHeading>
-      <FilterBar>
+      <FilterBar table="vendors.vendor-list">
         <SearchInput
           value={search}
           onChange={setSearch}

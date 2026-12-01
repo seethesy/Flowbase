@@ -5,7 +5,8 @@ import { ApiError } from "../../hono";
 // the list's own order after the cursor; the cursor is the last row's sort values,
 // so paging returns every matching row exactly once even while rows are added.
 // Every key list ends with the id, which makes the order total.
-export type PageRequest = { cursor?: string; limit?: number; card?: CardSql };
+// `filter`: a table's picked filters (FLOW-391), added to every page's query.
+export type PageRequest = { cursor?: string; limit?: number; card?: CardSql; filter?: SQL };
 // A custom card's query (FLOW-308, worker/fields.ts): conditions on the list's
 // own table, the order to read in before the list's own keys, and how many
 // rows to read. The list keeps its own row scope and adds these, in one query
@@ -107,7 +108,7 @@ export function keyset<R>(keys: SortKey<R>[], request: PageRequest = {}) {
   const { card } = request;
   if (card)
     return {
-      where: card.where,
+      where: and(card.where, request.filter),
       // The list's own keys break ties, so equal card values keep list order.
       orderBy: [
         ...card.orderBy,
@@ -122,7 +123,7 @@ export function keyset<R>(keys: SortKey<R>[], request: PageRequest = {}) {
     };
   const limit = pageSize(request.limit);
   return {
-    where: request.cursor ? after(plain, decode(request.cursor, plain)) : undefined,
+    where: and(request.cursor ? after(plain, decode(request.cursor, plain)) : undefined, request.filter),
     orderBy: plain.map((key) =>
       key.desc ? desc(expression(key)) : asc(expression(key)),
     ),

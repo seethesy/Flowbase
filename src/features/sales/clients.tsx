@@ -51,6 +51,7 @@ import "./clients.css";
 
 import { initials, hidden } from "../../components/record-display";
 import { RoundCheck } from "../../components/ui/round-check";
+import { useTableWhere } from "../../components/table-filters";
 import { T, useCopy, LabelT } from "../../app/copy";
 import { salespersonRoles } from "../../../shared/access";
 import { clientScope } from "../../../shared/policy";
@@ -150,10 +151,12 @@ export function ClientList() {
   const [create, setCreate] = useState(false);
   // The API searches client and contact names across every client (FLOW-179).
   const term = useDebounced(search.trim());
+  // Layout-added filters run on the server so paging stays right (FLOW-391).
+  const tableWhere = useTableWhere("clients.client-list");
   const clients = usePagedList(
-    ["clients", "list", archived, term],
+    ["clients", "list", archived, term, tableWhere],
     (cursor) =>
-      clientsApi.list({ archived, search: term || undefined }, cursor),
+      clientsApi.list({ archived, search: term || undefined, tableWhere }, cursor),
   );
   const deletable = useDeletable("client", () => clients.reload());
   const data = clients.data ?? [];
@@ -250,7 +253,7 @@ export function ClientList() {
           </Button>
         </Allowed>
       </PageHeader>
-      <FilterBar>
+      <FilterBar table="clients.client-list">
         <SearchInput
           value={search}
           onChange={setSearch}

@@ -9,7 +9,7 @@ import { at, query, request, requestPage } from "./core";
 // Vendor and distributor directory (FLOW-84).
 export const vendorsApi = {
   list: (
-    filter: { archived?: boolean; search?: string; type?: VendorType } = {},
+    filter: { archived?: boolean; search?: string; type?: VendorType; tableWhere?: string } = {},
     cursor?: string,
   ) => requestPage(vendorSchema, `/api/vendors${query({ ...filter, cursor })}`),
   get: (id: string) => request(vendorDetailSchema, at("vendors", id)),
