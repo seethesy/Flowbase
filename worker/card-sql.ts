@@ -4,7 +4,8 @@ import { fieldDef, type SourceKey } from "../shared/fields";
 import type { CardFilter } from "../shared/layout";
 import { filterValueActive, type TableFilterValue } from "../shared/table-filters";
 import { BUSINESS_TIME_ZONE } from "../shared/time";
-import { clients, events, leads, tasks, vendors, venues } from "./db/schema";
+import { clients, events, tasks, vendors, venues } from "./db/schema";
+import { leadEventDate } from "./records/leads/lead-columns";
 import type { CardSql } from "./records/core/paging";
 
 // Custom cards in SQL (FLOW-308). A card's filters, sort and row limit become
@@ -25,21 +26,22 @@ type Column = AnyColumn | SQL;
 // The API record's key -> the column it is read from, per source. A key is
 // listed only when the list returns the column's value unchanged under it.
 const cardColumns: Partial<Record<SourceKey, Record<string, Column>>> = {
+  // FLOW-375: the leads source reads the Events table under the lead's names.
   leads: {
-    name: leads.name,
-    status: leads.status,
-    eventName: leads.eventName,
-    eventDate: leads.eventDate,
-    guestCount: leads.guestCount,
-    eventType: leads.eventType,
-    location: leads.location,
-    source: leads.source,
-    channel: leads.channel,
-    assignedSalespersonId: leads.assignedSalespersonId,
-    receivedAt: leads.receivedAt,
-    firstRespondedAt: leads.firstRespondedAt,
-    createdAt: leads.createdAt,
-    updatedAt: leads.updatedAt,
+    name: events.contactName,
+    status: events.status,
+    eventName: events.title,
+    eventDate: leadEventDate,
+    guestCount: events.guestCount,
+    eventType: events.eventType,
+    location: events.address,
+    source: events.source,
+    channel: events.channel,
+    assignedSalespersonId: events.assignedSalespersonId,
+    receivedAt: events.receivedAt,
+    firstRespondedAt: events.firstRespondedAt,
+    createdAt: events.createdAt,
+    updatedAt: events.updatedAt,
   },
   events: {
     title: events.title,
@@ -56,6 +58,13 @@ const cardColumns: Partial<Record<SourceKey, Record<string, Column>>> = {
     servingsCount: events.servingsCount,
     assignedSalespersonId: events.assignedSalespersonId,
     productionLeadId: events.productionLeadId,
+    // FLOW-375: the lead fields every record has.
+    source: events.source,
+    channel: events.channel,
+    receivedAt: events.receivedAt,
+    firstRespondedAt: events.firstRespondedAt,
+    lostReason: events.lostReason,
+    dateTbd: events.dateTbd,
     bookedAt: events.bookedAt,
     createdAt: events.createdAt,
     updatedAt: events.updatedAt,

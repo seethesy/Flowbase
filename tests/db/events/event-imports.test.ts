@@ -4,7 +4,8 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
-import { clientContacts, clients, eventStatusHistory, events, importKeys, leads } from "../../../worker/db/schema";
+import { clientContacts, clients, eventStatusHistory, events, importKeys } from "../../../worker/db/schema";
+import { selectLeads } from "../../../worker/records/leads/lead-columns";
 import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor } from "../../../shared/access";
@@ -66,13 +67,14 @@ const eventNamed = async (title: string) => {
   expect(event, title).toBeDefined();
   return event;
 };
+// A lead and its event are one Events record (FLOW-375): the lead is that
+// record under the lead's field names.
 const leadOf = async (title: string) => {
   const event = await eventNamed(title);
-  const [lead] = await db.select().from(leads).where(eq(leads.id, event.leadId!));
+  const [lead] = await selectLeads(db).where(eq(events.id, event.id));
   return { event, lead };
 };
 const snapshot = async () => ({
-  leads: await db.select().from(leads),
   events: await db.select().from(events),
   clients: await db.select().from(clients),
   history: await db.select().from(eventStatusHistory),
@@ -101,7 +103,6 @@ describe("Events importer (FLOW-299)", () => {
       "Sample Gala · 2027-05-22 18:00 · Closing · Sample Org · 1200 guests · lead, event and client",
     );
     expect(plans.find((plan) => plan.rowNumber === 4)?.notes).toEqual(["No start time; set to 12:00 PM."]);
-    expect(await db.select().from(leads)).toEqual([]);
     expect(await db.select().from(events)).toEqual([]);
   });
 
@@ -116,7 +117,7 @@ describe("Events importer (FLOW-299)", () => {
     expect((await dryRun([renamed]))[0].duplicates.map((match) => match.label)).toEqual(["Sample Spring Social on 2027-04-10"]);
   });
 
-  it("Q1: creates a lead at the row's status and its event, and the client at Closing or later", async () => {
+  it("Q1: creates one record per row at the row's status, and the client at Closing or later", async () => {
     const { log } = await runImport(sheetRows());
     expect(log).toMatchObject({ created: 5, updated: 0, skipped: 0, failed: 1 });
 
@@ -129,15 +130,15 @@ describe("Events importer (FLOW-299)", () => {
       email: "one@example.com",
       eventDate: "2027-04-10",
       guestCount: 80,
-      convertedClientId: null,
+      clientId: null,
     });
     expect(social.event).toMatchObject({ status: "pitching", guestCount: 80, address: "Sample Hall", eventType: "Social", internalNotes: "Wants a taco bar", clientId: null });
     expect(utcToBusinessTime(social.event.startsAt)).toEqual({ date: "2027-04-10", time: "18:30" });
 
     const gala = await leadOf("Sample Gala");
     expect(gala.lead.status).toBe("closing");
-    expect(gala.lead.convertedEventId).toBe(gala.event.id);
-    const [org] = await db.select().from(clients).where(eq(clients.id, gala.lead.convertedClientId!));
+    expect(gala.lead.id).toBe(gala.event.id);
+    const [org] = await db.select().from(clients).where(eq(clients.id, gala.lead.clientId!));
     expect(org).toMatchObject({ name: "Sample Org", kind: "organization" });
     expect(gala.event.clientId).toBe(org.id);
     expect(await db.select({ name: clientContacts.name, email: clientContacts.email, role: clientContacts.role }).from(clientContacts).where(eq(clientContacts.clientId, org.id)))
@@ -145,12 +146,12 @@ describe("Events importer (FLOW-299)", () => {
 
     const wedding = await leadOf("Sample Wedding");
     expect(wedding.lead.status).toBe("closed");
-    const [person] = await db.select().from(clients).where(eq(clients.id, wedding.lead.convertedClientId!));
+    const [person] = await db.select().from(clients).where(eq(clients.id, wedding.lead.clientId!));
     expect(person).toMatchObject({ name: "Sample Person Three", kind: "person" });
     expect(utcToBusinessTime(wedding.event.startsAt).time).toBe("12:00");
 
     const picnic = await leadOf("Sample Picnic");
-    expect(picnic.lead).toMatchObject({ status: "lost", lostReason: "Imported as Lost.", convertedClientId: null });
+    expect(picnic.lead).toMatchObject({ status: "lost", lostReason: "Imported as Lost.", clientId: null });
     expect((await leadOf("Sample Lunch")).lead.status).toBe("inquiry");
     expect(await db.select().from(clients)).toHaveLength(2);
     expect(await db.select().from(importKeys)).toHaveLength(5);
@@ -166,7 +167,7 @@ describe("Events importer (FLOW-299)", () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it("updates the same lead and event when a row changes, and adds the client once it reaches Closing", async () => {
+  it("updates the same record when a row changes, and adds the client once it reaches Closing", async () => {
     const rows = goodRows();
     await runImport(rows);
     const { lead, event } = await leadOf("Sample Spring Social");
@@ -181,7 +182,7 @@ describe("Events importer (FLOW-299)", () => {
     expect(after.lead).toMatchObject({ status: "closing", guestCount: 95 });
     expect(after.event).toMatchObject({ status: "closing", guestCount: 95 });
     expect(utcToBusinessTime(after.event.startsAt).time).toBe("19:00");
-    expect(after.event.clientId).toBe(after.lead.convertedClientId);
+    expect(after.event.clientId).toBe(after.lead.clientId);
     expect(await db.select().from(clients)).toHaveLength(3);
     expect((await dryRun(changed)).every((plan) => plan.action === "skip")).toBe(true);
   });

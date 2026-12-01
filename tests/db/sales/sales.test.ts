@@ -42,8 +42,9 @@ beforeEach(async () => {
     await db.insert(s.proposalVersionMappings).values({ versionId: ids.versions[i], data });
     await db.insert(s.paymentScheduleItems).values({ eventId: ids.events[i], kind: "balance", amountCents: totalCents, dueDate: "2026-12-20" });
     await db.insert(s.payments).values({ eventId: ids.events[i], method: "cash", amountCents: 20_000, receivedOn: "2026-11-10" });
-    await db.insert(s.leads).values({ name: `Lead ${i}`, channel: "manual", source: i === 1 ? "Bark" : "Referral",
-      status: "closing", assignedSalespersonId: owner, convertedClientId: ids.client, convertedEventId: ids.events[i] });
+    // The lead is the event's own record (FLOW-375): its source is on it.
+    await db.update(s.events).set({ contactName: `Lead ${i}`, channel: "manual", source: i === 1 ? "Bark" : "Referral" })
+      .where(eq(s.events.id, ids.events[i]));
   }
 });
 afterAll(async () => { await db.execute(sql`truncate table sales_views`); await client.end(); });

@@ -5,7 +5,9 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
-import { collectorRuns, ingestReceipts, leads } from "../../../worker/db/schema";
+import { collectorRuns, ingestReceipts } from "../../../worker/db/schema";
+// A lead is an Events record (FLOW-375), read under the lead's field names.
+import { selectLeads } from "../../../worker/records/leads/lead-columns";
 import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import { JobRegistry, runDueJobs } from "../../../worker/jobs/queue";
@@ -45,7 +47,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await db.execute(
-    sql`truncate table collector_runs, lead_duplicates, leads, client_contacts, clients, ingest_receipts, jobs cascade`,
+    sql`truncate table collector_runs, lead_duplicates, leads, events, client_contacts, clients, ingest_receipts, jobs cascade`,
   );
 });
 afterAll(async () => {
@@ -58,7 +60,7 @@ describe("Thumbtack webhook intake (FLOW-108)", () => {
     await runDueJobs(db, registry);
     expect((await thumbtack(fixture("lead"))).status).toBe(200);
     await runDueJobs(db, registry);
-    const rows = await db.select().from(leads);
+    const rows = await selectLeads(db);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       channel: "webhook",
@@ -78,7 +80,7 @@ describe("Thumbtack webhook intake (FLOW-108)", () => {
     await runDueJobs(db, registry);
     await thumbtack(fixture("status-update"));
     await runDueJobs(db, registry);
-    const rows = await db.select().from(leads);
+    const rows = await selectLeads(db);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ guestCount: 95, email: "sample.customer@example.com" });
     expect(await db.select().from(ingestReceipts)).toHaveLength(2);
@@ -105,7 +107,7 @@ describe("lead collector intake (FLOW-102)", () => {
   it("turns a posted lead into a collector lead with its raw payload", async () => {
     expect((await collector("/api/ingest/leads", lead)).status).toBe(202);
     await runDueJobs(db, registry);
-    const [row] = await db.select().from(leads);
+    const [row] = await selectLeads(db);
     expect(row).toMatchObject({
       channel: "collector",
       source: "Bark",
@@ -120,7 +122,7 @@ describe("lead collector intake (FLOW-102)", () => {
       guestCount: 60,
     });
     await runDueJobs(db, registry);
-    expect(await db.select().from(leads)).toEqual([expect.objectContaining({ guestCount: 60 })]);
+    expect(await selectLeads(db)).toEqual([expect.objectContaining({ guestCount: 60 })]);
   });
 
   it("stores each site's run result once", async () => {
@@ -147,7 +149,7 @@ describe("lead collector intake (FLOW-102)", () => {
     await runDueJobs(db, registry, { maxAttempts: 1 });
     const [receipt] = await db.select().from(ingestReceipts);
     expect(receipt.processedAt).toBeNull();
-    expect(await db.select().from(leads)).toEqual([]);
+    expect(await selectLeads(db)).toEqual([]);
   });
 });
 
@@ -162,7 +164,7 @@ describe("website inquiry intake (FLOW-109)", () => {
   it("creates a Website lead from a valid submission (AC1)", async () => {
     expect((await submit(inquiry())).status).toBe(202);
     await runDueJobs(db, registry);
-    const [lead] = await db.select().from(leads);
+    const [lead] = await selectLeads(db);
     expect(lead).toMatchObject({
       channel: "webhook",
       source: "Website",
@@ -179,7 +181,7 @@ describe("website inquiry intake (FLOW-109)", () => {
     expect((await submit(fixtureFile("spam"))).status).toBe(202);
     await runDueJobs(db, registry);
     expect(await db.select().from(ingestReceipts)).toHaveLength(0);
-    expect(await db.select().from(leads)).toHaveLength(0);
+    expect(await selectLeads(db)).toHaveLength(0);
   });
 
   it("stores nothing over the per-client rate limit; other clients are unaffected (AC1)", async () => {
@@ -209,7 +211,7 @@ describe("website inquiry intake (FLOW-109)", () => {
     expect((await submit(inquiry())).status).toBe(200);
     await runDueJobs(db, registry);
     expect(await db.select().from(ingestReceipts)).toHaveLength(1);
-    expect(await db.select().from(leads)).toHaveLength(1);
+    expect(await selectLeads(db)).toHaveLength(1);
   });
 
   it("does not count submissions older than the window", async () => {

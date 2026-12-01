@@ -25,8 +25,8 @@ const LeadInbox = lazy(() =>
 );
 const ContractsPage = lazy(() => import("../features/leads/financial-lists").then((module) => ({ default: module.ContractsPage })));
 const PaymentPage = lazy(() => import("../features/leads/financial-lists").then((module) => ({ default: module.PaymentPage })));
-const LeadDetail = lazy(() =>
-  import("../features/leads/leads").then((module) => ({ default: module.LeadDetail })),
+const LeadRedirect = lazy(() =>
+  import("../features/leads/leads").then((module) => ({ default: module.LeadRedirect })),
 );
 const LeadDashboardPage = lazy(() =>
   import("../features/leads/lead-dashboard").then((module) => ({ default: module.LeadDashboardPage })),
@@ -271,7 +271,7 @@ export const getRouter = () =>
         { path: "/leads/contracts", element: <ContractsPage /> },
         { path: "/leads/payment", element: <PaymentPage /> },
         { path: "/leads/dashboard", element: <LeadDashboardPage /> },
-        { path: "/leads/:id", element: <LeadDetail /> },
+        { path: "/leads/:id", element: <LeadRedirect /> },
         // FLOW-340: the Clients and Venues lists are Sales › Network, the Sales
         // tracker and its reports Sales › Analytics. Record pages stay put.
         { path: "/clients", element: <LegacyRoute to="/sales/network" /> },

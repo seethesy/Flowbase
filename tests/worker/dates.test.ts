@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { eventInputSchema } from "../../shared/core-records";
-import { leadConvertSchema, leadIntakeSchema } from "../../shared/leads";
+import { leadIntakeSchema } from "../../shared/leads";
 import { email, id, isLocalDate, localDate, timestamp } from "../../shared/schema-primitives";
 import {
   addLocalDays,
@@ -50,9 +50,6 @@ describe("schema primitives", () => {
     expect(
       leadIntakeSchema.safeParse({ channel: "manual", source: "x", eventDate: "2026-02-31" })
         .success,
-    ).toBe(false);
-    expect(
-      leadConvertSchema.safeParse({ event: { date: "2026-02-31", startTime: "18:00" } }).success,
     ).toBe(false);
   });
   it("is the only place that defines the id, timestamp, localDate and email rules", () => {

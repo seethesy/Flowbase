@@ -5,7 +5,6 @@ import type { RunWithDb } from "../../worker/hono";
 import { roleSchema, type Actor, type Role } from "../../shared/access";
 import {
   leadBulkAssignSchema,
-  leadConvertSchema,
   leadIntakeSchema,
   leadNeedsReview,
   leadStatusChangeSchema,
@@ -38,7 +37,6 @@ it.each([
   ["POST", "/api/leads/assign"],
   ["POST", `/api/leads/${id}/assign`],
   ["POST", `/api/leads/${id}/status`],
-  ["POST", `/api/leads/${id}/convert`],
   ["GET", "/api/leads/dashboard"],
   ["GET", "/api/leads/duplicates"],
   ["POST", `/api/leads/duplicates/${id}/merge`],
@@ -111,12 +109,18 @@ it("allows only Admin to assign, before touching the database", async () => {
   expect(mock).not.toHaveBeenCalled();
 });
 
-it("refuses status changes and conversion to roles that don't sell", async () => {
+it("refuses status changes to roles that don't sell", async () => {
   const { mock, withDb } = mockDb();
   const app = createApp({ withDb, resolveActor: async () => actor("staff") });
-  for (const path of [`/api/leads/${id}/status`, `/api/leads/${id}/convert`])
-    expect((await app.request(path, post({}), env)).status).toBe(403);
+  expect((await app.request(`/api/leads/${id}/status`, post({}), env)).status).toBe(403);
   expect(mock).not.toHaveBeenCalled();
+});
+
+it("has no Convert step and no separate events for a lead (FLOW-375)", async () => {
+  const { withDb } = mockDb();
+  const app = createApp({ withDb, resolveActor: async () => actor("admin") });
+  expect((await app.request(`/api/leads/${id}/convert`, post({}), env)).status).toBe(404);
+  expect((await app.request(`/api/leads/${id}/events`, post({}), env)).status).toBe(404);
 });
 
 it("requires a reason to mark a lead lost, before touching the database", async () => {
@@ -147,7 +151,7 @@ it("requires a reason to mark a lead lost, before touching the database", async 
   expect(mock).not.toHaveBeenCalled();
 });
 
-it("validates assign and convert bodies before touching the database", async () => {
+it("validates assign bodies before touching the database", async () => {
   const { mock, withDb } = mockDb();
   const app = createApp({ withDb, resolveActor: async () => actor("admin") });
   expect(
@@ -155,15 +159,6 @@ it("validates assign and convert bodies before touching the database", async () 
       await app.request(
         "/api/leads/assign",
         post({ leadIds: [], assignedSalespersonId: id }),
-        env,
-      )
-    ).status,
-  ).toBe(400);
-  expect(
-    (
-      await app.request(
-        `/api/leads/${id}/convert`,
-        post({ event: { startTime: "9am" } }),
         env,
       )
     ).status,
@@ -206,13 +201,6 @@ it("exposes the shared pipeline moves", () => {
   expect(leadStatusTransitions.lost).toEqual([]);
   expect(leadStatusChangeSchema.safeParse({ status: "lost", reason: "Booked elsewhere" }).success).toBe(true);
   expect(leadBulkAssignSchema.safeParse({ leadIds: [id], assignedSalespersonId: id }).success).toBe(true);
-  const convert = leadConvertSchema.parse({ event: { startTime: "18:00" } });
-  expect(convert.client).toEqual({
-    mode: "create",
-    name: "",
-    kind: "person",
-    allowDuplicate: false,
-  });
 });
 
 it("lets only roles that sell resolve duplicates, before touching the database", async () => {

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { leadUpdateSchema, type Lead } from "../../shared/leads";
-import { leadChanges, leadDraft } from "../../src/features/leads/lead-detail";
+import { leadChanges, leadDraft } from "../../src/features/events/event-lead";
 
-// FLOW-334: the lead page's Edit mode sends only what changed, as the update
-// API takes it; the API takes every editable field and refuses calculated ones.
+// FLOW-334/386: the lead cards' Edit mode (on the Event page) sends only what
+// changed, as the update API takes it; the API takes every editable field and
+// refuses calculated ones. The event's own fields are the Event details card.
 const lead: Lead = {
   id: "b0000000-0000-4000-8000-000000000001",
   receivedAt: "2026-10-20T14:30:00.000Z",
@@ -38,20 +39,18 @@ const lead: Lead = {
   updatedAt: "2026-10-20T14:30:00.000Z",
 };
 
-describe("lead page Edit mode (FLOW-334)", () => {
+describe("lead cards Edit mode (FLOW-334/386)", () => {
   it("starts from the stored values, times in New York", () => {
     expect(leadDraft(lead)).toMatchObject({
       received: "2026-10-20T10:30",
-      eventTime: "17:00",
       budget: "12000",
-      guestCount: "80",
       channel: "webhook",
       lostReason: "Went elsewhere",
     });
   });
 
   it("sends nothing when nothing changed", () => {
-    expect(leadChanges(leadDraft(lead), leadDraft(lead))).toEqual({});
+    expect(leadChanges(leadDraft(lead), leadDraft(lead), lead.status)).toEqual({});
   });
 
   it("sends each changed field in the API's shape, and the API accepts them", () => {
@@ -59,44 +58,34 @@ describe("lead page Edit mode (FLOW-334)", () => {
     const after = {
       ...before,
       name: " Maya O. ",
-      eventType: "Rehearsal dinner",
-      location: "Queens, NY",
       budget: "15000.50",
-      guestCount: "",
       message: "Buffet now.",
       source: "Referral",
       channel: "manual" as const,
       received: "2026-10-19T09:00",
       sourceLeadId: "bark-2002",
       sourceLeadUrl: "https://bark.example/leads/2002",
-      eventTime: "18:30",
-      eventDate: "",
       lostReason: "Budget",
     };
-    const changes = leadChanges(before, after);
+    const changes = leadChanges(before, after, lead.status);
     expect(changes).toEqual({
       name: "Maya O.",
-      eventType: "Rehearsal dinner",
-      location: "Queens, NY",
       budgetCents: 1_500_050,
-      guestCount: null,
       message: "Buffet now.",
       source: "Referral",
       channel: "manual",
       receivedAt: "2026-10-19T13:00:00.000Z",
       sourceLeadId: "bark-2002",
       sourceLeadUrl: "https://bark.example/leads/2002",
-      eventTime: "18:30",
-      eventDate: null,
       lostReason: "Budget",
     });
     expect(leadUpdateSchema.safeParse(changes).success).toBe(true);
   });
 
-  it("leaves the lost reason to the status move when the lead isn't lost yet", () => {
+  it("leaves the lost reason to the status move when the record isn't Lost", () => {
     const open = { ...lead, status: "pitching" as const, lostReason: "" };
-    const after = { ...leadDraft(open), status: "lost" as const, lostReason: "Budget" };
-    expect(leadChanges(leadDraft(open), after)).toEqual({});
+    const after = { ...leadDraft(open), lostReason: "Budget" };
+    expect(leadChanges(leadDraft(open), after, open.status)).toEqual({});
   });
 
   it("refuses calculated values and unknown fields (AC2)", () => {

@@ -13,7 +13,6 @@ import {
   beos,
   clients,
   events,
-  leads,
   paymentScheduleItems,
   proposals,
   tasks,
@@ -63,8 +62,8 @@ export async function recordSessions(
     if (type === "beo") return (await db.select({ id: beos.id }).from(beos)
       .innerJoin(events, eq(beos.eventId, events.id))
       .where(and(inArray(beos.id, ids), isNull(beos.archivedAt), isNull(events.archivedAt), visibleEvents(actor)))).map((r) => r.id);
-    if (type === "lead") return (await db.select({ id: leads.id }).from(leads)
-      .where(and(inArray(leads.id, ids), isNull(leads.archivedAt), visibleLeads(actor)))).map((r) => r.id);
+    if (type === "lead") return (await db.select({ id: events.id }).from(events)
+      .where(and(inArray(events.id, ids), isNull(events.archivedAt), visibleLeads(actor)))).map((r) => r.id);
     if (type === "client") return (await db.select({ id: clients.id }).from(clients)
       .where(and(inArray(clients.id, ids), isNull(clients.archivedAt), visibleClients(actor)))).map((r) => r.id);
     if (type === "event") return (await db.select({ id: events.id }).from(events)

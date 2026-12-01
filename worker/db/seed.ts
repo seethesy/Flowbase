@@ -264,15 +264,17 @@ export async function seedDatabase(value: string | undefined, mode?: string) {
           }
         }
       }
+      // A lead is an Events record at Inquiry (FLOW-375).
       await tx
-        .insert(schema.leads)
+        .insert(schema.events)
         .values({
           id: seedId(20, 1),
-          name: "Seed wedding inquiry",
+          title: "Seed wedding inquiry",
+          startsAt: new Date("2026-12-05T17:00:00Z"),
+          contactName: "Seed wedding inquiry",
           channel: "manual",
           source: "Referral",
-          email: "wedding@flowbase.example",
-          eventDate: "2026-12-05",
+          contactEmail: "wedding@flowbase.example",
           assignedSalespersonId: salesperson,
           status: "inquiry",
         })

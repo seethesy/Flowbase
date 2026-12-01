@@ -2,7 +2,7 @@ import { choose } from "../dropdown";
 import { databaseTest as test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedDatabase, seedId, seedUsers } from "../../../worker/db/seed";
 import { browserDb } from "../database";
-import { clients, events, leads } from "../../../worker/db/schema";
+import { clients, events } from "../../../worker/db/schema";
 import {
   addLocalDays,
   businessTimeToUtc,
@@ -40,9 +40,13 @@ for (const role of ["admin", "salesperson"] as const) {
         startsAt: businessTimeToUtc(otherEventDate, "18:00"),
         assignedSalespersonId: otherOwner,
       });
-      await db.insert(leads).values({
+      // A lead is an Events record at Inquiry (FLOW-375).
+      await db.insert(events).values({
         id: seedId(30, 3),
-        name: "Other salesperson lead",
+        title: "Other salesperson lead",
+        contactName: "Other salesperson lead",
+        startsAt: businessTimeToUtc(otherEventDate, "12:00"),
+        dateTbd: true,
         channel: "manual",
         source: "Referral",
         assignedSalespersonId: otherOwner,
@@ -130,12 +134,15 @@ for (const role of ["admin", "salesperson"] as const) {
     await expect(
       page.getByRole("link", { name: "Other salesperson lead", exact: true }),
     ).toHaveCount(role === "admin" ? 1 : 0);
+    // The lead opens the Event page (FLOW-386), where its status changes.
     await page.getByRole("link", { name: "Seed wedding inquiry", exact: true }).click();
-    await page.getByRole("combobox", { name: "Lead status" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/events/${seedId(20, 1)}$`));
+    await page.getByRole("combobox", { name: "Event status" }).click();
     await page.getByRole("option", { name: "Pitching" }).click();
-    await expect(page.getByText("Pitching", { exact: true })).toBeVisible();
+    const status = page.locator(".record-heading").getByRole("combobox", { name: "Event status" });
+    await expect(status).toHaveAttribute("data-value", "pitching");
     await page.reload();
-    await expect(page.getByText("Pitching", { exact: true })).toBeVisible();
+    await expect(status).toHaveAttribute("data-value", "pitching");
 
     await page.goto(`/#/inventory/${seedId(8, 3)}`);
     await expect(

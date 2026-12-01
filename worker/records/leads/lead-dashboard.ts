@@ -1,10 +1,10 @@
-import { and, avg, desc, eq, gte, isNotNull, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, avg, desc, gte, isNotNull, isNull, lt, sql, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import type { LeadDashboard, LeadDashboardRow } from "../../../shared/leads";
 import { isLocalDate } from "../../../shared/schema-primitives";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import type { DbLike } from "../../db/client";
-import { events, leads } from "../../db/schema";
+import { events } from "../../db/schema";
 import { ApiError, forbidden } from "../../hono";
 import { leadScope } from "../../policy";
 import { visibleLeads } from "./leads";
@@ -18,6 +18,7 @@ const DEFAULT_DAYS = 30;
 
 // Events at Closed (paid and signed) or a later stage count as closed business.
 const isClosed = sql`${events.status} in ('closed', 'preparation', 'finished')`;
+const isConverted = sql`${events.status} in ('closing', 'closed', 'preparation', 'finished')`;
 const count = (condition?: SQL) =>
   condition
     ? sql<number>`(count(*) filter (where ${condition}))::int`
@@ -25,16 +26,18 @@ const count = (condition?: SQL) =>
 
 const aggregates = (averageBudgetCents: number) => ({
   leads: count(),
-  converted: count(isNotNull(leads.convertedClientId)),
+  // FLOW-375: no conversion step; a lead counts as converted once it reached
+  // Closing (where conversion used to put it) or later.
+  converted: count(isConverted),
   closed: count(isClosed),
   estimatedClosedCents: sql<number>`coalesce(
-    (sum(coalesce(${leads.budgetCents}, ${averageBudgetCents}::int)) filter (where ${isClosed})),
+    (sum(coalesce(${events.budgetCents}, ${averageBudgetCents}::int)) filter (where ${isClosed})),
     0)::float8`,
   medianFirstResponseSeconds: sql<number | null>`(percentile_cont(0.5) within group (
-    order by extract(epoch from ${leads.firstRespondedAt} - ${leads.receivedAt}))
-    filter (where ${leads.firstRespondedAt} is not null))::float8`,
-  awaitingAction: count(sql`${leads.status} = 'inquiry'`),
-  purchased: count(sql`${leads.purchased}`),
+    order by extract(epoch from ${events.firstRespondedAt} - ${events.receivedAt}))
+    filter (where ${events.firstRespondedAt} is not null))::float8`,
+  awaitingAction: count(sql`${events.status} = 'inquiry'`),
+  purchased: count(sql`${events.purchased}`),
 });
 
 type Aggregate = {
@@ -75,53 +78,50 @@ export async function leadDashboard(
   if (!isLocalDate(from) || from > to) throw invalid();
   const where = and(
     visibleLeads(actor),
-    isNull(leads.archivedAt),
-    gte(leads.receivedAt, businessTimeToUtc(from, "00:00")),
-    lt(leads.receivedAt, businessTimeToUtc(addLocalDays(to, 1), "00:00")),
+    isNull(events.archivedAt),
+    gte(events.receivedAt, businessTimeToUtc(from, "00:00")),
+    lt(events.receivedAt, businessTimeToUtc(addLocalDays(to, 1), "00:00")),
   );
 
   const [budget] = await db
-    .select({ average: avg(leads.budgetCents) })
-    .from(leads)
-    .where(and(where, isNotNull(leads.budgetCents)));
+    .select({ average: avg(events.budgetCents) })
+    .from(events)
+    .where(and(where, isNotNull(events.budgetCents)));
   const averageBudgetCents =
     budget?.average === null || budget?.average === undefined
       ? null
       : Math.round(Number(budget.average));
   const columns = aggregates(averageBudgetCents ?? 0);
   const base = () =>
-    db.select(columns).from(leads).leftJoin(events, eq(leads.convertedEventId, events.id));
+    db.select(columns).from(events);
 
   const [totals] = await base().where(where);
   const bySource = await db
     .select({
       ...columns,
-      source: leads.source,
-      hasPurchased: sql<boolean>`bool_or(${leads.purchased})`,
+      source: events.source,
+      hasPurchased: sql<boolean>`bool_or(${events.purchased})`,
     })
-    .from(leads)
-    .leftJoin(events, eq(leads.convertedEventId, events.id))
+    .from(events)
     .where(where)
-    .groupBy(leads.source)
-    .orderBy(desc(count()), leads.source);
+    .groupBy(events.source)
+    .orderBy(desc(count()), events.source);
   const byChannel = await db
-    .select({ ...columns, channel: leads.channel })
-    .from(leads)
-    .leftJoin(events, eq(leads.convertedEventId, events.id))
+    .select({ ...columns, channel: events.channel })
+    .from(events)
     .where(where)
-    .groupBy(leads.channel)
+    .groupBy(events.channel)
     .orderBy(desc(count()));
   const byStatus = await db
-    .select({ status: leads.status, leads: count() })
-    .from(leads)
+    .select({ status: events.status, leads: count() })
+    .from(events)
     .where(where)
-    .groupBy(leads.status);
+    .groupBy(events.status);
   const bySalesperson = await db
-    .select({ ...columns, salespersonId: leads.assignedSalespersonId })
-    .from(leads)
-    .leftJoin(events, eq(leads.convertedEventId, events.id))
+    .select({ ...columns, salespersonId: events.assignedSalespersonId })
+    .from(events)
     .where(where)
-    .groupBy(leads.assignedSalespersonId)
+    .groupBy(events.assignedSalespersonId)
     .orderBy(desc(count()));
 
   return {

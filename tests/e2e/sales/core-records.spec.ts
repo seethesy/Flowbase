@@ -70,7 +70,6 @@ test("event created at a venue picks up its address and areas, then edits", asyn
 
   await page.goto("/#/events/overview");
   await page.getByRole("button", { name: "New event", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Continue without a lead" }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Title *", { exact: true }).fill("Fall gala");
   await dialog.getByLabel("Date *", { exact: true }).fill("2026-11-14");
@@ -102,6 +101,8 @@ test("event created at a venue picks up its address and areas, then edits", asyn
   // The status is a pill picker (FLOW-251) under the title (FLOW-350).
   const status = page.locator(".record-heading").getByRole("combobox", { name: "Event status" });
   await status.click();
+  // Lost asks why (FLOW-375: the lead's lost reason).
+  page.once("dialog", (dialog) => void dialog.accept("Went with another caterer"));
   await page.getByRole("option", { name: "Lost" }).click();
   await expect(status).toHaveAttribute("data-value", "lost");
   await expect(page.getByRole("heading", { name: "Status", exact: true })).toHaveCount(0);

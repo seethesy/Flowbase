@@ -743,10 +743,14 @@ describe("Generated proposal drafts and duplicate proposals (FLOW-377)", () => {
     expect(await sam.send<ProposalDetail>("GET", `/api/proposals/${proposal.id}`)).toMatchObject({ unfinished: false, currentVersion: 1 });
   });
 
-  // FLOW-376 AC1–AC3: a new event starts with one proposal drafted from the template.
-  it("creating an event drafts its one proposal from the template, shown Unfinished", async () => {
+  // FLOW-376 AC1–AC3, moved to P Creation by FLOW-398: an event reaching P
+  // Creation starts with one proposal drafted from the template.
+  it("moving an event to P Creation drafts its one proposal from the template, shown Unfinished", async () => {
     await uploadTemplate();
     const event = await newEvent();
+    // Created at Inquiry, a lead stage: no proposal yet (FLOW-398).
+    expect(await db.select().from(schema.proposals).where(eq(schema.proposals.eventId, event.id))).toHaveLength(0);
+    await sam.send("POST", `/api/events/${event.id}/status`, { status: "p_creation" }, 200);
     const made = await db.select().from(schema.proposals).where(eq(schema.proposals.eventId, event.id));
     expect(made).toHaveLength(1);
     expect(made[0]).toMatchObject({ title: "Fall gala", stage: "p_creation" });

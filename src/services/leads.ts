@@ -1,22 +1,21 @@
 import { z } from "zod";
 import {
-  leadConversionSchema,
   leadDashboardSchema,
   leadDuplicateSchema,
   leadBeoSchema,
   leadSchema,
-  type LeadConvertInput,
   type LeadManualInput,
   type LeadStatusChange,
-  type LeadEventInput,
   type LeadUpdateInput,
 } from "../../shared/leads";
-import { eventSchema } from "../../shared/core-records";
 import { at, query, request, requestPage } from "./core";
 
-// Client for the leads API (FLOW-100/111/112, duplicates FLOW-110).
+// Client for the leads API (FLOW-100/111, duplicates FLOW-110). Every lead is an
+// Events record (FLOW-375); its page is the Event page (FLOW-386).
 type LeadFilter = {
   status?: string;
+  // FLOW-399: the heading whose statuses the list keeps to.
+  heading?: "leads" | "sales";
   source?: string;
   assigned?: string;
   channel?: string;
@@ -32,8 +31,6 @@ export const leadsApi = {
     request(leadSchema, "/api/leads", "POST", input),
   get: (id: string) => request(leadSchema, at("leads", id)),
   update: (id: string, input: LeadUpdateInput) => request(leadSchema, at("leads", id), "PUT", input),
-  createEvent: (id: string, input: LeadEventInput) => request(eventSchema, at("leads", id, "events"), "POST", input),
-  events: (id: string) => request(eventSchema.array(), at("leads", id, "events")),
   // The BEO of each of the lead's events, newest first (FLOW-264).
   beos: (id: string) => request(leadBeoSchema.array(), at("leads", id, "beos")),
   assign: (id: string, assignedSalespersonId: string) =>
@@ -47,8 +44,6 @@ export const leadsApi = {
     }),
   setStatus: (id: string, change: LeadStatusChange) =>
     request(leadSchema, at("leads", id, "status"), "POST", change),
-  convert: (id: string, input: LeadConvertInput) =>
-    request(leadConversionSchema, at("leads", id, "convert"), "POST", input),
   dashboard: (range: { from?: string; to?: string } = {}) =>
     request(leadDashboardSchema, `/api/leads/dashboard${query(range)}`),
   owners: () => request(z.array(z.object({ id: z.uuid(), name: z.string(), role: z.enum(["salesperson", "sales_manager", "admin"]) })), "/api/leads/owners"),

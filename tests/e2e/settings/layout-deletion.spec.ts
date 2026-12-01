@@ -2,7 +2,7 @@ import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { browserDb, seedLeads } from "../database";
 import { lead } from "../fixtures";
 import { seedUsers } from "../../../worker/db/seed";
-import { uiLayout, leads, auditLog } from "../../../worker/db/schema";
+import { uiLayout, events, auditLog } from "../../../worker/db/schema";
 import type { LayoutDocV1 } from "../../../shared/layout";
 import { eq } from "drizzle-orm";
 const edit = (page: Page) => page.getByRole("button", { name: "Edit screen text" }).click();
@@ -21,11 +21,12 @@ async function saved(pageKey: string) {
 }
 for (const entry of [
   { key: "dashboard.home", path: "/#/", id: "my-tasks", name: "My Tasks" },
-  { key: "leads.detail", path: "lead", id: "notes", name: "Notes" },
+  // A lead's cards are on the Event page (FLOW-386).
+  { key: "events.detail", path: "lead", id: "lead-notes", name: "Lead notes" },
   { key: "staff.list", path: "/#/staff", id: "filters", name: "Filters" },
 ]) test(`FLOW-282: delete, restore, permanently remove, reset and cancel on ${entry.key} (AC1-6)`, async ({ page, browser }) => {
   const record = lead({ name: "Lifecycle record" }); await seedLeads([record]);
-  const path = entry.path === "lead" ? `/#/leads/${record.id}` : entry.path;
+  const path = entry.path === "lead" ? `/#/events/${record.id}` : entry.path;
   // Saved before the page grid (version 1); it reads as a page grid (FLOW-321).
   const doc: LayoutDocV1 = { version: 1, tables: {}, fieldBoxes: {}, blocks: [
     { kind: "builtin", id: entry.id, x: 0, y: 0, w: 6, h: 12, style: { background: "#ffffff" }, visibleTo: ["admin", "sales_manager"] },
@@ -46,7 +47,8 @@ for (const entry of [
   await page.getByRole("button", { name: "Deleted items (3)", exact: true }).click();
   const tray = page.getByRole("dialog", { name: "Deleted items", exact: true });
   await expect(tray.getByText(/Deleted by/)).toHaveCount(3);
-  await expect(page.getByRole("button", { name: "Hidden items (0)", exact: true })).toBeVisible();
+  // The page's own toolbar comes first; the Event page's sections have their own.
+  await expect(page.getByRole("button", { name: "Hidden items (0)", exact: true }).first()).toBeVisible();
   await save(page);
   const otherContext = await browser.newContext(); const other = await otherContext.newPage();
   await mockBrowserAuth(other, { userId: seedUsers.find((u) => u.role === "sales_manager")!.id });
@@ -80,14 +82,12 @@ for (const entry of [
 
 test("FLOW-282: independent table, section header and optional field deletion preserves lead data", async ({ page }) => {
   const record = lead({ name: "Unchanged lead", phone: "555-0100" }); await seedLeads([record]);
-  const before = await browserDb((db) => db.select().from(leads));
-  await page.goto(`/#/leads/${record.id}`); await edit(page);
-  await remove(page, "Notes header");
-  await remove(page, "Phone");
+  const before = await browserDb((db) => db.select().from(events));
+  await page.goto(`/#/events/${record.id}`); await edit(page);
+  await remove(page, "Guests");
   await save(page);
-  await expect(page.locator('#notes').getByRole("heading", { name: "Notes", exact: true })).toHaveCount(0);
-  expect((await saved("leads.detail")).fieldBoxes["lead-facts"].boxes.find((b) => b.field === "phone")?.deleted).toBeTruthy();
-  expect(await browserDb((db) => db.select().from(leads))).toEqual(before);
+  expect((await saved("events.detail")).fieldBoxes["event-facts"].boxes.find((b) => b.field === "guestCount")?.deleted).toBeTruthy();
+  expect(await browserDb((db) => db.select().from(events))).toEqual(before);
   await page.goto("/#/staff"); await edit(page);
   await remove(page, "staff.staff-directory table"); await remove(page, "Page subtitle"); await save(page);
   await expect(page.getByRole("table")).toHaveCount(0);

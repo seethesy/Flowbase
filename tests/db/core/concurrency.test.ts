@@ -406,7 +406,9 @@ describe("FLOW-199: authorization holds under concurrent reassignment", () => {
   });
 });
 
-describe("FLOW-199: lead transitions hold under concurrent reassignment and conversion", () => {
+// A lead is an Events record (FLOW-375), so the locks are on that record; there
+// is no conversion step any more.
+describe("FLOW-199: lead transitions hold under concurrent reassignment", () => {
   const qualifiedLead = async (owner = people.sam) => {
     const { id } = await createLead(
       db,
@@ -420,99 +422,61 @@ describe("FLOW-199: lead transitions hold under concurrent reassignment and conv
       },
       { assignedSalespersonId: owner },
     );
-    await db.update(schema.leads).set({ status: "p_creation" }).where(eq(schema.leads.id, id));
+    await db.update(schema.events).set({ status: "pitching" }).where(eq(schema.events.id, id));
     // Other tables reference jobs, so clear the lead's queued jobs by deleting.
     await db.execute(sql`delete from jobs`);
     return id;
   };
-  const conversion = { client: { mode: "create" }, event: { startTime: "18:00" } };
-  const nothingCreated = async () => {
-    expect(await count("clients")).toBe(0);
-    expect(await count("client_contacts")).toBe(0);
-    expect(await count("events")).toBe(0);
-    expect(await count("proposals")).toBe(0);
-    expect(await count("jobs")).toBe(0);
-  };
-
-  it("a lead reassigned away first stops the previous salesperson's conversion (AC2)", async () => {
-    const id = await qualifiedLead();
-    const reassign = await holding(
-      (tx) => tx`update leads set assigned_salesperson_id = ${people.sue} where id = ${id}`,
-    );
-    const convert = sam.call("POST", `/api/leads/${id}/convert`, conversion);
-    expect(await stillWaiting(convert)).toBe(true);
-    await reassign.commit();
-    const response = await convert;
-    expect(response.status).toBe(404);
-    expect(await response.text()).not.toContain("Priya");
-    await nothingCreated();
-    const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, id));
-    expect(lead).toMatchObject({ status: "p_creation", convertedClientId: null });
-  });
 
   it("a lead reassigned away first stops the previous salesperson's status change (AC2)", async () => {
     const id = await qualifiedLead();
     const reassign = await holding(
-      (tx) => tx`update leads set assigned_salesperson_id = ${people.sue} where id = ${id}`,
+      (tx) => tx`update events set assigned_salesperson_id = ${people.sue} where id = ${id}`,
     );
     const change = sam.call("POST", `/api/leads/${id}/status`, { status: "lost", reason: "Went elsewhere" });
     expect(await stillWaiting(change)).toBe(true);
     await reassign.commit();
     expect((await change).status).toBe(404);
-    const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, id));
-    expect(lead.status).toBe("p_creation");
+    const [lead] = await db.select().from(schema.events).where(eq(schema.events.id, id));
+    expect(lead.status).toBe("pitching");
     expect(await count("jobs", sql`type = 'event:lead.status_changed'`)).toBe(0);
   });
 
-  it("a conversion that commits first can't be followed by a bulk assignment as if the lead were open (AC2)", async () => {
+  it("a record closed first can't be followed by a bulk assignment as if the lead were open (AC2)", async () => {
     const id = await qualifiedLead();
-    const converted = await holding(
-      (tx) => tx`update leads set status = 'closed' where id = ${id}`,
+    const closed = await holding(
+      (tx) => tx`update events set status = 'closed' where id = ${id}`,
     );
     const assign = admin.call("POST", "/api/leads/assign", {
       leadIds: [id],
       assignedSalespersonId: people.sue,
     });
     expect(await stillWaiting(assign)).toBe(true);
-    await converted.commit();
+    await closed.commit();
     expect((await assign).status).toBe(409);
-    const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, id));
+    const [lead] = await db.select().from(schema.events).where(eq(schema.events.id, id));
     expect(lead.assignedSalespersonId).toBe(people.sam);
     expect(await count("jobs", sql`type = 'event:lead.assigned'`)).toBe(0);
   });
 
-  it("a bulk assignment that commits first stops the previous salesperson's conversion (AC2)", async () => {
-    const id = await qualifiedLead();
-    // The bulk assignment locks the lead, as bulkAssignLeads does, then moves it.
-    const assigned = await holding(async (tx) => {
-      await tx`select id from leads where id = ${id} for update`;
-      await tx`update leads set assigned_salesperson_id = ${people.sue} where id = ${id}`;
-    });
-    const convert = sam.call("POST", `/api/leads/${id}/convert`, conversion);
-    expect(await stillWaiting(convert)).toBe(true);
-    await assigned.commit();
-    expect((await convert).status).toBe(404);
-    await nothingCreated();
-  });
-
-  it("rolls back every related write when a conversion fails part way (AC3)", async () => {
+  it("rolls back the status change when the P Creation proposal fails part way (AC3, FLOW-398)", async () => {
     const id = await qualifiedLead();
     await db.execute(sql`
       create or replace function flow199_fail() returns trigger language plpgsql as $$
       begin raise exception 'forced failure'; end $$`);
     await db.execute(sql`create trigger flow199_fail before insert on proposals for each row execute function flow199_fail()`);
     try {
-      expect((await sam.call("POST", `/api/leads/${id}/convert`, conversion)).status).toBe(500);
+      expect((await sam.call("POST", `/api/leads/${id}/status`, { status: "p_creation" })).status).toBe(500);
     } finally {
       await db.execute(sql`drop trigger if exists flow199_fail on proposals`);
       await db.execute(sql`drop function if exists flow199_fail()`);
     }
-    await nothingCreated();
-    const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, id));
-    expect(lead.status).toBe("p_creation");
-    // With the failure gone, the same conversion succeeds (AC4).
-    await sam.send("POST", `/api/leads/${id}/convert`, conversion, 200);
-    expect(await count("clients")).toBe(1);
+    expect(await count("proposals")).toBe(0);
+    const [lead] = await db.select().from(schema.events).where(eq(schema.events.id, id));
+    expect(lead.status).toBe("pitching");
+    // With the failure gone, the same change succeeds and starts one proposal (AC4).
+    await sam.send("POST", `/api/leads/${id}/status`, { status: "p_creation" }, 200);
+    expect(await count("proposals")).toBe(1);
   });
 });
 

@@ -710,15 +710,9 @@ describe("FLOW-237: setup photos on the day", () => {
 
 describe("FLOW-264: a lead's BEO link", () => {
   it("lists the BEO of the lead's event with its version and status, on the lead page and in the Leads table", async () => {
+    // A lead is its event's own record (FLOW-375): the event is the lead.
     const event = await seed();
-    const lead = await admin.send<{ id: string }>("POST", "/api/leads", {
-      source: "Referral",
-      name: "Gala lead",
-      email: "gala@lead.example",
-      phone: "",
-      eventDate: null,
-    });
-    await db.update(schema.events).set({ leadId: lead.id }).where(eq(schema.events.id, event.id));
+    const lead = { id: event.id };
     expect(await admin.send("GET", `/api/leads/${lead.id}/beos`)).toEqual([]);
 
     const beo = await sam.send<BeoView>("POST", `/api/events/${event.id}/beo`, {});
@@ -875,7 +869,8 @@ describe("FLOW-336: creating from the list pages needs the permission", () => {
     const event = await seed();
     const someLead = "c1500000-0000-4000-8000-0000000003a6";
     expect((await casey.call("POST", "/api/events", { title: "Walk-in", date: later, startTime: "12:00", clientId: event.client!.id })).status).toBe(403);
-    expect((await casey.call("POST", `/api/leads/${someLead}/events`, { title: "Walk-in", date: later, startTime: "12:00" })).status).toBe(403);
+    // FLOW-375: a lead has no separate events to add.
+    expect((await casey.call("POST", `/api/leads/${someLead}/events`, { title: "Walk-in", date: later, startTime: "12:00" })).status).toBe(404);
     expect((await casey.call("POST", "/api/proposals", { eventId: event.id, title: "Proposal" })).status).toBe(403);
     expect((await casey.call("POST", `/api/events/${event.id}/beo`, {})).status).toBe(403);
     expect(await db.select().from(schema.proposals)).toHaveLength(0);

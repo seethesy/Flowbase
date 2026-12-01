@@ -18,7 +18,9 @@ import { boxOf, builtin, edit, gridDoc, putLayout, save, screenHeight, viewBlock
 
 // Sees every lead, without layout.edit.
 const manager = seedUsers.find((user) => user.role === "sales_manager")!;
-const LEAD_KEY = "leads.detail";
+// A lead is an Events record and opens the Event page (FLOW-375, FLOW-386),
+// so its cards are the Event page's.
+const LEAD_KEY = "events.detail";
 
 const intersects = (a: Box, b: Box) =>
   a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
@@ -37,19 +39,19 @@ const rects = (locator: Locator): Promise<(Box & { name: string })[]> =>
 // Version 3 boxes like the reported lead page: pixel tops and heights on 12
 // columns, some overlapping and too short for their values.
 const v3Boxes = [
-  { id: "field-1", kind: "field", field: "name", x: 0, y: 0, w: 6, h: 30 },
-  { id: "field-2", kind: "field", field: "email", x: 6, y: 0, w: 6, h: 30 },
-  { id: "field-3", kind: "field", field: "eventName", x: 0, y: 36, w: 6, h: 30 },
-  { id: "field-4", kind: "field", field: "eventDate", x: 6, y: 30, w: 6, h: 30 },
-  { id: "field-5", kind: "field", field: "eventType", x: 0, y: 72, w: 6, h: 24 },
+  { id: "field-1", kind: "field", field: "title", x: 0, y: 0, w: 6, h: 30 },
+  { id: "field-2", kind: "field", field: "eventType", x: 6, y: 0, w: 6, h: 30 },
+  { id: "field-3", kind: "field", field: "address", x: 0, y: 36, w: 6, h: 30 },
+  { id: "field-4", kind: "field", field: "date", x: 6, y: 30, w: 6, h: 30 },
+  { id: "field-5", kind: "field", field: "serviceType", x: 0, y: 72, w: 6, h: 24 },
   { id: "field-6", kind: "field", field: "guestCount", x: 3, y: 80, w: 6, h: 24 },
-  { id: "field-7", kind: "field", field: "location", x: 0, y: 110, w: 12, h: 20 },
+  { id: "field-7", kind: "field", field: "dressCode", x: 0, y: 110, w: 12, h: 20 },
 ];
-// Lead details (tall) beside Notes (short) in one 10% row; the rest below.
+// Event details (tall) beside Lead notes (short) in one 10% row; the rest below.
 const sideBySide = (fieldBoxes: unknown) => ({
-  ...gridDoc([6000, 4000], [1000], [builtin("lead-facts", 0, 0), builtin("notes", 1, 0)]),
+  ...gridDoc([6000, 4000], [1000], [builtin("details", 0, 0), builtin("lead-notes", 1, 0)]),
   version: 3,
-  fieldBoxes: { "lead-facts": { boxes: fieldBoxes } },
+  fieldBoxes: { "event-facts": { boxes: fieldBoxes } },
 });
 
 async function seedLead(page: Page, doc: unknown, overrides = {}) {
@@ -66,15 +68,15 @@ for (const width of [1280, 1920])
     await page.setViewportSize({ width, height: 900 });
     await seedLead(page, sideBySide(v3Boxes));
 
-    // AC1: Notes ends at max(its row height, its own content), not at Lead details' bottom.
-    const facts = await boxOf(viewBlock(page, LEAD_KEY, "lead-facts"));
-    const notes = await boxOf(viewBlock(page, LEAD_KEY, "notes"));
+    // AC1: Lead notes ends at max(its row height, its own content), not at Event details' bottom.
+    const facts = await boxOf(viewBlock(page, LEAD_KEY, "details"));
+    const notes = await boxOf(viewBlock(page, LEAD_KEY, "lead-notes"));
     const row = (await screenHeight(page)) * 0.1;
     expect(notes.height).toBeGreaterThanOrEqual(row - 1);
     expect(notes.height).toBeLessThan(facts.height - 20);
 
     // View mode: every converted box shows, none overlaps, no value is cut off (AC3).
-    const card = page.locator('[data-field-card="lead-facts"]');
+    const card = page.locator('[data-field-card="event-facts"]');
     const viewBoxes = card.locator("[data-box-id]");
     await expect(viewBoxes).toHaveCount(v3Boxes.length);
     const placed = await boxes(viewBoxes);
@@ -88,7 +90,7 @@ for (const width of [1280, 1920])
     // Edit mode (AC2): no control covers a box's label or value, no two boxes
     // overlap, and every delete icon sits in a box's bar or a heading's line (AC4).
     await edit(page);
-    const editor = page.getByRole("group", { name: "Fields of lead-facts", exact: true });
+    const editor = page.getByRole("group", { name: "Fields of event-facts", exact: true });
     const frames = editor.locator(".layout-card-box-frame");
     await expect(frames).toHaveCount(v3Boxes.length);
     const contents = await rects(editor.locator(".layout-card-box-frame > .layout-box"));
@@ -107,9 +109,9 @@ for (const width of [1280, 1920])
 
 test("an Admin adds a column, sets it to 30%, merges two cells and places a field there by keyboard; every viewer sees it (FLOW-390 AC1, AC4)", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const record = await seedLead(page, { ...gridDoc([10000], [3000], [builtin("lead-facts", 0, 0)]) });
+  const record = await seedLead(page, { ...gridDoc([10000], [3000], [builtin("details", 0, 0)]) });
   await edit(page);
-  const editor = page.getByRole("group", { name: "Fields of lead-facts", exact: true });
+  const editor = page.getByRole("group", { name: "Fields of event-facts", exact: true });
   const toolbar = editor.getByRole("toolbar");
   await editor.getByRole("button", { name: "Add column right of column 2", exact: true }).click();
   await toolbar.getByRole("button", { name: "Apply", exact: true }).click();
@@ -134,13 +136,13 @@ test("an Admin adds a column, sets it to 30%, merges two cells and places a fiel
   const channel = editor.locator(".layout-card-box-frame").filter({ hasText: "Channel" });
   await expect(channel).toHaveAttribute("data-slot", "2,0");
 
-  // Move the lead's name ("Client") one cell right with the keyboard: it swaps with Email.
-  const name = editor.locator(".layout-card-box-frame").filter({ hasText: /^Client/ }).first();
+  // Move the title ("Event") one cell right with the keyboard: it swaps with Date.
+  const name = editor.locator(".layout-card-box-frame").filter({ hasText: /^Event(?! type)/ }).first();
   await name.focus();
   await name.press("Enter");
   await name.press("ArrowRight");
   await name.press("Enter");
-  await expect(editor.locator('[data-slot="1,0"]')).toContainText("Client");
+  await expect(editor.locator('[data-slot="1,0"]')).toContainText(/^Event(?! type)/);
   await save(page);
 
   const context = await browser.newContext();
@@ -148,7 +150,7 @@ test("an Admin adds a column, sets it to 30%, merges two cells and places a fiel
   await mockBrowserAuth(other, { userId: manager.id });
   await other.setViewportSize({ width: 1440, height: 900 });
   await other.goto(`/#/leads/${record.id}`);
-  const card = other.locator('[data-field-card="lead-facts"] .layout-boxes');
+  const card = other.locator('[data-field-card="event-facts"] .layout-boxes');
   await expect(card.locator("[data-box-id]").filter({ hasText: "Channel" })).toHaveAttribute("style", /grid-area: 1 \/ 3 \/ span 2 \/ span 1/);
   const cols = await card.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").map(parseFloat));
   const total = cols.reduce((a, b) => a + b, 0);
@@ -159,13 +161,13 @@ test("an Admin adds a column, sets it to 30%, merges two cells and places a fiel
 test("a phone keeps the card's columns (FLOW-390 AC5)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedLead(page, {
-    ...gridDoc([10000], [3000], [builtin("lead-facts", 0, 0)]),
-    fieldBoxes: { "lead-facts": { grid: { cols: [5000, 5000], rows: [600], regions: [] }, boxes: [
-      { id: "field-1", kind: "field", field: "name", x: 0, y: 0, w: 1, h: 1 },
-      { id: "field-2", kind: "field", field: "email", x: 1, y: 0, w: 1, h: 1 },
+    ...gridDoc([10000], [3000], [builtin("details", 0, 0)]),
+    fieldBoxes: { "event-facts": { grid: { cols: [5000, 5000], rows: [600], regions: [] }, boxes: [
+      { id: "field-1", kind: "field", field: "title", x: 0, y: 0, w: 1, h: 1 },
+      { id: "field-2", kind: "field", field: "eventType", x: 1, y: 0, w: 1, h: 1 },
     ] } },
   });
-  const card = page.locator('[data-field-card="lead-facts"]');
+  const card = page.locator('[data-field-card="event-facts"]');
   const [name, email] = [await boxOf(card.locator('[data-box-id="field-1"]')), await boxOf(card.locator('[data-box-id="field-2"]'))];
   expect(Math.abs(name.y - email.y)).toBeLessThanOrEqual(1);
   expect(email.x).toBeGreaterThan(name.x + name.width - 1);
@@ -221,40 +223,9 @@ test("event Edit mode: a field moved into a This record card is edited there, a 
   await expect(facts.getByText("200 Synthetic Ave, Arlington, VA")).toBeVisible();
 });
 
-test("lead Edit mode follows the layout: inputs where fields show, none for a hidden one, one request (FLOW-388 AC3 lead, AC5, AC6)", async ({ page }) => {
-  const doc = {
-    ...gridDoc([10000], [4000, 2000], [builtin("lead-facts", 0, 0)]),
-    blocks: [
-      builtin("lead-facts", 0, 0),
-      { kind: "card", id: "card-1", x: 0, y: 1, w: 1, h: 1, card: { title: "Event basics", source: { type: "record" }, filters: [], limit: 10,
-        display: { type: "boxes", grid: { cols: [5000, 5000], rows: [600], regions: [] }, boxes: [
-          { id: "field-1", kind: "field", field: "eventType", x: 0, y: 0, w: 1, h: 1 },
-          { id: "field-2", kind: "field", field: "status", x: 1, y: 0, w: 1, h: 1 },
-        ] } } },
-    ],
-    fieldBoxes: { "lead-facts": { grid: { cols: [5000, 5000], rows: [600], regions: [] }, boxes: [
-      { id: "field-1", kind: "field", field: "name", x: 0, y: 0, w: 1, h: 1 },
-      { id: "field-2", kind: "field", field: "guestCount", x: 1, y: 0, w: 1, h: 1 },
-    ] } },
-  };
-  await seedLead(page, doc, { guestCount: 80, eventType: "Wedding" });
-  const card = page.locator('[data-card-id="card-1"]');
-  await expect(card).toBeVisible();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Location" })).toHaveCount(0);
-  // The status shows as its value: the heading has the status control (AC6).
-  await expect(card.locator('[data-box-id="field-2"]').getByRole("combobox")).toHaveCount(0);
-  const writes: string[] = [];
-  page.on("request", (request) => {
-    if (/\/api\/leads\/[^/]+$/.test(request.url()) && ["PUT", "PATCH"].includes(request.method())) writes.push(request.url());
-  });
-  await card.getByRole("textbox", { name: "Event type" }).fill("Anniversary");
-  await page.locator('[data-field-card="lead-facts"]').getByRole("spinbutton", { name: "Guests" }).fill("95");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(card.getByText("Anniversary")).toBeVisible();
-  await expect(page.locator('[data-field-card="lead-facts"]').getByText("95", { exact: true })).toBeVisible();
-  expect(writes).toHaveLength(1);
-});
+// The lead page's own Edit mode (FLOW-388 AC3 lead) was retired with the page
+// (FLOW-386): the event Edit mode test above covers the Event page.
+
 
 test("record-list cards have a pencil and save their setup; a fixed card says why (FLOW-392 AC1, AC3)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

@@ -13,7 +13,6 @@ import {
 } from "drizzle-orm";
 import type { z } from "zod";
 import type { Actor } from "../../../shared/access";
-import { clientNameFor, eventInputSchema } from "../../../shared/core-records";
 import {
   isOpenLeadStatus,
   leadChannelSchema,
@@ -25,30 +24,22 @@ import {
   leadStatusTransitions,
   lostReasonRequired,
   openLeadStatuses,
+  leadsHeadingStatuses,
+  salesHeadingStatuses,
   type Lead,
-  type LeadConversion,
   type LeadIntake,
   type LeadManualInput,
-  type leadConvertSchema,
   type leadStatusChangeSchema,
   type LeadBeo,
 } from "../../../shared/leads";
 import { listHistoryPage, writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
-import { approvalRequests, beos, clientContacts, clients as clientRows, events, leadDuplicates, leads, proposals, users } from "../../db/schema";
+import { approvalRequests, beos, events, eventStatusHistory, leadDuplicates, proposals, users } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
-import { can, clientScope, leadScope, mayCloseLead, type Scope } from "../../policy";
-import {
-  checkDuplicates,
-  clientSnapshot,
-  duplicateClientError,
-  findVisibleClient,
-  insertClient,
-  requireClientAccess,
-} from "../sales/clients";
-import { getEvent, insertEvent, insertLeadEvent, updateLeadEventBasics } from "../events/events";
-import { insertProposal } from "../sales/proposals";
+import { can, leadScope, mayCloseLead, type Scope } from "../../policy";
+import { businessInstant, changeEventStatus, eventChangedEffects } from "../events/events";
+import { utcToBusinessTime } from "../../../shared/time";
 import { auditLead, leadSnapshot } from "./lead-audit";
 import { setArchived } from "../settings/archive";
 import {
@@ -59,16 +50,19 @@ import {
 import { keyset, type Page, type PageRequest } from "../core/paging";
 import { phoneDigits } from "../core/sync";
 import type { LeadUpdateInput } from "../../../shared/leads";
+import { leadDateValues, leadTitle, selectLeads, type LeadRow } from "./lead-columns";
 
-// Leads (FLOW-100 inbox, FLOW-111 triage and status, FLOW-112 conversion). Admin and
-// Sales Manager see every lead; a salesperson sees only the leads assigned to them,
-// and anything else answers 404 (Q-41).
-type LeadRow = typeof leads.$inferSelect;
+// Leads (FLOW-100 inbox, FLOW-111 triage and status). Since FLOW-375 a lead is
+// an Events record from its first inquiry: these functions read and write the
+// events table under the lead's field names (lead-columns.ts), so /api/leads keeps
+// its shapes. Admin and Sales Manager see every lead; a salesperson sees only the
+// leads assigned to them, and anything else answers 404 (Q-41).
+export type { LeadRow };
 
 export function visibleLeads(actor: Actor): SQL | undefined {
   const scope = leadScope(actor);
   if (scope === "all") return undefined;
-  if (scope === "own") return eq(leads.assignedSalespersonId, actor.userId);
+  if (scope === "own") return eq(events.assignedSalespersonId, actor.userId);
   return sql`false`;
 }
 
@@ -110,9 +104,11 @@ function toLead(row: LeadRow, actor: Actor, withRawPayload = false): Lead {
         )
       : null,
     assignedSalespersonId: row.assignedSalespersonId,
-    convertedClientId: row.convertedClientId,
-    convertedEventId: row.convertedEventId,
+    convertedClientId: row.clientId,
+    convertedEventId: row.id,
     needsReview: leadNeedsReview(row),
+    // The record itself (FLOW-375): its start, for the time shown with the date.
+    latestEvent: { id: row.id, title: row.eventName, startsAt: row.startsAt.toISOString() },
     // Never in a list; on the detail only for FT+ users (F-09-01).
     ...(withRawPayload && {
       rawPayload: row.rawPayload ?? null,
@@ -124,39 +120,26 @@ function toLead(row: LeadRow, actor: Actor, withRawPayload = false): Lead {
   });
 }
 
-async function latestEventsFor(db: DbLike, ids: string[]) {
-  const latest = new Map<string, { id: string; title: string; startsAt: string }>();
-  if (!ids.length) return latest;
-  const linked = await db.select({ id: events.id, leadId: events.leadId,
-    title: events.title, startsAt: events.startsAt }).from(events)
-    .where(and(inArray(events.leadId, ids), isNull(events.archivedAt)))
-    .orderBy(desc(events.createdAt), desc(events.id));
-  for (const event of linked) if (event.leadId && !latest.has(event.leadId))
-    latest.set(event.leadId, { id: event.id, title: event.title,
-      startsAt: event.startsAt.toISOString() });
-  return latest;
-}
-
 type ParsedIntake = ReturnType<typeof leadIntakeSchema.parse>;
 
 // The same source record again (FLOW-110 matching step 1, and source status
 // updates): details it now carries replace the stored ones; the lead's status,
 // assignment and received time stay.
-function updatedFromSource(lead: ParsedIntake) {
+function updatedFromSource(lead: ParsedIntake, current: LeadRow) {
   const given = <T>(value: T) =>
     value === "" || value === null ? undefined : value;
   return {
     sourceLeadUrl: given(lead.sourceLeadUrl),
     ...(lead.purchased && { purchased: true }),
-    name: given(lead.name),
-    email: given(lead.email),
-    phone: given(lead.phone),
-    phoneDigits: given(phoneDigits(lead.phone)),
-    eventDate: given(lead.eventDate),
+    contactName: given(lead.name),
+    contactEmail: given(lead.email),
+    contactPhone: given(lead.phone),
+    contactPhoneDigits: given(phoneDigits(lead.phone)),
+    ...(lead.eventDate && leadDateValues(lead.eventDate, current.receivedAt, current)),
     guestCount: given(lead.guestCount),
-    location: given(lead.location),
+    address: given(lead.location),
     eventType: given(lead.eventType),
-    eventName: given(lead.eventName),
+    title: given(lead.eventName),
     notes: lead.notes ?? undefined,
     budgetCents: given(lead.budgetCents),
     message: given(lead.message),
@@ -165,11 +148,12 @@ function updatedFromSource(lead: ParsedIntake) {
 }
 
 // The one way a lead enters the system. Collectors (FLOW-102), webhooks (FLOW-108),
-// manual entry (FLOW-101) and import (FLOW-109) all call this. Emits lead.collected
-// for the collector and lead.received for everything else, in the same transaction,
-// and records the lead's possible duplicates (FLOW-110). A lead with the same source
-// and source lead id as a stored one updates that lead instead (created: false) and
-// emits lead.updated.
+// manual entry (FLOW-101) and import (FLOW-109) all call this. It creates one
+// Events record at Inquiry (FLOW-375 AC1), with its first status history row.
+// Emits lead.collected for the collector and lead.received for everything else,
+// in the same transaction, and records the lead's possible duplicates (FLOW-110).
+// A lead with the same source and source lead id as a stored one updates that
+// record instead (created: false) and emits lead.updated.
 export async function createLead(
   db: DbLike,
   input: LeadIntake,
@@ -178,25 +162,23 @@ export async function createLead(
   const lead = leadIntakeSchema.parse(input);
   return db.transaction(async (tx) => {
     if (lead.sourceLeadId) {
-      const [existing] = await tx
-        .select({ id: leads.id })
-        .from(leads)
+      const [existing] = await selectLeads(tx)
         .where(
           and(
-            eq(leads.source, lead.source),
-            eq(leads.sourceLeadId, lead.sourceLeadId),
+            eq(events.source, lead.source),
+            eq(events.sourceLeadId, lead.sourceLeadId),
           ),
         )
-        .orderBy(leads.createdAt)
+        .orderBy(events.createdAt)
         .limit(1);
       if (existing) {
         await tx
-          .update(leads)
+          .update(events)
           .set({
-            ...updatedFromSource(lead),
+            ...updatedFromSource(lead, existing),
             updatedBy: options.createdBy ?? null,
           })
-          .where(eq(leads.id, existing.id));
+          .where(eq(events.id, existing.id));
         await emitDomainEvent(tx, {
           name: "lead.updated",
           entityId: existing.id,
@@ -205,39 +187,49 @@ export async function createLead(
         return { id: existing.id, created: false };
       }
     }
+    const receivedAt = lead.receivedAt ? new Date(lead.receivedAt) : new Date();
     const [row] = await tx
-      .insert(leads)
+      .insert(events)
       .values({
-        receivedAt: lead.receivedAt ? new Date(lead.receivedAt) : new Date(),
+        title: leadTitle(lead.eventName, lead.name),
+        ...leadDateValues(lead.eventDate, receivedAt),
+        receivedAt,
         channel: lead.channel,
         source: lead.source,
         sourceLeadId: lead.sourceLeadId,
         sourceLeadUrl: lead.sourceLeadUrl,
         purchased: lead.purchased,
-        name: lead.name,
-        email: lead.email,
-        phone: lead.phone,
-        phoneDigits: phoneDigits(lead.phone),
-        eventDate: lead.eventDate,
+        contactName: lead.name,
+        contactEmail: lead.email,
+        contactPhone: lead.phone,
+        contactPhoneDigits: phoneDigits(lead.phone),
         guestCount: lead.guestCount,
-        location: lead.location,
+        address: lead.location,
         eventType: lead.eventType,
-        eventName: lead.eventName,
         notes: lead.notes,
         budgetCents: lead.budgetCents,
         message: lead.message,
         rawPayload: lead.rawPayload ?? null,
+        status: "inquiry",
         assignedSalespersonId: options.assignedSalespersonId ?? null,
         createdBy: options.createdBy ?? null,
         updatedBy: options.createdBy ?? null,
       })
-      .returning();
+      .returning({ id: events.id });
+    await tx.insert(eventStatusHistory).values({
+      eventId: row.id,
+      fromStatus: null,
+      toStatus: "inquiry",
+      createdBy: options.createdBy ?? null,
+      updatedBy: options.createdBy ?? null,
+    });
     await emitDomainEvent(tx, {
       name: lead.channel === "collector" ? "lead.collected" : "lead.received",
       entityId: row.id,
       data: { channel: lead.channel, source: lead.source },
     });
-    await recordLeadDuplicates(tx, row);
+    const [created] = await selectLeads(tx).where(eq(events.id, row.id));
+    await recordLeadDuplicates(tx, created);
     return { id: row.id, created: true };
   });
 }
@@ -276,6 +268,9 @@ export async function createManualLead(
 export type LeadFilter = {
   // A status, or a comma-separated list of statuses.
   status?: string;
+  // FLOW-399: a heading's Overview; only that heading's statuses are listed,
+  // whatever ?status= asks for.
+  heading?: "leads" | "sales";
   source?: string;
   channel?: string;
   // A user id, or "unassigned".
@@ -298,12 +293,18 @@ export async function listLeads(
 ): Promise<Page<Lead>> {
   requireLeadAccess(actor);
   const none: Page<Lead> = { rows: [], next: null };
-  // One status, or several separated by commas (FLOW-328: each heading's
+  // One status, or several separated by commas (FLOW-328/399: each heading's
   // Overview lists its own pipeline stages).
   const status = filter.status
     ? leadStatusSchema.array().min(1).safeParse(filter.status.split(","))
     : undefined;
   if (status && !status.success) return none;
+  const headingStatuses: readonly string[] | undefined =
+    filter.heading === "leads" ? leadsHeadingStatuses : filter.heading === "sales" ? salesHeadingStatuses : undefined;
+  const statuses = headingStatuses
+    ? (status?.success ? status.data : headingStatuses).filter((value) => headingStatuses.includes(value))
+    : status?.success ? status.data : undefined;
+  if (statuses && !statuses.length) return none;
   const channel = filter.channel
     ? leadChannelSchema.safeParse(filter.channel)
     : undefined;
@@ -316,44 +317,43 @@ export async function listLeads(
     return none;
   const paging = keyset<LeadRow>(
     [
-      { column: leads.receivedAt, type: "timestamp", desc: true, of: (row) => row.receivedAt },
-      { column: leads.id, type: "uuid", desc: true, of: (row) => row.id },
+      { column: events.receivedAt, type: "timestamp", desc: true, of: (row) => row.receivedAt },
+      { column: events.id, type: "uuid", desc: true, of: (row) => row.id },
     ],
     page,
   );
   const search = filter.search ? `%${filter.search}%` : undefined;
-  const rows = await db
-    .select()
-    .from(leads)
+  const rows = await selectLeads(db)
     .where(
       and(
         visibleLeads(actor),
-        isNull(leads.archivedAt),
-        status?.success ? inArray(leads.status, status.data) : undefined,
-        filter.source ? eq(leads.source, filter.source) : undefined,
-        channel?.success ? eq(leads.channel, channel.data) : undefined,
+        isNull(events.archivedAt),
+        statuses ? inArray(events.status, statuses as Lead["status"][]) : undefined,
+        filter.source ? eq(events.source, filter.source) : undefined,
+        channel?.success ? eq(events.channel, channel.data) : undefined,
         filter.assigned === "unassigned"
-          ? isNull(leads.assignedSalespersonId)
+          ? isNull(events.assignedSalespersonId)
           : filter.assigned
-            ? eq(leads.assignedSalespersonId, filter.assigned)
+            ? eq(events.assignedSalespersonId, filter.assigned)
             : undefined,
         filter.needsReview
           ? or(
-              isNull(leads.eventDate),
-              and(eq(leads.email, ""), eq(leads.phone, "")),
+              eq(events.dateTbd, true),
+              and(eq(events.contactEmail, ""), eq(events.contactPhone, "")),
             )
           : undefined,
         filter.triage
           ? and(
-              isNull(leads.assignedSalespersonId),
-              inArray(leads.status, [...openLeadStatuses]),
+              isNull(events.assignedSalespersonId),
+              inArray(events.status, [...openLeadStatuses]),
             )
           : undefined,
         search
           ? or(
-              ilike(leads.name, search),
-              ilike(leads.email, search),
-              ilike(leads.phone, search),
+              ilike(events.contactName, search),
+              ilike(events.contactEmail, search),
+              ilike(events.contactPhone, search),
+              ilike(events.title, search),
             )
           : undefined,
         paging.where,
@@ -361,16 +361,15 @@ export async function listLeads(
     )
     .orderBy(...paging.orderBy)
     .limit(paging.limit);
-  const latest = await latestEventsFor(db, rows.map((row) => row.id));
   const ids = rows.map((row) => row.id);
   const proposalRows = ids.length ? await db.select({ id: proposals.id,
-    eventId: proposals.eventId, title: proposals.title, leadId: events.leadId })
-    .from(proposals).innerJoin(events, eq(events.id, proposals.eventId))
-    .where(and(inArray(events.leadId, ids), isNull(proposals.archivedAt)))
+    eventId: proposals.eventId, title: proposals.title })
+    .from(proposals)
+    .where(and(inArray(proposals.eventId, ids), isNull(proposals.archivedAt)))
     .orderBy(desc(proposals.createdAt), desc(proposals.id)) : [];
   const latestProposal = new Map<string, { id: string; eventId: string; title: string }>();
-  for (const proposal of proposalRows) if (proposal.leadId && !latestProposal.has(proposal.leadId))
-    latestProposal.set(proposal.leadId, proposal);
+  for (const proposal of proposalRows) if (!latestProposal.has(proposal.eventId))
+    latestProposal.set(proposal.eventId, proposal);
   const latestBeo = await latestBeosForLeads(db, ids);
   const duplicateRows = ids.length ? await db.select({ leadId: leadDuplicates.leadId,
     matchedLeadId: leadDuplicates.matchedLeadId }).from(leadDuplicates)
@@ -378,21 +377,21 @@ export async function listLeads(
       or(inArray(leadDuplicates.leadId, ids), inArray(leadDuplicates.matchedLeadId, ids)))) : [];
   const duplicateIds = new Set(duplicateRows.flatMap((row) => [row.leadId, row.matchedLeadId].filter((id): id is string => Boolean(id))));
   return paging.page(rows, (kept) => kept.map((row) => ({ ...toLead(row, actor),
-    latestEvent: latest.get(row.id) ?? null,
     latestProposal: latestProposal.get(row.id) ?? null,
     latestBeo: latestBeo.get(row.id) ?? null,
     possibleDuplicate: duplicateIds.has(row.id) })));
 }
 
-// A lead the actor may see; otherwise 404, never 403.
+// A lead the actor may see; otherwise 404, never 403. An old lead id (from
+// before FLOW-375) finds the record it became (AC5).
 export async function findVisibleLead(db: DbLike, actor: Actor, id: string) {
   requireLeadAccess(actor);
-  const [row] = await db
-    .select()
-    .from(leads)
+  const [row] = await selectLeads(db)
     .where(
-      and(eq(leads.id, id), isNull(leads.archivedAt), visibleLeads(actor)),
-    );
+      and(or(eq(events.id, id), eq(events.leadId, id)), isNull(events.archivedAt), visibleLeads(actor)),
+    )
+    .orderBy(sql`${events.id} = ${id} desc`, asc(events.createdAt))
+    .limit(1);
   if (!row) throw notFound("Lead");
   return row;
 }
@@ -403,30 +402,30 @@ export async function findVisibleLead(db: DbLike, actor: Actor, id: string) {
 async function lockVisibleLead(tx: DbLike, actor: Actor, id: string) {
   requireLeadAccess(actor);
   await tx
-    .select({ id: leads.id })
-    .from(leads)
-    .where(eq(leads.id, id))
+    .select({ id: events.id })
+    .from(events)
+    .where(eq(events.id, id))
     .for("update");
   return findVisibleLead(tx, actor, id);
 }
 
 // Archive and restore a lead (FLOW-260 bulk delete and its Undo). The lead is
-// locked and checked against the actor's visibility, archived or not; a lead at
-// Closing or Closed already has a client record and is never archived here.
+// locked and checked against the actor's visibility, archived or not; a record at
+// Closing or later is an event in production and is never archived here.
 export async function setLeadArchived(db: Db, actor: Actor, id: string, archived: boolean) {
   requireLeadAccess(actor);
   await setArchived(db, actor, id, archived, {
     lock: async (tx) => {
       const [row] = await tx
-        .select()
-        .from(leads)
-        .where(and(eq(leads.id, id), visibleLeads(actor)))
+        .select({ status: events.status })
+        .from(events)
+        .where(and(eq(events.id, id), visibleLeads(actor)))
         .for("update");
       if (!row) throw notFound("Lead");
-      if (archived && (row.status === "closing" || row.status === "closed"))
+      if (archived && ["closing", "closed", "preparation", "finished"].includes(row.status))
         throw new ApiError(409, "LEAD_CONVERTED", "already has a client record");
     },
-    update: (tx, values) => tx.update(leads).set(values).where(eq(leads.id, id)),
+    update: (tx, values) => tx.update(events).set(values).where(eq(events.id, id)),
     audit: { entityType: "lead", snapshot: leadSnapshot },
     event: "lead",
   });
@@ -446,7 +445,6 @@ export async function getLead(
   );
   return {
     ...toLead(row, actor, true),
-    latestEvent: (await latestEventsFor(db, [id])).get(id) ?? null,
     sourceLinks: await sourceLinksFor(db, row),
     duplicates,
     assignedElsewhere,
@@ -461,11 +459,11 @@ export async function leadHistory(
   id: string,
   page: PageRequest = {},
 ) {
-  await findVisibleLead(db, actor, id);
+  const row = await findVisibleLead(db, actor, id);
   return listHistoryPage(
     db,
     "lead",
-    id,
+    row.id,
     (changes) => redactFieldHistory(actor, "lead", changes),
     page,
   );
@@ -475,7 +473,7 @@ function requireAssign(actor: Actor) {
   if (!can(actor, "leads.assign")) throw forbidden();
 }
 
-const requireOpen = (row: LeadRow) => {
+const requireOpen = (row: { status: LeadRow["status"] }) => {
   if (!isOpenLeadStatus(row.status))
     throw new ApiError(
       409,
@@ -501,13 +499,13 @@ export async function bulkAssignLeads(
   if (!owner) throw new ApiError(400, "INVALID_OWNER", "Choose an active Salesperson, Sales Manager or Admin.");
   const ids = [...new Set(leadIds)];
   const updated = await db.transaction(async (tx) => {
-    // Locked in id order (FLOW-199), so a conversion that commits first is seen
-    // and refused as no longer open, and one that comes second waits.
+    // Locked in id order (FLOW-199), so a status change that commits first is
+    // seen, and one that comes second waits.
     const rows = await tx
-      .select()
-      .from(leads)
-      .where(and(inArray(leads.id, ids), isNull(leads.archivedAt)))
-      .orderBy(asc(leads.id))
+      .select({ id: events.id, status: events.status, assignedSalespersonId: events.assignedSalespersonId })
+      .from(events)
+      .where(and(inArray(events.id, ids), isNull(events.archivedAt)))
+      .orderBy(asc(events.id))
       .for("update");
     if (rows.length !== ids.length) throw notFound("Lead");
     rows.forEach(requireOpen);
@@ -519,11 +517,11 @@ export async function bulkAssignLeads(
       before.set(row.id, await leadSnapshot(tx, row.id));
     if (changing.length)
       await tx
-        .update(leads)
+        .update(events)
         .set({ assignedSalespersonId: salespersonId, updatedBy: actor.userId })
         .where(
           inArray(
-            leads.id,
+            events.id,
             changing.map((row) => row.id),
           ),
         );
@@ -540,11 +538,9 @@ export async function bulkAssignLeads(
     }
     return ids;
   });
-  const rows = await db
-    .select()
-    .from(leads)
-    .where(inArray(leads.id, updated))
-    .orderBy(desc(leads.receivedAt));
+  const rows = await selectLeads(db)
+    .where(inArray(events.id, updated))
+    .orderBy(desc(events.receivedAt));
   return rows.map((row) => toLead(row, actor));
 }
 
@@ -561,26 +557,15 @@ export async function assignLead(
   id: string,
   salespersonId: string,
 ): Promise<Lead> {
-  await bulkAssignLeads(db, actor, [id], salespersonId);
-  return getLead(db, actor, id);
-}
-
-export async function createLeadEvent(
-  db: Db, actor: Actor, id: string,
-  input: { title: string; date: string; startTime: string },
-) {
-  const eventId = await db.transaction(async (tx) => {
-    const lead = await lockVisibleLead(tx, actor, id);
-    if (lead.status === "lost")
-      throw new ApiError(409, "INVALID_TRANSITION", "Reopen this lead before creating an event.");
-    return insertLeadEvent(tx, actor, lead, input);
-  });
-  return getEvent(db, actor, eventId);
+  const row = await findVisibleLead(db, actor, id);
+  await bulkAssignLeads(db, actor, [row.id], salespersonId);
+  return getLead(db, actor, row.id);
 }
 
 export async function updateLead(db: Db, actor: Actor, id: string, input: LeadUpdateInput) {
+  const recordId = (await findVisibleLead(db, actor, id)).id;
   await db.transaction(async (tx) => {
-    const row = await lockVisibleLead(tx, actor, id);
+    const row = await lockVisibleLead(tx, actor, recordId);
     // FLOW-334: the budget is a financial; whoever can't see it can't set it.
     if (input.budgetCents !== undefined &&
       !canSeeField(actor, "financials", { assignedSalespersonId: row.assignedSalespersonId })) throw forbidden();
@@ -588,53 +573,54 @@ export async function updateLead(db: Db, actor: Actor, id: string, input: LeadUp
       if (row.status !== "lost") throw new ApiError(400, "INVALID_REQUEST", "Only a lost lead has a lost reason.");
       if (!input.lostReason) throw new ApiError(400, "INVALID_REQUEST", lostReasonRequired);
     }
-    const before = await leadSnapshot(tx, id);
-    const { eventTime, receivedAt, ...leadInput } = input;
-    if (input.eventName !== undefined || input.eventDate !== undefined || eventTime !== undefined) {
-      const [linked] = await tx.select({ id: events.id }).from(events)
-        .where(and(eq(events.leadId, id), isNull(events.archivedAt)))
-        .orderBy(desc(events.createdAt)).limit(1);
-      if (linked) await updateLeadEventBasics(tx, actor, linked.id, {
-        ...(input.eventName !== undefined && { title: input.eventName }),
-        ...(input.eventDate !== undefined && { date: input.eventDate }),
-        ...(eventTime !== undefined && { startTime: eventTime }),
-      });
+    const before = await leadSnapshot(tx, recordId);
+    const { eventTime, receivedAt, eventDate, eventName, name, email, phone, location, ...same } = input;
+    // The date and time are the record's start (FLOW-375): a new date keeps the
+    // start time; a new time keeps the date (or the stand-in date when none).
+    let dates: Partial<ReturnType<typeof leadDateValues>> = {};
+    if (eventDate !== undefined) dates = leadDateValues(eventDate, row.receivedAt, row);
+    if (eventTime !== undefined) {
+      const base = dates.startsAt ?? row.startsAt;
+      const startsAt = businessInstant(utcToBusinessTime(base).date, eventTime);
+      dates = { ...dates, startsAt,
+        endsAt: row.endsAt ? new Date(startsAt.getTime() + (row.endsAt.getTime() - row.startsAt.getTime())) : null };
     }
-    await tx.update(leads).set({ ...leadInput,
+    await tx.update(events).set({ ...same,
+      ...dates,
+      ...(eventName !== undefined && { title: leadTitle(eventName, name ?? row.name) }),
+      ...(name !== undefined && { contactName: name }),
+      ...(email !== undefined && { contactEmail: email }),
+      ...(phone !== undefined && { contactPhone: phone, contactPhoneDigits: phoneDigits(phone) }),
+      ...(location !== undefined && { address: location }),
       ...(receivedAt !== undefined && { receivedAt: new Date(receivedAt) }),
-      ...(input.phone !== undefined && { phoneDigits: phoneDigits(input.phone) }),
       updatedBy: actor.userId,
-    }).where(eq(leads.id, id));
-    await auditLead(tx, actor, id, before);
-    await emitDomainEvent(tx, { name: "lead.updated", entityId: id });
+    }).where(eq(events.id, recordId));
+    await auditLead(tx, actor, recordId, before);
+    await emitDomainEvent(tx, { name: "lead.updated", entityId: recordId });
+    await emitDomainEvent(tx, { name: "event.updated", entityId: recordId });
+    if (dates.startsAt && dates.startsAt.getTime() !== row.startsAt.getTime())
+      await eventChangedEffects(tx, actor, recordId, "Event date or time changed");
+    else if (input.guestCount !== undefined && input.guestCount !== row.guestCount)
+      await eventChangedEffects(tx, actor, recordId, "Guest count changed");
   });
-  return getLead(db, actor, id);
+  return getLead(db, actor, recordId);
 }
 
-export async function listLeadEvents(db: Db, actor: Actor, id: string) {
-  await findVisibleLead(db, actor, id);
-  const rows = await db.select({ id: events.id }).from(events)
-    .where(and(eq(events.leadId, id), isNull(events.archivedAt)))
-    .orderBy(desc(events.createdAt), desc(events.id));
-  return Promise.all(rows.map((row) => getEvent(db, actor, row.id)));
-}
-
-// FLOW-264: the BEO of each of the lead's events, newest first (the lead page's
-// "BEO: v3 (Approved)" links). The lead must be visible.
+// FLOW-264: the record's BEOs, newest first (the "BEO: v3 (Approved)" links).
+// The lead must be visible.
 export async function listLeadBeos(db: Db, actor: Actor, id: string): Promise<LeadBeo[]> {
-  await findVisibleLead(db, actor, id);
-  const rows = await beoRowsForLeads(db, [id]);
+  const row = await findVisibleLead(db, actor, id);
+  const rows = await beoRowsForLeads(db, [row.id]);
   return withVersions(db, rows);
 }
 
-type BeoRow = { id: string; eventId: string; leadId: string | null; status: LeadBeo["status"] };
-async function beoRowsForLeads(db: DbLike, leadIds: string[]): Promise<BeoRow[]> {
-  if (!leadIds.length) return [];
+type BeoRow = { id: string; eventId: string; status: LeadBeo["status"] };
+async function beoRowsForLeads(db: DbLike, eventIds: string[]): Promise<BeoRow[]> {
+  if (!eventIds.length) return [];
   return db
-    .select({ id: beos.id, eventId: beos.eventId, leadId: events.leadId, status: beos.status })
+    .select({ id: beos.id, eventId: beos.eventId, status: beos.status })
     .from(beos)
-    .innerJoin(events, eq(events.id, beos.eventId))
-    .where(and(inArray(events.leadId, leadIds), isNull(beos.archivedAt), isNull(events.archivedAt)))
+    .where(and(inArray(beos.eventId, eventIds), isNull(beos.archivedAt)))
     .orderBy(desc(beos.updatedAt), desc(beos.id));
 }
 async function withVersions(db: DbLike, rows: BeoRow[]): Promise<LeadBeo[]> {
@@ -656,29 +642,30 @@ async function withVersions(db: DbLike, rows: BeoRow[]): Promise<LeadBeo[]> {
     return { id: row.id, eventId: row.eventId, status: row.status, version: Math.max(1, row.status === "approved" ? times : times + 1) };
   });
 }
-async function latestBeosForLeads(db: DbLike, leadIds: string[]): Promise<Map<string, LeadBeo>> {
-  const rows = await beoRowsForLeads(db, leadIds);
+async function latestBeosForLeads(db: DbLike, eventIds: string[]): Promise<Map<string, LeadBeo>> {
+  const rows = await beoRowsForLeads(db, eventIds);
   const latest = new Map<string, BeoRow>();
-  for (const row of rows) if (row.leadId && !latest.has(row.leadId)) latest.set(row.leadId, row);
+  for (const row of rows) if (!latest.has(row.eventId)) latest.set(row.eventId, row);
   const versioned = await withVersions(db, [...latest.values()]);
   const byId = new Map(versioned.map((beo) => [beo.id, beo]));
-  return new Map([...latest].map(([leadId, row]) => [leadId, byId.get(row.id)!]));
+  return new Map([...latest].map(([eventId, row]) => [eventId, byId.get(row.id)!]));
 }
 
-// Status moves: new -> contacted -> qualified, or lost (with a reason) from any open
-// status. The first move to contacted stamps the first-response time. "Converted" is
-// reached only through convertLead.
+// Status moves from the Leads and Sales tables (leadStatusTransitions): Lost with
+// a reason, Closed only from Closing, and no conversion step (FLOW-375 AC3): the
+// record moves on and a client is attached on its page. The change is the
+// record's own status change (history, audit and event.<status>); the first move
+// on from Inquiry stamps the first-response time.
 export async function changeLeadStatus(
   db: Db,
   actor: Actor,
   id: string,
   change: z.output<typeof leadStatusChangeSchema>,
 ): Promise<Lead> {
+  const recordId = (await findVisibleLead(db, actor, id)).id;
   await db.transaction(async (tx) => {
     // Authorized and checked against the current, locked lead (FLOW-199).
-    const current = await lockVisibleLead(tx, actor, id);
-    if (change.status === "closing")
-      throw new ApiError(409, "CLOSING_ACTION_REQUIRED", "Confirm Closing to create or link the client.");
+    const current = await lockVisibleLead(tx, actor, recordId);
     if (change.status === "closed" && !mayCloseLead(actor, current.assignedSalespersonId))
       throw forbidden();
     if (!leadStatusTransitions[current.status].includes(change.status))
@@ -687,26 +674,17 @@ export async function changeLeadStatus(
         "INVALID_TRANSITION",
         `A ${leadStatusLabels[current.status].toLowerCase()} lead can't be marked ${leadStatusLabels[change.status].toLowerCase()}.`,
       );
-    const before = await leadSnapshot(tx, id);
-    const changed = await tx
-      .update(leads)
-      .set({
-        status: change.status,
-        lostReason: change.status === "lost" ? change.reason : current.lostReason,
-        firstRespondedAt:
-          change.status !== "inquiry" && change.status !== "lost" && !current.firstRespondedAt
-            ? new Date()
-            : current.firstRespondedAt,
-        updatedBy: actor.userId,
-      })
-      // Guards against two people changing the same lead at once.
-      .where(and(eq(leads.id, id), eq(leads.status, current.status)))
-      .returning({ id: leads.id });
-    if (!changed.length) throw staleLead();
-    await auditLead(tx, actor, id, before);
+    const before = await leadSnapshot(tx, recordId);
+    await changeEventStatus(tx, recordId, {
+      to: change.status,
+      reason: change.reason,
+      manual: true,
+      actor,
+    });
+    await auditLead(tx, actor, recordId, before);
     await emitDomainEvent(tx, {
       name: "lead.status_changed",
-      entityId: id,
+      entityId: recordId,
       data: {
         from: current.status,
         to: change.status,
@@ -714,251 +692,5 @@ export async function changeLeadStatus(
       },
     });
   });
-  return getLead(db, actor, id);
-}
-
-const staleLead = () =>
-  new ApiError(
-    409,
-    "STALE_LEAD",
-    "This lead just changed. Reload and try again.",
-  );
-
-const clip = (value: string, max: number) => value.slice(0, max);
-
-// Converts a qualified lead into a client (new or linked), a contact, an inquiry
-// event and its first proposal (FLOW-163), all pre-filled from the lead, in ONE
-// transaction: any failure leaves nothing behind (FLOW-112).
-export async function convertLead(
-  db: Db,
-  actor: Actor,
-  id: string,
-  input: z.output<typeof leadConvertSchema>,
-): Promise<LeadConversion> {
-  const clients = clientScope(actor);
-  requireClientAccess(actor);
-
-  const result = await db.transaction(async (tx) => {
-    // Every check runs on the current, locked lead (FLOW-199): a reassignment or
-    // another conversion that commits first stops this one before it creates a
-    // client, contact, event, proposal or outbox row.
-    const lead = await lockVisibleLead(tx, actor, id);
-    if (lead.status === "closing" || lead.status === "closed")
-      throw new ApiError(
-        409,
-        "INVALID_TRANSITION",
-        "This lead was already converted.",
-      );
-    if (lead.status === "lost")
-      throw new ApiError(
-        409,
-        "INVALID_TRANSITION",
-        "A lost lead cannot move to Closing.",
-      );
-    const date = input.event.date ?? lead.eventDate;
-    const before = await leadSnapshot(tx, id);
-    const hasContact = Boolean(lead.name || lead.email || lead.phone);
-    const contact = {
-      name: lead.name,
-      email: lead.email,
-      phone: lead.phone,
-    };
-    let clientId: string;
-    let clientName: string;
-    let pocContactId: string | null = null;
-
-    if (input.client.mode === "create") {
-      clientName = input.client.name.trim() || lead.name;
-      if (!clientName)
-        throw new ApiError(400, "INVALID_REQUEST", "Enter a client name.");
-      // A Person client and its Primary POC are one person (FLOW-352): the name
-      // entered on Closing is the POC's too.
-      const contacts = hasContact
-        ? [
-            {
-              name: input.client.kind === "person" ? clientName : contact.name || clientName,
-              role: "primary_poc" as const,
-              email: contact.email || undefined,
-              phone: contact.phone || undefined,
-              notes: "",
-            },
-          ]
-        : [];
-      const { visible, hidden } = await checkDuplicates(
-        tx,
-        actor,
-        clients,
-        contacts,
-      );
-      if (visible.length && !input.client.allowDuplicate)
-        throw duplicateClientError(visible);
-      // A Person client is named for its Primary POC (FLOW-352).
-      clientName = clientNameFor({ name: clientName, kind: input.client.kind, contacts });
-      clientId = await insertClient(
-        tx,
-        actor,
-        clients,
-        {
-          name: clientName,
-          kind: input.client.kind,
-          notes: "",
-          tags: [],
-          contacts,
-          assignedSalespersonId: lead.assignedSalespersonId,
-        },
-        hidden,
-      );
-      const [primary] = await tx
-        .select({ id: clientContacts.id })
-        .from(clientContacts)
-        .where(eq(clientContacts.clientId, clientId));
-      pocContactId = primary?.id ?? null;
-    } else {
-      // Locked for share: the client can't be reassigned before this commits.
-      const client = await findVisibleClient(
-        tx,
-        actor,
-        input.client.clientId,
-        "share",
-      ).catch(() => {
-        throw new ApiError(
-          400,
-          "INVALID_REQUEST",
-          "Choose a client you can see.",
-        );
-      });
-      clientId = client.id;
-      clientName = client.name;
-      if (hasContact) {
-        const existing = await tx
-          .select()
-          .from(clientContacts)
-          .where(
-            and(
-              eq(clientContacts.clientId, clientId),
-              isNull(clientContacts.archivedAt),
-            ),
-          );
-        const email = lead.email.toLowerCase();
-        const digits = phoneDigits(lead.phone);
-        const match = existing.find(
-          (row) =>
-            (email !== "" && row.email.toLowerCase() === email) ||
-            (digits.length >= 7 && row.phoneDigits === digits),
-        );
-        if (match) pocContactId = match.id;
-        else {
-          const clientBefore = await clientSnapshot(tx, clientId);
-          const [added] = await tx
-            .insert(clientContacts)
-            .values({
-              clientId,
-              name: contact.name || clientName,
-              role: existing.length === 0 ? "primary_poc" : "event_coordinator",
-              email: lead.email,
-              phone: lead.phone,
-              phoneDigits: digits,
-              notes: "",
-              sortOrder: existing.length,
-            })
-            .returning({ id: clientContacts.id });
-          pocContactId = added.id;
-          // A Person client's first Primary POC names it (FLOW-352).
-          const renamed = clientNameFor({ name: client.name, kind: client.kind,
-            contacts: [{ name: contact.name || clientName, role: existing.length === 0 ? "primary_poc" : "event_coordinator" }] });
-          if (renamed !== client.name) {
-            await tx.update(clientRows).set({ name: renamed, updatedBy: actor.userId }).where(eq(clientRows.id, clientId));
-            clientName = renamed;
-          }
-          // The added contact shows in the client's history (FLOW-185 AC3).
-          await writeAudit(tx, actor, {
-            entityType: "client",
-            entityId: clientId,
-            action: "update",
-            before: clientBefore,
-            after: await clientSnapshot(tx, clientId),
-          });
-          await emitDomainEvent(tx, {
-            name: "client.updated",
-            entityId: clientId,
-          });
-        }
-      }
-    }
-
-    const title = clip(
-      input.event.title.trim() || `${clientName} — ${lead.eventType || "Event"}`,
-      200,
-    );
-    const [existingEvent] = input.event.existingEventId
-      ? await tx.select().from(events).where(and(eq(events.id, input.event.existingEventId), eq(events.leadId, id), isNull(events.archivedAt)))
-      : await tx.select().from(events).where(and(eq(events.leadId, id), isNull(events.archivedAt))).orderBy(desc(events.createdAt)).limit(1);
-    if (input.event.existingEventId && !existingEvent)
-      throw new ApiError(400, "INVALID_REQUEST", "Choose an event linked to this lead.");
-    if (!existingEvent && (!date || !input.event.startTime))
-      throw new ApiError(400, "INVALID_REQUEST", "Enter an event date and start time.");
-    const eventId = existingEvent ? existingEvent.id : await insertEvent(
-      tx,
-      actor,
-      eventInputSchema.parse({
-        title,
-        date: date!,
-        startTime: input.event.startTime!,
-        clientId,
-        pocContactId,
-        address: clip(lead.location, 500),
-        eventType: lead.eventType,
-        guestCount: lead.guestCount,
-        assignedSalespersonId: lead.assignedSalespersonId ?? undefined,
-        internalNotes: clip(lead.message, 5000),
-        status: "inquiry",
-      }),
-    );
-    await tx.update(events).set({ clientId, updatedBy: actor.userId })
-      .where(and(eq(events.leadId, id), isNull(events.archivedAt)));
-    await tx.update(events).set({ clientId, leadId: id, updatedBy: actor.userId }).where(eq(events.id, eventId));
-    const linkedEventIds = (await tx.select({ id: events.id }).from(events)
-      .where(and(eq(events.leadId, id), isNull(events.archivedAt)))).map((row) => row.id);
-    // The proposal starts in Client communication with the event's title and
-    // salesperson, before the lead is marked converted.
-    const [event] = await tx
-      .select({ salespersonId: events.assignedSalespersonId, title: events.title })
-      .from(events)
-      .where(eq(events.id, eventId));
-    const [existingProposal] = await tx.select({ id: proposals.id }).from(proposals)
-      .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt)))
-      .orderBy(desc(proposals.createdAt)).limit(1);
-    const proposalId = existingProposal?.id ?? await insertProposal(tx, actor, {
-      eventId, clientId, title: event.title,
-      assignedSalespersonId: event.salespersonId, notes: "",
-    });
-    if (linkedEventIds.length) await tx.update(proposals).set({ clientId, updatedBy: actor.userId })
-      .where(and(inArray(proposals.eventId, linkedEventIds), isNull(proposals.clientId)));
-
-    const converted = await tx
-      .update(leads)
-      .set({
-        status: "closing",
-        convertedClientId: clientId,
-        convertedEventId: eventId,
-        updatedBy: actor.userId,
-      })
-      .where(and(eq(leads.id, id), eq(leads.status, lead.status)))
-      .returning({ id: leads.id });
-    if (!converted.length) throw staleLead();
-    await auditLead(tx, actor, id, before);
-    await emitDomainEvent(tx, {
-      name: "lead.converted",
-      entityId: id,
-      data: { clientId, eventId, proposalId },
-    });
-    return { clientId, clientName, eventId, title: event.title, proposalId };
-  });
-
-  return {
-    lead: await getLead(db, actor, id),
-    client: { id: result.clientId, name: result.clientName },
-    event: { id: result.eventId, title: result.title },
-    proposal: { id: result.proposalId, title: result.title },
-  };
+  return getLead(db, actor, recordId);
 }

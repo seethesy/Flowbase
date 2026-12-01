@@ -1,17 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { pipelineStatuses } from "../../shared/pipeline";
-import { leadsHeadingDefaultStatuses, leadsHeadingStatuses, salesHeadingStatuses } from "../../shared/leads";
+import { eventStatuses } from "../../shared/core-records";
+import {
+  eventsHeadingStatuses,
+  leadsHeadingDefaultStatuses,
+  leadsHeadingStatuses,
+  salesHeadingDefaultStatuses,
+  salesHeadingStatuses,
+} from "../../shared/leads";
 
-// FLOW-351: Leads › Overview keeps a lead whatever its status; Sales › Overview
-// keeps only the late stages (FLOW-328).
-describe("heading status sets", () => {
-  it("Leads › Overview's filter offers every pipeline status", () => {
-    expect([...leadsHeadingStatuses]).toEqual([...pipelineStatuses]);
+// FLOW-399: each heading lists its own statuses, from one shared definition the
+// UI and the list endpoints both use.
+describe("heading status sets (FLOW-399)", () => {
+  it("Leads › Overview is Inquiry and Pitching only", () => {
+    expect([...leadsHeadingStatuses]).toEqual(["inquiry", "pitching"]);
+    expect([...leadsHeadingDefaultStatuses]).toEqual(["inquiry", "pitching"]);
   });
-  it("Leads › Overview lists every status but Lost while the filter is empty (A1)", () => {
-    expect([...leadsHeadingDefaultStatuses]).toEqual(["inquiry", "pitching", "p_creation", "p_sent", "negotiation", "closing", "closed"]);
+  it("Sales › Overview is everything else, with Lost behind the status filter (Q1 A)", () => {
+    expect([...salesHeadingStatuses]).toEqual(eventStatuses.filter((status) => status !== "inquiry" && status !== "pitching"));
+    expect(salesHeadingStatuses).toContain("lost");
+    expect(salesHeadingDefaultStatuses).not.toContain("lost");
+    expect([...salesHeadingDefaultStatuses]).toEqual(salesHeadingStatuses.filter((status) => status !== "lost"));
   });
-  it("Sales › Overview still lists only Negotiation, Closing and Closed", () => {
-    expect([...salesHeadingStatuses]).toEqual(["negotiation", "closing", "closed"]);
+  it("the Events heading is Negotiation onward", () => {
+    expect([...eventsHeadingStatuses]).toEqual(["negotiation", "closing", "closed", "preparation", "finished"]);
+  });
+  it("Leads and Sales between them cover every status once", () => {
+    expect([...leadsHeadingStatuses, ...salesHeadingStatuses].sort()).toEqual([...eventStatuses].sort());
   });
 });

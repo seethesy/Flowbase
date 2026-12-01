@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { email, id, localDate, text, timestamp } from "./schema-primitives";
+import { email, id, localDate, text, timestamp } from "./schema-primitives.ts";
 
 // Core records (FLOW-53 clients, FLOW-54 venues, FLOW-55 events), shared by the API
 // and the app. Contact email and phone come back as null when the caller isn't FT+
@@ -241,6 +241,14 @@ export const eventSchema = z.object({
   status: eventStatusSchema,
   bookedAt: timestamp.nullable(),
   planningStaleAt: timestamp.nullable(),
+  // FLOW-375: every lead is an Events record. dateTbd: no event date was given
+  // yet (date and times are a stand-in); the rest are the record's lead details.
+  dateTbd: z.boolean().optional(),
+  source: z.string().optional(),
+  channel: z.enum(["collector", "webhook", "manual", "import"]).optional(),
+  receivedAt: timestamp.optional(),
+  firstRespondedAt: timestamp.nullable().optional(),
+  lostReason: z.string().optional(),
   archivedAt: timestamp.nullable(),
   createdAt: timestamp,
   updatedAt: timestamp,

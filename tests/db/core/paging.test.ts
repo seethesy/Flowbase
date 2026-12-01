@@ -150,13 +150,14 @@ describe("events", () => {
   });
 });
 
+// A lead is an Events record at Inquiry (FLOW-375).
 describe("leads with the same received time", () => {
   it("pages through rows that share a millisecond exactly once", async () => {
     // Microseconds apart: the cursor works at millisecond precision, so these
     // are tied on time and ordered by id.
     await db.execute(sql`
-      insert into leads (channel, source, name, received_at)
-      select 'manual', 'website', 'Lead ' || n,
+      insert into events (title, starts_at, status, channel, source, contact_name, received_at)
+      select 'Lead ' || n, now() + interval '30 days', 'inquiry', 'manual', 'website', 'Lead ' || n,
         date_trunc('milliseconds', now()) + n * interval '1 microsecond'
       from generate_series(1, 40) as n
     `);

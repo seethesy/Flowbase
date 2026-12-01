@@ -11,14 +11,21 @@ export const leadFields: SourceDef = {
   readAction: "leads.read",
   listPath: "/api/leads",
   detailPath: (id) => `/api/leads/${encodeURIComponent(id)}`,
-  recordRoute: (row) => (typeof row.id === "string" ? `/leads/${row.id}` : null),
+  // FLOW-375/386: a lead is an Events record and opens the Event page.
+  recordRoute: (row) => (typeof row.id === "string" ? `/events/${row.id}` : null),
   titleField: "name",
   relations: [
     {
-      key: "events",
-      label: "Events",
-      source: "events",
-      path: (id) => `/api/leads/${encodeURIComponent(id)}/events`,
+      key: "tasks",
+      label: "Tasks",
+      source: "tasks",
+      path: (id) => `/api/tasks?eventId=${encodeURIComponent(id)}&includeDone=true`,
+    },
+    {
+      key: "proposals",
+      label: "Proposals",
+      source: "proposals",
+      path: (id) => `/api/proposals?eventId=${encodeURIComponent(id)}`,
     },
   ],
   fields: [

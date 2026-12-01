@@ -2,14 +2,15 @@ import { and, asc, eq, inArray, isNull, max, or, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import type { SalesRow } from "../../../shared/sales";
 import type { DbLike } from "../../db/client";
-import { approvalRequests, auditLog, clients, communications, events, leads, payments, tasks, paymentScheduleItems, proposalMappings, proposals, proposalVersionMappings, proposalVersions, users, salesViews } from "../../db/schema";
+import { approvalRequests, auditLog, clients, communications, events, payments, tasks, paymentScheduleItems, proposalMappings, proposals, proposalVersionMappings, proposalVersions, users, salesViews } from "../../db/schema";
 import { forbidden, notFound, ApiError } from "../../hono";
 import { visibleClients } from "./clients";
-import { visibleLeads } from "../leads/leads";
 import { visibleEvents } from "../events/events";
 import { clientScope } from "../../policy";
 import { salesFilterSchema, type SalesFilter } from "../../../shared/sales";
 import { utcToBusinessTime } from "../../../shared/time";
+
+const leadTrackerStatuses = ["inquiry", "pitching", "p_creation", "p_sent"] as const;
 
 const authorized = (actor: Actor) => {
   if (clientScope(actor) !== "all" && clientScope(actor) !== "own") throw forbidden();
@@ -24,12 +25,17 @@ const sumBy = <T>(rows: T[], id: (row: T) => string, cents: (row: T) => number) 
 // aggregate because both consume this same dataset, never an unscoped browser cache.
 export async function salesDataset(db: DbLike, actor: Actor) {
   authorized(actor);
-  const [clientRows, eventRows, leadRows, people] = await Promise.all([
+  const [clientRows, recordRows, people] = await Promise.all([
     db.select().from(clients).where(and(visibleClients(actor), isNull(clients.archivedAt))),
     db.select().from(events).where(and(visibleEvents(actor), isNull(events.archivedAt))),
-    db.select().from(leads).where(and(visibleLeads(actor), isNull(leads.archivedAt))),
     db.select({ id: users.id, name: users.name }).from(users),
   ]);
+  // FLOW-375: leads and events are one record. Before Negotiation a record is
+  // tracked as a lead (closed-out Lost leads are left out, as before); from
+  // Negotiation on, as an event with its proposals.
+  const isLeadStage = (status: string) => (leadTrackerStatuses as readonly string[]).includes(status);
+  const leadRows = recordRows.filter((row) => isLeadStage(row.status) || (row.status === "lost" && !row.clientId));
+  const eventRows = recordRows.filter((row) => !leadRows.includes(row));
   const eventIds = eventRows.map((row) => row.id);
   const [proposalRows, scheduleRows, paymentRows] = await Promise.all([
     eventIds.length ? db.select().from(proposals).where(and(inArray(proposals.eventId, eventIds), isNull(proposals.archivedAt), clientScope(actor) === "own" ? eq(proposals.assignedSalespersonId, actor.userId) : undefined)) : [],
@@ -54,9 +60,8 @@ export async function salesDataset(db: DbLike, actor: Actor) {
   // earliest open follow-up task is the next follow-up.
   const logged = new Map<string, { at: Date; followUp: Date | null }>();
   const loggedFor = [
-    leadRows.length ? inArray(communications.leadId, leadRows.map((row) => row.id)) : undefined,
     clientRows.length ? inArray(communications.clientId, clientRows.map((row) => row.id)) : undefined,
-    eventRows.length ? inArray(communications.eventId, eventIds) : undefined,
+    recordRows.length ? inArray(communications.eventId, recordRows.map((row) => row.id)) : undefined,
   ].filter((condition): condition is SQL => condition !== undefined);
   const communicationRows = loggedFor.length ? await db
     .select({ leadId: communications.leadId, clientId: communications.clientId, eventId: communications.eventId,
@@ -80,7 +85,6 @@ export async function salesDataset(db: DbLike, actor: Actor) {
   const nextFollowUp = (kind: string, id: string) => logged.get(`${kind}:${id}`)?.followUp?.toISOString() ?? null;
   const clientNames = new Map(clientRows.map((row) => [row.id, row.name]));
   const owners = new Map(people.map((row) => [row.id, row.name]));
-  const sources = new Map(leadRows.filter((row) => row.convertedEventId).map((row) => [row.convertedEventId!, row.source]));
   const scheduled = sumBy(scheduleRows, (row) => row.eventId, (row) => row.amountCents);
   const received = sumBy(paymentRows, (row) => row.eventId, (row) => row.amountCents);
   const mappings = new Map(mappingRows.map((row) => [row.proposalId, row]));
@@ -103,13 +107,14 @@ export async function salesDataset(db: DbLike, actor: Actor) {
     return selected ? proposalTotal(selected) : null;
   };
   const rows: SalesRow[] = [];
-  for (const lead of leadRows) if (lead.status !== "closed" && lead.status !== "lost") rows.push({
-    id: lead.id, kind: "lead", clientId: lead.convertedClientId, client: lead.name,
-    eventId: lead.convertedEventId, title: lead.name, eventDate: lead.eventDate,
+  for (const lead of leadRows) if (lead.status !== "lost") rows.push({
+    id: lead.id, kind: "lead", clientId: lead.clientId, client: lead.contactName,
+    eventId: lead.id, title: lead.contactName || lead.title, eventDate: lead.dateTbd ? null : utcToBusinessTime(lead.startsAt).date,
     eventType: lead.eventType, stage: lead.status, ownerId: lead.assignedSalespersonId,
     owner: owners.get(lead.assignedSalespersonId ?? "") ?? null, source: lead.source,
     totalCents: null, receivedCents: null, balanceCents: null,
-    lastActivity: last("lead", lead.id, lead.updatedAt), nextFollowUp: nextFollowUp("lead", lead.id), bookedAt: null,
+    lastActivity: [last("lead", lead.id, lead.updatedAt), last("event", lead.id, lead.updatedAt)].sort().at(-1)!,
+    nextFollowUp: nextFollowUp("event", lead.id), bookedAt: null,
     eventStatus: null, leadStatus: lead.status, proposalStage: null, versionNumber: null, approvalStatus: null,
   });
   for (const client of clientRows) rows.push({
@@ -123,9 +128,9 @@ export async function salesDataset(db: DbLike, actor: Actor) {
   for (const event of eventRows) {
     const total = eventTotal(event.id);
     const common = {
-      clientId: event.clientId, client: event.clientId ? clientNames.get(event.clientId) ?? "Client" : "Lead",
+      clientId: event.clientId, client: event.clientId ? clientNames.get(event.clientId) ?? "Client" : event.contactName || "Lead",
       eventId: event.id, eventDate: utcToBusinessTime(event.startsAt).date,
-      eventType: event.eventType, source: sources.get(event.id) ?? null,
+      eventType: event.eventType, source: event.source || null,
       bookedAt: event.bookedAt?.toISOString() ?? null, eventStatus: event.status,
       leadStatus: null,
     };

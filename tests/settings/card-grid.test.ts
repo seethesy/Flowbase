@@ -42,9 +42,9 @@ const noOverlaps = (grid: BoxGrid) =>
 describe("version 3 boxes convert to a card grid (AC2)", () => {
   // The old default: two to a row, 64px tall with 8px between rows.
   const v3 = [
-    field("field-1", "name", 0, 0, 6, 64), field("field-2", "email", 6, 0, 6, 64),
-    field("field-3", "phone", 0, 72, 6, 64), field("field-4", "eventName", 6, 72, 6, 64),
-    field("field-5", "eventDate", 0, 144, 12, 64),
+    field("field-1", "title", 0, 0, 6, 64), field("field-2", "eventType", 6, 0, 6, 64),
+    field("field-3", "guestCount", 0, 72, 6, 64), field("field-4", "address", 6, 72, 6, 64),
+    field("field-5", "date", 0, 144, 12, 64),
   ];
 
   it("keeps every box, in the same reading order and place, with no overlap", () => {
@@ -63,7 +63,7 @@ describe("version 3 boxes convert to a card grid (AC2)", () => {
   });
 
   it("moves a box overlapping an earlier one into a new row at the bottom, so nothing is lost or overlaps", () => {
-    const grid = convertBoxes([field("a", "name", 0, 0, 8, 64), field("b", "email", 4, 20, 8, 64), field("c", "phone", 0, 100, 12, 40)]);
+    const grid = convertBoxes([field("a", "title", 0, 0, 8, 64), field("b", "eventType", 4, 20, 8, 64), field("c", "guestCount", 0, 100, 12, 40)]);
     expect(grid.boxes.map((box) => box.id)).toEqual(["a", "b", "c"]);
     expect(noOverlaps(grid)).toBe(true);
     expect(gridProblems(boxGridDoc(grid))).toEqual([]);
@@ -72,21 +72,21 @@ describe("version 3 boxes convert to a card grid (AC2)", () => {
 
   it("keeps deleted boxes only as a restore hint", () => {
     const deleted = { at: "2026-11-30T00:00:00.000Z", by: "admin", name: "Email" };
-    const grid = convertBoxes([field("a", "name", 0, 0, 12, 64), field("b", "email", 0, 0, 12, 64, { deleted })]);
+    const grid = convertBoxes([field("a", "title", 0, 0, 12, 64), field("b", "eventType", 0, 0, 12, 64, { deleted })]);
     expect(grid.boxes[1]).toMatchObject({ id: "b", deleted });
     expect(gridProblems(boxGridDoc(grid))).toEqual([]);
   });
 
   it("converts every card when a version 3 layout is read or saved, and stores version 4", () => {
-    const v3doc = { version: 3, grid: { cols: [SHARE_TOTAL], rows: [2000] }, fieldBoxes: { "lead-facts": { boxes: v3 } },
+    const v3doc = { version: 3, grid: { cols: [SHARE_TOTAL], rows: [2000] }, fieldBoxes: { "event-facts": { boxes: v3 } },
       blocks: [{ kind: "card", id: "card-1", x: 0, y: 0, w: 1, h: 1,
         card: { title: "Facts", source: { type: "record" }, display: { type: "boxes", boxes: v3.slice(0, 2) } } }] };
     for (const read of [layoutDocSchema.parse(v3doc), layoutDocSaveSchema.parse(v3doc)]) {
       expect(read.version).toBe(4);
-      expect(read.fieldBoxes["lead-facts"].grid?.cols).toEqual([5000, 5000]);
+      expect(read.fieldBoxes["event-facts"].grid?.cols).toEqual([5000, 5000]);
       const card = read.blocks[0];
       expect(card.kind === "card" && card.card.display.type === "boxes" && card.card.display.grid?.cols).toEqual([5000, 5000]);
-      expect(layoutProblems("leads.detail", read)).toEqual([]);
+      expect(layoutProblems("events.detail", read)).toEqual([]);
     }
     const once = asLatest(layoutDocSchema.parse(v3doc));
     expect(withBoxGrids(once)).toBe(once);
@@ -94,20 +94,20 @@ describe("version 3 boxes convert to a card grid (AC2)", () => {
 });
 
 describe("card grid validation (AC1, AC3)", () => {
-  const grid = defaultBoxGrid(["name", "email", "phone"]);
+  const grid = defaultBoxGrid(["title", "eventType", "guestCount"]);
 
   it("the code default is two equal columns, the fields two to a row", () => {
     expect(grid.grid).toEqual({ cols: [5000, 5000], rows: [BOX_ROW, BOX_ROW], regions: [] });
     expect(grid.boxes.map(({ x, y }) => [x, y])).toEqual([[0, 0], [1, 0], [0, 1]]);
-    expect(layoutProblems("leads.detail", doc({ "lead-facts": grid }))).toEqual([]);
+    expect(layoutProblems("events.detail", doc({ "event-facts": grid }))).toEqual([]);
   });
 
   it("requires a version 4 card's grid and names the box that breaks it", () => {
-    expect(layoutProblems("leads.detail", doc({ "lead-facts": { boxes: grid.boxes } })).map((p) => p.path)).toContain("fieldBoxes.lead-facts.grid");
+    expect(layoutProblems("events.detail", doc({ "event-facts": { boxes: grid.boxes } })).map((p) => p.path)).toContain("fieldBoxes.event-facts.grid");
     const shared = { ...grid, boxes: [...grid.boxes.slice(0, 2), { ...grid.boxes[2], x: 0, y: 0 }] };
-    expect(layoutProblems("leads.detail", doc({ "lead-facts": shared })).map((p) => p.path)).toContain("fieldBoxes.lead-facts.boxes.2");
+    expect(layoutProblems("events.detail", doc({ "event-facts": shared })).map((p) => p.path)).toContain("fieldBoxes.event-facts.boxes.2");
     const bad = { ...grid, grid: { ...grid.grid, cols: [5000, 4000] } };
-    expect(layoutProblems("leads.detail", doc({ "lead-facts": bad })).map((p) => p.path)).toContain("fieldBoxes.lead-facts.grid.cols");
+    expect(layoutProblems("events.detail", doc({ "event-facts": bad })).map((p) => p.path)).toContain("fieldBoxes.event-facts.grid.cols");
   });
 
   it("adds a column, sets it to exactly 30%, merges two cells and places a field there (AC1)", () => {
@@ -117,9 +117,9 @@ describe("card grid validation (AC1, AC3)", () => {
     expect(shares.ok && shares.shares).toEqual([3500, 3500, 3000]);
     next = { ...next, grid: { ...next.grid, cols: shares.ok ? shares.shares : next.grid.cols } };
     next = ok(mergeCells(boxGridDoc(next), { x: 1, y: 1, w: 2, h: 1 }));
-    next = ok(addBlock(boxGridDoc(next), field("field-4", "eventName", 0, 0, 1, 1), { x: 1, y: 1 }));
+    next = ok(addBlock(boxGridDoc(next), field("field-4", "address", 0, 0, 1, 1), { x: 1, y: 1 }));
     expect(next.boxes.find((box) => box.id === "field-4")).toMatchObject({ x: 1, y: 1, w: 2, h: 1 });
-    expect(layoutProblems("leads.detail", doc({ "lead-facts": next }))).toEqual([]);
+    expect(layoutProblems("events.detail", doc({ "event-facts": next }))).toEqual([]);
   });
 
   it("moves a box onto another cell, swapping with its occupant (AC4)", () => {
@@ -130,10 +130,10 @@ describe("card grid validation (AC1, AC3)", () => {
   it("restores a deleted box to its cell, or the first empty one when it was taken", () => {
     const deleted = { at: "2026-11-30T00:00:00.000Z", by: "admin", name: "Phone" };
     const free = { ...grid, boxes: grid.boxes.map((box) => (box.id === "field-3" ? { ...box, deleted } : box)) };
-    expect(changeDeletedItem(doc({ "lead-facts": free }), "field-box/lead-facts/field-3", "restore").fieldBoxes["lead-facts"].boxes[2])
+    expect(changeDeletedItem(doc({ "event-facts": free }), "field-box/event-facts/field-3", "restore").fieldBoxes["event-facts"].boxes[2])
       .toMatchObject({ x: 0, y: 1 });
-    const taken = { ...free, boxes: [...free.boxes, field("field-9", "location", 0, 1, 1, 1)] };
-    const restored = changeDeletedItem(doc({ "lead-facts": taken }), "field-box/lead-facts/field-3", "restore").fieldBoxes["lead-facts"];
+    const taken = { ...free, boxes: [...free.boxes, field("field-9", "dressCode", 0, 1, 1, 1)] };
+    const restored = changeDeletedItem(doc({ "event-facts": taken }), "field-box/event-facts/field-3", "restore").fieldBoxes["event-facts"];
     expect(restored.boxes.find((box) => box.id === "field-3")).toMatchObject({ x: 1, y: 1 });
     expect(placeRestoredBox({ grid: restored.grid!, boxes: restored.boxes }, "field-3")).toEqual({ grid: restored.grid, boxes: restored.boxes });
   });

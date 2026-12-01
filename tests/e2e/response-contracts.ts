@@ -59,7 +59,6 @@ import {
   leadSchema,
   leadDashboardSchema,
   leadDuplicateSchema,
-  leadConversionSchema,
   leadBeoSchema,
 } from "../../shared/leads";
 import { deletedRecordSchema, deleteResultSchema } from "../../shared/deletions";
@@ -202,16 +201,14 @@ export function responseSchema(
     return method === "GET" ? communicationSchema.array() : communicationSchema;
   if (resource === "leads") {
     if (id === "dashboard") return leadDashboardSchema;
-    // Lead owners and a lead's linked events (FLOW-250).
+    // Lead owners (FLOW-250).
     if (id === "owners")
       return z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(["salesperson", "sales_manager", "admin"]) }));
-    if (action === "events") return method === "GET" ? eventSchema.array() : eventSchema;
     // The BEO of each linked event (FLOW-264).
     if (action === "beos") return leadBeoSchema.array();
     if (id === "duplicates")
       return action ? leadSchema : leadDuplicateSchema.array();
     if (id === "assign") return leadSchema.array();
-    if (action === "convert") return leadConversionSchema;
     if (action === "history") return historyEntrySchema.array();
     return !id ? leadSchema.array() : leadSchema;
   }

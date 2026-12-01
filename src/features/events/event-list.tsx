@@ -19,8 +19,9 @@ import { mayOverrideStatus } from "../../../shared/policy";
 
 export const statusLabels = eventStatusLabels;
 
+// A record with no date yet (FLOW-375: a lead that gave none) says so.
 export const when = (event: FlowEvent) =>
-  `${date(event.date)} · ${time(event.startTime)}${event.endTime ? `–${time(event.endTime)}` : ""}`;
+  event.dateTbd ? "No date yet" : `${date(event.date)} · ${time(event.startTime)}${event.endTime ? `–${time(event.endTime)}` : ""}`;
 
 // One or more of an event's fields saved from a table cell or a bulk action:
 // the rest is read back first, so the save never undoes someone else's change.

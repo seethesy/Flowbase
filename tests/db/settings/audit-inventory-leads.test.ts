@@ -14,10 +14,8 @@ import { restoreDefaultSections } from "../reference-data";
 import { itemInputSchema } from "../../../shared/inventory";
 import type { Actor, EmploymentType, Role } from "../../../shared/access";
 import type { HistoryEntry } from "../../../shared/audit";
-import type { Client } from "../../../shared/core-records";
 import type { InventoryItem, ItemInput, Section } from "../../../shared/inventory";
 import type {
-  LeadConversion,
   LeadDuplicate,
   LeadIntake,
 } from "../../../shared/leads";
@@ -333,18 +331,15 @@ describe("leads", () => {
     (await createLead(db, intake(overrides))).id;
   const leadRows = (id: string) => rowsFor("lead", id);
 
-  it("AC2: assigning, changing status and converting each write one row, and history returns them", async () => {
+  it("AC2: assigning and changing status each write one row, and history returns them", async () => {
     const id = await seed();
     await admin.send("POST", `/api/leads/${id}/assign`, {
       assignedSalespersonId: people.sam,
     });
     await sam.send("POST", `/api/leads/${id}/status`, { status: "pitching" });
     await sam.send("POST", `/api/leads/${id}/status`, { status: "p_creation" });
-    const converted = await sam.send<LeadConversion>(
-      "POST",
-      `/api/leads/${id}/convert`,
-      { event: { startTime: "18:00" } },
-    );
+    // No Convert step (FLOW-375): Closing is a status change like the others.
+    await sam.send("POST", `/api/leads/${id}/status`, { status: "closing" });
 
     const rows = await leadRows(id);
     expect(rows.map((row) => [row.action, row.createdBy])).toEqual([
@@ -366,8 +361,6 @@ describe("leads", () => {
     });
     expect(rows[3].changes).toEqual({
       status: { before: "p_creation", after: "closing" },
-      convertedClientId: { before: null, after: converted.client.id },
-      convertedEventId: { before: null, after: converted.event.id },
     });
 
     const history = await sam.get<HistoryEntry[]>(`/api/leads/${id}/history`);
@@ -438,30 +431,6 @@ describe("leads", () => {
     const rows = await leadRows(later);
     expect(rows.map((row) => row.changes)).toEqual([
       { dismissedDuplicateId: { before: null, after: duplicate.id } },
-    ]);
-  });
-
-  it("AC3: converting into an existing client adds the new contact to that client's history", async () => {
-    const existing = await admin.send<Client>(
-      "POST",
-      "/api/clients",
-      { name: "Hudson Events", kind: "organization", contacts: [] },
-      201,
-    );
-    const id = await seed();
-    await admin.send("POST", `/api/leads/${id}/status`, { status: "pitching" });
-    await admin.send("POST", `/api/leads/${id}/status`, { status: "p_creation" });
-    await admin.send("POST", `/api/leads/${id}/convert`, {
-      event: { startTime: "18:00" },
-      client: { mode: "link", clientId: existing.id },
-    });
-    const history = await admin.get<HistoryEntry[]>(
-      `/api/clients/${existing.id}/history`,
-    );
-    expect(history.map((entry) => entry.action)).toEqual(["update", "create"]);
-    expect(history[0].changes.contacts.before).toEqual([]);
-    expect(history[0].changes.contacts.after).toMatchObject([
-      { name: "Maya Ortiz", email: "maya@example.com" },
     ]);
   });
 
