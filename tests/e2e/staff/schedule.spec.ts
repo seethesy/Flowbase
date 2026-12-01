@@ -38,7 +38,9 @@ test("a staff member sees both upcoming shifts with 12-hour times, not All shift
   const context = await browser.newContext();
   const page = await context.newPage();
   await mockBrowserAuth(page, { userId: staffUser.id });
+  const mineRequest = page.waitForRequest((request) => request.url().includes("/api/schedule/my-shifts"));
   await page.goto("/#/staffing/schedule");
+  const authorization = (await mineRequest).headers().authorization ?? "";
   const mine = sectionOf(page, "My shifts");
   const galaRow = mine.getByRole("row", { name: /Fall gala/ });
   await expect(galaRow).toContainText("4:00 PM");
@@ -47,8 +49,9 @@ test("a staff member sees both upcoming shifts with 12-hour times, not All shift
   await expect(mine.getByRole("row", { name: /Spring brunch/ })).toContainText("8:30 AM");
   await expect(mine.getByRole("row", { name: /Spring brunch/ })).toContainText("1:00 PM");
   await expect(page.getByRole("heading", { name: "All shifts" })).toHaveCount(0);
-  const status = await page.evaluate(async () => (await fetch("/api/schedule/all-shifts")).status);
-  expect(status).toBe(403);
+  // The API refuses it, asked with the person's own sign-in.
+  const refused = await page.request.get("/api/schedule/all-shifts", { headers: { authorization } });
+  expect(refused.status()).toBe(403);
   await context.close();
 });
 
