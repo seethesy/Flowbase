@@ -20,7 +20,7 @@ export async function loadNavHidden(db: DbLike): Promise<NavHidden> {
 }
 
 // Saves every role's list, audit-logged with the lists before and after.
-// Admin's list is already checked to be empty.
+// Admin's list hides items from Admin's normal view only (FLOW-406).
 export async function saveNavHidden(db: Db, actor: Actor, next: NavHidden): Promise<NavHidden> {
   const saved = normalizeNavHidden(next);
   return db.transaction(async (tx) => {
