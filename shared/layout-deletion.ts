@@ -13,6 +13,9 @@ export function layoutItems(doc: StoredLayoutDoc): DeletedItem[] {
   }
   for (const [key, state] of Object.entries(doc.tables)) items.push({ key: `table/${key}`, kind: "Table", builtin: true, state });
   for (const [key, state] of Object.entries(doc.headers ?? {})) items.push({ key: `header/${key}`, kind: "Header", builtin: true, state });
+  // FLOW-432: a button, toggle or filter in a row.
+  for (const [row, config] of Object.entries(doc.rows ?? {})) for (const [id, state] of Object.entries(config.items ?? {}))
+    items.push({ key: `row-item/${row}/${id}`, kind: "Button", builtin: true, state });
   for (const [card, config] of Object.entries(doc.fieldBoxes)) for (const box of config.boxes)
     items.push({ key: `field-box/${card}/${box.id}`, kind: box.kind === "field" ? "Field box" : "Text box", builtin: box.kind === "field", state: box });
   return items;
@@ -47,6 +50,7 @@ export function changeDeletedItem<D extends StoredLayoutDoc>(doc: D, key: string
   if (type === "block") {
     next.blocks = next.blocks.filter((block) => block.id !== parent);
     for (const header of Object.keys(next.headers ?? {})) if (header.startsWith(`${parent}.`)) delete next.headers![header];
+    for (const row of Object.keys(next.rows ?? {})) if (row.startsWith(`${parent}.`)) delete next.rows![row];
   }
   else if (type === "field-box") next.fieldBoxes[parent].boxes = next.fieldBoxes[parent].boxes.filter((box) => box.id !== id);
   else {

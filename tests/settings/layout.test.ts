@@ -170,12 +170,13 @@ describe("layout document (FLOW-253)", () => {
     expect(layoutProblems("x.y", doc({ tables: { "nope.table": { columns: [] } } }))[0].message).toMatch(/Unknown table/);
   });
 
-  it("keeps required field boxes and checks box fields (FLOW-255)", () => {
+  it("lets required field boxes go and checks box fields (FLOW-255, FLOW-431)", () => {
     const boxes = (list: unknown[], page = "events.detail") =>
       layoutProblems(page, doc({ fieldBoxes: { "event-facts": { boxes: list } } })).map((problem) => problem.message);
     const name = { id: "field-1", kind: "field", field: "title", x: 0, y: 0, w: 6, h: 2 };
     expect(boxes([name, { id: "note-1", kind: "note", text: "Call first", x: 0, y: 2, w: 12, h: 2 }])).toEqual([]);
-    expect(boxes([{ ...name, field: "guestCount" }])[0]).toMatch(/Event can't be hidden/);
+    // FLOW-431: the Event (title) box can be hidden or deleted like any other.
+    expect(boxes([{ ...name, field: "guestCount" }])).toEqual([]);
     expect(boxes([name, { ...name, id: "field-2", field: "nope" }])[0]).toMatch(/Unknown field/);
     // FLOW-386: the lead page and its field card are retired.
     expect(boxes([name], "leads.detail")[0]).toMatch(/Unknown field card/);

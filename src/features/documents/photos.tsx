@@ -37,6 +37,7 @@ import {
 } from "../../../shared/photos";
 import { utcToBusinessTime } from "../../../shared/time";
 import "./photos.css";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 const UNDO_MS = 10_000;
 const today = () => utcToBusinessTime(new Date()).date;
@@ -214,18 +215,18 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
       <ErrorText message={photos.error} />
       <GalleryOrganizers area={area} filters={<>      {marketing && selectedFolder !== undefined && (
         <FilterBar>
-          <Dropdown aria-label="Event" value={filter.eventId ?? ""} onValueChange={(value) => setFilter({ ...filter, eventId: value || undefined })}>
+          <LayoutItem id="photos.event" name="Event"><Dropdown aria-label="Event" value={filter.eventId ?? ""} onValueChange={(value) => setFilter({ ...filter, eventId: value || undefined })}>
             <option value="">Any event</option>
             {events.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </Dropdown>
-          <Dropdown aria-label="Tag" value={filter.tag ?? ""} onValueChange={(value) => setFilter({ ...filter, tag: value || undefined })}>
+          </Dropdown></LayoutItem>
+          <LayoutItem id="photos.tag" name="Tag"><Dropdown aria-label="Tag" value={filter.tag ?? ""} onValueChange={(value) => setFilter({ ...filter, tag: value || undefined })}>
             <option value="">Any tag</option>
             {tagList.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
-          </Dropdown>
-          <Dropdown aria-label="Uploaded by" value={filter.uploadedBy ?? ""} onValueChange={(value) => setFilter({ ...filter, uploadedBy: value || undefined })}>
+          </Dropdown></LayoutItem>
+          <LayoutItem id="photos.uploaded-by" name="Uploaded by"><Dropdown aria-label="Uploaded by" value={filter.uploadedBy ?? ""} onValueChange={(value) => setFilter({ ...filter, uploadedBy: value || undefined })}>
             <option value="">Anyone</option>
             {uploaders.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </Dropdown>
+          </Dropdown></LayoutItem>
           <label className="photo-filter-check">
             <RoundCheck checked={Boolean(filter.approvedOnly)} onChange={(event) => setFilter({ ...filter, approvedOnly: event.target.checked })} />
             <T id="photos.gallery.approved-for-marketing-only">Approved for marketing only</T>

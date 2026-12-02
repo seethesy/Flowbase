@@ -48,6 +48,7 @@ import { T, useCopy, LabelT } from "../../app/copy";
 import { copySlug } from "../../../shared/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { TableLayout } from "../../app/live-edit/table-layout";
+import { FilterItem } from "../../components/table-filters";
 import { FieldLabel, FieldValue } from "../../components/layout-fields";
 import type { JSONContent } from "@tiptap/core";
 
@@ -203,18 +204,24 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
   const table = <>
       <FilterBar table="leads.inbox.table">
         <SearchInput value={search} onChange={(value) => setParam("search", value)} placeholder={searchPlaceholder} copyId="leads.inbox.search-placeholder" />
+        <FilterItem id="owners" name="Owners">
         <Dropdown multiple checkboxes searchable variant="filter" aria-label="Owners" value={ownerValues}
           summary={owner === "" ? <T id="leads.inbox.all-owners">All owners</T> : ownerValues.length === 1 ? ownerOptions.find((option) => option.value === ownerValues[0])?.label : <T id="leads.inbox.owner-count" values={{ count: ownerValues.length }}>{"{count} owners"}</T>}
           options={[{ value: "__all__", label: ownerValues.length === ownerOptions.length ? <T id="leads.inbox.deselect-all">Deselect all</T> : <T id="leads.inbox.select-all">Select all</T> }, ...ownerOptions]}
           onValueChange={(values) => changeMulti("owners", values, ownerOptions.map((option) => option.value))} />
+        </FilterItem>
+        <FilterItem id="statuses" name="Statuses">
         <Dropdown variant="filter" aria-label="Statuses" value={status} onValueChange={(value) => setParam("status", value)}>
           <option value=""><T id="leads.inbox.all-statuses">All statuses</T></option>
           {statuses.map((value) => <option key={value} value={value}>{leadStatusLabels[value]}</option>)}
         </Dropdown>
+        </FilterItem>
+        <FilterItem id="sources" name="Sources">
         <Dropdown multiple checkboxes searchable variant="filter" aria-label="Sources" value={sourceValues}
           summary={source === "" ? <T id="leads.inbox.all-sources">All sources</T> : sourceValues.length === 1 ? sourceValues[0] : <T id="leads.inbox.source-count" values={{ count: sourceValues.length }}>{"{count} sources"}</T>}
           options={[{ value: "__all__", label: sourceValues.length === sources.length ? <T id="leads.inbox.deselect-all">Deselect all</T> : <T id="leads.inbox.select-all">Select all</T> }, ...sources.map((value) => ({ value, label: value }))]}
           onValueChange={(values) => changeMulti("sources", values, sources)} />
+        </FilterItem>
         <span className="result-count"><T id="leads.inbox.lead-count" values={{ count: data.length }}>{"{count} leads"}</T></span>
       </FilterBar>
       <ErrorText message={error} />

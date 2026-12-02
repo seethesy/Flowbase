@@ -16,6 +16,7 @@ import { fetchFile } from "./export/download";
 import { docxToPdf } from "./export/html-pdf";
 import { ProposalPdfView, type ProposalPdf } from "../sales/proposal-pdf-view";
 import { sizeText } from "./documents";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 import "../sales/proposal-page.css";
 import "./documents.css";
 
@@ -79,12 +80,15 @@ export function DocumentPage() {
           </Button>
         )}
         {writable && !document.protected && <>
+          {/* FLOW-432: the button and its hidden file input move together. */}
+          <LayoutItem id="documents.page.new-version" name="Upload new version">
           <Button variant="outline" disabled={busy} onClick={() => uploadInput.current?.click()}>
             <Upload size={14} aria-hidden /><T id="documents.page.new-version">Upload new version</T>
           </Button>
           <input hidden ref={uploadInput} type="file" aria-label="Upload new version"
             accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.heic"
             onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ""; void uploadVersion(picked); }} />
+          </LayoutItem>
           <Button variant="destructive" disabled={busy} onClick={() => void remove()}><T id="documents.page.delete">Delete</T></Button>
         </>}
       </PageHeader>

@@ -1,5 +1,8 @@
 import { TimeInput } from "./time-input";
 import { LayoutHeader, PageSubtitle, useLayoutBlockId } from "../../app/live-edit/layout-deletion";
+import { LayoutRow } from "../../app/live-edit/layout-row";
+import { usePageLayout } from "../../app/live-edit/layout-state";
+import type { PageLayout } from "../../app/live-edit/layout-context";
 import { isValidElement } from "react";
 import { Dropdown } from "../ui/Dropdown";
 import { createContext, lazy, Suspense, useContext, useId, useState, useRef, useEffect, type KeyboardEvent, type ReactNode } from "react";
@@ -290,9 +293,12 @@ export function SearchInput({
 // `table`: the layout key of the table it filters (FLOW-391), so the Admin can
 // add, hide and reorder its filters in live edit; its <FilterItem>s are the
 // built-in filters that can be hidden and moved.
+// Without a table, its children are row items (FLOW-432) the Admin can move,
+// style and delete, keyed by the block it sits in.
 export function FilterBar({ table, children }: { table?: string; children: ReactNode }) {
+  const blockId = useLayoutBlockId();
   if (table) return <LayoutFilterBar table={table}>{children}</LayoutFilterBar>;
-  return <div className="filter-bar">{children}</div>;
+  return <div className="filter-bar">{blockId ? <LayoutRow rowKey={`${blockId}.filters`}>{children}</LayoutRow> : children}</div>;
 }
 export function Select({
   value,
@@ -319,27 +325,34 @@ export function Select({
     </Dropdown>
   );
 }
-export function PageHeader({
-  pageKey,
-  title,
-  subtitle,
-  children,
-  eyebrow,
-}: {
+type PageHeaderProps = {
   title: ReactNode;
   subtitle?: ReactNode;
   children?: ReactNode;
   eyebrow?: ReactNode;
   pageKey?: string;
-}) {
+};
+// The page heading, subtitle and action row (FLOW-432): in live edit the
+// heading can be restyled or deleted and each action button moved within the
+// row, restyled or deleted. With `pageKey` they belong to that page's layout,
+// else to the PageGrid it sits in (none: plain).
+export function PageHeader(props: PageHeaderProps) {
+  const context = usePageLayoutContext();
+  return props.pageKey ? <KeyedPageHeader {...props} pageKey={props.pageKey} /> : <PageHeaderView {...props} layout={context} />;
+}
+function KeyedPageHeader(props: PageHeaderProps & { pageKey: string }) {
+  const layout = usePageLayout(props.pageKey, [], null);
+  return <PageHeaderView {...props} layout={layout} />;
+}
+function PageHeaderView({ pageKey, title, subtitle, children, eyebrow, layout }: PageHeaderProps & { layout: PageLayout | null }) {
   return (
     <div className="page-heading">
       <div>
         {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-        <h1>{title}</h1>
+        <LayoutHeader layout={layout} headerKey="page-title" name="Page heading"><h1>{title}</h1></LayoutHeader>
         {subtitle && (pageKey ? <PageSubtitle pageKey={pageKey}>{subtitle}</PageSubtitle> : <p>{subtitle}</p>)}
       </div>
-      <div className="page-actions"><FoldAllSlot rank={FOLD_ALL_RANK.pageHeading} />{children}</div>
+      <div className="page-actions"><FoldAllSlot rank={FOLD_ALL_RANK.pageHeading} /><LayoutRow layout={layout} rowKey="page-actions">{children}</LayoutRow></div>
     </div>
   );
 }
@@ -1029,6 +1042,8 @@ export function Section({
   }, [bodyId, collapsible, folded, reportFold]);
   const foldLabel = useCopy("shared.section.fold", "Fold {title}", { title: label });
   const unfoldLabel = useCopy("shared.section.unfold", "Unfold {title}", { title: label });
+  // FLOW-432: the heading's buttons are row items.
+  const actions = action ? <LayoutRow rowKey={`${headerKey}.actions`}>{action}</LayoutRow> : action;
   const arrow = collapsible ? (
     <button
       type="button"
@@ -1044,7 +1059,7 @@ export function Section({
   return (
     <section className={folded ? "panel panel--folded" : "panel"}>
       <LayoutHeader headerKey={headerKey} name={`${label} header`}>
-        <div className="section-heading"><h2>{title}</h2>{collapsible ? <span className="section-heading-actions">{action}{arrow}</span> : action}</div>
+        <div className="section-heading"><h2>{title}</h2>{collapsible ? <span className="section-heading-actions">{actions}{arrow}</span> : actions}</div>
       </LayoutHeader>
       <SectionFoldContext.Provider value={null}>
         <BlockFoldContext.Provider value={null}>

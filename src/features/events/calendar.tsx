@@ -43,6 +43,7 @@ import { useWeekRange, weekRange, type WeekRange } from "./calendar-week";
 import { EventTable } from "./event-list";
 import { EventsHeading } from "./events-heading";
 import { NewEventButton } from "./new-event";
+import { LayoutItem, LayoutRow } from "../../app/live-edit/layout-row";
 import "./calendar.css";
 
 // The Events screen's Overview tab (FLOW-294; FLOW-265, FLOW-63, ADR-19). Only
@@ -317,7 +318,7 @@ export function CalendarPage() {
 
   return (
     <>
-      <EventsHeading tab="overview"><NewEventButton /></EventsHeading>
+      <EventsHeading tab="overview"><LayoutItem id="events-screen.calendar.new-event" name="New event"><NewEventButton /></LayoutItem></EventsHeading>
       <PageGrid pageKey="calendar.page">
       <Block id="layers" name="Filters and layers" h={3}>
       <FilterBar table="events.event-table">
@@ -459,13 +460,19 @@ export function CalendarPage() {
       </Block>
       <Block id="calendar" name="Calendar" h={30}>
       <div className="calendar-toolbar">
+        {/* FLOW-432: the date controls and the view switch swap sides in live edit. */}
+        <LayoutRow rowKey="calendar.toolbar">
+        <LayoutItem id="calendar.toolbar.nav" name="Date navigation">
         <div className="calendar-toolbar-nav">
           <Button variant="outline" size="icon" aria-label={`Previous ${view}`} onClick={() => set({ date: range.previous })}>‹</Button>
           <Button variant="outline" onClick={() => set({ date: "" })}><T id="calendar.calendar-page.today">Today</T></Button>
           <Button variant="outline" size="icon" aria-label={`Next ${view}`} onClick={() => set({ date: range.next })}>›</Button>
           <h2>{range.title}</h2>
         </div>
+        </LayoutItem>
+        <LayoutItem id="calendar.toolbar.view-switch" name="Month/Week/Day">
         <div className="calendar-view-switch" role="group" aria-label="View">
+          <LayoutRow rowKey="calendar.view-switch">
           <button type="button" aria-pressed={view === "month"} onClick={() => set({ view: "" })}>
             <T id="calendar.calendar-page.month">Month</T>
           </button>
@@ -475,7 +482,10 @@ export function CalendarPage() {
           <button type="button" aria-pressed={view === "day"} onClick={() => set({ view: "day" })}>
             <T id="calendar.calendar-page.day">Day</T>
           </button>
+          </LayoutRow>
         </div>
+        </LayoutItem>
+        </LayoutRow>
       </div>
       <ErrorText message={calendar.error} />
       <div

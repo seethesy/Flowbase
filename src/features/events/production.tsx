@@ -15,6 +15,7 @@ import { orderListsApi } from "../../services/order-lists";
 import { weekday } from "./calendar-entries";
 import { EventsHeading } from "./events-heading";
 import "./production.css";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 const when = (instant: string) => {
   const { date, time } = utcToBusinessTime(new Date(instant));
@@ -155,22 +156,22 @@ export function ProductionOverviewPage() {
     <PageGrid pageKey="production.overview">
     <Block id="filters" name="Filters" h={3}>
     <FilterBar>
-      <Dropdown variant="filter" aria-label="Days" value={String(days)}
+      <LayoutItem id="production.days" name="Days"><Dropdown variant="filter" aria-label="Days" value={String(days)}
         options={productionWindows.map((value) => ({ value: String(value),
           label: <T id="production.overview.next-days" values={{ days: value }}>{"Next {days} days"}</T>, text: `Next ${value} days` }))}
-        onValueChange={(next) => setDays(Number(next) as ProductionWindow)} />
-      <Dropdown variant="filter" aria-label="Team" value={team}
+        onValueChange={(next) => setDays(Number(next) as ProductionWindow)} /></LayoutItem>
+      <LayoutItem id="production.team" name="Team"><Dropdown variant="filter" aria-label="Team" value={team}
         options={[{ value: "", label: <T id="production.overview.all-teams">All teams</T>, text: "All teams" },
           ...teams.map((value) => ({ value, label: value }))]}
-        onValueChange={setTeam} />
-      <Dropdown variant="filter" aria-label="Type" value={type}
+        onValueChange={setTeam} /></LayoutItem>
+      <LayoutItem id="production.type" name="Type"><Dropdown variant="filter" aria-label="Type" value={type}
         options={[{ value: "", label: <T id="production.overview.all-types">All types</T>, text: "All types" },
           ...workTypes.map((value) => ({ value, label: <LabelT id="labels.production-type" value={value}>{typeLabels[value]}</LabelT>, text: typeLabels[value] }))]}
-        onValueChange={setType} />
-      <Dropdown variant="filter" aria-label="Event" value={eventId}
+        onValueChange={setType} /></LayoutItem>
+      <LayoutItem id="production.event" name="Event"><Dropdown variant="filter" aria-label="Event" value={eventId}
         options={[{ value: "", label: <T id="production.overview.all-events">All events</T>, text: "All events" },
           ...events.map(([id, title]) => ({ value: id, label: title }))]}
-        onValueChange={setEventId} />
+        onValueChange={setEventId} /></LayoutItem>
     </FilterBar>
     </Block>
     <Block id="readiness" name="Readiness questions" h={6}>

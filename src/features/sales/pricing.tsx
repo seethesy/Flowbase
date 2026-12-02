@@ -29,6 +29,7 @@ import {
 } from "../../../shared/pricing";
 import { pricingApi } from "../../services/pricing";
 import "./pricing.css";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 // Sales › Pricing (FLOW-329): the price list salespeople quote from, grouped
 // into packages, per-guest rates, minimums and fees. Everyone who reads
@@ -70,7 +71,7 @@ export function PricingPage() {
       <Block id="price-list" name="Price list" h={24}>
         <FilterBar>
           <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="sales.pricing.search-placeholder" />
-          <Select label="Categories" value={category} onChange={setCategory} options={priceCategories.map((value) => priceCategoryLabels[value])} />
+          <LayoutItem id="pricing.categories" name="Categories"><Select label="Categories" value={category} onChange={setCategory} options={priceCategories.map((value) => priceCategoryLabels[value])} /></LayoutItem>
         </FilterBar>
         <ErrorText message={error} />
         {prices.error ? <ErrorText message={prices.error} /> : prices.loading && !prices.data ? <LoadingSkeleton /> :

@@ -64,6 +64,19 @@ export const hexColorSchema = z
 export const radiusOptions = ["none", "small", "large"] as const;
 export const paddingOptions = ["compact", "normal", "roomy"] as const;
 export const titleSizeOptions = ["small", "normal", "large"] as const;
+// Fine spacing (FLOW-430): padding, margin and border widths per side and a
+// corner radius, in px. Values outside the range are clamped, not refused. A
+// px value wins over its preset (padding, radius); the presets keep their px.
+export const SPACING_MAX = { padding: 64, margin: 64, border: 8, radius: 32 } as const;
+export const presetPx = {
+  padding: { compact: 8, normal: 16, roomy: 28 },
+  radius: { none: 0, small: 4, large: 16 },
+} as const;
+export const borderStyleOptions = ["solid", "dashed", "none"] as const;
+const clampedPx = (max: number) => z.number().finite().transform((value) => Math.min(max, Math.max(0, Math.round(value))));
+const sidesSchema = (max: number) =>
+  z.object({ top: clampedPx(max), right: clampedPx(max), bottom: clampedPx(max), left: clampedPx(max) }).strict();
+export type Sides = { top: number; right: number; bottom: number; left: number };
 export const styleSchema = z
   .object({
     text: hexColorSchema.optional(),
@@ -77,6 +90,12 @@ export const styleSchema = z
     titleSize: z.enum(titleSizeOptions).optional(),
     // A colored stripe along the card's left edge.
     accent: hexColorSchema.optional(),
+    // FLOW-430: custom px spacing ("Custom…" in the Style popover).
+    paddingPx: sidesSchema(SPACING_MAX.padding).optional(),
+    margin: sidesSchema(SPACING_MAX.margin).optional(),
+    borderWidth: sidesSchema(SPACING_MAX.border).optional(),
+    borderStyle: z.enum(borderStyleOptions).optional(),
+    radiusPx: clampedPx(SPACING_MAX.radius).optional(),
   })
   .strict();
 export type BlockStyle = z.infer<typeof styleSchema>;
@@ -253,12 +272,33 @@ export const blockSchema = z
   .refine(insideGrid, gridMessage);
 export type LayoutBlock = z.infer<typeof blockSchema>;
 
+// One item of a row (FLOW-432) and the row's saved order.
+export const rowItemIdSchema = z
+  .string()
+  .max(120)
+  .regex(/^[a-z0-9]+(?:[-_.][a-z0-9]+)*$/, "Use an id such as events.overview.new-event.");
+// A row's key: the page's "page-actions", "<heading key>.actions" or "<block>.filters".
+export const rowKeySchema = z
+  .string()
+  .max(160)
+  .regex(/^[a-z0-9]+(?:[-_.][a-z0-9]+)*$/, "Use a key such as page-actions.");
+export const rowItemSchema = z.object({ style: styleSchema.optional(), ...lifecycleShape }).strict();
+export const layoutRowSchema = z
+  .object({ order: rowItemIdSchema.array().max(60).optional(), items: z.record(rowItemIdSchema, rowItemSchema).optional() })
+  .strict();
+export type LayoutRow = z.infer<typeof layoutRowSchema>;
+
 const docShape = {
   // Empty: the page keeps its code order for built-in blocks.
   blocks: blockSchema.array().max(400).refine((blocks) => blocks.filter((b) => !layoutItemGone(b)).length <= MAX_BLOCKS, `A page holds at most ${MAX_BLOCKS} blocks.`).default([]),
   tables: z.record(layoutKeySchema, tableConfigSchema).default({}),
   fieldBoxes: z.record(layoutKeySchema, fieldBoxesSchema).default({}),
-  headers: z.record(layoutKeySchema, z.object({ ...lifecycleShape }).strict()).optional(),
+  // A card heading or page heading/subtitle: deleted (FLOW-282) or restyled (FLOW-432).
+  headers: z.record(layoutKeySchema, z.object({ ...lifecycleShape, style: styleSchema.optional() }).strict()).optional(),
+  // Buttons, toggles and filters in a row (FLOW-432): a page's action row, a
+  // card heading's actions, a filter bar. Keyed by the row's key; each item by
+  // its id (its wording key, or a LayoutItem id). Order, style and deletion.
+  rows: z.record(rowKeySchema, layoutRowSchema).optional(),
   // Each layout-aware table's filter bar (FLOW-391), in order. Absent: the code's.
   tableFilters: z.record(layoutKeySchema, tableFilterItemSchema.array().max(MAX_TABLE_FILTERS)).optional(),
 };
@@ -622,10 +662,19 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
     }
     checkBoxGrid(boxes, `fieldBoxes.${key}`, problems);
     checkBoxes(boxes.boxes, recordSource, `fieldBoxes.${key}.boxes`, problems);
-    // Required fields can't be hidden (FLOW-255 AC2).
-    for (const field of fieldRegistry[recordSource].fields.filter((f) => f.required))
-      if (!boxes.boxes.some((box) => box.kind === "field" && box.field === field.key))
-        problems.push({ path: `fieldBoxes.${key}`, message: `${field.label} can't be hidden.` });
+    // FLOW-431: a required field's box can be hidden or deleted too; the
+    // record keeps its value and the New form still asks for it.
+  }
+  // FLOW-432: heading and row-item colors stay readable.
+  for (const [key, header] of Object.entries(doc.headers ?? {}))
+    if (!styleContrastOk(header.style))
+      problems.push({ path: `headers.${key}.style`, message: "Text and background colors are too close." });
+  for (const [key, row] of Object.entries(doc.rows ?? {})) {
+    for (const [id, item] of Object.entries(row.items ?? {}))
+      if (!styleContrastOk(item.style))
+        problems.push({ path: `rows.${key}.items.${id}.style`, message: "Text and background colors are too close." });
+    if (row.order && new Set(row.order).size !== row.order.length)
+      problems.push({ path: `rows.${key}.order`, message: "An item is listed twice." });
   }
   return problems;
 }

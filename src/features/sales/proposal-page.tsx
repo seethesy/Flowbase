@@ -61,6 +61,7 @@ import {
 } from "./proposal-edit-fields";
 import "../events/event-proposals.css";
 import "./proposal-page.css";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 // FLOW-419: a proposal's own page (/proposals/:id), replacing the drawer on the
 // event page. The current version shows as a scrollable PDF; the toolbar holds
@@ -309,10 +310,10 @@ export function ProposalPage() {
         title={p.title}
         subtitle={<T id="event-proposals.proposal-drawer.stages-after-revisions-are-set">Stages after Revisions are set by uploading, approving, sending and booking the proposal.</T>}>
         {/* FLOW-443: the event's Active proposal, or the action to make it so. */}
-        {p.active && <ActiveProposalBadge />}
-        <StatusPill status={p.stage} />
+        {p.active && <LayoutItem id="proposal-page.active" name="Active"><ActiveProposalBadge /></LayoutItem>}
+        <LayoutItem id="proposal-page.stage" name="Stage"><StatusPill status={p.stage} /></LayoutItem>
         {p.unfinished && <span className="badge proposal-file-unfinished"><T id="event-proposals.proposal-row.unfinished">Unfinished</T></span>}
-        <MakeActiveButton header proposal={p} onChanged={() => { detail.reload(); event.reload(); }} />
+        <LayoutItem id="proposal-page.make-active" name="Make active"><MakeActiveButton header proposal={p} onChanged={() => { detail.reload(); event.reload(); }} /></LayoutItem>
         {p.approvalStatus && <span className="badge neutral">{p.approvalStatus === "pending" ? <T id="event-proposals.proposal-row.awaiting-approval">Awaiting approval</T> : p.approvalStatus === "approved" ? <T id="event-proposals.proposal-row.approved">Approved</T> : p.approvalStatus}</span>}
       </PageHeader>
       {event.data && (
