@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { kitRequirements } from "../../../shared/inventory-requirements";
 import { can } from "../../../shared/policy";
@@ -61,9 +61,9 @@ async function syncSupplyRequirements(tx: DbLike, actor: Actor | null, eventId: 
     .from(pullListLines)
     .innerJoin(pullLists, eq(pullLists.id, pullListLines.pullListId))
     .innerJoin(allInventoryItems, eq(allInventoryItems.id, pullListLines.itemId))
-    // Supply items count wherever they sit, so moving one into a custom group
-    // (FLOW-440) doesn't drop its requirement.
-    .where(and(eq(pullLists.eventId, eventId),
+    // Supplies, and supply items moved into a custom group (FLOW-440), count;
+    // a kit's supplies listed with it in Decor or Kitchen equipment don't (FLOW-212).
+    .where(and(eq(pullLists.eventId, eventId), notInArray(pullListLines.group, ["kitchen_equipment", "decor"]),
       eq(allInventoryItems.subtype, "supply"), isNull(pullListLines.archivedAt)));
   const totals = new Map<string, number>();
   for (const row of rows) {
