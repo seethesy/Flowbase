@@ -1,7 +1,11 @@
 import { useMemo, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { fieldDef } from "../../shared/fields";
-import { layoutTables } from "../../shared/layout";
+import { fieldDef, fieldRegistry } from "../../shared/fields";
+import { DELETE_COLUMN, layoutTables } from "../../shared/layout";
+import { deletePermission } from "../../shared/deletions";
+import { usePermissions } from "../app/permissions";
+import { T } from "../app/copy";
+import { DataTableRowDelete } from "./shared/row-delete";
 import { useTableLayout } from "../app/live-edit/table-layout";
 import { FieldValue, fieldText } from "./layout-fields";
 
@@ -35,6 +39,9 @@ export default function LayoutColumns<Row>({
     hidden: Boolean(column.meta?.defaultHidden),
   }));
   const layout = useTableLayout(copyKey, codeColumns);
+  // FLOW-425 AC3: no Delete column for a viewer who can't delete these records.
+  const { can } = usePermissions();
+  const canDelete = target?.deletable ? can(deletePermission[target.deletable]) : false;
   const configKey = JSON.stringify(layout.custom ? layout.columns : null);
   const shown = useMemo(() => {
     // Columns left out by default (FLOW-404) stay out until a column set is saved.
@@ -55,6 +62,22 @@ export default function LayoutColumns<Row>({
         return width ? { ...column, meta: { ...column.meta, width } } : column;
       });
     return layout.columns.flatMap((config): ColumnDef<Row, unknown>[] => {
+      // FLOW-425: a trash button per row; never sorted, exported or opening the row.
+      if (config.key === DELETE_COLUMN) {
+        if (!canDelete) return [];
+        const titleField = fieldRegistry[source].titleField;
+        return [
+          {
+            id: DELETE_COLUMN,
+            header: () => <T id="shared.data-table.column.delete">Delete</T>,
+            enableSorting: false,
+            cell: ({ row }) => (
+              <DataTableRowDelete row={row.original} name={String((row.original as Record<string, unknown>)[titleField] ?? "")} />
+            ),
+            meta: { width: config.width, exportable: false, opensRecord: true },
+          },
+        ];
+      }
       const def = fieldDef(source, config.key);
       const existing = columns.find((column) => columnKey(column) === config.key);
       const meta = { ...existing?.meta, width: config.width };
@@ -73,6 +96,6 @@ export default function LayoutColumns<Row>({
     });
     // configKey stands for layout.columns.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [columns, configKey, target]);
+  }, [columns, configKey, target, canDelete]);
   return layout.deleted ? null : <>{children(shown, layout.editor, layout.resize)}</>;
 }

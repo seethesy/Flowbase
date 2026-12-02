@@ -2782,6 +2782,7 @@
     "shared.confirmation-dialog.cancel": [],
     "shared.confirmation-dialog.confirm": [],
     "shared.data-table.cancel": [],
+    "shared.data-table.column.delete": [],
     "shared.data-table.export-csv": [],
     "shared.data-table.exporting-rows.one": [
       "count"
@@ -2828,6 +2829,14 @@
     "shared.record-edit.cancel": [],
     "shared.record-edit.edit": [],
     "shared.record-edit.save": [],
+    "shared.row-delete.confirm": [],
+    "shared.row-delete.label": [
+      "name"
+    ],
+    "shared.row-delete.restore-hint": [],
+    "shared.row-delete.title": [
+      "name"
+    ],
     "shared.search-input.placeholder": [],
     "shared.section.fold": [
       "title"

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { roleKeySchema } from "./access";
 import { fieldDef, fieldRegistry, isSourceKey, sourceKeys, type SourceKey } from "./fields";
 import { styleContrastOk } from "./contrast";
+import type { DeletableEntity } from "./deletions";
 import { asLatest, gridProblems, SHARE_TOTAL } from "./page-grid";
 import { MAX_TABLE_FILTERS, tableFilterItemSchema } from "./table-filters";
 
@@ -314,37 +315,47 @@ export type LayoutTable = {
   // A table with no source whose code columns can be shown, hidden and
   // reordered in Columns, not only resized (FLOW-404).
   codePicker?: boolean;
+  // FLOW-425: the record type its rows are, when they can be deleted: the
+  // Admin can add the Delete column (DELETE_COLUMN), a trash button per row.
+  deletable?: DeletableEntity;
 };
+// The Delete column's key in a table's saved column set (FLOW-425).
+export const DELETE_COLUMN = "delete";
+// Whether a table's Columns menu offers the Delete column.
+export const offersDeleteColumn = (tableKey: string) => Boolean(layoutTables[tableKey]?.deletable);
 export const layoutTables: Record<string, LayoutTable> = {
-  "leads.inbox.table": { source: "leads", locked: [], code: ["notes", "latestBeo"] },
+  "leads.inbox.table": { source: "leads", locked: [], code: ["notes", "latestBeo"], deletable: "lead" },
   "events.event-table": { source: "events", locked: [], code: ["when", "guests"] },
-  "clients.client-list": { source: "clients", locked: [], code: ["contact", "email", "phone", "tags"] },
-  "venues.venue-list": { source: "venues", locked: [], code: ["areas"] },
-  "vendors.vendor-list": { source: "vendors", locked: [], code: ["leadTime"] },
-  "staff.staff-directory": { source: "staff", locked: [], code: [] },
+  "clients.client-list": { source: "clients", locked: [], code: ["contact", "email", "phone", "tags"], deletable: "client" },
+  "venues.venue-list": { source: "venues", locked: [], code: ["areas"], deletable: "venue" },
+  "vendors.vendor-list": { source: "vendors", locked: [], code: ["leadTime"], deletable: "vendor" },
+  "staff.staff-directory": { source: "staff", locked: [], code: [], deletable: "staff_member" },
   "inventory-lists.inventory-list": {
     source: "inventory",
     locked: [],
     // FLOW-291: the old Supplies and Counts pages' columns too.
     code: ["variant", "quantity", "categoryId", "typeId", "par", "stock", "storage", "vendor", "cost",
       "purchase", "packCount", "eachSize", "eachUnit", "lastCounted", "lastCountedBy"],
+    deletable: "inventory_item",
   },
   // FLOW-279: the inventory pages' other tables.
   "inventory-lists.ingredient-list": {
     source: "inventory",
     locked: [],
     code: ["categoryId", "typeId", "purchase", "recipeUnit", "cost", "vendor", "storage", "onHand"],
+    deletable: "inventory_item",
   },
   "inventory-lists.bar-list": {
     source: "inventory",
     locked: [],
     code: ["brand", "categoryId", "typeId", "container", "pack", "distributor", "cost", "onHand"],
+    deletable: "inventory_item",
   },
   // FLOW-296: every other data table, so an Admin can resize its columns.
   "tasks.dashboard.table": { source: "tasks", locked: [], code: [] },
   // Owner and Updated are Staffing › SOPs columns from code (FLOW-270).
-  "sops.library": { source: "sops", locked: [], code: ["owner", "updated"] },
-  "recipes.recipe-list": { source: "recipes", locked: [], code: ["yield", "dietary", "perServing", "updated", "flags"] },
+  "sops.library": { source: "sops", locked: [], code: ["owner", "updated"], deletable: "sop" },
+  "recipes.recipe-list": { source: "recipes", locked: [], code: ["yield", "dietary", "perServing", "updated", "flags"], deletable: "recipe" },
   "documents.library": { source: "documents", locked: [], code: ["file", "linked", "uploaded", "size"] },
   "lead-dashboard.by-source": { source: null, locked: [], code: [] },
   "lead-dashboard.by-channel": { source: null, locked: [], code: [] },
@@ -569,6 +580,12 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
       continue;
     }
     table.columns.forEach((column, i) => {
+      // FLOW-425: Delete only on a table whose records can be deleted.
+      if (column.key === DELETE_COLUMN) {
+        if (!target.deletable)
+          problems.push({ path: `tables.${key}.columns.${i}`, message: "This table's rows can't be deleted from it." });
+        return;
+      }
       if (target.source && !controlColumns.has(column.key) && !target.code.includes(column.key) && !fieldDef(target.source, column.key))
         problems.push({ path: `tables.${key}.columns.${i}`, message: `Unknown field "${column.key}".` });
     });

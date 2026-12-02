@@ -403,6 +403,10 @@ export type TablePaging = { hasMore: boolean; loadingMore: boolean; loadMore: ()
 // Null outside a table, or when the table has no onDelete.
 const TableRemoveContext = createContext<((ids: string[]) => Promise<void>) | null>(null);
 export const useTableRemove = () => useContext(TableRemoveContext);
+// The Delete column's trash button (FLOW-425): a row's id for the table's own
+// delete. Null outside a table that deletes rows (the viewer can't delete them).
+const TableRowIdContext = createContext<((row: unknown) => string) | null>(null);
+export const useTableRowId = () => useContext(TableRowIdContext);
 // A table's code columns without those whose field is unavailable (FLOW-387).
 const availableColumns = <Row,>(columns: ColumnDef<Row, unknown>[]) =>
   columns.filter((column) => !column.meta?.field || fieldAvailable(column.meta.field.source, column.meta.field.key));
@@ -585,6 +589,7 @@ function DataTableView<Row>({
         </div>
       )}
       <TableRemoveContext.Provider value={selection?.onDelete ? selecting.remove : null}>
+      <TableRowIdContext.Provider value={selection?.onDelete ? (selection.rowId as (row: unknown) => string) : null}>
       <div className="table-scroll">
         <table>
           <thead>
@@ -665,6 +670,7 @@ function DataTableView<Row>({
           </tbody>
         </table>
       </div>
+      </TableRowIdContext.Provider>
       </TableRemoveContext.Provider>
       {!data.length && <EmptyState />}
       {selecting.toast}

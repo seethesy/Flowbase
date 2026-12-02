@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Columns3 } from "lucide-react";
-import { controlColumns, layoutTables, type ColumnConfig } from "../../../shared/layout";
+import { controlColumns, DELETE_COLUMN, layoutTables, type ColumnConfig } from "../../../shared/layout";
 import { Button } from "../../components/ui/button";
 import { ColumnPicker } from "./column-picker";
 import { FloatingPopover } from "./floating-popover";
@@ -38,11 +38,13 @@ export default function ColumnsEditor({
   const source = target.source;
   // Code-only and control columns are named by their header; every column of
   // a sourceless table is a code column.
-  const controls = Object.fromEntries(
+  const controls: Record<string, string> = Object.fromEntries(
     codeColumns
       .filter((column) => !source || controlColumns.has(column.key) || target.code.includes(column.key))
       .map((column) => [column.key, column.header]),
   );
+  // FLOW-425: a trash button per row, on a table whose records can be deleted.
+  if (target.deletable) controls[DELETE_COLUMN] = "Delete";
   return (
     <div className="layout-columns-editor">
       <Button variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -58,7 +60,10 @@ export default function ColumnsEditor({
             locked={target.locked}
             controls={controls}
             onChange={onChange}
-            extra={codeColumns.filter((column) => controls[column.key] && !target.locked.includes(column.key)).map((column) => column.key)}
+            extra={[
+              ...codeColumns.filter((column) => controls[column.key] && !target.locked.includes(column.key)).map((column) => column.key),
+              ...(target.deletable ? [DELETE_COLUMN] : []),
+            ]}
           />
           <div className="form-actions">
             <Button variant="ghost" disabled={!custom} onClick={onReset}>
