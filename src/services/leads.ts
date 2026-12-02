@@ -19,6 +19,8 @@ type LeadFilter = {
   heading?: "leads" | "sales";
   source?: string;
   assigned?: string;
+  sort?: string;
+  direction?: "asc" | "desc";
   channel?: string;
   needsReview?: boolean;
   triage?: boolean;

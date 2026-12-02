@@ -101,3 +101,14 @@
     flex: 1 1 100%;
   }
 }
+
+/* FLOW-440: pull list group header with its tools; hidden groups don't print. */
+.pull-group-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.pull-group-head h3 { margin: 0; flex: 1 1 auto; }
+.pull-group-tools { display: inline-flex; gap: 0.125rem; }
+.pull-group-grip { cursor: grab; display: inline-flex; color: var(--muted-foreground, #666); }
+.pull-group[data-dragging] { opacity: 0.5; }
+.pull-group-rename { display: flex; gap: 0.25rem; flex: 1 1 auto; }
+@media print {
+  .pull-group[data-hidden], .pull-group-tools, .pull-group-grip, .pull-show-hidden, .pull-add-group { display: none !important; }
+}

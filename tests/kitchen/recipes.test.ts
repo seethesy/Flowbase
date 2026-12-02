@@ -43,18 +43,21 @@ describe("client recipe projection (FLOW-97 AC1)", () => {
   it("allowlists fields and drops all kitchen and financial data", () => {
     const dish = recipeSchema.parse({
       id: tuscanIds.chicken, name: "Tuscan Chicken", category: "Mains",
+      subcategory: "Chicken", otherCategories: [{ category: "Specials", subcategory: "" }],
       description: "Creamy chicken", lines: [{
         id: tuscanIds.cream, itemId: tuscanIds.cream, ingredientName: "Heavy Cream",
         ingredientArchived: false, quantity: 1, unit: "cup", prepNote: "internal prep",
         enteredCostCents: 180, cost: { source: "entered", cents: 180, problem: null },
       }], steps: ["Secret method"], finishingNote: "Internal note",
-      yield: { servings: 100, portionSize: "6 oz" }, allergens: ["Milk"], dietaryTags: [],
+      yield: { servings: 100, portionSize: "6 oz" }, allergens: ["Milk"], allergenNote: "Milk (in the sauce)", dietaryTags: [],
       cost: { batchCents: 180, perServingCents: 2, noCostLines: 0 }, costHidden: false,
       duplicates: [], active: true, archivedAt: null,
       createdAt: "2026-10-27T12:00:00Z", updatedAt: "2026-10-27T12:00:00Z",
     });
     const projected = clientRecipe(dish, "https://example.com/photo.jpg");
-    expect(Object.keys(projected).sort()).toEqual(["allergens", "category", "description", "dietaryTags", "id", "ingredients", "name", "photo"]);
+    // FLOW-426: the allergen note is shown to clients; subcategories aren't.
+    expect(Object.keys(projected).sort()).toEqual(["allergenNote", "allergens", "category", "description", "dietaryTags", "id", "ingredients", "name", "photo"]);
+    expect(projected.allergenNote).toBe("Milk (in the sauce)");
     expect(projected.ingredients).toEqual(["Heavy Cream"]);
     expect(clientRecipeSchema.parse(projected)).toEqual(projected);
     expect(clientRecipeSchema.safeParse({ ...projected, steps: dish.steps }).success).toBe(false);

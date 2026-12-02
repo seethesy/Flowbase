@@ -171,7 +171,7 @@ export const leadDuplicates = pgTable(
 // everyone; created_by and created_at are who dismissed it and when. Needs
 // review's causes are "no_date" and "no_contact"; Possible duplicate's are
 // lead_duplicates ids. Q1 B: a Needs review cause that stops being true has its
-// dismissal archived (trigger in migration 0116), so it shows again when it
+// dismissal archived (trigger in migration 0118), so it shows again when it
 // comes back; a new duplicate is a new cause.
 export const leadWarningDismissals = pgTable(
   "lead_warning_dismissals",

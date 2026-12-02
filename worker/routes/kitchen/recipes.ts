@@ -43,6 +43,7 @@ export function recipeRoutes(options: {
     return {
       archived: c.req.query("archived") === "true",
       category: queryParam(c, "category"),
+      subcategory: queryParam(c, "subcategory"),
       search: queryParam(c, "search"),
       allergen: queryParam(c, "allergen"),
       dietaryTag: queryParam(c, "dietaryTag"),

@@ -51,7 +51,7 @@ import {
   recordLeadDuplicates,
   sourceLinksFor,
 } from "./lead-duplicates";
-import { keyset, type Page, type PageRequest } from "../core/paging";
+import { keyset, pageSize, type Page, type PageRequest } from "../core/paging";
 import { phoneDigits } from "../core/sync";
 import type { LeadUpdateInput } from "../../../shared/leads";
 import { leadDateValues, leadTitle, selectLeads, type LeadRow } from "./lead-columns";
@@ -284,10 +284,13 @@ export type LeadFilter = {
   // FLOW-399: a heading's Overview; only that heading's statuses are listed,
   // whatever ?status= asks for.
   heading?: "leads" | "sales";
+  // Comma-separated values; "none" selects no records.
   source?: string;
   channel?: string;
-  // A user id, or "unassigned".
+  // Comma-separated user ids and/or "unassigned".
   assigned?: string;
+  sort?: string;
+  direction?: "asc" | "desc";
   // Missing an event date or any contact method.
   needsReview?: boolean;
   // The triage queue: open leads with no salesperson yet.
@@ -322,19 +325,63 @@ export async function listLeads(
     ? leadChannelSchema.safeParse(filter.channel)
     : undefined;
   if (channel && !channel.success) return none;
-  if (
-    filter.assigned &&
-    filter.assigned !== "unassigned" &&
-    !uuidPattern.test(filter.assigned)
-  )
-    return none;
-  const paging = keyset<LeadRow>(
+  const sources = filter.source?.split(",").filter(Boolean);
+  const assigned = filter.assigned?.split(",").filter(Boolean);
+  if (sources?.includes("none") || assigned?.includes("none")) return none;
+  if (assigned?.some((value) => value !== "unassigned" && !uuidPattern.test(value))) return none;
+  const standardPaging = keyset<LeadRow>(
     [
       { column: events.receivedAt, type: "timestamp", desc: true, of: (row) => row.receivedAt },
       { column: events.id, type: "uuid", desc: true, of: (row) => row.id },
     ],
-    page,
+    filter.sort ? { ...page, cursor: undefined } : page,
   );
+  // A requested sort is applied in SQL before each page is fetched. The cursor
+  // for this path is an offset because several sortable columns are derived.
+  const sortColumns: Record<string, SQL> = {
+    status: sql`array_position(ARRAY[${sql.join(leadStatusSchema.options.map((value) => sql`${value}`), sql`, `)}]::text[], ${events.status}::text)`,
+    updatedAt: sql`${events.updatedAt}`,
+    receivedAt: sql`${events.receivedAt}`,
+    createdAt: sql`${events.createdAt}`,
+    name: sql`lower(${events.contactName})`,
+    eventName: sql`lower(${events.title})`,
+    phone: sql`lower(${events.contactPhone})`,
+    email: sql`lower(${events.contactEmail})`,
+    eventDate: sql`case when ${events.dateTbd} then 'epoch'::timestamptz else ${events.startsAt} end`,
+    notes: sql`lower(coalesce(${events.notes}::text, ''))`,
+    source: sql`lower(${events.source})`,
+    channel: sql`lower(${events.channel})`,
+    assignedSalespersonId: sql`coalesce(${events.assignedSalespersonId}::text, '')`,
+    latestProposal: sql`coalesce((select lower(p.title) from proposals p where p.event_id = ${events.id} and p.archived_at is null order by p.created_at desc, p.id desc limit 1), '')`,
+    latestBeo: sql`coalesce((select b.status from beos b where b.event_id = ${events.id} and b.archived_at is null order by b.updated_at desc, b.id desc limit 1), '')`,
+    guestCount: sql`coalesce(${events.guestCount}, 0)`,
+    eventType: sql`lower(coalesce(${events.eventType}, ''))`,
+    location: sql`lower(coalesce(${events.address}, ''))`,
+    // FLOW-435: text as typed.
+    budget: sql`lower(${events.budget})`,
+    message: sql`lower(coalesce(${events.message}, ''))`,
+    firstRespondedAt: sql`coalesce(${events.firstRespondedAt}, 'epoch'::timestamptz)`,
+    lostReason: sql`lower(coalesce(${events.lostReason}, ''))`,
+    // FLOW-436: follows dismissals, as the filter does.
+    needsReview: sql`case when ${needsReviewFilter} then 1 else 0 end`,
+    latestEvent: sql`lower(${events.title})`,
+  };
+  const sortColumn = filter.sort ? sortColumns[filter.sort] : undefined;
+  if (filter.sort && !sortColumn) throw new ApiError(400, "INVALID_REQUEST", "Unknown sort column.");
+  const limit = pageSize(page.limit);
+  const offset = sortColumn && !page.card ? Number(page.cursor ?? 0) : 0;
+  if (sortColumn && (!Number.isSafeInteger(offset) || offset < 0))
+    throw new ApiError(400, "INVALID_REQUEST", "That page of results is no longer valid. Reload the list.");
+  const paging = sortColumn && !page.card ? {
+    where: page.filter,
+    orderBy: [filter.direction === "asc" ? asc(sortColumn) : desc(sortColumn), desc(events.id)],
+    limit: limit + 1,
+    page: async <T = LeadRow>(rows: LeadRow[], map?: (kept: LeadRow[]) => T[] | Promise<T[]>): Promise<Page<T>> => {
+      const kept = rows.slice(0, limit);
+      return { rows: map ? await map(kept) : kept as unknown as T[], next: rows.length > limit ? String(offset + limit) : null };
+    },
+    offset,
+  } : { ...standardPaging, offset: 0 };
   const search = filter.search ? `%${filter.search}%` : undefined;
   const rows = await selectLeads(db)
     .where(
@@ -342,13 +389,12 @@ export async function listLeads(
         visibleLeads(actor),
         isNull(events.archivedAt),
         statuses ? inArray(events.status, statuses as Lead["status"][]) : undefined,
-        filter.source ? eq(events.source, filter.source) : undefined,
+        sources?.length ? inArray(events.source, sources) : undefined,
         channel?.success ? eq(events.channel, channel.data) : undefined,
-        filter.assigned === "unassigned"
-          ? isNull(events.assignedSalespersonId)
-          : filter.assigned
-            ? eq(events.assignedSalespersonId, filter.assigned)
-            : undefined,
+        assigned?.length ? or(
+          assigned.includes("unassigned") ? isNull(events.assignedSalespersonId) : undefined,
+          assigned.some((value) => value !== "unassigned") ? inArray(events.assignedSalespersonId, assigned.filter((value) => value !== "unassigned")) : undefined,
+        ) : undefined,
         // FLOW-436: a dismissed Needs review isn't listed.
         filter.needsReview ? needsReviewFilter : undefined,
         filter.triage
@@ -369,7 +415,8 @@ export async function listLeads(
       ),
     )
     .orderBy(...paging.orderBy)
-    .limit(paging.limit);
+    .limit(paging.limit)
+    .offset(paging.offset);
   const ids = rows.map((row) => row.id);
   const proposalRows = ids.length ? await db.select({ id: proposals.id,
     eventId: proposals.eventId, title: proposals.title })

@@ -6,7 +6,7 @@ import { recipeBookName, renderClientRecipeBookPdf } from "../../worker/records/
 // FLOW-301 AC2: the client recipe book stored as a PDF.
 const dish = (name: string) => ({
   id: "00000000-0000-4000-8000-000000000301", name, category: "Mains", description: "Synthetic dish.",
-  allergens: ["Milk"], dietaryTags: [], ingredients: ["Synthetic flour", "Crème fraîche"], photo: null,
+  allergens: ["Milk"], allergenNote: "Milk (in the sauce)", dietaryTags: [], ingredients: ["Synthetic flour", "Crème fraîche"], photo: null,
 });
 
 it("names one book per scope, so regenerating it adds a version", () => {

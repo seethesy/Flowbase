@@ -18,7 +18,7 @@ import type { LeadRow } from "./lead-columns";
 // phone) and Possible duplicate (its open lead_duplicates rows whose other
 // record isn't archived). Each warning is the causes not dismissed; a warning
 // with none left doesn't show. Dismissals apply for everyone. Q1 B: migration
-// 0116's trigger archives a Needs review dismissal once its cause stops being
+// 0118's trigger archives a Needs review dismissal once its cause stops being
 // true, so the cause shows again when it returns; a new duplicate is a new
 // cause and shows.
 

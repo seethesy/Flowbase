@@ -4,6 +4,7 @@ import { canReadField } from "../../../shared/fields";
 import { controlColumns, DELETE_COLUMN, layoutItemGone, layoutTables, type ColumnConfig } from "../../../shared/layout";
 import { usePageLayoutContext } from "./layout-state";
 import { usePermissions } from "../permissions";
+import { useTableWidths, clampColumnWidth } from "../../components/shared/table-widths";
 
 const ColumnsEditor = lazy(() => import("./table-columns-editor"));
 
@@ -19,6 +20,7 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[]) {
   const layout = usePageLayoutContext();
   const deletion = useDeletion();
   const { actor } = usePermissions();
+  const personal = useTableWidths(tableKey);
   const target = layoutTables[tableKey];
   const saved = target ? layout?.doc?.tables[tableKey]?.columns : undefined;
   // A table with no source (FLOW-296) shows only its code's own columns.
@@ -40,7 +42,7 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[]) {
   // A table with no source (FLOW-296) may show a code column its saved set
   // doesn't list yet; resizing it adds it.
   const resizeColumn = (key: string, width: number) => {
-    const clamped = Math.max(40, Math.min(1200, Math.round(width)));
+    const clamped = clampColumnWidth(width);
     setColumns(
       columns.some((column) => column.key === key)
         ? columns.map((column) => (column.key === key ? { ...column, width: clamped } : column))
@@ -59,9 +61,10 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[]) {
     deleted: Boolean(layout?.doc?.tables[tableKey] && layoutItemGone(layout.doc.tables[tableKey])),
     custom: saved !== undefined,
     columns,
+    personalWidths: layout?.editing ? {} : personal.widths,
     editable: Boolean(target && layout?.editing),
     // Only in edit mode, where a header's drag handle calls it.
-    resize: target && layout?.editing ? resizeColumn : undefined,
+    resize: target ? (layout?.editing ? resizeColumn : personal.resize) : undefined,
     editor:
       target && layout?.editing ? (
         <>

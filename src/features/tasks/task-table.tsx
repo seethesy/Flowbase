@@ -107,30 +107,11 @@ function DoneCheck({ task, save, onError }: {
   );
 }
 
-// The title, linking to the task, with Edit for whoever manages it (FLOW-275).
-function TitleCell({ task, editable, save }: { task: TaskSummary; editable: boolean; save: (title: string) => Promise<void> }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(task.title);
-  const [error, setError] = useState("");
-  const finish = async (commit: boolean) => {
-    setEditing(false);
-    const title = draft.trim();
-    if (!commit || !title || title === task.title) { setDraft(task.title); return; }
-    setError("");
-    try { await save(title); } catch (cause) { setDraft(task.title); setError(cause instanceof Error ? cause.message : String(cause)); }
-  };
-  if (editing)
-    return <input className="table-edit-input" aria-label={`Edit ${task.title}`} autoFocus value={draft} maxLength={300}
-      onChange={(event) => setDraft(event.target.value)} onBlur={() => void finish(true)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-        if (event.key === "Escape") void finish(false);
-      }} />;
+// The title, linking to the task. It is renamed only on the Task details page
+// (FLOW-441, narrowing FLOW-345/275); the row also opens the task.
+function TitleCell({ task }: { task: TaskSummary }) {
   return <span className="task-title-cell">
     <Link className="task-title" to={`/tasks/${task.id}`}>{task.title}</Link>
-    {editable && <button type="button" className="task-inline-edit" aria-label={`Rename ${task.title}`}
-      onClick={() => { setDraft(task.title); setEditing(true); }}><T id="task-lists.task-line.edit">Edit</T></button>}
-    {error && <span className="table-edit-error" role="alert">{error}</span>}
   </span>;
 }
 
@@ -192,9 +173,8 @@ export function TaskTable({
     {
       accessorKey: "title",
       header: "Task",
-      // The title stays a link to the task; a manager renames it with Edit.
-      cell: ({ row }) => <TitleCell task={row.original} editable={mayManage(actor, row.original)}
-        save={(title) => patch(row.original, { title })} />,
+      // The title is a link to the task, renamed on its page (FLOW-441).
+      cell: ({ row }) => <TitleCell task={row.original} />,
       meta: { opensRecord: true },
     },
     {

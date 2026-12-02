@@ -1,6 +1,6 @@
 {
-  "id": "c6dac214-edc6-4c61-815f-cb2654f9fefc",
-  "prevId": "4af8dcc4-e85a-4618-b944-56fc920cb642",
+  "id": "f985c201-6188-43c0-b025-21895144ba5b",
+  "prevId": "3216a171-5aac-4af2-8d4b-f71314d432de",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8831,10 +8831,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "pull_list_lines_line_group_check": {
-          "name": "pull_list_lines_line_group_check",
-          "value": "\"pull_list_lines\".\"line_group\" in ('kitchen_equipment', 'decor', 'supplies')"
-        },
         "pull_list_lines_status_check": {
           "name": "pull_list_lines_status_check",
           "value": "\"pull_list_lines\".\"status\" in ('to_pull', 'pulled', 'loaded', 'returned')"
@@ -8912,6 +8908,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "group_layout": {
+          "name": "group_layout",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"order\":[],\"hidden\":[],\"custom\":[]}'::jsonb"
         }
       },
       "indexes": {},
@@ -14919,6 +14922,27 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "subcategory": {
+          "name": "subcategory",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "other_categories": {
+          "name": "other_categories",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "allergen_note": {
+          "name": "allergen_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         },
         "description": {
           "name": "description",

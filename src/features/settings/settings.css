@@ -144,3 +144,10 @@
   align-items: center;
   gap: 8px;
 }
+
+/* FLOW-442: links in the Staff access and Deleted records cards look clickable:
+   underlined, staying underlined on hover and focus (thicker as feedback). The
+   text keeps the app's link colour. */
+.settings-links a { text-decoration-line: underline; text-underline-offset: 0.15em; }
+.settings-links a:hover,
+.settings-links a:focus-visible { text-decoration-line: underline; text-decoration-thickness: 2px; }

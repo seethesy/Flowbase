@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   choiceValue,
   duplicateChoiceKey,
-  importedRecipeDescription,
+  importedAllergenNote,
+  importedOtherCategories,
   importedRecipeName,
   ingredientChoiceKey,
   mapAllergens,
@@ -11,6 +12,7 @@ import {
   recipeExternalKey,
   recipeImportFields,
   splitIngredients,
+  withoutImportedLines,
   type RecipeImportRow,
 } from "../../shared/import-recipes";
 import { applyTransformsWithNotes, autoMap, headingIndex, mapRows } from "../../shared/imports";
@@ -103,7 +105,10 @@ describe("a dry run of the synthetic Menu tab (AC1)", () => {
     expect(at(3)).toMatchObject({ category: "Appetizers", subcategory: "Skewers" });
     expect(at(10)).toMatchObject({ name: "Invented Garden Salad", subcategory: "Vegetarian", allergens: [] });
     expect(at(11).unmappedAllergens).toEqual(["Mustard"]);
-    expect(importedRecipeDescription(at(5))).toBe("Subcategory: Proteins\nAllergen note: Fish (Worcestershire)");
+    // FLOW-426: the subcategory and allergen note are fields of their own.
+    expect(at(5)).toMatchObject({ subcategory: "Proteins" });
+    expect(importedAllergenNote(at(5))).toBe("Fish (Worcestershire)");
+    expect(importedOtherCategories(at(5))).toEqual([]);
   });
 
   it("A3: a repeated name with the same ingredients is one dish listed under both categories", () => {
@@ -112,8 +117,10 @@ describe("a dry run of the synthetic Menu tab (AC1)", () => {
     // The second row writes the first row's dish, so a re-run changes nothing.
     expect(second).toMatchObject({ name: "Sample Baked Ziti", category: "Entrées", subcategory: "Pasta" });
     expect(recipeExternalKey(first)).toBe(recipeExternalKey(second));
-    expect(importedRecipeDescription(second)).toBe(importedRecipeDescription(first));
-    expect(importedRecipeDescription(first)).toBe("Subcategory: Pasta\nAlso on the menu under: Sides › Pasta\nAllergen note: Gluten (if regular pasta)");
+    // FLOW-426 A2: the dish is listed under every menu category.
+    expect(importedOtherCategories(second)).toEqual(importedOtherCategories(first));
+    expect(importedOtherCategories(first)).toEqual([{ category: "Sides", subcategory: "Pasta" }]);
+    expect(importedAllergenNote(first)).toBe("Gluten (if regular pasta)");
   });
 
   it("A3: with different ingredients they are two dishes, the second named for its category, unless the review merges them", () => {
@@ -138,5 +145,15 @@ describe("a dry run of the synthetic Menu tab (AC1)", () => {
 
   it("reports a row with no category or name", () => {
     expect(parseRecipeRow({ name: "", category: "" })).toEqual({ errors: ["Item Name is required.", "Category is required."] });
+  });
+});
+
+// FLOW-426: earlier imports wrote these lines into the description; they move to
+// their own fields and anything else typed there stays.
+describe("withoutImportedLines (FLOW-426)", () => {
+  it("drops the stopgap lines and keeps the rest", () => {
+    expect(withoutImportedLines("Subcategory: Pasta\nAlso on the menu under: Sides › Pasta\nAllergen note: Gluten (if regular pasta)")).toBe("");
+    expect(withoutImportedLines("Served warm.\nSubcategory: Pasta")).toBe("Served warm.");
+    expect(withoutImportedLines("Served warm.")).toBe("Served warm.");
   });
 });

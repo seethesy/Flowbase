@@ -8,7 +8,7 @@ import { eventStatuses } from "../../../shared/core-records";
 import { departments, shiftKinds } from "../../../shared/event-staff";
 import { timelineKinds, timelineWhoKinds } from "../../../shared/event-timeline";
 import { planningStepStatuses, planningSteps } from "../../../shared/planning";
-import { pullGroups, pullStatuses } from "../../../shared/pull-list";
+import { pullStatuses, type PullGroupLayout } from "../../../shared/pull-list";
 import { type RentalRequestSettings } from "../../../shared/rental-requests";
 import { truckStatuses } from "../../../shared/trucks";
 import { paymentMethods } from "../../../shared/payments";
@@ -79,7 +79,7 @@ export const events = pgTable(
     notes: jsonb("notes").$type<JSONContent>(),
     // FLOW-435: the budget as typed or as the source gave it ("$3–5k"); "" when
     // none. budget_cents is the number it replaced, copied into budget by
-    // migration 0114 and no longer read or written; a later release drops it.
+    // migration 0116 and no longer read or written; a later release drops it.
     budget: text("budget").notNull().default(""),
     budgetCents: moneyCents("budget_cents"),
     // FLOW-418: how the client means to pay, picked when the record moves to
@@ -322,6 +322,9 @@ export const pullLists = pgTable("pull_lists", {
   scheduledAt: timestamptz("scheduled_at"),
   pullerId: uuid("puller_id").references(() => users.id),
   generatedAt: timestamptz("generated_at"),
+  // FLOW-440: group order, hidden groups and custom groups for this event.
+  groupLayout: jsonb("group_layout").$type<PullGroupLayout>().notNull()
+    .default({ order: [], hidden: [], custom: [] }),
 }).enableRLS();
 // A line is a catalog item or, for something not in the catalog, a name. A null
 // quantity is TBD. source_key ties a generated line to the proposal line it came
@@ -335,7 +338,9 @@ export const pullListLines = pgTable(
       .notNull()
       .references(() => pullLists.id),
     truckId: uuid("truck_id").references(() => trucks.id),
-    group: text("line_group", { enum: pullGroups }).notNull(),
+    // A built-in group (shared/pull-list.ts pullGroups) or a custom group id from
+    // the list's group_layout (FLOW-440).
+    group: text("line_group").notNull(),
     itemId: uuid("item_id").references(() => masterInventoryItems.id),
     name: text("name").notNull().default(""),
     sectionId: uuid("section_id").references(() => inventoryLocations.id),
@@ -356,7 +361,6 @@ export const pullListLines = pgTable(
     uniqueIndex("pull_list_lines_source_idx")
       .on(table.pullListId, table.sourceKey)
       .where(sql`${table.sourceKey} is not null`),
-    oneOf("pull_list_lines_line_group_check", table.group, pullGroups),
     oneOf("pull_list_lines_status_check", table.status, pullStatuses),
     check(
       "pull_list_lines_quantity_check",

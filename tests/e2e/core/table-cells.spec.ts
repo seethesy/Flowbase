@@ -94,6 +94,6 @@ test("an Admin resizes columns on SOPs and My Dashboard tasks, for everyone (FLO
     await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("columnheader", { name: column }).first()).toHaveAttribute("style", /width: \d+px/);
-    await expect(page.getByRole("separator", { name: `Resize ${column}` })).toHaveCount(0);
+    await expect(page.getByRole("separator", { name: `Resize ${column}` }).first()).toBeVisible();
   }
 });

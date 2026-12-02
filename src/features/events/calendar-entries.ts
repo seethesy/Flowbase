@@ -43,10 +43,11 @@ const shiftMonth = (month: string, by: number) => {
   return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
 };
 const sundayOf = (date: string) => addLocalDays(date, -new Date(`${date}T12:00:00Z`).getUTCDay());
-// The six weeks the month grid shows, Sunday first.
+// The weeks the month grid shows, Sunday first: only those holding a day of the
+// month, so 4 to 6 rows (FLOW-438).
 const gridOf = (month: string) => {
-  const from = sundayOf(`${month}-01`);
-  return { from, to: addLocalDays(from, 41) };
+  const last = addLocalDays(`${shiftMonth(month, 1)}-01`, -1);
+  return { from: sundayOf(`${month}-01`), to: addLocalDays(sundayOf(last), 6) };
 };
 const shortDay = (date: string, withYear = false) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
@@ -54,8 +55,8 @@ const shortDay = (date: string, withYear = false) =>
   });
 // What a view shows (FLOW-294): the days fetched for the calendar, the days the
 // events table lists (the same days the calendar shows, FLOW-348: a month view
-// lists all six weeks of its grid), its title, and the dates the previous and
-// next buttons go to.
+// lists every week of its grid, FLOW-438), its title, and the dates the previous
+// and next buttons go to.
 export function calendarRange(view: CalendarView, date: string) {
   if (view === "day")
     return {
@@ -86,6 +87,16 @@ export function calendarRange(view: CalendarView, date: string) {
     previous: `${shiftMonth(month, -1)}-01`,
     next: `${shiftMonth(month, 1)}-01`,
   };
+}
+
+// A calendar entry's hover text (FLOW-437): its full name, then its time ("5:00
+// PM – 10:00 PM"; none for an all-day entry). The calendar runs in UTC, so an
+// entry's ISO start and end hold New York's wall clock.
+export function entryTooltip(entry: { title: string; allDay: boolean; startStr: string; endStr: string }): string {
+  if (entry.allDay || entry.startStr.length < 16) return entry.title;
+  const start = clock(entry.startStr);
+  const end = entry.endStr.length >= 16 ? clock(entry.endStr) : "";
+  return `${entry.title}\n${end && end !== start ? `${start} – ${end}` : start}`;
 }
 
 export function toCalendarEntries(

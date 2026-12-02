@@ -76,7 +76,7 @@ test("offers Month, Week and Day, and the old Calendar and Day-of addresses open
   await expect(page.locator(".fc-timeGridWeek-view")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sep 13 – Sep 19, 2026" })).toBeVisible();
   await expect(page.locator(".fc-timeGridWeek-view .calendar-event")).toContainText("Fall gala");
-  await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sep 20 – Sep 26, 2026" })).toBeVisible();
   await expect(page.locator(".fc-timeGridWeek-view .calendar-event")).toHaveCount(0);
 
@@ -178,7 +178,7 @@ test("the events table lists the events in view and follows navigation and filte
   await expect(row.locator(".date-time-cell__date")).toHaveText("Thu, Sep 17");
   await expect(row.locator(".date-time-cell__time")).toHaveText("5:00 PM");
   await expect(row).toContainText(salesperson.name);
-  // Month: the six weeks the grid shows (FLOW-348), Aug 30 to Oct 10, so Oct 2
+  // Month: the weeks the grid shows (FLOW-348, FLOW-438), Aug 30 to Oct 3, so Oct 2
   // is listed and Oct 12 is not.
   await expect(table.getByRole("row", { name: /Harvest brunch/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /^(?!.*Late).*October social/ })).toBeVisible();
@@ -187,10 +187,10 @@ test("the events table lists the events in view and follows navigation and filte
   await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Week" }).click();
   await expect(row).toBeVisible();
   await expect(table.getByRole("row", { name: /Harvest brunch/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
   await expect(table.getByRole("row", { name: /Harvest brunch/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /Fall gala/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Previous week" }).click();
+  await page.getByRole("button", { name: "Previous week", exact: true }).click();
 
   await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["Pending"]);
   await expect(table.getByRole("row", { name: /Fall gala/ })).toHaveCount(0);
@@ -456,8 +456,9 @@ test("draws the month grid with square day cells and \"+N more\" on a busy day (
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/#/events/overview?date=2026-09-17");
     const cells = page.locator(".fc-daygrid-body .fc-daygrid-day");
-    await expect(cells).toHaveCount(42);
-    for (const index of [0, 18, 41]) {
+    // September 2026 spans five weeks (FLOW-438).
+    await expect(cells).toHaveCount(35);
+    for (const index of [0, 18, 34]) {
       const box = (await cells.nth(index).boundingBox())!;
       expect(Math.abs(box.width - box.height), `${width}px, cell ${index}`).toBeLessThanOrEqual(1);
     }
@@ -476,13 +477,127 @@ test("draws the month grid with square day cells and \"+N more\" on a busy day (
 });
 
 // FLOW-348 AC1: an event in the month grid's trailing days is in the table too.
+// FLOW-438: the grid ends with the week holding the month's last day.
 test("lists an event in the month grid's trailing days in the events table", async ({ page }) => {
-  const december = { ...gala(), id: "e0000000-0000-4000-8000-0000000003f1", title: "Birthday pickup", date: "2026-12-11" };
+  const december = { ...gala(), id: "e0000000-0000-4000-8000-0000000003f1", title: "Birthday pickup", date: "2026-12-05" };
   await seedRecords({ clients: [juniper()], events: [december] });
   await page.goto("/#/events/overview?date=2026-11-15");
   await expect(page.getByRole("heading", { name: "November 2026" })).toBeVisible();
-  await expect(page.locator('.fc-daygrid-day[data-date="2026-12-11"]')).toContainText("Birthday pickup");
+  await expect(page.locator('.fc-daygrid-day[data-date="2026-12-05"]')).toContainText("Birthday pickup");
   await expect(page.locator(".calendar-events-table").getByRole("row", { name: /Birthday pickup/ })).toBeVisible();
+});
+
+// FLOW-438: no extra week of the next month.
+test("ends December 2026 with the week of Jan 2, its event in the grid and the table (FLOW-438)", async ({ page }) => {
+  const newYear = { ...gala(), id: "e0000000-0000-4000-8000-0000000004f1", title: "New Year brunch", date: "2027-01-02" };
+  const later = { ...gala(), id: "e0000000-0000-4000-8000-0000000004f2", title: "Winter social", date: "2027-01-05" };
+  await seedRecords({ clients: [juniper()], events: [newYear, later] });
+  await page.goto("/#/events/overview?date=2026-12-02");
+  await expect(page.getByRole("heading", { name: "December 2026" })).toBeVisible();
+  // AC1: five rows, Nov 29 to Jan 2.
+  const days = page.locator(".fc-daygrid-body .fc-daygrid-day");
+  await expect(days).toHaveCount(35);
+  await expect(days.first()).toHaveAttribute("data-date", "2026-11-29");
+  await expect(days.last()).toHaveAttribute("data-date", "2027-01-02");
+  // AC3: Jan 2 is in the grid and the table; Jan 5 in neither.
+  const table = page.locator(".calendar-events-table");
+  await expect(page.locator('.fc-daygrid-day[data-date="2027-01-02"]')).toContainText("New Year brunch");
+  await expect(table.getByRole("row", { name: /New Year brunch/ })).toBeVisible();
+  await expect(table.getByRole("row", { name: /Winter social/ })).toHaveCount(0);
+  // AC2: February 2026 (starts on a Sunday, 28 days) shows four rows.
+  await page.goto("/#/events/overview?date=2026-02-10");
+  await expect(page.getByRole("heading", { name: "February 2026" })).toBeVisible();
+  await expect(days).toHaveCount(28);
+});
+
+// FLOW-437: hovering or tabbing to an entry shows its full name.
+test("hovering or tabbing to a calendar entry shows its full name and time (FLOW-437)", async ({ page }) => {
+  const title = "Anniversary dinner for the whole extended family and friends";
+  const long = { ...gala(), id: "e0000000-0000-4000-8000-0000000005f1", title };
+  await seedRecords({ clients: [juniper()], events: [long] });
+  await page.goto("/#/events/overview?date=2026-09-17");
+  const chip = page.locator('.fc-daygrid-day[data-date="2026-09-17"] .calendar-event');
+  const tooltip = page.getByRole("tooltip");
+  // AC1: hover shows the full name within about 300 ms.
+  await chip.hover();
+  await expect(tooltip).toBeVisible({ timeout: 1000 });
+  await expect(tooltip).toContainText(title);
+  await expect(tooltip).toContainText("5:00 PM – 10:00 PM");
+  await expect(chip).toHaveAttribute("aria-describedby", "calendar-entry-tooltip");
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toHaveCount(0);
+  // AC2: focus by keyboard shows the same.
+  await chip.focus();
+  await expect(tooltip).toContainText(title);
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toHaveCount(0);
+  // AC3: clicking still opens the side panel, and hides the tooltip.
+  await chip.click();
+  await expect(page.getByRole("link", { name: "Open event" })).toBeVisible();
+  await expect(tooltip).toHaveCount(0);
+});
+
+// FLOW-439: This Week and Next Week narrow the events table.
+test("This Week and Next Week narrow the events table and toggle off (FLOW-439)", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-02T17:00:00Z"));
+  const on = (id: string, title: string, date: string, status: "closed" | "negotiation" = "closed") => ({
+    ...gala(),
+    id: `e0000000-0000-4000-8000-0000000006${id}`,
+    title,
+    date,
+    status,
+  });
+  await seedRecords({
+    clients: [juniper()],
+    events: [
+      on("f1", "Today lunch", "2026-12-02"),
+      on("f2", "Day seven dinner", "2026-12-09"),
+      on("f3", "Day eight dinner", "2026-12-10"),
+      on("f4", "Day fourteen party", "2026-12-16"),
+      on("f5", "Day fifteen party", "2026-12-17"),
+      on("f6", "Pending day three", "2026-12-05", "negotiation"),
+    ],
+  });
+  await page.goto("/#/events/overview?date=2026-12-02");
+  const table = page.locator(".calendar-events-table");
+  const row = (name: string) => table.getByRole("row", { name: new RegExp(name) });
+  const thisWeek = page.getByRole("button", { name: "This Week", exact: true });
+  const nextWeek = page.getByRole("button", { name: "Next Week", exact: true });
+  await expect(row("Day fifteen party")).toBeVisible();
+  await expect(thisWeek).toHaveAttribute("aria-pressed", "false");
+
+  // AC1: This Week is Dec 2-9, Next Week Dec 10-16.
+  await thisWeek.click();
+  await expect(thisWeek).toHaveAttribute("aria-pressed", "true");
+  await expect(row("Today lunch")).toBeVisible();
+  await expect(row("Day seven dinner")).toBeVisible();
+  await expect(row("Day eight dinner")).toHaveCount(0);
+  await nextWeek.click();
+  await expect(nextWeek).toHaveAttribute("aria-pressed", "true");
+  await expect(thisWeek).toHaveAttribute("aria-pressed", "false");
+  await expect(row("Day eight dinner")).toBeVisible();
+  await expect(row("Day fourteen party")).toBeVisible();
+  await expect(row("Day seven dinner")).toHaveCount(0);
+  await expect(row("Day fifteen party")).toHaveCount(0);
+
+  // Remembered on reload.
+  await page.reload();
+  await expect(nextWeek).toHaveAttribute("aria-pressed", "true");
+  await expect(row("Day eight dinner")).toBeVisible();
+  await expect(row("Day fifteen party")).toHaveCount(0);
+
+  // AC3: the Status filter still narrows the list.
+  await thisWeek.click();
+  await expect(row("Pending day three")).toBeVisible();
+  await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["Pending"]);
+  await expect(row("Pending day three")).toBeVisible();
+  await expect(row("Today lunch")).toHaveCount(0);
+
+  // AC2: pressing the active button again shows the calendar's range.
+  await thisWeek.click();
+  await expect(thisWeek).toHaveAttribute("aria-pressed", "false");
+  await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["Pending", "Confirmed"]);
+  await expect(row("Day fifteen party")).toBeVisible();
 });
 
 // FLOW-354: the calendar groups events as Pending, Confirmed, Prep, Done;

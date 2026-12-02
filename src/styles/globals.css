@@ -3236,6 +3236,10 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .column-resizable {
   position: relative;
 }
+.table-card table.table-with-resize {
+  width: max-content;
+  min-width: 100%;
+}
 .column-resize-handle {
   position: absolute;
   top: 0;

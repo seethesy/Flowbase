@@ -97,5 +97,9 @@ export default function LayoutColumns<Row>({
     // configKey stands for layout.columns.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columns, configKey, target, canDelete]);
-  return layout.deleted ? null : <>{children(shown, layout.editor, layout.resize)}</>;
+  const sized = shown.map((column) => {
+    const width = layout.personalWidths[columnKey(column)];
+    return width ? { ...column, meta: { ...column.meta, width } } : column;
+  });
+  return layout.deleted ? null : <>{children(sized, layout.editor, layout.resize)}</>;
 }

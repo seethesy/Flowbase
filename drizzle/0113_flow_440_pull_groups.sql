@@ -1,0 +1,2 @@
+ALTER TABLE "pull_list_lines" DROP CONSTRAINT "pull_list_lines_line_group_check";--> statement-breakpoint
+ALTER TABLE "pull_lists" ADD COLUMN "group_layout" jsonb DEFAULT '{"order":[],"hidden":[],"custom":[]}'::jsonb NOT NULL;

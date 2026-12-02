@@ -69,6 +69,8 @@ export function leadRoutes(options: {
           source: queryParam(c, "source"),
           channel: queryParam(c, "channel"),
           assigned: queryParam(c, "assigned"),
+          sort: queryParam(c, "sort"),
+          direction: queryParam(c, "direction") === "asc" ? "asc" : "desc",
           needsReview: flag(c, "needsReview"),
           triage: flag(c, "triage"),
           search: queryParam(c, "search"),

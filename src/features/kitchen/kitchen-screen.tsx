@@ -73,6 +73,8 @@ export function KitchenCard({ recipe, onClose }: { recipe: Recipe; onClose: () =
             </span>
           ))}
           {recipe.dietaryTags.map((tag) => <span key={tag} className="badge success">{tag}</span>)}
+          {/* FLOW-426: the allergen note beside the tags. */}
+          {recipe.allergenNote && <small className="recipe-allergen-note">{recipe.allergenNote}</small>}
         </span>
       }
     >

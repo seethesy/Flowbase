@@ -53,6 +53,8 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "reports.time/effort": { tables: ["time-tracking.by-event"] },
   "reports.time/proposals": { tables: ["time-tracking.by-proposal"] },
   "reports.time/workload": { tables: ["time-tracking.workload"] },
+  // FLOW-444: the By date view.
+  "reports.time/by-date": { tables: ["time-tracking.by-date"] },
   "sales.lost-events/table": { tables: ["events.event-table"] },
   "sales.overview/lead-table": { tables: ["leads.inbox.table"] },
   "sales.past-events/table": { tables: ["events.event-table"] },
@@ -80,7 +82,7 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("approvals.queue", "no-source", ["queue"]),
   ...fixed("beos.list", "controls", ["filters"]),
   ...fixed("calendar.page", "planning", ["calendar"]),
-  ...fixed("calendar.page", "controls", ["layers"]),
+  ...fixed("calendar.page", "controls", ["layers", "next-week", "this-week"]),
   ...fixed("clients.detail", "no-source", ["communications", "contacts"]),
   ...fixed("clients.detail", "files", ["files"]),
   ...fixed("documents.library", "controls", ["filters", "types"]),

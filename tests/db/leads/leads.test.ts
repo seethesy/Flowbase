@@ -223,6 +223,27 @@ describe("inbox (FLOW-100)", () => {
     expect(await admin.get<Lead[]>("/api/leads?channel=bogus")).toEqual([]);
   });
 
+  it("combines source and owner selections and sorts before paging", async () => {
+    const zed = await seed({ name: "Zed", source: "Bark", receivedAt: "2026-10-01T12:00:00.000Z" });
+    const amy = await seed({ name: "Amy", source: "Referral", receivedAt: "2026-10-03T12:00:00.000Z" });
+    await seed({ name: "Middle", source: "Phone", receivedAt: "2026-10-02T12:00:00.000Z" });
+    await admin.post(`/api/leads/${zed}/assign`, { assignedSalespersonId: people.sam });
+    await admin.post(`/api/leads/${amy}/assign`, { assignedSalespersonId: people.sue });
+    expect(names(await admin.get<Lead[]>("/api/leads?source=Bark,Referral"))).toEqual(["Amy", "Zed"]);
+    expect(names(await admin.get<Lead[]>(`/api/leads?assigned=${people.sam},unassigned`)).sort()).toEqual(["Middle", "Zed"]);
+    expect(names(await admin.get<Lead[]>(`/api/leads?assigned=${people.sam},${people.sue},unassigned`)).sort()).toEqual(["Amy", "Middle", "Zed"]);
+    expect(await admin.get<Lead[]>("/api/leads?source=none")).toEqual([]);
+    const first = await admin.call("GET", "/api/leads?sort=name&direction=asc&limit=2");
+    expect(names(await first.json() as Lead[])).toEqual(["Amy", "Middle"]);
+    const cursor = first.headers.get("X-Next-Cursor");
+    expect(cursor).toBeTruthy();
+    const second = await admin.get<Lead[]>(`/api/leads?sort=name&direction=asc&limit=2&cursor=${cursor}`);
+    expect(names(second)).toEqual(["Zed"]);
+    expect(names(await admin.get<Lead[]>("/api/leads?sort=name&direction=desc"))).toEqual(["Zed", "Middle", "Amy"]);
+    await db.update(events).set({ status: "pitching" }).where(eq(events.id, zed));
+    expect(names(await admin.get<Lead[]>("/api/leads?sort=status&direction=desc"))[0]).toBe("Zed");
+  });
+
   it("shows a salesperson only their assigned leads and answers 404 for others", async () => {
     const mine = await seed({ name: "Mine" });
     const theirs = await seed({ name: "Theirs" });
