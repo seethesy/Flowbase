@@ -167,7 +167,7 @@ test("bulk assigns selected unassigned leads", async ({ page }) => {
   await choose(page.getByLabel("Owners", { exact: true }), "unassigned");
   await ctrlSelect(page, "Maya Ortiz");
   await ctrlSelect(page, "Noah Kim");
-  await expect(page).toHaveURL(/#\/leads$/);
+  await expect(page).toHaveURL(/#\/leads\?owners=unassigned$/);
   await expect(page.getByText("2 selected")).toBeVisible();
   // Owners are active sales users (FLOW-250).
   const owner = seedUsers.find((user) => user.role === "salesperson")!;

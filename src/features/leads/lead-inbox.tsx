@@ -117,7 +117,8 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     () => loadEveryPage((cursor) =>
       leadsApi.list({
         status: listed, heading, source: source || undefined, assigned: owner || undefined,
-        sort: sort === "receivedAt" && direction === "desc" ? undefined : sort, direction,
+        sort: sort === "receivedAt" && direction === "desc" ? undefined : sort,
+        direction: sort === "receivedAt" && direction === "desc" ? undefined : direction,
         search: term || undefined }, cursor)));
   const data = leads.data ?? [];
   const pageCount = Math.max(1, Math.ceil(data.length / pageSize));

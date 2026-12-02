@@ -7,7 +7,8 @@ import type { Locator } from "@playwright/test";
 type Choice = string | { label: string } | string[];
 export async function choose(trigger: Locator, choice: Choice) {
   const page = trigger.page();
-  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+  const control = trigger.and(page.getByRole("combobox")).first();
+  if ((await control.getAttribute("aria-expanded")) !== "true") await control.click();
   const listbox = page.getByRole("listbox").last();
   await listbox.waitFor();
   if (Array.isArray(choice)) {

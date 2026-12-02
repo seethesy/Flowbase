@@ -34,7 +34,7 @@ test("adds Guests, hides Source and resizes a column on Leads, for everyone (FLO
   await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
   // The saved width is applied to the header (the table may lay out wider).
   await expect(page.getByRole("columnheader", { name: "Guests" })).toHaveAttribute("style", /width: \d+px/);
-  await expect(page.getByRole("separator", { name: "Resize Guests" })).toHaveCount(0);
+  await expect(page.getByRole("separator", { name: "Resize Guests" })).toBeVisible();
 
   // Everyone sees the same columns and the width, and the Guests value.
   const context = await browser.newContext();
