@@ -482,7 +482,7 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
                     <Button variant="ghost" aria-label={`Rename ${group.label}`} onClick={() => setRenaming({ key: group.group, name: group.label })}>
                       <Pencil size={14} />
                     </Button>
-                    <Button variant="ghost" aria-label={`Delete ${group.label}`}
+                    <Button variant="destructive-ghost" aria-label={`Delete ${group.label}`}
                       onClick={() => saveLayout({
                         order: orderKeys.filter((key) => key !== group.group),
                         hidden: data.layout.hidden.filter((key) => key !== group.group),
@@ -598,7 +598,7 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
                   </Dropdown>
                   {data.canEdit && (
                     <Button
-                      variant="ghost"
+                      variant="destructive-ghost"
                       aria-label={`Remove ${line.name}`}
                       onClick={() => void change(() => preparationApi.removePullLine(event.id, line.id))}
                     >
@@ -850,7 +850,7 @@ export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
                 )}
                 {data.canEdit && (
                   <Button
-                    variant="ghost"
+                    variant="destructive-ghost"
                     aria-label={`Remove ${line.name}`}
                     onClick={() => void change(() => preparationApi.removeKitchenLine(event.id, line.id))}
                   >

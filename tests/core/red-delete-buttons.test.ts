@@ -1,0 +1,51 @@
+import { globSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { findDeleteButtons } from "./delete-buttons";
+
+// FLOW-449: every Delete button in the app is red. This guard reads every
+// component and fails on a button that says "delete" or shows a trash icon
+// without the red style, so new ones stay red.
+
+// Trash buttons that only take something off a view (AC2): not red.
+const notDeleting: { file: string; label: RegExp; reason: string }[] = [
+  { file: "src/app/live-edit/card-builder.tsx", label: /Remove filter/, reason: "takes a filter off a card's view" },
+  { file: "src/app/live-edit/table-filters-editor.tsx", label: /Remove \$\{name\} filter/, reason: "takes a filter off a table's filter bar" },
+];
+
+const allowed = (file: string, label: string) => notDeleting.some((entry) => entry.file === file && entry.label.test(label));
+
+describe("red Delete buttons (FLOW-449)", () => {
+  it("makes every delete button in the app red (AC1)", () => {
+    const files = globSync("src/**/*.tsx");
+    expect(files.length).toBeGreaterThan(100);
+    const offenders = files.flatMap((file) => findDeleteButtons(file, readFileSync(file, "utf8")))
+      .filter((button) => !button.red && !allowed(button.file, button.label))
+      .map((button) => `${button.file}:${button.line} ${button.label}`);
+    expect(offenders).toEqual([]);
+  });
+
+  it("keeps the AC2 exceptions to buttons that exist and aren't red", () => {
+    for (const entry of notDeleting) {
+      const found = findDeleteButtons(entry.file, readFileSync(entry.file, "utf8")).filter((button) => entry.label.test(button.label));
+      expect(found.length, entry.file).toBeGreaterThan(0);
+      expect(found.every((button) => !button.red), entry.file).toBe(true);
+    }
+  });
+
+  // AC3: a new Delete button without the red style is caught.
+  it("fails on a new Delete button that isn't red", () => {
+    const fixture = `
+      export const Plain = () => <Button variant="outline" onClick={go}><T id="x.delete">Delete</T></Button>;
+      export const Icon = () => <Button variant="ghost" size="icon" aria-label="Remove line"><Trash2 size={14} /></Button>;
+      export const Native = () => <button type="button" aria-label={\`Delete \${name}\`}>x</button>;
+      export const Red = () => <Button variant="destructive">Delete</Button>;
+      export const RedIcon = () => <Button variant="destructive-ghost" aria-label="Remove"><Trash2 /></Button>;
+      export const LiveEdit = () => <button className="layout-delete" aria-label="Remove box"><Trash2 /></button>;
+      export const Cancel = () => <Button variant="outline"><T id="tasks.delete-cancel">Cancel</T></Button>;
+      export const Save = () => <Button>Save</Button>;
+    `;
+    const found = findDeleteButtons("fixture.tsx", fixture);
+    expect(found.filter((button) => !button.red).map((button) => button.line)).toEqual([2, 3, 4]);
+    expect(found.filter((button) => button.red)).toHaveLength(3);
+  });
+});

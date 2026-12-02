@@ -126,13 +126,13 @@ export function EditorToolbar({ editor, isBody, disabled, onError }: { editor: E
         <span className="doc-toolbar-table" role="group" aria-label="Table">
           <Button type="button" variant="ghost" disabled={off} onClick={() => chain().addRowAfter().run()}><T id="proposal-editor.toolbar.add-row">+ Row</T></Button>
           <Button type="button" variant="ghost" disabled={off} onClick={() => chain().addColumnAfter().run()}><T id="proposal-editor.toolbar.add-column">+ Column</T></Button>
-          <Button type="button" variant="ghost" disabled={off} onClick={() => chain().deleteRow().run()}><T id="proposal-editor.toolbar.delete-row">− Row</T></Button>
-          <Button type="button" variant="ghost" disabled={off} onClick={() => chain().deleteColumn().run()}><T id="proposal-editor.toolbar.delete-column">− Column</T></Button>
+          <Button type="button" variant="destructive-ghost" disabled={off} onClick={() => chain().deleteRow().run()}><T id="proposal-editor.toolbar.delete-row">− Row</T></Button>
+          <Button type="button" variant="destructive-ghost" disabled={off} onClick={() => chain().deleteColumn().run()}><T id="proposal-editor.toolbar.delete-column">− Column</T></Button>
           <Button type="button" variant="ghost" disabled={off || !editor.can().mergeCells()} onClick={() => chain().mergeCells().run()}><T id="proposal-editor.toolbar.merge">Merge cells</T></Button>
           <Button type="button" variant="ghost" disabled={off || !editor.can().splitCell()} onClick={() => chain().splitCell().run()}><T id="proposal-editor.toolbar.split">Split cell</T></Button>
           <Button type="button" variant="ghost" disabled={off} aria-pressed={state.borders}
             onClick={() => chain().updateAttributes("table", { borders: !state.borders }).run()}><T id="proposal-editor.toolbar.borders">Borders</T></Button>
-          <Button type="button" variant="ghost" disabled={off} onClick={() => chain().deleteTable().run()}><T id="proposal-editor.toolbar.delete-table">Delete table</T></Button>
+          <Button type="button" variant="destructive-ghost" disabled={off} onClick={() => chain().deleteTable().run()}><T id="proposal-editor.toolbar.delete-table">Delete table</T></Button>
         </span>
       )}
     </div>

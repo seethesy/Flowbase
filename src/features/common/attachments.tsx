@@ -162,7 +162,7 @@ export function Attachments({
               <small>{file.caption || file.fileName}</small>
               <Allowed action={attachmentWriteActions[recordType]}>
                 <Button
-                  variant="ghost"
+                  variant="destructive-ghost"
                   size="icon"
                   aria-label={`Remove ${file.fileName}`}
                   onClick={() => void archive(file)}

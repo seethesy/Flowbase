@@ -603,6 +603,25 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
   column. The lead table renders it in its own code.
 - Not offered on the BEOs and Purchasing tables (no source, so no field
   Columns menu) or on tables with nothing to delete.
+
+## Red Delete buttons (FLOW-449)
+
+- Every button that deletes is red: a labelled one uses `Button
+  variant="destructive"` (`btn-danger`, white on `#b91c1c`); an icon-only
+  trash button, a table row's Delete and the proposal editor's Delete row,
+  column and table use `variant="destructive-ghost"` (`btn-danger-ghost`, red
+  text or icon on no fill). Live-edit trash icons keep `layout-delete` (red).
+  Confirm dialogs' confirm button is always destructive.
+- Contrast stays at least 4.5:1 in every state: hover darkens to `#991b1b`, and
+  disabled red buttons don't fade (they override `button:disabled`'s opacity).
+- Not red (AC2): removing a filter in live edit only takes it off the view
+  (`layout-delete--neutral`). Judgement calls made red because they delete
+  data: releasing an equipment hold, removing a staffing slot, a pricing line,
+  a BEO area, section, cue or photo, a payment, and a prep group.
+- Guard: `tests/core/red-delete-buttons.test.ts` reads every component
+  (`tests/core/delete-buttons.ts`) and fails on a `<Button>` or `<button>` that
+  says "delete" or shows a trash icon without the red style; the AC2
+  exceptions are listed there with their reason.
 - Tests: `tests/settings/delete-column.test.ts`, `tests/core/row-delete.test.tsx`,
   `tests/e2e/settings/delete-column.spec.ts`.
 

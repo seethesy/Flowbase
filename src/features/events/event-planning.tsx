@@ -410,7 +410,7 @@ function TierRow({ line, canEdit, onRemove }: { line: BarTierPlan; canEdit: bool
       {line.shortage === 0 && <span className="planning-badge ok"><T id="event-planning.tier-row.covered">Covered</T></span>}
       {line.shortage === null && <span className="muted"><T id="event-planning.tier-row.allocated-once-the-event-is">Allocated once the event is Closed</T></span>}
       {canEdit && (
-        <Button variant="outline" aria-label={`Remove ${name}`} onClick={onRemove}>
+        <Button variant="destructive-ghost" aria-label={`Remove ${name}`} onClick={onRemove}>
           <Trash2 size={14} />
         </Button>
       )}
@@ -537,7 +537,7 @@ function HoldRow({
               else setQuantity(String(hold.quantity));
             }}
           />
-          <Button variant="outline" aria-label={`Release ${hold.itemName}`} onClick={onRemove}>
+          <Button variant="destructive-ghost" aria-label={`Release ${hold.itemName}`} onClick={onRemove}>
             <Trash2 size={14} />
           </Button>
         </span>
@@ -573,7 +573,7 @@ function NeedRow({
       {need.shortage === 0 && <span className="planning-badge ok"><T id="event-planning.need-row.covered">Covered</T></span>}
       {need.shortage === null && <span className="muted"><T id="event-planning.need-row.allocated-once-the-event-is">Allocated once the event is Closed</T></span>}
       {canEdit && (
-        <Button variant="outline" aria-label={`Remove ${need.itemName}`} onClick={onRemove}>
+        <Button variant="destructive-ghost" aria-label={`Remove ${need.itemName}`} onClick={onRemove}>
           <Trash2 size={14} />
         </Button>
       )}

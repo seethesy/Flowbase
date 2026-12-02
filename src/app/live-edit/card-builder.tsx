@@ -394,7 +394,8 @@ export function CardBuilder({
                     )}
                     <button
                       type="button"
-                      className="layout-delete"
+                      // FLOW-449 AC2: takes the filter off the card only.
+                      className="layout-delete layout-delete--neutral"
                       aria-label="Remove filter"
                       onClick={() => set({ filters: card.filters.filter((_, i) => i !== index) })}
                     >

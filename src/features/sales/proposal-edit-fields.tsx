@@ -159,7 +159,7 @@ export function PricedLinesEditor({
                     <td className="proposal-line-actions">
                       <Button variant="ghost" size="icon" aria-label={`Move ${label} up`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp size={14} aria-hidden /></Button>
                       <Button variant="ghost" size="icon" aria-label={`Move ${label} down`} disabled={index === lines.length - 1} onClick={() => move(index, 1)}><ArrowDown size={14} aria-hidden /></Button>
-                      <Button variant="ghost" size="icon" aria-label={`Remove ${label}`} onClick={() => onChange(lines.filter((_, at) => at !== index))}><Trash2 size={14} aria-hidden /></Button>
+                      <Button variant="destructive-ghost" size="icon" aria-label={`Remove ${label}`} onClick={() => onChange(lines.filter((_, at) => at !== index))}><Trash2 size={14} aria-hidden /></Button>
                     </td>
                   </tr>
                 );
@@ -192,7 +192,7 @@ export function PricedLinesEditor({
                 <input aria-label={`Percent for ${label}`} inputMode="decimal" className="proposal-percent-input" value={row.percent}
                   onChange={(event) => updatePercent(index, { percent: event.target.value })} />
                 <span aria-hidden>%</span>
-                <Button variant="ghost" size="icon" aria-label={`Remove ${label}`} onClick={() => onChangePercentRows(percentRows.filter((_, at) => at !== index))}><Trash2 size={14} aria-hidden /></Button>
+                <Button variant="destructive-ghost" size="icon" aria-label={`Remove ${label}`} onClick={() => onChangePercentRows(percentRows.filter((_, at) => at !== index))}><Trash2 size={14} aria-hidden /></Button>
               </dt>
               <dd aria-label={`Amount for ${label}`}>{formatCents(totals.percentTotals.get(row.id) ?? 0)}</dd>
             </div>
