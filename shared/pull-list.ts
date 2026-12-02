@@ -11,6 +11,36 @@ export const pullGroupLabels: Record<PullGroup, string> = {
   decor: "Decor",
   supplies: "Supplies",
 };
+export const isBuiltInPullGroup = (key: string): key is PullGroup =>
+  (pullGroups as readonly string[]).includes(key);
+
+// FLOW-440: a line's group is one of the built-in groups or the id of a custom
+// group the event's pull list added. The list's layout keeps the group order,
+// which groups are hidden (left off the card, its print view and the BEO) and
+// the custom groups.
+export const pullGroupKeySchema = z.string().trim().min(1).max(64);
+export const pullCustomGroupSchema = z.object({ id, name: z.string().trim().min(1, "Name the group.").max(60) });
+export const pullGroupLayoutSchema = z.object({
+  order: z.array(pullGroupKeySchema).max(100).default([]),
+  hidden: z.array(pullGroupKeySchema).max(100).default([]),
+  custom: z.array(pullCustomGroupSchema).max(50).default([]),
+});
+export type PullGroupLayout = z.infer<typeof pullGroupLayoutSchema>;
+export const emptyPullGroupLayout: PullGroupLayout = { order: [], hidden: [], custom: [] };
+
+export type OrderedPullGroup = { key: string; label: string; custom: boolean; hidden: boolean };
+// The groups in their saved order; groups the order doesn't name yet (a new
+// custom group, or every group before anyone reordered) follow in default order.
+export function orderedPullGroups(layout: PullGroupLayout): OrderedPullGroup[] {
+  const all: OrderedPullGroup[] = [
+    ...pullGroups.map((key) => ({ key, label: pullGroupLabels[key], custom: false, hidden: false })),
+    ...layout.custom.map((group) => ({ key: group.id, label: group.name, custom: true, hidden: false })),
+  ];
+  const byKey = new Map(all.map((group) => [group.key, group]));
+  const hidden = new Set(layout.hidden);
+  const keys = [...new Set([...layout.order.filter((key) => byKey.has(key)), ...all.map((group) => group.key)])];
+  return keys.map((key) => ({ ...byKey.get(key)!, hidden: hidden.has(key) }));
+}
 
 export const pullStatuses = ["to_pull", "pulled", "loaded", "returned"] as const;
 export const pullStatusSchema = z.enum(pullStatuses);
@@ -38,7 +68,7 @@ const quantitySchema = z.number().finite().min(0).max(1_000_000).nullable();
 // list) or, for something not in it, a free-text name.
 export const pullLineInputSchema = z
   .object({
-    group: pullGroupSchema,
+    group: pullGroupKeySchema,
     itemId: id.nullable().default(null),
     // A line for something not in the Inventory List.
     name: text(200).default(""),
@@ -58,6 +88,8 @@ export type PullLineInput = z.input<typeof pullLineInputSchema>;
 
 export const pullLineUpdateSchema = z
   .object({
+    // FLOW-440: move the line to another group.
+    group: pullGroupKeySchema,
     sectionId: id.nullable(),
     quantity: quantitySchema,
     notes: text(1000),
@@ -94,7 +126,7 @@ export const pullSuggestionLabels: Record<(typeof pullSuggestions)[number], stri
 export const pullLineSchema = z.object({
   id,
   truckId: id.nullable(),
-  group: pullGroupSchema,
+  group: z.string(),
   itemId: id.nullable(),
   name: z.string(),
   sectionId: id.nullable(),
@@ -133,8 +165,17 @@ export const pullListSchema = z.object({
   tbdCount: z.number().int(),
   generatedAt: timestamp.nullable(),
   groups: z.array(
-    z.object({ group: pullGroupSchema, label: z.string(), lines: z.array(pullLineSchema) }),
+    z.object({
+      group: z.string(),
+      label: z.string(),
+      // FLOW-440: added for this event (renamable, deletable).
+      custom: z.boolean(),
+      // Left off the card (behind "Show hidden"), its print view and the BEO.
+      hidden: z.boolean(),
+      lines: z.array(pullLineSchema),
+    }),
   ),
+  layout: pullGroupLayoutSchema,
   // events.write: edit lines, schedule, regenerate. Anyone on the event checks lines off.
   canEdit: z.boolean(),
 });
@@ -142,7 +183,7 @@ export type PullList = z.infer<typeof pullListSchema>;
 
 // What generation produces and regeneration compares (worker/records/events/pull-list.ts).
 export type PullLineValue = {
-  group: PullGroup;
+  group: string;
   itemId: string | null;
   name: string;
   sectionId: string | null;

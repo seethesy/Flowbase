@@ -9,14 +9,17 @@ import {
   type RegeneratePreview,
 } from "../../../shared/planning";
 import {
+  emptyPullGroupLayout,
+  isBuiltInPullGroup,
   pullGroupLabels,
+  orderedPullGroups,
   pullGroupOf,
-  pullGroups,
   pullSuggestions,
   samePullValue,
   pullValueLabel,
   pullValueSummary,
   type PullGroup,
+  type PullGroupLayout,
   type PullLine,
   type PullLineInput,
   type PullLineUpdate,
@@ -58,7 +61,9 @@ async function syncSupplyRequirements(tx: DbLike, actor: Actor | null, eventId: 
     .from(pullListLines)
     .innerJoin(pullLists, eq(pullLists.id, pullListLines.pullListId))
     .innerJoin(allInventoryItems, eq(allInventoryItems.id, pullListLines.itemId))
-    .where(and(eq(pullLists.eventId, eventId), eq(pullListLines.group, "supplies"),
+    // Supply items count wherever they sit, so moving one into a custom group
+    // (FLOW-440) doesn't drop its requirement.
+    .where(and(eq(pullLists.eventId, eventId),
       eq(allInventoryItems.subtype, "supply"), isNull(pullListLines.archivedAt)));
   const totals = new Map<string, number>();
   for (const row of rows) {
@@ -420,7 +425,10 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
     missingSchedule: true,
     tbdCount: 0,
     generatedAt: null,
-    groups: pullGroups.map((group) => ({ group, label: pullGroupLabels[group], lines: [] })),
+    groups: orderedPullGroups(emptyPullGroupLayout).map((group) => ({
+      group: group.key, label: group.label, custom: group.custom, hidden: group.hidden, lines: [],
+    })),
+    layout: emptyPullGroupLayout,
     canEdit,
   };
   if (!list) return empty;
@@ -490,11 +498,14 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
     missingSchedule: list.scheduledAt === null || list.pullerId === null,
     tbdCount: lines.filter((line) => line.tbd).length,
     generatedAt: list.generatedAt?.toISOString() ?? null,
-    groups: pullGroups.map((group) => ({
-      group,
-      label: pullGroupLabels[group],
-      lines: lines.filter((line) => line.group === group),
+    groups: orderedPullGroups(list.groupLayout).map((group) => ({
+      group: group.key,
+      label: group.label,
+      custom: group.custom,
+      hidden: group.hidden,
+      lines: lines.filter((line) => line.group === group.key),
     })),
+    layout: list.groupLayout,
     canEdit,
   };
 }
@@ -503,6 +514,12 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
 
 function requireEdit(actor: Actor) {
   if (!can(actor, "events.write")) throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
+}
+
+// A line's group must be a built-in group or one of the list's custom groups.
+function assertGroup(layout: PullGroupLayout, group: string) {
+  if (!isBuiltInPullGroup(group) && !layout.custom.some((custom) => custom.id === group))
+    throw new ApiError(400, "INVALID_REQUEST", "Choose a group on this pull list.");
 }
 
 async function findLine(tx: DbLike, eventId: string, lineId: string) {
@@ -551,7 +568,7 @@ export async function addPullLine(
   db: Db,
   actor: Actor,
   eventId: string,
-  input: PullLineInput & { group: PullGroup },
+  input: PullLineInput & { group: string },
 ) {
   requireEdit(actor);
   await findVisibleEvent(db, actor, eventId);
@@ -560,6 +577,7 @@ export async function addPullLine(
     const name = input.itemId ? await currentItemName(tx, input.itemId) : (input.name ?? "").trim();
     await assertSection(tx, input.sectionId ?? null);
     const list = await ensureList(tx, actor, eventId);
+    assertGroup(list.groupLayout, input.group);
     const [row] = await tx
       .insert(pullListLines)
       .values({
@@ -600,6 +618,10 @@ export async function updatePullLine(
   await db.transaction(async (tx) => {
     const before = await findLine(tx, eventId, lineId);
     if (input.sectionId !== undefined) await assertSection(tx, input.sectionId);
+    if (input.group !== undefined) {
+      const [list] = await tx.select().from(pullLists).where(eq(pullLists.id, before.pullListId));
+      assertGroup(list.groupLayout, input.group);
+    }
     const [row] = await tx
       .update(pullListLines)
       .set({ ...input, edited: before.sourceKey !== null ? true : before.edited, updatedBy: actor.userId })
@@ -707,6 +729,64 @@ export async function setPullSchedule(
       action: "update",
       before: { scheduledAt: list.scheduledAt?.toISOString() ?? null, pullerId: list.pullerId },
       after: { scheduledAt: row.scheduledAt?.toISOString() ?? null, pullerId: row.pullerId },
+    });
+  });
+  return getPullList(db, actor, eventId);
+}
+
+// FLOW-440: save the group order, hidden groups and custom groups. Lines in a
+// custom group that the new layout drops go back to their default group (the
+// item's group, else Kitchen equipment). Regenerating never touches the layout.
+export async function setPullGroupLayout(
+  db: Db,
+  actor: Actor,
+  eventId: string,
+  input: PullGroupLayout,
+) {
+  requireEdit(actor);
+  await findVisibleEvent(db, actor, eventId);
+  const names = input.custom.map((group) => group.name.trim().toLowerCase());
+  const builtIn = Object.values(pullGroupLabels).map((label) => label.toLowerCase());
+  if (new Set(names).size !== names.length || names.some((name) => builtIn.includes(name)))
+    throw new ApiError(400, "INVALID_REQUEST", "Give each group a different name.");
+  const known = new Set(orderedPullGroups(input).map((group) => group.key));
+  const layout: PullGroupLayout = {
+    order: [...new Set(input.order.filter((key) => known.has(key)))],
+    hidden: [...new Set(input.hidden.filter((key) => known.has(key)))],
+    custom: input.custom.map((group) => ({ id: group.id, name: group.name.trim() })),
+  };
+  await db.transaction(async (tx) => {
+    const list = await ensureList(tx, actor, eventId);
+    const kept = new Set(layout.custom.map((group) => group.id));
+    const dropped = list.groupLayout.custom.filter((group) => !kept.has(group.id)).map((group) => group.id);
+    if (dropped.length) {
+      const rows = await tx
+        .select({ line: pullListLines, kind: allInventoryItems.kind, subtype: allInventoryItems.subtype })
+        .from(pullListLines)
+        .leftJoin(allInventoryItems, eq(allInventoryItems.id, pullListLines.itemId))
+        .where(and(eq(pullListLines.pullListId, list.id), inArray(pullListLines.group, dropped)));
+      for (const { line, kind, subtype } of rows) {
+        const group: PullGroup = kind ? pullGroupOf({ kind, subtype }) : "kitchen_equipment";
+        const [row] = await tx.update(pullListLines).set({ group, updatedBy: actor.userId })
+          .where(eq(pullListLines.id, line.id)).returning();
+        if (line.archivedAt === null)
+          await writeAudit(tx, actor, {
+            entityType: "pull_list_line",
+            entityId: line.id,
+            action: "update",
+            before: snapshot(line),
+            after: snapshot(row),
+          });
+      }
+    }
+    await tx.update(pullLists).set({ groupLayout: layout, updatedBy: actor.userId })
+      .where(eq(pullLists.id, list.id));
+    await writeAudit(tx, actor, {
+      entityType: "pull_list",
+      entityId: list.id,
+      action: "update",
+      before: { groupLayout: list.groupLayout },
+      after: { groupLayout: layout },
     });
   });
   return getPullList(db, actor, eventId);

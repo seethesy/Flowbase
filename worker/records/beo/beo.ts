@@ -17,7 +17,6 @@ import {
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { shiftKindLabels, slotLabel } from "../../../shared/event-staff";
 import { timelineWhoLabel } from "../../../shared/event-timeline";
-import { pullGroupLabels } from "../../../shared/pull-list";
 import type { Db, DbLike } from "../../db/client";
 import {
   beoChanges,
@@ -131,10 +130,12 @@ export async function assembleBeo(
   const poc = clientRows.find((row) => row.id === event.pocContactId);
   const lines = menu.courses.flatMap((course) => course.lines);
   const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
-  const equipmentGroups = pull.groups
+  // FLOW-440: the pull list's group order and names; hidden groups stay off.
+  const shownGroups = pull.groups.filter((group) => !group.hidden);
+  const equipmentGroups = shownGroups
     .filter((group) => group.group !== "supplies")
     .map((group) => ({
-      label: pullGroupLabels[group.group],
+      label: group.label,
       lines: group.lines.map((line) => ({
         name: line.name,
         quantity: line.quantity,
@@ -249,7 +250,7 @@ export async function assembleBeo(
     },
     notes: { additionalNotes: found?.additionalNotes ?? "" },
     // FLOW-361: every pull line (supplies too), by storage location.
-    pullLists: [...byLocation(pull.groups.flatMap((group) => group.lines)).entries()]
+    pullLists: [...byLocation(shownGroups.flatMap((group) => group.lines)).entries()]
       .map(([location, lines]) => ({
         location,
         lines: lines.map((line) => ({

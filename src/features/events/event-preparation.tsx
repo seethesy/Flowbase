@@ -3,7 +3,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Printer, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Pencil, Plus, Printer, RefreshCw, Trash2 } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import type { RegeneratePreview } from "../../../shared/planning";
 import type { PlanningProgress } from "../../../shared/planning";
@@ -12,12 +12,10 @@ import {
 } from "../../../shared/planning";
 import {
   pullGroupOf,
-  pullGroups,
-  pullGroupLabels,
   pullStatuses,
   pullStatusLabels,
   pullSuggestionLabels,
-  type PullGroup,
+  type PullGroupLayout,
   type PullList,
   type PullStatus,
 } from "../../../shared/pull-list";
@@ -291,7 +289,13 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
     .sort((a, b) => a.name.localeCompare(b.name));
   const { error, run } = useAction();
   const namePlaceholder = useCopy("event-preparation.event-pull-list-section.name.placeholder", "Or type a name");
-  const [draft, setDraft] = useState({ group: "kitchen_equipment" as PullGroup, itemId: "", name: "", quantity: "" });
+  const groupNamePlaceholder = useCopy("event-preparation.event-pull-list-section.group-name.placeholder", "New group (e.g. Linens)");
+  const [draft, setDraft] = useState({ group: "kitchen_equipment" as string, itemId: "", name: "", quantity: "" });
+  // FLOW-440: hidden groups, adding and renaming groups, and dragging one.
+  const [showHidden, setShowHidden] = useState(false);
+  const [newGroup, setNewGroup] = useState("");
+  const [renaming, setRenaming] = useState<{ key: string; name: string } | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
   if (list.error)
     return (
       <Section title={<T id="event-preparation.event-pull-list-section.pull-list">Pull list</T>}>
@@ -302,6 +306,20 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
   const data: PullList = list.data;
   const change = (action: () => Promise<PullList>) => run(async () => list.replace(await action()));
   const lines = data.groups.flatMap((group) => group.lines);
+  // FLOW-440: every layout change saves the whole order, so the first reorder
+  // also pins the groups that were in default order.
+  const orderKeys = data.groups.map((group) => group.group);
+  const saveLayout = (next: Partial<PullGroupLayout>) =>
+    void change(() => preparationApi.setPullGroups(event.id, { ...data.layout, order: orderKeys, ...next }));
+  const moveGroupTo = (key: string, target: number) => {
+    const keys = orderKeys.filter((other) => other !== key);
+    keys.splice(Math.max(0, Math.min(target, keys.length)), 0, key);
+    saveLayout({ order: keys });
+  };
+  const setHidden = (key: string, hidden: boolean) =>
+    saveLayout({ hidden: hidden ? [...data.layout.hidden, key] : data.layout.hidden.filter((other) => other !== key) });
+  const hiddenCount = data.groups.filter((group) => group.hidden).length;
+  const shownGroups = data.groups.filter((group) => showHidden || !group.hidden);
   return (
     <Section
       title={<T id="event-preparation.event-pull-list-section.pull-list">Pull list</T>}
@@ -394,9 +412,89 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
           <T id="event-preparation.event-pull-list-section.pulling-starts-at" values={{ date: date(data.scheduledDate!), scheduledTime: time(data.scheduledTime), value: data.pullerName ? ` · ${data.pullerName}` : "" }}>{"Pulling starts {date} at {scheduledTime}{value}"}</T>
         </p>
       )}
-      {data.groups.map((group) => (
-        <div key={group.group} className="pull-group">
-          <h3>{group.label}</h3>
+      {shownGroups.map((group) => (
+        <div
+          key={group.group}
+          className="pull-group"
+          data-group={group.group}
+          data-hidden={group.hidden || undefined}
+          data-dragging={dragging === group.group || undefined}
+          onDragOver={data.canEdit && dragging ? (e) => e.preventDefault() : undefined}
+          onDrop={data.canEdit && dragging ? (e) => {
+            e.preventDefault();
+            if (dragging !== group.group) moveGroupTo(dragging, orderKeys.indexOf(group.group));
+            setDragging(null);
+          } : undefined}
+        >
+          <div className="pull-group-head">
+            {data.canEdit && (
+              <span
+                className="pull-group-grip"
+                draggable
+                role="img"
+                aria-label={`Drag ${group.label}`}
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDragging(group.group); }}
+                onDragEnd={() => setDragging(null)}
+              >
+                <GripVertical size={14} />
+              </span>
+            )}
+            {renaming?.key === group.group ? (
+              <form
+                className="pull-group-rename"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const name = renaming.name.trim();
+                  setRenaming(null);
+                  if (name && name !== group.label)
+                    saveLayout({ custom: data.layout.custom.map((custom) => custom.id === group.group ? { ...custom, name } : custom) });
+                }}
+              >
+                <input
+                  aria-label={`Name of ${group.label}`}
+                  maxLength={60}
+                  autoFocus
+                  value={renaming.name}
+                  onChange={(e) => setRenaming({ key: group.group, name: e.target.value })}
+                />
+                <Button type="submit" variant="outline"><T id="event-preparation.event-pull-list-section.save-group-name">Save</T></Button>
+                <Button type="button" variant="ghost" onClick={() => setRenaming(null)}><T id="event-preparation.event-pull-list-section.cancel-group-name">Cancel</T></Button>
+              </form>
+            ) : (
+              <h3>{group.label}{group.hidden && <small className="muted"> <T id="event-preparation.event-pull-list-section.hidden">(hidden)</T></small>}</h3>
+            )}
+            {data.canEdit && (
+              <span className="pull-group-tools">
+                <Button variant="ghost" aria-label={`Move ${group.label} up`} disabled={orderKeys.indexOf(group.group) === 0}
+                  onClick={() => moveGroupTo(group.group, orderKeys.indexOf(group.group) - 1)}>
+                  <ArrowUp size={14} />
+                </Button>
+                <Button variant="ghost" aria-label={`Move ${group.label} down`} disabled={orderKeys.indexOf(group.group) === orderKeys.length - 1}
+                  onClick={() => moveGroupTo(group.group, orderKeys.indexOf(group.group) + 1)}>
+                  <ArrowDown size={14} />
+                </Button>
+                <Button variant="ghost" aria-label={group.hidden ? `Show ${group.label}` : `Hide ${group.label}`}
+                  onClick={() => setHidden(group.group, !group.hidden)}>
+                  {group.hidden ? <Eye size={14} /> : <EyeOff size={14} />}
+                </Button>
+                {group.custom && (
+                  <>
+                    <Button variant="ghost" aria-label={`Rename ${group.label}`} onClick={() => setRenaming({ key: group.group, name: group.label })}>
+                      <Pencil size={14} />
+                    </Button>
+                    <Button variant="ghost" aria-label={`Delete ${group.label}`}
+                      onClick={() => saveLayout({
+                        order: orderKeys.filter((key) => key !== group.group),
+                        hidden: data.layout.hidden.filter((key) => key !== group.group),
+                        custom: data.layout.custom.filter((custom) => custom.id !== group.group),
+                      })}>
+                      <Trash2 size={14} />
+                    </Button>
+                  </>
+                )}
+              </span>
+            )}
+          </div>
           {group.lines.length === 0 ? (
             <p className="muted"><T id="event-preparation.event-pull-list-section.nothing-to-pull">Nothing to pull.</T></p>
           ) : (
@@ -471,6 +569,18 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
                   ) : (
                     line.unload && <span className="pull-unload">{line.unload}</span>
                   )}
+                  {/* FLOW-440: move the line to another group. */}
+                  {data.canEdit && (
+                    <Dropdown
+                      aria-label={`Group of ${line.name}`}
+                      value={line.group}
+                      onChange={(e) => void change(() => preparationApi.updatePullLine(
+                        event.id, line.id, { group: e.target.value },
+                      ))}
+                    >
+                      {data.groups.map((option) => <option key={option.group} value={option.group}>{option.label}</option>)}
+                    </Dropdown>
+                  )}
                   <Dropdown
                     aria-label={`Status of ${line.name}`}
                     value={line.status}
@@ -501,6 +611,38 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
           )}
         </div>
       ))}
+      {hiddenCount > 0 && (
+        <Button variant="ghost" className="pull-show-hidden" onClick={() => setShowHidden(!showHidden)}>
+          {showHidden
+            ? <T id="event-preparation.event-pull-list-section.collapse-hidden">Collapse hidden groups</T>
+            : <T id="event-preparation.event-pull-list-section.show-hidden" values={{ hiddenCount }}>{"Show hidden ({hiddenCount})"}</T>}
+        </Button>
+      )}
+      {data.canEdit && (
+        <form
+          className="pull-add pull-add-group"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const name = newGroup.trim();
+            if (!name) return;
+            const id = crypto.randomUUID();
+            setNewGroup("");
+            saveLayout({ order: [...orderKeys, id], custom: [...data.layout.custom, { id, name }] });
+          }}
+        >
+          <input
+            aria-label="New group name"
+            placeholder={groupNamePlaceholder} data-copy-id="event-preparation.event-pull-list-section.group-name.placeholder"
+            maxLength={60}
+            value={newGroup}
+            onChange={(e) => setNewGroup(e.target.value)}
+          />
+          <Button type="submit" variant="outline">
+            <Plus size={14} />
+            <T id="event-preparation.event-pull-list-section.add-group">Add group</T>
+          </Button>
+        </form>
+      )}
       {data.canEdit && (
         <form
           className="pull-add"
@@ -524,11 +666,11 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
           <Dropdown
             aria-label="New line group"
             value={draft.group}
-            onChange={(e) => setDraft({ ...draft, group: e.target.value as PullGroup })}
+            onChange={(e) => setDraft({ ...draft, group: e.target.value })}
           >
-            {pullGroups.map((group) => (
-              <option key={group} value={group}>
-                {pullGroupLabels[group]}
+            {data.groups.map((group) => (
+              <option key={group.group} value={group.group}>
+                {group.label}
               </option>
             ))}
           </Dropdown>
