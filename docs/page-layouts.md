@@ -583,6 +583,8 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
   inventory lists, Order tab, vendors, clients, venues, past and lost events,
   the Calendar list and All tasks work this way; Export CSV still writes every
   matching row (`exportAll`). The lead tables keep their own pager.
+- A record page's own tables (a client's Events, a venue's Event history) pass
+  `allRows`: every row, no pager, so a record's lines are never on page 2 (Q1 A1).
 - Tests: `tests/core/page-size.test.ts`, `tests/core/data-table-pager.test.tsx`,
   `tests/e2e/inventory/rows-per-page.spec.ts`, `tests/e2e/core/paging.spec.ts`.
 

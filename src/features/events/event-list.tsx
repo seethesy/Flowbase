@@ -57,6 +57,7 @@ export function EventTable({
   owners = [],
   onOpen,
   paging,
+  allRows,
 }: {
   events: FlowEvent[];
   error?: string;
@@ -76,6 +77,8 @@ export function EventTable({
   onOpen?: (event: FlowEvent) => void;
   // An API-paged list (FLOW-424): the pager fetches more in place of Load more.
   paging?: TablePaging;
+  // On a record page (a client's or venue's events): every row, no pager (FLOW-424 A1).
+  allRows?: boolean;
 }) {
   const navigate = useNavigate();
   const { actor, can } = usePermissions();
@@ -194,6 +197,7 @@ export function EventTable({
       exportAll={exportAll}
       selection={selection}
       paging={paging}
+      allRows={allRows}
     />
     </>
   );

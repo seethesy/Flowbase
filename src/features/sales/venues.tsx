@@ -684,7 +684,7 @@ export function VenueDetail() {
         </Block>
         <Block id="event-history" name="Event history" w={12} h={12}>
         <Section title={<T id="venues.venue-detail.event-history">Event history</T>}>
-          <EventTable events={events.data ?? []} error={events.error} />
+          <EventTable events={events.data ?? []} error={events.error} allRows />
         </Section>
         </Block>
         </PageGrid>

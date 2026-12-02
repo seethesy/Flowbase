@@ -841,7 +841,7 @@ export function ClientDetail() {
           </Block>
           <Block id="events" name="Events" w={12} h={12}>
             <Section title={<T id="clients.client-detail.events">Events</T>}>
-              <EventTable events={events.data ?? []} error={events.error} onSaved={() => events.reload()} />
+              <EventTable events={events.data ?? []} error={events.error} onSaved={() => events.reload()} allRows />
             </Section>
           </Block>
           <Block id="communications" name="Communications" w={12} h={14}>

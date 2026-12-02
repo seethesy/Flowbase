@@ -55,3 +55,11 @@ it("fetches the next API page when Next needs its rows, and says when more exist
   await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
   expect(range()).toContain("51–100 of 130");
 });
+
+// FLOW-424 A1: a record page's own table shows every row, with no pager.
+it("shows every row and no pager on a record page's table", () => {
+  render(<TestAuth><DataTable data={make(1, 40)} columns={columns} copyKey="test.record" allRows /></TestAuth>);
+  expect(screen.getAllByRole("row")).toHaveLength(41);
+  expect(document.querySelector(".pagination")).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Rows per page" })).toBeNull();
+});

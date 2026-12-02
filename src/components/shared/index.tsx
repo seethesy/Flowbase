@@ -396,6 +396,9 @@ type DataTableProps<Row> = {
   // A list paged from the API (usePagedList, FLOW-424): the pager fetches the
   // next API page when a page needs rows not loaded yet, in place of Load more.
   paging?: TablePaging;
+  // A record page's own table (FLOW-424 A1): every row, no pager, so a
+  // record's lines are never hidden on page 2.
+  allRows?: boolean;
 };
 export type TablePaging = { hasMore: boolean; loadingMore: boolean; loadMore: () => void };
 // A row's own Delete button (FLOW-345): deletes through the table's selection
@@ -484,6 +487,7 @@ function DataTableView<Row>({
   rowClassName,
   tableKey = copyKey,
   paging,
+  allRows = false,
 }: DataTableProps<Row> & {
   editor?: ReactNode;
   // Edit mode only (FLOW-273): a drag handle on each header sets that column's width.
@@ -498,7 +502,8 @@ function DataTableView<Row>({
   // isn't an inline editor) opens it.
   const renderedColumns: ColumnDef<Row, unknown>[] = columns.map((column) => ({ ...column, meta: { ...column.meta, edit: column.meta?.edit ?? "none" } }));
   // Rows per page (FLOW-424), remembered per person and table.
-  const [pageSize, setPageSize] = usePageSize(tableKey);
+  const [chosenSize, setPageSize] = usePageSize(tableKey);
+  const pageSize = allRows ? Math.max(1, data.length) : chosenSize;
   const [pageIndex, setPageIndex] = useState(0);
   const rowsPerPage = useCopy("shared.data-table.rows-per-page", "Rows per page");
   const table = useReactTable({
@@ -674,7 +679,7 @@ function DataTableView<Row>({
       </TableRemoveContext.Provider>
       {!data.length && <EmptyState />}
       {selecting.toast}
-      <div className="pagination">
+      {!allRows && <div className="pagination">
         <div className="table-page-size">
           <label>
             <T id="shared.data-table.rows-per-page">Rows per page</T>
@@ -720,7 +725,7 @@ function DataTableView<Row>({
             <ChevronRight size={16} />
           </Button>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
