@@ -36,10 +36,12 @@ export const flowbaseColors: readonly PaletteColor[] = [
   { name: "Closing", hex: "#f7d0c9" },
   { name: "Closed", hex: "#a1261d" },
   { name: "Lost", hex: "#3f3f3f" },
-  // Task table pastels (FLOW-345).
+  // Task table pastels (FLOW-345). No swatch name may contain a Style
+  // popover button's name ("Done", "Default"), or tests and screen readers
+  // searching by name find both.
   { name: "Overdue pastel", hex: "#fde4e1" },
   { name: "Due today pastel", hex: "#fdf3c8" },
-  { name: "Done pastel", hex: "#e0f2e4" },
+  { name: "Complete pastel", hex: "#e0f2e4" },
 ];
 
 const hexPattern = /^#[0-9a-fA-F]{6}$/;
