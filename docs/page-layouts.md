@@ -688,3 +688,27 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
   without wording of its own, or one whose wording changes with state.
 - Tests: `tests/settings/layout-row.test.tsx`,
   `tests/e2e/settings/layout-spacing-rows.spec.ts`.
+
+## Loading indicator (FLOW-450, Q1 D)
+
+- One indicator for the whole app (`src/components/shared/loading.tsx`):
+  `LoadingIndicator` (and `LoadingSkeleton`, now the same thing) shows a
+  spinner with a line saying what is loading ("Loading…" by default, "Loading
+  proposal…", "Loading document…", "Loading screen…") in the place that is
+  still loading. Its accessible name stays "Loading records"; it is a
+  `role="status"` live region whose text is in the page from the start, so
+  screen readers hear it.
+- `TopLoadingBar` (in the app shell, across the top of the content area) runs
+  while data a page asked for is still on its first load (TanStack Query
+  queries with no data yet; background refreshes don't count) or while any
+  in-place indicator is on screen: lazy pages, record pages, tables, cards and
+  document previews.
+- Neither shows for loads shorter than `LOADING_DELAY_MS` (200 ms), so fast
+  pages don't flash. With `prefers-reduced-motion` the spinner and bar stand
+  still.
+- The proposal page and the document page keep the indicator until the PDF's
+  pages are drawn, not just until the file arrives (`ProposalPdfView`); a
+  failed load replaces it with the error. The Documents panel's PDF preview
+  shows it until the browser has loaded the file.
+- Tests: `tests/core/loading-indicator.test.tsx`, and the FLOW-450 test in
+  `tests/e2e/sales/proposal-page.spec.ts` (held PDF request).

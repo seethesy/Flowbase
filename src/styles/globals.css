@@ -1659,11 +1659,6 @@ tbody tr.table-row-openable {
 .skip-link:focus {
   top: 12px;
 }
-.skeleton {
-  height: 180px;
-  background: #edf3ee;
-  border-radius: 10px;
-}
 .drawer-mobile-close,
 .sidebar-scrim {
   display: none;

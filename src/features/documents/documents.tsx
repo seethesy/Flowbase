@@ -211,7 +211,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     {selected && <DetailDrawer open onClose={() => setSelectedId("")} title={selected.name}
       description={<T id="documents.preview.description-preview">File preview</T>} wide>
       {latest(selected)?.contentType === "application/pdf" && latest(selected)?.url
-        ? <iframe className="document-preview" title="Document preview" src={`${latest(selected).url}#page=1`} />
+        ? <PanelPdfPreview key={latest(selected).id} url={latest(selected).url!} />
         : latest(selected)?.contentType.startsWith("image/") && latest(selected)?.url
           ? <img className="document-preview" src={latest(selected).url!} alt={selected.name} />
           : <p><T id="documents.preview.no-preview">Preview is unavailable for this file type.</T></p>}
@@ -288,4 +288,14 @@ export function DocumentUpload({ onClose, onSaved, presetType = "other" }: { onC
     </> : <RecordPicker value={link} onChange={setLink} />}
     <Button disabled={busy || !file} onClick={() => void save()}><T id="documents.upload.save">Upload</T></Button>
   </DetailDrawer>;
+}
+
+// FLOW-450: the panel's PDF preview shows the loading indicator until the
+// browser has loaded it.
+function PanelPdfPreview({ url }: { url: string }) {
+  const [loaded, setLoaded] = useState(false);
+  return <div className="document-preview-frame">
+    {!loaded && <LoadingSkeleton label={<T id="documents.preview.loading">Loading preview…</T>} />}
+    <iframe className="document-preview" title="Document preview" src={`${url}#page=1`} onLoad={() => setLoaded(true)} />
+  </div>;
 }

@@ -149,5 +149,6 @@ function DocumentPreview({ document, version }: { document: Document; version: D
         <a href={version.downloadUrl}><Download size={14} aria-hidden /><T id="documents.page.download">Download</T></a>
       </Button>}
     </div>;
-  return <ProposalPdfView pdf={pdf} error={error} loading={!pdf && !error} />;
+  return <ProposalPdfView pdf={pdf} error={error} loading={!pdf && !error} label="Document PDF"
+    loadingLabel={<T id="documents.page.loading">Loading document…</T>} />;
 }

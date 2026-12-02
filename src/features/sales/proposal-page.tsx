@@ -143,7 +143,8 @@ export function ProposalPage() {
 
   const back = <TrailBackLink to={eventId ? `/events/${eventId}` : "/proposals"}><T id="proposal-page.back">← Back</T></TrailBackLink>;
   if (detail.error) return <>{back}<ErrorText message={detail.error} /></>;
-  if (!detail.data) return <LoadingSkeleton />;
+  // FLOW-450: then the PDF view's own indicator, until its pages are drawn.
+  if (!detail.data) return <LoadingSkeleton label={<T id="proposal-page.loading">Loading proposal…</T>} />;
   const p = detail.data;
   const mayUpload = (uploadableProposalStages as readonly ProposalStage[]).includes(p.stage);
 

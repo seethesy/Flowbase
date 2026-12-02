@@ -13,7 +13,7 @@ import {
 import { activeRoleKeys } from "../../../shared/access";
 import { useResource } from "../../app/useResource";
 import { request } from "../../services/core";
-import { Button, PageHeader, RoleText, Section } from "../../components/shared";
+import { Button, LoadingIndicator, PageHeader, RoleText, Section } from "../../components/shared";
 
 import { roleLabel } from "../../services/users";
 import { rolesApi } from "../../services/roles";
@@ -149,7 +149,7 @@ function UserList() {
       <Section title={<T id="users.user-list.staff-access">Staff access</T>}>
         {resource.error && <p role="alert"><T id="users.user-list.unable-to-load-users">Unable to load users.</T></p>}
         {!resource.data && !resource.error && (
-          <p role="status"><T id="users.user-list.loading-users">Loading users…</T></p>
+          <LoadingIndicator compact label={<T id="users.user-list.loading-users">Loading users…</T>} />
         )}
         {resource.data?.map((user) => (
           <article className="user-access-row" key={user.id}>

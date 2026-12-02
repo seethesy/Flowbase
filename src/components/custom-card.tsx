@@ -11,7 +11,7 @@ import { usePermissions } from "../app/permissions";
 import { cardRequestPath, cardsApi } from "../services/layout";
 import { BoxesView, FieldEditorContext } from "./layout-boxes";
 import { FieldLabel, FieldValue } from "./layout-fields";
-import { ErrorText, rowOpenProps } from "./shared";
+import { ErrorText, LoadingIndicator, rowOpenProps } from "./shared";
 
 // A custom card (FLOW-256): a title, a source (this record, a related list or a
 // main list), and a table or boxes. The config is the same for everyone; the
@@ -89,7 +89,7 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
       ) : rows.error ? (
         <ErrorText message={(rows.error as Error).message} />
       ) : !rows.data ? (
-        <div className="skeleton" role="status" aria-label="Loading card" />
+        <LoadingIndicator />
       ) : !rows.data.length ? (
         <p className="muted">
           <T id="layout.custom-card.no-data">No data</T>

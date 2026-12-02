@@ -370,6 +370,7 @@
     "documents.page.history": [
       "count"
     ],
+    "documents.page.loading": [],
     "documents.page.new-version": [],
     "documents.page.no-file": [],
     "documents.page.no-file-hint": [],
@@ -386,6 +387,7 @@
     ],
     "documents.preview.delete": [],
     "documents.preview.description-preview": [],
+    "documents.preview.loading": [],
     "documents.preview.no-preview": [],
     "documents.preview.open": [],
     "documents.templates.subtitle": [],
@@ -2338,8 +2340,9 @@
     "proposal-page.lines.unpriced": [
       "count"
     ],
+    "proposal-page.loading": [],
     "proposal-page.no-pdf-yet": [],
-    "proposal-page.pdf.loading": [],
+    "proposal-page.pdf.loading-proposal": [],
     "proposal-page.percent.add": [],
     "proposal-page.percent.name.placeholder": [],
     "proposal-page.replace.body": [],
@@ -2870,6 +2873,7 @@
     ],
     "shared.fold-all.collapse": [],
     "shared.fold-all.expand": [],
+    "shared.loading.default": [],
     "shared.people-picker.no-account": [],
     "shared.record-edit.cancel": [],
     "shared.record-edit.edit": [],

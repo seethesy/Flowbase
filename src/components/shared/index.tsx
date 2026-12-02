@@ -5,6 +5,7 @@ import { usePageLayout } from "../../app/live-edit/layout-state";
 import type { PageLayout } from "../../app/live-edit/layout-context";
 import { isValidElement } from "react";
 import { Dropdown } from "../ui/Dropdown";
+import { LoadingIndicator } from "./loading";
 import { createContext, lazy, Suspense, useContext, useId, useState, useRef, useEffect, type KeyboardEvent, type ReactNode } from "react";
 
 import * as Dialog from "@radix-ui/react-dialog";
@@ -371,11 +372,12 @@ export function EmptyState({
     </div>
   );
 }
-export function LoadingSkeleton() {
-  return (
-    <div className="skeleton" role="status" aria-label="Loading records" />
-  );
+// FLOW-450: the app's loading indicator (shared/loading.tsx): a spinner and
+// "Loading…" in place after 200 ms, with the top bar running.
+export function LoadingSkeleton({ label, compact }: { label?: ReactNode; compact?: boolean } = {}) {
+  return <LoadingIndicator label={label} compact={compact} />;
 }
+export { LoadingIndicator, TopLoadingBar, useDelayedFlag, LOADING_DELAY_MS } from "./loading";
 // A column header given as text is editable like any other built-in string.
 function headerText(header: unknown, copyKey: string): ReactNode | null {
   if (typeof header !== "string" || !/[A-Za-z]/.test(header)) return null;
