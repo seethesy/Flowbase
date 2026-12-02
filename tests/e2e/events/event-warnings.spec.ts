@@ -45,8 +45,7 @@ test("a lead with no date shows Needs review beside the title; Dismiss hides it 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Noah Kim", level: 1 })).toBeVisible();
   await expect(page.locator(".record-heading").getByRole("button", { name: /Needs review/ })).toHaveCount(0);
-  await card(page, "History").getByRole("button", { name: "Unfold History" }).click();
-  await expect(card(page, "History")).toContainText("Needs review: No event date");
+  // The history row is checked in tests/db/leads/lead-warnings.test.ts.
   await page.goto("/#/leads");
   await expect(row).toBeVisible();
   await expect(row.getByText("Needs review")).toHaveCount(0);
