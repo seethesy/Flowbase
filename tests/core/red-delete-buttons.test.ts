@@ -48,4 +48,17 @@ describe("red Delete buttons (FLOW-449)", () => {
     expect(found.filter((button) => !button.red).map((button) => button.line)).toEqual([2, 3, 4]);
     expect(found.filter((button) => button.red)).toHaveLength(3);
   });
+
+  // FLOW-456: the app's red is #a91e34 everywhere (AC1); hover and pressed #8a1829.
+  it("uses #a91e34 for the app's red and no longer #b91c1c", () => {
+    const tokens = readFileSync("src/styles/tokens.css", "utf8");
+    expect(tokens).toMatch(/--error:\s*#a91e34;/);
+    const globals = readFileSync("src/styles/globals.css", "utf8");
+    expect(globals).toMatch(/\.btn-danger \{\s*background: #a91e34;/);
+    expect(globals).toMatch(/\.btn-danger:active:not\(:disabled\) \{\s*background: #8a1829;/);
+    expect(globals).toMatch(/\.error-message \{[^}]*color: #a91e34;/);
+    expect(globals).toMatch(/button\.layout-delete \{ color: var\(--error\); \}/);
+    const old = globSync("src/**/*.{ts,tsx,css}").filter((file) => /#b91c1c|#991b1b/i.test(readFileSync(file, "utf8")));
+    expect(old).toEqual([]);
+  });
 });

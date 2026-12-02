@@ -32,7 +32,7 @@
   text-transform: uppercase;
 }
 .beo-open {
-  color: var(--destructive, #b42318);
+  color: var(--error);
 }
 .beo-changed {
   margin: 0 0 4px;

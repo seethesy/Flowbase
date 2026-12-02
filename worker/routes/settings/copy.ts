@@ -3,6 +3,7 @@ import {
   comparePlaceholders,
   copyBatchSchema,
   copyKeySchema,
+  placeholderError,
 } from "../../../shared/copy";
 import { liveEditRenames, renameCopyOverrides } from "../../../shared/live-edit-renames";
 import {
@@ -18,6 +19,9 @@ import { ApiError, parseBody, recordRunner, type AppEnv, type RunWithDb } from "
 import { deleteCopyRow, listCopy, moveCopy, resetCopy, saveCopy } from "../../records/settings/copy";
 import { unchanged } from "../../realtime";
 import { getLayout, listLayouts, saveLayout } from "../../records/settings/layout";
+
+// "{foo} isn't a value this text can show" (FLOW-457).
+const placeholderMessage = (unknown: string[]) => placeholderError([], unknown.map((name) => `{${name}}`).join(" ")) ?? "";
 
 // Every wording key and layout id the code has (FLOW-277), built by
 // scripts/live-edit-keys.mjs.
@@ -50,10 +54,11 @@ export function copyRoutes(options: { withDb?: RunWithDb }) {
       const moved = await record(c, async (db, actor) => {
         const text = (await listCopy(db))[action.key];
         if (text === undefined) return false;
-        const { missing, unknown } = comparePlaceholders(placeholders, text);
-        if (missing.length || unknown.length)
-          throw new ApiError(400, "INVALID_PLACEHOLDERS", "Keep every {placeholder} from the default text.", {
-            invalid: [{ key: action.to, missing, unknown }],
+        // A moved text may leave values out (FLOW-457), not use one the key can't show.
+        const { unknown } = comparePlaceholders(placeholders, text);
+        if (unknown.length)
+          throw new ApiError(400, "INVALID_PLACEHOLDERS", placeholderMessage(unknown), {
+            invalid: [{ key: action.to, unknown }],
           });
         return moveCopy(db, actor, action.key, action.to);
       });
@@ -78,14 +83,16 @@ export function copyRoutes(options: { withDb?: RunWithDb }) {
   });
   routes.put("/", requirePermission("copy.edit"), async (c) => {
     const edits = await parseBody(c, copyBatchSchema);
-    // The request names each default's placeholders; the text must keep exactly those.
+    // The request names each default's placeholders. A text may leave any of
+    // them out (FLOW-457) but may only use those: an unknown one is refused.
     const invalid = edits.flatMap((edit) => {
-      const { missing, unknown } = comparePlaceholders(edit.placeholders, edit.text);
-      return missing.length || unknown.length ? [{ key: edit.key, missing, unknown }] : [];
+      const { unknown } = comparePlaceholders(edit.placeholders, edit.text);
+      return unknown.length ? [{ key: edit.key, unknown }] : [];
     });
     if (invalid.length)
-      throw new ApiError(400, "INVALID_PLACEHOLDERS", "Keep every {placeholder} from the default text.", {
+      throw new ApiError(400, "INVALID_PLACEHOLDERS", placeholderMessage(invalid[0].unknown), {
         invalid,
+        unknown: [...new Set(invalid.flatMap((entry) => entry.unknown))],
       });
     return c.json(renameCopyOverrides(await record(c, (db, actor) => saveCopy(db, actor, edits)), liveEditRenames));
   });

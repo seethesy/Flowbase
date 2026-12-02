@@ -55,11 +55,14 @@ export const copyApi = {
 
 // A pending edit: new text, or null to reset to the default on Save.
 export type PendingEdit = { text: string | null; defaultText: string; placeholders: string[] };
+// A plural's two keys (FLOW-457): the editor shows both forms side by side.
+export type PluralForms = { one: { id: string; defaultText: string }; other: { id: string; defaultText: string } };
 export type EditorTarget = {
   id: string;
   defaultText: string;
   placeholders: string[];
   anchor: HTMLElement;
+  plural?: PluralForms;
 };
 
 type LiveEdit = {
@@ -79,6 +82,10 @@ type LiveEdit = {
   // null when unchanged. Saved with the same Save.
   navLayoutPending: NavLayoutDoc | null;
   stageNavLayout: (doc: NavLayoutDoc | null) => void;
+  // The Admin's saved colors (FLOW-456), changed from any color control; null
+  // when unchanged. Saved with the same Save.
+  palettePending: string[] | null;
+  stagePalette: (colors: string[] | null) => void;
   editing: boolean;
   pending: Record<string, PendingEdit>;
   target: EditorTarget | null;
@@ -100,6 +107,8 @@ const inert: LiveEdit = {
   stageNav: () => {},
   navLayoutPending: null,
   stageNavLayout: () => {},
+  palettePending: null,
+  stagePalette: () => {},
   editing: false,
   pending: {},
   target: null,
@@ -136,10 +145,20 @@ export function layoutStyleProblems(layouts: Record<string, LayoutDoc | null>) {
   });
 }
 
-// Everything the session would save: wording edits, page layouts and who sees
-// each sidebar heading and tab.
-export const pendingCount = (live: Pick<LiveEdit, "pending" | "layoutPending"> & { navPending?: NavHidden | null; navLayoutPending?: NavLayoutDoc | null }) =>
-  Object.keys(live.pending).length + Object.keys(live.layoutPending).length + (live.navPending ? 1 : 0) + (live.navLayoutPending ? 1 : 0);
+// Everything the session would save: wording edits, page layouts, who sees
+// each sidebar heading and tab, the arrangement and the saved colors.
+export const pendingCount = (
+  live: Pick<LiveEdit, "pending" | "layoutPending"> & {
+    navPending?: NavHidden | null;
+    navLayoutPending?: NavLayoutDoc | null;
+    palettePending?: string[] | null;
+  },
+) =>
+  Object.keys(live.pending).length +
+  Object.keys(live.layoutPending).length +
+  (live.navPending ? 1 : 0) +
+  (live.navLayoutPending ? 1 : 0) +
+  (live.palettePending ? 1 : 0);
 
 export function CopyProvider({
   canEdit,
@@ -171,6 +190,7 @@ export function CopyProvider({
     }), []);
   const [navPending, stageNav] = useState<NavHidden | null>(null);
   const [navLayoutPending, stageNavLayout] = useState<NavLayoutDoc | null>(null);
+  const [palettePending, stagePalette] = useState<string[] | null>(null);
   // The sidebar and tabs preview a staged arrangement (FLOW-405); live edit
   // shows every heading and tab, hidden ones dimmed (FLOW-406).
   const showing = editing && canEdit;
@@ -199,7 +219,7 @@ export function CopyProvider({
   const save = useCallback(async () => {
     const entries = Object.entries(pending);
     const layouts = Object.entries(layoutPending);
-    if ((!entries.length && !layouts.length && !navPending && !navLayoutPending) || pendingProblems(pending).length || layoutStyleProblems(layoutPending).length)
+    if ((!entries.length && !layouts.length && !navPending && !navLayoutPending && !palettePending) || pendingProblems(pending).length || layoutStyleProblems(layoutPending).length)
       return;
     const edits = entries.flatMap(([key, edit]) =>
       edit.text === null ? [] : [{ key, text: trimLineBreaks(edit.text), placeholders: edit.placeholders }],
@@ -222,17 +242,20 @@ export function CopyProvider({
     // The arrangement first, so new custom tabs exist before who sees them.
     if (navLayoutPending) await (await import("./live-edit/nav-editor")).saveNavLayout(navLayoutPending);
     if (navPending) await (await import("./live-edit/nav-visibility-editor")).saveNavHidden(navPending);
+    if (palettePending) await (await import("./live-edit/color-palette")).savePalette(client, palettePending);
     setPending({});
     setLayoutPending({});
     stageNav(null);
     stageNavLayout(null);
+    stagePalette(null);
     setTarget(null);
-  }, [client, pending, layoutPending, navPending, navLayoutPending]);
+  }, [client, pending, layoutPending, navPending, navLayoutPending, palettePending]);
   const cancel = useCallback(() => {
     setPending({});
     setLayoutPending({});
     stageNav(null);
     stageNavLayout(null);
+    stagePalette(null);
     setTarget(null);
     setEditingState(false);
   }, []);
@@ -247,6 +270,8 @@ export function CopyProvider({
       stageNav,
       navLayoutPending,
       stageNavLayout,
+      palettePending,
+      stagePalette,
       editing: editing && canEdit,
       pending,
       target,
@@ -257,7 +282,7 @@ export function CopyProvider({
       save,
       cancel,
     }),
-    [overrides, canEdit, canEditLayout, layoutPending, stageLayout, navPending, navLayoutPending, editing, pending, target, setEditing, stage, save, cancel],
+    [overrides, canEdit, canEditLayout, layoutPending, stageLayout, navPending, navLayoutPending, palettePending, editing, pending, target, setEditing, stage, save, cancel],
   );
   return <LiveEditContext.Provider value={value}>{children}</LiveEditContext.Provider>;
 }
@@ -296,10 +321,13 @@ export function T({
   id,
   values,
   children,
+  plural,
 }: {
   id: string;
   values?: Record<string, ReactNode>;
   children: string;
+  // Set by <Plural>: the editor shows both forms (FLOW-457).
+  plural?: PluralForms;
 }) {
   const live = useLiveEdit();
   const text = currentText(live, id, children);
@@ -317,6 +345,7 @@ export function T({
       defaultText: children,
       placeholders: placeholderNames(children),
       anchor: event.currentTarget,
+      plural,
     });
   };
   return (
@@ -346,12 +375,13 @@ export function Plural({
   values?: Record<string, ReactNode>;
 }) {
   const all = { count, ...values };
+  const forms: PluralForms = { one: { id: `${id}.one`, defaultText: one }, other: { id: `${id}.other`, defaultText: other } };
   return count === 1 ? (
-    <T id={`${id}.one`} values={all}>
+    <T id={`${id}.one`} values={all} plural={forms}>
       {one}
     </T>
   ) : (
-    <T id={`${id}.other`} values={all}>
+    <T id={`${id}.other`} values={all} plural={forms}>
       {other}
     </T>
   );

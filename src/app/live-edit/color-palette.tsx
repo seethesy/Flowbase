@@ -1,0 +1,183 @@
+import { useState } from "react";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { z } from "zod";
+import {
+  addCustomColor,
+  flowbaseColors,
+  isHexColor,
+  paletteSchema,
+  PALETTE_VERSION,
+  swatchLabel,
+  type PaletteColor,
+  type PaletteDoc,
+} from "../../../shared/layout-palette";
+import { Button } from "../../components/ui/button";
+import { request } from "../../services/core";
+import { useLiveEdit } from "../copy";
+
+// The color palette every live-edit color control shows (FLOW-456): the
+// Flowbase colors in a fixed order, then "Your colors", the Admin's saved
+// colors shared by all Admins (added with "+ Add color (hex)", removed with ✕,
+// up to 24), then a hex input and Default. Changes to Your colors are staged
+// and saved with the live-edit Save. Edit chrome, so its wording isn't wrapped in <T>.
+
+export const PALETTE_QUERY_KEY = ["layout-palette"] as const;
+const response = z.object({ palette: paletteSchema.nullable() });
+
+export const paletteApi = {
+  get: () => request(response, "/api/layout-palette"),
+  save: (doc: PaletteDoc) => request(response, "/api/layout-palette", "PUT", doc),
+};
+
+// Saves Your colors with the live-edit Save.
+export async function savePalette(client: QueryClient, colors: string[]) {
+  client.setQueryData(PALETTE_QUERY_KEY, await paletteApi.save({ version: PALETTE_VERSION, colors }));
+}
+
+// Your colors as the controls show them: staged changes, else the saved ones.
+export function useCustomColors() {
+  const live = useLiveEdit();
+  const query = useQuery({ queryKey: PALETTE_QUERY_KEY, queryFn: paletteApi.get, staleTime: 5 * 60_000 });
+  const saved = query.data?.palette?.colors ?? [];
+  const colors = live.palettePending ?? saved;
+  const stage = (next: string[]) =>
+    live.stagePalette(next.length === saved.length && next.every((color, index) => color === saved[index]) ? null : next);
+  return { colors, stage };
+}
+
+function Swatch({ label, color, selected, onPick }: { label: string; color: PaletteColor; selected: boolean; onPick: () => void }) {
+  const name = swatchLabel(color);
+  return (
+    <button
+      type="button"
+      className="layout-swatch"
+      style={{ background: color.hex }}
+      aria-label={`${label}: ${name}`}
+      aria-pressed={selected}
+      title={name}
+      onClick={onPick}
+    />
+  );
+}
+
+export function ColorPalette({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string | undefined;
+  onChange: (value: string | undefined) => void;
+}) {
+  const custom = useCustomColors();
+  const [draft, setDraft] = useState(value ?? "");
+  const [adding, setAdding] = useState(false);
+  const [newColor, setNewColor] = useState("");
+  const [addError, setAddError] = useState("");
+  const valid = isHexColor(draft);
+  const pick = (hex: string) => {
+    setDraft(hex);
+    onChange(hex);
+  };
+  const add = () => {
+    const result = addCustomColor(custom.colors, newColor);
+    if ("error" in result) {
+      setAddError(result.error);
+      return;
+    }
+    custom.stage(result.colors);
+    setNewColor("");
+    setAddError("");
+    setAdding(false);
+  };
+  return (
+    <fieldset className="layout-color">
+      <legend>{label}</legend>
+      <div className="layout-swatches" role="group" aria-label={`${label}: Flowbase colors`}>
+        {flowbaseColors.map((color) => (
+          <Swatch key={color.hex} label={label} color={color} selected={value === color.hex} onPick={() => pick(color.hex)} />
+        ))}
+      </div>
+      <div className="layout-palette-custom" role="group" aria-label={`${label}: Your colors`}>
+        <span className="layout-palette-heading">Your colors</span>
+        <div className="layout-swatches">
+          {custom.colors.map((hex) => (
+            <span key={hex} className="layout-swatch-custom">
+              <Swatch label={label} color={{ name: "Your color", hex }} selected={value === hex} onPick={() => pick(hex)} />
+              <button
+                type="button"
+                className="layout-swatch-remove"
+                aria-label={`Remove ${hex} from Your colors`}
+                title={`Remove ${hex}`}
+                onClick={() => custom.stage(custom.colors.filter((color) => color !== hex))}
+              >
+                ✕
+              </button>
+            </span>
+          ))}
+        </div>
+        {adding ? (
+          <div className="layout-color-row">
+            <input
+              aria-label={`${label}: new color hex`}
+              value={newColor}
+              maxLength={7}
+              placeholder="#0f766e"
+              autoFocus
+              onChange={(event) => setNewColor(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  add();
+                }
+              }}
+            />
+            <Button variant="outline" onClick={add}>
+              Add
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setAdding(false);
+                setAddError("");
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <button type="button" className="layout-palette-add" onClick={() => setAdding(true)}>
+            + Add color (hex)
+          </button>
+        )}
+        {addError && (
+          <p role="alert" className="live-copy-error">
+            {addError}
+          </p>
+        )}
+      </div>
+      <div className="layout-color-row">
+        <input
+          aria-label={`${label} hex`}
+          value={draft}
+          maxLength={7}
+          placeholder="#rrggbb"
+          aria-invalid={draft !== "" && !valid ? true : undefined}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            if (isHexColor(event.target.value)) onChange(event.target.value.toLowerCase());
+          }}
+        />
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setDraft("");
+            onChange(undefined);
+          }}
+        >
+          Default
+        </Button>
+      </div>
+    </fieldset>
+  );
+}

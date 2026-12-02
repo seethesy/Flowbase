@@ -30,7 +30,7 @@ test("saves columns and a text block for everyone, then resets the page", async 
   await style.getByRole("textbox", { name: "Text color hex" }).fill("#e8e7e7");
   await expect(style.getByRole("alert")).toContainText("hard to read");
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  await style.getByRole("button", { name: "Text color: Primary" }).click();
+  await style.getByRole("button", { name: "Text color: Flowbase green" }).click();
   await expect(style.getByRole("alert")).toHaveCount(0);
   await style.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();

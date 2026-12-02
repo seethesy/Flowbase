@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useUnsavedEdits } from "../unsavedEdits";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import { useBlocker } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Pencil, RotateCcw } from "lucide-react";
-import { placeholderError, placeholderNames, placeholdersMatch } from "../../../shared/copy";
+import { COPY_MAX_LENGTH, placeholderError, placeholderNames, placeholdersMatch } from "../../../shared/copy";
+import { WordingEditor } from "./wording-editor";
 import type { OrphanAction, Orphans } from "../../../shared/live-edit-orphans";
 import { Button } from "../../components/ui/button";
 import {
@@ -121,20 +122,89 @@ export function LiveEditLayer() {
   );
 }
 
+// One wording key's text in the editor: the chip box (FLOW-457), its checks,
+// the stale-override note and Use original.
+function WordingField({
+  id,
+  defaultText,
+  label,
+  autoFocus,
+}: {
+  id: string;
+  defaultText: string;
+  label: string;
+  autoFocus?: boolean;
+}) {
+  const live = useLiveEdit();
+  const placeholders = placeholderNames(defaultText);
+  const pending = live.pending[id];
+  const saved = live.overrides[id];
+  const [draft, setDraft] = useState(() => (pending ? (pending.text ?? defaultText) : (saved ?? defaultText)));
+  const errorId = `live-copy-error-${id.replace(/[^a-z0-9-]/gi, "-")}`;
+  const error = placeholderError(placeholders, draft) ?? (draft.length > COPY_MAX_LENGTH ? `Keep the text under ${COPY_MAX_LENGTH} characters` : null);
+  const resettable = saved !== undefined || (pending?.text ?? null) !== null;
+  const update = (text: string) => {
+    setDraft(text);
+    live.stage(id, text, defaultText, placeholders);
+  };
+  return (
+    <div className="live-copy-field">
+      {label !== "Text" && <span className="live-copy-field-label">{label}</span>}
+      <WordingEditor
+        value={draft}
+        allowed={placeholders}
+        label={label}
+        invalid={Boolean(error)}
+        describedBy={error ? errorId : undefined}
+        autoFocus={autoFocus}
+        onChange={update}
+      />
+      {error && (
+        <p id={errorId} className="live-copy-error" role="alert">
+          {error}
+        </p>
+      )}
+      {!draft.trim() && <p className="live-copy-error" role="alert">The text can't be empty</p>}
+      {saved !== undefined && !pending && !placeholdersMatch(defaultText, saved) && (
+        <p className="live-copy-stale-note">
+          {`This text was saved for an older version of the screen, so the original shows. Update it to use only ${
+            placeholders.length ? placeholders.map((name) => `{${name}}`).join(", ") : "plain text"
+          } to use it again.`}
+        </p>
+      )}
+      {resettable && (
+        <Button
+          variant="ghost"
+          className="live-copy-original"
+          onClick={() => {
+            setDraft(defaultText);
+            live.stage(id, null, defaultText, placeholders);
+          }}
+        >
+          <RotateCcw size={14} />
+          Use original
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function CopyEditor({ target }: { target: EditorTarget }) {
   const live = useLiveEdit();
-  const pending = live.pending[target.id];
-  const saved = live.overrides[target.id];
-  const initial = pending ? (pending.text ?? target.defaultText) : (saved ?? target.defaultText);
-  const [draft, setDraft] = useState(initial);
   const [position, setPosition] = useState({ top: 0, left: 0 });
-  const field = useRef<HTMLTextAreaElement>(null);
+  // A plural's two forms side by side (FLOW-457); otherwise the one text.
+  const forms = target.plural
+    ? [
+        { id: target.plural.one.id, defaultText: target.plural.one.defaultText, label: "One" },
+        { id: target.plural.other.id, defaultText: target.plural.other.defaultText, label: "Other" },
+      ]
+    : [{ id: target.id, defaultText: target.defaultText, label: "Text" }];
   useLayoutEffect(() => {
     const place = () => {
       const rect = target.anchor.getBoundingClientRect();
-      const width = Math.min(360, window.innerWidth - 16);
+      const width = Math.min(target.plural ? 560 : 360, window.innerWidth - 16);
       setPosition({
-        top: Math.min(rect.bottom + 6, window.innerHeight - 220),
+        top: Math.min(rect.bottom + 6, window.innerHeight - 260),
         left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
       });
     };
@@ -145,19 +215,12 @@ function CopyEditor({ target }: { target: EditorTarget }) {
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [target.anchor]);
-  useEffect(() => field.current?.focus(), []);
-  const error = placeholderError(target.placeholders, draft);
-  const resettable = saved !== undefined || (pending?.text ?? null) !== null;
-  const update = (text: string) => {
-    setDraft(text);
-    live.stage(target.id, text, target.defaultText, target.placeholders);
-  };
+  }, [target.anchor, target.plural]);
   // Inside a modal drawer the editor must sit in the drawer, or it can't take focus.
   const host = (target.anchor.closest("[role='dialog']") as HTMLElement | null) ?? document.body;
   return createPortal(
     <div
-      className="live-copy-editor"
+      className={`live-copy-editor${target.plural ? " live-copy-editor--plural" : ""}`}
       role="dialog"
       aria-label="Edit text"
       style={{ top: position.top, left: position.left }}
@@ -168,43 +231,13 @@ function CopyEditor({ target }: { target: EditorTarget }) {
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <textarea
-        ref={field}
-        aria-label="Text"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? "live-copy-error" : undefined}
-        value={draft}
-        maxLength={500}
-        rows={Math.min(6, Math.max(2, Math.ceil(draft.length / 40)))}
-        onChange={(event) => update(event.target.value)}
-      />
-      {error && (
-        <p id="live-copy-error" className="live-copy-error" role="alert">
-          {error}
-        </p>
-      )}
-      {!draft.trim() && <p className="live-copy-error" role="alert">The text can't be empty</p>}
-      {saved !== undefined && !pending && !placeholdersMatch(target.defaultText, saved) && (
-        <p className="live-copy-stale-note">
-          {`This text was saved for an older version of the screen, so the default shows. Update it for ${
-            target.placeholders.length ? target.placeholders.map((name) => `{${name}}`).join(", ") : "plain text"
-          } to use it again.`}
-        </p>
-      )}
+      <div className="live-copy-fields">
+        {forms.map((form) => (
+          <WordingField key={form.id} id={form.id} defaultText={form.defaultText} label={form.label} autoFocus={form.id === target.id} />
+        ))}
+      </div>
       <div className="live-copy-editor-actions">
-        <small>{target.id}</small>
-        {resettable && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setDraft(target.defaultText);
-              live.stage(target.id, null, target.defaultText, target.placeholders);
-            }}
-          >
-            <RotateCcw size={14} />
-            Reset to default
-          </Button>
-        )}
+        <small>{target.plural ? target.id.replace(/\.(one|other)$/, "") : target.id}</small>
         <Button variant="outline" onClick={() => live.close()}>
           Done
         </Button>
@@ -246,7 +279,7 @@ function LeaveGuard() {
           <p id="live-edit-leave-text">
             You have unsaved text changes on this page. Save them before you leave, or discard them.
           </p>
-          {invalid && <p className="live-copy-error">Fix the highlighted placeholder or color before saving.</p>}
+          {invalid && <p className="live-copy-error">Fix the highlighted value or color before saving.</p>}
           <ErrorText message={error} />
           <div className="form-actions">
             <Button

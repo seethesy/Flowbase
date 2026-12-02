@@ -101,8 +101,8 @@ test("uploads, previews, deletes and restores a document", async ({ page }) => {
   const open = await panel.getByRole("button", { name: "Open", exact: true }).boundingBox();
   const remove = await panel.getByRole("button", { name: "Delete" }).boundingBox();
   expect(remove!.x - (open!.x + open!.width)).toBeGreaterThan(16);
-  // FLOW-449: Delete is red (white on #b91c1c).
-  await expect(panel.getByRole("button", { name: "Delete" })).toHaveCSS("background-color", "rgb(185, 28, 28)");
+  // FLOW-449: Delete is red (white on #a91e34).
+  await expect(panel.getByRole("button", { name: "Delete" })).toHaveCSS("background-color", "rgb(169, 30, 52)");
   await expect(panel.getByRole("button", { name: "Delete" })).toHaveCSS("color", "rgb(255, 255, 255)");
   page.once("dialog", (dialog) => dialog.accept());
   await panel.getByRole("button", { name: "Delete" }).click();
