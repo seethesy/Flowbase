@@ -143,7 +143,7 @@ export function ProposalLibrary() {
           </tr>)}</tbody>
         </table></div>
         : <ul className="proposal-file-grid" aria-label="Proposal files">{rows.map((row) => <li key={row.proposalId}
-          className="proposal-file-card proposal-file-card--openable" role="link" tabIndex={0} aria-label={`Open ${row.title}`} {...openRow(row)}>
+          className="proposal-file-card proposal-file-card--openable" tabIndex={0} {...openRow(row)}>
           <FileText size={28} aria-hidden />
           <strong>{row.title}</strong>
           <Labels row={row} />

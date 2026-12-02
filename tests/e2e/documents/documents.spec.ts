@@ -34,7 +34,7 @@ test("the Documents library shows types, filters and an upload form", async ({ p
 test("uploads, previews, deletes and restores a document", async ({ page }) => {
   const documents: { id: string; name: string; docType: string; recordType: string; recordId: string;
     protected: boolean; updatedAt: string; versions: { id: string; number: number; fileName: string;
-      size: number; contentType: string; url: string; createdAt: string; uploadedBy: string | null; uploaderName: string | null }[] }[] = [];
+      size: number; contentType: string; url: string; downloadUrl: string; createdAt: string; uploadedBy: string | null; uploaderName: string | null }[] }[] = [];
   const pending = new Map<string, { id: string; name: string; docType: string; fileName: string; size: number }>();
   const archived = new Map<string, typeof documents[number]>();
   const now = new Date().toISOString();
@@ -61,7 +61,7 @@ test("uploads, previews, deletes and restores a document", async ({ page }) => {
       const document = { id: upload.id, name: upload.name, docType: upload.docType,
         recordType: "document", recordId: upload.id, protected: false, updatedAt: now,
         versions: [{ id, number: 1, fileName: upload.fileName, size: upload.size,
-          contentType: "application/pdf", url: `${url.origin}/r2-mock/file.pdf`, createdAt: now,
+          contentType: "application/pdf", url: `${url.origin}/r2-mock/file.pdf`, downloadUrl: `${url.origin}/r2-mock/file.pdf?download`, createdAt: now,
           uploadedBy: null, uploaderName: null }] };
       documents.push(document);
       return route.fulfill({ json: document });

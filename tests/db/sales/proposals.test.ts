@@ -730,7 +730,7 @@ describe("Generated proposal drafts and duplicate proposals (FLOW-377)", () => {
     const proposal = await newProposal(event);
     await uploadTemplate();
     const [first] = await library();
-    expect(first).toMatchObject({ proposalId: proposal.id, versionNumber: 1, unfinished: true, eventProposalCount: 1 });
+    expect(first).toMatchObject({ proposalId: proposal.id, versionNumber: 1, unfinished: true, active: true });
     expect(first.docx?.fileName).toBe("Gala-dinner-draft.docx");
     const [version] = await db.select().from(schema.proposalVersions).where(eq(schema.proposalVersions.proposalId, proposal.id));
     const text = unzipText(objects.get(version.docx!.key)!);
