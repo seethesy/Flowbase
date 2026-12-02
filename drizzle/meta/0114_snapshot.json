@@ -1,6 +1,6 @@
 {
-  "id": "11030faa-c376-4e87-920a-a0f874e0a5f9",
-  "prevId": "ce1ad73b-ba4a-485f-a937-e90020b57ebb",
+  "id": "ec76067b-505f-4e80-810c-398f99eab444",
+  "prevId": "11030faa-c376-4e87-920a-a0f874e0a5f9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14811,6 +14811,27 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "subcategory": {
+          "name": "subcategory",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "other_categories": {
+          "name": "other_categories",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "allergen_note": {
+          "name": "allergen_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         },
         "description": {
           "name": "description",

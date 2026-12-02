@@ -57,6 +57,8 @@ export async function renderClientRecipeBookPdf(title: string, dishes: ClientRec
     line(dish.description);
     line(`Ingredients: ${dish.ingredients.join(", ") || "-"}`);
     line(`Allergens: ${dish.allergens.join(", ") || "None listed"}`);
+    // FLOW-426: the note beside the allergen tags.
+    if (dish.allergenNote) line(`Allergen note: ${dish.allergenNote}`);
     line(`Dietary tags: ${dish.dietaryTags.join(", ") || "None listed"}`);
   }
   return pdf.save();

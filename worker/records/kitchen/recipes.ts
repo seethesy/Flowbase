@@ -16,6 +16,7 @@ import {
   clientRecipe,
   recipeCost,
   scaleRecipe,
+  type MenuCategory,
   type Recipe,
   type RecipeIngredient,
   type RecipeInputParsed,
@@ -121,6 +122,8 @@ async function toRecipes(
       id: row.id,
       name: row.name,
       category: row.category,
+      subcategory: row.subcategory,
+      otherCategories: row.otherCategories,
       description: row.description,
       lines: own.map((line, index) => {
         const ingredient = ingredients.get(line.itemId);
@@ -143,6 +146,7 @@ async function toRecipes(
           ? null
           : { servings: row.yieldServings, portionSize: row.portionSize },
       allergens: row.allergens,
+      allergenNote: row.allergenNote,
       dietaryTags: row.dietaryTags,
       cost: showCost ? recipeCost(costs, row.yieldServings) : null,
       costHidden: !showCost,
@@ -165,6 +169,7 @@ async function toRecipes(
 export type RecipeFilter = {
   archived?: boolean;
   category?: string;
+  subcategory?: string;
   search?: string;
   allergen?: string;
   dietaryTag?: string;
@@ -183,7 +188,11 @@ export async function listRecipes(
         filter.archived
           ? and(isNotNull(recipes.archivedAt), notDeleted("recipe", recipes.id))
           : isNull(recipes.archivedAt),
-        filter.category ? eq(recipes.category, filter.category) : undefined,
+        // A dish listed under several menu categories shows under each (FLOW-426).
+        filter.category ? or(eq(recipes.category, filter.category),
+          sql`${recipes.otherCategories} @> ${JSON.stringify([{ category: filter.category }])}::jsonb`) : undefined,
+        filter.subcategory ? or(eq(recipes.subcategory, filter.subcategory),
+          sql`${recipes.otherCategories} @> ${JSON.stringify([{ subcategory: filter.subcategory }])}::jsonb`) : undefined,
         filter.search ? or(
           ilike(recipes.name, `%${filter.search}%`),
           sql`exists (select 1 from ${recipeLines} inner join ${allInventoryItems} on ${allInventoryItems.id} = ${recipeLines.itemId} where ${recipeLines.recipeId} = ${recipes.id} and ${recipeLines.archivedAt} is null and ${allInventoryItems.name} ilike ${`%${filter.search}%`})`,
@@ -258,6 +267,8 @@ async function recipeSnapshot(db: DbLike, id: string) {
   return {
     name: row.name,
     category: row.category,
+    subcategory: row.subcategory,
+    otherCategories: row.otherCategories,
     description: row.description,
     lines: lines.map((line) => ({
       id: line.id,
@@ -275,6 +286,7 @@ async function recipeSnapshot(db: DbLike, id: string) {
         ? null
         : { servings: row.yieldServings, portionSize: row.portionSize },
     allergens: row.allergens,
+    allergenNote: row.allergenNote,
     dietaryTags: row.dietaryTags,
     active: row.active,
     archivedAt: row.archivedAt?.toISOString() ?? null,
@@ -379,12 +391,15 @@ async function saveLines(
 const recipeValues = (input: RecipeInputParsed, actor: Actor) => ({
   name: input.name,
   category: input.category,
+  subcategory: input.subcategory,
+  otherCategories: input.otherCategories,
   description: input.description,
   steps: input.steps,
   finishingNote: input.finishingNote,
   yieldServings: input.yield?.servings ?? null,
   portionSize: input.yield?.portionSize ?? "",
   allergens: input.allergens,
+  allergenNote: input.allergenNote,
   dietaryTags: input.dietaryTags,
   active: input.active,
   updatedBy: actor.userId,
@@ -396,9 +411,11 @@ const recipeValues = (input: RecipeInputParsed, actor: Actor) => ({
 async function assertRecipeLists(
   tx: DbLike,
   input: RecipeInputParsed,
-  current?: { category: string; allergens: string[]; dietaryTags: string[] },
+  current?: { category: string; otherCategories: MenuCategory[]; allergens: string[]; dietaryTags: string[] },
 ) {
-  await assertListLabels(tx, "recipe_category", [input.category], current ? [current.category] : []);
+  await assertListLabels(tx, "recipe_category",
+    [input.category, ...input.otherCategories.map((entry) => entry.category)],
+    current ? [current.category, ...current.otherCategories.map((entry) => entry.category)] : []);
   await assertListLabels(tx, "allergen", input.allergens, current?.allergens);
   await assertListLabels(tx, "dietary_tag", input.dietaryTags, current?.dietaryTags);
 }

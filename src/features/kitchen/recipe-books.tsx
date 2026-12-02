@@ -24,6 +24,7 @@ function ClientDish({ dish }: { dish: ClientRecipe }) {
     <p>{dish.description}</p>
     <p><strong><T id="recipe-books.client-dish.ingredients">Ingredients:</T></strong> {dish.ingredients.join(", ") || "—"}</p>
     <p><strong><T id="recipe-books.client-dish.allergens">Allergens:</T></strong> {dish.allergens.map(markAllergen).join(", ") || <T id="recipe-books.client-dish.none-listed">None listed</T>}</p>
+    {dish.allergenNote && <p className="recipe-allergen-note"><strong><T id="recipe-books.client-dish.allergen-note">Allergen note:</T></strong> {dish.allergenNote}</p>}
     <p><strong><T id="recipe-books.client-dish.dietary-tags">Dietary tags:</T></strong> {dish.dietaryTags.map(markDietaryTag).join(", ") || <T id="recipe-books.client-dish.none-listed">None listed</T>}</p>
   </article>;
 }
@@ -120,6 +121,7 @@ export function KitchenRecipePrint() {
     <ol>{dish.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
     {dish.finishingNote && <p>Finish: {dish.finishingNote}</p>}
     <p>Allergens: {dish.allergens.map(markAllergen).join(", ") || "None listed"}</p>
+    {dish.allergenNote && <p className="recipe-allergen-note">Allergen note: {dish.allergenNote}</p>}
     <p>Dietary tags: {dish.dietaryTags.map(markDietaryTag).join(", ") || "None listed"}</p>
   </PrintLayout>;
 }

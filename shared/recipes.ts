@@ -68,9 +68,23 @@ const yieldSchema = z.object({
   portionSize: text(100).default(""),
 });
 
+// FLOW-426: another menu category (and subcategory) a dish is listed under,
+// besides its own category.
+export const menuCategorySchema = z.object({
+  category: listLabel,
+  subcategory: text(100).default(""),
+});
+export type MenuCategory = z.output<typeof menuCategorySchema>;
+export const menuCategoryLabel = (entry: { category: string; subcategory: string }) =>
+  entry.subcategory ? `${entry.category} › ${entry.subcategory}` : entry.category;
+
 export const recipeInputSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(200),
   category: listLabel,
+  // FLOW-426: the menu's subcategory under the category, e.g. "Hot" under Appetizers.
+  subcategory: text(100).default(""),
+  // Every other menu category the dish is listed under (FLOW-426 A2).
+  otherCategories: z.array(menuCategorySchema).max(20).default([]),
   description: text(5000).default(""),
   lines: z.array(recipeLineInputSchema).max(200).default([]),
   // The numbered method, in order.
@@ -81,6 +95,8 @@ export const recipeInputSchema = z.object({
   yield: yieldSchema.nullable().default(null),
   // Set by hand on the dish (FLOW-95).
   allergens: z.array(listLabel).max(20).default([]),
+  // FLOW-426: shown beside the allergen tags, e.g. "Dairy (in the dressing)".
+  allergenNote: text(1000).default(""),
   dietaryTags: z.array(listLabel).max(20).default([]),
   active: z.boolean().default(true),
 });
@@ -184,12 +200,15 @@ export const recipeSchema = z.object({
   id,
   name: z.string(),
   category: z.string(),
+  subcategory: z.string(),
+  otherCategories: z.array(z.object({ category: z.string(), subcategory: z.string() })),
   description: z.string(),
   lines: z.array(recipeLineSchema),
   steps: z.array(z.string()),
   finishingNote: z.string(),
   yield: z.object({ servings: z.number(), portionSize: z.string() }).nullable(),
   allergens: z.array(z.string()),
+  allergenNote: z.string(),
   dietaryTags: z.array(z.string()),
   // null, with costHidden, when the caller isn't FT+ (F-01-04).
   cost: recipeCostSchema.nullable(),
@@ -208,7 +227,7 @@ export type Recipe = z.infer<typeof recipeSchema>;
 // spread a recipe into this projection: new internal fields must stay internal.
 export const clientRecipeSchema = recipeSchema.pick({
   id: true, name: true, category: true, description: true,
-  allergens: true, dietaryTags: true,
+  allergens: true, allergenNote: true, dietaryTags: true,
 }).extend({
   ingredients: z.array(z.string()),
   photo: z.string().url().nullable(),
@@ -225,7 +244,7 @@ export function clientRecipe(recipe: Recipe, photo: string | null = null): Clien
   return {
     id: recipe.id, name: recipe.name, category: recipe.category,
     description: recipe.description, allergens: recipe.allergens,
-    dietaryTags: recipe.dietaryTags,
+    allergenNote: recipe.allergenNote, dietaryTags: recipe.dietaryTags,
     ingredients: [...new Set(recipe.lines.map((line) => line.ingredientName))],
     photo,
   };

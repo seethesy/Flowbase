@@ -2,6 +2,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { kitchenProgresses } from "../../../shared/kitchen-overview";
+import type { MenuCategory } from "../../../shared/recipes";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 import { anyItemReference, quantity, trigram } from "./common";
 import { events } from "./events";
@@ -16,6 +17,11 @@ export const recipes = pgTable(
     ...baseColumns(),
     name: text("name").notNull(),
     category: text("category").notNull(),
+    // FLOW-426: the menu subcategory, the other menu categories the dish is
+    // listed under, and a note beside the allergen tags.
+    subcategory: text("subcategory").notNull().default(""),
+    otherCategories: jsonb("other_categories").$type<MenuCategory[]>().notNull().default([]),
+    allergenNote: text("allergen_note").notNull().default(""),
     description: text("description").notNull().default(""),
     steps: jsonb("steps").$type<string[]>().notNull().default([]),
     finishingNote: text("finishing_note").notNull().default(""),

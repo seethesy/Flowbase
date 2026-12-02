@@ -115,6 +115,12 @@ export function RecipeForm({
       (activeCategories.includes("Mains") ? "Mains" : (activeCategories[0] ?? "")),
   );
   const [description, setDescription] = useState(recipe?.description ?? "");
+  // FLOW-426: subcategory, other menu categories and the allergen note.
+  const [subcategory, setSubcategory] = useState(recipe?.subcategory ?? "");
+  const [otherCategories, setOtherCategories] = useState<string[]>(
+    recipe?.otherCategories.map((entry) => entry.category) ?? [],
+  );
+  const [allergenNote, setAllergenNote] = useState(recipe?.allergenNote ?? "");
   const [servings, setServings] = useState(
     recipe?.yield ? String(recipe.yield.servings) : "",
   );
@@ -189,6 +195,10 @@ export function RecipeForm({
     const input: RecipeInput = {
       name,
       category,
+      subcategory,
+      // A category picked again keeps its stored subcategory.
+      otherCategories: otherCategories.filter((label) => label !== category).map((label) =>
+        recipe?.otherCategories.find((entry) => entry.category === label) ?? { category: label, subcategory: "" }),
       description,
       lines: lines.map((line) => ({
         id: line.id,
@@ -207,6 +217,7 @@ export function RecipeForm({
         ? { servings: servingsValue, portionSize }
         : null,
       allergens,
+      allergenNote,
       dietaryTags,
       active,
     };
@@ -255,6 +266,27 @@ export function RecipeForm({
             </option>
           ))}
         </Dropdown>
+      </FormField>
+      <FormField label={<T id="recipes.recipe-form.subcategory">Subcategory</T>} hint={<T id="recipes.recipe-form.subcategory-hint">The menu's heading under the category, e.g. Pasta</T>}>
+        <input
+          aria-label="Subcategory"
+          maxLength={100}
+          value={subcategory}
+          onChange={(e) => setSubcategory(e.target.value)}
+        />
+      </FormField>
+      <FormField label={<T id="recipes.recipe-form.also-listed-under">Also listed under</T>} hint={<T id="recipes.recipe-form.also-listed-under-hint">Other menu categories this dish appears in</T>}>
+        <Dropdown
+          multiple
+          checkboxes
+          searchable
+          aria-label="Also listed under"
+          value={otherCategories}
+          options={listOptions(settings.lists.recipe_category, otherCategories)
+            .filter((option) => option.label !== category)
+            .map((option) => ({ value: option.label, label: option.archived ? `${option.label} (archived)` : option.label }))}
+          onValueChange={setOtherCategories}
+        />
       </FormField>
       <FormField label={<T id="recipes.recipe-form.description">Description</T>}>
         <textarea
@@ -411,6 +443,14 @@ export function RecipeForm({
         value={allergens}
         onChange={setAllergens}
       />
+      <FormField label={<T id="recipes.recipe-form.allergen-note">Allergen note</T>} hint={<T id="recipes.recipe-form.allergen-note-hint">e.g. Dairy (in the dressing)</T>}>
+        <input
+          aria-label="Allergen note"
+          maxLength={1000}
+          value={allergenNote}
+          onChange={(e) => setAllergenNote(e.target.value)}
+        />
+      </FormField>
       <TagChoices
         label="Dietary tags"
         options={listOptions(settings.lists.dietary_tag, dietaryTags)}

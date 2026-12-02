@@ -65,6 +65,8 @@ export function RecipeList() {
   const markDietaryTag = useArchivedMarks("dietary_tag");
   const [allergen, setAllergen] = useState("");
   const [dietaryTag, setDietaryTag] = useState("");
+  // FLOW-426: the menu subcategory, from the dishes on screen.
+  const [subcategory, setSubcategory] = useState("");
   const [create, setCreate] = useState(false);
   // Open shows the kitchen card (FLOW-267).
   const [card, setCard] = useState<Recipe | null>(null);
@@ -78,14 +80,20 @@ export function RecipeList() {
     [recipe.name, ...recipe.lines.map((line) => line.ingredientName)].some((name) => name.toLowerCase().includes(search.toLowerCase())) &&
     // "Free of …" (FLOW-267): recipes without the chosen allergen.
     (!allergen || !recipe.allergens.includes(allergen)) &&
-    (!dietaryTag || recipe.dietaryTags.some((tag) => tag === dietaryTag)),
+    (!dietaryTag || recipe.dietaryTags.some((tag) => tag === dietaryTag)) &&
+    (!subcategory || recipe.subcategory === subcategory ||
+      recipe.otherCategories.some((entry) => entry.subcategory === subcategory)),
   );
+  const subcategoryLabels = [...new Set((recipes.data ?? []).flatMap((recipe) =>
+    [recipe.subcategory, ...recipe.otherCategories.map((entry) => entry.subcategory)]).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
   const { actor, can } = usePermissions();
   const costHidden = !actor || !canSeeField(actor, "internal_cost", { view: "internal_recipe" });
-  const edit = async (recipe: Recipe, change: Partial<Pick<RecipeInput, "name" | "category" | "yield" | "allergens" | "dietaryTags">>) => {
+  const edit = async (recipe: Recipe, change: Partial<Pick<RecipeInput, "name" | "category" | "subcategory" | "yield" | "allergens" | "dietaryTags">>) => {
     const current = await recipesApi.get(recipe.id);
     await recipesApi.update(recipe.id, {
       name: current.name, category: current.category, description: current.description,
+      subcategory: current.subcategory, otherCategories: current.otherCategories, allergenNote: current.allergenNote,
       lines: current.lines.map((line) => ({ id: line.id, itemId: line.itemId,
         quantity: line.quantity, unit: line.unit, prepNote: line.prepNote,
         ...(!current.costHidden && { enteredCostCents: line.enteredCostCents }) })),
@@ -106,6 +114,9 @@ export function RecipeList() {
         editOptions: categoryLabels.map((value) => ({ value, label: markCategory(value) })),
         onEdit: (row, value) => edit(row, { category: value }) },
     },
+    // FLOW-426: the menu subcategory, edited in place like the name.
+    { accessorKey: "subcategory", header: "Subcategory",
+      meta: { edit: "text", canEdit: () => can("recipes.write"), onEdit: (row, value) => edit(row, { subcategory: value.trim() }) } },
     { id: "yield", header: "Yield", accessorFn: yieldLabel,
       meta: { edit: "number", editValue: (row) => row.yield?.servings.toString() ?? "",
         canEdit: () => can("recipes.write"),
@@ -138,9 +149,9 @@ export function RecipeList() {
       cell: ({ row }) => <RecipeFlags recipe={row.original} />,
     },
   ];
-  // The preview's order (FLOW-267): Dish, Category, Yield, Cost per serving,
+  // The preview's order (FLOW-267): Dish, Category, Subcategory (FLOW-426), Yield, Cost per serving,
   // Allergens, Dietary, Updated, then flags.
-  const order = ["name", "category", "yield", "perServing", "allergens", "dietary", "updated", "flags"];
+  const order = ["name", "category", "subcategory", "yield", "perServing", "allergens", "dietary", "updated", "flags"];
   const keyOf = (column: ColumnDef<Recipe, unknown>) => {
     const named = column as { id?: string; accessorKey?: string };
     return named.id ?? named.accessorKey ?? "";
@@ -180,6 +191,10 @@ export function RecipeList() {
               {markCategory(option)}
             </option>
           ))}
+        </Dropdown>
+        <Dropdown aria-label="Subcategory" value={subcategory} onChange={(e) => setSubcategory(e.target.value)}>
+          <option value="">All subcategories</option>
+          {subcategoryLabels.map((label) => <option key={label} value={label}>{label}</option>)}
         </Dropdown>
         <Dropdown aria-label="Allergen" value={allergen} onChange={(e) => setAllergen(e.target.value)}>
           <option value="">Any allergens</option>
