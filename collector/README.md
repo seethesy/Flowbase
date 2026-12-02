@@ -1,11 +1,54 @@
 # Lead collector
 
 Reads new and updated leads from the lead sites that have no official integration
-(Bark, Perfect Venue, WeddingPro, Eventective) and posts them to Flowbase (FLOW-102,
+(Bark, Perfect Venue, WeddingPro, Eventective), since FLOW-427 from their
+notification emails in the lead mailbox, and posts them to Flowbase (FLOW-102,
 ADR-13, ADR-14). It runs on a schedule in the private **ops repo**, never in Flowbase
 CI, and never with credentials in this repo (ADR-21, ADR-26).
 
-## How it works
+## Lead mailbox (FLOW-427)
+
+Every lead site blocks the browser scrapers (403, CAPTCHA, unrecognized login
+pages), but each one emails new leads to the business mailbox. The collector
+therefore reads those notification emails through the Gmail API instead:
+
+- `src/email/gmail.ts` signs in with an OAuth client and a refresh token limited to
+  `gmail.readonly`. It only searches and reads messages; it never labels, marks
+  read, moves or deletes anything.
+- Each run searches the last `COLLECTOR_GMAIL_LOOKBACK_DAYS` days (default 3) for
+  mail from the lead sites (`defaultGmailQuery` in `src/email/parse.ts`, or
+  `COLLECTOR_GMAIL_QUERY`), parses each email (`src/email/parse.ts`) and posts
+  the leads oldest first. Re-reading an email gives the same record id, so the
+  Worker ignores repeats.
+- Parsed layouts: Perfect Venue "New Booking Request from …" (source lead id from
+  the request's reply address) and The Knot / WeddingPro "… sent you a new
+  message" (source lead id from the couple's relay address, so later messages
+  update the same lead). Perfect Venue account mail is ignored. Bark and
+  Eventective emails are counted as `not recognized` in the run message until a
+  parser exists for their layout; they never become guessed leads.
+- One `CollectorRun` with site `gmail` per run. A revoked or expired grant is
+  `needs_login`; the run log and record carry counts only, never client details.
+- Fixtures are synthetic emails in `fixtures/email/`
+  (`tests/leads/collector-email.test.ts`).
+
+**Authorize the mailbox (once):** in Google Cloud, enable the Gmail API, set the
+OAuth consent screen to *Internal* (a Workspace account, so the grant does not
+expire after 7 days), create an OAuth client of type *Desktop app*, then on your
+computer run
+
+```sh
+COLLECTOR_GMAIL_CLIENT_ID=… COLLECTOR_GMAIL_CLIENT_SECRET=… \
+  node --experimental-strip-types collector/src/email/authorize.ts
+```
+
+sign in as the mailbox that receives the lead emails and allow read-only access.
+It prints the refresh token for `COLLECTOR_GMAIL_REFRESH_TOKEN`.
+
+The browser scrapers below stay in the code but run only when
+`COLLECTOR_BROWSER_SITES=on`; without it, saved logins are ignored, Chromium is
+not installed and `COLLECTOR_STATE_KEY` is not needed.
+
+## How it works (browser sites, off by default)
 
 - `src/main.ts` is the entry point. Node 24 runs the TypeScript directly:
   `node collector/src/main.ts` (scheduled) or `node collector/src/main.ts --any-time`
@@ -63,7 +106,11 @@ repo and add these Actions secrets (names only here; values never enter Flowbase
 | `FLOWBASE_READ_TOKEN` | Fine-grained PAT with read-only access to `seethesy/Flowbase` contents |
 | `FLOWBASE_URL` | Optional. The Worker URL; defaults to the production Worker |
 | `INGEST_TOKEN_LEADS` | Same value as the Worker secret `INGEST_TOKEN_LEADS` |
-| `COLLECTOR_STATE_KEY` | A long random string that encrypts saved sessions |
+| `COLLECTOR_GMAIL_CLIENT_ID`, `COLLECTOR_GMAIL_CLIENT_SECRET` | The Google Cloud OAuth client (Desktop app) for the lead mailbox |
+| `COLLECTOR_GMAIL_REFRESH_TOKEN` | Printed by `src/email/authorize.ts` for the lead mailbox |
+| `COLLECTOR_GMAIL_QUERY`, `COLLECTOR_GMAIL_LOOKBACK_DAYS` | Optional. Replace the lead-site sender search; days to look back (default 3) |
+| `COLLECTOR_BROWSER_SITES` | Optional. `on` runs the browser scrapers below; anything else leaves them off |
+| `COLLECTOR_STATE_KEY` | A long random string that encrypts saved sessions; needed only with browser sites |
 | `COLLECTOR_<SITE>_USERNAME`, `COLLECTOR_<SITE>_PASSWORD` | Each site's login, for `BARK`, `PERFECT_VENUE`, `WEDDINGPRO`, `EVENTECTIVE` (added as each site module lands) |
 | `COLLECTOR_<SITE>_BASE_URL` | Optional. Overrides a site's built-in origin; `off` turns the site off |
 | `GITHUB_BILLING_TOKEN` | Fine-grained PAT for the account's billing usage summary with Plan (read) permission. The ops workflow posts account-wide Actions minutes to Flowbase; without it, the usage metric is unavailable. |

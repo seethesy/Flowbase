@@ -1,0 +1,41 @@
+( https://u000000.ct.sendgrid.example/ls/click?upn=header-logo-token )
+
+Hi Events by Example Caterer,
+You have a new booking request! 🎉
+
+We are planning a garden party for my parents' anniversary and
+would love a buffet with passed appetizers. Our yard is about
+two acres.
+
+- Robin Example
+
+Reply ( https://u000000.ct.sendgrid.example/ls/click?upn=reply-token )
+
+Desired Date
+Saturday, June 12, 2027
+
+Event Name
+Anniversary party
+
+Estimated Group Size
+65
+
+Contact Information
+Robin Example
+robin.example@example.com
+555-010-0199 ( tel:5550100199 )
+
+Venue
+Events by Example Caterer
+100 Example Rd, Exampletown, VA 00000, USA
+
+Perfect Venue ( https://u000000.ct.sendgrid.example/ls/click?upn=footer-token )
+
+Refer a Restaurant & Earn $300 🎁
+( https://u000000.ct.sendgrid.example/ls/click?upn=refer-token )
+
+Perfect Venue, San Francisco
+
+Unsubscribe
+( https://u000000.ct.sendgrid.example/ls/click?upn=unsubscribe-token ) Manage
+Preferences ( https://u000000.ct.sendgrid.example/ls/click?upn=prefs-token )
