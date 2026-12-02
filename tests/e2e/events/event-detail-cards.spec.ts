@@ -54,16 +54,21 @@ test("each Inventory card is its own block: Bar plan moves above Equipment holds
   await bar.press("Enter");
   for (let step = 0; step < 3; step += 1) await bar.press("ArrowUp");
   await bar.press("Enter");
+  // The four cards' order as placed, top to bottom.
+  const names = { "equipment-holds": "Equipment holds", "rental-requests": "Vendor rental requests",
+    "consumable-needs": "Consumable needs", "bar-plan": "Bar plan" } as const;
+  const ids = Object.keys(names) as (keyof typeof names)[];
+  const order = async (box: (id: keyof typeof names) => Promise<{ y: number }>) => {
+    const ys = await Promise.all(ids.map(async (id) => [id, (await box(id)).y] as const));
+    return ys.sort((a, b) => a[1] - b[1]).map(([id]) => id);
+  };
+  const placed = await order((id) => boxOf(namedBlock(page, KEY, names[id])));
+  expect(placed.indexOf("bar-plan")).toBeLessThan(placed.indexOf("equipment-holds"));
   await save(page);
   await page.reload();
   await viewBlock(page, KEY, "bar-plan").scrollIntoViewIfNeeded();
-  const [moved, holds, rentals] = await Promise.all([
-    boxOf(viewBlock(page, KEY, "bar-plan")),
-    boxOf(viewBlock(page, KEY, "equipment-holds")),
-    boxOf(viewBlock(page, KEY, "rental-requests")),
-  ]);
-  expect(moved.y).toBeLessThan(holds.y);
-  expect(holds.y).toBeLessThan(rentals.y);
+  // Kept after reload.
+  expect(await order((id) => boxOf(viewBlock(page, KEY, id)))).toEqual(placed);
 });
 
 test("folding one Inventory card leaves the others as they were (AC3)", async ({ page }) => {
