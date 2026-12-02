@@ -43,10 +43,10 @@ export const eventHubSchema = z.object({
 });
 export type EventHub = z.infer<typeof eventHubSchema>;
 
-// The Event Details "Docs" card (FLOW-379): one link per document type for this
-// event. allowed is false when the viewer may not see that type; url is null when
-// there is nothing to open yet. A file link (external) is a short-lived signed
-// URL; the others are app paths.
+// The Event Details Documents buttons (FLOW-379, FLOW-447): one link per
+// document type for this event. allowed is false when the viewer may not see
+// that type; url is null when there is nothing to open yet. Each url is an app
+// path (FLOW-447 never links a file directly), so external is false.
 export const eventDocTypes = ["proposal", "contract", "payment", "beo"] as const;
 export type EventDocType = (typeof eventDocTypes)[number];
 export const eventDocLinkSchema = z.object({

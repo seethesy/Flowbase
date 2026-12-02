@@ -6,56 +6,92 @@ import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
 import { DOCX_TYPE, PDF_TYPE } from "../../../shared/proposals";
 
-// FLOW-396: Documents lives in Event details as a field box.
+// FLOW-396: Documents lives in Event details as a field box. FLOW-447: its
+// Proposal, Contract, Payment and BEO are buttons, white when there is a
+// document and greyed out when there isn't.
 const docs = (page: import("@playwright/test").Page) => page.locator('[data-hub-section="details"] .event-docs');
-const ids = { proposal: "f0000000-0000-4000-8000-000000000379", version: "a0000000-0000-4000-8000-000000003791" };
+const button = (page: import("@playwright/test").Page, type: string) => docs(page).locator(`[data-doc="${type}"]`);
+const ids = {
+  proposal: "f0000000-0000-4000-8000-000000000379",
+  version: "a0000000-0000-4000-8000-000000003791",
+  older: "f0000000-0000-4000-8000-000000000447",
+  contractFile: "c0000000-0000-4000-8000-000000000447",
+};
 
-async function seedDocuments() {
+async function seedDocuments({ contract = false } = {}) {
   return browserDb(async (db) => {
-    await db.insert(s.proposals).values({ id: ids.proposal, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal" });
+    // Two proposals: the older one is not Active (FLOW-447 AC4).
+    await db.insert(s.proposals).values({ id: ids.older, eventId: fallGala().id, clientId: juniper().id, title: "Older proposal",
+      active: false, createdAt: new Date("2026-08-01T12:00:00Z") });
+    await db.insert(s.proposals).values({ id: ids.proposal, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal", active: true });
     await db.insert(s.proposalVersions).values({ id: ids.version, proposalId: ids.proposal, number: 1, status: "ready", completedAt: new Date(),
       docx: { key: "proposal/gala/v1/proposal.docx", fileName: "Gala.docx", contentType: DOCX_TYPE, size: 10 },
       pdf: { key: "proposal/gala/v1/proposal.pdf", fileName: "Gala.pdf", contentType: PDF_TYPE, size: 10 } });
     await db.update(s.proposals).set({ currentVersionId: ids.version }).where(eq(s.proposals.id, ids.proposal));
-    await db.insert(s.paymentScheduleItems).values({ eventId: fallGala().id, kind: "deposit", label: "Deposit", amountCents: 50_000, dueDate: "2026-10-01" });
     const [beo] = await db.insert(s.beos).values({ eventId: fallGala().id }).returning();
+    if (contract) {
+      await db.insert(s.paymentScheduleItems).values({ eventId: fallGala().id, kind: "deposit", label: "Deposit", amountCents: 50_000, dueDate: "2026-10-01" });
+      await db.insert(s.attachments).values({ id: ids.contractFile, documentId: ids.contractFile, recordType: "event", recordId: fallGala().id,
+        fileName: "Signed contract.pdf", displayName: "Signed contract", docType: "contract", status: "ready",
+        variants: [{ name: "original", key: "contracts/gala/signed.pdf", contentType: PDF_TYPE, size: 10 }] });
+      await db.insert(s.contracts).values({ eventId: fallGala().id, proposalId: ids.proposal, versionId: ids.version,
+        signedAt: new Date("2026-09-01T16:00:00Z"), clientSigner: "Sample Client", salespersonSigner: "Sample Seller",
+        attachmentId: ids.contractFile });
+    }
     return beo;
   });
 }
 
-test("an event with no documents shows four missing items in Event details", async ({ page }) => {
+test("an event with no documents shows four grey buttons in Event details", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  const card = docs(page);
-  await expect(card).toBeVisible();
+  await expect(docs(page)).toBeVisible();
   await expect(page.locator('[data-hub-section="details"]')).toContainText("Documents");
-  await expect(page.locator('section.event-docs')).toHaveCount(0);
-  await expect(card.locator(".event-doc-item")).toHaveCount(4);
-  await expect(card.locator(".event-doc-link--muted")).toHaveCount(4);
-  await expect(card.getByRole("link")).toHaveCount(0);
+  await expect(docs(page).locator(".event-doc-button")).toHaveCount(4);
+  await expect(docs(page).locator('.event-doc-button[aria-disabled="true"]')).toHaveCount(4);
+  await expect(docs(page).locator("a")).toHaveCount(0);
+  await expect(docs(page)).not.toContainText("None yet");
 });
 
-test("each link opens this event's document; a contract without a file stays muted (AC3)", async ({ page }) => {
+test("Proposal and BEO are white, Contract and Payment grey; a grey button does nothing (FLOW-447 AC1, AC3, AC4)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   const beo = await seedDocuments();
   await page.goto(`/#/events/${fallGala().id}`);
-  const card = docs(page);
-  await expect(card.locator('[data-doc="proposal"] a')).toHaveAttribute("href", /proposal\/gala\/v1\/proposal\.pdf/);
-  await expect(card.locator('[data-doc="payment"] a')).toHaveAttribute("href", `#/events/${fallGala().id}?tab=payments`);
-  await expect(card.locator('[data-doc="beo"] a')).toHaveAttribute("href", `#/events/${fallGala().id}/beo/${beo.id}`);
-  await expect(card.locator('[data-doc="contract"] .event-doc-link--muted')).toBeVisible();
-  await card.locator('[data-doc="beo"] a').click();
-  await expect(page).toHaveURL(new RegExp(`#/events/${fallGala().id}/beo/${beo.id}$`));
+  await expect(button(page, "proposal")).toHaveAttribute("href", `#/proposals/${ids.proposal}`);
+  await expect(button(page, "beo")).toHaveAttribute("href", `#/events/${fallGala().id}/beo/${beo.id}`);
+  await expect(button(page, "contract")).toHaveAttribute("aria-disabled", "true");
+  await expect(button(page, "contract")).toHaveAttribute("title", "No contract attached yet");
+  await expect(button(page, "payment")).toHaveAttribute("aria-disabled", "true");
+
+  // AC3: a grey button stays put.
+  await button(page, "contract").click();
+  await expect(page).toHaveURL(new RegExp(`#/events/${fallGala().id}$`));
+
+  // AC4: Proposal opens the Active proposal's page, not the older one.
+  await button(page, "proposal").click();
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${ids.proposal}$`));
 });
 
-databaseTest("a viewer who can't see payments gets no working Payment link (AC4)", async ({ page }) => {
+test("Contract opens the signed contract in the document view, with no download (FLOW-447 AC2)", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await seedDocuments({ contract: true });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(button(page, "payment")).toHaveAttribute("href", `#/events/${fallGala().id}?tab=payments`);
+  let downloaded = false;
+  page.on("download", () => { downloaded = true; });
+  await button(page, "contract").click();
+  await expect(page).toHaveURL(new RegExp(`#/documents/${ids.contractFile}$`));
+  await expect(page.getByText("Signed contract").first()).toBeVisible();
+  expect(downloaded).toBe(false);
+});
+
+databaseTest("a viewer who can't see payments doesn't get a Payment button", async ({ page }) => {
   // The event's production lead opens the event but not its financials.
   const lead = seedUsers.find((user) => user.role === "kitchen_lead")!;
   await mockBrowserAuth(page, { userId: lead.id });
   await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), productionLeadId: lead.id }] });
-  await seedDocuments();
+  await seedDocuments({ contract: true });
   await page.goto(`/#/events/${fallGala().id}`);
-  const card = docs(page);
-  await expect(card.locator('[data-doc="payment"] .event-doc-link--muted')).toBeVisible();
-  await expect(card.locator('[data-doc="payment"] a')).toHaveCount(0);
+  await expect(button(page, "beo")).toBeVisible();
+  await expect(button(page, "payment")).toHaveCount(0);
 });

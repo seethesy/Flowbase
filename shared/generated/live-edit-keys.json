@@ -990,10 +990,10 @@
     "events.closing-confirm.title": [],
     "events.docs.beo": [],
     "events.docs.contract": [],
-    "events.docs.more": [
-      "count"
-    ],
-    "events.docs.none-yet": [],
+    "events.docs.missing.beo": [],
+    "events.docs.missing.contract": [],
+    "events.docs.missing.payment": [],
+    "events.docs.missing.proposal": [],
     "events.docs.payment": [],
     "events.docs.proposal": [],
     "events.docs.title": [],
