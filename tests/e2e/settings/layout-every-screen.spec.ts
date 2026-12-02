@@ -73,11 +73,11 @@ test("moves a card on an event tab without moving the tab (FLOW-278 AC1)", async
 test("saves the new style options and Default look restores the card (FLOW-278 AC3)", async ({ page, browser }) => {
   await page.goto("/#/recipes");
   await page.getByRole("button", { name: "Edit screen text" }).click();
-  await page.getByRole("button", { name: "Style List" }).click();
+  await page.getByRole("button", { name: "Style List", exact: true }).click();
   const style = page.getByRole("dialog", { name: "Style" });
   await style.getByRole("button", { name: "Highlight" }).click();
   await style.getByRole("group", { name: "Corners" }).getByRole("button", { name: "Square" }).click();
-  await style.getByRole("group", { name: "Padding" }).getByRole("button", { name: "Compact" }).click();
+  await style.getByRole("group", { name: "Spacing" }).getByRole("button", { name: "Compact" }).click();
   await style.getByRole("group", { name: "Title size" }).getByRole("button", { name: "Large" }).click();
   await style.getByRole("button", { name: "No border" }).click();
   // Low contrast is refused before saving.
@@ -99,7 +99,7 @@ test("saves the new style options and Default look restores the card (FLOW-278 A
   await context.close();
 
   await page.getByRole("button", { name: "Edit screen text" }).click();
-  await page.getByRole("button", { name: "Style List" }).click();
+  await page.getByRole("button", { name: "Style List", exact: true }).click();
   await page.getByRole("dialog", { name: "Style" }).getByRole("button", { name: "Default look" }).click();
   await page.getByRole("dialog", { name: "Style" }).getByRole("button", { name: "Done" }).click();
   await save(page);

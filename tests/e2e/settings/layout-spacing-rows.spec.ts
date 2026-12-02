@@ -112,6 +112,8 @@ test("FLOW-432: a Leads filter moves and is removed from the bar (AC3)", async (
   await filters.getByRole("button", { name: "Done" }).click();
   await save(page);
   await page.reload();
-  const ids = await page.locator('[data-table-filters="leads.inbox.table"] [data-filter-id]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-filter-id")));
+  const slots = page.locator('[data-table-filters="leads.inbox.table"] [data-filter-id]');
+  await expect(slots).toHaveCount(2);
+  const ids = await slots.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-filter-id")));
   expect(ids).toEqual(["statuses", "owners"]);
 });
