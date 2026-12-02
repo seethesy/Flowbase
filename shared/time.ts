@@ -23,11 +23,66 @@ export function formatBusinessDateTime(value: string | Date | null | undefined):
   if (!value) return "";
   const instant = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(instant.getTime())) return "";
-  const date = new Intl.DateTimeFormat("en-US", {
-    timeZone: BUSINESS_TIME_ZONE, month: "short", day: "numeric", year: "numeric",
-  }).format(instant);
-  return `${date}, ${formatBusinessInstant(instant)}`;
+  return `${formatBusinessDate(instant)}, ${formatBusinessInstant(instant)}`;
 }
+
+// Every date the app shows reads "Dec 11, 2026" (FLOW-433). A date-only value
+// ("2026-12-11") is a calendar date and never shifts with a time zone; an instant
+// shows its New York date. Anything else (already formatted text, a typed note)
+// comes back unchanged, so formatting twice is harmless.
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July",
+  "August", "September", "October", "November", "December"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function calendarDate(value: string | Date): { year: number; month: number; day: number } | null {
+  const text = value instanceof Date ? null : value.trim();
+  const match = text === null ? null : DATE_ONLY.exec(text);
+  if (match) {
+    const [year, month, day] = match.slice(1).map(Number);
+    const check = new Date(Date.UTC(year, month - 1, day));
+    return check.getUTCMonth() === month - 1 && check.getUTCDate() === day ? { year, month, day } : null;
+  }
+  if (text !== null && !/^\d{4}-\d{2}-\d{2}T/.test(text)) return null;
+  const instant = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(instant.getTime())) return null;
+  const [year, month, day] = wallClock(instant).date.split("-").map(Number);
+  return { year, month, day };
+}
+
+export function formatBusinessDate(value: string | Date | null | undefined): string {
+  if (!value) return "";
+  const date = calendarDate(value);
+  if (!date) return value instanceof Date ? "" : value;
+  return `${MONTHS[date.month - 1]} ${date.day}, ${date.year}`;
+}
+
+// A short weekday before the date ("Fri, Dec 11, 2026"), where a schedule needs it.
+export function formatBusinessWeekdayDate(value: string | Date | null | undefined): string {
+  if (!value) return "";
+  const date = calendarDate(value);
+  if (!date) return value instanceof Date ? "" : value;
+  const weekday = WEEKDAYS[new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay()];
+  return `${weekday}, ${formatBusinessDate(`${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`)}`;
+}
+
+// A month heading ("December 2026") for "YYYY-MM" or a date in that month.
+export function formatBusinessMonth(value: string): string {
+  const match = /^(\d{4})-(\d{2})/.exec(value);
+  const month = match ? Number(match[2]) : 0;
+  return match && month >= 1 && month <= 12 ? `${MONTH_NAMES[month - 1]} ${match[1]}` : value;
+}
+
+// A date written out for a client document ("December 11, 2026"), such as the
+// event date filled into a proposal draft.
+export function formatLongDate(value: string): string {
+  const date = calendarDate(value);
+  return date ? `${MONTH_NAMES[date.month - 1]} ${date.day}, ${date.year}` : value;
+}
+
+// The calendar date of "now" in New York ("2026-12-11").
+export const businessToday = (now = new Date()) => wallClock(now).date;
 
 const parts = new Intl.DateTimeFormat("en-US", {
   timeZone: BUSINESS_TIME_ZONE,
@@ -105,4 +160,24 @@ export function businessTimeToUtc(date: string, time: string): Date {
 export function utcToBusinessTime(instant: Date) {
   const { date, time } = wallClock(instant);
   return { date, time };
+}
+
+// A time typed into a time box (FLOW-434) as a stored "HH:mm" wall time, or null
+// when it can't be read. Understands "7" and "19" (24-hour), "7pm", "7 p.m.",
+// "7:30 PM", "730pm", "19:30", "noon" and "midnight".
+export function parseTimeText(text: string): string | null {
+  const value = text.trim().toLowerCase().replace(/\s+/g, " ").replace(/\./g, "");
+  if (value === "noon") return "12:00";
+  if (value === "midnight") return "00:00";
+  const match = /^(\d{1,2})(?::?(\d{2}))? ?(am|pm|a|p)?$/.exec(value);
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2] ?? "0");
+  const period = match[3]?.[0];
+  if (minute > 59) return null;
+  if (period) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (period === "p" ? 12 : 0);
+  } else if (hour > 23) return null;
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }

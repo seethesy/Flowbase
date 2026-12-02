@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { isDrinkCourse, type BeoContent } from "../../../shared/beo";
-import { formatBusinessTime } from "../../../shared/time";
+import { formatBusinessDate, formatBusinessTime } from "../../../shared/time";
 
 // A fixed, role-safe PDF is produced on the Worker at approval time. It uses
 // the same assembled BEO and part order as the browser print view (FLOW-361).
@@ -43,11 +43,11 @@ export async function renderBeoPdf(content: BeoContent): Promise<Uint8Array> {
   const range = (start: string | null | undefined, end: string | null | undefined) => (start && end ? `${formatBusinessTime(start)}-${formatBusinessTime(end)}` : "");
   const drink = (course: string) => isDrinkCourse(course);
   line(`BEO ${content.event.title}`, true);
-  pair("Date", content.header.eventDate);
+  pair("Date", formatBusinessDate(content.header.eventDate));
 
   section("EVENT SUMMARY");
   pair("Client Name", content.event.client);
-  pair("Date", summary.date);
+  pair("Date", formatBusinessDate(summary.date));
   pair("Address", [content.event.venue, content.event.address].filter(Boolean).join(", "));
   pair("# of Guests", summary.guestCount);
   pair("Event Type", [summary.eventType, summary.serviceType, summary.foodServiceStyle].filter(Boolean).join(", "));
@@ -78,14 +78,14 @@ export async function renderBeoPdf(content: BeoContent): Promise<Uint8Array> {
   pair("Captain", content.staff.productionLead);
   pair("Assistant leads", content.staff.assistantLeads.join(", "));
   for (const shift of content.staff.shifts) {
-    line(`${shift.date} ${shift.kindLabel} ${formatBusinessTime(shift.startTime)}-${formatBusinessTime(shift.endTime)}`, true);
+    line(`${formatBusinessDate(shift.date)} ${shift.kindLabel} ${formatBusinessTime(shift.startTime)}-${formatBusinessTime(shift.endTime)}`, true);
     pair("Activities", shift.activities);
     for (const slot of shift.slots) line(`${slot.label} - ${slot.assignee ?? "OPEN"}`);
   }
 
   section("SCHEDULE");
   for (const day of content.timeline) {
-    if (!day.isEventDay) line(day.date, true);
+    if (!day.isEventDay) line(formatBusinessDate(day.date), true);
     for (const shift of day.shifts) line(`${formatBusinessTime(shift.startTime)}-${formatBusinessTime(shift.endTime)} ${shift.kindLabel}${shift.activities ? `: ${shift.activities}` : ""}`);
     for (const entry of day.entries) line(`${formatBusinessTime(entry.startTime)}-${formatBusinessTime(entry.endTime)} ${entry.activity}`);
   }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { seesAllShifts, type ShiftRow } from "../../../shared/schedule";
-import { addLocalDays, formatBusinessInstant, utcToBusinessTime } from "../../../shared/time";
+import { addLocalDays, formatBusinessDate, formatBusinessInstant, utcToBusinessTime } from "../../../shared/time";
 import { T, useCopy } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
@@ -21,9 +21,7 @@ import "./schedule.css";
 // and Sales Manager (A1), and the pinned Notes card (FLOW-355). Rows are
 // read-only: a row opens the event's Staff section, where assignments change.
 
-const dateLabel = (date: string) =>
-  new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
-    .format(new Date(`${date}T12:00:00Z`));
+const dateLabel = formatBusinessDate;
 const today = () => utcToBusinessTime(new Date()).date;
 // Today's shifts and past ones get the task tables' row colors (FLOW-345).
 const rowState = (shift: ShiftRow, now: string) => (shift.date === now ? "today" : shift.date < now ? "done" : undefined);
@@ -31,7 +29,7 @@ const rowState = (shift: ShiftRow, now: string) => (shift.date === now ? "today"
 function shiftColumns(withStaff: boolean): ColumnDef<ShiftRow, unknown>[] {
   return [
     { id: "date", header: "Date", accessorFn: (shift) => shift.date, cell: ({ row }) => dateLabel(row.original.date),
-      meta: { csv: (shift) => shift.date } },
+      meta: { csv: (shift) => formatBusinessDate(shift.date) } },
     { id: "event", header: "Event", accessorFn: (shift) => shift.eventName },
     ...(withStaff
       ? [{ id: "staff", header: "Staff", accessorFn: (shift: ShiftRow) => shift.assigneeName ?? "Open",

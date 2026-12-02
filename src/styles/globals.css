@@ -1295,9 +1295,10 @@ tbody tr.table-row-openable {
   margin-bottom: 17px;
 }
 .time-input, .date-time-input { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; max-width: 100%; }
-.form-field .time-input .fb-select--field, .time-input .fb-select--field { display: inline-flex; width: auto; min-width: 68px; }
-.time-input .fb-select--field:nth-of-type(2) { min-width: 72px; }
-.time-input > button { border: 0; background: none; color: var(--muted); cursor: pointer; }
+/* FLOW-434: one typed time box ("7:30 PM"). */
+.time-input > input { width: 9em; max-width: 100%; }
+.time-input > input[aria-invalid="true"] { border-color: var(--danger, #b42318); }
+.time-input__error { flex-basis: 100%; color: var(--danger, #b42318); }
 .date-time-input > input { min-width: 130px; flex: 1; }
 /* FLOW-421: the fold-all control is quiet text like the section tab text, at the
    right end of the page's top row; it never adds a line of its own. */

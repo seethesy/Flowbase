@@ -1,4 +1,4 @@
-import { utcToBusinessTime } from "../../shared/time";
+import { formatBusinessDate, formatBusinessDateTime, formatBusinessTime, utcToBusinessTime } from "../../shared/time";
 
 // List export (FLOW-48). Files are built in the browser from the rows on screen
 // (ADR-09): the list's current filter and sort, and only fields the API returned.
@@ -15,6 +15,19 @@ export function csvCell(value: CsvValue): string {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   const text = formulaStart.test(value) ? `'${value}` : value;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+// FLOW-433: a cell holding a stored date ("2026-12-11"), a wall-clock date and
+// time ("2026-12-11T19:00") or an instant exports as the screens show it:
+// "Dec 11, 2026" or "Dec 11, 2026, 7:00 PM". Other values are unchanged.
+export function csvDate(value: CsvValue): CsvValue {
+  if (typeof value !== "string") return value;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatBusinessDate(value);
+  const wall = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(value);
+  if (wall) return `${formatBusinessDate(wall[1])}, ${formatBusinessTime(wall[2])}`;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(value))
+    return formatBusinessDateTime(value) || value;
+  return value;
 }
 
 // RFC 4180: comma-separated, CRLF line endings, a header row first.

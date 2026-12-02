@@ -63,6 +63,8 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-434: a time is one typed box; emptying it clears the time.
+      "shared.time-input.clear",
       // FLOW-435: budgets are text and the Leads dashboard's closed value is
       // proposal totals, not budget estimates.
       "lead-dashboard.lead-dashboard-page.average-budget-where-none-given",

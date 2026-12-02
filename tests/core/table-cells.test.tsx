@@ -63,11 +63,11 @@ describe("row open (FLOW-296 AC3)", () => {
 describe("date and time cell (FLOW-296 AC2)", () => {
   it("shows the time beneath the date, and one part alone as text", () => {
     const { container, rerender } = render(<DateTimeCell date="2026-09-03" time="18:00" />);
-    expect(container.querySelector(".date-time-cell__date")).toHaveTextContent("2026-09-03");
+    expect(container.querySelector(".date-time-cell__date")).toHaveTextContent("Sep 3, 2026");
     expect(container.querySelector(".date-time-cell__time")).toHaveTextContent("6:00 PM");
     rerender(<DateTimeCell date="2026-09-03" />);
     expect(container.querySelector(".date-time-cell")).toBeNull();
-    expect(container).toHaveTextContent("2026-09-03");
+    expect(container).toHaveTextContent("Sep 3, 2026");
     rerender(<DateTimeCell />);
     expect(container).toHaveTextContent("—");
   });

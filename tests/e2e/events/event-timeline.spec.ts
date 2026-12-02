@@ -39,9 +39,9 @@ test("adds timeline entries on two days, shows them in order and edits one", asy
 
   const days = page.locator(".timeline-day");
   await expect(days).toHaveCount(2);
-  await expect(days.nth(0)).toContainText("Fri, Nov 13, 2026");
+  await expect(days.nth(0)).toContainText("Nov 13, 2026");
   await expect(days.nth(0)).toContainText("Pull rentals");
-  await expect(days.nth(1)).toContainText("Sat, Nov 14, 2026");
+  await expect(days.nth(1)).toContainText("Nov 14, 2026");
   await expect(days.nth(1).locator(".timeline-activity")).toHaveText([
     /Guest arrival/,
     /Cake cutting/,

@@ -14,7 +14,7 @@ import {
   type scheduleItemInputSchema,
 } from "../../../shared/payments";
 import type { ProposalMapping } from "../../../shared/proposal-mapping";
-import { addLocalDays, utcToBusinessTime } from "../../../shared/time";
+import { addLocalDays, formatBusinessDate, utcToBusinessTime } from "../../../shared/time";
 import { canSeePayments } from "../../../shared/visibility";
 import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
@@ -525,7 +525,7 @@ export async function emitPaymentReminders(db: DbLike, now = new Date()) {
         entityId: item.id,
         data: {
           recipientIds: [event.salespersonId],
-          title: `Payment due ${item.dueDate}: ${event.title}`.slice(0, 200),
+          title: `Payment due ${formatBusinessDate(item.dueDate)}: ${event.title}`.slice(0, 200),
           body: `${formatCents(item.remainingCents)} is still owed${item.label ? ` (${item.label})` : ""}.`,
           link,
         },
@@ -540,7 +540,7 @@ export async function emitPaymentReminders(db: DbLike, now = new Date()) {
         data: {
           recipientIds: [event.salespersonId],
           title: `Payment overdue: ${event.title}`.slice(0, 200),
-          body: `${formatCents(item.remainingCents)} was due ${item.dueDate}${item.label ? ` (${item.label})` : ""}.`,
+          body: `${formatCents(item.remainingCents)} was due ${formatBusinessDate(item.dueDate)}${item.label ? ` (${item.label})` : ""}.`,
           link,
         },
         idempotencyKey: `event:payment.overdue:${item.id}:${item.dueDate}`,

@@ -3,7 +3,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { PeoplePicker } from "../../components/ui/people-picker";
 import { useState, type FormEvent } from "react";
 import { taskPriorities, taskPriorityLabels, taskTypeLabels, taskTypes, type TaskPriority, type TaskType } from "../../../shared/tasks";
-import { businessTimeToUtc, isBusinessTime } from "../../../shared/time";
+import { businessTimeToUtc, formatBusinessDate, isBusinessTime } from "../../../shared/time";
 import { taskManagerRoles } from "../../../shared/access";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
@@ -162,7 +162,7 @@ export function NewTaskDrawer({
               <option value="">-</option>
               {events.map((option) => (
                 <option key={option.id} value={option.id}>
-                  {option.title} ({option.date})
+                  {option.title} ({formatBusinessDate(option.date)})
                 </option>
               ))}
             </Dropdown>

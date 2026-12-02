@@ -13,6 +13,7 @@ import { NewProposalButton } from "./new-proposal";
 import { GenerateBeoButton } from "../beo/generate-from-proposal";
 import { DeleteProposalButton } from "./delete-proposal";
 import "./proposal-library.css";
+import { formatBusinessDate } from "../../../shared/time";
 
 // The Proposals library (FLOW-276): every proposal (FLOW-360) with its latest
 // uploaded version's files, as a list or a grid; one with no upload yet shows
@@ -28,7 +29,7 @@ const readView = (userId: string | undefined): View => {
 const writeView = (userId: string | undefined, view: View) => {
   try { localStorage.setItem(viewKey(userId), view); } catch { /* not remembered */ }
 };
-const uploadedOn = (row: ProposalLibraryFile) => (row.uploadedAt ? new Date(row.uploadedAt).toLocaleDateString() : "—");
+const uploadedOn = (row: ProposalLibraryFile) => (row.uploadedAt ? formatBusinessDate(row.uploadedAt) : "—");
 
 function Labels({ row }: { row: ProposalLibraryFile }) {
   return <span className="proposal-file-labels">

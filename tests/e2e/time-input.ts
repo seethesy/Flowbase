@@ -1,14 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
-import { choose } from "./dropdown";
 
+// A time box (FLOW-434) takes typed text: "18:30" is typed as "6:30 PM".
 export async function setTime(scope: Locator | Page, label: string, value: string) {
   const [hours, minutes] = value.split(":").map(Number);
-  const selectPart = async (part: string, option: string) => {
-    await choose(scope.getByRole("combobox", { name: `${label} ${part}` }), { label: option });
-  };
-  await selectPart("hour", String(hours % 12 || 12));
-  await selectPart("minute", String(minutes).padStart(2, "0"));
-  await selectPart("AM or PM", hours < 12 ? "AM" : "PM");
+  const box = scope.getByRole("textbox", { name: label, exact: true });
+  await box.fill(`${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`);
+  await box.blur();
 }
 
 export async function setDateTime(scope: Locator | Page, label: string, value: string) {

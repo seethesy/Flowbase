@@ -7,7 +7,7 @@ import { LabelT, T } from "../app/copy";
 import { copySlug } from "../../shared/copy";
 import { fieldDef, type FieldDef, type SourceKey } from "../../shared/fields";
 import { pipelineStatusSchema } from "../../shared/pipeline";
-import { BUSINESS_TIME_ZONE, formatBusinessDateTime } from "../../shared/time";
+import { formatBusinessDate, formatBusinessDateTime, formatBusinessInstant } from "../../shared/time";
 import { formatPhone } from "../../shared/phone";
 import { staffApi } from "../services/staff";
 import { StatusPill } from "./ui/status-pill";
@@ -33,13 +33,8 @@ function PersonName({ id }: { id: string }) {
 
 const money = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
-const day = (value: string) => {
-  // A wall-clock date (YYYY-MM-DD) or an instant.
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00Z`) : new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString("en-US", { timeZone: BUSINESS_TIME_ZONE, month: "short", day: "numeric", year: "numeric" });
-};
+// A wall-clock date (YYYY-MM-DD) or an instant.
+const day = (value: string) => formatBusinessDate(value);
 const stamp = (value: string) => formatBusinessDateTime(value) || value;
 const named = (value: unknown): string => {
   if (value && typeof value === "object") {
@@ -72,6 +67,8 @@ export function FieldValue({ source, field, row }: { source: SourceKey; field: s
     case "date":
       return <>{day(String(value))}</>;
     case "datetime": {
+      // FLOW-434: a time whose date is the record's Date shows the time only.
+      if (def.timeOnly) return <>{formatBusinessInstant(String(value)) || stamp(String(value))}</>;
       // FLOW-296: the date with the time beneath it.
       const parts = instantLabels(String(value));
       return parts ? <DateTimeCell date={parts.date} time={parts.time} /> : <>{stamp(String(value))}</>;

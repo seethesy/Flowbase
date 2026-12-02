@@ -1,7 +1,7 @@
 import type { EventInput } from "@fullcalendar/core";
 import { calendarStatusGroup, type Calendar, type CalendarLayer } from "../../../shared/calendar";
 import { shiftKindLabels } from "../../../shared/event-staff";
-import { addLocalDays, formatBusinessTime } from "../../../shared/time";
+import { addLocalDays, formatBusinessDate, formatBusinessMonth, formatBusinessTime, formatBusinessWeekdayDate } from "../../../shared/time";
 
 // The calendar API's events and task due dates as FullCalendar entries (FLOW-63).
 // Times stay New York wall-clock strings; the calendar runs in UTC so it draws
@@ -17,26 +17,23 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 const clock = (wallClock: string) => {
   return formatBusinessTime(wallClock.slice(11, 16));
 };
-// "Sat, Nov 28" for a New York date.
-export const weekday = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
-    weekday: "short", month: "short", day: "numeric", timeZone: "UTC",
-  });
+// "Nov 28, 2026" for a New York date (FLOW-433).
+export const weekday = (date: string) => formatBusinessDate(date);
 
-// "Sat, Nov 28" and "4:30 PM": a table cell's date with the time beneath it
+// "Nov 28, 2026" and "4:30 PM": a table cell's date with the time beneath it
 // (FLOW-296).
 export function calendarWhenParts(event: { start: string }): { date: string; time: string } {
   return { date: weekday(event.start.slice(0, 10)), time: clock(event.start) };
 }
 
-// "Sat, Nov 28 · 4:30 PM", the side panel's and list's date and time (FLOW-265).
+// "Nov 28, 2026, 4:30 PM", the side panel's and list's date and time (FLOW-265,
+// FLOW-433).
 export function calendarWhen(event: { start: string }): string {
-  return `${weekday(event.start.slice(0, 10))} · ${clock(event.start)}`;
+  return `${weekday(event.start.slice(0, 10))}, ${clock(event.start)}`;
 }
 
 export type CalendarView = "month" | "week" | "day";
-const monthTitle = (month: string) =>
-  new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+const monthTitle = formatBusinessMonth;
 const shiftMonth = (month: string, by: number) => {
   const [year, number] = month.split("-").map(Number);
   const next = new Date(Date.UTC(year, number - 1 + by, 1));
@@ -49,10 +46,7 @@ const gridOf = (month: string) => {
   const last = addLocalDays(`${shiftMonth(month, 1)}-01`, -1);
   return { from: sundayOf(`${month}-01`), to: addLocalDays(sundayOf(last), 6) };
 };
-const shortDay = (date: string, withYear = false) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
-    month: "short", day: "numeric", ...(withYear && { year: "numeric" }), timeZone: "UTC",
-  });
+
 // What a view shows (FLOW-294): the days fetched for the calendar, the days the
 // events table lists (the same days the calendar shows, FLOW-348: a month view
 // lists every week of its grid, FLOW-438), its title, and the dates the previous
@@ -62,9 +56,7 @@ export function calendarRange(view: CalendarView, date: string) {
     return {
       fetch: { from: date, to: date },
       table: { from: date, to: date },
-      title: new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
-        weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
-      }),
+      title: formatBusinessWeekdayDate(date),
       previous: addLocalDays(date, -1),
       next: addLocalDays(date, 1),
     };
@@ -74,7 +66,7 @@ export function calendarRange(view: CalendarView, date: string) {
     return {
       fetch: { from, to },
       table: { from, to },
-      title: `${shortDay(from)} – ${shortDay(to, true)}`,
+      title: `${formatBusinessDate(from)} – ${formatBusinessDate(to)}`,
       previous: addLocalDays(date, -7),
       next: addLocalDays(date, 7),
     };

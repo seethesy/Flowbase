@@ -13,6 +13,7 @@ import { LabelT, T } from "../../app/copy";
 import { calendarStatusGroup, calendarStatusGroupLabels } from "../../../shared/calendar";
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { mayOverrideStatus } from "../../../shared/policy";
+import { formatBusinessDate } from "../../../shared/time";
 
 // The shared events table (FLOW-25/265), with inline field saves. Events ›
 // Overview lists it under the calendar; the old events list page is gone
@@ -22,7 +23,7 @@ export const statusLabels = eventStatusLabels;
 
 // A record with no date yet (FLOW-375: a lead that gave none) says so.
 export const when = (event: FlowEvent) =>
-  event.dateTbd ? "No date yet" : `${date(event.date)} · ${time(event.startTime)}${event.endTime ? `–${time(event.endTime)}` : ""}`;
+  event.dateTbd ? "No date yet" : `${date(event.date)}, ${time(event.startTime)}${event.endTime ? `–${time(event.endTime)}` : ""}`;
 
 // One or more of an event's fields saved from a table cell or a bulk action:
 // the rest is read back first, so the save never undoes someone else's change.
@@ -99,7 +100,7 @@ export function EventTable({
     { id: "date", header: "Date", accessorFn: (row) => dateTimeSortKey(row.date, row.startTime),
       cell: ({ row }) => <DateTimeCell date={row.original.date} time={row.original.startTime} />,
       meta: { edit: "datetime", canEdit: () => can("events.write"), editValue: (row) => dateTimeSortKey(row.date, row.startTime),
-        csv: (row) => `${row.date} ${time(row.startTime)}`,
+        csv: (row) => `${formatBusinessDate(row.date)}, ${time(row.startTime)}`,
         onEdit: (row, value) => {
           const [date, startTime] = value.split("T");
           if (!date || !startTime) return Promise.reject(new Error("An event needs a date and a start time."));

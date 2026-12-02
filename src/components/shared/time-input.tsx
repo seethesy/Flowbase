@@ -1,6 +1,6 @@
-import type { ChangeEvent, ComponentProps } from "react";
-import { T } from "../../app/copy";
-import { Dropdown } from "../ui/Dropdown";
+import { useEffect, useRef, useState, type ChangeEvent, type ComponentProps } from "react";
+import { T, useCopy } from "../../app/copy";
+import { formatBusinessTime, parseTimeText } from "../../../shared/time";
 
 type TimeProps = Omit<ComponentProps<"input">, "type" | "value" | "onChange"> & {
   value?: string | null;
@@ -11,35 +11,51 @@ function emit(onChange: TimeProps["onChange"], value: string) {
   onChange?.({ target: { value }, currentTarget: { value } } as ChangeEvent<HTMLInputElement>);
 }
 
-// A predictable 12-hour control on devices set to either clock style. The
-// parent still receives the existing HH:mm value used by APIs and forms.
-export function TimeInput({ value = "", onChange, "aria-label": label = "Time", disabled, required, className }: TimeProps) {
-  const match = /^(\d{2}):(\d{2})$/.exec(value ?? "");
-  const hour24 = match ? Number(match[1]) : null;
-  const hour = hour24 === null ? "" : String(hour24 % 12 || 12);
-  const minute = match?.[2] ?? "00";
-  const period = hour24 === null || hour24 < 12 ? "AM" : "PM";
-  const change = (nextHour: string, nextMinute: string, nextPeriod: string) => {
-    if (!nextHour) return emit(onChange, "");
-    const h = Number(nextHour) % 12 + (nextPeriod === "PM" ? 12 : 0);
-    emit(onChange, `${String(h).padStart(2, "0")}:${nextMinute}`);
+// A time typed as text (FLOW-434, A1: C): "7pm", "7:30 PM" or "19:30". The
+// parent still receives the stored HH:mm value the calendar, Google Calendar
+// sync and DST conversion use. Text it can't read is refused: the box says how
+// to write a time, is marked invalid, and the field keeps its last good time.
+// Leaving the box shows the time back as "7:30 PM". An empty box clears it.
+export function TimeInput({ value = "", onChange, "aria-label": label = "Time", disabled, required, className, id }: TimeProps) {
+  const shown = formatBusinessTime(value ?? "");
+  const [text, setText] = useState(shown);
+  const [invalid, setInvalid] = useState(false);
+  const focused = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  const hint = useCopy("shared.time-input.use-a-time-like", "Use a time like 7:30 PM");
+  const placeholder = useCopy("shared.time-input.placeholder", "7:30 PM");
+  // A new value from outside (a reset, another field's change) shows unless
+  // the person is typing here.
+  useEffect(() => {
+    if (!focused.current) {
+      setText(shown);
+      setInvalid(false);
+    }
+  }, [shown]);
+  useEffect(() => {
+    input.current?.setCustomValidity(invalid ? hint : "");
+  }, [invalid, hint]);
+  const change = (next: string) => {
+    setText(next);
+    if (!next.trim()) {
+      setInvalid(false);
+      if (value) emit(onChange, "");
+      return;
+    }
+    const parsed = parseTimeText(next);
+    setInvalid(parsed === null);
+    if (parsed !== null && parsed !== value) emit(onChange, parsed);
   };
   return <span className={`time-input ${className ?? ""}`}>
-    <Dropdown aria-label={`${label} hour`} value={hour} required={required} disabled={disabled}
-      onChange={(e) => change(e.target.value, minute, period)}>
-      <option value="">—</option>
-      {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
-    </Dropdown>
-    <span aria-hidden="true">:</span>
-    <Dropdown aria-label={`${label} minute`} value={minute} disabled={disabled}
-      onChange={(e) => change(hour || "12", e.target.value, period)}>
-      {Array.from({ length: 60 }, (_, i) => <option key={i} value={String(i).padStart(2, "0")}>{String(i).padStart(2, "0")}</option>)}
-    </Dropdown>
-    <Dropdown aria-label={`${label} AM or PM`} value={period} disabled={disabled}
-      onChange={(e) => change(hour || "12", minute, e.target.value)}>
-      <option value="AM">AM</option><option value="PM">PM</option>
-    </Dropdown>
-    {value && !required && <button type="button" disabled={disabled} aria-label={`${label} clear`} onClick={() => emit(onChange, "")}><T id="shared.time-input.clear">Clear</T></button>}
+    <input ref={input} id={id} type="text" autoComplete="off" aria-label={label}
+      placeholder={placeholder} data-copy-id="shared.time-input.placeholder" value={text} disabled={disabled} required={required} aria-invalid={invalid || undefined}
+      onFocus={() => { focused.current = true; }}
+      onChange={(event) => change(event.target.value)}
+      onBlur={() => {
+        focused.current = false;
+        if (!invalid) setText(formatBusinessTime(value ?? ""));
+      }} />
+    {invalid && <small className="time-input__error" role="alert"><T id="shared.time-input.use-a-time-like">Use a time like 7:30 PM</T></small>}
   </span>;
 }
 
