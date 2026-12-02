@@ -202,8 +202,8 @@ test("a card grows past its row height to fit its rows and pushes the next row d
   expect((await putLayout(page, "tasks.dashboard", doc)).status).toBe(200);
   await page.reload();
   const mine = viewBlock(page, "tasks.dashboard", "my-tasks");
-  // The table's first page (8 rows) shows in full.
-  await expect(mine.locator("tbody tr")).toHaveCount(8);
+  // All 10 rows show in full (the first page holds 25, FLOW-424).
+  await expect(mine.locator("tbody tr")).toHaveCount(10);
   const screen = await screenHeight(page);
   const first = await boxOf(mine);
   expect(first.height).toBeGreaterThan(screen * 0.1 + 2);

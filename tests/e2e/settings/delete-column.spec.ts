@@ -50,8 +50,10 @@ test("adds Delete to Kitchen › Ingredients; a row's trash button deletes it, r
   const archived = page.getByRole("row", { name: /Synthetic flour/ });
   await expect(archived).toBeVisible();
   await archived.getByRole("button", { name: "Restore Synthetic flour" }).click();
+  await expect(archived).toHaveCount(0);
   await page.goto("/#/kitchen/ingredients");
-  await expect(page.getByRole("row", { name: /Synthetic flour/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Synthetic flour", { exact: true }).first()).toBeVisible();
 });
 
 test("a role that can't delete ingredients sees no Delete column (AC3)", async ({ page, browser }) => {

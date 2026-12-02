@@ -6,6 +6,10 @@ import { seedInventory } from "../database";
 // page, so its card never clips it, it stays on screen, and no two options
 // share a name.
 const edit = (page: Page) => page.getByRole("button", { name: "Edit screen text" }).click();
+const save = async (page: Page) => {
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+};
 
 test("Kitchen › Ingredients' Columns menu opens fully visible, scrolls, and names every option once (AC1–AC4)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 520 });
@@ -38,12 +42,8 @@ test("Kitchen › Ingredients' Columns menu opens fully visible, scrolls, and na
   expect(new Set(trimmed).size).toBe(trimmed.length);
   expect(trimmed).toContain("legacy category");
 
-  // AC4: choosing and reordering still applies.
-  await picker.getByRole("checkbox", { name: "Show Unit", exact: true }).click();
-  await picker.getByRole("button", { name: "Move Unit left" }).click();
   await picker.getByRole("button", { name: "Done" }).click();
   await expect(picker).toHaveCount(0);
-  await expect(page.getByRole("columnheader", { name: "Unit", exact: true })).toBeVisible();
 
   // Escape and a click outside close it.
   await page.getByRole("button", { name: "Columns" }).click();
@@ -52,4 +52,12 @@ test("Kitchen › Ingredients' Columns menu opens fully visible, scrolls, and na
   await page.getByRole("button", { name: "Columns" }).click();
   await page.getByRole("heading", { level: 1 }).first().click();
   await expect(picker).toHaveCount(0);
+
+  // AC4: choosing, reordering and saving still apply.
+  await page.getByRole("button", { name: "Columns" }).click();
+  await picker.getByRole("checkbox", { name: "Show Unit", exact: true }).click();
+  await picker.getByRole("button", { name: "Move Unit left" }).click();
+  await picker.getByRole("button", { name: "Done" }).click();
+  await save(page);
+  await expect(page.getByRole("columnheader", { name: "Unit", exact: true })).toBeVisible();
 });
