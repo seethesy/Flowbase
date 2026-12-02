@@ -711,7 +711,12 @@
     "event-preparation.event-planning-progress-section.will-move-to-preparation-and": [
       "title"
     ],
+    "event-preparation.event-pull-list-section.add-group": [],
     "event-preparation.event-pull-list-section.add-line": [],
+    "event-preparation.event-pull-list-section.cancel-group-name": [],
+    "event-preparation.event-pull-list-section.collapse-hidden": [],
+    "event-preparation.event-pull-list-section.group-name.placeholder": [],
+    "event-preparation.event-pull-list-section.hidden": [],
     "event-preparation.event-pull-list-section.item.placeholder": [],
     "event-preparation.event-pull-list-section.lines-need-a-quantity.one": [
       "count"
@@ -736,9 +741,13 @@
     "event-preparation.event-pull-list-section.qty.placeholder": [],
     "event-preparation.event-pull-list-section.readiness-check-missing-schedule-set": [],
     "event-preparation.event-pull-list-section.regenerate-pull-list": [],
+    "event-preparation.event-pull-list-section.save-group-name": [],
     "event-preparation.event-pull-list-section.setup-day": [],
     "event-preparation.event-pull-list-section.short": [
       "shortfall"
+    ],
+    "event-preparation.event-pull-list-section.show-hidden": [
+      "hiddenCount"
     ],
     "event-preparation.event-pull-list-section.start-pulling-date": [],
     "event-preparation.event-pull-list-section.start-pulling-time": [],
@@ -2430,6 +2439,7 @@
     "purchasing.page.order-lists": [],
     "purchasing.page.status-moves-through": [],
     "purchasing.table.order-lists": [],
+    "recipe-books.client-dish.allergen-note": [],
     "recipe-books.client-dish.allergens": [],
     "recipe-books.client-dish.dietary-tags": [],
     "recipe-books.client-dish.ingredients": [],
@@ -2470,6 +2480,9 @@
     "recipes.ingredients-section.prep": [],
     "recipes.ingredients-section.quantity": [],
     "recipes.ingredients-section.source": [],
+    "recipes.recipe-detail.also-listed-under": [
+      "categories"
+    ],
     "recipes.recipe-detail.another-dish-in-this-category": [],
     "recipes.recipe-detail.archive": [],
     "recipes.recipe-detail.archive-this-recipe": [],
@@ -2497,7 +2510,11 @@
     "recipes.recipe-flags.no-yield": [],
     "recipes.recipe-form.active": [],
     "recipes.recipe-form.add-ingredient": [],
+    "recipes.recipe-form.allergen-note": [],
+    "recipes.recipe-form.allergen-note-hint": [],
     "recipes.recipe-form.allergens-and-dietary-tags": [],
+    "recipes.recipe-form.also-listed-under": [],
+    "recipes.recipe-form.also-listed-under-hint": [],
     "recipes.recipe-form.cancel": [],
     "recipes.recipe-form.category": [],
     "recipes.recipe-form.description": [],
@@ -2523,6 +2540,8 @@
     "recipes.recipe-form.save-recipe": [],
     "recipes.recipe-form.saved-to-flowbase": [],
     "recipes.recipe-form.steps": [],
+    "recipes.recipe-form.subcategory": [],
+    "recipes.recipe-form.subcategory-hint": [],
     "recipes.recipe-form.unit": [],
     "recipes.recipe-form.used-until-the-ingredient-has": [],
     "recipes.recipe-form.yield-servings": [],
@@ -2544,6 +2563,7 @@
     "recipes.tag-choices.archived": [
       "label"
     ],
+    "recipes.tags-section.allergen-note": [],
     "recipes.tags-section.allergens": [],
     "recipes.tags-section.allergens-and-dietary-tags": [],
     "recipes.tags-section.dietary-tags": [],
@@ -3044,7 +3064,6 @@
     "task-lists.task-line.due": [
       "date"
     ],
-    "task-lists.task-line.edit": [],
     "task-lists.task-line.managers": [],
     "task-lists.task-line.no-due-date": [],
     "task-lists.task-line.unassigned": [],
@@ -3129,6 +3148,7 @@
     "tasks.task-detail.by": [
       "name"
     ],
+    "tasks.task-detail.cancel-title": [],
     "tasks.task-detail.checklist": [
       "checklistDone",
       "checklistTotal"
@@ -3144,6 +3164,7 @@
     "tasks.task-detail.deleted": [],
     "tasks.task-detail.details": [],
     "tasks.task-detail.due": [],
+    "tasks.task-detail.edit-title": [],
     "tasks.task-detail.event": [],
     "tasks.task-detail.history-by": [
       "name"
@@ -3160,13 +3181,18 @@
     ],
     "tasks.task-detail.removed": [],
     "tasks.task-detail.save-notes": [],
+    "tasks.task-detail.save-title": [],
     "tasks.task-detail.status": [],
     "tasks.task-detail.system": [],
     "tasks.task-detail.task": [],
+    "tasks.task-detail.title": [],
     "tasks.task-detail.undo": [],
     "tasks.task-detail.write-a-comment.placeholder": [],
     "time-tracking.time-reports.active-time-in-flowbase-per": [],
     "time-tracking.time-reports.active-time-in-this-range": [],
+    "time-tracking.time-reports.all-users": [],
+    "time-tracking.time-reports.by-date": [],
+    "time-tracking.time-reports.by-date-view": [],
     "time-tracking.time-reports.effort-per-booking": [],
     "time-tracking.time-reports.effort-per-proposal": [],
     "time-tracking.time-reports.events": [],
@@ -3176,6 +3202,8 @@
     "time-tracking.time-reports.proposals": [],
     "time-tracking.time-reports.reports": [],
     "time-tracking.time-reports.rows": [],
+    "time-tracking.time-reports.select-all": [],
+    "time-tracking.time-reports.summary-view": [],
     "time-tracking.time-reports.time-spent-on-an-event": [],
     "time-tracking.time-reports.time-tracking": [],
     "time-tracking.time-reports.to": [],
@@ -3890,6 +3918,7 @@
     },
     "reports.time": {
       "blocks": [
+        "by-date",
         "effort",
         "filters",
         "proposals",
@@ -4155,6 +4184,7 @@
     "staffing.schedule.my-shifts",
     "tasks.all.table",
     "tasks.dashboard.table",
+    "time-tracking.by-date",
     "time-tracking.by-event",
     "time-tracking.by-proposal",
     "time-tracking.workload",
