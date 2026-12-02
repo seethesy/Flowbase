@@ -273,11 +273,13 @@ export function EventDetail() {
   // calculated: neither has an input.
   type Fact = { label: string; value: ReactNode; field?: string; input?: ReactNode };
   const facts: Fact[] = [
-    { label: "When", value: when(e), field: "date", input: draft && (
+    // FLOW-434 (A1: C): real start and end times, with a free-text note beside them.
+    { label: "When", value: <>{when(e)}{e.timeNote && <span className="event-time-note"> · {e.timeNote}</span>}</>, field: "date", input: draft && (
       <span className="info-item-inputs">
         <input aria-label="Date" type="date" value={draft.date} onChange={(event) => set("date", event.target.value)} />
         {timeInput("startTime", "Start time")}
         {timeInput("endTime", "End time")}
+        <input aria-label="Time note" maxLength={200} value={draft.timeNote ?? ""} onChange={(event) => set("timeNote", event.target.value)} />
       </span>
     ) },
     // FLOW-350: outside Edit mode the client's name opens the client's page.

@@ -25,7 +25,7 @@ test("the event page, the events table and its CSV show Nov 14, 2026 (FLOW-433 A
   expect(csv).not.toContain("2026-11-14");
 });
 
-test("typing 7pm as the start time saves 7:00 PM and the calendar shows it at 7 PM (FLOW-434 AC2, AC3)", async ({ page }) => {
+test("typing 7pm as the start time saves 7:00 PM, with a time note beside it, and the calendar shows it at 7 PM (FLOW-434 AC2, AC3, A1: C)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   const heading = page.locator(".record-heading");
@@ -41,11 +41,12 @@ test("typing 7pm as the start time saves 7:00 PM and the calendar shows it at 7 
   await start.fill("7pm");
   await start.blur();
   await expect(start).toHaveValue("7:00 PM");
+  await card(page, "Event details").getByRole("textbox", { name: "Time note" }).fill("guests 6:30, band until 11");
   await heading.getByRole("button", { name: "Save", exact: true }).click();
   await expect(heading.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
 
   await page.reload();
-  await expect(card(page, "Event details")).toContainText("Nov 14, 2026, 7:00 PM");
+  await expect(card(page, "Event details")).toContainText("Nov 14, 2026, 7:00 PM · guests 6:30, band until 11");
   await page.goto("/#/events/overview?date=2026-11-14");
   const row = page.locator(".calendar-events-table").getByRole("row", { name: /Fall gala/ });
   await expect(row.locator(".date-time-cell__time")).toHaveText("7:00 PM");

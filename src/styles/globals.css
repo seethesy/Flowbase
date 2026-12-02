@@ -1299,6 +1299,7 @@ tbody tr.table-row-openable {
 .time-input > input { width: 9em; max-width: 100%; }
 .time-input > input[aria-invalid="true"] { border-color: var(--danger, #b42318); }
 .time-input__error { flex-basis: 100%; color: var(--danger, #b42318); }
+.event-time-note { color: var(--muted); }
 .date-time-input > input { min-width: 130px; flex: 1; }
 /* FLOW-421: the fold-all control is quiet text like the section tab text, at the
    right end of the page's top row; it never adds a line of its own. */
