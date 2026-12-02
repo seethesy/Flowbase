@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import FullCalendar from "@fullcalendar/react";
@@ -38,6 +38,8 @@ import { T, LabelT, Plural } from "../../app/copy";
 import { CalendarEventPanel } from "./calendar-panel";
 import { calendarRange, toCalendarEntries, type CalendarView } from "./calendar-entries";
 import { useSquareMonth } from "./calendar-square";
+import { useEntryTooltip } from "./calendar-tooltip";
+import { useWeekRange, weekRange, type WeekRange } from "./calendar-week";
 import { EventTable } from "./event-list";
 import { EventsHeading } from "./events-heading";
 import { NewEventButton } from "./new-event";
@@ -58,7 +60,10 @@ import "./calendar.css";
 // no filter in the address the viewer's default view applies: their own saved
 // one, else the Admin's default for their role, else the built-in one. The
 // events table follows the same filters. Clicking an event, on the calendar or
-// in the table, opens its side panel (FLOW-409).
+// in the table, opens its side panel (FLOW-409). Hovering or tabbing to an entry
+// shows its full name and time (FLOW-437). The month grid shows only the weeks
+// holding a day of the month (FLOW-438). This Week and Next Week narrow the
+// events table to the next 0–7 or 8–14 days (FLOW-439).
 
 const fullCalendarViews: Record<CalendarView, string> = { month: "dayGridMonth", week: "timeGridWeek", day: "timeGridDay" };
 // Older links used FullCalendar's view names, or the removed List view.
@@ -285,6 +290,11 @@ export function CalendarPage() {
 
   // The month grid's square day cells (FLOW-412).
   const square = useSquareMonth(view === "month");
+  const tooltip = useEntryTooltip();
+  // This Week / Next Week (FLOW-439): while one is on, the table lists its days
+  // instead of the calendar's.
+  const [week, toggleWeek] = useWeekRange(userId);
+  const tableRange = week ? weekRange(week, today) : range.table;
 
   // The calendar follows the address.
   const calendarRef = useRef<FullCalendar>(null);
@@ -482,18 +492,32 @@ export function CalendarPage() {
           headerToolbar={false}
           eventTimeFormat={eventTimeFormat}
           height="auto"
+          fixedWeekCount={false}
           dayMaxEvents={view === "month" ? square.maxEvents : false}
           moreLinkContent={(arg: { num: number }) => (square.small ? `+${arg.num}` : `+${arg.num} more`)}
           events={entries}
           eventContent={renderEntry}
+          eventDidMount={tooltip.didMount}
+          eventWillUnmount={tooltip.willUnmount}
           eventClick={open}
         />
       </div>
+      {tooltip.element}
+      </Block>
+      <Block id="this-week" name="This Week button" h={2}>
+      <WeekButton which="this-week" on={week === "this-week"} onToggle={toggleWeek}>
+        <T id="calendar.calendar-page.this-week">This Week</T>
+      </WeekButton>
+      </Block>
+      <Block id="next-week" name="Next Week button" h={2}>
+      <WeekButton which="next-week" on={week === "next-week"} onToggle={toggleWeek}>
+        <T id="calendar.calendar-page.next-week">Next Week</T>
+      </WeekButton>
       </Block>
       <Block id="events" name="Events" h={20}>
       <CalendarList
-        from={range.table.from}
-        to={range.table.to}
+        from={tableRange.from}
+        to={tableRange.to}
         filter={filter}
         userId={userId}
         staffOf={events}
@@ -505,6 +529,27 @@ export function CalendarPage() {
       {panelEvent && <CalendarEventPanel event={panelEvent} onClose={() => setSelected(null)} />}
       {selected && !panelEvent && fetched.error && <ErrorText message={fetched.error} />}
     </>
+  );
+}
+
+// A toggle for the events table's range (FLOW-439): pressed while on.
+function WeekButton({
+  which,
+  on,
+  onToggle,
+  children,
+}: {
+  which: WeekRange;
+  on: boolean;
+  onToggle: (which: WeekRange) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="calendar-week-button" data-testid={`calendar-${which}`}>
+      <Button variant={on ? "default" : "outline"} aria-pressed={on} onClick={() => onToggle(which)}>
+        {children}
+      </Button>
+    </div>
   );
 }
 

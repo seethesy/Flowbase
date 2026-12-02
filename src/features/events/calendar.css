@@ -234,3 +234,31 @@
   padding: 2px;
   font-size: 11px;
 }
+/* An entry's full name and time on hover or focus (FLOW-437), above the page
+   so a day cell never clips it. */
+.calendar-tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 280px;
+  transform: translate(-50%, -100%);
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: #1f2a24;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+.calendar-tooltip--below {
+  transform: translate(-50%, 0);
+}
+/* The events table's This Week and Next Week buttons (FLOW-439), each its own
+   block. */
+.calendar-week-button {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
