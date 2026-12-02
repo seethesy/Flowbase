@@ -6,6 +6,7 @@ import {
   proposalUploadSchema,
   proposalSentSchema,
   proposalEditLockInputSchema,
+  proposalImportStageSchema,
 } from "../../../shared/proposals";
 import { releaseProposalEditLock, takeProposalEditLock } from "../../records/sales/proposal-edit-locks";
 import { id as uuid } from "../../../shared/schema-primitives";
@@ -39,6 +40,7 @@ import {
   updateProposal,
   submitProposalForApproval,
   recordProposalSent,
+  setImportedProposalStage,
 } from "../../records/sales/proposals";
 import { getPreviousProposalMapping, getProposalCatalog, getProposalMapping, saveProposalMapping } from "../../records/sales/proposal-mapping";
 import { listContracts, listEventContracts, recordContract, listEventAddendums, listOpenAddendums, recordAddendum, signAddendum } from "../../records/sales/contracts";
@@ -171,6 +173,12 @@ export function proposalRoutes(options: { withDb?: RunWithDb }) {
         changeProposalStage(db, actor, env(c), id, input),
       ),
     );
+  });
+  // FLOW-403: the stage of a proposal brought in by Settings › Imports.
+  routes.post("/:id/import-stage", requirePermission("imports.run"), async (c) => {
+    const id = proposalId(c);
+    const input = await parseBody(c, proposalImportStageSchema);
+    return c.json(await record(c, (db, actor) => setImportedProposalStage(db, actor, env(c), id, input.stage)));
   });
   // FLOW-420: Save on the proposal page's Edit fields makes a new version from
   // the template with the priced lines.

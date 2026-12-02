@@ -336,6 +336,25 @@ export async function dismissLeadDuplicate(db: Db, actor: Actor, id: string) {
   });
 }
 
+// "Link client" on a client match (FLOW-417 A1): the record takes that client
+// (and its matching contact as point of contact), and the match is settled. A
+// record that already has a client keeps it.
+export async function linkDuplicateClient(db: Db, actor: Actor, id: string): Promise<string> {
+  const { row } = await resolvableDuplicate(db, actor, id);
+  if (!row.matchedClientId)
+    throw new ApiError(409, "INVALID_REQUEST", "Only a client match can be linked; merge a lead match instead.");
+  const clientId = row.matchedClientId;
+  await db.transaction(async (tx) => {
+    const [record] = await tx.select({ clientId: events.clientId }).from(events).where(eq(events.id, row.leadId)).for("update");
+    if (!record) throw notFound("Lead");
+    if (record.clientId)
+      throw new ApiError(409, "CLIENT_ALREADY_LINKED", "This record already has a client. Change it in the event's Edit mode.");
+    const { linkClientFromMatch } = await import("./client-link");
+    await linkClientFromMatch(tx, actor, row.leadId, clientId);
+  });
+  return row.leadId;
+}
+
 // The fields a merge copies to the kept lead when it has none of its own, and
 // the record's column each is stored in (FLOW-375).
 const fillColumn = {
@@ -370,16 +389,20 @@ export async function mergeLeadDuplicate(
   const other = byId.get(otherId);
   if (!keep || !other)
     throw new ApiError(400, "INVALID_REQUEST", "Keep one of the two leads.");
-  // A record with a client is an event being sold or produced: it can only be
-  // the one kept, and two of them aren't merged.
-  if (other.clientId)
+  // A booked record (Closing or later) is an event being sold or produced: it
+  // can only be the one kept, and two of them aren't merged.
+  const booked = (row: LeadRow) => ["closing", "closed", "preparation", "finished"].includes(row.status);
+  if (booked(other))
     throw new ApiError(
       409,
       "INVALID_TRANSITION",
-      keep.clientId
-        ? "Both leads were converted; they can't be merged."
-        : "Keep the converted lead.",
+      booked(keep) ? "Both leads were converted; they can't be merged." : "Keep the converted lead.",
     );
+  // Two records for different clients aren't merged. A lead linked to its
+  // client at intake (FLOW-417) merges like any other; the kept record takes the
+  // client when it has none.
+  if (other.clientId && keep.clientId && other.clientId !== keep.clientId)
+    throw new ApiError(409, "INVALID_TRANSITION", "The two leads belong to different clients; they can't be merged.");
   const now = new Date();
   await db.transaction(async (tx) => {
     const keptBefore = await leadSnapshot(tx, keep.id);
@@ -398,6 +421,7 @@ export async function mergeLeadDuplicate(
     if (!archived.length)
       throw new ApiError(409, "STALE_LEAD", "This lead just changed. Reload and try again.");
     const filled: Partial<typeof events.$inferInsert> = {};
+    if (!keep.clientId && other.clientId) Object.assign(filled, { clientId: other.clientId });
     for (const field of fillable)
       if (isBlank(keep[field]) && !isBlank(other[field]))
         Object.assign(filled, { [fillColumn[field]]: other[field] });

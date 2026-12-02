@@ -38,8 +38,8 @@ export function ImportBeoButton({ event, onImported }: { event?: FlowEvent; onIm
   );
 }
 
-type Row = { include: boolean; time: string; cue: string; notes: string };
-type Review = {
+export type Row = { include: boolean; time: string; cue: string; notes: string };
+export type Review = {
   file: File;
   summary: Record<string, { include: boolean; value: string }>;
   durations: string;
@@ -55,7 +55,7 @@ type Review = {
 const joined = (values: string[]) => values.join("\n");
 const split = (value: string) => value.split("\n").map((line) => line.trim()).filter(Boolean);
 
-function reviewOf(file: File, draft: BeoImportDraft): Review {
+export function reviewOf(file: File, draft: BeoImportDraft): Review {
   return {
     file,
     summary: Object.fromEntries(beoImportSummaryKeys.map((key) => [key, { include: Boolean(draft.summary[key]), value: draft.summary[key] ?? "" }])),
@@ -71,7 +71,7 @@ function reviewOf(file: File, draft: BeoImportDraft): Review {
 }
 
 // The reviewed values back as a draft, for the notes text.
-function draftOf(review: Review): BeoImportDraft {
+export function draftOf(review: Review): BeoImportDraft {
   return {
     summary: Object.fromEntries(Object.entries(review.summary).filter(([, field]) => field.include && field.value.trim())
       .map(([key, field]) => [key, field.value.trim()])),
@@ -83,6 +83,19 @@ function draftOf(review: Review): BeoImportDraft {
     setup: split(review.setup),
     other: review.other.trim() ? [{ heading: "Further sections", lines: split(review.other) }] : [],
     unrecognized: split(review.unrecognized),
+  };
+}
+
+// The reviewed values as the import's run of show, setup and notes (FLOW-338),
+// shared with the bulk BEO import (FLOW-403).
+export function reviewedValues(review: Review) {
+  const draft = draftOf(review);
+  return {
+    runOfShow: review.schedule.filter((row) => row.include && row.time && row.cue.trim())
+      .map((row) => ({ time: row.time, cue: row.cue.trim().slice(0, 300), owner: "", notes: row.notes.trim().slice(0, 1000) })),
+    setupDetails: draft.setup.join("\n"),
+    additionalNotes: importedNotes(draft),
+    fileName: review.file.name.slice(0, 200),
   };
 }
 
@@ -129,11 +142,7 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
         ...(createEvent
           ? { newEvent: { ...newEvent, title: newEvent.title.trim(), guestCount: fromFile.guestCount, address: fromFile.address, eventType: fromFile.eventType } }
           : { eventId: event!.id }),
-        runOfShow: review.schedule.filter((row) => row.include && row.time && row.cue.trim())
-          .map((row) => ({ time: row.time, cue: row.cue.trim().slice(0, 300), owner: "", notes: row.notes.trim().slice(0, 1000) })),
-        setupDetails: draft.setup.join("\n"),
-        additionalNotes: importedNotes(draft),
-        fileName: review.file.name.slice(0, 200),
+        ...reviewedValues(review),
       });
     } catch (cause) {
       setError((cause as Error).message);
@@ -191,14 +200,6 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
       </FormDrawer>
     );
 
-  const set = (patch: Partial<Review>) => setReview({ ...review, ...patch });
-  const area = (key: "durations" | "menu" | "drinks" | "staff" | "setup" | "other" | "unrecognized", label: ReactNode, goesTo: ReactNode) => (
-    <FormField label={label} hint={goesTo}>
-      <textarea aria-label={key} rows={Math.min(10, Math.max(2, review[key].split("\n").length))} value={review[key]}
-        onChange={(e) => set({ [key]: e.target.value } as Partial<Review>)} />
-    </FormField>
-  );
-  const notes = <T id="beo.import.goes-to-notes">Goes to: BEO additional notes</T>;
   return (
     <FormDrawer
       onClose={onClose}
@@ -227,6 +228,24 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
           </div>
         </section>
       )}
+      <BeoReviewFields review={review} onChange={setReview} />
+    </FormDrawer>
+  );
+}
+
+// The review of what was read (FLOW-338): each value with where it goes, any of
+// them fixable or skippable. The bulk BEO import (FLOW-403) shows it per file.
+export function BeoReviewFields({ review, onChange }: { review: Review; onChange: (review: Review) => void }) {
+  const set = (patch: Partial<Review>) => onChange({ ...review, ...patch });
+  const area = (key: "durations" | "menu" | "drinks" | "staff" | "setup" | "other" | "unrecognized", label: ReactNode, goesTo: ReactNode) => (
+    <FormField label={label} hint={goesTo}>
+      <textarea aria-label={key} rows={Math.min(10, Math.max(2, review[key].split("\n").length))} value={review[key]}
+        onChange={(e) => set({ [key]: e.target.value } as Partial<Review>)} />
+    </FormField>
+  );
+  const notes = <T id="beo.import.goes-to-notes">Goes to: BEO additional notes</T>;
+  return (
+    <>
       <section aria-label="Event summary">
         <h3><T id="beo.import.summary">Event summary</T></h3>
         <p className="muted">{notes}</p>
@@ -270,6 +289,6 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
       ) : (
         <p className="muted"><T id="beo.import.all-recognized">Everything in the file was recognized.</T></p>
       )}
-    </FormDrawer>
+    </>
   );
 }

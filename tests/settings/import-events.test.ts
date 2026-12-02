@@ -47,10 +47,13 @@ describe("Events importer (FLOW-299)", () => {
     expect(at(6).status).toBe("inquiry");
   });
 
-  it("Q1: says whether a row creates the client (Closing or later)", () => {
-    expect(describeEventRow(at(2)).summary).toContain("lead and event");
-    expect(describeEventRow(at(3)).summary).toContain("lead, event and client");
-    expect(describeEventRow(at(4)).summary).toContain("lead, event and client");
+  it("FLOW-417: says whether a row creates the client (Finished only)", () => {
+    expect(describeEventRow(at(2)).summary).toContain("· event");
+    expect(describeEventRow(at(3)).summary).not.toContain("client");
+    expect(describeEventRow(at(4)).summary).not.toContain("client");
+    expect(at(8).status).toBe("finished");
+    expect(describeEventRow(at(8)).summary).toContain("event and client (unless one matches)");
+    expect(at(9).status).toBe("preparation");
     expect(describeEventRow(at(4)).notes).toEqual(["No start time; set to 12:00 PM."]);
   });
 
@@ -58,7 +61,7 @@ describe("Events importer (FLOW-299)", () => {
     expect(parsed.get(7)).toEqual({
       errors: [
         "Date is required.",
-        'Status "Maybe" isn\'t one of Inquiry, Pitching, P Creation, P Sent, Negotiation, Closing, Closed, Lost.',
+        'Status "Maybe" isn\'t one of Inquiry, Pitching, P Creation, P Sent, Negotiation, Closing, Closed, Preparation, Finished, Lost.',
       ],
     });
     expect(parseEventRow({ event: "X", date: "2027-01-01" })).toEqual({ errors: ["Client or Contact is required."] });

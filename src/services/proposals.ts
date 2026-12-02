@@ -11,6 +11,7 @@ import {
   proposalUploadTicketSchema,
   type ProposalCreateInput,
   type ProposalInput,
+  type ProposalImportStageInput,
   type ProposalStageChangeInput,
   type ProposalUploadInput,
   type ProposalSentInput,
@@ -61,6 +62,9 @@ export const proposalsApi = {
     request(proposalDetailSchema, at("proposals", id, "generate"), "POST", input),
   changeStage: (id: string, input: ProposalStageChangeInput) =>
     request(proposalDetailSchema, at("proposals", id, "stage"), "POST", input),
+  // FLOW-403: Settings › Imports sets an imported proposal's stage.
+  importStage: (id: string, input: ProposalImportStageInput) =>
+    request(proposalDetailSchema, at("proposals", id, "import-stage"), "POST", input),
   startUpload: (id: string, input: ProposalUploadInput) =>
     request(
       proposalUploadTicketSchema,

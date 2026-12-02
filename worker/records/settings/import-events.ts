@@ -19,11 +19,13 @@ import { changeEventStatus, eventChangedEffects, eventSnapshot } from "../events
 import { defineImportModule } from "./imports";
 import { leadSnapshot } from "../leads/lead-audit";
 import { createLead } from "../leads/leads";
+import { linkMatchingClient } from "../leads/client-link";
 import { phoneDigits } from "../core/sync";
 
 // The Events importer (FLOW-299), in Settings › Imports (FLOW-290). Each row
 // becomes one Events record (FLOW-375: a lead and its event are one record) at
-// the row's status, with the client once the status is Closing or later. The
+// the row's status. FLOW-417: the record is linked to the client its contact
+// matches at any status; a Finished row with none gets a client from the row. The
 // import key points at the record, so re-running the file updates the same
 // record and, when nothing in the row changed, nothing at all (AC2).
 
@@ -67,10 +69,13 @@ async function setStatus(tx: DbLike, actor: Actor, eventId: string, row: EventIm
   });
 }
 
-// Closing or later: the client, with the row's contact as its primary POC,
-// attached to the record. Created once.
+// The matching client, at any status; else, for a Finished row, the client from
+// the row with its contact as primary POC. Runs before the status is set, so the
+// record reaching Finished finds its client (and makes none of its own). Created
+// once: a re-run finds the record's client.
 async function ensureClient(tx: DbLike, actor: Actor, eventId: string, row: EventImportRow) {
-  if (!createsClient(row.status)) return;
+  const link = await linkMatchingClient(tx, actor, eventId);
+  if (link.outcome === "linked" || link.outcome === "already" || !createsClient(row.status)) return;
   const event = await eventOf(tx, eventId);
   if (event.clientId) return;
   const hasContact = Boolean(row.contactName || row.email || row.phone);
@@ -198,13 +203,13 @@ export const eventsImporter = defineImportModule<EventImportRow>({
     );
     await writeAudit(tx, actor, { entityType: "lead", entityId: eventId, action: "create", before: null, after: await leadSnapshot(tx, eventId) });
     await updateRecord(tx, actor, eventId, row);
-    await setStatus(tx, actor, eventId, row);
     await ensureClient(tx, actor, eventId, row);
+    await setStatus(tx, actor, eventId, row);
     return eventId;
   },
   update: async (tx, actor, eventId, row) => {
     await updateRecord(tx, actor, eventId, row);
-    await setStatus(tx, actor, eventId, row);
     await ensureClient(tx, actor, eventId, row);
+    await setStatus(tx, actor, eventId, row);
   },
 });

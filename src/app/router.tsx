@@ -130,6 +130,8 @@ const CountMode = lazy(() =>
   import("../features/inventory/stock-counts").then((module) => ({ default: module.CountMode })),
 );
 const ImportList = lazy(() => import("../features/settings/imports").then((module) => ({ default: module.ImportList })));
+const ProposalFileImport = lazy(() => import("../features/settings/file-imports").then((module) => ({ default: module.ProposalFileImport })));
+const BeoFileImport = lazy(() => import("../features/settings/file-imports").then((module) => ({ default: module.BeoFileImport })));
 const ImportPage = lazy(() => import("../features/settings/imports").then((module) => ({ default: module.ImportPage })));
 const RecipeList = lazy(() => import("../features/kitchen/recipe-list").then((module) => ({ default: module.RecipeList })));
 const RecipeDetail = lazy(() => import("../features/kitchen/recipe-detail").then((module) => ({ default: module.RecipeDetail })));
@@ -372,6 +374,8 @@ export const getRouter = () =>
         // Imports left the Inventory heading for Settings (FLOW-290/291); old
         // /imports links land on the Settings page.
         { path: "/settings/imports", element: <ImportList /> },
+        { path: "/settings/imports/files/proposals", element: <ProposalFileImport /> },
+        { path: "/settings/imports/files/beos", element: <BeoFileImport /> },
         { path: "/settings/imports/:module", element: <ImportPage /> },
         { path: "/imports", element: <Navigate to="/settings/imports" replace /> },
         { path: "/imports/:id", element: <LegacyRoute to="/settings/imports" /> },

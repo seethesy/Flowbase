@@ -5,6 +5,7 @@ import {
   masterInventoryRows,
   type ImportNote,
 } from "./import-inventory";
+import { recipeRows } from "./import-recipes";
 import { id, text } from "./schema-primitives";
 
 // Data import framework (FLOW-47, ADR-09). The browser parses the CSV or XLSX file,
@@ -29,6 +30,10 @@ export const importTransformSchema = z.discriminatedUnion("type", [
   // skipped, merged and renamed rows (master, kitchen) or category rows (bar). Dropped and
   // renamed rows come back as notes for the dry-run report.
   z.object({ type: z.literal("inventory_rows"), layout: z.enum(["master", "bar", "kitchen"]) }),
+  // The recipe book's Menu tab (FLOW-99, shared/import-recipes.ts): filled-down
+  // categories, the method from column G, rows with no dish skipped and repeated
+  // dish names marked.
+  z.object({ type: z.literal("recipe_rows") }),
 ]);
 export type ImportTransform = z.infer<typeof importTransformSchema>;
 
@@ -69,6 +74,14 @@ export const importStartSchema = z.object({
 });
 export const importBatchSchema = z.object({ rows });
 
+export const importChoiceSchema = z.object({
+  key: z.string().max(300),
+  label: z.string().max(500),
+  options: z.array(z.object({ value: z.string().max(100), label: z.string().max(300) })).max(20),
+  value: z.string().max(100).nullable(),
+});
+export type ImportChoice = z.infer<typeof importChoiceSchema>;
+
 export const importPlanActions = ["create", "update", "skip", "error"] as const;
 export const importRowPlanSchema = z.object({
   rowNumber: z.number().int(),
@@ -82,6 +95,11 @@ export const importRowPlanSchema = z.object({
   // FLOW-91); only importers that describe their rows set them.
   summary: z.string().optional(),
   notes: z.array(z.string()).optional(),
+  // FLOW-99: decisions the review asks for (which catalog ingredient a line is,
+  // or to create it). A key shared by several rows is one decision. The chosen
+  // value goes back with each such row as `choice:<key>`; null `value` means
+  // nothing is chosen yet, and the rows can't import until something is.
+  choices: z.array(importChoiceSchema).optional(),
 });
 export type ImportRowPlan = z.infer<typeof importRowPlanSchema>;
 
@@ -141,7 +159,11 @@ export function applyTransformsWithNotes(
   let current = rows;
   const notes: ImportNote[] = [];
   for (const transform of transforms) {
-    if (transform.type === "inventory_rows") {
+    if (transform.type === "recipe_rows") {
+      const result = recipeRows(current);
+      current = result.rows;
+      notes.push(...result.notes);
+    } else if (transform.type === "inventory_rows") {
       const result = {
         master: masterInventoryRows,
         bar: barInventoryRows,

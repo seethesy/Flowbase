@@ -877,3 +877,33 @@ describe("Payment method at Closing (FLOW-418)", () => {
     expect(kept.paymentMethod).toBe("wire");
   });
 });
+
+describe("bulk-imported proposals (FLOW-403)", () => {
+  const importStage = (proposal: { id: string }, stage: string, as = admin) =>
+    as.call("POST", `/api/proposals/${proposal.id}/import-stage`, { stage });
+
+  it("takes the event's status as its stage, or the row's choice, without moving the event (A1)", async () => {
+    const event = await newEvent();
+    const proposal = await newProposal(event, "Imported proposal", admin);
+    await upload(proposal, { docx: docx(), pdf: pdf() });
+    const response = await importStage(proposal, "closed");
+    expect(response.status, await response.clone().text()).toBe(200);
+    const imported = (await response.json()) as ProposalDetail;
+    expect(imported).toMatchObject({ stage: "closed", currentVersion: 1 });
+    expect(imported.history[0]).toMatchObject({ from: "p_creation", to: "closed", manual: false, reason: "Imported" });
+    // History is imported as it was: the record's status stays where it is.
+    const [row] = await db.select({ status: schema.events.status }).from(schema.events).where(eq(schema.events.id, event.id));
+    expect(row.status).toBe("inquiry");
+    // The same stage again changes nothing; Lost needs no reason here.
+    expect((await importStage(proposal, "closed")).status).toBe(200);
+    expect((await admin.send<ProposalDetail>("GET", `/api/proposals/${proposal.id}`)).history).toHaveLength(2);
+    expect(((await (await importStage(proposal, "lost")).json()) as ProposalDetail).stage).toBe("lost");
+  });
+
+  it("is for whoever runs imports (Admin) only", async () => {
+    const event = await newEvent();
+    const proposal = await newProposal(event);
+    expect((await importStage(proposal, "closed", sam)).status).toBe(403);
+    expect((await importStage(proposal, "nonsense")).status).toBe(400);
+  });
+});

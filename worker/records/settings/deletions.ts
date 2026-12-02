@@ -61,8 +61,8 @@ const entities: Record<DeletableEntity, Entity> = {
     name: async (db, actor, id) => (await findVisibleLead(db, actor, id)).name || "Unnamed lead",
     blocked: async (db, actor, id) => {
       const lead = await findVisibleLead(db, actor, id);
-      // FLOW-375: Closing or later is booked business on the same record.
-      return ["closing", "closed", "preparation", "finished"].includes(lead.status) ? "already has a client record" : null;
+      // FLOW-417: whether the record has a client, whatever its status.
+      return lead.clientId ? "already has a client record" : null;
     },
     archive: setLeadArchived,
   },

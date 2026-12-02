@@ -25,7 +25,8 @@ import { eventsCsv } from "../../fixtures/events-sheet";
 
 // The Events importer (FLOW-299) through the import framework, against the CI
 // Postgres service, on a synthetic sheet (ADR-27). Q1: a lead at the row's
-// status plus its event, and the client at Closing or later.
+// status plus its event; FLOW-417: a matching client is linked, and only a
+// Finished row creates one.
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
 const client = postgres(url, { max: 1 });
@@ -97,10 +98,10 @@ describe("Events importer (FLOW-299)", () => {
     const rows = sheetRows();
     const plans = await dryRun(rows);
     expect(plans.map((plan) => [plan.rowNumber, plan.action])).toEqual([
-      [2, "create"], [3, "create"], [4, "create"], [5, "create"], [6, "create"], [7, "error"],
+      [2, "create"], [3, "create"], [4, "create"], [5, "create"], [6, "create"], [7, "error"], [8, "create"], [9, "create"],
     ]);
     expect(plans.find((plan) => plan.rowNumber === 3)?.summary).toBe(
-      "Sample Gala · 2027-05-22 18:00 · Closing · Sample Org · 1200 guests · lead, event and client",
+      "Sample Gala · 2027-05-22 18:00 · Closing · Sample Org · 1200 guests · event",
     );
     expect(plans.find((plan) => plan.rowNumber === 4)?.notes).toEqual(["No start time; set to 12:00 PM."]);
     expect(await db.select().from(events)).toEqual([]);
@@ -109,17 +110,17 @@ describe("Events importer (FLOW-299)", () => {
   it("AC1: a row repeated in the file merges into the first, and a same-day event of that name is a possible duplicate", async () => {
     const rows = goodRows();
     await runImport(rows.filter((row) => row.rowNumber === 2));
-    const again = [...rows, { ...rows[1], rowNumber: 8 }];
+    const again = [...rows, { ...rows[1], rowNumber: 10 }];
     const plans = await dryRun(again);
     expect(plans.find((plan) => plan.rowNumber === 2)?.action).toBe("skip");
-    expect(plans.filter((plan) => plan.externalKey === plans[1].externalKey).map((plan) => plan.rowNumber)).toEqual([3, 8]);
+    expect(plans.filter((plan) => plan.externalKey === plans[1].externalKey).map((plan) => plan.rowNumber)).toEqual([3, 10]);
     const renamed = { ...rows[0], values: { ...rows[0].values, contact: "Sample Someone Else" } };
     expect((await dryRun([renamed]))[0].duplicates.map((match) => match.label)).toEqual(["Sample Spring Social on 2027-04-10"]);
   });
 
-  it("Q1: creates one record per row at the row's status, and the client at Closing or later", async () => {
+  it("creates one record per row at the row's status, with the lead's source and channel (FLOW-403 AC5); only Finished creates a client (FLOW-417 AC5)", async () => {
     const { log } = await runImport(sheetRows());
-    expect(log).toMatchObject({ created: 5, updated: 0, skipped: 0, failed: 1 });
+    expect(log).toMatchObject({ created: 7, updated: 0, skipped: 0, failed: 1 });
 
     const social = await leadOf("Sample Spring Social");
     expect(social.lead).toMatchObject({
@@ -136,54 +137,63 @@ describe("Events importer (FLOW-299)", () => {
     expect(utcToBusinessTime(social.event.startsAt)).toEqual({ date: "2027-04-10", time: "18:30" });
 
     const gala = await leadOf("Sample Gala");
-    expect(gala.lead.status).toBe("closing");
+    expect(gala.lead).toMatchObject({ status: "closing", channel: "import", source: "Events import", clientId: null });
     expect(gala.lead.id).toBe(gala.event.id);
-    const [org] = await db.select().from(clients).where(eq(clients.id, gala.lead.clientId!));
-    expect(org).toMatchObject({ name: "Sample Org", kind: "organization" });
-    expect(gala.event.clientId).toBe(org.id);
-    expect(await db.select({ name: clientContacts.name, email: clientContacts.email, role: clientContacts.role }).from(clientContacts).where(eq(clientContacts.clientId, org.id)))
-      .toEqual([{ name: "Sample Person Two", email: "two@example.com", role: "primary_poc" }]);
 
     const wedding = await leadOf("Sample Wedding");
-    expect(wedding.lead.status).toBe("closed");
-    const [person] = await db.select().from(clients).where(eq(clients.id, wedding.lead.clientId!));
-    expect(person).toMatchObject({ name: "Sample Person Three", kind: "person" });
+    expect(wedding.lead).toMatchObject({ status: "closed", clientId: null });
     expect(utcToBusinessTime(wedding.event.startsAt).time).toBe("12:00");
+    expect((await leadOf("Sample Retreat")).lead).toMatchObject({ status: "preparation", clientId: null });
+
+    const reunion = await leadOf("Sample Reunion");
+    expect(reunion.lead.status).toBe("finished");
+    const [org] = await db.select().from(clients).where(eq(clients.id, reunion.event.clientId!));
+    expect(org).toMatchObject({ name: "Sample Org Two", kind: "organization" });
+    expect(await db.select({ name: clientContacts.name, email: clientContacts.email, role: clientContacts.role }).from(clientContacts).where(eq(clientContacts.clientId, org.id)))
+      .toEqual([{ name: "Sample Person Seven", email: "seven@example.com", role: "primary_poc" }]);
 
     const picnic = await leadOf("Sample Picnic");
     expect(picnic.lead).toMatchObject({ status: "lost", lostReason: "Imported as Lost.", clientId: null });
     expect((await leadOf("Sample Lunch")).lead.status).toBe("inquiry");
+    expect(await db.select().from(clients)).toHaveLength(1);
+    expect(await db.select().from(importKeys)).toHaveLength(7);
+  });
+
+  it("FLOW-417 AC5: links a row to the client its contact matches, at any status", async () => {
+    const [existing] = await db.insert(clients).values({ name: "Known Org", kind: "organization" }).returning({ id: clients.id });
+    await db.insert(clientContacts).values({ clientId: existing.id, name: "Sample Person Two", role: "primary_poc", email: "TWO@example.com", phoneDigits: "" });
+    await runImport(goodRows());
+    expect((await leadOf("Sample Gala")).event.clientId).toBe(existing.id);
     expect(await db.select().from(clients)).toHaveLength(2);
-    expect(await db.select().from(importKeys)).toHaveLength(5);
   });
 
   it("AC2: re-running the import changes nothing", async () => {
     const rows = sheetRows();
     await runImport(rows);
     const before = await snapshot();
-    expect((await dryRun(rows)).map((plan) => plan.action)).toEqual(["skip", "skip", "skip", "skip", "skip", "error"]);
+    expect((await dryRun(rows)).map((plan) => plan.action)).toEqual(["skip", "skip", "skip", "skip", "skip", "error", "skip", "skip"]);
     const { log } = await runImport(rows);
-    expect(log).toMatchObject({ created: 0, updated: 0, skipped: 5, failed: 1 });
+    expect(log).toMatchObject({ created: 0, updated: 0, skipped: 7, failed: 1 });
     expect(await snapshot()).toEqual(before);
   });
 
-  it("updates the same record when a row changes, and adds the client once it reaches Closing", async () => {
+  it("updates the same record when a row changes, and adds the client once it reaches Finished", async () => {
     const rows = goodRows();
     await runImport(rows);
     const { lead, event } = await leadOf("Sample Spring Social");
     const changed = rows.map((row) =>
-      row.rowNumber === 2 ? { ...row, values: { ...row.values, status: "Closing", guests: "95", start_time: "7pm" } } : row,
+      row.rowNumber === 2 ? { ...row, values: { ...row.values, status: "Finished", guests: "95", start_time: "7pm" } } : row,
     );
     const { log } = await runImport(changed);
-    expect(log).toMatchObject({ created: 0, updated: 1, skipped: 4 });
+    expect(log).toMatchObject({ created: 0, updated: 1, skipped: 6 });
     const after = await leadOf("Sample Spring Social");
     expect(after.lead.id).toBe(lead.id);
     expect(after.event.id).toBe(event.id);
-    expect(after.lead).toMatchObject({ status: "closing", guestCount: 95 });
-    expect(after.event).toMatchObject({ status: "closing", guestCount: 95 });
+    expect(after.lead).toMatchObject({ status: "finished", guestCount: 95 });
+    expect(after.event).toMatchObject({ status: "finished", guestCount: 95 });
     expect(utcToBusinessTime(after.event.startsAt).time).toBe("19:00");
-    expect(after.event.clientId).toBe(after.lead.clientId);
-    expect(await db.select().from(clients)).toHaveLength(3);
+    expect(after.event.clientId).not.toBeNull();
+    expect(await db.select().from(clients)).toHaveLength(2);
     expect((await dryRun(changed)).every((plan) => plan.action === "skip")).toBe(true);
   });
 });

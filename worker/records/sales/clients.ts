@@ -323,9 +323,10 @@ export const duplicateClientError = (duplicates: ClientDuplicates["visible"]) =>
 
 // Inserts the client, its contacts and the client events inside the caller's
 // transaction; returns the new id.
+// actor null: the system (a record reaching Finished, FLOW-417), with scope "all".
 export async function insertClient(
   tx: DbLike,
-  actor: Actor,
+  actor: Actor | null,
   scope: Scope,
   input: Pick<
     ClientCreate,
@@ -342,10 +343,10 @@ export async function insertClient(
       notes: input.notes,
       tags: input.tags,
       assignedSalespersonId:
-        scope === "own" ? actor.userId : (input.assignedSalespersonId ?? null),
+        scope === "own" && actor ? actor.userId : (input.assignedSalespersonId ?? null),
       possibleDuplicateOfId: hidden[0]?.id ?? null,
-      createdBy: actor.userId,
-      updatedBy: actor.userId,
+      createdBy: actor?.userId ?? null,
+      updatedBy: actor?.userId ?? null,
     })
     .returning({ id: clients.id });
   await syncContacts(tx, row.id, input.contacts);

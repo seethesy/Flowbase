@@ -177,6 +177,7 @@ describe("Master Inventory importer (FLOW-78)", () => {
       "bar_inventory",
       "kitchen_inventory",
       "events",
+      "recipes",
     ]);
     expect(modules[0].transforms).toEqual([{ type: "inventory_rows", layout: "master" }]);
   });

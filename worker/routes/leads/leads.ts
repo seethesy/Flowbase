@@ -36,6 +36,7 @@ import {
 import { leadDashboard } from "../../records/leads/lead-dashboard";
 import {
   dismissLeadDuplicate,
+  linkDuplicateClient,
   listLeadDuplicates,
   mergeLeadDuplicate,
 } from "../../records/leads/lead-duplicates";
@@ -127,6 +128,15 @@ export function leadRoutes(options: {
           ),
         ),
       );
+    },
+  );
+  // FLOW-417 A1: a client match links that client to the record.
+  routes.post(
+    "/duplicates/:id/link-client",
+    requirePermission("leads.merge"),
+    async (c) => {
+      const id = idParam(c, "Duplicate");
+      return c.json(await record(c, async (db, actor) => getLead(db, actor, await linkDuplicateClient(db, actor, id))));
     },
   );
   routes.post(

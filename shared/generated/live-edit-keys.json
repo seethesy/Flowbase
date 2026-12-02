@@ -1088,6 +1088,13 @@
       "skipped",
       "updated"
     ],
+    "imports.dry-run-report.decision": [],
+    "imports.dry-run-report.decision-choice": [],
+    "imports.dry-run-report.decision-rows": [],
+    "imports.dry-run-report.decisions": [],
+    "imports.dry-run-report.decisions-hint": [
+      "count"
+    ],
     "imports.dry-run-report.dry-run": [],
     "imports.dry-run-report.import": [
       "importable"
@@ -1120,6 +1127,53 @@
     "imports.dry-run-report.with-errors": [
       "plural"
     ],
+    "imports.files.admin-only": [],
+    "imports.files.all-imports": [],
+    "imports.files.beos-subtitle": [],
+    "imports.files.beos-title": [],
+    "imports.files.choose-event": [],
+    "imports.files.choose-files": [],
+    "imports.files.choose-files-hint": [],
+    "imports.files.column-detail": [],
+    "imports.files.column-event": [],
+    "imports.files.column-existing": [],
+    "imports.files.column-file": [],
+    "imports.files.column-goes-on": [],
+    "imports.files.column-outcome": [],
+    "imports.files.column-review": [],
+    "imports.files.column-stage": [],
+    "imports.files.column-title": [],
+    "imports.files.confirm-beos": [],
+    "imports.files.confirm-proposals": [],
+    "imports.files.download-csv": [],
+    "imports.files.existing-replace": [],
+    "imports.files.existing-skip": [],
+    "imports.files.imports": [],
+    "imports.files.matched-by-name": [],
+    "imports.files.matched-by-text": [],
+    "imports.files.mode-add": [],
+    "imports.files.mode-new": [],
+    "imports.files.no-match": [],
+    "imports.files.proposals-subtitle": [],
+    "imports.files.proposals-title": [],
+    "imports.files.reading": [],
+    "imports.files.review": [],
+    "imports.files.review-close": [],
+    "imports.files.review-description": [],
+    "imports.files.review-done": [],
+    "imports.files.review-file": [],
+    "imports.files.review-title": [
+      "file"
+    ],
+    "imports.files.skip": [],
+    "imports.files.summary": [],
+    "imports.files.summary-counts": [
+      "created",
+      "failed",
+      "replaced",
+      "skipped",
+      "versions"
+    ],
     "imports.import-flow.check-rows": [],
     "imports.import-flow.choose-a-column-for": [],
     "imports.import-flow.choose-sheet": [
@@ -1136,8 +1190,11 @@
     ],
     "imports.import-list.admin-only": [],
     "imports.import-list.bar-inventory-description": [],
+    "imports.import-list.beo-files": [],
+    "imports.import-list.beo-files-description": [],
     "imports.import-list.events-description": [],
     "imports.import-list.import-file": [],
+    "imports.import-list.import-files": [],
     "imports.import-list.kitchen-inventory-description": [],
     "imports.import-list.last-run": [
       "date",
@@ -1147,6 +1204,9 @@
     "imports.import-list.never-run": [],
     "imports.import-list.no-importers-are-available-to": [],
     "imports.import-list.not-available-yet": [],
+    "imports.import-list.proposal-files": [],
+    "imports.import-list.proposal-files-description": [],
+    "imports.import-list.recipes-description": [],
     "imports.import-list.settings-imports": [],
     "imports.import-log-detail.by": [],
     "imports.import-log-detail.date": [],
@@ -1666,6 +1726,7 @@
     "lead-detail.lead-detail.contact": [],
     "lead-detail.lead-detail.email": [],
     "lead-detail.lead-detail.first-response": [],
+    "lead-detail.lead-detail.link-client": [],
     "lead-detail.lead-detail.lost-reason-2": [],
     "lead-detail.lead-detail.merge-into-this-lead": [],
     "lead-detail.lead-detail.merged-by": [
@@ -2473,6 +2534,7 @@
     "recipes.recipe-form.yield-servings": [],
     "recipes.recipe-list.click-a-cell-to-edit": [],
     "recipes.recipe-list.client-recipe-book": [],
+    "recipes.recipe-list.import-recipes": [],
     "recipes.recipe-list.new-recipe": [],
     "recipes.recipe-list.recipes": [
       "dataCount"
@@ -3288,6 +3350,7 @@
     "labels.document-type.",
     "labels.field-record-type.",
     "labels.hold-status.",
+    "labels.import-outcome.",
     "labels.item-kind.",
     "labels.item-subtype.",
     "labels.jurisdiction.",
@@ -3528,6 +3591,14 @@
         "file",
         "history",
         "results"
+      ],
+      "fieldCards": []
+    },
+    "imports.files": {
+      "blocks": [
+        "files",
+        "review",
+        "summary"
       ],
       "fieldCards": []
     },
