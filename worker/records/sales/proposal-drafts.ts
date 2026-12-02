@@ -79,7 +79,7 @@ export async function draftValuesFor(db: DbLike, eventIds: string[]) {
       contactEmail: events.contactEmail,
       dateTbd: events.dateTbd,
       eventType: events.eventType,
-      budgetCents: events.budgetCents,
+      budget: events.budget,
       salesperson: users.name,
     })
     .from(events)
@@ -94,7 +94,6 @@ export async function draftValuesFor(db: DbLike, eventIds: string[]) {
     const minutes = row.endsAt ? Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / 60_000) : 0;
     const guests = row.guestCount;
     const timed = !row.dateTbd;
-    const dollars = row.budgetCents === null ? "" : (row.budgetCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     values.set(row.id, {
       eventTitle: row.title || "",
       clientName: row.pocName || row.client || row.contactName || "",
@@ -108,7 +107,8 @@ export async function draftValuesFor(db: DbLike, eventIds: string[]) {
       endTime: timed && end ? twelveHour(end.time) : "",
       time: !timed ? "" : end ? `${twelveHour(start.time)} – ${twelveHour(end.time)}` : twelveHour(start.time),
       eventType: row.eventType,
-      budget: dollars ? "$" + dollars : "",
+      // FLOW-435: the budget text as typed.
+      budget: row.budget,
       salesperson: row.salesperson ?? "",
     });
   }

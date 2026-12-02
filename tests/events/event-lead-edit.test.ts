@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { leadUpdateSchema, type Lead } from "../../shared/leads";
 import { leadChanges, leadDraft } from "../../src/features/events/event-lead";
 
-// FLOW-334/386: the lead cards' Edit mode (on the Event page) sends only what
+// FLOW-334/386/436: the lead cards' fields in the Event page's Edit mode send only what
 // changed, as the update API takes it; the API takes every editable field and
 // refuses calculated ones. The event's own fields are the Event details card.
 const lead: Lead = {
@@ -20,7 +20,7 @@ const lead: Lead = {
   guestCount: 80,
   location: "Brooklyn, NY",
   eventType: "Wedding",
-  budgetCents: 1_200_000,
+  budget: "$12,000",
   message: "Plated dinner for 80.",
   status: "lost",
   eventName: "Ortiz wedding",
@@ -43,7 +43,7 @@ describe("lead cards Edit mode (FLOW-334/386)", () => {
   it("starts from the stored values, times in New York", () => {
     expect(leadDraft(lead)).toMatchObject({
       received: "2026-10-20T10:30",
-      budget: "12000",
+      budget: "$12,000",
       channel: "webhook",
       lostReason: "Went elsewhere",
     });
@@ -58,7 +58,7 @@ describe("lead cards Edit mode (FLOW-334/386)", () => {
     const after = {
       ...before,
       name: " Maya O. ",
-      budget: "15000.50",
+      budget: " $3–5k ",
       message: "Buffet now.",
       source: "Referral",
       channel: "manual" as const,
@@ -70,7 +70,8 @@ describe("lead cards Edit mode (FLOW-334/386)", () => {
     const changes = leadChanges(before, after, lead.status);
     expect(changes).toEqual({
       name: "Maya O.",
-      budgetCents: 1_500_050,
+      // FLOW-435: the budget as typed (trimmed).
+      budget: "$3–5k",
       message: "Buffet now.",
       source: "Referral",
       channel: "manual",
@@ -80,6 +81,13 @@ describe("lead cards Edit mode (FLOW-334/386)", () => {
       lostReason: "Budget",
     });
     expect(leadUpdateSchema.safeParse(changes).success).toBe(true);
+  });
+
+  it("takes any budget text up to 200 characters (FLOW-435 AC1)", () => {
+    expect(leadUpdateSchema.safeParse({ budget: "around $40/person" }).success).toBe(true);
+    expect(leadUpdateSchema.safeParse({ budget: "" }).success).toBe(true);
+    expect(leadUpdateSchema.safeParse({ budget: "x".repeat(201) }).success).toBe(false);
+    expect(leadUpdateSchema.safeParse({ budgetCents: 100 }).success).toBe(false);
   });
 
   it("leaves the lost reason to the status move when the record isn't Lost", () => {

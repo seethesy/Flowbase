@@ -2,6 +2,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { pipelineStatuses } from "../../../shared/pipeline";
+import { leadWarningKinds } from "../../../shared/leads";
 import { type JSONContent } from "@tiptap/core";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 import { trigram } from "./common";
@@ -164,5 +165,28 @@ export const leadDuplicates = pgTable(
       .where(sql`${table.matchedClientId} is not null`),
     oneOf("lead_duplicates_reason_check", table.reason, leadDuplicateReasons),
     oneOf("lead_duplicates_status_check", table.status, leadDuplicateStatuses),
+  ],
+).enableRLS();
+// Dismissed record warnings (FLOW-436): one row per cause dismissed, for
+// everyone; created_by and created_at are who dismissed it and when. Needs
+// review's causes are "no_date" and "no_contact"; Possible duplicate's are
+// lead_duplicates ids. Q1 B: a Needs review cause that stops being true has its
+// dismissal archived (trigger in migration 0118), so it shows again when it
+// comes back; a new duplicate is a new cause.
+export const leadWarningDismissals = pgTable(
+  "lead_warning_dismissals",
+  {
+    ...baseColumns(),
+    // No foreign key, so the many tests that truncate events by name needn't
+    // list this table; a record is never deleted (archived instead).
+    eventId: uuid("event_id").notNull(),
+    warning: text("warning", { enum: leadWarningKinds }).notNull(),
+    cause: text("cause").notNull(),
+  },
+  (table) => [
+    uniqueIndex("lead_warning_dismissals_live_idx")
+      .on(table.eventId, table.warning, table.cause)
+      .where(sql`${table.archivedAt} is null`),
+    oneOf("lead_warning_dismissals_warning_check", table.warning, leadWarningKinds),
   ],
 ).enableRLS();

@@ -26,7 +26,7 @@ const lead = (overrides: Partial<Lead> = {}): Lead => ({
   guestCount: 60,
   location: "Brooklyn, NY",
   eventType: "Wedding",
-  budgetCents: null,
+  budget: "",
   message: "",
   status: "p_creation",
   lostReason: "",
@@ -192,7 +192,7 @@ it("saves a manual lead from the quick-entry form (FLOW-101)", async () => {
   await user.type(within(dialog).getByLabelText("Name *"), "Priya Shah");
   await user.type(within(dialog).getByLabelText("Phone"), "202-555-0177");
   await user.type(within(dialog).getByLabelText("Guests"), "40");
-  await user.type(within(dialog).getByLabelText("Budget ($)"), "$1500.50");
+  await user.type(within(dialog).getByLabelText("Budget"), "$1,500–2k");
   await user.click(within(dialog).getByRole("button", { name: "Save lead" }));
   await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith(created));
   expect(onClose).toHaveBeenCalled();
@@ -202,7 +202,8 @@ it("saves a manual lead from the quick-entry form (FLOW-101)", async () => {
       name: "Priya Shah",
       phone: "202-555-0177",
       guestCount: 40,
-      budgetCents: 150050,
+      // FLOW-435: the budget as typed.
+      budget: "$1,500–2k",
       eventDate: null,
     }),
   ]);

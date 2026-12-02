@@ -58,9 +58,11 @@ describe("live-edit key manifest", () => {
     expect(manifest.nav).toContain("events.overview");
     // Event hub blocks come from blockIds: one per hub section, plus the lead
     // cards (FLOW-386). Documents is a field box in Event details (FLOW-396).
+    // FLOW-429: the Details section is three blocks, never one.
     const leadCards = ["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload"];
+    const detailCards = ["event-details", "event-notes", "communication-log"];
     expect(manifest.layout["events.detail"].blocks).toEqual(
-      [...hubSectionSchema.options.map((section) => section.replace(/_/g, "-")), ...leadCards].sort(),
+      [...hubSectionSchema.options.filter((section) => section !== "details").map((section) => section.replace(/_/g, "-")), ...detailCards, ...leadCards].sort(),
     );
   });
 

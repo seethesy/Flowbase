@@ -1,4 +1,4 @@
-import type { LeadIntake } from "../../shared/leads";
+import { BUDGET_MAX, type LeadIntake } from "../../shared/leads";
 
 // Thumbtack lead webhooks (FLOW-108, ADR-13). Thumbtack's self-serve webhooks send
 // lead (negotiation) events such as NegotiationCreatedV4 with the lead as its API
@@ -96,7 +96,8 @@ export function thumbtackLead(json: unknown): LeadIntake | undefined {
   const category = isObject(lead.category) ? lead.category : {};
   const place = [text(location.city), text(location.state)].filter(Boolean).join(", ");
   const guests = firstNumber(answerFor(lead, /guest|people|attendee|headcount/i));
-  const budget = firstNumber(answerFor(lead, /budget|price range|spend/i));
+  // FLOW-435: the budget answer as the customer gave it.
+  const budget = answerFor(lead, /budget|price range|spend/i).slice(0, BUDGET_MAX);
   const email = contact(customer, ["email", "emailAddress"]);
   const createTime = text(lead.createTime);
   return {
@@ -110,7 +111,7 @@ export function thumbtackLead(json: unknown): LeadIntake | undefined {
     guestCount: guests !== null && guests <= 100_000 ? guests : null,
     location: [place, text(location.zipCode)].filter(Boolean).join(" ").slice(0, 500),
     eventType: text(category.name).slice(0, 100),
-    budgetCents: budget !== null && budget <= 10_000_000 ? budget * 100 : null,
+    budget,
     message: answers(lead)
       .map((detail) => `${detail.question}: ${detail.answer}`)
       .join("\n")

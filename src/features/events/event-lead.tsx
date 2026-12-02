@@ -7,6 +7,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { TriangleAlert } from "lucide-react";
 import {
   assignedElsewhereMessage,
+  BUDGET_MAX,
   defaultLeadSources,
   leadChannelLabels,
   leadChannelSchema,
@@ -18,11 +19,12 @@ import {
 import { businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { leadsApi } from "../../services/leads";
 import { useResource } from "../../app/useResource";
-import { Button, Section, InfoItem, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
+import { Button, Section, InfoItem, ErrorText } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useListLabels } from "../common/list-fields";
 import { SummaryLine } from "../leads/lead-inbox";
-import { AssignForm, businessDate, duration, money } from "../leads/lead-shared";
+import { AssignForm, businessDate, duration } from "../leads/lead-shared";
+import { RecordWarnings } from "./record-warnings";
 import { T, LabelT } from "../../app/copy";
 import type { JSONContent } from "@tiptap/core";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
@@ -59,7 +61,7 @@ export const leadDraft = (lead: Lead): LeadDraft => {
     name: lead.name,
     email: lead.email ?? "",
     phone: lead.phone ?? "",
-    budget: lead.budgetCents === null ? "" : String(lead.budgetCents / 100),
+    budget: lead.budget ?? "",
     message: lead.message,
     source: lead.source,
     channel: lead.channel,
@@ -76,7 +78,8 @@ export function leadChanges(before: LeadDraft, after: LeadDraft, status: Lead["s
   for (const key of ["name", "email", "phone", "message", "source", "sourceLeadId", "sourceLeadUrl"] as const)
     if (changed(key)) input[key] = after[key].trim();
   if (changed("channel")) input.channel = after.channel;
-  if (changed("budget")) input.budgetCents = after.budget.trim() === "" ? null : Math.round(Number(after.budget) * 100);
+  // FLOW-435: any text, as typed.
+  if (changed("budget")) input.budget = after.budget.trim();
   if (changed("received") && after.received) {
     const [date, time] = after.received.split("T");
     input.receivedAt = businessTimeToUtc(date, time).toISOString();
@@ -89,7 +92,10 @@ export function leadChanges(before: LeadDraft, after: LeadDraft, status: Lead["s
 
 // The lead cards, for the Event page to place in its grid. Null for a viewer
 // without lead access (the API answers 403 there too); a card with nothing to
-// show (no duplicates, no raw payload) is null.
+// show (no duplicates, no raw payload) is null. FLOW-436: the cards have no
+// Edit button of their own; the page's Edit (pageEditing) turns their fields
+// into inputs too, and the page's Save calls edit.save. warnings is the
+// record's warning badge, for beside the page title.
 export type LeadCards = {
   duplicates: ReactNode | null;
   contact: ReactNode;
@@ -97,19 +103,31 @@ export type LeadCards = {
   assignment: ReactNode;
   notes: ReactNode;
   payload: ReactNode | null;
+  warnings: ReactNode | null;
+  edit: { dirty: boolean; save: () => Promise<void> };
 };
-export function useEventLeadCards(eventId: string, version: string, onChanged: () => void): LeadCards | null {
+export function useEventLeadCards(eventId: string, version: string, onChanged: () => void, pageEditing = false): LeadCards | null {
   const permissions = usePermissions();
   const allowed = permissions.can("leads.read");
   const navigate = useNavigate();
-  const lead = useResource(["leads", eventId, version], () => leadsApi.get(eventId), { enabled: allowed });
+  // keepPrevious: a reload after a save keeps the cards (and an open draft) up.
+  const lead = useResource(["leads", eventId, version], () => leadsApi.get(eventId), { enabled: allowed, keepPrevious: true });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<LeadDraft | null>(null);
   const [editingNotes, setEditingNotes] = useState(false);
   const [notes, setNotes] = useState<JSONContent>(emptyRichText);
   const listedSources = useListLabels("lead_source");
+  const canUpdate = permissions.can("leads.update");
   const l = lead.data;
+  // The page's Edit opens and closes the lead's draft (FLOW-436).
+  const wantDraft = pageEditing && canUpdate && Boolean(l && l.id === eventId);
+  const [draftOpen, setDraftOpen] = useState(false);
+  if (draftOpen !== wantDraft) {
+    setDraftOpen(wantDraft);
+    setDraft(wantDraft && l ? leadDraft(l) : null);
+    setError("");
+  }
   if (!allowed || !l || l.id !== eventId) return null;
   const editing = draft !== null;
   const original = leadDraft(l);
@@ -128,6 +146,8 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
     lead.replace(next);
     onChanged();
   };
+  // Saves what changed; the page's Save calls it and leaves Edit only when it
+  // succeeds (a failure shows here and is thrown back to the page).
   const saveEditing = async () => {
     if (!draft) return;
     setBusy(true);
@@ -135,9 +155,9 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
     try {
       const changes = leadChanges(original, draft, l.status);
       if (Object.keys(changes).length) saved(await leadsApi.update(l.id, changes));
-      setDraft(null);
     } catch (cause) {
       setError((cause as Error).message);
+      throw cause;
     } finally {
       setBusy(false);
     }
@@ -158,13 +178,9 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
     }
   };
   const duplicates = l.duplicates ?? [];
-  const editButtons = (
-    <Allowed action="leads.update">{editing ? <span className="page-actions">
-      <Button variant="outline" onClick={() => { if (!dirty || window.confirm("Discard your unsaved changes?")) setDraft(null); }}><T id="lead-detail.edit.cancel">Cancel</T></Button>
-      <Button disabled={busy} onClick={() => void saveEditing()}><T id="lead-detail.edit.save">Save</T></Button>
-    </span> : <Button variant="outline" onClick={() => { setError(""); setDraft(leadDraft(l)); }}><T id="lead-detail.edit.edit">Edit lead</T></Button>}</Allowed>
-  );
   return {
+      warnings: <RecordWarnings lead={l} onChanged={saved} />,
+      edit: { dirty, save: saveEditing },
       duplicates: duplicates.length === 0 ? null : (
           <Section title={<T id="lead-detail.lead-detail.possible-duplicates">Possible duplicates</T>}>
             <ul className="duplicate-list">
@@ -216,24 +232,21 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
       ),
       contact: (
         <>
-        <Section title={<T id="lead-detail.lead-detail.contact">Lead contact</T>} action={editButtons}>
+        <Section title={<T id="lead-detail.lead-detail.contact">Lead contact</T>}>
           <ErrorText message={error} />
-          {editing && <UnsavedLeaveGuard dirty={dirty} />}
           {l.assignedElsewhere && (
             <p role="note" className="demo-callout">
               <TriangleAlert size={14} /> {assignedElsewhereMessage}
             </p>
           )}
-          <p>
-            {l.needsReview && <span className="badge warning"><T id="lead-detail.lead-detail.needs-review">Needs review</T></span>}
-            {l.purchased && <span className="badge neutral"><T id="lead-detail.lead-detail.purchased">Purchased</T></span>}
-          </p>
+          {/* Warnings show beside the page title (FLOW-436). */}
+          {l.purchased && <p><span className="badge neutral"><T id="lead-detail.lead-detail.purchased">Purchased</T></span></p>}
           <div className="info-grid">
             <InfoItem label={<T id="lead-detail.lead-detail.name">Name</T>} editing={editing} input={field("name", "Name")}>{l.name || "—"}</InfoItem>
             {avail("email") && <InfoItem label={<T id="lead-detail.lead-detail.email">Email</T>} editing={editing} input={contactHidden ? undefined : field("email", "Email", "email")}>{l.email || "—"}</InfoItem>}
             {avail("phone") && <InfoItem label={<T id="lead-detail.lead-detail.phone">Phone</T>} editing={editing} input={contactHidden ? undefined : field("phone", "Phone", "tel")}>{formatPhone(l.phone) || "—"}</InfoItem>}
-            {avail("budgetCents") && <InfoItem label={<T id="lead-detail.lead-detail.budget">Budget</T>} editing={editing}
-              input={<input aria-label="Budget" type="number" min={0} step="0.01" value={draft?.budget ?? ""} onChange={(event) => set("budget", event.target.value)} />}>{money(l.budgetCents)}</InfoItem>}
+            {avail("budget") && <InfoItem label={<T id="lead-detail.lead-detail.budget">Budget</T>} editing={editing}
+              input={<input aria-label="Budget" maxLength={BUDGET_MAX} value={draft?.budget ?? ""} onChange={(event) => set("budget", event.target.value)} />}>{l.budget || "—"}</InfoItem>}
             {avail("message") && <InfoItem wide label={<T id="lead-detail.lead-detail.message">Message</T>} editing={editing}
               input={<textarea aria-label="Message" rows={4} value={draft?.message ?? ""} onChange={(event) => set("message", event.target.value)} />}>
               {l.message || <T id="lead-detail.lead-detail.no-message">No message.</T>}</InfoItem>}

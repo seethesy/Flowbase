@@ -139,8 +139,8 @@ it("refuses a page grid that breaks its invariants, naming the path, and refuses
 
 // fields= and card queries, on a stand-in for the list and detail endpoints.
 const leadRows = [
-  { id: "54000000-0000-4000-8000-0000000000a1", name: "Avery", email: "avery@example.test", budgetCents: 5000, assignedSalespersonId: "someone-else", message: "Hi" },
-  { id: "54000000-0000-4000-8000-0000000000a2", name: "Blake", email: "blake@example.test", budgetCents: 700, assignedSalespersonId: userId, message: "Hello" },
+  { id: "54000000-0000-4000-8000-0000000000a1", name: "Avery", email: "avery@example.test", budget: "$900", assignedSalespersonId: "someone-else", message: "Hi" },
+  { id: "54000000-0000-4000-8000-0000000000a2", name: "Blake", email: "blake@example.test", budget: "$100", assignedSalespersonId: userId, message: "Hello" },
 ];
 const mini = new Hono<AppEnv>();
 mini.onError((error, c) =>
@@ -156,10 +156,10 @@ mini.get("/api/leads/:id", (c) => c.json(leadRows.find((row) => row.id === c.req
 
 it("returns only asked-for fields the viewer may read", async () => {
   actor = { userId, role: "salesperson" };
-  const list = await mini.request("/api/leads?fields=name,budgetCents");
+  const list = await mini.request("/api/leads?fields=name,budget");
   expect(await list.json()).toEqual([
     { id: leadRows[0].id, name: "Avery" },
-    { id: leadRows[1].id, name: "Blake", budgetCents: 700 },
+    { id: leadRows[1].id, name: "Blake", budget: "$100" },
   ]);
   const one = await mini.request(`/api/leads/${leadRows[0].id}?fields=name,message`);
   expect(await one.json()).toEqual({ id: leadRows[0].id, name: "Avery", message: "Hi" });
@@ -168,15 +168,15 @@ it("returns only asked-for fields the viewer may read", async () => {
 
 it("filters, sorts and limits a card's rows on readable fields only", async () => {
   actor = admin;
-  const sorted = await mini.request("/api/leads?fields=name&orderBy=budgetCents:asc&take=1");
+  const sorted = await mini.request("/api/leads?fields=name&orderBy=budget:asc&take=1");
   expect(await sorted.json()).toEqual([{ id: leadRows[1].id, name: "Blake" }]);
   actor = { userId, role: "salesperson" };
   // Avery's budget isn't the salesperson's to see: it sorts as empty, last.
-  const hidden = await mini.request("/api/leads?fields=name&orderBy=budgetCents:desc&take=1");
+  const hidden = await mini.request("/api/leads?fields=name&orderBy=budget:desc&take=1");
   expect(await hidden.json()).toEqual([{ id: leadRows[1].id, name: "Blake" }]);
   const where = encodeURIComponent(JSON.stringify([{ field: "name", op: "contains", value: "av" }]));
   expect(await (await mini.request(`/api/leads?fields=name&where=${where}`)).json()).toEqual([{ id: leadRows[0].id, name: "Avery" }]);
-  const unfilterable = encodeURIComponent(JSON.stringify([{ field: "budgetCents", op: "after", value: 1 }]));
+  const unfilterable = encodeURIComponent(JSON.stringify([{ field: "budget", op: "after", value: 1 }]));
   expect((await mini.request(`/api/leads?fields=name&where=${unfilterable}`)).status).toBe(400);
   expect((await mini.request("/api/leads?fields=name&take=500")).status).toBe(400);
 });

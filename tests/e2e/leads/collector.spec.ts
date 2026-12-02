@@ -49,7 +49,7 @@ test("a site module reads fixture pages and posts normalized leads to the Worker
       email: "sample.person@example.com",
       eventDate: "2026-11-14",
       guestCount: 80,
-      budgetCents: 1_200_000,
+      budget: "$12,000",
     });
     expect(leads[0].sourceRecordId).toMatch(/^fake:fake-101:[0-9a-f]{16}$/);
     expect(leads[1]).toMatchObject({ sourceLeadId: "fake-102", eventDate: null, email: "" });

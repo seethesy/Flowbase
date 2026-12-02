@@ -1,13 +1,12 @@
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
-import { defaultLeadSources, type Lead } from "../../../shared/leads";
+import { BUDGET_MAX, defaultLeadSources, type Lead } from "../../../shared/leads";
 import { leadsApi } from "../../services/leads";
 import { Button, DetailDrawer, FormField, ErrorText } from "../../components/shared";
 import { useListLabels } from "../common/list-fields";
 import { T } from "../../app/copy";
 
 const wholeNumber = /^\d+$/;
-const dollars = /^\d+(\.\d{1,2})?$/;
 
 // Manual lead entry (FLOW-101): a quick form for referrals, phone calls and
 // walk-ins, laid out to work on a phone. Duplicate checks run when it is saved
@@ -40,8 +39,6 @@ export function NewLeadForm({
     if (!name.trim()) return setError("Enter the lead's name.");
     if (guests.trim() && !wholeNumber.test(guests.trim()))
       return setError("Guests must be a whole number.");
-    if (budget.trim() && !dollars.test(budget.trim().replace(/^\$/, "")))
-      return setError("Budget must be a dollar amount.");
     setSaving(true);
     setError("");
     try {
@@ -55,9 +52,8 @@ export function NewLeadForm({
           guestCount: guests.trim() ? Number(guests) : null,
           location,
           eventType,
-          budgetCents: budget.trim()
-            ? Math.round(Number(budget.trim().replace(/^\$/, "")) * 100)
-            : null,
+          // FLOW-435: any text, as the client put it.
+          budget,
           message,
         }),
       );
@@ -134,9 +130,9 @@ export function NewLeadForm({
               onChange={(e) => setLocation(e.target.value)}
             />
           </FormField>
-          <FormField label={<T id="lead-entry.new-lead-form.budget">Budget ($)</T>}>
+          <FormField label={<T id="lead-entry.new-lead-form.budget-text">Budget</T>}>
             <input
-              inputMode="decimal"
+              maxLength={BUDGET_MAX}
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
             />

@@ -30,7 +30,7 @@ vi.mock("../../shared/live-edit-renames", async (importOriginal) => {
     ...original,
     liveEditRenames: {
       copy: { "staff.staff-form.save-profile": "nav.staff-directory" },
-      blocks: { "events.detail/old-details": "details" },
+      blocks: { "events.detail/old-details": "event-details" },
       removed: { copy: [], blocks: [] },
     },
   };
@@ -93,7 +93,7 @@ it("reads a renamed block under its new id, leaving out a built-in the code drop
   const body = (await (await send("/api/layout/events.detail")).json()) as { layout: { blocks: { id: string }[] } };
   // "gone-section" is in no screen's code: its cell stays empty. The orphan
   // report still lists it from the saved row.
-  expect(body.layout.blocks.map((block) => block.id)).toEqual(["details"]);
+  expect(body.layout.blocks.map((block) => block.id)).toEqual(["event-details"]);
 });
 
 it("lists saved edits no screen matches, for the Admin only (AC3)", async () => {

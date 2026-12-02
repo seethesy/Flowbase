@@ -49,7 +49,7 @@ const v3Boxes = [
 ];
 // Event details (tall) beside Lead notes (short) in one 10% row; the rest below.
 const sideBySide = (fieldBoxes: unknown) => ({
-  ...gridDoc([6000, 4000], [1000], [builtin("details", 0, 0), builtin("lead-notes", 1, 0)]),
+  ...gridDoc([6000, 4000], [1000], [builtin("event-details", 0, 0), builtin("lead-notes", 1, 0)]),
   version: 3,
   fieldBoxes: { "event-facts": { boxes: fieldBoxes } },
 });
@@ -69,7 +69,7 @@ for (const width of [1280, 1920])
     await seedLead(page, sideBySide(v3Boxes));
 
     // AC1: Lead notes ends at max(its row height, its own content), not at Event details' bottom.
-    const facts = await boxOf(viewBlock(page, LEAD_KEY, "details"));
+    const facts = await boxOf(viewBlock(page, LEAD_KEY, "event-details"));
     const notes = await boxOf(viewBlock(page, LEAD_KEY, "lead-notes"));
     const row = (await screenHeight(page)) * 0.1;
     expect(notes.height).toBeGreaterThanOrEqual(row - 1);
@@ -109,7 +109,7 @@ for (const width of [1280, 1920])
 
 test("an Admin adds a column, sets it to 30%, merges two cells and places a field there by keyboard; every viewer sees it (FLOW-390 AC1, AC4)", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const record = await seedLead(page, { ...gridDoc([10000], [3000], [builtin("details", 0, 0)]) });
+  const record = await seedLead(page, { ...gridDoc([10000], [3000], [builtin("event-details", 0, 0)]) });
   await edit(page);
   const editor = page.getByRole("group", { name: "Fields of event-facts", exact: true });
   const toolbar = editor.getByRole("toolbar");
@@ -161,7 +161,7 @@ test("an Admin adds a column, sets it to 30%, merges two cells and places a fiel
 test("a phone keeps the card's columns (FLOW-390 AC5)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedLead(page, {
-    ...gridDoc([10000], [3000], [builtin("details", 0, 0)]),
+    ...gridDoc([10000], [3000], [builtin("event-details", 0, 0)]),
     fieldBoxes: { "event-facts": { grid: { cols: [5000, 5000], rows: [600], regions: [] }, boxes: [
       { id: "field-1", kind: "field", field: "title", x: 0, y: 0, w: 1, h: 1 },
       { id: "field-2", kind: "field", field: "eventType", x: 1, y: 0, w: 1, h: 1 },
@@ -181,9 +181,9 @@ test("event Edit mode: a field moved into a This record card is edited there, a 
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   const doc = {
-    ...gridDoc([10000], [4000, 2000], [builtin("details", 0, 0)]),
+    ...gridDoc([10000], [4000, 2000], [builtin("event-details", 0, 0)]),
     blocks: [
-      builtin("details", 0, 0),
+      builtin("event-details", 0, 0),
       { kind: "card", id: "card-1", x: 0, y: 1, w: 1, h: 1, card: { title: "Client Details", source: { type: "record" }, filters: [], limit: 10,
         display: { type: "boxes", grid: { cols: [10000], rows: [600], regions: [] }, boxes: [{ id: "field-1", kind: "field", field: "guestCount", x: 0, y: 0, w: 1, h: 1 }] } } },
     ],

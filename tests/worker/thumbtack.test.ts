@@ -27,7 +27,8 @@ it("maps the sample payload to a Thumbtack webhook lead", () => {
     guestCount: 80,
     location: "Washington, DC 20001",
     eventType: "Wedding Catering",
-    budgetCents: 1_200_000,
+    // FLOW-435: the answer as given.
+    budget: "$12,000",
     receivedAt: "2026-10-20T14:05:00.000Z",
   });
   expect(thumbtackLead(fixture("lead"))?.message).toContain(
@@ -51,7 +52,7 @@ it("leaves out what it can't read, for review", () => {
     customer: { email: "not-an-email" },
     details: [{ question: "Event date", answer: "Sometime in spring" }],
   });
-  expect(lead).toMatchObject({ email: "", eventDate: null, guestCount: null, budgetCents: null });
+  expect(lead).toMatchObject({ email: "", eventDate: null, guestCount: null, budget: "" });
   expect(parseEventDate("11/14/2026")).toBe("2026-11-14");
   expect(parseEventDate("2026-02-31")).toBeNull();
   expect(parseEventDate("Nov 14 2026")).toBe("2026-11-14");

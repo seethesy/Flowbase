@@ -33,7 +33,7 @@ const data = {
   filters: [{ field: "status", op: "is_not", value: "lost" }],
   sort: { field: "name", dir: "desc" },
   limit: 5,
-  display: { type: "table", columns: [{ key: "name" }, { key: "budgetCents" }] },
+  display: { type: "table", columns: [{ key: "name" }, { key: "budget" }] },
 };
 const withData = (id: string, override: unknown) => ({
   version: 3,
@@ -69,8 +69,8 @@ it("saves an edited My Leads card and refuses unknown fields or a card that can'
 // The card asks the list endpoint for its columns with fields=; a stand-in for
 // the leads endpoint behind the real projection middleware.
 const leadRows = [
-  { id: "54100000-0000-4000-8000-0000000000a1", name: "Avery", budgetCents: 5000, assignedSalespersonId: "someone-else", status: "new" },
-  { id: "54100000-0000-4000-8000-0000000000a2", name: "Blake", budgetCents: 700, assignedSalespersonId: userId, status: "new" },
+  { id: "54100000-0000-4000-8000-0000000000a1", name: "Avery", budget: "$900", assignedSalespersonId: "someone-else", status: "new" },
+  { id: "54100000-0000-4000-8000-0000000000a2", name: "Blake", budget: "$100", assignedSalespersonId: userId, status: "new" },
 ];
 const mini = new Hono<AppEnv>();
 mini.onError((error, c) =>
@@ -91,7 +91,7 @@ it("never gives a restricted role a field it can't read from an edited card (AC4
   // Another salesperson's lead budget isn't theirs to see.
   expect(rows).toEqual([
     { id: leadRows[0].id, name: "Avery" },
-    { id: leadRows[1].id, name: "Blake", budgetCents: 700 },
+    { id: leadRows[1].id, name: "Blake", budget: "$100" },
   ]);
 });
 

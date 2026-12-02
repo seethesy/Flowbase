@@ -179,7 +179,7 @@ test("lead and event pages' grids span the full content width (FLOW-358 AC2)", a
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const [path, key, id] of [
     [`/#/events/${picked.id}`, "events.detail", "lead-contact"],
-    [`/#/events/${fallGala().id}`, "events.detail", "details"],
+    [`/#/events/${fallGala().id}`, "events.detail", "event-details"],
   ] as const) {
     await seed(page, gridDoc([10000], [4000], [builtin(id, 0, 0)]), path, key);
     await expect(viewBlock(page, key, id)).toBeVisible();

@@ -215,7 +215,7 @@ export const lead = (overrides: Partial<Lead> = {}): Lead => {
     guestCount: 60,
     location: "Brooklyn, NY",
     eventType: "Wedding",
-    budgetCents: null,
+    budget: "",
     message: "",
     status: "inquiry",
     lostReason: "",

@@ -30,7 +30,6 @@ export function fakeSiteModule(baseUrl: string): SiteModule {
       const field = async (name: string) =>
         (await page.locator(`[data-field="${name}"]`).innerText()).trim();
       const guests = await field("guestCount");
-      const budget = (await field("budget")).replace(/[^\d]/g, "");
       return {
         sourceLeadUrl: `${baseUrl}/lead-${id.replace("fake-", "")}.html`,
         name: await field("name"),
@@ -40,7 +39,7 @@ export function fakeSiteModule(baseUrl: string): SiteModule {
         guestCount: guests ? Number(guests) : null,
         location: await field("location"),
         eventType: await field("eventType"),
-        budgetCents: budget ? Number(budget) * 100 : null,
+        budget: await field("budget"),
         message: await field("message"),
         raw: { page: id },
       };

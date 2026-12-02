@@ -244,7 +244,7 @@ export async function seedLeads(
         guestCount: row.guestCount,
         address: row.location,
         eventType: row.eventType,
-        budgetCents: row.budgetCents,
+        budget: row.budget,
         message: row.message,
         status: row.status,
         lostReason: row.lostReason,

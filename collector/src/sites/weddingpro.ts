@@ -1,5 +1,5 @@
 import type { SiteModule } from "../types.ts";
-import { clean, dateOnly, dollars, emailFrom, firstNumber, phoneFrom } from "./fields.ts";
+import { budgetFrom, clean, dateOnly, emailFrom, firstNumber, phoneFrom } from "./fields.ts";
 import { logInWithCredentials } from "./login.ts";
 
 export const weddingProReadSelectors = {
@@ -57,7 +57,7 @@ export function weddingProModule(baseUrl: string): SiteModule {
         guestCount: firstNumber(guestText),
         location: value("wedding location"),
         eventType: value("event type") || "Wedding",
-        budgetCents: dollars(value("budget")),
+        budget: budgetFrom(value("budget")),
         message: clean(messages[0]),
         raw: { guestText, brand },
       };

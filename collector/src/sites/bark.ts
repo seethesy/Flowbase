@@ -1,5 +1,5 @@
 import type { SiteModule } from "../types.ts";
-import { clean, dateOnly, dollars, emailFrom, firstNumber, phoneFrom } from "./fields.ts";
+import { budgetFrom, clean, dateOnly, emailFrom, firstNumber, phoneFrom } from "./fields.ts";
 import { logInWithCredentials } from "./login.ts";
 
 const listPath = "/sellers/my-barks/";
@@ -53,7 +53,7 @@ export function barkModule(baseUrl: string): SiteModule {
         guestCount: firstNumber(guestText),
         location: await text(".location"),
         eventType: answer(/kind of event|type of event/i),
-        budgetCents: dollars(budgetText),
+        budget: budgetFrom(budgetText),
         message: await text(".additional-details .project-details-answer"),
         raw: { guestText, budgetText, purchased },
       };

@@ -9,7 +9,7 @@ const card = (page: import("@playwright/test").Page, name: string) =>
   page.locator("section.panel", { has: page.getByRole("heading", { name, exact: true }) });
 
 test("an unavailable field leaves the Event page and Edit mode, and comes back when re-enabled (FLOW-387 AC1-AC4)", async ({ page }) => {
-  const seeded = lead({ name: "Maya Ortiz", source: "Bark", budgetCents: 1_200_000 });
+  const seeded = lead({ name: "Maya Ortiz", source: "Bark", budget: "$12,000" });
   await seedLeads([seeded]);
   await page.goto(`/#/events/${seeded.id}`);
   await expect(card(page, "Lead contact")).toContainText("$12,000");
@@ -26,8 +26,8 @@ test("an unavailable field leaves the Event page and Edit mode, and comes back w
   await page.goto(`/#/events/${seeded.id}`);
   await expect(card(page, "Lead contact")).toBeVisible();
   await expect(card(page, "Lead contact")).not.toContainText("Budget");
-  await page.getByRole("button", { name: "Edit lead", exact: true }).click();
-  await expect(card(page, "Lead contact").getByRole("spinbutton", { name: "Budget" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(card(page, "Lead contact").getByRole("textbox", { name: "Budget" })).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
   // AC4: available again, the stored value shows where it was.

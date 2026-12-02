@@ -1,0 +1,159 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import * as schema from "../../../worker/db/schema";
+import { createApp } from "../../../worker/app";
+import { createLead } from "../../../worker/records/leads/leads";
+import type { RunWithDb } from "../../../worker/hono";
+import type { Actor, Role } from "../../../shared/access";
+import type { Lead, LeadIntake } from "../../../shared/leads";
+
+// A record's warnings (FLOW-436): Needs review and Possible duplicate, each
+// dismissed for everyone and logged in the record's history. Q1 B: a dismissed
+// warning comes back when a cause that went away is true again, or a new cause
+// appears.
+const url = process.env.DATABASE_URL;
+if (!url)
+  throw new Error(
+    "DATABASE_URL must point to the disposable CI Postgres service.",
+  );
+const client = postgres(url, { max: 1 });
+const db = drizzle(client, { schema });
+const withDb: RunWithDb = (_env, run) => run(db);
+const env = { ASSETS: { fetch } };
+
+const people = {
+  admin: "a4360000-0000-4000-8000-000000000001",
+  manager: "a4360000-0000-4000-8000-000000000002",
+  kitchen: "a4360000-0000-4000-8000-000000000003",
+};
+const signedInAs = (userId: string, role: Role) => {
+  const actor: Actor = { userId, role, employmentType: "full_time" };
+  const app = createApp({ withDb, resolveActor: async () => actor });
+  const call = (method: string, path: string, body?: unknown) =>
+    app.request(path, {
+      method,
+      ...(body !== undefined && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+    }, env);
+  return {
+    call,
+    get: async <T>(path: string) => {
+      const response = await call("GET", path);
+      expect(response.status).toBe(200);
+      return (await response.json()) as T;
+    },
+    dismiss: (id: string, kind: string) => call("POST", `/api/leads/${id}/warnings/${kind}/dismiss`, {}),
+  };
+};
+const admin = signedInAs(people.admin, "admin");
+const manager = signedInAs(people.manager, "sales_manager");
+const kitchen = signedInAs(people.kitchen, "kitchen_lead");
+
+let n = 0;
+const seed = async (overrides: Partial<LeadIntake> = {}) =>
+  (await createLead(db, {
+    channel: "webhook",
+    source: "Bark",
+    sourceLeadId: `bark-436-${(n += 1)}`,
+    name: `Person ${n}`,
+    email: `person${n}@example.com`,
+    phone: "",
+    eventDate: "2026-12-12",
+    ...overrides,
+  })).id;
+const warnings = async (id: string, who = admin) => (await who.get<Lead>(`/api/leads/${id}`)).warnings;
+const needsReviewList = async () => (await admin.get<Lead[]>("/api/leads?needsReview=true")).map((lead) => lead.id);
+
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: "drizzle" });
+});
+beforeEach(async () => {
+  await db.execute(
+    sql`truncate table closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, lead_warning_dismissals, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs`,
+  );
+  await db.insert(schema.users).values(
+    ([["admin", "admin"], ["manager", "sales_manager"], ["kitchen", "kitchen_lead"]] as const).map(([name, role], i) => ({
+      id: people[name],
+      email: `${name}@warnings.example`,
+      name: name[0].toUpperCase() + name.slice(1),
+      role,
+      mobile: `20255543${i}`,
+      status: "active" as const,
+    })),
+  ).onConflictDoUpdate({ target: schema.users.id, set: { role: sql`excluded.role`, status: "active", archivedAt: null } });
+});
+afterAll(async () => {
+  await db.execute(sql`truncate table lead_warning_dismissals`);
+  await client.end();
+});
+
+describe("record warnings (FLOW-436)", () => {
+  it("lists why Needs review shows: no event date, no email or phone (AC2)", async () => {
+    const id = await seed({ eventDate: null, email: "" });
+    expect(await warnings(id)).toEqual([{ kind: "needs_review", causes: ["no_date", "no_contact"] }]);
+    expect(await needsReviewList()).toEqual([id]);
+    const fine = await seed();
+    expect(await warnings(fine)).toEqual([]);
+  });
+
+  it("dismisses for everyone, logs it in the record's history and leaves the Needs review filter (AC3)", async () => {
+    const id = await seed({ eventDate: null });
+    const response = await admin.dismiss(id, "needs_review");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ needsReview: false, warnings: [] });
+    expect(await warnings(id, manager)).toEqual([]);
+    expect(await needsReviewList()).toEqual([]);
+    const [row] = await db.select().from(schema.leadWarningDismissals);
+    expect(row).toMatchObject({ eventId: id, warning: "needs_review", cause: "no_date", createdBy: people.admin, archivedAt: null });
+    const history = await admin.get<{ changes: Record<string, { before: unknown; after: unknown }> }[]>(`/api/events/${id}/history`);
+    expect(history.map((entry) => entry.changes.warningDismissed).filter(Boolean)).toEqual([
+      { before: null, after: "Needs review: No event date" },
+    ]);
+    // An unrelated change doesn't bring it back.
+    expect((await admin.call("PUT", `/api/leads/${id}`, { guestCount: 40 })).status).toBe(200);
+    expect(await warnings(id)).toEqual([]);
+  });
+
+  it("brings a dismissed cause back when it goes away and is true again (AC4, Q1 B)", async () => {
+    const id = await seed({ email: "" });
+    expect((await admin.dismiss(id, "needs_review")).status).toBe(200);
+    expect(await warnings(id)).toEqual([]);
+    expect((await admin.call("PUT", `/api/leads/${id}`, { phone: "202-555-0101" })).status).toBe(200);
+    expect(await warnings(id)).toEqual([]);
+    expect((await admin.call("PUT", `/api/leads/${id}`, { phone: "" })).status).toBe(200);
+    expect(await warnings(id)).toEqual([{ kind: "needs_review", causes: ["no_contact"] }]);
+    expect(await needsReviewList()).toEqual([id]);
+  });
+
+  it("shows only the causes not dismissed: a new one brings the warning back (Q1 B)", async () => {
+    const id = await seed({ email: "" });
+    expect((await admin.dismiss(id, "needs_review")).status).toBe(200);
+    expect((await admin.call("PUT", `/api/leads/${id}`, { eventDate: null })).status).toBe(200);
+    expect(await warnings(id)).toEqual([{ kind: "needs_review", causes: ["no_date"] }]);
+  });
+
+  it("dismisses a possible duplicate until a new one appears", async () => {
+    const first = await seed({ email: "same@example.com" });
+    await seed({ email: "same@example.com" });
+    expect((await warnings(first))?.map((warning) => warning.kind)).toEqual(["possible_duplicate"]);
+    expect((await admin.get<Lead[]>("/api/leads")).find((lead) => lead.id === first)?.possibleDuplicate).toBe(true);
+    expect((await admin.dismiss(first, "possible_duplicate")).status).toBe(200);
+    expect(await warnings(first)).toEqual([]);
+    expect((await admin.get<Lead[]>("/api/leads")).find((lead) => lead.id === first)?.possibleDuplicate).toBe(false);
+    await seed({ email: "same@example.com" });
+    const back = await warnings(first);
+    expect(back).toHaveLength(1);
+    expect(back?.[0]).toMatchObject({ kind: "possible_duplicate" });
+    expect(back?.[0].causes).toHaveLength(1);
+  });
+
+  it("lets only whoever may update the lead dismiss, and only a warning that shows (AC5)", async () => {
+    const id = await seed({ eventDate: null });
+    expect((await kitchen.dismiss(id, "needs_review")).status).toBe(403);
+    expect((await admin.dismiss(id, "nonsense")).status).toBe(404);
+    expect((await admin.dismiss(id, "possible_duplicate")).status).toBe(409);
+    expect(await warnings(id)).toEqual([{ kind: "needs_review", causes: ["no_date"] }]);
+  });
+});

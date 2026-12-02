@@ -69,7 +69,7 @@ describe("Thumbtack webhook intake (FLOW-108)", () => {
       name: "Sample Customer",
       eventDate: "2026-11-14",
       guestCount: 80,
-      budgetCents: 1_200_000,
+      budget: "$12,000",
       status: "inquiry",
     });
     expect(rows[0].rawPayload).toEqual(fixture("lead"));
@@ -123,6 +123,15 @@ describe("lead collector intake (FLOW-102)", () => {
     });
     await runDueJobs(db, registry);
     expect(await selectLeads(db)).toEqual([expect.objectContaining({ guestCount: 60 })]);
+  });
+
+  it("stores the budget text as given, and a cents budget from an older collector as \"$3,000\" (FLOW-435)", async () => {
+    await collector("/api/ingest/leads", { ...lead, budget: "$15 - $25 / person" });
+    await collector("/api/ingest/leads", { ...lead, sourceLeadId: "bark-10", sourceRecordId: "bark:bark-10:0123456789abcdef", budgetCents: 300_000 });
+    await runDueJobs(db, registry);
+    const rows = await selectLeads(db);
+    expect(rows.find((row) => row.sourceLeadId === "bark-9")?.budget).toBe("$15 - $25 / person");
+    expect(rows.find((row) => row.sourceLeadId === "bark-10")?.budget).toBe("$3,000");
   });
 
   it("stores each site's run result once", async () => {

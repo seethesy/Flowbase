@@ -106,7 +106,7 @@ describe("switching a card's source (AC5)", () => {
         type: "boxes",
         boxes: [
           { id: "f1", kind: "field", field: "guestCount", x: 0, y: 0, w: 6, h: 2 },
-          { id: "f2", kind: "field", field: "budgetCents", x: 6, y: 0, w: 6, h: 2 },
+          { id: "f2", kind: "field", field: "budget", x: 6, y: 0, w: 6, h: 2 },
           { id: "t1", kind: "note", text: "Hi", x: 0, y: 2, w: 12, h: 2 },
         ],
       },

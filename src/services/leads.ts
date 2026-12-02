@@ -7,6 +7,7 @@ import {
   type LeadManualInput,
   type LeadStatusChange,
   type LeadUpdateInput,
+  type LeadWarningKind,
 } from "../../shared/leads";
 import { at, query, request, requestPage } from "./core";
 
@@ -61,4 +62,7 @@ export const leadsApi = {
     request(leadSchema, at("leads/duplicates", duplicateId, "link-client"), "POST", {}),
   dismiss: (duplicateId: string) =>
     request(z.null(), at("leads/duplicates", duplicateId, "dismiss"), "POST", {}),
+  // FLOW-436: dismisses one of the record's warnings for everyone; returns it.
+  dismissWarning: (id: string, kind: LeadWarningKind) =>
+    request(leadSchema, at("leads", id, `warnings/${kind}/dismiss`), "POST", {}),
 };

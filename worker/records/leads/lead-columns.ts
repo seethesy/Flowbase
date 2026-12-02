@@ -28,7 +28,7 @@ export const leadColumns = {
   eventType: events.eventType,
   eventName: events.title,
   notes: events.notes,
-  budgetCents: events.budgetCents,
+  budget: events.budget,
   message: events.message,
   rawPayload: events.rawPayload,
   status: events.status,
