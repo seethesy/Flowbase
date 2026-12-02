@@ -82,22 +82,22 @@ describe("field registry (FLOW-253 AC1)", () => {
 
   it("shows a salesperson a lead's budget only on their own leads", () => {
     const salesperson = as("salesperson");
-    expect(canReadField(salesperson, "leads", "budgetCents", { assignedSalespersonId: userId })).toBe(true);
-    expect(canReadField(salesperson, "leads", "budgetCents", { assignedSalespersonId: other })).toBe(false);
+    expect(canReadField(salesperson, "leads", "budget", { assignedSalespersonId: userId })).toBe(true);
+    expect(canReadField(salesperson, "leads", "budget", { assignedSalespersonId: other })).toBe(false);
   });
 
   it("projects only asked-for fields the viewer may read, plus the id", () => {
-    const row = { id: "l1", name: "Avery", email: "a@example.test", budgetCents: 5000, assignedSalespersonId: other, secret: 1 };
-    expect(projectRecord(admin, "leads", row, ["name", "email", "budgetCents"])).toEqual({
+    const row = { id: "l1", name: "Avery", email: "a@example.test", budget: "$5,000", assignedSalespersonId: other, secret: 1 };
+    expect(projectRecord(admin, "leads", row, ["name", "email", "budget"])).toEqual({
       id: "l1",
       name: "Avery",
       email: "a@example.test",
-      budgetCents: 5000,
+      budget: "$5,000",
     });
     const salesperson = as("salesperson");
-    expect(projectRecord(salesperson, "leads", row, ["name", "budgetCents", "secret"])).not.toHaveProperty("budgetCents");
+    expect(projectRecord(salesperson, "leads", row, ["name", "budget", "secret"])).not.toHaveProperty("budget");
     for (const role of roles) {
-      const projected = projectRecord(as(role), "leads", row, ["name", "email", "phone", "budgetCents"]);
+      const projected = projectRecord(as(role), "leads", row, ["name", "email", "phone", "budget"]);
       for (const key of Object.keys(projected))
         if (key !== "id") expect(canReadField(as(role), "leads", key, row)).toBe(true);
     }
@@ -283,10 +283,10 @@ describe("card queries (FLOW-256)", () => {
 
   it("treats a field the viewer can't read as empty, so a sort can't reveal it", () => {
     const leads = [
-      { id: "a", name: "A", budgetCents: 900000, assignedSalespersonId: other },
-      { id: "b", name: "B", budgetCents: 100, assignedSalespersonId: userId },
+      { id: "a", name: "A", budget: "$9,000", assignedSalespersonId: other },
+      { id: "b", name: "B", budget: "$1", assignedSalespersonId: userId },
     ];
-    const query = parseCardQuery("leads", new URLSearchParams({ orderBy: "budgetCents:desc" }))!;
+    const query = parseCardQuery("leads", new URLSearchParams({ orderBy: "budget:desc" }))!;
     expect(applyCardQuery(as("salesperson"), "leads", leads, query, now).map((row) => row.id)).toEqual(["b", "a"]);
     expect(applyCardQuery(admin, "leads", leads, query, now).map((row) => row.id)).toEqual(["a", "b"]);
   });
@@ -314,11 +314,11 @@ describe("card queries in SQL", () => {
   });
 
   it("reads one page when a filter or the sort is computed or has a read rule", () => {
-    // needsReview is computed; budgetCents is hidden from some viewers.
+    // needsReview is computed; budget is hidden from some viewers.
     const computed = card("leads", { where: JSON.stringify([{ field: "needsReview", op: "is", value: "true" }]), take: "5" });
     expect(computed.limit).toBe(500);
     expect(computed.where).toBeUndefined();
-    const hidden = card("leads", { orderBy: "budgetCents:desc", take: "5" }, as("salesperson"));
+    const hidden = card("leads", { orderBy: "budget:desc", take: "5" }, as("salesperson"));
     expect(hidden.limit).toBe(500);
     expect(hidden.orderBy).toEqual([]);
     // The filters that can run in SQL still narrow the page.

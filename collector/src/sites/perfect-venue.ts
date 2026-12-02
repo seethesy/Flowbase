@@ -1,5 +1,5 @@
 import type { SiteModule } from "../types.ts";
-import { clean, dateOnly, dollars, emailFrom, firstNumber, phoneFrom } from "./fields.ts";
+import { budgetFrom, clean, dateOnly, emailFrom, firstNumber, phoneFrom } from "./fields.ts";
 import { logInWithCredentials } from "./login.ts";
 
 export const perfectVenueReadSelectors = {
@@ -50,7 +50,7 @@ export function perfectVenueModule(baseUrl: string): SiteModule {
         guestCount: firstNumber(guestText),
         location: await input('input[name]:not([name="budget"]):not([name="groupSize"]):not([name="space"]):not([name="eventTypeName"])'),
         eventType: await input('input[name="eventTypeName"]'),
-        budgetCents: dollars(budgetText),
+        budget: budgetFrom(budgetText),
         message: clean(await page.locator('[data-cy="message-body"]').first().innerText().catch(() => "")),
         raw: { startTime, endTime, budgetText },
       };

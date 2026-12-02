@@ -51,7 +51,7 @@ describe("notification email parsers", () => {
       eventDate: "2027-06-12",
       eventName: "Anniversary party",
       guestCount: 65,
-      budgetCents: null,
+      budget: "",
       message:
         "We are planning a garden party for my parents' anniversary and would love a buffet with passed appetizers. Our yard is about two acres.",
     });

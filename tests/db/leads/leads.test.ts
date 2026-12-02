@@ -91,7 +91,7 @@ const intake = (overrides: Partial<LeadIntake> = {}): LeadIntake => ({
   guestCount: 80,
   location: "Brooklyn, NY",
   eventType: "Wedding",
-  budgetCents: 1_200_000,
+  budget: "$12,000",
   message: "Plated dinner for 80.",
   ...overrides,
 });
@@ -166,7 +166,7 @@ describe("inbox (FLOW-100)", () => {
       sourceLeadId: "bark-1001",
       purchased: true,
       status: "inquiry",
-      budgetCents: 1_200_000,
+      budget: "$12,000",
       assignedSalespersonId: null,
     });
   });
@@ -453,7 +453,7 @@ describe("one record (FLOW-375)", () => {
       guestCount: 80,
       address: "Brooklyn, NY",
       eventType: "Wedding",
-      budgetCents: 1_200_000,
+      budget: "$12,000",
       source: "Bark",
       channel: "webhook",
       dateTbd: false,
@@ -597,7 +597,7 @@ describe("lead page edits (FLOW-334)", () => {
     guestCount: 60,
     eventType: "Rehearsal dinner",
     location: "Queens, NY",
-    budgetCents: 900_000,
+    budget: "around $40/person",
     message: "Buffet for 60.",
     source: "Referral",
     channel: "manual",
@@ -644,7 +644,7 @@ describe("lead page edits (FLOW-334)", () => {
   it("lets a salesperson edit only the leads they can see", async () => {
     const id = await seed({ name: "Sam lead" });
     await admin.post(`/api/leads/${id}/assign`, { assignedSalespersonId: people.sam });
-    expect((await put(sam, id, { budgetCents: 500_000, source: "Phone" })).status).toBe(200);
+    expect((await put(sam, id, { budget: "$5k", source: "Phone" })).status).toBe(200);
     expect((await put(sue, id, { location: "Elsewhere" })).status).toBe(404);
   });
 

@@ -18,6 +18,7 @@ import {
   leadChannelSchema,
   leadIntakeSchema,
   leadManualSchema,
+  intakeBudget,
   leadNeedsReview,
   leadStatusLabels,
   leadStatusSchema,
@@ -31,16 +32,19 @@ import {
   type LeadManualInput,
   type leadStatusChangeSchema,
   type LeadBeo,
+  type LeadWarning,
+  type LeadWarningKind,
 } from "../../../shared/leads";
 import { listHistoryPage, writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
-import { approvalRequests, beos, events, eventStatusHistory, leadDuplicates, proposals, users } from "../../db/schema";
+import { approvalRequests, beos, events, eventStatusHistory, proposals, users } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { can, leadScope, mayCloseLead, type Scope } from "../../policy";
 import { businessInstant, changeEventStatus, eventChangedEffects, savePaymentMethodAtClosing } from "../events/events";
 import { utcToBusinessTime } from "../../../shared/time";
 import { auditLead, leadSnapshot } from "./lead-audit";
+import { dismissWarning, leadWarnings, needsReviewFilter } from "./lead-warnings";
 import { setArchived } from "../settings/archive";
 import {
   leadMatchesFor,
@@ -90,7 +94,7 @@ function toLead(row: LeadRow, actor: Actor, withRawPayload = false): Lead {
     eventType: row.eventType,
     eventName: row.eventName,
     notes: row.notes,
-    budgetCents: row.budgetCents,
+    budget: row.budget,
     message: row.message,
     status: row.status,
     lostReason: row.lostReason,
@@ -120,6 +124,12 @@ function toLead(row: LeadRow, actor: Actor, withRawPayload = false): Lead {
   });
 }
 
+// FLOW-436: the list flags as the warnings not dismissed.
+const warningFlags = (warnings: LeadWarning[] = []) => ({
+  needsReview: warnings.some((warning) => warning.kind === "needs_review"),
+  possibleDuplicate: warnings.some((warning) => warning.kind === "possible_duplicate"),
+});
+
 type ParsedIntake = ReturnType<typeof leadIntakeSchema.parse>;
 
 // The same source record again (FLOW-110 matching step 1, and source status
@@ -141,7 +151,7 @@ function updatedFromSource(lead: ParsedIntake, current: LeadRow) {
     eventType: given(lead.eventType),
     title: given(lead.eventName),
     notes: lead.notes ?? undefined,
-    budgetCents: given(lead.budgetCents),
+    budget: given(intakeBudget(lead)),
     message: given(lead.message),
     ...(lead.rawPayload !== undefined && { rawPayload: lead.rawPayload }),
   };
@@ -207,7 +217,7 @@ export async function createLead(
         address: lead.location,
         eventType: lead.eventType,
         notes: lead.notes,
-        budgetCents: lead.budgetCents,
+        budget: intakeBudget(lead),
         message: lead.message,
         rawPayload: lead.rawPayload ?? null,
         status: "inquiry",
@@ -339,12 +349,8 @@ export async function listLeads(
           : filter.assigned
             ? eq(events.assignedSalespersonId, filter.assigned)
             : undefined,
-        filter.needsReview
-          ? or(
-              eq(events.dateTbd, true),
-              and(eq(events.contactEmail, ""), eq(events.contactPhone, "")),
-            )
-          : undefined,
+        // FLOW-436: a dismissed Needs review isn't listed.
+        filter.needsReview ? needsReviewFilter : undefined,
         filter.triage
           ? and(
               isNull(events.assignedSalespersonId),
@@ -374,15 +380,12 @@ export async function listLeads(
   for (const proposal of proposalRows) if (!latestProposal.has(proposal.eventId))
     latestProposal.set(proposal.eventId, proposal);
   const latestBeo = await latestBeosForLeads(db, ids);
-  const duplicateRows = ids.length ? await db.select({ leadId: leadDuplicates.leadId,
-    matchedLeadId: leadDuplicates.matchedLeadId }).from(leadDuplicates)
-    .where(and(eq(leadDuplicates.status, "open"),
-      or(inArray(leadDuplicates.leadId, ids), inArray(leadDuplicates.matchedLeadId, ids)))) : [];
-  const duplicateIds = new Set(duplicateRows.flatMap((row) => [row.leadId, row.matchedLeadId].filter((id): id is string => Boolean(id))));
+  // FLOW-436: the row's warning icon follows dismissals.
+  const warnings = await leadWarnings(db, rows);
   return paging.page(rows, (kept) => kept.map((row) => ({ ...toLead(row, actor),
     latestProposal: latestProposal.get(row.id) ?? null,
     latestBeo: latestBeo.get(row.id) ?? null,
-    possibleDuplicate: duplicateIds.has(row.id) })));
+    ...warningFlags(warnings.get(row.id)) })));
 }
 
 // A lead the actor may see; otherwise 404, never 403. An old lead id (from
@@ -447,8 +450,11 @@ export async function getLead(
     actor,
     row,
   );
+  const warnings = (await leadWarnings(db, [row])).get(row.id) ?? [];
   return {
     ...toLead(row, actor, true),
+    ...warningFlags(warnings),
+    warnings,
     sourceLinks: await sourceLinksFor(db, row),
     duplicates,
     assignedElsewhere,
@@ -545,7 +551,8 @@ export async function bulkAssignLeads(
   const rows = await selectLeads(db)
     .where(inArray(events.id, updated))
     .orderBy(desc(events.receivedAt));
-  return rows.map((row) => toLead(row, actor));
+  const warnings = await leadWarnings(db, rows);
+  return rows.map((row) => ({ ...toLead(row, actor), ...warningFlags(warnings.get(row.id)) }));
 }
 
 export async function listLeadOwners(db: DbLike) {
@@ -571,7 +578,7 @@ export async function updateLead(db: Db, actor: Actor, id: string, input: LeadUp
   await db.transaction(async (tx) => {
     const row = await lockVisibleLead(tx, actor, recordId);
     // FLOW-334: the budget is a financial; whoever can't see it can't set it.
-    if (input.budgetCents !== undefined &&
+    if (input.budget !== undefined &&
       !canSeeField(actor, "financials", { assignedSalespersonId: row.assignedSalespersonId })) throw forbidden();
     if (input.lostReason !== undefined) {
       if (row.status !== "lost") throw new ApiError(400, "INVALID_REQUEST", "Only a lost lead has a lost reason.");
@@ -606,6 +613,18 @@ export async function updateLead(db: Db, actor: Actor, id: string, input: LeadUp
       await eventChangedEffects(tx, actor, recordId, "Event date or time changed");
     else if (input.guestCount !== undefined && input.guestCount !== row.guestCount)
       await eventChangedEffects(tx, actor, recordId, "Guest count changed");
+  });
+  return getLead(db, actor, recordId);
+}
+
+// Dismisses one of the record's warnings for everyone (FLOW-436). Whoever may
+// update the lead may dismiss (the route checks leads.update); the record is
+// locked and must be visible to them.
+export async function dismissLeadWarning(db: Db, actor: Actor, id: string, kind: LeadWarningKind) {
+  const recordId = (await findVisibleLead(db, actor, id)).id;
+  await db.transaction(async (tx) => {
+    const row = await lockVisibleLead(tx, actor, recordId);
+    await dismissWarning(tx, actor, row, kind);
   });
   return getLead(db, actor, recordId);
 }

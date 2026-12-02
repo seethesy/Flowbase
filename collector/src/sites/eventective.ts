@@ -1,5 +1,5 @@
 import type { SiteModule } from "../types.ts";
-import { clean, dateOnly, emailFrom, firstNumber, phoneFrom } from "./fields.ts";
+import { budgetFrom, clean, dateOnly, emailFrom, firstNumber, phoneFrom } from "./fields.ts";
 import { logInWithCredentials } from "./login.ts";
 
 export const eventectiveReadSelectors = {
@@ -54,7 +54,8 @@ export function eventectiveModule(baseUrl: string): SiteModule {
         guestCount: firstNumber(match?.[4] ?? ""),
         location: clean(match?.[2]),
         eventType: clean(match?.[3]),
-        budgetCents: null,
+        // "Events by DMV Cater, Budget: $15 - $25 / person, Email provided".
+        budget: budgetFrom(budgetText.match(/Budget:\s*([^,]+)/i)?.[1]),
         message: inquiry,
         raw: { budgetText, dateText },
       };

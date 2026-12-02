@@ -365,7 +365,7 @@ const fillColumn = {
   guestCount: "guestCount",
   location: "address",
   eventType: "eventType",
-  budgetCents: "budgetCents",
+  budget: "budget",
   message: "message",
 } as const;
 const fillable = Object.keys(fillColumn) as (keyof typeof fillColumn)[];

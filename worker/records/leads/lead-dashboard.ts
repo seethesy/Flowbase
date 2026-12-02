@@ -1,16 +1,16 @@
-import { and, avg, desc, gte, isNotNull, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, desc, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import type { LeadDashboard, LeadDashboardRow } from "../../../shared/leads";
 import { isLocalDate } from "../../../shared/schema-primitives";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import type { DbLike } from "../../db/client";
-import { events } from "../../db/schema";
+import { events, proposals, proposalVersions } from "../../db/schema";
 import { ApiError, forbidden } from "../../hono";
 import { leadScope } from "../../policy";
 import { visibleLeads } from "./leads";
 
 // Lead dashboard (FLOW-113): leads by source, channel, status and salesperson over a
-// range of received dates, with conversion, estimated closed value, median first
+// range of received dates, with conversion, closed value, median first
 // response and leads awaiting action. Admin, Technical and the Sales Manager see
 // everyone's numbers; a salesperson sees only their own leads (visibleLeads).
 // Merged-away leads are archived and not counted twice.
@@ -24,14 +24,20 @@ const count = (condition?: SQL) =>
     ? sql<number>`(count(*) filter (where ${condition}))::int`
     : sql<number>`count(*)::int`;
 
-const aggregates = (averageBudgetCents: number) => ({
+// FLOW-435 Q1 B: a record's value is the total of its proposals' current
+// versions (proposals not Lost or archived); a version with no pricing adds 0.
+const proposalTotalCents = sql`(select coalesce(sum((${proposalVersions.pricing} ->> 'totalCents')::bigint), 0)
+  from ${proposals} join ${proposalVersions} on ${proposalVersions.id} = ${proposals.currentVersionId}
+  where ${proposals.eventId} = ${events.id} and ${proposals.archivedAt} is null and ${proposals.stage} <> 'lost')`;
+
+const aggregates = () => ({
   leads: count(),
   // FLOW-375: no conversion step; a lead counts as converted once it reached
   // Closing (where conversion used to put it) or later.
   converted: count(isConverted),
   closed: count(isClosed),
   estimatedClosedCents: sql<number>`coalesce(
-    (sum(coalesce(${events.budgetCents}, ${averageBudgetCents}::int)) filter (where ${isClosed})),
+    (sum(${proposalTotalCents}) filter (where ${isClosed})),
     0)::float8`,
   medianFirstResponseSeconds: sql<number | null>`(percentile_cont(0.5) within group (
     order by extract(epoch from ${events.firstRespondedAt} - ${events.receivedAt}))
@@ -83,15 +89,7 @@ export async function leadDashboard(
     lt(events.receivedAt, businessTimeToUtc(addLocalDays(to, 1), "00:00")),
   );
 
-  const [budget] = await db
-    .select({ average: avg(events.budgetCents) })
-    .from(events)
-    .where(and(where, isNotNull(events.budgetCents)));
-  const averageBudgetCents =
-    budget?.average === null || budget?.average === undefined
-      ? null
-      : Math.round(Number(budget.average));
-  const columns = aggregates(averageBudgetCents ?? 0);
+  const columns = aggregates();
   const base = () =>
     db.select(columns).from(events);
 
@@ -128,7 +126,6 @@ export async function leadDashboard(
     from,
     to,
     scope,
-    averageBudgetCents,
     totals: toRow(totals),
     bySource: bySource.map((row) => ({
       ...toRow(row),

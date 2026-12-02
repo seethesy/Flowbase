@@ -1,8 +1,8 @@
 import { TimeInput } from "../../components/shared/time-input";
 import { formatPhone } from "../../../shared/phone";
 import { TrailBackLink } from "../../app/navigation-trail";
-import { Allowed } from "../../app/permissions";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Allowed, usePermissions } from "../../app/permissions";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Pencil, Archive, RotateCcw } from "lucide-react";
 import { contactRoleLabels, eventStatusSchema, type Client, type FlowEvent } from "../../../shared/core-records";
@@ -122,8 +122,8 @@ const hubSectionNames: Record<HubSection, string> = {
   history: "History",
 };
 
-// FLOW-350: the hub sections whose cards start open (inside Details, Event
-// details and Notes start open; its other cards start closed).
+// FLOW-350: the hub sections whose cards start open. Details is three blocks
+// (FLOW-429, detailBlocks below), each with its own default.
 const openByDefault: ReadonlySet<HubSection> = new Set(["client", "proposal"]);
 
 // The API decides which sections the user may see; a section whose module doesn't
@@ -131,6 +131,7 @@ const openByDefault: ReadonlySet<HubSection> = new Set(["client", "proposal"]);
 export function EventDetail() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const permissions = usePermissions();
   const hub = useResource(
     ["event-hub", id],
     () => eventsApi.hub(id),
@@ -169,7 +170,8 @@ export function EventDetail() {
     document.querySelector(`[data-hub-section="${CSS.escape(tab.replace(/-/g, "_"))}"]`)?.scrollIntoView({ block: "start" });
   }, [tab, loaded]);
   // FLOW-386: a lead is this record (FLOW-375), so its lead cards are here.
-  const lead = useEventLeadCards(id, hub.data ? `${hub.data.event.updatedAt}:${hub.data.event.status}` : "", () => hub.reload());
+  // FLOW-436: the page's Edit edits the lead's fields too.
+  const lead = useEventLeadCards(id, hub.data ? `${hub.data.event.updatedAt}:${hub.data.event.status}` : "", () => hub.reload(), draft !== null);
   const back = (
     <TrailBackLink to="/events/overview">
       <T id="events.event-detail.all-events">← All events</T>
@@ -191,7 +193,7 @@ export function EventDetail() {
   const setEvent = (event: FlowEvent) => hub.replace({ ...hub.data!, event });
   const editing = draft !== null;
   const areaText = e.areas.map((area) => area.name).join("\n");
-  const dirty = editing && (JSON.stringify(draft) !== JSON.stringify(draftOf(e)) || (areas !== undefined && areas !== areaText));
+  const dirty = editing && (JSON.stringify(draft) !== JSON.stringify(draftOf(e)) || (areas !== undefined && areas !== areaText) || Boolean(lead?.edit.dirty));
   const set = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) =>
     setDraft((current) => (current ? { ...current, [key]: value } : current));
   const startEditing = () => {
@@ -220,6 +222,15 @@ export function EventDetail() {
         areas: areas === undefined ? undefined : areas.split("\n").map((area) => area.trim()).filter(Boolean),
         updatedAt: e.updatedAt,
       });
+      // Then the lead's fields (FLOW-436), after the event's, whose save checks
+      // the record hasn't changed. A failure shows on the Lead contact card and
+      // keeps Edit open.
+      try {
+        await lead?.edit.save();
+      } catch {
+        hub.reload();
+        return;
+      }
       setDraft(null);
       // The client may have changed, so reload the whole hub, and the page's
       // "This record" cards (FLOW-388).
@@ -337,16 +348,14 @@ export function EventDetail() {
       ))}
     </div>
   );
-  const render: Partial<Record<HubSection, () => ReactNode>> = {
-    // FLOW-350: every card folds. Event details, Notes, Client and Proposals
-    // start open; the rest start closed (the Block wraps each section in
-    // FoldableSections below).
-    details: () => (
-      <Fragment key="details">
-        <FoldableSections defaultOpen>
-        <div className="detail-grid">
-          {/* Edit mode shows the card as view mode does (FLOW-388): its saved
-              boxes become inputs; with none, the facts show their inputs. */}
+  // FLOW-429: the hub's Details section is three cards, each its own block
+  // (moved, resized, styled and folded on its own): Event details, Notes and
+  // the Communication log. Never combine cards into one block.
+  // FLOW-350: Event details and Notes start open, the Communication log closed.
+  const detailBlocks: { id: string; name: string; h: number; open: boolean; render: () => ReactNode }[] = [
+    { id: "event-details", name: "Event details", h: 18, open: true, render: () => (
+          // Edit mode shows the card as view mode does (FLOW-388): its saved
+          // boxes become inputs; with none, the facts show their inputs.
           <FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
             title={<T id="events.event-detail.event-details">Event details</T>}
             fields={["title", "date", "client", "venue", "address", "eventType", "serviceType", "foodServiceStyle", "guestCount", "servingsCount", "dressCode", "arrivalTime", "paymentMethod", "documents", "status"]}>
@@ -359,6 +368,8 @@ export function EventDetail() {
             )}
           </Section>
           </FieldCard>
+    ) },
+    { id: "event-notes", name: "Notes", h: 10, open: true, render: () => (
           <Section title={<T id="events.event-detail.notes">Notes</T>}>
             {draft ? (
               <>
@@ -378,13 +389,15 @@ export function EventDetail() {
               </>
             )}
           </Section>
-        </div>
-        </FoldableSections>
-        <Allowed action="clients.read">
+    ) },
+    // Its clients.read gate stays: without it the block isn't rendered.
+    ...(permissions.can("clients.read") ? [{ id: "communication-log", name: "Communication log", h: 12, open: false, render: () => (
           <CommunicationLog target={{ eventId: e.id }} />
-        </Allowed>
-      </Fragment>
-    ),
+    ) }] : []),
+  ];
+  // FLOW-350: every card folds. Client and Proposals start open; the rest
+  // start closed (the Block wraps each section in FoldableSections below).
+  const render: Partial<Record<HubSection, () => ReactNode>> = {
     client: () =>
       client && (
         <Section
@@ -475,7 +488,11 @@ export function EventDetail() {
       {back}
       <div className="record-heading">
         <div>
-          <h1>{draft ? <input aria-label="Title" className="record-title-input" value={draft.title} onChange={(event) => set("title", event.target.value)} /> : e.title}</h1>
+          {/* FLOW-436: the record's warnings, in line with the title, to its right. */}
+          <div className="record-title-line">
+            <h1>{draft ? <input aria-label="Title" className="record-title-input" value={draft.title} onChange={(event) => set("title", event.target.value)} /> : e.title}</h1>
+            {lead?.warnings}
+          </div>
           <div className="record-heading-meta">
             {/* FLOW-350: the status changes here, for Admin or the event's
                 salesperson (any status, FLOW-56); others see the pill. */}
@@ -558,7 +575,7 @@ export function EventDetail() {
         pageKey="events.detail"
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "details", "client", "proposal", "booking", "payments", "beo", "planning", "pull-list", "kitchen-menu", "inventory", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
+        blockIds={["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "event-details", "event-notes", "communication-log", "client", "proposal", "booking", "payments", "beo", "planning", "pull-list", "kitchen-menu", "inventory", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
       >
         {/* FLOW-386: the lead cards, for those who may see leads. */}
         {lead?.duplicates && <Block id="lead-duplicates" name="Possible duplicates" h={8}>{lead.duplicates}</Block>}
@@ -567,13 +584,21 @@ export function EventDetail() {
         {lead && <Block id="lead-assignment" name="Salesperson" w={6} h={8}>{lead.assignment}</Block>}
         {lead && <Block id="lead-notes" name="Lead notes" w={6} h={10}>{lead.notes}</Block>}
         {lead?.payload && <Block id="lead-payload" name="Raw payload" h={8}>{lead.payload}</Block>}
-        {sections.filter((section) => render[section]).map((section) => (
-          <Block key={section} id={section.replace(/_/g, "-")} name={hubSectionNames[section]} h={section === "details" ? 18 : 12}>
-            <div className="event-hub-section" data-hub-section={section}>
-              <FoldableSections defaultOpen={openByDefault.has(section)}>{render[section]!()}</FoldableSections>
-            </div>
-          </Block>
-        ))}
+        {sections.flatMap((section) => section === "details"
+          ? detailBlocks.map((block) => (
+            <Block key={block.id} id={block.id} name={block.name} h={block.h}>
+              <div className="event-hub-section" data-hub-section={block.id === "event-details" ? "details" : block.id.replace(/-/g, "_")}>
+                <FoldableSections defaultOpen={block.open}>{block.render()}</FoldableSections>
+              </div>
+            </Block>
+          ))
+          : render[section] ? [
+            <Block key={section} id={section.replace(/_/g, "-")} name={hubSectionNames[section]} h={12}>
+              <div className="event-hub-section" data-hub-section={section}>
+                <FoldableSections defaultOpen={openByDefault.has(section)}>{render[section]!()}</FoldableSections>
+              </div>
+            </Block>,
+          ] : [])}
       </PageGrid>
       </RecordEditing>
       <ConfirmationDialog

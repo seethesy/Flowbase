@@ -36,7 +36,7 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "clients.list/list": { tables: ["clients.client-list"] },
   "documents.library/documents-table": { tables: ["documents.library"] },
   "documents.templates/documents-table": { tables: ["documents.library"] },
-  "events.detail/details": { fieldCards: ["event-facts"] },
+  "events.detail/event-details": { fieldCards: ["event-facts"] },
   "inventory.bar/list": { tables: ["inventory-lists.bar-list"] },
   "inventory.consumables/list": { tables: ["inventory-lists.ingredient-list"] },
   "inventory.list/list": { tables: ["inventory-lists.inventory-list"] },
@@ -95,6 +95,10 @@ export const fixedBlocks: Record<string, FixedReason> = {
   // A lead is an Events record (FLOW-375): its cards on the Event page.
   ...fixed("events.detail", "form", ["lead-assignment"]),
   ...fixed("events.detail", "notes", ["lead-notes"]),
+  // FLOW-429: the Event page's Notes card (Transportation and Internal, edited
+  // in the page's Edit mode) and its Communication log.
+  ...fixed("events.detail", "record", ["event-notes"]),
+  ...fixed("events.detail", "history", ["communication-log"]),
   ...fixed("events.detail", "mixed", ["lead-duplicates"]),
   ...fixed("events.detail", "files", ["files"]),
   ...fixed("events.detail", "history", ["history"]),

@@ -121,8 +121,10 @@ unrecognized form or two-factor challenge reports `needs_login` for manual renew
 WeddingPro's direct inbox URL may mark a lead as read when opened;
 the fixture cannot establish whether the site supports a non-mutating read path.
 Confirm this with a dedicated test account before enabling that module.
-Eventective's range and per-person budgets are retained as `raw.budgetText`;
-`budgetCents` stays empty when the page does not state an exact total.
+Every site sends its budget as text, as the site states it (FLOW-435): `budget` is
+"$15 - $25 / person" or "Flexible" for Eventective, the budget field for the others.
+A collector built before FLOW-435 still sends `budgetCents`; Flowbase stores it as
+"$3,000" until the tag below moves.
 
 The workflow checks out Flowbase at the tag `ops-v1`, not `main` (FLOW-175), so a
 merged change to `collector/`, or to a `shared/` file it imports, runs with these

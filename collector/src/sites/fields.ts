@@ -12,10 +12,8 @@ export function firstNumber(value: string): number | null {
   return match ? Number(match[0]) : null;
 }
 
-export function dollars(value: string): number | null {
-  const match = value.match(/\$\s*([\d,]+(?:\.\d{1,2})?)/);
-  return match ? Math.round(Number(match[1].replace(/,/g, "")) * 100) : null;
-}
+// FLOW-435: a budget as the site or email gave it ("$3,000 - $5,000"), kept as text.
+export const budgetFrom = (value: string | null | undefined) => clean(value).slice(0, 200);
 
 export function emailFrom(value: string): string {
   return value.match(/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/i)?.[0] ?? "";

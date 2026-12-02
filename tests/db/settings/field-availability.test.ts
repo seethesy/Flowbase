@@ -49,15 +49,15 @@ describe("Settings › Fields", () => {
   });
 
   it("saves for everyone, audit-logged, and stored data is still returned", async () => {
-    const saved = await admin("PUT", "/api/settings/fields", { event: ["budgetCents", "dressCode"], client: ["notes"] });
+    const saved = await admin("PUT", "/api/settings/fields", { event: ["budget", "dressCode"], client: ["notes"] });
     expect(saved.status).toBe(200);
-    expect(await saved.json()).toEqual({ event: ["budgetCents", "dressCode"], client: ["notes"] });
-    expect(await (await signedInAs("salesperson")("GET", "/api/settings/fields")).json()).toEqual({ event: ["budgetCents", "dressCode"], client: ["notes"] });
+    expect(await saved.json()).toEqual({ event: ["budget", "dressCode"], client: ["notes"] });
+    expect(await (await signedInAs("salesperson")("GET", "/api/settings/fields")).json()).toEqual({ event: ["budget", "dressCode"], client: ["notes"] });
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, FIELD_AVAILABILITY_AUDIT_ID));
     expect(audit).toHaveLength(1);
     expect(audit[0].entityType).toBe("field_availability");
     // Saving the same setting again writes nothing.
-    await admin("PUT", "/api/settings/fields", { event: ["dressCode", "budgetCents"], client: ["notes"] });
+    await admin("PUT", "/api/settings/fields", { event: ["dressCode", "budget"], client: ["notes"] });
     expect(await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, FIELD_AVAILABILITY_AUDIT_ID))).toHaveLength(1);
   });
 
@@ -72,7 +72,7 @@ describe("Settings › Fields", () => {
 
   it("AC5: only an Admin saves", async () => {
     for (const role of ["sales_manager", "technical", "staff"] as const)
-      expect((await signedInAs(role)("PUT", "/api/settings/fields", { event: ["budgetCents"], client: [] })).status).toBe(403);
+      expect((await signedInAs(role)("PUT", "/api/settings/fields", { event: ["budget"], client: [] })).status).toBe(403);
     expect(await db.select().from(schema.fieldAvailability)).toHaveLength(0);
   });
 });

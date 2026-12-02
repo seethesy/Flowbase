@@ -24,7 +24,7 @@ const audited = [
   "guestCount",
   "location",
   "eventType",
-  "budgetCents",
+  "budget",
   "message",
   "status",
   "lostReason",

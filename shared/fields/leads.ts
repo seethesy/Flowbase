@@ -54,9 +54,10 @@ export const leadFields: SourceDef = {
       filterable: true,
     },
     {
-      key: "budgetCents",
+      // FLOW-435: text as typed ("$3–5k", "around $40/person").
+      key: "budget",
       label: "Budget",
-      type: "money",
+      type: "text",
       editable: true,
       // Financials: managers, and a salesperson on their own leads.
       read: (actor, row) =>

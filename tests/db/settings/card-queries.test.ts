@@ -67,7 +67,7 @@ beforeEach(async () => {
       contactName: `${i % 3 ? "lead" : "Lead"} ${String(i).padStart(2, "0")}`,
       status: statuses[i % 3],
       guestCount: i % 4 === 0 ? null : (i % 9) * 10,
-      budgetCents: 1_000 * (36 - i),
+      budget: `$${String(36 - i).padStart(2, "0")}k`,
       startsAt: new Date(`2026-12-${String((i % 28) + 1).padStart(2, "0")}T17:00:00Z`),
       assignedSalespersonId: i % 2 ? people.sam : people.riley,
       receivedAt: new Date(Date.UTC(2026, 10, 1, 12, i)),
@@ -132,10 +132,10 @@ it("AC2: text, date and person filters and sorts return the same rows as before"
 
 it("AC3: a field the viewer can't read filters and sorts as empty, as before", async () => {
   // A salesperson reads the budget on their own leads only.
-  const params = { fields: "name,budgetCents", orderBy: "budgetCents:desc", take: "5" };
+  const params = { fields: "name,budget", orderBy: "budget:desc", take: "5" };
   const rows = await as(actors.sam)(cardPath(params));
   expect(rows).toEqual(await expected(actors.sam, params));
-  for (const row of rows) expect(row.budgetCents).toEqual(expect.any(Number));
+  for (const row of rows) expect(row.budget).toEqual(expect.any(String));
   // Sorting on a hidden-on-some-rows field reads one page in memory, not take rows.
   queries.length = 0;
   await as(actors.sam)(cardPath(params));

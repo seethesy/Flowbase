@@ -61,14 +61,60 @@ export const leadStatusTransitions: Record<LeadStatus, readonly LeadStatus[]> = 
     eventStatuses.filter((to) => to !== from && to !== "preparation" && to !== "finished" && (to !== "closed" || from === "closing"))]),
 ) as unknown as Record<LeadStatus, readonly LeadStatus[]>;
 
+// FLOW-435: the longest budget text kept.
+export const BUDGET_MAX = 200;
+// A whole-dollar or cents amount as budget text: 300000 → "$3,000", 12345 →
+// "$123.45". The same form the migration gave existing budgets.
+export const budgetFromCents = (cents: number) =>
+  "$" + (cents / 100).toLocaleString("en-US", cents % 100 === 0
+    ? { maximumFractionDigits: 0 }
+    : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// The budget an intake stores: its text, else a legacy number of cents.
+export const intakeBudget = (lead: { budget?: string; budgetCents?: number | null }) =>
+  lead.budget || (lead.budgetCents === null || lead.budgetCents === undefined ? "" : budgetFromCents(lead.budgetCents));
+
 export const lostReasonRequired = "A reason is required when marking a lead lost.";
 
 // The inbox's "needs review" view (F-09-01): no event date, or no way to reach them.
+// Each is a cause of the record's Needs review warning (FLOW-436).
+export const needsReviewCauses = ["no_date", "no_contact"] as const;
+export type NeedsReviewCause = (typeof needsReviewCauses)[number];
+export const needsReviewCauseLabels: Record<NeedsReviewCause, string> = {
+  no_date: "No event date",
+  no_contact: "No email or phone",
+};
+export const needsReviewCausesOf = (lead: {
+  eventDate: string | null;
+  email: string;
+  phone: string;
+}): NeedsReviewCause[] => [
+  ...(lead.eventDate === null ? ["no_date" as const] : []),
+  ...(lead.email.trim() === "" && lead.phone.trim() === "" ? ["no_contact" as const] : []),
+];
 export const leadNeedsReview = (lead: {
   eventDate: string | null;
   email: string;
   phone: string;
-}) => lead.eventDate === null || (lead.email.trim() === "" && lead.phone.trim() === "");
+}) => needsReviewCausesOf(lead).length > 0;
+
+// A record's warnings (FLOW-436), shown as one badge beside the page title. Each
+// warning has causes: Needs review's are needsReviewCauses; Possible duplicate's
+// are the open lead_duplicates rows (their ids). Dismissing a warning dismisses
+// its current causes for everyone; Q1 B (Ash, 2026-12-02): it comes back when a
+// cause that went away is true again, or a new cause appears.
+export const leadWarningKinds = ["needs_review", "possible_duplicate"] as const;
+export const leadWarningKindSchema = z.enum(leadWarningKinds);
+export type LeadWarningKind = z.infer<typeof leadWarningKindSchema>;
+export const leadWarningLabels: Record<LeadWarningKind, string> = {
+  needs_review: "Needs review",
+  possible_duplicate: "Possible duplicate",
+};
+export const leadWarningSchema = z.object({
+  kind: leadWarningKindSchema,
+  // The causes not dismissed, at least one.
+  causes: z.array(z.string()).min(1),
+});
+export type LeadWarning = z.infer<typeof leadWarningSchema>;
 
 // What a source hands to createLead. Everything but channel and source may be
 // missing; such leads land in "needs review".
@@ -89,7 +135,13 @@ export const leadIntakeSchema = z.object({
   eventType: text(100).default(""),
   eventName: text(200).default(""),
   notes: sopContentSchema.nullable().default(null),
-  budgetCents: z.number().int().min(0).max(1_000_000_000).nullable().default(null),
+  // FLOW-435: the budget as the client or source put it ("$3–5k", "around
+  // $40/person"), kept as text.
+  budget: text(BUDGET_MAX).default(""),
+  // A number of cents, from senders that predate FLOW-435 (older collector
+  // builds and stored receipts replayed): used as "$3,000" when no budget text
+  // is given.
+  budgetCents: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
   message: text(10_000).default(""),
   rawPayload: z.unknown().optional(),
 });
@@ -185,7 +237,8 @@ export const leadSchema = z.object({
   guestCount: z.number().nullable(),
   location: z.string(),
   eventType: z.string(),
-  budgetCents: z.number().nullable(),
+  // FLOW-435: text as typed; "" when none.
+  budget: z.string(),
   message: z.string(),
   status: leadStatusSchema,
   eventName: z.string().optional(),
@@ -204,7 +257,11 @@ export const leadSchema = z.object({
   // record itself, kept for screens that link a lead to its event.
   convertedClientId: id.nullable(),
   convertedEventId: id.nullable(),
+  // FLOW-436: true only while the Needs review warning isn't dismissed (and
+  // possibleDuplicate likewise for Possible duplicate).
   needsReview: z.boolean(),
+  // Detail response only (FLOW-436): the warnings not dismissed.
+  warnings: leadWarningSchema.array().optional(),
   // Debugging payload as received. Present only for FT+ users and only on the detail
   // response; null for everyone else.
   rawPayload: z.unknown().nullable().optional(),
@@ -248,7 +305,7 @@ export const leadManualSchema = leadIntakeSchema
     eventType: true,
     eventName: true,
     notes: true,
-    budgetCents: true,
+    budget: true,
     message: true,
   })
   .extend({ name: text(200).min(1, "Name is required.") });
@@ -269,7 +326,7 @@ export const leadUpdateSchema = z.object({
   eventType: text(100).optional(),
   location: text(500).optional(),
   // Financials: only someone who may see the lead's budget may set it.
-  budgetCents: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
+  budget: text(BUDGET_MAX).optional(),
   message: text(10_000).optional(),
   source: z.string().trim().min(1, "Source is required.").max(100).optional(),
   channel: leadChannelSchema.optional(),
@@ -287,9 +344,10 @@ export const leadBulkAssignSchema = z.object({
 });
 
 // Lead dashboard (FLOW-113): which sources are worth paying for, over a date range of
-// received dates (New York days, inclusive). Money is an estimate until proposals
-// exist (FLOW-122): a closed lead counts at its stated budget, or at the average
-// budget of the leads in range when it gave none (Ash, 2026-10-23).
+// received dates (New York days, inclusive). FLOW-435 Q1 B (Ash, 2026-12-02):
+// budgets are text, so closed value comes from proposal totals only: a closed
+// record counts at the totals of its proposals' current versions (not Lost or
+// archived); a version with no priced lines (uploaded) adds nothing.
 export const leadDashboardRowSchema = z.object({
   leads: z.number(),
   converted: z.number(),
@@ -310,7 +368,6 @@ export const leadDashboardSchema = z.object({
   to: z.string(),
   // Only Admin, Technical and the Sales Manager see everyone's numbers.
   scope: z.enum(["all", "own"]),
-  averageBudgetCents: z.number().nullable(),
   totals: leadDashboardRowSchema,
   bySource: leadDashboardRowSchema
     .extend({

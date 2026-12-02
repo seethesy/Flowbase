@@ -7,11 +7,13 @@ import {
   leadMergeSchema,
   leadUpdateSchema,
   leadStatusChangeSchema,
+  leadWarningKindSchema,
 } from "../../../shared/leads";
 import { requireActor, requirePermission, type ResolveActor } from "../../auth";
 import {
   historyRoute,
   idParam,
+  notFound,
   pageRequest,
   parseBody,
   queryParam,
@@ -26,6 +28,7 @@ import {
   bulkAssignLeads,
   changeLeadStatus,
   createManualLead,
+  dismissLeadWarning,
   getLead,
   leadHistory,
   listLeads,
@@ -156,6 +159,14 @@ export function leadRoutes(options: {
     const id = idParam(c, "Lead");
     const input = await parseBody(c, leadUpdateSchema);
     return c.json(await record(c, (db, actor) => updateLead(db, actor, id, input)));
+  });
+  // FLOW-436: dismiss one of the record's warnings for everyone; whoever may
+  // update the lead may dismiss.
+  routes.post("/:id/warnings/:kind/dismiss", requirePermission("leads.update"), async (c) => {
+    const id = idParam(c, "Lead");
+    const kind = leadWarningKindSchema.safeParse(c.req.param("kind"));
+    if (!kind.success) throw notFound("Warning");
+    return c.json(await record(c, (db, actor) => dismissLeadWarning(db, actor, id, kind.data)));
   });
   // Lead history (FLOW-185): read-only for anyone who can see the lead.
   historyRoute(routes, record, { path: "/:id", what: "Lead", guard: requirePermission("leads.read"), read: leadHistory });

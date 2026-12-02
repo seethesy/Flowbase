@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
-import { clients, events } from "../../../worker/db/schema";
+import { clients, events, proposals, proposalVersions } from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import { createLead } from "../../../worker/records/leads/leads";
 import type { RunWithDb } from "../../../worker/hono";
@@ -53,10 +53,14 @@ async function seed(
     eventStatus?: EventStatus;
     respondedAfterHours?: number;
     salesperson?: string;
+    // FLOW-435: the record's proposals, each with a current version priced at
+    // this total (null: an uploaded version, no pricing); lost ones too.
+    proposalTotals?: (number | null)[];
+    lostProposalTotal?: number;
   },
 ) {
   n += 1;
-  const { status, eventStatus, respondedAfterHours, salesperson, ...intake } = lead;
+  const { status, eventStatus, respondedAfterHours, salesperson, proposalTotals = [], lostProposalTotal, ...intake } = lead;
   const receivedAt = intake.receivedAt ?? "2026-10-10T15:00:00.000Z";
   const { id } = await createLead(
     db,
@@ -92,6 +96,22 @@ async function seed(
           : new Date(Date.parse(receivedAt) + respondedAfterHours * 3_600_000),
     })
     .where(eq(events.id, id));
+  const proposalsOf = [
+    ...proposalTotals.map((total) => ({ total, stage: "closed" as const })),
+    ...(lostProposalTotal === undefined ? [] : [{ total: lostProposalTotal, stage: "lost" as const }]),
+  ];
+  for (const [index, { total, stage }] of proposalsOf.entries()) {
+    const [proposal] = await db.insert(proposals).values({ eventId: id, title: `Proposal ${n}.${index}`, stage }).returning({ id: proposals.id });
+    const [version] = await db.insert(proposalVersions).values({
+      proposalId: proposal.id,
+      number: 1,
+      status: "ready",
+      completedAt: new Date(receivedAt),
+      docx: { key: `p/${proposal.id}.docx`, fileName: "p.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size: 1 },
+      pricing: total === null ? null : { lines: [], percentRows: [], subtotalCents: total, totalCents: total },
+    }).returning({ id: proposalVersions.id });
+    await db.update(proposals).set({ currentVersionId: version.id }).where(eq(proposals.id, proposal.id));
+  }
   return id;
 }
 
@@ -102,13 +122,15 @@ beforeEach(async () => {
   await db.execute(
     sql`truncate table closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs`,
   );
-  await seed({ purchased: true, budgetCents: 1_000_000, eventStatus: "closed", respondedAfterHours: 1, salesperson: people.sam });
-  await seed({ eventStatus: "finished", respondedAfterHours: 3, salesperson: people.sue });
-  await seed({ budgetCents: 500_000, salesperson: people.sam });
+  // Budgets no longer count (FLOW-435 Q1 B): closed value is proposal totals.
+  await seed({ purchased: true, budget: "$50k", eventStatus: "closed", respondedAfterHours: 1, salesperson: people.sam,
+    proposalTotals: [1_000_000], lostProposalTotal: 999_999 });
+  await seed({ eventStatus: "finished", respondedAfterHours: 3, salesperson: people.sue, proposalTotals: [500_000, 250_000, null] });
+  await seed({ budget: "$5,000", salesperson: people.sam, proposalTotals: [300_000] });
   await seed({ source: "Thumbtack", channel: "webhook", status: "pitching", respondedAfterHours: 2, salesperson: people.sue });
   await seed({ source: "Thumbtack", channel: "webhook", status: "lost" });
   // Outside the range.
-  await seed({ budgetCents: 9_000_000, receivedAt: "2026-09-15T15:00:00.000Z" });
+  await seed({ budget: "$90,000", receivedAt: "2026-09-15T15:00:00.000Z" });
 });
 afterAll(async () => {
   await client.end();
@@ -118,13 +140,15 @@ describe("lead dashboard (FLOW-113)", () => {
   it("matches the underlying lead records (AC1)", async () => {
     const dashboard = await admin.dashboard();
     expect(dashboard).toMatchObject({ from: "2026-10-01", to: "2026-10-31", scope: "all" });
-    expect(dashboard.averageBudgetCents).toBe(750_000);
+    expect(dashboard).not.toHaveProperty("averageBudgetCents");
     expect(dashboard.totals).toEqual({
       leads: 5,
       converted: 2,
       conversionRate: 0.4,
       closed: 2,
-      // $10,000 stated, plus the $7,500 average for the closed lead with no budget.
+      // FLOW-435 AC4 (Q1 B): the closed records' proposal totals, $10,000 and
+      // $5,000 + $2,500; not their budgets, a lost proposal, an uploaded
+      // version or an open record's proposal.
       estimatedClosedCents: 1_750_000,
       medianFirstResponseSeconds: 7_200,
       awaitingAction: 1,

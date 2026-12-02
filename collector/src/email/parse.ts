@@ -1,4 +1,4 @@
-import { clean, dollars, emailFrom, firstNumber, phoneFrom } from "../sites/fields.ts";
+import { budgetFrom, clean, emailFrom, firstNumber, phoneFrom } from "../sites/fields.ts";
 import type { ReadLead } from "../types.ts";
 
 // Turns a lead site's new-lead notification email into a lead (FLOW-427). The lead
@@ -146,7 +146,7 @@ function parsePerfectVenue(email: NotificationEmail, address: string): ParsedEma
       guestCount: guestText ? firstNumber(guestText) : null,
       eventName: clean(field("event name").join(" ")),
       eventType: clean(field("event type").join(" ")),
-      budgetCents: budgetText ? dollars(budgetText) : null,
+      budget: budgetFrom(budgetText),
       message,
       raw: {
         via: "email",
@@ -210,7 +210,7 @@ function parseWeddingPro(email: NotificationEmail, address: string): ParsedEmail
       guestCount: guestText ? firstNumber(guestText) : null,
       location: info.get("wedding location") ?? info.get("location") ?? "",
       eventType: "Wedding",
-      budgetCents: budgetText ? dollars(budgetText) : null,
+      budget: budgetFrom(budgetText),
       message,
       raw: { via: "email", gmailMessageId: email.id, gmailThreadId: email.threadId, budgetText },
     },

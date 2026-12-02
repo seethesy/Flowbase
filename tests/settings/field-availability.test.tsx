@@ -24,16 +24,16 @@ describe("field availability", () => {
     expect(recordTypeOfSource("vendors")).toBeNull();
     const event = recordTypeFields("event", fieldRegistry);
     // Every Events field and the former lead fields, each once.
-    expect(event.map((field) => field.key)).toEqual(expect.arrayContaining(["title", "guestCount", "budgetCents", "message"]));
+    expect(event.map((field) => field.key)).toEqual(expect.arrayContaining(["title", "guestCount", "budget", "message"]));
     expect(new Set(event.map((field) => field.key)).size).toBe(event.length);
     expect(event.find((field) => field.key === "title")?.required).toBe(true);
   });
 
   it("AC1: an unavailable field leaves both Event sources' pickers and reads; data in other sources stays", () => {
-    expect(canReadField(admin, "leads", "budgetCents")).toBe(true);
-    setFieldAvailability({ event: ["budgetCents", "guestCount"], client: [] });
-    expect(fieldAvailable("leads", "budgetCents")).toBe(false);
-    expect(canReadField(admin, "leads", "budgetCents")).toBe(false);
+    expect(canReadField(admin, "leads", "budget")).toBe(true);
+    setFieldAvailability({ event: ["budget", "guestCount"], client: [] });
+    expect(fieldAvailable("leads", "budget")).toBe(false);
+    expect(canReadField(admin, "leads", "budget")).toBe(false);
     expect(canReadField(admin, "events", "guestCount")).toBe(false);
     expect(canReadField(admin, "leads", "guestCount")).toBe(false);
     expect(readableFields(admin, "events").map((field) => field.key)).not.toContain("guestCount");

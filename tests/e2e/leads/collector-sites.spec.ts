@@ -45,7 +45,7 @@ test("Perfect Venue maps a lead and reuses its source ID after an update", async
   expect(new Set(listed.map((lead) => lead.id)).size).toBe(listed.length);
   const id = listed[0].id;
   const original = await module.readLead(site, id);
-  expect(original).toMatchObject({ sourceLeadId: id, name: "Kendall Dummy", email: "client1@example.com", guestCount: 100, budgetCents: 1_500_000, eventType: "Wedding" });
+  expect(original).toMatchObject({ sourceLeadId: id, name: "Kendall Dummy", email: "client1@example.com", guestCount: 100, budget: "$15,000", eventType: "Wedding" });
   await page.locator(`${perfectVenueReadSelectors.detail} input[name="groupSize"]`).evaluate((input: HTMLInputElement) => { input.value = "120"; });
   const updated = await module.readLead({ ...site, visit: async () => undefined }, id);
   expect(updated.sourceLeadId).toBe(original.sourceLeadId);
@@ -72,7 +72,7 @@ test("Eventective reads a selected lead without purchase or reply actions", asyn
   await fixture(page, "eventective", "lead");
   const selectedIndex = await page.locator(eventectiveReadSelectors.row).evaluateAll((rows) => rows.findIndex((row) => row.classList.contains("sc-table-row-selected")));
   const lead = await module.readLead(site, `row-${selectedIndex}`);
-  expect(lead).toMatchObject({ sourceLeadId: "EHDOFRGT", name: "Casey", guestCount: 80, eventType: "Memorial Service", eventDate: "2026-11-08", purchased: false });
+  expect(lead).toMatchObject({ sourceLeadId: "EHDOFRGT", name: "Casey", guestCount: 80, eventType: "Memorial Service", eventDate: "2026-11-08", purchased: false, budget: "Flexible" });
 });
 
 test("site detail selectors exclude purchase, reply, dismissal and status controls", () => {

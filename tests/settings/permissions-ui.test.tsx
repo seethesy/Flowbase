@@ -38,7 +38,7 @@ it("keeps lead assignment out of the salesperson's inbox", async () => {
         guestCount: null,
         location: "",
         eventType: "",
-        budgetCents: null,
+        budget: "",
         message: "",
         status: "p_creation",
         lostReason: "",

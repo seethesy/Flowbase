@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "budget" text DEFAULT '' NOT NULL;

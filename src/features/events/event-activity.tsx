@@ -41,6 +41,8 @@ const fieldLabels: Record<string, string> = {
   status: "Status",
   bookedAt: "Booked",
   archivedAt: "Archived",
+  // FLOW-436: a warning someone dismissed on the record.
+  warningDismissed: "Warning dismissed",
 };
 const actionLabels: Record<HistoryEntry["action"], string> = {
   create: "Created",

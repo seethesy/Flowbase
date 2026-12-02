@@ -50,7 +50,12 @@ export const liveEditRenames: LiveEditRenames = {
     // FLOW-372: the client page's Client information card is Account info.
     "clients.client-detail.client-information": "clients.client-detail.account-info",
   },
-  blocks: { "documents.library/list": "documents-table" },
+  blocks: {
+    "documents.library/list": "documents-table",
+    // FLOW-429: the Event page's Details block is Event details; Notes and the
+    // Communication log are blocks of their own beside it.
+    "events.detail/details": "event-details",
+  },
   removed: {
     // FLOW-265: wording of the replaced calendar detail mode, day-of board and
     // production overview, and the board's single urgent checkbox (now one
@@ -58,6 +63,19 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-435: budgets are text and the Leads dashboard's closed value is
+      // proposal totals, not budget estimates.
+      "lead-dashboard.lead-dashboard-page.average-budget-where-none-given",
+      "lead-dashboard.lead-dashboard-page.dollar-figures-are-estimates-a",
+      "lead-dashboard.lead-dashboard-page.est-closed-value",
+      "lead-dashboard.lead-dashboard-page.no-budgets-yet-to-estimate",
+      "lead-entry.new-lead-form.budget",
+      // FLOW-436: the Lead contact card's own Edit lead / Save / Cancel (the
+      // page's Edit edits it) and its Needs review badge (beside the title now).
+      "lead-detail.edit.cancel",
+      "lead-detail.edit.edit",
+      "lead-detail.edit.save",
+      "lead-detail.lead-detail.needs-review",
       // FLOW-424: Load more under the API-paged list tables, now their Rows
       // per page pager (shared.data-table.*).
       "inventory-lists.inventory-list.load-more-items",

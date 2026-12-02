@@ -35,8 +35,8 @@ import {
 import { T, LabelT } from "../../app/copy";
 
 // Lead dashboard (FLOW-113): which lead sources are worth paying for. Dollar
-// figures are estimates until proposals exist (FLOW-122): each closed lead counts at
-// its stated budget, or the average budget when it gave none.
+// figures come from proposal totals only (FLOW-435 Q1 B): each closed record
+// counts at the totals of its proposals' current versions.
 const money = (cents: number) =>
   `$${Math.round(cents / 100).toLocaleString("en-US")}`;
 const percent = (rate: number | null) =>
@@ -62,7 +62,7 @@ const rowColumns = <T extends LeadDashboardRow>(): ColumnDef<T, unknown>[] => [
   { id: "closed", header: "Closed", accessorFn: (row) => row.closed },
   {
     id: "value",
-    header: "Est. closed value",
+    header: "Closed value",
     accessorFn: (row) => row.estimatedClosedCents,
     cell: (c) => money(c.row.original.estimatedClosedCents),
   },
@@ -172,14 +172,10 @@ export function LeadDashboardPage() {
               onClick={() => navigate("/leads")}
             />
             <KpiCard
-              label={<T id="lead-dashboard.lead-dashboard-page.est-closed-value">Est. closed value</T>}
+              label={<T id="lead-dashboard.lead-dashboard-page.closed-value">Closed value</T>}
               value={money(data.totals.estimatedClosedCents)}
               icon={<CircleDollarSign size={19} />}
-              comparison={
-                data.averageBudgetCents === null
-                  ? <T id="lead-dashboard.lead-dashboard-page.no-budgets-yet-to-estimate">No budgets yet to estimate from</T>
-                  : <T id="lead-dashboard.lead-dashboard-page.average-budget-where-none-given" values={{ averageBudgetCents: money(data.averageBudgetCents) }}>{"Average budget {averageBudgetCents} where none given"}</T>
-              }
+              comparison={<T id="lead-dashboard.lead-dashboard-page.from-proposal-totals">From proposal totals</T>}
               onClick={() => navigate("/events")}
             />
             <KpiCard
@@ -191,7 +187,7 @@ export function LeadDashboardPage() {
             />
           </div>
           <p role="note" className="muted">
-            <T id="lead-dashboard.lead-dashboard-page.dollar-figures-are-estimates-a">Dollar figures are estimates: a closed lead counts at its stated budget, or at the average budget when it gave none, until proposals carry real totals.</T>
+            <T id="lead-dashboard.lead-dashboard-page.closed-value-is-proposal-totals">Closed value adds up the totals of each closed record's proposals (their current versions). A proposal with no priced lines counts as $0.</T>
           </p>
         </>
       )}

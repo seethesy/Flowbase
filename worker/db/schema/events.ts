@@ -77,6 +77,10 @@ export const events = pgTable(
     // and the lead's event date reads as empty.
     dateTbd: boolean("date_tbd").notNull().default(false),
     notes: jsonb("notes").$type<JSONContent>(),
+    // FLOW-435: the budget as typed or as the source gave it ("$3–5k"); "" when
+    // none. budget_cents is the number it replaced, copied into budget by
+    // migration 0114 and no longer read or written; a later release drops it.
+    budget: text("budget").notNull().default(""),
     budgetCents: moneyCents("budget_cents"),
     // FLOW-418: how the client means to pay, picked when the record moves to
     // Closing (optional). Pre-selects the method when a payment is recorded.
