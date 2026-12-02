@@ -535,8 +535,8 @@ test("groups events into Pending, Confirmed, Prep, Done and Lost", async ({ page
   await expect(table.getByRole("row", { name: /Proposal sent social/ })).toHaveCount(0);
   await expect(page.locator(".calendar-event", { hasText: "Fall gala" })).toHaveCount(0);
   await expect(page.locator(".calendar-event", { hasText: "Closing lunch" })).toBeVisible();
-  // FLOW-373: the table is read-only.
-  await expect(table.getByRole("combobox")).toHaveCount(0);
+  // FLOW-373: the table is read-only (its pager's Rows per page aside, FLOW-424).
+  await expect(table.locator("tbody").getByRole("combobox")).toHaveCount(0);
   await expect(table.locator(".table-edit-trigger")).toHaveCount(0);
 });
 

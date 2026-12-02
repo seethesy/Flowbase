@@ -553,3 +553,55 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
   pencil (the card builder must open) and every sourced `layoutTables` table's
   Columns editor on its page, and fails if a card or table is added without a
   place in the sweep.
+
+## Popovers above the page (FLOW-423)
+
+- The Columns and Style popovers render through `FloatingPopover`
+  (`src/app/live-edit/floating-popover.tsx`): a portal on `document.body`,
+  fixed under the Columns button or in the block's top-right corner, flipped
+  above or capped to the viewport (`placePopover`), scrolling inside itself.
+  A card's height never changes and no card or grid block clips it. Escape or
+  a click outside closes it; a Dropdown list opened from inside counts as inside.
+- The Columns menu never shows two options with one name (`columnPickerRows`
+  in `src/app/live-edit/column-labels.ts`): a registry field named like one of
+  the table's own columns gets its source ("On hand (Inventory)"), and anything
+  still alike is numbered. The inventory registry's text `category` is
+  "Legacy category", as the rest of the app calls it.
+- Tests: `tests/settings/column-picker-labels.test.ts`,
+  `tests/e2e/settings/columns-menu.spec.ts`.
+
+## Rows per page (FLOW-424)
+
+- Every `DataTable` shows **Rows per page** (10, 25, 50, 100; 25 by default),
+  the range and previous/next page. The choice is kept per person and table in
+  `localStorage` (`flowbase.page-size.<user>.<tableKey>`,
+  `src/components/shared/page-size.ts`); changing it returns to page 1, and so
+  does a new list (its first row changes) or a new sort.
+- API-paged lists pass their `usePagedList` as `paging`: the pager fetches the
+  next API page when the page shown, or Next, needs rows not loaded yet, in
+  place of Load more. While more exist the range reads "1–25 of 100+". The
+  inventory lists, Order tab, vendors, clients, venues, past and lost events,
+  the Calendar list and All tasks work this way; Export CSV still writes every
+  matching row (`exportAll`). The lead tables keep their own pager.
+- A record page's own tables (a client's Events, a venue's Event history) pass
+  `allRows`: every row, no pager, so a record's lines are never on page 2 (Q1 A1).
+- Tests: `tests/core/page-size.test.ts`, `tests/core/data-table-pager.test.tsx`,
+  `tests/e2e/inventory/rows-per-page.spec.ts`, `tests/e2e/core/paging.spec.ts`.
+
+## Delete column (FLOW-425)
+
+- A table whose rows can be deleted names its record type in `layoutTables`
+  (`deletable`). Its Columns menu then offers **Delete** (`DELETE_COLUMN`),
+  shown, hidden and moved like any column and saved for everyone; the layout
+  check refuses it on any other table.
+- Each row's Delete cell is a trash button (`RowDeleteButton`,
+  `src/components/shared/row-delete.tsx`, named "Delete <record name>" from the
+  source's `titleField`). It asks first, then deletes through the table's own
+  delete (`useDeletable`: archive, restorable from Settings › Archived), with
+  the bulk bar's Undo toast and the server's skipped reasons. It never opens
+  the row. A viewer without the record type's delete permission gets no Delete
+  column. The lead table renders it in its own code.
+- Not offered on the BEOs and Purchasing tables (no source, so no field
+  Columns menu) or on tables with nothing to delete.
+- Tests: `tests/settings/delete-column.test.ts`, `tests/core/row-delete.test.tsx`,
+  `tests/e2e/settings/delete-column.spec.ts`.

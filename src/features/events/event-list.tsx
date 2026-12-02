@@ -6,7 +6,7 @@ import { type ColumnDef } from "@tanstack/react-table";
 import { eventStatusLabels, eventStatusSchema, type EventInput, type FlowEvent } from "../../../shared/core-records";
 import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
-import { DataTable, DateTimeCell, dateTimeSortKey, type TableSelection, ErrorText } from "../../components/shared";
+import { DataTable, DateTimeCell, dateTimeSortKey, type TablePaging, type TableSelection, ErrorText } from "../../components/shared";
 import { date, time } from "./event-format";
 import { calendarWhen, calendarWhenParts } from "./calendar-entries";
 import { LabelT, T } from "../../app/copy";
@@ -56,6 +56,8 @@ export function EventTable({
   variant = "list",
   owners = [],
   onOpen,
+  paging,
+  allRows,
 }: {
   events: FlowEvent[];
   error?: string;
@@ -73,6 +75,10 @@ export function EventTable({
   // FLOW-409: what a row click does in place of opening the event page (the
   // calendar opens its side panel).
   onOpen?: (event: FlowEvent) => void;
+  // An API-paged list (FLOW-424): the pager fetches more in place of Load more.
+  paging?: TablePaging;
+  // On a record page (a client's or venue's events): every row, no pager (FLOW-424 A1).
+  allRows?: boolean;
 }) {
   const navigate = useNavigate();
   const { actor, can } = usePermissions();
@@ -190,6 +196,8 @@ export function EventTable({
       exportName={exportName}
       exportAll={exportAll}
       selection={selection}
+      paging={paging}
+      allRows={allRows}
     />
     </>
   );

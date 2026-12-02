@@ -23,7 +23,7 @@ export const inventoryFields: SourceDef = {
       filterable: true,
     },
     { key: "subtype", label: "Subtype", type: "text", sortable: true, filterable: true },
-    { key: "category", label: "Category", type: "text", sortable: true, filterable: true },
+    { key: "category", label: "Legacy category", type: "text", sortable: true, filterable: true },
     { key: "subcategory", label: "Subcategory", type: "text", sortable: true, filterable: true },
     { key: "group", label: "Group", type: "text", sortable: true, filterable: true },
     { key: "description", label: "Description", type: "text", filterable: true },

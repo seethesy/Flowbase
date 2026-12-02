@@ -1,7 +1,7 @@
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { lazy, Suspense, type ReactNode } from "react";
 import { canReadField } from "../../../shared/fields";
-import { controlColumns, layoutItemGone, layoutTables, type ColumnConfig } from "../../../shared/layout";
+import { controlColumns, DELETE_COLUMN, layoutItemGone, layoutTables, type ColumnConfig } from "../../../shared/layout";
 import { usePageLayoutContext } from "./layout-state";
 import { usePermissions } from "../permissions";
 
@@ -26,6 +26,8 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[]) {
     !target ||
     !target.source ||
     controlColumns.has(key) ||
+    // FLOW-425: the Delete column, on a table whose rows can be deleted.
+    (key === DELETE_COLUMN && Boolean(target.deletable)) ||
     target.code.includes(key) ||
     (actor !== null && canReadField(actor, target.source, key));
   const columns: ColumnConfig[] = (saved ?? codeColumns.filter((column) => !column.hidden).map((column) => ({ key: column.key }))).filter((column) =>

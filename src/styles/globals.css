@@ -1049,6 +1049,15 @@ tbody tr.table-row-openable {
   min-height: 27px;
   padding: 4px;
 }
+/* Rows per page and the range (FLOW-424). */
+.pagination .table-page-size {
+  flex-wrap: wrap;
+}
+.pagination .table-page-size label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .empty {
   text-align: center;
   padding: 40px 20px;
@@ -3087,8 +3096,18 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .layout-grid-item {
   overflow: visible;
 }
+/* Columns and Style popovers are drawn above the page (FLOW-423): fixed,
+   placed by FloatingPopover, scrolling inside themselves. */
+.layout-floating-popover {
+  position: fixed;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+.layout-floating-popover:focus {
+  outline: none;
+}
 /* A popover open inside a block sits above its neighbours. */
-.layout-grid-item:has(.layout-style-popover, .layout-columns-popover, .layout-confirm) {
+.layout-grid-item:has(.layout-confirm) {
   z-index: 50;
 }
 .layout-block-frame {
@@ -3591,7 +3610,7 @@ button.layout-box-remove { color: var(--info); }
 .layout-card-box-frame > .layout-box {
   flex: 1 0 auto;
 }
-.layout-card-box-frame:has(.layout-style-popover, .layout-confirm) {
+.layout-card-box-frame:has(.layout-confirm) {
   z-index: 50;
 }
 

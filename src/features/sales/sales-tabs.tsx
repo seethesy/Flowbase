@@ -1,6 +1,6 @@
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
-import { LoadMore, usePagedList } from "../../app/paging";
+import { usePagedList } from "../../app/paging";
 import { T } from "../../app/copy";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -29,8 +29,7 @@ function PeriodEvents({ period }: { period: EventPeriod }) {
     : events.loading && !events.data ? <LoadingSkeleton />
     : <>
       <EventTable events={events.data ?? []} exportName={`${period}-events`} exportAll={events.loadAll}
-        onSaved={() => events.reload()} />
-      <LoadMore list={events} label={<T id="sales.past-events.load-more">Load more events</T>} />
+        onSaved={() => events.reload()} paging={events} />
     </>;
 }
 

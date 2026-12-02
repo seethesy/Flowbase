@@ -128,10 +128,12 @@ test("a track whose only blocks are absent collapses; the other rows keep their 
   await expect(viewBlock(page, "clients.detail", "client-facts")).toBeVisible();
   const screen = await screenHeight(page);
   // The hidden block's row collapses; 40% and 40% hold. The page's other cards
-  // (Events, Communications), missing from the saved layout, follow below.
+  // (Events, Communications), missing from the saved layout, take rows of their
+  // own, so the two cards are measured by id, not by row index.
   const m = await measure(grid);
   expect(m.rows).toHaveLength(4);
-  expectRowsAtLeast(m.rows.slice(0, 2), [40, 40], screen);
+  for (const id of ["client-facts", "contacts"])
+    expect((await boxOf(viewBlock(page, "clients.detail", id))).height, id).toBeGreaterThanOrEqual(screen * 0.4 - 1);
   await expect(viewBlock(page, "clients.detail", "files")).toHaveCount(0);
 
   // A role the card is hidden from: its row collapses too.
@@ -202,8 +204,8 @@ test("a card grows past its row height to fit its rows and pushes the next row d
   expect((await putLayout(page, "tasks.dashboard", doc)).status).toBe(200);
   await page.reload();
   const mine = viewBlock(page, "tasks.dashboard", "my-tasks");
-  // The table's first page (8 rows) shows in full.
-  await expect(mine.locator("tbody tr")).toHaveCount(8);
+  // All 10 rows show in full (the first page holds 25, FLOW-424).
+  await expect(mine.locator("tbody tr")).toHaveCount(10);
   const screen = await screenHeight(page);
   const first = await boxOf(mine);
   expect(first.height).toBeGreaterThan(screen * 0.1 + 2);

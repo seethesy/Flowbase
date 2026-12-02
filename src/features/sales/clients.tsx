@@ -29,7 +29,7 @@ import {
 } from "../../services/core";
 import { useResource } from "../../app/useResource";
 import { useOpenFor } from "../../app/useOpenFor";
-import { LoadMore, useDebounced, usePagedList } from "../../app/paging";
+import { useDebounced, usePagedList } from "../../app/paging";
 import {
   PageHeader,
   Button,
@@ -318,8 +318,8 @@ export function ClientList() {
             label={<T id="clients.client-list.clients-4">clients</T>}
             exportName="clients"
             exportAll={clients.loadAll}
+            paging={clients}
           />
-          <LoadMore list={clients} label={<T id="clients.client-list.load-more-clients">Load more clients</T>} />
         </Block>
           </PageGrid>
       )}
@@ -841,7 +841,7 @@ export function ClientDetail() {
           </Block>
           <Block id="events" name="Events" w={12} h={12}>
             <Section title={<T id="clients.client-detail.events">Events</T>}>
-              <EventTable events={events.data ?? []} error={events.error} onSaved={() => events.reload()} />
+              <EventTable events={events.data ?? []} error={events.error} onSaved={() => events.reload()} allRows />
             </Section>
           </Block>
           <Block id="communications" name="Communications" w={12} h={14}>

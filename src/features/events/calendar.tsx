@@ -30,7 +30,7 @@ import { googleCalendarApi } from "../../services/google-calendar";
 import type { GoogleEvent } from "../../../shared/google-calendar";
 import { leadsApi } from "../../services/leads";
 import { useResource } from "../../app/useResource";
-import { LoadMore, usePagedList } from "../../app/paging";
+import { usePagedList } from "../../app/paging";
 import { usePermissions } from "../../app/permissions";
 import { Button, FilterBar, ErrorText } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
@@ -561,8 +561,8 @@ function CalendarList({
         owners={owners}
         exportName="events"
         onOpen={onOpen}
+        paging={list}
       />
-      <LoadMore list={list} label={<T id="calendar.calendar-list.load-more-events">Load more events</T>} />
     </div>
   );
 }

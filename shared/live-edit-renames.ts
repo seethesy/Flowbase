@@ -58,6 +58,17 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-424: Load more under the API-paged list tables, now their Rows
+      // per page pager (shared.data-table.*).
+      "inventory-lists.inventory-list.load-more-items",
+      "inventory-lists.ingredient-list.load-more-ingredients",
+      "inventory-lists.bar-list.load-more-bar-items",
+      "inventory-order.reorder.load-more",
+      "vendors.vendor-list.load-more-vendors",
+      "clients.client-list.load-more-clients",
+      "venues.venue-list.load-more-venues",
+      "sales.past-events.load-more",
+      "calendar.calendar-list.load-more-events",
       // FLOW-419: the drawer's version upload field, now the proposal page's
       // Upload New Version button (proposal-page.toolbar.upload).
       "event-proposals.proposal-drawer.upload-version-docx-optional-pdf",

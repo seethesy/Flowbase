@@ -187,7 +187,6 @@
     "beo.import.title": [],
     "beo.import.unrecognized": [],
     "beo.import.unrecognized-hint": [],
-    "calendar.calendar-list.load-more-events": [],
     "calendar.calendar-page.all-event-types": [],
     "calendar.calendar-page.all-owners": [],
     "calendar.calendar-page.all-staff": [],
@@ -278,7 +277,6 @@
     ],
     "clients.client-list.clients-4": [],
     "clients.client-list.good-relationships-start-with-the": [],
-    "clients.client-list.load-more-clients": [],
     "clients.client-list.new-client": [],
     "clients.client-list.organization": [],
     "clients.client-list.person": [],
@@ -1472,7 +1470,6 @@
     "inventory-lists.bar-list.below-par": [],
     "inventory-lists.bar-list.below-par-only": [],
     "inventory-lists.bar-list.distributor.placeholder": [],
-    "inventory-lists.bar-list.load-more-bar-items": [],
     "inventory-lists.bar-list.new-bar-item": [],
     "inventory-lists.bar-list.not-changed": [
       "names"
@@ -1484,7 +1481,6 @@
     "inventory-lists.ingredient-list.below-par": [],
     "inventory-lists.ingredient-list.below-par-only": [],
     "inventory-lists.ingredient-list.ingredients-2": [],
-    "inventory-lists.ingredient-list.load-more-ingredients": [],
     "inventory-lists.ingredient-list.new-ingredient": [],
     "inventory-lists.ingredient-list.not-changed": [
       "names"
@@ -1496,7 +1492,6 @@
     "inventory-lists.inventory-list.below-par-only": [],
     "inventory-lists.inventory-list.click-a-cell-to-edit": [],
     "inventory-lists.inventory-list.items-3": [],
-    "inventory-lists.inventory-list.load-more-items": [],
     "inventory-lists.inventory-list.move-to-storage": [],
     "inventory-lists.inventory-list.new-item": [],
     "inventory-lists.inventory-list.rental": [],
@@ -1514,7 +1509,6 @@
     "inventory-order.reorder.inventory": [],
     "inventory-order.reorder.items-to-reorder": [],
     "inventory-order.reorder.kitchen-ingredients": [],
-    "inventory-order.reorder.load-more": [],
     "inventory-order.reorder.nothing-needs-reordering": [],
     "inventory-order.reorder.open-list": [],
     "inventory-planning.consumable-planning.allocated": [],
@@ -2610,7 +2604,6 @@
     "sales.industry.title": [],
     "sales.lost-events.subtitle": [],
     "sales.lost-events.title": [],
-    "sales.past-events.load-more": [],
     "sales.past-events.subtitle": [],
     "sales.past-events.title": [],
     "sales.pricing.archive": [],
@@ -2789,6 +2782,7 @@
     "shared.confirmation-dialog.cancel": [],
     "shared.confirmation-dialog.confirm": [],
     "shared.data-table.cancel": [],
+    "shared.data-table.column.delete": [],
     "shared.data-table.export-csv": [],
     "shared.data-table.exporting-rows.one": [
       "count"
@@ -2802,11 +2796,22 @@
       "last",
       "total"
     ],
+    "shared.data-table.of-more": [
+      "first",
+      "label",
+      "last",
+      "total"
+    ],
     "shared.data-table.page-of": [
       "page",
       "pages"
     ],
+    "shared.data-table.page-of-more": [
+      "page",
+      "pages"
+    ],
     "shared.data-table.records": [],
+    "shared.data-table.rows-per-page": [],
     "shared.data-table.save": [],
     "shared.detail-drawer.description": [],
     "shared.dropdown.add": [],
@@ -2824,6 +2829,14 @@
     "shared.record-edit.cancel": [],
     "shared.record-edit.edit": [],
     "shared.record-edit.save": [],
+    "shared.row-delete.confirm": [],
+    "shared.row-delete.label": [
+      "name"
+    ],
+    "shared.row-delete.restore-hint": [],
+    "shared.row-delete.title": [
+      "name"
+    ],
     "shared.search-input.placeholder": [],
     "shared.section.fold": [
       "title"
@@ -3249,7 +3262,6 @@
       "hiddenNote"
     ],
     "vendors.vendor-form.vendor-portal-url": [],
-    "vendors.vendor-list.load-more-vendors": [],
     "vendors.vendor-list.new-vendor": [],
     "vendors.vendor-list.search-vendors.placeholder": [],
     "vendors.vendor-list.show-archived": [],
@@ -3303,7 +3315,6 @@
     "venues.venue-form-fields.venue-contacts": [],
     "venues.venue-form-fields.venue-contacts-are-visible-to": [],
     "venues.venue-list.addresses-areas-and-load-in": [],
-    "venues.venue-list.load-more-venues": [],
     "venues.venue-list.new-venue": [],
     "venues.venue-list.search-venues.placeholder": [],
     "venues.venue-list.show-archived": [],

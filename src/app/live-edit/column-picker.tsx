@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
-import { readableFields, type SourceKey } from "../../../shared/fields";
+import { fieldRegistry, readableFields, type SourceKey } from "../../../shared/fields";
 import type { ColumnConfig } from "../../../shared/layout";
 import { RoundCheck } from "../../components/ui/round-check";
 import { usePermissions } from "../permissions";
+import { columnPickerRows } from "./column-labels";
 
 // The Columns editor (FLOW-254): every registry field of the table's source, a
 // RoundCheck to show or hide it and a handle to drag it into place (or the
@@ -32,15 +33,8 @@ export function ColumnPicker({
   const [dragging, setDragging] = useState<string | null>(null);
   const fields = actor && source ? readableFields(actor, source) : [];
   const shown = new Set(columns.map((column) => column.key));
-  // Visible columns in their order, then every hidden field.
-  const rows = [
-    ...columns.map((column) => ({
-      key: column.key,
-      label: controls[column.key] ?? fields.find((field) => field.key === column.key)?.label ?? column.key,
-    })),
-    ...extra.filter((key) => !shown.has(key)).map((key) => ({ key, label: controls[key] ?? key })),
-    ...fields.filter((field) => !shown.has(field.key)).map((field) => ({ key: field.key, label: field.label })),
-  ];
+  // Visible columns in their order, then every hidden field, never two alike (FLOW-423).
+  const rows = columnPickerRows({ fields, columns, controls, extra, sourceLabel: source ? fieldRegistry[source].label : undefined });
   const isLocked = (key: string) => locked.includes(key);
   const move = (key: string, to: number) => {
     const from = columns.findIndex((column) => column.key === key);

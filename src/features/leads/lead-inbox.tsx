@@ -20,6 +20,8 @@ import {
   type LeadSummary,
 } from "../../../shared/leads";
 import { fieldDef } from "../../../shared/fields";
+import { DELETE_COLUMN } from "../../../shared/layout";
+import { RowDeleteButton } from "../../components/shared/row-delete";
 import { leadsApi } from "../../services/leads";
 import { loadEveryPage, useDebounced } from "../../app/paging";
 import {
@@ -184,7 +186,9 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
       {leads.error ? <ErrorText message={leads.error} /> : leads.loading && !leads.data ? <LoadingSkeleton /> :
         <TableLayout tableKey="leads.inbox.table" codeColumns={leadColumns.map((column) => ({ key: column.key, header: column.heading }))}>
           {(layout) => {
-            const visible: { key: string; width?: number }[] = layout.custom ? layout.columns : leadColumns.map((column) => ({ key: column.key }));
+            // FLOW-425: the Delete column only for a viewer who can delete leads.
+            const visible: { key: string; width?: number }[] = (layout.custom ? layout.columns : leadColumns.map((column) => ({ key: column.key })))
+              .filter((column) => column.key !== DELETE_COLUMN || Boolean(deletable.onDelete));
             const code = (key: string) => leadColumns.find((column) => column.key === key);
             return <>
               {layout.editor && <div className="table-toolbar">{layout.editor}</div>}
@@ -192,7 +196,8 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
                 <thead><tr>{visible.map((column) => {
                   const heading = code(column.key)?.heading;
                   return <th key={column.key} style={column.width ? { width: column.width } : undefined} className={layout.resize ? "column-resizable" : undefined}>
-                    {heading ? <T id={`leads.inbox.column.${copySlug(heading)}`}>{heading}</T> : <FieldLabel source="leads" field={column.key} />}
+                    {column.key === DELETE_COLUMN ? <T id="shared.data-table.column.delete">Delete</T>
+                      : heading ? <T id={`leads.inbox.column.${copySlug(heading)}`}>{heading}</T> : <FieldLabel source="leads" field={column.key} />}
                     {layout.resize && <ColumnResizeHandle label={heading ?? fieldDef("leads", column.key)?.label ?? column.key} onResize={(width) => layout.resize?.(column.key, width)} />}</th>;
                 })}</tr></thead>
                 <tbody {...selection.bodyProps}>{shown.map((lead, index) => {
@@ -202,7 +207,9 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
                     onClick={(event) => openRow(lead, event)}
                     onAuxClick={(event) => { if (event.button === 1 && !fromRowControl(event)) window.open(`#/events/${lead.id}`, "_blank", "noopener"); }}>
                     {visible.map((column) => <td key={column.key} className={column.key === "status" ? "lead-status-cell" : column.key === "notes" ? "lead-notes-cell" : undefined}>
-                      {code(column.key)?.cell(lead) ?? <FieldValue source="leads" field={column.key} row={lead as unknown as Record<string, unknown>} />}
+                      {column.key === DELETE_COLUMN
+                        ? deletable.onDelete && <RowDeleteButton name={lead.name} onDelete={() => selection.remove([lead.id])} />
+                        : code(column.key)?.cell(lead) ?? <FieldValue source="leads" field={column.key} row={lead as unknown as Record<string, unknown>} />}
                     </td>)}
                   </tr>;
                 })}</tbody>

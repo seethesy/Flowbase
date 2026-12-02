@@ -453,12 +453,11 @@ export function TaskList() {
       ) : list.data.length ? (
         // The same task table as the Tasks subtab's cards (FLOW-345 Q1).
         <div role="region" aria-label="Tasks">
-          <TaskTable tasks={list.data} staff={staff} copyKey="tasks.all.table" onChanged={list.reload} onError={setError} />
+          <TaskTable tasks={list.data} staff={staff} copyKey="tasks.all.table" onChanged={list.reload} onError={setError} paging={list} />
         </div>
       ) : (
         <EmptyState title={<T id="task-lists.task-list.no-tasks">No tasks</T>} description={<T id="task-lists.task-list.no-tasks-match-these-filters">No tasks match these filters.</T>} />
       )}
-      <LoadMore list={list} />
       </Block>
       </PageGrid>
       {adding && (

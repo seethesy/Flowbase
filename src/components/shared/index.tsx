@@ -30,6 +30,7 @@ import {
   type Table,
 } from "@tanstack/react-table";
 import { Button } from "../ui/button";
+import { PAGE_SIZES, usePageSize } from "./page-size";
 import { useTableSelection, type SelectionOptions } from "./table-selection-ui";
 export { useTableSelection, MAX_BULK_DELETE, type DeleteResult, type SelectionOptions } from "./table-selection-ui";
 import { DateTimeCell } from "./date-time-cell";
@@ -392,12 +393,23 @@ type DataTableProps<Row> = {
   selection?: TableSelection<Row>;
   // Extra classes for a row, e.g. the task tables' overdue and done colors (FLOW-345).
   rowClassName?: (row: Row) => string | undefined;
+  // A list paged from the API (usePagedList, FLOW-424): the pager fetches the
+  // next API page when a page needs rows not loaded yet, in place of Load more.
+  paging?: TablePaging;
+  // A record page's own table (FLOW-424 A1): every row, no pager, so a
+  // record's lines are never hidden on page 2.
+  allRows?: boolean;
 };
+export type TablePaging = { hasMore: boolean; loadingMore: boolean; loadMore: () => void };
 // A row's own Delete button (FLOW-345): deletes through the table's selection
 // onDelete, with the same Undo toast and Ctrl/Cmd+Z as the bulk bar (FLOW-260).
 // Null outside a table, or when the table has no onDelete.
 const TableRemoveContext = createContext<((ids: string[]) => Promise<void>) | null>(null);
 export const useTableRemove = () => useContext(TableRemoveContext);
+// The Delete column's trash button (FLOW-425): a row's id for the table's own
+// delete. Null outside a table that deletes rows (the viewer can't delete them).
+const TableRowIdContext = createContext<((row: unknown) => string) | null>(null);
+export const useTableRowId = () => useContext(TableRowIdContext);
 // A table's code columns without those whose field is unavailable (FLOW-387).
 const availableColumns = <Row,>(columns: ColumnDef<Row, unknown>[]) =>
   columns.filter((column) => !column.meta?.field || fieldAvailable(column.meta.field.source, column.meta.field.key));
@@ -416,13 +428,13 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
   if (!layout || !(layout.editing || layout.doc?.tables[tableKey])) {
     // Columns a table leaves out by default (FLOW-404) until a column set is
     // saved, and columns of unavailable fields (FLOW-387).
-    return <DataTableView {...props} columns={availableColumns(props.columns).filter((column) => !column.meta?.defaultHidden)} />;
+    return <DataTableView {...props} tableKey={tableKey} columns={availableColumns(props.columns).filter((column) => !column.meta?.defaultHidden)} />;
   }
   return (
     <Suspense fallback={<LoadingSkeleton />}>
       <LayoutColumns copyKey={tableKey} columns={availableColumns(props.columns) as unknown as ColumnDef<unknown, unknown>[]}>
         {(columns, editor, resize) => (
-          <DataTableView {...props} columns={columns as unknown as ColumnDef<Row, unknown>[]} editor={editor} onResize={resize} />
+          <DataTableView {...props} tableKey={tableKey} columns={columns as unknown as ColumnDef<Row, unknown>[]} editor={editor} onResize={resize} />
         )}
       </LayoutColumns>
     </Suspense>
@@ -473,6 +485,9 @@ function DataTableView<Row>({
   editor = null,
   onResize,
   rowClassName,
+  tableKey = copyKey,
+  paging,
+  allRows = false,
 }: DataTableProps<Row> & {
   editor?: ReactNode;
   // Edit mode only (FLOW-273): a drag handle on each header sets that column's width.
@@ -486,16 +501,56 @@ function DataTableView<Row>({
   // FLOW-369: no Open column; the row (a plain cell, or the first cell when it
   // isn't an inline editor) opens it.
   const renderedColumns: ColumnDef<Row, unknown>[] = columns.map((column) => ({ ...column, meta: { ...column.meta, edit: column.meta?.edit ?? "none" } }));
+  // Rows per page (FLOW-424), remembered per person and table.
+  const [chosenSize, setPageSize] = usePageSize(tableKey);
+  const pageSize = allRows ? Math.max(1, data.length) : chosenSize;
+  const [pageIndex, setPageIndex] = useState(0);
+  const rowsPerPage = useCopy("shared.data-table.rows-per-page", "Rows per page");
   const table = useReactTable({
     data,
     columns: renderedColumns,
-    state: { sorting },
-    onSortingChange: setSorting,
+    state: { sorting, pagination: { pageIndex, pageSize } },
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      setPageIndex(0);
+    },
+    onPaginationChange: (updater) => {
+      const next = typeof updater === "function" ? updater({ pageIndex, pageSize }) : updater;
+      setPageIndex(next.pageIndex);
+    },
+    // Rows appended by the next API page keep the viewer on their page.
+    autoResetPageIndex: false,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize: 8 } },
   });
+  // A new list (other filters, a search) starts again at page 1; more rows of
+  // the same list don't.
+  const firstRow = data[0];
+  const [shownFirst, setShownFirst] = useState(firstRow);
+  if (shownFirst !== firstRow) {
+    setShownFirst(firstRow);
+    setPageIndex(0);
+  }
+  const pageCount = Math.max(1, Math.ceil(data.length / pageSize));
+  // Next on the last loaded page fetches the next API page, then moves on.
+  const [nextWanted, setNextWanted] = useState(false);
+  const pageEnd = (pageIndex + 1) * pageSize;
+  useEffect(() => {
+    if (!paging?.hasMore || paging.loadingMore) return;
+    // The page shown needs rows not loaded yet, or Next asked for them.
+    if (pageEnd > data.length || (nextWanted && pageIndex + 1 >= pageCount)) paging.loadMore();
+  }, [paging, pageEnd, data.length, nextWanted, pageIndex, pageCount]);
+  useEffect(() => {
+    if (!nextWanted) return;
+    if (pageIndex + 1 < pageCount) {
+      setPageIndex(pageIndex + 1);
+      setNextWanted(false);
+    } else if (!paging?.hasMore && !paging?.loadingMore) setNextWanted(false);
+  }, [nextWanted, pageIndex, pageCount, paging?.hasMore, paging?.loadingMore]);
+  // Fewer rows than before (a delete, a narrower filter): stay on a real page.
+  if (pageIndex > pageCount - 1 && !paging?.hasMore) setPageIndex(pageCount - 1);
+  const more = Boolean(paging?.hasMore);
   const pageRows = table.getRowModel().rows;
   const pageIds = selection ? pageRows.map((row) => selection.rowId(row.original)) : [];
   const selecting = useTableSelection(selection, pageIds);
@@ -539,6 +594,7 @@ function DataTableView<Row>({
         </div>
       )}
       <TableRemoveContext.Provider value={selection?.onDelete ? selecting.remove : null}>
+      <TableRowIdContext.Provider value={selection?.onDelete ? (selection.rowId as (row: unknown) => string) : null}>
       <div className="table-scroll">
         <table>
           <thead>
@@ -619,16 +675,29 @@ function DataTableView<Row>({
           </tbody>
         </table>
       </div>
+      </TableRowIdContext.Provider>
       </TableRemoveContext.Provider>
       {!data.length && <EmptyState />}
       {selecting.toast}
-      <div className="pagination">
-        <span>
-          <T id="shared.data-table.of" values={{ first: data.length ? table.getState().pagination.pageIndex * 8 + 1 : 0, last: Math.min(
-            (table.getState().pagination.pageIndex + 1) * 8,
-            data.length,
-          ), total: data.length, label }}>{"{first}–{last} of {total} {label}"}</T>
-        </span>
+      {!allRows && <div className="pagination">
+        <div className="table-page-size">
+          <label>
+            <T id="shared.data-table.rows-per-page">Rows per page</T>
+            <Dropdown aria-label={rowsPerPage} value={String(pageSize)} onChange={(event) => {
+              setPageSize(Number(event.target.value));
+              setPageIndex(0);
+            }}>
+              {PAGE_SIZES.map((size) => <option key={size} value={String(size)}>{size}</option>)}
+            </Dropdown>
+          </label>
+          <span>
+            {more ? (
+              <T id="shared.data-table.of-more" values={{ first: pageIndex * pageSize + 1, last: Math.min(pageEnd, data.length), total: data.length, label }}>{"{first}–{last} of {total}+ {label}"}</T>
+            ) : (
+              <T id="shared.data-table.of" values={{ first: data.length ? pageIndex * pageSize + 1 : 0, last: Math.min(pageEnd, data.length), total: data.length, label }}>{"{first}–{last} of {total} {label}"}</T>
+            )}
+          </span>
+        </div>
         <div>
           <Button
             variant="outline"
@@ -640,19 +709,23 @@ function DataTableView<Row>({
             <ChevronLeft size={16} />
           </Button>
           <span>
-            <T id="shared.data-table.page-of" values={{ page: table.getState().pagination.pageIndex + 1, pages: Math.max(1, table.getPageCount()) }}>{"Page {page} of {pages}"}</T>
+            {more ? (
+              <T id="shared.data-table.page-of-more" values={{ page: pageIndex + 1, pages: pageCount }}>{"Page {page} of {pages}+"}</T>
+            ) : (
+              <T id="shared.data-table.page-of" values={{ page: pageIndex + 1, pages: pageCount }}>{"Page {page} of {pages}"}</T>
+            )}
           </span>
           <Button
             variant="outline"
             size="icon"
             aria-label="Next page"
-            disabled={!table.getCanNextPage()}
-            onClick={() => table.nextPage()}
+            disabled={!(table.getCanNextPage() || more) || nextWanted}
+            onClick={() => (table.getCanNextPage() ? table.nextPage() : setNextWanted(true))}
           >
             <ChevronRight size={16} />
           </Button>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
