@@ -1778,11 +1778,15 @@
     "leads.contracts.open-file": [],
     "leads.contracts.signed": [],
     "leads.contracts.title": [],
+    "leads.inbox.all-owners": [],
+    "leads.inbox.all-sources": [],
+    "leads.inbox.all-statuses": [],
     "leads.inbox.assign-selected": [],
     "leads.inbox.assign-selected-to": [],
     "leads.inbox.beo-version": [
       "version"
     ],
+    "leads.inbox.deselect-all": [],
     "leads.inbox.eyebrow": [],
     "leads.inbox.lead-count": [
       "count"
@@ -1791,6 +1795,10 @@
     "leads.inbox.needs-review": [],
     "leads.inbox.new-lead": [],
     "leads.inbox.next": [],
+    "leads.inbox.owner-count": [
+      "count"
+    ],
+    "leads.inbox.owner.unassigned": [],
     "leads.inbox.page-range": [
       "end",
       "start",
@@ -1799,6 +1807,10 @@
     "leads.inbox.previous": [],
     "leads.inbox.rows-per-page": [],
     "leads.inbox.search-placeholder": [],
+    "leads.inbox.select-all": [],
+    "leads.inbox.source-count": [
+      "count"
+    ],
     "leads.inbox.subtitle": [],
     "leads.inbox.title": [],
     "leads.payment.amount": [],

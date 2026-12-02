@@ -2,8 +2,8 @@ import { setDateTime } from "../time-input";
 import { choose, optionTexts } from "../dropdown";
 import { test, expect } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
-import { lead } from "../fixtures";
-import { seedLeads } from "../database";
+import { chairs, lead } from "../fixtures";
+import { seedInventory, seedLeads } from "../database";
 
 const maya = () => lead({ name: "Maya Ortiz", source: "Bark" });
 const noah = () => lead({ name: "Noah Kim", source: "Thumbtack", channel: "collector", eventDate: null, needsReview: true });
@@ -22,13 +22,64 @@ test("pipeline inbox filters by source, owner and status", async ({ page }) => {
   await choose(page.getByLabel("Sources", { exact: true }), "Thumbtack");
   await expect(leadRow(page, "Noah Kim")).toBeVisible();
   await expect(leadRow(page, "Maya Ortiz")).toHaveCount(0);
-  await choose(page.getByLabel("Sources", { exact: true }), "");
+  await choose(page.getByLabel("Sources", { exact: true }), "Select all");
   await choose(page.getByLabel("Owners", { exact: true }), "unassigned");
   await expect(leadRow(page, "Priya Shah")).toHaveCount(0);
-  await choose(page.getByLabel("Owners", { exact: true }), "");
+  await choose(page.getByLabel("Owners", { exact: true }), "Select all");
   await choose(page.getByLabel("Statuses", { exact: true }), "Pitching");
   await expect(leadRow(page, "Priya Shah")).toBeVisible();
   await expect(leadRow(page, "Maya Ortiz")).toHaveCount(0);
+});
+
+test("overview filters and sorts on both headings, keeping choices in the URL", async ({ page }) => {
+  await seedLeads([
+    lead({ name: "Zed", source: "Bark", receivedAt: "2026-10-01T14:00:00.000Z" }),
+    lead({ name: "Amy", source: "Referral", receivedAt: "2026-10-03T14:00:00.000Z" }),
+    lead({ name: "Middle", source: "Phone", receivedAt: "2026-10-02T14:00:00.000Z" }),
+    lead({ name: "Sales Zed", source: "Bark", status: "negotiation", receivedAt: "2026-10-01T14:00:00.000Z" }),
+    lead({ name: "Sales Amy", source: "Referral", status: "negotiation", receivedAt: "2026-10-03T14:00:00.000Z" }),
+  ]);
+  for (const route of ["/#/leads", "/#/sales/overview"]) {
+    await page.goto(route);
+    const rows = page.locator(".lead-pipeline-table tbody tr");
+    await expect(rows.first()).toContainText(route.includes("sales") ? "Sales Amy" : "Amy");
+    await page.locator(".lead-pipeline-table").getByRole("button", { name: "Client" }).click();
+    await expect(rows.first()).toContainText(route.includes("sales") ? "Sales Amy" : "Amy");
+    await page.locator(".lead-pipeline-table").getByRole("button", { name: "Client" }).click();
+    await expect(rows.first()).toContainText(route.includes("sales") ? "Sales Zed" : "Zed");
+    await choose(page.getByRole("combobox", { name: "Sources" }), "Bark");
+    await choose(page.getByRole("combobox", { name: "Sources" }), "Referral");
+    await expect(rows).toHaveCount(2);
+    await expect(page).toHaveURL(/sources=Bark%2CReferral|sources=Referral%2CBark/);
+    await page.reload();
+    await expect(rows).toHaveCount(2);
+    await choose(page.getByRole("combobox", { name: "Sources" }), "Select all");
+    await expect(rows).toHaveCount(route.includes("sales") ? 2 : 3);
+  }
+});
+
+test("column drag keeps width after reload in Leads and Inventory", async ({ page }) => {
+  await seedLeads([maya()]);
+  await seedInventory({ items: [chairs()] });
+  for (const [route, label] of [["/#/leads", "Client"], ["/#/inventory", "Item"]]) {
+    await page.goto(route);
+    const handle = page.getByRole("separator", { name: `Resize ${label}` }).first();
+    const header = handle.locator("xpath=ancestor::th[1]");
+    const other = header.locator("xpath=following-sibling::th[1]");
+    await expect(handle).toBeVisible();
+    const before = await header.evaluate((element) => element.getBoundingClientRect().width);
+    const otherBefore = await other.evaluate((element) => element.getBoundingClientRect().width);
+    const box = await handle.boundingBox();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + box!.width / 2 + 90, box!.y + box!.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(() => header.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(before + 50);
+    expect(Math.abs(await other.evaluate((element) => element.getBoundingClientRect().width) - otherBefore)).toBeLessThan(2);
+    await page.reload();
+    await expect.poll(() => header.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(before + 50);
+    await expect(page).toHaveURL(new RegExp(`${route.replaceAll("/", "\\/")}$`));
+  }
 });
 
 // FLOW-332 AC3: the owner filter is a filter dropdown like Statuses and Sources,
@@ -52,7 +103,7 @@ test("the owner filter has the same shape as Statuses and Sources and no label t
     return [css.borderRadius, css.fontSize, css.borderColor, css.backgroundColor].join("|");
   });
   expect(await style(owners)).toBe(await style(statuses));
-  expect(await optionTexts(owners)).toEqual(expect.arrayContaining(["All owners", "Unassigned"]));
+  expect(await optionTexts(owners)).toEqual(expect.arrayContaining(["Deselect all", "Unassigned"]));
   await choose(owners, "unassigned");
   await expect(leadRow(page, "Priya Shah")).toHaveCount(0);
   await expect(leadRow(page, "Maya Ortiz")).toBeVisible();

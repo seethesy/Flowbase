@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { emptyLayout, layoutProblems, layoutTables } from "../../shared/layout";
 import { DateTimeCell, dateTimeSortKey, instantParts } from "../../src/components/shared/date-time-cell";
 import { fromRowControl, rowOpenProps } from "../../src/components/shared/row-open";
+import { clampColumnWidth } from "../../src/components/shared/table-widths";
 
 // FLOW-296: the shared row-open rule, the date/time cell, and the tables
 // registered for column resize.
@@ -80,6 +81,11 @@ describe("date and time cell (FLOW-296 AC2)", () => {
 });
 
 describe("tables registered for resize (FLOW-296 AC1)", () => {
+  it("keeps dragged widths within usable bounds", () => {
+    expect(clampColumnWidth(12)).toBe(40);
+    expect(clampColumnWidth(225.6)).toBe(226);
+    expect(clampColumnWidth(4000)).toBe(1200);
+  });
   it("saves widths on a table with no source, and still checks sourced tables", () => {
     expect(layoutTables["lead-dashboard.by-source"].source).toBeNull();
     expect(layoutTables["sops.library"].source).toBe("sops");

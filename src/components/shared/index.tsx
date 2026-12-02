@@ -57,6 +57,7 @@ import { layoutTables } from "../../../shared/layout";
 import { filterRows } from "../../../shared/table-filters";
 import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
 import { fieldAvailable } from "../../../shared/field-availability";
+import { useTableWidths } from "./table-widths";
 import type { SourceKey } from "../../../shared/fields/types";
 import { BlockFoldContext, FOLD_ALL_RANK, FoldAllContext, FoldAllSlot, SectionFoldContext, useCardFold } from "./card-fold";
 export { Button };
@@ -416,6 +417,7 @@ const availableColumns = <Row,>(columns: ColumnDef<Row, unknown>[]) =>
 export function DataTable<Row>(input: DataTableProps<Row>) {
   const layout = usePageLayoutContext();
   const tableKey = input.tableKey ?? input.copyKey ?? "shared.data-table";
+  const personal = useTableWidths(tableKey);
   // The Admin's added filters (FLOW-391), as this viewer set them. A table that
   // pages from the API also sends them (tableWhere), so this only narrows rows
   // it already has.
@@ -428,7 +430,12 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
   if (!layout || !(layout.editing || layout.doc?.tables[tableKey])) {
     // Columns a table leaves out by default (FLOW-404) until a column set is
     // saved, and columns of unavailable fields (FLOW-387).
-    return <DataTableView {...props} tableKey={tableKey} columns={availableColumns(props.columns).filter((column) => !column.meta?.defaultHidden)} />;
+    const columns = availableColumns(props.columns).filter((column) => !column.meta?.defaultHidden).map((column) => {
+      const key = column.id ?? (column as { accessorKey?: string }).accessorKey ?? "";
+      const width = personal.widths[key];
+      return width ? { ...column, meta: { ...column.meta, width } } : column;
+    });
+    return <DataTableView {...props} tableKey={tableKey} columns={columns} onResize={layoutTables[tableKey] ? personal.resize : undefined} />;
   }
   return (
     <Suspense fallback={<LoadingSkeleton />}>
@@ -440,7 +447,7 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
     </Suspense>
   );
 }
-// The drag handle on a column header in layout edit mode (FLOW-273): drag it, or
+// The drag handle on a column header (FLOW-273/428): drag it, or
 // focus it and press the arrow keys, to set the column's width in pixels.
 export function ColumnResizeHandle({ label, onResize }: { label: string; onResize: (width: number) => void }) {
   const widthOf = (element: HTMLElement) => element.parentElement!.getBoundingClientRect().width;
@@ -461,9 +468,11 @@ export function ColumnResizeHandle({ label, onResize }: { label: string; onResiz
         const stop = () => {
           window.removeEventListener("pointermove", move);
           window.removeEventListener("pointerup", stop);
+          window.removeEventListener("pointercancel", stop);
         };
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", stop);
+        window.addEventListener("pointercancel", stop);
       }}
       onKeyDown={(event) => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -490,7 +499,7 @@ function DataTableView<Row>({
   allRows = false,
 }: DataTableProps<Row> & {
   editor?: ReactNode;
-  // Edit mode only (FLOW-273): a drag handle on each header sets that column's width.
+  // A drag handle on each header sets that column's width.
   onResize?: (key: string, width: number) => void;
 }) {
   const { actor } = usePermissions();
@@ -596,13 +605,13 @@ function DataTableView<Row>({
       <TableRemoveContext.Provider value={selection?.onDelete ? selecting.remove : null}>
       <TableRowIdContext.Provider value={selection?.onDelete ? (selection.rowId as (row: unknown) => string) : null}>
       <div className="table-scroll">
-        <table>
+        <table className={onResize ? "table-with-resize" : undefined}>
           <thead>
             <tr>
               {table.getHeaderGroups()[0].headers.map((h) => (
                 <th
                   key={h.id}
-                  style={h.column.columnDef.meta?.width ? { width: h.column.columnDef.meta.width } : undefined}
+                  style={h.column.columnDef.meta?.width ? { width: h.column.columnDef.meta.width, minWidth: h.column.columnDef.meta.width } : undefined}
                   className={onResize ? "column-resizable" : undefined}
                 >
                   {h.column.getCanSort() ? (
