@@ -3,6 +3,7 @@ import { Columns3 } from "lucide-react";
 import { controlColumns, layoutTables, type ColumnConfig } from "../../../shared/layout";
 import { Button } from "../../components/ui/button";
 import { ColumnPicker } from "./column-picker";
+import { FloatingPopover } from "./floating-popover";
 import type { CodeColumn } from "./table-layout";
 
 // The Columns button above a table in edit mode (edit chrome, not wrapped in <T>).
@@ -49,7 +50,8 @@ export default function ColumnsEditor({
         Columns
       </Button>
       {open && (
-        <div className="layout-columns-popover" role="dialog" aria-label="Columns">
+        // Drawn above the page so the card never clips it (FLOW-423).
+        <FloatingPopover className="layout-columns-popover" label="Columns" onClose={() => setOpen(false)}>
           <ColumnPicker
             source={source}
             columns={columns}
@@ -66,7 +68,7 @@ export default function ColumnsEditor({
               Done
             </Button>
           </div>
-        </div>
+        </FloatingPopover>
       )}
     </div>
   );

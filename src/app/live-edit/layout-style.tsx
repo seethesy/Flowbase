@@ -14,6 +14,7 @@ import { Button } from "../../components/ui/button";
 import { RoundCheck } from "../../components/ui/round-check";
 import { activeRoleKeys } from "../../../shared/access";
 import { roleLabel } from "../../services/users";
+import { FloatingPopover } from "./floating-popover";
 
 // The look of a block or box: text and background colors (FLOW-253), border,
 // corners, padding, title bar, accent stripe and presets (FLOW-278). Colors: a swatch palette of
@@ -165,15 +166,8 @@ export function StylePopover({
   const ok = styleContrastOk(style);
   const ratio = contrastRatio(style?.text ?? DEFAULT_TEXT, style?.background ?? DEFAULT_BACKGROUND);
   return (
-    <div
-      className="layout-style-popover"
-      role="dialog"
-      aria-label="Style"
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
-      }}
-    >
+    // Drawn above the page, in its block's top-right corner (FLOW-423).
+    <FloatingPopover className="layout-style-popover" label="Style" place="top-right" onClose={onClose} onClick={(event) => event.stopPropagation()}>
       <fieldset className="layout-style-choice">
         <legend>Presets</legend>
         {stylePresets.map((preset) => (
@@ -275,7 +269,7 @@ export function StylePopover({
           Done
         </Button>
       </div>
-    </div>
+    </FloatingPopover>
   );
 }
 
