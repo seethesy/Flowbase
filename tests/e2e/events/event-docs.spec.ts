@@ -63,8 +63,9 @@ test("Proposal and BEO are white, Contract and Payment grey; a grey button does 
   await expect(button(page, "contract")).toHaveAttribute("title", "No contract attached yet");
   await expect(button(page, "payment")).toHaveAttribute("aria-disabled", "true");
 
-  // AC3: a grey button stays put.
-  await button(page, "contract").click();
+  // AC3: a grey button stays put (force: Playwright won't click an
+  // aria-disabled element on its own).
+  await button(page, "contract").click({ force: true });
   await expect(page).toHaveURL(new RegExp(`#/events/${fallGala().id}$`));
 
   // AC4: Proposal opens the Active proposal's page, not the older one.
