@@ -68,7 +68,7 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
   await edit(page);
 
   // A single field box.
-  await page.getByRole("button", { name: "Style Name" }).click();
+  await page.getByRole("button", { name: "Style Name", exact: true }).click();
   const boxStyle = page.getByRole("dialog", { name: "Style" });
   await boxStyle.getByRole("button", { name: "Background color: Soft green" }).dispatchEvent("click");
   await boxStyle.getByRole("button", { name: "Text color: Primary" }).dispatchEvent("click");
@@ -83,7 +83,7 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
   // One Fields picker for Table and Boxes (FLOW-327).
   await builder.getByRole("checkbox", { name: "Show Name", exact: true }).click();
   await builder.getByRole("button", { name: "Save card" }).click();
-  await page.getByRole("button", { name: "Style Client snapshot" }).click();
+  await page.getByRole("button", { name: "Style Client snapshot", exact: true }).click();
   const cardStyle = page.getByRole("dialog", { name: "Style" });
   await cardStyle.getByRole("button", { name: "Background color: Soft green" }).click();
   await cardStyle.getByRole("button", { name: "Done" }).click();
@@ -99,7 +99,7 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
 
   // Default on the box restores its look.
   await edit(page);
-  await page.getByRole("button", { name: "Style Name" }).click();
+  await page.getByRole("button", { name: "Style Name", exact: true }).click();
   const again = page.getByRole("dialog", { name: "Style" });
   await again.getByRole("group", { name: "Background color" }).getByRole("button", { name: "Default" }).dispatchEvent("click");
   await again.getByRole("group", { name: "Text color" }).getByRole("button", { name: "Default" }).dispatchEvent("click");
@@ -143,8 +143,8 @@ test("event page: hide a field with Edit mode matching, required fields can go t
 
   await edit(page);
   // FLOW-431: required fields can be hidden and deleted too.
-  await expect(page.getByRole("button", { name: "Hide Event" })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Delete Event" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Hide Event", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Delete Event", exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Hide Dress code" }).click();
   // A heading inside the card, and a note on the page.
   const card = page.locator('[data-field-card="event-facts"]');
