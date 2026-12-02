@@ -46,6 +46,7 @@ import { StartCount } from "./stock-counts";
 import { RoundCheck } from "../../components/ui/round-check";
 import { useTableWhere } from "../../components/table-filters";
 import { T, useCopy, LabelT, joined } from "../../app/copy";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 // Unit cost in a CSV file: dollars without formatting, blank when unknown.
 const costCsv = (item: InventoryItem) => {
@@ -358,9 +359,9 @@ export function InventoryList() {
   return (
     <>
       <InventoryHeading tab="inventory">
-        <Allowed action="inventory.count">
+        <LayoutItem id="inventory-lists.start-count" name="Start count"><Allowed action="inventory.count">
           <StartCount />
-        </Allowed>
+        </Allowed></LayoutItem>
         {actor && (can("inventory.write") || isFtPlus(actor)) && (
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
@@ -585,9 +586,9 @@ export function IngredientList() {
         <Button variant="outline" asChild>
           <Link to="/inventory/order#kitchen"><T id="inventory-lists.ingredient-list.order">Order</T></Link>
         </Button>
-        <Allowed action="inventory.count">
+        <LayoutItem id="inventory-lists.start-storage-count" name="Start count"><Allowed action="inventory.count">
           <StartCount kind="storage" />
-        </Allowed>
+        </Allowed></LayoutItem>
         <Allowed action="recipes.write">
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
@@ -842,9 +843,9 @@ export function BarList() {
   return (
     <>
       <InventoryHeading tab="bar">
-        <Allowed action="inventory.count">
+        <LayoutItem id="inventory-lists.start-count" name="Start count"><Allowed action="inventory.count">
           <StartCount />
-        </Allowed>
+        </Allowed></LayoutItem>
         <Allowed action="inventory.write">
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />

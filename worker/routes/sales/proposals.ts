@@ -41,6 +41,7 @@ import {
   submitProposalForApproval,
   recordProposalSent,
   setImportedProposalStage,
+  activateProposal,
 } from "../../records/sales/proposals";
 import { getPreviousProposalMapping, getProposalCatalog, getProposalMapping, saveProposalMapping } from "../../records/sales/proposal-mapping";
 import { listContracts, listEventContracts, recordContract, listEventAddendums, listOpenAddendums, recordAddendum, signAddendum } from "../../records/sales/contracts";
@@ -164,6 +165,11 @@ export function proposalRoutes(options: { withDb?: RunWithDb }) {
   routes.delete("/:id", requirePermission("proposals.write"), async (c) => {
     const id = proposalId(c);
     return c.json(await record(c, (db, actor) => deleteRecord(db, actor, "proposal", id)));
+  });
+  // FLOW-443: make this proposal its event's Active one.
+  routes.post("/:id/activate", requirePermission("proposals.write"), async (c) => {
+    const id = proposalId(c);
+    return c.json(await record(c, (db, actor) => activateProposal(db, actor, c.env ?? {}, id)));
   });
   routes.post("/:id/stage", requirePermission("proposals.write"), async (c) => {
     const id = proposalId(c);

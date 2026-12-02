@@ -23,6 +23,7 @@ import {
   type proposalUploadSchema,
 } from "../../../shared/proposals";
 import { fileStorage } from "../../attachments/storage";
+import { generatedFileName } from "../../../shared/file-names";
 import { writeAudit } from "../../audit/log";
 import type { Bindings } from "../../bindings";
 import type { Db, DbLike } from "../../db/client";
@@ -121,6 +122,7 @@ async function toProposals(db: DbLike, rows: ProposalRow[], actor?: Actor): Prom
       return draft ? draftUnfinished(draft) : false;
     })(),
     canDelete: actor ? mayDeleteProposal(actor, row) : false,
+    active: row.active,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }));
@@ -169,15 +171,25 @@ export async function listProposals(
   return toProposals(db, rows, actor);
 }
 
+// FLOW-451: a version's file with a view link (opens in the browser) and a
+// download link, both under its name: the uploaded file's own name, or for a
+// version Flowbase made (a draft or a generated version) "<Event title> -
+// Proposal v<n>.docx|pdf".
+type VersionNaming = { eventTitle: string; number: number | null; generated: boolean };
 const file = async (
   storage: ReturnType<typeof fileStorage>,
   stored: ProposalFile,
   now: Date,
-) => ({
-  fileName: stored.fileName,
-  size: stored.size,
-  url: await storage.downloadUrl(stored.key, DOWNLOAD_URL_SECONDS, now),
-});
+  naming: VersionNaming,
+) => {
+  const fileName = naming.generated
+    ? generatedFileName(naming.eventTitle, `Proposal${naming.number ? ` v${naming.number}` : ""}`, stored.contentType)
+    : stored.fileName;
+  const signed = (mode: "view" | "download") =>
+    storage.downloadUrl(stored.key, DOWNLOAD_URL_SECONDS, now, { fileName, contentType: stored.contentType, mode });
+  return { fileName: stored.fileName, size: stored.size, url: await signed("view"), downloadUrl: await signed("download") };
+};
+const isGenerated = (version: { draft: unknown; pricing: unknown }) => Boolean(version.draft || version.pricing);
 
 // One proposal with its versions and stage history, both newest first. Download
 // links are signed only when there is a version to download.
@@ -189,6 +201,7 @@ export async function getProposal(
   now = new Date(),
 ): Promise<ProposalDetail> {
   const row = await findVisibleProposal(db, actor, id);
+  const [event] = await db.select({ title: events.title }).from(events).where(eq(events.id, row.eventId));
   const [[proposal], versions, history, approvals, changes] = await Promise.all([
     toProposals(db, [row], actor),
     db
@@ -234,17 +247,20 @@ export async function getProposal(
     versions: storage
       ? await Promise.all(
           versions.map(
-            async (version): Promise<ProposalVersion> => ({
+            async (version): Promise<ProposalVersion> => {
+              const naming = { eventTitle: event?.title ?? row.title, number: version.number, generated: isGenerated(version) };
+              return {
               id: version.id,
               number: version.number!,
-              docx: await file(storage, version.docx, now),
-              pdf: version.pdf ? await file(storage, version.pdf, now) : null,
+              docx: version.docx ? await file(storage, version.docx, now, naming) : null,
+              pdf: version.pdf ? await file(storage, version.pdf, now, naming) : null,
               uploadedBy: person(version.createdBy),
               uploadedAt: version.completedAt!.toISOString(),
               sentAt: version.sentAt?.toISOString() ?? null,
               sentMethod: version.sentMethod,
               current: version.id === row.currentVersionId,
-            }),
+            };
+            },
           ),
         )
       : [],
@@ -281,6 +297,7 @@ export async function listProposalFiles(
       title: proposals.title,
       stage: proposals.stage,
       assignedSalespersonId: proposals.assignedSalespersonId,
+      active: proposals.active,
       createdAt: proposals.createdAt,
       eventId: events.id,
       eventName: events.title,
@@ -295,8 +312,6 @@ export async function listProposalFiles(
   await ensureProposalDrafts(db, env, listed.map((row) => row.proposalId)).catch((error: unknown) => {
       console.error(JSON.stringify({ message: "proposal draft generation failed", error: String(error) }));
     });
-  const perEvent = new Map<string, number>();
-  for (const row of listed) perEvent.set(row.eventId, (perEvent.get(row.eventId) ?? 0) + 1);
   const versions = await db
     .select({
       proposalId: proposalVersions.proposalId,
@@ -306,6 +321,7 @@ export async function listProposalFiles(
       docx: proposalVersions.docx,
       pdf: proposalVersions.pdf,
       draft: proposalVersions.draft,
+      pricing: proposalVersions.pricing,
     })
     .from(proposalVersions)
     .where(and(eq(proposalVersions.status, "ready"), inArray(proposalVersions.proposalId, listed.map((row) => row.proposalId))))
@@ -326,6 +342,7 @@ export async function listProposalFiles(
   const storage = fileStorage(env);
   const rows = await Promise.all(listed.map(async (row): Promise<ProposalLibraryFile> => {
     const version = latestOf.get(row.proposalId);
+    const naming = { eventTitle: row.eventName, number: version?.number ?? null, generated: version ? isGenerated(version) : false };
     return {
       proposalId: row.proposalId,
       title: row.title,
@@ -335,12 +352,12 @@ export async function listProposalFiles(
       versionNumber: version?.number ?? null,
       uploadedAt: version?.completedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
-      docx: version?.docx ? await file(storage, version.docx, now) : null,
-      pdf: version?.pdf ? await file(storage, version.pdf, now) : null,
+      docx: version?.docx ? await file(storage, version.docx, now, naming) : null,
+      pdf: version?.pdf ? await file(storage, version.pdf, now, naming) : null,
       approved: version ? approvalOf.get(version.versionId)?.status === "approved" : false,
       final: version ? signed.has(version.versionId) : false,
       unfinished: version?.draft ? draftUnfinished(version.draft) : false,
-      eventProposalCount: perEvent.get(row.eventId) ?? 1,
+      active: row.active,
       canDelete: mayDeleteProposal(actor, row),
     };
   }));
@@ -375,10 +392,16 @@ export async function insertProposal(
     notes: string;
   },
 ): Promise<string> {
+  // FLOW-443 A2 (B): a new proposal becomes its event's Active one. The event
+  // row is locked so two new proposals can't both take it.
+  await tx.select({ id: events.id }).from(events).where(eq(events.id, input.eventId)).for("update");
+  await tx.update(proposals).set({ active: false, updatedBy: actor?.userId ?? null })
+    .where(and(eq(proposals.eventId, input.eventId), eq(proposals.active, true)));
   const [row] = await tx
     .insert(proposals)
     .values({
       ...input,
+      active: true,
       stage: "p_creation",
       createdBy: actor?.userId ?? null,
       updatedBy: actor?.userId ?? null,
@@ -502,13 +525,12 @@ export async function updateProposal(
 
 const SYNCED_FROM_PROPOSAL = "Synced from proposal";
 const SYNCED_FROM_EVENT = "Synced from event";
-// The record statuses a proposal's manual move may move the record between.
-// The record statuses a person's move carries to the primary proposal.
+// The record statuses a person's move carries to the Active proposal.
 const eventSyncedProposalStages = [...manualProposalStages, "p_sent", "closed"] as const;
 const pipelineSyncStatuses = ["inquiry", "pitching", "p_creation", "p_sent", "negotiation", "closing"] as const;
 
 // FLOW-395 (Ash, 2026-12-01): a person moving the record's status moves its
-// primary proposal too: the most recently created open one. That covers every
+// primary proposal too: since FLOW-443 its Active proposal, while it is open. That covers every
 // stage a proposal can share with the record, P Sent and Closed included (the
 // browser first asks when the proposal isn't sent or the contract isn't
 // signed). Lost marks every open proposal Lost with the record's reason. Each
@@ -530,7 +552,11 @@ export async function syncProposalsFromEvent(
       await changeStage(tx, actor, proposal, { to: "lost", reason: SYNCED_FROM_EVENT, lostReason: change.reason, manual: false, synced: true });
     return;
   }
-  const follower = open[0];
+  // FLOW-443: the Active proposal follows the record, when it is open. An event
+  // with no Active proposal (none was ever marked) falls back to the newest open.
+  const [active] = await tx.select({ id: proposals.id }).from(proposals)
+    .where(and(eq(proposals.eventId, eventId), eq(proposals.active, true), isNull(proposals.archivedAt)));
+  const follower = active ? open.find((proposal) => proposal.id === active.id) : open[0];
   if (follower && (eventSyncedProposalStages as readonly string[]).includes(change.to) && follower.stage !== change.to)
     await changeStage(tx, actor, follower, { to: change.to as ProposalStage, reason: SYNCED_FROM_EVENT, manual: false, synced: true });
 }
@@ -686,7 +712,7 @@ export const mayUpload = (stage: ProposalStage) =>
   (uploadableProposalStages as readonly ProposalStage[]).includes(stage);
 
 // Starts a version upload (FLOW-123): records it as pending and returns signed PUT
-// URLs for the .docx and the optional PDF. Object keys are generated here; file
+// URLs for its .docx, its PDF, or both (FLOW-443). Object keys are generated here; file
 // names never become storage paths.
 export async function startProposalUpload(
   db: Db,
@@ -709,7 +735,7 @@ export async function startProposalUpload(
     contentType: picked.contentType,
     size: picked.size,
   });
-  const docx = stored("docx", input.docx!);
+  const docx = input.docx ? stored("docx", input.docx) : null;
   const pdf = input.pdf ? stored("pdf", input.pdf) : null;
   await db.insert(proposalVersions).values({
     id: versionId,
@@ -720,7 +746,7 @@ export async function startProposalUpload(
     updatedBy: actor.userId,
   });
   const files = [
-    { name: "docx" as const, file: docx },
+    ...(docx ? [{ name: "docx" as const, file: docx }] : []),
     ...(pdf ? [{ name: "pdf" as const, file: pdf }] : []),
   ];
   return {
@@ -801,11 +827,13 @@ export async function completeProposalUpload(
       .where(eq(proposals.id, id));
     const [lastDocumentVersion] = await tx.select({ versionNumber: attachments.versionNumber }).from(attachments)
       .where(eq(attachments.documentId, id)).orderBy(desc(attachments.versionNumber)).limit(1);
+    // FLOW-443: the version on the event's Documents, its .docx or (PDF-only) its PDF.
+    const shown = (version.docx ?? version.pdf)!;
     await tx.insert(attachments).values({
       recordType: "event", recordId: current.eventId, group: "generated",
-      fileName: version.docx.fileName, documentId: id, displayName: current.title,
+      fileName: shown.fileName, documentId: id, displayName: current.title,
       docType: "proposal", versionNumber: (lastDocumentVersion?.versionNumber ?? 0) + 1, status: "ready",
-      variants: [{ name: "original", key: version.docx.key, contentType: version.docx.contentType, size: version.docx.size }],
+      variants: [{ name: "original", key: shown.key, contentType: shown.contentType, size: shown.size }],
       createdBy: actor.userId, updatedBy: actor.userId,
     });
     if (number > 1) {
@@ -912,7 +940,14 @@ export async function setProposalArchived(db: Db, actor: Actor, id: string, arch
           inArray(approvalRequests.subjectId, versions.map((version) => version.id))));
       for (const request of pending) await closeForDeletedSubject(tx, actor, request.id);
     }
-    await tx.update(proposals).set({ archivedAt: at, updatedBy: actor.userId }).where(eq(proposals.id, id));
+    // FLOW-443: a deleted proposal stops being Active and the event's most
+    // recently created remaining one takes over; a restored one is Active again
+    // only when its event has none.
+    const [otherActive] = archived ? [] : await tx.select({ id: proposals.id }).from(proposals)
+      .where(and(eq(proposals.eventId, row.eventId), eq(proposals.active, true), isNull(proposals.archivedAt)));
+    await tx.update(proposals).set({ archivedAt: at, active: archived ? false : !otherActive, updatedBy: actor.userId })
+      .where(eq(proposals.id, id));
+    if (archived && row.active) await activateNewest(tx, actor, row.eventId);
     await writeAudit(tx, actor, {
       entityType: "proposal",
       entityId: id,
@@ -923,6 +958,40 @@ export async function setProposalArchived(db: Db, actor: Actor, id: string, arch
     await emitDomainEvent(tx, { name: "proposal.updated", entityId: id, data: { eventId: row.eventId } });
     return { id };
   });
+}
+
+// FLOW-443: the event's most recently created live proposal becomes Active
+// (after the Active one was deleted).
+async function activateNewest(tx: DbLike, actor: Actor, eventId: string) {
+  const [next] = await tx.select({ id: proposals.id }).from(proposals)
+    .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt)))
+    .orderBy(desc(proposals.createdAt), desc(proposals.id)).limit(1);
+  if (next) await tx.update(proposals).set({ active: true, updatedBy: actor.userId }).where(eq(proposals.id, next.id));
+}
+
+// FLOW-443: anyone who can edit proposals on the event makes another proposal
+// its Active one; the previous one loses the mark. Audited on both.
+export async function activateProposal(db: Db, actor: Actor, env: Partial<Bindings>, id: string) {
+  if (!can(actor, "proposals.write")) throw forbidden();
+  const visible = await findVisibleProposal(db, actor, id);
+  await db.transaction(async (tx) => {
+    await tx.select({ id: events.id }).from(events).where(eq(events.id, visible.eventId)).for("update");
+    const current = await lockProposal(tx, id);
+    if (current.archivedAt) throw notFound("Proposal");
+    if (current.active) return;
+    const previous = await tx.select({ id: proposals.id }).from(proposals)
+      .where(and(eq(proposals.eventId, current.eventId), eq(proposals.active, true)));
+    const befores = new Map<string, Record<string, unknown>>();
+    for (const changed of [...previous.map((row) => row.id), id]) befores.set(changed, await proposalSnapshot(tx, changed));
+    await tx.update(proposals).set({ active: false, updatedBy: actor.userId })
+      .where(and(eq(proposals.eventId, current.eventId), eq(proposals.active, true)));
+    await tx.update(proposals).set({ active: true, updatedBy: actor.userId }).where(eq(proposals.id, id));
+    for (const [changed, before] of befores) {
+      await writeAudit(tx, actor, { entityType: "proposal", entityId: changed, action: "update", before, after: await proposalSnapshot(tx, changed) });
+      await emitDomainEvent(tx, { name: "proposal.updated", entityId: changed, data: { eventId: current.eventId } });
+    }
+  });
+  return getProposal(db, actor, env, id);
 }
 
 // Permanent delete from Settings › Archived (Admin): removes every file of the
@@ -939,7 +1008,7 @@ export async function purgeProposal(db: Db, actor: Actor, env: Partial<Bindings>
     db.select({ variants: attachments.variants }).from(attachments).where(eq(attachments.documentId, id)),
   ]);
   const keys = [...new Set([
-    ...versions.flatMap((version) => [version.docx.key, ...(version.pdf ? [version.pdf.key] : [])]),
+    ...versions.flatMap((version) => [version.docx, version.pdf].flatMap((stored) => (stored ? [stored.key] : []))),
     ...documents.flatMap((document) => document.variants.map((variant) => variant.key)),
   ])];
   if (keys.length) {
@@ -996,10 +1065,10 @@ export async function submitProposalForApproval(db: Db, actor: Actor, env: Parti
     const [pending] = await tx.select({ id: approvalRequests.id }).from(approvalRequests)
       .where(and(eq(approvalRequests.subjectType, "proposal_version"), eq(approvalRequests.subjectId, proposal.currentVersionId), eq(approvalRequests.status, "pending")));
     if (pending) throw new ApiError(409, "APPROVAL_PENDING", "This version already awaits approval.");
-    const [version] = await tx.select({ number: proposalVersions.number, docx: proposalVersions.docx })
+    const [version] = await tx.select({ number: proposalVersions.number, docx: proposalVersions.docx, pdf: proposalVersions.pdf })
       .from(proposalVersions).where(eq(proposalVersions.id, proposal.currentVersionId));
     await requestApproval(tx, actor, { subjectType: "proposal_version", subjectId: proposal.currentVersionId,
-      summary: `${proposal.title} · version ${version.number} · ${Object.entries(mapping.data.fields).map(([key, field]) => `${key}: ${field.value}`).join(", ")} · ${version.docx.fileName}`,
+      summary: `${proposal.title} · version ${version.number} · ${Object.entries(mapping.data.fields).map(([key, field]) => `${key}: ${field.value}`).join(", ")} · ${(version.docx ?? version.pdf)?.fileName ?? ""}`,
       link: proposalPath(id) });
   });
   return getProposal(db, actor, env, id);

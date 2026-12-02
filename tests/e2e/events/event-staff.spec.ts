@@ -41,13 +41,13 @@ test("builds a multi-day roster with open slots, a double-booking warning and Pr
   await addShift("Event day", "16:00", "23:30");
   // Pull/load and setup default to the day before the event.
   await expect(
-    page.getByRole("region", { name: /^Pull\/load day · Fri, Nov 13, 2026/ }),
+    page.getByRole("region", { name: /^Pull\/load day · Nov 13, 2026/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("region", { name: /^Setup day · Fri, Nov 13, 2026/ }),
+    page.getByRole("region", { name: /^Setup day · Nov 13, 2026/ }),
   ).toBeVisible();
   const eventDay = page.getByRole("region", {
-    name: /^Event day · Sat, Nov 14, 2026/,
+    name: /^Event day · Nov 14, 2026/,
   });
 
   await choose(eventDay.getByLabel("Position"), "Server");

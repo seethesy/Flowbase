@@ -16,6 +16,7 @@ import { DocumentUpload } from "../documents/documents";
 import { centsLabel } from "../inventory/inventory-labels";
 import { useMenuCover } from "./menu-cover";
 import "./kitchen-screen.css";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 // The Kitchen screen's heading (FLOW-267), the same on its tabs (Overview from
 // FLOW-293, Recipes, Ingredients, Menus), each with its own line under it and
@@ -165,7 +166,7 @@ export function MenusPage() {
       <PageGrid pageKey="kitchen.menus">
         <Block id="filters" name="Filters" h={3}>
           <FilterBar>
-            <Dropdown
+            <LayoutItem id="kitchen-screen.menus" name="Menus"><Dropdown
               variant="filter"
               aria-label="Menus"
               value={kind}
@@ -175,7 +176,7 @@ export function MenusPage() {
                 text: filterLabels[value],
               }))}
               onValueChange={(next) => setKind(next as "" | MenuKind)}
-            />
+            /></LayoutItem>
           </FilterBar>
         </Block>
         <Block id="menus" name="Menus" h={24}>

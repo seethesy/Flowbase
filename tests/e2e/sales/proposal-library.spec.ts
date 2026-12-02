@@ -19,8 +19,8 @@ async function seedLibrary() {
   await seedRecords({ clients: [juniper()], events: [fallGala(), { ...fallGala(), id: brunch.event, title: "Spring brunch", date: "2027-03-14" }] });
   await browserDb(async (db) => {
     await db.insert(proposals).values([
-      { id: gala.proposal, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal", stage: "closed" },
-      { id: brunch.proposal, eventId: brunch.event, clientId: juniper().id, title: "Brunch proposal" },
+      { id: gala.proposal, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal", stage: "closed", active: true },
+      { id: brunch.proposal, eventId: brunch.event, clientId: juniper().id, title: "Brunch proposal", active: true },
     ]);
     await db.insert(proposalVersions).values([
       { id: gala.v1, proposalId: gala.proposal, number: 1, status: "ready", completedAt: daysAgo(3), docx: stored("proposal/gala/v1/proposal.docx", "Gala v1.docx") },
@@ -50,14 +50,13 @@ test("lists one file per event with labels, links, search and the upload-date fi
   await expect(galaRow.getByText("Final", { exact: true })).toBeVisible();
   await expect(brunchRow.getByText("Approved", { exact: true })).toHaveCount(0);
   await expect(brunchRow.getByText("Final", { exact: true })).toHaveCount(0);
-  // AC1: the event shows as a link carrying its name, with no other details.
-  await expect(galaRow.getByRole("link", { name: "Fall gala" })).toHaveAttribute("href", `#/proposals/${gala.proposal}`);
+  // AC1: the event shows by its name, with no other details.
+  await expect(galaRow).toContainText("Fall gala");
   await expect(table).not.toContainText("2026-11-14");
-  // AC4: the latest version's .docx and its PDF.
-  await expect(galaRow.getByRole("link", { name: "Download Gala proposal (DOCX)" })).toHaveAttribute("href", /proposal\/gala\/v2\/proposal\.docx/);
-  await expect(galaRow.getByRole("link", { name: "Download Gala proposal (DOCX)" })).toHaveAttribute("download", "Gala v2.docx");
-  await expect(galaRow.getByRole("link", { name: "Open Gala proposal (PDF)" })).toHaveAttribute("href", /proposal\/gala\/v2\/proposal\.pdf/);
-  await expect(brunchRow.getByRole("link", { name: /\(PDF\)/ })).toHaveCount(0);
+  // AC4: the latest version's file types; FLOW-446: as plain labels, not links.
+  await expect(galaRow.locator(".proposal-file-type")).toHaveText(["DOCX", "PDF"]);
+  await expect(brunchRow.locator(".proposal-file-type")).toHaveText(["DOCX"]);
+  await expect(galaRow.getByRole("link")).toHaveCount(0);
   // AC6: search by name, then the upload-date filter.
   await page.getByPlaceholder("Search files…").fill("brunch");
   await expect(table.getByRole("row")).toHaveCount(2);
@@ -135,14 +134,49 @@ test("lists every proposal, including one with no file yet", async ({ page }) =>
   await expect(table.getByRole("row")).toHaveCount(4);
   const row = table.getByRole("row", { name: /Gala draft proposal/ });
   await expect(row).toContainText("No file yet");
-  await expect(row.getByRole("link", { name: /\(DOCX\)/ })).toHaveCount(0);
-  await expect(row.getByRole("link", { name: "Fall gala" })).toHaveAttribute("href", `#/proposals/${draft}`);
+  await expect(row.locator(".proposal-file-type")).toHaveCount(0);
   await expect(table.getByRole("row", { name: /Gala proposal/ }).first()).toBeVisible();
+  // FLOW-446: a proposal with no file opens its page too.
+  await row.getByText("No file yet").click();
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${draft}$`));
 });
 
-// FLOW-377: an event with two proposals warns on each of its rows and in a count
-// at the top; a generated draft with details missing is tagged "Unfinished".
-test("warns about an event with two proposals and tags an unfinished generated draft", async ({ page }) => {
+// FLOW-446: clicking anywhere on a row or card, the file type included, opens
+// the proposal's page and never downloads; row controls keep their clicks.
+test("opens the proposal page from anywhere on a row or card, never downloading", async ({ page }) => {
+  await seedLibrary();
+  let downloads = 0;
+  page.on("download", () => { downloads += 1; });
+  await page.goto("/#/proposals");
+  const table = page.getByRole("table", { name: "Proposal files" });
+  const galaRow = table.getByRole("row", { name: /Gala proposal/ });
+  await galaRow.locator(".proposal-file-type", { hasText: "DOCX" }).click();
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${gala.proposal}$`));
+  await page.goto("/#/proposals");
+  await table.getByRole("row", { name: /Brunch proposal/ }).getByText("Spring brunch").click();
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${brunch.proposal}$`));
+  await page.goto("/#/proposals");
+  // Keyboard: Enter on a focused row.
+  await table.getByRole("row", { name: /Gala proposal/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${gala.proposal}$`));
+  // Grid cards, by the file type and by Enter.
+  await page.goto("/#/proposals");
+  await page.getByRole("button", { name: "Grid" }).click();
+  const grid = page.getByRole("list", { name: "Proposal files" });
+  await grid.locator(".proposal-file-card", { hasText: "Brunch proposal" }).locator(".proposal-file-type").click();
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${brunch.proposal}$`));
+  await page.goto("/#/proposals");
+  await page.locator(".proposal-file-card", { hasText: "Gala proposal" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${gala.proposal}$`));
+  expect(downloads).toBe(0);
+});
+
+// FLOW-443: an event with two proposals shows no warning; one is marked Active
+// and the other offers Make active. FLOW-377: a generated draft with details
+// missing is tagged "Unfinished".
+test("marks the Active proposal of an event with two and tags an unfinished generated draft", async ({ page }) => {
   await seedLibrary();
   const second = { proposal: "f0000000-0000-4000-8000-000000000377", v1: "a0000000-0000-4000-8000-000000003771" };
   await browserDb(async (db) => {
@@ -159,14 +193,18 @@ test("warns about an event with two proposals and tags an unfinished generated d
   await expect(page.locator(".proposal-template-missing")).toContainText("No proposal template yet");
   await expect(page.locator(".proposal-template-missing").getByRole("link", { name: "Upload one in Documents › Templates" }))
     .toHaveAttribute("href", "#/documents/templates");
-  // AC1: both brunch rows warn; the gala's single proposal doesn't.
-  await expect(page.locator(".proposal-duplicate-count")).toHaveText("1 event has more than one proposal.");
-  for (const name of [/Brunch proposal/, /Brunch second proposal/]) {
-    const warning = table.getByRole("row", { name }).getByRole("link", { name: "This event has 2 proposals, it should only have one" });
-    await expect(warning).toBeVisible();
-    await expect(warning).toHaveAttribute("href", /#\/proposals\/[0-9a-f-]{36}$/);
-  }
-  await expect(table.getByRole("row", { name: /Gala proposal/ }).locator(".proposal-file-duplicate")).toHaveCount(0);
+  // FLOW-443 AC2: no warning anywhere; one Active per event.
+  await expect(page.getByText(/more than one proposal|it should only have one/)).toHaveCount(0);
+  const first = table.getByRole("row", { name: "Open Brunch proposal", exact: true });
+  const other = table.getByRole("row", { name: "Open Brunch second proposal", exact: true });
+  await expect(first.getByText("Active", { exact: true })).toHaveCSS("background-color", "rgb(227, 246, 232)");
+  await expect(other.getByText("Active", { exact: true })).toHaveCount(0);
+  await expect(first.getByRole("button", { name: /Make .* the active proposal/ })).toHaveCount(0);
+  // AC3: Make active moves the mark, without opening the proposal.
+  await other.getByRole("button", { name: "Make Brunch second proposal the active proposal" }).click();
+  await expect(other.getByText("Active", { exact: true })).toBeVisible();
+  await expect(first.getByText("Active", { exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/proposals$/);
   // AC2: the generated draft is tagged Unfinished in grey; uploaded files aren't.
   const draft = table.getByRole("row", { name: /Brunch second proposal/ });
   await expect(draft.getByText("Unfinished", { exact: true })).toHaveCSS("background-color", "rgb(231, 231, 234)");

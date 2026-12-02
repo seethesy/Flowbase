@@ -16,6 +16,7 @@ import { PinnedNoteBlock } from "../notes/notes-pages";
 // The task tables' row colors (FLOW-345).
 import "../tasks/tasks.css";
 import "./schedule.css";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 // Staffing › Schedule (FLOW-410): My shifts for everyone, All shifts for Admin
 // and Sales Manager (A1), and the pinned Notes card (FLOW-355). Rows are
@@ -108,16 +109,16 @@ function AllShifts() {
         <FormField label={<T id="schedule.all-shifts.to">To</T>}>
           <input type="date" aria-label="To" value={to} onChange={(event) => event.target.value && setTo(event.target.value)} />
         </FormField>
-        <Dropdown multiple checkboxes searchable variant="filter" aria-label={eventLabel} placeholder={<>{eventLabel}</>}
+        <LayoutItem id="schedule.event" name="Event"><Dropdown multiple checkboxes searchable variant="filter" aria-label={eventLabel} placeholder={<>{eventLabel}</>}
           value={eventIds} onValueChange={setEventIds}
-          options={unique(rows.map((shift) => [shift.eventId, shift.eventName]))} />
-        <Dropdown multiple checkboxes searchable variant="filter" aria-label={positionLabel} placeholder={<>{positionLabel}</>}
+          options={unique(rows.map((shift) => [shift.eventId, shift.eventName]))} /></LayoutItem>
+        <LayoutItem id="schedule.position" name="Position"><Dropdown multiple checkboxes searchable variant="filter" aria-label={positionLabel} placeholder={<>{positionLabel}</>}
           value={positions} onValueChange={setPositions}
-          options={unique(rows.map((shift) => [shift.position, shift.position]))} />
-        <Dropdown multiple checkboxes searchable variant="filter" aria-label={staffLabel} placeholder={<>{staffLabel}</>}
+          options={unique(rows.map((shift) => [shift.position, shift.position]))} /></LayoutItem>
+        <LayoutItem id="schedule.staff" name="Staff"><Dropdown multiple checkboxes searchable variant="filter" aria-label={staffLabel} placeholder={<>{staffLabel}</>}
           value={staff} onValueChange={setStaff}
           options={[{ value: OPEN, label: "Open", text: "Open" },
-            ...unique(rows.filter((shift) => shift.assigneeId).map((shift) => [shift.assigneeId!, shift.assigneeName || "—"]))]} />
+            ...unique(rows.filter((shift) => shift.assigneeId).map((shift) => [shift.assigneeId!, shift.assigneeName || "—"]))]} /></LayoutItem>
       </FilterBar>
       {shifts.error ? <ErrorText message={shifts.error} /> : !shifts.data ? <LoadingSkeleton /> : shown.length ? (
         <DataTable copyKey="staffing.schedule.all-shifts" exportName="all-shifts" data={shown} columns={shiftColumns(true)}

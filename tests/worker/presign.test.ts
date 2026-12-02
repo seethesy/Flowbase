@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { presignUrl } from "../../worker/attachments/presign";
 import { fileStorage } from "../../worker/attachments/storage";
 
@@ -61,4 +61,42 @@ it("refuses to sign without the R2 settings", () => {
   expect(() => fileStorage({ R2_BUCKET: "flowbase-files" })).toThrow(
     "File storage is not configured.",
   );
+});
+
+// FLOW-451: a signed link names the file itself, as a download or to open in the
+// browser, and the name is covered by the signature.
+describe("download names", () => {
+  const key = "documents/d1/v1/original.pdf";
+  const file = { fileName: "Luana Holiday Party – “125” déjà.pdf", contentType: "application/pdf" };
+
+  it("signs a download with the stored name as an attachment", async () => {
+    const url = new URL(await storage.downloadUrl(key, 300, now, { ...file, mode: "download" }));
+    const disposition = url.searchParams.get("response-content-disposition")!;
+    expect(disposition.startsWith('attachment; filename="')).toBe(true);
+    expect(disposition).toContain(`filename*=UTF-8''${encodeURIComponent("Luana Holiday Party – “125” déjà.pdf")}`);
+    // The plain fallback has no quotes or non-ASCII characters.
+    expect(disposition).toContain('filename="Luana Holiday Party _ _125_ d_j_.pdf"');
+    expect(url.searchParams.get("response-content-type")).toBe("application/pdf");
+  });
+
+  it("signs a view as inline with the same name", async () => {
+    const url = new URL(await storage.downloadUrl(key, 300, now, { ...file, mode: "view" }));
+    expect(url.searchParams.get("response-content-disposition")!.startsWith('inline; filename="')).toBe(true);
+  });
+
+  it("covers the extra parameters with the signature", async () => {
+    const plain = new URL(await storage.downloadUrl(key, 300, now));
+    const named = new URL(await storage.downloadUrl(key, 300, now, { ...file, mode: "download" }));
+    const viewed = new URL(await storage.downloadUrl(key, 300, now, { ...file, mode: "view" }));
+    const signatures = [plain, named, viewed].map((url) => url.searchParams.get("X-Amz-Signature"));
+    expect(new Set(signatures).size).toBe(3);
+    // Re-signing the parameters as they arrive at R2 gives the same signature,
+    // so R2 (which signs what it receives) accepts the link.
+    const query = Object.fromEntries([...named.searchParams].filter(([name]) => name.startsWith("response-")));
+    const again = new URL(await presignUrl({
+      method: "GET", host: named.host, path: named.pathname, region: "auto",
+      accessKeyId: "key", secretAccessKey: "secret", expiresIn: 300, now, query,
+    }));
+    expect(again.searchParams.get("X-Amz-Signature")).toBe(named.searchParams.get("X-Amz-Signature"));
+  });
 });

@@ -2751,6 +2751,36 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .page-grid-block.layout-border-none {
   border: 0;
 }
+/* Custom spacing (FLOW-430): px padding, margin, border and corners set in
+   the Style popover's Custom… section. Values come in as CSS variables; padding
+   and margin are capped at 8vw per side so a card never overflows a phone. */
+:is(.layout-custom-border, .layout-custom-radius, .layout-custom-padding) > :is(.panel, .dashboard-card, section) {
+  height: 100%;
+}
+.layout-custom-border,
+.layout-custom-border > :is(.panel, .dashboard-card, section) {
+  border-style: var(--layout-border-style, solid);
+  border-width: var(--layout-border-width, 1px);
+  border-color: var(--layout-border, var(--border));
+  box-shadow: none;
+}
+.page-grid-block.layout-custom-border {
+  border: 0;
+}
+.layout-custom-radius,
+.layout-custom-radius > :is(.panel, .dashboard-card, section) {
+  border-radius: var(--layout-radius);
+}
+.layout-custom-padding > :is(.panel, .dashboard-card, section),
+.layout-box.layout-custom-padding,
+.layout-row-item.layout-custom-padding {
+  padding: var(--layout-pad);
+}
+.layout-custom-margin {
+  margin: var(--layout-margin);
+  max-width: 100%;
+  box-sizing: border-box;
+}
 .layout-title-hidden > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child),
 .layout-title-hidden > .layout-card > .section-heading {
   display: none;
@@ -3179,6 +3209,48 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   padding: 0;
   border: 0;
 }
+/* Spacing › Custom… (FLOW-430): a slider and a px box per row. */
+.layout-px-panel {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--surface-muted, #f6f8f7);
+}
+.layout-px-row {
+  display: grid;
+  grid-template-columns: minmax(64px, auto) minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.layout-px-row input[type="range"] {
+  width: 100%;
+  min-width: 0;
+}
+.layout-px-row input[type="number"] {
+  width: 56px;
+  padding: 2px 4px;
+}
+.layout-px-row > :last-child:not(input) {
+  grid-column: 2 / 4;
+}
+.layout-px-sides {
+  display: grid;
+  gap: 4px;
+}
+.layout-px-sides-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.layout-style-choice .layout-px-sides-toggle {
+  justify-self: start;
+  border: 0;
+  background: none;
+  color: var(--primary);
+}
 .layout-style-choice legend {
   width: 100%;
   margin-bottom: 2px;
@@ -3523,6 +3595,14 @@ button.layout-delete { color: var(--error); }
    heading's own line. */
 .layout-header { display: flex; align-items: center; gap: 8px; }
 .layout-header > :first-child { flex: 1; min-width: 0; }
+/* FLOW-432: a restyled heading, and buttons, toggles and filters as row items. */
+.layout-header-styled { display: block; }
+button.layout-header-style { padding: 2px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.layout-row-item { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.layout-row-item.is-editing { outline: 1px dashed var(--border); outline-offset: 2px; border-radius: 4px; }
+.layout-row-chrome { display: inline-flex; align-items: center; gap: 1px; }
+.layout-row-chrome > button { display: inline-flex; padding: 2px; border: 0; border-radius: 3px; background: var(--surface); color: var(--muted); cursor: pointer; }
+.layout-row-chrome > button:disabled { opacity: 0.35; cursor: default; }
 button.layout-delete--permanent { padding: 2px 8px; border: 1px solid var(--error); border-radius: 6px; background: var(--surface); font-size: 12px; cursor: pointer; }
 button.layout-delete--permanent:hover { background: var(--error); color: #fff; }
 button.layout-action-hide,

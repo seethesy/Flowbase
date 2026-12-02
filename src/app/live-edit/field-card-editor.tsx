@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { fieldRegistry, type SourceKey } from "../../../shared/fields";
+import type { SourceKey } from "../../../shared/fields";
 import { layoutItemGone, type BoxGrid } from "../../../shared/layout";
 import { Section } from "../../components/shared";
 import { Button } from "../../components/ui/button";
@@ -7,8 +7,8 @@ import { usePageLayoutContext } from "./layout-state";
 const CardGridEditor = lazy(() => import("./card-grid-editor"));
 
 // A field card in live edit (FLOW-255, FLOW-390): the card's own grid, edited
-// like the page grid. Required fields can't be hidden or deleted. Edit chrome
-// wording isn't wrapped in <T>.
+// like the page grid. Every box can be hidden or deleted, required fields too
+// (FLOW-431). Edit chrome wording isn't wrapped in <T>.
 export default function FieldCardEditor({
   cardKey,
   source,
@@ -25,7 +25,6 @@ export default function FieldCardEditor({
   custom: boolean;
 }) {
   const layout = usePageLayoutContext()!;
-  const required = new Set(fieldRegistry[source].fields.filter((field) => field.required).map((field) => field.key));
   const set = (next: BoxGrid) => layout.update((doc) => ({ ...doc, fieldBoxes: { ...doc.fieldBoxes, [cardKey]: next } }));
   const reset = () =>
     layout.update((doc) => {
@@ -45,7 +44,6 @@ export default function FieldCardEditor({
             container={container}
             onChange={set}
             row={row}
-            required={required}
             actions={
               <Button variant="ghost" disabled={!custom || container.boxes.some(layoutItemGone)} onClick={reset}>
                 Reset fields

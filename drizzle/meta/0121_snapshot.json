@@ -1,6 +1,6 @@
 {
-  "id": "cc276b67-0565-4a58-83e7-e6b8df98f922",
-  "prevId": "f985c201-6188-43c0-b025-21895144ba5b",
+  "id": "57475967-78b2-4d28-aea3-b798b7b61591",
+  "prevId": "1b365c71-8ea7-4c81-8c58-9071bb195afb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5541,7 +5541,7 @@
           "name": "docx",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "pdf": {
           "name": "pdf",
@@ -5625,6 +5625,10 @@
         "proposal_versions_status_check": {
           "name": "proposal_versions_status_check",
           "value": "\"proposal_versions\".\"status\" in ('pending', 'ready')"
+        },
+        "proposal_versions_has_file": {
+          "name": "proposal_versions_has_file",
+          "value": "\"proposal_versions\".\"docx\" is not null or \"proposal_versions\".\"pdf\" is not null"
         },
         "proposal_versions_ready_numbered": {
           "name": "proposal_versions_ready_numbered",
@@ -5738,6 +5742,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -5752,6 +5763,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "proposals_active_event_idx": {
+          "name": "proposals_active_event_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"proposals\".\"active\" and \"proposals\".\"archived_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

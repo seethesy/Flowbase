@@ -24,6 +24,7 @@ import { EventsHeading } from "../events/events-heading";
 import { NewBeoButton } from "./new-beo";
 import { ImportBeoButton } from "./import-beo";
 import "./beo-list.css";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 // The Events screen's BEOs tab (FLOW-265): every event's BEO the viewer may open,
 // with its version, status (Final = approved on a Finished event, A1), owner,
@@ -110,11 +111,11 @@ export function BeoListPage() {
 
   return (
     <>
-      <EventsHeading tab="beos"><ImportBeoButton /><NewBeoButton /></EventsHeading>
+      <EventsHeading tab="beos"><LayoutItem id="beo-list.import-beo" name="Import BEO"><ImportBeoButton /></LayoutItem><LayoutItem id="beo-list.new-beo" name="New BEO"><NewBeoButton /></LayoutItem></EventsHeading>
       <PageGrid pageKey="beos.list">
       <Block id="filters" name="Filters" h={3}>
       <FilterBar>
-        <Dropdown
+        <LayoutItem id="beo-list.when" name="When"><Dropdown
           variant="filter"
           aria-label="When"
           value={when}
@@ -124,8 +125,8 @@ export function BeoListPage() {
             text: beoListWhenLabels[value],
           }))}
           onValueChange={(next) => setWhen(next as BeoListWhen)}
-        />
-        <Dropdown
+        /></LayoutItem>
+        <LayoutItem id="beo-list.status" name="Status"><Dropdown
           variant="filter"
           aria-label="Status"
           value={status}
@@ -138,8 +139,8 @@ export function BeoListPage() {
             })),
           ]}
           onValueChange={(next) => setStatus(next as BeoListStatus | "")}
-        />
-        <Dropdown
+        /></LayoutItem>
+        <LayoutItem id="beo-list.owner" name="Owner"><Dropdown
           variant="filter"
           aria-label="Owner"
           value={owner}
@@ -148,7 +149,7 @@ export function BeoListPage() {
             ...owners.map(([id, name]) => ({ value: id, label: name })),
           ]}
           onValueChange={setOwner}
-        />
+        /></LayoutItem>
       </FilterBar>
       </Block>
       <Block id="list" name="List" h={24}>

@@ -101,7 +101,7 @@ describe("Events importer (FLOW-299)", () => {
       [2, "create"], [3, "create"], [4, "create"], [5, "create"], [6, "create"], [7, "error"], [8, "create"], [9, "create"],
     ]);
     expect(plans.find((plan) => plan.rowNumber === 3)?.summary).toBe(
-      "Sample Gala · 2027-05-22 18:00 · Closing · Sample Org · 1200 guests · event",
+      "Sample Gala · May 22, 2027, 6:00 PM · Closing · Sample Org · 1200 guests · event",
     );
     expect(plans.find((plan) => plan.rowNumber === 4)?.notes).toEqual(["No start time; set to 12:00 PM."]);
     expect(await db.select().from(events)).toEqual([]);

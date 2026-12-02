@@ -88,6 +88,9 @@ const DocumentsPage = lazy(() => import("../features/documents/documents")
   .then((module) => ({ default: module.DocumentsPage })));
 const TemplatesPage = lazy(() => import("../features/documents/documents")
   .then((module) => ({ default: module.TemplatesPage })));
+// FLOW-448: one document's full page.
+const DocumentPage = lazy(() => import("../features/documents/document-page")
+  .then((module) => ({ default: module.DocumentPage })));
 // Photo galleries (FLOW-271, FLOW-298).
 const MarketingPhotosPage = lazy(() => import("../features/documents/photos").then((module) => ({ default: module.MarketingPhotosPage })));
 const KitchenPhotosPage = lazy(() => import("../features/documents/photos").then((module) => ({ default: module.KitchenPhotosPage })));
@@ -362,6 +365,7 @@ export const getRouter = () =>
         { path: "/inventory/photos", element: <InventoryPhotosPage /> },
         { path: "/documents", element: <DocumentsPage /> },
         { path: "/documents/templates", element: <TemplatesPage /> },
+        { path: "/documents/:id", element: <DocumentPage /> },
         { path: "/profile", element: <Profile /> },
         { path: "/tasks", element: <TaskDashboardPage /> },
         { path: "/tasks/all", element: <TaskList /> },

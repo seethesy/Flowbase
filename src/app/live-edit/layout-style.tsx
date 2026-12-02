@@ -1,16 +1,21 @@
 import { useState } from "react";
 import {
+  borderStyleOptions,
   contrastRatio,
   DEFAULT_BACKGROUND,
   DEFAULT_TEXT,
   MIN_CONTRAST,
   paddingOptions,
+  presetPx,
   radiusOptions,
+  SPACING_MAX,
   styleContrastOk,
   titleSizeOptions,
   type BlockStyle,
+  type Sides,
 } from "../../../shared/layout";
 import { Button } from "../../components/ui/button";
+import { Dropdown } from "../../components/ui/Dropdown";
 import { RoundCheck } from "../../components/ui/round-check";
 import { activeRoleKeys } from "../../../shared/access";
 import { roleLabel } from "../../services/users";
@@ -63,12 +68,15 @@ function Choice<V extends string>({
   options,
   names,
   onChange,
+  selected = true,
 }: {
   label: string;
   value: V | undefined;
   options: readonly V[];
   names: Record<V, string>;
   onChange: (value: V | undefined) => void;
+  // False while a custom value overrides the choice (FLOW-430).
+  selected?: boolean;
 }) {
   return (
     <fieldset className="layout-style-choice">
@@ -77,8 +85,8 @@ function Choice<V extends string>({
         <button
           type="button"
           key={option}
-          aria-pressed={value === option}
-          onClick={() => onChange(value === option ? undefined : option)}
+          aria-pressed={selected && value === option}
+          onClick={() => onChange(selected && value === option ? undefined : option)}
         >
           {names[option]}
         </button>
@@ -144,14 +152,121 @@ function ColorControl({
   );
 }
 
+// Spacing (FLOW-430, option D): the padding presets as chips plus "Custom…",
+// which opens px sliders for padding, margin, border and corners; "Edit sides"
+// sets each side on its own. Opening Custom starts from the current look's px
+// so nothing jumps; picking a preset chip again drops the custom values.
+export type SpacingDefaults = { padding: Sides; radius: number };
+export const blockSpacing: SpacingDefaults = { padding: { top: 20, right: 20, bottom: 20, left: 20 }, radius: 10 };
+// A heading, button or filter (FLOW-432): no spacing of its own.
+export const inlineSpacing: SpacingDefaults = { padding: { top: 0, right: 0, bottom: 0, left: 0 }, radius: 0 };
+export const boxSpacing: SpacingDefaults = { padding: { top: 4, right: 6, bottom: 4, left: 6 }, radius: 6 };
+const all = (px: number): Sides => ({ top: px, right: px, bottom: px, left: px });
+const sideNames = ["top", "right", "bottom", "left"] as const;
+const customKeys = ["paddingPx", "margin", "borderWidth", "borderStyle", "radiusPx"] as const;
+export const hasCustomSpacing = (style: BlockStyle | undefined) => customKeys.some((key) => style?.[key] !== undefined);
+
+function PxSlider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (px: number) => void }) {
+  const clamp = (px: number) => Math.min(max, Math.max(0, Math.round(Number.isFinite(px) ? px : 0)));
+  return (
+    <div className="layout-px-row">
+      <span>{label}</span>
+      <input type="range" min={0} max={max} value={value} aria-label={`${label} slider`} onChange={(event) => onChange(clamp(Number(event.target.value)))} />
+      <input type="number" min={0} max={max} value={value} aria-label={`${label} px`} onChange={(event) => onChange(clamp(Number(event.target.value)))} />
+    </div>
+  );
+}
+
+function SidesControl({ label, value, max, perSide, onChange }: { label: string; value: Sides; max: number; perSide: boolean; onChange: (value: Sides) => void }) {
+  if (!perSide) return <PxSlider label={label} value={value.top} max={max} onChange={(px) => onChange(all(px))} />;
+  return (
+    <div className="layout-px-sides" role="group" aria-label={label}>
+      <span className="layout-px-sides-label">{label}</span>
+      {sideNames.map((side) => (
+        <PxSlider key={side} label={`${label} ${side}`} value={value[side]} max={max} onChange={(px) => onChange({ ...value, [side]: px })} />
+      ))}
+    </div>
+  );
+}
+
+export function SpacingControl({
+  style,
+  set,
+  defaults = blockSpacing,
+}: {
+  style: BlockStyle | undefined;
+  set: (patch: Partial<BlockStyle>) => void;
+  defaults?: SpacingDefaults;
+}) {
+  const [open, setOpen] = useState(() => hasCustomSpacing(style));
+  const [perSide, setPerSide] = useState(false);
+  const padding = style?.paddingPx ?? (style?.padding ? all(presetPx.padding[style.padding]) : defaults.padding);
+  const radius = style?.radiusPx ?? (style?.radius ? presetPx.radius[style.radius] : defaults.radius);
+  const margin = style?.margin ?? all(0);
+  const borderWidth = style?.borderWidth ?? all(style?.border === "none" ? 0 : 1);
+  const openCustom = () => {
+    // Start from what the cell looks like now (AC3: nothing moves).
+    set({ paddingPx: padding, radiusPx: radius, padding: undefined, radius: undefined });
+    setOpen(true);
+  };
+  return (
+    <fieldset className="layout-style-choice layout-spacing">
+      <legend>Spacing</legend>
+      {paddingOptions.map((option) => (
+        <button
+          type="button"
+          key={option}
+          aria-pressed={!open && style?.padding === option}
+          onClick={() => {
+            const same = !open && style?.padding === option;
+            set({ padding: same ? undefined : option, paddingPx: undefined, margin: undefined, borderWidth: undefined, borderStyle: undefined, radiusPx: undefined });
+            setOpen(false);
+          }}
+        >
+          {{ compact: "Compact", normal: "Normal", roomy: "Roomy" }[option]}
+        </button>
+      ))}
+      <button type="button" aria-pressed={open} aria-expanded={open} onClick={() => (open ? setOpen(false) : openCustom())}>
+        Custom…
+      </button>
+      {open && (
+        <div className="layout-px-panel">
+          <SidesControl label="Padding" value={padding} max={SPACING_MAX.padding} perSide={perSide} onChange={(value) => set({ paddingPx: value, padding: undefined })} />
+          <SidesControl label="Margin" value={margin} max={SPACING_MAX.margin} perSide={perSide} onChange={(value) => set({ margin: value })} />
+          <SidesControl label="Border" value={borderWidth} max={SPACING_MAX.border} perSide={perSide} onChange={(value) => set({ borderWidth: value })} />
+          <div className="layout-px-row">
+            <span>Border style</span>
+            <Dropdown
+              aria-label="Border style"
+              value={style?.borderStyle ?? "solid"}
+              options={borderStyleOptions.map((option) => ({ value: option, label: { solid: "Solid", dashed: "Dashed", none: "None" }[option] }))}
+              onValueChange={(value) => set({ borderStyle: value as BlockStyle["borderStyle"], borderWidth: borderWidth })}
+            />
+          </div>
+          <PxSlider label="Radius" value={radius} max={SPACING_MAX.radius} onChange={(px) => set({ radiusPx: px, radius: undefined })} />
+          <button type="button" className="layout-px-sides-toggle" aria-expanded={perSide} onClick={() => setPerSide(!perSide)}>
+            {perSide ? "All sides together" : "Edit sides ›"}
+          </button>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
 export function StylePopover({
   style,
   onChange,
   visibleTo,
   onVisibleToChange,
   onClose,
+  spacing = blockSpacing,
+  title = true,
 }: {
   style: BlockStyle | undefined;
+  // The look a cell has with no spacing set, for Custom…'s starting values.
+  spacing?: SpacingDefaults;
+  // Title bar options (card blocks); off for a box, a heading or a button.
+  title?: boolean;
   onChange: (style: BlockStyle | undefined) => void;
   // Dashboard and custom cards only (FLOW-269): the roles the card is shown to;
   // undefined means every role.
@@ -163,6 +278,7 @@ export function StylePopover({
   const [version, setVersion] = useState(0);
   const set = <K extends keyof BlockStyle>(key: K, value: BlockStyle[K] | undefined) =>
     onChange(cleanStyle({ ...style, [key]: value }));
+  const patch = (values: Partial<BlockStyle>) => onChange(cleanStyle({ ...style, ...values }));
   const ok = styleContrastOk(style);
   const ratio = contrastRatio(style?.text ?? DEFAULT_TEXT, style?.background ?? DEFAULT_BACKGROUND);
   return (
@@ -209,29 +325,28 @@ export function StylePopover({
         value={style?.radius}
         options={radiusOptions}
         names={{ none: "Square", small: "Small", large: "Large" }}
-        onChange={(value) => set("radius", value)}
+        selected={style?.radiusPx === undefined}
+        onChange={(value) => patch({ radius: value, radiusPx: undefined })}
       />
-      <Choice
-        label="Padding"
-        value={style?.padding}
-        options={paddingOptions}
-        names={{ compact: "Compact", normal: "Normal", roomy: "Roomy" }}
-        onChange={(value) => set("padding", value)}
-      />
-      <Choice
-        label="Title size"
-        value={style?.titleSize}
-        options={titleSizeOptions}
-        names={{ small: "Small", normal: "Normal", large: "Large" }}
-        onChange={(value) => set("titleSize", value)}
-      />
-      <label className="layout-visible-to">
-        <RoundCheck
-          checked={Boolean(style?.titleHidden)}
-          onChange={(event) => set("titleHidden", event.target.checked || undefined)}
-        />{" "}
-        Hide title bar
-      </label>
+      <SpacingControl key={`spacing-${version}`} style={style} set={patch} defaults={spacing} />
+      {title && (
+        <>
+          <Choice
+            label="Title size"
+            value={style?.titleSize}
+            options={titleSizeOptions}
+            names={{ small: "Small", normal: "Normal", large: "Large" }}
+            onChange={(value) => set("titleSize", value)}
+          />
+          <label className="layout-visible-to">
+            <RoundCheck
+              checked={Boolean(style?.titleHidden)}
+              onChange={(event) => set("titleHidden", event.target.checked || undefined)}
+            />{" "}
+            Hide title bar
+          </label>
+        </>
+      )}
       <p className="layout-style-preview" style={{ color: style?.text ?? DEFAULT_TEXT, background: style?.background ?? DEFAULT_BACKGROUND }}>
         Sample text
       </p>

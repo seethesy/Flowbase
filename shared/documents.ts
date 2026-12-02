@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { recordTypeSchema } from "./attachments";
 import { id, text, timestamp } from "./schema-primitives";
+import { proposalPath } from "./proposals";
 
 export const documentTypes = ["proposal", "contract", "beo", "invoice", "menu", "photo", "sop", "template", "other"] as const;
 export const documentTypeSchema = z.enum(documentTypes);
@@ -15,7 +16,10 @@ export const documentVersionSchema = z.object({
   fileName: z.string(),
   size: z.number().int().nonnegative(),
   contentType: z.string(),
+  // FLOW-451: url opens the file in the browser (inline), downloadUrl saves it
+  // under its file name.
   url: z.string().url().nullable(),
+  downloadUrl: z.string().url().nullable().default(null),
   createdAt: timestamp,
   uploadedBy: id.nullable(),
   uploaderName: z.string().nullable(),
@@ -30,6 +34,9 @@ export const documentSchema = z.object({
   group: z.string().default(""),
   protected: z.boolean(),
   updatedAt: timestamp,
+  // FLOW-443: the proposal this file is, for a Proposal document; it opens on
+  // the proposal's page and deleting it deletes the proposal.
+  proposalId: id.nullable().default(null),
   versions: documentVersionSchema.array(),
 });
 export type Document = z.infer<typeof documentSchema>;
@@ -57,3 +64,7 @@ export const documentUploadTicketSchema = z.object({
   url: z.string().url(),
   headers: z.record(z.string(), z.string()),
 });
+
+// FLOW-448: where a document opens: its own page, or a proposal's page (FLOW-443).
+export const documentPath = (document: { id: string; proposalId: string | null }) =>
+  document.proposalId ? proposalPath(document.proposalId) : `/documents/${encodeURIComponent(document.id)}`;

@@ -45,6 +45,7 @@ import { RecordForm } from "../common/forms";
 import { T, useCopy } from "../../app/copy";
 import "./proposals.css";
 import { formatBusinessDate } from "../../../shared/time";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 export function ProposalDrawer({
   id,
   onClose,
@@ -378,18 +379,18 @@ export function Proposals() {
           onChange={setSearch}
           placeholder={searchProposalsPlaceholder} copyId="proposals.proposals.search-proposals.placeholder"
         />
-        <Select
+        <LayoutItem id="proposals.owners" name="Owners"><Select
           label="Owners"
           value={owner}
           onChange={setOwner}
           options={employees.map((e) => e.name)}
-        />
-        <Select
+        /></LayoutItem>
+        <LayoutItem id="proposals.stages" name="Stages"><Select
           label="Stages"
           value={stage}
           onChange={(v) => change("stage", v)}
           options={stages}
-        />
+        /></LayoutItem>
         <label className="date-filter">
           <T id="proposals.proposals.events-from">{"Events from "}</T>
           <input

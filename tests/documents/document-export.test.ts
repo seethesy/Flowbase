@@ -69,6 +69,16 @@ describe("FLOW-402 proposal downloads", () => {
     expect(fetched).toEqual([DOCX_URL]);
   });
 
+  // FLOW-443: a PDF-only version downloads as its PDF and has no Word file.
+  it("a PDF-only version downloads its PDF and offers no Word file", async () => {
+    stubFetch();
+    const made = await proposalExport({ eventTitle: "Fall gala", version: 1, docx: null, pdf: { url: PDF_URL } }, "pdf");
+    expect(made.fileName).toBe("Fall gala - Proposal v1.pdf");
+    expect(fetched).toEqual([PDF_URL]);
+    await expect(proposalExport({ eventTitle: "Fall gala", version: 1, docx: null, pdf: { url: PDF_URL } }, "docx"))
+      .rejects.toThrow("PDF only");
+  });
+
   it("says so when the file can't be fetched", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 403 })));
     await expect(proposalExport({ eventTitle: "Fall gala", version: 1, docx: { url: DOCX_URL }, pdf: null }, "docx"))

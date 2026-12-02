@@ -2,7 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../queryClient";
-import { fieldDef, type SourceKey } from "../../../shared/fields";
+import { type SourceKey } from "../../../shared/fields";
 import { fieldAvailable } from "../../../shared/field-availability";
 import { layoutItemGone, recordPages, type BoxGrid, type SavedLayout } from "../../../shared/layout";
 import { boxGridOf, defaultBoxGrid } from "../../../shared/page-grid";
@@ -19,8 +19,8 @@ const FieldCardEditor = lazy(() => import("./field-card-editor"));
 // With no saved boxes and outside edit mode the card renders the page's own
 // markup (its children) exactly as before. In edit mode an Admin edits the
 // card's grid: hides a box, adds fields and text into a cell, merges cells and
-// moves boxes. Required fields can't be hidden. Edit chrome wording isn't
-// wrapped in <T>.
+// moves boxes. Every box can be hidden or deleted, required fields too
+// (FLOW-431). Edit chrome wording isn't wrapped in <T>.
 
 // The code's default boxes (FLOW-390): two equal columns, the fields two to a row.
 export const defaultFieldBoxes = (fields: string[]): BoxGrid => defaultBoxGrid(fields);
@@ -42,6 +42,8 @@ export function useFieldBoxes(pageKey: string, cardKey: string): BoxGrid | null 
 
 // Whether the record's Edit mode shows a field: every field with the code
 // default, else only fields with a box (FLOW-255: Edit matches what's visible).
+// A required field whose box is hidden or deleted has no input either (FLOW-431
+// A1): its value is kept on save, and the New form still asks for it.
 // A field the Admin made unavailable for the record type (FLOW-387) is never
 // shown and has no input.
 export function useShownFields(pageKey: string, cardKey: string): (field: string) => boolean {
@@ -49,7 +51,7 @@ export function useShownFields(pageKey: string, cardKey: string): (field: string
   const source = recordPages[pageKey]?.source;
   return (field) =>
     (!source || fieldAvailable(source, field)) &&
-    (Boolean(source && fieldDef(source, field)?.required) || !boxes || boxes.boxes.some((box) => box.kind === "field" && box.field === field && !layoutItemGone(box)));
+    (!boxes || boxes.boxes.some((box) => box.kind === "field" && box.field === field && !layoutItemGone(box)));
 }
 
 export function FieldCard({

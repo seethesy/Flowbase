@@ -6,7 +6,6 @@
 .proposal-file-final { background: #e4e9fc; color: #35459d; }
 /* FLOW-377: a generated draft not ready to send, in grey. */
 .proposal-file-unfinished { background: #e7e7ea; color: #55565c; }
-.proposal-file-duplicate { display: block; margin-top: 4px; font-size: 12px; }
 .proposal-file-links { display: inline-flex; gap: 10px; font-size: 13px; font-weight: 600; }
 .proposal-file-event { font-size: 13px; }
 .proposal-file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin: 16px 0; padding: 0; list-style: none; }
@@ -18,3 +17,8 @@
   .proposal-file-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .proposal-file-card { padding: 12px; }
 }
+/* FLOW-446: the whole row or card opens the proposal; file types are labels. */
+.proposal-file-type { color: var(--muted, #667); }
+.proposal-file-card--openable { cursor: pointer; }
+.proposal-file-card--openable:hover, .proposal-file-card--openable:focus-visible { border-color: var(--accent, #3b5bdb); }
+.proposal-file-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }

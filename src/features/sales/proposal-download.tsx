@@ -9,6 +9,7 @@ export function ProposalDownloadMenu({ eventTitle, title, version }: { eventTitl
   return (
     <DownloadMenu
       label={`${title} v${version.number}`}
+      formats={version.docx ? ["docx", "pdf"] : ["pdf"]}
       onDownload={(format) => downloadProposal({ eventTitle, version: version.number, docx: version.docx, pdf: version.pdf }, format)}
       note={version.pdf ? undefined : (
         <T id="proposals.download.browser-pdf-note">The PDF is made in your browser and can differ slightly from Word for complex layouts.</T>

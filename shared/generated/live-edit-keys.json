@@ -364,25 +364,36 @@
     "documents.library.undo": [],
     "documents.library.unlinked": [],
     "documents.library.upload": [],
+    "documents.page.back": [],
+    "documents.page.delete": [],
+    "documents.page.download": [],
+    "documents.page.history": [
+      "count"
+    ],
+    "documents.page.new-version": [],
+    "documents.page.no-file": [],
+    "documents.page.no-file-hint": [],
+    "documents.page.no-preview": [],
+    "documents.page.version": [
+      "name",
+      "number"
+    ],
+    "documents.page.version-download": [],
     "documents.picker.link-to": [],
     "documents.picker.search.placeholder": [],
     "documents.picker.selected": [
       "name"
     ],
     "documents.preview.delete": [],
-    "documents.preview.description": [],
-    "documents.preview.new-version": [],
+    "documents.preview.description-preview": [],
     "documents.preview.no-preview": [],
-    "documents.preview.version": [
-      "name",
-      "number"
-    ],
-    "documents.preview.versions": [],
+    "documents.preview.open": [],
     "documents.templates.subtitle": [],
     "documents.templates.title": [],
     "documents.upload.description": [],
     "documents.upload.drop": [],
     "documents.upload.name": [],
+    "documents.upload.proposal-hint": [],
     "documents.upload.save": [],
     "documents.upload.title": [],
     "documents.upload.type": [],
@@ -861,6 +872,8 @@
     "event-proposals.proposal-drawer.versions": [],
     "event-proposals.proposal-drawer.why-was-it-lost": [],
     "event-proposals.proposal-form.cancel": [],
+    "event-proposals.proposal-form.files": [],
+    "event-proposals.proposal-form.files-hint": [],
     "event-proposals.proposal-form.notes": [],
     "event-proposals.proposal-form.save-proposal": [],
     "event-proposals.proposal-form.the-proposal-itself-is-written": [],
@@ -2276,6 +2289,8 @@
     "proposal-editor.page.no-access": [],
     "proposal-editor.page.no-version": [],
     "proposal-editor.page.no-version-hint": [],
+    "proposal-editor.page.pdf-only": [],
+    "proposal-editor.page.pdf-only-hint": [],
     "proposal-editor.page.subtitle": [
       "number"
     ],
@@ -2366,6 +2381,8 @@
     "proposal-review.proposal-review.staffing": [],
     "proposal-review.proposal-review.submit-for-approval": [],
     "proposal-review.source-select.view-source": [],
+    "proposals.active.badge": [],
+    "proposals.active.make-active": [],
     "proposals.delete.body": [
       "title"
     ],
@@ -2376,15 +2393,6 @@
     "proposals.library.actions": [],
     "proposals.library.approved": [],
     "proposals.library.docx": [],
-    "proposals.library.duplicate-events.one": [
-      "count"
-    ],
-    "proposals.library.duplicate-events.other": [
-      "count"
-    ],
-    "proposals.library.duplicate-warning": [
-      "count"
-    ],
     "proposals.library.event": [],
     "proposals.library.every-proposal": [],
     "proposals.library.file": [],
@@ -3520,6 +3528,13 @@
         "my-tasks",
         "upcoming-events",
         "working-staff"
+      ],
+      "fieldCards": []
+    },
+    "documents.detail": {
+      "blocks": [
+        "history",
+        "preview"
       ],
       "fieldCards": []
     },

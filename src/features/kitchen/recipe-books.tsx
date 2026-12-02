@@ -14,6 +14,7 @@ import { useArchivedMarks, useListLabels } from "../common/list-fields";
 import "./recipe-books.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T } from "../../app/copy";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 function ClientDish({ dish }: { dish: ClientRecipe }) {
   const markAllergen = useArchivedMarks("allergen");
@@ -59,7 +60,7 @@ export function ClientRecipeBook() {
   return <>
     <TrailBackLink to="/recipes"><T id="recipe-books.client-recipe-book.recipe-book">← Recipe book</T></TrailBackLink>
     <PageHeader pageKey="recipes.client-book" title={<T id="recipe-books.client-recipe-book.client-recipe-book">Client recipe book</T>} subtitle={<T id="recipe-books.client-recipe-book.choose-dishes-to-show-your">Choose dishes to show your client or save as a branded PDF.</T>}>
-      <Button asChild variant="outline"><Link to={`/print/recipes/client${category ? `?category=${encodeURIComponent(category)}` : ""}`}>{category ? <T id="recipe-books.client-recipe-book.print-category">Print category</T> : <T id="recipe-books.client-recipe-book.print-all-dishes">Print all dishes</T>}</Link></Button>
+      <LayoutItem id="recipe-books.print" name="Print"><Button asChild variant="outline"><Link to={`/print/recipes/client${category ? `?category=${encodeURIComponent(category)}` : ""}`}>{category ? <T id="recipe-books.client-recipe-book.print-category">Print category</T> : <T id="recipe-books.client-recipe-book.print-all-dishes">Print all dishes</T>}</Link></Button></LayoutItem>
       {selected.length > 0 && <Button asChild><Link to={printSelection}><T id="recipe-books.client-recipe-book.print-selected" values={{ selectedCount: selected.length }}>{"Print selected ({selectedCount})"}</T></Link></Button>}
       {can("attachments.write") && <Button variant="outline" disabled={saving} onClick={() => void saveBook()}><T id="recipe-books.client-recipe-book.save-to-menus">Save PDF to Menus</T></Button>}
     </PageHeader>
@@ -68,10 +69,10 @@ export function ClientRecipeBook() {
     <PageGrid pageKey="recipes.client-book">
     <Block id="filters" name="Filters" h={4}>
     <FilterBar>
-      <Dropdown aria-label="Category" value={category} onChange={(e) => { setCategory(e.target.value); setSelected([]); }}>
+      <LayoutItem id="recipe-books.category" name="Category"><Dropdown aria-label="Category" value={category} onChange={(e) => { setCategory(e.target.value); setSelected([]); }}>
         <option value="">All categories</option>
         {categories.map((value) => <option key={value} value={value}>{markCategory(value)}</option>)}
-      </Dropdown>
+      </Dropdown></LayoutItem>
       <span className="result-count"><T id="recipe-books.client-recipe-book.dishes" values={{ dishesCount: dishes.length }}>{"{dishesCount} dishes"}</T></span>
     </FilterBar>
     </Block>

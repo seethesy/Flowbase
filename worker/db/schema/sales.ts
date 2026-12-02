@@ -138,9 +138,12 @@ export const proposals = pgTable(
     ),
     sentAt: timestamptz("sent_at"),
     sentMethod: text("sent_method"),
+    // FLOW-443: the event's Active proposal; at most one live one per event.
+    active: boolean("active").notNull().default(false),
   },
   (table) => [
     index("proposals_event_idx").on(table.eventId),
+    uniqueIndex("proposals_active_event_idx").on(table.eventId).where(sql`${table.active} and ${table.archivedAt} is null`),
     index("proposals_salesperson_idx").on(table.assignedSalespersonId),
     oneOf("proposals_stage_check", table.stage, proposalStages),
   ],
@@ -190,7 +193,8 @@ export const proposalVersions = pgTable(
     status: text("status", { enum: proposalVersionStatuses })
       .notNull()
       .default("pending"),
-    docx: jsonb("docx").$type<ProposalFile>().notNull(),
+    // FLOW-443: null for a PDF-only version (pdf is then set).
+    docx: jsonb("docx").$type<ProposalFile>(),
     pdf: jsonb("pdf").$type<ProposalFile>(),
     completedAt: timestamptz("completed_at"),
     sentAt: timestamptz("sent_at"),
@@ -204,6 +208,7 @@ export const proposalVersions = pgTable(
   (table) => [
     uniqueIndex("proposal_versions_number_idx").on(table.proposalId, table.number),
     oneOf("proposal_versions_status_check", table.status, proposalVersionStatuses),
+    check("proposal_versions_has_file", sql`${table.docx} is not null or ${table.pdf} is not null`),
     check(
       "proposal_versions_ready_numbered",
       sql`${table.status} = 'pending' or (${table.number} is not null and ${table.completedAt} is not null)`,

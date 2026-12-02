@@ -2,23 +2,28 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FileText, LayoutGrid, List } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { Button, EmptyState, FilterBar, LoadingSkeleton, PageHeader, SearchInput, ErrorText } from "../../components/shared";
+import { Button, EmptyState, FilterBar, LoadingSkeleton, PageHeader, SearchInput, ErrorText, rowOpenProps } from "../../components/shared";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
-import { Plural, T, useCopy } from "../../app/copy";
+import { T, useCopy } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { proposalsApi } from "../../services/proposals";
 import { proposalPath, type ProposalLibraryFile } from "../../../shared/proposals";
 import { NewProposalButton } from "./new-proposal";
 import { GenerateBeoButton } from "../beo/generate-from-proposal";
 import { DeleteProposalButton } from "./delete-proposal";
+import { ActiveProposalBadge, MakeActiveButton } from "./active-proposal";
 import "./proposal-library.css";
 import { formatBusinessDate } from "../../../shared/time";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 // The Proposals library (FLOW-276): every proposal (FLOW-360) with its latest
 // uploaded version's files, as a list or a grid; one with no upload yet shows
-// "No file yet" and opens on its event. No event details beyond its name. A
-// proposal is renamed on its event page; New proposal adds one (FLOW-336).
+// "No file yet". No event details beyond its name. A proposal is renamed on its
+// event page; New proposal adds one (FLOW-336). FLOW-446: clicking anywhere on
+// a row or card opens the proposal's page; the file type is a plain label, never
+// a download (Download is on the proposal page, FLOW-402). FLOW-443: the event's
+// Active proposal wears a green pill, the others offer "Make active".
 type View = "list" | "grid";
 const viewKey = (userId: string | undefined) => `flowbase.proposals.view.${userId ?? "anonymous"}`;
 // Browser storage can be missing or blocked; the list view is the fallback.
@@ -33,6 +38,7 @@ const uploadedOn = (row: ProposalLibraryFile) => (row.uploadedAt ? formatBusines
 
 function Labels({ row }: { row: ProposalLibraryFile }) {
   return <span className="proposal-file-labels">
+    {row.active && <ActiveProposalBadge />}
     {row.approved && <span className="badge success"><T id="proposals.library.approved">Approved</T></span>}
     {row.final && <span className="badge proposal-file-final"><T id="proposals.library.final">Final</T></span>}
     {/* FLOW-377: a generated draft that isn't ready to send. */}
@@ -40,23 +46,12 @@ function Labels({ row }: { row: ProposalLibraryFile }) {
   </span>;
 }
 
-// FLOW-377: an event should have one proposal; the warning opens the proposal's
-// page (FLOW-419), which links its event, so the extra one can be removed.
-function DuplicateWarning({ row }: { row: ProposalLibraryFile }) {
-  if (row.eventProposalCount < 2) return null;
-  return <Link className="proposal-file-duplicate warning-message"
-    to={proposalPath(row.proposalId)}>
-    <T id="proposals.library.duplicate-warning" values={{ count: row.eventProposalCount }}>{"This event has {count} proposals, it should only have one"}</T>
-  </Link>;
-}
-
-function FileLinks({ row }: { row: ProposalLibraryFile }) {
-  if (!row.docx) return <span className="proposal-file-links muted"><T id="proposals.library.no-file-yet">No file yet</T></span>;
+// FLOW-446: the file types as plain labels; the row around them opens the page.
+function FileTypes({ row }: { row: ProposalLibraryFile }) {
+  if (!row.docx && !row.pdf) return <span className="proposal-file-links muted"><T id="proposals.library.no-file-yet">No file yet</T></span>;
   return <span className="proposal-file-links">
-    <a href={row.docx.url} target="_blank" rel="noreferrer" download={row.docx.fileName}
-      aria-label={`Download ${row.title} (DOCX)`}><T id="proposals.library.docx">DOCX</T></a>
-    {row.pdf && <a href={row.pdf.url} target="_blank" rel="noreferrer"
-      aria-label={`Open ${row.title} (PDF)`}><T id="proposals.library.pdf">PDF</T></a>}
+    {row.docx && <span className="proposal-file-type"><T id="proposals.library.docx">DOCX</T></span>}
+    {row.pdf && <span className="proposal-file-type"><T id="proposals.library.pdf">PDF</T></span>}
   </span>;
 }
 
@@ -74,10 +69,12 @@ function GenerateBeo({ row }: { row: ProposalLibraryFile }) {
 const DeleteProposal = ({ row, onDeleted }: { row: ProposalLibraryFile; onDeleted: () => void }) =>
   <DeleteProposalButton proposal={{ id: row.proposalId, title: row.title, canDelete: row.canDelete }} onDeleted={onDeleted} />;
 
-const EventLink = ({ row }: { row: ProposalLibraryFile }) =>
-  <Link className="proposal-file-event" to={proposalPath(row.proposalId)}>{row.event.name}</Link>;
+const EventName = ({ row }: { row: ProposalLibraryFile }) =>
+  <span className="proposal-file-event">{row.event.name}</span>;
 
 export function ProposalLibrary() {
+  const navigate = useNavigate();
+  const openRow = (row: ProposalLibraryFile) => rowOpenProps(() => navigate(proposalPath(row.proposalId)));
   const searchPlaceholder = useCopy("proposals.library.search.placeholder", "Search files…");
   const { actor } = usePermissions();
   const files = useResource(["proposals", "files"], proposalsApi.files);
@@ -92,15 +89,13 @@ export function ProposalLibrary() {
   if (files.error) return <ErrorText message={files.error} />;
   const all = files.data ?? [];
   const term = search.trim().toLowerCase();
-  // FLOW-377: events with more than one proposal, counted once each.
-  const duplicateEvents = new Set(all.filter((row) => row.eventProposalCount > 1).map((row) => row.event.id)).size;
   const rows = all.filter((row) =>
     (!term || `${row.title} ${row.docx?.fileName ?? ""} ${row.pdf?.fileName ?? ""}`.toLowerCase().includes(term)) &&
     (!uploaded || (row.uploadedAt !== null && Date.parse(row.uploadedAt) >= Date.now() - Number(uploaded) * 86_400_000)));
   return <>
     <PageHeader title={<T id="proposals.library.title">Proposals</T>}
       subtitle={<T id="proposals.library.every-proposal">Every proposal, with its latest file.</T>}>
-      <NewProposalButton onCreated={() => files.reload()} />
+      <LayoutItem id="proposal-library.new-proposal" name="New proposal"><NewProposalButton onCreated={() => files.reload()} /></LayoutItem>
       <div className="proposal-view-toggle" role="group" aria-label="View">
         <Button variant={view === "list" ? "default" : "outline"} aria-pressed={view === "list"} onClick={() => choose("list")}>
           <List size={16} /><T id="proposals.library.list-view">List</T>
@@ -114,19 +109,15 @@ export function ProposalLibrary() {
     <Block id="filters" name="Filters" h={3}>
     <FilterBar>
       <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="proposals.library.search.placeholder" />
-      <Dropdown aria-label="Uploaded" value={uploaded} onValueChange={setUploaded}>
+      <LayoutItem id="proposal-library.uploaded" name="Uploaded"><Dropdown aria-label="Uploaded" value={uploaded} onValueChange={setUploaded}>
         <option value="">Any time</option><option value="7">Last 7 days</option><option value="90">Last 90 days</option>
-      </Dropdown>
+      </Dropdown></LayoutItem>
     </FilterBar>
     </Block>
     <Block id="files" name="Proposal files" h={20}>
     {isAdmin && template.data && !template.data.exists && <p role="status" className="warning-message proposal-template-missing">
       <T id="proposals.library.no-template">No proposal template yet, so new proposals aren't drafted for you.</T>{" "}
       <Link to="/documents/templates"><T id="proposals.library.upload-template">Upload one in Documents › Templates</T></Link>
-    </p>}
-    {duplicateEvents > 0 && <p role="status" className="warning-message proposal-duplicate-count">
-      <Plural id="proposals.library.duplicate-events" count={duplicateEvents}
-        one="{count} event has more than one proposal." other="{count} events have more than one proposal." />
     </p>}
     {files.loading && !files.data ? <LoadingSkeleton />
       : !rows.length ? <EmptyState title={<T id="proposals.library.no-proposals">No proposals</T>}
@@ -140,23 +131,28 @@ export function ProposalLibrary() {
             <th><T id="proposals.library.event">Event</T></th>
             <th><span className="sr-only"><T id="proposals.library.actions">Actions</T></span></th>
           </tr></thead>
-          <tbody>{rows.map((row) => <tr key={row.proposalId}>
+          <tbody>{rows.map((row) => <tr key={row.proposalId} className="table-row-openable" tabIndex={0}
+            aria-label={`Open ${row.title}`} {...openRow(row)}>
             {/* Renamed only on the event page, never here. */}
-            <td>{row.title} <Labels row={row} /> <DuplicateWarning row={row} /></td>
-            <td><FileLinks row={row} /></td>
+            <td>{row.title} <Labels row={row} /></td>
+            <td><FileTypes row={row} /></td>
             <td>{uploadedOn(row)}</td>
-            <td><EventLink row={row} /></td>
-            <td><GenerateBeo row={row} /><DeleteProposal row={row} onDeleted={() => files.reload()} /></td>
+            <td><EventName row={row} /></td>
+            <td><span className="proposal-file-actions">
+              <MakeActiveButton proposal={{ id: row.proposalId, title: row.title, active: row.active }} onChanged={() => files.reload()} />
+              <GenerateBeo row={row} /><DeleteProposal row={row} onDeleted={() => files.reload()} />
+            </span></td>
           </tr>)}</tbody>
         </table></div>
-        : <ul className="proposal-file-grid" aria-label="Proposal files">{rows.map((row) => <li key={row.proposalId} className="proposal-file-card">
+        : <ul className="proposal-file-grid" aria-label="Proposal files">{rows.map((row) => <li key={row.proposalId}
+          className="proposal-file-card proposal-file-card--openable" tabIndex={0} {...openRow(row)}>
           <FileText size={28} aria-hidden />
           <strong>{row.title}</strong>
           <Labels row={row} />
-          <DuplicateWarning row={row} />
-          <FileLinks row={row} />
+          <FileTypes row={row} />
           <span className="proposal-file-date">{uploadedOn(row)}</span>
-          <EventLink row={row} />
+          <EventName row={row} />
+          <MakeActiveButton proposal={{ id: row.proposalId, title: row.title, active: row.active }} onChanged={() => files.reload()} />
           <GenerateBeo row={row} />
           <DeleteProposal row={row} onDeleted={() => files.reload()} />
         </li>)}</ul>}

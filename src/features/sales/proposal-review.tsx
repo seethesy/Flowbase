@@ -25,8 +25,10 @@ export function ProposalReview({ id, version, canWrite, guestCount, onSubmitted 
   const itemNamePlaceholder = useCopy("proposal-review.proposal-review.item-name.placeholder", "Item name");
   const notesPlaceholder = useCopy("proposal-review.proposal-review.notes.placeholder", "Notes");
   const positionPlaceholder = useCopy("proposal-review.proposal-review.position.placeholder", "Position");
-  const downloadUrl = useRef(version.docx.url);
-  downloadUrl.current = version.docx.url;
+  // FLOW-443: a PDF-only version has no paragraphs to read; its details are
+  // entered by hand.
+  const downloadUrl = useRef(version.docx?.url ?? null);
+  downloadUrl.current = version.docx?.url ?? null;
   const [blocks, setBlocks] = useState<ProposalBlock[] | null>(null);
   const [draft, setDraft] = useState<ProposalMapping | null>(null);
   const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof proposalsApi.catalog>> | null>(null);
@@ -35,10 +37,10 @@ export function ProposalReview({ id, version, canWrite, guestCount, onSubmitted 
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch(downloadUrl.current).then((response) => {
+      downloadUrl.current ? fetch(downloadUrl.current).then((response) => {
         if (!response.ok) throw new Error("The proposal file could not be downloaded.");
         return response.blob();
-      }).then(parseProposalDocx),
+      }).then(parseProposalDocx) : Promise.resolve([] as ProposalBlock[]),
       proposalsApi.mapping(id), proposalsApi.previousMapping(id), proposalsApi.catalog(id),
     ]).then(([parsed, saved, previous, choices]) => {
       if (!active) return;
