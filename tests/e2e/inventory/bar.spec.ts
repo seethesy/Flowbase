@@ -107,7 +107,7 @@ test("filters the bar screen by category, subcategory, tier and distributor", as
   await choose(page.getByLabel("Subcategory", { exact: true }), "");
   await choose(page.getByRole("combobox", { name: "Category", exact: true }), "");
   await choose(page.getByLabel("Tier", { exact: true }), "");
-  await page.getByLabel("Distributor", { exact: true }).fill("imperio");
+  await page.getByRole("textbox", { name: "Distributor", exact: true }).fill("imperio");
   await expect(shown("Tito's Vodka")).toBeVisible();
   await expect(shown("House Pinot Grigio")).toBeVisible();
   await expect(page.getByText("2 bar items", { exact: true })).toBeVisible();
