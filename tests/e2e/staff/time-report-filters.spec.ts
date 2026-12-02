@@ -34,7 +34,10 @@ test("filters time by user and lists it by date, newest first", async ({ page })
   });
   await page.goto("/#/sales/time-tracking?view=by-date");
   const table = page.getByRole("region", { name: "Time by date" }).or(page.locator("section.panel", { has: page.getByRole("heading", { name: "Time by date" }) })).first();
-  const rows = table.locator("tbody tr");
+  // Only the seeded people's rows: the signed-in Admin's own browser time on
+  // this page is tracked too and may show up as a row for today.
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rows = table.locator("tbody tr").filter({ hasText: new RegExp([a, b, c].map((user) => escape(names[user.id])).join("|")) });
   await expect(rows).toHaveCount(4);
   // AC2: one row per day/user/context with summed hours, newest day first.
   await expect(rows.first()).toContainText(dayTwo);
