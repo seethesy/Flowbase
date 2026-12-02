@@ -42,6 +42,9 @@ export type PresignInput = {
   now: Date;
   // Extra headers the request must send exactly (signed), e.g. content-length.
   headers?: Record<string, string>;
+  // Extra query parameters, signed with the rest (FLOW-451: the
+  // response-content-disposition and response-content-type overrides).
+  query?: Record<string, string>;
 };
 
 export async function presignUrl(input: PresignInput) {
@@ -62,6 +65,7 @@ export async function presignUrl(input: PresignInput) {
     "X-Amz-Date": amzDate,
     "X-Amz-Expires": String(input.expiresIn),
     "X-Amz-SignedHeaders": signedHeaders,
+    ...input.query,
   })
     .map(([key, value]) => `${encode(key)}=${encode(value)}`)
     .sort()

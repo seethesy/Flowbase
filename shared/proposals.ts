@@ -100,7 +100,7 @@ export const DOCX_TYPE =
 export const PDF_TYPE = "application/pdf";
 export const MAX_PROPOSAL_FILE_BYTES = 20 * 1024 * 1024;
 export const docxExportHint =
-  "Upload the proposal as a Word file (.docx): in Google Docs, choose File → Download → Microsoft Word (.docx). A PDF can be added alongside it.";
+  "Upload the proposal as a Word file (.docx) or a PDF: in Google Docs, choose File → Download → Microsoft Word (.docx) or PDF. A .docx and a PDF of the same version can go together.";
 
 const isDocx = (file: { fileName: string; contentType: string }) =>
   file.contentType === DOCX_TYPE && /\.docx$/i.test(file.fileName);
@@ -116,14 +116,18 @@ const fileInput = z.object({
     .positive()
     .max(MAX_PROPOSAL_FILE_BYTES, "Proposal files can be at most 20 MB."),
 });
+// FLOW-443: a version is a .docx, a PDF, or both. A PDF-only version can be
+// viewed, downloaded and sent; reading its details (review) and editing it in
+// Flowbase need a .docx.
 export const proposalUploadSchema = z
   .object({
-    // Missing when only a PDF was picked; rejected below with the export hint.
     docx: fileInput.optional(),
     pdf: fileInput.optional(),
   })
   .superRefine((value, ctx) => {
-    if (!value.docx || !isDocx(value.docx))
+    if (!value.docx && !value.pdf)
+      ctx.addIssue({ code: "custom", path: ["docx"], message: docxExportHint });
+    if (value.docx && !isDocx(value.docx))
       ctx.addIssue({ code: "custom", path: ["docx"], message: docxExportHint });
     if (value.pdf && !isPdf(value.pdf))
       ctx.addIssue({
@@ -144,9 +148,9 @@ export function checkProposalFiles(files: { name: string; type: string; size: nu
   }));
   const docx = named.filter(isDocx);
   const pdf = named.filter(isPdf);
-  if (docx.length !== 1) return docxExportHint;
-  if (named.length !== docx.length + pdf.length || pdf.length > 1)
-    return "Pick one .docx and, optionally, one PDF of the same version.";
+  if (!named.length || named.length !== docx.length + pdf.length) return docxExportHint;
+  if (docx.length > 1 || pdf.length > 1)
+    return "Pick one .docx, one PDF, or one of each for the same version.";
   if (named.some((file) => file.size > MAX_PROPOSAL_FILE_BYTES))
     return "Proposal files can be at most 20 MB.";
   return undefined;
@@ -155,13 +159,16 @@ export function checkProposalFiles(files: { name: string; type: string; size: nu
 const proposalFileSchema = z.object({
   fileName: z.string(),
   size: z.number(),
-  // Short-lived signed download link.
+  // Short-lived signed links (FLOW-451): url opens the file in the browser,
+  // downloadUrl saves it under its name.
   url: z.string().url(),
+  downloadUrl: z.string().url(),
 });
 export const proposalVersionSchema = z.object({
   id,
   number: z.number().int().positive(),
-  docx: proposalFileSchema,
+  // FLOW-443: null for a PDF-only version.
+  docx: proposalFileSchema.nullable(),
   pdf: proposalFileSchema.nullable(),
   uploadedBy: z.object({ id, name: z.string() }).nullable(),
   uploadedAt: timestamp,
@@ -202,6 +209,9 @@ export const proposalSchema = z.object({
   unfinished: z.boolean().default(false),
   // FLOW-400 A1: the viewer may delete it (the Admin or the record's salesperson).
   canDelete: z.boolean().default(false),
+  // FLOW-443: the event's Active proposal (at most one per event), the one that
+  // drives its status, Event details link and BEO.
+  active: z.boolean().default(false),
   createdAt: timestamp,
   updatedAt: timestamp,
 });
@@ -248,8 +258,8 @@ export const proposalLibraryFileSchema = z.object({
   // FLOW-377: the file is a draft Flowbase generated from the proposal template
   // and it still lacks details or has [placeholders] left (grey "Unfinished").
   unfinished: z.boolean(),
-  // FLOW-377: live proposals on this proposal's event; an event should have one.
-  eventProposalCount: z.number().int().positive(),
+  // FLOW-443: the event's Active proposal.
+  active: z.boolean().default(false),
   // FLOW-400 A1: the viewer may delete the proposal.
   canDelete: z.boolean().default(false),
 });

@@ -34,6 +34,7 @@ import {
 import { refreshCards } from "../../components/custom-card";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { StatusPill } from "../../components/ui/status-pill";
+import { ActiveProposalBadge, MakeActiveButton } from "./active-proposal";
 import { RoundCheck } from "../../components/ui/round-check";
 import { allPages, eventsApi, venuesApi } from "../../services/core";
 import { leadsApi } from "../../services/leads";
@@ -269,7 +270,7 @@ export function ProposalPage() {
                 }}>
                   <Upload size={14} aria-hidden /><T id="proposal-page.toolbar.upload">Upload New Version</T>
                 </Button>
-                <input ref={fileInput} type="file" multiple hidden aria-label="Upload version (.docx, optional PDF)"
+                <input ref={fileInput} type="file" multiple hidden aria-label="Upload version (.docx or PDF)"
                   accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
                   onChange={(e) => {
                     const files = [...(e.target.files ?? [])];
@@ -284,7 +285,7 @@ export function ProposalPage() {
               </Button>
             )}
             {/* FLOW-420: the document editor (FLOW-401) for wording changes. */}
-            {canWrite && mayUpload && currentVersion && (
+            {canWrite && mayUpload && currentVersion?.docx && (
               <Button variant="ghost" asChild>
                 <Link to={`/proposals/${p.id}/edit`}><FilePenLine size={14} aria-hidden /><T id="event-proposals.proposal-drawer.edit-document">Edit document</T></Link>
               </Button>
@@ -307,8 +308,11 @@ export function ProposalPage() {
       <PageHeader pageKey="proposals.detail"
         title={p.title}
         subtitle={<T id="event-proposals.proposal-drawer.stages-after-revisions-are-set">Stages after Revisions are set by uploading, approving, sending and booking the proposal.</T>}>
+        {/* FLOW-443: the event's Active proposal, or the action to make it so. */}
+        {p.active && <ActiveProposalBadge />}
         <StatusPill status={p.stage} />
         {p.unfinished && <span className="badge proposal-file-unfinished"><T id="event-proposals.proposal-row.unfinished">Unfinished</T></span>}
+        <MakeActiveButton header proposal={p} onChanged={() => { detail.reload(); event.reload(); }} />
         {p.approvalStatus && <span className="badge neutral">{p.approvalStatus === "pending" ? <T id="event-proposals.proposal-row.awaiting-approval">Awaiting approval</T> : p.approvalStatus === "approved" ? <T id="event-proposals.proposal-row.approved">Approved</T> : p.approvalStatus}</span>}
       </PageHeader>
       {event.data && (
@@ -390,8 +394,8 @@ export function ProposalPage() {
                       <T id="event-proposals.proposal-drawer.version-3" values={{ number: version.number }}>{"Version {number}"}</T>
                       {version.current && <T id="event-proposals.proposal-drawer.current">{" (current)"}</T>}
                     </strong>
-                    <a href={version.docx.url} target="_blank" rel="noreferrer">{version.docx.fileName}</a>
-                    <small>{kilobytes(version.docx.size)}</small>
+                    {version.docx && <><a href={version.docx.url} target="_blank" rel="noreferrer">{version.docx.fileName}</a>
+                    <small>{kilobytes(version.docx.size)}</small></>}
                     {version.pdf && <a href={version.pdf.url} target="_blank" rel="noreferrer">{version.pdf.fileName}</a>}
                     <small>{version.uploadedBy?.name || <T id="event-proposals.proposal-drawer.someone">Someone</T>} · {stamp(version.uploadedAt)}</small>
                     {version.sentAt && <small><T id="event-proposals.proposal-drawer.sent-by" values={{ stamp: stamp(version.sentAt), sentMethod: version.sentMethod }}>{"Sent {stamp} by {sentMethod}"}</T></small>}

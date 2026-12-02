@@ -50,7 +50,10 @@ export function ProposalEditorPage() {
             : !can("proposals.write") ? <p role="alert"><T id="proposal-editor.page.no-access">You can't edit proposals.</T></p>
             : !version ? <EmptyState title={<T id="proposal-editor.page.no-version">Nothing to edit yet</T>}
                 description={<T id="proposal-editor.page.no-version-hint">Upload a version of this proposal first.</T>} />
-            : <ProposalEditor key={version.id} proposal={detail.data} version={version} userId={actor?.userId ?? "anonymous"} />}
+            // FLOW-443: a PDF-only version has no Word file to edit.
+            : !version.docx ? <EmptyState title={<T id="proposal-editor.page.pdf-only">This version is a PDF</T>}
+                description={<T id="proposal-editor.page.pdf-only-hint">Only a Word (.docx) version can be edited in Flowbase. Upload a .docx version to edit it here.</T>} />
+            : <ProposalEditor key={version.id} proposal={detail.data} version={version} docx={version.docx} userId={actor?.userId ?? "anonymous"} />}
         </Block>
       </PageGrid>
     </>
@@ -60,7 +63,7 @@ export function ProposalEditorPage() {
 type Loaded = { warnings: string[] };
 type LockState = { status: "pending" } | { status: "mine" } | { status: "held"; lock: ProposalEditLock } | { status: "lost"; lock: ProposalEditLock } | { status: "refused"; message: string };
 
-function ProposalEditor({ proposal, version, userId }: { proposal: ProposalDetail; version: ProposalVersion; userId: string }) {
+function ProposalEditor({ proposal, version, docx, userId }: { proposal: ProposalDetail; version: ProposalVersion; docx: NonNullable<ProposalVersion["docx"]>; userId: string }) {
   const navigate = useNavigate();
   const uploadError = useUploadError();
   const key = draftKey(userId, proposal.id, version.id);
@@ -108,7 +111,7 @@ function ProposalEditor({ proposal, version, userId }: { proposal: ProposalDetai
   // Open the current version's .docx and offer a draft left on this device.
   useEffect(() => {
     let live = true;
-    fetchFile(version.docx.url)
+    fetchFile(docx.url)
       .then(readDocx)
       .then(({ model, warnings }) => {
         if (!live) return;
@@ -118,7 +121,7 @@ function ProposalEditor({ proposal, version, userId }: { proposal: ProposalDetai
       })
       .catch((cause) => { if (live) setError((cause as Error).message); });
     return () => { live = false; };
-  }, [version.docx.url, key, fill]);
+  }, [docx.url, key, fill]);
 
   // One editor at a time (AC4): take the lock, renew it while open, free it on leaving.
   const take = useCallback(async (takeOver: boolean) => {
@@ -167,7 +170,7 @@ function ProposalEditor({ proposal, version, userId }: { proposal: ProposalDetai
     setError("");
     try {
       const blob = await writeDocx({ body: tiptapToModel(body.getJSON()), header: tiptapToParagraphs(header.getJSON()), footer: tiptapToParagraphs(footer.getJSON()) });
-      const name = version.docx.fileName.toLowerCase().endsWith(".docx") ? version.docx.fileName : `${proposal.title}.docx`;
+      const name = docx.fileName.toLowerCase().endsWith(".docx") ? docx.fileName : `${proposal.title}.docx`;
       await uploadProposalVersion(proposal.id, [new File([blob], name, { type: DOCX_TYPE })]);
       clearTimeout(timer.current);
       clearDraft(key);

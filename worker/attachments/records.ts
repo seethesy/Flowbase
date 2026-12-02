@@ -101,10 +101,13 @@ async function toAttachment(
   const urls: Attachment["urls"] = {};
   if (storage)
     for (const variant of row.variants)
+      // FLOW-451: a document opens in the browser under its own name; photo
+      // sizes are shown as images and served as stored.
       urls[variant.name] = await storage.downloadUrl(
         variant.key,
         DOWNLOAD_URL_SECONDS,
         now,
+        variant.name === "original" ? { fileName: row.fileName, contentType: variant.contentType, mode: "view" } : undefined,
       );
   return {
     id: row.id,

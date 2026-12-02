@@ -75,7 +75,7 @@ export function NewProposalDrawer({ onClose, onCreated }: { onClose: () => void;
       </FormField>
       <FormField
         label={<T id="proposals.new-proposal.files">First version (optional)</T>}
-        hint={<T id="proposals.new-proposal.files-hint">The Word (.docx) export, and a PDF if you have one. With a file the proposal is listed here.</T>}
+        hint={<T id="proposals.new-proposal.files-hint">A Word (.docx) file, a PDF, or one of each.</T>}
       >
         <input aria-label="Proposal files" type="file" multiple accept=".docx,.pdf"
           onChange={(e) => setFiles([...(e.target.files ?? [])])} />
