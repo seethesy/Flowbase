@@ -31,7 +31,8 @@ export function timeTrackingRoutes(options: {
   });
 
   // ?from=&to= (New York dates, inclusive; the last 30 days by default) and, for
-  // Admin and Sales Manager, ?userId= to narrow to one person.
+  // Admin and Sales Manager, ?userId= or ?userIds=<id>,<id> (FLOW-444) to narrow
+  // to those people.
   routes.get("/report", requirePermission("time.read"), async (c) => {
     const today = utcToBusinessTime(new Date()).date;
     const date = (key: string, fallback: string) => {
@@ -51,11 +52,12 @@ export function timeTrackingRoutes(options: {
         "The start date must come first.",
       );
     const userId = c.req.query("userId");
-    if (userId && !uuid.safeParse(userId).success)
+    const userIds = (c.req.query("userIds") ?? "").split(",").filter(Boolean);
+    if ([...userIds, ...(userId ? [userId] : [])].some((value) => !uuid.safeParse(value).success) || userIds.length > 200)
       throw new ApiError(400, "INVALID_REQUEST", "Choose a valid user.");
     return c.json(
       await record(c, (db, actor) =>
-        timeReport(db, actor, { from, to, userId }),
+        timeReport(db, actor, { from, to, userId, userIds }),
       ),
     );
   });

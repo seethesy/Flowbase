@@ -1,0 +1,59 @@
+import { randomUUID } from "node:crypto";
+import { test, expect } from "../auth-fixture";
+import { browserDb } from "../database";
+import { choose } from "../dropdown";
+import * as s from "../../../worker/db/schema";
+import { seedUsers } from "../../../worker/db/seed";
+import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
+
+// FLOW-444: Sales › Time Tracking filters every table by user (multi-select with
+// Select all) and shows time per day, user and context in the By date view.
+test("filters time by user and lists it by date, newest first", async ({ page }) => {
+  const today = utcToBusinessTime(new Date()).date;
+  const [dayOne, dayTwo] = [addLocalDays(today, -2), addLocalDays(today, -1)];
+  const [a, b, c] = seedUsers.slice(1, 4);
+  const at = (date: string, time: string, minutes: number) => {
+    const startedAt = businessTimeToUtc(date, time);
+    return { startedAt, endedAt: new Date(startedAt.getTime() + minutes * 60_000) };
+  };
+  const names = await browserDb(async (db) => {
+    await db.delete(s.activitySessions);
+    const session = (userId: string, when: { startedAt: Date; endedAt: Date }) => ({
+      userId, clientSessionId: randomUUID(), ...when, recordType: null, recordId: null, activity: "general",
+    });
+    await db.insert(s.activitySessions).values([
+      // Two sessions on one day for the same user and context are one row.
+      session(a.id, at(dayTwo, "10:00", 30)),
+      session(a.id, at(dayTwo, "11:00", 30)),
+      session(a.id, at(dayOne, "10:00", 15)),
+      session(b.id, at(dayTwo, "09:00", 120)),
+      session(c.id, at(dayOne, "09:00", 45)),
+    ]);
+    const rows = await db.select({ id: s.users.id, name: s.users.name, email: s.users.email }).from(s.users);
+    return Object.fromEntries(rows.map((row) => [row.id, row.name || row.email]));
+  });
+  await page.goto("/#/sales/time-tracking?view=by-date");
+  const table = page.getByRole("region", { name: "Time by date" }).or(page.locator("section.panel", { has: page.getByRole("heading", { name: "Time by date" }) })).first();
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(4);
+  // AC2: one row per day/user/context with summed hours, newest day first.
+  await expect(rows.first()).toContainText(dayTwo);
+  await expect(table.locator("tbody tr", { hasText: names[a.id] }).filter({ hasText: dayTwo })).toContainText("1.00");
+  await expect(rows.last()).toContainText(dayOne);
+  // Re-sorts by a header: longest or shortest first, whichever way it starts.
+  await table.getByRole("button", { name: "Hours" }).click();
+  await expect.poll(async () => [await rows.first().textContent(), await rows.last().textContent()]
+    .map((text) => (text ?? "").match(/\d+\.\d\d/)?.[0]).sort()).toEqual(["0.25", "2.00"]);
+
+  // AC1: two users show only their time; Select all brings everyone back.
+  const users = page.getByTestId("time-report-users");
+  await choose(users, [names[a.id], names[b.id]]);
+  await expect(rows).toHaveCount(3);
+  await expect(table.locator("tbody tr", { hasText: names[c.id] })).toHaveCount(0);
+  await expect(page).toHaveURL(/users=/);
+  await page.reload();
+  await expect(rows).toHaveCount(3);
+  await choose(users, { label: "Select all" });
+  await expect(rows).toHaveCount(4);
+  await expect(page).not.toHaveURL(/users=/);
+});

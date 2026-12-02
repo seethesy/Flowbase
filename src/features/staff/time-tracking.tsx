@@ -1,18 +1,21 @@
-import { useState } from "react";
 import { proposalPath } from "../../../shared/proposals";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   activityLabels,
+  type DateRow,
   type EffortRow,
   type ProposalEffortRow,
   type WorkloadRow,
 } from "../../../shared/time-tracking";
 import { addLocalDays, utcToBusinessTime } from "../../../shared/time";
 import { timeApi } from "../../services/time-tracking";
+import { staffApi } from "../../services/staff";
+import { Dropdown } from "../../components/ui/Dropdown";
 import { useResource } from "../../app/useResource";
 import {
+  Button,
   DataTable,
   EmptyState,
   FilterBar,
@@ -29,7 +32,7 @@ import "./time-tracking.css";
 // Settings entry and the reports.
 
 import { trackingNoticeText } from "../../components/TrackingNotice";
-import { T, LabelT } from "../../app/copy";
+import { T, LabelT, useCopy } from "../../app/copy";
 
 // The time tracking section of the Settings screen.
 export function TimeTrackingSettings() {
@@ -61,14 +64,67 @@ const duration = (seconds: number) => {
 const daysAgo = (days: number) =>
   addLocalDays(utcToBusinessTime(new Date()).date, -days);
 
+// Hours with two decimals for the By date table (FLOW-444).
+const hours = (seconds: number) => (seconds / 3600).toFixed(2);
+// The page a By date row's record opens, when it has one the viewer can see.
+const recordPath = (row: DateRow) => {
+  if (!row.recordId || row.what === activityLabels[row.activity]) return null;
+  if (row.recordType === "event" || row.recordType === "lead") return `/events/${row.recordId}`;
+  if (row.recordType === "proposal") return proposalPath(row.recordId);
+  if (row.recordType === "task") return `/tasks/${row.recordId}`;
+  if (row.recordType === "client") return `/clients/${row.recordId}`;
+  return null;
+};
+const ALL_USERS = "__all__";
+const isDate = (value: string | null): value is string => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+
 export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
-  const [from, setFrom] = useState(() => daysAgo(29));
-  const [to, setTo] = useState(() => daysAgo(0));
+  // FLOW-444: dates, users and the view live in the URL so a link reproduces the view.
+  const [params, setParams] = useSearchParams();
+  const from = isDate(params.get("from")) ? params.get("from")! : daysAgo(29);
+  const to = isDate(params.get("to")) ? params.get("to")! : daysAgo(0);
+  const userIds = (params.get("users") ?? "").split(",").filter(Boolean);
+  const view = params.get("view") === "by-date" ? "by-date" : "summary";
+  const setParam = (key: string, value: string | null) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    if (value) next.set(key, value); else next.delete(key);
+    return next;
+  }, { replace: true });
   const report = useResource(
-    ["time-report", from, to],
-    () => timeApi.report({ from, to }),
+    ["time-report", from, to, userIds.join(",")],
+    () => timeApi.report({ from, to, userIds: userIds.join(",") || undefined }),
     { keepPrevious: true },
   );
+  const everyone = report.data?.scope === "all";
+  const staff = useResource(["staff", "time-report", String(everyone)], () => everyone ? staffApi.list() : Promise.resolve([]), { reference: true });
+  // Everyone who may have tracked time, staff without accounts included, plus
+  // anyone in the report the staff list doesn't name.
+  const userOptions = [
+    ...(staff.data ?? []).map((member) => ({ value: member.id, label: member.name || member.email })),
+    ...(report.data?.workload ?? [])
+      .filter((row) => !(staff.data ?? []).some((member) => member.id === row.userId))
+      .map((row) => ({ value: row.userId, label: row.userName ?? row.userId })),
+  ].filter((option, index, all) => all.findIndex((other) => other.value === option.value) === index)
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const selectAll = useCopy("time-tracking.time-reports.select-all", "Select all");
+  const dateColumns: ColumnDef<DateRow, unknown>[] = [
+    { accessorKey: "date", header: "Date" },
+    { accessorKey: "userName", header: "User" },
+    {
+      accessorKey: "what",
+      header: "What",
+      cell: ({ row }) => {
+        const path = recordPath(row.original);
+        return path ? <Link to={path}>{row.original.what}</Link> : row.original.what;
+      },
+    },
+    {
+      accessorKey: "seconds",
+      header: "Hours",
+      cell: (c) => hours(c.row.original.seconds),
+      meta: { csv: (row) => hours(row.seconds) },
+    },
+  ];
   const effortColumns: ColumnDef<EffortRow, unknown>[] = [
     {
       accessorKey: "title",
@@ -160,7 +216,7 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
             type="date"
             value={from}
             max={to}
-            onChange={(e) => e.target.value && setFrom(e.target.value)}
+            onChange={(e) => e.target.value && setParam("from", e.target.value)}
           />
         </FormField>
         <FormField label={<T id="time-tracking.time-reports.to">To</T>}>
@@ -168,11 +224,67 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
             type="date"
             value={to}
             min={from}
-            onChange={(e) => e.target.value && setTo(e.target.value)}
+            onChange={(e) => e.target.value && setParam("to", e.target.value)}
           />
         </FormField>
+        {/* FLOW-444: only people who may see others' time get the Users filter.
+            None chosen means everyone; Select all goes back to everyone. */}
+        {everyone && (
+          <Dropdown
+            multiple
+            checkboxes
+            searchable
+            variant="filter"
+            aria-label="Users"
+            data-testid="time-report-users"
+            value={userIds.length ? userIds : [ALL_USERS]}
+            options={[{ value: ALL_USERS, label: selectAll }, ...userOptions]}
+            summary={userIds.length ? undefined : <T id="time-tracking.time-reports.all-users">All users</T>}
+            onValueChange={(next) => {
+              const picked = next.filter((value) => value !== ALL_USERS);
+              const chose = next.includes(ALL_USERS) && userIds.length > 0;
+              setParam("users", chose || picked.length === 0 ? null : picked.join(","));
+            }}
+          />
+        )}
+        <span className="time-report-views" role="group" aria-label="View">
+          <Button variant={view === "summary" ? "default" : "outline"} aria-pressed={view === "summary"}
+            onClick={() => setParam("view", null)}>
+            <T id="time-tracking.time-reports.summary-view">Summary</T>
+          </Button>
+          <Button variant={view === "by-date" ? "default" : "outline"} aria-pressed={view === "by-date"}
+            onClick={() => setParam("view", "by-date")}>
+            <T id="time-tracking.time-reports.by-date-view">By date</T>
+          </Button>
+        </span>
       </FilterBar>
       </Block>
+      {view === "by-date" && (
+      <Block id="by-date" name="Time by date" h={16}>
+      {report.error ? (
+        <ErrorText message={report.error} />
+      ) : !data ? (
+        <LoadingSkeleton />
+      ) : (
+          <Section title={<T id="time-tracking.time-reports.by-date">Time by date</T>}>
+            {data.byDate.length ? (
+              <DataTable copyKey="time-tracking.time-reports" tableKey="time-tracking.by-date"
+                data={data.byDate}
+                columns={dateColumns}
+                label={<T id="time-tracking.time-reports.rows">rows</T>}
+                exportName="time by date"
+              />
+            ) : (
+              <EmptyState
+                title={<T id="time-tracking.time-reports.no-time-recorded">No time recorded</T>}
+                description={<T id="time-tracking.time-reports.active-time-in-this-range">Active time in this range shows here.</T>}
+              />
+            )}
+          </Section>
+      )}
+      </Block>
+      )}
+      {view === "summary" && (
       <Block id="effort" name="Effort per booking" h={16}>
       {report.error ? (
         <ErrorText message={report.error} />
@@ -196,7 +308,8 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
           </Section>
       )}
       </Block>
-          {data && data.proposals.length > 0 && (
+      )}
+          {view === "summary" && data && data.proposals.length > 0 && (
             <Block id="proposals" name="Effort per proposal" h={12}>
             <Section title={<T id="time-tracking.time-reports.effort-per-proposal">Effort per proposal</T>}>
               <DataTable copyKey="time-tracking.time-reports" tableKey="time-tracking.by-proposal"
@@ -208,7 +321,7 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
             </Section>
             </Block>
           )}
-          {data && (
+          {view === "summary" && data && (
           <Block id="workload" name="Workload" h={14}>
           <Section title={<T id="time-tracking.time-reports.workload">Workload</T>}>
             {data.workload.length ? (

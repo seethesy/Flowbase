@@ -85,6 +85,7 @@ it("rejects a bad report range or user before touching the database", async () =
   for (const query of [
     "from=2026-11-05&to=2026-11-01",
     "userId=someone",
+    "userIds=00000000-0000-4000-8000-000000000001,someone",
     // An impossible date is refused, not rolled over to March 3 (FLOW-191).
     "from=2026-02-31&to=2026-03-05",
     "to=2026-02-31",
