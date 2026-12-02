@@ -1,7 +1,9 @@
-/* FLOW-379: one short row of four links side by side. */
+/* FLOW-379, FLOW-447: four equal buttons in one row, 2×2 on a narrow screen.
+   White when there is a document; grey and inert when there isn't. */
 .event-docs { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 14px; }
 .event-docs h2 { margin: 0; font-size: 15px; }
-.event-docs-links { display: flex; gap: 18px; flex-wrap: wrap; }
-.event-doc-link { font-weight: 600; font-size: 14px; }
-.event-doc-link--muted { color: var(--muted, #8a8b91); font-weight: 500; cursor: default; }
-.event-doc-item { display: flex; gap: 6px; align-items: baseline; }
+.event-docs-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex: 1 1 320px; min-width: 0; }
+.event-doc-button { text-decoration: none; color: inherit; font-weight: 600; }
+.event-doc-button[aria-disabled="true"],
+.event-doc-button[aria-disabled="true"]:hover { background: #eef0ee; color: var(--muted, #8a8b91); border-color: #e2e5e2; cursor: not-allowed; }
+@media (max-width: 480px) { .event-docs-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

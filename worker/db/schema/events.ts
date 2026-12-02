@@ -47,6 +47,9 @@ export const events = pgTable(
       .notNull()
       .default([]),
     dressCode: text("dress_code").notNull().default(""),
+    // A free-text note beside the start and end times, e.g. "guests 6:30, band
+    // until 11" (FLOW-434 A1: C). The times themselves stay real times.
+    timeNote: text("time_note").notNull().default(""),
     // Venue arrival time on the event date (FLOW-140).
     arrivesAt: timestamptz("arrives_at"),
     transportationNotes: text("transportation_notes").notNull().default(""),

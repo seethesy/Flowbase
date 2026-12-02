@@ -1,4 +1,5 @@
 import type { Proposal, Item, Stage } from "../types";
+import { formatBusinessDate } from "../../shared/time";
 export const stockStatus = (
   item: Pick<Item, "onHand" | "reserved" | "reorder">,
 ) =>
@@ -13,14 +14,7 @@ export const money = (value: number) =>
     currency: "USD",
     maximumFractionDigits: 0,
   }).format(value);
-export const date = (value: string) =>
-  value
-    ? new Date(`${value}T12:00:00`).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      })
-    : "—";
+export const date = (value: string) => (value ? formatBusinessDate(value) : "—");
 export const today = () => new Date().toISOString().slice(0, 10);
 const permitted: Record<Stage, Stage[]> = {
   Draft: ["Sent", "Lost"],

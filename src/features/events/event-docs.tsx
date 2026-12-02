@@ -2,14 +2,15 @@ import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import { eventDocTypes, type EventDocLink, type EventDocType } from "../../../shared/event-hub";
 import { useResource } from "../../app/useResource";
-import { T } from "../../app/copy";
+import { T, useCopy } from "../../app/copy";
 import { ErrorText } from "../../components/shared";
 import { eventsApi } from "../../services/core";
 import "./event-docs.css";
 
-// The Event Details "Docs" card (FLOW-379): Proposal, Contract, Payment and BEO
-// side by side, each opening this event's own document. One with nothing to
-// open yet, or that the viewer may not see, is muted and not clickable.
+// The Event Details Documents row (FLOW-379, FLOW-447): Proposal, Contract,
+// Payment and BEO as four equal buttons. One with a document opens its page in
+// Flowbase (never a download); one with nothing attached yet is greyed out and
+// does nothing. A type the viewer may not see is hidden.
 const labels: Record<EventDocType, ReactNode> = {
   proposal: <T id="events.docs.proposal">Proposal</T>,
   contract: <T id="events.docs.contract">Contract</T>,
@@ -17,25 +18,44 @@ const labels: Record<EventDocType, ReactNode> = {
   beo: <T id="events.docs.beo">BEO</T>,
 };
 
-function DocLink({ type, link, eventId }: { type: EventDocType; link: EventDocLink | undefined; eventId: string }) {
-  return <span className="event-doc-item" data-doc={type}>
-    {!link?.allowed || !link.url
-      ? <><span>{labels[type]}</span><span className="event-doc-link--muted"><T id="events.docs.none-yet">None yet</T></span></>
-      : link.external
-        ? <a className="event-doc-link" href={link.url} target="_blank" rel="noreferrer">{labels[type]}</a>
-        : <Link className="event-doc-link" to={link.url}>{labels[type]}</Link>}
-    {type === "proposal" && Boolean(link?.more) && <Link to={`/events/${eventId}?tab=proposal`}><T id="events.docs.more" values={{ count: link!.more }}>{"+{count}"}</T></Link>}
-  </span>;
+const missingIds: Record<EventDocType, string> = {
+  proposal: "events.docs.missing.proposal",
+  contract: "events.docs.missing.contract",
+  payment: "events.docs.missing.payment",
+  beo: "events.docs.missing.beo",
+};
+
+// FLOW-447: hidden when the viewer may not see the type, disabled when there
+// is nothing to open yet, enabled otherwise.
+export function docButtonState(link: EventDocLink | undefined): "hidden" | "disabled" | "enabled" {
+  if (!link?.allowed) return "hidden";
+  return link.url ? "enabled" : "disabled";
+}
+
+function DocButton({ type, link, missing }: { type: EventDocType; link: EventDocLink; missing: string }) {
+  if (docButtonState(link) === "disabled")
+    return <span className="btn btn-outline event-doc-button" data-doc={type} role="link" aria-disabled="true" title={missing}
+      data-copy-id={missingIds[type]}>{labels[type]}</span>;
+  return <Link className="btn btn-outline event-doc-button" data-doc={type} to={link.url!}>{labels[type]}</Link>;
 }
 
 export function EventDocsRow({ eventId }: { eventId: string }) {
   const docs = useResource(["event-docs", eventId], () => eventsApi.docs(eventId));
+  const missing: Record<EventDocType, string> = {
+    proposal: useCopy("events.docs.missing.proposal", "No proposal attached yet"),
+    contract: useCopy("events.docs.missing.contract", "No contract attached yet"),
+    payment: useCopy("events.docs.missing.payment", "No payment recorded yet"),
+    beo: useCopy("events.docs.missing.beo", "No BEO attached yet"),
+  };
   return (
     <div className="event-docs" aria-label="Event documents">
       <strong><T id="events.docs.title">Documents</T></strong>
       <ErrorText message={docs.error} />
       <nav className="event-docs-links" aria-label="Event document links">
-        {eventDocTypes.map((type) => <DocLink key={type} type={type} link={docs.data?.[type]} eventId={eventId} />)}
+        {eventDocTypes.map((type) => {
+          const link = docs.data?.[type];
+          return link && docButtonState(link) !== "hidden" ? <DocButton key={type} type={type} link={link} missing={missing[type]} /> : null;
+        })}
       </nav>
     </div>
   );

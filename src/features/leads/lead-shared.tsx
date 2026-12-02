@@ -5,26 +5,14 @@ import { StatusPill } from "../../components/ui/status-pill";
 import { useResource } from "../../app/useResource";
 import { leadsApi } from "../../services/leads";
 import { Button, FormField, ErrorText } from "../../components/shared";
+import { formatBusinessDate } from "../../../shared/time";
 
 export function LeadStatusBadge({ status }: { status: LeadStatus }) {
   return <StatusPill status={status} />;
 }
 
-export const businessDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", {
-    timeZone: "America/New_York",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-export const eventDay = (value: string | null) =>
-  value
-    ? new Date(`${value}T12:00:00`).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      })
-    : "—";
+export const businessDate = (iso: string) => formatBusinessDate(iso);
+export const eventDay = (value: string | null) => (value ? formatBusinessDate(value) : "—");
 export const money = (cents: number | null) =>
   cents === null ? "—" : `$${(cents / 100).toLocaleString("en-US")}`;
 export const duration = (seconds: number) => {

@@ -67,6 +67,12 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-434: a time is one typed box; emptying it clears the time.
+      "shared.time-input.clear",
+      // FLOW-447: the Documents row's "None yet" text and "+N" proposals link
+      // (each type is now a button, greyed out when nothing is attached).
+      "events.docs.none-yet",
+      "events.docs.more",
       // FLOW-443: the duplicate-proposal warnings (an event's Active proposal
       // replaces them). FLOW-448: the Documents panel's Versions heading and
       // its "earlier versions" description.

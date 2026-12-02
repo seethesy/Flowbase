@@ -148,6 +148,8 @@ export const defaultCleanupTemplate: CleanupSection[] = [
   { section: "Load-out", items: ["Count and load rentals", "Walk the space for left-behind items", "Lock up and hand back the venue"] },
 ];
 const days = z.number().int().min(0).max(30);
+// Minutes between the times a time box suggests (FLOW-453).
+export const timeIntervalChoices = [5, 10, 15, 30, 60] as const;
 export const businessDefaultsSchema = z.object({
   defaultTaskManagers: z.discriminatedUnion("mode", [
     z.object({ mode: z.literal("all_admins"), userIds: z.array(id).default([]) }),
@@ -207,6 +209,10 @@ export const businessDefaultsSchema = z.object({
   // Minutes without typing or clicking before time tracking stops (FLOW-119's
   // answer: 5).
   idleCutoffMinutes: z.number().int().min(1).max(60).default(5),
+  // Every time box suggests times this many minutes apart (FLOW-453).
+  timeIntervalMinutes: z.number().int()
+    .refine((value) => (timeIntervalChoices as readonly number[]).includes(value), "Pick 5, 10, 15, 30 or 60 minutes.")
+    .default(15),
   // BEO fields whose change sends an approved BEO back for approval.
   beoKeyFields: keyList.default(["date_time", "location", "guest_count", "menu"]),
   // Events with at least this many guests get a run-of-show section on their BEO

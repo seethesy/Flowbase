@@ -1,4 +1,4 @@
-import { formatBusinessTime } from "../../../shared/time";
+import { formatBusinessDate, formatBusinessTime } from "../../../shared/time";
 import {
   ANNOTATED_GROUP,
   areaPhotoGroups,
@@ -57,7 +57,7 @@ export function beoDocModel(view: BeoView, options: { printedAt: string; company
     summary: [
       table([
         ["Client Name", content.event.client || "—"],
-        ["Date", summary.date],
+        ["Date", formatBusinessDate(summary.date)],
         ["Address", [content.event.venue, content.event.address].filter(Boolean).join(" · ") || "—"],
         ["# of Guests", String(summary.guestCount ?? "TBD")],
         ["Event Type", [summary.eventType, summary.serviceType, summary.foodServiceStyle].filter(Boolean).join(" · ") || "—"],
@@ -86,7 +86,7 @@ export function beoDocModel(view: BeoView, options: { printedAt: string; company
     staff: [
       paragraph(`Captain: ${content.staff.productionLead ?? "OPEN"}${content.staff.assistantLeads.length ? ` · Assistants: ${content.staff.assistantLeads.join(", ")}` : ""}`),
       ...content.staff.shifts.flatMap((shift) => [
-        heading(`${shift.kindLabel} · ${shift.date} ${t(shift.startTime)}–${t(shift.endTime)}`, 3),
+        heading(`${shift.kindLabel} · ${formatBusinessDate(shift.date)} ${t(shift.startTime)}–${t(shift.endTime)}`, 3),
         ...(shift.activities ? [paragraph(shift.activities)] : []),
         ...shift.slots.map((slot) => paragraph(staffLine(slot))),
       ]),
@@ -94,14 +94,14 @@ export function beoDocModel(view: BeoView, options: { printedAt: string; company
     schedule: [
       heading("Schedule (list)", 3),
       ...content.timeline.flatMap((day) => [
-        ...day.shifts.map((shift) => paragraph(`${!day.isEventDay ? `${day.date} ` : ""}${t(shift.startTime)}–${t(shift.endTime)} ${shift.kindLabel}${shift.activities ? `: ${shift.activities}` : ""}`)),
-        ...day.entries.map((entry) => paragraph(`${!day.isEventDay ? `${day.date} ` : ""}${t(entry.startTime)}${entry.endTime ? `–${t(entry.endTime)}` : ""} ${entry.activity}`)),
+        ...day.shifts.map((shift) => paragraph(`${!day.isEventDay ? `${formatBusinessDate(day.date)} ` : ""}${t(shift.startTime)}–${t(shift.endTime)} ${shift.kindLabel}${shift.activities ? `: ${shift.activities}` : ""}`)),
+        ...day.entries.map((entry) => paragraph(`${!day.isEventDay ? `${formatBusinessDate(day.date)} ` : ""}${t(entry.startTime)}${entry.endTime ? `–${t(entry.endTime)}` : ""} ${entry.activity}`)),
       ]),
       heading("Schedule (table)", 3),
       table([
         ["TIME", "EVENT", "DETAILS"],
         ...entries.map((entry) => [
-          `${!entry.isEventDay ? `${entry.date} ` : ""}${t(entry.startTime)}${entry.endTime ? `–${t(entry.endTime)}` : ""}`,
+          `${!entry.isEventDay ? `${formatBusinessDate(entry.date)} ` : ""}${t(entry.startTime)}${entry.endTime ? `–${t(entry.endTime)}` : ""}`,
           entry.activity,
           [entry.who, entry.where].filter(Boolean).join(" · "),
         ]),
@@ -156,7 +156,7 @@ export function beoDocModel(view: BeoView, options: { printedAt: string; company
     footer: [paragraph(`BEO status: ${status ? beoStatusLabels[status] : "Not generated (preview)"} · Printed at ${options.printedAt}`, { align: "center" })],
     body: [
       heading(`BEO ${content.event.title}`, 1),
-      ...(content.header.eventDate ? [paragraph(content.header.eventDate)] : []),
+      ...(content.header.eventDate ? [paragraph(formatBusinessDate(content.header.eventDate))] : []),
       ...beoParts.filter((part): part is Exclude<BeoPart, "header"> => part !== "header").flatMap((part) => [
         heading(beoPartLabels[part].toUpperCase(), 2),
         ...sections[part],

@@ -1,5 +1,5 @@
 import { TimeInput } from "../../components/shared/time-input";
-import { formatBusinessTime } from "../../../shared/time";
+import { formatBusinessDate, formatBusinessTime } from "../../../shared/time";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -53,7 +53,7 @@ export function BeoSchedule({
       {timeline.map((day) => (
         <div key={day.date} className="beo-day">
           <h4>
-            {day.date}
+            {formatBusinessDate(day.date)}
             {day.isEventDay && <T id="beo-schedule.beo-schedule.event-day">{" · Event day"}</T>}
           </h4>
           {day.shifts.map((shift, i) => (
@@ -68,7 +68,7 @@ export function BeoSchedule({
           {day.entries.length === 0 ? (
             <p className="muted"><T id="beo-schedule.beo-schedule.nothing-scheduled">Nothing scheduled.</T></p>
           ) : (
-            <table className="beo-table" aria-label={`Schedule for ${day.date}`}>
+            <table className="beo-table" aria-label={`Schedule for ${formatBusinessDate(day.date)}`}>
               <thead>
                 <tr>
                   <th scope="col"><T id="beo-schedule.beo-schedule.start">Start</T></th>

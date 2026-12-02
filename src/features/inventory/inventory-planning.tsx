@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { ItemAllocationRow } from "../../../shared/allocation";
 import type { InventoryItem } from "../../../shared/inventory";
 import { conflictStateLabels, holdStatusLabels } from "../../../shared/reservations";
-import { addLocalDays } from "../../../shared/time";
+import { addLocalDays, businessToday } from "../../../shared/time";
 import { useResource } from "../../app/useResource";
 import { LoadingSkeleton, Section, ErrorText } from "../../components/shared";
 import { planningApi } from "../../services/planning";
@@ -18,7 +18,7 @@ import "../events/event-planning.css";
 // the viewer can't open; those rows show no title and no link.
 
 const number = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 4 });
-const today = () => new Date().toLocaleDateString("en-CA");
+const today = () => businessToday();
 const hiddenEvent = <span className="muted"><T id="inventory-planning.screen.an-event-you-can-t">{"An event you can't open"}</T></span>;
 
 export function ItemPlanning({ item }: { item: InventoryItem }) {

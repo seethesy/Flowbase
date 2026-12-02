@@ -19,6 +19,7 @@ import { sopsApi } from "../../services/sops";
 import { documentTypeLabels, documentTypes, type Document, type DocumentType } from "../../../shared/documents";
 import type { AttachmentRecordType } from "../../../shared/attachments";
 import "./documents.css";
+import { formatBusinessDate } from "../../../shared/time";
 
 const linkTypes: { value: AttachmentRecordType; label: string }[] = [
   { value: "document", label: "Unlinked" }, { value: "lead", label: "Leads" },
@@ -154,7 +155,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
       cell: ({ row }) => <LinkedCell row={row.original} writable={can("attachments.write")}
         save={(change) => edit(row.original.id, change)} /> },
     { id: "uploaded", header: "Uploaded by", accessorFn: (row) => latest(row)?.uploaderName ?? "—" },
-    { accessorKey: "updatedAt", header: "Updated", cell: ({ row }) => new Date(row.original.updatedAt).toLocaleDateString() },
+    { accessorKey: "updatedAt", header: "Updated", cell: ({ row }) => formatBusinessDate(row.original.updatedAt) },
     { id: "size", header: "Size", accessorFn: (row) => latest(row)?.size ?? 0, cell: ({ row }) => sizeText(latest(row.original)?.size ?? 0) },
   ];
   const upload = can("attachments.write") && <Button onClick={() => setUploadOpen(true)}><Upload size={16} /><T id="documents.library.upload">Upload</T></Button>;

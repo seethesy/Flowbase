@@ -35,15 +35,14 @@ import {
   type PhotoFilter,
   type PhotoFolder,
 } from "../../../shared/photos";
-import { utcToBusinessTime } from "../../../shared/time";
+import { formatBusinessDate, utcToBusinessTime } from "../../../shared/time";
 import "./photos.css";
 import { LayoutItem } from "../../app/live-edit/layout-row";
 
 const UNDO_MS = 10_000;
 const today = () => utcToBusinessTime(new Date()).date;
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
-const dateText = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const dateText = formatBusinessDate;
 const jpegName = (photo: Photo) => `${photo.fileName.replace(/\.[^.]+$/, "")}.jpg`;
 
 // A photo gallery (FLOW-271): a grid of thumbnails, multi-select with a bulk
@@ -546,7 +545,7 @@ function PhotoUpload({ area, onClose, onSaved }: { area: PhotoArea; onClose: () 
   );
   const options = [
     ...(event ? [event] : []),
-    ...(events.data ?? []).filter((row) => row.id !== event?.id).map((row) => ({ id: row.id, title: `${row.title} (${row.date})` })),
+    ...(events.data ?? []).filter((row) => row.id !== event?.id).map((row) => ({ id: row.id, title: `${row.title} (${formatBusinessDate(row.date)})` })),
   ];
   const save = async () => {
     if (!files.length) return setError("Choose at least one photo.");

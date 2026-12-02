@@ -204,6 +204,8 @@ export const eventInputSchema = z.object({
   // Production Leads are named through PUT /api/events/<id>/production-leads
   // (FLOW-140), which checks who may name them and who may be named.
   dressCode: text(500).default(""),
+  // FLOW-434: a free-text note beside the times. Omitted keeps it.
+  timeNote: text(200).optional(),
   // When staff arrive at the venue on the event date (FLOW-140).
   arrivalTime: localTime.nullable().default(null),
   transportationNotes: text(5000).default(""),
@@ -238,6 +240,8 @@ export const eventSchema = z.object({
   productionLeadId: id.nullable(),
   assistantLeadIds: z.array(id),
   dressCode: z.string(),
+  // FLOW-434: a free-text note beside the start and end times.
+  timeNote: z.string().optional(),
   arrivalTime: z.string().nullable(),
   transportationNotes: z.string(),
   internalNotes: z.string(),

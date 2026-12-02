@@ -314,9 +314,8 @@ it("edits the event's own fields in place and keeps Status and calculated values
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Fall gala");
   expect(screen.getByLabelText("Date")).toHaveValue("2026-11-14");
-  expect(screen.getByRole("combobox", { name: "Start time hour" })).toHaveAttribute("data-value", "6");
-  expect(screen.getByRole("combobox", { name: "Start time minute" })).toHaveAttribute("data-value", "00");
-  expect(screen.getByRole("combobox", { name: "Start time AM or PM" })).toHaveAttribute("data-value", "PM");
+  // FLOW-434: the start time is a typed text box.
+  expect(screen.getByRole("combobox", { name: "Start time" })).toHaveValue("6:00 PM");
   expect(screen.getByRole("textbox", { name: "Address" })).toHaveValue("100 Garden Way");
   expect(screen.getByRole("spinbutton", { name: "Guests" })).toHaveValue(120);
   expect(screen.getByRole("combobox", { name: "Client" })).toBeInTheDocument();

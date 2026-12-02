@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { id, localDate, text } from "./schema-primitives";
+import { formatBusinessDate } from "./time";
 
 export const rentalRequestStatuses = ["draft", "sent", "confirmed", "received", "returned"] as const;
 export const rentalRequestStatusSchema = z.enum(rentalRequestStatuses);
@@ -47,7 +48,7 @@ export function groupRentalRequests(
 export function rentalRequestText(request: RentalRequest) {
   return [
     `Rental request: ${request.vendorName}`,
-    `Event: ${request.eventTitle} — ${request.eventDate}`,
+    `Event: ${request.eventTitle} — ${formatBusinessDate(request.eventDate)}`,
     `${request.method === "delivery" ? "Delivery" : "Pickup"}: ${request.details || "Details to confirm"}`,
     ...request.lines.map((line) => `${line.quantity} × ${line.name} (${line.from}–${line.through})`),
   ].join("\n");

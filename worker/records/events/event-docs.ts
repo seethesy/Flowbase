@@ -1,11 +1,9 @@
 import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import type { EventDocLink, EventDocs } from "../../../shared/event-hub";
-import { DOWNLOAD_URL_SECONDS } from "../../../shared/attachments";
+import { proposalPath } from "../../../shared/proposals";
 import { can } from "../../../shared/policy";
 import { canSeePayments } from "../../../shared/visibility";
-import { fileStorage } from "../../attachments/storage";
-import type { Bindings } from "../../bindings";
 import type { Db } from "../../db/client";
 import {
   attachments,
@@ -14,47 +12,36 @@ import {
   paymentScheduleItems,
   payments,
   proposals,
-  proposalVersions,
 } from "../../db/schema";
 import { getEvent } from "./events";
 
-// The Event Details "Docs" card (FLOW-379): this event's Active proposal file, its
-// latest signed contract's file, its payments (the event page's Payments card)
-// and its BEO. A type the viewer may not see gets no link (AC4).
+// The Event Details Documents buttons (FLOW-379, FLOW-447): this event's Active
+// proposal page, its latest signed contract in the document view, its payments
+// (the event page's Payments card, A1: A) and its BEO. Every link is an app
+// page, so opening never downloads. A type the viewer may not see is hidden.
 const none = (allowed: boolean): EventDocLink => ({ allowed, url: null, external: false });
 
-export async function getEventDocs(db: Db, actor: Actor, env: Partial<Bindings>, eventId: string, now = new Date()): Promise<EventDocs> {
+export async function getEventDocs(db: Db, actor: Actor, eventId: string): Promise<EventDocs> {
   const event = await getEvent(db, actor, eventId);
-  // Signed links need storage; without it the files can't be opened from here.
-  const signer = (() => {
-    try { return fileStorage(env); } catch { return null; }
-  })();
-  // FLOW-451: these open the file in the browser (inline), never download it.
-  const signed = async (stored: { key: string; fileName: string; contentType: string } | undefined) =>
-    stored && signer ? { url: await signer.downloadUrl(stored.key, DOWNLOAD_URL_SECONDS, now,
-      { fileName: stored.fileName, contentType: stored.contentType, mode: "view" }), external: true } : null;
-
   const proposalAllowed = can(actor, "proposals.read");
   let proposal = none(proposalAllowed);
   let contract = none(proposalAllowed);
   if (proposalAllowed) {
-    // FLOW-443: the Active proposal's current file (the newest proposal for an
-    // event that has none marked).
-    const [latest] = await db
-      .select({ docx: proposalVersions.docx, pdf: proposalVersions.pdf })
+    // FLOW-447 AC4: the Active proposal's page (FLOW-443; the newest proposal
+    // for an event that has none marked).
+    const [active] = await db
+      .select({ id: proposals.id })
       .from(proposals)
-      .innerJoin(proposalVersions, eq(proposalVersions.id, proposals.currentVersionId))
       .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt)))
       .orderBy(desc(proposals.active), desc(proposals.createdAt), desc(proposals.id))
       .limit(1);
-    const file = await signed(latest?.pdf ?? latest?.docx ?? undefined);
     const [proposalCount] = await db.select({ total: count() }).from(proposals)
       .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt)));
-    const more = Math.max(0, proposalCount.total - 1);
-    if (file) proposal = { allowed: true, ...file, more };
-    else if (proposalCount.total) proposal = { allowed: true, url: `/events/${eventId}?tab=proposal`, external: false, more };
+    if (active) proposal = { allowed: true, url: proposalPath(active.id), external: false, more: Math.max(0, proposalCount.total - 1) };
+    // FLOW-447 AC2: the latest signed contract's file in the full-page
+    // document view (FLOW-448), which shows it inline and never downloads.
     const [signedContract] = await db
-      .select({ variants: attachments.variants, fileName: attachments.fileName })
+      .select({ id: attachments.id, documentId: attachments.documentId })
       .from(contracts)
       .innerJoin(attachments, eq(attachments.id, contracts.attachmentId))
       .where(and(
@@ -66,9 +53,7 @@ export async function getEventDocs(db: Db, actor: Actor, env: Partial<Bindings>,
       ))
       .orderBy(desc(contracts.signedAt))
       .limit(1);
-    const original = signedContract?.variants.find((variant) => variant.name === "original") ?? signedContract?.variants[0];
-    const contractFile = await signed(original && { key: original.key, fileName: signedContract.fileName, contentType: original.contentType });
-    if (contractFile) contract = { allowed: true, ...contractFile };
+    if (signedContract) contract = { allowed: true, url: `/documents/${signedContract.documentId ?? signedContract.id}`, external: false };
   }
 
   const paymentAllowed = canSeePayments(actor, { assignedSalespersonId: event.assignedSalespersonId });

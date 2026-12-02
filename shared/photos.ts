@@ -2,6 +2,7 @@ import { z } from "zod";
 import { recordTypeSchema } from "./attachments";
 import type { Action } from "./policy";
 import { id, localDate, text, timestamp } from "./schema-primitives";
+import { formatBusinessDate } from "./time";
 
 // Photo galleries (FLOW-271, FLOW-298). Every photo is a Document of type Photo
 // (FLOW-263): the same attachment rows the Documents library lists, never a copy.
@@ -89,12 +90,7 @@ export function filterPhotos(photos: readonly Photo[], filter: PhotoFilter) {
 
 // "event · tag · uploader, date" under each tile.
 export function photoCaption(photo: Photo) {
-  const date = new Date(`${photo.date}T12:00:00Z`).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const date = formatBusinessDate(photo.date);
   const who = [photo.uploaderName, date].filter(Boolean).join(", ");
   return [photo.eventTitle, photo.tags[0], who].filter(Boolean).join(" · ");
 }

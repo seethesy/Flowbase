@@ -101,7 +101,7 @@ describe("Events importer (FLOW-299)", () => {
       [2, "create"], [3, "create"], [4, "create"], [5, "create"], [6, "create"], [7, "error"], [8, "create"], [9, "create"],
     ]);
     expect(plans.find((plan) => plan.rowNumber === 3)?.summary).toBe(
-      "Sample Gala · 2027-05-22 18:00 · Closing · Sample Org · 1200 guests · event",
+      "Sample Gala · May 22, 2027, 6:00 PM · Closing · Sample Org · 1200 guests · event",
     );
     expect(plans.find((plan) => plan.rowNumber === 4)?.notes).toEqual(["No start time; set to 12:00 PM."]);
     expect(await db.select().from(events)).toEqual([]);
@@ -115,7 +115,7 @@ describe("Events importer (FLOW-299)", () => {
     expect(plans.find((plan) => plan.rowNumber === 2)?.action).toBe("skip");
     expect(plans.filter((plan) => plan.externalKey === plans[1].externalKey).map((plan) => plan.rowNumber)).toEqual([3, 10]);
     const renamed = { ...rows[0], values: { ...rows[0].values, contact: "Sample Someone Else" } };
-    expect((await dryRun([renamed]))[0].duplicates.map((match) => match.label)).toEqual(["Sample Spring Social on 2027-04-10"]);
+    expect((await dryRun([renamed]))[0].duplicates.map((match) => match.label)).toEqual(["Sample Spring Social on Apr 10, 2027"]);
   });
 
   it("creates one record per row at the row's status, with the lead's source and channel (FLOW-403 AC5); only Finished creates a client (FLOW-417 AC5)", async () => {

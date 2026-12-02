@@ -1,3 +1,4 @@
+import { formatLongDate } from "./time";
 // Generated proposal drafts (FLOW-376's generator, used by FLOW-377): Flowbase
 // fills the Admin's proposal template's [placeholders] from the record's details
 // (FLOW-375: a lead is the same record, so its contact fills in until a client
@@ -108,5 +109,4 @@ export const durationText = (minutes: number) => {
   return `${hours} ${hours === 1 ? "hour" : "hours"}`;
 };
 // "2026-11-14" → "November 14, 2026".
-export const longDate = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+export const longDate = (date: string) => formatLongDate(date);
