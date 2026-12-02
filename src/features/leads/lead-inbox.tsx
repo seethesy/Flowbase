@@ -9,7 +9,7 @@ import { utcToBusinessTime } from "../../../shared/time";
 import { useAuth } from "../../app/auth";
 import { useResource } from "../../app/useResource";
 import { StatusSelect } from "../../components/ui/status-pill";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   leadsHeadingDefaultStatuses,
   leadsHeadingStatuses,
@@ -30,7 +30,6 @@ import {
   SearchInput,
   FilterBar,
   LoadingSkeleton,
-  Select,
   useTableSelection,
   ColumnResizeHandle,
   DateTimeCell,
@@ -44,7 +43,6 @@ import {
   AssignForm,
   businessDate,
   leadTitle,
-  valueOf,
 } from "./lead-shared";
 import { T, useCopy, LabelT } from "../../app/copy";
 import { copySlug } from "../../../shared/copy";
@@ -83,30 +81,63 @@ type LeadTableOptions = { heading: "leads" | "sales"; statuses: readonly LeadSta
 export function useLeadTable({ heading, statuses, shownByDefault = statuses }: LeadTableOptions) {
   const searchPlaceholder = useCopy("leads.inbox.search-placeholder", "Search leads");
   const navigate = useNavigate();
-  const [status, setStatus] = useState("");
-  const [source, setSource] = useState("");
-  const [owner, setOwner] = useState("");
-  const [search, setSearch] = useState("");
+  const [params, setParams] = useSearchParams();
+  const status = params.get("status") ?? "";
+  const source = params.get("sources") ?? "";
+  const owner = params.get("owners") ?? "";
+  const search = params.get("search") ?? "";
+  const sort = params.get("sort") ?? "receivedAt";
+  const direction = params.get("direction") === "asc" ? "asc" : "desc";
+  const setParam = (key: string, value: string) => setParams((previous) => {
+    const next = new URLSearchParams(previous);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    return next;
+  }, { replace: true });
+  const changeSort = (key: string) => {
+    const next = sort === key && direction === "asc" ? "desc" : "asc";
+    setParams((previous) => {
+      const updated = new URLSearchParams(previous);
+      updated.set("sort", key);
+      updated.set("direction", next);
+      return updated;
+    }, { replace: true });
+  };
   const userId = useAuth()?.user.id ?? "anonymous";
   const [pageSize, setPageSize] = useState(() => Number(localStorage.getItem(`flowbase.leads.page-size.${userId}`)) || 25);
   const [pageNumber, setPageNumber] = useState(1);
   useEffect(() => { setPageSize(Number(localStorage.getItem(`flowbase.leads.page-size.${userId}`)) || 25); }, [userId]);
-  useEffect(() => { setPageNumber(1); }, [status, source, owner, search]);
+  useEffect(() => { setPageNumber(1); }, [status, source, owner, search, sort, direction]);
   const [error, setError] = useState("");
   const unsent = useUnsentCheck();
   const term = useDebounced(search.trim());
   const owners = useResource(["lead-owners"], leadsApi.owners);
   const listed = status || shownByDefault.join(",");
-  const leads = useResource(["leads", "table", heading, listed, source, owner, term],
+  const leads = useResource(["leads", "table", heading, listed, source, owner, term, sort, direction],
     () => loadEveryPage((cursor) =>
       leadsApi.list({
         status: listed, heading, source: source || undefined, assigned: owner || undefined,
+        sort: sort === "receivedAt" && direction === "desc" ? undefined : sort,
+        direction: sort === "receivedAt" && direction === "desc" ? undefined : direction,
         search: term || undefined }, cursor)));
   const data = leads.data ?? [];
   const pageCount = Math.max(1, Math.ceil(data.length / pageSize));
   const shown = data.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
   const listedSources = useListLabels("lead_source");
-  const sources = [...new Set([...listedSources, ...data.map((lead) => lead.source)])];
+  const sources = [...new Set([...listedSources, ...data.map((lead) => lead.source), ...source.split(",")].filter((value) => value && value !== "none"))];
+  const ownerOptions = [{ value: "unassigned", label: <T id="leads.inbox.owner.unassigned">Unassigned</T> },
+    ...(owners.data ?? []).map((person) => ({ value: person.id, label: person.name }))];
+  const sourceValues = source === "none" ? [] : source ? source.split(",") : sources;
+  const ownerValues = owner === "none" ? [] : owner ? owner.split(",") : ownerOptions.map((person) => person.value);
+  const changeMulti = (key: string, values: string[], all: string[]) => {
+    if (values.includes("__all__")) { setParam(key, values.length - 1 === all.length ? "none" : ""); return; }
+    // In the default All state, picking one option starts a focused selection.
+    if (!params.has(key) && values.length === all.length - 1) {
+      setParam(key, all.filter((value) => !values.includes(value)).join(","));
+      return;
+    }
+    setParam(key, values.length === all.length ? "" : values.length ? values.join(",") : "none");
+  };
   const changeStatus = async (lead: Lead, next: Lead["status"]) => {
     if (next === "lost") {
       const reason = window.prompt("Why was this lead lost?");
@@ -152,6 +183,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
   // selection and navigation use the same behavior for every visible column.
   const leadColumns: { key: string; heading: string; cell: (lead: Lead) => ReactNode }[] = [
     { key: "status", heading: "Status", cell: (lead) => <StatusSelect label={`Status for ${leadTitle(lead)}`} value={lead.status} onChange={(value) => void changeStatus(lead, value as Lead["status"])} /> },
+    { key: "receivedAt", heading: "Created", cell: (lead) => businessDate(lead.receivedAt) },
     { key: "updatedAt", heading: "Last updated", cell: (lead) => businessDate(lead.updatedAt) },
     { key: "name", heading: "Client", cell: (lead) => <><Link className="lead-client-link" draggable={false} to={`/events/${lead.id}`}>{leadTitle(lead)}</Link>{(lead.needsReview || lead.possibleDuplicate) &&
       <span className="badge warning" title={lead.possibleDuplicate ? "Possible duplicate" : "Needs review"}><T id="leads.inbox.needs-review">Needs review</T></span>}</> },
@@ -170,14 +202,19 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
   ];
   const table = <>
       <FilterBar table="leads.inbox.table">
-        <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="leads.inbox.search-placeholder" />
-        {/* FLOW-332: the same filter dropdown as Statuses and Sources (Select), with owner ids as values. */}
-        <Dropdown variant="filter" aria-label="Owners" value={owner} onChange={(event) => setOwner(event.target.value)}>
-          <option value="">All owners</option><option value="unassigned">Unassigned</option>{owners.data?.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+        <SearchInput value={search} onChange={(value) => setParam("search", value)} placeholder={searchPlaceholder} copyId="leads.inbox.search-placeholder" />
+        <Dropdown multiple checkboxes searchable variant="filter" aria-label="Owners" value={ownerValues}
+          summary={owner === "" ? <T id="leads.inbox.all-owners">All owners</T> : ownerValues.length === 1 ? ownerOptions.find((option) => option.value === ownerValues[0])?.label : <T id="leads.inbox.owner-count" values={{ count: ownerValues.length }}>{"{count} owners"}</T>}
+          options={[{ value: "__all__", label: ownerValues.length === ownerOptions.length ? <T id="leads.inbox.deselect-all">Deselect all</T> : <T id="leads.inbox.select-all">Select all</T> }, ...ownerOptions]}
+          onValueChange={(values) => changeMulti("owners", values, ownerOptions.map((option) => option.value))} />
+        <Dropdown variant="filter" aria-label="Statuses" value={status} onValueChange={(value) => setParam("status", value)}>
+          <option value=""><T id="leads.inbox.all-statuses">All statuses</T></option>
+          {statuses.map((value) => <option key={value} value={value}>{leadStatusLabels[value]}</option>)}
         </Dropdown>
-        <Select label="Statuses" value={status ? leadStatusLabels[status as Lead["status"]] : ""} onChange={(label) => setStatus(valueOf(leadStatusLabels, label) ?? "")}
-          options={statuses.map((value) => leadStatusLabels[value])} />
-        <Select label="Sources" value={source} onChange={setSource} options={sources} />
+        <Dropdown multiple checkboxes searchable variant="filter" aria-label="Sources" value={sourceValues}
+          summary={source === "" ? <T id="leads.inbox.all-sources">All sources</T> : sourceValues.length === 1 ? sourceValues[0] : <T id="leads.inbox.source-count" values={{ count: sourceValues.length }}>{"{count} sources"}</T>}
+          options={[{ value: "__all__", label: sourceValues.length === sources.length ? <T id="leads.inbox.deselect-all">Deselect all</T> : <T id="leads.inbox.select-all">Select all</T> }, ...sources.map((value) => ({ value, label: value }))]}
+          onValueChange={(values) => changeMulti("sources", values, sources)} />
         <span className="result-count"><T id="leads.inbox.lead-count" values={{ count: data.length }}>{"{count} leads"}</T></span>
       </FilterBar>
       <ErrorText message={error} />
@@ -192,12 +229,17 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
             const code = (key: string) => leadColumns.find((column) => column.key === key);
             return <>
               {layout.editor && <div className="table-toolbar">{layout.editor}</div>}
-              <div className={["table-card", selection.dragging ? "is-selecting" : ""].filter(Boolean).join(" ")} tabIndex={0} onKeyDown={selection.onKeyDown}><div className="table-scroll"><table className="lead-pipeline-table">
+              <div className={["table-card", selection.dragging ? "is-selecting" : ""].filter(Boolean).join(" ")} tabIndex={0} onKeyDown={selection.onKeyDown}><div className="table-scroll"><table className="lead-pipeline-table table-with-resize">
                 <thead><tr>{visible.map((column) => {
                   const heading = code(column.key)?.heading;
-                  return <th key={column.key} style={column.width ? { width: column.width } : undefined} className={layout.resize ? "column-resizable" : undefined}>
+                  const width = layout.personalWidths[column.key] ?? column.width;
+                  return <th key={column.key} style={width ? { width, minWidth: width } : undefined} className={layout.resize ? "column-resizable" : undefined}
+                    aria-sort={sort === column.key ? direction === "asc" ? "ascending" : "descending" : undefined}>
                     {column.key === DELETE_COLUMN ? <T id="shared.data-table.column.delete">Delete</T>
-                      : heading ? <T id={`leads.inbox.column.${copySlug(heading)}`}>{heading}</T> : <FieldLabel source="leads" field={column.key} />}
+                      : <button type="button" className="lead-sort" onClick={() => changeSort(column.key)}>
+                        {heading ? <T id={`leads.inbox.column.${copySlug(heading)}`}>{heading}</T> : <FieldLabel source="leads" field={column.key} />}
+                        {sort === column.key && <span aria-hidden="true">{direction === "asc" ? " ↑" : " ↓"}</span>}
+                      </button>}
                     {layout.resize && <ColumnResizeHandle label={heading ?? fieldDef("leads", column.key)?.label ?? column.key} onResize={(width) => layout.resize?.(column.key, width)} />}</th>;
                 })}</tr></thead>
                 <tbody {...selection.bodyProps}>{shown.map((lead, index) => {

@@ -11,7 +11,7 @@ Every lead source writes the same record (FLOW-100); the inbox, triage queue and
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/leads` | The inbox, newest first. Filters: `status`, `source`, `channel`, `assigned` (a user id or `unassigned`), `search`, `needsReview=true`, `triage=true` |
+| `GET /api/leads` | The inbox, newest received first. Filters: `status`, `source` (comma-separated values), `channel`, `assigned` (comma-separated user ids and/or `unassigned`), `search`, `needsReview=true`, `triage=true`. `sort` and `direction` sort in SQL before paging; a chosen sort uses an offset cursor. |
 | `GET /api/leads/<id>` | One lead; includes `rawPayload` for FT+ users, `null` for part-time |
 | `POST /api/leads/<id>/assign`, `POST /api/leads/assign` | Assign a salesperson to one lead, or to many (`{leadIds, assignedSalespersonId}`). Admin only |
 | `PUT /api/leads/<id>` | Edit the lead's stored fields (FLOW-334, `leadUpdateSchema`): name, email, phone, event name, date, time (the latest linked event's start), guests, event type, location, budget, message, source, channel, received, source lead id and link, lost reason (only on a Lost lead, never empty), notes. `leads.update`; the budget also needs the financials the caller may see. Calculated values (first response, needs review, linked events) and the status are refused (400). Audited as an `update` row |

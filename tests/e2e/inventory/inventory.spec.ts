@@ -262,20 +262,20 @@ test("creates, edits and filters ingredients", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save item" }).click();
   await expect(dialog).toHaveCount(0);
 
-  await choose(page.getByLabel("Category", { exact: true }), "Dairy");
+  await choose(page.getByRole("combobox", { name: "Category", exact: true }), "Dairy");
   await expect(page.getByRole("button", { name: "Heavy Cream" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Romaine" })).toHaveCount(0);
-  await choose(page.getByLabel("Category", { exact: true }), "");
+  await choose(page.getByRole("combobox", { name: "Category", exact: true }), "");
   await page.getByLabel("Below par only").check();
   await expect(page.getByRole("button", { name: "Heavy Cream" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Romaine" })).toHaveCount(0);
   await page.getByLabel("Below par only").uncheck();
-  await page.getByLabel("Vendor", { exact: true }).fill("farm");
+  await page.getByRole("textbox", { name: "Vendor", exact: true }).fill("farm");
   await expect(page.getByRole("button", { name: "Romaine" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Heavy Cream" })).toHaveCount(
     0,
   );
-  await page.getByLabel("Vendor", { exact: true }).fill("");
+  await page.getByRole("textbox", { name: "Vendor", exact: true }).fill("");
 
   await (await cellUnder(page.getByRole("row", { name: /Heavy Cream/ }), "Stock")).click();
   await expect(
