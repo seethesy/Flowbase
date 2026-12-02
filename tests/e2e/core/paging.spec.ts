@@ -38,7 +38,8 @@ test("a client beyond the first page is found by searching", async ({ page }) =>
   await expect(picker).not.toHaveAttribute("data-value", "");
 });
 
-test("the clients list loads further pages on request", async ({ page }) => {
+// FLOW-424: the pager fetches the next API page when a page needs its rows.
+test("the clients list loads further pages as the pager needs them", async ({ page }) => {
   await browserDb((db) =>
     db.execute(sql`
       insert into clients (name, kind)
@@ -48,9 +49,11 @@ test("the clients list loads further pages on request", async ({ page }) => {
   );
   await page.goto("/#/clients");
   await expect(page.getByText("100+ clients", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Load more clients" }).click();
+  await choose(page.getByRole("combobox", { name: "Rows per page" }), "100");
+  await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByText("150 clients", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Load more clients" })).toHaveCount(0);
+  await expect(page.locator(".pagination")).toContainText("101–150 of 150");
+  await expect(page.getByRole("button", { name: /Load more/ })).toHaveCount(0);
 });
 
 // FLOW-216 AC1/AC2: Export CSV writes every client matching the search, not

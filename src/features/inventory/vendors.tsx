@@ -26,7 +26,7 @@ import {
 import { vendorsApi } from "../../services/vendors";
 import { useResource } from "../../app/useResource";
 import { useOpenFor } from "../../app/useOpenFor";
-import { LoadMore, useDebounced, usePagedList } from "../../app/paging";
+import { useDebounced, usePagedList } from "../../app/paging";
 import {
   Button,
   SearchInput,
@@ -226,8 +226,9 @@ export function VendorList() {
             onRow={(vendor) => navigate(`/vendors/${vendor.id}`)}
             label={<T id="vendors.vendor-list.vendors-4">vendors</T>}
             exportName="vendors"
+            exportAll={vendors.loadAll}
+            paging={vendors}
           />
-          <LoadMore list={vendors} label={<T id="vendors.vendor-list.load-more-vendors">Load more vendors</T>} />
         </Block>
           </PageGrid>
       )}

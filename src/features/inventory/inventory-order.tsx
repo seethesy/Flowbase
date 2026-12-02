@@ -4,7 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { InventoryItem, InventoryList } from "../../../shared/inventory";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Allowed, usePermissions } from "../../app/permissions";
-import { LoadMore, usePagedList } from "../../app/paging";
+import { usePagedList } from "../../app/paging";
 import { T } from "../../app/copy";
 import { Button, DataTable, EmptyState, LoadingSkeleton, ErrorText } from "../../components/shared";
 import { inventoryApi } from "../../services/core";
@@ -132,8 +132,8 @@ function ReorderTable({ list }: { list: InventoryList }) {
             label={<T id="inventory-order.reorder.items-to-reorder">items to reorder</T>}
             exportName={`reorder-${list}`}
             exportAll={items.loadAll}
+            paging={items}
           />
-          <LoadMore list={items} label={<T id="inventory-order.reorder.load-more">Load more items</T>} />
         </>
       )}
     </section>

@@ -20,7 +20,7 @@ import { allPages, eventsApi, venuesApi } from "../../services/core";
 import { StaleReload, isStale } from "../../components/stale-reload";
 import { useResource } from "../../app/useResource";
 import { useOpenFor } from "../../app/useOpenFor";
-import { LoadMore, useDebounced, usePagedList } from "../../app/paging";
+import { useDebounced, usePagedList } from "../../app/paging";
 import {
   PageHeader,
   Button,
@@ -138,8 +138,8 @@ export function VenueList() {
             label={<T id="venues.venue-list.venues-4">venues</T>}
             exportName="venues"
             exportAll={venues.loadAll}
+            paging={venues}
           />
-          <LoadMore list={venues} label={<T id="venues.venue-list.load-more-venues">Load more venues</T>} />
         </Block>
           </PageGrid>
       )}

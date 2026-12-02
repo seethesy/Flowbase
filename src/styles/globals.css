@@ -1049,6 +1049,15 @@ tbody tr.table-row-openable {
   min-height: 27px;
   padding: 4px;
 }
+/* Rows per page and the range (FLOW-424). */
+.pagination .table-page-size {
+  flex-wrap: wrap;
+}
+.pagination .table-page-size label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .empty {
   text-align: center;
   padding: 40px 20px;

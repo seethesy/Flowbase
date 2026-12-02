@@ -29,7 +29,7 @@ import {
 } from "../../services/core";
 import { useResource } from "../../app/useResource";
 import { useOpenFor } from "../../app/useOpenFor";
-import { LoadMore, useDebounced, usePagedList } from "../../app/paging";
+import { useDebounced, usePagedList } from "../../app/paging";
 import {
   PageHeader,
   Button,
@@ -318,8 +318,8 @@ export function ClientList() {
             label={<T id="clients.client-list.clients-4">clients</T>}
             exportName="clients"
             exportAll={clients.loadAll}
+            paging={clients}
           />
-          <LoadMore list={clients} label={<T id="clients.client-list.load-more-clients">Load more clients</T>} />
         </Block>
           </PageGrid>
       )}

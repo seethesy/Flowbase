@@ -21,7 +21,7 @@ import { unitLabel, unitSchema } from "../../../shared/units";
 import { inventoryApi, sectionsApi } from "../../services/core";
 import { inventoryCategoriesApi } from "../../services/inventory-categories";
 import { useResource } from "../../app/useResource";
-import { LoadMore, useDebounced, usePagedList } from "../../app/paging";
+import { useDebounced, usePagedList } from "../../app/paging";
 import {
   Button,
   SearchInput,
@@ -409,8 +409,8 @@ export function InventoryList() {
                 label={<T id="inventory-lists.inventory-list.items-3">items</T>}
                 exportName="inventory"
                 exportAll={items.loadAll}
+                paging={items}
               />
-              <LoadMore list={items} label={<T id="inventory-lists.inventory-list.load-more-items">Load more items</T>} />
               <p className="table-hint">
                 <T id="inventory-lists.inventory-list.click-a-cell-to-edit">{"Click a cell to edit it (On hand changes through a stock count; Unit cost comes from receiving). Category and Type dropdowns let Admins add new ones. Drag, Shift+click or Ctrl/Cmd+click to select; Delete or Ctrl+Z."}</T>
               </p>
@@ -657,8 +657,8 @@ export function IngredientList() {
             label={<T id="inventory-lists.ingredient-list.ingredients-2">ingredients</T>}
             exportName="ingredients"
             exportAll={items.loadAll}
+            paging={items}
           />
-          <LoadMore list={items} label={<T id="inventory-lists.ingredient-list.load-more-ingredients">Load more ingredients</T>} />
           </Block>
         )}
       </PageGrid>
@@ -948,8 +948,8 @@ export function BarList() {
             label={<T id="inventory-lists.bar-list.bar-items-3">bar items</T>}
             exportName="bar"
             exportAll={items.loadAll}
+            paging={items}
           />
-          <LoadMore list={items} label={<T id="inventory-lists.bar-list.load-more-bar-items">Load more bar items</T>} />
           </Block>
         )}
       </PageGrid>
