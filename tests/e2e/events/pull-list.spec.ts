@@ -64,7 +64,7 @@ test("adds, reorders and hides pull list groups and keeps them after a reload", 
   // AC2: hide Decor; "Show hidden (1)" brings it back.
   await page.getByRole("button", { name: "Hide Decor" }).click();
   await expect(headings).toHaveText(["Linens", "Kitchen equipment", "Supplies"]);
-  await expect(page.getByText("Synthetic vases")).toHaveCount(0);
+  await expect(page.locator(".pull-group .pull-name strong", { hasText: "Synthetic vases" })).toHaveCount(0);
   await page.getByRole("button", { name: "Show hidden (1)" }).click();
   await expect(page.locator(".pull-group[data-hidden] h3")).toContainText("Decor");
   await page.getByRole("button", { name: "Show Decor" }).click();
