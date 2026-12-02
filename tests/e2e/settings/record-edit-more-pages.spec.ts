@@ -105,16 +105,16 @@ test("staff Edit mode follows the layout (FLOW-415 AC1, AC2, AC4)", async ({ pag
   });
 });
 
-test("proposal drawer facts follow the layout (FLOW-415 AC3, AC4)", async ({ page }) => {
+test("proposal page facts follow the layout (FLOW-415 AC3, AC4; FLOW-419 page)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await browserDb(async (db) => {
     await db.insert(s.proposals).values({ id: proposalId, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal" });
   });
-  await page.goto(`/#/events/${fallGala().id}?proposal=${proposalId}`);
+  await page.goto(`/#/proposals/${proposalId}`);
   expect((await putLayout(page, "proposals.detail", layoutWith("proposal-facts", ["title", "stage"], "notes"))).status).toBe(200);
   await page.reload();
-  // The drawer's name is the proposal title, which this test changes.
-  const drawer = page.getByRole("dialog").filter({ has: page.locator('[data-field-card="proposal-facts"]') });
+  // FLOW-419: the proposal's own page.
+  const drawer = page.locator("#main-content");
   await checkEditMode(page, drawer, {
     api: /\/api\/proposals\/[^/]+$/,
     factsCard: "proposal-facts",

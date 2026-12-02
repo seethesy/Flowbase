@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { id, isLocalDate, localDate, text, timestamp } from "./schema-primitives";
-import { addLocalDays } from "./time";
+import { id, isLocalDate, localDate, text, timestamp } from "./schema-primitives.ts";
+import { addLocalDays } from "./time.ts";
 
 // Payments (FLOW-131, FLOW-132, Q-37): what each client owes and has paid. Payments
 // are taken outside Flowbase (Square, Zelle, ACH, wire, check or cash) and recorded

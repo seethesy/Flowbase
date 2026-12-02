@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { proposalPath } from "../../../shared/proposals";
 import { Link } from "react-router-dom";
 import type { CalendarEvent } from "../../../shared/calendar";
 import { Button, DetailDrawer } from "../../components/shared";
@@ -46,7 +47,7 @@ export function CalendarEventPanel({ event, onClose }: { event: CalendarEvent; o
         <Button asChild><Link to={eventPath}><T id="calendar.event-panel.open-event">Open event</T></Link></Button>
         {can("proposals.read") && (
           event.proposal ? (
-            <Button variant="outline" asChild><Link to={`${eventPath}?proposal=${event.proposal.id}`}><T id="calendar.event-panel.open-proposal">Open Proposal</T></Link></Button>
+            <Button variant="outline" asChild><Link to={proposalPath(event.proposal.id)}><T id="calendar.event-panel.open-proposal">Open Proposal</T></Link></Button>
           ) : can("proposals.write") ? (
             <Button variant="outline" asChild><Link to={`${eventPath}?tab=proposal`}><T id="calendar.event-panel.create-proposal">Create proposal</T></Link></Button>
           ) : (

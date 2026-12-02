@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { fillDocxTemplate, fillWordXml } from "../../worker/records/sales/proposal-draft-docx";
+import { addPricingTable, fillDocxTemplate, fillWordXml, isPricingPlaceholder, pricingTableXml } from "../../worker/records/sales/proposal-draft-docx";
 import { draftMissing, draftUnfinished, fillPlaceholders, placeholderKey } from "../../shared/proposal-drafts";
 
 // FLOW-376's generator as FLOW-377 uses it, on a synthetic template.
@@ -58,5 +58,42 @@ describe("proposal template placeholders", () => {
     expect(draftUnfinished({ values: complete, unfilled: [] })).toBe(false);
     expect(draftUnfinished({ values: complete, unfilled: ["Menu option"] })).toBe(true);
     expect(draftUnfinished({ values: { ...complete, phone: " " }, unfilled: [] })).toBe(true);
+  });
+});
+
+// FLOW-420: the pricing table a saved version carries.
+describe("proposal pricing table", () => {
+  const pricing = {
+    lines: [
+      { id: "a", kind: "menu" as const, section: "Mains", name: "Short rib & jus", notes: "GF", quantity: 3, unitPriceCents: 2500 },
+      { id: "b", kind: "service" as const, section: "", name: "Chef station", notes: "", quantity: 1, unitPriceCents: null },
+    ],
+    percentRows: [{ id: "t", label: "Sales tax", percent: 10 }],
+    subtotalCents: 7500,
+    totalCents: 8250,
+  };
+  const docxWith = (body: string) => zipSync({ "word/document.xml": strToU8(`<w:document><w:body>${body}<w:sectPr/></w:body></w:document>`) });
+  const textOf = (bytes: Uint8Array) => strFromU8(unzipSync(bytes)["word/document.xml"]);
+
+  it("lists each line with its total, the subtotal, percentage rows and the total", () => {
+    const xml = pricingTableXml(pricing);
+    expect(xml).toContain("Short rib &amp; jus");
+    expect(xml).toContain("$25.00");
+    expect(xml).toContain("$75.00");
+    expect(xml).toContain("—");
+    expect(xml).toContain("Sales tax (10%)");
+    expect(xml).toContain("$7.50");
+    expect(xml).toContain("$82.50");
+  });
+
+  it("replaces a [Pricing] paragraph, else follows the document before its section settings", () => {
+    const placed = textOf(addPricingTable(docxWith(`<w:p><w:r><w:t>Intro</w:t></w:r></w:p><w:p><w:r><w:t>[Pricing]</w:t></w:r></w:p>`), pricing));
+    expect(placed).not.toContain("[Pricing]");
+    expect(placed.indexOf("<w:tbl>")).toBeGreaterThan(placed.indexOf("Intro"));
+    const appended = textOf(addPricingTable(docxWith(`<w:p><w:r><w:t>Intro</w:t></w:r></w:p>`), pricing));
+    expect(appended.indexOf("<w:tbl>")).toBeLessThan(appended.indexOf("<w:sectPr"));
+    expect(appended).toContain(">Pricing<");
+    expect(isPricingPlaceholder("Pricing table")).toBe(true);
+    expect(isPricingPlaceholder("Client Name")).toBe(false);
   });
 });

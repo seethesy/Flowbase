@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paymentMethodSchema } from "./payments.ts";
 import { email, id, localDate, text, timestamp } from "./schema-primitives.ts";
 
 // Core records (FLOW-53 clients, FLOW-54 venues, FLOW-55 events), shared by the API
@@ -207,6 +208,8 @@ export const eventInputSchema = z.object({
   arrivalTime: localTime.nullable().default(null),
   transportationNotes: text(5000).default(""),
   internalNotes: text(5000).default(""),
+  // FLOW-418: how the client means to pay (optional). Omitted keeps it.
+  paymentMethod: paymentMethodSchema.nullable().optional(),
   // Any status on create (FLOW-56 A4). Ignored on update: status changes go
   // through POST /api/events/<id>/status.
   status: eventStatusSchema.default("inquiry"),
@@ -238,6 +241,8 @@ export const eventSchema = z.object({
   arrivalTime: z.string().nullable(),
   transportationNotes: z.string(),
   internalNotes: z.string(),
+  // FLOW-418: picked when the record moved to Closing, or in Edit mode.
+  paymentMethod: paymentMethodSchema.nullable().optional(),
   status: eventStatusSchema,
   bookedAt: timestamp.nullable(),
   planningStaleAt: timestamp.nullable(),
@@ -260,6 +265,9 @@ export type FlowEvent = z.infer<typeof eventSchema>;
 export const eventTransitionSchema = z.object({
   status: eventStatusSchema,
   reason: text(1000).default(""),
+  // FLOW-418: a move to Closing may name the payment method; saved on the
+  // event when given (ignored for other statuses).
+  paymentMethod: paymentMethodSchema.nullable().optional(),
 });
 export type EventTransitionInput = z.input<typeof eventTransitionSchema>;
 export const eventStatusChangeSchema = z.object({

@@ -1,4 +1,5 @@
 import { canSeeField } from "../visibility";
+import { proposalPath } from "../proposals";
 import { leadChannelLabels } from "../leads";
 import { pipelineLabels } from "../pipeline";
 import { nested, type SourceDef } from "./types";
@@ -82,7 +83,7 @@ export const leadFields: SourceDef = {
       type: "link",
       href: (row) => {
         const proposal = row.latestProposal as { id?: string; eventId?: string } | null | undefined;
-        return proposal?.eventId ? `/events/${proposal.eventId}?proposal=${proposal.id}` : null;
+        return proposal?.id ? proposalPath(proposal.id) : null;
       },
     },
     {

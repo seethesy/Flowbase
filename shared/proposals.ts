@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { paymentMethodSchema } from "./payments";
+import { proposalPricingSchema } from "./proposal-pricing";
 import { id, text, timestamp } from "./schema-primitives";
 import { pipelineLabels, pipelineStatusSchema, pipelineStatuses } from "./pipeline";
 
@@ -39,11 +41,29 @@ export function manualProposalTargets(
 // version; Lost takes no uploads.
 export const uploadableProposalStages = pipelineStatuses.filter((stage) => stage !== "lost");
 
+// FLOW-419: every proposal opens its own page.
+export const proposalPath = (id: string) => `/proposals/${encodeURIComponent(id)}`;
+// An old link (/events/<eventId>?proposal=<id>, the drawer before FLOW-419)
+// lands on the proposal's page: its path, or null when the address names none.
+export function legacyProposalRedirect(search: string): string | null {
+  const id = new URLSearchParams(search).get("proposal")?.trim();
+  return id ? proposalPath(id) : null;
+}
+
+// The refusal for a new version at a stage that takes none (FLOW-123), shared
+// by uploads, the proposal page's button and generated versions (FLOW-420).
+export const proposalUploadRefusal = (stage: ProposalStage) =>
+  stage === "p_sent"
+    ? "This proposal was sent. Move it back to Revisions before uploading a new version."
+    : `A ${proposalStageLabels[stage]} proposal takes no new versions.`;
+
 export const lostReasonRequired = "Enter why the proposal was lost.";
 export const proposalStageChangeSchema = z
   .object({
     stage: proposalStageSchema,
     reason: text(1000).default(""),
+    // FLOW-418: a move to Closing may name the payment method, saved on the event.
+    paymentMethod: paymentMethodSchema.nullable().optional(),
   })
   .superRefine((value, ctx) => {
     if (value.stage === "lost" && value.reason === "")
@@ -196,6 +216,11 @@ export const proposalDetailSchema = proposalSchema.extend({
   changeLog: z.array(z.object({ id, versionId: id, path: z.string(), oldValue: z.unknown(), newValue: z.unknown(), actor: z.object({ id, name: z.string() }).nullable(), at: timestamp })),
   // Download links expire; the screen reloads after this.
   urlsExpireAt: timestamp.nullable(),
+  // FLOW-420: the current version's priced lines and totals, when it was saved
+  // from the proposal page; currentGenerated: Flowbase made the current version
+  // from the template (false for an upload or a document-editor save).
+  pricing: proposalPricingSchema.nullable().default(null),
+  currentGenerated: z.boolean().default(false),
 });
 export type ProposalDetail = z.infer<typeof proposalDetailSchema>;
 

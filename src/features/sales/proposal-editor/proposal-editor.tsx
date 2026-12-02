@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import type { JSONContent } from "@tiptap/core";
-import { DOCX_TYPE, EDIT_LOCK_RENEW_SECONDS, type ProposalDetail, type ProposalEditLock, type ProposalVersion } from "../../../../shared/proposals";
+import { DOCX_TYPE, EDIT_LOCK_RENEW_SECONDS, proposalPath, type ProposalDetail, type ProposalEditLock, type ProposalVersion } from "../../../../shared/proposals";
 import { formatBusinessDateTime } from "../../../../shared/time";
 import { useResource } from "../../../app/useResource";
 import { usePermissions } from "../../../app/permissions";
@@ -39,7 +39,7 @@ export function ProposalEditorPage() {
         subtitle={version ? <T id="proposal-editor.page.subtitle" values={{ number: version.number }}>{"From version {number}. Saving makes a new version."}</T> : undefined}>
         {detail.data && (
           <Button variant="outline" asChild>
-            <Link to={`/events/${detail.data.eventId}?proposal=${id}`}><T id="proposal-editor.page.back">Back to the proposal</T></Link>
+            <Link to={proposalPath(id)}><T id="proposal-editor.page.back">Back to the proposal</T></Link>
           </Button>
         )}
       </PageHeader>
@@ -174,7 +174,7 @@ function ProposalEditor({ proposal, version, userId }: { proposal: ProposalDetai
       dirtyRef.current = false;
       setDirty(false);
       void queryClient.invalidateQueries({ queryKey: ["proposal", proposal.id] });
-      navigate(`/events/${proposal.eventId}?proposal=${proposal.id}`);
+      navigate(proposalPath(proposal.id));
     } catch (cause) {
       setError(uploadError(cause));
     } finally {

@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { choose } from "../dropdown-helpers";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -14,7 +15,7 @@ const EVENT = "11111111-1111-4111-8111-111111111111";
 const OLDER = "22222222-2222-4222-8222-222222222222";
 const NEWER = "33333333-3333-4333-8333-333333333333";
 
-function Mover({ to, onMove }: { to: string; onMove: () => void }) {
+function Mover({ to, onMove }: { to: string; onMove: (extras: { paymentMethod?: string | null }) => void }) {
   const unsent = useUnsentCheck();
   const location = useLocation();
   return (
@@ -25,7 +26,7 @@ function Mover({ to, onMove }: { to: string; onMove: () => void }) {
     </>
   );
 }
-const renderMover = (to: string, onMove: () => void) =>
+const renderMover = (to: string, onMove: (extras: { paymentMethod?: string | null }) => void) =>
   render(
     <MemoryRouter initialEntries={["/events"]}>
       <Routes><Route path="*" element={<Mover to={to} onMove={onMove} />} /></Routes>
@@ -68,7 +69,7 @@ it("Yes, send opens the primary proposal instead of moving", async () => {
   renderMover("p_sent", onMove);
   await userEvent.click(screen.getByRole("button", { name: "Move" }));
   await userEvent.click(await screen.findByRole("button", { name: "Yes, send" }));
-  expect(screen.getByTestId("where")).toHaveTextContent(`/events/${EVENT}?proposal=${NEWER}`);
+  expect(screen.getByTestId("where")).toHaveTextContent(`/proposals/${NEWER}`);
   expect(onMove).not.toHaveBeenCalled();
 });
 
@@ -98,4 +99,32 @@ it("doesn't ask for other statuses", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Move" }));
   await waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
   expect(proposalsApi.list).not.toHaveBeenCalled();
+});
+
+// FLOW-418: Closing asks only for an optional payment method.
+it("asks Move to Closing? with only the payment method; Confirm passes it on", async () => {
+  const onMove = vi.fn();
+  renderMover("closing", onMove);
+  await userEvent.click(screen.getByRole("button", { name: "Move" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog).toHaveTextContent("Move to Closing?");
+  // One field: the payment method (no client, nothing else).
+  expect(within(dialog).getAllByRole("combobox")).toHaveLength(1);
+  expect(dialog.querySelectorAll("input:not([type=hidden]), textarea")).toHaveLength(0);
+  await choose(userEvent.setup(), within(dialog).getByRole("combobox", { name: "Payment method" }), "zelle");
+  await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  expect(onMove).toHaveBeenCalledWith({ paymentMethod: "zelle" });
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(proposalsApi.list).not.toHaveBeenCalled();
+});
+
+it("Confirm with no method moves with none; Cancel doesn't move", async () => {
+  const onMove = vi.fn();
+  renderMover("closing", onMove);
+  await userEvent.click(screen.getByRole("button", { name: "Move" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+  expect(onMove).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Move" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+  expect(onMove).toHaveBeenCalledWith({ paymentMethod: null });
 });

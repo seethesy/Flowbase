@@ -81,8 +81,8 @@ test("event created at a venue picks up its address and areas, then edits", asyn
   await expect(
     page.getByRole("heading", { name: "Fall gala", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByText("100 Garden Way, Arlington, VA")).toBeVisible();
-  await expect(page.getByText("Inside Tent, Outside Tent")).toBeVisible();
+  await expect(page.getByText("100 Garden Way, Arlington, VA", { exact: true })).toBeVisible();
+  await expect(page.getByText("Inside Tent, Outside Tent", { exact: true })).toBeVisible();
 
   // Edit mode edits the event in place (FLOW-335), not in a drawer.
   await page.getByRole("button", { name: "Edit", exact: true }).click();

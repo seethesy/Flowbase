@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { proposalPath } from "../../../shared/proposals";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Link } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -101,7 +102,7 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
       header: "Proposal",
       cell: (c) => (
         <Link
-          to={`/events/${c.row.original.eventId}?proposal=${c.row.original.proposalId}`}
+          to={proposalPath(c.row.original.proposalId)}
         >
           {c.row.original.title}
         </Link>

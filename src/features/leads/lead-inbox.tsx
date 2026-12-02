@@ -1,5 +1,6 @@
 import { useDeletable } from "../../app/live-edit/deletable";
 import { useUnsentCheck } from "../events/unsent-check";
+import { proposalPath } from "../../../shared/proposals";
 import { formatPhone } from "../../../shared/phone";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed } from "../../app/permissions";
@@ -113,8 +114,9 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
       return;
     }
     // FLOW-395: asks first when the proposal isn't sent or signed.
-    await unsent.check(lead.id, next, async () => {
-      try { await leadsApi.setStatus(lead.id, { status: next }); leads.reload(); }
+    // FLOW-418: Closing asks for an optional payment method.
+    await unsent.check(lead.id, next, async ({ paymentMethod }) => {
+      try { await leadsApi.setStatus(lead.id, { status: next, paymentMethod }); leads.reload(); }
       catch (cause) { setError((cause as Error).message); }
     });
   };
@@ -161,7 +163,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     } },
     { key: "notes", heading: "Notes", cell: (lead) => notesText(lead.notes) || "—" },
     { key: "source", heading: "Source", cell: (lead) => lead.source },
-    { key: "latestProposal", heading: "Proposal", cell: (lead) => lead.latestProposal ? <Link draggable={false} to={`/events/${lead.latestProposal.eventId}?proposal=${lead.latestProposal.id}`}>{lead.latestProposal.title}</Link> : "—" },
+    { key: "latestProposal", heading: "Proposal", cell: (lead) => lead.latestProposal ? <Link draggable={false} to={proposalPath(lead.latestProposal.id)}>{lead.latestProposal.title}</Link> : "—" },
     { key: "latestBeo", heading: "BEO", cell: (lead) => lead.latestBeo ? <Link draggable={false} to={`/events/${lead.latestBeo.eventId}/beo/${lead.latestBeo.id}`}><T id="leads.inbox.beo-version" values={{ version: lead.latestBeo.version }}>{"BEO v{version}"}</T></Link> : "—" },
   ];
   const table = <>

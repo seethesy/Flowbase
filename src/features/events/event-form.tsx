@@ -44,6 +44,7 @@ export const draftOf = (event?: FlowEvent, clientId = ""): Draft => ({
   arrivalTime: event?.arrivalTime ?? null,
   transportationNotes: event?.transportationNotes ?? "",
   internalNotes: event?.internalNotes ?? "",
+  paymentMethod: event?.paymentMethod ?? null,
   status: event?.status ?? "inquiry",
 });
 

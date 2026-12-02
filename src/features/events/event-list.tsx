@@ -134,8 +134,9 @@ export function EventTable({
           onChange={async (value) => {
             const status = eventStatusSchema.parse(value);
             // FLOW-395: asks first when the proposal isn't sent or signed.
-            await unsent.check(row.original.id, status, async () => {
-              try { await eventsApi.setStatus(row.original.id, { status, reason: "" }); onSaved?.(); }
+            // FLOW-418: Closing asks for an optional payment method.
+            await unsent.check(row.original.id, status, async ({ paymentMethod }) => {
+              try { await eventsApi.setStatus(row.original.id, { status, reason: "", paymentMethod }); onSaved?.(); }
               catch (cause) { setStatusError((cause as Error).message); }
             });
           }} />

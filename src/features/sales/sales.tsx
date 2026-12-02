@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
+import { proposalPath } from "../../../shared/proposals";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -24,7 +25,7 @@ const download = (name: string, content: string) => {
   link.href = url; link.download = name; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
-const path = (row: SalesRow) => row.kind === "lead" ? `/events/${row.id}` : row.kind === "client" ? `/clients/${row.id}` : `/events/${row.eventId}${row.kind === "proposal" ? `?proposal=${row.id}` : ""}`;
+const path = (row: SalesRow) => row.kind === "lead" ? `/events/${row.id}` : row.kind === "client" ? `/clients/${row.id}` : row.kind === "proposal" ? proposalPath(row.id) : `/events/${row.eventId}`;
 const stageLabel = (stage: string) => {
   const parsed = pipelineStatusSchema.safeParse(stage);
   return parsed.success ? pipelineLabels[parsed.data] : stage;
@@ -129,7 +130,7 @@ export function ClientSalesTracker({ clientId }: { clientId: string }) {
       <p>{day(event.eventDate)} · <StatusPill status={event.status} /> · <T id="sales.client-sales-tracker.booked" values={{ day: day(event.bookedAt) }}>{"Booked {day}"}</T></p>
       <p><T id="sales.client-sales-tracker.total-received-balance-due" values={{ dollars: dollars(event.totalCents), dollars2: dollars(event.receivedCents), dollars3: dollars(event.balanceCents) }}>{"Total {dollars} · Received {dollars2} · Balance due {dollars3}"}</T></p>
       {event.proposals.map((proposal) => <div key={proposal.id}>
-        <Link to={`/events/${event.eventId}?proposal=${proposal.id}`}>{proposal.title}</Link> · <StatusPill status={proposal.stage} />
+        <Link to={proposalPath(proposal.id)}>{proposal.title}</Link> · <StatusPill status={proposal.stage} />
         <span><T id="sales.client-sales-tracker.versions">{" · Versions: "}</T>{proposal.versions.map((version) => `v${version.number} ${dollars(version.totalCents)}`).join(", ") || <T id="sales.client-sales-tracker.none">None</T>}</span>
       </div>)}
     </article>)}

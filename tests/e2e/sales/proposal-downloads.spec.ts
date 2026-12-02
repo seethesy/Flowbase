@@ -46,8 +46,8 @@ test("downloads a .docx-only proposal version as Word and as a browser-made PDF"
   await seedProposal();
   await page.route(/\.r2\.cloudflarestorage\.com\/.*proposal\/gala\/v1\/proposal\.docx/, (route) =>
     route.fulfill({ body: template, contentType: DOCX_TYPE, headers: { "Access-Control-Allow-Origin": "*" } }));
-  await page.goto(`/#/events/${fallGala().id}?proposal=${gala.proposal}`);
-  const drawer = page.getByRole("dialog", { name: "Gala proposal" });
+  await page.goto(`/#/proposals/${gala.proposal}`);
+  const drawer = page.locator("#main-content");
   const menu = drawer.locator(".download-menu").first();
   const outside = outsideRequests(page);
 

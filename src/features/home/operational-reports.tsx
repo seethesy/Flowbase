@@ -1,4 +1,5 @@
 import { baseRole } from "../../../shared/access";
+import { proposalPath } from "../../../shared/proposals";
 import { useState } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Link } from "react-router-dom";
@@ -76,7 +77,7 @@ function OperationalReportsContent({ userRole, embedded, allowed }: { userRole?:
       <Block id="time" name="Time per event and proposal" h={10}>
       <Section title={<T id="operational-reports.operational-reports.time-per-event-and-proposal">Time per event and proposal</T>}><p><T id="operational-reports.operational-reports.events-proposals" values={{ count: timeData.effort.length, count2: timeData.proposals.length }}>{"{count} events · {count2} proposals"}</T></p>
         <ul>{timeData.effort.map((r) => <li key={r.eventId}><Link to={`/events/${r.eventId}`}>{r.title}</Link><T id="operational-reports.operational-reports.min" values={{ round: Math.round(r.seconds / 60) }}>{": {round} min"}</T></li>)}</ul>
-        <ul>{timeData.proposals.map((r) => <li key={r.proposalId}><Link to={`/events/${r.eventId}?proposal=${r.proposalId}`}>{r.title}</Link><T id="operational-reports.operational-reports.min" values={{ round: Math.round(r.seconds / 60) }}>{": {round} min"}</T></li>)}</ul>
+        <ul>{timeData.proposals.map((r) => <li key={r.proposalId}><Link to={proposalPath(r.proposalId)}>{r.title}</Link><T id="operational-reports.operational-reports.min" values={{ round: Math.round(r.seconds / 60) }}>{": {round} min"}</T></li>)}</ul>
       </Section>
       </Block>
       )}

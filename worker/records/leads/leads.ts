@@ -38,7 +38,7 @@ import { approvalRequests, beos, events, eventStatusHistory, leadDuplicates, pro
 import { ApiError, forbidden, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { can, leadScope, mayCloseLead, type Scope } from "../../policy";
-import { businessInstant, changeEventStatus, eventChangedEffects } from "../events/events";
+import { businessInstant, changeEventStatus, eventChangedEffects, savePaymentMethodAtClosing } from "../events/events";
 import { utcToBusinessTime } from "../../../shared/time";
 import { auditLead, leadSnapshot } from "./lead-audit";
 import { setArchived } from "../settings/archive";
@@ -685,6 +685,8 @@ export async function changeLeadStatus(
       manual: true,
       actor,
     });
+    // FLOW-418: the payment method picked with a move to Closing.
+    await savePaymentMethodAtClosing(tx, actor, recordId, change.status, change.paymentMethod);
     await auditLead(tx, actor, recordId, before);
     await emitDomainEvent(tx, {
       name: "lead.status_changed",

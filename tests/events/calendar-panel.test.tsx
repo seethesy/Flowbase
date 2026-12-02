@@ -50,7 +50,7 @@ describe("the calendar's side panel (FLOW-409)", () => {
   it("opens the event, the proposal and the BEO when they exist", () => {
     show({ ...event, proposal: { id: "p0000000-0000-4000-8000-000000000001", title: "Gala proposal" }, beoId: "b0000000-0000-4000-8000-000000000001" });
     expect(screen.getByRole("link", { name: "Open event" })).toHaveAttribute("href", `/events/${eventId}`);
-    expect(screen.getByRole("link", { name: "Open Proposal" })).toHaveAttribute("href", `/events/${eventId}?proposal=p0000000-0000-4000-8000-000000000001`);
+    expect(screen.getByRole("link", { name: "Open Proposal" })).toHaveAttribute("href", "/proposals/p0000000-0000-4000-8000-000000000001");
     expect(screen.getByRole("link", { name: "Open BEO" })).toHaveAttribute("href", `/events/${eventId}/beo/b0000000-0000-4000-8000-000000000001`);
   });
 

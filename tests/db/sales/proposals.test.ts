@@ -787,6 +787,95 @@ describe("Generated proposal drafts and duplicate proposals (FLOW-377)", () => {
     expect(Object.fromEntries(rows.map((row) => [row.title, row.eventProposalCount])))
       .toEqual({ "Gala dinner": 2, "Gala cocktails": 2, Brunch: 1 });
   });
+  // FLOW-420: Save on the proposal page's Edit fields.
+  const line = (id: string, name: string, quantity: number | null, unitPriceCents: number | null) =>
+    ({ id, kind: "menu", section: "Mains", name, notes: "", quantity, unitPriceCents });
+  it("saves priced lines as a new version from the template, with the totals and a pricing table", async () => {
+    await uploadTemplate();
+    const event = await newEvent();
+    const proposal = await newProposal(event);
+    await library();
+    const saved = await sam.send<ProposalDetail>("POST", `/api/proposals/${proposal.id}/generate`, {
+      lines: [line("a", "Short rib", 3, 2500), line("b", "Chef station", 1, 10000), line("c", "Bread", 2, null)],
+      percentRows: [{ id: "tax", label: "Sales tax", percent: 10 }],
+    }, 200);
+    expect(saved.currentVersion).toBe(2);
+    expect(saved.versions.map((version) => version.number)).toEqual([2, 1]);
+    expect(saved.currentGenerated).toBe(true);
+    expect(saved.pricing).toMatchObject({ subtotalCents: 17500, totalCents: 19250, percentRows: [{ label: "Sales tax", percent: 10 }] });
+    const [version] = await db.select().from(schema.proposalVersions).where(eq(schema.proposalVersions.id, saved.versions[0].id));
+    const text = unzipText(objects.get(version.docx.key)!);
+    expect(text).toContain("Proposal for Fall gala");
+    expect(text).toContain("Short rib");
+    expect(text).toContain("$75.00");
+    expect(text).toContain("$175.00");
+    expect(text).toContain("Sales tax (10%)");
+    expect(text).toContain("$192.50");
+    // A later change to the record's details redrafts it with the same lines.
+    await db.update(schema.events).set({ guestCount: 140 }).where(eq(schema.events.id, event.id));
+    await library();
+    const after = await sam.send<ProposalDetail>("GET", `/api/proposals/${proposal.id}`);
+    expect(after.currentVersion).toBe(3);
+    expect(after.pricing?.totalCents).toBe(19250);
+  });
+
+  it("asks before replacing an uploaded version (Q1 C), and refuses at a stage that takes no versions (AC4)", async () => {
+    await uploadTemplate();
+    const event = await newEvent();
+    const proposal = await newProposal(event);
+    await upload(proposal, { docx: docx() });
+    const body = { lines: [line("a", "Short rib", 1, 2500)] };
+    const ask = await sam.call("POST", `/api/proposals/${proposal.id}/generate`, body);
+    expect(ask.status).toBe(409);
+    expect(await ask.json()).toMatchObject({ error: { code: "CONFIRM_REPLACE" } });
+    const saved = await sam.send<ProposalDetail>("POST", `/api/proposals/${proposal.id}/generate`, { ...body, confirmReplace: true }, 200);
+    expect(saved.currentVersion).toBe(2);
+    await move(proposal, "lost", "Went elsewhere");
+    const refused = await sam.call("POST", `/api/proposals/${proposal.id}/generate`, { ...body, confirmReplace: true });
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain("takes no new versions");
+    expect((await sam.send<ProposalDetail>("GET", `/api/proposals/${proposal.id}`)).currentVersion).toBe(2);
+  });
+
+  it("refuses without a proposal template", async () => {
+    const event = await newEvent();
+    const proposal = await newProposal(event);
+    const response = await sam.call("POST", `/api/proposals/${proposal.id}/generate`, { lines: [] });
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain("proposal template");
+  });
+});
+
+// FLOW-418: a move to Closing may name the payment method, kept on the event.
+describe("Payment method at Closing (FLOW-418)", () => {
+  it("saves the method with the event's move to Closing, and none leaves it empty", async () => {
+    const event = await newEvent();
+    const moved = await sam.send<FlowEvent>("POST", `/api/events/${event.id}/status`, { status: "closing", paymentMethod: "zelle" }, 200);
+    expect(moved).toMatchObject({ status: "closing", paymentMethod: "zelle" });
+    const other = await newEvent("Spring brunch");
+    const plain = await sam.send<FlowEvent>("POST", `/api/events/${other.id}/status`, { status: "closing" }, 200);
+    expect(plain.paymentMethod).toBeNull();
+    const bad = await sam.call("POST", `/api/events/${other.id}/status`, { status: "negotiation", paymentMethod: "bitcoin" });
+    expect(bad.status).toBe(400);
+  });
+
+  it("saves the method when a proposal moves to Closing (AC5) and in the event's Edit mode", async () => {
+    const event = await newEvent();
+    const proposal = await newProposal(event);
+    await sam.send("POST", `/api/proposals/${proposal.id}/stage`, { stage: "closing", reason: "", paymentMethod: "check" }, 200);
+    const reloaded = await sam.send<FlowEvent>("GET", `/api/events/${event.id}`);
+    expect(reloaded.paymentMethod).toBe("check");
+    const edited = await sam.send<FlowEvent>("PUT", `/api/events/${event.id}`, {
+      title: reloaded.title, date: reloaded.date, startTime: reloaded.startTime, clientId: reloaded.client?.id ?? null,
+      paymentMethod: "wire", updatedAt: reloaded.updatedAt,
+    }, 200);
+    expect(edited.paymentMethod).toBe("wire");
+    // Omitted keeps it.
+    const kept = await sam.send<FlowEvent>("PUT", `/api/events/${event.id}`, {
+      title: edited.title, date: edited.date, startTime: edited.startTime, clientId: edited.client?.id ?? null, updatedAt: edited.updatedAt,
+    }, 200);
+    expect(kept.paymentMethod).toBe("wire");
+  });
 });
 
 describe("bulk-imported proposals (FLOW-403)", () => {
