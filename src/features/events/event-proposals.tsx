@@ -16,8 +16,10 @@ import {
   FormDrawer,
   rowOpenProps,
 } from "../../components/shared";
-import { proposalsApi } from "../../services/proposals";
+import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
 import { DeleteProposalButton } from "../sales/delete-proposal";
+import { ActiveProposalBadge, MakeActiveButton } from "../sales/active-proposal";
+import { useUploadError } from "../common/upload-error";
 import "./event-proposals.css";
 import { T } from "../../app/copy";
 
@@ -74,6 +76,7 @@ export function EventProposalsSection({
               proposal={proposal}
               onOpen={() => open(proposal.id)}
               onDeleted={() => { list.reload(); onEventChanged(); }}
+              onActivated={() => { list.reload(); onEventChanged(); }}
             />
           ))}
         </ul>
@@ -90,14 +93,16 @@ export function EventProposalsSection({
           heading={<T id="event-proposals.event-proposals-section.new-proposal">New proposal</T>}
           title={event.title}
           onClose={() => setCreating(false)}
-          onSave={async (input) => {
-            const created = await proposalsApi.create({
-              eventId: event.id,
-              ...input,
-            });
+          onSave={async ({ files, ...input }, createdId) => {
+            // FLOW-443: the first version (.docx, PDF or both) may come with it. A
+            // retry after a failed upload uploads to the proposal already made.
+            const id = createdId ?? (await proposalsApi.create({ eventId: event.id, ...input })).id;
             list.reload();
+            if (files.length) await uploadProposalVersion(id, files).catch((cause: unknown) => {
+              throw Object.assign(cause instanceof Error ? cause : new Error(String(cause)), { createdId: id });
+            });
             setCreating(false);
-            open(created.id);
+            open(id);
           }}
         />
       )}
@@ -134,10 +139,12 @@ function ProposalRow({
   proposal,
   onOpen,
   onDeleted,
+  onActivated,
 }: {
   proposal: Proposal;
   onOpen: () => void;
   onDeleted: () => void;
+  onActivated: () => void;
 }) {
   return (
     // FLOW-369: no Open button; the row (or its title) opens the proposal.
@@ -153,10 +160,13 @@ function ProposalRow({
             : <T id="event-proposals.proposal-row.no-version-yet">No version yet</T>}
         </small>
       </span>
+      {/* FLOW-443: the event's Active proposal. */}
+      {proposal.active && <ActiveProposalBadge />}
       <StatusPill status={proposal.stage} />
       {/* FLOW-376 AC3: a generated draft not ready to send, in grey. */}
       {proposal.unfinished && <span className="badge proposal-file-unfinished"><T id="event-proposals.proposal-row.unfinished">Unfinished</T></span>}
       {proposal.approvalStatus && <span className="badge neutral">{proposal.approvalStatus === "pending" ? <T id="event-proposals.proposal-row.awaiting-approval">Awaiting approval</T> : proposal.approvalStatus === "approved" ? <T id="event-proposals.proposal-row.approved">Approved</T> : proposal.approvalStatus}</span>}
+      <MakeActiveButton proposal={proposal} onChanged={onActivated} />
       {/* FLOW-400: the Admin and the record's salesperson. */}
       <DeleteProposalButton proposal={proposal} onDeleted={onDeleted} />
     </li>
@@ -174,10 +184,14 @@ function ProposalForm({
   title: string;
   notes?: string;
   onClose: () => void;
-  onSave: (input: { title: string; notes: string }) => Promise<void>;
+  // createdId: the proposal an earlier Save made before its upload failed.
+  onSave: (input: { title: string; notes: string; files: File[] }, createdId: string | null) => Promise<void>;
 }) {
   const [draft, setDraft] = useState({ title, notes });
+  const [files, setFiles] = useState<File[]>([]);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const uploadError = useUploadError();
   return (
     <FormDrawer
       onClose={onClose}
@@ -187,9 +201,11 @@ function ProposalForm({
         if (!draft.title.trim()) return setError("Title is required.");
         try {
           setError("");
-          await onSave(draft);
+          await onSave({ ...draft, files }, createdId);
         } catch (err) {
-          setError((err as Error).message);
+          const made = (err as { createdId?: string }).createdId;
+          if (made) setCreatedId(made);
+          setError(uploadError(err));
         }
       }}
       error={error}
@@ -209,6 +225,11 @@ function ProposalForm({
           maxLength={5000}
           onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
         />
+      </FormField>
+      <FormField label={<T id="event-proposals.proposal-form.files">First version (optional)</T>}
+        hint={<T id="event-proposals.proposal-form.files-hint">A Word (.docx) file, a PDF, or one of each.</T>}>
+        <input aria-label="Proposal files" type="file" multiple accept=".docx,.pdf"
+          onChange={(e) => setFiles([...(e.target.files ?? [])])} />
       </FormField>
     </FormDrawer>
   );

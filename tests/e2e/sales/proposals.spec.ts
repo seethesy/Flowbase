@@ -5,8 +5,8 @@ import { seedRecords } from "../database";
 import { DOCX_TYPE, docxExportHint } from "../../../shared/proposals";
 
 // Proposals on the event hub (FLOW-122/123), as the seeded Admin on the real Worker
-// and database: create one, move its manual stages, refuse a PDF-only upload
-// before anything is sent, and lose it without losing the event.
+// and database: create one, move its manual stages, refuse a file that isn't a
+// .docx or PDF before anything is sent, and lose it without losing the event.
 
 test("tracks proposal stages independently of the event", async ({
   page,
@@ -45,16 +45,17 @@ test("tracks proposal stages independently of the event", async ({
   await confirm.getByRole("button", { name: "Confirm" }).click();
   await expect(history).toContainText("Negotiation → Closing");
 
-  // FLOW-123 AC3: a PDF alone is refused with the export hint; nothing uploads.
+  // FLOW-123 AC3: a file that is neither a .docx nor a PDF is refused with the
+  // export hint; nothing uploads (FLOW-443: a PDF alone is a version now).
   let versionRequests = 0;
   page.on("request", (request) => {
     if (/\/api\/proposals\/[^/]+\/versions/.test(request.url()))
       versionRequests += 1;
   });
-  await drawer.getByLabel("Upload version (.docx, optional PDF)").setInputFiles({
-    name: "Gala dinner.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4\n"),
+  await drawer.getByLabel("Upload version (.docx or PDF)").setInputFiles({
+    name: "Gala dinner.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Gala dinner"),
   });
   await expect(drawer.getByRole("alert")).toHaveText(docxExportHint);
   expect(versionRequests).toBe(0);
@@ -107,7 +108,7 @@ test("a version upload that can't reach storage shows the storage message", asyn
   await form.getByRole("button", { name: "Save proposal" }).click();
   await expect(page).toHaveURL(/#\/proposals\/[0-9a-f-]{36}$/);
   const drawer = page.locator("#main-content");
-  await drawer.getByLabel("Upload version (.docx, optional PDF)").setInputFiles({
+  await drawer.getByLabel("Upload version (.docx or PDF)").setInputFiles({
     name: "Storage check.docx", mimeType: DOCX_TYPE, buffer: Buffer.from("PK synthetic"),
   });
   await expect(drawer.getByRole("alert")).toHaveText("The file couldn't reach storage. Try again, or ask an Admin to check file storage settings.");

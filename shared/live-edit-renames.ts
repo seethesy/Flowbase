@@ -28,6 +28,10 @@ export const liveEditRenames: LiveEditRenames = {
     "imports.import-list.bring-records-in-from-a": "inventory-screen.imports.bring-records-in-from",
     "vendors.vendor-list.distributors-rental-vendors-and-event": "inventory-screen.vendors.distributors-rental-vendors-and",
     "inventory-lists.inventory-list.inventory": "inventory-screen.inventory-heading.inventory",
+    // FLOW-448: a document's versions and Upload new version moved from the
+    // Documents panel to the document page.
+    "documents.preview.version": "documents.page.version",
+    "documents.preview.new-version": "documents.page.new-version",
     // FLOW-267: the Kitchen screen's shared heading and its Recipes line.
     "recipes.recipe-list.every-dish-with-its-ingredients": "kitchen-screen.recipes.every-dish-with-its",
     "recipes.recipe-list.kitchen": "kitchen-screen.kitchen-heading.kitchen",
@@ -63,6 +67,14 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-443: the duplicate-proposal warnings (an event's Active proposal
+      // replaces them). FLOW-448: the Documents panel's Versions heading and
+      // its "earlier versions" description.
+      "proposals.library.duplicate-events.one",
+      "proposals.library.duplicate-events.other",
+      "proposals.library.duplicate-warning",
+      "documents.preview.versions",
+      "documents.preview.description",
       // FLOW-435: budgets are text and the Leads dashboard's closed value is
       // proposal totals, not budget estimates.
       "lead-dashboard.lead-dashboard-page.average-budget-where-none-given",

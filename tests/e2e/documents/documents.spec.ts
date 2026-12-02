@@ -1,6 +1,23 @@
 import { test, expect } from "../auth-fixture";
 import { randomUUID } from "node:crypto";
 
+// A valid one-page PDF (FLOW-448: the document page draws every page).
+const onePagePdf = (() => {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << >> >>",
+    "<< /Length 27 >>\nstream\n0 0 1 rg 20 20 160 160 re f\nendstream",
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((object, index) => { offsets.push(body.length); body += `${index + 1} 0 obj\n${object}\nendobj\n`; });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}`;
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(body, "latin1");
+})();
+
 test("the Documents library shows types, filters and an upload form", async ({ page }) => {
   await page.goto("/#/documents");
   await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();
@@ -21,12 +38,18 @@ test("uploads, previews, deletes and restores a document", async ({ page }) => {
   const pending = new Map<string, { id: string; name: string; docType: string; fileName: string; size: number }>();
   const archived = new Map<string, typeof documents[number]>();
   const now = new Date().toISOString();
-  await page.route("**/r2-mock/**", (route) => route.fulfill({ status: 200, body: "%PDF-1.4\n%%EOF", contentType: "application/pdf" }));
+  let downloads = 0;
+  page.on("download", () => { downloads += 1; });
+  await page.route("**/r2-mock/**", (route) => route.fulfill({ status: 200, body: onePagePdf, contentType: "application/pdf" }));
   await page.route("**/api/documents**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const [, , , id, action] = url.pathname.split("/");
     if (request.method() === "GET" && !id) return route.fulfill({ json: documents });
+    if (request.method() === "GET" && id && !action) {
+      const document = documents.find((entry) => entry.id === id);
+      return document ? route.fulfill({ json: document }) : route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "Document not found." } } });
+    }
     if (request.method() === "POST" && !id) {
       const input = request.postDataJSON() as { name: string; docType: string; fileName: string; size: number };
       const uploadId = randomUUID();
@@ -69,12 +92,62 @@ test("uploads, previews, deletes and restores a document", async ({ page }) => {
   await expect(page.getByRole("row", { name: /Synthetic contract/ })).toBeVisible();
   // FLOW-369: no Open column; a plain cell (File) opens the document.
   await page.getByRole("row", { name: /Synthetic contract/ }).getByRole("cell").nth(2).click();
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Versions" })).toBeVisible();
+  // FLOW-448 AC1: the panel has the preview, then Open and Delete with space
+  // between them, and no Versions list or Upload new version.
+  const panel = page.getByRole("dialog");
+  await expect(panel.getByTitle("Document preview")).toBeVisible();
+  await expect(panel.getByText("Versions")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Upload new version" })).toHaveCount(0);
+  const open = await panel.getByRole("button", { name: "Open", exact: true }).boundingBox();
+  const remove = await panel.getByRole("button", { name: "Delete" }).boundingBox();
+  expect(remove!.x - (open!.x + open!.width)).toBeGreaterThan(16);
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await panel.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("row", { name: /Synthetic contract/ })).toBeVisible();
+  // AC2: Open goes to the document's own page with the whole PDF; a reload
+  // keeps it and Back returns to Documents.
+  await page.getByRole("row", { name: /Synthetic contract/ }).getByRole("cell").nth(2).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Open", exact: true }).click();
+  const id = documents[0].id;
+  await expect(page).toHaveURL(new RegExp(`#/documents/${id}$`));
+  await expect(page.getByRole("heading", { name: "synthetic.pdf" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Page 1 of 1" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("img", { name: "Page 1 of 1" })).toBeVisible();
+  // Q1 A: Download, Upload new version and Delete; earlier versions in History.
+  await expect(page.getByRole("link", { name: "Download", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload new version" })).toBeVisible();
+  await page.getByText(/History \(1 versions?\)/).click();
+  await expect(page.getByText("Version 1: synthetic.pdf")).toBeVisible();
+  await page.locator(".back-link").click();
+  await expect(page).toHaveURL(/#\/documents$/);
+  // Delete from the page returns to Documents with its Undo.
+  await page.goto(`/#/documents/${id}`);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page).toHaveURL(/#\/documents\?deleted=/);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  // AC4: opening and previewing never downloaded anything.
+  expect(downloads).toBe(0);
+});
+
+// FLOW-448 AC3: a Proposal document opens its proposal page (FLOW-443).
+test("opens a proposal document on its proposal page", async ({ page }) => {
+  const proposalId = randomUUID();
+  const now = new Date().toISOString();
+  const document = { id: proposalId, name: "Gala proposal", docType: "proposal", recordType: "event", recordId: randomUUID(),
+    protected: false, updatedAt: now, proposalId, versions: [{ id: randomUUID(), number: 1, fileName: "Gala.pdf", size: 10,
+      contentType: "application/pdf", url: null, downloadUrl: null, createdAt: now, uploadedBy: null, uploaderName: null }] };
+  await page.route("**/api/documents**", (route) => route.fulfill({ json: new URL(route.request().url()).pathname.endsWith("/documents") ? [document] : document }));
+  await page.goto("/#/documents");
+  await page.getByRole("row", { name: /Gala proposal/ }).getByRole("cell").nth(2).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${proposalId}$`));
+  // The document page's address forwards there too.
+  await page.goto(`/#/documents/${proposalId}`);
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${proposalId}$`));
 });
 
 test("an upload that can't reach storage shows why and leaves no document (FLOW-331)", async ({ page }) => {

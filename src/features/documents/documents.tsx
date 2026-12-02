@@ -1,5 +1,5 @@
-import { useRef, useState, type ChangeEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Upload } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
@@ -9,6 +9,10 @@ import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
 import { T, useCopy } from "../../app/copy";
 import { documentsApi, uploadDocument } from "../../services/documents";
+import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
+import { EventPicker } from "../events/event-picker";
+import type { FlowEvent } from "../../../shared/core-records";
+import { documentPath } from "../../../shared/documents";
 import { STORAGE_UNREACHABLE, StorageUnreachableError } from "../../services/attachments";
 import { searchApi } from "../../services/search";
 import { sopsApi } from "../../services/sops";
@@ -23,7 +27,7 @@ const linkTypes: { value: AttachmentRecordType; label: string }[] = [
   { value: "inventory_item", label: "Inventory" }, { value: "recipe", label: "Recipes" },
   { value: "sop", label: "SOPs" },
 ];
-const sizeText = (bytes: number) => bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+export const sizeText = (bytes: number) => bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 const extension = (name: string) => name.split(".").at(-1)?.toUpperCase() ?? "FILE";
 const latest = (document: Document) => document.versions[0];
 
@@ -106,10 +110,11 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
   // /documents?document=<id> opens that file's preview, e.g. a BEO's saved PDF
   // from the BEOs tab (FLOW-265).
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState(() => params.get("document") ?? "");
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [undoId, setUndoId] = useState("");
-  const [error, setError] = useState("");
+  // FLOW-448: a delete from the document page comes back here with its Undo.
+  const [undoId, setUndoId] = useState(() => params.get("deleted") ?? "");
   const all = files.data ?? [];
   const data = all.filter((row) =>
     (!type || row.docType === type) &&
@@ -118,7 +123,6 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     (!uploader || latest(row)?.uploadedBy === uploader) &&
     (!updated || Date.parse(row.updatedAt) >= Date.now() - Number(updated) * 86_400_000));
   const selected = all.find((row) => row.id === selectedId);
-  const uploadInput = useRef<HTMLInputElement>(null);
   const reload = () => files.reload();
   const edit = async (id: string, change: Parameters<typeof documentsApi.update>[1]) => {
     await documentsApi.update(id, change);
@@ -153,16 +157,6 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     { accessorKey: "updatedAt", header: "Updated", cell: ({ row }) => new Date(row.original.updatedAt).toLocaleDateString() },
     { id: "size", header: "Size", accessorFn: (row) => latest(row)?.size ?? 0, cell: ({ row }) => sizeText(latest(row.original)?.size ?? 0) },
   ];
-  const unreachable = useCopy("documents.upload.storage-unreachable", STORAGE_UNREACHABLE);
-  const uploadVersion = async (event: ChangeEvent<HTMLInputElement>) => {
-    const picked = event.target.files?.[0];
-    if (!picked || !selected) return;
-    setError("");
-    try { await uploadDocument(picked, { name: selected.name, docType: selected.docType,
-      recordType: selected.recordType, recordId: selected.recordId, documentId: selected.id }); reload(); }
-    catch (cause) { setError(uploadError(cause, unreachable)); }
-    event.target.value = "";
-  };
   const upload = can("attachments.write") && <Button onClick={() => setUploadOpen(true)}><Upload size={16} /><T id="documents.library.upload">Upload</T></Button>;
   const filters = <FilterBar table="documents.library">
       <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="documents.library.search.placeholder" />
@@ -189,7 +183,6 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
         subtitle={<T id="documents.templates.subtitle">Proposal, BEO and other blank forms to start from.</T>}>
         {upload}
       </PageHeader>
-      <ErrorText message={error} />
       <PageGrid pageKey="documents.templates">
         <Block id="filters" name="Document filters" h={5}>{filters}</Block>
         <Block id="documents-table" name="Templates" h={20}>{table}</Block>
@@ -199,7 +192,6 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
         subtitle={<T id="documents.library.subtitle">Files linked to the work they belong to.</T>}>
         {upload}
       </PageHeader>
-      <ErrorText message={error} />
       <PageGrid pageKey="documents.library">
         <Block id="types" name="Document types" h={4}>
           <div className="document-type-tabs">
@@ -213,27 +205,23 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
         <Block id="documents-table" name="Documents" h={20}>{table}</Block>
       </PageGrid>
     </>}
+    {/* FLOW-448: the preview with Open and Delete only. Open goes to the full
+        document page (a proposal opens its proposal page); the preview shows the
+        file inline and never downloads it (FLOW-451). */}
     {selected && <DetailDrawer open onClose={() => setSelectedId("")} title={selected.name}
-      description={<T id="documents.preview.description">File details and earlier versions</T>} wide>
+      description={<T id="documents.preview.description-preview">File preview</T>} wide>
       {latest(selected)?.contentType === "application/pdf" && latest(selected)?.url
         ? <iframe className="document-preview" title="Document preview" src={`${latest(selected).url}#page=1`} />
         : latest(selected)?.contentType.startsWith("image/") && latest(selected)?.url
           ? <img className="document-preview" src={latest(selected).url!} alt={selected.name} />
           : <p><T id="documents.preview.no-preview">Preview is unavailable for this file type.</T></p>}
       <p>{documentTypeLabels[selected.docType]} · {sizeText(latest(selected)?.size ?? 0)}</p>
-      <h3><T id="documents.preview.versions">Versions</T></h3>
-      <ul>{selected.versions.map((version) => <li key={version.id}>
-        <a href={version.url ?? undefined} target="_blank" rel="noreferrer" download={version.fileName}>
-          <T id="documents.preview.version" values={{ number: version.number, name: version.fileName }}>{"Version {number}: {name}"}</T>
-        </a> · {sizeText(version.size)}
-      </li>)}</ul>
-      {can("attachments.write") && <>
-        <input hidden ref={uploadInput} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.heic" onChange={(event) => void uploadVersion(event)} />
-        <Button variant="outline" onClick={() => uploadInput.current?.click()}><T id="documents.preview.new-version">Upload new version</T></Button>
-        {!selected.protected && <Button variant="outline" onClick={() => { if (window.confirm("Delete this document?")) void remove([selected.id]).then((result) => { if (result.deleted.length) { setUndoId(selected.id); setSelectedId(""); } }); }}>
+      <div className="document-panel-actions">
+        <Button onClick={() => navigate(documentPath(selected))}><T id="documents.preview.open">Open</T></Button>
+        {can("attachments.write") && !selected.protected && <Button variant="destructive" onClick={() => { if (window.confirm("Delete this document?")) void remove([selected.id]).then((result) => { if (result.deleted.length) { setUndoId(selected.id); setSelectedId(""); } }); }}>
           <T id="documents.preview.delete">Delete</T>
         </Button>}
-      </>}
+      </div>
     </DetailDrawer>}
     {undoId && <div role="status" className="table-undo-toast"><T id="documents.library.deleted">Document deleted.</T>
       <Button variant="outline" onClick={() => void documentsApi.restore(undoId).then(() => { setUndoId(""); reload(); })}><T id="documents.library.undo">Undo</T></Button>
@@ -252,15 +240,28 @@ export function DocumentUpload({ onClose, onSaved, presetType = "other" }: { onC
   const [name, setName] = useState("");
   const [type, setType] = useState<DocumentType>(presetType);
   const [link, setLink] = useState<{ type: AttachmentRecordType; id: string; name: string }>({ type: "document", id: "", name: "" });
+  // FLOW-443: a Proposal goes on an event as a real proposal.
+  const [event, setEvent] = useState<FlowEvent | null>(null);
+  const [proposalId, setProposalId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const unreachable = useCopy("documents.upload.storage-unreachable", STORAGE_UNREACHABLE);
+  const proposal = type === "proposal";
   const save = async () => {
     if (!file) return setError("Choose a file.");
-    if (link.type !== "document" && !link.id) return setError("Pick a linked record.");
+    if (proposal && !event) return setError("Choose the proposal's event.");
+    if (!proposal && link.type !== "document" && !link.id) return setError("Pick a linked record.");
     setBusy(true); setError("");
     try {
-      await uploadDocument(file, { name: name.trim() || file.name, docType: type, recordType: link.type,
+      if (proposal && event) {
+        // A retry after a failed upload uploads to the proposal already made.
+        let id = proposalId;
+        if (!id) {
+          id = (await proposalsApi.create({ eventId: event.id, title: name.trim().replace(/\.(docx|pdf)$/i, "") || event.title })).id;
+          setProposalId(id);
+        }
+        await uploadProposalVersion(id, [file]);
+      } else await uploadDocument(file, { name: name.trim() || file.name, docType: type, recordType: link.type,
         recordId: link.id || undefined });
       onSaved(); onClose();
     } catch (cause) { setError(uploadError(cause, unreachable)); }
@@ -281,7 +282,10 @@ export function DocumentUpload({ onClose, onSaved, presetType = "other" }: { onC
     <label><T id="documents.upload.type">Type</T><Dropdown value={type} onValueChange={(next) => setType(next as DocumentType)}>
       {documentTypes.map((entry) => <option key={entry} value={entry}>{documentTypeLabels[entry]}</option>)}
     </Dropdown></label>
-    <RecordPicker value={link} onChange={setLink} />
+    {proposal ? <>
+      <p className="muted"><T id="documents.upload.proposal-hint">A proposal is a Word (.docx) file or a PDF, added to its event's proposals.</T></p>
+      <EventPicker value={event} onChange={setEvent} />
+    </> : <RecordPicker value={link} onChange={setLink} />}
     <Button disabled={busy || !file} onClick={() => void save()}><T id="documents.upload.save">Upload</T></Button>
   </DetailDrawer>;
 }

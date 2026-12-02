@@ -1,5 +1,6 @@
 import type { Bindings } from "../bindings";
 import { ApiError } from "../hono";
+import { contentDisposition, downloadFileName, type FileOpenMode } from "../../shared/file-names";
 import { encodePath, presignUrl } from "./presign";
 
 // Signed R2 URLs for one bucket. Without the account, bucket and key pair the
@@ -23,6 +24,7 @@ export function fileStorage(env: Partial<Bindings>) {
     expiresIn: number,
     now: Date,
     headers?: Record<string, string>,
+    query?: Record<string, string>,
   ) =>
     presignUrl({
       method,
@@ -34,6 +36,7 @@ export function fileStorage(env: Partial<Bindings>) {
       expiresIn,
       now,
       headers,
+      query,
     });
   return {
     // The browser must send exactly this type and length, so a ticket can't be
@@ -49,7 +52,20 @@ export function fileStorage(env: Partial<Bindings>) {
         "content-length": String(size),
         "content-type": contentType,
       }),
-    downloadUrl: (key: string, expiresIn: number, now: Date) =>
-      sign("GET", key, expiresIn, now),
+    // FLOW-451: a signed link on R2's origin ignores the page's
+    // <a download="name">, so the link itself carries the response headers:
+    // "attachment" with the file's real name for a Download, "inline" (same
+    // name) to open it in the browser. Without a file the object is served as
+    // stored (photos shown in <img>, files fetched by the browser).
+    downloadUrl: (
+      key: string,
+      expiresIn: number,
+      now: Date,
+      file?: { fileName: string; contentType: string; mode: FileOpenMode },
+    ) =>
+      sign("GET", key, expiresIn, now, undefined, file ? {
+        "response-content-disposition": contentDisposition(file.mode, downloadFileName(file.fileName, file.contentType)),
+        "response-content-type": file.contentType,
+      } : undefined),
   };
 }
