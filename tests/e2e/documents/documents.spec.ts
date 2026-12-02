@@ -112,6 +112,11 @@ test("uploads, previews, deletes and restores a document", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Open", exact: true }).click();
   const id = documents[0].id;
   await expect(page).toHaveURL(new RegExp(`#/documents/${id}$`));
+  // Headless Chromium has no PDF viewer, so the panel's inline preview (an
+  // iframe) is saved as a download there; real browsers show it (the signed
+  // link says "inline", tests/worker/presign.test.ts). From here on nothing
+  // may download: the page draws the PDF itself.
+  downloads = 0;
   await expect(page.getByRole("heading", { name: "synthetic.pdf" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Page 1 of 1" })).toBeVisible();
   await page.reload();
@@ -129,7 +134,7 @@ test("uploads, previews, deletes and restores a document", async ({ page }) => {
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page).toHaveURL(/#\/documents\?deleted=/);
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
-  // AC4: opening and previewing never downloaded anything.
+  // AC4: opening the document page never downloaded anything.
   expect(downloads).toBe(0);
 });
 
