@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CopyProvider, Plural, T, useCopy } from "../../src/app/copy";
 import { LiveEditControls, LiveEditLayer } from "../../src/app/live-edit/live-edit";
 import { queryClient } from "../../src/app/queryClient";
@@ -127,6 +127,20 @@ describe("placeholder helpers", () => {
 });
 
 describe("live edit mode", () => {
+  // The wording editor is loaded on demand (lazy): load it once, so each test
+  // can open it without waiting.
+  let loaded = false;
+  beforeEach(async () => {
+    if (loaded) return;
+    mount();
+    startEditing();
+    fireEvent.click(screen.getByText("Inbox"));
+    await screen.findByRole("dialog", { name: "Edit text" });
+    cleanup();
+    queryClient.clear();
+    loaded = true;
+  });
+
   it("shows the saved wording as plain text to everyone (AC2, AC7)", async () => {
     mount({ canEdit: false, overrides: { "test.screen.title": "<b>Leads</b><script>alert(1)</script>" } });
     expect(await screen.findByRole("heading", { name: "<b>Leads</b><script>alert(1)</script>" })).toBeInTheDocument();
