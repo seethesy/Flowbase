@@ -42,9 +42,15 @@ test("on an Event page it sits at the right end of the back arrow's row and swit
   expect(own.x).toBeGreaterThan(back.x + back.width);
   // The content doesn't move down for it: without the control the heading
   // starts at the same place.
-  await control.evaluate((element) => { (element as HTMLElement).style.display = "none"; });
-  expect(Math.abs((await boxOf(page.locator(".record-heading"))).y - main.y)).toBeLessThanOrEqual(0.5);
-  await control.evaluate((element) => { (element as HTMLElement).style.display = ""; });
+  const shift = await control.evaluate((element) => {
+    const heading = document.querySelector(".record-heading")!;
+    const before = heading.getBoundingClientRect().top;
+    (element as HTMLElement).style.display = "none";
+    const after = heading.getBoundingClientRect().top;
+    (element as HTMLElement).style.display = "";
+    return before - after;
+  });
+  expect(Math.abs(shift)).toBeLessThanOrEqual(0.5);
 
   await control.click();
   await expect(collapse(page)).toBeVisible();

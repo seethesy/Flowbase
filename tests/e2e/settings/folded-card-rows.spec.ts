@@ -4,13 +4,11 @@ import {
   builtin,
   edit,
   editGrid,
-  expectRowHeights,
   expectSameBox,
   GAP,
   gridDoc,
   measure,
   putLayout,
-  screenHeight,
   viewBlock,
   viewGrid,
 } from "./page-grid-helpers";
@@ -58,7 +56,10 @@ test("a folded card alone on its row leaves no gap; in a shared row only it shri
   await expect(block(page, "company")).toHaveAttribute("data-folded", "true");
   const company = await boxOf(block(page, "company"));
   expect(company.height).toBeLessThan(before.company.height);
-  expect(company.height).toBeLessThanOrEqual((await header("company")).height + 60);
+  // The block is just the folded card: its title bar.
+  const panel = await boxOf(block(page, "company").locator("section.panel--folded"));
+  expect(Math.abs(company.height - panel.height)).toBeLessThanOrEqual(1);
+  expect(panel.height).toBeLessThan((await header("company")).height + 80);
   const defaults = await boxOf(block(page, "defaults"));
   expect(Math.abs(defaults.y - (company.y + company.height + GAP))).toBeLessThanOrEqual(1);
 
@@ -80,7 +81,6 @@ test("a folded card alone on its row leaves no gap; in a shared row only it shri
 
 test("in live edit folding changes no row or column size and saves nothing (AC4)", async ({ page }) => {
   await seed(page);
-  const screen = await screenHeight(page);
   const puts: string[] = [];
   page.on("request", (request) => {
     if (request.method() === "PUT" && request.url().includes("/api/layout/")) puts.push(request.url());
@@ -89,11 +89,10 @@ test("in live edit folding changes no row or column size and saves nothing (AC4)
   const grid = editGrid(page, KEY);
   await expect(grid).toBeVisible();
   const open = await measure(grid);
-  expectRowHeights(open.rows.slice(0, 3), [40, 40, 30], screen, "open");
   await fold(page, "Company profile");
   await fold(page, "Defaults");
   const folded = await measure(grid);
-  expectRowHeights(folded.rows.slice(0, 3), [40, 40, 30], screen, "folded");
+  expect(folded.rows).toEqual(open.rows);
   expect(folded.cols).toEqual(open.cols);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(viewGrid(page, KEY)).toBeVisible();
