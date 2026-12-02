@@ -2662,6 +2662,11 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   display: flex;
   flex-direction: column;
 }
+/* FLOW-422: a folded card's block is just its title bar, so the next card
+   starts one grid gap below it. */
+.page-grid-block[data-folded] .panel--folded {
+  margin-bottom: 0;
+}
 .page-grid > .page-grid-block > :is(.panel, .dashboard-card, section, .page-grid) {
   flex: 1 0 auto;
 }
