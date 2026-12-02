@@ -258,7 +258,7 @@ describe("recipe books (FLOW-96/97)", () => {
     await admin.send("POST", `/api/recipes/${archived.id}/archive`, {});
     const clientDishes = await signedInAs("salesperson", "part_time").send<ClientRecipe[]>("GET", "/api/recipes/client?category=Mains");
     expect(clientDishes).toHaveLength(1);
-    expect(clientDishes[0]).toEqual({ id: dish.id, name: dish.name, category: dish.category, description: dish.description, ingredients: dish.lines.map((line) => line.ingredientName), allergens: ["Milk"], dietaryTags: [], photo: null });
+    expect(clientDishes[0]).toEqual({ id: dish.id, name: dish.name, category: dish.category, description: dish.description, ingredients: dish.lines.map((line) => line.ingredientName), allergens: ["Milk"], allergenNote: "", dietaryTags: [], photo: null });
     expect(await admin.send("GET", "/api/recipes/client?category=Desserts")).toEqual([]);
     const app = createApp({ withDb, resolveActor: async () => null });
     expect((await app.request("/api/recipes/client", {}, env)).status).toBe(401);

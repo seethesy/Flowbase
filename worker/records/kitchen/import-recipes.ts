@@ -3,7 +3,8 @@ import type { Actor } from "../../../shared/access";
 import type { ImportChoice } from "../../../shared/imports";
 import {
   duplicateChoiceKey,
-  importedRecipeDescription,
+  importedAllergenNote,
+  importedOtherCategories,
   importedRecipeName,
   ingredientChoiceKey,
   NEW_INGREDIENT,
@@ -12,6 +13,7 @@ import {
   recipeExternalKey,
   recipeImportFields,
   resolvedDuplicate,
+  withoutImportedLines,
   type RecipeImportRow,
 } from "../../../shared/import-recipes";
 import { itemInputSchema } from "../../../shared/inventory";
@@ -29,9 +31,11 @@ import { createRecipe, getRecipe, updateRecipe } from "./recipes";
 // ingredient line is matched to the catalog: a line whose name is a catalog
 // consumable's is matched; any other must be matched to a suggestion or marked
 // to create a new kitchen ingredient in the dry-run review (AC2). Allergens map
-// per A2; repeated dish names per A3. What a recipe has no field for (the
-// subcategory, other menu categories, the allergen note) goes in its
-// description. Dishes import with no yield ("needs yield"). Re-running the file
+// per A2; repeated dish names per A3. The subcategory, the other menu
+// categories of a merged dish and the allergen note go in their own fields
+// (FLOW-426); the description holds only what the file says (it has no
+// description column), and the stopgap lines earlier imports wrote there are
+// dropped. Dishes import with no yield ("needs yield"). Re-running the file
 // changes nothing (AC4): an updated dish keeps the yield, dietary tags, line
 // quantities and costs added since.
 
@@ -107,7 +111,8 @@ async function describeRecipe(row: RecipeImportRow, db: DbLike) {
   const lines = await resolveLines(db, row);
   const notes: string[] = ["Needs yield: the file has none."];
   if (row.unmappedAllergens.length) notes.push(`Allergens with no tag (AC3): ${row.unmappedAllergens.join(", ")}.`);
-  if (!(await categoryLabel(db, row.category))) notes.push(`Adds "${row.category}" to the recipe categories.`);
+  for (const category of [row.category, ...importedOtherCategories(row).map((entry) => entry.category)])
+    if (!(await categoryLabel(db, category))) notes.push(`Adds "${category}" to the recipe categories.`);
   const created = lines.filter((line) => line.status === "create").map((line) => line.line.name);
   if (created.length) notes.push(`New kitchen ingredients: ${created.join(", ")}.`);
   const choices: ImportChoice[] = [];
@@ -167,13 +172,26 @@ async function compose(db: DbLike, actor: Actor | null, row: RecipeImportRow, st
     } else if (!create) itemIds.push("");
     else throw new ApiError(400, "INVALID_ROW", `Choose a catalog ingredient or Create new for "${line.line.name}".`);
   }
-  let category = await categoryLabel(db, row.category);
-  if (!category && create && actor) category = (await addListValue(db as Db, actor, "recipe_category", row.category)).label;
+  // The file's categories, as the recipe category list spells them; a missing
+  // one is added to the list on import.
+  const listed = async (file: string) => {
+    const label = await categoryLabel(db, file);
+    if (label) return label;
+    if (create && actor) return (await addListValue(db as Db, actor, "recipe_category", file)).label;
+    return file;
+  };
+  const category = await listed(row.category);
+  const otherCategories: { category: string; subcategory: string }[] = [];
+  for (const entry of importedOtherCategories(row))
+    otherCategories.push({ category: await listed(entry.category), subcategory: entry.subcategory });
   const used = new Set<string>();
   return recipeInputSchema.parse({
     name: importedRecipeName(row),
-    category: category ?? row.category,
-    description: importedRecipeDescription(row),
+    category,
+    subcategory: row.subcategory,
+    otherCategories,
+    description: withoutImportedLines(stored?.description ?? ""),
+    allergenNote: importedAllergenNote(row),
     lines: row.lines.map((line, index) => {
       const keep = stored?.lines.find((candidate) => candidate.itemId === itemIds[index] && !used.has(candidate.id));
       if (keep) used.add(keep.id);
@@ -193,9 +211,9 @@ async function compose(db: DbLike, actor: Actor | null, row: RecipeImportRow, st
 }
 
 // What the import owns, for "would this change anything" (AC4).
-const owned = (recipe: Pick<RecipeInputParsed, "name" | "category" | "description" | "steps" | "finishingNote" | "allergens"> & { lines: { itemId: string; prepNote: string }[] }) =>
-  JSON.stringify([recipe.name, recipe.category, recipe.description, recipe.steps, recipe.finishingNote, recipe.allergens,
-    recipe.lines.map((line) => [line.itemId, line.prepNote])]);
+const owned = (recipe: Pick<RecipeInputParsed, "name" | "category" | "subcategory" | "otherCategories" | "description" | "steps" | "finishingNote" | "allergens" | "allergenNote"> & { lines: { itemId: string; prepNote: string }[] }) =>
+  JSON.stringify([recipe.name, recipe.category, recipe.subcategory, recipe.otherCategories, recipe.description, recipe.steps,
+    recipe.finishingNote, recipe.allergens, recipe.allergenNote, recipe.lines.map((line) => [line.itemId, line.prepNote])]);
 
 export const recipesImporter = defineImportModule<RecipeImportRow>({
   key: "recipes",

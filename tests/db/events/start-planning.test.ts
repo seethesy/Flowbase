@@ -427,6 +427,54 @@ describe("pull list (FLOW-134)", () => {
   });
 });
 
+// FLOW-440: hide, add, rename, delete and reorder the card's groups; move lines.
+describe("pull list groups (FLOW-440)", () => {
+  const linens = "a0000000-0000-4000-8000-000000000440";
+  const groups = (list: PullList) => list.groups.map((g) => `${g.label}${g.hidden ? " (hidden)" : ""}`);
+
+  it("adds a custom group, moves lines into it, reorders and hides groups, and keeps it all on regenerate", async () => {
+    const { event } = await planned();
+    const path = `/api/events/${event.id}/pull-list`;
+    let list = await admin.send<PullList>("PUT", `${path}/groups`, { order: [], hidden: [], custom: [{ id: linens, name: "Linens" }] });
+    expect(groups(list)).toEqual(["Kitchen equipment", "Decor", "Supplies", "Linens"]);
+    const [chair, glass] = ["Gold chair", "Coupe glass"].map((name) => list.groups.flatMap((g) => g.lines).find((l) => l.name === name)!);
+    await admin.send("PATCH", `${path}/lines/${chair.id}`, { group: linens });
+    await admin.send("PATCH", `${path}/lines/${glass.id}`, { group: linens });
+    list = await admin.send<PullList>("PUT", `${path}/groups`,
+      { order: [linens, "kitchen_equipment", "decor", "supplies"], hidden: ["decor"], custom: [{ id: linens, name: "Linens" }] });
+    expect(groups(list)).toEqual(["Linens", "Kitchen equipment", "Decor (hidden)", "Supplies"]);
+    expect(list.groups[0].lines.map((l) => l.name)).toEqual(["Coupe glass", "Gold chair"]);
+
+    // The BEO follows the order and leaves the hidden group out.
+    const beo = await admin.send<BeoView>("GET", `/api/events/${event.id}/beo`);
+    expect(beo.content.equipment.groups.map((g) => g.label)).toEqual(["Linens"]);
+    expect((beo.content.pullLists ?? []).flatMap((p) => p.lines).some((l) => l.name === "Vase")).toBe(false);
+
+    await admin.send("POST", `${path}/regenerate`, {});
+    list = await pullList(event.id);
+    expect(groups(list)).toEqual(["Linens", "Kitchen equipment", "Decor (hidden)", "Supplies"]);
+    expect(list.groups[0].lines.map((l) => l.name)).toEqual(["Coupe glass", "Gold chair"]);
+  });
+
+  it("renames a custom group, sends a deleted group's lines back to their default group, and refuses unknown groups", async () => {
+    const { event } = await planned();
+    const path = `/api/events/${event.id}/pull-list`;
+    const before = await admin.send<PullList>("PUT", `${path}/groups`, { order: [], hidden: [], custom: [{ id: linens, name: "Linens" }] });
+    const vase = before.groups.flatMap((g) => g.lines).find((l) => l.name === "Vase")!;
+    await admin.send("PATCH", `${path}/lines/${vase.id}`, { group: linens });
+    let list = await admin.send<PullList>("PUT", `${path}/groups`, { order: [], hidden: [], custom: [{ id: linens, name: "Table linens" }] });
+    expect(list.groups.find((g) => g.group === linens)).toMatchObject({ label: "Table linens", custom: true });
+    list = await admin.send<PullList>("PUT", `${path}/groups`, { order: [], hidden: [], custom: [] });
+    expect(list.groups.map((g) => g.group)).toEqual(["kitchen_equipment", "decor", "supplies"]);
+    expect(names(list)).toContain("decor:Vase:null");
+    expect((await admin.call("PATCH", `${path}/lines/${vase.id}`, { group: linens })).status).toBe(400);
+    expect((await admin.call("POST", `${path}/lines`, { group: "nope", name: "Thing" })).status).toBe(400);
+    expect((await admin.call("PUT", `${path}/groups`, { order: [], hidden: [], custom: [{ id: linens, name: "Decor" }] })).status).toBe(400);
+    const kitchenLead = as(people.kitchen, "kitchen_lead", "part_time");
+    expect((await kitchenLead.call("PUT", `${path}/groups`, { order: [], hidden: ["decor"], custom: [] })).status).toBe(403);
+  });
+});
+
 describe("kitchen menu (FLOW-137)", () => {
   it("edits quantities, sets when food leaves the kitchen, and lists kitchen tasks", async () => {
     const { event } = await planned();

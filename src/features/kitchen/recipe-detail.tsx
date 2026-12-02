@@ -4,7 +4,7 @@ import { Allowed } from "../../app/permissions";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Archive, Pencil, RotateCcw } from "lucide-react";
-import { lineCostSourceLabels, type Recipe, type ScaledRecipe } from "../../../shared/recipes";
+import { lineCostSourceLabels, menuCategoryLabel, type Recipe, type ScaledRecipe } from "../../../shared/recipes";
 import { recipesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
 import { queryClient } from "../../app/queryClient";
@@ -35,6 +35,11 @@ function TagsSection({ recipe }: { recipe: Recipe }) {
     <Section title={<T id="recipes.tags-section.allergens-and-dietary-tags">Allergens and dietary tags</T>}>
       <small><T id="recipes.tags-section.allergens">Allergens</T></small>
       <p>{markedList(recipe.allergens, markAllergen) || <T id="recipes.tags-section.none">None</T>}</p>
+      {/* FLOW-426: the note beside the allergen tags. */}
+      {recipe.allergenNote && <>
+        <small><T id="recipes.tags-section.allergen-note">Allergen note</T></small>
+        <p className="recipe-allergen-note">{recipe.allergenNote}</p>
+      </>}
       <small><T id="recipes.tags-section.dietary-tags">Dietary tags</T></small>
       <p>{markedList(recipe.dietaryTags, markDietaryTag) || <T id="recipes.tags-section.none">None</T>}</p>
     </Section>
@@ -227,6 +232,11 @@ export function RecipeDetail() {
           <h1>{r.name}</h1>
           <p>
             <CategoryBadge category={r.category} />
+            {/* FLOW-426: the subcategory and every other menu category. */}
+            {r.subcategory && <span className="badge neutral">{r.subcategory}</span>}
+            {r.otherCategories.length > 0 && <span className="recipe-other-categories">
+              <T id="recipes.recipe-detail.also-listed-under" values={{ categories: r.otherCategories.map(menuCategoryLabel).join(", ") }}>{"Also listed under {categories}"}</T>
+            </span>}
             {r.archivedAt && <span className="badge error"><T id="recipes.recipe-detail.archived">Archived</T></span>}
             <RecipeFlags recipe={r} />
             <span>{yieldLabel(r)}</span>

@@ -270,12 +270,28 @@ export const recipeExternalKey = (row: RecipeImportRow) =>
     ? `${normalName(row.name)}|${normalName(row.category)}`
     : normalName(row.name);
 
-// What the dish's description holds that the record has no field for: the
-// subcategory, the other menu categories of a merged dish, and the allergen note.
-export function importedRecipeDescription(row: RecipeImportRow) {
-  return [
-    row.subcategory && `Subcategory: ${row.subcategory}`,
-    row.duplicate && resolvedDuplicate(row) === "merge" && row.duplicate.otherCategories && `Also on the menu under: ${row.duplicate.otherCategories}`,
-    row.allergenNotes.length > 0 && `Allergen note: ${row.allergenNotes.join("; ")}`,
-  ].filter(Boolean).join("\n");
+// FLOW-426: the other menu categories of a merged dish (A3 option A), as
+// category and subcategory pairs, in file order.
+export function importedOtherCategories(row: RecipeImportRow): { category: string; subcategory: string }[] {
+  if (!row.duplicate || resolvedDuplicate(row) !== "merge" || !row.duplicate.otherCategories) return [];
+  const seen = new Set<string>();
+  return row.duplicate.otherCategories.split("; ").map((entry) => {
+    const [category = "", ...rest] = entry.split(" › ");
+    return { category: clean(category), subcategory: clean(rest.join(" › ")) };
+  }).filter((entry) => {
+    const key = `${normalName(entry.category)}|${normalName(entry.subcategory)}`;
+    if (!entry.category || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
+
+// FLOW-426: the allergen note, from the file's conditional allergens (A2).
+export const importedAllergenNote = (row: RecipeImportRow) => row.allergenNotes.join("; ").slice(0, 1000);
+
+// Before FLOW-426 the import wrote the subcategory, the other menu categories and
+// the allergen note into the description. Those lines are dropped now that each
+// has its own field; anything else in the description stays.
+const stopgapLine = /^(Subcategory|Also on the menu under|Allergen note): /;
+export const withoutImportedLines = (description: string) =>
+  description.split("\n").filter((line) => !stopgapLine.test(line)).join("\n").replace(/^\n+|\n+$/g, "");

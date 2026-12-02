@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { id, text, timestamp } from "./schema-primitives";
-import { pullGroupSchema } from "./pull-list";
 import { rentalRequestStatusSchema } from "./rental-requests";
 
 // Post-event closeout and returns (FLOW-157). One closeout per event, submitted
@@ -40,7 +39,8 @@ export const closeoutLineSchema = z.object({
   lineId: id,
   itemId: id.nullable(),
   name: z.string(),
-  group: pullGroupSchema,
+  // A built-in pull group or a custom group id (FLOW-440).
+  group: z.string(),
   consumable: z.boolean(),
   // Null while the line has no quantity yet.
   pulled: z.number().nullable(),

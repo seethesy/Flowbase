@@ -98,23 +98,30 @@ test("Inventory, Ingredient and Bar tables save inline item names", async ({ pag
   }
 });
 
-test("task list edits a title inline and keeps its record link", async ({ page }) => {
+// FLOW-441: the task lists show the title as a link to the task; it is renamed
+// only on the Task details page. Other inline edits stay (AC3).
+test("task list opens the task from its title, which is renamed on the Task details page", async ({ page }) => {
   await page.goto("/#/tasks/all");
   await page.getByRole("button", { name: "New task" }).click();
   const drawer = page.getByRole("dialog");
   await drawer.getByLabel("Title").fill("Pack crates");
   await drawer.getByRole("button", { name: "Add task" }).click();
-  // All tasks is the task table (FLOW-345): Rename edits the title in place.
   const row = page.getByRole("region", { name: "Tasks" }).getByRole("row", { name: /Pack crates/ });
-  await row.getByRole("button", { name: "Rename Pack crates" }).click();
-  await page.getByRole("textbox", { name: "Edit Pack crates" }).fill("Pack checked crates");
+  await expect(row.getByRole("button", { name: "Rename Pack crates" })).toHaveCount(0);
+  // AC1: the title opens the Task details page; no input appears.
+  await row.getByRole("link", { name: "Pack crates" }).click();
+  await expect(page).toHaveURL(/#\/tasks\/[0-9a-f-]{36}$/);
+  await expect(page.locator("tbody tr input.table-edit-input")).toHaveCount(0);
+  // AC2: rename it on the Task details page; the list shows the new title.
+  await page.getByRole("button", { name: "Edit title" }).click();
+  await page.getByRole("textbox", { name: "Task title" }).fill("Pack checked crates");
   const saved = page.waitForResponse((response) =>
     response.url().includes("/api/tasks/") && response.request().method() === "PATCH",
   );
-  await page.getByRole("textbox", { name: "Edit Pack crates" }).press("Enter");
+  await page.getByRole("button", { name: "Save title" }).click();
   expect((await saved).ok()).toBeTruthy();
-  await expect(page.getByRole("link", { name: "Pack checked crates" })).toBeVisible();
-  await page.reload();
+  await expect(page.getByRole("heading", { name: "Pack checked crates", level: 1 })).toBeVisible();
+  await page.goto("/#/tasks/all");
   await expect(page.getByRole("link", { name: "Pack checked crates" })).toBeVisible();
 });
 

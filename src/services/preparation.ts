@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { refreshableOutputSchema } from "../../shared/planning";
 import {
   pullListSchema,
+  type PullGroupLayout,
   type PullLineInput,
   type PullLineUpdate,
   type PullScheduleInput,
@@ -51,6 +52,8 @@ export const preparationApi = {
     request(pullListSchema, pull(eventId, `/lines/${encodeURIComponent(lineId)}/status`), "POST", { status }),
   removePullLine: (eventId: string, lineId: string) =>
     request(pullListSchema, pull(eventId, `/lines/${encodeURIComponent(lineId)}/archive`), "POST", {}),
+  setPullGroups: (eventId: string, layout: PullGroupLayout) =>
+    request(pullListSchema, pull(eventId, "/groups"), "PUT", layout),
   schedulePull: (eventId: string, input: PullScheduleInput) =>
     request(pullListSchema, pull(eventId, "/schedule"), "PUT", input),
   previewPull: (eventId: string, discardEdits: boolean) =>

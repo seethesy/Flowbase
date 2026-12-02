@@ -294,7 +294,8 @@ export async function sendSessions(
 }
 
 export const timeApi = {
-  report: (filter: { from?: string; to?: string; userId?: string } = {}) =>
+  // FLOW-444: userIds is a comma-separated list of the people to narrow to.
+  report: (filter: { from?: string; to?: string; userId?: string; userIds?: string } = {}) =>
     request(timeReportSchema, `/api/time/report${query(filter)}`),
 };
 import { authFetch } from "./auth";

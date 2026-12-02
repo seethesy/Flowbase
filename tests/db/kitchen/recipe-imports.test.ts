@@ -148,7 +148,7 @@ describe("Recipes importer (FLOW-99)", () => {
     expect(log).toMatchObject({ created: 8, skipped: 1, failed: 0 });
 
     const crostini = await recipeNamed("Sample Fig Crostini");
-    expect(crostini).toMatchObject({ category: "Appetizers", yield: null, allergens: ["Milk", "Wheat", "Eggs"], description: "Subcategory: Crostini" });
+    expect(crostini).toMatchObject({ category: "Appetizers", yield: null, allergens: ["Milk", "Wheat", "Eggs"], description: "", subcategory: "Crostini", otherCategories: [], allergenNote: "" });
     expect(crostini.lines.map((line) => [line.ingredientName, line.quantity, line.prepNote])).toEqual([
       ["Baguette", null, ""], ["fig jam", null, ""], ["Goat Cheese", null, ""], ["aioli", null, "egg yolk, oil"],
     ]);
@@ -158,9 +158,18 @@ describe("Recipes importer (FLOW-99)", () => {
     const chicken = await recipeNamed("Mock Herb Chicken");
     expect(chicken).toMatchObject({
       category: "Entrées", steps: ["Season the chicken", "Sear and roast"], finishingNote: "garnish with microgreens",
-      allergens: ["Milk", "Fish"], description: "Subcategory: Proteins\nAllergen note: Fish (Worcestershire)",
+      allergens: ["Milk", "Fish"], description: "", subcategory: "Proteins", allergenNote: "Fish (Worcestershire)",
     });
-    expect((await recipeNamed("Sample Baked Ziti")).description).toBe("Subcategory: Pasta\nAlso on the menu under: Sides › Pasta\nAllergen note: Gluten (if regular pasta)");
+    // FLOW-426 AC1: subcategory, every menu category and the allergen note in their own fields.
+    expect(await recipeNamed("Sample Baked Ziti")).toMatchObject({
+      category: "Entrées", subcategory: "Pasta", otherCategories: [{ category: "Sides", subcategory: "Pasta" }],
+      allergenNote: "Gluten (if regular pasta)", description: "",
+    });
+    // A dish listed under several menu categories shows under each.
+    const sides = await admin<Recipe[]>("GET", "/api/recipes?category=Sides");
+    expect(sides.map((recipe) => recipe.name)).toContain("Sample Baked Ziti");
+    const pasta = await admin<Recipe[]>("GET", "/api/recipes?subcategory=Pasta");
+    expect(pasta.map((recipe) => recipe.name)).toContain("Sample Baked Ziti");
     expect((await recipeNamed("Example Penne (Sides)")).allergens).toEqual(["Tree nuts", "Milk"]);
     expect((await recipeNamed("Invented Garden Salad")).allergens).toEqual([]);
     // New ingredients are made once, used by every dish that has them.
@@ -185,8 +194,9 @@ describe("Recipes importer (FLOW-99)", () => {
     await runImport(first);
     const salad = await recipeNamed("Invented Garden Salad");
     await admin("PUT", `/api/recipes/${salad.id}`, {
-      name: salad.name, category: salad.category, description: salad.description, steps: salad.steps, finishingNote: salad.finishingNote,
-      allergens: salad.allergens, dietaryTags: ["Vegan"], yield: { servings: 40, portionSize: "1 cup" },
+      name: salad.name, category: salad.category, subcategory: salad.subcategory, otherCategories: salad.otherCategories,
+      description: salad.description, steps: salad.steps, finishingNote: salad.finishingNote,
+      allergens: salad.allergens, allergenNote: salad.allergenNote, dietaryTags: ["Vegan"], yield: { servings: 40, portionSize: "1 cup" },
       lines: salad.lines.map((line) => ({ id: line.id, itemId: line.itemId, quantity: 2, unit: "cup", prepNote: line.prepNote })),
     });
     const before = { recipes: await db.select().from(recipes), lines: await db.select().from(recipeLines), ingredients: await db.select().from(kitchenIngredients) };
@@ -196,5 +206,27 @@ describe("Recipes importer (FLOW-99)", () => {
     expect(log).toMatchObject({ created: 0, updated: 0, skipped: 9, failed: 0 });
     expect({ recipes: await db.select().from(recipes), lines: await db.select().from(recipeLines), ingredients: await db.select().from(kitchenIngredients) }).toEqual(before);
     expect(await recipeNamed("Invented Garden Salad")).toMatchObject({ yield: { servings: 40, portionSize: "1 cup" }, dietaryTags: ["Vegan"] });
+  });
+
+  // FLOW-426 AC2: a dish imported before the change has the stopgap lines in its
+  // description; a re-run moves them once, keeps what else was typed, then
+  // changes nothing.
+  it("FLOW-426 AC2: re-importing moves the stopgap description lines once, then changes nothing", async () => {
+    const rows = sheetRows();
+    await runImport(decided(rows, await dryRun(rows), picks()));
+    const ziti = await recipeNamed("Sample Baked Ziti");
+    await db.update(recipes).set({
+      subcategory: "", otherCategories: [], allergenNote: "",
+      description: "Bake until bubbling.\nSubcategory: Pasta\nAlso on the menu under: Sides › Pasta\nAllergen note: Gluten (if regular pasta)",
+    }).where(eq(recipes.id, ziti.id));
+    const plans = await dryRun(decided(rows, await dryRun(rows), picks()));
+    expect(plans.some((plan) => plan.action === "update")).toBe(true);
+    await runImport(decided(rows, await dryRun(rows), picks()));
+    expect(await recipeNamed("Sample Baked Ziti")).toMatchObject({
+      description: "Bake until bubbling.", subcategory: "Pasta",
+      otherCategories: [{ category: "Sides", subcategory: "Pasta" }], allergenNote: "Gluten (if regular pasta)",
+    });
+    const again = decided(rows, await dryRun(rows), picks());
+    expect((await dryRun(again)).map((plan) => plan.action)).toEqual(Array(9).fill("skip"));
   });
 });

@@ -116,11 +116,32 @@ export const workloadRowSchema = z.object({
   seconds: z.number().int(),
 });
 export type WorkloadRow = z.infer<typeof workloadRowSchema>;
+// FLOW-444: time per New York day, user and context (the record the time was
+// credited to, or the kind of work when there was none). Several sessions on the
+// same day for the same user and context are one row with their total.
+export const dateRowSchema = z.object({
+  date: z.string(),
+  userId: id,
+  userName: z.string(),
+  recordType: trackedRecordTypeSchema.nullable(),
+  recordId: id.nullable(),
+  activity: activityTypeSchema,
+  // What the time was on: the record's title (an event, proposal, task, client
+  // or a BEO's event) or, with no record or one the viewer can't see, the kind of work.
+  what: z.string(),
+  seconds: z.number().int(),
+});
+export type DateRow = z.infer<typeof dateRowSchema>;
 export const timeReportSchema = z.object({
   // "all" for Admin and Sales Manager; everyone else sees only their own time.
   scope: z.enum(["all", "own"]),
   effort: z.array(effortRowSchema),
   proposals: z.array(proposalEffortRowSchema),
   workload: z.array(workloadRowSchema),
+  // Newest day first (FLOW-444).
+  byDate: z.array(dateRowSchema),
 });
+// The report page's views (FLOW-444), kept in the URL as ?view=.
+export const timeReportViews = ["summary", "by-date"] as const;
+export type TimeReportView = (typeof timeReportViews)[number];
 export type TimeReport = z.infer<typeof timeReportSchema>;

@@ -27,3 +27,47 @@ test("adds a pull line from the Inventory List and one typed as free text", asyn
   await expect(page.locator(".pull-lines .pull-name strong", { hasText: "Synthetic bowls" })).toHaveCount(1);
   await expect(page.getByText("Not in inventory")).toHaveCount(0);
 });
+
+// FLOW-440: add a custom group, move lines into it, move it to the top, hide a
+// group and bring it back. The layout is saved per event.
+test("adds, reorders and hides pull list groups and keeps them after a reload", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await seedInventory({ items: [chairs()] });
+  await browserDb(async (db) => {
+    const [list] = await db.insert(s.pullLists).values({ eventId: fallGala().id }).returning();
+    await db.insert(s.pullListLines).values([
+      { pullListId: list.id, group: "kitchen_equipment", name: "Synthetic napkins", quantity: 10 },
+      { pullListId: list.id, group: "kitchen_equipment", name: "Synthetic tablecloths", quantity: 4 },
+      { pullListId: list.id, group: "decor", name: "Synthetic vases", quantity: 2 },
+    ]);
+  });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await page.getByRole("heading", { name: "Pull list" }).first().scrollIntoViewIfNeeded();
+  const headings = page.locator(".pull-group .pull-group-head h3");
+  await expect(headings).toHaveText(["Kitchen equipment", "Decor", "Supplies"]);
+
+  // AC1: add Linens, move two lines into it, move it to the top.
+  await page.getByLabel("New group name").fill("Linens");
+  await page.getByRole("button", { name: "Add group" }).click();
+  await expect(headings).toHaveText(["Kitchen equipment", "Decor", "Supplies", "Linens"]);
+  await choose(page.getByRole("combobox", { name: "Group of Synthetic napkins" }), { label: "Linens" });
+  await expect(page.locator('.pull-group:has(h3:text-is("Linens")) .pull-name strong')).toHaveText(["Synthetic napkins"]);
+  await choose(page.getByRole("combobox", { name: "Group of Synthetic tablecloths" }), { label: "Linens" });
+  await expect(page.locator('.pull-group:has(h3:text-is("Linens")) .pull-name strong')).toHaveText(["Synthetic napkins", "Synthetic tablecloths"]);
+  for (let step = 0; step < 3; step += 1) {
+    await page.getByRole("button", { name: "Move Linens up" }).click();
+    await expect(headings.nth(2 - step)).toHaveText("Linens");
+  }
+  await page.reload();
+  await expect(headings).toHaveText(["Linens", "Kitchen equipment", "Decor", "Supplies"]);
+
+  // AC2: hide Decor; "Show hidden (1)" brings it back.
+  await page.getByRole("button", { name: "Hide Decor" }).click();
+  await expect(headings).toHaveText(["Linens", "Kitchen equipment", "Supplies"]);
+  await expect(page.locator(".pull-group .pull-name strong", { hasText: "Synthetic vases" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Show hidden (1)" }).click();
+  await expect(page.locator(".pull-group[data-hidden] h3")).toContainText("Decor");
+  await page.getByRole("button", { name: "Show Decor" }).click();
+  await expect(headings).toHaveText(["Linens", "Kitchen equipment", "Decor", "Supplies"]);
+  await expect(page.getByRole("button", { name: /Show hidden/ })).toHaveCount(0);
+});

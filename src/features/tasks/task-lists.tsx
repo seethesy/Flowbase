@@ -1,7 +1,7 @@
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { taskDueBucketLabels, taskDueBuckets, taskFilterSchema, taskPriorities, taskPriorityLabels, taskPrioritySchema, taskStatuses, taskStatusLabels, taskStatusSchema, taskTypeLabels, taskTypeSchema, taskTypes, type TaskFilter, type TaskSummary, type TaskUpdate } from "../../../shared/tasks";
 import { type FlowEvent } from "../../../shared/core-records";
@@ -27,8 +27,9 @@ import "./tasks.css";
 
 // One task in a list. On All tasks (onChanged given) every stored field shown is
 // edited in place (FLOW-261/275): the status by anyone who sees the task, the
-// rest by whoever may manage it (mayManageTask). The API checks the same rules;
-// a refused or failed save rolls the field back and shows why.
+// rest by whoever may manage it (mayManageTask). The API checks the same rules.
+// The title is a link to the task and is renamed only on its Task details page
+// (FLOW-441).
 function TaskLine({
   task,
   children,
@@ -43,21 +44,8 @@ function TaskLine({
   events?: FlowEvent[];
 }) {
   const { actor } = usePermissions();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(task.title);
-  const [display, setDisplay] = useState(task.title);
-  useEffect(() => setDisplay(task.title), [task.title]);
-  const [error, setError] = useState("");
-  const cancelled = useRef(false);
   const editable = Boolean(onChanged && actor && mayManageTask(actor, {
     createdBy: task.creator?.id ?? null, managerIds: task.managers.map((person) => person.id) }));
-  const save = async () => {
-    if (cancelled.current || draft === display) { setEditing(false); return; }
-    const before = display;
-    setDisplay(draft); setEditing(false); setError("");
-    try { await tasksApi.update(task.id, { title: draft }); onChanged?.(); }
-    catch (cause) { setDisplay(before); setError(cause instanceof Error ? cause.message : String(cause)); }
-  };
   const patch = async (change: TaskUpdate) => {
     await tasksApi.update(task.id, change);
     onChanged?.();
@@ -124,16 +112,7 @@ function TaskLine({
   return (
     <li className="task-line">
       <div>
-        <Link to={`/tasks/${task.id}`}>{display}</Link>
-        {editable && (editing ? <input aria-label={`Edit ${task.title}`} autoFocus value={draft}
-          onChange={(event) => setDraft(event.target.value)} onBlur={() => void save()}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-            if (event.key === "Escape") { cancelled.current = true; setDraft(display); setEditing(false); }
-          }} /> : <button type="button" className="task-inline-edit" onClick={() => {
-            cancelled.current = false; setDraft(display); setEditing(true);
-          }}><T id="task-lists.task-line.edit">Edit</T></button>)}
-        {error && <span className="table-edit-error" role="alert">{error}</span>}
+        <Link to={`/tasks/${task.id}`}>{task.title}</Link>
         {fields ?? <small>
           {joined([
             <LabelT id="labels.task-type" value={task.type}>{taskTypeLabels[task.type]}</LabelT>,

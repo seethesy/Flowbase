@@ -55,7 +55,8 @@ export function SettingsPage() {
       {permissions.can("users.manage") && (
         <Block id="staff-access" name="Staff access" h={4}>
         <Section title={<T id="settings.settings-page.staff-access">Staff access</T>} collapsible>
-          <p>
+          {/* FLOW-442: the links are underlined so they read as clickable. */}
+          <p className="settings-links">
             <Link to="/settings/users"><T id="settings.settings-page.manage-users">Manage users</T></Link> ·{" "}
             <Link to="/settings/permissions"><T id="settings.settings-page.roles-permissions">Roles & permissions</T></Link> ·{" "}
             {permissions.actor?.role === "admin" && <><Link to="/settings/fields"><T id="settings.settings-page.fields">Fields</T></Link> ·{" "}</>}
@@ -67,11 +68,13 @@ export function SettingsPage() {
       {manage && (
         <Block id="deleted-records" name="Deleted records" h={5}>
         <Section title={<T id="settings.settings-page.deleted-records">Deleted records</T>} collapsible>
+          <div className="settings-links">
           <p><Link to="/settings/archived"><T id="settings.settings-page.archived">Archived: restore deleted records</T></Link></p>
           <p><Link to="/settings/inventory-categories"><T id="settings.settings-page.inventory-categories">Inventory categories</T></Link></p>
           <p><Link to="/settings/locations"><T id="settings.settings-page.locations">Locations</T></Link></p>
           {/* Admin only (FLOW-290): the matrix can grant settings.manage, not imports.run. */}
           {permissions.can("imports.run") && <p><Link to="/settings/imports"><T id="settings.settings-page.imports">Imports</T></Link></p>}
+          </div>
         </Section>
         </Block>
       )}

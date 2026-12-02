@@ -27,3 +27,5 @@ The browser loads settings once per page (`useBusinessSettings`, `src/services/s
 
 - **Unavailable** means: not offered in live edit's Add field, Columns and card builder (they list `readableFields`), not shown in field boxes, registry table columns and custom cards (`canReadField`), no Edit-mode input (`useShownFields`), and left out of the code-default Event and Client pages and of code table columns tagged with `meta.field` (`fieldAvailable`). Only the browser applies it: the Worker never sets it, so the API still returns the data, and saved layouts keep the field's place, so making it available again restores it there.
 - More record types are an entry in `fieldRecordTypes` / `recordTypeSources` (A1). Table filters (FLOW-391) should list fields through `readableFields` too.
+
+Settings link cards (FLOW-442). The links in the **Staff access** and **Deleted records** cards carry `settings-links` (`src/features/settings/settings.css`): underlined, staying underlined on hover and focus (thicker as feedback), in the app's link colour. Scoped to these cards; the app's other links keep their own style.

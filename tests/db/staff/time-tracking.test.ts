@@ -365,7 +365,43 @@ describe("time tracking", () => {
       effort: [],
       proposals: [],
       workload: [],
+      byDate: [],
     });
+  });
+
+  // FLOW-444: a set of users narrows every table; time per day, user and context.
+  it("narrows to chosen users and totals each day's time per user and context", async () => {
+    const { gala, brunch } = await seed();
+    const first = onEvent(gala.id, 30, 25);
+    const second = onEvent(gala.id, 24, 20);
+    const general = { id: sessionId(), startedAt: ago(19), endedAt: ago(18), recordType: null, recordId: null, activity: "general" };
+    await sam.post("/api/time/sessions", { sessions: [first, second, general] }, 200);
+    await helper.post("/api/time/sessions", { sessions: [onEvent(gala.id, 15, 10)] }, 200);
+    await sue.post("/api/time/sessions", { sessions: [onEvent(brunch.id, 30, 28)] }, 200);
+    const dayOf = (iso: string) => utcToBusinessTime(new Date(iso)).date;
+
+    const two = await manager.get<TimeReport>(`/api/time/report${range}&userIds=${people.sam},${people.helper}`);
+    expect(two.effort.map((row) => [row.title, row.seconds])).toEqual([["Fall gala", 14 * 60]]);
+    expect(new Set(two.workload.map((row) => row.userId))).toEqual(new Set([people.sam, people.helper]));
+    expect(two.byDate.every((row) => row.userId !== people.sue)).toBe(true);
+
+    const sams = await manager.get<TimeReport>(`/api/time/report${range}&userIds=${people.sam}`);
+    const galaRows = sams.byDate.filter((row) => row.recordId === gala.id);
+    // One row per day: both gala sessions are one row unless midnight fell between them.
+    const sameDay = dayOf(first.startedAt) === dayOf(second.startedAt);
+    expect(galaRows.map((row) => row.seconds)).toEqual(sameDay ? [9 * 60] : [4 * 60, 5 * 60]);
+    expect(galaRows[0]).toMatchObject({ userId: people.sam, recordType: "event", what: "Fall gala", date: dayOf(second.startedAt) });
+    expect(sams.byDate.find((row) => row.recordId === null)).toMatchObject({ what: "General", seconds: 60, date: dayOf(general.startedAt) });
+    // Newest day first.
+    const dates = sams.byDate.map((row) => row.date);
+    expect(dates).toEqual([...dates].sort().reverse());
+
+    // Everyone again with no filter; someone without report rights sees only their own.
+    const everyone = await manager.get<TimeReport>(`/api/time/report${range}`);
+    expect(new Set(everyone.byDate.map((row) => row.userId))).toEqual(new Set([people.sam, people.helper, people.sue]));
+    const own = await sue.get<TimeReport>(`/api/time/report${range}&userIds=${people.sam}`);
+    expect(own.scope).toBe("own");
+    expect(own.byDate.map((row) => [row.userId, row.what])).toEqual([[people.sue, "Board brunch"]]);
   });
 
   // FLOW-167 AC1 (server side) and AC2 (time per proposal).
