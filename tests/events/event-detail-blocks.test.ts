@@ -38,3 +38,35 @@ describe("the Event page's Details cards (FLOW-429)", () => {
     expect(blocks).not.toContain("details");
   });
 });
+
+// FLOW-452: the Inventory block is four blocks, Equipment holds where
+// Inventory was and the other three below it.
+describe("the Event page's Inventory cards (FLOW-452)", () => {
+  const cards = ["equipment-holds", "rental-requests", "consumable-needs", "bar-plan"];
+  const before: LayoutDoc = {
+    ...emptyLayout(),
+    grid: { cols: [10000], rows: [3000, 5000, 2000], regions: [] },
+    blocks: [builtin("kitchen-menu", 0), builtin("inventory", 1), builtin("tasks", 2)],
+  };
+  const pageCode = ["kitchen-menu", ...cards, "tasks"].map((id) => ({ id, h: 12 }));
+
+  it("renames the saved Inventory block to Equipment holds", () => {
+    expect(liveEditRenames.blocks["events.detail/inventory"]).toBe("equipment-holds");
+  });
+
+  it("shows all four cards on a layout saved before, Equipment holds where Inventory was (AC2)", () => {
+    const merged = withCodeBlocks(renameLayoutDoc("events.detail", before), pageCode);
+    const at = (id: string) => merged.blocks.find((block) => block.id === id);
+    expect(at("inventory")).toBeUndefined();
+    expect(at("equipment-holds")).toMatchObject({ x: 0, y: 1 });
+    for (const id of cards) expect(at(id) && blockShown(at(id)!)).toBe(true);
+    const order = [...merged.blocks].sort((a, b) => a.y - b.y).map((block) => block.id);
+    expect(order).toEqual(["kitchen-menu", ...cards, "tasks"]);
+  });
+
+  it("lists each card as its own block and no block named inventory (AC1)", () => {
+    const blocks = (manifest.layout as Record<string, { blocks: string[] }>)["events.detail"].blocks;
+    expect(blocks).toEqual(expect.arrayContaining(cards));
+    expect(blocks).not.toContain("inventory");
+  });
+});

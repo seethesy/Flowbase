@@ -59,6 +59,8 @@ export const liveEditRenames: LiveEditRenames = {
     // FLOW-429: the Event page's Details block is Event details; Notes and the
     // Communication log are blocks of their own beside it.
     "events.detail/details": "event-details",
+    // FLOW-452: the Inventory block is four; Equipment holds keeps its place.
+    "events.detail/inventory": "equipment-holds",
   },
   removed: {
     // FLOW-265: wording of the replaced calendar detail mode, day-of board and
@@ -67,6 +69,10 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-452: the Inventory section's shared "Equipment & stock" title (each
+      // card loads under its own title now).
+      "event-planning.event-planning-section.equipment-stock",
+      "event-planning.planning-sections.equipment-stock",
       // FLOW-443: the duplicate-proposal warnings (an event's Active proposal
       // replaces them). FLOW-448: the Documents panel's Versions heading and
       // its "earlier versions" description.

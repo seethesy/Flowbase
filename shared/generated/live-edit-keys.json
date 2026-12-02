@@ -603,7 +603,6 @@
     "event-planning.conflict-card.note.placeholder": [],
     "event-planning.conflict-card.resolve": [],
     "event-planning.conflict-card.warning": [],
-    "event-planning.event-planning-section.equipment-stock": [],
     "event-planning.hold-row.conflict-short": [
       "number"
     ],
@@ -631,7 +630,6 @@
     ],
     "event-planning.planning-sections.consumable-needs": [],
     "event-planning.planning-sections.equipment-holds": [],
-    "event-planning.planning-sections.equipment-stock": [],
     "event-planning.planning-sections.no-consumables-required-yet": [],
     "event-planning.planning-sections.no-equipment-held-yet": [],
     "event-planning.rental-requests-section.copy-text": [],
@@ -3594,16 +3592,18 @@
     },
     "events.detail": {
       "blocks": [
+        "bar-plan",
         "beo",
         "booking",
         "client",
         "closeout",
         "communication-log",
+        "consumable-needs",
+        "equipment-holds",
         "event-details",
         "event-notes",
         "files",
         "history",
-        "inventory",
         "kitchen-menu",
         "lead-assignment",
         "lead-contact",
@@ -3616,6 +3616,7 @@
         "production",
         "proposal",
         "pull-list",
+        "rental-requests",
         "staff",
         "tasks",
         "timeline",

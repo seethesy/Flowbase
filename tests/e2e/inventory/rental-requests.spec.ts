@@ -13,13 +13,15 @@ test("prints one vendor request with event, delivery and two rental lines", asyn
   await seedInventory({ items: [first, second].map((item) => ({ ...item, stock: [], totalQuantity: 0,
     rental: { ...item.rental!, vendorId: vendor.id, vendorName: vendor.name } })) });
   await page.goto(`/#/events/${fallGala().id}`);
-  await page.getByRole("heading", { name: "Equipment & stock" }).scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "Equipment holds" }).scrollIntoViewIfNeeded();
   const hold = page.getByRole("form", { name: "Hold equipment" });
   for (const name of ["Chiavari Chair", "Coupe glass"]) {
     await choose(hold.getByLabel("Item"), { label: name });
     await hold.getByLabel("Quantity").fill("2");
     await hold.getByRole("button", { name: "Hold equipment" }).click();
   }
+  // Each inventory card loads when it scrolls into view (FLOW-452).
+  await page.getByRole("heading", { name: "Vendor rental requests" }).scrollIntoViewIfNeeded();
   const request = page.locator(".rental-request-document");
   await expect(request).toHaveCount(1);
   await request.getByLabel("Atlas Rentals delivery details").fill("Back dock, 9 am");
