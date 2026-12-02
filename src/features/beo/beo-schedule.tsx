@@ -179,7 +179,7 @@ export function BeoSchedule({
                   />
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="destructive-ghost"
                     size="icon"
                     aria-label={`Remove cue ${i + 1}`}
                     onClick={() => setDraft({ ...draft, rows: draft.rows.filter((_, j) => j !== i) })}

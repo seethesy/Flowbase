@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ProposalVersion } from "../../../shared/proposals";
 import { T } from "../../app/copy";
-import { ErrorText, LoadingSkeleton } from "../../components/shared";
+import { ErrorText, LoadingIndicator } from "../../components/shared";
+import type { ReactNode } from "react";
 import { proposalExport } from "../documents/export/proposal-export";
 
 // FLOW-419: the current version as a PDF, every page, scrolling vertically and
@@ -42,11 +43,21 @@ export function useProposalPdf(eventTitle: string, version: ProposalVersion | un
   return { pdf: mine?.pdf ?? null, error: mine?.error ?? "", loading: Boolean(versionId) && !mine?.pdf && !mine?.error };
 }
 
-export function ProposalPdfView({ pdf, error, loading }: { pdf: ProposalPdf | null; error: string; loading: boolean }) {
+// FLOW-450: the loading indicator shows until the pages are drawn, not just
+// until the file arrives; a failed load replaces it with the error.
+export function ProposalPdfView({ pdf, error, loading, loadingLabel, label = "Proposal PDF" }: {
+  pdf: ProposalPdf | null;
+  error: string;
+  loading: boolean;
+  loadingLabel?: ReactNode;
+  label?: string;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [renderError, setRenderError] = useState("");
   const [pages, setPages] = useState(0);
+  // The blob whose pages are on screen.
+  const [drawn, setDrawn] = useState<ProposalPdf | null>(null);
   useEffect(() => {
     const element = container.current;
     if (!element) return;
@@ -92,7 +103,10 @@ export function ProposalPdfView({ pdf, error, loading }: { pdf: ProposalPdf | nu
           await page.render({ canvasContext: canvas.getContext("2d")!, viewport, transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0] }).promise;
           canvases.push(canvas);
         }
-        if (!cancelled) element.replaceChildren(...canvases);
+        if (!cancelled) {
+          element.replaceChildren(...canvases);
+          setDrawn(pdf);
+        }
       } finally {
         await document.destroy();
       }
@@ -101,11 +115,12 @@ export function ProposalPdfView({ pdf, error, loading }: { pdf: ProposalPdf | nu
     });
     return () => { cancelled = true; };
   }, [pdf, width]);
+  const failed = error || renderError;
+  const waiting = !failed && (loading || (pdf !== null && drawn !== pdf));
   return (
-    <div className="proposal-pdf" aria-label="Proposal PDF" aria-busy={loading} data-pages={pages || undefined}>
-      {loading && <LoadingSkeleton />}
-      <ErrorText message={error || renderError} />
-      {loading && <p className="muted"><T id="proposal-page.pdf.loading">Loading the proposal…</T></p>}
+    <div className="proposal-pdf" aria-label={label} aria-busy={waiting} data-pages={pages || undefined}>
+      {waiting && <LoadingIndicator label={loadingLabel ?? <T id="proposal-page.pdf.loading-proposal">Loading proposal…</T>} />}
+      <ErrorText message={failed} />
       <div ref={container} className="proposal-pdf-pages" />
     </div>
   );

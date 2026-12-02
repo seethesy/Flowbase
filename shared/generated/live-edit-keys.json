@@ -370,6 +370,7 @@
     "documents.page.history": [
       "count"
     ],
+    "documents.page.loading": [],
     "documents.page.new-version": [],
     "documents.page.no-file": [],
     "documents.page.no-file-hint": [],
@@ -386,6 +387,7 @@
     ],
     "documents.preview.delete": [],
     "documents.preview.description-preview": [],
+    "documents.preview.loading": [],
     "documents.preview.no-preview": [],
     "documents.preview.open": [],
     "documents.templates.subtitle": [],
@@ -603,7 +605,6 @@
     "event-planning.conflict-card.note.placeholder": [],
     "event-planning.conflict-card.resolve": [],
     "event-planning.conflict-card.warning": [],
-    "event-planning.event-planning-section.equipment-stock": [],
     "event-planning.hold-row.conflict-short": [
       "number"
     ],
@@ -631,7 +632,6 @@
     ],
     "event-planning.planning-sections.consumable-needs": [],
     "event-planning.planning-sections.equipment-holds": [],
-    "event-planning.planning-sections.equipment-stock": [],
     "event-planning.planning-sections.no-consumables-required-yet": [],
     "event-planning.planning-sections.no-equipment-held-yet": [],
     "event-planning.rental-requests-section.copy-text": [],
@@ -2340,8 +2340,9 @@
     "proposal-page.lines.unpriced": [
       "count"
     ],
+    "proposal-page.loading": [],
     "proposal-page.no-pdf-yet": [],
-    "proposal-page.pdf.loading": [],
+    "proposal-page.pdf.loading-proposal": [],
     "proposal-page.percent.add": [],
     "proposal-page.percent.name.placeholder": [],
     "proposal-page.replace.body": [],
@@ -2874,6 +2875,7 @@
     ],
     "shared.fold-all.collapse": [],
     "shared.fold-all.expand": [],
+    "shared.loading.default": [],
     "shared.people-picker.no-account": [],
     "shared.record-edit.cancel": [],
     "shared.record-edit.edit": [],
@@ -3597,16 +3599,18 @@
     },
     "events.detail": {
       "blocks": [
+        "bar-plan",
         "beo",
         "booking",
         "client",
         "closeout",
         "communication-log",
+        "consumable-needs",
+        "equipment-holds",
         "event-details",
         "event-notes",
         "files",
         "history",
-        "inventory",
         "kitchen-menu",
         "lead-assignment",
         "lead-contact",
@@ -3619,6 +3623,7 @@
         "production",
         "proposal",
         "pull-list",
+        "rental-requests",
         "staff",
         "tasks",
         "timeline",

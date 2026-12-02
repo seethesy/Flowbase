@@ -83,7 +83,7 @@ function NoteRow({ note, onDeleted }: { note: NoteDocSummary; onDeleted: (note: 
               <Pin size={14} /> <T id="notes.list.pin">Pin</T>
             </Button>
           )}
-          <Button variant="ghost" onClick={() => void act(async () => { await notesApi.archive(note.id); onDeleted(note); })}>
+          <Button variant="destructive" onClick={() => void act(async () => { await notesApi.archive(note.id); onDeleted(note); })}>
             <T id="notes.list.delete">Delete</T>
           </Button>
         </div>

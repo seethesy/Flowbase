@@ -354,7 +354,7 @@ function ShiftBlock({
                     ))}
                   </Dropdown>
                   <Button
-                    variant="ghost"
+                    variant="destructive-ghost"
                     size="icon"
                     aria-label={`Remove ${label}`}
                     onClick={() => onRemoveSlot(slot)}

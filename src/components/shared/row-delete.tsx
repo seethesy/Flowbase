@@ -13,7 +13,7 @@ export function RowDeleteButton({ name, onDelete }: { name: string; onDelete: ()
   const label = useCopy("shared.row-delete.label", "Delete {name}", { name });
   return (
     <span data-row-control onClick={(event) => event.stopPropagation()}>
-      <Button variant="ghost" size="icon" className="row-delete" aria-label={label} title={label} onClick={() => setConfirming(true)}>
+      <Button variant="destructive-ghost" size="icon" className="row-delete" aria-label={label} title={label} onClick={() => setConfirming(true)}>
         <Trash2 size={16} />
       </Button>
       {confirming && (

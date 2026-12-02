@@ -85,7 +85,7 @@ function AreaPhotos({
                   </a>
                   {editable && (
                     <Button
-                      variant="ghost"
+                      variant="destructive-ghost"
                       size="icon"
                       aria-label={`Remove ${file.fileName}`}
                       onClick={() => void remove(file)}
@@ -254,7 +254,7 @@ export function BeoAreaList({
                 </Button>
               )}
               <Button
-                variant="ghost"
+                variant="destructive-ghost"
                 aria-label={`Remove ${area.name}`}
                 onClick={() => void run(() => beoApi.archiveArea(event.id, area.id))}
               >
@@ -398,7 +398,7 @@ export function BeoCleanup({
                   </label>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="destructive-ghost"
                     aria-label={`Remove section ${i + 1}`}
                     onClick={() => setDraft(draft.filter((_, j) => j !== i))}
                   >

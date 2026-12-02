@@ -9,7 +9,10 @@ const buttonVariants = cva("btn", {
       default: "btn-primary",
       outline: "btn-outline",
       ghost: "btn-ghost",
+      // FLOW-449: every button that deletes is red: white on red, or (an icon
+      // or a toolbar/table-row button) red text on no fill.
       destructive: "btn-danger",
+      "destructive-ghost": "btn-danger-ghost",
     },
     size: { default: "", icon: "btn-icon" },
   },

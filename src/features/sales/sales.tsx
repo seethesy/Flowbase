@@ -99,7 +99,7 @@ export function SalesTracker() {
       </Dropdown></label>
       <input aria-label="New view name" placeholder={viewNamePlaceholder} data-copy-id="sales.sales-tracker.view-name.placeholder" maxLength={80} value={viewName} onChange={(event) => setViewName(event.target.value)} />
       <Button disabled={!viewName.trim()} onClick={async () => { try { await salesApi.saveView(viewName.trim(), filter); setViewName(""); views.reload(); } catch (cause) { setError((cause as Error).message); } }}><T id="sales.sales-tracker.save-view">Save view</T></Button>
-      {views.data?.map((view) => <Button key={view.id} variant="outline" onClick={async () => { try { await salesApi.deleteView(view.id); views.reload(); } catch (cause) { setError((cause as Error).message); } }}><T id="sales.sales-tracker.delete" values={{ name: view.name }}>{"Delete {name}"}</T></Button>)}
+      {views.data?.map((view) => <Button key={view.id} variant="destructive" onClick={async () => { try { await salesApi.deleteView(view.id); views.reload(); } catch (cause) { setError((cause as Error).message); } }}><T id="sales.sales-tracker.delete" values={{ name: view.name }}>{"Delete {name}"}</T></Button>)}
     </div>
     </Block>
     <Block id="table" name="Sales table" h={24}>

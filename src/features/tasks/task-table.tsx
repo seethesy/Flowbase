@@ -119,7 +119,7 @@ function TitleCell({ task }: { task: TaskSummary }) {
 function DeleteButton({ task }: { task: TaskSummary }) {
   const remove = useTableRemove();
   if (!remove) return null;
-  return <Button variant="ghost" className="task-delete" aria-label={`Delete ${task.title}`} onClick={() => void remove([task.id])}>
+  return <Button variant="destructive-ghost" className="task-delete" aria-label={`Delete ${task.title}`} onClick={() => void remove([task.id])}>
     <T id="task-lists.task-actions.delete">Delete</T>
   </Button>;
 }

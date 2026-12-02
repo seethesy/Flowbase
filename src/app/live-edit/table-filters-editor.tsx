@@ -74,7 +74,7 @@ export default function TableFiltersEditor({
                       <ArrowDown size={13} />
                     </button>
                     {item.field ? (
-                      <button type="button" className="layout-delete" aria-label={`Remove ${name} filter`} onClick={() => patch(index, { removed: true })}>
+                      <button type="button" className="layout-delete layout-delete--neutral" aria-label={`Remove ${name} filter`} onClick={() => patch(index, { removed: true })}>
                         <Trash2 size={13} />
                       </button>
                     ) : item.hidden ? (

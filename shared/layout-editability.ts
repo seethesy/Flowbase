@@ -104,7 +104,8 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("events.detail", "mixed", ["lead-duplicates"]),
   ...fixed("events.detail", "files", ["files"]),
   ...fixed("events.detail", "history", ["history"]),
-  ...fixed("events.detail", "planning", ["inventory", "planning", "production", "pull-list", "staff", "timeline", "trucks"]),
+  // FLOW-452: the Inventory section's four cards, each its own block.
+  ...fixed("events.detail", "planning", ["equipment-holds", "rental-requests", "consumable-needs", "bar-plan", "planning", "production", "pull-list", "staff", "timeline", "trucks"]),
   ...fixed("events.detail", "no-source", ["kitchen-menu", "payments"]),
   ...fixed("events.payments", "no-source", ["received", "schedule", "suggestions"]),
   ...fixed("events.payments", "report", ["summary"]),

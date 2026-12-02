@@ -39,7 +39,7 @@ test("holds a decor kit and names the short part in its conflict", async ({ page
   await seedInventory({ items: [hurricane, candle, kit] });
   await page.goto(`/#/events/${fallGala().id}`);
   // The planning sections load when they scroll into view.
-  await page.getByRole("heading", { name: "Equipment & stock" }).scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "Equipment holds" }).scrollIntoViewIfNeeded();
   const form = page.getByRole("form", { name: "Hold equipment" });
   await form.scrollIntoViewIfNeeded();
   await choose(form.getByLabel("Item"), { label: "Centerpiece Candle Set" });
@@ -54,7 +54,7 @@ test("holds a decor kit and names the short part in its conflict", async ({ page
   await expect(page.getByText("Conflict: 4 short", { exact: true })).toBeVisible();
 
   await page.reload();
-  await page.getByRole("heading", { name: "Equipment & stock" }).scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "Equipment holds" }).scrollIntoViewIfNeeded();
   await expect(
     page.getByRole("listitem").filter({ hasText: "Taper candle" }).filter({ hasText: "kit" }),
   ).toBeVisible();

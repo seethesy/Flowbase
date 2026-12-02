@@ -172,7 +172,7 @@ export function EventTimelineSection({ event }: { event: FlowEvent }) {
                         <Pencil size={14} />
                       </Button>
                       <Button
-                        variant="ghost"
+                        variant="destructive-ghost"
                         aria-label={`Remove ${entry.activity}`}
                         onClick={() =>
                           change(() => eventTimelineApi.archive(event.id, entry.id))

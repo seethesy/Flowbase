@@ -6,6 +6,8 @@ import { FOLD_ALL_RANK, FoldAllSlot } from "../components/shared/card-fold";
 
 export type TrailEntry = { to: string; label: string };
 const storageKey = "flowbase.navigation-trail";
+// How long a click's source page waits for the navigation it may cause.
+export const PENDING_TRAIL_MS = 10_000;
 const Context = createContext<TrailEntry[]>([]);
 
 export function collapseTrail<T>(entries: T[]): (T | null)[] {
@@ -70,7 +72,10 @@ export function NavigationTrail({ children }: { children: ReactNode }) {
       // links. Capture their source page before those handlers run.
       if ((event.target as HTMLElement).closest("#main-content")) {
         pending.current = currentEntries();
-        window.setTimeout(() => { if (previous.current === path) pending.current = null; }, 500);
+        // A button that saves first (a dialog's Save) navigates once the server
+        // answers, which can take seconds; the source is kept that long. Only a
+        // click that hasn't navigated by then is forgotten.
+        window.setTimeout(() => { if (previous.current === path) pending.current = null; }, PENDING_TRAIL_MS);
       }
       return;
     }

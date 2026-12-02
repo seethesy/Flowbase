@@ -408,7 +408,7 @@ export function TaskList() {
         </form>
         {matchingView && (
           <Button
-            variant="ghost"
+            variant="destructive"
             onClick={async () => {
               setError("");
               try {

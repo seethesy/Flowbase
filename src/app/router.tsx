@@ -1,5 +1,6 @@
 import { Block, PageGrid } from "./live-edit/page-grid";
 import { lazy, Suspense } from "react";
+import { LoadingIndicator } from "../components/shared/loading";
 import {
   createHashRouter,
   Link,
@@ -256,13 +257,13 @@ let router: ReturnType<typeof createHashRouter> | undefined;
 export const getRouter = () =>
   (router ??= createHashRouter([
     // Printable documents render without the app shell.
-    { path: "/print/sample", element: <Suspense fallback={<p role="status">Loading document…</p>}><PrintSample /></Suspense>, errorElement: <RouteError /> },
-    { path: "/print/recipes/client", element: <Suspense fallback={<p role="status">Loading document…</p>}><ClientRecipePrint /></Suspense>, errorElement: <RouteError /> },
+    { path: "/print/sample", element: <Suspense fallback={<LoadingIndicator label="Loading document…" />}><PrintSample /></Suspense>, errorElement: <RouteError /> },
+    { path: "/print/recipes/client", element: <Suspense fallback={<LoadingIndicator label="Loading document…" />}><ClientRecipePrint /></Suspense>, errorElement: <RouteError /> },
     // Saved BEOs, read with no signal (FLOW-150): outside the app shell too.
-    { path: "/offline", element: <Suspense fallback={<p role="status">Loading…</p>}><OfflineBeoList /></Suspense>, errorElement: <RouteError /> },
-    { path: "/offline/events/:id", element: <Suspense fallback={<p role="status">Loading…</p>}><OfflineBeoPage /></Suspense>, errorElement: <RouteError /> },
-    { path: "/print/events/:id/beo", element: <Suspense fallback={<p role="status">Loading document…</p>}><BeoPrint /></Suspense>, errorElement: <RouteError /> },
-    { path: "/print/recipes/:id", element: <Suspense fallback={<p role="status">Loading document…</p>}><KitchenRecipePrint /></Suspense>, errorElement: <RouteError /> },
+    { path: "/offline", element: <Suspense fallback={<LoadingIndicator />}><OfflineBeoList /></Suspense>, errorElement: <RouteError /> },
+    { path: "/offline/events/:id", element: <Suspense fallback={<LoadingIndicator />}><OfflineBeoPage /></Suspense>, errorElement: <RouteError /> },
+    { path: "/print/events/:id/beo", element: <Suspense fallback={<LoadingIndicator label="Loading document…" />}><BeoPrint /></Suspense>, errorElement: <RouteError /> },
+    { path: "/print/recipes/:id", element: <Suspense fallback={<LoadingIndicator label="Loading document…" />}><KitchenRecipePrint /></Suspense>, errorElement: <RouteError /> },
     {
       element: <AppShell />,
       // A screen that fails to load, e.g. a chunk removed by a deploy (FLOW-325).

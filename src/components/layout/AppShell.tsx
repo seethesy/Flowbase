@@ -33,7 +33,7 @@ import {
   Image as ImageIcon,
   type LucideIcon,
 } from "lucide-react";
-import { DetailDrawer, RoleText } from "../shared";
+import { DetailDrawer, LoadingIndicator, RoleText, TopLoadingBar } from "../shared";
 import { FOLD_ALL_RANK, FoldAllProvider, FoldAllSlot } from "../shared/card-fold";
 import { collapseTrail, NavigationTrail, TrailBackLink, useNavigationTrail } from "../../app/navigation-trail";
 import { TrackingNotice } from "../TrackingNotice";
@@ -516,6 +516,8 @@ export function AppShell() {
       </a>
       <Sidebar {...{ collapsed, setCollapsed, mobile, setMobile }} />
       <div className="app-main">
+        {/* FLOW-450: runs while the page or anything on it is loading. */}
+        <TopLoadingBar />
         <TopHeader setMobile={setMobile} />
         <main id="main-content">
           <FoldAllProvider key={location.pathname}>
@@ -525,7 +527,7 @@ export function AppShell() {
           <div className="fold-all-corner"><FoldAllSlot rank={FOLD_ALL_RANK.page} /></div>
           {dashboardParams.get("fromDashboard") === "1" && <TrailBackLink to={`/${dashboardRole ? `?role=${encodeURIComponent(dashboardRole)}` : ""}`}><T id="app-shell.app-shell.back-to-dashboard">← Back</T></TrailBackLink>}
           <HiddenPageGuard>
-            <Suspense fallback={<p role="status"><T id="app-shell.app-shell.loading-screen">Loading screen…</T></p>}><Outlet /></Suspense>
+            <Suspense fallback={<LoadingIndicator label={<T id="app-shell.app-shell.loading-screen">Loading screen…</T>} />}><Outlet /></Suspense>
           </HiddenPageGuard>
           </FoldAllProvider>
         </main>

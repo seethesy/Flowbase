@@ -20,7 +20,7 @@ import { hidden, initials } from "../../components/record-display";
 import { Attachments } from "../common/attachments";
 import { CommunicationLog } from "../common/communications";
 import { time } from "./event-format";
-import { EventPlanningSection } from "./event-planning";
+import { EventInventoryCard, type InventoryCard } from "./event-planning";
 import { EventTruckSection } from "./event-trucks";
 import { EventProductionSection } from "./production";
 import { EventCloseoutSection } from "./event-closeout";
@@ -398,6 +398,14 @@ export function EventDetail() {
           <CommunicationLog target={{ eventId: e.id }} />
     ) }] : []),
   ];
+  // FLOW-452: the Inventory section is four blocks, one per card. The first
+  // keeps the old "inventory" block's place (shared/live-edit-renames.ts).
+  const inventoryBlocks: { id: string; name: string; card: InventoryCard }[] = [
+    { id: "equipment-holds", name: "Equipment holds", card: "holds" },
+    { id: "rental-requests", name: "Vendor rental requests", card: "rentals" },
+    { id: "consumable-needs", name: "Consumable needs", card: "needs" },
+    { id: "bar-plan", name: "Bar plan", card: "bar" },
+  ];
   // FLOW-350: every card folds. Client and Proposals start open; the rest
   // start closed (the Block wraps each section in FoldableSections below).
   const render: Partial<Record<HubSection, () => ReactNode>> = {
@@ -440,9 +448,6 @@ export function EventDetail() {
         event={e}
         onEventChanged={() => hub.reload()}
       />
-    ),
-    inventory: () => (
-      <EventPlanningSection key={`planning:${e.id}`} event={e} canEdit={canEdit} />
     ),
     tasks: () => <EventTasksSection key={`tasks:${e.id}`} event={e} />,
     production: () => <EventProductionSection key={`production:${e.id}`} eventId={e.id} />,
@@ -578,7 +583,7 @@ export function EventDetail() {
         pageKey="events.detail"
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "event-details", "event-notes", "communication-log", "client", "proposal", "booking", "payments", "beo", "planning", "pull-list", "kitchen-menu", "inventory", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
+        blockIds={["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "event-details", "event-notes", "communication-log", "client", "proposal", "booking", "payments", "beo", "planning", "pull-list", "kitchen-menu", "equipment-holds", "rental-requests", "consumable-needs", "bar-plan", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
       >
         {/* FLOW-386: the lead cards, for those who may see leads. */}
         {lead?.duplicates && <Block id="lead-duplicates" name="Possible duplicates" h={8}>{lead.duplicates}</Block>}
@@ -592,6 +597,16 @@ export function EventDetail() {
             <Block key={block.id} id={block.id} name={block.name} h={block.h}>
               <div className="event-hub-section" data-hub-section={block.id === "event-details" ? "details" : block.id.replace(/-/g, "_")}>
                 <FoldableSections defaultOpen={block.open}>{block.render()}</FoldableSections>
+              </div>
+            </Block>
+          ))
+          : section === "inventory"
+          ? inventoryBlocks.map((block) => (
+            <Block key={block.id} id={block.id} name={block.name} h={12}>
+              <div className="event-hub-section" data-hub-section="inventory" data-inventory-card={block.card}>
+                <FoldableSections defaultOpen={openByDefault.has(section)}>
+                  <EventInventoryCard key={`${block.card}:${e.id}`} event={e} canEdit={canEdit} card={block.card} />
+                </FoldableSections>
               </div>
             </Block>
           ))

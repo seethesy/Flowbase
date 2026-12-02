@@ -1,5 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Copy, Plus, Printer, Trash2 } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import {
@@ -32,9 +32,21 @@ import "./event-planning.css";
 
 const number = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 4 });
 
-// The section sits low on the page, so it loads when it scrolls into view rather
-// than adding five requests to every event page that is opened.
-export function EventPlanningSection(props: { event: FlowEvent; canEdit: boolean }) {
+// FLOW-452: the Event page's inventory cards are four blocks of their own:
+// Equipment holds, Vendor rental requests, Consumable needs and Bar plan. They
+// sit low on the page, so each loads when it scrolls into view rather than
+// adding requests to every event page that is opened; they share one copy of
+// the event's planning data (the same resource keys).
+export type InventoryCard = "holds" | "rentals" | "needs" | "bar";
+
+const cardTitles: Record<InventoryCard, ReactNode> = {
+  holds: <T id="event-planning.planning-sections.equipment-holds">Equipment holds</T>,
+  rentals: <T id="event-planning.rental-requests-section.vendor-rental-requests">Vendor rental requests</T>,
+  needs: <T id="event-planning.planning-sections.consumable-needs">Consumable needs</T>,
+  bar: <T id="event-planning.bar-plan-section.bar-plan">Bar plan</T>,
+};
+
+export function EventInventoryCard(props: { event: FlowEvent; canEdit: boolean; card: InventoryCard }) {
   const anchor = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
   useEffect(() => {
@@ -52,21 +64,16 @@ export function EventPlanningSection(props: { event: FlowEvent; canEdit: boolean
   if (!near)
     return (
       <div ref={anchor}>
-        <Section title={<T id="event-planning.event-planning-section.equipment-stock">{"Equipment & stock"}</T>}>
+        <Section title={cardTitles[props.card]}>
           <LoadingSkeleton />
         </Section>
       </div>
     );
-  return <PlanningSections {...props} />;
+  return <PlanningCard {...props} />;
 }
 
-function PlanningSections({
-  event,
-  canEdit,
-}: {
-  event: FlowEvent;
-  canEdit: boolean;
-}) {
+// The event's planning data, shared by its four cards.
+function usePlanningData(event: FlowEvent) {
   const holds = useResource(["event-holds", event.id], () => planningApi.holds(event.id));
   const conflicts = useResource(["event-conflicts", event.id], () =>
     planningApi.eventConflicts(event.id),
@@ -81,15 +88,29 @@ function PlanningSections({
   );
   const bar = useResource(["event-bar-plan", event.id], () => planningApi.barPlan(event.id));
   const rentals = useResource(["event-rental-requests", event.id], () => preparationApi.rentalRequests(event.id));
+  return { holds, conflicts, needs, items, bar, rentals };
+}
+
+function PlanningCard({
+  event,
+  canEdit,
+  card,
+}: {
+  event: FlowEvent;
+  canEdit: boolean;
+  card: InventoryCard;
+}) {
+  const { holds, conflicts, needs, items, bar, rentals } = usePlanningData(event);
   const [error, setError] = useState("");
   const failed = holds.error ?? conflicts.error ?? needs.error ?? bar.error ?? rentals.error;
   if (failed)
     return (
-      <Section title={<T id="event-planning.planning-sections.equipment-stock">{"Equipment & stock"}</T>}>
+      <Section title={cardTitles[card]}>
         <ErrorText message={failed} />
       </Section>
     );
-  if (!holds.data || !conflicts.data || !needs.data || !bar.data || !rentals.data) return <LoadingSkeleton />;
+  if (!holds.data || !conflicts.data || !needs.data || !bar.data || !rentals.data)
+    return <Section title={cardTitles[card]}><LoadingSkeleton /></Section>;
   const rentalItems = (items.data ?? []).filter((item) => item.kind === "rental");
   const consumables = (items.data ?? []).filter((item) => item.kind === "consumable");
   const barItems = consumables.filter((item) => item.subtype === "bar");
@@ -111,8 +132,7 @@ function PlanningSections({
     }
   };
   const open = conflicts.data.filter((conflict) => conflict.state !== "resolved");
-  return (
-    <>
+  if (card === "holds") return (
       <Section title={<T id="event-planning.planning-sections.equipment-holds">Equipment holds</T>}>
         <ErrorText message={error} />
         {open.map((conflict) => (
@@ -148,6 +168,8 @@ function PlanningSections({
           />
         )}
       </Section>
+  );
+  if (card === "rentals") return (
       <RentalRequestsSection
         requests={rentals.data}
         canEdit={canEdit}
@@ -155,6 +177,10 @@ function PlanningSections({
           rentals.replace(await preparationApi.updateRentalRequest(event.id, request.vendorId, input));
         }}
       />
+  );
+  if (card === "needs") return (
+    <>
+      <ErrorText message={error} />
       <Section title={<T id="event-planning.planning-sections.consumable-needs">Consumable needs</T>}>
         <ul className="planning-list">
           {otherNeeds.map((need) => (
@@ -195,6 +221,11 @@ function PlanningSections({
           />
         )}
       </Section>
+    </>
+  );
+  return (
+    <>
+      <ErrorText message={error} />
       <BarPlanSection
         plan={bar.data}
         canEdit={canEdit}
@@ -379,7 +410,7 @@ function TierRow({ line, canEdit, onRemove }: { line: BarTierPlan; canEdit: bool
       {line.shortage === 0 && <span className="planning-badge ok"><T id="event-planning.tier-row.covered">Covered</T></span>}
       {line.shortage === null && <span className="muted"><T id="event-planning.tier-row.allocated-once-the-event-is">Allocated once the event is Closed</T></span>}
       {canEdit && (
-        <Button variant="outline" aria-label={`Remove ${name}`} onClick={onRemove}>
+        <Button variant="destructive-ghost" aria-label={`Remove ${name}`} onClick={onRemove}>
           <Trash2 size={14} />
         </Button>
       )}
@@ -506,7 +537,7 @@ function HoldRow({
               else setQuantity(String(hold.quantity));
             }}
           />
-          <Button variant="outline" aria-label={`Release ${hold.itemName}`} onClick={onRemove}>
+          <Button variant="destructive-ghost" aria-label={`Release ${hold.itemName}`} onClick={onRemove}>
             <Trash2 size={14} />
           </Button>
         </span>
@@ -542,7 +573,7 @@ function NeedRow({
       {need.shortage === 0 && <span className="planning-badge ok"><T id="event-planning.need-row.covered">Covered</T></span>}
       {need.shortage === null && <span className="muted"><T id="event-planning.need-row.allocated-once-the-event-is">Allocated once the event is Closed</T></span>}
       {canEdit && (
-        <Button variant="outline" aria-label={`Remove ${need.itemName}`} onClick={onRemove}>
+        <Button variant="destructive-ghost" aria-label={`Remove ${need.itemName}`} onClick={onRemove}>
           <Trash2 size={14} />
         </Button>
       )}

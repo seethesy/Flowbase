@@ -213,9 +213,32 @@ strong {
   background: var(--soft);
   color: var(--text);
 }
+/* FLOW-449: delete buttons are red. White on #b91c1c is 6.5:1, on the hover
+   #991b1b 8.3:1; disabled keeps 7.7:1 instead of fading (button:disabled). */
 .btn-danger {
   background: #b91c1c;
   color: #fff;
+}
+.btn-danger:hover:not(:disabled) {
+  background: #991b1b;
+}
+.btn-danger:disabled {
+  opacity: 1;
+  background: #f6dcdc;
+  color: #7f1d1d;
+}
+/* Red text or icon on no fill: 6.5:1 on white, hover 7.3:1, disabled 6.8:1. */
+.btn-danger-ghost {
+  background: transparent;
+  color: var(--error);
+}
+.btn-danger-ghost:hover:not(:disabled) {
+  background: #fdecec;
+  color: #991b1b;
+}
+.btn-danger-ghost:disabled {
+  opacity: 1;
+  color: #8f4545;
 }
 .btn-icon {
   width: 36px;
@@ -1637,11 +1660,6 @@ tbody tr.table-row-openable {
 }
 .skip-link:focus {
   top: 12px;
-}
-.skeleton {
-  height: 180px;
-  background: #edf3ee;
-  border-radius: 10px;
 }
 .drawer-mobile-close,
 .sidebar-scrim {
@@ -3591,6 +3609,8 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .layout-card-preview .layout-card-scroll { max-height: 200px; }
 .layout-size-presets button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary); color: #fff; }
 button.layout-delete { color: var(--error); }
+/* FLOW-449 AC2: removing a filter only takes it off the view, so it isn't red. */
+button.layout-delete.layout-delete--neutral { color: var(--muted); }
 /* A deletable header in edit mode (FLOW-389 AC4): its delete button on the
    heading's own line. */
 .layout-header { display: flex; align-items: center; gap: 8px; }

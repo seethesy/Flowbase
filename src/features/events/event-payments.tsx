@@ -206,7 +206,7 @@ export function EventPaymentsSection({ event }: { event: FlowEvent }) {
                         <T id="event-payments.event-payments-section.edit">Edit</T>
                       </Button>
                       <Button
-                        variant="ghost"
+                        variant="destructive-ghost"
                         aria-label={`Remove ${scheduleKindLabels[item.kind]}`}
                         onClick={() =>
                           change(() => paymentsApi.archiveItem(event.id, item.id))
@@ -252,7 +252,7 @@ export function EventPaymentsSection({ event }: { event: FlowEvent }) {
                 <td>
                   {data.canEdit && (
                     <Button
-                      variant="ghost"
+                      variant="destructive-ghost"
                       aria-label={`Remove payment of ${formatCents(p.amountCents)}`}
                       onClick={() =>
                         change(() => paymentsApi.archivePayment(event.id, p.id))

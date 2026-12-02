@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import type { SourceKey } from "../../../shared/fields";
 import { layoutItemGone, type BoxGrid } from "../../../shared/layout";
-import { Section } from "../../components/shared";
+import { LoadingIndicator, Section } from "../../components/shared";
 import { Button } from "../../components/ui/button";
 import { usePageLayoutContext } from "./layout-state";
 const CardGridEditor = lazy(() => import("./card-grid-editor"));
@@ -37,7 +37,7 @@ export default function FieldCardEditor({
   return (
     <Section title={title}>
       <div className="layout-field-card editing" data-field-card={cardKey}>
-        <Suspense fallback={<div className="skeleton" role="status" aria-label="Loading field editor" />}>
+        <Suspense fallback={<LoadingIndicator compact />}>
           <CardGridEditor
             label={`Fields of ${cardKey}`}
             source={source}

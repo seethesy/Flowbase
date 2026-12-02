@@ -135,3 +135,28 @@ test("moving the event to Closing asks only for a payment method, shown on the e
   await page.getByRole("button", { name: "Record payment" }).first().click();
   await expect(page.getByRole("dialog").getByLabel("Method")).toHaveAttribute("data-value", "zelle");
 });
+
+// FLOW-450 (Q1 D): while the proposal's PDF is slow, the page shows the top bar
+// and "Loading proposal…" in the PDF view until its pages are drawn (AC1, AC3).
+test("shows the loading indicator until the proposal's PDF is drawn (FLOW-450)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seedProposal();
+  let release: () => void = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(/\.r2\.cloudflarestorage\.com\/.*proposal\/gala\/v1\/proposal\.docx/, async (route) => {
+    await held;
+    await route.fulfill({ body: template, contentType: DOCX_TYPE, headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+  await page.goto(`/#/proposals/${gala.proposal}`);
+  const view = page.getByLabel("Proposal PDF");
+  const status = view.getByRole("status", { name: "Loading records" });
+  await expect(status).toHaveText("Loading proposal…");
+  await expect(status.locator(".loading-spinner")).toBeVisible();
+  await expect(view).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("[data-loading-bar]")).toBeVisible();
+  release();
+  await expect(view.locator("canvas.proposal-pdf-page").first()).toBeVisible({ timeout: 60_000 });
+  await expect(status).toHaveCount(0);
+  await expect(view).toHaveAttribute("aria-busy", "false");
+  await expect(page.locator("[data-loading-bar]")).toHaveCount(0);
+});
