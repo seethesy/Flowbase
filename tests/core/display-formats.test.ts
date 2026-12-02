@@ -2,11 +2,12 @@
 import { expect, it } from "vitest";
 import {
   businessToday, formatBusinessDate, formatBusinessDateTime, formatBusinessInstant, formatBusinessMonth,
-  formatBusinessTime, formatBusinessWeekdayDate, formatLongDate, parseTimeText,
+  formatBusinessTime, formatBusinessWeekdayDate, formatLongDate, parseTimeText, timeSuggestions,
 } from "../../shared/time";
 import { csvDate } from "../../src/services/csv";
 import { formatPhone } from "../../shared/phone";
 import { fieldRegistry } from "../../shared/fields";
+import { businessDefaultsSchema, defaultBusinessDefaults } from "../../shared/settings";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -92,8 +93,14 @@ it("reads typed times", () => {
   expect(parseTimeText("7:30 PM")).toBe("19:30");
   expect(parseTimeText("730pm")).toBe("19:30");
   expect(parseTimeText("19:30")).toBe("19:30");
-  expect(parseTimeText("7")).toBe("07:00");
+  // A bare 1–11 is PM; a leading zero or 12–23 is the 24-hour clock.
+  expect(parseTimeText("7")).toBe("19:00");
+  expect(parseTimeText("7:30")).toBe("19:30");
+  expect(parseTimeText("11")).toBe("23:00");
+  expect(parseTimeText("07:30")).toBe("07:30");
+  expect(parseTimeText("12")).toBe("12:00");
   expect(parseTimeText("19")).toBe("19:00");
+  expect(parseTimeText("7am")).toBe("07:00");
   expect(parseTimeText("9:05a")).toBe("09:05");
   // Noon and midnight, by name and on the 12-hour clock.
   expect(parseTimeText("noon")).toBe("12:00");
@@ -102,6 +109,18 @@ it("reads typed times", () => {
   expect(parseTimeText("12am")).toBe("00:00");
   expect(parseTimeText("0:00")).toBe("00:00");
   expect(formatBusinessTime(parseTimeText("7pm"))).toBe("7:00 PM");
+});
+
+// FLOW-453: time boxes suggest times at the business's interval, 15 by default.
+it("suggests times every interval minutes, 15 by default", () => {
+  expect(defaultBusinessDefaults.timeIntervalMinutes).toBe(15);
+  const quarter = timeSuggestions(defaultBusinessDefaults.timeIntervalMinutes);
+  expect(quarter).toHaveLength(96);
+  expect(quarter.slice(76, 79)).toEqual(["19:00", "19:15", "19:30"]);
+  expect(timeSuggestions(30)).toHaveLength(48);
+  expect(timeSuggestions(60).at(-1)).toBe("23:00");
+  expect(businessDefaultsSchema.safeParse({ timeIntervalMinutes: 30 }).success).toBe(true);
+  expect(businessDefaultsSchema.safeParse({ timeIntervalMinutes: 20 }).success).toBe(false);
 });
 
 it("refuses times it can't read", () => {

@@ -1,4 +1,4 @@
-import { DateTimeInput } from "../../components/shared/time-input";
+import { DateTimeInput, focusInvalidTime } from "../../components/shared/time-input";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
@@ -45,7 +45,7 @@ export function EventTruckSection({ event }: { event: FlowEvent }) {
     finally { setBusy(false); }
   };
   const assign = async (acknowledgeConflict: boolean) => {
-    if (!truckId || !departsAt || !returnsAt) return;
+    if (!truckId || !departsAt || !returnsAt || focusInvalidTime()) return;
     const input: TruckAssignmentInput = {
       truckId, departsAt: toInstant(departsAt), returnsAt: toInstant(returnsAt),
       driverId: driverId || null, loaderIds, acknowledgeConflict,

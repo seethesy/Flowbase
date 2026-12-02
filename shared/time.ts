@@ -165,6 +165,16 @@ export function utcToBusinessTime(instant: Date) {
 // A time typed into a time box (FLOW-434) as a stored "HH:mm" wall time, or null
 // when it can't be read. Understands "7" and "19" (24-hour), "7pm", "7 p.m.",
 // "7:30 PM", "730pm", "19:30", "noon" and "midnight".
+// The times a time box suggests (FLOW-453): every interval minutes from
+// 12:00 AM, as stored HH:mm values.
+export function timeSuggestions(intervalMinutes: number): string[] {
+  const step = Math.max(1, Math.min(60, Math.round(intervalMinutes) || 15));
+  const times: string[] = [];
+  for (let minutes = 0; minutes < 24 * 60; minutes += step)
+    times.push(`${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);
+  return times;
+}
+
 export function parseTimeText(text: string): string | null {
   const value = text.trim().toLowerCase().replace(/\s+/g, " ").replace(/\./g, "");
   if (value === "noon") return "12:00";
@@ -179,5 +189,9 @@ export function parseTimeText(text: string): string | null {
     if (hour < 1 || hour > 12) return null;
     hour = (hour % 12) + (period === "p" ? 12 : 0);
   } else if (hour > 23) return null;
+  // A bare 1–11 with no AM/PM is an evening time (events run evenings):
+  // "7" and "7:30" are 7 and 7:30 PM. A leading zero ("07:30") or 0 and
+  // 12–23 keep the 24-hour clock; mornings are typed with "am".
+  else if (hour >= 1 && hour <= 11 && !match[1].startsWith("0")) hour += 12;
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }

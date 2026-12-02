@@ -115,7 +115,7 @@ test("FLOW-366: new tasks default to me, then FLOW-324's saved managers for othe
   await expect(drawer.getByLabel("Type")).toHaveAttribute("data-value", "none");
   await expect(drawer.getByLabel("Event")).toHaveAttribute("data-value", "");
   await expect(drawer.getByLabel("Due date")).toHaveValue("");
-  await expect(drawer.getByRole("textbox", { name: "Due time", exact: true })).toHaveValue("");
+  await expect(drawer.getByRole("combobox", { name: "Due time", exact: true })).toHaveValue("");
   await expect(drawer.getByLabel("SOP")).toHaveCount(0);
   await drawer.getByRole("button", { name: "Cancel" }).click();
 

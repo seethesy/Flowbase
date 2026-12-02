@@ -1,4 +1,4 @@
-import { TimeInput } from "../../components/shared/time-input";
+import { TimeInput, focusInvalidTime } from "../../components/shared/time-input";
 import { formatPhone } from "../../../shared/phone";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Allowed, usePermissions } from "../../app/permissions";
@@ -208,7 +208,7 @@ export function EventDetail() {
     setEditError("");
   };
   const saveEditing = async () => {
-    if (!draft) return;
+    if (!draft || focusInvalidTime()) return;
     if (!draft.title.trim() || !draft.date || !draft.startTime)
       return setEditError("Title, date and start time are required.");
     setSaving(true);

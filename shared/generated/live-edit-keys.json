@@ -2790,6 +2790,8 @@
     "settings.default-settings.save-defaults": [],
     "settings.default-settings.specific-people": [],
     "settings.default-settings.specific-task-managers": [],
+    "settings.default-settings.time-interval": [],
+    "settings.default-settings.time-interval-hint": [],
     "settings.default-settings.urgent-notification-types-sms": [],
     "settings.list-settings.add": [],
     "settings.list-settings.archive": [],

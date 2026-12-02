@@ -12,6 +12,7 @@ import {
   listKeys,
   listLabels,
   MAX_LOGO_LENGTH,
+  timeIntervalChoices,
   type BusinessDefaults,
   type CompanyProfile,
   type ListKey,
@@ -563,6 +564,13 @@ function DefaultSettings() {
           {number("monthlySmsCap", "Monthly SMS cap", "Texts sent per calendar month; 0 sends none.")}
           {number("hideCompletedTasksAfterDays", "Hide completed tasks after N days", "Completed tasks stay on the dashboard for this many days, from 0 to 90.")}
           {number("idleCutoffMinutes", "Time tracking idle cutoff (minutes)", "Time stops after this long without typing or clicking.", 1)}
+          <FormField label={<T id="settings.default-settings.time-interval">Time suggestions every</T>}
+            hint={<T id="settings.default-settings.time-interval-hint">Time boxes suggest times this far apart. Any other time can still be typed.</T>}>
+            <Dropdown aria-label="Time suggestions every" value={String(draft.timeIntervalMinutes)}
+              onChange={(e) => set("timeIntervalMinutes", Number(e.target.value))}>
+              {timeIntervalChoices.map((minutes) => <option key={minutes} value={String(minutes)}>{minutes} min</option>)}
+            </Dropdown>
+          </FormField>
           {number("addendumReminderDays", "Addendum reminder days", "Remind the salesperson when an addendum remains unsigned.", 1)}
           {number("paymentReminderDays", "Payment reminder days", "Days before a payment is due that the assigned salesperson is reminded.")}
           {number("productionEscalationHours", "Production escalation hours", "Hours before an unaddressed production alert reaches the Sales Manager.", 1)}

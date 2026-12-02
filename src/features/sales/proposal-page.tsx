@@ -1,3 +1,4 @@
+import { focusInvalidTime } from "../../components/shared/time-input";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Download, ExternalLink, FilePenLine, Pencil, Upload } from "lucide-react";
@@ -177,6 +178,7 @@ export function ProposalPage() {
     setEditError("");
   };
   const save = async (replaceConfirmed: boolean) => {
+    if (focusInvalidTime()) return;
     if (!draft || !base) return;
     // A change to the record's details or the priced lines makes a new version;
     // the proposal's own title and notes alone don't.

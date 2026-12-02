@@ -234,7 +234,7 @@ it("creates an event from just a title, date, time and client", async () => {
   await user.type(within(dialog).getByLabelText("Title *"), "Fall gala");
   await user.type(within(dialog).getByLabelText("Date *"), "2026-11-14");
   // The typed time box (FLOW-434): 6:00 PM.
-  await user.type(within(dialog).getByRole("textbox", { name: "Start time *" }), "6pm");
+  await user.type(within(dialog).getByRole("combobox", { name: "Start time *" }), "6pm");
   await choose(user, within(dialog).getByLabelText("Client"), client().id);
   await user.click(within(dialog).getByRole("button", { name: "Save event" }));
   await waitFor(() => expect(sent).toBeDefined());
@@ -287,7 +287,7 @@ it("offers every status when creating an event, and none when editing it", async
   await user.type(within(dialog).getByLabelText("Title *"), "Fall gala");
   await user.type(within(dialog).getByLabelText("Date *"), "2026-11-14");
   // The typed time box (FLOW-434): 6:00 PM.
-  await user.type(within(dialog).getByRole("textbox", { name: "Start time *" }), "6pm");
+  await user.type(within(dialog).getByRole("combobox", { name: "Start time *" }), "6pm");
   await choose(user, within(dialog).getByLabelText("Client"), client().id);
   await user.click(within(dialog).getByRole("button", { name: "Save event" }));
   await waitFor(() => expect(sent).toMatchObject({ status: "negotiation" }));
