@@ -59,5 +59,5 @@ test("Kitchen › Ingredients' Columns menu opens fully visible, scrolls, and na
   await picker.getByRole("button", { name: "Move Unit left" }).click();
   await picker.getByRole("button", { name: "Done" }).click();
   await save(page);
-  await expect(page.getByRole("columnheader", { name: /^Unit/ })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Unit", exact: true })).toBeVisible();
 });

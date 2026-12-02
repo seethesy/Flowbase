@@ -503,6 +503,7 @@ function DataTableView<Row>({
   onResize?: (key: string, width: number) => void;
 }) {
   const { actor } = usePermissions();
+  const headerId = useId();
   const [sorting, setSorting] = useState<SortingState>([]);
   // Rows fetched so far while an export runs; null when none is running.
   const [exporting, setExporting] = useState<number | null>(null);
@@ -611,13 +612,14 @@ function DataTableView<Row>({
               {table.getHeaderGroups()[0].headers.map((h) => (
                 <th
                   key={h.id}
+                  aria-labelledby={`${headerId}-${h.index}`}
                   style={h.column.columnDef.meta?.width ? { width: h.column.columnDef.meta.width, minWidth: h.column.columnDef.meta.width } : undefined}
                   className={onResize ? "column-resizable" : undefined}
                 >
                   {h.column.getCanSort() ? (
                     <button onClick={h.column.getToggleSortingHandler()}>
-                      {headerText(h.column.columnDef.header, copyKey) ??
-                        flexRender(h.column.columnDef.header, h.getContext())}
+                      <span id={`${headerId}-${h.index}`}>{headerText(h.column.columnDef.header, copyKey) ??
+                        flexRender(h.column.columnDef.header, h.getContext())}</span>
                       <ArrowUpDown size={12} />
                       {h.column.getIsSorted() === "asc"
                         ? " ↑"
@@ -626,8 +628,8 @@ function DataTableView<Row>({
                           : ""}
                     </button>
                   ) : (
-                    (headerText(h.column.columnDef.header, copyKey) ??
-                    flexRender(h.column.columnDef.header, h.getContext()))
+                    <span id={`${headerId}-${h.index}`}>{headerText(h.column.columnDef.header, copyKey) ??
+                    flexRender(h.column.columnDef.header, h.getContext())}</span>
                   )}
                   {onResize && <ColumnResizeHandle
                     label={typeof h.column.columnDef.header === "string" ? h.column.columnDef.header : h.column.id}
