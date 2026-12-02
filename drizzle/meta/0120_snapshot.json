@@ -1,6 +1,6 @@
 {
-  "id": "f985c201-6188-43c0-b025-21895144ba5b",
-  "prevId": "3216a171-5aac-4af2-8d4b-f71314d432de",
+  "id": "1b365c71-8ea7-4c81-8c58-9071bb195afb",
+  "prevId": "db4480a2-0143-4216-9f3e-62455bd1ad74",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5541,7 +5541,7 @@
           "name": "docx",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "pdf": {
           "name": "pdf",
@@ -5625,6 +5625,10 @@
         "proposal_versions_status_check": {
           "name": "proposal_versions_status_check",
           "value": "\"proposal_versions\".\"status\" in ('pending', 'ready')"
+        },
+        "proposal_versions_has_file": {
+          "name": "proposal_versions_has_file",
+          "value": "\"proposal_versions\".\"docx\" is not null or \"proposal_versions\".\"pdf\" is not null"
         },
         "proposal_versions_ready_numbered": {
           "name": "proposal_versions_ready_numbered",
@@ -5738,6 +5742,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -5754,6 +5765,22 @@
           "isUnique": false,
           "with": {},
           "method": "btree",
+          "concurrently": false
+        },
+        "proposals_active_event_idx": {
+          "name": "proposals_active_event_idx",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"proposals\".\"active\" and \"proposals\".\"archived_at\" is null",
           "concurrently": false
         },
         "proposals_salesperson_idx": {

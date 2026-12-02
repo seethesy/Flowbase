@@ -10,11 +10,14 @@ export function DownloadMenu({
   label,
   onDownload,
   note,
+  formats = ["docx", "pdf"],
 }: {
   // What is downloaded, for screen readers ("Gala proposal v2").
   label: string;
   onDownload: (format: ExportFormat) => Promise<unknown>;
   note?: ReactNode;
+  // FLOW-443: a PDF-only proposal version offers PDF only.
+  formats?: ExportFormat[];
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [busy, setBusy] = useState<ExportFormat | null>(null);
@@ -39,9 +42,9 @@ export function DownloadMenu({
         <Download size={14} aria-hidden /> <T id="documents.download-menu.download">Download</T>
       </summary>
       {open && <div className="download-menu-items" role="group" aria-label={`Formats for ${label}`}>
-        <button type="button" disabled={busy !== null} onClick={() => void run("docx")}>
+        {formats.includes("docx") && <button type="button" disabled={busy !== null} onClick={() => void run("docx")}>
           {busy === "docx" ? <T id="documents.download-menu.preparing">Preparing…</T> : <T id="documents.download-menu.word">Word (.docx)</T>}
-        </button>
+        </button>}
         <button type="button" disabled={busy !== null} onClick={() => void run("pdf")}>
           {busy === "pdf" ? <T id="documents.download-menu.preparing">Preparing…</T> : <T id="documents.download-menu.pdf">PDF</T>}
         </button>

@@ -34,6 +34,8 @@ export const proposalsApi = {
   releaseEditLock: (id: string) => request(proposalEditLockSchema, at("proposals", id, "edit-lock"), "DELETE"),
   // FLOW-400: archives it with its versions; Settings › Archived restores it.
   remove: (id: string) => request(proposalDeleteResultSchema, at("proposals", id), "DELETE"),
+  // FLOW-443: make it its event's Active proposal.
+  activate: (id: string) => request(proposalDetailSchema, at("proposals", id, "activate"), "POST", {}),
   files: () => request(proposalLibraryFileSchema.array(), "/api/proposals/files"),
   // FLOW-376 AC4: whether the Admin has uploaded a proposal template.
   templateStatus: () => request(proposalTemplateStatusSchema, "/api/proposals/template"),
@@ -89,14 +91,15 @@ export const proposalsApi = {
     ),
 };
 
-// Checks the picked files, uploads the .docx and the optional PDF straight to R2
+// Checks the picked files, uploads the .docx and/or the PDF straight to R2
 // with their signed URLs, then completes the version. A file that can't reach
 // storage raises StorageUnreachableError (FLOW-381) and the pending version is
 // removed, so no half-uploaded version is left.
 export async function uploadProposalVersion(id: string, files: File[]) {
   const problem = checkProposalFiles(files);
   if (problem) throw new Error(problem);
-  const docx = files.find((file) => file.type === DOCX_TYPE)!;
+  // FLOW-443: a .docx, a PDF, or one of each.
+  const docx = files.find((file) => file.type === DOCX_TYPE);
   const pdf = files.find((file) => file !== docx);
   const describe = (file: File) => ({
     fileName: file.name,
@@ -104,12 +107,12 @@ export async function uploadProposalVersion(id: string, files: File[]) {
     size: file.size,
   });
   const ticket = await proposalsApi.startUpload(id, {
-    docx: describe(docx),
+    ...(docx && { docx: describe(docx) }),
     ...(pdf && { pdf: describe(pdf) }),
   });
   try {
     for (const upload of ticket.uploads)
-      await putToStorage(upload.url, upload.headers, upload.name === "docx" ? docx : pdf);
+      await putToStorage(upload.url, upload.headers, (upload.name === "docx" ? docx : pdf)!);
   } catch (error) {
     await proposalsApi.cancelUpload(id, ticket.versionId).catch(() => undefined);
     throw error;

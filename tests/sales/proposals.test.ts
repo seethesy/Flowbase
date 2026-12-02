@@ -47,8 +47,9 @@ describe("version files", () => {
   const docx = { fileName: "Proposal.docx", contentType: DOCX_TYPE, size: 40_000 };
   const pdf = { fileName: "Proposal.pdf", contentType: PDF_TYPE, size: 90_000 };
 
-  it("takes a .docx with an optional PDF", () => {
+  it("takes a .docx, a PDF, or one of each (FLOW-443)", () => {
     expect(proposalUploadSchema.safeParse({ docx }).success).toBe(true);
+    expect(proposalUploadSchema.safeParse({ pdf }).success).toBe(true);
     expect(proposalUploadSchema.safeParse({ docx, pdf }).success).toBe(true);
     expect(
       proposalUploadSchema.safeParse({ docx, pdf: { ...docx } }).error?.issues[0]
@@ -56,9 +57,9 @@ describe("version files", () => {
     ).toBe("The reference copy must be a PDF.");
   });
 
-  // AC3
-  it("rejects a PDF-only upload with the export hint", () => {
-    for (const body of [{ pdf }, { docx: pdf }, {}])
+  // AC3: no file, or a PDF where the Word file goes.
+  it("rejects an upload with no usable file with the export hint", () => {
+    for (const body of [{ docx: pdf }, {}])
       expect(proposalUploadSchema.safeParse(body).error?.issues[0].message).toBe(
         docxExportHint,
       );
@@ -74,17 +75,20 @@ describe("version files", () => {
         file("Proposal.pdf", PDF_TYPE),
       ]),
     ).toBeUndefined();
-    expect(checkProposalFiles([file("Proposal.pdf", PDF_TYPE)])).toBe(docxExportHint);
+    expect(checkProposalFiles([file("Proposal.pdf", PDF_TYPE)])).toBeUndefined();
     expect(checkProposalFiles([])).toBe(docxExportHint);
     expect(
       checkProposalFiles([
         file("A.docx", DOCX_TYPE),
         file("B.docx", DOCX_TYPE),
       ]),
-    ).toBe(docxExportHint);
+    ).toBe("Pick one .docx, one PDF, or one of each for the same version.");
+    expect(
+      checkProposalFiles([file("A.pdf", PDF_TYPE), file("B.pdf", PDF_TYPE)]),
+    ).toBe("Pick one .docx, one PDF, or one of each for the same version.");
     expect(
       checkProposalFiles([file("A.docx", DOCX_TYPE), file("photo.jpg", "image/jpeg")]),
-    ).toBe("Pick one .docx and, optionally, one PDF of the same version.");
+    ).toBe(docxExportHint);
     expect(
       checkProposalFiles([file("A.docx", DOCX_TYPE, 21 * 1024 * 1024)]),
     ).toBe("Proposal files can be at most 20 MB.");

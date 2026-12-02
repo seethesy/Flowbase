@@ -80,6 +80,7 @@
         "shared/proposal-drafts.ts",
         "shared/proposal-pricing.ts",
         "shared/proposals.ts",
+        "shared/file-names.ts",
         "shared/sales.ts"
       ],
       "specs": [
@@ -210,6 +211,7 @@
         "src/services/photos.ts",
         "shared/attachments.ts",
         "shared/documents.ts",
+        "shared/file-names.ts",
         "shared/photos.ts",
         "src/features/notes/**",
         "worker/records/notes/**",

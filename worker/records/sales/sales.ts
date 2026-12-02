@@ -103,7 +103,11 @@ export async function salesDataset(db: DbLike, actor: Actor) {
   };
   const eventTotal = (eventId: string) => {
     const choices = proposalsByEvent.get(eventId) ?? [];
-    const selected = choices.find((proposal) => proposal.stage === "closed") ?? choices.find((proposal) => proposal.stage !== "lost");
+    // A signed proposal first, then (FLOW-443) the Active one, then the most
+    // recently changed one that isn't Lost.
+    const selected = choices.find((proposal) => proposal.stage === "closed")
+      ?? choices.find((proposal) => proposal.active && proposal.stage !== "lost")
+      ?? choices.find((proposal) => proposal.stage !== "lost");
     return selected ? proposalTotal(selected) : null;
   };
   const rows: SalesRow[] = [];

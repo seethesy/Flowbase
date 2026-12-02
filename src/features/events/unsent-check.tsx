@@ -12,7 +12,7 @@ import { proposalsApi } from "../../services/proposals";
 // any time.
 // When no proposal has been sent on record (P Sent or Closed), or no payment
 // has been recorded (Closed), a small alert asks first: "Yes, send" opens the
-// primary proposal (the most recently created one) or, for a payment, the
+// primary proposal (FLOW-443: the Active one, else the most recently created) or, for a payment, the
 // event page; "Already Sent" makes the move; "Dismiss" leaves the status.
 // FLOW-418: a move to Closing first asks "Move to Closing?" with one optional
 // Payment method; Confirm makes the move with it, Cancel leaves the status.
@@ -29,7 +29,7 @@ export async function unsentFor(eventId: string, to: string): Promise<{ kind: Un
   if (to !== "p_sent" && to !== "closed") return null;
   try {
     const list = await proposalsApi.list(eventId);
-    const primary = [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+    const primary = list.find((proposal) => proposal.active) ?? [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
     const proposalId = primary?.id ?? null;
     // P Sent and Closed both ask when no proposal has been sent on record.
     const details = await Promise.all(list.map((proposal) => proposalsApi.get(proposal.id)));
