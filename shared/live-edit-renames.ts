@@ -58,6 +58,9 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-441: the task lists' title Edit button; the title is renamed on
+      // the Task details page (tasks.task-detail.edit-title).
+      "task-lists.task-line.edit",
       // FLOW-424: Load more under the API-paged list tables, now their Rows
       // per page pager (shared.data-table.*).
       "inventory-lists.inventory-list.load-more-items",

@@ -92,6 +92,32 @@ function Reassign({
   );
 }
 
+// FLOW-441: a task's title is renamed here, on its details page, by whoever may
+// manage the task; the task lists show it as a plain link.
+function TitleEditor({ title, busy, onSave }: { title: string; busy: boolean; onSave: (title: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(title);
+  if (!editing)
+    return <Button variant="outline" className="task-title-edit-open" onClick={() => { setDraft(title); setEditing(true); }}>
+      <T id="tasks.task-detail.edit-title">Edit title</T>
+    </Button>;
+  return <form className="task-title-edit" onSubmit={(event) => {
+    event.preventDefault();
+    const next = draft.trim();
+    if (!next) return;
+    setEditing(false);
+    if (next !== title) onSave(next);
+  }}>
+    <FormField label={<T id="tasks.task-detail.title">Title</T>}>
+      <input aria-label="Task title" autoFocus required maxLength={300} value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => { if (event.key === "Escape") setEditing(false); }} />
+    </FormField>
+    <Button type="submit" disabled={busy}><T id="tasks.task-detail.save-title">Save title</T></Button>
+    <Button type="button" variant="ghost" onClick={() => setEditing(false)}><T id="tasks.task-detail.cancel-title">Cancel</T></Button>
+  </form>;
+}
+
 export function TaskDetail() {
   const addAChecklistItemPlaceholder = useCopy("tasks.task-detail.add-a-checklist-item.placeholder", "Add a checklist item");
   const writeACommentPlaceholder = useCopy("tasks.task-detail.write-a-comment.placeholder", "Write a comment");
@@ -163,6 +189,8 @@ export function TaskDetail() {
       <Block id="details" name="Task details" h={14}>
       <Section title={<T id="tasks.task-detail.details">Details</T>}>
         <div className="task-detail">
+          {data.canManage && <TitleEditor key={data.updatedAt} title={data.title} busy={busy}
+            onSave={(title) => void act(() => tasksApi.update(id, { title }))} />}
           <FormField label={<T id="tasks.task-detail.status">Status</T>}>
             <Dropdown
               value={data.status}
