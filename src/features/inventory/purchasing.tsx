@@ -12,6 +12,7 @@ import { Button, DataTable, DetailDrawer, FilterBar, FormField, LoadingSkeleton,
 import { Dropdown } from "../../components/ui/Dropdown";
 import { orderListsApi } from "../../services/order-lists";
 import { weekday } from "../events/calendar-entries";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 // The order lists table (FLOW-266), shown on the Order tab (FLOW-292): every order
 // list with its status, dates, events, lines and vendors, and how a list moves
@@ -114,7 +115,7 @@ export function OrderListsTable() {
             ))}
           </p>
           <FilterBar>
-            <Dropdown
+            <LayoutItem id="purchasing.status" name="Status"><Dropdown
               variant="filter"
               aria-label="Status"
               value={status}
@@ -127,7 +128,7 @@ export function OrderListsTable() {
                 })),
               ]}
               onValueChange={(next) => setStatus(next as OrderListStatus | "")}
-            />
+            /></LayoutItem>
           </FilterBar>
           {lists.error ? (
             <ErrorText message={lists.error} />

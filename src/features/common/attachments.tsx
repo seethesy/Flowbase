@@ -13,6 +13,7 @@ import "./attachments.css";
 import { useUploadError } from "./upload-error";
 import { T } from "../../app/copy";
 import { copySlug } from "../../../shared/copy";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 const ACCEPT =
   "image/jpeg,image/png,image/webp,image/heic,application/pdf,.docx";
@@ -110,7 +111,7 @@ export function Attachments({
     <Section
       title={<T id={`attachments.title.${copySlug(title)}`}>{title}</T>}
       action={
-        <Allowed action={attachmentWriteActions[recordType]}>
+        <LayoutItem id="attachments.upload" name="Upload"><Allowed action={attachmentWriteActions[recordType]}>
           <input
             ref={input}
             type="file"
@@ -128,7 +129,7 @@ export function Attachments({
             <Upload size={14} />
             {busy ? <T id="attachments.attachments.uploading">Uploading…</T> : <T id="attachments.attachments.add-files">Add files</T>}
           </Button>
-        </Allowed>
+        </Allowed></LayoutItem>
       }
     >
       <ErrorText message={error} />

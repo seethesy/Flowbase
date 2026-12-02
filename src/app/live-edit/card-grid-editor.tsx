@@ -38,7 +38,7 @@ import { AddFieldMenu, AddTextMenu, fieldBox, textBox, variantNames } from "./bo
 import { bounds, gridArea, neighbour, pct, rowMessage, TrackControls, type Cell } from "./grid-editor-parts";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { styleClass, styleVars } from "./layout-style-view";
-import { StylePopover } from "./layout-style";
+import { boxSpacing, StylePopover } from "./layout-style";
 import { useScreenHeight } from "./screen-height";
 
 // A card's grid editor (FLOW-390): the page grid editor's behaviour and
@@ -74,7 +74,6 @@ export default function CardGridEditor({
   container,
   onChange,
   row = null,
-  required = new Set<string>(),
   addFields = true,
   actions,
 }: {
@@ -86,8 +85,6 @@ export default function CardGridEditor({
   onChange: (next: BoxGrid) => void;
   // The record whose values the field boxes show, or null (a card builder).
   row?: Record<string, unknown> | null;
-  // Fields that can't be hidden or deleted (registry `required`).
-  required?: Set<string>;
   // Add field in the toolbar (a card builder picks fields in its Fields list).
   addFields?: boolean;
   // More toolbar buttons (Reset fields).
@@ -453,7 +450,6 @@ export default function CardGridEditor({
                 />
               );
             const boxName = name(box.id);
-            const locked = box.kind === "field" && required.has(box.field!);
             return (
               <div
                 key={box.id}
@@ -485,7 +481,7 @@ export default function CardGridEditor({
                     <button type="button" aria-label={`Style ${boxName}`} title="Style" onClick={() => setStyling(box.id)}>
                       <Palette size={14} />
                     </button>
-                    {box.kind === "field" && !locked && (
+                    {box.kind === "field" && (
                       <button
                         type="button"
                         className="layout-action-hide layout-box-remove"
@@ -496,11 +492,11 @@ export default function CardGridEditor({
                         <EyeOff size={14} />
                       </button>
                     )}
-                    {!locked && <DeleteLayoutButton name={boxName} onDelete={() => patch(box.id, { deleted: deletion(boxName) })} />}
+                    {<DeleteLayoutButton name={boxName} onDelete={() => patch(box.id, { deleted: deletion(boxName) })} />}
                   </span>
                 </div>
                 {styling === box.id && (
-                  <StylePopover style={box.style} onChange={(style) => patch(box.id, { style })} onClose={() => setStyling(null)} />
+                  <StylePopover style={box.style} spacing={boxSpacing} title={false} onChange={(style) => patch(box.id, { style })} onClose={() => setStyling(null)} />
                 )}
                 <div className={`layout-box layout-box--${box.kind} ${styleClass(box.style)}`} style={styleVars(box.style)}>
                   {box.kind === "field" ? (

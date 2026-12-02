@@ -19,11 +19,12 @@ describe("record pages (FLOW-274)", () => {
     }
   });
 
-  it("accepts proposal boxes with the required field and rejects other cards and unknown fields", () => {
+  it("accepts proposal boxes with or without the required field and rejects other cards and unknown fields", () => {
     const ok = withBoxes("proposal-facts", [box("b1", "title", 0), box("b2", "stage", 2)]);
     expect(layoutProblems("proposals.detail", ok)).toEqual([]);
     const missingTitle = withBoxes("proposal-facts", [box("b2", "stage", 0)]);
-    expect(layoutProblems("proposals.detail", missingTitle).map((p) => p.message)).toContain("Proposal can't be hidden.");
+    // FLOW-431: a required field's box can be hidden too.
+    expect(layoutProblems("proposals.detail", missingTitle)).toEqual([]);
     const unknownField = withBoxes("proposal-facts", [box("b1", "title", 0), box("b2", "nope", 2)]);
     expect(layoutProblems("proposals.detail", unknownField).some((p) => p.message.includes("Unknown field"))).toBe(true);
     expect(layoutProblems("proposals.detail", withBoxes("client-facts", [box("b1", "name", 0)])).length).toBeGreaterThan(0);

@@ -1,0 +1,117 @@
+import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
+import { seedUsers } from "../../../worker/db/seed";
+import { fallGala, juniper } from "../fixtures";
+import { seedRecords } from "../database";
+
+// FLOW-430 (px spacing), FLOW-431 (required field boxes deletable) and
+// FLOW-432 (buttons, headings, toggles and filters as layout items).
+const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
+const edit = (page: Page) => page.getByRole("button", { name: "Edit screen text" }).click();
+const save = async (page: Page) => {
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+};
+async function remove(page: Page, name: string) {
+  await page.getByRole("button", { name: `Delete ${name}`, exact: true }).click();
+  await page.getByRole("dialog", { name: `Delete ${name}?`, exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
+}
+async function asUser(browser: import("@playwright/test").Browser, userId: string) {
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await mockBrowserAuth(other, { userId });
+  return { page: other, close: () => context.close() };
+}
+
+test("FLOW-430: 24px padding and a 16px left margin on a card, seen by everyone after reload (AC1)", async ({ page, browser }) => {
+  await page.goto("/#/venues");
+  await edit(page);
+  await page.getByRole("button", { name: "Style List", exact: true }).click();
+  const style = page.getByRole("dialog", { name: "Style" });
+  await style.getByRole("button", { name: "Custom…" }).click();
+  await style.getByRole("spinbutton", { name: "Padding px" }).fill("24");
+  await style.getByRole("button", { name: "Edit sides ›" }).click();
+  await style.getByRole("spinbutton", { name: "Margin left px" }).fill("16");
+  await style.getByRole("button", { name: "Done" }).click();
+  await save(page);
+  const other = await asUser(browser, salesperson.id);
+  await other.page.goto("/#/venues");
+  const block = other.page.locator('[data-page-layout="venues.list"] > [data-block-id="list"]');
+  await expect(block).toHaveCSS("margin-left", "16px");
+  await expect(block).toHaveAttribute("style", /--layout-pad: min\(24px, 8vw\)/);
+  await expect(block).toHaveClass(/layout-custom-padding/);
+  await other.close();
+});
+
+test("FLOW-431: the Event box deletes and restores, and the event still saves without it (AC1-3)", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await edit(page);
+  await remove(page, "Event");
+  await save(page);
+  const card = page.locator('[data-field-card="event-facts"]');
+  await expect(card.locator('[data-box-id]')).not.toHaveCount(0);
+  await expect(card.getByText(fallGala().title, { exact: true })).toHaveCount(0);
+  // Edit mode has no Event input; saving keeps the title (A1 = B).
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Event", exact: true })).toHaveCount(0);
+  await page.getByLabel("Dress code").first().fill("Cocktail attire");
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  await expect(page.getByText("Cocktail attire")).toBeVisible();
+  // Restore puts it back.
+  await edit(page);
+  await page.getByRole("button", { name: /^Deleted items \(1\)$/ }).first().click();
+  await page.getByRole("dialog", { name: "Deleted items" }).getByRole("button", { name: "Restore", exact: true }).click();
+  await save(page);
+  await expect(card.getByText(fallGala().title, { exact: true })).toBeVisible();
+});
+
+test("FLOW-432: Events › Overview loses New event and swaps the view switch, then restores (AC1)", async ({ page, browser }) => {
+  await page.goto("/#/events/overview");
+  await expect(page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
+  await edit(page);
+  await remove(page, "New event");
+  await page.getByRole("button", { name: "Move Month/Week/Day left", exact: true }).click();
+  await save(page);
+  const x = async (p: Page, selector: string) => (await p.locator(selector).boundingBox())!.x;
+  const other = await asUser(browser, salesperson.id);
+  await other.page.goto("/#/events/overview");
+  await expect(other.page.locator(".calendar-view-switch")).toBeVisible();
+  await expect(other.page.getByRole("button", { name: "New event", exact: true })).toHaveCount(0);
+  expect(await x(other.page, ".calendar-view-switch")).toBeLessThan(await x(other.page, ".calendar-toolbar-nav"));
+  await other.close();
+  await edit(page);
+  await page.getByRole("button", { name: /^Deleted items \(1\)$/ }).first().click();
+  await page.getByRole("dialog", { name: "Deleted items" }).getByRole("button", { name: "Restore", exact: true }).click();
+  await save(page);
+  await expect(page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
+});
+
+test("FLOW-432: the Notes heading on an event page restyles and deletes (AC2)", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await edit(page);
+  await page.getByRole("button", { name: "Style Notes header", exact: true }).click();
+  const style = page.getByRole("dialog", { name: "Style" });
+  await style.getByRole("button", { name: "Text color: Info" }).dispatchEvent("click");
+  await style.getByRole("button", { name: "Done" }).dispatchEvent("click");
+  await save(page);
+  await expect(page.locator(".layout-header-styled.layout-styled-text").getByRole("heading", { name: "Notes" })).toBeVisible();
+  await edit(page);
+  await remove(page, "Notes header");
+  await save(page);
+  await expect(page.getByRole("heading", { name: "Notes", exact: true })).toHaveCount(0);
+});
+
+test("FLOW-432: a Leads filter moves and is removed from the bar (AC3)", async ({ page }) => {
+  await page.goto("/#/leads");
+  await edit(page);
+  await page.getByRole("button", { name: "Edit filters of leads.inbox.table" }).click();
+  const filters = page.getByRole("dialog", { name: "Filters" });
+  await filters.getByRole("button", { name: "Move Statuses filter up" }).click();
+  await filters.getByRole("button", { name: "Hide Sources filter" }).click();
+  await filters.getByRole("button", { name: "Done" }).click();
+  await save(page);
+  await page.reload();
+  const ids = await page.locator('[data-table-filters="leads.inbox.table"] [data-filter-id]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-filter-id")));
+  expect(ids).toEqual(["statuses", "owners"]);
+});

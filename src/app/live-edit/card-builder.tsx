@@ -139,7 +139,9 @@ function FieldPicker({
   const [search, setSearch] = useState("");
   const term = search.trim().toLowerCase();
   const label = (key: string) => fields.find((field) => field.key === key)?.label ?? key;
-  const required = (key: string) => Boolean(fields.find((field) => field.key === key)?.required);
+  // A table's required column stays (the row's name); a box card's fields can
+  // all go (FLOW-431).
+  const required = (key: string) => noun === "columns" && Boolean(fields.find((field) => field.key === key)?.required);
   const move = (from: number, to: number) => {
     if (to < 0 || to >= picked.length) return;
     const next = [...picked];

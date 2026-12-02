@@ -134,7 +134,7 @@ test("a role that can't read a column never gets it, and Export CSV matches the 
   await other.close();
 });
 
-test("event page: hide a field with Edit mode matching, required fields have no ×, text persists and deletes (AC4)", async ({ page }) => {
+test("event page: hide a field with Edit mode matching, required fields can go too, text persists and deletes (AC4)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -142,8 +142,9 @@ test("event page: hide a field with Edit mode matching, required fields have no 
   await page.getByRole("button", { name: "Cancel", exact: true }).first().click();
 
   await edit(page);
-  // Required fields can't be hidden.
-  await expect(page.getByRole("button", { name: "Hide Event" })).toHaveCount(0);
+  // FLOW-431: required fields can be hidden and deleted too.
+  await expect(page.getByRole("button", { name: "Hide Event" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Delete Event" })).toHaveCount(1);
   await page.getByRole("button", { name: "Hide Dress code" }).click();
   // A heading inside the card, and a note on the page.
   const card = page.locator('[data-field-card="event-facts"]');

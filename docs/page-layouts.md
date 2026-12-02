@@ -266,8 +266,8 @@ optional fields to show.
   blocks, field boxes, headers and tables retain tombstones; only Reset page layout
   brings them back. Reset's confirmation explains this. Deleted items do not count
   toward the 40 active blocks or 12 active custom cards.
-- Deleted field boxes suppress optional fields in record Edit forms; required
-  record inputs remain available. Stored record values, SOP content and table data
+- Deleted field boxes suppress their fields in record Edit forms, required
+  ones too since FLOW-431 (the value is kept on save; New forms still ask). Stored record values, SOP content and table data
   never change. Deleted cards leave Roles & permissions; restoring retains roles.
 - Layout audit snapshots include explicit delete/restore/permanent-delete actions.
 - Coverage: `tests/settings/layout-deletion.test.ts`, `tests/e2e/settings/layout-deletion.spec.ts`,
@@ -416,7 +416,7 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
   Shift 5%), add and remove rows and columns, Shift-select and Merge/Unmerge,
   move a box by its handle or Enter + arrow keys + Enter (onto a box: swap),
   Add field / Add text into a picked empty cell or "New row at bottom",
-  Hide (field boxes; required fields have no Hide or Delete), Style, Delete,
+  Hide (field boxes; required fields too since FLOW-431), Style, Delete,
   every edit previewed first, Esc cancels. Width presets and free drag are
   gone (`layout-grid-editor.tsx`, `layout-sizes.ts` removed;
   `react-grid-layout` is no longer imported).
@@ -605,3 +605,67 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
   Columns menu) or on tables with nothing to delete.
 - Tests: `tests/settings/delete-column.test.ts`, `tests/core/row-delete.test.tsx`,
   `tests/e2e/settings/delete-column.spec.ts`.
+
+## Spacing and borders per cell (FLOW-430)
+
+- Ash picked option D: the Style popover's **Spacing** keeps the Compact /
+  Normal / Roomy chips and adds **Custom…**, which opens sliders with px boxes
+  for Padding, Margin, Border width and Radius, a Border style (solid, dashed,
+  none) and **Edit sides ›** for each side on its own. Border color stays the
+  existing color control.
+- Saved in `styleSchema` (`shared/layout.ts`): `paddingPx`, `margin`,
+  `borderWidth` (four sides each), `borderStyle`, `radiusPx`. Values are
+  clamped (padding and margin 0–64, border 0–8, radius 0–32), not refused.
+- Presets render exactly as before (AC3). Opening Custom… starts from the
+  current preset's px (`presetPx`: compact 8, normal 16, roomy 28; corners 0,
+  4, 16) or the cell's own default, so nothing moves; picking a chip again
+  drops the custom values.
+- Rendering (`layout-style-view.ts`): CSS variables plus `layout-custom-*`
+  classes in `globals.css`. Padding and margin are capped at `8vw` per side so a
+  card never overflows a phone.
+- Applies to page blocks, card-grid boxes, headings and row items (FLOW-432).
+- Tests: `tests/settings/layout-spacing.test.tsx`,
+  `tests/e2e/settings/layout-spacing-rows.spec.ts`.
+
+## Required field boxes can go too (FLOW-431)
+
+- Every field box has Hide and Delete, registry `required` fields included
+  (the Event title box, a proposal's title). The layout check no longer
+  refuses a card without them.
+- Q1 A1 = B: record Edit mode doesn't show a deleted or hidden required
+  field; saving keeps its stored value, and the New forms still ask for it
+  (they show every field).
+- Still locked, on purpose: a built-in table's required column (the row's name
+  that opens the record) and `locked` columns stay in the Columns menu, and a
+  custom table card's required column stays checked. A custom Boxes card's
+  required fields can now be unchecked.
+- Tests: `tests/settings/required-field-boxes.test.tsx`,
+  `tests/settings/layout.test.ts`.
+
+## Buttons, headings, toggles and filters as layout items (FLOW-432)
+
+- In live edit each of these is a selectable item with Move left/right, Style
+  and Delete (to Deleted items, restorable): the page heading (`headers
+  ["page-title"]`), card headings (`Section`, already deletable, now also
+  styled), the page's action buttons (`PageHeader` children, row
+  `page-actions`), a card heading's buttons (`Section action`, row
+  `<heading key>.actions`), a FilterBar without a table (row
+  `<block id>.filters`) and the Events › Overview calendar toolbar
+  (`calendar.toolbar`, `calendar.view-switch`).
+- Q1 A1 = A: an item moves only within its own row. Deleting hides the control
+  only: permissions and the action are unchanged.
+- Saved as `LayoutDoc.rows[rowKey] = { order, items: { [id]: { style,
+  deleted, removed } } }`. `LayoutRow` (`src/app/live-edit/layout-row.tsx`)
+  finds an item's id in a `<LayoutItem id>`, else the first wording key inside
+  it (`<T id>`, a `copyId`, or a JSX label/placeholder/summary/title), so ids
+  follow the wording key rules. A child with neither stays put. Items new in
+  the code join at their code position after the saved order.
+- Table filter bars keep FLOW-391's Filters popover (move, hide/show); Leads'
+  Owners, Statuses and Sources are now `FilterItem`s there.
+- Guard: `scripts/layout-row-coverage.mjs` +
+  `tests/settings/layout-row-coverage.test.ts` fail on a PageHeader child
+  (or a wrapper such as `EventsHeading`), Section action or FilterBar child
+  with no id. Use `<LayoutItem id="<area>.<thing>" name="…">` for a component
+  without wording of its own, or one whose wording changes with state.
+- Tests: `tests/settings/layout-row.test.tsx`,
+  `tests/e2e/settings/layout-spacing-rows.spec.ts`.

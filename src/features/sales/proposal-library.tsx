@@ -13,6 +13,7 @@ import { NewProposalButton } from "./new-proposal";
 import { GenerateBeoButton } from "../beo/generate-from-proposal";
 import { DeleteProposalButton } from "./delete-proposal";
 import "./proposal-library.css";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 
 // The Proposals library (FLOW-276): every proposal (FLOW-360) with its latest
 // uploaded version's files, as a list or a grid; one with no upload yet shows
@@ -99,7 +100,7 @@ export function ProposalLibrary() {
   return <>
     <PageHeader title={<T id="proposals.library.title">Proposals</T>}
       subtitle={<T id="proposals.library.every-proposal">Every proposal, with its latest file.</T>}>
-      <NewProposalButton onCreated={() => files.reload()} />
+      <LayoutItem id="proposal-library.new-proposal" name="New proposal"><NewProposalButton onCreated={() => files.reload()} /></LayoutItem>
       <div className="proposal-view-toggle" role="group" aria-label="View">
         <Button variant={view === "list" ? "default" : "outline"} aria-pressed={view === "list"} onClick={() => choose("list")}>
           <List size={16} /><T id="proposals.library.list-view">List</T>
@@ -113,9 +114,9 @@ export function ProposalLibrary() {
     <Block id="filters" name="Filters" h={3}>
     <FilterBar>
       <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="proposals.library.search.placeholder" />
-      <Dropdown aria-label="Uploaded" value={uploaded} onValueChange={setUploaded}>
+      <LayoutItem id="proposal-library.uploaded" name="Uploaded"><Dropdown aria-label="Uploaded" value={uploaded} onValueChange={setUploaded}>
         <option value="">Any time</option><option value="7">Last 7 days</option><option value="90">Last 90 days</option>
-      </Dropdown>
+      </Dropdown></LayoutItem>
     </FilterBar>
     </Block>
     <Block id="files" name="Proposal files" h={20}>
