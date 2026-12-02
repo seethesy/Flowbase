@@ -130,7 +130,7 @@ test("moving the event to Closing asks only for a payment method, shown on the e
   await choose(confirm.getByLabel("Payment method"), { label: "Zelle" });
   await confirm.getByRole("button", { name: "Confirm" }).click();
   await expect(status).toHaveAttribute("data-value", "closing");
-  await expect(page.locator("#main-content .info-grid").first()).toContainText("Zelle");
+  await expect(page.locator("#main-content [data-hub-section=\"details\"] .info-grid").first()).toContainText("Zelle");
   // AC4: recording a payment pre-selects it.
   await page.getByRole("button", { name: "Record payment" }).first().click();
   await expect(page.getByRole("dialog").getByLabel("Method")).toHaveAttribute("data-value", "zelle");

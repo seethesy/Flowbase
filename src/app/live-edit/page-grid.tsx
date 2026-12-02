@@ -82,10 +82,6 @@ export function useGridFrame() {
     window.addEventListener("resize", measure);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(element);
-    // The screen height is the window less the header, so a header that
-    // changes height after the grid last resized re-measures it too.
-    const header = document.querySelector<HTMLElement>(".top-header");
-    if (header) observer?.observe(header);
     return () => {
       window.removeEventListener("resize", measure);
       observer?.disconnect();
