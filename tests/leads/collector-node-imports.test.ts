@@ -9,6 +9,9 @@ import { describe, expect, it } from "vitest";
 // main.ts imports (not main.ts itself, which would start a run) in a real Node process.
 const entries = [
   "./collector/src/config.ts",
+  "./collector/src/email/gmail.ts",
+  "./collector/src/email/parse.ts",
+  "./collector/src/email/run.ts",
   "./collector/src/ingest.ts",
   "./collector/src/run.ts",
   "./collector/src/sites/index.ts",
@@ -49,8 +52,7 @@ describe("collector under plain Node", () => {
       event: "collector_failed",
       problems: [
         "INGEST_TOKEN_LEADS is not set.",
-        "COLLECTOR_STATE_KEY is not set.",
-        expect.stringContaining("No lead site is enabled."),
+        expect.stringContaining("No lead source is enabled."),
       ],
     });
   });

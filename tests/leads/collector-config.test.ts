@@ -12,7 +12,17 @@ import { runCollector } from "../../collector/src/run.ts";
 import type { SiteModule } from "../../collector/src/types.ts";
 
 // The collector's configuration and the failures it should survive or explain.
-const base = { INGEST_TOKEN_LEADS: "ingest-value", COLLECTOR_STATE_KEY: "state-value" };
+// Browser sites run only with COLLECTOR_BROWSER_SITES=on (FLOW-427).
+const base = {
+  INGEST_TOKEN_LEADS: "ingest-value",
+  COLLECTOR_STATE_KEY: "state-value",
+  COLLECTOR_BROWSER_SITES: "on",
+};
+const gmail = {
+  COLLECTOR_GMAIL_CLIENT_ID: "client-id",
+  COLLECTOR_GMAIL_CLIENT_SECRET: "client-secret",
+  COLLECTOR_GMAIL_REFRESH_TOKEN: "refresh-token",
+};
 const logins = Object.fromEntries(
   ["BARK", "PERFECT_VENUE", "WEDDINGPRO", "EVENTECTIVE"].flatMap((site) => [
     [`COLLECTOR_${site}_USERNAME`, `${site.toLowerCase()}-user`],
@@ -107,9 +117,14 @@ describe("collector configuration", () => {
   it("reports every missing setting in one error", () => {
     expect(problemsOf({ FLOWBASE_URL: "", INGEST_TOKEN_LEADS: " " })).toEqual([
       "INGEST_TOKEN_LEADS is not set.",
-      "COLLECTOR_STATE_KEY is not set.",
-      expect.stringContaining("No lead site is enabled."),
+      expect.stringContaining("No lead source is enabled."),
     ]);
+    expect(problemsOf({ INGEST_TOKEN_LEADS: "x", COLLECTOR_BROWSER_SITES: "on" })).toEqual([
+      expect.stringContaining("COLLECTOR_BROWSER_SITES is on but no browser site is enabled."),
+    ]);
+    expect(
+      problemsOf({ INGEST_TOKEN_LEADS: "x", COLLECTOR_BROWSER_SITES: "on", ...logins }),
+    ).toEqual(["COLLECTOR_STATE_KEY is not set."]);
     const error = (() => {
       try {
         readCollectorConfig({});
@@ -128,6 +143,49 @@ describe("collector configuration", () => {
       origin: "https://app.perfectvenue.com",
       droppedPath: false,
     });
+  });
+});
+
+describe("lead mailbox configuration (FLOW-427)", () => {
+  it("reads the mailbox without browser sites or a state key", () => {
+    const config = readCollectorConfig({ INGEST_TOKEN_LEADS: "x", ...gmail });
+    expect(config.email).toEqual({
+      credentials: { clientId: "client-id", clientSecret: "client-secret", refreshToken: "refresh-token" },
+      query: "",
+      lookbackDays: 3,
+    });
+    expect(config.sites).toEqual([]);
+    expect(config.warnings).toEqual([]);
+  });
+
+  it("leaves the scrapers off when only their logins are saved (AC5)", () => {
+    const config = readCollectorConfig({ INGEST_TOKEN_LEADS: "x", ...gmail, ...logins });
+    expect(config.sites).toEqual([]);
+    expect(config.warnings).toEqual([
+      "Browser sites are off (COLLECTOR_BROWSER_SITES is not on), so the logins for bark, perfect_venue, weddingpro, eventective are not used.",
+    ]);
+    const both = readCollectorConfig({ ...base, ...gmail, ...logins });
+    expect(both.email).not.toBeNull();
+    expect(both.sites).toHaveLength(4);
+  });
+
+  it("names the missing Gmail settings and a bad look-back", () => {
+    expect(
+      problemsOf({ INGEST_TOKEN_LEADS: "x", COLLECTOR_GMAIL_CLIENT_ID: "id" }),
+    ).toEqual([
+      "COLLECTOR_GMAIL_CLIENT_SECRET, COLLECTOR_GMAIL_REFRESH_TOKEN not set; the lead mailbox needs all three COLLECTOR_GMAIL_* settings.",
+    ]);
+    expect(
+      problemsOf({ INGEST_TOKEN_LEADS: "x", ...gmail, COLLECTOR_GMAIL_LOOKBACK_DAYS: "0" }),
+    ).toEqual(["COLLECTOR_GMAIL_LOOKBACK_DAYS must be a whole number of days from 1 to 365."]);
+    expect(
+      readCollectorConfig({
+        INGEST_TOKEN_LEADS: "x",
+        ...gmail,
+        COLLECTOR_GMAIL_LOOKBACK_DAYS: "30",
+        COLLECTOR_GMAIL_QUERY: "to:leads@example.com",
+      }).email,
+    ).toMatchObject({ lookbackDays: 30, query: "to:leads@example.com" });
   });
 });
 

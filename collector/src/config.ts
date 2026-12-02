@@ -1,3 +1,4 @@
+import type { GmailCredentials } from "./email/gmail.ts";
 import { siteDefinitions, type SiteDefinition } from "./sites/index.ts";
 import type { SiteContext, SiteModule } from "./types.ts";
 
@@ -21,10 +22,20 @@ export type ConfiguredSite = {
   hasCredentials: boolean;
 };
 
+// The lead mailbox (FLOW-427): read when all three COLLECTOR_GMAIL_* secrets are set.
+export type EmailConfig = {
+  credentials: GmailCredentials;
+  // COLLECTOR_GMAIL_QUERY; empty uses the built-in lead-site senders.
+  query: string;
+  lookbackDays: number;
+};
+
 export type CollectorConfig = {
   flowbaseUrl: string;
   ingestToken: string;
+  // Empty when no browser site runs.
   stateKey: string;
+  email: EmailConfig | null;
   stateDir: string;
   artifactsDir: string;
   sites: ConfiguredSite[];
@@ -114,6 +125,37 @@ function configureSite(
   };
 }
 
+const ON = new Set(["on", "true", "enabled", "yes", "1"]);
+
+function configureEmail(env: Env, problems: string[]): EmailConfig | null {
+  const names = [
+    "COLLECTOR_GMAIL_CLIENT_ID",
+    "COLLECTOR_GMAIL_CLIENT_SECRET",
+    "COLLECTOR_GMAIL_REFRESH_TOKEN",
+  ] as const;
+  const [clientId, clientSecret, refreshToken] = names.map((name) => read(env, name));
+  const set = [clientId, clientSecret, refreshToken].filter(Boolean).length;
+  if (set === 0) return null;
+  if (set < 3) {
+    problems.push(
+      `${names.filter((_, index) => ![clientId, clientSecret, refreshToken][index]).join(", ")} ` +
+        "not set; the lead mailbox needs all three COLLECTOR_GMAIL_* settings.",
+    );
+    return null;
+  }
+  const lookbackText = read(env, "COLLECTOR_GMAIL_LOOKBACK_DAYS");
+  const lookbackDays = lookbackText ? Number(lookbackText) : 3;
+  if (!Number.isInteger(lookbackDays) || lookbackDays < 1 || lookbackDays > 365) {
+    problems.push("COLLECTOR_GMAIL_LOOKBACK_DAYS must be a whole number of days from 1 to 365.");
+    return null;
+  }
+  return {
+    credentials: { clientId, clientSecret, refreshToken },
+    query: read(env, "COLLECTOR_GMAIL_QUERY"),
+    lookbackDays,
+  };
+}
+
 export function readCollectorConfig(
   env: Env,
   definitions: SiteDefinition[] = siteDefinitions,
@@ -136,15 +178,35 @@ export function readCollectorConfig(
     }
   }
   const ingestToken = required("INGEST_TOKEN_LEADS");
-  const stateKey = required("COLLECTOR_STATE_KEY");
+  const email = configureEmail(env, problems);
 
-  const sites = definitions.flatMap(
-    (definition) => configureSite(definition, env, problems, warnings) ?? [],
-  );
-  if (sites.length === 0)
+  // The browser scrapers (FLOW-102) are blocked by every site (FLOW-427), so they
+  // run only when COLLECTOR_BROWSER_SITES=on; saved logins alone no longer start them.
+  const browserOn = ON.has(read(env, "COLLECTOR_BROWSER_SITES").toLowerCase());
+  const sites = browserOn
+    ? definitions.flatMap((definition) => configureSite(definition, env, problems, warnings) ?? [])
+    : [];
+  if (!browserOn) {
+    const withLogins = definitions.filter((definition) =>
+      read(env, `COLLECTOR_${definition.env}_USERNAME`),
+    );
+    if (withLogins.length)
+      warnings.push(
+        `Browser sites are off (COLLECTOR_BROWSER_SITES is not on), so the logins for ${withLogins
+          .map((definition) => definition.site)
+          .join(", ")} are not used.`,
+      );
+  }
+  const stateKey = sites.length > 0 ? required("COLLECTOR_STATE_KEY") : read(env, "COLLECTOR_STATE_KEY");
+  if (browserOn && sites.length === 0)
     problems.push(
-      "No lead site is enabled. Set COLLECTOR_<SITE>_USERNAME and COLLECTOR_<SITE>_PASSWORD " +
-        `(or COLLECTOR_<SITE>_BASE_URL) for at least one of ${definitions.map((d) => d.env).join(", ")}.`,
+      "COLLECTOR_BROWSER_SITES is on but no browser site is enabled. Set COLLECTOR_<SITE>_USERNAME and " +
+        `COLLECTOR_<SITE>_PASSWORD (or COLLECTOR_<SITE>_BASE_URL) for at least one of ${definitions.map((d) => d.env).join(", ")}.`,
+    );
+  if (!email && sites.length === 0 && !browserOn && !problems.some((p) => p.includes("COLLECTOR_GMAIL")))
+    problems.push(
+      "No lead source is enabled. Set COLLECTOR_GMAIL_CLIENT_ID, COLLECTOR_GMAIL_CLIENT_SECRET and " +
+        "COLLECTOR_GMAIL_REFRESH_TOKEN to read the lead mailbox.",
     );
   if (problems.length > 0) throw new CollectorConfigError(problems);
 
@@ -152,6 +214,7 @@ export function readCollectorConfig(
     flowbaseUrl,
     ingestToken,
     stateKey,
+    email,
     stateDir: read(env, "COLLECTOR_STATE_DIR") || ".collector-state",
     artifactsDir: read(env, "COLLECTOR_ARTIFACTS_DIR") || "collector-artifacts",
     sites,

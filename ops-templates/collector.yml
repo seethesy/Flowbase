@@ -77,12 +77,19 @@ jobs:
             echo "Outside 8am–8pm New York collection slots; nothing to do."
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Install dependencies and Chromium
+      # Chromium only when the browser scrapers are on (FLOW-427); reading the lead
+      # mailbox needs no browser.
+      - name: Install dependencies (and Chromium for browser sites)
         if: steps.window.outputs.run == 'true'
         working-directory: flowbase
+        env:
+          COLLECTOR_BROWSER_SITES: ${{ secrets.COLLECTOR_BROWSER_SITES }}
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          case "$(echo "$COLLECTOR_BROWSER_SITES" | tr '[:upper:]' '[:lower:]')" in
+            on|true|enabled|yes|1) npx playwright install --with-deps chromium ;;
+            *) echo "Browser sites are off; skipping Chromium." ;;
+          esac
       - name: Restore saved sessions
         if: steps.window.outputs.run == 'true'
         uses: actions/cache/restore@v4
@@ -97,6 +104,14 @@ jobs:
           FLOWBASE_URL: ${{ secrets.FLOWBASE_URL }}
           INGEST_TOKEN_LEADS: ${{ secrets.INGEST_TOKEN_LEADS }}
           COLLECTOR_STATE_KEY: ${{ secrets.COLLECTOR_STATE_KEY }}
+          # The lead mailbox (FLOW-427).
+          COLLECTOR_GMAIL_CLIENT_ID: ${{ secrets.COLLECTOR_GMAIL_CLIENT_ID }}
+          COLLECTOR_GMAIL_CLIENT_SECRET: ${{ secrets.COLLECTOR_GMAIL_CLIENT_SECRET }}
+          COLLECTOR_GMAIL_REFRESH_TOKEN: ${{ secrets.COLLECTOR_GMAIL_REFRESH_TOKEN }}
+          COLLECTOR_GMAIL_QUERY: ${{ secrets.COLLECTOR_GMAIL_QUERY }}
+          COLLECTOR_GMAIL_LOOKBACK_DAYS: ${{ secrets.COLLECTOR_GMAIL_LOOKBACK_DAYS }}
+          # Browser scrapers run only when this is "on".
+          COLLECTOR_BROWSER_SITES: ${{ secrets.COLLECTOR_BROWSER_SITES }}
           COLLECTOR_BARK_BASE_URL: ${{ secrets.COLLECTOR_BARK_BASE_URL }}
           COLLECTOR_BARK_USERNAME: ${{ secrets.COLLECTOR_BARK_USERNAME }}
           COLLECTOR_BARK_PASSWORD: ${{ secrets.COLLECTOR_BARK_PASSWORD }}
