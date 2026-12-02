@@ -196,6 +196,7 @@
     "calendar.calendar-page.day": [],
     "calendar.calendar-page.me": [],
     "calendar.calendar-page.month": [],
+    "calendar.calendar-page.next-week": [],
     "calendar.calendar-page.role-has-default": [],
     "calendar.calendar-page.save-my-view": [],
     "calendar.calendar-page.save-role-default": [],
@@ -205,6 +206,7 @@
     "calendar.calendar-page.show-layers.other": [
       "count"
     ],
+    "calendar.calendar-page.this-week": [],
     "calendar.calendar-page.today": [],
     "calendar.calendar-page.week": [],
     "calendar.event-panel.client": [],
@@ -3439,7 +3441,9 @@
       "blocks": [
         "calendar",
         "events",
-        "layers"
+        "layers",
+        "next-week",
+        "this-week"
       ],
       "fieldCards": []
     },

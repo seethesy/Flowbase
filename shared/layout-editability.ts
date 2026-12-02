@@ -80,7 +80,7 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("approvals.queue", "no-source", ["queue"]),
   ...fixed("beos.list", "controls", ["filters"]),
   ...fixed("calendar.page", "planning", ["calendar"]),
-  ...fixed("calendar.page", "controls", ["layers"]),
+  ...fixed("calendar.page", "controls", ["layers", "next-week", "this-week"]),
   ...fixed("clients.detail", "no-source", ["communications", "contacts"]),
   ...fixed("clients.detail", "files", ["files"]),
   ...fixed("documents.library", "controls", ["filters", "types"]),

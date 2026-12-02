@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { calendarRange, calendarWhen, toCalendarEntries } from "../../src/features/events/calendar-entries";
+import { calendarRange, calendarWhen, entryTooltip, toCalendarEntries } from "../../src/features/events/calendar-entries";
 import { eventStatuses } from "../../shared/core-records";
 import { entriesThatFit } from "../../src/features/events/calendar-square";
 import {
@@ -234,22 +234,46 @@ describe("calendar layers (FLOW-67, FLOW-408)", () => {
 });
 
 // FLOW-348: the events table under the calendar lists the days the calendar
-// shows. A month view shows six weeks, so its table does too.
-describe("the range the calendar and its events table show (FLOW-348)", () => {
-  it("lists the month grid's trailing days in a month view (AC1)", () => {
+// shows. FLOW-438: a month view shows only the weeks holding a day of the month.
+describe("the range the calendar and its events table show (FLOW-348, FLOW-438)", () => {
+  it("lists the month grid's trailing days in a month view (FLOW-348 AC1)", () => {
     const range = calendarRange("month", "2026-11-15");
-    // November 2026 starts on a Sunday; the grid runs six weeks to Dec 12.
-    expect(range.fetch).toEqual({ from: "2026-11-01", to: "2026-12-12" });
+    // November 2026 starts on a Sunday and ends on a Monday: five weeks to Dec 5.
+    expect(range.fetch).toEqual({ from: "2026-11-01", to: "2026-12-05" });
     expect(range.table).toEqual(range.fetch);
-    expect(range.table.from <= "2026-12-11" && "2026-12-11" <= range.table.to).toBe(true);
+    expect(range.table.from <= "2026-12-05" && "2026-12-05" <= range.table.to).toBe(true);
   });
 
-  it("leaves out days outside the six visible weeks (AC2)", () => {
+  it("leaves out days outside the visible weeks (FLOW-348 AC2)", () => {
     const range = calendarRange("month", "2026-11-15");
-    expect("2026-12-13" > range.table.to).toBe(true);
+    expect("2026-12-06" > range.table.to).toBe(true);
     expect("2026-10-31" < range.table.from).toBe(true);
-    // A month that starts mid-week takes the grid's leading days too.
-    expect(calendarRange("month", "2026-12-01").table).toEqual({ from: "2026-11-29", to: "2027-01-09" });
+  });
+
+  it("ends December 2026 with the week of Jan 2, five rows, no Jan 3–9 row (FLOW-438 AC1, AC3)", () => {
+    const range = calendarRange("month", "2026-12-01");
+    expect(range.table).toEqual({ from: "2026-11-29", to: "2027-01-02" });
+    expect(range.fetch).toEqual(range.table);
+  });
+
+  it("shows four rows for February 2026 and six for a month that needs them (FLOW-438 AC2)", () => {
+    const weeks = (date: string) => {
+      const { from, to } = calendarRange("month", date).fetch;
+      return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 / 7 + 1 / 7;
+    };
+    // Feb 2026 starts on a Sunday and has 28 days.
+    expect(calendarRange("month", "2026-02-10").fetch).toEqual({ from: "2026-02-01", to: "2026-02-28" });
+    expect(weeks("2026-02-10")).toBe(4);
+    // August 2026 starts on a Saturday and has 31 days: six weeks.
+    expect(calendarRange("month", "2026-08-10").fetch).toEqual({ from: "2026-07-26", to: "2026-09-05" });
+    expect(weeks("2026-08-10")).toBe(6);
+    // Every grid starts on a Sunday and ends on a Saturday.
+    for (const month of ["2026-01", "2026-03", "2026-05", "2027-02"]) {
+      const { from, to } = calendarRange("month", `${month}-15`).fetch;
+      expect(new Date(`${from}T12:00:00Z`).getUTCDay()).toBe(0);
+      expect(new Date(`${to}T12:00:00Z`).getUTCDay()).toBe(6);
+      expect(from <= `${month}-01`).toBe(true);
+    }
   });
 
   it("keeps Week and Day views as they were (AC3)", () => {
@@ -359,5 +383,21 @@ describe("the square month grid (FLOW-412)", () => {
     expect(entriesThatFit(40)).toBe(1);
     expect(entriesThatFit(150)).toBe(5);
     expect(entriesThatFit(260)).toBeGreaterThan(entriesThatFit(150));
+  });
+});
+
+// FLOW-437: hovering an entry shows its full name and time.
+describe("an entry's hover text (FLOW-437)", () => {
+  it("is the full name, then the start and end in New York time", () => {
+    expect(
+      entryTooltip({ title: "A very long anniversary dinner name", allDay: false, startStr: "2026-09-17T17:00:00Z", endStr: "2026-09-17T22:00:00Z" }),
+    ).toBe("A very long anniversary dinner name\n5:00 PM – 10:00 PM");
+  });
+
+  it("is the start alone without an end, and the name alone for an all-day entry", () => {
+    expect(entryTooltip({ title: "Task: Order linens", allDay: false, startStr: "2026-09-17T09:30:00Z", endStr: "" })).toBe(
+      "Task: Order linens\n9:30 AM",
+    );
+    expect(entryTooltip({ title: "Holiday", allDay: true, startStr: "2026-09-17", endStr: "" })).toBe("Holiday");
   });
 });
