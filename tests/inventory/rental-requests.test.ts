@@ -22,7 +22,7 @@ describe("vendor rental requests (FLOW-136)", () => {
         itemId: "b0000000-0000-4000-8000-000000000001", name: "Chair", quantity: 20,
         from: "2026-12-11", through: "2026-12-13",
       }] });
-    expect(text).toContain("Gala — 2026-12-12");
+    expect(text).toContain("Gala — Dec 12, 2026");
     expect(text).toContain("Delivery: Back entrance, 9 am");
     expect(text).toContain("20 × Chair (2026-12-11–2026-12-13)");
     expect(text).not.toMatch(/price|cost|\$/i);

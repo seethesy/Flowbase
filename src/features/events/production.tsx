@@ -3,7 +3,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { productionWindows, type ProductionItem, type ProductionWindow } from "../../../shared/production";
-import { utcToBusinessTime } from "../../../shared/time";
+import { formatBusinessDate, utcToBusinessTime } from "../../../shared/time";
 import { useResource } from "../../app/useResource";
 import { Button, FilterBar, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
 import { productionApi } from "../../services/production";
@@ -223,7 +223,7 @@ export function ProductionOverviewPage() {
           <span className="production-team">{item.team}</span>
           {item.type === "shortage"
             ? <>
-              <span className="production-due production-due--late">{weekday(utcToBusinessTime(new Date(item.due)).date).split(",")[0]}</span>
+              <span className="production-due production-due--late">{formatBusinessDate(item.due)}</span>
               {can("order_lists.write") && <Button variant="outline" onClick={() => void addToOrderList(item)}>
                 <T id="production.overview.add-to-order-list">Add to order list</T>
               </Button>}

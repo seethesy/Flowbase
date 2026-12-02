@@ -1,5 +1,5 @@
 import { TrailBackLink } from "../../app/navigation-trail";
-import { formatBusinessDateTime } from "../../../shared/time";
+import { formatBusinessDate, formatBusinessDateTime } from "../../../shared/time";
 import { useState, type FormEvent } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -39,7 +39,7 @@ export function SopLibrary() {
     { accessorKey: "category", header: "Area", meta: { edit: "text", canEdit: () => can("sops.write"),
       onEdit: (row, value) => edit(row, { category: value }) } },
     { id: "owner", header: "Owner", accessorFn: (row) => row.owner ?? "—" },
-    { id: "updated", header: "Updated", accessorFn: (row) => new Date(row.updatedAt).toLocaleDateString(),
+    { id: "updated", header: "Updated", accessorFn: (row) => formatBusinessDate(row.updatedAt),
       sortingFn: (a, b) => a.original.updatedAt.localeCompare(b.original.updatedAt),
       meta: { csv: (row) => row.updatedAt } },
   ];

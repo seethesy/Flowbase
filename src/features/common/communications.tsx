@@ -1,5 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
-import { formatBusinessDateTime } from "../../../shared/time";
+import { formatBusinessDate, formatBusinessDateTime } from "../../../shared/time";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -14,12 +14,7 @@ import { T, LabelT } from "../../app/copy";
 import "../leads/leads.css";
 
 const when = formatBusinessDateTime;
-const day = (value: string) =>
-  new Date(`${value}T12:00:00`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+const day = formatBusinessDate;
 
 // The communication log of a lead, client or event (FLOW-120): newest first with
 // who logged each entry, and a form to log a call, email, text, meeting or note. A

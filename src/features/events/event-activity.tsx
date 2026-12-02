@@ -35,6 +35,7 @@ const fieldLabels: Record<string, string> = {
   productionLeadId: "Production Lead",
   assistantLeadIds: "Assistant Leads",
   dressCode: "Dress code",
+  timeNote: "Time note",
   arrivalTime: "Arrival at venue",
   transportationNotes: "Transportation notes",
   internalNotes: "Internal notes",

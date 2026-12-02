@@ -1,6 +1,7 @@
 import type { ImportField } from "./imports";
 import { eventStatuses, eventStatusLabels, type EventStatus } from "./core-records";
 import { isLocalDate } from "./schema-primitives";
+import { formatBusinessDate, formatBusinessTime } from "./time";
 
 // Row parsing for the Events importer (FLOW-299). Pure, so the browser, the
 // Worker and the tests share one implementation. Flowbase is public (ADR-27):
@@ -169,7 +170,7 @@ export const eventExternalKey = (row: EventImportRow) =>
 export function describeEventRow(row: EventImportRow) {
   const creates = createsClient(row.status) ? "event and client (unless one matches)" : "event";
   return {
-    summary: `${row.title} · ${row.date} ${row.startTime} · ${eventStatusLabels[row.status]} · ${row.clientName}${row.guestCount === null ? "" : ` · ${row.guestCount} guests`} · ${creates}`,
+    summary: `${row.title} · ${formatBusinessDate(row.date)}, ${formatBusinessTime(row.startTime)} · ${eventStatusLabels[row.status]} · ${row.clientName}${row.guestCount === null ? "" : ` · ${row.guestCount} guests`} · ${creates}`,
     notes: row.review,
   };
 }

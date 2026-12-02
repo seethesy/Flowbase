@@ -36,8 +36,8 @@ export const eventFields: SourceDef = {
       filterable: true,
     },
     { key: "date", label: "Date", type: "date", sortable: true, filterable: true },
-    { key: "startsAt", label: "Starts", type: "datetime", sortable: true, filterable: true },
-    { key: "endsAt", label: "Ends", type: "datetime", sortable: true },
+    { key: "startsAt", label: "Starts", type: "datetime", timeOnly: true, sortable: true, filterable: true },
+    { key: "endsAt", label: "Ends", type: "datetime", timeOnly: true, sortable: true },
     {
       key: "client",
       label: "Client",

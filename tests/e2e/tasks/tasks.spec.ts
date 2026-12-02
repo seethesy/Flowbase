@@ -115,7 +115,7 @@ test("FLOW-366: new tasks default to me, then FLOW-324's saved managers for othe
   await expect(drawer.getByLabel("Type")).toHaveAttribute("data-value", "none");
   await expect(drawer.getByLabel("Event")).toHaveAttribute("data-value", "");
   await expect(drawer.getByLabel("Due date")).toHaveValue("");
-  await expect(drawer.getByRole("combobox", { name: "Due time hour" })).toHaveAttribute("data-value", "");
+  await expect(drawer.getByRole("combobox", { name: "Due time", exact: true })).toHaveValue("");
   await expect(drawer.getByLabel("SOP")).toHaveCount(0);
   await drawer.getByRole("button", { name: "Cancel" }).click();
 
@@ -250,11 +250,11 @@ test("builds a task template and applies it to an event once (FLOW-62)", async (
   await expect(page.getByRole("status").filter({ hasText: "Added 2 tasks." })).toBeVisible();
   const tasks = page.getByRole("list", { name: "Event tasks" });
   await expect(tasks.getByRole("listitem").filter({ hasText: "Order balloons" })).toContainText(
-    "Due 2026-09-03 6:00 PM",
+    "Due Sep 3, 2026, 6:00 PM",
   );
   await expect(
     tasks.getByRole("listitem").filter({ hasText: "Inflate and build the frame" }),
-  ).toContainText("Due 2026-09-16 4:00 PM");
+  ).toContainText("Due Sep 16, 2026, 4:00 PM");
   await page.getByRole("button", { name: "Apply template" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Added 0 tasks; 2 already on this event." }),

@@ -1,5 +1,5 @@
 import { TimeInput } from "../../components/shared/time-input";
-import { formatBusinessDateTime, formatBusinessTime } from "../../../shared/time";
+import { formatBusinessDate, formatBusinessDateTime, formatBusinessTime } from "../../../shared/time";
 import { formatPhone } from "../../../shared/phone";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
@@ -146,7 +146,7 @@ export function EventBeoSection({
   const bodies: Record<BeoPart, ReactNode> = {
     header: (
       <p>
-        <strong><T id="event-beo.event-beo-section.beo-title" values={{ title: content.event.title }}>{"BEO {title}"}</T></strong> · {content.header.eventDate}
+        <strong><T id="event-beo.event-beo-section.beo-title" values={{ title: content.event.title }}>{"BEO {title}"}</T></strong> · {formatBusinessDate(content.header.eventDate)}
       </p>
     ),
     summary: (
@@ -155,7 +155,7 @@ export function EventBeoSection({
           <dt><T id="event-beo.event-beo-section.client-name">Client name</T></dt>
           <dd>{content.event.client || "—"}</dd>
           <dt><T id="event-beo.event-beo-section.date">Date</T></dt>
-          <dd>{summary.date}</dd>
+          <dd>{formatBusinessDate(summary.date)}</dd>
           <dt><T id="event-beo.event-beo-section.address">Address</T></dt>
           <dd>{[content.event.venue, content.event.address].filter(Boolean).join(" · ") || "—"}</dd>
           <dt><T id="event-beo.event-beo-section.guests">Guests</T></dt>
@@ -227,7 +227,7 @@ export function EventBeoSection({
         {content.staff.shifts.map((shift, i) => (
           <div key={`${shift.kind}${i}`}>
             <h4>
-              {shift.kindLabel} · {shift.date} {formatBusinessTime(shift.startTime)}–{formatBusinessTime(shift.endTime)}
+              {shift.kindLabel} · {formatBusinessDate(shift.date)} {formatBusinessTime(shift.startTime)}–{formatBusinessTime(shift.endTime)}
             </h4>
             {shift.activities && <p>{shift.activities}</p>}
             <ul className="beo-list">

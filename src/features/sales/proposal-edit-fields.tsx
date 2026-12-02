@@ -17,6 +17,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { ListSelect } from "../common/list-fields";
 import { EventClientInput } from "../events/event-detail";
 import type { EventDraft } from "../events/event-form";
+import { formatBusinessDate } from "../../../shared/time";
 
 // FLOW-420: the proposal page's Edit fields. The record's details are the
 // event's own (FLOW-395 keeps the proposal in step), so editing one here writes
@@ -245,7 +246,7 @@ export function EventDetailsEditor({
             <TimeInput aria-label="Start time" value={draft.startTime} onChange={(change) => set("startTime", change.target.value)} />
             <TimeInput aria-label="End time" value={draft.endTime ?? ""} onChange={(change) => set("endTime", change.target.value || null)} />
           </span>
-        }>{event.date}</InfoItem>
+        }>{formatBusinessDate(event.date)}</InfoItem>
         <InfoItem editing label={<T id="proposal-page.event.guests">Guests</T>} input={
           <input aria-label="Guests" type="number" min={0} value={draft.guestCount} onChange={(change) => set("guestCount", change.target.value)} />
         }>{event.guestCount ?? "—"}</InfoItem>

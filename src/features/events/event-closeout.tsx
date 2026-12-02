@@ -7,6 +7,7 @@ import { Button, FormField, LoadingSkeleton, Section, ErrorText } from "../../co
 import { closeoutApi } from "../../services/closeout";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T } from "../../app/copy";
+import { formatBusinessDate } from "../../../shared/time";
 
 type Entry = { returned: string; damaged: string; missing: string; used: string };
 const amount = (value: string) => (value.trim() === "" ? 0 : Number(value));
@@ -35,7 +36,7 @@ export function EventCloseoutSection({ event }: { event: FlowEvent }) {
     return (
       <Section title={<T id="event-closeout.event-closeout-section.closeout-and-returns">Closeout and returns</T>}>
         <p>
-          <T id="event-closeout.event-closeout-section.closed-out">Closed out</T>{data.closedByName ? <T id="event-closeout.event-closeout-section.by" values={{ closedByName: data.closedByName }}>{" by {closedByName}"}</T> : ""}<T id="event-closeout.event-closeout-section.on" values={{ value: data.closedAt ? new Date(data.closedAt).toLocaleDateString() : "" }}>{" on {value}."}</T>
+          <T id="event-closeout.event-closeout-section.closed-out">Closed out</T>{data.closedByName ? <T id="event-closeout.event-closeout-section.by" values={{ closedByName: data.closedByName }}>{" by {closedByName}"}</T> : ""}<T id="event-closeout.event-closeout-section.on" values={{ value: formatBusinessDate(data.closedAt) }}>{" on {value}."}</T>
         </p>
         <ul aria-label="Closeout lines" className="planning-list">
           {data.lines.map((line) => (

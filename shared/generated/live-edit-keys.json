@@ -990,10 +990,10 @@
     "events.closing-confirm.title": [],
     "events.docs.beo": [],
     "events.docs.contract": [],
-    "events.docs.more": [
-      "count"
-    ],
-    "events.docs.none-yet": [],
+    "events.docs.missing.beo": [],
+    "events.docs.missing.contract": [],
+    "events.docs.missing.payment": [],
+    "events.docs.missing.proposal": [],
     "events.docs.payment": [],
     "events.docs.proposal": [],
     "events.docs.title": [],
@@ -2791,6 +2791,8 @@
     "settings.default-settings.save-defaults": [],
     "settings.default-settings.specific-people": [],
     "settings.default-settings.specific-task-managers": [],
+    "settings.default-settings.time-interval": [],
+    "settings.default-settings.time-interval-hint": [],
     "settings.default-settings.urgent-notification-types-sms": [],
     "settings.list-settings.add": [],
     "settings.list-settings.archive": [],
@@ -2925,7 +2927,8 @@
       "reasons"
     ],
     "shared.table-selection.undo": [],
-    "shared.time-input.clear": [],
+    "shared.time-input.placeholder": [],
+    "shared.time-input.use-a-time-like": [],
     "sops.sop-detail.cancel": [],
     "sops.sop-detail.category": [],
     "sops.sop-detail.edit-history": [],

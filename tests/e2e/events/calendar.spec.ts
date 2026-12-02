@@ -74,15 +74,15 @@ test("offers Month, Week and Day, and the old Calendar and Day-of addresses open
   await views.getByRole("button", { name: "Week" }).click();
   await expect(page).toHaveURL(/view=week/);
   await expect(page.locator(".fc-timeGridWeek-view")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sep 13 – Sep 19, 2026" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sep 13, 2026 – Sep 19, 2026" })).toBeVisible();
   await expect(page.locator(".fc-timeGridWeek-view .calendar-event")).toContainText("Fall gala");
   await page.getByRole("button", { name: "Next week", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sep 20 – Sep 26, 2026" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sep 20, 2026 – Sep 26, 2026" })).toBeVisible();
   await expect(page.locator(".fc-timeGridWeek-view .calendar-event")).toHaveCount(0);
 
   await views.getByRole("button", { name: "Day" }).click();
   await page.getByRole("button", { name: "Previous day" }).click();
-  await expect(page.getByRole("heading", { name: "Wednesday, September 23, 2026" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Wed, Sep 23, 2026" })).toBeVisible();
 
   await page.goto("/#/day-of");
   await expect(page).toHaveURL(/#\/events\/overview$/);
@@ -150,7 +150,7 @@ test("clicking an event opens its side panel, whose Open BEO opens that event's 
   await page.goto("/#/events/overview?date=2026-09-17");
   await page.locator('.fc-daygrid-day[data-date="2026-09-17"] .calendar-event').click();
   const panel = page.getByRole("dialog", { name: "Fall gala" });
-  await expect(panel).toContainText("Thu, Sep 17 · 5:00 PM");
+  await expect(panel).toContainText("Sep 17, 2026, 5:00 PM");
   await expect(panel).toContainText("Juniper & Co.");
   await expect(panel).toContainText("120");
   await expect(panel).toContainText(salesperson.name);
@@ -175,7 +175,7 @@ test("the events table lists the events in view and follows navigation and filte
   const table = page.locator(".calendar-events-table");
   const row = table.getByRole("row", { name: /Fall gala/ });
   // The date with the time beneath it (FLOW-296).
-  await expect(row.locator(".date-time-cell__date")).toHaveText("Thu, Sep 17");
+  await expect(row.locator(".date-time-cell__date")).toHaveText("Sep 17, 2026");
   await expect(row.locator(".date-time-cell__time")).toHaveText("5:00 PM");
   await expect(row).toContainText(salesperson.name);
   // Month: the weeks the grid shows (FLOW-348, FLOW-438), Aug 30 to Oct 3, so Oct 2

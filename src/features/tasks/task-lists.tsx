@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { taskDueBucketLabels, taskDueBuckets, taskFilterSchema, taskPriorities, taskPriorityLabels, taskPrioritySchema, taskStatuses, taskStatusLabels, taskStatusSchema, taskTypeLabels, taskTypeSchema, taskTypes, type TaskFilter, type TaskSummary, type TaskUpdate } from "../../../shared/tasks";
 import { type FlowEvent } from "../../../shared/core-records";
 import { mayManageTask, taskScope } from "../../../shared/policy";
-import { businessTimeToUtc, isBusinessTime, utcToBusinessTime } from "../../../shared/time";
+import { businessTimeToUtc, formatBusinessDate, isBusinessTime, utcToBusinessTime } from "../../../shared/time";
 import { LoadMore, usePagedList } from "../../app/paging";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
@@ -65,7 +65,7 @@ function TaskLine({
     { value: "", label: "No event" },
     ...(task.eventId && !events.some((event) => event.id === task.eventId)
       ? [{ value: task.eventId, label: task.eventTitle ?? "Linked event" }] : []),
-    ...events.map((event) => ({ value: event.id, label: `${event.title} (${event.date})` })),
+    ...events.map((event) => ({ value: event.id, label: `${event.title} (${formatBusinessDate(event.date)})` })),
   ];
   const fields = onChanged && actor ? (
     <div className="task-line-fields">
@@ -354,7 +354,7 @@ export function TaskList() {
           <option value="">Any event</option>
           {events.map((option: FlowEvent) => (
             <option key={option.id} value={option.id}>
-              {option.title} ({option.date})
+              {option.title} ({formatBusinessDate(option.date)})
             </option>
           ))}
         </Dropdown>

@@ -1,5 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
-import { formatBusinessDateTime } from "../../../shared/time";
+import { formatBusinessDate, formatBusinessDateTime } from "../../../shared/time";
 import { useRef, useState, lazy, Suspense } from "react";
 import { Camera, Plus, Trash2, Upload } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
@@ -164,7 +164,7 @@ function CopyLayout({ event, onChange }: { event: FlowEvent; onChange: (view: Be
               <option value="">Choose an event</option>
               {(others.data ?? []).map((row) => (
                 <option key={row.id} value={row.id}>
-                  {row.title} · {row.date}
+                  {row.title} · {formatBusinessDate(row.date)}
                 </option>
               ))}
             </Dropdown>

@@ -16,9 +16,9 @@ import { tasksApi } from "../../services/tasks";
 import { T } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import "./dashboard.css";
-import { formatBusinessInstant } from "../../../shared/time";
+import { formatBusinessDate, formatBusinessInstant } from "../../../shared/time";
 
-const day = (value: string | null) => value ? new Date(value).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) : "—";
+const day = (value: string | null) => value ? formatBusinessDate(value) : "—";
 const time = formatBusinessInstant;
 
 function TaskRows({ rows, toggle, href, eventHref, pickUp, showAssignee = true }: { rows: TaskSummary[]; toggle: (task: TaskSummary) => void; href: (id: string) => string; eventHref: (id: string) => string; pickUp?: (task: TaskSummary) => void; showAssignee?: boolean }) {

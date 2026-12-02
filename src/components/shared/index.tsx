@@ -48,6 +48,7 @@ import { canSeeField, type FieldGroup } from "../../../shared/visibility";
 import type { Actor } from "../../../shared/access";
 import { usePermissions } from "../../app/permissions";
 import {
+  csvDate,
   csvFileName,
   downloadCsv,
   toCsv,
@@ -206,9 +207,9 @@ function tableCsv<T>(table: Table<T>, actor: Actor | null): string {
       .getPrePaginationRowModel()
       .rows.map((row) =>
         columns.map((column) =>
-          column.columnDef.meta?.csv
+          csvDate(column.columnDef.meta?.csv
             ? column.columnDef.meta.csv(row.original, row.getValue(column.id))
-            : (row.getValue(column.id) as CsvValue),
+            : (row.getValue(column.id) as CsvValue)),
         ),
       ),
   );

@@ -902,14 +902,13 @@ describe("Active proposal (FLOW-443)", () => {
     const buffet = await newProposal(event, "Buffet");
     await upload(buffet, { pdf: pdf("Buffet.pdf") });
     const docs = async () => (await sam.send<{ proposal: { url: string | null } }>("GET", `/api/events/${event.id}/docs`)).proposal.url;
-    expect(decodeURIComponent(new URL((await docs())!).pathname)).toContain(`proposal/${buffet.id}/`);
+    // FLOW-447 AC4: the Event details Proposal button opens the Active proposal's page.
+    expect(await docs()).toBe(`/proposals/${buffet.id}`);
     const made = await sam.send<ProposalDetail>("POST", `/api/proposals/${plated.id}/activate`, {}, 200);
     expect(made.active).toBe(true);
     expect(await active(event.id)).toEqual([plated.id]);
-    const link = new URL((await docs())!);
-    expect(decodeURIComponent(link.pathname)).toContain(`proposal/${plated.id}/`);
-    // FLOW-451: the Event details button opens the file, never downloads it.
-    expect(link.searchParams.get("response-content-disposition")).toMatch(/^inline; /);
+    // An app page, never a file download (FLOW-447, FLOW-451).
+    expect(await docs()).toBe(`/proposals/${plated.id}`);
     const status = await admin.call("POST", `/api/events/${event.id}/status`, { status: "negotiation", reason: "" });
     expect(status.status, await status.clone().text()).toBe(200);
     expect((await sam.send<ProposalDetail>("GET", `/api/proposals/${plated.id}`)).stage).toBe("negotiation");

@@ -54,7 +54,7 @@ const png = (page: Page) =>
 test("the schedule and run-of-show tables list their rows in order", async ({ page }) => {
   await seedBeo();
   await page.goto(`/#/events/${gala().id}`);
-  const schedule = page.getByRole("table", { name: "Schedule for 2026-09-17" });
+  const schedule = page.getByRole("table", { name: "Schedule for Sep 17, 2026" });
   await expect(schedule.getByRole("row").nth(1)).toContainText("Guests arrive");
   const run = page.getByRole("table", { name: "Run of show" });
   await expect(run.getByRole("row")).toHaveCount(3);

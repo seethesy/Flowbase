@@ -1,5 +1,5 @@
 import { TrailBackLink } from "../../app/navigation-trail";
-import { formatBusinessDateTime } from "../../../shared/time";
+import { formatBusinessDate, formatBusinessDateTime } from "../../../shared/time";
 import { Link, useParams } from "react-router-dom";
 import { useResource } from "../../app/useResource";
 import { LoadingSkeleton } from "../../components/shared";
@@ -30,7 +30,7 @@ export function OfflineBeoList() {
             <li key={row.eventId}>
               <Link to={`/offline/events/${row.eventId}`}>{row.event.title}</Link>
               <small>
-                {row.event.date} · last synced {when(row.syncedAt)}
+                {formatBusinessDate(row.event.date)} · last synced {when(row.syncedAt)}
               </small>
             </li>
           ))}

@@ -8,7 +8,7 @@ import {
   parseEventRow,
   type EventImportRow,
 } from "../../../shared/import-events";
-import { businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
+import { businessTimeToUtc, formatBusinessDate, formatBusinessTime, utcToBusinessTime } from "../../../shared/time";
 import { writeAudit } from "../../audit/log";
 import type { DbLike } from "../../db/client";
 import { events } from "../../db/schema";
@@ -151,7 +151,7 @@ export const eventsImporter = defineImportModule<EventImportRow>({
       businessTimeToUtc(row.date, row.startTime);
       return [];
     } catch {
-      return [`${row.date} ${row.startTime} doesn't exist (a daylight saving change).`];
+      return [`${formatBusinessDate(row.date)}, ${formatBusinessTime(row.startTime)} doesn't exist (a daylight saving change).`];
     }
   },
   // Same event name on the same day, not imported from this row before.
@@ -172,7 +172,7 @@ export const eventsImporter = defineImportModule<EventImportRow>({
       );
     return matches
       .filter((match) => utcToBusinessTime(match.startsAt).date === row.date)
-      .map((match) => ({ id: match.id, label: `${match.title} on ${row.date}` }));
+      .map((match) => ({ id: match.id, label: `${match.title} on ${formatBusinessDate(row.date)}` }));
   },
   wouldChange: async (db, _actor, eventId, row) => {
     const [event] = await db.select().from(events).where(eq(events.id, eventId));

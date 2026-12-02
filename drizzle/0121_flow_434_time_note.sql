@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "time_note" text DEFAULT '' NOT NULL;

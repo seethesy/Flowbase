@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { formatBusinessDateTime, formatBusinessTime } from "../../../shared/time";
+import { formatBusinessDate, formatBusinessDateTime, formatBusinessTime } from "../../../shared/time";
 import { useParams } from "react-router-dom";
 import {
   ANNOTATED_GROUP,
@@ -85,7 +85,7 @@ export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; 
         <table className="print-table">
           <tbody>
             <tr><th>Client Name</th><td>{content.event.client || "—"}</td></tr>
-            <tr><th>Date</th><td>{summary.date}</td></tr>
+            <tr><th>Date</th><td>{formatBusinessDate(summary.date)}</td></tr>
             <tr><th>Address</th><td>{[content.event.venue, content.event.address].filter(Boolean).join(" · ") || "—"}</td></tr>
             <tr><th># of Guests</th><td>{summary.guestCount ?? "TBD"}</td></tr>
             <tr><th>Event Type</th><td>{[summary.eventType, summary.serviceType, summary.foodServiceStyle].filter(Boolean).join(" · ") || "—"}</td></tr>
@@ -130,7 +130,7 @@ export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; 
         {content.staff.shifts.map((shift, i) => (
           <div key={`${shift.kind}${i}`}>
             <h3>
-              {shift.kindLabel} · {shift.date} {formatBusinessTime(shift.startTime)}–{formatBusinessTime(shift.endTime)}
+              {shift.kindLabel} · {formatBusinessDate(shift.date)} {formatBusinessTime(shift.startTime)}–{formatBusinessTime(shift.endTime)}
             </h3>
             {shift.activities && <p>{shift.activities}</p>}
             <ul className="beo-print-checklist">
@@ -147,13 +147,13 @@ export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; 
           {content.timeline.flatMap((day) => [
             ...day.shifts.map((shift, i) => (
               <li key={`${day.date}s${i}`}>
-                {!day.isEventDay && `${day.date} `}{formatBusinessTime(shift.startTime)}–{formatBusinessTime(shift.endTime)} {shift.kindLabel}
+                {!day.isEventDay && `${formatBusinessDate(day.date)} `}{formatBusinessTime(shift.startTime)}–{formatBusinessTime(shift.endTime)} {shift.kindLabel}
                 {shift.activities && `: ${shift.activities}`}
               </li>
             )),
             ...day.entries.map((entry, i) => (
               <li key={`${day.date}e${i}`}>
-                {!day.isEventDay && `${day.date} `}{formatBusinessTime(entry.startTime)}{entry.endTime ? `–${formatBusinessTime(entry.endTime)}` : ""} {entry.activity}
+                {!day.isEventDay && `${formatBusinessDate(day.date)} `}{formatBusinessTime(entry.startTime)}{entry.endTime ? `–${formatBusinessTime(entry.endTime)}` : ""} {entry.activity}
               </li>
             )),
           ])}
@@ -166,7 +166,7 @@ export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; 
           <tbody>
             {entries.map((entry, i) => (
               <tr key={i}>
-                <td>{!entry.isEventDay && `${entry.date} `}{formatBusinessTime(entry.startTime)}{entry.endTime ? `–${formatBusinessTime(entry.endTime)}` : ""}</td>
+                <td>{!entry.isEventDay && `${formatBusinessDate(entry.date)} `}{formatBusinessTime(entry.startTime)}{entry.endTime ? `–${formatBusinessTime(entry.endTime)}` : ""}</td>
                 <td>{entry.activity}</td>
                 <td>{[entry.who, entry.where].filter(Boolean).join(" · ")}</td>
               </tr>
@@ -273,7 +273,7 @@ export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; 
   return (
     <PrintLayout
       title={`BEO ${content.event.title}`}
-      subtitle={content.header.eventDate}
+      subtitle={formatBusinessDate(content.header.eventDate)}
       toolbar={toolbar}
       footer={
         <p data-testid="beo-print-footer">

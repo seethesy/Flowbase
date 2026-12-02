@@ -38,6 +38,9 @@ export type FieldDef = {
   filterable?: boolean;
   // Labels for a status's stored values, with their live-edit key prefix.
   options?: { labels: Record<string, string>; copyId: string; pill?: boolean };
+  // A date and time whose date shows in the record's own Date field: its
+  // field box and column show only the time, "7:00 PM" (FLOW-434).
+  timeOnly?: boolean;
   // Where a link or person value goes (an app route).
   href?: (row: Record<string, unknown>) => string | null;
 };

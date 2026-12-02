@@ -185,6 +185,7 @@ async function toEvents(db: DbLike, rows: EventRow[]): Promise<FlowEvent[]> {
       productionLeadId: row.productionLeadId,
       assistantLeadIds: row.assistantLeadIds,
       dressCode: row.dressCode,
+      timeNote: row.timeNote,
       arrivalTime: row.arrivesAt ? utcToBusinessTime(row.arrivesAt).time : null,
       transportationNotes: row.transportationNotes,
       internalNotes: row.internalNotes,
@@ -450,6 +451,8 @@ const eventValues = (input: EventInput, actor: Actor) => ({
   guestCount: input.guestCount,
   servingsCount: input.servingsCount,
   dressCode: input.dressCode,
+  // FLOW-434: omitted keeps the saved note.
+  ...(input.timeNote !== undefined && { timeNote: input.timeNote }),
   arrivesAt: input.arrivalTime
     ? businessInstant(input.date, input.arrivalTime)
     : null,

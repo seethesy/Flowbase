@@ -233,9 +233,8 @@ it("creates an event from just a title, date, time and client", async () => {
   );
   await user.type(within(dialog).getByLabelText("Title *"), "Fall gala");
   await user.type(within(dialog).getByLabelText("Date *"), "2026-11-14");
-  // The 12-hour time control (FLOW-384): 6:00 PM.
-  await choose(user, within(dialog).getByRole("combobox", { name: "Start time * hour" }), "6");
-  await choose(user, within(dialog).getByRole("combobox", { name: "Start time * AM or PM" }), "PM");
+  // The typed time box (FLOW-434): 6:00 PM.
+  await user.type(within(dialog).getByRole("combobox", { name: "Start time *" }), "6pm");
   await choose(user, within(dialog).getByLabelText("Client"), client().id);
   await user.click(within(dialog).getByRole("button", { name: "Save event" }));
   await waitFor(() => expect(sent).toBeDefined());
@@ -287,9 +286,8 @@ it("offers every status when creating an event, and none when editing it", async
   await user.click(within(dialog).getByRole("option", { name: "Negotiation" }));
   await user.type(within(dialog).getByLabelText("Title *"), "Fall gala");
   await user.type(within(dialog).getByLabelText("Date *"), "2026-11-14");
-  // The 12-hour time control (FLOW-384): 6:00 PM.
-  await choose(user, within(dialog).getByRole("combobox", { name: "Start time * hour" }), "6");
-  await choose(user, within(dialog).getByRole("combobox", { name: "Start time * AM or PM" }), "PM");
+  // The typed time box (FLOW-434): 6:00 PM.
+  await user.type(within(dialog).getByRole("combobox", { name: "Start time *" }), "6pm");
   await choose(user, within(dialog).getByLabelText("Client"), client().id);
   await user.click(within(dialog).getByRole("button", { name: "Save event" }));
   await waitFor(() => expect(sent).toMatchObject({ status: "negotiation" }));

@@ -17,6 +17,7 @@ import { docxToPdf } from "./export/html-pdf";
 import { ProposalPdfView, type ProposalPdf } from "../sales/proposal-pdf-view";
 import { sizeText } from "./documents";
 import { LayoutItem } from "../../app/live-edit/layout-row";
+import { formatBusinessDate } from "../../../shared/time";
 import "../sales/proposal-page.css";
 import "./documents.css";
 
@@ -103,7 +104,7 @@ export function DocumentPage() {
             <summary><T id="documents.page.history" values={{ count: document.versions.length }}>{"History ({count} versions)"}</T></summary>
             <ul>{document.versions.map((version) => <li key={version.id}>
               <T id="documents.page.version" values={{ number: version.number, name: version.fileName }}>{"Version {number}: {name}"}</T>
-              {" · "}{sizeText(version.size)}{" · "}{new Date(version.createdAt).toLocaleDateString()}
+              {" · "}{sizeText(version.size)}{" · "}{formatBusinessDate(version.createdAt)}
               {version.uploaderName && <> · {version.uploaderName}</>}
               {version.downloadUrl && <>{" · "}<a href={version.downloadUrl} aria-label={`Download version ${version.number}`}><T id="documents.page.version-download">Download</T></a></>}
             </li>)}</ul>

@@ -116,9 +116,9 @@ describe("event chips and the side panel (FLOW-265)", () => {
       classNames: ["calendar-event", "calendar-status-closed", "calendar-group-confirmed", "calendar-confirmed"],
       extendedProps: { eventId: galaId, status: "closed", group: "confirmed", pending: false },
     });
-    expect(calendarWhen(gala)).toBe("Thu, Sep 17 · 5:00 PM");
-    expect(calendarWhen({ start: "2026-11-28T00:05" })).toBe("Sat, Nov 28 · 12:05 AM");
-    expect(calendarWhen({ start: "2026-11-28T12:30" })).toBe("Sat, Nov 28 · 12:30 PM");
+    expect(calendarWhen(gala)).toBe("Sep 17, 2026, 5:00 PM");
+    expect(calendarWhen({ start: "2026-11-28T00:05" })).toBe("Nov 28, 2026, 12:05 AM");
+    expect(calendarWhen({ start: "2026-11-28T12:30" })).toBe("Nov 28, 2026, 12:30 PM");
   });
 
   it("sends no contact details or pricing with an event", () => {

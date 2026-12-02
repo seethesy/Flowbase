@@ -2,15 +2,13 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import type { Db, DbLike } from "../../db/client";
 import { collectorRuns, collectorSites, users } from "../../db/schema";
 import { emitDomainEvent } from "../../jobs/queue";
+import { utcToBusinessTime } from "../../../shared/time";
 
 export const collectorSiteNames = ["bark", "perfect_venue", "weddingpro", "eventective"] as const;
 export const collectorInstructions = "https://github.com/seethesy/Flowbase/blob/main/collector/README.md#ops-repo-setup";
 
 export function missingRunWindow(now: Date, last: Date | null): boolean {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
-  const hour = Number(parts.find((p) => p.type === "hour")?.value);
-  const minute = Number(parts.find((p) => p.type === "minute")?.value);
+  const [hour, minute] = utcToBusinessTime(now).time.split(":").map(Number);
   const localMinute = hour * 60 + minute;
   return localMinute >= 11 * 60 && localMinute <= 20 * 60 &&
     (!last || now.getTime() - last.getTime() > 3 * 60 * 60_000);

@@ -5,7 +5,7 @@ import { formatPhone } from "../../../shared/phone";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed } from "../../app/permissions";
 import { Fragment, useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import { utcToBusinessTime } from "../../../shared/time";
+import { formatBusinessDate, utcToBusinessTime } from "../../../shared/time";
 import { useAuth } from "../../app/auth";
 import { useResource } from "../../app/useResource";
 import { StatusSelect } from "../../components/ui/status-pill";
@@ -194,7 +194,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     { key: "eventDate", heading: "Time & Date", cell: (lead) => {
       const startsAt = lead.latestEvent ? utcToBusinessTime(new Date(lead.latestEvent.startsAt)) : null;
       // FLOW-296: the date with the time beneath it.
-      return startsAt ? <DateTimeCell date={startsAt.date} time={startsAt.time} /> : lead.eventDate ?? "—";
+      return startsAt ? <DateTimeCell date={startsAt.date} time={startsAt.time} /> : lead.eventDate ? formatBusinessDate(lead.eventDate) : "—";
     } },
     { key: "notes", heading: "Notes", cell: (lead) => notesText(lead.notes) || "—" },
     { key: "source", heading: "Source", cell: (lead) => lead.source },
