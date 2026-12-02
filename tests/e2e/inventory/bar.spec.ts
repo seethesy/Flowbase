@@ -79,7 +79,7 @@ test("filters the bar screen by category, subcategory, tier and distributor", as
   await expect(vodkaRow.getByRole("button", { name: "Vodka", exact: true })).toBeVisible();
   await expect(page.getByText("Bottle 750 ml").first()).toBeVisible();
 
-  await choose(page.getByLabel("Category", { exact: true }), "Wine");
+  await choose(page.getByRole("combobox", { name: "Category", exact: true }), "Wine");
   await expect(shown("House Pinot Grigio")).toBeVisible();
   await expect(page.getByText("1 bar items", { exact: true })).toBeVisible();
   // Wine offers only its own subcategories.
@@ -89,10 +89,10 @@ test("filters the bar screen by category, subcategory, tier and distributor", as
   await choose(page.getByLabel("Subcategory", { exact: true }), "White");
   await expect(shown("House Pinot Grigio")).toBeVisible();
 
-  await choose(page.getByLabel("Category", { exact: true }), "");
+  await choose(page.getByRole("combobox", { name: "Category", exact: true }), "");
   await expect(page.getByLabel("Subcategory", { exact: true })).toHaveAttribute("data-value", "");
   await choose(page.getByLabel("Subcategory", { exact: true }), "Vodka");
-  await expect(page.getByLabel("Category", { exact: true })).toHaveAttribute(
+  await expect(page.getByRole("combobox", { name: "Category", exact: true })).toHaveAttribute(
     "data-value",
     "Liquor",
   );
@@ -105,7 +105,7 @@ test("filters the bar screen by category, subcategory, tier and distributor", as
   await expect(shown("Tito's Vodka")).toHaveCount(0);
 
   await choose(page.getByLabel("Subcategory", { exact: true }), "");
-  await choose(page.getByLabel("Category", { exact: true }), "");
+  await choose(page.getByRole("combobox", { name: "Category", exact: true }), "");
   await choose(page.getByLabel("Tier", { exact: true }), "");
   await page.getByLabel("Distributor", { exact: true }).fill("imperio");
   await expect(shown("Tito's Vodka")).toBeVisible();
