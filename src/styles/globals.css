@@ -1290,7 +1290,15 @@ tbody tr.table-row-openable {
 .time-input .fb-select--field:nth-of-type(2) { min-width: 72px; }
 .time-input > button { border: 0; background: none; color: var(--muted); cursor: pointer; }
 .date-time-input > input { min-width: 130px; flex: 1; }
-.fold-all { margin: 8px 0 12px; min-height: 32px; padding: 5px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; }
+/* FLOW-421: the fold-all control is quiet text like the section tab text, at the
+   right end of the page's top row; it never adds a line of its own. */
+.fold-all { display: inline-flex; align-items: center; gap: 3px; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; line-height: 1; color: var(--muted); white-space: nowrap; cursor: pointer; }
+.fold-all:hover { color: var(--text); }
+.fold-all:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 3px; }
+.page-top-row { position: relative; }
+.page-top-row > .fold-all, .fold-all-corner > .fold-all { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+.fold-all-corner { position: relative; height: 0; }
+.fold-all-corner > .fold-all { top: 0; transform: none; }
 .form-field > span {
   font-size: 11px;
   font-weight: 500;

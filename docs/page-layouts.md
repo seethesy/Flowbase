@@ -376,6 +376,20 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
   value, the track labels in a margin outside the grid and the dividers in the
   gaps.
 
+## Folded cards shrink to their header (FLOW-422)
+
+- View mode only: each foldable card (`Section`) reports its fold state to its
+  page-grid block (`BlockFoldContext`, `src/components/shared/card-fold.tsx`).
+  A block whose foldable cards are all folded drops its `min-height` and is
+  header height (`data-folded="true"`).
+- A kept row whose present blocks are all folded becomes `auto` in the row
+  template (`foldedRows`, `growingRowTemplate`, `shared/page-grid.ts`), so the
+  rows below move up; a row with any unfolded block keeps its set minimum, and
+  a row no block covers keeps its authored space. Unfolding restores the set
+  sizes. Nested page grids follow the same rule.
+- Live edit is unchanged: the editor keeps the authored row sizes whatever is
+  folded, and folding never touches the saved layout.
+
 ## Card grids (FLOW-390)
 
 - `LayoutDoc` version 4: every card's boxes (a field card's `fieldBoxes[key]`,

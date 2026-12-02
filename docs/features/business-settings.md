@@ -19,7 +19,7 @@
 The browser loads settings once per page (`useBusinessSettings`, `src/services/settings.ts`) and refreshes them after Admin's changes; until they load, or if they can't, it uses the same built-in defaults.
 
 **Folding cards** (FLOW-347): every Settings card has a fold arrow at its top right (`Section` with `collapsible`; `aria-expanded`, Enter or Space). Folded, only the title bar shows and the card keeps its grid height; the saved layout is unchanged. Cards start open. A fold is remembered per person on this device (browser storage, `src/components/shared/card-fold.tsx`).
-**Expand and collapse all (FLOW-383):** Pages with folding cards show one toggle above the page. It targets the visible page cards, records each change using the same per-user local fold storage, and does not change saved layout.
+**Expand and collapse all (FLOW-383, FLOW-421):** Pages with folding cards show one quiet text control, "Expand ⌄" while any card is folded and "Collapse ⌃" otherwise, styled like the section tab text. It sits at the right end of the page's top row and adds no line of its own: the back arrow's row (`TrailBackLink`) when there is one, else the page heading's actions (`PageHeader`), else the top right of the content (`FoldAllSlot` ranks in `card-fold.tsx`). It targets the visible page cards, records each change using the same per-user local fold storage, and does not change saved layout. The wording keys `shared.fold-all.expand` / `.collapse` are unchanged.
 
 ## Settings › Fields (FLOW-387)
 

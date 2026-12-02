@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type MouseEvent
 import { Link, useLocation } from "react-router-dom";
 import { breadcrumbTrail, matchNavigation, pageHiddenFrom } from "./navigation";
 import { usePermissions } from "./permissions";
+import { FOLD_ALL_RANK, FoldAllSlot } from "../components/shared/card-fold";
 
 export type TrailEntry = { to: string; label: string };
 const storageKey = "flowbase.navigation-trail";
@@ -96,5 +97,9 @@ export const useNavigationTrail = () => useContext(Context);
 export function TrailBackLink({ to, children, className = "back-link" }: { to: string; children: ReactNode; className?: string }) {
   const trail = useNavigationTrail();
   const previous = trail.at(-1);
-  return <Link className={className} to={previous?.to ?? to}>{previous ? `← ${previous.label}` : children}</Link>;
+  // FLOW-421: the back arrow's row also holds the fold-all control, at its right end.
+  return <div className="page-top-row">
+    <Link className={className} to={previous?.to ?? to}>{previous ? `← ${previous.label}` : children}</Link>
+    <FoldAllSlot rank={FOLD_ALL_RANK.backLink} />
+  </div>;
 }

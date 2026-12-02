@@ -57,7 +57,7 @@ import { filterRows } from "../../../shared/table-filters";
 import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
 import { fieldAvailable } from "../../../shared/field-availability";
 import type { SourceKey } from "../../../shared/fields/types";
-import { FoldAllContext, SectionFoldContext, useCardFold } from "./card-fold";
+import { BlockFoldContext, FOLD_ALL_RANK, FoldAllContext, FoldAllSlot, SectionFoldContext, useCardFold } from "./card-fold";
 export { Button };
 
 // List export (FLOW-48). A column's CSV value is its accessor's value unless meta.csv
@@ -337,7 +337,7 @@ export function PageHeader({
         <h1>{title}</h1>
         {subtitle && (pageKey ? <PageSubtitle pageKey={pageKey}>{subtitle}</PageSubtitle> : <p>{subtitle}</p>)}
       </div>
-      <div className="page-actions">{children}</div>
+      <div className="page-actions"><FoldAllSlot rank={FOLD_ALL_RANK.pageHeading} />{children}</div>
     </div>
   );
 }
@@ -936,6 +936,13 @@ export function Section({
     registerFold(bodyId, { folded, set: setFolded });
     return () => registerFold(bodyId, null);
   }, [bodyId, collapsible, folded, registerFold, setFolded]);
+  // FLOW-422: tell the page grid's block whether this card is folded.
+  const reportFold = useContext(BlockFoldContext);
+  useEffect(() => {
+    if (!collapsible || !reportFold) return;
+    reportFold(bodyId, folded);
+    return () => reportFold(bodyId, null);
+  }, [bodyId, collapsible, folded, reportFold]);
   const foldLabel = useCopy("shared.section.fold", "Fold {title}", { title: label });
   const unfoldLabel = useCopy("shared.section.unfold", "Unfold {title}", { title: label });
   const arrow = collapsible ? (
@@ -956,7 +963,9 @@ export function Section({
         <div className="section-heading"><h2>{title}</h2>{collapsible ? <span className="section-heading-actions">{action}{arrow}</span> : action}</div>
       </LayoutHeader>
       <SectionFoldContext.Provider value={null}>
-        {collapsible ? <div id={bodyId} hidden={folded}>{children}</div> : children}
+        <BlockFoldContext.Provider value={null}>
+          {collapsible ? <div id={bodyId} hidden={folded}>{children}</div> : children}
+        </BlockFoldContext.Provider>
       </SectionFoldContext.Provider>
     </section>
   );
