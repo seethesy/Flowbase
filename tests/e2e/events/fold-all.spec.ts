@@ -9,10 +9,18 @@ test.use({ openCards: false });
 
 const expand = (page: Page) => page.getByRole("button", { name: "Expand", exact: true });
 const collapse = (page: Page) => page.getByRole("button", { name: "Collapse", exact: true });
-
-test("on an Event page it sits at the right end of the back arrow's row and switches its label (AC1, AC2)", async ({ page }) => {
+// Every event card has mounted and registered its fold before the control is
+// used; a card that mounts later starts folded and would keep it at Expand.
+async function openEvent(page: Page) {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
+  for (const title of ["Event files", "History"])
+    await expect(page.getByRole("button", { name: `Unfold ${title}`, exact: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+}
+
+test("on an Event page it sits at the right end of the back arrow's row and switches its label (AC1, AC2)", async ({ page }) => {
+  await openEvent(page);
   // Some event cards start folded (FLOW-350), so it reads Expand.
   const control = expand(page);
   await expect(control).toBeVisible();
@@ -27,13 +35,16 @@ test("on an Event page it sits at the right end of the back arrow's row and swit
   const row = await boxOf(page.locator("#main-content .page-top-row"));
   const own = await boxOf(control);
   const main = await boxOf(page.locator(".record-heading"));
-  // Same row as the back arrow, at its right end, and the row is no taller
-  // than the back arrow: the content doesn't move down for it.
+  // Same row as the back arrow, at its right end.
   expect(Math.abs(own.y + own.height / 2 - (back.y + back.height / 2))).toBeLessThanOrEqual(2);
   expect(Math.abs(own.x + own.width - (row.x + row.width))).toBeLessThanOrEqual(1);
   expect(Math.abs(row.width - main.width)).toBeLessThanOrEqual(1);
-  expect(Math.abs(row.height - back.height)).toBeLessThanOrEqual(1);
   expect(own.x).toBeGreaterThan(back.x + back.width);
+  // The content doesn't move down for it: without the control the heading
+  // starts at the same place.
+  await control.evaluate((element) => { (element as HTMLElement).style.display = "none"; });
+  expect(Math.abs((await boxOf(page.locator(".record-heading"))).y - main.y)).toBeLessThanOrEqual(0.5);
+  await control.evaluate((element) => { (element as HTMLElement).style.display = ""; });
 
   await control.click();
   await expect(collapse(page)).toBeVisible();
@@ -45,17 +56,21 @@ test("on an Event page it sits at the right end of the back arrow's row and swit
 });
 
 test("it is reachable and operable by keyboard with a visible focus ring (AC4)", async ({ page }) => {
-  await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await openEvent(page);
   await page.locator("#main-content .back-link").focus();
   await page.keyboard.press("Tab");
-  const control = expand(page);
+  const control = page.locator("#main-content button.fold-all");
   await expect(control).toBeFocused();
+  await expect(control).toHaveText("Expand");
   expect(await control.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe("none");
   await page.keyboard.press("Enter");
-  await expect(collapse(page)).toBeFocused();
+  await expect(control).toHaveText("Collapse");
+  await expect(control).toBeFocused();
+  await expect(page.getByRole("button", { name: "Fold History", exact: true })).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press(" ");
-  await expect(expand(page)).toBeFocused();
+  await expect(control).toHaveText("Expand");
+  await expect(control).toBeFocused();
+  await expect(page.getByRole("button", { name: "Unfold Notes", exact: true })).toHaveAttribute("aria-expanded", "false");
 });
 
 test("without a back arrow it is right-aligned on the top row; without folding cards it is absent (AC3)", async ({ page }) => {

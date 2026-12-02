@@ -27,7 +27,7 @@ const doc = gridDoc([5000, 5000], [4000, 4000, 3000], [
   builtin("defaults", 0, 1),
   builtin("history", 1, 1),
   builtin("lists", 0, 2, 2, 1),
-]);
+], [{ x: 0, y: 0, w: 2, h: 1 }, { x: 0, y: 2, w: 2, h: 1 }]);
 
 async function seed(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
