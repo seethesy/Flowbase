@@ -43,15 +43,15 @@ test("a folded card keeps its live-edit chrome (AC4)", async ({ page }) => {
   await expect(card(page, "Company profile")).toHaveCount(1);
 });
 
-test("Collapse all persists on Settings and a manual fold updates the toggle", async ({ page }) => {
+test("Collapse persists on Settings and a manual fold updates the toggle", async ({ page }) => {
   await page.goto("/#/settings");
-  const all = page.getByRole("button", { name: "Collapse all" });
+  const all = page.getByRole("button", { name: "Collapse", exact: true });
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await all.click();
-  await expect(page.getByRole("button", { name: "Expand all" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Expand", exact: true })).toHaveAttribute("aria-pressed", "false");
   await page.reload();
   await expect(card(page, "Company profile").getByRole("button", { name: "Unfold Company profile" })).toBeVisible();
-  await page.getByRole("button", { name: "Expand all" }).click();
+  await page.getByRole("button", { name: "Expand", exact: true }).click();
   await card(page, "Company profile").getByRole("button", { name: "Fold Company profile" }).click();
-  await expect(page.getByRole("button", { name: "Expand all" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Expand", exact: true })).toBeVisible();
 });

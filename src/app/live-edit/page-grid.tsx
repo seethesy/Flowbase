@@ -6,14 +6,17 @@ import {
   isValidElement,
   lazy,
   Suspense,
+  useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
   type ReactNode,
 } from "react";
 import { builtinCard, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
-import { blockShown, gridTemplate, growingRowTemplate, keptPlace, keptTracks, rowPixels, spanPixels } from "../../../shared/page-grid";
+import { blockShown, foldedRows, gridTemplate, growingRowTemplate, keptPlace, keptTracks, rowPixels, spanPixels } from "../../../shared/page-grid";
+import { BlockFoldContext } from "../../components/shared/card-fold";
 import { CustomCard } from "../../components/custom-card";
 import { BlockHeading } from "./block-heading";
 import { variantNames } from "./box-editor";
@@ -221,6 +224,10 @@ function GridView({
   const kept = keptTracks(doc.grid, shown, present);
   const frame = useGridFrame();
   const rowPx = rowPixels(kept.rows.map((index) => doc.grid.rows[index]), frame.screen);
+  // FLOW-422: a folded card is only as tall as its header, and a row whose
+  // cards are all folded shrinks to them, so the cards below move up.
+  const folds = useBlockFolds();
+  const collapsed = foldedRows(present, kept, folds.folded);
   return (
     <div
       ref={frame.ref}
@@ -228,7 +235,7 @@ function GridView({
       data-page-layout={pageKey}
       style={{
         gridTemplateColumns: gridTemplate(kept.cols.map((index) => doc.grid.cols[index])),
-        gridTemplateRows: growingRowTemplate(rowPx),
+        gridTemplateRows: growingRowTemplate(rowPx, collapsed),
       }}
     >
       {readingOrder(present).map((block) => (
@@ -237,16 +244,50 @@ function GridView({
           className={`page-grid-block ${blockClass(block)}`}
           // FLOW-389: at least its rows' set height, then only as tall as its
           // own content; a taller card in the same row doesn't stretch it.
-          style={{ ...keptPlace(block, kept), minHeight: spanPixels(block, kept, rowPx, GRID_GAP), ...styleVars(block.style) }}
+          // Folded (FLOW-422): just its header.
+          style={{ ...keptPlace(block, kept), minHeight: folds.folded.has(block.id) ? undefined : spanPixels(block, kept, rowPx, GRID_GAP), ...styleVars(block.style) }}
           data-block-id={block.id}
+          data-folded={folds.folded.has(block.id) ? "true" : undefined}
         >
           <GridNesting.Provider value={true}>
-            <BlockContent pageKey={pageKey} block={block} content={content} record={record} />
+            <BlockFoldContext.Provider value={folds.reporter(block.id)}>
+              <BlockContent pageKey={pageKey} block={block} content={content} record={record} />
+            </BlockFoldContext.Provider>
           </GridNesting.Provider>
         </div>
       ))}
     </div>
   );
+}
+
+// Each block's foldable cards report whether they are folded (FLOW-422); a
+// block is folded when it has some and all of them are.
+function useBlockFolds() {
+  const [reports, setReports] = useState(() => new Map<string, Map<string, boolean>>());
+  const reporters = useRef(new Map<string, (id: string, folded: boolean | null) => void>());
+  const reporter = useCallback((blockId: string) => {
+    let report = reporters.current.get(blockId);
+    if (!report) {
+      report = (id, folded) => setReports((current) => {
+        const had = current.get(blockId);
+        if (folded === null ? !had?.has(id) : had?.get(id) === folded) return current;
+        const cards = new Map(had);
+        if (folded === null) cards.delete(id);
+        else cards.set(id, folded);
+        const next = new Map(current);
+        if (cards.size) next.set(blockId, cards);
+        else next.delete(blockId);
+        return next;
+      });
+      reporters.current.set(blockId, report);
+    }
+    return report;
+  }, []);
+  const folded = useMemo(
+    () => new Set([...reports].filter(([, cards]) => [...cards.values()].every(Boolean)).map(([blockId]) => blockId)),
+    [reports],
+  );
+  return { folded, reporter };
 }
 
 export function BlockContent({

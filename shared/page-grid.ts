@@ -801,7 +801,19 @@ export const rowTemplate = (pixels: number[]) => pixels.map((px) => `${px}px`).j
 // View mode (FLOW-368): each row's set height is its minimum; a row grows to fit
 // a card whose rows don't fit, pushing the rows below it down. Edit mode keeps
 // the exact heights (rowTemplate) so the Admin resizes what they see.
-export const growingRowTemplate = (pixels: number[]) => pixels.map((px) => `minmax(${px}px, auto)`).join(" ");
+// A row marked collapsed (FLOW-422, all its cards folded) drops its set height
+// and is only as tall as its folded headers.
+export const growingRowTemplate = (pixels: number[], collapsed: boolean[] = []) =>
+  pixels.map((px, k) => (collapsed[k] ? "auto" : `minmax(${px}px, auto)`)).join(" ");
+// View mode (FLOW-422): which kept rows collapse because every present block
+// covering them is folded. A row no block covers keeps its authored space
+// (FLOW-320 A3); a row with any unfolded block keeps its set height.
+export function foldedRows(blocks: (Rect & { id: string })[], kept: Record<Axis, number[]>, folded: ReadonlySet<string>): boolean[] {
+  return kept.rows.map((index) => {
+    const covering = blocks.filter((r) => r.y <= index && index < r.y + r.h);
+    return covering.length > 0 && covering.every((r) => folded.has(r.id));
+  });
+}
 // The height a block's cell or merged area is set to, in pixels: its kept
 // rows' heights plus the gaps between them (FLOW-389). In view mode a card is
 // at least this tall and grows only for its own content; a taller neighbour

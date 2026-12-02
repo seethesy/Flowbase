@@ -1,0 +1,100 @@
+import { expect, test, type Page } from "../auth-fixture";
+import {
+  boxOf,
+  builtin,
+  edit,
+  editGrid,
+  expectSameBox,
+  GAP,
+  gridDoc,
+  measure,
+  putLayout,
+  viewBlock,
+  viewGrid,
+} from "./page-grid-helpers";
+
+// FLOW-422: in view mode a folded card is only as tall as its header; a row
+// whose cards are all folded shrinks to them so the cards below move up.
+// Unfolding restores the set sizes; live edit keeps them whatever is folded.
+
+const KEY = "settings.page";
+// Company alone on row 1, Defaults and History side by side on row 2, Lists on
+// row 3: 40%, 40% and 30% of the screen height.
+const doc = gridDoc([5000, 5000], [4000, 4000, 3000], [
+  builtin("company", 0, 0, 2, 1),
+  builtin("defaults", 0, 1),
+  builtin("history", 1, 1),
+  builtin("lists", 0, 2, 2, 1),
+], [{ x: 0, y: 0, w: 2, h: 1 }, { x: 0, y: 2, w: 2, h: 1 }]);
+
+async function seed(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/settings");
+  expect((await putLayout(page, KEY, doc)).status).toBe(200);
+  await page.reload();
+  await expect(viewBlock(page, KEY, "lists")).toBeVisible();
+}
+const block = (page: Page, id: string) => viewBlock(page, KEY, id);
+const fold = (page: Page, title: string) => page.getByRole("button", { name: `Fold ${title}`, exact: true }).click();
+async function boxes(page: Page) {
+  return {
+    company: await boxOf(block(page, "company")),
+    defaults: await boxOf(block(page, "defaults")),
+    history: await boxOf(block(page, "history")),
+    lists: await boxOf(block(page, "lists")),
+  };
+}
+
+test("a folded card alone on its row leaves no gap; in a shared row only it shrinks; Expand restores every size (AC1–AC3)", async ({ page }) => {
+  await seed(page);
+  const before = await boxes(page);
+  const header = async (id: string) => boxOf(block(page, id).locator(".section-heading"));
+
+  // AC1: Company alone on its row folds to its header; Defaults starts one gap
+  // below it.
+  await fold(page, "Company profile");
+  await expect(block(page, "company")).toHaveAttribute("data-folded", "true");
+  const company = await boxOf(block(page, "company"));
+  expect(company.height).toBeLessThan(before.company.height);
+  // The block is just the folded card: its title bar.
+  const panel = await boxOf(block(page, "company").locator("section.panel--folded"));
+  expect(Math.abs(company.height - panel.height)).toBeLessThanOrEqual(1);
+  expect(panel.height).toBeLessThan((await header("company")).height + 80);
+  const defaults = await boxOf(block(page, "defaults"));
+  expect(Math.abs(defaults.y - (company.y + company.height + GAP))).toBeLessThanOrEqual(1);
+
+  // AC2: Defaults folds to its header; History beside it keeps its height.
+  await fold(page, "Defaults");
+  const folded = await boxes(page);
+  expect(folded.defaults.height).toBeLessThan(before.defaults.height);
+  expect(Math.abs(folded.defaults.y - folded.history.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(folded.history.height - before.history.height)).toBeLessThanOrEqual(1);
+  // The row keeps History's height, so Lists starts below History.
+  expect(Math.abs(folded.lists.y - (folded.history.y + folded.history.height + GAP))).toBeLessThanOrEqual(1);
+
+  // AC3: Expand restores every card and row.
+  await page.getByRole("button", { name: "Expand", exact: true }).click();
+  await expect(block(page, "company")).not.toHaveAttribute("data-folded", "true");
+  const after = await boxes(page);
+  for (const id of ["company", "defaults", "history", "lists"] as const) expectSameBox(after[id], before[id], id);
+});
+
+test("in live edit folding changes no row or column size and saves nothing (AC4)", async ({ page }) => {
+  await seed(page);
+  const puts: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().includes("/api/layout/")) puts.push(request.url());
+  });
+  await edit(page);
+  const grid = editGrid(page, KEY);
+  await expect(grid).toBeVisible();
+  const open = await measure(grid);
+  await fold(page, "Company profile");
+  await fold(page, "Defaults");
+  const folded = await measure(grid);
+  expect(folded.rows).toEqual(open.rows);
+  expect(folded.cols).toEqual(open.cols);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(viewGrid(page, KEY)).toBeVisible();
+  expect(puts).toEqual([]);
+});

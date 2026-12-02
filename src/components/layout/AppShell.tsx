@@ -34,7 +34,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { DetailDrawer, RoleText } from "../shared";
-import { FoldAllButton, FoldAllProvider } from "../shared/card-fold";
+import { FOLD_ALL_RANK, FoldAllProvider, FoldAllSlot } from "../shared/card-fold";
 import { collapseTrail, NavigationTrail, TrailBackLink, useNavigationTrail } from "../../app/navigation-trail";
 import { TrackingNotice } from "../TrackingNotice";
 import { AppUpdateNotice } from "../AppUpdateNotice";
@@ -522,7 +522,7 @@ export function AppShell() {
           <AppUpdateNotice />
           <TrackingNotice />
           <SectionTabs />
-          <FoldAllButton />
+          <div className="fold-all-corner"><FoldAllSlot rank={FOLD_ALL_RANK.page} /></div>
           {dashboardParams.get("fromDashboard") === "1" && <TrailBackLink to={`/${dashboardRole ? `?role=${encodeURIComponent(dashboardRole)}` : ""}`}><T id="app-shell.app-shell.back-to-dashboard">← Back</T></TrailBackLink>}
           <HiddenPageGuard>
             <Suspense fallback={<p role="status"><T id="app-shell.app-shell.loading-screen">Loading screen…</T></p>}><Outlet /></Suspense>

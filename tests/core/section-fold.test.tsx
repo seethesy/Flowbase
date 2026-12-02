@@ -68,13 +68,13 @@ it("expands and collapses every card, persists, and follows manual folds", async
     <Section title="One" collapsible defaultOpen={false}><p>First body</p></Section>
     <Section title="Two" collapsible><p>Second body</p></Section>
   </FoldAllProvider>);
-  await user.click(await screen.findByRole("button", { name: "Expand all" }));
+  await user.click(await screen.findByRole("button", { name: "Expand" }));
   expect(screen.getByText("First body")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Collapse all" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Collapse" })).toHaveAttribute("aria-pressed", "true");
   await user.click(screen.getByRole("button", { name: "Fold Two" }));
-  expect(screen.getByRole("button", { name: "Expand all" })).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Expand all" }));
-  await user.click(screen.getByRole("button", { name: "Collapse all" }));
+  expect(screen.getByRole("button", { name: "Expand" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Expand" }));
+  await user.click(screen.getByRole("button", { name: "Collapse" }));
   view.unmount();
   mount(<Section title="One" collapsible><p>First body</p></Section>);
   expect(screen.getByText("First body")).not.toBeVisible();
