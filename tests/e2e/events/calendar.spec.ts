@@ -76,7 +76,7 @@ test("offers Month, Week and Day, and the old Calendar and Day-of addresses open
   await expect(page.locator(".fc-timeGridWeek-view")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sep 13 – Sep 19, 2026" })).toBeVisible();
   await expect(page.locator(".fc-timeGridWeek-view .calendar-event")).toContainText("Fall gala");
-  await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sep 20 – Sep 26, 2026" })).toBeVisible();
   await expect(page.locator(".fc-timeGridWeek-view .calendar-event")).toHaveCount(0);
 
@@ -187,10 +187,10 @@ test("the events table lists the events in view and follows navigation and filte
   await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Week" }).click();
   await expect(row).toBeVisible();
   await expect(table.getByRole("row", { name: /Harvest brunch/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
   await expect(table.getByRole("row", { name: /Harvest brunch/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /Fall gala/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Previous week" }).click();
+  await page.getByRole("button", { name: "Previous week", exact: true }).click();
 
   await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["Pending"]);
   await expect(table.getByRole("row", { name: /Fall gala/ })).toHaveCount(0);
