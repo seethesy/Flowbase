@@ -6,6 +6,8 @@ import type { CollectedLead, CollectorRun } from "../../shared/collector.ts";
 // service token: POST /api/ingest/leads, one lead per request (the endpoint stores
 // one receipt per record), and POST /api/ingest/collector-runs.
 export type Ingest = {
+  // Optional preflight; see httpIngest.
+  check?: () => Promise<void>;
   postLeads: (leads: CollectedLead[]) => Promise<void>;
   postRun: (run: CollectorRun) => Promise<void>;
 };
@@ -40,6 +42,42 @@ export function httpIngest(options: {
     }
   };
   return {
+    // Before a browser opens: proves FLOWBASE_URL reaches the Worker and the token
+    // is accepted. An empty body passes authentication and then answers 400 with
+    // nothing stored; a wrong token answers 401.
+    check: async () => {
+      const path = "/api/ingest/collector-runs";
+      for (let attempt = 1; ; attempt += 1) {
+        let status: number;
+        try {
+          const response = await send(new URL(path, options.baseUrl), {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${options.token}`,
+              "Content-Type": "application/json",
+            },
+            body: "{}",
+            signal: AbortSignal.timeout(15_000),
+          });
+          status = response.status;
+        } catch (error) {
+          if (attempt < 2) continue;
+          throw new Error(
+            `Flowbase at ${new URL(options.baseUrl).origin} could not be reached (${(error as Error).message}). Check FLOWBASE_URL.`,
+            { cause: error },
+          );
+        }
+        if (status === 400 || (status >= 200 && status < 300)) return;
+        if (status === 401 || status === 403)
+          throw new Error(
+            "Flowbase rejected INGEST_TOKEN_LEADS. It must equal the Worker secret INGEST_TOKEN_LEADS.",
+          );
+        if (status >= 500 && attempt < 2) continue;
+        throw new Error(
+          `POST ${path} answered ${status}. Check FLOWBASE_URL points at the Flowbase Worker.`,
+        );
+      }
+    },
     postLeads: async (leads) => {
       for (const lead of leads) await post("/api/ingest/leads", lead);
     },
