@@ -11,6 +11,7 @@ import { planningStepStatuses, planningSteps } from "../../../shared/planning";
 import { pullGroups, pullStatuses } from "../../../shared/pull-list";
 import { type RentalRequestSettings } from "../../../shared/rental-requests";
 import { truckStatuses } from "../../../shared/trucks";
+import { paymentMethods } from "../../../shared/payments";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 import { users } from "./access";
 import { quantity, trigram } from "./common";
@@ -77,6 +78,9 @@ export const events = pgTable(
     dateTbd: boolean("date_tbd").notNull().default(false),
     notes: jsonb("notes").$type<JSONContent>(),
     budgetCents: moneyCents("budget_cents"),
+    // FLOW-418: how the client means to pay, picked when the record moves to
+    // Closing (optional). Pre-selects the method when a payment is recorded.
+    paymentMethod: text("payment_method", { enum: paymentMethods }),
     message: text("message").notNull().default(""),
     rawPayload: jsonb("raw_payload"),
     lostReason: text("lost_reason").notNull().default(""),
@@ -102,6 +106,7 @@ export const events = pgTable(
     index("events_salesperson_idx").on(table.assignedSalespersonId),
     trigram("events_title_trgm_idx", table.title),
     oneOf("events_status_check", table.status, eventStatuses),
+    oneOf("events_payment_method_check", table.paymentMethod, paymentMethods),
   ],
 ).enableRLS();
 // Areas used for this event's layouts: copied from the venue, or added per event.

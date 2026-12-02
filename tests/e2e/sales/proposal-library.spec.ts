@@ -51,7 +51,7 @@ test("lists one file per event with labels, links, search and the upload-date fi
   await expect(brunchRow.getByText("Approved", { exact: true })).toHaveCount(0);
   await expect(brunchRow.getByText("Final", { exact: true })).toHaveCount(0);
   // AC1: the event shows as a link carrying its name, with no other details.
-  await expect(galaRow.getByRole("link", { name: "Fall gala" })).toHaveAttribute("href", `#/events/${fallGala().id}?proposal=${gala.proposal}`);
+  await expect(galaRow.getByRole("link", { name: "Fall gala" })).toHaveAttribute("href", `#/proposals/${gala.proposal}`);
   await expect(table).not.toContainText("2026-11-14");
   // AC4: the latest version's .docx and its PDF.
   await expect(galaRow.getByRole("link", { name: "Download Gala proposal (DOCX)" })).toHaveAttribute("href", /proposal\/gala\/v2\/proposal\.docx/);
@@ -136,7 +136,7 @@ test("lists every proposal, including one with no file yet", async ({ page }) =>
   const row = table.getByRole("row", { name: /Gala draft proposal/ });
   await expect(row).toContainText("No file yet");
   await expect(row.getByRole("link", { name: /\(DOCX\)/ })).toHaveCount(0);
-  await expect(row.getByRole("link", { name: "Fall gala" })).toHaveAttribute("href", `#/events/${fallGala().id}?proposal=${draft}`);
+  await expect(row.getByRole("link", { name: "Fall gala" })).toHaveAttribute("href", `#/proposals/${draft}`);
   await expect(table.getByRole("row", { name: /Gala proposal/ }).first()).toBeVisible();
 });
 
@@ -164,7 +164,7 @@ test("warns about an event with two proposals and tags an unfinished generated d
   for (const name of [/Brunch proposal/, /Brunch second proposal/]) {
     const warning = table.getByRole("row", { name }).getByRole("link", { name: "This event has 2 proposals, it should only have one" });
     await expect(warning).toBeVisible();
-    await expect(warning).toHaveAttribute("href", new RegExp(`#/events/${brunch.event}\\?proposal=`));
+    await expect(warning).toHaveAttribute("href", /#\/proposals\/[0-9a-f-]{36}$/);
   }
   await expect(table.getByRole("row", { name: /Gala proposal/ }).locator(".proposal-file-duplicate")).toHaveCount(0);
   // AC2: the generated draft is tagged Unfinished in grey; uploaded files aren't.

@@ -1,5 +1,6 @@
 import { eventStatusLabels } from "../core-records";
 import { leadChannelLabels } from "../leads";
+import { paymentMethodLabels } from "../payments";
 import { nested, type SourceDef } from "./types";
 
 export const eventFields: SourceDef = {
@@ -66,6 +67,15 @@ export const eventFields: SourceDef = {
     { key: "documents", label: "Documents", type: "link" },
     { key: "transportationNotes", label: "Transportation notes", type: "text" },
     { key: "internalNotes", label: "Internal notes", type: "text" },
+    // FLOW-418: picked when the record moves to Closing, or in Edit mode.
+    {
+      key: "paymentMethod",
+      label: "Payment method",
+      type: "status",
+      options: { labels: paymentMethodLabels, copyId: "labels.payment-method" },
+      sortable: true,
+      filterable: true,
+    },
     // FLOW-375: the lead fields every record has. The contact and budget stay
     // on the Leads source, where their visibility rules apply.
     { key: "source", label: "Source", type: "text", sortable: true, filterable: true },

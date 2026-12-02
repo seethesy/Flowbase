@@ -25,8 +25,9 @@ test("sales tracker filters, saved views, export and live proposal stages", asyn
   expect((await download).suggestedFilename()).toBe("sales-tracker.csv");
   // A proposal's title is edited in place (FLOW-275); its client links to it.
   await page.getByRole("row", { name: /Gala proposal/ }).getByRole("link").click();
-  const drawer = page.getByRole("dialog", { name: "Gala proposal" });
-  await expect(drawer).toBeVisible();
+  // FLOW-419: the proposal's own page.
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${proposalId}$`));
+  const drawer = page.locator("#main-content");
   await choose(drawer.getByLabel("Move to stage"), { label: "Negotiation" });
   await expect(drawer.getByRole("list", { name: "Stage history" })).toContainText("P Creation → Negotiation");
   await page.goto("/#/sales");

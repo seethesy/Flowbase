@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
+import { proposalPath } from "../../../shared/proposals";
 import { useState, useEffect, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useResource } from "../../app/useResource";
@@ -475,6 +476,6 @@ function OpenAddendums() {
   if (!pending.data?.length) return null;
   return <section className="table-card" aria-label="Open addendums" style={{ padding: 16, marginBottom: 16 }}>
     <h2><T id="proposals.open-addendums.open-addendums">Open addendums</T></h2>
-    <ul>{pending.data.map((row) => <li key={row.id}><Link to={`/events/${row.eventId}?proposal=${row.proposalId}`}><T id="proposals.open-addendums.sent-proposal-version" values={{ eventTitle: row.eventTitle, toLocaleDateString: new Date(row.sentAt).toLocaleDateString(), proposalVersionId: row.proposalVersionId }}>{"{eventTitle} · sent {toLocaleDateString} · proposal version {proposalVersionId}"}</T></Link></li>)}</ul>
+    <ul>{pending.data.map((row) => <li key={row.id}><Link to={proposalPath(row.proposalId)}><T id="proposals.open-addendums.sent-proposal-version" values={{ eventTitle: row.eventTitle, toLocaleDateString: new Date(row.sentAt).toLocaleDateString(), proposalVersionId: row.proposalVersionId }}>{"{eventTitle} · sent {toLocaleDateString} · proposal version {proposalVersionId}"}</T></Link></li>)}</ul>
   </section>;
 }

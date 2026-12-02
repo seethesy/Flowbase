@@ -417,6 +417,14 @@ describe("contextForPath", () => {
     });
   });
 
+  // FLOW-419: the proposal's own page (and its document editor) credits it.
+  it.each([`/proposals/${proposalId}`, `/proposals/${proposalId}/edit`])("%s", (path) => {
+    expect(contextForPath(path)).toEqual({ activity: "proposal_work", recordType: "proposal", recordId: proposalId });
+  });
+  it("the Proposals list credits only the activity", () => {
+    expect(contextForPath("/proposals")).toEqual({ activity: "proposal_work", recordType: null, recordId: null });
+  });
+
   // AC1: switching from a proposal back to its event is two sessions, one each.
   it("splits time between a proposal and its event", async () => {
     const t = setup();

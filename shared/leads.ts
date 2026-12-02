@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paymentMethodSchema } from "./payments.ts";
 import { email, id, localDate, text, timestamp } from "./schema-primitives.ts";
 import { sopContentSchema } from "./sops.ts";
 import { eventStatusLabels, eventStatusSchema, eventStatuses, localTime, type EventStatus } from "./core-records.ts";
@@ -223,6 +224,8 @@ export const leadStatusChangeSchema = z
   .object({
     status: leadStatusSchema,
     reason: text(1000).default(""),
+    // FLOW-418: as on POST /api/events/<id>/status.
+    paymentMethod: paymentMethodSchema.nullable().optional(),
   })
   .superRefine((value, ctx) => {
     if (value.status === "lost" && value.reason === "") {

@@ -21,7 +21,7 @@ import {
   users,
   venues,
 } from "../../db/schema";
-import { fillDocxTemplate } from "./proposal-draft-docx";
+import { addPricingTable, fillDocxTemplate, isPricingPlaceholder } from "./proposal-draft-docx";
 
 // Generated proposal drafts (FLOW-376's generator, FLOW-377). A proposal with no
 // uploaded file gets version 1 filled in from the Admin's proposal template
@@ -131,6 +131,7 @@ export async function ensureProposalDrafts(db: Db, env: Partial<Bindings>, propo
       stage: proposals.stage,
       currentVersionId: proposals.currentVersionId,
       draft: proposalVersions.draft,
+      pricing: proposalVersions.pricing,
     })
     .from(proposals)
     .leftJoin(proposalVersions, eq(proposalVersions.id, proposals.currentVersionId))
@@ -150,7 +151,10 @@ export async function ensureProposalDrafts(db: Db, env: Partial<Bindings>, propo
   const templateBytes = new Uint8Array(await object.arrayBuffer());
   for (const row of due) {
     const filledWith = values.get(row.eventId) ?? {};
-    const { bytes, unfilled } = fillDocxTemplate(templateBytes, filledWith);
+    const filled = fillDocxTemplate(templateBytes, filledWith);
+    // FLOW-420: a version saved from the proposal page keeps its priced lines.
+    const bytes = row.pricing ? addPricingTable(filled.bytes, row.pricing) : filled.bytes;
+    const unfilled = row.pricing ? filled.unfilled.filter((label) => !isPricingPlaceholder(label)) : filled.unfilled;
     const versionId = crypto.randomUUID();
     const docx = {
       key: `proposal/${row.id}/${versionId}/proposal.docx`,
@@ -176,6 +180,7 @@ export async function ensureProposalDrafts(db: Db, env: Partial<Bindings>, propo
         docx,
         completedAt: new Date(),
         draft: { values: filledWith, unfilled },
+        pricing: row.pricing,
       });
       await tx.update(proposals).set({ currentVersionId: versionId, sentAt: null, sentMethod: null }).where(eq(proposals.id, row.id));
       // The event's files list it, as an uploaded version (FLOW-123).

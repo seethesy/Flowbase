@@ -8,7 +8,7 @@ import { usePermissions } from "../../app/permissions";
 import { Plural, T, useCopy } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { proposalsApi } from "../../services/proposals";
-import type { ProposalLibraryFile } from "../../../shared/proposals";
+import { proposalPath, type ProposalLibraryFile } from "../../../shared/proposals";
 import { NewProposalButton } from "./new-proposal";
 import { GenerateBeoButton } from "../beo/generate-from-proposal";
 import { DeleteProposalButton } from "./delete-proposal";
@@ -39,12 +39,12 @@ function Labels({ row }: { row: ProposalLibraryFile }) {
   </span>;
 }
 
-// FLOW-377: an event should have one proposal; the warning opens the event so
-// the extra one can be removed or merged.
+// FLOW-377: an event should have one proposal; the warning opens the proposal's
+// page (FLOW-419), which links its event, so the extra one can be removed.
 function DuplicateWarning({ row }: { row: ProposalLibraryFile }) {
   if (row.eventProposalCount < 2) return null;
   return <Link className="proposal-file-duplicate warning-message"
-    to={`/events/${row.event.id}?proposal=${row.proposalId}`}>
+    to={proposalPath(row.proposalId)}>
     <T id="proposals.library.duplicate-warning" values={{ count: row.eventProposalCount }}>{"This event has {count} proposals, it should only have one"}</T>
   </Link>;
 }
@@ -66,7 +66,7 @@ function GenerateBeo({ row }: { row: ProposalLibraryFile }) {
   // Nothing to generate from before a version is uploaded (FLOW-360).
   if (!row.versionId) return null;
   return <GenerateBeoButton proposal={{ id: row.proposalId, eventId: row.event.id, stage: row.stage }}
-    onNeedsReview={() => navigate(`/events/${row.event.id}?proposal=${row.proposalId}`)} />;
+    onNeedsReview={() => navigate(proposalPath(row.proposalId))} />;
 }
 
 // FLOW-400: a row action for the Admin and the record's salesperson.
@@ -74,7 +74,7 @@ const DeleteProposal = ({ row, onDeleted }: { row: ProposalLibraryFile; onDelete
   <DeleteProposalButton proposal={{ id: row.proposalId, title: row.title, canDelete: row.canDelete }} onDeleted={onDeleted} />;
 
 const EventLink = ({ row }: { row: ProposalLibraryFile }) =>
-  <Link className="proposal-file-event" to={`/events/${row.event.id}?proposal=${row.proposalId}`}>{row.event.name}</Link>;
+  <Link className="proposal-file-event" to={proposalPath(row.proposalId)}>{row.event.name}</Link>;
 
 export function ProposalLibrary() {
   const searchPlaceholder = useCopy("proposals.library.search.placeholder", "Search files…");

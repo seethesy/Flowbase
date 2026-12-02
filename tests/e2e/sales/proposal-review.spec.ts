@@ -25,7 +25,9 @@ test("reviews a Word proposal, suggests a recipe and blocks an unmatched rental"
   await page.route(/proposal\.docx\?/, (route) => route.fulfill({ status: 200, body: word, contentType: DOCX_TYPE, headers: { "access-control-allow-origin": "*" } }));
   await page.goto(`/#/events/${fallGala().id}`);
   await page.getByRole("listitem", { name: "Gala proposal" }).getByRole("button", { name: "Gala proposal", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Gala proposal" });
+  // FLOW-419 AC1: the event's Proposals card opens the proposal's page.
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${proposalId}$`));
+  const dialog = page.locator("#main-content");
   await expect(dialog.getByRole("heading", { name: "Review and map" })).toBeVisible();
   await dialog.getByLabel("Proposal total (USD) *").fill("1250.00");
   await expect(dialog.getByText("Not extracted").first()).toBeVisible();
@@ -40,7 +42,7 @@ test("reviews a Word proposal, suggests a recipe and blocks an unmatched rental"
   await choose(rental.getByLabel("Line kind"), "rental");
   await rental.getByLabel("Line name").fill("Gold chairs");
   await dialog.getByRole("button", { name: "Submit for approval" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Gold chairs");
+  await expect(dialog.getByRole("alert").filter({ hasText: "Gold chairs" })).toBeVisible();
   await rental.getByLabel("Not tracked").check();
   await dialog.getByRole("button", { name: "Add staffing line" }).click();
   await dialog.getByLabel("Staff position").fill("Server");
@@ -49,15 +51,16 @@ test("reviews a Word proposal, suggests a recipe and blocks an unmatched rental"
   await dialog.getByLabel("Payment schedule 1").fill("Deposit $500 due at signing");
   await dialog.getByRole("button", { name: "Submit for approval" }).click();
   await expect(dialog.getByText("Current version approval: pending")).toBeVisible();
-  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  // FLOW-419: the proposal is its own page; the plan shows on the event.
+  await page.goto(`/#/events/${fallGala().id}`);
   await expect(page.getByRole("region", { name: "Gala proposal plan" })).toContainText("Tuscan Chicken");
   await expect(page.getByRole("region", { name: "Gala proposal plan" })).toContainText("2 Server");
   await expect(page.getByRole("region", { name: "Gala proposal plan" })).toContainText("Deposit $500 due at signing");
   await page.goto("/#/approvals");
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
-  await page.goto(`/#/events/${fallGala().id}?proposal=${proposalId}`);
-  const approved = page.getByRole("dialog", { name: "Gala proposal" });
+  await page.goto(`/#/proposals/${proposalId}`);
+  const approved = page.locator("#main-content");
   await expect(approved.getByText("Current version approval: approved")).toBeVisible();
   await approved.getByRole("button", { name: "Record as sent" }).click();
   await expect(approved.getByRole("button", { name: "Record booking" })).toBeVisible();

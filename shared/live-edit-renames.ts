@@ -58,6 +58,9 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-419: the drawer's version upload field, now the proposal page's
+      // Upload New Version button (proposal-page.toolbar.upload).
+      "event-proposals.proposal-drawer.upload-version-docx-optional-pdf",
       // FLOW-415: the inventory item page, staff page and proposal drawer's
       // Edit buttons and edit forms, now the shared in-place Edit mode's
       // (shared.record-edit.*).

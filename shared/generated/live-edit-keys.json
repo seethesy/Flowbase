@@ -842,7 +842,6 @@
     "event-proposals.proposal-drawer.stage-history": [],
     "event-proposals.proposal-drawer.stages-after-revisions-are-set": [],
     "event-proposals.proposal-drawer.system": [],
-    "event-proposals.proposal-drawer.upload-version-docx-optional-pdf": [],
     "event-proposals.proposal-drawer.version": [
       "currentVersion"
     ],
@@ -963,6 +962,10 @@
     "events-screen.calendar.new-event": [],
     "events-screen.events-heading.events": [],
     "events-screen.production.upcoming-work-across-events": [],
+    "events.closing-confirm.cancel": [],
+    "events.closing-confirm.confirm": [],
+    "events.closing-confirm.payment-method": [],
+    "events.closing-confirm.title": [],
     "events.docs.beo": [],
     "events.docs.contract": [],
     "events.docs.more": [
@@ -2209,6 +2212,48 @@
     "proposal-editor.toolbar.split": [],
     "proposal-editor.toolbar.text-color": [],
     "proposal-editor.warnings.intro": [],
+    "proposal-page.back": [],
+    "proposal-page.event.client": [],
+    "proposal-page.event.date-and-times": [],
+    "proposal-page.event.guests": [],
+    "proposal-page.event.location": [],
+    "proposal-page.event.name": [],
+    "proposal-page.event.salesperson": [],
+    "proposal-page.event.synced": [],
+    "proposal-page.event.title": [],
+    "proposal-page.event.type": [],
+    "proposal-page.event.venue": [],
+    "proposal-page.for-event": [],
+    "proposal-page.lines.actions": [],
+    "proposal-page.lines.add": [],
+    "proposal-page.lines.grand-total": [],
+    "proposal-page.lines.kind": [],
+    "proposal-page.lines.name": [],
+    "proposal-page.lines.name.placeholder": [],
+    "proposal-page.lines.no-price": [],
+    "proposal-page.lines.none": [],
+    "proposal-page.lines.notes": [],
+    "proposal-page.lines.quantity": [],
+    "proposal-page.lines.section": [],
+    "proposal-page.lines.subtotal": [],
+    "proposal-page.lines.title": [],
+    "proposal-page.lines.total": [],
+    "proposal-page.lines.unit-price": [],
+    "proposal-page.lines.unpriced": [
+      "count"
+    ],
+    "proposal-page.no-pdf-yet": [],
+    "proposal-page.pdf.loading": [],
+    "proposal-page.percent.add": [],
+    "proposal-page.percent.name.placeholder": [],
+    "proposal-page.replace.body": [],
+    "proposal-page.replace.confirm": [],
+    "proposal-page.replace.title": [],
+    "proposal-page.toolbar.cancel": [],
+    "proposal-page.toolbar.download": [],
+    "proposal-page.toolbar.edit": [],
+    "proposal-page.toolbar.save": [],
+    "proposal-page.toolbar.upload": [],
     "proposal-review.list-section.add-line": [
       "title"
     ],
@@ -3701,7 +3746,12 @@
     },
     "proposals.detail": {
       "blocks": [
-        "proposal-facts"
+        "document",
+        "history",
+        "proposal-facts",
+        "review",
+        "versions",
+        "workflow"
       ],
       "fieldCards": [
         "proposal-facts"

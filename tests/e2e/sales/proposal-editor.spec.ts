@@ -45,8 +45,8 @@ const documentBox = (page: Page) => page.getByRole("textbox", { name: "Proposal 
 test("edits a price and a menu line and saves them as a new version (AC1, AC2)", async ({ page }) => {
   await seedProposal();
   const uploads = await storage(page);
-  await page.goto(`/#/events/${fallGala().id}?proposal=${gala.proposal}`);
-  const drawer = page.getByRole("dialog", { name: "Gala proposal" });
+  await page.goto(`/#/proposals/${gala.proposal}`);
+  const drawer = page.locator("#main-content");
   await expect(drawer.getByText("Current version approval: approved")).toBeVisible();
   await drawer.getByRole("link", { name: "Edit document" }).click();
   await expect(page).toHaveURL(new RegExp(`#/proposals/${gala.proposal}/edit$`));
@@ -65,10 +65,10 @@ test("edits a price and a menu line and saves them as a new version (AC1, AC2)",
   await page.getByRole("button", { name: "Save as new version" }).click();
 
   // Back on the proposal: version 2 is current, and its approval starts over.
-  await expect(page).toHaveURL(new RegExp(`#/events/${fallGala().id}\\?proposal=${gala.proposal}`));
-  const versions = page.getByRole("dialog", { name: "Gala proposal" }).getByRole("list", { name: "Versions" });
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${gala.proposal}$`));
+  const versions = page.locator("#main-content").getByRole("list", { name: "Versions" });
   await expect(versions).toContainText("Version 2 (current)");
-  await expect(page.getByRole("dialog", { name: "Gala proposal" }).getByText("Current version approval: approved")).toHaveCount(0);
+  await expect(page.locator("#main-content").getByText("Current version approval: approved")).toHaveCount(0);
   // The uploaded file is a Word document with the edits.
   expect(uploads).toHaveLength(1);
   const saved = strFromU8(unzipSync(new Uint8Array(uploads[0]))["word/document.xml"]);

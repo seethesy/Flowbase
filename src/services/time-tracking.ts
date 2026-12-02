@@ -24,7 +24,8 @@ const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // The record on screen and the kind of work the screen is for. `search` is the
-// query string: an event's proposal drawer is ?proposal=<id> (FLOW-167). `role` is
+// query string: an old event link's ?proposal=<id> (FLOW-167; FLOW-419 sends it
+// on to the proposal's page). `role` is
 // the signed-in user's, for screens whose kind of work depends on it.
 export function contextForPath(
   pathname: string,
@@ -48,6 +49,9 @@ export function contextForPath(
     // credited; real proposals open on their event (FLOW-122).
     // The Sales tracker moved from /proposals to /sales (FLOW-276).
     case "proposals":
+      // FLOW-419: a proposal's own page (/proposals/<id>, and its document
+      // editor /proposals/<id>/edit) is credited to the proposal.
+      return { activity: "proposal_work", ...record("proposal") };
     case "sales":
       return { activity: "proposal_work", recordType: null, recordId: null };
     case "events":
