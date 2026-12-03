@@ -115,7 +115,7 @@ export async function runScheduledJobs(
       // Today's requests and queries from Cloudflare, or this isolate's estimate.
       if (provider) await sweep("provider_usage", () => storeProviderMetrics(db, env, now, options.fetch));
       else await sweep("usage_flush", () => flushUsage(db));
-      await sweep("usage", () => refreshUsage(db, now, { provider }));
+      await sweep("usage", () => refreshUsage(db, now, { provider, storageBucket: env.STORAGE_BUCKET }));
       // Housekeeping (FLOW-184, FLOW-188).
       const cleaned = await sweep("cleanup", async () => ({
         ...(await cleanupJobs(db, now)),

@@ -1,19 +1,21 @@
 import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { businessDefaultsSchema, defaultBusinessDefaults } from "../../../shared/settings";
 import type { Db, DbLike } from "../../db/client";
-import { attachments, notifications, settings, smsOutbox, usageCounters, users } from "../../db/schema";
+import { attachments, notifications, proposalVersions, settings, smsOutbox, usageCounters, users } from "../../db/schema";
 import { enqueueJob } from "../../jobs/queue";
 
-export const usageMetrics = ["worker_requests", "db_queries", "r2_bytes",
+// FLOW-503: storage_bytes (Supabase Storage) replaced r2_bytes; migration 0123
+// renamed its saved figure and alerts.
+export const usageMetrics = ["worker_requests", "db_queries", "storage_bytes",
   "supabase_bytes", "github_minutes", "sms_messages"] as const;
 export type UsageMetric = typeof usageMetrics[number];
 export const usageLabels: Record<UsageMetric, string> = {
   worker_requests: "Worker API requests", db_queries: "Database queries",
-  r2_bytes: "R2 storage", supabase_bytes: "Supabase database",
+  storage_bytes: "Supabase Storage", supabase_bytes: "Supabase database",
   github_minutes: "GitHub Actions minutes", sms_messages: "SMS messages recorded",
 };
 const monthly = new Set<UsageMetric>(["github_minutes", "sms_messages"]);
-const storage = new Set<UsageMetric>(["r2_bytes", "supabase_bytes"]);
+const storage = new Set<UsageMetric>(["storage_bytes", "supabase_bytes"]);
 export function usagePeriod(metric: UsageMetric, now: Date): string {
   const day = now.toISOString().slice(0, 10);
   return storage.has(metric) ? "current" : monthly.has(metric) ? day.slice(0, 7) : day;
@@ -150,7 +152,7 @@ async function limitsOf(db: DbLike) {
   const parsed = businessDefaultsSchema.safeParse(row?.value ?? {});
   const defaults = parsed.success ? parsed.data : defaultBusinessDefaults;
   return { worker_requests: defaults.freeTierLimits.workerRequests,
-    db_queries: defaults.freeTierLimits.dbQueries, r2_bytes: defaults.freeTierLimits.r2Bytes,
+    db_queries: defaults.freeTierLimits.dbQueries, storage_bytes: defaults.freeTierLimits.storageBytes,
     supabase_bytes: defaults.freeTierLimits.supabaseBytes,
     github_minutes: defaults.freeTierLimits.githubMinutes,
     sms_messages: defaults.monthlySmsCap } satisfies Record<UsageMetric, number>;
@@ -162,7 +164,8 @@ export type UsageSource = "cloudflare" | "estimate";
 export type UsageRow = { metric: UsageMetric; label: string; value: number;
   limit: number; period: string; percent: number | null; source?: UsageSource };
 const counted = new Set<UsageMetric>(["worker_requests", "db_queries"]);
-export type UsageOptions = { provider?: boolean };
+// storageBucket: the Supabase Storage bucket the files live in (STORAGE_BUCKET).
+export type UsageOptions = { provider?: boolean; storageBucket?: string };
 
 export async function readUsage(db: DbLike, now = new Date(), options: UsageOptions = {}): Promise<UsageRow[]> {
   const counters = await db.select().from(usageCounters);
@@ -177,19 +180,42 @@ export async function readUsage(db: DbLike, now = new Date(), options: UsageOpti
   });
 }
 
-// Snapshots for external/storage metrics. Attachment variants are an approximate
-// bucket total; objects outside Flowbase and pending uploads are not counted.
-export async function refreshUsage(db: Db, now = new Date(), options: UsageOptions = {}): Promise<UsageRow[]> {
+// FLOW-503: the size of the Supabase Storage bucket the files live in, from
+// Supabase's own object table when the Worker's database role can read it (as
+// the dashboard counts it). Otherwise (CI, local databases without the storage
+// schema) an estimate: ready, unarchived attachment variants plus proposal
+// version files; pending uploads and objects outside Flowbase are not counted.
+export async function storageBytes(db: Db, bucket = "files"): Promise<{ bytes: number; source: "bucket" | "estimate" }> {
+  const [{ readable }] = await db.execute<{ readable: boolean }>(sql`
+    select coalesce(to_regclass('storage.objects') is not null
+      and has_table_privilege('storage.objects', 'select'), false) as readable`);
+  if (readable) {
+    const [{ bytes }] = await db.execute<{ bytes: number }>(sql`
+      select coalesce(sum((metadata->>'size')::bigint), 0)::float8 as bytes
+      from storage.objects where bucket_id = ${bucket}`);
+    return { bytes: Number(bytes), source: "bucket" };
+  }
   const [{ bytes }] = await db.execute<{ bytes: number }>(sql`
-    select coalesce(sum((variant.value->>'size')::bigint), 0)::float8 as bytes
-    from ${attachments} cross join lateral jsonb_array_elements(${attachments.variants}) variant(value)
-    where ${attachments.status} = 'ready' and ${attachments.archivedAt} is null`);
+    select (
+      (select coalesce(sum((variant.value->>'size')::bigint), 0)
+        from ${attachments} cross join lateral jsonb_array_elements(${attachments.variants}) variant(value)
+        where ${attachments.status} = 'ready' and ${attachments.archivedAt} is null)
+      + (select coalesce(sum(coalesce((${proposalVersions.docx}->>'size')::bigint, 0)
+          + coalesce((${proposalVersions.pdf}->>'size')::bigint, 0)), 0)
+        from ${proposalVersions} where ${proposalVersions.status} = 'ready')
+    )::float8 as bytes`);
+  return { bytes: Number(bytes), source: "estimate" };
+}
+
+// Snapshots for external/storage metrics.
+export async function refreshUsage(db: Db, now = new Date(), options: UsageOptions = {}): Promise<UsageRow[]> {
+  const { bytes } = await storageBytes(db, options.storageBucket);
   const [{ dbBytes }] = await db.execute<{ dbBytes: number }>(sql`select pg_database_size(current_database())::float8 as "dbBytes"`);
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
   const [{ sms }] = await db.select({ sms: sql<number>`count(*)::int` }).from(smsOutbox)
     .where(and(gte(smsOutbox.createdAt, start), lt(smsOutbox.createdAt, end)));
-  await setUsage(db, "r2_bytes", bytes, now);
+  await setUsage(db, "storage_bytes", bytes, now);
   await setUsage(db, "supabase_bytes", dbBytes, now);
   await setUsage(db, "sms_messages", sms, now);
   const rows = await readUsage(db, now, options);
