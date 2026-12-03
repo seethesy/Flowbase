@@ -1,6 +1,6 @@
 // Events, staffing, timeline, planning, trucks, pull lists, closeout and Google Calendar copies.
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { type JSONContent } from "@tiptap/core";
 import { roles } from "../../../shared/access";
 import type { CalendarFilter } from "../../../shared/calendar";
@@ -375,11 +375,12 @@ export const pullListLines = pgTable(
     ),
   ],
 ).enableRLS();
-// Rows go with their event, pull list or user (no id for the purge to collect).
 // FLOW-489: who pulls each of the event's pull lists (Rental, Bar, Misc).
+// Rows go with their pull list or user.
 export const pullListPullers = pgTable(
   "pull_list_pullers",
   {
+    ...baseColumns(),
     pullListId: uuid("pull_list_id")
       .notNull()
       .references(() => pullLists.id, { onDelete: "cascade" }),
@@ -387,11 +388,9 @@ export const pullListPullers = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    createdAt: timestamptz("created_at").notNull().defaultNow(),
-    createdBy: uuid("created_by"),
   },
   (table) => [
-    primaryKey({ columns: [table.pullListId, table.list, table.userId] }),
+    uniqueIndex("pull_list_pullers_line_idx").on(table.pullListId, table.list, table.userId),
     oneOf("pull_list_pullers_list_check", table.list, pullListKeys),
   ],
 ).enableRLS();
@@ -400,26 +399,28 @@ export const pullListPullers = pgTable(
 export const eventCardChoices = pgTable(
   "event_card_choices",
   {
+    ...baseColumns(),
     eventId: uuid("event_id")
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
     cardId: text("card_id").notNull(),
     shown: boolean("shown").notNull(),
-    updatedAt: timestamptz("updated_at").notNull().defaultNow().$onUpdate(() => new Date()),
-    updatedBy: uuid("updated_by"),
   },
-  (table) => [primaryKey({ columns: [table.eventId, table.cardId] })],
+  (table) => [uniqueIndex("event_card_choices_card_idx").on(table.eventId, table.cardId)],
 ).enableRLS();
 // FLOW-487: an event's Drinks card: the drink packages it picked (with this
 // event's own quantity changes and removed items) and items added just for it.
-export const eventDrinks = pgTable("event_drinks", {
-  eventId: uuid("event_id")
-    .primaryKey()
-    .references(() => events.id, { onDelete: "cascade" }),
-  value: jsonb("value").$type<EventDrinksValue>().notNull().default({ packages: [], extras: [] }),
-  updatedAt: timestamptz("updated_at").notNull().defaultNow().$onUpdate(() => new Date()),
-  updatedBy: uuid("updated_by"),
-}).enableRLS();
+export const eventDrinks = pgTable(
+  "event_drinks",
+  {
+    ...baseColumns(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    value: jsonb("value").$type<EventDrinksValue>().notNull().default({ packages: [], extras: [] }),
+  },
+  (table) => [uniqueIndex("event_drinks_event_idx").on(table.eventId)],
+).enableRLS();
 // Post-event closeout (FLOW-157): one per event, with what came back of each pull
 // line. The stock movements it created link to the event.
 export const eventCloseouts = pgTable("event_closeouts", {

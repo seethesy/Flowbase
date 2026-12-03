@@ -17,7 +17,9 @@ export function drinkPackageRoutes(options: { withDb?: RunWithDb; resolveActor?:
   routes.use("*", requireActor(options.resolveActor));
   const manage = requirePermission("settings.manage");
 
-  routes.get("/", async (c) => c.json(await record(c, (db, actor) => listDrinkPackages(db, actor))));
+  // Event planners pick packages on the Drinks card; the Admin has Events write too.
+  routes.get("/", requirePermission("events.write"), async (c) =>
+    c.json(await record(c, (db, actor) => listDrinkPackages(db, actor))));
   routes.post("/", manage, async (c) => {
     const input = await parseBody(c, drinkPackageInputSchema);
     return c.json(await record(c, (db, actor) => createDrinkPackage(db, actor, input)), 201);

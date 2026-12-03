@@ -1,28 +1,38 @@
 CREATE TABLE "event_card_choices" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_by" uuid,
+	"updated_by" uuid,
+	"archived_at" timestamp with time zone,
 	"event_id" uuid NOT NULL,
 	"card_id" text NOT NULL,
-	"shown" boolean NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_by" uuid,
-	CONSTRAINT "event_card_choices_event_id_card_id_pk" PRIMARY KEY("event_id","card_id")
+	"shown" boolean NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "event_card_choices" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "event_drinks" (
-	"event_id" uuid PRIMARY KEY NOT NULL,
-	"value" jsonb DEFAULT '{"packages":[],"extras":[]}'::jsonb NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_by" uuid
+	"created_by" uuid,
+	"updated_by" uuid,
+	"archived_at" timestamp with time zone,
+	"event_id" uuid NOT NULL,
+	"value" jsonb DEFAULT '{"packages":[],"extras":[]}'::jsonb NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "event_drinks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "pull_list_pullers" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_by" uuid,
+	"updated_by" uuid,
+	"archived_at" timestamp with time zone,
 	"pull_list_id" uuid NOT NULL,
 	"list" text NOT NULL,
 	"user_id" uuid NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"created_by" uuid,
-	CONSTRAINT "pull_list_pullers_pull_list_id_list_user_id_pk" PRIMARY KEY("pull_list_id","list","user_id"),
 	CONSTRAINT "pull_list_pullers_list_check" CHECK ("pull_list_pullers"."list" in ('rental', 'bar', 'misc'))
 );
 --> statement-breakpoint
@@ -48,6 +58,9 @@ ALTER TABLE "event_card_choices" ADD CONSTRAINT "event_card_choices_event_id_eve
 ALTER TABLE "event_drinks" ADD CONSTRAINT "event_drinks_event_id_events_id_fk" FOREIGN KEY ("event_id") REFERENCES "public"."events"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pull_list_pullers" ADD CONSTRAINT "pull_list_pullers_pull_list_id_pull_lists_id_fk" FOREIGN KEY ("pull_list_id") REFERENCES "public"."pull_lists"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pull_list_pullers" ADD CONSTRAINT "pull_list_pullers_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "event_card_choices_card_idx" ON "event_card_choices" USING btree ("event_id","card_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "event_drinks_event_idx" ON "event_drinks" USING btree ("event_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "pull_list_pullers_line_idx" ON "pull_list_pullers" USING btree ("pull_list_id","list","user_id");--> statement-breakpoint
 ALTER TABLE "pull_list_lines" ADD CONSTRAINT "pull_list_lines_bar_item_id_bar_inventory_items_id_fk" FOREIGN KEY ("bar_item_id") REFERENCES "public"."bar_inventory_items"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 -- FLOW-489: the single puller becomes the Rental list's puller.
 INSERT INTO "pull_list_pullers" ("pull_list_id", "list", "user_id", "created_by")
