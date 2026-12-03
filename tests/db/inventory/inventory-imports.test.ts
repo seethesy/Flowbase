@@ -157,7 +157,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await db.execute(
-    sql`truncate table import_keys, import_logs, audit_log, stock_movements, inventory_stock, inventory_cost_history, inventory_bar_details, inventory_consumable_details, inventory_rental_details, inventory_service_details, master_inventory_items, bar_inventory_items, kitchen_ingredients, inventory_locations, vendors, jobs cascade`,
+    sql`truncate table associated_items, import_keys, import_logs, audit_log, stock_movements, inventory_stock, inventory_cost_history, inventory_bar_details, inventory_consumable_details, inventory_rental_details, inventory_service_details, master_inventory_items, bar_inventory_items, kitchen_ingredients, inventory_locations, vendors, jobs cascade`,
   );
   await restoreDefaultSections(client);
 });
@@ -167,6 +167,18 @@ afterAll(async () => {
 });
 
 describe("Master Inventory importer (FLOW-78)", () => {
+  it("stores recipe associations, rejects duplicates and warns when the chosen Subitem is archived", async () => {
+    await runImport("master_inventory", masterRows(), "Main.csv");
+    const [recipe] = await db.insert(schema.recipes).values({ name: "Sample dish", category: "Mains" }).returning({ id: schema.recipes.id });
+    const chosen = { item: "Sample Microphone", subitem: "wireless", quantity: 1, basis: "event", perGuests: null, countOnce: true, buffer: { mode: "default" } };
+    const path = `/api/recipes/${recipe.id}/associated-items`;
+    expect(await admin("PUT", path, [chosen])).toMatchObject([{ ...chosen, archived: false }]);
+    expect(await admin("GET", path)).toMatchObject([{ ...chosen, archived: false }]);
+    await admin("PUT", path, [chosen, chosen], 400);
+    const microphone = await itemNamed("Sample Microphone – wireless");
+    await db.update(masterInventoryItems).set({ archivedAt: new Date() }).where(eq(masterInventoryItems.id, microphone.id));
+    expect(await admin("GET", path)).toMatchObject([{ ...chosen, archived: true }]);
+  });
   it("is listed with its row rules", async () => {
     const modules = await admin<{ key: string; transforms: unknown[] }[]>(
       "GET",
@@ -220,7 +232,11 @@ describe("Master Inventory importer (FLOW-78)", () => {
     expect((await itemNamed("Menu Card Design")).kind).toBe("service");
     expect(await stockOf("Menu Card Design")).toEqual([]);
     for (const variant of ["wireless", "wired", "clip-on"])
-      expect((await itemNamed(`Sample Microphone – ${variant}`)).kind).toBe("rental");
+      expect(await itemNamed(`Sample Microphone – ${variant}`)).toMatchObject({ kind: "rental", item: "Sample Microphone", subitem: variant });
+    expect(chafer).toMatchObject({ item: "Sample Wire Chafer", subitem: "" });
+    const lookup = await admin<{ item: string; hasSubitems: boolean; subitems: string[] }[]>("GET", "/api/inventory/master-items");
+    expect(lookup.find((entry) => entry.item === "Sample Microphone")).toEqual({ item: "Sample Microphone", hasSubitems: true, subitems: ["clip-on", "wired", "wireless"] });
+    expect(lookup.find((entry) => entry.item === "Sample Wire Chafer")).toEqual({ item: "Sample Wire Chafer", hasSubitems: false, subitems: [] });
     expect(await db.select().from(allInventoryItems).where(eq(allInventoryItems.name, "Sample Cutting Board"))).toHaveLength(1);
 
     const fork = await itemNamed("Sample Plastic Fork");

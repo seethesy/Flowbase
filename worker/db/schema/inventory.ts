@@ -112,6 +112,8 @@ const itemColumns = () => ({
   subtype: text("subtype"),
   code: text("code").notNull().default(""),
   name: text("name").notNull(),
+  item: text("item").notNull().default(""),
+  subitem: text("subitem").notNull().default(""),
   category: text("category").notNull().default(""),
   categoryId: uuid("category_id").references(() => inventoryCategories.id),
   typeId: uuid("type_id").references(() => inventoryTypes.id),

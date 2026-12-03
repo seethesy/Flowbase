@@ -118,7 +118,9 @@ export function itemFieldInputs(draft: ItemDraft, form: ItemFieldsProps): Partia
   const isBar = draft.kind === "consumable" && draft.subtype === "bar";
   const categoryList = inventoryCategoryList({ kind: draft.kind, subtype: draft.kind === "service" ? null : draft.subtype });
   return {
-    name: text("name", "Item"),
+    name: draft.kind === "consumable" && draft.subtype !== "supply" ? text("name", "Item") : <input aria-label="Name" value={[fields.item.trim(), fields.subitem.trim()].filter(Boolean).join(" – ")} readOnly />,
+    item: text("item", "Item"),
+    subitem: text("subitem", "Subitem"),
     code: text("code", "Code"),
     category: isBar ? (
       <Dropdown aria-label="Bar category" variant="field" value={fields.category}

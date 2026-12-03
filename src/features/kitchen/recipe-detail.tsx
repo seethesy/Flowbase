@@ -17,6 +17,7 @@ import { Plural, T, LabelT } from "../../app/copy";
 import { RecipeFlags, lineQuantity, markedList, yieldLabel } from "./recipe-list";
 import { RecipeForm } from "./recipe-form";
 import "../inventory/inventory.css";
+import { AssociatedItemsSection } from "../inventory/associated-items-section";
 
 // A recipe's page in the recipe book (FLOW-93): one record per dish, with its cost
 // (FLOW-94), allergens and dietary tags (FLOW-95) and a scaling tool (FLOW-98). The
@@ -293,6 +294,7 @@ export function RecipeDetail() {
       </Block>
       <Block id="tags" name="Allergens and dietary tags" w={6} h={10}><TagsSection recipe={r} /></Block>
       <Block id="ingredients" name="Ingredients" h={16}><IngredientsSection recipe={r} /></Block>
+      <Block id="associated-items" name="Associated items" h={12}><AssociatedItemsSection source="recipe" id={r.id} /></Block>
       <Block id="method" name="Method" h={12}>
       <Section title={<T id="recipes.recipe-detail.method">Method</T>}>
         {r.steps.length ? (

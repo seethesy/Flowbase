@@ -20,7 +20,7 @@ import { LayoutRow } from "../../../app/live-edit/layout-row";
 // Lists and per-guest ratios on the left; fields, categories and locations on
 // the right; imports full width below (FLOW-472).
 const columns: CodeColumns = {
-  columns: [["lists", "ratio-defaults"], ["fields", "categories", "locations"]],
+  columns: [["lists", "ratio-defaults", "pull-list-buffer"], ["fields", "categories", "locations"]],
   below: ["imports"],
 };
 
@@ -30,11 +30,33 @@ export function RecordsTab() {
   return <PageGrid pageKey="settings.records" columns={columns}>
     <Block id="lists" name="Lists" h={20}><ListSettings /></Block>
     {manage && <Block id="ratio-defaults" name="Per-guest ratio defaults" h={10}><RatioDefaultsCard /></Block>}
+    {manage && <Block id="pull-list-buffer" name="Pull list buffer" h={5}><PullListBufferCard /></Block>}
     <Block id="fields" name="Fields" h={14}><FieldsCard /></Block>
     <Block id="categories" name="Categories and types" h={12}><CategoriesCard /></Block>
     <Block id="locations" name="Locations" h={12}><LocationsCard /></Block>
     {permissions.can("imports.run") && <Block id="imports" name="Imports" h={14}><ImportsCard /></Block>}
   </PageGrid>;
+}
+
+function PullListBufferCard() {
+  const settings = useBusinessSettings();
+  const [value, setValue] = useState(String(settings.defaults.pullListBufferPercent));
+  const save = useSaveState();
+  return <Section title={<T id="settings.records.pull-list-buffer">Pull list buffer</T>} collapsible>
+    <form onSubmit={(event) => {
+      event.preventDefault();
+      void save.run(async () => {
+        const latest = (await settingsApi.load()).defaults;
+        await settingsApi.saveDefaults({ ...latest, pullListBufferPercent: Number(value) });
+      }, "Pull list buffer saved.");
+    }}>
+      <FormField label={<T id="settings.records.pull-list-buffer-percent">Default buffer (%)</T>}>
+        <input type="number" min="0" max="1000" step="any" value={value} onChange={(event) => setValue(event.target.value)} />
+      </FormField>
+      <SaveMessages error={save.error} notice={save.notice} />
+      <Button type="submit" disabled={save.busy}><T id="settings.records.save-pull-list-buffer">Save</T></Button>
+    </form>
+  </Section>;
 }
 
 function ListSettings() {

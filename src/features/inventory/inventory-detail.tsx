@@ -37,6 +37,7 @@ import { Attachments } from "../common/attachments";
 import { CostHistory, MovementHistory } from "./inventory-histories";
 import { ItemEditDetails, ItemPurchasingEdit, itemDraftProblem, itemFieldInputs, itemFormOf, useItemEdit } from "./inventory-item-edit";
 import { ItemPlanning } from "./inventory-planning";
+import { AssociatedItemsSection } from "./associated-items-section";
 import {
   centsLabel,
   kindLabels,
@@ -177,11 +178,13 @@ export function InventoryDetail() {
         <Block id="item-facts" name="Item details" w={6} h={16}>
         <FieldCard cardKey="item-facts" source="inventory" row={i as unknown as Record<string, unknown>}
           title={<T id="inventory-detail.inventory-detail.item-details">Item details</T>}
-          fields={["name", "code", "category", "group", "unit", "description"]}>
+          fields={["name", "item", "subitem", "code", "category", "group", "unit", "description"]}>
         <Section title={<T id="inventory-detail.inventory-detail.item-details">Item details</T>}>
           {draft ? (
             <div className="info-grid">
               <InfoItem label={<T id="inventory-item-form.item-form-fields.name">Name *</T>} editing input={factInput("name")}>{i.name}</InfoItem>
+              {i.list === "master" && <InfoItem label={<T id="inventory-item-form.item-form-fields.item">Item *</T>} editing input={factInput("item")}>{i.item}</InfoItem>}
+              {i.list === "master" && <InfoItem label={<T id="inventory-item-form.item-form-fields.subitem">Subitem</T>} editing input={factInput("subitem")}>{i.subitem || "—"}</InfoItem>}
               <InfoItem label={<T id="inventory-item-form.item-form-fields.code-sku">Code / SKU</T>} editing input={factInput("code")}>{i.code || "—"}</InfoItem>
               <InfoItem label={<T id="inventory-detail.inventory-detail.category">Category</T>} editing input={factInput("category")}>{i.category || "—"}</InfoItem>
               <InfoItem label={<T id="inventory-item-form.item-form-fields.group">Group</T>} editing input={factInput("group")}>{i.group || "—"}</InfoItem>
@@ -336,6 +339,9 @@ export function InventoryDetail() {
             <ServiceTaskTemplates itemId={i.id} />
           </Block>
         )}
+        {i.list === "bar" && <Block id="associated-items" name="Associated items" w={12} h={12}>
+          <AssociatedItemsSection source="bar" id={i.id} />
+        </Block>}
         <Block id="stock" name="Stock" w={12} h={12}>
       {i.kind === "service" ? (
         <Section title={<T id="inventory-detail.inventory-detail.stock">Stock</T>}>

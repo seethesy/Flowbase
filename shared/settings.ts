@@ -151,6 +151,7 @@ const days = z.number().int().min(0).max(30);
 // Minutes between the times a time box suggests (FLOW-453).
 export const timeIntervalChoices = [5, 10, 15, 30, 60] as const;
 export const businessDefaultsSchema = z.object({
+  pullListBufferPercent: z.number().finite().min(0).max(1000).default(0),
   defaultTaskManagers: z.discriminatedUnion("mode", [
     z.object({ mode: z.literal("all_admins"), userIds: z.array(id).default([]) }),
     z.object({ mode: z.literal("people"), userIds: z.array(id).max(20).refine((ids) => new Set(ids).size === ids.length, "List each manager once.") }),

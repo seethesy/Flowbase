@@ -35,6 +35,30 @@
     "archived.roles.empty": [],
     "archived.roles.restore": [],
     "archived.roles.title": [],
+    "associated-items.actions": [],
+    "associated-items.add": [],
+    "associated-items.archived-warning": [],
+    "associated-items.buffer": [],
+    "associated-items.count-once": [],
+    "associated-items.default-percent": [
+      "percent"
+    ],
+    "associated-items.each-event-picks": [],
+    "associated-items.how-many": [],
+    "associated-items.item": [],
+    "associated-items.none": [],
+    "associated-items.per-event": [],
+    "associated-items.per-guest": [],
+    "associated-items.per-guests": [
+      "count"
+    ],
+    "associated-items.per-serving": [],
+    "associated-items.per-stock-unit": [],
+    "associated-items.pick-item": [],
+    "associated-items.remove": [],
+    "associated-items.save": [],
+    "associated-items.subitem": [],
+    "associated-items.title": [],
     "attachments.attachments.add-files": [],
     "attachments.attachments.loading-files": [],
     "attachments.attachments.no-files-yet": [],
@@ -1432,6 +1456,7 @@
     "inventory-item-form.item-form-fields.group": [],
     "inventory-item-form.item-form-fields.house-pick": [],
     "inventory-item-form.item-form-fields.internal-cost": [],
+    "inventory-item-form.item-form-fields.item": [],
     "inventory-item-form.item-form-fields.items-per-case": [],
     "inventory-item-form.item-form-fields.kind": [],
     "inventory-item-form.item-form-fields.lead-time-days": [],
@@ -1477,6 +1502,7 @@
     "inventory-item-form.item-form-fields.stock-unit": [],
     "inventory-item-form.item-form-fields.storage-area": [],
     "inventory-item-form.item-form-fields.subcategory": [],
+    "inventory-item-form.item-form-fields.subitem": [],
     "inventory-item-form.item-form-fields.submit-for-approval": [],
     "inventory-item-form.item-form-fields.subtype": [],
     "inventory-item-form.item-form-fields.tier": [],
@@ -2838,6 +2864,9 @@
     "settings.list-settings.the-choices-offered-in-forms": [],
     "settings.ratio-defaults.per-guest-ratio-defaults": [],
     "settings.ratio-defaults.save": [],
+    "settings.records.pull-list-buffer": [],
+    "settings.records.pull-list-buffer-percent": [],
+    "settings.records.save-pull-list-buffer": [],
     "settings.settings-history.changes-to-settings-and-lists": [],
     "settings.settings-history.label": [],
     "settings.settings-history.no-changes-yet": [],
@@ -3737,6 +3766,7 @@
     },
     "inventory.detail": {
       "blocks": [
+        "associated-items",
         "cost-history",
         "included-items",
         "item-facts",
@@ -3940,6 +3970,7 @@
     },
     "recipes.detail": {
       "blocks": [
+        "associated-items",
         "dish",
         "ingredients",
         "method",
@@ -4065,6 +4096,7 @@
         "imports",
         "lists",
         "locations",
+        "pull-list-buffer",
         "ratio-defaults"
       ],
       "fieldCards": []

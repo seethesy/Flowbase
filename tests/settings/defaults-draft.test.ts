@@ -6,23 +6,24 @@ import { cardChanged, cardFields, draftOf, mergeCard, valuesOf } from "../../src
 describe("defaults cards (FLOW-473)", () => {
   const saved = defaultBusinessDefaults;
 
-  it("splits the fields between the three cards with no overlap", () => {
+  it("keeps the Pull list buffer outside the three existing defaults cards", () => {
     const sms = cardFields("sms", saved);
     const ratios = cardFields("ratios", saved);
     const defaults = cardFields("defaults", saved);
     expect(sms).toEqual(["urgentNotificationTypes", "monthlySmsCap"]);
     expect(ratios).toEqual(["ratioDefaults"]);
-    expect([...defaults, ...sms, ...ratios].sort()).toEqual(Object.keys(saved).sort());
+    expect([...defaults, ...sms, ...ratios, "pullListBufferPercent"].sort()).toEqual(Object.keys(saved).sort());
   });
 
   it("saves one card's edits over the latest values, keeping another card's newer save", () => {
-    const latest = { ...saved, ratioDefaults: [{ category: "Linens", quantity: 1, basis: saved.ratioDefaults[0]?.basis ?? "per_guest" }] } as typeof saved;
+    const latest = { ...saved, pullListBufferPercent: 20, ratioDefaults: [{ category: "Linens", quantity: 1, basis: saved.ratioDefaults[0]?.basis ?? "per_guest" }] } as typeof saved;
     const draft = { ...draftOf(saved), monthlySmsCap: "250", rentalBufferDaysBefore: "9" };
     const merged = businessDefaultsSchema.parse(mergeCard(latest, "sms", valuesOf(draft)));
     expect(merged.monthlySmsCap).toBe(250);
     // Not the SMS card's field: the latest saved value stays.
     expect(merged.rentalBufferDaysBefore).toBe(latest.rentalBufferDaysBefore);
     expect(merged.ratioDefaults).toEqual(latest.ratioDefaults);
+    expect(merged.pullListBufferPercent).toBe(20);
   });
 
   it("round-trips the draft text back to the saved values", () => {
