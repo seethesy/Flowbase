@@ -58,6 +58,8 @@ export type AuditEntity =
   | "notes_doc"
   // Sales › Pricing's price list (FLOW-329).
   | "price_list_item"
+  // Settings › Records › Drink packages (FLOW-484).
+  | "drink_package"
   // Proposals and their stage changes and versions (FLOW-122/123).
   | "proposal"
   | "contract"

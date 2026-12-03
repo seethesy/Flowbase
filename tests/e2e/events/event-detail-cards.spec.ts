@@ -41,32 +41,34 @@ test("folding one of the three cards leaves the others open (AC3)", async ({ pag
   await expect(page.locator('[data-block-id="communication-log"], [data-hub-section="communication_log"]').first()).toBeVisible();
 });
 
-// FLOW-452: the Inventory section's four cards are blocks of their own.
-test("each Inventory card is its own block: Bar plan moves above Equipment holds and stays after reload (AC1)", async ({ page }) => {
+// FLOW-452: the Inventory section's cards are blocks of their own (FLOW-487
+// retired the Bar plan card).
+test("each Inventory card is its own block: Consumable needs moves above Equipment holds and stays after reload (AC1)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   await expect(card(page, "Event details")).toBeVisible();
   await edit(page);
-  for (const name of ["Equipment holds", "Vendor rental requests", "Consumable needs", "Bar plan"])
+  for (const name of ["Equipment holds", "Vendor rental requests", "Consumable needs"])
     await expect(namedBlock(page, KEY, name)).toHaveCount(1);
-  const bar = namedBlock(page, KEY, "Bar plan");
-  await bar.focus();
-  await bar.press("Enter");
-  for (let step = 0; step < 3; step += 1) await bar.press("ArrowUp");
-  await bar.press("Enter");
-  // The four cards' order as placed, top to bottom.
+  await expect(namedBlock(page, KEY, "Bar plan")).toHaveCount(0);
+  const needs = namedBlock(page, KEY, "Consumable needs");
+  await needs.focus();
+  await needs.press("Enter");
+  for (let step = 0; step < 2; step += 1) await needs.press("ArrowUp");
+  await needs.press("Enter");
+  // The cards' order as placed, top to bottom.
   const names = { "equipment-holds": "Equipment holds", "rental-requests": "Vendor rental requests",
-    "consumable-needs": "Consumable needs", "bar-plan": "Bar plan" } as const;
+    "consumable-needs": "Consumable needs" } as const;
   const ids = Object.keys(names) as (keyof typeof names)[];
   const order = async (box: (id: keyof typeof names) => Promise<{ y: number }>) => {
     const ys = await Promise.all(ids.map(async (id) => [id, (await box(id)).y] as const));
     return ys.sort((a, b) => a[1] - b[1]).map(([id]) => id);
   };
   const placed = await order((id) => boxOf(namedBlock(page, KEY, names[id])));
-  expect(placed.indexOf("bar-plan")).toBeLessThan(placed.indexOf("equipment-holds"));
+  expect(placed.indexOf("consumable-needs")).toBeLessThan(placed.indexOf("equipment-holds"));
   await save(page);
   await page.reload();
-  await viewBlock(page, KEY, "bar-plan").scrollIntoViewIfNeeded();
+  await viewBlock(page, KEY, "consumable-needs").scrollIntoViewIfNeeded();
   // Kept after reload.
   expect(await order((id) => boxOf(viewBlock(page, KEY, id)))).toEqual(placed);
 });
@@ -74,10 +76,10 @@ test("each Inventory card is its own block: Bar plan moves above Equipment holds
 test("folding one Inventory card leaves the others as they were (AC3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  await page.getByRole("heading", { name: "Bar plan", exact: true }).scrollIntoViewIfNeeded();
-  // Specs see every card open (auth-fixture); folding Bar plan folds only it.
-  await card(page, "Bar plan").getByRole("button", { name: "Fold Bar plan" }).click();
-  await expect(card(page, "Bar plan").getByRole("button", { name: "Unfold Bar plan" })).toHaveAttribute("aria-expanded", "false");
-  for (const name of ["Equipment holds", "Vendor rental requests", "Consumable needs"])
+  await page.getByRole("heading", { name: "Consumable needs", exact: true }).scrollIntoViewIfNeeded();
+  // Specs see every card open (auth-fixture); folding Consumable needs folds only it.
+  await card(page, "Consumable needs").getByRole("button", { name: "Fold Consumable needs" }).click();
+  await expect(card(page, "Consumable needs").getByRole("button", { name: "Unfold Consumable needs" })).toHaveAttribute("aria-expanded", "false");
+  for (const name of ["Equipment holds", "Vendor rental requests"])
     await expect(card(page, name).getByRole("button", { name: `Fold ${name}` })).toHaveAttribute("aria-expanded", "true");
 });

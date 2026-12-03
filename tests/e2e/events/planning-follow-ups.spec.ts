@@ -30,8 +30,8 @@ test("pull lines can be checked off and given a section on a phone", async ({ pa
   await browserDb(async (db) => {
     const [list] = await db.insert(s.pullLists).values({ eventId: fallGala().id }).returning();
     await db.insert(s.pullListLines).values([
-      { pullListId: list.id, group: "decor", name: "Lantern", quantity: 2 },
-      { pullListId: list.id, group: "decor", name: "Vase", quantity: null },
+      { pullListId: list.id, list: "misc", name: "Lantern", quantity: 2 },
+      { pullListId: list.id, list: "misc", name: "Vase", quantity: null },
     ]);
   });
   await page.goto(`/#/events/${fallGala().id}`);

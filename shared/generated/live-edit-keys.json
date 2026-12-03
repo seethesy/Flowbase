@@ -522,6 +522,34 @@
       "value",
       "value2"
     ],
+    "event-drinks.add-item": [],
+    "event-drinks.add-package": [],
+    "event-drinks.archived": [],
+    "event-drinks.backup-for": [
+      "number",
+      "primary"
+    ],
+    "event-drinks.changed": [],
+    "event-drinks.choose-item": [],
+    "event-drinks.drinks": [],
+    "event-drinks.guests.one": [
+      "count"
+    ],
+    "event-drinks.guests.other": [
+      "count"
+    ],
+    "event-drinks.item": [],
+    "event-drinks.just-for-this-event": [],
+    "event-drinks.no-drinks-yet": [],
+    "event-drinks.qty": [],
+    "event-drinks.qty.placeholder": [],
+    "event-drinks.remove": [],
+    "event-drinks.removed-here": [],
+    "event-drinks.short": [
+      "shortfall",
+      "unit"
+    ],
+    "event-drinks.stock": [],
     "event-payments.event-payments-section.add": [],
     "event-payments.event-payments-section.add-scheduled-payment": [],
     "event-payments.event-payments-section.amount": [],
@@ -568,9 +596,6 @@
     "event-payments.schedule-item-drawer.label": [],
     "event-payments.schedule-item-drawer.save": [],
     "event-payments.schedule-item-drawer.type": [],
-    "event-planning.add-tier-line.add-bar-tier": [],
-    "event-planning.bar-plan-section.bar-plan": [],
-    "event-planning.bar-plan-section.no-bar-planned-yet": [],
     "event-planning.conflict-card.conflict": [],
     "event-planning.conflict-card.in": [
       "kitName"
@@ -634,29 +659,6 @@
     ],
     "event-planning.rental-requests-section.status": [],
     "event-planning.rental-requests-section.vendor-rental-requests": [],
-    "event-planning.tier-row.allocated-once-the-event-is": [],
-    "event-planning.tier-row.by": [
-      "orderBy"
-    ],
-    "event-planning.tier-row.covered": [],
-    "event-planning.tier-row.from": [
-      "join"
-    ],
-    "event-planning.tier-row.needs": [
-      "number",
-      "number2"
-    ],
-    "event-planning.tier-row.no-matching-bar-items": [],
-    "event-planning.tier-row.order": [
-      "reorderItemName"
-    ],
-    "event-planning.tier-row.per-guest-needs": [
-      "number",
-      "number2"
-    ],
-    "event-planning.tier-row.short": [
-      "number"
-    ],
     "event-preparation.event-kitchen-menu-section.add-dish": [],
     "event-preparation.event-kitchen-menu-section.allergens": [
       "join"
@@ -707,11 +709,6 @@
     "event-preparation.event-planning-progress-section.will-move-to-preparation-and": [
       "title"
     ],
-    "event-preparation.event-pull-list-section.add-group": [],
-    "event-preparation.event-pull-list-section.cancel-group-name": [],
-    "event-preparation.event-pull-list-section.collapse-hidden": [],
-    "event-preparation.event-pull-list-section.group-name.placeholder": [],
-    "event-preparation.event-pull-list-section.hidden": [],
     "event-preparation.event-pull-list-section.lines-need-a-quantity.one": [
       "count"
     ],
@@ -720,29 +717,25 @@
     ],
     "event-preparation.event-pull-list-section.no-lines-match": [],
     "event-preparation.event-pull-list-section.no-pull-list-yet-start": [],
+    "event-preparation.event-pull-list-section.nobody": [],
     "event-preparation.event-pull-list-section.nothing-to-pull": [],
     "event-preparation.event-pull-list-section.of-lines-pulled-or-further": [
       "linesCount"
     ],
     "event-preparation.event-pull-list-section.print": [],
-    "event-preparation.event-pull-list-section.pull-list": [],
-    "event-preparation.event-pull-list-section.puller": [],
+    "event-preparation.event-pull-list-section.pullers": [],
     "event-preparation.event-pull-list-section.pulling-starts-at": [
       "date",
       "scheduledTime",
       "value"
     ],
     "event-preparation.event-pull-list-section.qty.placeholder": [],
-    "event-preparation.event-pull-list-section.readiness-check-missing-schedule-set": [],
+    "event-preparation.event-pull-list-section.readiness-check-missing-schedule-pullers": [],
     "event-preparation.event-pull-list-section.regenerate-pull-list": [],
-    "event-preparation.event-pull-list-section.save-group-name": [],
     "event-preparation.event-pull-list-section.search.placeholder": [],
     "event-preparation.event-pull-list-section.setup-day": [],
     "event-preparation.event-pull-list-section.short": [
       "shortfall"
-    ],
-    "event-preparation.event-pull-list-section.show-hidden": [
-      "hiddenCount"
     ],
     "event-preparation.event-pull-list-section.start-pulling-date": [],
     "event-preparation.event-pull-list-section.start-pulling-time": [],
@@ -754,7 +747,6 @@
     "event-preparation.event-pull-list-section.tbd.placeholder": [],
     "event-preparation.event-pull-list-section.unload.placeholder": [],
     "event-preparation.pull-add-row.add": [],
-    "event-preparation.pull-add-row.category": [],
     "event-preparation.pull-add-row.item.placeholder": [],
     "event-preparation.pull-add-row.notes.placeholder": [],
     "event-preparation.pull-add-row.on-hand": [
@@ -763,6 +755,13 @@
     "event-preparation.pull-line-row.no-quantity-yet-tbd": [],
     "event-preparation.pull-line-row.not-linked-to-an-inventory": [],
     "event-preparation.pull-line-row.notes.placeholder": [],
+    "event-preparation.pull-print-sheet.pulling-starts": [
+      "date",
+      "scheduledTime"
+    ],
+    "event-preparation.pull-print-sheet.title": [
+      "title"
+    ],
     "event-preparation.refresh-planning-output.cancel": [],
     "event-preparation.refresh-planning-output.no-derived-values-changed-manual": [],
     "event-preparation.refresh-planning-output.preview-regeneration": [
@@ -989,6 +988,12 @@
     "events.docs.payment": [],
     "events.docs.proposal": [],
     "events.docs.title": [],
+    "events.event-cards-menu.deselect-all": [],
+    "events.event-cards-menu.select-all": [],
+    "events.event-cards-menu.summary": [
+      "shown",
+      "total"
+    ],
     "events.event-detail.all-events": [],
     "events.event-detail.archive": [],
     "events.event-detail.archive-this-event": [],
@@ -2819,6 +2824,26 @@
     "settings.deleted-records.restore": [],
     "settings.deleted-records.search.placeholder": [],
     "settings.deleted-records.title": [],
+    "settings.drink-packages.add-backup": [],
+    "settings.drink-packages.add-line": [],
+    "settings.drink-packages.archive": [],
+    "settings.drink-packages.archived": [],
+    "settings.drink-packages.archived-item": [],
+    "settings.drink-packages.backup": [
+      "number"
+    ],
+    "settings.drink-packages.client-description": [],
+    "settings.drink-packages.name": [],
+    "settings.drink-packages.name.placeholder": [],
+    "settings.drink-packages.new": [],
+    "settings.drink-packages.none": [],
+    "settings.drink-packages.price": [],
+    "settings.drink-packages.restore": [],
+    "settings.drink-packages.save": [],
+    "settings.drink-packages.title": [],
+    "settings.event-cards.hint": [],
+    "settings.event-cards.save": [],
+    "settings.event-cards.title": [],
     "settings.fields-grid.reset": [],
     "settings.list-settings.add": [],
     "settings.list-settings.archive": [],
@@ -3459,6 +3484,7 @@
     "labels.planning-step-status.",
     "labels.production-type.",
     "labels.proposal-stage.",
+    "labels.pull-list.",
     "labels.pull-status.",
     "labels.pull-suggestion.",
     "labels.ratio-basis.",
@@ -3624,13 +3650,14 @@
     },
     "events.detail": {
       "blocks": [
-        "bar-plan",
+        "bar-pull-list",
         "beo",
         "booking",
         "client",
         "closeout",
         "communication-log",
         "consumable-needs",
+        "drinks",
         "equipment-holds",
         "event-details",
         "event-notes",
@@ -3643,11 +3670,12 @@
         "lead-notes",
         "lead-payload",
         "lead-source",
+        "misc-pull-list",
         "payments",
         "planning",
         "production",
         "proposal",
-        "pull-list",
+        "rental-pull-list",
         "rental-requests",
         "staff",
         "tasks",
@@ -4061,6 +4089,8 @@
     "settings.records": {
       "blocks": [
         "categories",
+        "drink-packages",
+        "event-cards",
         "fields",
         "imports",
         "lists",

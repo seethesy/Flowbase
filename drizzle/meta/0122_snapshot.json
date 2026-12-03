@@ -1,6 +1,6 @@
 {
-  "id": "57475967-78b2-4d28-aea3-b798b7b61591",
-  "prevId": "1b365c71-8ea7-4c81-8c58-9071bb195afb",
+  "id": "55c5e867-4ecd-44dc-b357-94bd2e9c7090",
+  "prevId": "57475967-78b2-4d28-aea3-b798b7b61591",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6671,6 +6671,72 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
+    "public.event_card_choices": {
+      "name": "event_card_choices",
+      "schema": "",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "card_id": {
+          "name": "card_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shown": {
+          "name": "shown",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "event_card_choices_event_id_events_id_fk": {
+          "name": "event_card_choices_event_id_events_id_fk",
+          "tableFrom": "event_card_choices",
+          "tableTo": "events",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "event_card_choices_event_id_card_id_pk": {
+          "name": "event_card_choices_event_id_card_id_pk",
+          "columns": [
+            "event_id",
+            "card_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
     "public.event_closeouts": {
       "name": "event_closeouts",
       "schema": "",
@@ -6761,6 +6827,59 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.event_drinks": {
+      "name": "event_drinks",
+      "schema": "",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"packages\":[],\"extras\":[]}'::jsonb"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "event_drinks_event_id_events_id_fk": {
+          "name": "event_drinks_event_id_events_id_fk",
+          "tableFrom": "event_drinks",
+          "tableTo": "events",
+          "columnsFrom": [
+            "event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": true
@@ -8695,6 +8814,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "bar_item_id": {
+          "name": "bar_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -8847,6 +8972,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "pull_list_lines_bar_item_id_bar_inventory_items_id_fk": {
+          "name": "pull_list_lines_bar_item_id_bar_inventory_items_id_fk",
+          "tableFrom": "pull_list_lines",
+          "tableTo": "bar_inventory_items",
+          "columnsFrom": [
+            "bar_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "pull_list_lines_section_id_inventory_locations_id_fk": {
           "name": "pull_list_lines_section_id_inventory_locations_id_fk",
           "tableFrom": "pull_list_lines",
@@ -8869,9 +9007,102 @@
           "name": "pull_list_lines_status_check",
           "value": "\"pull_list_lines\".\"status\" in ('to_pull', 'pulled', 'loaded', 'returned')"
         },
+        "pull_list_lines_list_check": {
+          "name": "pull_list_lines_list_check",
+          "value": "\"pull_list_lines\".\"line_group\" in ('rental', 'bar', 'misc')"
+        },
+        "pull_list_lines_one_item_check": {
+          "name": "pull_list_lines_one_item_check",
+          "value": "\"pull_list_lines\".\"item_id\" is null or \"pull_list_lines\".\"bar_item_id\" is null"
+        },
         "pull_list_lines_quantity_check": {
           "name": "pull_list_lines_quantity_check",
           "value": "\"pull_list_lines\".\"quantity\" is null or \"pull_list_lines\".\"quantity\" >= 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.pull_list_pullers": {
+      "name": "pull_list_pullers",
+      "schema": "",
+      "columns": {
+        "pull_list_id": {
+          "name": "pull_list_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "list": {
+          "name": "list",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "pull_list_pullers_pull_list_id_pull_lists_id_fk": {
+          "name": "pull_list_pullers_pull_list_id_pull_lists_id_fk",
+          "tableFrom": "pull_list_pullers",
+          "tableTo": "pull_lists",
+          "columnsFrom": [
+            "pull_list_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pull_list_pullers_user_id_users_id_fk": {
+          "name": "pull_list_pullers_user_id_users_id_fk",
+          "tableFrom": "pull_list_pullers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pull_list_pullers_pull_list_id_list_user_id_pk": {
+          "name": "pull_list_pullers_pull_list_id_list_user_id_pk",
+          "columns": [
+            "pull_list_id",
+            "list",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "pull_list_pullers_list_check": {
+          "name": "pull_list_pullers_list_check",
+          "value": "\"pull_list_pullers\".\"list\" in ('rental', 'bar', 'misc')"
         }
       },
       "isRLSEnabled": true
@@ -8931,24 +9162,11 @@
           "primaryKey": false,
           "notNull": false
         },
-        "puller_id": {
-          "name": "puller_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "generated_at": {
           "name": "generated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "group_layout": {
-          "name": "group_layout",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"order\":[],\"hidden\":[],\"custom\":[]}'::jsonb"
         }
       },
       "indexes": {},
@@ -8959,19 +9177,6 @@
           "tableTo": "events",
           "columnsFrom": [
             "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "pull_lists_puller_id_users_id_fk": {
-          "name": "pull_lists_puller_id_users_id_fk",
-          "tableFrom": "pull_lists",
-          "tableTo": "users",
-          "columnsFrom": [
-            "puller_id"
           ],
           "columnsTo": [
             "id"
@@ -10870,6 +11075,84 @@
           "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.drink_packages": {
+      "name": "drink_packages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_description": {
+          "name": "client_description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "price_per_guest_cents": {
+          "name": "price_per_guest_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lines": {
+          "name": "lines",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

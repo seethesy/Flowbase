@@ -63,6 +63,8 @@ it("fills defaults and bounds every business default", () => {
     beoKeyFields: ["date_time", "location", "guest_count", "menu"],
     runOfShowGuestThreshold: 150,
     cleanupTemplate: defaultCleanupTemplate,
+    // FLOW-483: cards new events hide until shown.
+    hiddenEventCards: ["drinks", "bar-pull-list", "misc-pull-list"],
   });
   for (const input of [
     { rentalBufferDaysBefore: 31 },

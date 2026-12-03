@@ -41,7 +41,7 @@ import { NoteSettings } from "./note-settings";
 import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
 import { StylePanel, stylePresets } from "./layout-style";
-import { BlockContent, blockName, GRID_GAP, GridNesting, useGridFrame } from "./page-grid";
+import { BlockContent, blockName, GRID_GAP, GridNesting, HiddenHere, useGridFrame } from "./page-grid";
 import { GridCanvas, lineCrumb, MiniToolbar, slotCrumbs, type ItemFrame } from "./grid-canvas";
 import { ADD_MIME, EditorOwner, useEditor, type AddTarget, type AddWhat, type DeletedEntry, type HiddenEntry, type MiniAction, type PageTools, type Selection, type TreeNode } from "./editor-context";
 import { FoldSettings, InspectorCheck, InspectorPortal, VisibilityPanel, VisibleToChecks } from "./inspector-tabs";
@@ -134,6 +134,7 @@ export default function PageGridEditor({
   const recordSource = recordPages[layout.pageKey]?.source ?? layout.record?.source ?? null;
   // FLOW-469: conditions read the record of a record page (the server checks the same).
   const conditionSource = recordPages[layout.pageKey]?.source ?? null;
+  const hiddenHere = useContext(HiddenHere);
   const names = (id: string) => {
     const block = doc.blocks.find((b) => b.id === id);
     return block ? blockName(block, builtins) : id;
@@ -828,6 +829,11 @@ export default function PageGridEditor({
                 {block.locked && <span className="layout-locked-tag">Locked</span>}
               </span>
               <ConditionalTag source={conditionSource} conditions={block.showWhen} />
+              {hiddenHere.has(block.id) && (
+                <span className="nav-hidden-badge layout-block-badge layout-hidden-here" title="Hidden on this event (Cards menu)">
+                  Hidden on this event
+                </span>
+              )}
               {item.freeChrome}
               {hiddenFrom.length > 0 && (
                 <span className="nav-hidden-badge layout-block-badge" title={`Hidden from: ${hiddenFrom.map(roleLabel).join(", ")}`}>

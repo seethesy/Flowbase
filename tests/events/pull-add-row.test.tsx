@@ -2,24 +2,19 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { TestAuth } from "../auth-provider";
-import { choose } from "../dropdown-helpers";
 import { PullAddRow, PullWarning } from "../../src/features/events/event-preparation";
 
-// FLOW-478: the pull list's type-ahead add row and its warning icon.
-const groups = [
-  { group: "kitchen_equipment", label: "Kitchen equipment" },
-  { group: "decor", label: "Decor" },
-  { group: "supplies", label: "Supplies" },
-];
+// FLOW-478: the pull list's type-ahead add row and its warning icon. FLOW-489:
+// the row adds to its card's list; there is no Category.
 const inventory = [
   { id: "a0000000-0000-4000-8000-000000000001", name: "Chafing dish", kind: "rental", subtype: "equipment", totalQuantity: 12 },
   { id: "a0000000-0000-4000-8000-000000000002", name: "Gold chafer", kind: "rental", subtype: "decor", totalQuantity: 4 },
   { id: "a0000000-0000-4000-8000-000000000003", name: "Vase", kind: "rental", subtype: "decor", totalQuantity: 30 },
 ];
 
-function setup() {
+function setup(list: "rental" | "bar" | "misc" = "rental") {
   const onAdd = vi.fn(async () => true);
-  render(<TestAuth><PullAddRow groups={groups} inventory={inventory} onAdd={onAdd} /></TestAuth>);
+  render(<TestAuth><PullAddRow list={list} inventory={inventory} onAdd={onAdd} /></TestAuth>);
   return { onAdd, user: userEvent.setup() };
 }
 
@@ -40,7 +35,7 @@ it("lists matching items with their on-hand count; Enter picks the first, Tab go
   expect(screen.getByLabelText("New line notes")).toHaveFocus();
   await user.keyboard("spare fuel{Enter}");
   expect(onAdd).toHaveBeenCalledWith({
-    group: "kitchen_equipment",
+    list: "rental",
     itemId: inventory[0].id,
     name: "",
     quantity: 4,
@@ -51,23 +46,23 @@ it("lists matching items with their on-hand count; Enter picks the first, Tab go
   expect(screen.getByRole("combobox", { name: "New line item" })).toHaveValue("");
 });
 
-it("moves the highlight with the arrow keys and sets the Category to the picked item's group", async () => {
-  const { onAdd, user } = setup();
+it("moves the highlight with the arrow keys and adds to the card's own list", async () => {
+  const { onAdd, user } = setup("misc");
   await user.click(screen.getByRole("combobox", { name: "New line item" }));
   await user.keyboard("chaf{ArrowDown}");
   expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
   await user.keyboard("{ArrowDown}");
   expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
   await user.keyboard("{ArrowUp}{Enter}{Enter}");
-  expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ group: "decor", itemId: inventory[1].id, quantity: null }));
+  expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ list: "misc", itemId: inventory[1].id, quantity: null }));
 });
 
-it("keeps a Category the person chose over the item's group", async () => {
-  const { onAdd, user } = setup();
-  await choose(user, screen.getByRole("combobox", { name: "Category" }), "supplies");
+it("has no Category: the line goes on the card's list whatever the item", async () => {
+  const { onAdd, user } = setup("bar");
+  expect(screen.queryByRole("combobox", { name: "Category" })).toBeNull();
   await user.click(screen.getByRole("combobox", { name: "New line item" }));
   await user.keyboard("vase{Enter}{Enter}");
-  expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ group: "supplies", itemId: inventory[2].id }));
+  expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ list: "bar", itemId: inventory[2].id }));
 });
 
 it("adds a typed name that matches no item as an unlinked line", async () => {

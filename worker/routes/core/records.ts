@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { eventCardChoiceInputSchema } from "../../../shared/event-cards";
+import { getEventCards, setEventCards } from "../../records/events/event-cards";
 import { getEventDocs } from "../../records/events/event-docs";
 import { draftEventProposals } from "../../records/sales/proposals";
 import {
@@ -183,6 +185,17 @@ export function recordRoutes(options: {
   routes.get("/events/:id/hub", requirePermission("events.read"), async (c) => {
     const id = idParam(c, "Event");
     return c.json(await record(c, (db, actor) => getEventHub(db, actor, id)));
+  });
+  // FLOW-483: the event's Cards dropdown. Anyone who can open the event reads
+  // which cards it hides; Events write ticks and unticks them.
+  routes.get("/events/:id/cards", requirePermission("events.read"), async (c) => {
+    const id = idParam(c, "Event");
+    return c.json(await record(c, (db, actor) => getEventCards(db, actor, id)));
+  });
+  routes.put("/events/:id/cards", requirePermission("events.write"), async (c) => {
+    const id = idParam(c, "Event");
+    const input = await parseBody(c, eventCardChoiceInputSchema);
+    return c.json(await record(c, (db, actor) => setEventCards(db, actor, id, input)));
   });
   // The Event Details "Docs" card (FLOW-379).
   routes.get("/events/:id/docs", requirePermission("events.read"), async (c) => {

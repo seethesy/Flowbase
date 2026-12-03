@@ -130,10 +130,10 @@ export async function assembleBeo(
   const poc = clientRows.find((row) => row.id === event.pocContactId);
   const lines = menu.courses.flatMap((course) => course.lines);
   const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
-  // FLOW-440: the pull list's group order and names; hidden groups stay off.
-  const shownGroups = pull.groups.filter((group) => !group.hidden);
+  // FLOW-489: the Rental, Bar and Misc Pull Lists in order; a list hidden on
+  // the event stays off the BEO.
+  const shownGroups = pull.lists.filter((group) => !group.hidden);
   const equipmentGroups = shownGroups
-    .filter((group) => group.group !== "supplies")
     .map((group) => ({
       label: group.label,
       lines: group.lines.map((line) => ({

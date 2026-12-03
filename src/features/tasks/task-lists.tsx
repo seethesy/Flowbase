@@ -464,7 +464,7 @@ export function EventTasksSection({ event }: { event: FlowEvent }) {
   // (the assignee and manager choices) load only once the event has tasks, so an
   // event page without tasks makes no extra request.
   const staff = useActiveStaff(Boolean(list.data?.length));
-  const tbdPullLines = pull.data?.groups.flatMap((group) => group.lines).filter((line) => line.tbd) ?? [];
+  const tbdPullLines = pull.data?.lists.flatMap((each) => each.lines).filter((line) => line.tbd) ?? [];
   const delegates = can("tasks.delegate");
   const templates = useResource(["tasks", "templates"], () => tasksApi.templates(), {
     enabled: delegates,

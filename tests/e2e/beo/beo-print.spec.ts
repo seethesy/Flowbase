@@ -26,7 +26,7 @@ const approvedBeo = async () => {
     });
     // FLOW-361: a pull line, printed under its location with its Unload area.
     const [pull] = await db.insert(s.pullLists).values({ eventId: fallGala().id }).returning();
-    await db.insert(s.pullListLines).values({ pullListId: pull.id, group: "kitchen_equipment", name: "Synthetic chafers", quantity: 4, unload: "buffet", status: "loaded" });
+    await db.insert(s.pullListLines).values({ pullListId: pull.id, list: "rental", name: "Synthetic chafers", quantity: 4, unload: "buffet", status: "loaded" });
     await db.update(s.beos).set({ components: "food, drinks, staffing", setupStart: "15:00", setupEnd: "17:00" }).where(eq(s.beos.id, beo.id));
     return beo;
   });

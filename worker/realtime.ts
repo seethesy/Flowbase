@@ -35,13 +35,15 @@ const ROUTE_AREAS: [RegExp, ChangeArea[]][] = [
   [/^\/api\/ingest(\/|$)/, ["leads", "communications"]],
   [/^\/api\/communications(\/|$)/, ["communications"]],
   [/^\/api\/(clients|venues)(\/|$)/, ["clients"]],
-  // An event's kitchen menu, recipes and bar plan feed the kitchen screens.
-  [/^\/api\/events\/[^/]+\/(kitchen-menu|recipes|bar-plan)(\/|$)/, ["events", "kitchen", "inventory", "tasks", "production"]],
+  // An event's kitchen menu, recipes and Drinks card feed the kitchen screens.
+  [/^\/api\/events\/[^/]+\/(kitchen-menu|recipes|drinks)(\/|$)/, ["events", "kitchen", "inventory", "tasks", "production"]],
   [/^\/api\/events\/[^/]+\/(staff|timeline|trucks)(\/|$)/, ["events", "staff", "tasks", "production"]],
   // An event save can schedule planning (tasks and inventory holds) and the
   // production scan.
   [/^\/api\/(events|reservations|beos|offline-beos|day-of|calendar)(\/|$)/, ["events", "tasks", "inventory", "production"]],
   [/^\/api\/google-calendar(\/|$)/, ["events", "settings"]],
+  // FLOW-484: drink packages feed events' Drinks cards.
+  [/^\/api\/drink-packages(\/|$)/, ["settings", "inventory", "events"]],
   [/^\/api\/proposals(\/|$)/, ["proposals", "events", "sales"]],
   [/^\/api\/approvals(\/|$)/, ["approvals", "proposals", "events"]],
   [/^\/api\/sales(\/|$)/, ["sales"]],

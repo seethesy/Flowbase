@@ -818,6 +818,23 @@ inside cards.
 - Tests: `tests/settings/show-when.test.ts`; Playwright
   `tests/e2e/settings/show-when.spec.ts` (AC1–AC4).
 
+## Hidden on this record (FLOW-483)
+
+- **Prop** (`page-grid.tsx`): `PageGrid`'s `hiddenHere` takes block ids hidden
+  on the page's record (the Event page passes the event's Cards choices). View
+  mode runs `hideHere` (`shared/page-grid.ts`) before `viewGrid`: a row whose
+  present blocks are all hidden here counts them as absent, so it closes up; a
+  row that still shows a block keeps the hidden one's cell empty, so its
+  neighbours stay put. With no saved layout the hidden blocks are left out.
+  It combines with role visibility and "Show only when": a block shows only if
+  all of them allow it.
+- **Edit mode** shows every block; a hidden one carries a "Hidden on this
+  event" badge (bottom-left, `layout-hidden-here`).
+- **`onVisibleIds`** tells the page which of its code blocks this viewer could
+  see (role and conditions applied), for the event's Cards menu.
+- Tests: `tests/events/event-cards.test.tsx`; Playwright
+  `tests/e2e/events/event-cards.spec.ts`.
+
 ## Edit mode follows the layout (FLOW-388)
 
 - A record page in Edit mode keeps its layout: its field card renders as in

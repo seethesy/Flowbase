@@ -1,0 +1,204 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import * as schema from "../../../worker/db/schema";
+import { createApp } from "../../../worker/app";
+import type { RunWithDb } from "../../../worker/hono";
+import type { EmploymentType, Role } from "../../../shared/access";
+import type { FlowEvent } from "../../../shared/core-records";
+import type { DrinkPackage, EventDrinks } from "../../../shared/drinks";
+import type { EventCardState } from "../../../shared/event-cards";
+import { insertItems } from "../../fixtures/inventory-tables";
+
+// FLOW-483 (an event's Cards), FLOW-484 (drink packages) and FLOW-487 (the
+// Drinks card) against Postgres. Synthetic names only.
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
+const client = postgres(url, { max: 1 });
+const db = drizzle(client, { schema });
+const withDb: RunWithDb = (_env, run) => run(db);
+const env = { ASSETS: { fetch } };
+const people = {
+  admin: "c4830000-0000-4000-8000-000000000001",
+  sue: "c4830000-0000-4000-8000-000000000002",
+  cook: "c4830000-0000-4000-8000-000000000003",
+};
+const directory: [keyof typeof people, Role, EmploymentType][] = [
+  ["admin", "admin", "full_time"],
+  ["sue", "sales_manager", "full_time"],
+  ["cook", "kitchen_lead", "full_time"],
+];
+const as = (who: keyof typeof people) => {
+  const [, role, employmentType] = directory.find(([name]) => name === who)!;
+  const app = createApp({ withDb, resolveActor: async () => ({ userId: people[who], role, employmentType }) });
+  const call = (method: string, path: string, body?: unknown) =>
+    app.request(path, {
+      method,
+      ...(body !== undefined && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+    }, env);
+  const send = async <T>(method: string, path: string, body?: unknown, status = 200) => {
+    const response = await call(method, path, body);
+    expect(response.status, await response.clone().text()).toBe(status);
+    return (await response.json()) as T;
+  };
+  return { call, send };
+};
+const admin = as("admin");
+const sue = as("sue");
+const cook = as("cook");
+const sectionName = "FLOW-487 synthetic bar shelf";
+const tables = sql`truncate table event_card_choices, event_drinks, drink_packages, jobs, audit_log, consumable_allocations, event_requirements, event_bar_tiers, events, clients, inventory_stock, inventory_consumable_details, master_inventory_items, bar_inventory_items, kitchen_ingredients cascade`;
+
+beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
+let clientId = "";
+beforeEach(async () => {
+  await db.execute(tables);
+  await db.insert(schema.users).values(directory.map(([name, role]) => ({
+    id: people[name], email: `${name}@drinks.example`, name, role, status: "active" as const, mobile: "555-0100",
+  }))).onConflictDoNothing({ target: schema.users.id });
+  [{ id: clientId }] = await db.insert(schema.clients).values({ name: "Synthetic client", kind: "organization" }).returning();
+});
+afterAll(async () => {
+  await db.execute(tables);
+  await db.delete(schema.inventoryLocations).where(eq(schema.inventoryLocations.name, sectionName));
+  await db.delete(schema.users).where(inArray(schema.users.id, Object.values(people)));
+  await client.end();
+});
+
+async function shelf() {
+  const [found] = await db.select().from(schema.inventoryLocations).where(eq(schema.inventoryLocations.name, sectionName));
+  return found ?? (await db.insert(schema.inventoryLocations).values({ name: sectionName, kind: "location" }).returning())[0];
+}
+async function barItem(name: string, onHand: number) {
+  const [item] = await insertItems(db, { kind: "consumable", subtype: "bar", name, unit: "each" });
+  if (onHand) await db.insert(schema.inventoryStock).values({ itemId: item.id, sectionId: (await shelf()).id, quantity: onHand });
+  return item;
+}
+const newEvent = (guestCount: number) =>
+  admin.send<FlowEvent>("POST", "/api/events", {
+    title: "Synthetic gala", clientId, date: "2026-12-12", startTime: "17:00", endTime: "22:00", guestCount,
+  }, 201);
+const setGuests = async (eventId: string, guestCount: number) => {
+  const current = await admin.send<FlowEvent>("GET", `/api/events/${eventId}`);
+  await admin.send("PUT", `/api/events/${eventId}`, {
+    title: current.title, date: current.date, startTime: current.startTime, endTime: current.endTime,
+    clientId: current.client!.id, guestCount, updatedAt: current.updatedAt,
+  });
+};
+const barNeeds = async (eventId: string) =>
+  (await db.select().from(schema.eventRequirements).where(and(
+    eq(schema.eventRequirements.eventId, eventId), eq(schema.eventRequirements.source, "bar"), isNull(schema.eventRequirements.archivedAt),
+  ))).map((row) => [row.itemId, row.quantity]).sort();
+
+describe("event cards (FLOW-483)", () => {
+  it("saves an event's choice for everyone, follows the Settings default otherwise, and isn't audited", async () => {
+    const event = await newEvent(40);
+    const path = `/api/events/${event.id}/cards`;
+    expect((await admin.send<EventCardState>("GET", path)).hidden).toEqual(["drinks", "bar-pull-list", "misc-pull-list"]);
+    const saved = await admin.send<EventCardState>("PUT", path, { cards: { "kitchen-menu": false, drinks: true } });
+    expect(saved.hidden).toEqual(["kitchen-menu", "bar-pull-list", "misc-pull-list"]);
+    expect((await sue.send<EventCardState>("GET", path)).hidden).toContain("kitchen-menu");
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, event.id));
+    expect(audit.some((row) => JSON.stringify(row.changes).includes("kitchen-menu"))).toBe(false);
+  });
+
+  it("refuses a user without Events write (403) and a card that isn't on the page (400)", async () => {
+    const event = await newEvent(40);
+    const path = `/api/events/${event.id}/cards`;
+    expect((await cook.call("PUT", path, { cards: { "kitchen-menu": false } })).status).toBe(403);
+    expect((await admin.call("PUT", path, { cards: { "event-details": false } })).status).toBe(400);
+    expect(await db.select().from(schema.eventCardChoices)).toEqual([]);
+  });
+});
+
+describe("drink packages (FLOW-484)", () => {
+  it("lets the Admin create, change and archive a package, audited; planners read; others get 403", async () => {
+    const prosecco = await barItem("Synthetic prosecco", 0);
+    const cava = await barItem("Synthetic cava", 0);
+    const input = { name: "Synthetic Bubbles", pricePerGuestCents: 1200,
+      lines: [{ itemId: prosecco.id, backups: [cava.id], amount: { type: "per_guests", value: 6 } }] };
+    const created = await admin.send<DrinkPackage>("POST", "/api/drink-packages", input, 201);
+    expect(created.lines[0]).toMatchObject({ itemName: "Synthetic prosecco", backups: [{ itemName: "Synthetic cava", archived: false }] });
+    const renamed = await admin.send<DrinkPackage>("PUT", `/api/drink-packages/${created.id}`, { ...input, name: "Synthetic Fizz" });
+    expect(renamed.name).toBe("Synthetic Fizz");
+    expect((await admin.send<DrinkPackage>("POST", `/api/drink-packages/${created.id}/archive`, {})).archived).toBe(true);
+    const actions = (await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, created.id))).map((row) => row.action);
+    expect(actions).toEqual(expect.arrayContaining(["create", "update", "archive"]));
+
+    expect((await sue.send<DrinkPackage[]>("GET", "/api/drink-packages")).map((pkg) => pkg.name)).toEqual(["Synthetic Fizz"]);
+    expect((await sue.call("POST", "/api/drink-packages", input)).status).toBe(403);
+    expect((await sue.call("PUT", `/api/drink-packages/${created.id}`, input)).status).toBe(403);
+    expect((await cook.call("GET", "/api/drink-packages")).status).toBe(403);
+  });
+
+  it("takes live Bar Inventory items only, and flags a line whose item was archived since (AC5)", async () => {
+    const prosecco = await barItem("Synthetic prosecco", 0);
+    const [chair] = await insertItems(db, { kind: "rental", subtype: "furniture", name: "Synthetic chair" });
+    const line = (itemId: string) => ({ name: "Synthetic", lines: [{ itemId, amount: { type: "fixed", value: 1 } }] });
+    expect((await admin.call("POST", "/api/drink-packages", line(chair.id))).status).toBe(400);
+    const created = await admin.send<DrinkPackage>("POST", "/api/drink-packages", line(prosecco.id), 201);
+    await db.update(schema.barInventoryItems).set({ archivedAt: new Date() }).where(eq(schema.barInventoryItems.id, prosecco.id));
+    const [listed] = await admin.send<DrinkPackage[]>("GET", "/api/drink-packages");
+    expect(listed).toMatchObject({ warnings: 1, lines: [{ archived: true }] });
+    // Saving the package unchanged keeps the line; a new archived item is refused.
+    await admin.send("PUT", `/api/drink-packages/${created.id}`, line(prosecco.id));
+    const other = await barItem("Synthetic cava", 0);
+    await db.update(schema.barInventoryItems).set({ archivedAt: new Date() }).where(eq(schema.barInventoryItems.id, other.id));
+    expect((await admin.call("POST", "/api/drink-packages", line(other.id))).status).toBe(400);
+  });
+});
+
+describe("the Drinks card (FLOW-487)", () => {
+  async function bubbles(onHand: { prosecco: number; cava: number }) {
+    const prosecco = await barItem("Synthetic prosecco", onHand.prosecco);
+    const cava = await barItem("Synthetic cava", onHand.cava);
+    const pkg = await admin.send<DrinkPackage>("POST", "/api/drink-packages", { name: "Synthetic Bubbles",
+      lines: [{ itemId: prosecco.id, backups: [cava.id], amount: { type: "per_guests", value: 6 } }] }, 201);
+    return { prosecco, cava, pkg };
+  }
+
+  it("works out quantities from the guests, takes the shortfall from the backup and writes the bar requirements (AC1–AC3, AC5)", async () => {
+    const { prosecco, cava, pkg } = await bubbles({ prosecco: 3, cava: 1 });
+    const event = await newEvent(30);
+    const drinks = await admin.send<EventDrinks>("PUT", `/api/events/${event.id}/drinks`, { packages: [{ packageId: pkg.id }] });
+    expect(drinks.guests).toBe(30);
+    expect(drinks.packages[0].rows.map((row) => [row.itemName, row.quantity, row.backupNumber, row.shortfall])).toEqual([
+      ["Synthetic prosecco", 3, null, 1],
+      ["Synthetic cava", 1, 1, 0],
+    ]);
+    expect(await barNeeds(event.id)).toEqual([[cava.id, 1], [prosecco.id, 3]].sort());
+  });
+
+  it("recalculates when the guest count changes, except a quantity changed by hand (AC2, AC4)", async () => {
+    const { prosecco, pkg } = await bubbles({ prosecco: 100, cava: 100 });
+    const event = await newEvent(30);
+    const path = `/api/events/${event.id}/drinks`;
+    await admin.send("PUT", path, { packages: [{ packageId: pkg.id }] });
+    expect(await barNeeds(event.id)).toEqual([[prosecco.id, 5]]);
+    await setGuests(event.id, 60);
+    expect(await barNeeds(event.id)).toEqual([[prosecco.id, 10]]);
+    await admin.send("PUT", path, { packages: [{ packageId: pkg.id, quantities: { [prosecco.id]: 4 } }] });
+    await setGuests(event.id, 90);
+    expect(await barNeeds(event.id)).toEqual([[prosecco.id, 4]]);
+    // The package in Settings is unchanged.
+    const [stored] = await db.select().from(schema.drinkPackages);
+    expect(stored.lines[0].amount).toEqual({ type: "per_guests", value: 6 });
+  });
+
+  it("lets planners edit and everyone else read; refuses an archived package and another package's item", async () => {
+    const { pkg } = await bubbles({ prosecco: 10, cava: 10 });
+    const event = await newEvent(12);
+    // The kitchen lead sees the events they lead.
+    await db.update(schema.events).set({ productionLeadId: people.cook }).where(eq(schema.events.id, event.id));
+    const path = `/api/events/${event.id}/drinks`;
+    await sue.send("PUT", path, { packages: [{ packageId: pkg.id }] });
+    expect((await cook.send<EventDrinks>("GET", path)).canEdit).toBe(false);
+    expect((await cook.call("PUT", path, { packages: [] })).status).toBe(403);
+    expect((await sue.call("PUT", path, { packages: [{ packageId: pkg.id, removed: [people.sue] }] })).status).toBe(400);
+    const other = await admin.send<DrinkPackage>("POST", "/api/drink-packages", { name: "Synthetic Old", lines: [] }, 201);
+    await admin.send("POST", `/api/drink-packages/${other.id}/archive`, {});
+    expect((await sue.call("PUT", path, { packages: [{ packageId: pkg.id }, { packageId: other.id }] })).status).toBe(400);
+  });
+});

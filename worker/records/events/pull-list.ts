@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { kitRequirements } from "../../../shared/inventory-requirements";
 import { managesPullList } from "../../../shared/policy";
@@ -9,22 +9,21 @@ import {
   type RegeneratePreview,
 } from "../../../shared/planning";
 import {
-  emptyPullGroupLayout,
-  isBuiltInPullGroup,
-  pullGroupLabels,
-  orderedPullGroups,
-  pullGroupOf,
+  pullListCards,
+  pullListKeys,
+  pullListLabels,
+  pullListOf,
   pullSuggestions,
   samePullValue,
   pullValueLabel,
   pullValueSummary,
-  type PullGroup,
-  type PullGroupLayout,
   type PullLine,
   type PullLineInput,
   type PullLineUpdate,
   type PullLineValue,
   type PullList,
+  type PullListKey,
+  type PullPullersInput,
   type PullScheduleInput,
   type PullStatus,
 } from "../../../shared/pull-list";
@@ -35,11 +34,13 @@ import type { Db, DbLike } from "../../db/client";
 import {
   events,
   allInventoryItems,
+  barInventoryItems,
   masterInventoryItems,
   inventoryLocations,
   proposalMappings,
   proposals,
   pullListLines,
+  pullListPullers,
   pullLists,
   reservationConflicts,
   users,
@@ -49,6 +50,7 @@ import { findVisibleEvent } from "./events";
 import { replaceRequirements, requestEventRecompute } from "../inventory/allocations";
 import { clearPlanningStale } from "./planning-stale";
 import { loadCatalog } from "../inventory/catalog";
+import { hiddenCardsOf } from "./event-cards";
 
 // The inventory pull list (FLOW-134). Generated from the event's mapped proposal
 // when planning starts, editable by hand, and rebuilt on request with a preview of
@@ -57,17 +59,22 @@ import { loadCatalog } from "../inventory/catalog";
 type LineRow = typeof pullListLines.$inferSelect;
 
 async function syncSupplyRequirements(tx: DbLike, actor: Actor | null, eventId: string) {
-  const rows = await tx.select({ itemId: pullListLines.itemId, quantity: pullListLines.quantity })
+  // A kit's supplies, pulled with their kit, don't count (FLOW-212).
+  const kitParts = new Set(
+    (await generatedPullLines(tx, eventId, await eventGuests(tx, eventId)))
+      .filter((entry) => entry.kitPart)
+      .map((entry) => entry.sourceKey),
+  );
+  const rows = await tx.select({ itemId: pullListLines.itemId, quantity: pullListLines.quantity, sourceKey: pullListLines.sourceKey })
     .from(pullListLines)
     .innerJoin(pullLists, eq(pullLists.id, pullListLines.pullListId))
     .innerJoin(allInventoryItems, eq(allInventoryItems.id, pullListLines.itemId))
-    // Supplies, and supply items moved into a custom group (FLOW-440), count;
-    // a kit's supplies listed with it in Decor or Kitchen equipment don't (FLOW-212).
-    .where(and(eq(pullLists.eventId, eventId), notInArray(pullListLines.group, ["kitchen_equipment", "decor"]),
+    // Supplies count on the Bar and Misc lists (FLOW-489).
+    .where(and(eq(pullLists.eventId, eventId), ne(pullListLines.list, "rental"),
       eq(allInventoryItems.subtype, "supply"), isNull(pullListLines.archivedAt)));
   const totals = new Map<string, number>();
   for (const row of rows) {
-    if (row.itemId === null || row.quantity === null) continue;
+    if (row.itemId === null || row.quantity === null || (row.sourceKey !== null && kitParts.has(row.sourceKey))) continue;
     totals.set(row.itemId, Math.round(((totals.get(row.itemId) ?? 0) + row.quantity) * 10_000) / 10_000);
   }
   await replaceRequirements(tx, actor, eventId, "supply", [...totals].map(([itemId, quantity]) => ({ itemId, quantity, basis: "fixed" })));
@@ -130,8 +137,10 @@ export async function eventsProposalLines(
   return result;
 }
 
-const untrackedGroup = (kind: ProposalLine["kind"]): PullGroup =>
-  kind === "decor" ? "decor" : kind === "supply" ? "supplies" : "kitchen_equipment";
+// FLOW-489: a proposal line not in the catalog: decor and supplies go to Misc,
+// everything else (rentals, kitchen equipment) to Rental.
+const untrackedList = (kind: ProposalLine["kind"]): PullListKey =>
+  kind === "decor" || kind === "supply" ? "misc" : "rental";
 
 // What the proposal says to pull, one entry per proposal line (or per item a kit or
 // service expands to). A line with no quantity is TBD, and its items are listed
@@ -140,7 +149,7 @@ export async function generatedPullLines(
   db: DbLike,
   eventId: string,
   guests: number,
-): Promise<{ sourceKey: string; value: PullLineValue }[]> {
+): Promise<{ sourceKey: string; value: PullLineValue; kitPart?: boolean }[]> {
   const lines = (await eventProposalLines(db, eventId)) ?? [];
   const pulled = lines.filter((line) => line.kind !== "menu");
   const tracked = pulled.filter((line) => line.catalogId && !line.notTracked);
@@ -149,7 +158,7 @@ export async function generatedPullLines(
     tracked.map((line) => line.catalogId!),
   );
   const items = [...catalog.values()];
-  const out: { sourceKey: string; value: PullLineValue }[] = [];
+  const out: { sourceKey: string; value: PullLineValue; kitPart?: boolean }[] = [];
   const base = (line: ProposalLine) => ({
     sectionId: null,
     notes: line.notes,
@@ -163,7 +172,7 @@ export async function generatedPullLines(
       out.push({
         sourceKey: key,
         value: {
-          group: untrackedGroup(line.kind),
+          list: untrackedList(line.kind),
           itemId: null,
           name: line.name,
           quantity: line.quantity,
@@ -182,7 +191,7 @@ export async function generatedPullLines(
       out.push({
         sourceKey: key,
         value: {
-          group: pullGroupOf(item),
+          list: pullListOf(item),
           itemId: item.id,
           name: item.name,
           quantity: null,
@@ -200,7 +209,7 @@ export async function generatedPullLines(
       out.push({
         sourceKey: key,
         value: {
-          group: pullGroupOf(item),
+          list: pullListOf(item),
           itemId: item.id,
           name: item.name,
           quantity: plannedQuantity,
@@ -213,14 +222,15 @@ export async function generatedPullLines(
       const needed = catalog.get(need.itemId);
       if (!needed) continue;
       const direct = need.itemId === item.id;
-      // A kit's parts are pulled with the kit, so they list in its group (Decor
-      // for a decor kit) on the pull list and the BEO (FLOW-212).
+      // A kit's parts are pulled with the kit, so they go on its list (Misc
+      // for a decor kit) and the BEO (FLOW-212).
       const kit = need.kitId ? catalog.get(need.kitId) : undefined;
       const nested = need.kitId !== null && need.kitId !== item.id;
       out.push({
         sourceKey: direct ? key : nested ? `${key}:${need.kitId}:${need.itemId}` : `${key}:${need.itemId}`,
+        kitPart: kit !== undefined,
         value: {
-          group: pullGroupOf(kit ?? needed),
+          list: pullListOf(kit ?? needed),
           itemId: needed.id,
           name: needed.name,
           quantity: need.quantity,
@@ -233,7 +243,7 @@ export async function generatedPullLines(
 }
 
 const toValue = (row: LineRow): PullLineValue => ({
-  group: row.group,
+  list: row.list as PullListKey,
   itemId: row.itemId,
   name: row.name,
   sectionId: row.sectionId,
@@ -304,8 +314,8 @@ async function ensureList(tx: DbLike, actor: Actor | null, eventId: string) {
 
 const snapshot = (row: LineRow) => ({
   name: row.name,
-  group: row.group,
-  itemId: row.itemId,
+  list: row.list,
+  itemId: row.itemId ?? row.barItemId,
   quantity: row.quantity,
   notes: row.notes,
   setupDay: row.setupDay,
@@ -415,33 +425,47 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
   await findVisibleEvent(db, actor, eventId);
   const manage = managesPullList(actor);
   const access = { manage, add: true, check: true };
-  const [list] = await db.select().from(pullLists).where(eq(pullLists.eventId, eventId));
-  const empty: PullList = {
-    eventId,
-    exists: false,
-    scheduledAt: null,
-    scheduledDate: null,
-    scheduledTime: null,
-    pullerId: null,
-    pullerName: null,
-    missingSchedule: true,
-    tbdCount: 0,
-    generatedAt: null,
-    groups: orderedPullGroups(emptyPullGroupLayout).map((group) => ({
-      group: group.key, label: group.label, custom: group.custom, hidden: group.hidden, lines: [],
-    })),
-    layout: emptyPullGroupLayout,
-    can: access,
-  };
-  if (!list) return empty;
+  const [[list], hiddenCards] = await Promise.all([
+    db.select().from(pullLists).where(eq(pullLists.eventId, eventId)),
+    hiddenCardsOf(db, eventId),
+  ]);
+  const listsOf = (lines: PullLine[], pullers: { list: string; id: string; name: string }[]) =>
+    pullListKeys.map((key) => ({
+      list: key,
+      label: pullListLabels[key],
+      hidden: hiddenCards.includes(pullListCards[key]),
+      pullers: pullers.filter((puller) => puller.list === key).map(({ id, name }) => ({ id, name })),
+      lines: lines.filter((line) => line.list === key),
+    }));
+  if (!list)
+    return {
+      eventId,
+      exists: false,
+      scheduledAt: null,
+      scheduledDate: null,
+      scheduledTime: null,
+      missingSchedule: true,
+      tbdCount: 0,
+      generatedAt: null,
+      lists: listsOf([], []),
+      can: access,
+    };
 
-  const rows = await db
-    .select({ line: pullListLines, section: inventoryLocations.name, by: users.name })
-    .from(pullListLines)
-    .leftJoin(inventoryLocations, eq(inventoryLocations.id, pullListLines.sectionId))
-    .leftJoin(users, eq(users.id, pullListLines.statusBy))
-    .where(and(eq(pullListLines.pullListId, list.id), isNull(pullListLines.archivedAt)))
-    .orderBy(asc(pullListLines.name), asc(pullListLines.createdAt));
+  const [rows, pullers] = await Promise.all([
+    db
+      .select({ line: pullListLines, section: inventoryLocations.name, by: users.name })
+      .from(pullListLines)
+      .leftJoin(inventoryLocations, eq(inventoryLocations.id, pullListLines.sectionId))
+      .leftJoin(users, eq(users.id, pullListLines.statusBy))
+      .where(and(eq(pullListLines.pullListId, list.id), isNull(pullListLines.archivedAt)))
+      .orderBy(asc(pullListLines.name), asc(pullListLines.createdAt)),
+    db
+      .select({ list: pullListPullers.list, id: users.id, name: users.name })
+      .from(pullListPullers)
+      .innerJoin(users, eq(users.id, pullListPullers.userId))
+      .where(eq(pullListPullers.pullListId, list.id))
+      .orderBy(asc(users.name)),
+  ]);
   const itemIds = rows.flatMap(({ line }) => (line.itemId ? [line.itemId] : []));
   const short = new Map<string, number>();
   if (itemIds.length) {
@@ -464,8 +488,8 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
     return {
       id: line.id,
       truckId: line.truckId,
-      group: line.group,
-      itemId: line.itemId,
+      list: line.list as PullListKey,
+      itemId: line.itemId ?? line.barItemId,
       name: line.name,
       sectionId: line.sectionId,
       sectionName: section,
@@ -484,11 +508,7 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
       suggestions: shortfall > 0 ? [...pullSuggestions] : [],
     };
   });
-  let pullerName: string | null = null;
-  if (list.pullerId) {
-    const [puller] = await db.select({ name: users.name }).from(users).where(eq(users.id, list.pullerId));
-    pullerName = puller?.name ?? null;
-  }
+  const lists = listsOf(lines, pullers);
   const scheduled = list.scheduledAt ? utcToBusinessTime(list.scheduledAt) : null;
   return {
     eventId,
@@ -496,19 +516,13 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
     scheduledAt: list.scheduledAt?.toISOString() ?? null,
     scheduledDate: scheduled?.date ?? null,
     scheduledTime: scheduled?.time ?? null,
-    pullerId: list.pullerId,
-    pullerName,
-    missingSchedule: list.scheduledAt === null || list.pullerId === null,
+    // FLOW-489: a shown list with lines (and Rental always) needs a puller.
+    missingSchedule:
+      list.scheduledAt === null ||
+      lists.some((each) => !each.hidden && !each.pullers.length && (each.list === "rental" || each.lines.length > 0)),
     tbdCount: lines.filter((line) => line.tbd).length,
     generatedAt: list.generatedAt?.toISOString() ?? null,
-    groups: orderedPullGroups(list.groupLayout).map((group) => ({
-      group: group.key,
-      label: group.label,
-      custom: group.custom,
-      hidden: group.hidden,
-      lines: lines.filter((line) => line.group === group.key),
-    })),
-    layout: list.groupLayout,
+    lists,
     can: access,
   };
 }
@@ -528,11 +542,6 @@ function mayRemoveLine(actor: Actor, line: Pick<LineRow, "createdBy" | "sourceKe
   return line.sourceKey === null && line.createdBy === actor.userId && line.status === "to_pull";
 }
 
-// A line's group must be a built-in group or one of the list's custom groups.
-function assertGroup(layout: PullGroupLayout, group: string) {
-  if (!isBuiltInPullGroup(group) && !layout.custom.some((custom) => custom.id === group))
-    throw new ApiError(400, "INVALID_REQUEST", "Choose a group on this pull list.");
-}
 
 async function findLine(tx: DbLike, eventId: string, lineId: string) {
   const [row] = await tx
@@ -560,10 +569,10 @@ async function assertSection(tx: DbLike, sectionId: string | null) {
   if (!row) throw new ApiError(400, "INVALID_REQUEST", "Choose a section that exists.");
 }
 
-// The name of a current Inventory List item (the master list, FLOW-289, which
-// pull lines reference); archived or missing items and services can't be put on
-// a pull list (FLOW-378).
-async function currentItemName(tx: DbLike, itemId: string) {
+// A current Inventory List item (the master list, FLOW-289) or, on the Bar
+// Pull List, a Bar Inventory item (FLOW-489); archived or missing items and
+// services can't be put on a pull list (FLOW-378).
+async function currentItem(tx: DbLike, itemId: string, list: PullListKey) {
   const [item] = await tx
     .select({ name: masterInventoryItems.name })
     .from(masterInventoryItems)
@@ -572,34 +581,47 @@ async function currentItemName(tx: DbLike, itemId: string) {
       isNull(masterInventoryItems.archivedAt),
       ne(masterInventoryItems.kind, "service"),
     ));
-  if (!item) throw new ApiError(400, "INVALID_REQUEST", "Choose an item from the current Inventory List.");
-  return item.name;
+  if (item) return { name: item.name, itemId, barItemId: null };
+  if (list === "bar") {
+    const [bar] = await tx
+      .select({ name: barInventoryItems.name })
+      .from(barInventoryItems)
+      .where(and(eq(barInventoryItems.id, itemId), isNull(barInventoryItems.archivedAt)));
+    if (bar) return { name: bar.name, itemId: null, barItemId: itemId };
+  }
+  throw new ApiError(
+    400,
+    "INVALID_REQUEST",
+    list === "bar" ? "Choose an item from Bar Inventory or the Inventory List." : "Choose an item from the current Inventory List.",
+  );
 }
 
 export async function addPullLine(
   db: Db,
   actor: Actor,
   eventId: string,
-  input: PullLineInput & { group: string },
+  input: PullLineInput,
 ) {
   // FLOW-479: anyone who can see the event adds a line through the add row
-  // (Category, quantity, item, notes); the line's other details are the Admin's.
+  // (quantity, item, notes) of a list's card; the line's other details are the Admin's.
   if (!managesPullList(actor) && (input.sectionId || input.unload?.trim() || input.setupDay))
     throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
     // FLOW-378: an item from the current Inventory List, or a free-text name.
-    const name = input.itemId ? await currentItemName(tx, input.itemId) : (input.name ?? "").trim();
+    const item = input.itemId
+      ? await currentItem(tx, input.itemId, input.list)
+      : { name: (input.name ?? "").trim(), itemId: null, barItemId: null };
     await assertSection(tx, input.sectionId ?? null);
     const list = await ensureList(tx, actor, eventId);
-    assertGroup(list.groupLayout, input.group);
     const [row] = await tx
       .insert(pullListLines)
       .values({
         pullListId: list.id,
-        group: input.group,
-        itemId: input.itemId ?? null,
-        name,
+        list: input.list,
+        itemId: item.itemId,
+        barItemId: item.barItemId,
+        name: item.name,
         sectionId: input.sectionId ?? null,
         quantity: input.quantity ?? null,
         notes: input.notes ?? "",
@@ -633,10 +655,9 @@ export async function updatePullLine(
   await db.transaction(async (tx) => {
     const before = await findLine(tx, eventId, lineId);
     if (input.sectionId !== undefined) await assertSection(tx, input.sectionId);
-    if (input.group !== undefined) {
-      const [list] = await tx.select().from(pullLists).where(eq(pullLists.id, before.pullListId));
-      assertGroup(list.groupLayout, input.group);
-    }
+    // FLOW-489: Move to list. A Bar Inventory item belongs on the Bar Pull List.
+    if (input.list !== undefined && input.list !== "bar" && before.barItemId !== null)
+      throw new ApiError(400, "INVALID_REQUEST", "A Bar Inventory item stays on the Bar Pull List.");
     const [row] = await tx
       .update(pullListLines)
       .set({ ...input, edited: before.sourceKey !== null ? true : before.edited, updatedBy: actor.userId })
@@ -707,8 +728,8 @@ export async function setPullLineStatus(
   return getPullList(db, actor, eventId);
 }
 
-// The date and time pulling starts (New York time) and who pulls (AC3). Clearing
-// either one leaves the list flagged until it is set again.
+// The date and time pulling starts (New York time), one for the event (AC3,
+// FLOW-489). Clearing it leaves the list flagged until it is set again.
 export async function setPullSchedule(
   db: Db,
   actor: Actor,
@@ -718,13 +739,6 @@ export async function setPullSchedule(
   requireManage(actor);
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
-    if (input.pullerId) {
-      const [puller] = await tx
-        .select({ id: users.id })
-        .from(users)
-        .where(and(eq(users.id, input.pullerId), eq(users.status, "active"), isNull(users.archivedAt)));
-      if (!puller) throw new ApiError(400, "INVALID_REQUEST", "Choose an active team member.");
-    }
     let scheduledAt: Date | null = null;
     if (input.date !== null && input.time !== null) {
       try {
@@ -736,73 +750,48 @@ export async function setPullSchedule(
     const list = await ensureList(tx, actor, eventId);
     const [row] = await tx
       .update(pullLists)
-      .set({ scheduledAt, pullerId: input.pullerId, updatedBy: actor.userId })
+      .set({ scheduledAt, updatedBy: actor.userId })
       .where(eq(pullLists.id, list.id))
       .returning();
     await writeAudit(tx, actor, {
       entityType: "pull_list",
       entityId: list.id,
       action: "update",
-      before: { scheduledAt: list.scheduledAt?.toISOString() ?? null, pullerId: list.pullerId },
-      after: { scheduledAt: row.scheduledAt?.toISOString() ?? null, pullerId: row.pullerId },
+      before: { scheduledAt: list.scheduledAt?.toISOString() ?? null },
+      after: { scheduledAt: row.scheduledAt?.toISOString() ?? null },
     });
   });
   return getPullList(db, actor, eventId);
 }
 
-// FLOW-440: save the group order, hidden groups and custom groups. Lines in a
-// custom group that the new layout drops go back to their default group (the
-// item's group, else Kitchen equipment). Regenerating never touches the layout.
-export async function setPullGroupLayout(
-  db: Db,
-  actor: Actor,
-  eventId: string,
-  input: PullGroupLayout,
-) {
+// FLOW-489: one list's pullers, replaced as a set (Admin). Active team members only.
+export async function setPullPullers(db: Db, actor: Actor, eventId: string, input: PullPullersInput) {
   requireManage(actor);
   await findVisibleEvent(db, actor, eventId);
-  const names = input.custom.map((group) => group.name.trim().toLowerCase());
-  const builtIn = Object.values(pullGroupLabels).map((label) => label.toLowerCase());
-  if (new Set(names).size !== names.length || names.some((name) => builtIn.includes(name)))
-    throw new ApiError(400, "INVALID_REQUEST", "Give each group a different name.");
-  const known = new Set(orderedPullGroups(input).map((group) => group.key));
-  const layout: PullGroupLayout = {
-    order: [...new Set(input.order.filter((key) => known.has(key)))],
-    hidden: [...new Set(input.hidden.filter((key) => known.has(key)))],
-    custom: input.custom.map((group) => ({ id: group.id, name: group.name.trim() })),
-  };
   await db.transaction(async (tx) => {
-    const list = await ensureList(tx, actor, eventId);
-    const kept = new Set(layout.custom.map((group) => group.id));
-    const dropped = list.groupLayout.custom.filter((group) => !kept.has(group.id)).map((group) => group.id);
-    if (dropped.length) {
-      const rows = await tx
-        .select({ line: pullListLines, kind: allInventoryItems.kind, subtype: allInventoryItems.subtype })
-        .from(pullListLines)
-        .leftJoin(allInventoryItems, eq(allInventoryItems.id, pullListLines.itemId))
-        .where(and(eq(pullListLines.pullListId, list.id), inArray(pullListLines.group, dropped)));
-      for (const { line, kind, subtype } of rows) {
-        const group: PullGroup = kind ? pullGroupOf({ kind, subtype }) : "kitchen_equipment";
-        const [row] = await tx.update(pullListLines).set({ group, updatedBy: actor.userId })
-          .where(eq(pullListLines.id, line.id)).returning();
-        if (line.archivedAt === null)
-          await writeAudit(tx, actor, {
-            entityType: "pull_list_line",
-            entityId: line.id,
-            action: "update",
-            before: snapshot(line),
-            after: snapshot(row),
-          });
-      }
+    if (input.userIds.length) {
+      const found = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(and(inArray(users.id, input.userIds), eq(users.status, "active"), isNull(users.archivedAt)));
+      if (found.length !== input.userIds.length) throw new ApiError(400, "INVALID_REQUEST", "Choose active team members.");
     }
-    await tx.update(pullLists).set({ groupLayout: layout, updatedBy: actor.userId })
-      .where(eq(pullLists.id, list.id));
+    const list = await ensureList(tx, actor, eventId);
+    const before = await tx
+      .select({ userId: pullListPullers.userId })
+      .from(pullListPullers)
+      .where(and(eq(pullListPullers.pullListId, list.id), eq(pullListPullers.list, input.list)));
+    await tx.delete(pullListPullers).where(and(eq(pullListPullers.pullListId, list.id), eq(pullListPullers.list, input.list)));
+    if (input.userIds.length)
+      await tx
+        .insert(pullListPullers)
+        .values(input.userIds.map((userId) => ({ pullListId: list.id, list: input.list, userId, createdBy: actor.userId })));
     await writeAudit(tx, actor, {
       entityType: "pull_list",
       entityId: list.id,
       action: "update",
-      before: { groupLayout: list.groupLayout },
-      after: { groupLayout: layout },
+      before: { [`${input.list}Pullers`]: before.map((row) => row.userId).sort() },
+      after: { [`${input.list}Pullers`]: [...input.userIds].sort() },
     });
   });
   return getPullList(db, actor, eventId);

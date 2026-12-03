@@ -79,6 +79,8 @@ export const liveEditRenames: LiveEditRenames = {
     "events.detail/details": "event-details",
     // FLOW-452: the Inventory block is four; Equipment holds keeps its place.
     "events.detail/inventory": "equipment-holds",
+    // FLOW-489: the pull list is three cards; the Rental Pull List keeps its place.
+    "events.detail/pull-list": "rental-pull-list",
   },
   removed: {
     // FLOW-265: wording of the replaced calendar detail mode, day-of board and
@@ -87,6 +89,32 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-487: the Bar plan card, replaced by the Drinks card.
+      "event-planning.add-tier-line.add-bar-tier",
+      "event-planning.bar-plan-section.bar-plan",
+      "event-planning.bar-plan-section.no-bar-planned-yet",
+      "event-planning.tier-row.allocated-once-the-event-is",
+      "event-planning.tier-row.by",
+      "event-planning.tier-row.covered",
+      "event-planning.tier-row.from",
+      "event-planning.tier-row.needs",
+      "event-planning.tier-row.no-matching-bar-items",
+      "event-planning.tier-row.order",
+      "event-planning.tier-row.per-guest-needs",
+      "event-planning.tier-row.short",
+      // FLOW-489: pull list groups (and the add row's Category) are retired;
+      // each list is its own card with its own title and pullers.
+      "event-preparation.event-pull-list-section.add-group",
+      "event-preparation.event-pull-list-section.cancel-group-name",
+      "event-preparation.event-pull-list-section.collapse-hidden",
+      "event-preparation.event-pull-list-section.group-name.placeholder",
+      "event-preparation.event-pull-list-section.hidden",
+      "event-preparation.event-pull-list-section.pull-list",
+      "event-preparation.event-pull-list-section.puller",
+      "event-preparation.event-pull-list-section.readiness-check-missing-schedule-set",
+      "event-preparation.event-pull-list-section.save-group-name",
+      "event-preparation.event-pull-list-section.show-hidden",
+      "event-preparation.pull-add-row.category",
       // FLOW-471/472/473/475: the Settings sub-pages folded into the Staff, Records and History tabs.
       "archived.archived-page.subtitle",
       "archived.archived-page.title",
@@ -538,6 +566,8 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.lead-facts.title",
     ],
     blocks: [
+      // FLOW-487: the Bar plan card, replaced by the Drinks card.
+      "events.detail/bar-plan",
       // FLOW-471/472/475: blocks of the retired Settings sub-pages.
       "imports.list/importers",
       "imports.list/log",

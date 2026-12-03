@@ -4758,6 +4758,12 @@ html:has(body.workspace-editing) {
   left: 6px;
   z-index: 3;
 }
+/* FLOW-483: hidden on this event (the Cards menu), shown bottom-left so it
+   never covers the role "Hidden" badge. */
+.layout-block-badge.layout-hidden-here {
+  top: auto;
+  bottom: 2px;
+}
 /* FLOW-469: an element shown only when the record meets its conditions. */
 .layout-conditional-tag {
   position: absolute;

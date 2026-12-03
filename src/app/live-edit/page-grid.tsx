@@ -16,7 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import { builtinCard, cardTitle, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
-import { blockShown, lineFolded, sameLine, viewGrid, type LineRef } from "../../../shared/page-grid";
+import { blockShown, hideHere, lineFolded, sameLine, viewGrid, type LineRef } from "../../../shared/page-grid";
 import { fillStyle, GridLayout } from "./grid-layout";
 import { BlockFoldConfigContext, BlockFoldContext } from "../../components/shared/card-fold";
 import { CustomCard } from "../../components/custom-card";
@@ -63,6 +63,10 @@ import { LazyPageNote } from "../../features/notes/lazy-page-note";
 // rows follow the same rule (FLOW-357 A1) and the outer cell scrolls; only its
 // edit toolbar sits differently.
 export const GridNesting = createContext(false);
+// FLOW-483: the blocks hidden on this page's record, for live edit's
+// "Hidden on this event" badge (live edit still shows them).
+export const HiddenHere = createContext<ReadonlySet<string>>(new Set());
+const noneHidden: ReadonlySet<string> = new Set();
 // Gap between tracks, px (matches .page-grid).
 export const GRID_GAP = 12;
 
@@ -156,9 +160,17 @@ export function PageGrid({
   record = null,
   blockIds,
   columns,
+  hiddenHere = noneHidden,
+  onVisibleIds,
   children,
 }: {
+  // FLOW-483: told the ids of the code's blocks this viewer could see here
+  // (role visibility and "Show only when" applied), e.g. for the event's Cards menu.
+  onVisibleIds?: (ids: string[]) => void;
   pageKey: string;
+  // FLOW-483: block ids hidden on this record. View mode leaves them out (see
+  // hideHere); live edit shows them with a badge.
+  hiddenHere?: ReadonlySet<string>;
   record?: PageLayout["record"];
   // The code default in columns rather than one column (FLOW-472): shown on
   // the grid even before a layout is saved, and where live edit starts.
@@ -187,6 +199,17 @@ export function PageGrid({
   // "Preview as…" a role (FLOW-455): the page as that role sees it.
   const preview = useLiveEdit().previewRole;
   const role = preview ?? (actor ? roleKeyOf(actor) : undefined);
+  const visibleKey = onVisibleIds
+    ? (layout.doc ? withBuiltins(layout.doc, builtins) : codeDefault(builtins, columns)).blocks
+        .filter((block) => block.kind === "builtin" && content.has(block.id) && blockShown(block)
+          && recordMeets(layout.record, block.showWhen, actor) && blockVisible(pageKey, block, role))
+        .map((block) => block.id)
+        .join(",")
+    : "";
+  useEffect(() => {
+    onVisibleIds?.(visibleKey ? visibleKey.split(",") : []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the ids, not the callback, decide.
+  }, [visibleKey]);
   // No saved layout: the page as its code lays it out, minus the cards this role
   // can't read (FLOW-269).
   if (!layout.doc && !layout.editing && !columns)
@@ -196,7 +219,8 @@ export function PageGrid({
           (child) =>
             !isValidElement<BlockProps>(child) ||
             child.type !== Block ||
-            blockVisible(pageKey, { kind: "builtin", id: child.props.id, x: 0, y: 0, w: 1, h: 1 }, role),
+            (!hiddenHere.has(child.props.id) &&
+              blockVisible(pageKey, { kind: "builtin", id: child.props.id, x: 0, y: 0, w: 1, h: 1 }, role)),
         )}
       </PageLayoutProvider>
     );
@@ -204,9 +228,11 @@ export function PageGrid({
   return (
     <PageLayoutProvider value={layout}>
       {layout.editing ? (
-        <Suspense fallback={null}><PageGridEditor layout={layout} doc={doc} builtins={builtins} content={content} /></Suspense>
+        <HiddenHere.Provider value={hiddenHere}>
+          <Suspense fallback={null}><PageGridEditor layout={layout} doc={doc} builtins={builtins} content={content} /></Suspense>
+        </HiddenHere.Provider>
       ) : (
-        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={role} actor={actor} builtins={builtins} />
+        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={role} actor={actor} builtins={builtins} hiddenHere={hiddenHere} />
       )}
     </PageLayoutProvider>
   );
@@ -227,8 +253,10 @@ function GridView({
   role,
   builtins,
   actor,
+  hiddenHere,
 }: {
   pageKey: string;
+  hiddenHere: ReadonlySet<string>;
   doc: LayoutDoc;
   content: Map<string, ReactNode>;
   record: PageLayout["record"];
@@ -239,9 +267,11 @@ function GridView({
   // FLOW-469: a block whose conditions the record doesn't meet is left out and
   // its cell stays empty, like a hidden block. Re-checked whenever the page's
   // record changes (a status change, an Edit save).
-  const shown = doc.blocks.filter((block) => blockShown(block) && recordMeets(record, block.showWhen, actor));
-  const present = shown.filter(
-    (block) => blockVisible(pageKey, block, role) && (block.kind !== "builtin" || content.has(block.id)),
+  const authored = doc.blocks.filter((block) => blockShown(block) && recordMeets(record, block.showWhen, actor));
+  const { shown, present } = hideHere(
+    authored,
+    authored.filter((block) => blockVisible(pageKey, block, role) && (block.kind !== "builtin" || content.has(block.id))),
+    hiddenHere,
   );
   const view = viewGrid(doc.grid, shown, present);
   const frame = useGridFrame();
