@@ -4456,7 +4456,10 @@ button.layout-box-remove { color: var(--info); }
 }
 .editor-dock > .editor-panel.is-docked,
 .editor-dock > .editor-inspector.is-docked {
+  /* A flex item keeps its z-index even when static: it would cover the
+     dock's resize edge. */
   position: static;
+  z-index: auto;
   flex: 1;
   min-height: 0;
   width: auto;

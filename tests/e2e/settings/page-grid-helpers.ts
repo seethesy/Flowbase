@@ -210,16 +210,24 @@ export async function dragPoint(frame: Locator) {
   const point = await frame.evaluate((el) => {
     const skip = "input, textarea, select, button, a, [contenteditable='true'], [role='button'], [role='separator'], [role='menuitem'], label, [data-selectable], [data-handle]";
     const box = el.getBoundingClientRect();
+    const free = (x: number, y: number) => {
+      const hit = document.elementFromPoint(box.x + x, box.y + y);
+      if (!hit || !el.contains(hit)) return false;
+      const inner = hit.closest(skip);
+      return !inner || !el.contains(inner) || inner === el;
+    };
     for (let y = 4; y < box.height - 4; y += 4) {
-      for (let x = box.width - 22; x > 4; x -= 6) {
-        const hit = document.elementFromPoint(box.x + x, box.y + y);
-        if (!hit || !el.contains(hit)) continue;
-        const inner = hit.closest(skip);
-        if (!inner || !el.contains(inner) || inner === el) return { x: box.x + x, y: box.y + y };
-      }
+      for (let x = box.width - 22; x > 4; x -= 6) if (free(x, y)) return { x: box.x + x, y: box.y + y };
     }
-    return null;
+    // An element its content fills (a table takes its own presses, FLOW-480)
+    // is still dragged by its frame's top edge.
+    for (let x = box.width - 22; x > 16; x -= 6) if (free(x, 0.3)) return { x: box.x + x, y: box.y + 0.3 };
+    const seen = [4, 12, 24].map((y) => {
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + y);
+      return hit ? `${hit.tagName.toLowerCase()}.${hit.className}${hit.closest("[data-selectable]") ? " in selectable" : ""}${el.contains(hit) ? "" : " (outside)"}` : "nothing";
+    });
+    return { miss: seen.join(" | ") };
   });
-  expect(point, "a free spot to drag the element by").not.toBeNull();
-  return point!;
+  if ("miss" in point) throw new Error(`No free spot to drag the element by: ${point.miss}`);
+  return point;
 }
