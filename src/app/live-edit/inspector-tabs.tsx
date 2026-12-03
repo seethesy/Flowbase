@@ -2,7 +2,8 @@ import { RoundCheck } from "../../components/ui/round-check";
 import { useEditor } from "./editor-context";
 
 // The selected element's tabs in the floating inspector (FLOW-455 frame). The
-// Layout tab holds "Fill the whole space" (FLOW-461) and Lock. Content, Style
+// Layout tab holds Snap to grid or Free (FLOW-462, with Bring forward and
+// Send back for a free element), "Fill the whole space" (FLOW-461) and Lock. Content, Style
 // and Visibility open today's card builder and Style popover until FLOW-459
 // brings their full contents. Edit chrome: not wrapped in <T>.
 
@@ -23,6 +24,9 @@ export function InspectorTabs({
   onStyle,
   hidePhone,
   onHidePhone,
+  free,
+  onFree,
+  onRestack,
 }: {
   name: string;
   fill: boolean;
@@ -33,6 +37,10 @@ export function InspectorTabs({
   onStyle: () => void;
   hidePhone?: boolean;
   onHidePhone?: (on: boolean) => void;
+  // FLOW-462: placed freely inside its cell.
+  free?: boolean;
+  onFree?: (free: boolean) => void;
+  onRestack?: (direction: "forward" | "back") => void;
 }) {
   const editor = useEditor();
   const current = tabs.some((tab) => tab.id === editor?.inspectorTab) ? editor!.inspectorTab : "layout";
@@ -64,13 +72,44 @@ export function InspectorTabs({
           ))}
         {current === "layout" && (
           <>
-            <label className="layout-inspector-check">
-              <RoundCheck checked={fill} onChange={(event) => onFill(event.target.checked)} />
-              <span>Fill the whole space</span>
-            </label>
-            <p className="muted layout-inspector-hint">
-              {fill ? "Fills its cell, as tall as the tallest card in its row." : "Keeps its own height: its row's set height at least."}
-            </p>
+            {onFree && (
+              <>
+                <div className="layout-inspector-segments" role="group" aria-label="Placement">
+                  <button type="button" aria-pressed={!free} disabled={locked} onClick={() => free && onFree(false)}>
+                    Snap to grid
+                  </button>
+                  <button type="button" aria-pressed={Boolean(free)} disabled={locked} onClick={() => !free && onFree(true)}>
+                    Free
+                  </button>
+                </div>
+                <p className="muted layout-inspector-hint">
+                  {free
+                    ? "Sits anywhere in its cell, at the same % position on every screen. Drag it or its handles; the arrow keys nudge it."
+                    : "Fills its cell, one element per cell."}
+                </p>
+                {free && onRestack && (
+                  <div className="layout-inspector-row">
+                    <button type="button" className="layout-inspector-action" disabled={locked} onClick={() => onRestack("forward")}>
+                      Bring forward
+                    </button>
+                    <button type="button" className="layout-inspector-action" disabled={locked} onClick={() => onRestack("back")}>
+                      Send back
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+            {!free && (
+              <>
+                <label className="layout-inspector-check">
+                  <RoundCheck checked={fill} onChange={(event) => onFill(event.target.checked)} />
+                  <span>Fill the whole space</span>
+                </label>
+                <p className="muted layout-inspector-hint">
+                  {fill ? "Fills its cell, as tall as the tallest card in its row." : "Keeps its own height: its row's set height at least."}
+                </p>
+              </>
+            )}
             <label className="layout-inspector-check">
               <RoundCheck checked={locked} onChange={(event) => onLock(event.target.checked)} />
               <span>Locked</span>

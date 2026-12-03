@@ -28,14 +28,16 @@ export type { PageGridSpecV4, Rect } from "./page-grid-v4";
 // lets one tall element sit beside two short ones. Merging across rows is
 // gone: a version 4 region spanning rows converts into stacks (convertV4).
 //
-// One element sits in each cell or merged area; empty cells keep their space.
+// One element sits in each cell or merged area, or several free ones placed
+// by percentages inside it (FLOW-462); empty cells keep their space.
 // An element's place is its line (row `y`, or sub-row `sub` of the stack at
 // column `at` of row y) and its columns in that line (`x`, `w`); `h` is
 // always 1. Card grids (FLOW-390: field boxes inside a field card or a Boxes
 // card) use the same model and the same operations, as { grid, blocks }.
 //
 // Pure functions only. Only type imports from ./layout, which imports this
-// file's functions.
+// file's functions. What only the editors need (slots, names, edits) is in
+// ./page-grid-edit.
 
 export type Span = { x: number; w: number };
 // A row or a stack's sub-row: its height, its columns, its merged cells.
@@ -64,19 +66,21 @@ export type GridItem = Rect & {
   removed?: true;
   locked?: boolean;
   fill?: boolean;
+  // FLOW-462: placed freely inside its cell instead of filling it.
+  free?: FreeRect;
 };
+// A free element's place inside its cell (FLOW-462): left, top, width and
+// height as basis points of the cell's width and height (100% = 10000), and
+// its stacking order among the cell's free elements (higher is in front).
+export type FreeRect = { x: number; y: number; w: number; h: number; z: number };
+export const FREE_TOTAL = 10000;
+// A free element is at least 5% of its cell each way.
+export const MIN_FREE = 500;
 export type GridDoc<I extends GridItem = GridItem> = { grid: PageGridSpec; blocks: I[] };
 export type GridResult<D = LayoutDoc> = { ok: true; doc: D; outcome: Outcome } | Refusal;
 // A block's name in outcome messages.
 export type Names = (id: string) => string;
 export type Target = CellRef | "bottom";
-
-export const refuse = (reason: string, extra: Partial<Refusal> = {}): Refusal => ({ ok: false, reason, ...extra });
-export const plainName: Names = (id) => id;
-export const listNames = (names: string[]) =>
-  names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-const range = (noun: string, from: number, length: number) =>
-  length === 1 ? `${noun} ${from + 1}` : `${noun}s ${from + 1}–${from + length}`;
 
 // ---- Lines and slots ---------------------------------------------------------------
 
@@ -102,33 +106,6 @@ export function getLine(grid: PageGridSpec, ref: LineRef): GridLine | undefined 
   if (!inStack(ref)) return grid.rows[ref.y];
   return stackAt(grid, ref.y, ref.at!)?.rows[ref.sub!];
 }
-// The grid with one line changed.
-export function withLine(grid: PageGridSpec, ref: LineRef, change: (line: GridLine) => GridLine): PageGridSpec {
-  return {
-    rows: grid.rows.map((row, y) => {
-      if (y !== ref.y) return row;
-      if (!inStack(ref)) return { ...row, ...change(row), stacks: row.stacks };
-      return {
-        ...row,
-        stacks: row.stacks.map((stack) =>
-          stack.x === ref.at ? { ...stack, rows: stack.rows.map((line, k) => (k === ref.sub ? change(line) : line)) } : stack),
-      };
-    }),
-  };
-}
-// The cells and merged areas of a line, left to right. A row's stacks are
-// not slots of the row: their sub-rows' slots are.
-function lineSlots(line: GridLine, ref: LineRef, hosts: Span[] = []): Slot[] {
-  const result: Slot[] = [];
-  for (let x = 0; x < line.cols.length; ) {
-    const host = hosts.find((h) => covers(h, x));
-    const merge = line.merges.find((m) => covers(m, x));
-    const span = host ?? merge ?? { x, w: 1 };
-    if (!host) result.push({ ...lineOf(ref), x: span.x, w: span.w });
-    x = span.x + span.w;
-  }
-  return result;
-}
 // The slot holding a cell; undefined outside the grid or on a stack's
 // host cell (its sub-rows hold the slots).
 export function slotAt(grid: PageGridSpec, cell: CellRef): Slot | undefined {
@@ -138,50 +115,12 @@ export function slotAt(grid: PageGridSpec, cell: CellRef): Slot | undefined {
   const merge = line.merges.find((m) => covers(m, cell.x));
   return { ...lineOf(cell), x: merge?.x ?? cell.x, w: merge?.w ?? 1 };
 }
-export const isSlot = (grid: PageGridSpec, slot: Slot) => {
-  const found = slotAt(grid, slot);
-  return Boolean(found && sameSlot(found, slot));
-};
-// Every line, in reading order: each row, then its stacks' sub-rows.
-export function allLines(grid: PageGridSpec): LineRef[] {
-  return grid.rows.flatMap((row, y) => [
-    { y },
-    ...[...row.stacks].sort((a, b) => a.x - b.x).flatMap((stack) => stack.rows.map((_, sub) => ({ y, at: stack.x, sub }))),
-  ]);
-}
-// Every slot in reading order: row by row; in a row left to right, a stack's
-// slots where the stack sits, its sub-rows top to bottom.
-export function allSlots(grid: PageGridSpec): Slot[] {
-  return grid.rows.flatMap((row, y) => {
-    const result: Slot[] = [];
-    for (let x = 0; x < row.cols.length; ) {
-      const stack = row.stacks.find((s) => covers(s, x));
-      if (stack) {
-        stack.rows.forEach((line, sub) => result.push(...lineSlots(line, { y, at: stack.x, sub })));
-        x = stack.x + stack.w;
-        continue;
-      }
-      const merge = row.merges.find((m) => covers(m, x));
-      result.push({ y, x: merge?.x ?? x, w: merge?.w ?? 1 });
-      x = (merge?.x ?? x) + (merge?.w ?? 1);
-    }
-    return result;
-  });
-}
 // Reading order for anything placed on a grid (render order, tab order).
 export const slotOrder = (a: Slot, b: Slot) =>
   a.y - b.y || (a.at ?? a.x) - (b.at ?? b.x) || (a.sub ?? -1) - (b.sub ?? -1) || a.x - b.x;
 
 // ---- Names, for messages, labels and the breadcrumb -------------------------------
 
-export const rowLabel = (y: number) => `Row ${y + 1}`;
-export function placeName(slot: Slot) {
-  const cols = range("column", slot.x, slot.w);
-  return inStack(slot) ? `row ${slot.y + 1}, stack row ${slot.sub! + 1}, ${cols}` : `row ${slot.y + 1}, ${cols}`;
-}
-export function lineName(ref: LineRef) {
-  return inStack(ref) ? `stack row ${ref.sub! + 1} in row ${ref.y + 1}` : `row ${ref.y + 1}`;
-}
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 // ---- Blocks -------------------------------------------------------------------
@@ -190,17 +129,6 @@ const gone = (block: GridItem) => Boolean(block.deleted || block.removed);
 // Shown on the grid: not deleted, removed or hidden. Hidden and deleted blocks
 // keep their last placement only as a restore hint.
 export const blockShown = (block: GridItem) => !gone(block) && !(block.kind === "builtin" && block.hidden);
-// A block's place on the grid; null for a permanently removed one.
-export const placementOf = (block: LayoutBlock): Slot | null => (block.removed ? null : slotOf(block));
-export const occupant = <D extends GridDoc>(doc: D, slot: Slot): D["blocks"][number] | undefined =>
-  doc.blocks.find((block) => blockShown(block) && sameSlot(slotOf(block), slot));
-export const emptySlots = (doc: GridDoc) => allSlots(doc.grid).filter((slot) => !occupant(doc, slot));
-// The shown items of a line.
-export const itemsIn = <I extends GridItem>(items: I[], ref: LineRef) => items.filter((item) => blockShown(item) && sameLine(item, ref));
-// The shown items of a row, its stacks' included.
-export const itemsInRow = <I extends GridItem>(items: I[], y: number) => items.filter((item) => blockShown(item) && item.y === y);
-export const itemsInStack = <I extends GridItem>(items: I[], y: number, at: number) =>
-  items.filter((item) => blockShown(item) && item.y === y && inStack(item) && item.at === at);
 
 // ---- Validation (schema and server) ---------------------------------------------
 
@@ -227,6 +155,17 @@ function lineProblems(line: GridLine, path: string, name: string, problems: Grid
   });
 }
 
+// A free element stays inside its cell and is at least 5% of it each way.
+function freeProblems(free: FreeRect, path: string, id: string, problems: GridProblem[]) {
+  const whole = [free.x, free.y, free.w, free.h, free.z].every(Number.isInteger);
+  if (!whole) problems.push({ path, message: `"${id}"'s free place must be whole basis points.` });
+  else if (free.w < MIN_FREE || free.h < MIN_FREE)
+    problems.push({ path, message: `"${id}" is at least ${MIN_FREE / 100}% of its cell each way.` });
+  else if (free.x < 0 || free.y < 0 || free.x + free.w > FREE_TOTAL || free.y + free.h > FREE_TOTAL)
+    problems.push({ path, message: `"${id}" must stay inside its cell.` });
+  else if (free.z < 0 || free.z > 999) problems.push({ path: `${path}.z`, message: `"${id}"'s stacking order is 0 to 999.` });
+}
+
 export function gridProblems(doc: GridDoc): GridProblem[] {
   const problems: GridProblem[] = [];
   const { rows } = doc.grid;
@@ -247,7 +186,7 @@ export function gridProblems(doc: GridDoc): GridProblem[] {
       stack.rows.forEach((line, sub) => lineProblems(line, `${at}.rows.${sub}`, `stack row ${sub + 1} in row ${y + 1}`, problems));
     });
   });
-  const taken = new Map<string, string>();
+  const taken = new Map<string, { id: string; free: boolean }[]>();
   doc.blocks.forEach((block, index) => {
     if (!blockShown(block)) return;
     const path = `blocks.${index}`;
@@ -265,17 +204,25 @@ export function gridProblems(doc: GridDoc): GridProblem[] {
     else if (!slot) problems.push({ path, message: `"${block.id}" sits outside the grid, or on a cell that is split into a stack.` });
     else if (slot.x !== block.x || slot.w !== block.w)
       problems.push({ path, message: `"${block.id}" must fill exactly one cell or merged area.` });
+    if (block.free) freeProblems(block.free, `${path}.free`, block.id, problems);
+    // A cell holds one snapped element, or free ones only (FLOW-462).
     const key = slotKey(slotOf(block));
-    const other = taken.get(key);
-    if (other) problems.push({ path, message: `"${block.id}" and "${other}" share a cell.` });
-    taken.set(key, block.id);
+    const here = taken.get(key) ?? [];
+    const other = here.find((item) => !item.free) ?? (block.free ? undefined : here[0]);
+    if (other)
+      problems.push({
+        path,
+        message: other.free || block.free
+          ? `"${block.id}" and "${other.id}" share a cell: a cell holds one snapped element or free ones.`
+          : `"${block.id}" and "${other.id}" share a cell.`,
+      });
+    taken.set(key, [...here, { id: block.id, free: Boolean(block.free) }]);
   });
   return problems;
 }
 
 // ---- Editing operations --------------------------------------------------------------
 
-export const withBlocks = <D extends GridDoc>(doc: D, blocks: D["blocks"][number][], grid = doc.grid): D => ({ ...doc, grid, blocks });
 // An item moved to a slot: its line and columns, and h 1.
 export const place = <B extends GridItem>(block: B, slot: Slot): B => {
   const next = { ...block, y: slot.y, x: slot.x, w: slot.w, h: 1 };
@@ -443,10 +390,6 @@ export function convertGridV4<I extends GridItem>(grid: PageGridSpecV4, items: I
 
 // ---- Card grids (FLOW-390) -----------------------------------------------------------
 
-export const boxGridDoc = (boxes: BoxGrid): GridDoc<LayoutBox> => ({ grid: boxes.grid, blocks: boxes.boxes });
-export const fromBoxGridDoc = (doc: GridDoc<LayoutBox>): BoxGrid => ({ grid: doc.grid, boxes: doc.blocks });
-export const emptyBoxGrid = (): BoxGrid => ({ grid: { rows: [newRow([SHARE_TOTAL], BOX_ROW)] }, boxes: [] });
-
 // The code's default field card (FLOW-390): two equal columns, the fields two
 // to a row in order.
 export function defaultBoxGrid(fields: string[]): BoxGrid {
@@ -468,7 +411,6 @@ export function boxGridOf(container: { grid?: PageGridSpec | PageGridSpecV4; box
   const { grid, items } = convertGridV4(v4.grid, v4.boxes);
   return { grid, boxes: items };
 }
-
 
 type V4Block = LayoutDocV4["blocks"][number];
 const blockToV5 = (block: V4Block): LayoutBlock => {
@@ -569,8 +511,6 @@ export function viewGrid<I extends GridItem>(grid: PageGridSpec, shown: I[], pre
   return { grid: { rows }, items: placed.sort((a, b) => slotOrder(slotOf(a), slotOf(b))) };
 }
 
-// A line's pixel height (FLOW-357): exactly its share of the screen height.
-export const rowPixels = (rows: number[], screen: number): number[] => rows.map((row) => (row * screen) / SHARE_TOTAL);
 export const linePixels = (line: GridLine, screen: number) => (line.height * screen) / SHARE_TOTAL;
 // View mode (FLOW-422): a line collapses when every element in it, and every
 // element of its stacks, is folded. A line with nothing in it keeps its space.
@@ -578,20 +518,6 @@ export function lineFolded(items: (GridItem & { id: string })[], ref: LineRef, f
   const inside = inStack(ref) ? items.filter((item) => sameLine(item, ref)) : items.filter((item) => item.y === ref.y);
   return inside.length > 0 && inside.every((item) => folded.has(item.id));
 }
-// Each column's pixel size: (usable width − gaps) × share.
-export function trackPixels(size: number, shares: number[], gap: number): number[] {
-  const free = Math.max(0, size - gap * (shares.length - 1));
-  const total = sum(shares) || 1;
-  return shares.map((share) => (free * share) / total);
-}
 // CSS grid columns for shares: fr units with a zero minimum, so content never
 // stretches a column.
 export const gridTemplate = (shares: number[]) => shares.map((share) => `minmax(0, ${share}fr)`).join(" ");
-// Where a column starts inside its line, as CSS (a fraction of the line's
-// width less its gaps, plus the gaps before it): guides and dividers sit
-// there without measuring anything.
-export function columnEdge(shares: number[], index: number, gap: number) {
-  const total = sum(shares) || 1;
-  const before = sum(shares.slice(0, index)) / total;
-  return `calc((100% - ${gap * (shares.length - 1)}px) * ${before} + ${gap * index}px)`;
-}

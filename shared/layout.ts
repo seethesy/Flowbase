@@ -125,6 +125,11 @@ const position = {
   sub: z.number().int().min(0).max(100).optional(),
 };
 const insideGrid = (value: { x: number; w: number }) => value.x + value.w <= GRID_COLUMNS;
+// FLOW-462: placed freely inside its cell, in basis points of the cell's width
+// and height, with its stacking order. Bounds are checked by gridProblems.
+const freeSchema = z
+  .object({ x: z.number().int(), y: z.number().int(), w: z.number().int(), h: z.number().int(), z: z.number().int() })
+  .strict();
 const gridMessage = { message: "A block must fit inside the 12 columns." };
 
 // A rectangle of grid tracks: a merged region, or a block's cell or region.
@@ -184,6 +189,7 @@ export const boxSchema = z
     locked: z.boolean().optional(),
     // FLOW-461: false keeps the box its own height instead of filling its cell.
     fill: z.boolean().optional(),
+    free: freeSchema.optional(),
     ...lifecycleShape,
   })
   .strict()
@@ -248,6 +254,7 @@ const blockOptions = {
   locked: z.boolean().optional(),
   // FLOW-461: false keeps the card its own height instead of filling its cell.
   fill: z.boolean().optional(),
+  free: freeSchema.optional(),
 };
 
 // One item of a row (FLOW-432) and the row's saved order.

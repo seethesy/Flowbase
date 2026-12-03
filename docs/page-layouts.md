@@ -12,8 +12,8 @@ wording. With no saved layout a page renders exactly as its code does.
 | --- | --- |
 | Field registry: every field a layout may show, per source, with its read rule | `shared/fields/` |
 | `LayoutDoc` schema, limits, contrast check, server validation (`layoutProblems`) | `shared/layout.ts` |
-| Page grid: model, conversion to version 5, view sizing, grid invariants (`gridProblems`) | `shared/page-grid.ts` (track math `shared/grid-tracks.ts`, versions 1–4 `shared/page-grid-v4.ts`) |
-| Page grid editing operations (move, merge, columns, rows, stacks, add and restore) and track editing, loaded only with the editors so the app's first chunk stays under 500 kB | `shared/page-grid-edit.ts`, `shared/grid-tracks-edit.ts` |
+| Page grid: model, conversion to version 5, view sizing, grid invariants (`gridProblems`, free places included) | `shared/page-grid.ts` (track math `shared/grid-tracks.ts`, versions 1–4 `shared/page-grid-v4.ts`) |
+| Page grid editing operations (move, merge, columns, rows, stacks, add and restore, free placement), slot and name helpers, and track editing, loaded only with the editors so the app's first chunk stays under 500 kB | `shared/page-grid-edit.ts`, `shared/grid-tracks-edit.ts` |
 | `fields=` projection and card queries (`where`, `orderBy`, `take`) | `worker/fields.ts`; card filters, sort and limit in the list's own SQL query (FLOW-308) in `worker/card-sql.ts` |
 | `GET/PUT/DELETE /api/layout/:pageKey` (`layout.edit`, Admin), audit-logged | `worker/routes/settings/layout.ts`, `worker/records/settings/layout.ts` |
 | Page grid in view mode and its sizing frame (`useGridFrame`) | `src/app/live-edit/page-grid.tsx` |
@@ -579,6 +579,48 @@ editor shell; every capability stays.
   `tests/e2e/settings/editor-shell.spec.ts` (FLOW-455 AC1–AC6) and
   `page-grid-editor.spec.ts` (FLOW-458 AC1–AC5); specs use
   `tests/e2e/live-edit.ts` (`startEditing`, `saveAndExit`, `select`, `tool`).
+
+## Free placement inside a cell (FLOW-462)
+
+Art (2026-12-02): an element can move freely, unsnapped, **inside its cell**
+(or merged area or stack cell), never across the page, so the row and column
+structure still lines up on phones. Applies to page blocks and to boxes
+inside cards.
+
+- **Model** (`shared/page-grid.ts`, `shared/layout.ts`): an element with
+  `free: { x, y, w, h, z }` is Free; without it, Snap to grid (the default).
+  `x`, `y`, `w` and `h` are basis points of the cell's width and height
+  (100% = 10000), `z` its stacking order among the cell's free elements.
+  A cell holds one snapped element **or** any number of free ones, which may
+  overlap; never both. `gridProblems` (so `layoutProblems` and a PUT's 400)
+  checks it, and that a free place stays inside its cell and is at least 5%
+  each way. No SQL migration.
+- **View mode** (`grid-layout.tsx`): a cell of free elements is one
+  `position: relative` area (`.grid-free-area`) holding them absolutely at
+  their percentages, back to front, so they keep the same % place at every
+  width, phones included; content that doesn't fit scrolls inside the
+  element. Fill (FLOW-461) doesn't apply to them. Hide on phone works the
+  same.
+- **Editing** (`grid-canvas.tsx`, `shared/page-grid-edit.ts`): the
+  inspector's Layout tab has **Snap to grid | Free**. Free starts as the
+  whole cell, in front. Snap back is refused, with the reason, while the cell
+  holds other free elements; alone, the element fills its cell again.
+  Dragging a free element moves it inside its cell (its Move handle, or
+  Enter and the arrow keys, takes it to another cell, keeping its place
+  there); its eight handles resize it (5% minimum). While dragging, pink
+  guides show when an edge or centre lines up with another free element's or
+  the cell's edges or centre, and it catches on them within 4px; holding Alt
+  turns the catch off. The arrow keys nudge a selected free element by 0.5%
+  of its cell, Shift+arrow by 5%. **Bring forward** / **Send back** (mini
+  toolbar and inspector) step it through the cell's stacking order. With the
+  Grid panel's Snap to grid off (FLOW-458; Alt flips it while dragging),
+  dropping an element onto a cell makes it Free there, centred where it was
+  dropped (half the cell each way, or its own size if it was free already).
+  A snapped element can't drop onto a cell of free ones (turn Snap to grid
+  off), nor a free one onto a snapped element's cell.
+- Tests: `tests/settings/free-placement.test.ts` (model, bounds, order,
+  nudge), `free-placement-render.test.tsx` (view mode); Playwright
+  `tests/e2e/settings/free-placement.spec.ts` (AC1–AC5).
 
 ## Edit mode follows the layout (FLOW-388)
 

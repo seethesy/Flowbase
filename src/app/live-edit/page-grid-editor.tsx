@@ -1,12 +1,11 @@
 import { lazy, Suspense, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { defaultNoteEditRoles } from "../../../shared/notes";
-import { EyeOff, Info, Lock, Move, Palette, Pencil, Smartphone, Unlock } from "lucide-react";
+import { BringToFront, EyeOff, Info, Lock, Move, Palette, Pencil, SendToBack, Smartphone, Unlock } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Button } from "../../components/ui/button";
 import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, textVariants, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import {
-  emptySlots,
   type GridDoc,
   type GridResult,
   type Slot,
@@ -14,7 +13,10 @@ import {
 } from "../../../shared/page-grid";
 import {
   addBlock,
+  emptySlots,
+  restack,
   restoreBlock,
+  setPlacement,
 } from "../../../shared/page-grid-edit";
 import { roles } from "../../../shared/access";
 import { roleLabel } from "../../services/users";
@@ -218,8 +220,28 @@ export default function PageGridEditor({
         pressed: Boolean(block.hidePhone),
         onClick: () => patch(block.id, { hidePhone: block.hidePhone ? undefined : true }),
       },
+      // FLOW-462: a free element's stacking order.
+      ...(block.free ? restackActions(block, name, locked ? lockedReason : undefined) : []),
     ];
   };
+  const restackActions = (block: LayoutBlock, name: string, disabled?: string): MiniAction[] => [
+    {
+      id: "forward",
+      label: "Forward",
+      name: `Bring ${name} forward`,
+      icon: <BringToFront size={14} aria-hidden="true" />,
+      disabled,
+      onClick: () => run(restack(doc, block.id, "forward", names)),
+    },
+    {
+      id: "back",
+      label: "Back",
+      name: `Send ${name} back`,
+      icon: <SendToBack size={14} aria-hidden="true" />,
+      disabled,
+      onClick: () => run(restack(doc, block.id, "back", names)),
+    },
+  ];
 
   const selected = editor?.selection?.gridKey === gridKey && editor.selection.kind === "block"
     ? doc.blocks.find((block) => editor.selection!.key === `block:${layout.pageKey}:${block.id}`)
@@ -370,6 +392,7 @@ export default function PageGridEditor({
                 {name}
                 {block.locked && <span className="layout-locked-tag">Locked</span>}
               </span>
+              {item.freeChrome}
               {hiddenFrom.length > 0 && (
                 <span className="nav-hidden-badge layout-block-badge" title={`Hidden from: ${hiddenFrom.map(roleLabel).join(", ")}`}>
                   Hidden
@@ -450,6 +473,9 @@ export default function PageGridEditor({
             onStyle={() => setStyling(selected.id)}
             hidePhone={Boolean(selected.hidePhone)}
             onHidePhone={(on) => patch(selected.id, { hidePhone: on ? true : undefined })}
+            free={Boolean(selected.free)}
+            onFree={(free) => run(setPlacement(doc, selected.id, free, names))}
+            onRestack={(direction) => run(restack(doc, selected.id, direction, names))}
           />,
           editor.inspectorHost,
         )}
