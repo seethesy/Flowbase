@@ -62,13 +62,13 @@ test("a 401 returns to Google sign-in and retains the route and its filters", as
       }),
     }),
   );
-  await page.goto("/#/settings/users?status=pending");
+  await page.goto("/#/settings?view=staff");
   await expect(
     page.getByRole("heading", { name: "Sign in to Flowbase" }),
   ).toBeVisible();
   expect(
     await page.evaluate(() => sessionStorage.getItem("flowbase.return-route")),
-  ).toBe("#/settings/users?status=pending");
+  ).toBe("#/settings?view=staff");
 });
 test("a PKCE callback returns an invited user to the saved route", async ({
   page,
@@ -126,7 +126,7 @@ test("Admin can invite staff, resend/revoke pending invites, and deactivate/reac
       status: path === "/api/admin/users" ? 201 : 200,
     });
   });
-  await page.goto("/#/settings/users");
+  await page.goto("/#/settings?view=staff");
   await page.getByLabel("Email", { exact: true }).fill(staff.email);
   await choose(page.getByRole("combobox", { name: "Role" }), "part_time_staff");
   await page.getByLabel("Mobile number").fill("2025550102");
@@ -135,9 +135,7 @@ test("Admin can invite staff, resend/revoke pending invites, and deactivate/reac
     page.getByText("staff@gmail.com", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Resend invite" }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "Invitation email sent.",
-  );
+  await expect(page.getByRole("status").filter({ hasText: /^Invitation email sent\.$/ })).toBeVisible();
   await page.getByRole("button", { name: "Revoke invite" }).click();
   await expect(page.getByText("(202) 555-0102 · Revoked")).toBeVisible();
   staff = { ...staff, name: "Staff Person", status: "active" };

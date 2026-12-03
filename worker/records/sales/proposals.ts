@@ -994,40 +994,6 @@ export async function activateProposal(db: Db, actor: Actor, env: Partial<Bindin
   return getProposal(db, actor, env, id);
 }
 
-// Permanent delete from Settings › Archived (Admin): removes every file of the
-// deleted proposal from storage and its rows on the event's Documents. The
-// archived proposal, its versions, stage history and audit rows stay as the
-// record of what happened; it can no longer be restored.
-export async function purgeProposal(db: Db, actor: Actor, env: Partial<Bindings>, id: string) {
-  if (!isAdmin(actor)) throw forbidden();
-  const [row] = await db.select().from(proposals).where(eq(proposals.id, id));
-  if (!row?.archivedAt) throw notFound("Deleted proposal");
-  const [versions, documents] = await Promise.all([
-    db.select({ docx: proposalVersions.docx, pdf: proposalVersions.pdf }).from(proposalVersions)
-      .where(eq(proposalVersions.proposalId, id)),
-    db.select({ variants: attachments.variants }).from(attachments).where(eq(attachments.documentId, id)),
-  ]);
-  const keys = [...new Set([
-    ...versions.flatMap((version) => [version.docx, version.pdf].flatMap((stored) => (stored ? [stored.key] : []))),
-    ...documents.flatMap((document) => document.variants.map((variant) => variant.key)),
-  ])];
-  if (keys.length) {
-    if (!env.FILES) throw new ApiError(503, "STORAGE_UNAVAILABLE", "File storage isn't available, so the files can't be deleted yet.");
-    await env.FILES.delete(keys);
-  }
-  await db.transaction(async (tx) => {
-    await tx.delete(attachments).where(eq(attachments.documentId, id));
-    await writeAudit(tx, actor, {
-      entityType: "proposal",
-      entityId: id,
-      action: "update",
-      before: { title: row.title, files: keys.length },
-      after: { title: row.title, files: 0 },
-    });
-  });
-  return { id, filesDeleted: keys.length };
-}
-
 registerApprovalSubject("proposal_version", {
   approverRole: "admin",
   onApproved: async (tx, _actor, request) => {

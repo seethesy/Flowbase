@@ -4,8 +4,9 @@ import type { Action } from "./policy";
 
 // Bulk delete with Undo (FLOW-260). Deleting archives the record and marks it
 // deleted in `deletions` (who and when); it is hidden even from the Show archived
-// lists, and an Admin can restore it from Settings › Archived (A1). Only the
-// purgeable types below can also be deleted permanently (FLOW-400).
+// lists, and an Admin can restore it from Settings › History (A1), or delete it
+// permanently: its row, the rows it owns and their files go for good (FLOW-400
+// for proposals; every type since FLOW-475, A1 = B).
 export const deletableEntities = [
   "lead",
   "client",
@@ -26,13 +27,6 @@ export const deletableEntities = [
 ] as const;
 export const deletableEntitySchema = z.enum(deletableEntities);
 export type DeletableEntity = z.infer<typeof deletableEntitySchema>;
-
-// FLOW-400: deleted records an Admin can also delete permanently from Settings ›
-// Archived, which removes their files from storage; they can't be restored after.
-export const purgeableEntities = ["proposal"] as const satisfies readonly DeletableEntity[];
-export type PurgeableEntity = (typeof purgeableEntities)[number];
-export const isPurgeable = (entityType: DeletableEntity): entityType is PurgeableEntity =>
-  (purgeableEntities as readonly string[]).includes(entityType);
 
 export const deletableLabels: Record<DeletableEntity, string> = {
   lead: "Lead",
@@ -89,3 +83,17 @@ export const deletedRecordSchema = z.object({
   deletedBy: z.object({ id, name: z.string() }).nullable(),
 });
 export type DeletedRecord = z.infer<typeof deletedRecordSchema>;
+
+// Delete permanently (FLOW-475): what went, and what stayed because something
+// else still uses it.
+export const purgeResultSchema = z.object({
+  purged: z.array(id),
+  skipped: z.array(z.object({ id, name: z.string(), reason: z.string() })),
+});
+export type PurgeResult = z.infer<typeof purgeResultSchema>;
+// Settings › History's Clear history: every deleted record at once.
+export const clearResultSchema = z.object({
+  purged: z.array(z.object({ id, entityType: deletableEntitySchema })),
+  skipped: z.array(z.object({ id, entityType: deletableEntitySchema, name: z.string(), reason: z.string() })),
+});
+export type ClearResult = z.infer<typeof clearResultSchema>;

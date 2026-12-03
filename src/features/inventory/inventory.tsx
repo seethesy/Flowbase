@@ -17,4 +17,3 @@ export {
   InventoryList,
 } from "./inventory-lists";
 export { InventoryDetail } from "./inventory-detail";
-export { LocationsPage } from "./inventory-sections";

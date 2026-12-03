@@ -21,7 +21,7 @@ async function seedProposal() {
   });
 }
 
-test("deletes a proposal from Leads › Proposals and restores it from Settings › Archived", async ({ page }) => {
+test("deletes a proposal from Leads › Proposals and restores it from Settings › History", async ({ page }) => {
   await seedProposal();
   await page.goto("/#/proposals");
   const table = page.getByRole("table", { name: "Proposal files" });
@@ -36,7 +36,7 @@ test("deletes a proposal from Leads › Proposals and restores it from Settings 
   await page.goto(`/#/events/${fallGala().id}`);
   await expect(page.locator(".proposal-row", { hasText: "Gala proposal" })).toHaveCount(0);
 
-  await page.goto("/#/settings/archived");
+  await page.goto("/#/settings?view=history");
   const archived = page.getByRole("row", { name: /Gala proposal/ });
   await expect(archived).toContainText("Proposal");
   await expect(archived.getByRole("button", { name: "Delete Gala proposal permanently" })).toBeVisible();

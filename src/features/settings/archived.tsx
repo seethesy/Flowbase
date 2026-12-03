@@ -1,127 +1,164 @@
-import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Trash2 } from "lucide-react";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
-import { LabelT, T } from "../../app/copy";
-import { Button, ConfirmationDialog, DateTimeCell, EmptyState, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
-import { deletableLabels, isPurgeable, type DeletedRecord } from "../../../shared/deletions";
+import { LabelT, T, useCopy } from "../../app/copy";
+import { Button, ConfirmationDialog, DataTable, DateTimeCell, EmptyState, ErrorText, FilterBar, LoadingSkeleton, SearchInput, Section } from "../../components/shared";
+import { Dropdown } from "../../components/ui/Dropdown";
+import { LayoutItem } from "../../app/live-edit/layout-row";
+import { deletableEntities, deletableLabels, type ClearResult, type DeletedRecord } from "../../../shared/deletions";
 import { utcToBusinessTime } from "../../../shared/time";
 import { deletionsApi } from "../../services/deletions";
 import { rolesApi } from "../../services/roles";
 import { setRoles } from "../../../shared/access";
+import { SaveMessages } from "./tabs/common";
 
 // FLOW-296: the day with the time beneath it.
-const deletedOn = (iso: string) => {
+export const dateTimeOf = (iso: string) => {
   const at = utcToBusinessTime(new Date(iso));
   return <DateTimeCell date={at.date} time={at.time} />;
 };
 
-// Settings › Archived (FLOW-260): records deleted from a table, newest first. The
-// Admin restores one here once its Undo toast has gone.
-export function ArchivedPage() {
+const skippedText = (skipped: { name: string; reason: string }[]) =>
+  skipped.map((row) => `${row.name || "Untitled"}: ${row.reason}`).join("; ");
+
+// Settings › History › Deleted records (FLOW-260/475): records deleted from a
+// table, newest first. The Admin restores one once its Undo toast has gone,
+// deletes one permanently, or clears them all (oldest first; a record still
+// used by a live record is kept and listed with the reason).
+export function DeletedRecordsCard() {
   const { can } = usePermissions();
+  const searchPlaceholder = useCopy("settings.deleted-records.search.placeholder", "Search deleted records…");
   const deleted = useResource(["deletions"], deletionsApi.list);
-  const roles = useResource(["roles"], rolesApi.list);
+  const [search, setSearch] = useState("");
+  const [type, setType] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
   const [purging, setPurging] = useState<DeletedRecord | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const title = <T id="settings.deleted-records.title">Deleted records</T>;
   if (!can("settings.manage"))
-    return <p role="alert"><T id="archived.archived-page.no-access">Only an Admin can restore deleted records.</T></p>;
+    return <Section title={title} collapsible>
+      <p role="alert"><T id="settings.deleted-records.no-access">Only an Admin can restore deleted records.</T></p>
+    </Section>;
+  const all = deleted.data ?? [];
+  const rows = all.filter((row) =>
+    (!type || row.entityType === type) &&
+    (!search || `${row.name} ${deletableLabels[row.entityType]} ${row.deletedBy?.name ?? ""}`.toLowerCase().includes(search.toLowerCase())));
+  const restore = async (row: DeletedRecord) => {
+    setBusy(row.id); setError(""); setNotice("");
+    try {
+      await deletionsApi.restore(row.entityType, [row.entityId]);
+      setNotice(`${row.name || "Record"} restored.`);
+      deleted.reload();
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setBusy(""); }
+  };
+  const purge = async (row: DeletedRecord) => {
+    setError(""); setNotice("");
+    try {
+      const result = await deletionsApi.purge(row.entityType, [row.entityId]);
+      if (result.skipped.length) setError(`Not deleted. ${skippedText(result.skipped)}`);
+      else setNotice(`${row.name || "Record"} deleted permanently.`);
+    } catch (cause) { setError((cause as Error).message); }
+    setPurging(null);
+    deleted.reload();
+  };
+  const clear = async () => {
+    setError(""); setNotice("");
+    let result: ClearResult;
+    try { result = await deletionsApi.clear(); }
+    catch (cause) { setError((cause as Error).message); setClearing(false); return; }
+    setClearing(false);
+    deleted.reload();
+    const purged = result.purged.length;
+    setNotice(`${purged} ${purged === 1 ? "record" : "records"} deleted permanently.`);
+    if (result.skipped.length) setError(`${result.skipped.length} kept. ${skippedText(result.skipped)}`);
+  };
+  const columns: ColumnDef<DeletedRecord, unknown>[] = [
+    { id: "name", accessorFn: (row) => row.name || "—", header: "Name" },
+    { id: "type", accessorFn: (row) => deletableLabels[row.entityType], header: "Type",
+      cell: ({ row }) => <LabelT id="labels.deletable-entity" value={row.original.entityType}>{deletableLabels[row.original.entityType]}</LabelT> },
+    { accessorKey: "deletedAt", header: "Deleted", cell: ({ row }) => dateTimeOf(row.original.deletedAt) },
+    { id: "deletedBy", accessorFn: (row) => row.deletedBy?.name ?? "—", header: "Deleted by" },
+    { id: "actions", header: "", enableSorting: false, cell: ({ row }) => <span className="settings-actions">
+      <Button variant="outline" disabled={busy === row.original.id} aria-label={`Restore ${row.original.name}`}
+        onClick={() => void restore(row.original)}><T id="settings.deleted-records.restore">Restore</T></Button>
+      <Button variant="destructive" disabled={busy === row.original.id} aria-label={`Delete ${row.original.name} permanently`}
+        onClick={() => setPurging(row.original)}><T id="settings.deleted-records.purge">Delete permanently</T></Button>
+    </span> },
+  ];
   return (
-    <>
-      <PageHeader pageKey="settings.archived"
-        title={<T id="archived.archived-page.title">Archived</T>}
-        subtitle={<T id="archived.archived-page.subtitle">Records deleted from a table. Restore puts one back where it was.</T>}
-      />
-      <ErrorText message={error} />
-      <PageGrid pageKey="settings.archived">
-      <Block id="records" name="Archived records" h={16}>
-      {deleted.error ? (
-        <ErrorText message={deleted.error} />
-      ) : !deleted.data ? (
-        <LoadingSkeleton />
-      ) : !deleted.data.length ? (
-        <EmptyState title={<T id="archived.archived-page.empty">Nothing has been deleted.</T>} description={<T id="archived.archived-page.empty-hint">Deleted records show here until they are restored.</T>} />
-      ) : (
-        <Section title={<T id="archived.archived-page.deleted-records">Deleted records</T>}>
-          <div className="table-card"><div className="table-scroll"><table>
-            <thead><tr>
-              <th><T id="archived.archived-page.column.name">Name</T></th>
-              <th><T id="archived.archived-page.column.type">Type</T></th>
-              <th><T id="archived.archived-page.column.deleted">Deleted</T></th>
-              <th><T id="archived.archived-page.column.deleted-by">Deleted by</T></th>
-              <th />
-            </tr></thead>
-            <tbody>{deleted.data.map((row) => (
-              <tr key={row.id}>
-                <td>{row.name || "—"}</td>
-                <td><LabelT id="labels.deletable-entity" value={row.entityType}>{deletableLabels[row.entityType]}</LabelT></td>
-                <td>{deletedOn(row.deletedAt)}</td>
-                <td>{row.deletedBy?.name || "—"}</td>
-                <td>
-                  <Button variant="outline" disabled={busy === row.id} aria-label={`Restore ${row.name}`} onClick={async () => {
-                    setBusy(row.id);
-                    setError("");
-                    try {
-                      await deletionsApi.restore(row.entityType, [row.entityId]);
-                      deleted.reload();
-                    } catch (cause) {
-                      setError((cause as Error).message);
-                    } finally {
-                      setBusy("");
-                    }
-                  }}><T id="archived.archived-page.restore">Restore</T></Button>
-                  {isPurgeable(row.entityType) && (
-                    <Button variant="destructive" disabled={busy === row.id} aria-label={`Delete ${row.name} permanently`}
-                      onClick={() => setPurging(row)}>
-                      <T id="archived.archived-page.purge">Delete permanently</T>
-                    </Button>
-                  )}
-                </td>
-              </tr>
-            ))}</tbody>
-          </table></div></div>
-        </Section>
-      )}
-      </Block>
-      <Block id="roles" name="Archived roles" h={10}>
-        <Section title={<T id="archived.roles.title">Archived roles</T>}>
-          <ErrorText message={roles.error} />
-          {(roles.data ?? []).filter((role) => role.archived).length === 0 ?
-            <p className="muted"><T id="archived.roles.empty">No archived roles.</T></p> :
-            <ul>{(roles.data ?? []).filter((role) => role.archived).map((role) => <li key={role.key}>
-              {role.label} <Button variant="outline" disabled={busy === role.key}
-                onClick={async () => {
-                  setBusy(role.key); setError("");
-                  try {
-                    await rolesApi.restore(role.key);
-                    const next = await roles.refresh();
-                    if (next) setRoles(next);
-                    window.dispatchEvent(new Event("flowbase:policy-changed"));
-                  } catch (cause) { setError((cause as Error).message); }
-                  finally { setBusy(""); }
-                }}><T id="archived.roles.restore">Restore role</T></Button>
-            </li>)}</ul>}
-        </Section>
-      </Block>
-      </PageGrid>
-      {/* FLOW-400: removes the record's files from storage; no restore after. */}
+    <Section title={title} collapsible
+      action={<Button variant="destructive" disabled={!all.length} onClick={() => setClearing(true)}>
+        <Trash2 size={16} /><T id="settings.deleted-records.clear">Clear history</T>
+      </Button>}>
+      <p className="settings-hint"><T id="settings.deleted-records.hint">Records deleted from a table. Restore puts one back where it was; Delete permanently removes it and its files for good.</T></p>
+      <SaveMessages error={error || deleted.error || ""} notice={notice} />
+      {!deleted.data ? <LoadingSkeleton /> : !all.length ? (
+        <EmptyState title={<T id="settings.deleted-records.empty">Nothing has been deleted.</T>}
+          description={<T id="settings.deleted-records.empty-hint">Deleted records show here until they are restored.</T>} />
+      ) : <>
+        <FilterBar>
+          <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="settings.deleted-records.search.placeholder" />
+          <LayoutItem id="settings.deleted-records.type" name="Type"><Dropdown aria-label="Type" value={type} onValueChange={setType}>
+            <option value="">All types</option>
+            {deletableEntities.map((entry) => <option key={entry} value={entry}>{deletableLabels[entry]}</option>)}
+          </Dropdown></LayoutItem>
+        </FilterBar>
+        <DataTable copyKey="settings.deleted-records" data={rows} columns={columns} label={<T id="settings.deleted-records.label">deleted records</T>} />
+      </>}
       <ConfirmationDialog
         open={!!purging}
         onClose={() => setPurging(null)}
-        title={<T id="archived.archived-page.purge-title">Delete permanently?</T>}
-        confirmLabel={<T id="archived.archived-page.purge-confirm">Delete permanently</T>}
-        onConfirm={async () => {
-          if (!purging || !isPurgeable(purging.entityType)) return;
-          await deletionsApi.purge(purging.entityType, [purging.entityId]);
-          setPurging(null);
-          deleted.reload();
-        }}
+        title={<T id="settings.deleted-records.purge-title">Delete permanently?</T>}
+        confirmLabel={<T id="settings.deleted-records.purge-confirm">Delete permanently</T>}
+        onConfirm={() => (purging ? purge(purging) : undefined)}
       >
-        <T id="archived.archived-page.purge-body" values={{ name: purging?.name ?? "" }}>
+        <T id="settings.deleted-records.purge-body" values={{ name: purging?.name ?? "" }}>
           {"\"{name}\" and all its files will be deleted for good. This can't be undone."}
         </T>
       </ConfirmationDialog>
-    </>
+      <ConfirmationDialog
+        open={clearing}
+        onClose={() => setClearing(false)}
+        title={<T id="settings.deleted-records.clear-title" values={{ count: all.length }}>{"Permanently delete {count} records?"}</T>}
+        confirmLabel={<T id="settings.deleted-records.clear-confirm">Clear history</T>}
+        onConfirm={clear}
+      >
+        <T id="settings.deleted-records.clear-body">Every deleted record and its files will be removed for good. This can't be undone. Records still used by a live record are kept.</T>
+      </ConfirmationDialog>
+    </Section>
+  );
+}
+
+// Settings › History › Archived roles (FLOW-376).
+export function ArchivedRolesCard() {
+  const roles = useResource(["roles"], rolesApi.list);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const archived = (roles.data ?? []).filter((role) => role.archived);
+  return (
+    <Section title={<T id="archived.roles.title">Archived roles</T>} collapsible>
+      <ErrorText message={error || roles.error} />
+      {archived.length === 0 ?
+        <p className="muted"><T id="archived.roles.empty">No archived roles.</T></p> :
+        <ul className="settings-list">{archived.map((role) => <li key={role.key}>
+          <span>{role.label}</span>
+          <Button variant="outline" disabled={busy === role.key}
+            onClick={async () => {
+              setBusy(role.key); setError("");
+              try {
+                await rolesApi.restore(role.key);
+                const next = await roles.refresh();
+                if (next) setRoles(next);
+                window.dispatchEvent(new Event("flowbase:policy-changed"));
+              } catch (cause) { setError((cause as Error).message); }
+              finally { setBusy(""); }
+            }}><T id="archived.roles.restore">Restore role</T></Button>
+        </li>)}</ul>}
+    </Section>
   );
 }

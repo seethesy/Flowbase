@@ -67,7 +67,7 @@ import {
   leadDuplicateSchema,
   leadBeoSchema,
 } from "../../shared/leads";
-import { deletedRecordSchema, deleteResultSchema } from "../../shared/deletions";
+import { clearResultSchema, deletedRecordSchema, deleteResultSchema, purgeResultSchema } from "../../shared/deletions";
 import { searchResultSchema } from "../../shared/search";
 import { vendorDetailSchema, vendorSchema } from "../../shared/vendors";
 import { priceItemSchema } from "../../shared/pricing";
@@ -137,9 +137,10 @@ export function responseSchema(
   if (resource === "health") return healthSchema;
   // Bulk delete and restore (FLOW-260).
   if (resource === "deletions")
-    return !id ? deletedRecordSchema.array() : action === "restore" ? z.object({ restored: z.array(z.string()) })
-      // FLOW-400: Delete permanently (Admin).
-      : action === "purge" ? z.object({ purged: z.array(z.string()) }) : deleteResultSchema;
+    return !id ? deletedRecordSchema.array() : id === "clear" ? clearResultSchema
+      : action === "restore" ? z.object({ restored: z.array(z.string()) })
+      // FLOW-400/475: Delete permanently and Clear history (Admin).
+      : action === "purge" ? purgeResultSchema : deleteResultSchema;
   // Admin live text editing (FLOW-240): GET and PUT answer with every override.
   // Saved edits no screen matches (FLOW-277); POST answers 204.
   if (resource === "copy" && id === "orphans") return orphansSchema;

@@ -1,19 +1,20 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
-import { EmptyState, Section } from "../../../components/shared";
+import { DataTable, EmptyState, ErrorText, FilterBar, LoadingSkeleton, SearchInput, Section } from "../../../components/shared";
 import { useResource } from "../../../app/useResource";
+import { usePermissions } from "../../../app/permissions";
 import { useBusinessSettings, settingsApi } from "../../../services/settings";
-import { dateTimeLabel } from "../../inventory/inventory-labels";
-import { T } from "../../../app/copy";
+import type { SettingsHistoryEntry } from "../../../../shared/settings";
+import { T, useCopy } from "../../../app/copy";
+import { ArchivedRolesCard, DeletedRecordsCard, dateTimeOf } from "../archived";
 
 export function HistoryTab() {
+  const manage = usePermissions().can("settings.manage");
   return <PageGrid pageKey="settings.history">
-    <Block id="history" name="History" h={12}><SettingsHistory /></Block>
-    <Block id="deleted-records" name="Deleted records" h={5}>
-      <Section title={<T id="settings.settings-page.deleted-records">Deleted records</T>} collapsible>
-        <p className="settings-links"><Link to="/settings/archived"><T id="settings.settings-page.archived">Archived: restore deleted records</T></Link></p>
-      </Section>
-    </Block>
+    {manage && <Block id="deleted-records" name="Deleted records" h={16}><DeletedRecordsCard /></Block>}
+    {manage && <Block id="roles" name="Archived roles" h={8}><ArchivedRolesCard /></Block>}
+    <Block id="history" name="Recent changes" h={14}><SettingsHistory /></Block>
   </PageGrid>;
 }
 
@@ -28,8 +29,29 @@ const describe = (value: unknown): string =>
         ? JSON.stringify(value)
         : String(value);
 
+const changesOf = (entry: SettingsHistoryEntry) =>
+  entry.action === "archive" || entry.action === "restore"
+    ? []
+    : Object.entries(entry.changes)
+        .filter(([field]) => field !== "key")
+        .map(([field, change]) => `${field}: ${describe(change.before)} → ${describe(change.after)}`);
+
+const columns: ColumnDef<SettingsHistoryEntry, unknown>[] = [
+  { accessorKey: "at", header: "When", cell: ({ row }) => dateTimeOf(row.original.at) },
+  { id: "who", accessorFn: (row) => row.actorName ?? "System", header: "Who" },
+  { accessorKey: "subject", header: "What" },
+  { accessorKey: "action", header: "Action" },
+  { id: "changes", header: "Changes", enableSorting: false, accessorFn: (row) => changesOf(row).join("\n"),
+    cell: ({ row }) => {
+      const lines = changesOf(row.original);
+      return lines.length ? <ul className="settings-changes">{lines.map((line) => <li key={line}>{line}</li>)}</ul> : "—";
+    } },
+];
+
 function SettingsHistory() {
+  const searchPlaceholder = useCopy("settings.settings-history.search.placeholder", "Search changes…");
   const settings = useBusinessSettings();
+  const [search, setSearch] = useState("");
   // Reloads after each change, which republishes the settings.
   const history = useResource(
     ["settings-history", settings],
@@ -37,35 +59,25 @@ function SettingsHistory() {
     // Refetched after each save; the previous entries stay until it arrives.
     { keepPrevious: true },
   );
+  const all = history.data ?? [];
+  const rows = search
+    ? all.filter((entry) => `${entry.subject} ${entry.action} ${entry.actorName ?? "System"} ${changesOf(entry).join(" ")}`
+        .toLowerCase().includes(search.toLowerCase()))
+    : all;
   return (
     <Section title={<T id="settings.settings-history.recent-changes">Recent changes</T>} collapsible>
-      {history.error && <p role="alert"><T id="settings.settings-history.unable-to-load-the-change">Unable to load the change history.</T></p>}
-      {history.data?.length === 0 && (
+      {history.error && <ErrorText message="Unable to load the change history." />}
+      {!history.data ? !history.error && <LoadingSkeleton /> : !all.length ? (
         <EmptyState
           title={<T id="settings.settings-history.no-changes-yet">No changes yet</T>}
           description={<T id="settings.settings-history.changes-to-settings-and-lists">Changes to settings and lists show here.</T>}
         />
-      )}
-      <ul className="settings-history">
-        {history.data?.map((entry) => (
-          <li key={entry.id}>
-            <strong>{entry.subject}</strong> · {entry.action} ·{" "}
-            {entry.actorName ?? <T id="settings.settings-history.system">System</T>} · {dateTimeLabel(entry.at)}
-            {entry.action !== "archive" && entry.action !== "restore" && (
-              <ul>
-                {Object.entries(entry.changes)
-                  .filter(([field]) => field !== "key")
-                  .map(([field, change]) => (
-                    <li key={field}>
-                      {field}: {describe(change.before)} →{" "}
-                      {describe(change.after)}
-                    </li>
-                  ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
+      ) : <>
+        <FilterBar>
+          <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="settings.settings-history.search.placeholder" />
+        </FilterBar>
+        <DataTable copyKey="settings.settings-history" data={rows} columns={columns} label={<T id="settings.settings-history.label">changes</T>} />
+      </>}
     </Section>
   );
 }

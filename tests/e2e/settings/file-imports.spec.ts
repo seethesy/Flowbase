@@ -54,7 +54,7 @@ async function mockProposalStorage(page: Page) {
 test("ten proposal files land on their events, after one match is changed (AC1, AC3, AC4)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [luana, acmeThisYear, acmeNextYear, garden, testwood, brightside] });
   await mockProposalStorage(page);
-  await page.goto("/#/settings/imports");
+  await page.goto("/#/settings?view=records");
   await page.getByRole("link", { name: "Proposal files" }).click();
   await page.getByLabel("Proposal files").setInputFiles([
     word("Luana_ Holiday Party 12.5.docx"), pdf("Luana_ Holiday Party 12.5.pdf"),

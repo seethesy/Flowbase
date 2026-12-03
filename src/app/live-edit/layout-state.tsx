@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../queryClient";
 import { emptyLayout, type LayoutDoc, type SavedLayout } from "../../../shared/layout";
-import { codeDefaultGrid, slotOf, slotOrder, withCodeBlocks, type Slot } from "../../../shared/page-grid";
+import { codeColumnsGrid, codeDefaultGrid, slotOf, slotOrder, withCodeBlocks, type Slot } from "../../../shared/page-grid";
 import { layoutApi } from "../../services/layout";
 import { layoutQueryKey, useLiveEdit } from "../copy";
 import { PageLayoutProvider, usePageLayoutContext, type PageLayout } from "./layout-context";
@@ -22,7 +22,10 @@ export type BuiltinBlock = { id: string; name: string; w: number; h: number };
 
 // The code default (FLOW-319 20): one column, one row per built-in block in
 // code order, each row 2.5% of the screen height per unit of its height.
-export const codeDefault = (builtins: BuiltinBlock[]): LayoutDoc => ({ ...emptyLayout(), ...codeDefaultGrid(builtins) });
+// A page may lay its default out in columns instead (CodeColumns, FLOW-472).
+export type CodeColumns = { columns: string[][]; below?: string[] };
+export const codeDefault = (builtins: BuiltinBlock[], columns?: CodeColumns): LayoutDoc =>
+  ({ ...emptyLayout(), ...(columns ? codeColumnsGrid(builtins, columns) : codeDefaultGrid(builtins)) });
 
 // A saved document against the blocks the code has now: a built-in the code
 // added since the save goes into a new row where its code order puts it.
@@ -40,6 +43,7 @@ export function usePageLayout(
   pageKey: string,
   builtins: BuiltinBlock[],
   record: PageLayout["record"],
+  columns?: CodeColumns,
 ): PageLayout {
   const live = useLiveEdit();
   const query = useQuery({
@@ -57,16 +61,16 @@ export function usePageLayout(
   const update = useCallback(
     (change: (doc: LayoutDoc) => LayoutDoc) => {
       // A part with no blocks of its own (a page subtitle) leaves the grid as it is.
-      const base: LayoutDoc = doc ? (builtins.length ? withBuiltins(doc, builtins) : doc) : codeDefault(builtins);
+      const base: LayoutDoc = doc ? (builtins.length ? withBuiltins(doc, builtins) : doc) : codeDefault(builtins, columns);
       const next = change(base);
       // Back to what is saved, or to the code default with nothing saved:
       // nothing to save for this page.
-      const unchanged = saved ? same(next, saved) : same(next, codeDefault(builtins));
+      const unchanged = saved ? same(next, saved) : same(next, codeDefault(builtins, columns));
       stageLayout(pageKey, unchanged ? undefined : next);
     },
     // builtins is rebuilt each render; builtinKey stands for it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [doc, saved, pageKey, stageLayout, builtinKey],
+    [doc, saved, pageKey, stageLayout, builtinKey, columns],
   );
   const reset = useCallback(() => stageLayout(pageKey, saved ? null : undefined), [pageKey, saved, stageLayout]);
   return useMemo(
