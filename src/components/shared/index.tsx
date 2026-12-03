@@ -6,7 +6,7 @@ import type { PageLayout } from "../../app/live-edit/layout-context";
 import { isValidElement } from "react";
 import { Dropdown } from "../ui/Dropdown";
 import { LoadingIndicator } from "./loading";
-import { createContext, lazy, Suspense, useContext, useId, useState, useRef, useEffect, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useId, useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent, type ReactNode } from "react";
 
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -997,9 +997,12 @@ export function Section({
     registerFold(bodyId, { folded, set: setFolded });
     return () => registerFold(bodyId, null);
   }, [bodyId, collapsible, folded, registerFold, setFolded]);
-  // FLOW-422: tell the page grid's block whether this card is folded.
+  // FLOW-422: tell the page grid's block whether this card is folded. A layout
+  // effect, so the block is marked folded before the browser lays out the
+  // hidden body: otherwise the grid notes the shrunken card as its open height
+  // and the row loses the space it keeps for its open neighbours.
   const reportFold = useContext(BlockFoldContext);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!collapsible || !reportFold) return;
     reportFold(bodyId, folded);
     return () => reportFold(bodyId, null);

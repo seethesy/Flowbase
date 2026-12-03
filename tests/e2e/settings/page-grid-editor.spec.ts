@@ -27,7 +27,6 @@ import {
   screenHeight,
   viewBlock,
   viewGrid,
-  type Box,
 } from "./page-grid-helpers";
 import { editorBar, select } from "../live-edit";
 
@@ -54,14 +53,19 @@ async function seed(page: Page, doc: unknown, path = PATH, key = KEY) {
   expect(result.status, JSON.stringify(result.body)).toBe(200);
   await page.reload();
 }
-async function drag(page: Page, from: Locator, to: Box) {
+async function drag(page: Page, from: Locator, to: Locator) {
   await from.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const box = await boxOf(from);
   const [sx, sy] = await page.evaluate(() => [window.scrollX, window.scrollY]);
   // The frame's own edge, clear of the card's controls.
-  await page.mouse.move(box.x + 4 - sx, box.y + 4 - sy);
+  const start = { x: box.x + 4 - sx, y: box.y + 4 - sy };
+  await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  const end = await centre(page, to);
+  // Past the drag threshold, then bring the target on screen: a drop needs a
+  // point in the window, and a tall row can put the target below it.
+  await page.mouse.move(start.x + 20, start.y + 20, { steps: 4 });
+  await to.scrollIntoViewIfNeeded();
+  const end = await centre(page, await boxOf(to));
   await page.mouse.move(end.x, end.y, { steps: 12 });
   await page.mouse.up();
 }
@@ -133,6 +137,9 @@ test("a cell split into a stack of two holds two cards beside one tall card (AC3
   const key = "events.detail";
   await seed(page, rowsDoc([row([6000, 4000], 4000)], [builtin("event-details", 0, 0), builtin("client", 1, 0)]), `/#/events/${fallGala().id}`, key);
   await edit(page);
+  // The event's lead cards come in rows above once the lead loads; read
+  // Client's row after that.
+  await expect(editBlock(page, key, "lead-contact")).toBeVisible();
   // Selecting a card points the Grid panel at the page's grid (the page also
   // has card grids).
   const clientFrame = editBlock(page, key, "client");
@@ -144,7 +151,7 @@ test("a cell split into a stack of two holds two cards beside one tall card (AC3
   await expect(editorBar(page).getByRole("status")).toContainText(`Split row ${rowNumber}, column 2 into a stack of 2 rows`);
   // Notes goes into the stack's second row by drag.
   const target = editGrid(page, key).getByRole("button", { name: `Empty cell, row ${rowNumber}, stack row 2, column 1` });
-  await drag(page, namedBlock(page, key, "Notes"), await boxOf(target));
+  await drag(page, namedBlock(page, key, "Notes"), target);
   await expect(editBlock(page, key, "event-notes")).toHaveAttribute("aria-label", new RegExp(`^Notes, row ${rowNumber}, stack row 2, column 1`));
   await save(page);
   await expect(viewBlock(page, key, "event-notes")).toBeVisible();

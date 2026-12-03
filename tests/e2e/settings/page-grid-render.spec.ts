@@ -6,6 +6,7 @@ import { createTask } from "../../../worker/records/tasks/tasks";
 import { taskInputSchema } from "../../../shared/tasks";
 import { eq } from "drizzle-orm";
 import { uiLayout } from "../../../worker/db/schema";
+import { defaultBoxGrid } from "../../../shared/page-grid";
 import {
   boxOf,
   builtin,
@@ -50,6 +51,9 @@ async function seed(page: import("@playwright/test").Page, doc: unknown, path = 
   expect(result.status, JSON.stringify(result.body)).toBe(200);
   // The page read its layout before the PUT.
   await page.reload();
+  // The event's lead cards render once the lead loads, each in a new row above
+  // Event details; measure rows only after that.
+  if (key === "events.detail") await expect(viewBlock(page, key, "lead-contact")).toBeVisible();
 }
 const rowOf = (page: import("@playwright/test").Page, key: string, id: string) =>
   viewBlock(page, key, id).evaluate((element) => Number(element.closest(".grid-row")?.getAttribute("data-row")));
@@ -290,7 +294,9 @@ test.describe("cards fill their whole cell (FLOW-461)", () => {
   });
 
   test("field boxes fill their cells: no gaps under short values (AC3)", async ({ page }) => {
-    await seed(page, sideBySide(), `/#/events/${fallGala().id}`, PAGE);
+    // Field boxes show in view mode once the card's boxes are saved.
+    const fields = ["title", "date", "client", "address", "guestCount", "dressCode"];
+    await seed(page, { ...sideBySide(), fieldBoxes: { "event-facts": defaultBoxGrid(fields) } }, `/#/events/${fallGala().id}`, PAGE);
     const facts = page.locator('[data-field-card="event-facts"] .layout-boxes').first();
     await expect(facts).toBeVisible();
     const rows = await facts.evaluate((grid) =>
