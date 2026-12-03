@@ -57,6 +57,8 @@ async function author(page: Page) {
   // Pick List's cell and the empty one beside it, then Merge.
   await editBlock(page, KEY, "list").click({ position: { x: 3, y: 3 } });
   await emptyCell(page, 1, 1).click({ modifiers: ["Shift"] });
+  // Selecting List showed the dock's Inspector tab; the Grid panel's comes back (FLOW-486).
+  await openGridPanel(page);
   await panel.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(editorBar(page).getByRole("status")).toHaveText("Merge row 2, columns 1–2; List fills it.");
   await exact(page, "Row 1 height (% of screen)", "30");

@@ -554,7 +554,9 @@ function usePageZoom(choice: "fit" | number, dock: number, layoutKey: string) {
       window.removeEventListener("resize", read);
     };
   }, [layoutKey]);
-  const fit = space.reference && space.available ? Math.min(1, space.available / space.reference) : 1;
+  // Fit stays between 50% (a phone-width editor scrolls sideways rather than
+  // shrinking the page to nothing) and 100%.
+  const fit = space.reference && space.available ? Math.max(ZOOM_MIN / 100, Math.min(1, space.available / space.reference)) : 1;
   const scale = choice === "fit" ? fit : choice / 100;
   useLayoutEffect(() => {
     const root = document.documentElement.style;

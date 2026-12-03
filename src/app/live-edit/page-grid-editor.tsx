@@ -702,7 +702,8 @@ export default function PageGridEditor({
           const block = doc.blocks.find((b) => b.id === id);
           if (!block) return;
           editor?.select(blockSelection(block));
-          editor?.showInspector("content");
+          // Its Content tab, without taking the dock from the Structure panel (FLOW-486).
+          editor?.setInspectorTab("content");
           document.querySelector<HTMLElement>(`[data-grid-key="${CSS.escape(gridKey)}"][data-block-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
         },
         toggleBlock: (id) => {
