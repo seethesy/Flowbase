@@ -157,6 +157,8 @@ export async function seedInventory(seed: { items?: InventoryItem[] } = {}) {
           subtype: row.subtype,
           code: row.code,
           name: row.name,
+          item: row.item,
+          subitem: row.subitem,
           category: row.category,
           description: row.description,
           unit: row.unit,

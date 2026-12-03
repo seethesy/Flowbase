@@ -9,7 +9,9 @@ export const inventoryFields: SourceDef = {
   recordRoute: (row) => (typeof row.id === "string" ? `/inventory/${row.id}` : null),
   titleField: "name",
   fields: [
-    { key: "name", label: "Item", type: "text", required: true, sortable: true, filterable: true },
+    { key: "name", label: "Name", type: "text", required: true, sortable: true, filterable: true },
+    { key: "item", label: "Item", type: "text", sortable: true, filterable: true },
+    { key: "subitem", label: "Subitem", type: "text", sortable: true, filterable: true },
     { key: "code", label: "Code", type: "text", sortable: true, filterable: true },
     {
       key: "kind",

@@ -8,5 +8,6 @@ export * from "./events";
 export * from "./beo";
 export * from "./inventory";
 export * from "./kitchen";
+export * from "./associated-items";
 export * from "./tasks";
 export * from "./staff";

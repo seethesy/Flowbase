@@ -264,7 +264,9 @@ export function InventoryList() {
   const data = items.data ?? [];
   const vendors = [...new Set(data.map(vendorOf).filter(Boolean))].sort();
   const columns: ColumnDef<InventoryItem, unknown>[] = [
-    { accessorKey: "name", header: "Item", meta: { edit: "text", canEdit, onEdit: (item, value) => save(item, "name", value) } },
+    { accessorKey: "name", header: "Name", meta: { edit: "text", canEdit, onEdit: (item, value) => save(item, "name", value) } },
+    { accessorKey: "item", header: "Item", meta: { edit: "text", canEdit, onEdit: (row, value) => save(row, "item", value) } },
+    { accessorKey: "subitem", header: "Subitem", meta: { edit: "text", canEdit, onEdit: (row, value) => save(row, "subitem", value) } },
     // Every Master item reads "Rental" (FLOW-289); the item form's Admin-only
     // Stock tracking says whether it's returned, used up or not stocked.
     {

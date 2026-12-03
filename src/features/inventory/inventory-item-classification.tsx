@@ -82,7 +82,15 @@ export function ItemClassificationSection({
   const master = !preset && !(kind === "consumable" && subtype !== "supply");
   return (
     <div className="form-grid">
-      {!inPage && <FormField label={<T id="inventory-item-form.item-form-fields.name">Name *</T>}>
+      {!inPage && master && <>
+        <FormField label={<T id="inventory-item-form.item-form-fields.item">Item *</T>}>
+          <input value={fields.item} onChange={(e) => form.setFields((current) => ({ ...current, item: e.target.value, name: [e.target.value.trim(), current.subitem.trim()].filter(Boolean).join(" – ") }))} autoFocus />
+        </FormField>
+        <FormField label={<T id="inventory-item-form.item-form-fields.subitem">Subitem</T>}>
+          <input value={fields.subitem} onChange={(e) => form.setFields((current) => ({ ...current, subitem: e.target.value, name: [current.item.trim(), e.target.value.trim()].filter(Boolean).join(" – ") }))} />
+        </FormField>
+      </>}
+      {!inPage && !master && <FormField label={<T id="inventory-item-form.item-form-fields.name">Name *</T>}>
         <input
           value={fields.name}
           onChange={(e) => set("name")(e.target.value)}

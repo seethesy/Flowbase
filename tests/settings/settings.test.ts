@@ -41,6 +41,7 @@ it("validates the company profile, accepting only small inline raster logos", ()
 
 it("fills defaults and bounds every business default", () => {
   expect(businessDefaultsSchema.parse({})).toEqual({
+    pullListBufferPercent: 0,
     defaultTaskManagers: { mode: "all_admins", userIds: [] },
     rentalBufferDaysBefore: 1,
     rentalBufferDaysAfter: 1,
@@ -68,6 +69,8 @@ it("fills defaults and bounds every business default", () => {
   });
   for (const input of [
     { rentalBufferDaysBefore: 31 },
+    { pullListBufferPercent: -1 },
+    { pullListBufferPercent: 1001 },
     { rentalBufferDaysAfter: 0.5 },
     { monthlySmsCap: -1 },
     { hideCompletedTasksAfterDays: -1 },

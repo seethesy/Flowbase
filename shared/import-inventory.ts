@@ -81,7 +81,7 @@ export function masterInventoryRows(rows: Cells[]): TransformResult {
         rowNumber: row.rowNumber,
         text: `Other rows share this Item with a different Description; imported as ${name}.`,
       });
-    out.push({ ...row, values: { ...row.values, item: name } });
+    out.push({ ...row, values: { ...row.values, item: name, base_item: item, subitem: split ? description : "" } });
   }
   return { rows: out, notes };
 }
@@ -89,6 +89,8 @@ export function masterInventoryRows(rows: Cells[]): TransformResult {
 export const masterLocations = ["Warehouse", "Jamie's", "Storage Box"] as const;
 export type MasterRow = {
   name: string;
+  item: string;
+  subitem: string;
   typeName: string;
   category: string;
   subcategory: string;
@@ -154,6 +156,8 @@ export type ParseResult<Row> = { row: Row } | { errors: string[] };
 export function parseMasterRow(values: Record<string, string>): ParseResult<MasterRow> {
   const errors: string[] = [];
   const name = clean(values.item);
+  const item = clean(values.base_item) || name;
+  const subitem = clean(values.subitem);
   if (!name) errors.push("Item is required.");
   const flags: ItemFlag[] = [];
   let category = clean(values.category);
@@ -198,6 +202,8 @@ export function parseMasterRow(values: Record<string, string>): ParseResult<Mast
   return {
     row: {
       name,
+      item,
+      subitem,
       typeName: clean(values.type),
       category,
       subcategory,

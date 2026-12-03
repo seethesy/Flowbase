@@ -24,6 +24,8 @@ export const numberText = (value: number | null | undefined) =>
 export type FieldName =
   | "code"
   | "name"
+  | "item"
+  | "subitem"
   | "category"
   | "description"
   | "unit"
@@ -68,6 +70,8 @@ export type ServiceAddon = ServiceDetails["addons"][number];
 export const initialItemFields = (item: InventoryItem | undefined): ItemFields => ({
   code: item?.code ?? "",
   name: item?.name ?? "",
+  item: item?.item ?? "",
+  subitem: item?.subitem ?? "",
   category: item?.category ?? "",
   description: item?.description ?? "",
   unit: item?.unit ?? "each",
@@ -150,6 +154,10 @@ export function buildItemInput(state: ItemFormState): ItemInput {
     subtype: kind === "service" ? null : subtype,
     code: fields.code,
     name: fields.name,
+    ...(!(kind === "consumable" && subtype !== "supply") && {
+      item: fields.item.trim() || fields.name.trim(),
+      subitem: fields.subitem.trim(),
+    }),
     category: fields.category,
     categoryId: state.categoryId || null,
     typeId: state.typeId || null,

@@ -65,9 +65,10 @@ const owns: Record<string, Link[]> = {
   ...Object.fromEntries(["master_inventory_items", "bar_inventory_items", "kitchen_ingredients"].map((items) => [items, [
     ...["inventory_rental_details", "inventory_service_details", "inventory_consumable_details", "inventory_stock",
       "stock_movements", "stock_count_lines", "inventory_cost_history"].map((table) => ({ table, column: "item_id" })),
+    ...(items === "bar_inventory_items" ? [{ table: "associated_items", column: "source_id" }] : []),
   ]])),
   stock_movements: [{ table: "stock_count_lines", column: "movement_id" }],
-  recipes: [{ table: "recipe_lines", column: "recipe_id" }],
+  recipes: [{ table: "recipe_lines", column: "recipe_id" }, { table: "associated_items", column: "source_id" }],
   sops: [{ table: "sop_versions", column: "sop_id" }],
   order_lists: [{ table: "vendor_orders", column: "order_list_id" }],
   users: [
