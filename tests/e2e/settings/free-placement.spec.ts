@@ -121,8 +121,11 @@ test("pink guides show when edges line up, and Alt turns the catch off (AC3)", a
   const area = await overlap(page);
   const guides = page.locator(".layout-free-guide.is-x");
   // List's left edge 2px from the cell's left edge (Filters' left edge too): a guide, and it catches.
-  const from = grab(await box(frame(page, "list")));
+  // From inside the frame's left edge, clear of the card's controls and the handles.
+  const list = await box(frame(page, "list"));
+  const from = { x: list.x + 6, y: list.y + list.height * 0.3 };
   await drag(page, from, -(area.width / 4) + 2, 0);
+  await expect(status(page)).toContainText("Moving List inside its cell");
   await expect(guides.first()).toBeVisible();
   await expect(guides.first()).toHaveCSS("background-color", "rgb(236, 72, 153)");
   // Alt held: no guide, no catch.

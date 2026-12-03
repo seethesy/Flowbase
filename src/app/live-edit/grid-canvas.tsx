@@ -368,6 +368,11 @@ export function GridCanvas<I extends GridItem>({
     if (!item?.free || item.locked) return;
     const box = area?.getBoundingClientRect();
     setFreeDrag({ id, mode, startX: x, startY: y, cellW: box?.width ?? 0, cellH: box?.height ?? 0, start: item.free, rect: item.free, guides: [] });
+    say(
+      mode === "move"
+        ? `Moving ${names(id)} inside its cell: pink guides show where edges line up. Hold Alt to place it freely.`
+        : `Resizing ${names(id)}: pink guides show where edges line up. Hold Alt to size it freely.`,
+    );
   };
   useEffect(() => {
     const move = (event: PointerEvent) => {
