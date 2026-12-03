@@ -6,7 +6,7 @@ import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import { halfWidthAndMove, openGridPanel } from "./page-grid-helpers";
 import * as s from "../../../worker/db/schema";
-import { startEditing, saveAndExit, saveChanges, tool } from "../live-edit";
+import { startEditing, saveAndExit, saveChanges, blockTab, phoneToggle } from "../live-edit";
 
 // FLOW-278 against the real Worker and database, on the page grid (FLOW-321,
 // version 5 FLOW-454): a block's row gets a second column (the block half
@@ -74,8 +74,7 @@ test("moves a card on an event tab without moving the tab (FLOW-278 AC1)", async
 test("saves the new style options and Default look restores the card (FLOW-278 AC3)", async ({ page, browser }) => {
   await page.goto("/#/recipes");
   await startEditing(page);
-  await (await tool(page, "List", "Style List")).click();
-  const style = page.getByRole("dialog", { name: "Style" });
+  const style = await blockTab(page, "List", "Style");
   await style.getByRole("button", { name: "Highlight" }).click();
   await style.getByRole("group", { name: "Corners" }).getByRole("button", { name: "Square" }).click();
   await style.getByRole("group", { name: "Spacing" }).getByRole("button", { name: "Compact" }).click();
@@ -87,7 +86,6 @@ test("saves the new style options and Default look restores the card (FLOW-278 A
   await expect(saveChanges(page)).toBeDisabled();
   await style.getByRole("textbox", { name: "Text color hex" }).fill("#1f2a24");
   await expect(style.getByRole("alert")).toHaveCount(0);
-  await style.getByRole("button", { name: "Done" }).click();
   await save(page);
 
   const context = await browser.newContext();
@@ -100,9 +98,7 @@ test("saves the new style options and Default look restores the card (FLOW-278 A
   await context.close();
 
   await startEditing(page);
-  await (await tool(page, "List", "Style List")).click();
-  await page.getByRole("dialog", { name: "Style" }).getByRole("button", { name: "Default look" }).click();
-  await page.getByRole("dialog", { name: "Style" }).getByRole("button", { name: "Done" }).click();
+  await (await blockTab(page, "List", "Style")).getByRole("button", { name: "Default look" }).click();
   await save(page);
   await expect(block(page, "recipes.list", "list")).not.toHaveClass(/layout-radius|layout-styled/);
 });
@@ -116,7 +112,7 @@ test.describe("on a phone (FLOW-278 AC5, FLOW-320 AC4)", () => {
     const label = await page.locator("[data-grid-key][data-slot-key]").and(page.getByLabel(/^My tasks, row \d/)).first().getAttribute("aria-label");
     const row = /, row (\d+)/.exec(label ?? "")![1];
     await (await openGridPanel(page)).getByRole("button", { name: `Add a column to row ${row}`, exact: true }).click();
-    await (await tool(page, "Managing", "Hide on phone: Managing")).click();
+    await (await phoneToggle(page, "Managing")).click();
     await save(page);
     await expect(block(page, "tasks.dashboard", "overseeing")).toBeVisible();
 

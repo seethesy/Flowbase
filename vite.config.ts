@@ -51,6 +51,9 @@ export default defineConfig({
           if (id.includes("@tanstack")) return "tanstack";
           // Validation schemas (shared with the Worker), for the same reason (FLOW-284).
           if (/node_modules\/zod\//.test(id)) return "zod";
+          // The offline store's IndexedDB library (FLOW-480 batch: the app chunk had
+          // reached the budget).
+          if (/node_modules\/dexie\//.test(id)) return "offline-db";
         },
       },
     },

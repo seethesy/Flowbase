@@ -21,13 +21,15 @@ export function migrateLeadPageSize(userId: string, tableKey: string) {
   }
 }
 
-// The stored choice, or the default when there is none (or it isn't one of the sizes).
-export function readPageSize(userId: string, tableKey: string): number {
+// The stored choice, or the default when there is none (or it isn't one of the
+// sizes): the table's own default an Admin set in live edit (FLOW-460), else 25.
+export function readPageSize(userId: string, tableKey: string, fallback?: number): number {
+  const base = fallback && (PAGE_SIZES as readonly number[]).includes(fallback) ? fallback : DEFAULT_PAGE_SIZE;
   try {
     const stored = Number(localStorage.getItem(pageSizeKey(userId, tableKey)));
-    return (PAGE_SIZES as readonly number[]).includes(stored) ? stored : DEFAULT_PAGE_SIZE;
+    return (PAGE_SIZES as readonly number[]).includes(stored) ? stored : base;
   } catch {
-    return DEFAULT_PAGE_SIZE;
+    return base;
   }
 }
 
@@ -40,17 +42,17 @@ export function writePageSize(userId: string, tableKey: string, size: number) {
 }
 
 // The viewer's page size for one table, and a setter that remembers it.
-export function usePageSize(tableKey: string, legacyLead = false): [number, (size: number) => void] {
+export function usePageSize(tableKey: string, legacyLead = false, fallback?: number): [number, (size: number) => void] {
   const userId = useAuth()?.user.id ?? "anonymous";
   const read = () => {
     if (legacyLead) migrateLeadPageSize(userId, tableKey);
-    return readPageSize(userId, tableKey);
+    return readPageSize(userId, tableKey, fallback);
   };
   const [size, setSize] = useState(read);
   useEffect(() => {
     if (legacyLead) migrateLeadPageSize(userId, tableKey);
-    setSize(readPageSize(userId, tableKey));
-  }, [userId, tableKey, legacyLead]);
+    setSize(readPageSize(userId, tableKey, fallback));
+  }, [userId, tableKey, legacyLead, fallback]);
   return [
     size,
     (next: number) => {

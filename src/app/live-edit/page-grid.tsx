@@ -113,7 +113,7 @@ export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
   block.kind === "builtin"
     ? (builtins.find((b) => b.id === block.id)?.name ?? block.id)
     : block.kind === "card"
-      ? block.card.title
+      ? block.card.title.trim() || "Card"
       : variantNames[block.variant];
 
 // Whether a block shows to this role (FLOW-269): the card's visibleTo roles, and

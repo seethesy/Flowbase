@@ -1,13 +1,16 @@
-import { Children, Fragment, isValidElement, lazy, Suspense, type ReactElement, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, lazy, type ReactElement, type ReactNode } from "react";
 import { T } from "../copy";
 import { layoutItemGone, type LayoutRow as SavedRow } from "../../../shared/layout";
+import { Selectable } from "./selectable";
+import { shownTo, useViewerRole } from "./viewer-role";
 import { usePageLayoutContext, type PageLayout } from "./layout-context";
 import { styleClass, styleVars } from "./layout-style-view";
 
 // Buttons, toggles and filters in a row as layout items (FLOW-432): a page's
 // action row, a card heading's actions, a filter bar, a calendar toolbar. In
-// live edit the Admin moves each one left or right within its row (Q1 A1: not
-// out of it), restyles it, or deletes it to Deleted items. Deleting hides the
+// live edit the Admin selects one (FLOW-480) and moves it left or right within
+// its row (Q1 A1: not out of it), recolors it (FLOW-460), hides it, limits it
+// to some roles, or deletes it to Deleted items. Hiding or deleting hides the
 // control only: permissions and the action itself are unchanged.
 //
 // An item's id is its <LayoutItem id>, else the first wording key (<T id> or a
@@ -20,6 +23,7 @@ export function LayoutItem({ children }: { id: string; name?: string; children: 
 }
 
 type Item = { id: string; name: string };
+type RowItemState = NonNullable<SavedRow["items"]>[string];
 // Props searched after the children (scripts/layout-row-coverage.mjs reads the same).
 const LABEL_PROPS = ["label", "placeholder", "summary", "title"];
 const textOf = (node: ReactNode): string =>
@@ -63,13 +67,48 @@ const flatten = (children: ReactNode): ReactNode[] =>
   Children.toArray(children).flatMap((child) =>
     isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment ? flatten(child.props.children) : [child]);
 
-const RowItemChrome = lazy(() => import("./layout-row-editor"));
+const RowItemChrome = lazy(() => import("./element-chrome").then((module) => ({ default: module.RowItemChrome })));
+const FilterBarChrome = lazy(() => import("./element-chrome").then((module) => ({ default: module.FilterBarChrome })));
+
+// The items of a row, in code order (for a filter bar's inspector).
+export const rowItemsOf = (children: ReactNode): Item[] =>
+  flatten(children).flatMap((child) => {
+    const item = rowItemOf(child);
+    return item ? [item] : [];
+  });
+
+// A filter bar of row items (FLOW-432): in live edit it is selected as a
+// whole (FLOW-480) and hidden, ordered and styled from its inspector; each
+// filter in it is selected on its own as a row item.
+export function FilterRow({ rowKey, children }: { rowKey: string; children: ReactNode }) {
+  const layout = usePageLayoutContext();
+  if (!layout) return <div className="filter-bar">{children}</div>;
+  const row = layout.doc?.rows?.[rowKey];
+  if (row?.hidden) return null;
+  const look = row?.style;
+  const className = `filter-bar ${styleClass(look)}`;
+  const body = <LayoutRow rowKey={rowKey}>{children}</LayoutRow>;
+  if (!layout.editing) return <div className={className} style={styleVars(look)}>{body}</div>;
+  const key = `filters:${layout.pageKey}:${rowKey}`;
+  return (
+    <Selectable as="div" kind="filters" selectionKey={key} label="Filter bar" press="background" className={className} style={styleVars(look)}
+      chrome={<FilterBarChrome layout={layout} rowKey={rowKey} items={rowItemsOf(children)} selectionKey={key} />}>
+      {body}
+    </Selectable>
+  );
+}
+
+// Gone from the row: deleted, removed, or hidden (FLOW-480; Hidden items brings it back).
+export const rowItemOut = (state: RowItemState | undefined) => Boolean(state && (layoutItemGone(state) || state.hidden));
 
 // `layout`: the page's, when the row sits outside its PageGrid (a PageHeader);
-// else the surrounding grid's.
+// else the surrounding grid's. In live edit each item is selected like a
+// block (FLOW-480): its mini toolbar moves it left or right, hides or deletes
+// it, and the inspector sets its words, colors (FLOW-460) and who sees it.
 export function LayoutRow({ rowKey, layout: given, children }: { rowKey: string; layout?: PageLayout | null; children: ReactNode }) {
   const context = usePageLayoutContext();
   const layout = given === undefined ? context : given;
+  const role = useViewerRole();
   if (!layout) return <>{children}</>;
   const row: SavedRow | undefined = layout.doc?.rows?.[rowKey];
   if (!row && !layout.editing) return <>{children}</>;
@@ -87,23 +126,33 @@ export function LayoutRow({ rowKey, layout: given, children }: { rowKey: string;
   const order = arrangedRow(row?.order, [...byId.keys()]);
   let next = 0;
   const placed = entries.map((entry) => (entry.item ? byId.get(order[next++])! : entry));
-  const live = order.filter((id) => !layoutItemGone(row?.items?.[id] ?? {}));
+  const live = order.filter((id) => !rowItemOut(row?.items?.[id]));
   return (
     <>
       {placed.map(({ child, item }, index) => {
         if (!item) return <Fragment key={`code-${index}`}>{child}</Fragment>;
         const state = row?.items?.[item.id];
-        if (state && layoutItemGone(state)) return null;
+        if (rowItemOut(state)) return null;
         const look = state?.style;
-        if (layout.editing)
+        if (layout.editing) {
+          const key = `item:${layout.pageKey}:${rowKey}:${item.id}`;
           return (
-            <span key={item.id} className={`layout-row-item is-editing ${styleClass(look)}`} style={styleVars(look)} data-row-item={item.id}>
+            <Selectable
+              key={item.id}
+              kind="button"
+              selectionKey={key}
+              label={item.name}
+              press="select-first"
+              className={`layout-row-item is-editing ${styleClass(look)}${state?.visibleTo ? " is-hidden-from" : ""}`}
+              style={styleVars(look)}
+              data={{ "data-row-item": item.id }}
+              chrome={<RowItemChrome layout={layout} rowKey={rowKey} item={item} order={order} live={live} selectionKey={key} />}
+            >
               {child}
-              <Suspense fallback={null}>
-                <RowItemChrome layout={layout} rowKey={rowKey} item={item} order={order} live={live} />
-              </Suspense>
-            </span>
+            </Selectable>
           );
+        }
+        if (!shownTo(state?.visibleTo, role)) return null;
         if (!look) return <Fragment key={item.id}>{child}</Fragment>;
         return (
           <span key={item.id} className={`layout-row-item ${styleClass(look)}`} style={styleVars(look)} data-row-item={item.id}>

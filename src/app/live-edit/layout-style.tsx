@@ -8,31 +8,32 @@ import {
   paddingOptions,
   presetPx,
   radiusOptions,
+  shadowOptions,
   SPACING_MAX,
   styleContrastOk,
   titleSizeOptions,
   type BlockStyle,
   type Sides,
 } from "../../../shared/layout";
-import { Button } from "../../components/ui/button";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { RoundCheck } from "../../components/ui/round-check";
-import { activeRoleKeys } from "../../../shared/access";
-import { roleLabel } from "../../services/users";
-import { FloatingPopover } from "./floating-popover";
+import { buttonContrastOk, DEFAULT_BUTTON_FILL, DEFAULT_BUTTON_TEXT } from "../../../shared/contrast";
 import { ColorPalette } from "./color-palette";
 
-// The look of a block or box: text and background colors (FLOW-253), border,
+// The look of a block, box, heading or button: text and background colors (FLOW-253), border,
 // corners, padding, title bar, accent stripe and presets (FLOW-278). Colors:
 // the shared ColorPalette (FLOW-456: Flowbase colors, Your colors, a hex input
 // and Default). Text color reaches headings, labels, values and free text; links,
 // status pills and buttons keep their own colors (see .layout-styled in
 // globals.css). Edit chrome, so its wording isn't wrapped in <T>.
 
-// Named looks (FLOW-278): each sets the whole style; Default clears it.
+// Named looks (FLOW-278; FLOW-459: Card is now Standard, with Elevated and
+// Minimal beside it): each sets the whole style; Default clears it.
 export const stylePresets: { name: string; style: BlockStyle }[] = [
+  { name: "Standard", style: { border: "#d6ddd8", radius: "large", padding: "normal" } },
+  { name: "Elevated", style: { border: "none", radius: "large", padding: "normal", shadow: "large" } },
+  { name: "Minimal", style: { border: "#e8ede9", radius: "small", padding: "compact", shadow: "none" } },
   { name: "Plain", style: { border: "none", padding: "compact", radius: "none" } },
-  { name: "Card", style: { border: "#d6ddd8", radius: "large", padding: "normal" } },
   { name: "Highlight", style: { background: "#edf3ee", accent: "#327459", radius: "large", padding: "roomy" } },
   { name: "Warning", style: { text: "#92400e", background: "#fef3c7", accent: "#b45309", border: "#f59e0b", radius: "small" } },
 ];
@@ -43,7 +44,7 @@ export function cleanStyle(style: BlockStyle): BlockStyle | undefined {
   return Object.keys(next).length ? next : undefined;
 }
 
-function Choice<V extends string>({
+export function Choice<V extends string>({
   label,
   value,
   options,
@@ -177,61 +178,139 @@ export function SpacingControl({
   );
 }
 
-export function StylePopover({
-  style,
-  onChange,
-  visibleTo,
-  onVisibleToChange,
-  onClose,
-  spacing = blockSpacing,
-  title = true,
-}: {
-  style: BlockStyle | undefined;
-  // The look a cell has with no spacing set, for Custom…'s starting values.
-  spacing?: SpacingDefaults;
-  // Title bar options (card blocks); off for a box, a heading or a button.
-  title?: boolean;
-  onChange: (style: BlockStyle | undefined) => void;
-  // Dashboard and custom cards only (FLOW-269): the roles the card is shown to;
-  // undefined means every role.
-  visibleTo?: string[];
-  onVisibleToChange?: (visibleTo: string[] | undefined) => void;
-  onClose: () => void;
-}) {
-  // Bumped by a preset or Default, so the hex inputs show the new colors.
+// Button presets (FLOW-460): each sets the fill, words and border; Default
+// clears them. Hover is derived from the fill (about 10% darker).
+export const buttonPresets: { name: string; fill: string; text: string; border: string }[] = [
+  { name: "Primary", fill: "#327459", text: "#ffffff", border: "#327459" },
+  { name: "Indigo", fill: "#4f46e5", text: "#ffffff", border: "#4f46e5" },
+  { name: "Outline", fill: "#ffffff", text: "#202c27", border: "#dbe3dc" },
+  { name: "Soft green", fill: "#e3efe7", text: "#20543f", border: "#e3efe7" },
+  { name: "Amber", fill: "#fef3c7", text: "#92400e", border: "#f59e0b" },
+  { name: "Dark", fill: "#202c27", text: "#ffffff", border: "#202c27" },
+  { name: "Red", fill: "#a91e34", text: "#ffffff", border: "#a91e34" },
+];
+
+// What the Style tab offers (FLOW-459/460): a card (presets, title bar,
+// shadow), a box in a card, an inline item (a heading or a filter bar), or a
+// button (its colors, then the look around it).
+export type StyleKind = "card" | "box" | "inline" | "button";
+
+const contrastMessage = (ratio: number) =>
+  `These colors are hard to read (${ratio.toFixed(1)}:1; needs ${MIN_CONTRAST}:1). Pick colors further apart to save.`;
+
+export function ButtonColors({ style, onChange }: { style: BlockStyle | undefined; onChange: (style: BlockStyle | undefined) => void }) {
   const [version, setVersion] = useState(0);
-  const set = <K extends keyof BlockStyle>(key: K, value: BlockStyle[K] | undefined) =>
-    onChange(cleanStyle({ ...style, [key]: value }));
-  const patch = (values: Partial<BlockStyle>) => onChange(cleanStyle({ ...style, ...values }));
-  const ok = styleContrastOk(style);
-  const ratio = contrastRatio(style?.text ?? DEFAULT_TEXT, style?.background ?? DEFAULT_BACKGROUND);
+  const set = (values: Partial<BlockStyle>) => onChange(cleanStyle({ ...style, ...values }));
+  const ok = buttonContrastOk(style);
+  const ratio = contrastRatio(style?.buttonText ?? DEFAULT_BUTTON_TEXT, style?.buttonFill ?? DEFAULT_BUTTON_FILL);
+  const fill = style?.buttonFill;
   return (
-    // Drawn above the page, in its block's top-right corner (FLOW-423).
-    <FloatingPopover className="layout-style-popover" label="Style" place="top-right" onClose={onClose} onClick={(event) => event.stopPropagation()}>
+    <div className="layout-button-colors" role="group" aria-label="Button colors">
       <fieldset className="layout-style-choice">
-        <legend>Presets</legend>
-        {stylePresets.map((preset) => (
+        <legend>Button colors</legend>
+        {buttonPresets.map((preset) => (
           <button
             type="button"
             key={preset.name}
+            aria-pressed={fill === preset.fill && style?.buttonText === preset.text && style?.buttonBorder === preset.border}
             onClick={() => {
-              onChange({ ...preset.style });
+              set({ buttonFill: preset.fill, buttonText: preset.text, buttonBorder: preset.border });
               setVersion((n) => n + 1);
             }}
           >
+            <span className="layout-button-swatch" style={{ background: preset.fill, color: preset.text, borderColor: preset.border }} aria-hidden="true">
+              Aa
+            </span>
             {preset.name}
           </button>
         ))}
         <button
           type="button"
           onClick={() => {
-            onChange(undefined);
+            set({ buttonFill: undefined, buttonText: undefined, buttonBorder: undefined });
+            setVersion((n) => n + 1);
+          }}
+        >
+          Default colors
+        </button>
+      </fieldset>
+      <ColorPalette key={`fill-${version}`} label="Button fill" value={style?.buttonFill} onChange={(value) => set({ buttonFill: value })} />
+      <ColorPalette key={`words-${version}`} label="Button text" value={style?.buttonText} onChange={(value) => set({ buttonText: value })} />
+      <ColorPalette key={`border-${version}`} label="Button border" value={style?.buttonBorder} onChange={(value) => set({ buttonBorder: value })} />
+      <p className="muted layout-inspector-hint">Hover is the fill, about 10% darker.</p>
+      {!ok && (
+        <p role="alert" className="live-copy-error">
+          {contrastMessage(ratio)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// The Style tab's contents (FLOW-459): presets, colors from the palette
+// (FLOW-456), border, corners, shadow, spacing (FLOW-430) and, for a card, its
+// title; the 4.5:1 guard. Every change applies at once (Undo takes it back).
+export function StylePanel({
+  style,
+  onChange,
+  kind = "card",
+}: {
+  style: BlockStyle | undefined;
+  onChange: (style: BlockStyle | undefined) => void;
+  kind?: StyleKind;
+}) {
+  // Bumped by a preset or Default, so the hex inputs show the new colors.
+  const [version, setVersion] = useState(0);
+  const set = <K extends keyof BlockStyle>(key: K, value: BlockStyle[K] | undefined) =>
+    onChange(cleanStyle({ ...style, [key]: value }));
+  const patch = (values: Partial<BlockStyle>) => onChange(cleanStyle({ ...style, ...values }));
+  const ok = styleContrastOk({ text: style?.text, background: style?.background });
+  const ratio = contrastRatio(style?.text ?? DEFAULT_TEXT, style?.background ?? DEFAULT_BACKGROUND);
+  const spacing = kind === "box" ? boxSpacing : kind === "card" ? blockSpacing : inlineSpacing;
+  const buttonValues = (from: BlockStyle | undefined) =>
+    from ? { buttonFill: from.buttonFill, buttonText: from.buttonText, buttonBorder: from.buttonBorder } : {};
+  return (
+    <div className="layout-style-panel" onClick={(event) => event.stopPropagation()}>
+      {kind === "button" && <ButtonColors style={style} onChange={onChange} />}
+      {kind === "button" && <h4 className="layout-inspector-subhead">Around the button</h4>}
+      {(kind === "card" || kind === "box") && (
+        <fieldset className="layout-style-choice">
+          <legend>Presets</legend>
+          {stylePresets.map((preset) => (
+            <button
+              type="button"
+              key={preset.name}
+              onClick={() => {
+                onChange({ ...preset.style });
+                setVersion((n) => n + 1);
+              }}
+            >
+              {preset.name}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              onChange(undefined);
+              setVersion((n) => n + 1);
+            }}
+          >
+            Default look
+          </button>
+        </fieldset>
+      )}
+      {(kind === "inline" || kind === "button") && (
+        <button
+          type="button"
+          className="layout-inspector-action"
+          onClick={() => {
+            onChange(cleanStyle(buttonValues(style)));
             setVersion((n) => n + 1);
           }}
         >
           Default look
         </button>
-      </fieldset>
+      )}
       <ColorPalette key={`text-${version}`} label="Text color" value={style?.text} onChange={(value) => set("text", value)} />
       <ColorPalette key={`background-${version}`} label="Background color" value={style?.background} onChange={(value) => set("background", value)} />
       <fieldset className="layout-style-choice">
@@ -243,7 +322,9 @@ export function StylePopover({
       {style?.border !== "none" && (
         <ColorPalette key={`border-${version}`} label="Border color" value={style?.border} onChange={(value) => set("border", value)} />
       )}
-      <ColorPalette key={`accent-${version}`} label="Accent stripe" value={style?.accent} onChange={(value) => set("accent", value)} />
+      {kind !== "button" && (
+        <ColorPalette key={`accent-${version}`} label="Accent stripe" value={style?.accent} onChange={(value) => set("accent", value)} />
+      )}
       <Choice
         label="Corners"
         value={style?.radius}
@@ -252,8 +333,11 @@ export function StylePopover({
         selected={style?.radiusPx === undefined}
         onChange={(value) => patch({ radius: value, radiusPx: undefined })}
       />
+      {(kind === "card" || kind === "box") && (
+        <Choice label="Shadow" value={style?.shadow} options={shadowOptions} names={{ none: "None", small: "Small", large: "Large" }} onChange={(value) => set("shadow", value)} />
+      )}
       <SpacingControl key={`spacing-${version}`} style={style} set={patch} defaults={spacing} />
-      {title && (
+      {kind === "card" && (
         <>
           <Choice
             label="Title size"
@@ -276,39 +360,10 @@ export function StylePopover({
       </p>
       {!ok && (
         <p role="alert" className="live-copy-error">
-          {`These colors are hard to read (${ratio.toFixed(1)}:1; needs ${MIN_CONTRAST}:1). Pick colors further apart to save.`}
+          {contrastMessage(ratio)}
         </p>
       )}
-      {onVisibleToChange && (
-        <fieldset className="layout-color">
-          <legend>Visible to</legend>
-          {activeRoleKeys().map((role) => {
-            const shown = !visibleTo || visibleTo.includes(role);
-            return (
-              <label key={role} className="layout-visible-to">
-                <RoundCheck
-                  checked={shown}
-                  onChange={(event) => {
-                    const current = visibleTo ?? activeRoleKeys();
-                    const next = event.target.checked
-                      ? activeRoleKeys().filter((r) => r === role || current.includes(r))
-                      : current.filter((r) => r !== role);
-                    // Every role again is the same as no limit.
-                    onVisibleToChange(next.length === activeRoleKeys().length ? undefined : next);
-                  }}
-                />{" "}
-                {roleLabel(role)}
-              </label>
-            );
-          })}
-        </fieldset>
-      )}
-      <div className="form-actions">
-        <Button variant="outline" onClick={onClose}>
-          Done
-        </Button>
-      </div>
-    </FloatingPopover>
+    </div>
   );
 }
 

@@ -1,9 +1,11 @@
-import { Children, isValidElement, lazy, Suspense, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
+import { Children, isValidElement, lazy, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { canReadField, fieldDef, type SourceKey } from "../../shared/fields";
 import { layoutTables } from "../../shared/layout";
 import { filterControl, tableWhereParam, type TableFilterItem, type TableFilterValue } from "../../shared/table-filters";
 import { T, useCopy } from "../app/copy";
 import { usePageLayoutContext } from "../app/live-edit/layout-context";
+import { Selectable } from "../app/live-edit/selectable";
+import { styleClass, styleVars } from "../app/live-edit/layout-style-view";
 import { usePermissions } from "../app/permissions";
 import { useResource } from "../app/useResource";
 import { staffApi } from "../services/staff";
@@ -65,7 +67,13 @@ export function arrangedFilters(saved: TableFilterItem[] | undefined, builtins: 
   return items;
 }
 
-const FiltersEditor = lazy(() => import("../app/live-edit/table-filters-editor"));
+const FilterBarChrome = lazy(() => import("../app/live-edit/element-chrome").then((module) => ({ default: module.FilterBarChrome })));
+
+// The built-in filters each table's bar has, as its last render listed them:
+// the table's inspector (FLOW-460) lists them with the added ones.
+export const tableFilterBuiltins = new Map<string, { id: string; name: string }[]>();
+// The row key that holds a table's filter bar as a whole (hidden, its look).
+export const filterBarRowKey = (table: string) => `${table}.filters`;
 
 export function LayoutFilterBar({ table, children }: { table: string; children: ReactNode }) {
   const layout = usePageLayoutContext();
@@ -75,8 +83,14 @@ export function LayoutFilterBar({ table, children }: { table: string; children: 
   const items = all.filter(isItem);
   const saved = layout?.doc?.tableFilters?.[table];
   const editing = Boolean(layout?.editing);
-  if (!saved && !editing) return <div className="filter-bar">{children}</div>;
+  const bar = layout?.doc?.rows?.[filterBarRowKey(table)];
+  // FLOW-480: hidden from the page (Hidden items brings it back).
+  if (bar?.hidden) return null;
+  const look = bar?.style;
+  const className = `filter-bar ${styleClass(look)}`;
+  if (!saved && !editing && !look) return <div className="filter-bar">{children}</div>;
   const builtins = items.map((item) => ({ id: item.props.id, name: item.props.name }));
+  tableFilterBuiltins.set(table, builtins);
   const arranged = arrangedFilters(saved, builtins);
   const first = all.findIndex(isItem);
   const last = all.length - 1 - [...all].reverse().findIndex(isItem);
@@ -92,17 +106,17 @@ export function LayoutFilterBar({ table, children }: { table: string; children: 
     if (!source || !actor || !canReadField(actor, source, item.field)) return [];
     return [<FilterSlot key={item.id} id={item.id}><AddedFilter table={table} source={source} item={item} /></FilterSlot>];
   });
+  const body = <>{before}{shown}{after}</>;
+  if (!editing || !layout || !source)
+    return <div className={className} style={styleVars(look)} data-table-filters={table}>{body}</div>;
+  // FLOW-480: selected as a whole in live edit; its inspector holds the filters.
+  const key = `filters:${layout.pageKey}:${table}`;
   return (
-    <div className="filter-bar" data-table-filters={table}>
-      {before}
-      {shown}
-      {after}
-      {editing && source && (
-        <Suspense fallback={null}>
-          <FiltersEditor table={table} source={source} builtins={builtins} />
-        </Suspense>
-      )}
-    </div>
+    <Selectable as="div" kind="filters" selectionKey={key} label="Filter bar" press="background" className={className} style={styleVars(look)}
+      data={{ "data-table-filters": table }}
+      chrome={<FilterBarChrome layout={layout} rowKey={filterBarRowKey(table)} table={{ key: table, source, builtins }} selectionKey={key} />}>
+      {body}
+    </Selectable>
   );
 }
 const FilterSlot = ({ id, children }: { id: string; children: ReactNode }) => (

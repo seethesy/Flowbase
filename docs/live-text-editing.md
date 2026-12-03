@@ -150,3 +150,31 @@ Admin's edit silently: the row stays in the database and nothing reads it.
   (`copyTextSchema`); spaces are kept as typed. Migration 0067 cleaned older rows.
 
 Page layout editing (blocks, columns, field boxes, custom cards) uses the same session: see `docs/page-layouts.md`.
+
+## Recovering unsaved changes (FLOW-468)
+
+If the browser closes, crashes or reloads during live edit, the Admin can pick
+up their unsaved changes on this device.
+
+- While editing, the pending changes (wording, page layouts with their table
+  filters, the menu's visibility and arrangement, the saved colors) are kept
+  in `localStorage` under `flowbase.live-edit-draft.<userId>`, written 1 s
+  after the last change (`src/app/live-edit/edit-draft.ts`, used by the
+  editor shell). The draft also keeps what the edits were made against: each
+  page's saved layout `updatedAt` (and the page's name), each edited
+  wording's saved text, and a fingerprint of the saved menu.
+- On the next **Edit page** by the same Admin on the same device, with
+  nothing staged yet, the top bar shows "You have N unsaved changes from
+  <time>." with **Pick up where I left off** and **Throw them away**. Pick up
+  applies the draft as pending edits (one Undo step); nothing is saved until
+  Save changes. If another Admin saved one of those pages, wording or the menu
+  since, the notice names them, and after Pick up the top bar says "Check
+  before saving: …" until the changes are saved or dropped.
+- Save, Cancel and Throw them away clear the draft; undoing every change
+  clears it too. Drafts older than 7 days are dropped. Nothing is sent to the
+  server until Save (no new endpoint). Storage errors (private windows) fail
+  silently; editing still works.
+- The top bar shows the session's count, "4 unsaved changes", beside Save
+  changes.
+- Tests: `tests/settings/edit-draft.test.tsx`; Playwright
+  `tests/e2e/settings/edit-draft.spec.ts` (AC1–AC3).

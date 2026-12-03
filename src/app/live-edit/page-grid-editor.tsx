@@ -1,12 +1,12 @@
 import { lazy, Suspense, useContext, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { defaultNoteEditRoles } from "../../../shared/notes";
-import { EyeOff, Info, Lock, Move, Palette, Pencil, Smartphone, Unlock } from "lucide-react";
+import { BringToFront, EyeOff, Info, Lock, Move, Pencil, SendToBack, Unlock } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Button } from "../../components/ui/button";
 import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, textVariants, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import {
-  emptySlots,
+  getLine,
+  slotOf,
   type GridDoc,
   type GridResult,
   type Slot,
@@ -14,9 +14,13 @@ import {
 } from "../../../shared/page-grid";
 import {
   addBlock,
+  emptySlots,
+  restack,
   restoreBlock,
+  setPlacement,
 } from "../../../shared/page-grid-edit";
 import { roles } from "../../../shared/access";
+import { fieldRegistry, type SourceKey } from "../../../shared/fields";
 import { roleLabel } from "../../services/users";
 import { blockFixedReason, fixedReasonText } from "../../../shared/layout-editability";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
@@ -24,33 +28,43 @@ import { newBoxId, variantNames } from "./box-editor";
 import { NoteSettings } from "./note-settings";
 import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
-import { StylePopover } from "./layout-style";
+import { StylePanel } from "./layout-style";
 import { BlockContent, blockName, GRID_GAP, GridNesting, useGridFrame } from "./page-grid";
-import { GridCanvas, MiniToolbar, slotCrumbs, type ItemFrame } from "./grid-canvas";
+import { GridCanvas, lineCrumb, MiniToolbar, slotCrumbs, type ItemFrame } from "./grid-canvas";
 import { EditorOwner, useEditor, type MiniAction, type Selection } from "./editor-context";
-import { InspectorTabs } from "./inspector-tabs";
+import { InspectorPortal, VisibilityPanel } from "./inspector-tabs";
+import { LayoutPanel } from "./layout-panel";
+import { tableName } from "./table-layout";
 const DeletedItemsTray = lazy(() => import("./layout-deleted-tray").then((module) => ({ default: module.DeletedItemsTray })));
-const CardBuilder = lazy(() => import("./card-builder").then((module) => ({ default: module.CardBuilder })));
+const CardContent = lazy(() => import("./card-builder").then((module) => ({ default: module.CardContent })));
 
 // The page grid editor (FLOW-321; Workspace Builder FLOW-455/458). The page's
 // grid is drawn exactly as view mode draws it (GridCanvas), with each row's
 // guides; clicking an element selects it: an outline, the breadcrumb in the
 // top bar, its mini toolbar (Edit, Move, Lock, Hide, Delete) and its
-// inspector tabs. Every edit applies at once and Undo takes it back. Until
-// the Add, Deleted and inspector panels land (FLOW-459, FLOW-465, FLOW-466),
+// inspector tabs (FLOW-459: Content, Layout, Style, Visibility; they replace
+// the card builder drawer, the Style popover, the block bar's Style and No
+// phone buttons, and the Note settings). Every edit applies at once and Undo
+// takes it back. Until the Add and Deleted panels land (FLOW-465, FLOW-466),
 // the bottom toolbar keeps Add card, Add text, Hidden items, Deleted items
-// and Reset page layout, and the mini toolbar keeps Style and Hide on phone.
-// Edit chrome wording isn't wrapped in <T>, as before.
+// and Reset page layout. Edit chrome wording isn't wrapped in <T>.
 
-// FLOW-363: a new card's heading starts as "Heading".
+// FLOW-363: a new card's heading starts as "Heading". FLOW-459: a new card goes
+// on the page at once, showing its source's name field, selected with its
+// Content tab open.
 export const NEW_CARD_TITLE = "Heading";
-const newCard = (record: boolean): CardConfig => ({
+const newCard = (recordSource: SourceKey | null): CardConfig => ({
   title: NEW_CARD_TITLE,
-  source: record ? { type: "record" } : { type: "list", list: "events" },
+  source: recordSource ? { type: "record" } : { type: "list", list: "events" },
   filters: [],
   limit: 10,
-  display: { type: "table", columns: [] },
+  display: { type: "table", columns: [{ key: fieldRegistry[recordSource ?? "events"].titleField }] },
 });
+// A hidden element's name in Hidden items, from its id ("new-event": "New event").
+const idName = (id: string) => {
+  const words = (id.split(".").pop() ?? id).replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 // What an Add or Restore will put into the cell the Admin picks.
 type Placing = { kind: "card" } | { kind: "text"; variant: (typeof textVariants)[number] } | { kind: "restore"; id: string; deleted: boolean };
@@ -69,10 +83,6 @@ export default function PageGridEditor({
   const nested = useContext(GridNesting);
   const frame = useGridFrame();
   const editor = useEditor();
-  // The card being built: a new one (id null) going to `target`, or an existing
-  // card block's. A built-in card's values (FLOW-279) are edited the same way.
-  const [building, setBuilding] = useState<{ id: string | null; card: CardConfig; builtin?: boolean; target?: Target } | null>(null);
-  const [styling, setStyling] = useState<string | null>(null);
   const deletion = useDeletion();
   const [tray, setTray] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -80,6 +90,25 @@ export default function PageGridEditor({
   const [message, setMessage] = useState({ text: "", refused: false });
   const gridKey = `page:${layout.pageKey}`;
   const hidden = doc.blocks.filter((block) => !layoutItemGone(block) && block.kind === "builtin" && block.hidden);
+  // FLOW-480: hidden tables, filter bars and row items (buttons) on this page.
+  const hiddenElements = [
+    ...Object.entries(doc.tables).flatMap(([key, table]) =>
+      table.hidden && !layoutItemGone(table)
+        ? [{ key: `table/${key}`, name: tableName(key), show: () => commit({ ...doc, tables: { ...doc.tables, [key]: { ...table, hidden: undefined } } }) }]
+        : []),
+    ...Object.entries(doc.rows ?? {}).flatMap(([rowKey, row]) => [
+      ...(row.hidden ? [{ key: `row/${rowKey}`, name: "Filter bar", show: () => commit({ ...doc, rows: { ...doc.rows, [rowKey]: { ...row, hidden: undefined } } }) }] : []),
+      ...Object.entries(row.items ?? {}).flatMap(([id, item]) =>
+        item.hidden && !layoutItemGone(item)
+          ? [{
+              key: `item/${rowKey}/${id}`,
+              name: idName(id),
+              show: () => commit({ ...doc, rows: { ...doc.rows, [rowKey]: { ...row, items: { ...row.items, [id]: { ...item, hidden: undefined } } } } }),
+            }]
+          : []),
+    ]),
+  ];
+  const hiddenCount = hidden.length + hiddenElements.length;
   const cards = doc.blocks.filter((block) => !layoutItemGone(block) && block.kind === "card").length;
   const full = doc.blocks.filter((block) => !layoutItemGone(block)).length >= MAX_BLOCKS;
   const recordSource = recordPages[layout.pageKey]?.source ?? layout.record?.source ?? null;
@@ -121,7 +150,16 @@ export default function PageGridEditor({
   const place = (what: Placing, target: Target) => {
     setPlacing(null);
     if (what.kind === "card") {
-      setBuilding({ id: null, card: newCard(recordSource !== null), target });
+      const card = newCard(recordSource);
+      const id = newBoxId("card", doc.blocks.map((block) => block.id));
+      const result = addBlock(doc, { kind: "card", id, card, x: 0, y: 0, w: 1, h: 1 }, target, (other) => (other === id ? card.title : names(other)));
+      if (run(result) && result.ok) {
+        const added = result.doc.blocks.find((block) => block.id === id);
+        if (added) {
+          editor?.select(selectionFor(added, slotOf(added), slotCrumbs(result.doc, slotOf(added)), result.doc));
+          editor?.showInspector("content");
+        }
+      }
       return;
     }
     if (what.kind === "text") {
@@ -150,22 +188,34 @@ export default function PageGridEditor({
   };
 
   // ---- Selection, mini toolbar and inspector ----------------------------------
-  const selectionFor = (block: LayoutBlock, slot: Slot, crumbs: string[]): Selection => ({
+  // A block's row: Esc from a block selects it (FLOW-480 AC4).
+  const rowSelection = (slot: Slot, on: LayoutDoc): Selection | null => {
+    const line = getLine(on.grid, { y: slot.y });
+    if (!line) return null;
+    return {
+      key: `row:${gridKey}:${slot.y}`,
+      kind: "row",
+      label: `Row ${slot.y + 1}`,
+      crumbs: [lineCrumb({ y: slot.y }, line)],
+      gridKey,
+      slot: { y: slot.y, x: 0, w: line.cols.length },
+      parent: null,
+    };
+  };
+  const selectionFor = (block: LayoutBlock, slot: Slot, crumbs: string[], on: LayoutDoc = doc): Selection => ({
     key: `block:${layout.pageKey}:${block.id}`,
     kind: "block",
     label: blockName(block, builtins),
     crumbs: [...crumbs, blockName(block, builtins)],
     gridKey,
     slot,
-    parent: null,
+    parent: rowSelection(slot, on),
   });
   const editAction = (block: LayoutBlock, name: string): MiniAction => {
     const base = { id: "edit", label: "Edit", name: `Edit ${name}`, icon: <Pencil size={14} aria-hidden="true" /> };
-    if (block.kind === "card") return { ...base, onClick: () => setBuilding({ id: block.id, card: block.card }) };
     if (block.kind === "text")
       return { ...base, label: "Edit words", onClick: () => document.querySelector<HTMLTextAreaElement>(`[data-block-id="${block.id}"] textarea`)?.focus() };
-    const card = builtinCard(layout.pageKey, block.id, block.data);
-    if (card) return { ...base, onClick: () => setBuilding({ id: block.id, card, builtin: true }) };
+    if (block.kind === "card" || builtinCard(layout.pageKey, block.id, block.data)) return { ...base, onClick: () => editor?.showInspector("content") };
     const reason = blockFixedReason(layout.pageKey, block.id);
     return { ...base, disabled: reason ? fixedReasonText(reason) : "This card's content is set by the page." };
   };
@@ -208,22 +258,119 @@ export default function PageGridEditor({
           editor?.select(null);
         },
       },
-      // Until the inspector's Style and Visibility tabs (FLOW-459).
-      { id: "style", label: "Style", name: `Style ${name}`, icon: <Palette size={14} aria-hidden="true" />, onClick: () => setStyling(block.id) },
-      {
-        id: "phone",
-        label: "No phone",
-        name: `Hide on phone: ${name}`,
-        icon: <Smartphone size={14} aria-hidden="true" />,
-        pressed: Boolean(block.hidePhone),
-        onClick: () => patch(block.id, { hidePhone: block.hidePhone ? undefined : true }),
-      },
+      // FLOW-462: a free element's stacking order.
+      ...(block.free ? restackActions(block, name, locked ? lockedReason : undefined) : []),
     ];
   };
+  const restackActions = (block: LayoutBlock, name: string, disabled?: string): MiniAction[] => [
+    {
+      id: "forward",
+      label: "Forward",
+      name: `Bring ${name} forward`,
+      icon: <BringToFront size={14} aria-hidden="true" />,
+      disabled,
+      onClick: () => run(restack(doc, block.id, "forward", names)),
+    },
+    {
+      id: "back",
+      label: "Back",
+      name: `Send ${name} back`,
+      icon: <SendToBack size={14} aria-hidden="true" />,
+      disabled,
+      onClick: () => run(restack(doc, block.id, "back", names)),
+    },
+  ];
 
   const selected = editor?.selection?.gridKey === gridKey && editor.selection.kind === "block"
     ? doc.blocks.find((block) => editor.selection!.key === `block:${layout.pageKey}:${block.id}`)
     : undefined;
+
+  // A block's tabs (FLOW-459): Content (the card's settings, a text's words and
+  // a Note's doc settings, or why a built-in card's content is fixed), Layout,
+  // Style and Visibility.
+  const inspectorFor = (block: LayoutBlock) => {
+    const name = blockName(block, builtins);
+    const locked = Boolean(block.locked);
+    const lockedReason = locked ? `${name} is locked. Unlock it first.` : undefined;
+    const builtinConfig = block.kind === "builtin" ? builtinCard(layout.pageKey, block.id, block.data) : null;
+    const fixed = block.kind === "builtin" && !builtinConfig ? blockFixedReason(layout.pageKey, block.id) : null;
+    const record = layout.record ? { source: layout.record.source, id: layout.record.id } : null;
+    const content =
+      block.kind === "card" ? (
+        <Suspense fallback={null}>
+          <CardContent key={block.id} card={block.card} recordSource={recordSource} record={record} onChange={(card) => patch(block.id, { card })} />
+        </Suspense>
+      ) : builtinConfig ? (
+        <Suspense fallback={null}>
+          <CardContent
+            key={block.id}
+            card={builtinConfig}
+            recordSource={recordSource}
+            record={record}
+            lockSource
+            onReset={block.kind === "builtin" && block.data ? () => patch(block.id, { data: undefined }) : undefined}
+            onChange={(card) => patch(block.id, { data: { filters: card.filters, sort: card.sort, limit: card.limit, display: card.display } })}
+          />
+        </Suspense>
+      ) : block.kind === "text" ? (
+        <>
+          <label className="form-field">
+            <span>Words</span>
+            <textarea aria-label={`${name} words`} value={block.text} maxLength={2000} rows={3} onChange={(event) => patch(block.id, { text: event.target.value })} />
+          </label>
+          {/* FLOW-355: a Note is a notes doc; its text is the doc's first text. */}
+          {block.variant === "note" && (
+            <NoteSettings name={name} title={block.noteTitle} editRoles={block.editRoles} onChange={(change) => patch(block.id, change)} />
+          )}
+        </>
+      ) : (
+        // FLOW-392 AC3: a card whose content can't change here says why.
+        <p className="muted layout-fixed-reason">{fixed ? fixedReasonText(fixed) : "This card's content is set by the page."}</p>
+      );
+    return (
+      <InspectorPortal
+        name={name}
+        tabs={{
+          content,
+          layout: (
+            <LayoutPanel
+              doc={doc}
+              slot={slotOf(block)}
+              run={run}
+              fill={block.fill !== false}
+              onFill={(fill) => patch(block.id, { fill: fill ? undefined : false })}
+              locked={locked}
+              onLock={(on) => patch(block.id, { locked: on ? true : undefined })}
+              free={Boolean(block.free)}
+              onFree={(free) => run(setPlacement(doc, block.id, free, names))}
+              onRestack={(direction) => run(restack(doc, block.id, direction, names))}
+              phone={!block.hidePhone}
+              onPhone={(shown) => patch(block.id, { hidePhone: shown ? undefined : true })}
+            />
+          ),
+          style: <StylePanel kind="card" style={block.style} onChange={(style) => patch(block.id, { style })} />,
+          visibility: (
+            <VisibilityPanel
+              name={name}
+              visibleTo={block.kind === "text" ? undefined : block.visibleTo}
+              onVisibleTo={block.kind === "text" ? undefined : (visibleTo) => patch(block.id, { visibleTo })}
+              onHide={
+                block.kind === "builtin"
+                  ? () => {
+                      patch(block.id, { hidden: true });
+                      editor?.select(null);
+                    }
+                  : undefined
+              }
+              hideDisabled={lockedReason}
+              onDelete={() => remove(block)}
+              deleteDisabled={lockedReason}
+            />
+          ),
+        }}
+      />
+    );
+  };
 
   const renderAdd = (slot: Slot, close: () => void) => (
     <>
@@ -266,11 +413,11 @@ export default function PageGridEditor({
         </Dropdown>
         <div className="layout-tray">
           <Button variant="outline" className="layout-btn-accent" aria-expanded={tray} onClick={() => setTray(!tray)}>
-            {`Hidden items (${hidden.length})`}
+            {`Hidden items (${hiddenCount})`}
           </Button>
           {tray && (
             <div className="layout-tray-list" role="dialog" aria-label="Hidden items">
-              {hidden.length === 0 ? (
+              {hiddenCount === 0 ? (
                 <p className="muted">Nothing is hidden.</p>
               ) : (
                 <ul>
@@ -285,6 +432,14 @@ export default function PageGridEditor({
                           restore(block.id, false);
                         }}
                       >
+                        Show
+                      </Button>
+                    </li>
+                  ))}
+                  {hiddenElements.map((element) => (
+                    <li key={element.key}>
+                      <span>{element.name}</span>
+                      <Button variant="ghost" aria-label={`Show ${element.name}`} onClick={element.show}>
                         Show
                       </Button>
                     </li>
@@ -370,6 +525,7 @@ export default function PageGridEditor({
                 {name}
                 {block.locked && <span className="layout-locked-tag">Locked</span>}
               </span>
+              {item.freeChrome}
               {hiddenFrom.length > 0 && (
                 <span className="nav-hidden-badge layout-block-badge" title={`Hidden from: ${hiddenFrom.map(roleLabel).join(", ")}`}>
                   Hidden
@@ -399,32 +555,17 @@ export default function PageGridEditor({
                   }
                 />
               )}
-              {styling === block.id && (
-                <StylePopover
-                  style={block.style}
-                  onChange={(style) => patch(block.id, { style })}
-                  visibleTo={block.kind === "text" ? undefined : block.visibleTo}
-                  onVisibleToChange={block.kind === "text" ? undefined : (visibleTo) => patch(block.id, { visibleTo })}
-                  onClose={() => setStyling(null)}
-                />
-              )}
               <div className="layout-block-body">
                 <EditorOwner.Provider value={{ crumbs: [...slotCrumbs(doc, item.slot), name], selection: selectionFor(block, item.slot, slotCrumbs(doc, item.slot)) }}>
                 <GridNesting.Provider value={true}>
                   {block.kind === "text" ? (
-                    <>
-                      <textarea
-                        className={`layout-text-input layout-text-input--${block.variant}`}
-                        aria-label={`${variantNames[block.variant]} text`}
-                        value={block.text}
-                        maxLength={2000}
-                        onChange={(event) => patch(block.id, { text: event.target.value })}
-                      />
-                      {/* FLOW-355: a Note is a notes doc; its text is the doc's first text. */}
-                      {block.variant === "note" && (
-                        <NoteSettings name={name} title={block.noteTitle} editRoles={block.editRoles} onChange={(change) => patch(block.id, change)} />
-                      )}
-                    </>
+                    <textarea
+                      className={`layout-text-input layout-text-input--${block.variant}`}
+                      aria-label={`${variantNames[block.variant]} text`}
+                      value={block.text}
+                      maxLength={2000}
+                      onChange={(event) => patch(block.id, { text: event.target.value })}
+                    />
                   ) : block.kind === "builtin" && !content.has(block.id) && !block.data ? (
                     <p className="muted layout-absent-note">Not shown on this view.</p>
                   ) : (
@@ -437,54 +578,10 @@ export default function PageGridEditor({
           );
         }}
       />
-      {/* The selected card's inspector tabs, drawn in the shell's inspector frame (FLOW-455). */}
-      {selected && editor?.inspectorHost &&
-        createPortal(
-          <InspectorTabs
-            name={blockName(selected, builtins)}
-            fill={selected.fill !== false}
-            onFill={(fill) => patch(selected.id, { fill: fill ? undefined : false })}
-            locked={Boolean(selected.locked)}
-            onLock={(locked) => patch(selected.id, { locked: locked ? true : undefined })}
-            onEdit={editAction(selected, blockName(selected, builtins)).disabled ? undefined : editAction(selected, blockName(selected, builtins)).onClick as () => void}
-            onStyle={() => setStyling(selected.id)}
-            hidePhone={Boolean(selected.hidePhone)}
-            onHidePhone={(on) => patch(selected.id, { hidePhone: on ? true : undefined })}
-          />,
-          editor.inspectorHost,
-        )}
+      {/* The selected card's inspector tabs, drawn in the shell's inspector frame (FLOW-455, FLOW-459). */}
+      {selected && inspectorFor(selected)}
       {/* Room to scroll the last row out from under the fixed toolbar; below the frame, so it never moves it. */}
       {!nested && <div className="layout-toolbar-spacer" aria-hidden="true" />}
-      {building && (
-        <Suspense fallback={null}>
-          <CardBuilder
-            initial={building.card}
-            recordSource={recordSource}
-            record={layout.record ? { source: layout.record.source, id: layout.record.id } : null}
-            lockSource={building.builtin}
-            isNew={!building.id}
-            onReset={
-              building.builtin && building.id
-                ? () => {
-                    patch(building.id!, { data: undefined });
-                    setBuilding(null);
-                  }
-                : undefined
-            }
-            onCancel={() => setBuilding(null)}
-            onDone={(card) => {
-              if (building.builtin && building.id)
-                patch(building.id, { data: { filters: card.filters, sort: card.sort, limit: card.limit, display: card.display } });
-              else if (building.id) patch(building.id, { card });
-              else {
-                const id = newBoxId("card", doc.blocks.map((block) => block.id));
-                run(addBlock(doc, { kind: "card", id, card, x: 0, y: 0, w: 1, h: 1 }, building.target ?? "bottom", (other) => (other === id ? card.title : names(other))));
-              }
-              setBuilding(null);
-            }}
-          />
-        </Suspense>
-      )}
     </div>
   );
 }

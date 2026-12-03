@@ -2787,6 +2787,22 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .grid-subrow {
   min-height: 0;
 }
+/* FLOW-462: a cell of free elements. Each sits at its % place and size,
+   in stacking order; content that doesn't fit scrolls inside the element. */
+.grid-free-area {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.grid-free-area > * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.grid-free-area > :is(.page-grid-block, .layout-box),
+.grid-free-area > :is(.layout-block-frame, .layout-card-box-frame) > :is(.layout-block-body, .layout-box) {
+  overflow: auto;
+  min-height: 0;
+}
 /* The grid spans the whole content width of a record page or the dashboard
    (FLOW-358): every column of the wrapper, on its own row. */
 .detail-grid > .page-grid,
@@ -2965,7 +2981,8 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 /* "Hide on phone" (FLOW-278): its cell stays empty (FLOW-319 A4). */
 @media (max-width: 899px) {
-  .page-grid .grid-line > .layout-hide-phone {
+  .page-grid .grid-line > .layout-hide-phone,
+  .page-grid .grid-free-area > .layout-hide-phone {
     display: none !important;
   }
 }
@@ -3813,9 +3830,16 @@ button.layout-delete.layout-delete--neutral { color: var(--muted); }
 button.layout-header-style { padding: 2px; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .layout-row-item { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .layout-row-item.is-editing { outline: 1px dashed var(--border); outline-offset: 2px; border-radius: 4px; }
-.layout-row-chrome { display: inline-flex; align-items: center; gap: 1px; }
-.layout-row-chrome > button { display: inline-flex; padding: 2px; border: 0; border-radius: 3px; background: var(--surface); color: var(--muted); cursor: pointer; }
-.layout-row-chrome > button:disabled { opacity: 0.35; cursor: default; }
+/* FLOW-459: a card's shadow. */
+.layout-shadow-small { box-shadow: 0 1px 3px #0000001f, 0 1px 2px #00000014; }
+.layout-shadow-large { box-shadow: 0 10px 24px #0000001f, 0 2px 6px #00000014; }
+/* FLOW-460: a recolored button, a Delete button too (the Admin's colors win
+   over the default red); hover is the fill about 10% darker. Edit chrome
+   inside the item keeps its own colors. */
+.layout-button-fill :is(.btn, button):not(.layout-mini-button, .layout-delete) { background: var(--button-fill); }
+.layout-button-fill :is(.btn, button):not(.layout-mini-button, .layout-delete):is(:hover, :active):not(:disabled) { background: var(--button-fill-hover); }
+.layout-button-text :is(.btn, button):not(.layout-mini-button, .layout-delete) { color: var(--button-text); }
+.layout-button-border :is(.btn, button):not(.layout-mini-button, .layout-delete) { border-color: var(--button-border); }
 button.layout-delete--permanent { padding: 2px 8px; border: 1px solid var(--error); border-radius: 6px; background: var(--surface); font-size: 12px; cursor: pointer; }
 button.layout-delete--permanent:hover { background: var(--error); color: #fff; }
 button.layout-action-hide,
@@ -4276,6 +4300,34 @@ button.layout-box-remove { color: var(--info); }
 .layout-add-menu button:hover {
   background: var(--editor-soft);
 }
+/* FLOW-468: the session's unsaved count, the recovered-draft notice and the
+   "Check before saving" line. */
+.editor-unsaved {
+  font-size: 12px;
+  color: var(--editor);
+  white-space: nowrap;
+}
+.editor-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--editor);
+  border-radius: 8px;
+  background: var(--editor-soft);
+}
+.editor-draft p {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 13px;
+}
+.editor-check {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--warning-text, #92400e);
+}
 .editor-breadcrumb {
   display: flex;
   flex-wrap: wrap;
@@ -4534,6 +4586,12 @@ html:has(body.workspace-editing) {
   margin: 0 0 0 22px;
   font-size: 11px;
 }
+/* FLOW-462: a free element's stacking buttons. */
+.layout-inspector-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .layout-inspector-action {
   align-self: flex-start;
   padding: 4px 10px;
@@ -4714,6 +4772,39 @@ html:has(body.workspace-editing) {
 .layout-block-frame {
   height: auto;
 }
+/* FLOW-462: a free element's resize handles (when selected) and the pink
+   alignment guides shown while it is dragged. */
+.layout-free-handle {
+  position: absolute;
+  z-index: 31;
+  width: 10px;
+  height: 10px;
+  background: #fff;
+  border: 2px solid var(--editor, #4f46e5);
+  border-radius: 2px;
+  touch-action: none;
+}
+/* Inside the frame's edges, so each handle is under the pointer whole. */
+.layout-free-handle.is-nw { left: 0; top: 0; cursor: nwse-resize; }
+.layout-free-handle.is-n { left: calc(50% - 5px); top: 0; cursor: ns-resize; }
+.layout-free-handle.is-ne { right: 0; top: 0; cursor: nesw-resize; }
+.layout-free-handle.is-e { right: 0; top: calc(50% - 5px); cursor: ew-resize; }
+.layout-free-handle.is-se { right: 0; bottom: 0; cursor: nwse-resize; }
+.layout-free-handle.is-s { left: calc(50% - 5px); bottom: 0; cursor: ns-resize; }
+.layout-free-handle.is-sw { left: 0; bottom: 0; cursor: nesw-resize; }
+.layout-free-handle.is-w { left: 0; top: calc(50% - 5px); cursor: ew-resize; }
+.layout-free-guide {
+  position: absolute;
+  z-index: 32;
+  pointer-events: none;
+  background: #ec4899;
+}
+.layout-free-guide.is-x { width: 1px; }
+.layout-free-guide.is-y { height: 1px; }
+[data-free="true"].layout-block-frame,
+[data-free="true"].layout-card-box-frame {
+  touch-action: none;
+}
 .layout-mini-toolbar {
   position: absolute;
   left: 0;
@@ -4757,4 +4848,68 @@ html:has(body.workspace-editing) {
 }
 .layout-card-box-frame > .layout-box {
   flex: 1 0 auto;
+}
+
+/* FLOW-480: any element on the page can be selected in edit mode: a heading,
+   words, a button, a filter bar or a table. Its outline shows while selected. */
+[data-selectable] { position: relative; }
+[data-selectable]:focus-visible { outline: 2px dashed var(--editor); outline-offset: 2px; }
+[data-selectable][data-selected="true"] {
+  outline: 2px solid var(--editor);
+  outline-offset: 2px;
+  border-radius: 4px;
+  z-index: 20;
+}
+.layout-select-tag {
+  display: inline-block;
+  margin-bottom: 2px;
+  color: var(--editor);
+  font-size: 11px;
+  font-weight: 600;
+}
+/* FLOW-460: a heading's size. */
+.layout-header.layout-title-small :is(h1, h2, h3) { font-size: 0.95rem; }
+.layout-header.layout-title-large :is(h1, h2, h3) { font-size: 1.5rem; }
+/* FLOW-459/460: the inspector's lines. */
+.layout-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.layout-inspector-subhead {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.layout-inspector-number {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.layout-inspector-number input { width: 5.5em; padding: 2px 4px; }
+.layout-style-panel { display: flex; flex-direction: column; gap: 8px; }
+.layout-button-swatch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 12px;
+}
+button.layout-delete.layout-delete--words {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+}
+/* FLOW-480: a block's body scrolls in edit mode, so the mini toolbar of an
+   element selected inside it opens below the element; above, it would be cut
+   off by the block's top edge. */
+.layout-block-body [data-selectable] .layout-mini-toolbar {
+  bottom: auto;
+  top: calc(100% + 4px);
 }

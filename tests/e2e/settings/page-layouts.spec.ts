@@ -1,7 +1,7 @@
 import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { choose } from "../dropdown";
-import { startEditing, saveAndExit, saveChanges, tool } from "../live-edit";
+import { startEditing, saveAndExit, saveChanges, tableSettings, blockTab } from "../live-edit";
 
 // Page layouts (FLOW-253/254), against the real Worker and database: an Admin
 // hides a column, adds a text block and colors it, saves for everyone, and
@@ -16,24 +16,20 @@ test("saves columns and a text block for everyone, then resets the page", async 
   await expect(toolbar).toBeVisible();
 
   // Columns (FLOW-254): Venue is required; Address can go.
-  await page.getByRole("button", { name: "Columns" }).click();
-  const picker = page.getByRole("dialog", { name: "Columns" });
+  const picker = await tableSettings(page);
   await expect(picker.getByRole("checkbox", { name: "Show Venue" })).toBeDisabled();
   await picker.getByRole("checkbox", { name: "Show Address" }).click();
-  await picker.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("columnheader", { name: /Address/ })).toHaveCount(0);
 
   // A heading block, colored; a low-contrast pair blocks Save (FLOW-253 AC).
   await choose(toolbar.getByRole("combobox", { name: "Add text" }), "heading");
   await page.getByRole("textbox", { name: "Heading text" }).fill("Partner venues");
-  await (await tool(page, "Heading", "Style Heading")).click();
-  const style = page.getByRole("dialog", { name: "Style" });
+  const style = await blockTab(page, "Heading", "Style");
   await style.getByRole("textbox", { name: "Text color hex" }).fill("#e8e7e7");
   await expect(style.getByRole("alert")).toContainText("hard to read");
   await expect(saveChanges(page)).toBeDisabled();
   await style.getByRole("button", { name: "Text color: Flowbase green" }).click();
   await expect(style.getByRole("alert")).toHaveCount(0);
-  await style.getByRole("button", { name: "Done" }).click();
   await saveAndExit(page);
   await expect(page.getByRole("heading", { name: "Partner venues" })).toBeVisible();
 

@@ -1,21 +1,19 @@
-import { useState } from "react";
-import { ArrowDown, ArrowUp, Eye, EyeOff, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, Trash2 } from "lucide-react";
 import { fieldDef, readableFields, type SourceKey } from "../../../shared/fields";
 import { MAX_TABLE_FILTERS, type TableFilterItem } from "../../../shared/table-filters";
 import { moved, navSlug } from "../../../shared/navigation-layout";
-import { Button } from "../../components/ui/button";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { arrangedFilters } from "../../components/table-filters";
 import { usePageLayoutContext } from "./layout-context";
 import { usePermissions } from "../permissions";
-import { FloatingPopover } from "./floating-popover";
 
 // A table's filters in live edit (FLOW-391): add a filter on any filterable
 // field of the table's source, rename an added one, hide or show a built-in,
-// delete an added one, and reorder them. Saved in the page layout with the
-// live-edit Save; Reset page layout brings the code's filters back. Edit
-// chrome: its wording isn't wrapped in <T>.
-export default function TableFiltersEditor({
+// delete an added one, and reorder them. Shown in the inspector of the table
+// and of its filter bar (FLOW-460; the Filters popover is gone). Saved in the
+// page layout with the live-edit Save; Reset page layout brings the code's
+// filters back. Edit chrome: its wording isn't wrapped in <T>.
+export function FiltersList({
   table,
   source,
   builtins,
@@ -26,7 +24,6 @@ export default function TableFiltersEditor({
 }) {
   const layout = usePageLayoutContext()!;
   const { actor } = usePermissions();
-  const [open, setOpen] = useState(false);
   const items = arrangedFilters(layout.doc?.tableFilters?.[table], builtins);
   const set = (next: TableFilterItem[]) =>
     layout.update((doc) => ({ ...doc, tableFilters: { ...doc.tableFilters, [table]: next } }));
@@ -38,13 +35,7 @@ export default function TableFiltersEditor({
   const used = new Set(live.flatMap((item) => (item.field ? [item.field] : [])));
   const addable = actor ? readableFields(actor, source).filter((field) => field.filterable && !used.has(field.key)) : [];
   return (
-    <span className="table-filters-editor">
-      <Button variant="outline" aria-expanded={open} aria-label={`Edit filters of ${table}`} onClick={() => setOpen(!open)}>
-        <SlidersHorizontal size={14} /> Filters
-      </Button>
-      {/* Drawn above the page and the editor's panels (FLOW-455). */}
-      {open && (
-        <FloatingPopover className="table-filters-popover" label="Filters" onClose={() => setOpen(false)}>
+    <div className="table-filters-editor" role="group" aria-label="Filters">
           <ul>
             {items.map((item, index) => {
               if (item.removed) return null;
@@ -112,13 +103,6 @@ export default function TableFiltersEditor({
               ))}
             </Dropdown>
           )}
-          <div className="form-actions">
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              Done
-            </Button>
-          </div>
-        </FloatingPopover>
-      )}
-    </span>
+    </div>
   );
 }

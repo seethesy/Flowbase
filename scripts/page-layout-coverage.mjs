@@ -38,9 +38,24 @@ export function layoutCoverage(root, overrides = {}) {
     cache.set(file, parsed);
     return parsed;
   };
+  // Results already worked out: every "found", and every "not found" reached
+  // without cutting a cycle short (a cycle's answer depends on the path in).
+  const memo = new Map();
+  let cuts = 0;
   const covered = (file, name, seen = new Set()) => {
-    if (!file || seen.has(`${file}:${name}`)) return false;
-    seen = new Set([...seen, `${file}:${name}`]);
+    const key = `${file}:${name}`;
+    if (!file) return false;
+    if (memo.has(key)) return memo.get(key);
+    if (seen.has(key)) {
+      cuts += 1;
+      return false;
+    }
+    const before = cuts;
+    const result = search(file, name, new Set([...seen, key]));
+    if (result || cuts === before) memo.set(key, result);
+    return result;
+  };
+  const search = (file, name, seen) => {
     const { symbols, imports } = parse(file);
     if (imports.has(name)) {
       const [target, symbol] = imports.get(name);

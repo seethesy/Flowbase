@@ -30,6 +30,8 @@ export default function LayoutColumns<Row>({
     columns: ColumnDef<Row, unknown>[],
     editor: ReactNode,
     resize?: (key: string, width: number) => void,
+    // FLOW-460: the saved rows per page default and the header row hidden.
+    options?: { pageSize?: number; headerHidden: boolean },
   ) => ReactNode;
 }) {
   const target = layoutTables[copyKey];
@@ -38,7 +40,7 @@ export default function LayoutColumns<Row>({
     header: typeof column.header === "string" ? column.header : columnKey(column),
     hidden: Boolean(column.meta?.defaultHidden),
   }));
-  const layout = useTableLayout(copyKey, codeColumns);
+  const layout = useTableLayout(copyKey, codeColumns, true);
   // FLOW-425 AC3: no Delete column for a viewer who can't delete these records.
   const { can } = usePermissions();
   const canDelete = target?.deletable ? can(deletePermission[target.deletable]) : false;
@@ -101,5 +103,5 @@ export default function LayoutColumns<Row>({
     const width = layout.personalWidths[columnKey(column)];
     return width ? { ...column, meta: { ...column.meta, width } } : column;
   });
-  return layout.deleted ? null : <>{children(sized, layout.editor, layout.resize)}</>;
+  return layout.deleted || layout.hidden ? null : <>{layout.wrap(children(sized, layout.editor, layout.resize, { pageSize: layout.pageSize, headerHidden: layout.headerHidden }))}</>;
 }

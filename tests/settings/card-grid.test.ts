@@ -3,11 +3,9 @@ import { emptyLayout, layoutDocSaveSchema, layoutDocSchema, layoutProblems, type
 import { changeDeletedItem } from "../../shared/layout-deletion";
 import {
   asLatest,
-  boxGridDoc,
   boxGridOf,
   convertBoxes,
   defaultBoxGrid,
-  fromBoxGridDoc,
   gridProblems,
   newRow,
   slotKey,
@@ -19,7 +17,9 @@ import {
 import {
   addBlock,
   addColumn,
+  boxGridDoc,
   dragLineDivider,
+  fromBoxGridDoc,
   mergeCells,
   moveBlock,
   placeRestoredBox,

@@ -1,13 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { EyeOff, Lock, Move, Palette, Pencil, Unlock } from "lucide-react";
+import { BringToFront, EyeOff, Lock, Move, Pencil, SendToBack, Unlock } from "lucide-react";
 import { fieldDef, type SourceKey } from "../../../shared/fields";
 import { layoutItemGone, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
 import { NoteSettings } from "./note-settings";
 import {
-  boxGridDoc,
-  emptySlots,
-  fromBoxGridDoc,
+  slotOf,
   type GridDoc,
   type GridResult,
   type Slot,
@@ -15,18 +12,24 @@ import {
 } from "../../../shared/page-grid";
 import {
   addBlock,
+  boxGridDoc,
+  emptySlots,
+  fromBoxGridDoc,
+  restack,
+  setPlacement,
 } from "../../../shared/page-grid-edit";
 import { Button } from "../../components/ui/button";
 import { BoxContent, BOX_COL_GAP, BOX_ROW_GAP } from "../../components/layout-boxes";
 import { AddFieldMenu, AddTextMenu, fieldBox, textBox, variantNames } from "./box-editor";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { styleClass, styleVars } from "./layout-style-view";
-import { boxSpacing, StylePopover } from "./layout-style";
+import { StylePanel } from "./layout-style";
 import { useScreenHeight } from "./screen-height";
 import { usePageLayoutContext } from "./layout-context";
 import { GridCanvas, MiniToolbar, type ItemFrame } from "./grid-canvas";
 import { useEditor, useEditorOwner, type MiniAction, type Selection } from "./editor-context";
-import { InspectorTabs } from "./inspector-tabs";
+import { InspectorCheck, InspectorPortal, VisibilityPanel } from "./inspector-tabs";
+import { LayoutPanel } from "./layout-panel";
 
 // A card's grid editor (FLOW-390, version 5 FLOW-454/458): the page grid's
 // editing for the boxes inside a card. Each card row has its own columns and
@@ -35,8 +38,10 @@ import { InspectorTabs } from "./inspector-tabs";
 // grid while one of its boxes is selected. Each box sits in one cell, merged
 // area or stack row and fills it (FLOW-461). Add field and Add text ask for an
 // empty cell or "New row at bottom"; "+" in an empty cell adds there. Every
-// edit applies at once; Undo takes it back (FLOW-455). Edit chrome wording
-// isn't wrapped in <T>.
+// edit applies at once; Undo takes it back (FLOW-455). A selected box's
+// inspector (FLOW-459): Content (its label, or its words and a Note's doc
+// settings), Layout, Style and Visibility. Edit chrome wording isn't wrapped
+// in <T>.
 
 type Placing = { kind: "field"; field: string } | { kind: "text"; variant: (typeof textVariants)[number] };
 type Doc = GridDoc<LayoutBox>;
@@ -71,7 +76,6 @@ export default function CardGridEditor({
   const pageKey = usePageLayoutContext()?.pageKey ?? "builder";
   const gridKey = `card:${pageKey}:${label}`;
   const [placing, setPlacing] = useState<Placing | null>(null);
-  const [styling, setStyling] = useState<string | null>(null);
   const [message, setMessage] = useState({ text: "", refused: false });
 
   const name = (id: string) => {
@@ -120,6 +124,12 @@ export default function CardGridEditor({
     slot,
     parent: owner.selection,
   });
+  // A field box's Hide: its cell is left empty; Add field brings it back.
+  const hide = (box: LayoutBox) => {
+    commit({ ...doc, blocks: doc.blocks.filter((b) => b.id !== box.id) });
+    editor?.select(owner.selection);
+  };
+  const remove = (box: LayoutBox) => patch(box.id, { deleted: deletion(name(box.id)) });
   const actionsFor = (box: LayoutBox, boxName: string, frame: ItemFrame): MiniAction[] => {
     const locked = Boolean(box.locked);
     const lockedReason = `${boxName} is locked. Unlock it first.`;
@@ -159,19 +169,90 @@ export default function CardGridEditor({
             name: `Hide ${boxName}`,
             icon: <EyeOff size={14} aria-hidden="true" />,
             disabled: locked ? lockedReason : undefined,
-            // Its cell is left empty; Add field brings it back.
-            onClick: () => {
-              commit({ ...doc, blocks: doc.blocks.filter((b) => b.id !== box.id) });
-              editor?.select(owner.selection);
-            },
+            onClick: () => hide(box),
           }]
         : []),
-      { id: "style", label: "Style", name: `Style ${boxName}`, icon: <Palette size={14} aria-hidden="true" />, onClick: () => setStyling(box.id) },
+      // FLOW-462: a free box's stacking order.
+      ...(box.free
+        ? [
+            {
+              id: "forward",
+              label: "Forward",
+              name: `Bring ${boxName} forward`,
+              icon: <BringToFront size={14} aria-hidden="true" />,
+              disabled: locked ? lockedReason : undefined,
+              onClick: () => run(restack(doc, box.id, "forward", name)),
+            },
+            {
+              id: "back",
+              label: "Back",
+              name: `Send ${boxName} back`,
+              icon: <SendToBack size={14} aria-hidden="true" />,
+              disabled: locked ? lockedReason : undefined,
+              onClick: () => run(restack(doc, box.id, "back", name)),
+            },
+          ]
+        : []),
     ];
   };
   const selected = editor?.selection?.gridKey === gridKey && editor.selection.kind === "box"
     ? doc.blocks.find((box) => editor.selection!.key === `box:${gridKey}:${box.id}`)
     : undefined;
+
+  const inspectorFor = (box: LayoutBox) => {
+    const boxName = name(box.id);
+    const lockedReason = box.locked ? `${boxName} is locked. Unlock it first.` : undefined;
+    return (
+      <InspectorPortal
+        name={boxName}
+        tabs={{
+          content:
+            box.kind === "field" ? (
+              <InspectorCheck
+                label="Show the field's label"
+                checked={!box.labelHidden}
+                onChange={(shown) => patch(box.id, { labelHidden: shown ? undefined : true })}
+              />
+            ) : (
+              <>
+                <label className="form-field">
+                  <span>Words</span>
+                  <textarea aria-label={`${boxName} words`} value={box.text ?? ""} maxLength={2000} rows={3} onChange={(event) => patch(box.id, { text: event.target.value })} />
+                </label>
+                {box.kind === "note" && (
+                  <NoteSettings name={boxName} title={box.noteTitle} editRoles={box.editRoles} onChange={(change) => patch(box.id, change)} />
+                )}
+              </>
+            ),
+          layout: (
+            <LayoutPanel
+              doc={doc}
+              slot={slotOf(box)}
+              run={run}
+              fill={box.fill !== false}
+              onFill={(fill) => patch(box.id, { fill: fill ? undefined : false })}
+              locked={Boolean(box.locked)}
+              onLock={(on) => patch(box.id, { locked: on ? true : undefined })}
+              free={Boolean(box.free)}
+              onFree={(free) => run(setPlacement(doc, box.id, free, name))}
+              onRestack={(direction) => run(restack(doc, box.id, direction, name))}
+            />
+          ),
+          style: <StylePanel kind="box" style={box.style} onChange={(style) => patch(box.id, { style })} />,
+          visibility: (
+            <VisibilityPanel
+              name={boxName}
+              note={`${boxName} shows to everyone who can see this card.`}
+              onHide={box.kind === "field" ? () => hide(box) : undefined}
+              hideDisabled={lockedReason}
+              onDelete={() => remove(box)}
+              deleteDisabled={lockedReason}
+            />
+          ),
+        }}
+      />
+    );
+  };
 
   return (
     <div className="layout-card-grid" role="group" aria-label={label}>
@@ -233,6 +314,7 @@ export default function CardGridEditor({
                 data-locked={box.locked ? "true" : undefined}
                 data-fill={box.fill === false ? "false" : undefined}
               >
+                {item.freeChrome}
                 {item.selected && (
                   <MiniToolbar
                     name={boxName}
@@ -243,31 +325,23 @@ export default function CardGridEditor({
                           Delete
                         </button>
                       ) : (
-                        <DeleteLayoutButton name={boxName} onDelete={() => patch(box.id, { deleted: deletion(boxName) })} />
+                        <DeleteLayoutButton name={boxName} onDelete={() => remove(box)} />
                       )
                     }
                   />
-                )}
-                {styling === box.id && (
-                  <StylePopover style={box.style} spacing={boxSpacing} title={false} onChange={(style) => patch(box.id, { style })} onClose={() => setStyling(null)} />
                 )}
                 <div className={`layout-box layout-box--${box.kind} ${styleClass(box.style)}`} style={styleVars(box.style)}>
                   {box.kind === "field" ? (
                     <BoxContent box={box} source={source} row={row} />
                   ) : (
-                    <>
-                      <textarea
-                        className={`layout-text-input layout-text-input--${box.kind}`}
-                        aria-label={`${boxName} text`}
-                        value={box.text ?? ""}
-                        maxLength={2000}
-                        rows={box.kind === "heading" ? 1 : 2}
-                        onChange={(event) => patch(box.id, { text: event.target.value })}
-                      />
-                      {box.kind === "note" && (
-                        <NoteSettings name={boxName} title={box.noteTitle} editRoles={box.editRoles} onChange={(change) => patch(box.id, change)} />
-                      )}
-                    </>
+                    <textarea
+                      className={`layout-text-input layout-text-input--${box.kind}`}
+                      aria-label={`${boxName} text`}
+                      value={box.text ?? ""}
+                      maxLength={2000}
+                      rows={box.kind === "heading" ? 1 : 2}
+                      onChange={(event) => patch(box.id, { text: event.target.value })}
+                    />
                   )}
                 </div>
               </div>
@@ -275,18 +349,7 @@ export default function CardGridEditor({
           }}
         />
       </div>
-      {selected && editor?.inspectorHost &&
-        createPortal(
-          <InspectorTabs
-            name={name(selected.id)}
-            fill={selected.fill !== false}
-            onFill={(fill) => patch(selected.id, { fill: fill ? undefined : false })}
-            locked={Boolean(selected.locked)}
-            onLock={(locked) => patch(selected.id, { locked: locked ? true : undefined })}
-            onStyle={() => setStyling(selected.id)}
-          />,
-          editor.inspectorHost,
-        )}
+      {selected && inspectorFor(selected)}
     </div>
   );
 }

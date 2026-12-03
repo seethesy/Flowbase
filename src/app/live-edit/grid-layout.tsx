@@ -4,6 +4,8 @@ import {
   linePixels,
   slotOf,
   sameSlot,
+  slotKey,
+  type FreeRect,
   type GridItem,
   type GridLine,
   type LineRef,
@@ -18,7 +20,8 @@ import {
 // element stretches to the row's height (FLOW-461), so a row that grows
 // stretches every element in it, and a stack's sub-rows share the extra
 // space. The caller renders each element (and, in edit mode, each empty cell
-// and each line's guides).
+// and each line's guides). A cell of free elements (FLOW-462) is a positioned
+// area holding them at their % places, in stacking order.
 
 export type CellPlace = { slot: Slot; style: CSSProperties };
 
@@ -41,6 +44,8 @@ type Props<I extends GridItem> = {
   reservedHeight?: (ref: LineRef) => number;
   // Edit mode: guides drawn over a line (absolutely placed in it).
   lineChrome?: (ref: LineRef, line: GridLine) => ReactNode;
+  // Edit mode: the grid's key on each cell of free elements, for drops.
+  gridKey?: string;
 };
 
 const column = (slot: Slot): CSSProperties => ({ gridColumn: `${slot.x + 1} / span ${slot.w}` });
@@ -59,6 +64,7 @@ export function GridLayout<I extends GridItem>({
   collapsed,
   reservedHeight,
   lineChrome,
+  gridKey,
 }: Props<I>) {
   // A line's cells left to right; a row's stacks where they sit, so the
   // reading order (and Tab order) follows the page.
@@ -73,8 +79,24 @@ export function GridLayout<I extends GridItem>({
       }
       const merge = line.merges.find((m) => x >= m.x && x < m.x + m.w);
       const slot: Slot = { ...ref, x: merge?.x ?? x, w: merge?.w ?? 1 };
-      const item = items.find((i) => sameSlot(slotOf(i), slot));
-      if (item) out.push(renderItem(item, { slot, style: column(slot) }));
+      const here = items.filter((i) => sameSlot(slotOf(i), slot));
+      if (here.some((i) => i.free)) {
+        // FLOW-462: a cell of free elements, each at its % place, back to front.
+        out.push(
+          <div
+            key={`free-${slotKey(slot)}`}
+            className="grid-free-area"
+            data-free-area={slotKey(slot)}
+            data-grid-key={gridKey}
+            data-slot-key={gridKey ? slotKey(slot) : undefined}
+            style={column(slot)}
+          >
+            {[...here]
+              .sort((a, b) => (a.free?.z ?? 0) - (b.free?.z ?? 0))
+              .map((item) => renderItem(item, { slot, style: freeStyle(item.free ?? { x: 0, y: 0, w: 10000, h: 10000, z: 0 }) }))}
+          </div>,
+        );
+      } else if (here[0]) out.push(renderItem(here[0], { slot, style: column(slot) }));
       else if (renderEmpty) out.push(renderEmpty(slot, column(slot)));
       x = slot.x + slot.w;
     }
@@ -129,10 +151,24 @@ export function GridLayout<I extends GridItem>({
 // How a placed element sizes in its cell (FLOW-461): it stretches to fill it,
 // unless "Fill the whole space" is off (then its line's set height at least,
 // FLOW-389) or it is folded (just its header; the rest of the cell stays empty).
-export function fillStyle(item: { fill?: boolean }, grid: PageGridSpec, slot: LineRef, screen: number, folded: boolean) {
+export function fillStyle(item: { fill?: boolean; free?: FreeRect }, grid: PageGridSpec, slot: LineRef, screen: number, folded: boolean) {
+  // A free element (FLOW-462) keeps its own place and size.
+  if (item.free) return {};
   if (folded) return { alignSelf: "start" } as const;
   if (item.fill !== false) return { alignSelf: "stretch" } as const;
   const row = grid.rows[slot.y];
   const line = slot.at !== undefined && slot.sub !== undefined ? row?.stacks.find((s) => s.x === slot.at)?.rows[slot.sub] : row;
   return { alignSelf: "start", minHeight: line ? linePixels(line, screen) : undefined } as const;
 }
+
+// A free element's place in its cell (FLOW-462): percentages of the cell's
+// width and height, so it keeps them at every screen width; its stacking
+// order among the cell's free elements.
+export const freeStyle = (rect: FreeRect): CSSProperties => ({
+  position: "absolute",
+  left: `${rect.x / 100}%`,
+  top: `${rect.y / 100}%`,
+  width: `${rect.w / 100}%`,
+  height: `${rect.h / 100}%`,
+  zIndex: rect.z + 1,
+});

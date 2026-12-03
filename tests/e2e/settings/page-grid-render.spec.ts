@@ -24,6 +24,7 @@ import {
   row,
   rowsDoc,
   screenHeight,
+  settled,
   share,
   stacked,
   stackRow,
@@ -272,8 +273,15 @@ test.describe("cards fill their whole cell (FLOW-461)", () => {
   test("Client beside Event details is as tall as Event details, its card filling the cell (AC1)", async ({ page }) => {
     await seed(page, sideBySide(), `/#/events/${fallGala().id}`, PAGE);
     await expect(card(page, "client")).toBeVisible();
-    const m = await measure(viewGrid(page, PAGE));
+    await settled(viewBlock(page, PAGE, "event-details"));
     const y = await rowOf(page, PAGE, "client");
+    // The event's cards finish loading after the Client card shows; measure
+    // once the row and the Client block agree (a real gap still fails here).
+    await expect.poll(async () => {
+      const grid = await measure(viewGrid(page, PAGE));
+      return Math.abs((await boxOf(viewBlock(page, PAGE, "client"))).height - grid.rows[y]);
+    }).toBeLessThanOrEqual(1);
+    const m = await measure(viewGrid(page, PAGE));
     const details = await boxOf(viewBlock(page, PAGE, "event-details"));
     const client = await boxOf(viewBlock(page, PAGE, "client"));
     // The row grew to Event details; Client stretched with it.
@@ -324,6 +332,7 @@ test.describe("cards fill their whole cell (FLOW-461)", () => {
   test("folding one card leaves its neighbour full height and shows only the folded header (AC5)", async ({ page }) => {
     await seed(page, sideBySide(), `/#/events/${fallGala().id}`, PAGE);
     await expect(card(page, "client")).toBeVisible();
+    await settled(viewBlock(page, PAGE, "event-details"));
     const before = await boxOf(viewBlock(page, PAGE, "event-details"));
     await viewBlock(page, PAGE, "client").getByRole("button", { name: /^Fold / }).first().click();
     await expect(viewBlock(page, PAGE, "client")).toHaveAttribute("data-folded", "true");

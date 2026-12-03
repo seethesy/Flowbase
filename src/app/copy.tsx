@@ -105,6 +105,9 @@ type LiveEdit = {
   // off, until the Admin goes back to editing. Null while editing.
   previewRole: string | null;
   setPreviewRole: (role: string | null) => void;
+  // FLOW-468: everything staged now, and picking up a recovered draft.
+  staged: Staged;
+  restore: (staged: Staged) => void;
 };
 
 const inert: LiveEdit = {
@@ -134,6 +137,8 @@ const inert: LiveEdit = {
   canRedo: false,
   previewRole: null,
   setPreviewRole: () => {},
+  staged: { pending: {}, layoutPending: {}, navPending: null, navLayoutPending: null, palettePending: null },
+  restore: () => {},
 };
 const LiveEditContext = createContext<LiveEdit>(inert);
 export const useLiveEdit = () => useContext(LiveEditContext);
@@ -156,6 +161,9 @@ export function layoutStyleProblems(layouts: Record<string, LayoutDoc | null>) {
         block.kind === "card" && block.card.display.type === "boxes" ? block.card.display.boxes.map((box) => box.style) : [],
       ),
       ...Object.values(doc.fieldBoxes).flatMap((card) => card.boxes.map((box) => box.style)),
+      // Headings and row items (buttons, FLOW-460) too: the server refuses them.
+      ...Object.values(doc.headers ?? {}).map((header) => header.style),
+      ...Object.values(doc.rows ?? {}).flatMap((row) => [row.style, ...Object.values(row.items ?? {}).map((item) => item.style)]),
     ];
     return styles.some((style) => !styleContrastOk(style)) ? [{ pageKey }] : [];
   });
@@ -177,7 +185,7 @@ export const pendingCount = (
   (live.palettePending ? 1 : 0);
 
 // Everything staged in a live-edit session (FLOW-455 undoes and redoes it).
-type Staged = {
+export type Staged = {
   pending: Record<string, PendingEdit>;
   layoutPending: Record<string, LayoutDoc | null>;
   navPending: NavHidden | null;
@@ -186,13 +194,26 @@ type Staged = {
 };
 const noEdits: Staged = { pending: {}, layoutPending: {}, navPending: null, navLayoutPending: null, palettePending: null };
 
+// FLOW-468: where this device keeps an Admin's unsaved live edits
+// (live-edit/edit-draft.ts). Save and Cancel clear it.
+export const draftKey = (userId: string) => `flowbase.live-edit-draft.${userId}`;
+const clearDraft = (userId: string | null | undefined) => {
+  try {
+    if (userId) window.localStorage.removeItem(draftKey(userId));
+  } catch {
+    // Blocked storage: nothing was kept.
+  }
+};
+
 export function CopyProvider({
   canEdit,
   canEditLayout = false,
+  userId,
   children,
 }: {
   canEdit: boolean;
   canEditLayout?: boolean;
+  userId?: string | null;
   children: ReactNode;
 }) {
   const client = useQueryClient();
@@ -286,14 +307,18 @@ export function CopyProvider({
     if (palettePending) await (await import("./live-edit/color-palette")).savePalette(client, palettePending);
     setHistory(resetHistory(noEdits));
     setTarget(null);
-  }, [client, pending, layoutPending, navPending, navLayoutPending, palettePending]);
+    clearDraft(userId);
+  }, [client, pending, layoutPending, navPending, navLayoutPending, palettePending, userId]);
   const cancel = useCallback(() => {
+    clearDraft(userId);
     setHistory(resetHistory(noEdits));
     setTarget(null);
     setPreviewRole(null);
     setEditingState(false);
-  }, []);
+  }, [userId]);
   const undo = useCallback(() => setHistory(undoStep), []);
+  // Picking up a recovered draft is one step Undo takes back.
+  const restore = useCallback((staged: Staged) => change("draft", () => staged), [change]);
   const redo = useCallback(() => setHistory(redoStep), []);
   const value = useMemo<LiveEdit>(
     () => ({
@@ -323,9 +348,11 @@ export function CopyProvider({
       canRedo: history.future.length > 0,
       previewRole,
       setPreviewRole,
+      staged: history.present,
+      restore,
     }),
     [overrides, canEdit, canEditLayout, layoutPending, stageLayout, navPending, stageNav, navLayoutPending, stageNavLayout, palettePending, stagePalette, editing, pending, target,
-      setEditing, stage, save, cancel, undo, redo, history.past.length, history.future.length, previewRole],
+      setEditing, stage, save, cancel, undo, redo, history.past.length, history.future.length, previewRole, history.present, restore],
   );
   return <LiveEditContext.Provider value={value}>{children}</LiveEditContext.Provider>;
 }
