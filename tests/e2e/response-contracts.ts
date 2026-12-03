@@ -1,4 +1,6 @@
 import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
+import { documentTemplateSchema, templateSummarySchema } from "../../shared/document-template";
+import { structuredContextSchema } from "../../shared/structured-document";
 import { z } from "zod";
 import { operationalReportSchema } from "../../shared/operational-reports";
 import { homeDashboardSchema } from "../../shared/home-dashboard";
@@ -335,6 +337,8 @@ export function responseSchema(
     if (!id && method === "GET") return proposalSchema.array();
     // FLOW-401: the document editor's lock.
     if (action === "edit-lock") return proposalEditLockSchema;
+    // FLOW-517: the structured editor's data (current version or New from template).
+    if (action === "structured") return structuredContextSchema;
     // FLOW-400: Delete.
     if (method === "DELETE" && !action) return proposalDeleteResultSchema;
     if (action === "mapping") return proposalMappingSchema.nullable();
@@ -425,5 +429,7 @@ export function responseSchema(
     if (path.endsWith("/archive") || path.endsWith("/restore")) return noteDocSummarySchema;
     return noteDocSchema;
   }
+  // Settings › Templates (FLOW-515).
+  if (resource === "document-templates") return !id && method === "GET" ? templateSummarySchema.array() : documentTemplateSchema;
   throw new Error(`Missing shared response contract for ${method} ${path}`);
 }
