@@ -55,6 +55,9 @@ export type Selection = {
   slot?: Slot;
   // Esc selects this.
   parent?: Selection | null;
+  // Which of several elements drawn with one key was pressed (a table shown
+  // twice on a page, FLOW-480): only that one shows its chrome.
+  instance?: string;
 };
 // A grid on screen that the Grid panel can edit.
 export type GridHandle = {

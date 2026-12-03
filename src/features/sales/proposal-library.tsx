@@ -93,7 +93,7 @@ export function ProposalLibrary() {
     (!term || `${row.title} ${row.docx?.fileName ?? ""} ${row.pdf?.fileName ?? ""}`.toLowerCase().includes(term)) &&
     (!uploaded || (row.uploadedAt !== null && Date.parse(row.uploadedAt) >= Date.now() - Number(uploaded) * 86_400_000)));
   return <>
-    <PageHeader title={<T id="proposals.library.title">Proposals</T>}
+    <PageHeader pageKey="proposals.library" title={<T id="proposals.library.title">Proposals</T>}
       subtitle={<T id="proposals.library.every-proposal">Every proposal, with its latest file.</T>}>
       <LayoutItem id="proposal-library.new-proposal" name="New proposal"><NewProposalButton onCreated={() => files.reload()} /></LayoutItem>
       <div className="proposal-view-toggle" role="group" aria-label="View">

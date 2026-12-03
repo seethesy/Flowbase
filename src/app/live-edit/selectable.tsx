@@ -1,4 +1,4 @@
-import { Suspense, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { Suspense, useId, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useEditor, useEditorOwner, type Selection, type SelectionKind } from "./editor-context";
 
 // An element inside a page block that live edit can select (FLOW-480): a
@@ -39,8 +39,10 @@ const CONTROLS = "input, textarea, select, button, a, [contenteditable='true'], 
 export function useSelectionOf(selectionKey: string, kind: SelectableProps["kind"], label: string) {
   const editor = useEditor();
   const owner = useEditorOwner();
-  const selection: Selection = { key: selectionKey, kind, label, crumbs: [...owner.crumbs, label], parent: owner.selection };
-  return { editor, selection, selected: editor?.selection?.key === selectionKey };
+  const instance = useId();
+  const selection: Selection = { key: selectionKey, kind, label, crumbs: [...owner.crumbs, label], parent: owner.selection, instance };
+  const current = editor?.selection;
+  return { editor, selection, selected: current?.key === selectionKey && (!current.instance || current.instance === instance) };
 }
 
 export function Selectable({ selectionKey, kind, label, as = "span", className, style, press = "pass", chrome, data, children }: SelectableProps) {
