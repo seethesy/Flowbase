@@ -13,6 +13,9 @@ const save = async (page: Page) => {
 async function remove(page: Page, name: string, permanent = false) {
   // A block on the page is deleted from its mini toolbar; a hidden or deleted one from its tray.
   const button = page.getByRole("button", { name: `${permanent ? "Delete permanently" : "Delete"} ${name}`, exact: true });
+  // Header and table items keep their own Delete; give the page a moment to
+  // draw it before falling back to the element's mini toolbar.
+  if (!permanent) await button.waitFor({ timeout: 3000 }).catch(() => undefined);
   if (!permanent && !(await button.count())) await tool(page, name, `Delete ${name}`);
   await button.click();
   const dialog = page.getByRole("dialog", { name: `${permanent ? "Delete permanently" : "Delete"} ${name}?`, exact: true });

@@ -81,12 +81,13 @@ for (const viewport of [
 test("rows with different columns save and render exactly: 40/30/30 above 45/55, on a phone too (FLOW-454 AC1)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   const doc = rowsDoc([row([4000, 3000, 3000], 4000), row([4500, 5500], 3000)], [
-    builtin("event-details", 0, 0), builtin("client", 1, 0), builtin("event-notes", 2, 0), builtin("proposal", 0, 1), builtin("booking", 1, 1),
+    // Row 2's second cell stays empty (an empty cell keeps its column).
+    builtin("event-details", 0, 0), builtin("client", 1, 0), builtin("event-notes", 2, 0), builtin("communication-log", 0, 1),
   ]);
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     await seed(page, doc, `/#/events/${fallGala().id}`, "events.detail");
-    await expect(viewBlock(page, "events.detail", "booking")).toBeVisible();
+    await expect(viewBlock(page, "events.detail", "communication-log")).toBeVisible();
     const m = await measure(viewGrid(page, "events.detail"));
     const label = `${viewport.width}px`;
     expect(m.rowCols[0].map((_, k) => share(m.rowCols[0], k)).map((v) => Math.round(v * 100)), label).toEqual([40, 30, 30]);

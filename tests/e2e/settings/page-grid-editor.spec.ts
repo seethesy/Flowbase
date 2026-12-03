@@ -137,6 +137,7 @@ test("a cell split into a stack of two holds two cards beside one tall card (AC3
   // has card grids).
   await editBlock(page, key, "client").click({ position: { x: 3, y: 3 } });
   const panel = await openGridPanel(page);
+  await expect(panel.getByText("Grid: Page grid", { exact: true })).toBeVisible();
   await choose(panel.getByRole("combobox", { name: "Split a cell of row 1 into a stack" }), { label: "Column 2" });
   await expect(editorBar(page).getByRole("status")).toContainText("Split row 1, column 2 into a stack of 2 rows");
   // Notes goes into the stack's second row by drag.

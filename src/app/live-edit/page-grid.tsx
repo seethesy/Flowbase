@@ -235,25 +235,32 @@ function GridView({
   // cards are all folded shrinks to them, so the cards below move up.
   const folds = useBlockFolds();
   const collapsed = (ref: LineRef) => lineFolded(view.items, ref, folds.folded);
-  // Each block's height while open, for a folded card's kept space.
+  // Each block's height while open, for a folded card's kept space. The
+  // observer lives in an effect (StrictMode-safe); every render it watches the
+  // grid's blocks and notes the open ones' heights.
   const openHeights = useRef(new Map<string, number>());
-  const observer = useMemo(
-    () =>
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver((entries) => {
-            for (const entry of entries) {
-              const element = entry.target as HTMLElement;
-              const id = element.dataset.blockId;
-              if (id && !element.dataset.folded) openHeights.current.set(id, element.getBoundingClientRect().height);
-            }
-          }),
-    [],
-  );
-  useEffect(() => () => observer?.disconnect(), [observer]);
-  const observe = useCallback((element: HTMLDivElement | null) => {
-    if (element) observer?.observe(element);
-  }, [observer]);
+  const [observer, setObserver] = useState<ResizeObserver | null>(null);
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const watcher = new ResizeObserver((entries) => {
+      for (const entry of entries) note(entry.target as HTMLElement);
+    });
+    setObserver(watcher);
+    return () => watcher.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const blocks = document.querySelectorAll<HTMLElement>(
+      `.page-grid[data-page-layout="${CSS.escape(pageKey)}"] :is(.grid-line, .grid-subrow) > [data-block-id]`,
+    );
+    for (const element of blocks) {
+      note(element);
+      observer?.observe(element);
+    }
+  });
+  function note(element: HTMLElement) {
+    const id = element.dataset.blockId;
+    if (id && !element.dataset.folded) openHeights.current.set(id, element.getBoundingClientRect().height);
+  }
   return (
     <GridLayout
       grid={view.grid}
@@ -275,7 +282,6 @@ function GridView({
         <Fragment key={block.id}>
         <div
           key="block"
-          ref={observe}
           className={`page-grid-block ${blockClass(block)}`}
           // FLOW-461: the card fills its cell; "Fill the whole space" off keeps
           // FLOW-389's rule (its row's set height at least, then its own

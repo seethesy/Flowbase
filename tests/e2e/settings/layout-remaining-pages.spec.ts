@@ -37,9 +37,11 @@ for (const entry of [
       await (await openGridPanel(page)).getByRole("button", { name: "Add a column to row 1" }).click();
       const item = namedBlock(page, entry.key, entry.name);
       await item.focus();
-      await item.press("Enter");
-      for (let n = 0; n < 10; n++) await item.press("ArrowUp");
-      await item.press("Enter");
+      await page.keyboard.press("Enter");
+      // Up to row 1 (rows between have their own columns), then its right cell.
+      for (let n = 0; n < 10; n++) await page.keyboard.press("ArrowUp");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
       await expect(namedBlock(page, entry.key, entry.name)).toHaveAttribute("aria-label", /row 1, column 2/);
       await expect(editGrid(page, entry.key)).toBeVisible();
       await (await tool(page, "SOP facts", "Delete SOP facts")).click();
