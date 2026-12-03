@@ -3,6 +3,7 @@ import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
+import { proposals } from "../../../worker/db/schema";
 import { choose } from "../dropdown";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
@@ -374,4 +375,27 @@ test("FLOW-459 AC3: switching a custom card's source keeps the fields the new so
   // A field the tasks source also has stays picked.
   await expect(content.getByRole("checkbox", { name: /^Show (Title|Task)$/ }).first()).toBeChecked();
   await cancelEditing(page);
+});
+
+test("FLOW-481 AC1: the proposal's Delete button starts red, turns Dark from its inspector, and still deletes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  const id = "f0000000-0000-4000-8000-000000000481";
+  await browserDb(async (db) => { await db.insert(proposals).values({ id, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal" }); });
+  await page.goto(`/#/proposals/${id}`);
+  const remove = () => page.locator('[data-row-item="proposals.delete"] button', { hasText: "Delete" }).first();
+  // Unedited: the app's red (FLOW-456).
+  await expect(page.getByRole("button", { name: "Delete Gala proposal" })).toHaveCSS("background-color", "rgb(169, 30, 52)");
+  await startEditing(page);
+  await selectElement(page, "Delete proposal");
+  const style = await inspectorTab(page, "Style");
+  await style.getByRole("group", { name: "Button colors" }).getByRole("button", { name: "Dark", exact: true }).click();
+  await saveAndExit(page);
+  const saved = (await storedOf("proposals.detail"))!;
+  expect(saved.rows?.["proposal-toolbar.end"]?.items?.["proposals.delete"]?.style).toMatchObject({ buttonFill: "#202c27", buttonText: "#ffffff" });
+  await expect(remove()).toHaveCSS("background-color", "rgb(32, 44, 39)");
+  // Recolored, it still deletes.
+  await remove().click();
+  await page.getByRole("button", { name: "Delete proposal", exact: true }).click();
+  await expect.poll(async () => browserDb(async (db) => Boolean((await db.select().from(proposals).where(eq(proposals.id, id)))[0]?.archivedAt))).toBe(true);
 });
