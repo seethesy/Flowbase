@@ -6,7 +6,8 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed } from "../../app/permissions";
 import { Fragment, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { formatBusinessDate, utcToBusinessTime } from "../../../shared/time";
-import { useAuth } from "../../app/auth";
+import { usePageSize } from "../../components/shared/page-size";
+import { TablePager } from "../../components/shared/table-pager";
 import { useResource } from "../../app/useResource";
 import { StatusSelect } from "../../components/ui/status-pill";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -104,10 +105,8 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
       return updated;
     }, { replace: true });
   };
-  const userId = useAuth()?.user.id ?? "anonymous";
-  const [pageSize, setPageSize] = useState(() => Number(localStorage.getItem(`flowbase.leads.page-size.${userId}`)) || 25);
+  const [pageSize, setPageSize] = usePageSize(heading === "leads" ? "leads.inbox" : "sales.overview", true);
   const [pageNumber, setPageNumber] = useState(1);
-  useEffect(() => { setPageSize(Number(localStorage.getItem(`flowbase.leads.page-size.${userId}`)) || 25); }, [userId]);
   useEffect(() => { setPageNumber(1); }, [status, source, owner, search, sort, direction]);
   const [error, setError] = useState("");
   const unsent = useUnsentCheck();
@@ -122,7 +121,6 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
         direction: sort === "receivedAt" && direction === "desc" ? undefined : direction,
         search: term || undefined }, cursor)));
   const data = leads.data ?? [];
-  const pageCount = Math.max(1, Math.ceil(data.length / pageSize));
   const shown = data.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
   const listedSources = useListLabels("lead_source");
   const sources = [...new Set([...listedSources, ...data.map((lead) => lead.source), ...source.split(",")].filter((value) => value && value !== "none"))];
@@ -266,18 +264,11 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
             </>;
           }}
         </TableLayout>}
-      <div className="lead-pager"><label><T id="leads.inbox.rows-per-page">Rows per page </T><Dropdown value={pageSize} onChange={(event) => {
-
-        const size = Number(event.target.value); setPageSize(size); setPageNumber(1);
-        localStorage.setItem(`flowbase.leads.page-size.${userId}`, String(size));
-      }}>{[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}</Dropdown></label>
-        <span><T id="leads.inbox.page-range" values={{ start: data.length ? (pageNumber - 1) * pageSize + 1 : 0, end: Math.min(pageNumber * pageSize, data.length), total: data.length }}>{"{start}–{end} of {total}"}</T></span>
-        <button type="button" disabled={pageNumber === 1} onClick={() => setPageNumber(pageNumber - 1)}><T id="leads.inbox.previous">Previous</T></button>
-        {Array.from({ length: pageCount }, (_, index) => index + 1).map((number) =>
-          <button type="button" key={number} aria-current={number === pageNumber ? "page" : undefined}
-            onClick={() => setPageNumber(number)}>{number}</button>)}
-        <button type="button" disabled={pageNumber === pageCount} onClick={() => setPageNumber(pageNumber + 1)}><T id="leads.inbox.next">Next</T></button>
-      </div>
+      <TablePager pageIndex={pageNumber - 1} pageSize={pageSize} total={data.length}
+        label={<T id="shared.data-table.items">items</T>}
+        onPageSize={(size) => { setPageSize(size); setPageNumber(1); }}
+        onPrevious={() => setPageNumber((page) => page - 1)}
+        onNext={() => setPageNumber((page) => page + 1)} />
   </>;
   const overlays = <>
     {selection.toast}

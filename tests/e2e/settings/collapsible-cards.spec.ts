@@ -8,8 +8,17 @@ const card = (page: Page, title: string) =>
 
 test("every Settings card folds to its title bar and back, by mouse and keyboard (AC1, AC2)", async ({ page }) => {
   await page.goto("/#/settings");
-  for (const title of ["Staff access", "Deleted records", "Company profile", "Lists", "Defaults", "Recent changes", "Time tracking"])
-    await expect(card(page, title).getByRole("button", { name: `Fold ${title}` })).toHaveAttribute("aria-expanded", "true");
+  for (const [view, titles] of [
+    ["Company", ["Company profile", "Email settings", "Defaults"]],
+    ["Staff", ["Time tracking", "Staff access"]],
+    ["Records", ["Lists", "Records"]],
+    ["History", ["Recent changes", "Deleted records"]],
+  ] as const) {
+    await page.getByRole("tab", { name: view, exact: true }).click();
+    for (const title of titles)
+      await expect(card(page, title).getByRole("button", { name: `Fold ${title}` })).toHaveAttribute("aria-expanded", "true");
+  }
+  await page.getByRole("tab", { name: "Company" }).click();
 
   const company = card(page, "Company profile");
   await company.getByRole("button", { name: "Fold Company profile" }).click();
