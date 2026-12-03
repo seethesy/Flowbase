@@ -2787,6 +2787,22 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .grid-subrow {
   min-height: 0;
 }
+/* FLOW-462: a cell of free elements. Each sits at its % place and size,
+   in stacking order; content that doesn't fit scrolls inside the element. */
+.grid-free-area {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.grid-free-area > * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.grid-free-area > :is(.page-grid-block, .layout-box),
+.grid-free-area > :is(.layout-block-frame, .layout-card-box-frame) > :is(.layout-block-body, .layout-box) {
+  overflow: auto;
+  min-height: 0;
+}
 /* The grid spans the whole content width of a record page or the dashboard
    (FLOW-358): every column of the wrapper, on its own row. */
 .detail-grid > .page-grid,
@@ -2965,7 +2981,8 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 /* "Hide on phone" (FLOW-278): its cell stays empty (FLOW-319 A4). */
 @media (max-width: 899px) {
-  .page-grid .grid-line > .layout-hide-phone {
+  .page-grid .grid-line > .layout-hide-phone,
+  .page-grid .grid-free-area > .layout-hide-phone {
     display: none !important;
   }
 }
@@ -4283,6 +4300,34 @@ button.layout-box-remove { color: var(--info); }
 .layout-add-menu button:hover {
   background: var(--editor-soft);
 }
+/* FLOW-468: the session's unsaved count, the recovered-draft notice and the
+   "Check before saving" line. */
+.editor-unsaved {
+  font-size: 12px;
+  color: var(--editor);
+  white-space: nowrap;
+}
+.editor-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--editor);
+  border-radius: 8px;
+  background: var(--editor-soft);
+}
+.editor-draft p {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 13px;
+}
+.editor-check {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--warning-text, #92400e);
+}
 .editor-breadcrumb {
   display: flex;
   flex-wrap: wrap;
@@ -4541,6 +4586,12 @@ html:has(body.workspace-editing) {
   margin: 0 0 0 22px;
   font-size: 11px;
 }
+/* FLOW-462: a free element's stacking buttons. */
+.layout-inspector-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .layout-inspector-action {
   align-self: flex-start;
   padding: 4px 10px;
@@ -4720,6 +4771,39 @@ html:has(body.workspace-editing) {
 }
 .layout-block-frame {
   height: auto;
+}
+/* FLOW-462: a free element's resize handles (when selected) and the pink
+   alignment guides shown while it is dragged. */
+.layout-free-handle {
+  position: absolute;
+  z-index: 31;
+  width: 10px;
+  height: 10px;
+  background: #fff;
+  border: 2px solid var(--editor, #4f46e5);
+  border-radius: 2px;
+  touch-action: none;
+}
+/* Inside the frame's edges, so each handle is under the pointer whole. */
+.layout-free-handle.is-nw { left: 0; top: 0; cursor: nwse-resize; }
+.layout-free-handle.is-n { left: calc(50% - 5px); top: 0; cursor: ns-resize; }
+.layout-free-handle.is-ne { right: 0; top: 0; cursor: nesw-resize; }
+.layout-free-handle.is-e { right: 0; top: calc(50% - 5px); cursor: ew-resize; }
+.layout-free-handle.is-se { right: 0; bottom: 0; cursor: nwse-resize; }
+.layout-free-handle.is-s { left: calc(50% - 5px); bottom: 0; cursor: ns-resize; }
+.layout-free-handle.is-sw { left: 0; bottom: 0; cursor: nesw-resize; }
+.layout-free-handle.is-w { left: 0; top: calc(50% - 5px); cursor: ew-resize; }
+.layout-free-guide {
+  position: absolute;
+  z-index: 32;
+  pointer-events: none;
+  background: #ec4899;
+}
+.layout-free-guide.is-x { width: 1px; }
+.layout-free-guide.is-y { height: 1px; }
+[data-free="true"].layout-block-frame,
+[data-free="true"].layout-card-box-frame {
+  touch-action: none;
 }
 .layout-mini-toolbar {
   position: absolute;

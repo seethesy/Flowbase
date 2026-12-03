@@ -1,12 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { EyeOff, Lock, Move, Pencil, Unlock } from "lucide-react";
+import { BringToFront, EyeOff, Lock, Move, Pencil, SendToBack, Unlock } from "lucide-react";
 import { fieldDef, type SourceKey } from "../../../shared/fields";
 import { layoutItemGone, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
 import { NoteSettings } from "./note-settings";
 import {
-  boxGridDoc,
-  emptySlots,
-  fromBoxGridDoc,
   slotOf,
   type GridDoc,
   type GridResult,
@@ -15,6 +12,11 @@ import {
 } from "../../../shared/page-grid";
 import {
   addBlock,
+  boxGridDoc,
+  emptySlots,
+  fromBoxGridDoc,
+  restack,
+  setPlacement,
 } from "../../../shared/page-grid-edit";
 import { Button } from "../../components/ui/button";
 import { BoxContent, BOX_COL_GAP, BOX_ROW_GAP } from "../../components/layout-boxes";
@@ -170,6 +172,27 @@ export default function CardGridEditor({
             onClick: () => hide(box),
           }]
         : []),
+      // FLOW-462: a free box's stacking order.
+      ...(box.free
+        ? [
+            {
+              id: "forward",
+              label: "Forward",
+              name: `Bring ${boxName} forward`,
+              icon: <BringToFront size={14} aria-hidden="true" />,
+              disabled: locked ? lockedReason : undefined,
+              onClick: () => run(restack(doc, box.id, "forward", name)),
+            },
+            {
+              id: "back",
+              label: "Back",
+              name: `Send ${boxName} back`,
+              icon: <SendToBack size={14} aria-hidden="true" />,
+              disabled: locked ? lockedReason : undefined,
+              onClick: () => run(restack(doc, box.id, "back", name)),
+            },
+          ]
+        : []),
     ];
   };
   const selected = editor?.selection?.gridKey === gridKey && editor.selection.kind === "box"
@@ -210,6 +233,9 @@ export default function CardGridEditor({
               onFill={(fill) => patch(box.id, { fill: fill ? undefined : false })}
               locked={Boolean(box.locked)}
               onLock={(on) => patch(box.id, { locked: on ? true : undefined })}
+              free={Boolean(box.free)}
+              onFree={(free) => run(setPlacement(doc, box.id, free, name))}
+              onRestack={(direction) => run(restack(doc, box.id, direction, name))}
             />
           ),
           style: <StylePanel kind="box" style={box.style} onChange={(style) => patch(box.id, { style })} />,
@@ -288,6 +314,7 @@ export default function CardGridEditor({
                 data-locked={box.locked ? "true" : undefined}
                 data-fill={box.fill === false ? "false" : undefined}
               >
+                {item.freeChrome}
                 {item.selected && (
                   <MiniToolbar
                     name={boxName}

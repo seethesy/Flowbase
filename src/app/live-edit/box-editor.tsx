@@ -7,14 +7,14 @@ import { layoutItemGone, textVariants, type BoxGrid, type LayoutBox } from "../.
 import { usePermissions } from "../permissions";
 import { variantNames } from "./text-variants";
 import {
-  boxGridDoc,
-  emptyBoxGrid,
-  emptySlots,
-  fromBoxGridDoc,
   type Target,
 } from "../../../shared/page-grid";
 import {
   addBlock,
+  boxGridDoc,
+  emptyBoxGrid,
+  emptySlots,
+  fromBoxGridDoc,
 } from "../../../shared/page-grid-edit";
 
 // Adding and removing boxes on a card's inner grid (FLOW-255/256): field boxes
