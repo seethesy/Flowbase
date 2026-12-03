@@ -1,10 +1,11 @@
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { COPY_MAX_LENGTH, placeholderError, placeholderNames, placeholdersMatch } from "../../../shared/copy";
 import { Button } from "../../components/ui/button";
 import { useLiveEdit, type EditorTarget } from "../copy";
 import { WordingEditor } from "./wording-editor";
+import { useDeletion } from "./layout-deletion";
 
 // The inline wording editor (FLOW-240): one text, or a plural's two forms side
 // by side, each in the chip box (FLOW-457). Loaded on demand by LiveEditLayer.
@@ -77,8 +78,20 @@ function WordingField({
   );
 }
 
+// Where deleted words were, for the Deleted panel (FLOW-464): their block's
+// name in the editor ("Tasks"), when they sit in one.
+export function textPlace(anchor: HTMLElement): string | null {
+  const frame = anchor.closest(".layout-block-frame");
+  return frame?.querySelector(":scope > .layout-block-tag")?.firstChild?.textContent?.trim() || null;
+}
+export const deletedTextName = (words: string, place: string | null) => {
+  const quoted = `\u201c${words.trim().replace(/\s+/g, " ").slice(0, 120)}\u201d`;
+  return (place ? `${quoted} in ${place}` : quoted).slice(0, 200);
+};
+
 export function CopyEditor({ target }: { target: EditorTarget }) {
   const live = useLiveEdit();
+  const deletion = useDeletion();
   const [position, setPosition] = useState({ top: 0, left: 0 });
   // A plural's two forms side by side (FLOW-457); otherwise the one text.
   const forms = target.plural
@@ -126,6 +139,18 @@ export function CopyEditor({ target }: { target: EditorTarget }) {
       </div>
       <div className="live-copy-editor-actions">
         <small>{target.plural ? target.id.replace(/\.(one|other)$/, "") : target.id}</small>
+        {target.remove && (
+          <Button
+            variant="destructive-ghost"
+            onClick={() => {
+              const words = target.anchor.textContent ?? target.defaultText;
+              target.remove!(deletion(deletedTextName(words, textPlace(target.anchor))));
+              live.close();
+            }}
+          >
+            <Trash2 size={14} /> Delete text
+          </Button>
+        )}
         <Button variant="outline" onClick={() => live.close()}>
           Done
         </Button>

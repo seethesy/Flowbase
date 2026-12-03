@@ -15,7 +15,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { builtinCard, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
+import { builtinCard, cardTitle, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import { blockShown, lineFolded, sameLine, viewGrid, type LineRef } from "../../../shared/page-grid";
 import { fillStyle, GridLayout } from "./grid-layout";
 import { BlockFoldContext } from "../../components/shared/card-fold";
@@ -112,7 +112,7 @@ export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
   block.kind === "builtin"
     ? (builtins.find((b) => b.id === block.id)?.name ?? block.id)
     : block.kind === "card"
-      ? block.card.title.trim() || "Card"
+      ? cardTitle(block.card) || "Card"
       : variantNames[block.variant];
 
 // Whether a block shows to this role (FLOW-269): the card's visibleTo roles, and
@@ -198,7 +198,7 @@ export function PageGrid({
       {layout.editing ? (
         <Suspense fallback={null}><PageGridEditor layout={layout} doc={doc} builtins={builtins} content={content} /></Suspense>
       ) : (
-        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={role} />
+        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={role} builtins={builtins} />
       )}
     </PageLayoutProvider>
   );
@@ -217,12 +217,14 @@ function GridView({
   content,
   record,
   role,
+  builtins,
 }: {
   pageKey: string;
   doc: LayoutDoc;
   content: Map<string, ReactNode>;
   record: PageLayout["record"];
   role: string | undefined;
+  builtins: BuiltinBlock[];
 }) {
   const shown = doc.blocks.filter(blockShown);
   const present = shown.filter(
@@ -254,6 +256,7 @@ function GridView({
     for (const element of blocks) {
       note(element);
       observer?.observe(element);
+      labelIfUntitled(element);
     }
   });
   function note(element: HTMLElement) {
@@ -288,6 +291,7 @@ function GridView({
           // content). Folded (FLOW-422): just its header.
           style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, frame.screen, folded), ...styleVars(block.style) }}
           data-block-id={block.id}
+          data-block-name={blockName(block, builtins)}
           data-fill={block.fill === false ? "false" : undefined}
           data-folded={folds.folded.has(block.id) ? "true" : undefined}
         >
@@ -301,6 +305,19 @@ function GridView({
       }}
     />
   );
+}
+
+// FLOW-464: a card with no visible heading (deleted, or never had one) is a
+// region named after its block, so a screen reader still announces it.
+function labelIfUntitled(element: HTMLElement) {
+  const headings = [...element.querySelectorAll("h1, h2, h3, h4, [role='heading']")];
+  if (headings.some((heading) => !heading.closest(".sr-only, .layout-title-hidden"))) {
+    element.removeAttribute("role");
+    element.removeAttribute("aria-label");
+  } else {
+    element.setAttribute("role", "region");
+    element.setAttribute("aria-label", element.dataset.blockName ?? "Card");
+  }
 }
 
 // Each block's foldable cards report whether they are folded (FLOW-422); a

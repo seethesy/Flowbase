@@ -49,10 +49,10 @@ const CardContent = lazy(() => import("./card-builder").then((module) => ({ defa
 // the bottom toolbar keeps Add card, Add text, Hidden items, Deleted items
 // and Reset page layout. Edit chrome wording isn't wrapped in <T>.
 
-// FLOW-363: a new card's heading starts as "Heading". FLOW-459: a new card goes
+// FLOW-464: a new card starts with no heading (its Content tab has + Add heading). FLOW-459: a new card goes
 // on the page at once, showing its source's name field, selected with its
 // Content tab open.
-export const NEW_CARD_TITLE = "Heading";
+export const NEW_CARD_TITLE = "";
 const newCard = (recordSource: SourceKey | null): CardConfig => ({
   title: NEW_CARD_TITLE,
   source: recordSource ? { type: "record" } : { type: "list", list: "events" },
@@ -152,7 +152,7 @@ export default function PageGridEditor({
     if (what.kind === "card") {
       const card = newCard(recordSource);
       const id = newBoxId("card", doc.blocks.map((block) => block.id));
-      const result = addBlock(doc, { kind: "card", id, card, x: 0, y: 0, w: 1, h: 1 }, target, (other) => (other === id ? card.title : names(other)));
+      const result = addBlock(doc, { kind: "card", id, card, x: 0, y: 0, w: 1, h: 1 }, target, (other) => (other === id ? "Card" : names(other)));
       if (run(result) && result.ok) {
         const added = result.doc.blocks.find((block) => block.id === id);
         if (added) {

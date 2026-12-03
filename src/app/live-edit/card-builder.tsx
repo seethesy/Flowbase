@@ -9,6 +9,7 @@ import {
   type CardConfig,
   type BoxGrid,
   type CardFilter,
+  cardTitle,
   layoutItemGone,
   textVariants,
 } from "../../../shared/layout";
@@ -29,7 +30,8 @@ const CardGridEditor = lazy(() => import("./card-grid-editor"));
 // is unchanged. Edit chrome: its wording isn't wrapped in <T>.
 
 // "+ Add heading" on a card that has none.
-export const NEW_HEADING = "Heading";
+// "+ Add heading" starts from this (not the retired placeholder "Heading", FLOW-464).
+export const NEW_HEADING = "New heading";
 
 // Rows the preview shows at most.
 const PREVIEW_ROWS = 3;
@@ -301,7 +303,7 @@ export function CardContent({
         <p className="layout-scope-note">
           A built-in card: its heading and what it shows stay as they are. Choose its fields, filters, sort and rows.
         </p>
-      ) : card.title ? (
+      ) : cardTitle(card) ? (
         <div className="layout-card-heading">
           <label className="form-field">
             <span>Heading</span>

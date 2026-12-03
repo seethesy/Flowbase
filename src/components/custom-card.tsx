@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../app/queryClient";
 import { canReadField, fieldRegistry, type SourceKey } from "../../shared/fields";
-import { layoutItemGone, type CardConfig } from "../../shared/layout";
+import { cardTitle, layoutItemGone, type CardConfig } from "../../shared/layout";
 import type { Actor } from "../../shared/access";
 import { T } from "../app/copy";
 import { usePermissions } from "../app/permissions";
@@ -65,17 +65,18 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
   }, queryClient);
   const source = target?.source;
   const problem = cardProblem(card, source ?? null, actor);
+  const title = cardTitle(card);
   return (
-    <section className="panel layout-card" data-card-id={cardId}>
+    <section className="panel layout-card" data-card-id={cardId} aria-label={title ? undefined : "Card"}>
       {/* FLOW-459: a card whose heading was deleted shows none. */}
-      {!card.title.trim() ? null : preview ? (
+      {!title ? null : preview ? (
         <div className="section-heading">
-          <h2>{card.title}</h2>
+          <h2>{title}</h2>
         </div>
       ) : (
-        <LayoutHeader headerKey={`${cardId}.title`} name={`${card.title} header`}>
+        <LayoutHeader headerKey={`${cardId}.title`} name={`${title} header`}>
         <div className="section-heading">
-          <h2>{card.title}</h2>
+          <h2>{title}</h2>
         </div>
         </LayoutHeader>
       )}

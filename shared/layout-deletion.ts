@@ -13,6 +13,8 @@ export function layoutItems(doc: StoredLayoutDoc): DeletedItem[] {
   }
   for (const [key, state] of Object.entries(doc.tables)) items.push({ key: `table/${key}`, kind: "Table", builtin: true, state });
   for (const [key, state] of Object.entries(doc.headers ?? {})) items.push({ key: `header/${key}`, kind: "Header", builtin: true, state });
+  // FLOW-464: deleted wording (help text, empty states, a renamed block heading).
+  for (const [key, state] of Object.entries(doc.texts ?? {})) items.push({ key: `text/${key}`, kind: "Text", builtin: true, state });
   // FLOW-432: a button, toggle or filter in a row.
   for (const [row, config] of Object.entries(doc.rows ?? {})) for (const [id, state] of Object.entries(config.items ?? {}))
     items.push({ key: `row-item/${row}/${id}`, kind: "Button", builtin: true, state });
