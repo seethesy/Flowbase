@@ -3,6 +3,7 @@ import { test, expect, type Page } from "../auth-fixture";
 import { browserDb, seedLeads, seedRecords } from "../database";
 import { fallGala, juniper, lead } from "../fixtures";
 import { uiLayout } from "../../../worker/db/schema";
+import { pressFrame } from "./page-grid-helpers";
 import { startEditing, cancelEditing, saveAndExit, saveChanges, inspectorTab } from "../live-edit";
 
 // FLOW-322 AC5, extending layout-every-screen.spec.ts: every screen's page
@@ -49,7 +50,7 @@ async function editAndSave(page: Page, path: string) {
     // its inspector's Layout tab (FLOW-459).
     const block = frame.locator("> .grid-line > [data-block-id]").first();
     if (await block.count()) {
-      await block.click({ position: { x: 3, y: 3 } });
+      await pressFrame(block);
       const toggle = (await inspectorTab(page, "Layout")).getByRole("checkbox", { name: "Show on phones" });
       if (await toggle.count()) await toggle.click();
     }

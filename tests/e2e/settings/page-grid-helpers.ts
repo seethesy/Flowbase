@@ -75,7 +75,7 @@ export async function halfWidthAndMove(page: Page, pageKey: string, name: string
   const item = namedBlock(page, pageKey, name);
   const label = (await item.getAttribute("aria-label")) ?? "";
   const rowNumber = Number(/, row (\d+)/.exec(label)?.[1] ?? "1");
-  await item.click({ position: { x: 3, y: 3 } });
+  await pressFrame(item);
   await (await openGridPanel(page)).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
   await expect(editGrid(page, pageKey).getByRole("button", { name: `Empty cell, row ${rowNumber}, column 2`, exact: true })).toBeVisible();
   await item.focus();
@@ -207,6 +207,7 @@ export const share = (sizes: number[], index: number) => sizes[index] / sizes.re
 // laid out at its reference width while editing (FLOW-490), so an element's
 // own controls can sit anywhere in its frame; this looks from its top right.
 export async function dragPoint(frame: Locator) {
+  await frame.scrollIntoViewIfNeeded();
   const point = await frame.evaluate((el) => {
     const skip = "input, textarea, select, button, a, [contenteditable='true'], [role='button'], [role='separator'], [role='menuitem'], label, [data-selectable], [data-handle]";
     const box = el.getBoundingClientRect();
@@ -237,4 +238,18 @@ export async function dragPoint(frame: Locator) {
   });
   if ("miss" in point) throw new Error(`No free spot to drag the element by: ${point.miss}`);
   return point;
+}
+
+// Presses an element's frame where the element itself takes the press (not a
+// control or an inner selectable part), with Shift when asked.
+export async function pressFrame(frame: Locator, shift = false) {
+  const page = frame.page();
+  // No clear spot (a small element its content fills): its corner, as before.
+  const at = await dragPoint(frame).catch(async () => {
+    const box = (await frame.boundingBox())!;
+    return { x: box.x + 3, y: box.y + 3 };
+  });
+  if (shift) await page.keyboard.down("Shift");
+  await page.mouse.click(at.x, at.y);
+  if (shift) await page.keyboard.up("Shift");
 }

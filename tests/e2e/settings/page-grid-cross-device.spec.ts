@@ -16,6 +16,7 @@ import {
   GAP,
   measure,
   openGridPanel,
+  pressFrame,
   save,
   screenHeight,
   selectBlock,
@@ -55,7 +56,7 @@ async function author(page: Page) {
   await panel.getByRole("button", { name: "Add a column to row 2" }).click();
   await panel.getByRole("button", { name: "+ Add row" }).click();
   // Pick List's cell and the empty one beside it, then Merge.
-  await editBlock(page, KEY, "list").click({ position: { x: 3, y: 3 } });
+  await pressFrame(editBlock(page, KEY, "list"));
   await emptyCell(page, 1, 1).click({ modifiers: ["Shift"] });
   // Selecting List showed the dock's Inspector tab; the Grid panel's comes back (FLOW-486).
   await openGridPanel(page);
