@@ -43,7 +43,9 @@ describe("FLOW-338: extracting a BEO from the template layout", () => {
 
   it("keeps further sections and unplaced text, and they reach the notes (AC3)", async () => {
     const draft = await sample();
-    expect(draft.unrecognized).toEqual(["Post event: team unloads the truck"]);
+    // FLOW-510: an untimed line under a schedule heading is a schedule note.
+    expect(draft.unrecognized).toEqual([]);
+    expect(draft.scheduleNotes).toEqual(["Post event: team unloads the truck"]);
     expect(draft.other).toEqual([{ heading: "Inventory- Warehouse", lines: ["Left | Arrived | Qty | Item | Unload", "| | 8 | Sample linens | floor"] }]);
     const notes = importedNotes(draft);
     expect(notes).toContain("Event summary\nEvent title: Sample Harbor Reunion\nClient: Testwood Family");
@@ -51,7 +53,7 @@ describe("FLOW-338: extracting a BEO from the template layout", () => {
     expect(notes).toContain("Drinks\nSample spritz - prebatched");
     expect(notes).toContain("Staff\nCaptain- Pat Example (captain)");
     expect(notes).toContain("Inventory- Warehouse");
-    expect(notes).toContain("Not recognized\nPost event: team unloads the truck");
+    expect(notes).toContain("Schedule notes\nPost event: team unloads the truck");
   });
 
   it("reads the new event from the summary (Q4)", async () => {

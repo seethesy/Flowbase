@@ -31,32 +31,46 @@ export const beoImportSummaryLabels: Record<BeoImportSummaryKey, string> = {
 
 export type BeoImportScheduleRow = { time: string; cue: string; notes: string; source: string };
 export type BeoImportSection = { heading: string; lines: string[] };
+// FLOW-510: a contact named on the BEO (MAIN POC, Day-of Contact, Planner…).
+// Kept for the BEO's notes; never the event's client.
+export type BeoImportContact = { role: string; name: string; phone: string; email: string };
 export type BeoImportDraft = {
   summary: Partial<Record<BeoImportSummaryKey, string>>;
-  // "Set up 2:00pm–3:00pm" and the like, from Duration.
+  // "Set up 2:00pm–3:00pm" and the like, from Duration (and Arrival).
   durations: string[];
+  contacts: BeoImportContact[];
   menu: string[];
   drinks: string[];
   staff: string[];
   schedule: BeoImportScheduleRow[];
+  // Lines in the schedule section without a readable time (FLOW-510).
+  scheduleNotes: string[];
   setup: string[];
+  // PREP / PREP LIST / KITCHEN PREP lines (FLOW-510).
+  prep: string[];
   // Further sections of the file (Layout, Inventory lists…), kept as text.
   other: BeoImportSection[];
-  // Text that fits no section, and schedule lines without a readable time.
+  // Text that fits no section.
   unrecognized: string[];
 };
 
-type Section = "summary" | "duration" | "menu" | "drinks" | "staff" | "schedule" | "setup" | "other" | "none";
+type Section = "summary" | "duration" | "menu" | "drinks" | "staff" | "schedule" | "setup" | "prep" | "other" | "none";
 
 const clean = (value: string) => value.replace(/\s+/g, " ").trim();
-const heading = (value: string): { section: Section; title: string } | null => {
-  const title = clean(value);
+// A section heading, in capitals or not, with or without a colon (FLOW-510).
+// "Menu for 65 guests" also gives the guest count.
+const heading = (value: string): { section: Section; title: string; guests?: string } | null => {
+  const title = clean(value).replace(/:$/, "").trim();
   const plain = title.replace(/[^a-z ]/gi, " ").replace(/\s+/g, " ").trim().toLowerCase();
   if (/^event summary$/.test(plain)) return { section: "summary", title };
-  if (/^menu$/.test(plain)) return { section: "menu", title };
-  if (/^drinks?$|^bar menu$|^beverages?$/.test(plain)) return { section: "drinks", title };
-  if (/^staff(ing)?$/.test(plain)) return { section: "staff", title };
-  if (/^schedule\b/.test(plain) || /^timeline$|^run of show$/.test(plain)) return { section: "schedule", title };
+  const menuFor = /^menu for (\d{1,6}) guests?$/i.exec(title);
+  if (menuFor) return { section: "menu", title, guests: menuFor[1] };
+  if (/^food set ?up$/.test(plain)) return { section: "setup", title };
+  if (/^(?:menu|food|buffet|plated|stations)$/.test(plain)) return { section: "menu", title };
+  if (/^(?:drinks?|bar menu|beverages?|bar|bar set ?up|alcohol|alcohol package|non alcoholic(?: drinks)?)$/.test(plain)) return { section: "drinks", title };
+  if (/^(?:staff(?:ing)?|team)$/.test(plain)) return { section: "staff", title };
+  if (/^schedule\b/.test(plain) || /^(?:timeline|run of show)$/.test(plain)) return { section: "schedule", title };
+  if (/^(?:prep|prep list|kitchen prep)$/.test(plain)) return { section: "prep", title };
   if (/^setup decor list$|^set up decor list$|^setup and decor$|^decor list$/.test(plain)) return { section: "setup", title };
   // Further template sections: kept whole.
   if (/^(layout|inventory\b.*|bar pull list|pull list|photos?\b.*)$/.test(plain)) return { section: "other", title };
@@ -64,14 +78,34 @@ const heading = (value: string): { section: Section; title: string } | null => {
 };
 
 const summaryLabels: [RegExp, BeoImportSummaryKey][] = [
+  [/^(?:event|event name|event title)$/i, "title"],
   [/^client(?:'s|’s)?(?: name)?$/i, "client"],
   [/^(?:event )?date$|^date of event$/i, "date"],
-  [/^(?:event )?(?:address|location)$/i, "address"],
+  [/^(?:event )?(?:address|location)$|^venue$/i, "address"],
   [/^(?:# of guests|guests|guest count|number of guests)$/i, "guests"],
-  [/^event type$|^type of (?:event|service)$/i, "eventType"],
+  [/^event type$|^type of (?:event|service)$|^service style$/i, "eventType"],
   [/^components$/i, "components"],
   [/^transportation$/i, "transportation"],
 ];
+const contactLabels = /^(?:main poc|poc|contact|day[- ]of contact|planner|venue contact)$/i;
+const arrivalLabels = /^arriv(?:al|e)$/i;
+
+const emailPattern = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
+const phonePattern = /(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
+// "Pat Example 555-010-0123 pat@example.test" as a contact under its label.
+export function contactFrom(role: string, value: string): BeoImportContact {
+  const email = value.match(emailPattern)?.[0] ?? "";
+  const phone = value.match(phonePattern)?.[0] ?? "";
+  const name = clean(value.replace(email, " ").replace(phone, " ").replace(/[|,;·–—-]+\s*$/, "").replace(/\s[|,;·–—-]\s/g, " "));
+  return { role: clean(role), name, phone: clean(phone), email };
+}
+export const contactLine = (contact: BeoImportContact) =>
+  `${contact.role}: ${[contact.name, contact.phone, contact.email].filter(Boolean).join(" · ")}`;
+// A review line ("MAIN POC: Pat · 555…") back as a contact.
+export function contactOfLine(line: string): BeoImportContact | null {
+  const pair = /^([^:]{1,40}):\s*(.+)$/.exec(clean(line));
+  return pair ? contactFrom(pair[1], pair[2].replace(/·/g, " ")) : null;
+}
 
 // "9:30AM", "12PM", "4PM-4:30PM", "4:30-5:30PM": the start time, 24-hour.
 const clock = String.raw`\d{1,2}(?::[0-5]\d)?\s*(?:[ap]\.?m\.?)?`;
@@ -93,29 +127,70 @@ function scheduleLine(value: string): BeoImportScheduleRow | null {
   return { time, cue, notes: match[2] ? `Until ${clean(match[2])}` : "", source: clean(value) };
 }
 
+// A labelled value: "Label: value" text, or a table row whose first cell is the
+// label (with or without a colon) and whose next filled cell is the value.
+function labelled(block: BeoImportBlock, value: string): [string, string] | null {
+  const cells = (block.rows?.[0] ?? []).map(clean).filter(Boolean);
+  if (block.kind === "table" && cells.length >= 2 && cells[0].length <= 40) return [cells[0].replace(/:$/, "").trim(), cells.slice(1).join(" ")];
+  const pair = /^([^:]{1,40}):\s*(.*)$/.exec(value);
+  return pair ? [pair[1].trim(), clean(pair[2])] : null;
+}
+
 export function extractBeo(blocks: BeoImportBlock[]): BeoImportDraft {
   const draft: BeoImportDraft = {
-    summary: {}, durations: [], menu: [], drinks: [], staff: [], schedule: [], setup: [], other: [], unrecognized: [],
+    summary: {}, durations: [], contacts: [], menu: [], drinks: [], staff: [], schedule: [], scheduleNotes: [],
+    setup: [], prep: [], other: [], unrecognized: [],
   };
   let section: Section = "none";
   let first = true;
+  let menuGuests: string | undefined;
   for (const block of blocks) {
+    const cells = (block.rows?.[0] ?? []).map(clean).filter(Boolean);
     const value = clean(block.text);
     if (!value) continue;
     // The first line is the title: "BEO <event title>".
     if (first) {
       first = false;
+      // A bare "BANQUET EVENT ORDER" / "BEO" title line names no event (FLOW-510).
+      if (/^(?:banquet event order|b\.?e\.?o\.?)$/i.test(value)) continue;
       const title = /^b\.?e\.?o\.?\s*[-–—:]?\s*(.+)$/i.exec(value);
       if (title) {
         draft.summary.title = title[1].trim();
         continue;
       }
     }
-    if (block.kind !== "table") {
-      const next = heading(value);
+    // A heading, also as a one-cell table row.
+    if (block.kind !== "table" || cells.length === 1) {
+      const next = heading(cells.length === 1 ? cells[0] : value);
       if (next) {
         section = next.section;
+        if (next.guests) menuGuests = next.guests;
         if (section === "other") draft.other.push({ heading: next.title, lines: [] });
+        continue;
+      }
+    }
+    // Contacts and summary labels are read wherever they sit (FLOW-510): a
+    // summary table, label lines before any heading, a POC line in the timeline.
+    const pair = labelled(block, value);
+    if (pair && section !== "other" && section !== "menu" && section !== "drinks") {
+      const [label, text] = pair;
+      if (contactLabels.test(label)) {
+        if (text) draft.contacts.push(contactFrom(label, text));
+        continue;
+      }
+      if (arrivalLabels.test(label)) {
+        if (text) draft.durations.push(`Arrival ${text}`);
+        continue;
+      }
+      if (/^duration$/i.test(label)) {
+        section = "duration";
+        if (text) draft.durations.push(text);
+        continue;
+      }
+      const key = summaryLabels.find(([pattern]) => pattern.test(label))?.[1];
+      if (key && (section === "none" || section === "summary" || section === "duration")) {
+        section = "summary";
+        if (text && !draft.summary[key]) draft.summary[key] = text;
         continue;
       }
     }
@@ -125,26 +200,13 @@ export function extractBeo(blocks: BeoImportBlock[]): BeoImportDraft {
       if (/^time$/i.test(time) && /^event$/i.test(what)) continue;
       const row = scheduleLine(`${time} ${what}`);
       if (row) draft.schedule.push({ ...row, notes: [row.notes, details].filter(Boolean).join(" · ") });
-      else draft.unrecognized.push(value);
+      else draft.scheduleNotes.push(value);
       continue;
     }
     switch (section) {
-      case "summary":
-      case "duration": {
-        const pair = /^([^:]{1,40}):\s*(.*)$/.exec(value);
-        if (pair && /^duration$/i.test(pair[1].trim())) {
-          section = "duration";
-          if (pair[2].trim()) draft.durations.push(clean(pair[2]));
-          break;
-        }
-        const key = pair && summaryLabels.find(([label]) => label.test(pair[1].trim()))?.[1];
-        if (pair && key) {
-          section = "summary";
-          if (pair[2].trim()) draft.summary[key] = clean(pair[2]);
-        } else if (section === "duration") draft.durations.push(value);
-        else draft.unrecognized.push(value);
+      case "duration":
+        draft.durations.push(value);
         break;
-      }
       case "menu":
         draft.menu.push(value);
         break;
@@ -157,11 +219,14 @@ export function extractBeo(blocks: BeoImportBlock[]): BeoImportDraft {
       case "schedule": {
         const row = scheduleLine(value);
         if (row) draft.schedule.push(row);
-        else draft.unrecognized.push(value);
+        else draft.scheduleNotes.push(value);
         break;
       }
       case "setup":
         draft.setup.push(value);
+        break;
+      case "prep":
+        draft.prep.push(value);
         break;
       case "other":
         draft.other.at(-1)!.lines.push(value);
@@ -170,6 +235,8 @@ export function extractBeo(blocks: BeoImportBlock[]): BeoImportDraft {
         draft.unrecognized.push(value);
     }
   }
+  // "Menu for 65 guests" when the summary gives no count.
+  if (!draft.summary.guests && menuGuests) draft.summary.guests = menuGuests;
   return draft;
 }
 
@@ -187,8 +254,9 @@ export function eventFromSummary(draft: Pick<BeoImportDraft, "summary" | "schedu
 }
 
 const lines = (title: string, values: string[]) => (values.length ? [`${title}\n${values.join("\n")}`] : []);
-// The BEO notes the import writes: the summary, menu, drinks, staff, further
-// sections and anything unrecognized (AC3), each under its heading.
+// The BEO notes the import writes: the summary, contacts, menu, drinks, staff,
+// schedule notes, prep, further sections and anything unrecognized (AC3), each
+// under its heading.
 export function importedNotes(draft: BeoImportDraft) {
   const summary = beoImportSummaryKeys
     .filter((key) => draft.summary[key])
@@ -196,9 +264,12 @@ export function importedNotes(draft: BeoImportDraft) {
     .concat(draft.durations.map((line) => `Duration: ${line}`));
   return [
     ...lines("Event summary", summary),
+    ...lines("Contacts", draft.contacts.map(contactLine)),
     ...lines("Menu", draft.menu),
     ...lines("Drinks", draft.drinks),
     ...lines("Staff", draft.staff),
+    ...lines("Schedule notes", draft.scheduleNotes),
+    ...lines("Prep", draft.prep),
     // A further section keeps its heading even when it has no text of its own.
     ...draft.other.map((section) => [section.heading, ...section.lines].join("\n")),
     ...lines("Not recognized", draft.unrecognized),

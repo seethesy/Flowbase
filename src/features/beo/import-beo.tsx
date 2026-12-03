@@ -5,6 +5,8 @@ import type { FlowEvent } from "../../../shared/core-records";
 import {
   beoImportSummaryKeys,
   beoImportSummaryLabels,
+  contactLine,
+  contactOfLine,
   eventFromSummary,
   extractBeo,
   importedNotes,
@@ -43,10 +45,14 @@ export type Review = {
   file: File;
   summary: Record<string, { include: boolean; value: string }>;
   durations: string;
+  // FLOW-510: contacts ("MAIN POC: Pat · 555…"), prep and untimed schedule lines.
+  contacts: string;
   menu: string;
   drinks: string;
   staff: string;
   setup: string;
+  prep: string;
+  scheduleNotes: string;
   other: string;
   unrecognized: string;
   schedule: Row[];
@@ -60,10 +66,13 @@ export function reviewOf(file: File, draft: BeoImportDraft): Review {
     file,
     summary: Object.fromEntries(beoImportSummaryKeys.map((key) => [key, { include: Boolean(draft.summary[key]), value: draft.summary[key] ?? "" }])),
     durations: joined(draft.durations),
+    contacts: joined(draft.contacts.map(contactLine)),
     menu: joined(draft.menu),
     drinks: joined(draft.drinks),
     staff: joined(draft.staff),
     setup: joined(draft.setup),
+    prep: joined(draft.prep),
+    scheduleNotes: joined(draft.scheduleNotes),
     other: draft.other.map((section) => [section.heading, ...section.lines].join("\n")).join("\n\n"),
     unrecognized: joined(draft.unrecognized),
     schedule: draft.schedule.map((row) => ({ include: true, time: row.time, cue: row.cue, notes: row.notes })),
@@ -76,11 +85,14 @@ export function draftOf(review: Review): BeoImportDraft {
     summary: Object.fromEntries(Object.entries(review.summary).filter(([, field]) => field.include && field.value.trim())
       .map(([key, field]) => [key, field.value.trim()])),
     durations: split(review.durations),
+    contacts: split(review.contacts).flatMap((line) => contactOfLine(line) ?? []),
     menu: split(review.menu),
     drinks: split(review.drinks),
     staff: split(review.staff),
     schedule: [],
+    scheduleNotes: split(review.scheduleNotes),
     setup: split(review.setup),
+    prep: split(review.prep),
     other: review.other.trim() ? [{ heading: "Further sections", lines: split(review.other) }] : [],
     unrecognized: split(review.unrecognized),
   };
@@ -237,7 +249,7 @@ export function ImportBeoDrawer({ event: fixed, onImported, onClose }: { event?:
 // them fixable or skippable. The bulk BEO import (FLOW-403) shows it per file.
 export function BeoReviewFields({ review, onChange }: { review: Review; onChange: (review: Review) => void }) {
   const set = (patch: Partial<Review>) => onChange({ ...review, ...patch });
-  const area = (key: "durations" | "menu" | "drinks" | "staff" | "setup" | "other" | "unrecognized", label: ReactNode, goesTo: ReactNode) => (
+  const area = (key: "durations" | "contacts" | "menu" | "drinks" | "staff" | "setup" | "prep" | "scheduleNotes" | "other" | "unrecognized", label: ReactNode, goesTo: ReactNode) => (
     <FormField label={label} hint={goesTo}>
       <textarea aria-label={key} rows={Math.min(10, Math.max(2, review[key].split("\n").length))} value={review[key]}
         onChange={(e) => set({ [key]: e.target.value } as Partial<Review>)} />
@@ -262,6 +274,8 @@ export function BeoReviewFields({ review, onChange }: { review: Review; onChange
         ))}
         {area("durations", <T id="beo.import.duration">Duration</T>, notes)}
       </section>
+      {/* FLOW-510: contacts never replace the client. */}
+      {area("contacts", <T id="beo.import.contacts">Contacts</T>, notes)}
       {area("menu", <T id="beo.import.menu">Menu</T>, notes)}
       {area("drinks", <T id="beo.import.drinks">Drinks</T>, notes)}
       {area("staff", <T id="beo.import.staff">Staff</T>, notes)}
@@ -281,8 +295,10 @@ export function BeoReviewFields({ review, onChange }: { review: Review; onChange
             </div>
           );
         })}
+        {area("scheduleNotes", <T id="beo.import.schedule-notes">Schedule notes</T>, notes)}
       </section>
       {area("setup", <T id="beo.import.setup">Setup and decor</T>, <T id="beo.import.goes-to-setup">Goes to: BEO setup details</T>)}
+      {area("prep", <T id="beo.import.prep">Prep</T>, notes)}
       {area("other", <T id="beo.import.other">Further sections</T>, notes)}
       {review.unrecognized.trim() ? (
         area("unrecognized", <T id="beo.import.unrecognized">Not recognized</T>, <T id="beo.import.unrecognized-hint">{"Kept, not lost: goes to the BEO's additional notes."}</T>)
