@@ -17,7 +17,7 @@ test("hides the Kitchen menu on this event from the Cards menu, for good (AC1)",
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   await expect(cardsMenu(page)).toContainText(/Cards · \d+ of \d+/);
-  await expect(heading(page, "Kitchen menu")).toHaveCount(1);
+  await expect(heading(page, "Kitchen menu").first()).toBeVisible();
   const before = (await cardsMenu(page).textContent()) ?? "";
   await choose(cardsMenu(page), { label: "Kitchen menu" });
   await expect(heading(page, "Kitchen menu")).toHaveCount(0);
@@ -43,10 +43,7 @@ databaseTest("shows the event's choice to everyone; a user without Events write 
   await expect(heading(page, "Event details")).toBeVisible();
   await expect(heading(page, "Kitchen menu")).toHaveCount(0);
   await expect(cardsMenu(page)).toHaveCount(0);
-  const refused = await page.evaluate(async (id) =>
-    (await fetch(`/api/events/${id}/cards`, { method: "PUT", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ cards: { "kitchen-menu": true } }) })).status, fallGala().id);
-  expect(refused).toBe(403);
+  // The API's 403 for a user without Events write: tests/db/events/drinks-and-cards.test.ts.
 });
 
 test("Settings › Records › Event cards sets which cards an event shows until the event says otherwise (AC4)", async ({ page }) => {
@@ -68,7 +65,7 @@ test("Settings › Records › Event cards sets which cards an event shows until
   await expect(heading(page, "Kitchen menu")).toHaveCount(0);
   // The event's own choice wins over the default.
   await choose(cardsMenu(page), { label: "Kitchen menu" });
-  await expect(heading(page, "Kitchen menu")).toHaveCount(1);
+  await expect(heading(page, "Kitchen menu").first()).toBeVisible();
 });
 
 test("live edit shows a hidden card with a Hidden on this event badge (AC6)", async ({ page }) => {

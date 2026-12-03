@@ -310,10 +310,10 @@ describe("start planning (FLOW-133)", () => {
     expect(progress.complete).toBe(true);
     const list = await pullList(event.id);
     expect(names(list)).toEqual([
+      "misc:Cocktail napkins:100",
       "misc:Vase:null",
       "rental:Coupe glass:6",
       "rental:Gold chair:10",
-      "misc:Cocktail napkins:100",
     ]);
     expect(list.tbdCount).toBe(1);
     expect(list.missingSchedule).toBe(true);

@@ -56,7 +56,7 @@ test("builds a drink package with lines, backups and amounts, and warns about an
   await expect(page.getByText("This line names an item archived in Bar Inventory. Choose another.").first()).toBeVisible();
 
   // AC3: archived packages aren't offered for new choices.
-  await page.getByRole("button", { name: "Archive" }).click();
+  await page.getByRole("form", { name: "Drink package" }).getByRole("button", { name: "Archive", exact: true }).click();
   await expect(page.getByRole("list", { name: "Drink packages" })).toContainText("(archived)");
 });
 
@@ -74,7 +74,7 @@ test("adds a package to an event, works out quantities, takes a shortfall from t
     await db.insert(s.eventCardChoices).values({ eventId: fallGala().id, cardId: "drinks", shown: true });
   });
   await page.goto(`/#/events/${fallGala().id}`);
-  await page.getByRole("heading", { name: "Drinks", exact: true }).scrollIntoViewIfNeeded();
+  await page.locator('[data-hub-section="drinks"]').scrollIntoViewIfNeeded();
   await choose(page.getByRole("combobox", { name: "Add package" }), { label: "Synthetic Bubbles" });
 
   // 30 guests at 1 per 6 = 5 bottles; 3 in stock, so 2 come from backup 1.
