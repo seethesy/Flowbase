@@ -1,0 +1,112 @@
+import { Buffer } from "node:buffer";
+import { readFile } from "node:fs/promises";
+import type { Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { choose } from "../dropdown";
+import { test, expect } from "../auth-fixture";
+import { fallGala, juniper } from "../fixtures";
+import { browserDb, seedRecords } from "../database";
+import * as s from "../../../worker/db/schema";
+import { PDF_TYPE } from "../../../shared/proposals";
+import { syntheticPdf, syntheticScanPdf } from "../../fixtures/documents/synthetic-documents";
+import { syntheticBulletedProposal } from "../../fixtures/documents/synthetic-proposals";
+
+// FLOW-511: past proposals imported as PDF only (AC1), each file's read status
+// (AC2), an unmatched file creating its lead with fields read from the file
+// (AC3), the full proposal review from the row (AC4) and the summary with
+// "Created lead", downloadable as CSV (AC6). Synthetic files only (ADR-27).
+// E2E has no file storage: completing an upload makes the version row the
+// worker would, so the reviewed mapping saves on it.
+
+async function mockProposalStorage(page: Page) {
+  let next = 0;
+  await page.route("**/r2-mock/**", (route) => route.fulfill({ status: 200 }));
+  await page.route(/\/api\/proposals\/[^/]+\/versions/, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const [, , , proposalId, , versionId, action] = url.pathname.split("/");
+    if (!versionId) {
+      next += 1;
+      const id = `00000000-0000-4000-8000-0000000051${String(next).padStart(2, "0")}`;
+      return route.fulfill({ status: 201, json: { versionId: id, expiresAt: new Date(Date.now() + 300_000).toISOString(),
+        uploads: [{ name: "pdf", url: `${url.origin}/r2-mock/${proposalId}.pdf`, headers: { "Content-Type": PDF_TYPE } }] } });
+    }
+    if (action === "complete") {
+      await browserDb(async (db) => {
+        const existing = await db.select({ id: s.proposalVersions.id }).from(s.proposalVersions).where(eq(s.proposalVersions.proposalId, proposalId));
+        await db.insert(s.proposalVersions).values({ id: versionId, proposalId, number: existing.length + 1, status: "ready", completedAt: new Date(),
+          pdf: { key: `proposal/${proposalId}/${versionId}/proposal.pdf`, fileName: "proposal.pdf", contentType: PDF_TYPE, size: 1 } });
+        await db.update(s.proposals).set({ currentVersionId: versionId }).where(eq(s.proposals.id, proposalId));
+      });
+      const response = await page.request.get(`${url.origin}/api/proposals/${proposalId}`, { headers: { authorization: request.headers().authorization ?? "" } });
+      return route.fulfill({ response });
+    }
+    return route.fulfill({ json: { id: versionId, cancelled: true } });
+  });
+}
+
+test("PDF-only past proposals: read status, a new lead from the file, its review, and the summary (AC1–AC4, AC6)", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await mockProposalStorage(page);
+  await page.goto("/#/settings/imports/files/proposals");
+  await page.getByLabel("Proposal files").setInputFiles([
+    { name: "Holiday Party.pdf", mimeType: PDF_TYPE, buffer: Buffer.from(await syntheticPdf(syntheticBulletedProposal("•"))) },
+    { name: "Old scan.pdf", mimeType: PDF_TYPE, buffer: Buffer.from(await syntheticScanPdf()) },
+  ]);
+  const review = page.getByRole("table", { name: "Proposal files" });
+  const holiday = review.getByRole("row", { name: "Holiday Party.pdf", exact: true });
+  const scan = review.getByRole("row", { name: "Old scan.pdf", exact: true });
+
+  // AC1, AC2: PDF-only files are accepted and each says what was read.
+  await expect(holiday).toContainText(/Read \(\d+ of \d+ fields found\)/);
+  await expect(scan).toContainText("Couldn't read (no text layer)");
+
+  // AC3: no event matches, so the file creates its lead, prefilled from the PDF.
+  await expect(holiday.getByRole("combobox", { name: "Event for Holiday Party.pdf" })).toContainText("Create new lead");
+  await expect(holiday.getByRole("combobox", { name: "Stage for Holiday Party.pdf" })).toContainText("P Creation");
+  const lead = review.getByRole("group", { name: "New lead for Holiday Party.pdf" });
+  await expect(lead.getByLabel("Client for Holiday Party.pdf")).toHaveValue("Morgan Testwell");
+  await expect(lead.getByLabel("Email for Holiday Party.pdf")).toHaveValue("morgan@example.test");
+  await expect(lead.getByLabel("Date for Holiday Party.pdf")).toHaveValue("2026-12-05");
+  await expect(lead.getByLabel("Guests for Holiday Party.pdf")).toHaveValue("45");
+  // Title and date are required.
+  await lead.getByLabel("Title for Holiday Party.pdf").fill("");
+  await expect(lead.getByRole("alert")).toHaveText("The new lead needs a title.");
+  await lead.getByLabel("Title for Holiday Party.pdf").fill("Testwell Holiday Party");
+  await expect(lead.getByRole("alert")).toHaveCount(0);
+  // The scan gave no date; it is skipped.
+  await expect(review.getByRole("group", { name: "New lead for Old scan.pdf" }).getByRole("alert")).toHaveText("The new lead needs a date.");
+  await page.getByRole("button", { name: "Import proposals" }).click();
+  await expect(page.getByText("Give every new lead a title and a date before importing.")).toBeVisible();
+  await choose(scan.getByRole("combobox", { name: "Event for Old scan.pdf" }), "skip");
+
+  // AC4: the row opens the full proposal review.
+  await holiday.getByRole("button", { name: "Review Holiday Party.pdf" }).click();
+  const drawer = page.getByRole("dialog", { name: "Review Holiday Party.pdf" });
+  await expect(drawer.getByLabel("Proposal total (USD) *")).toHaveValue("8770.30");
+  await expect(drawer.getByLabel("Client", { exact: true })).toHaveValue("Morgan Testwell");
+  await expect(drawer.getByRole("region", { name: "Proposal document" })).toContainText("CATERING QUOTE");
+  await drawer.getByRole("button", { name: "Done" }).click();
+
+  await page.getByRole("button", { name: "Import proposals" }).click();
+  // AC6: the summary counts and lists the created lead, and downloads as CSV.
+  await expect(page.getByRole("status").filter({ hasText: "created" })).toHaveText("1 leads created, 0 created, 0 versions added, 0 replaced, 1 skipped, 0 failed.");
+  const summary = page.getByRole("table", { name: "Import summary" });
+  await expect(summary.getByRole("row", { name: /Holiday Party\.pdf/ })).toContainText("Created lead");
+  await expect(summary.getByRole("row", { name: /Holiday Party\.pdf/ })).toContainText("Testwell Holiday Party");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download summary (CSV)" }).click()]);
+  const csv = await readFile((await download.path())!, "utf8");
+  expect(csv).toContain("Holiday Party.pdf");
+  expect(csv).toContain("Created lead");
+
+  // The lead, its new client, its proposal at P Creation and the reviewed mapping.
+  const [created] = await browserDb((db) => db.select({ id: s.events.id, status: s.events.status, guestCount: s.events.guestCount, clientId: s.events.clientId })
+    .from(s.events).where(eq(s.events.title, "Testwell Holiday Party")));
+  expect(created).toMatchObject({ status: "p_creation", guestCount: 45 });
+  const [client] = await browserDb((db) => db.select({ name: s.clients.name }).from(s.clients).where(eq(s.clients.id, created.clientId!)));
+  expect(client.name).toBe("Morgan Testwell");
+  const proposals = await browserDb((db) => db.select({ id: s.proposals.id, stage: s.proposals.stage }).from(s.proposals).where(eq(s.proposals.eventId, created.id)));
+  expect(proposals).toEqual([expect.objectContaining({ stage: "p_creation" })]);
+  const mappings = await browserDb((db) => db.select({ data: s.proposalMappings.data }).from(s.proposalMappings).where(eq(s.proposalMappings.proposalId, proposals[0].id)));
+  expect(mappings.map((row) => row.data.totalCents)).toEqual([877030]);
+});

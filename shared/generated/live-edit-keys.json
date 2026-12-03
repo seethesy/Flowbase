@@ -138,6 +138,7 @@
     "beo.import.cancel": [],
     "beo.import.close": [],
     "beo.import.confirm": [],
+    "beo.import.contacts": [],
     "beo.import.create-event": [],
     "beo.import.description": [],
     "beo.import.drinks": [],
@@ -157,6 +158,7 @@
     "beo.import.no-schedule": [],
     "beo.import.open-beo": [],
     "beo.import.other": [],
+    "beo.import.prep": [],
     "beo.import.read": [],
     "beo.import.review-description": [
       "file"
@@ -164,6 +166,7 @@
     "beo.import.review-title": [],
     "beo.import.saved": [],
     "beo.import.schedule": [],
+    "beo.import.schedule-notes": [],
     "beo.import.setup": [],
     "beo.import.staff": [],
     "beo.import.summary": [],
@@ -1160,7 +1163,7 @@
     ],
     "imports.files.admin-only": [],
     "imports.files.all-imports": [],
-    "imports.files.beos-subtitle": [],
+    "imports.files.beos-subtitle-2": [],
     "imports.files.beos-title": [],
     "imports.files.choose-event": [],
     "imports.files.choose-files": [],
@@ -1176,6 +1179,7 @@
     "imports.files.column-title": [],
     "imports.files.confirm-beos": [],
     "imports.files.confirm-proposals": [],
+    "imports.files.create-new-lead": [],
     "imports.files.download-csv": [],
     "imports.files.existing-replace": [],
     "imports.files.existing-skip": [],
@@ -1185,7 +1189,7 @@
     "imports.files.mode-add": [],
     "imports.files.mode-new": [],
     "imports.files.no-match": [],
-    "imports.files.proposals-subtitle": [],
+    "imports.files.proposals-subtitle-2": [],
     "imports.files.proposals-title": [],
     "imports.files.reading": [],
     "imports.files.review": [],
@@ -1193,10 +1197,17 @@
     "imports.files.review-description": [],
     "imports.files.review-done": [],
     "imports.files.review-file": [],
+    "imports.files.review-proposal-description": [],
     "imports.files.review-title": [
       "file"
     ],
     "imports.files.skip": [],
+    "imports.files.status-read": [
+      "expected",
+      "found"
+    ],
+    "imports.files.status-reading": [],
+    "imports.files.status-unreadable": [],
     "imports.files.summary": [],
     "imports.files.summary-counts": [
       "created",
@@ -1204,6 +1215,9 @@
       "replaced",
       "skipped",
       "versions"
+    ],
+    "imports.files.summary-leads": [
+      "leads"
     ],
     "imports.import-flow.check-rows": [],
     "imports.import-flow.choose-a-column-for": [],
@@ -3463,6 +3477,7 @@
     "labels.department.",
     "labels.document-type.",
     "labels.hold-status.",
+    "labels.import-new-lead.",
     "labels.import-outcome.",
     "labels.item-kind.",
     "labels.item-subtype.",
