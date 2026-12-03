@@ -26,6 +26,10 @@ const withDb: RunWithDb = (_env, run) => run(db);
 const objects = new Map<string, Uint8Array>();
 const env = {
   ASSETS: { fetch },
+  R2_ACCOUNT_ID: "acct",
+  R2_BUCKET: "flowbase-files",
+  R2_ACCESS_KEY_ID: "key",
+  R2_SECRET_ACCESS_KEY: "secret",
   FILES: {
     head: async (key: string) => (objects.has(key) ? { size: objects.get(key)!.length } : null),
     get: async (key: string) => (objects.has(key) ? { arrayBuffer: async () => objects.get(key)!.slice().buffer } : null),
@@ -70,16 +74,23 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await db.execute(tables);
+  await db.delete(schema.inventoryLocations).where(eq(schema.inventoryLocations.name, sectionName));
   await db.delete(schema.users).where(inArray(schema.users.id, [adminId]));
   await client.end();
 });
 
+const sectionName = "FLOW-491 synthetic bar shelf";
+async function shelf() {
+  const [found] = await db.select().from(schema.inventoryLocations).where(eq(schema.inventoryLocations.name, sectionName));
+  return found ?? (await db.insert(schema.inventoryLocations).values({ name: sectionName, kind: "location" }).returning())[0];
+}
 async function world() {
   const event = await send<FlowEvent>("POST", "/api/events", {
     title: "Synthetic gala", clientId, date: "2026-12-12", startTime: "17:00", endTime: "22:00", guestCount: 120,
   }, 201);
   const proposal = await send<ProposalDetail>("POST", "/api/proposals", { eventId: event.id, title: "Gala proposal" }, 201);
   const [red] = await insertItems(db, { kind: "consumable", subtype: "bar", name: "Synthetic house red", unit: "each" });
+  await db.insert(schema.inventoryStock).values({ itemId: red.id, sectionId: (await shelf()).id, quantity: 40 });
   const [premium, soft] = await db.insert(schema.drinkPackages).values([
     { name: "Premium Open Bar", clientDescription: "Wine, beer and cocktails", pricePerGuestCents: 4500,
       lines: [{ itemId: red.id, backups: [], amount: { type: "fixed", value: 18 } }] },
