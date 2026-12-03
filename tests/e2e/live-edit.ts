@@ -114,8 +114,17 @@ export async function addCard(page: Page, to?: string) {
 // + Add heading first.
 export async function setCardHeading(content: Locator, text: string) {
   const add = content.getByRole("button", { name: "+ Add heading" });
+  const field = content.getByLabel("Heading", { exact: true });
+  await expect(add.or(field).first()).toBeVisible();
   if (await add.isVisible()) await add.click();
-  await content.getByLabel("Heading", { exact: true }).fill(text);
+  await field.fill(text);
+}
+// A sidebar heading of the Admin's own, from the Menu panel (FLOW-466).
+export async function addMenuHeading(page: Page, name: string) {
+  const menu = await openPanel(page, "Menu");
+  await menu.getByRole("button", { name: "Add heading" }).click();
+  await menu.getByRole("textbox", { name: "New heading" }).fill(name);
+  await menu.getByRole("textbox", { name: "New heading" }).press("Enter");
 }
 // The Deleted panel's lists (FLOW-466).
 export async function deletedPanel(page: Page) {

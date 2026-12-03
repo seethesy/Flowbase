@@ -164,7 +164,7 @@ export function StructurePanel() {
   };
   const leaf = (node: DomNode) => (
     <li key={node.key} role="treeitem" aria-selected={selectedKey === node.key || several.includes(node.key)}>
-      <button type="button" className="editor-tree-item" aria-label={node.label} title={node.kind} onClick={(event) => pick(node.key, event.shiftKey, () => pressSelect(node.element))}>
+      <button type="button" className="editor-tree-item" aria-label={`${node.label}, ${node.kind.toLowerCase()}`} title={node.kind} onClick={(event) => pick(node.key, event.shiftKey, () => pressSelect(node.element))}>
         <span>{node.label}</span>
         <small>{node.kind}</small>
       </button>

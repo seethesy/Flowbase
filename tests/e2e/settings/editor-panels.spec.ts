@@ -102,6 +102,9 @@ async function seedEvent(page: Page) {
   await expect(viewBlock(page, "events.detail", "client")).toBeVisible();
 }
 const tree = (page: Page) => page.getByRole("tree", { name: "Page structure" });
+// A block's row on the event page, from its frame's label ("Notes, row 2, column 1: …").
+const rowOf = async (page: Page, id: string) =>
+  Number((await editBlock(page, "events.detail", id).getAttribute("aria-label"))!.match(/, row (\d+),/)![1]);
 
 test("FLOW-465 AC3, AC4: clicking Client in the tree selects it; dragging Notes onto Client moves it above", async ({ page }) => {
   await seedEvent(page);
@@ -112,9 +115,12 @@ test("FLOW-465 AC3, AC4: clicking Client in the tree selects it; dragging Notes 
   await expect(inspector(page)).toBeVisible();
   await expect(tree(page).getByRole("treeitem", { name: /Client/ }).first()).toHaveAttribute("aria-selected", "true");
 
+  const [notesRow, clientRow] = [await rowOf(page, "event-notes"), await rowOf(page, "client")];
+  expect(notesRow).toBeGreaterThan(clientRow);
   await tree(page).getByRole("button", { name: "Notes", exact: true }).dragTo(tree(page).getByRole("button", { name: "Client", exact: true }));
-  await expect(editBlock(page, "events.detail", "event-notes")).toHaveAttribute("aria-label", /^Notes, row 1, column 1/);
-  await expect(editBlock(page, "events.detail", "client")).toHaveAttribute("aria-label", /^Client, row 2, column 1/);
+  // A taken cell swaps: Notes goes to Client's place, Client to Notes'.
+  await expect(editBlock(page, "events.detail", "event-notes")).toHaveAttribute("aria-label", new RegExp(`^Notes, row ${clientRow}, column 1`));
+  await expect(editBlock(page, "events.detail", "client")).toHaveAttribute("aria-label", new RegExp(`^Client, row ${notesRow}, column 1`));
   await cancelEditing(page);
 });
 
@@ -126,9 +132,14 @@ test("FLOW-465 AC5 (Structure): Enter selects and Alt+Up moves Notes above Clien
   await notes.focus();
   await page.keyboard.press("Enter");
   await expect(editBlock(page, "events.detail", "event-notes")).toHaveAttribute("data-selected", "true");
-  await notes.focus();
-  await page.keyboard.press("Alt+ArrowUp");
-  await expect(editBlock(page, "events.detail", "event-notes")).toHaveAttribute("aria-label", /^Notes, row 1, column 1/);
+  // Each Alt+Up swaps it with the element before it, until it is above Client.
+  for (let step = 0; step < 12 && (await rowOf(page, "event-notes")) > (await rowOf(page, "client")); step += 1) {
+    const before = await rowOf(page, "event-notes");
+    await notes.focus();
+    await page.keyboard.press("Alt+ArrowUp");
+    await expect.poll(() => rowOf(page, "event-notes")).toBeLessThan(before);
+  }
+  expect(await rowOf(page, "event-notes")).toBeLessThan(await rowOf(page, "client"));
   await tree(page).getByRole("button", { name: "Lock Client" }).click();
   await expect(editBlock(page, "events.detail", "client")).toHaveAttribute("data-locked", "true");
   await tree(page).getByRole("button", { name: "Hide Notes" }).click();
@@ -297,8 +308,8 @@ test("FLOW-464 AC2: a new card, table and note start with no heading", async ({ 
   await saveAndExit(page);
   const cards = (await stored(KEY))!.blocks.filter((block) => block.kind === "card");
   expect(cards.map((block) => block.kind === "card" && block.card.title)).toEqual(["", ""]);
-  // A card without a heading is a region named after its block.
-  await expect(viewBlock(page, KEY, cards[0].id)).toHaveAttribute("aria-label", "Card");
+  // A card without a heading still has a name for screen readers.
+  await expect(page.locator(`[data-card-id="${cards[0].id}"]`)).toHaveAttribute("aria-label", "Card");
 });
 
 test("FLOW-464 AC3: unrenamed Heading placeholders and Heading-titled cards show nothing; a renamed one stays", async ({ page }) => {
@@ -310,7 +321,7 @@ test("FLOW-464 AC3: unrenamed Heading placeholders and Heading-titled cards show
   await page.reload();
   await expect(viewBlock(page, KEY, "filters").getByRole("heading", { name: "Notes - proposal contract payment beo" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Heading", exact: true })).toHaveCount(0);
-  await expect(viewBlock(page, KEY, "card-1")).toHaveAttribute("aria-label", "Card");
+  await expect(page.locator('[data-card-id="card-1"]')).toHaveAttribute("aria-label", "Card");
 });
 
 test("FLOW-464 AC4, AC5: a field box's label hides while its value stays, a table's header row hides, and record values offer no Delete", async ({ page }) => {

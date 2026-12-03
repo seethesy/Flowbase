@@ -20,7 +20,7 @@ import { blockShown, lineFolded, sameLine, viewGrid, type LineRef } from "../../
 import { fillStyle, GridLayout } from "./grid-layout";
 import { BlockFoldContext } from "../../components/shared/card-fold";
 import { CustomCard } from "../../components/custom-card";
-import { BlockHeading } from "./block-heading";
+import { BlockHeading, blockHeadingKey } from "./block-heading";
 import { variantNames } from "./text-variants";
 import {
   codeDefault,
@@ -263,7 +263,6 @@ function GridView({
     for (const element of blocks) {
       note(element);
       observer?.observe(element);
-      labelIfUntitled(element);
     }
   });
   function note(element: HTMLElement) {
@@ -298,7 +297,7 @@ function GridView({
           // content). Folded (FLOW-422): just its header.
           style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, frame.screen, folded), ...styleVars(block.style) }}
           data-block-id={block.id}
-          data-block-name={blockName(block, builtins)}
+          {...(headingDeleted(pageKey, doc, block) && { role: "region", "aria-label": blockName(block, builtins) })}
           data-fill={block.fill === false ? "false" : undefined}
           data-folded={folds.folded.has(block.id) ? "true" : undefined}
         >
@@ -314,17 +313,14 @@ function GridView({
   );
 }
 
-// FLOW-464: a card with no visible heading (deleted, or never had one) is a
-// region named after its block, so a screen reader still announces it.
-function labelIfUntitled(element: HTMLElement) {
-  const headings = [...element.querySelectorAll("h1, h2, h3, h4, [role='heading']")];
-  if (headings.some((heading) => !heading.closest(".sr-only, .layout-title-hidden"))) {
-    element.removeAttribute("role");
-    element.removeAttribute("aria-label");
-  } else {
-    element.setAttribute("role", "region");
-    element.setAttribute("aria-label", element.dataset.blockName ?? "Card");
-  }
+// FLOW-464: a card whose heading the Admin deleted (its renamed block
+// heading, or a title bar hidden before FLOW-464) is a region named after its
+// block, so a screen reader still announces it. A custom card without a title
+// names its own section (custom-card.tsx).
+function headingDeleted(pageKey: string, doc: LayoutDoc, block: LayoutBlock) {
+  if (block.style?.titleHidden) return true;
+  const text = block.kind === "builtin" ? doc.texts?.[blockHeadingKey(pageKey, block.id)] : undefined;
+  return Boolean(text && (text.deleted || text.removed));
 }
 
 // Each block's foldable cards report whether they are folded (FLOW-422); a

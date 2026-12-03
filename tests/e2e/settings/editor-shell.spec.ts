@@ -8,7 +8,7 @@ import { choose } from "../dropdown";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, editBlock, namedBlock, openGridPanel, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { addCard, cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing } from "../live-edit";
+import { addCard, addMenuHeading, cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing } from "../live-edit";
 
 // FLOW-455 on the real Worker and database: the Workspace Builder's editor
 // shell. A labelled Edit page button for Admins; the top bar (page and scope,
@@ -80,9 +80,7 @@ test("Undo and Redo step through a move, a wording change and a nav heading, and
   await sidebar(page).getByText("Sales", { exact: true }).click();
   await editText(page).getByRole("textbox", { name: "Text" }).fill("Selling");
   await editText(page).getByRole("button", { name: "Done" }).click();
-  await sidebar(page).getByRole("button", { name: "Add heading" }).click();
-  await page.getByRole("textbox", { name: "New heading" }).fill("Partners");
-  await page.getByRole("textbox", { name: "New heading" }).press("Enter");
+  await addMenuHeading(page, "Partners");
   await expect(sidebar(page).getByText("Partners", { exact: true })).toBeVisible();
   await expect(sidebar(page).getByText("Selling", { exact: true })).toBeVisible();
 
@@ -129,9 +127,7 @@ test("Save changes ▾ › Save and exit saves wording, layout and menu together
   await sidebar(page).getByText("Sales", { exact: true }).click();
   await editText(page).getByRole("textbox", { name: "Text" }).fill("Selling");
   await editText(page).getByRole("button", { name: "Done" }).click();
-  await sidebar(page).getByRole("button", { name: "Add heading" }).click();
-  await page.getByRole("textbox", { name: "New heading" }).fill("Partners");
-  await page.getByRole("textbox", { name: "New heading" }).press("Enter");
+  await addMenuHeading(page, "Partners");
   await saveAndExit(page);
   expect(puts.filter((path) => path === "/api/copy")).toHaveLength(1);
   expect(puts.filter((path) => path === `/api/layout/${KEY}`)).toHaveLength(1);
