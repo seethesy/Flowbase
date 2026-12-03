@@ -141,7 +141,8 @@ test("event page: hide a field with Edit mode matching, required fields can go t
   await edit(page);
   // FLOW-431: required fields can be hidden and deleted too.
   await expect(await tool(page, "Event", "Hide Event")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Delete Event", exact: true })).toHaveCount(1);
+  // The selected box's mini toolbar holds its Delete.
+  await expect(page.getByRole("toolbar", { name: "Event tools" }).getByRole("button", { name: "Delete Event", exact: true })).toHaveCount(1);
   await (await tool(page, "Dress code", "Hide Dress code")).click();
   // A heading inside the card, and a note on the page.
   const card = page.locator('[data-field-card="event-facts"]');
@@ -248,8 +249,7 @@ test("a This record 2 × 2 Boxes card and an event's Tasks related list: add, ed
   await builder.getByLabel("Title").fill("Renamed card");
   await builder.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog", { name: "Card builder" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Edit This client" })).toBeVisible();
-  await page.getByRole("button", { name: "Edit This client" }).click();
+  await (await tool(page, "This client", "Edit This client")).click();
   builder = page.getByRole("dialog", { name: "Card builder" });
   await builder.getByLabel("Title").fill("Our client");
   await builder.getByRole("button", { name: "Save card" }).click();

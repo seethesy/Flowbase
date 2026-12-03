@@ -641,7 +641,8 @@ export function GridCanvas<I extends GridItem>({
           handled.add(event.nativeEvent);
         }}
         onClick={(event) => {
-          if (event.target !== event.currentTarget) return;
+          // Shift and click anywhere in the cell, its "+" included, picks it.
+          if (event.target !== event.currentTarget && !event.shiftKey) return;
           if (placing) {
             onPick?.(slot);
             return;
@@ -669,7 +670,11 @@ export function GridCanvas<I extends GridItem>({
       >
         {!placing && renderAdd && (
           <span className="layout-add-here">
-            <button type="button" aria-label={`Add to ${where}`} title="Add something here" aria-expanded={adding === key} onClick={() => setAdding(adding === key ? null : key)}>
+            <button type="button" aria-label={`Add to ${where}`} title="Add something here" aria-expanded={adding === key} onClick={(event) => {
+              if (event.shiftKey) return;
+              event.stopPropagation();
+              setAdding(adding === key ? null : key);
+            }}>
               <Plus size={14} aria-hidden="true" />
             </button>
             {adding === key && (

@@ -2820,6 +2820,13 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .page-grid-block[data-folded] .panel--folded {
   margin-bottom: 0;
 }
+/* Live edit keeps the authored sizes whatever is folded (FLOW-422 AC4): with
+   rows growing to their content (FLOW-461), a folded card in the editor keeps
+   its body's space, unseen, so folding moves no row. */
+.page-grid-editing .panel--folded > [hidden] {
+  display: block;
+  visibility: hidden;
+}
 .page-grid-block > :is(.panel, .dashboard-card, section, .page-grid) {
   flex: 1 0 auto;
 }

@@ -41,9 +41,10 @@ import { editorBar, select } from "../live-edit";
 
 const KEY = "inventory.bar";
 const PATH = "/#/inventory/bar";
-const guides = (page: Page, key = KEY) => editGrid(page, key).locator(".layout-line-guides");
-const rowLabel = (page: Page, n: number) => guides(page).locator(`[data-guides="${n - 1}"]`).locator(".layout-row-label button");
-const colLabels = (page: Page, n: number) => guides(page).locator(`[data-guides="${n - 1}"]`).locator(".layout-col-label button");
+// Row n's guides: the .layout-line-guides element marked data-guides="n-1".
+const lineGuides = (page: Page, n: number) => editGrid(page, KEY).locator(`.layout-line-guides[data-guides="${n - 1}"]`);
+const rowLabel = (page: Page, n: number) => lineGuides(page, n).locator(".layout-row-label button");
+const colLabels = (page: Page, n: number) => lineGuides(page, n).locator(".layout-col-label button");
 const stored = async (key = KEY) =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, key)))[0]?.layout as LayoutDoc);
 
