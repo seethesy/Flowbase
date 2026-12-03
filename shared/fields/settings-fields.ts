@@ -23,5 +23,6 @@ export const settingsFields: SourceDef = {
     ["cleanup-template", "BEO cleanup checklist template"], ["urgent-types", "Urgent notification types"],
     ["monthly-sms-cap", "Monthly SMS cap"], ["ratio-rows", "Per-guest ratios"],
     ["invite-email", "Email"], ["invite-role", "Role"], ["invite-mobile", "Mobile number"],
-  ].map(([key, label]) => ({ key, label, type: "text" as const, ...(key === "company-name" && { required: true }) })),
+  ].map(([key, label]) => ({ key, label, type: key === "invite-mobile" ? "phone" as const : "text" as const,
+    ...(key === "company-name" && { required: true }) })),
 };
