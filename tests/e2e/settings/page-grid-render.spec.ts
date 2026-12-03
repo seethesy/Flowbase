@@ -24,6 +24,7 @@ import {
   row,
   rowsDoc,
   screenHeight,
+  settled,
   share,
   stacked,
   stackRow,
@@ -272,6 +273,7 @@ test.describe("cards fill their whole cell (FLOW-461)", () => {
   test("Client beside Event details is as tall as Event details, its card filling the cell (AC1)", async ({ page }) => {
     await seed(page, sideBySide(), `/#/events/${fallGala().id}`, PAGE);
     await expect(card(page, "client")).toBeVisible();
+    await settled(viewBlock(page, PAGE, "event-details"));
     const m = await measure(viewGrid(page, PAGE));
     const y = await rowOf(page, PAGE, "client");
     const details = await boxOf(viewBlock(page, PAGE, "event-details"));
@@ -324,6 +326,7 @@ test.describe("cards fill their whole cell (FLOW-461)", () => {
   test("folding one card leaves its neighbour full height and shows only the folded header (AC5)", async ({ page }) => {
     await seed(page, sideBySide(), `/#/events/${fallGala().id}`, PAGE);
     await expect(card(page, "client")).toBeVisible();
+    await settled(viewBlock(page, PAGE, "event-details"));
     const before = await boxOf(viewBlock(page, PAGE, "event-details"));
     await viewBlock(page, PAGE, "client").getByRole("button", { name: /^Fold / }).first().click();
     await expect(viewBlock(page, PAGE, "client")).toHaveAttribute("data-folded", "true");

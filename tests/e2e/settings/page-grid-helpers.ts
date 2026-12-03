@@ -125,6 +125,19 @@ export async function boxOf(locator: Locator): Promise<Box> {
   });
 }
 // A page-coordinate box's centre in the viewport, for the mouse.
+// Waits until a block's height holds still across two reads: a card's
+// fields arrive after it shows, and its row grows to fit them.
+export async function settled(locator: Locator) {
+  let last = -1;
+  await expect
+    .poll(async () => {
+      const height = (await boxOf(locator)).height;
+      const still = Math.abs(height - last) < 0.5;
+      last = height;
+      return still;
+    }, { intervals: [100, 200, 200, 400] })
+    .toBe(true);
+}
 export async function centre(page: Page, box: Box) {
   const [x, y] = await page.evaluate(() => [window.scrollX, window.scrollY]);
   return { x: box.x + box.width / 2 - x, y: box.y + box.height / 2 - y };
