@@ -17,7 +17,9 @@ wording. With no saved layout a page renders exactly as its code does.
 | `fields=` projection and card queries (`where`, `orderBy`, `take`) | `worker/fields.ts`; card filters, sort and limit in the list's own SQL query (FLOW-308) in `worker/card-sql.ts` |
 | `GET/PUT/DELETE /api/layout/:pageKey` (`layout.edit`, Admin), audit-logged | `worker/routes/settings/layout.ts`, `worker/records/settings/layout.ts` |
 | Page grid in view mode and its sizing frame (`useGridFrame`) | `src/app/live-edit/page-grid.tsx` |
-| Page grid editor: guides, dividers, tracks, merge, placement, toolbar, Hidden items, Reset page layout | `src/app/live-edit/page-grid-editor.tsx` |
+| Page grid editor: guides, dividers, tracks, merge, placement, and its `PageTools` for the rail's panels (adding, the page tree, Hidden, Deleted, Reset) | `src/app/live-edit/page-grid-editor.tsx` |
+| The rail's Add, Structure and Deleted panels (FLOW-465, FLOW-466) | `src/app/live-edit/editor-panels.tsx` |
+| The rail's Words and Menu panels (FLOW-466) | `src/app/live-edit/editor-words-menu.tsx` |
 | Card grid editor for boxes inside cards and field cards (FLOW-390) | `src/app/live-edit/card-grid-editor.tsx`; shared canvas, guides and dividers in `grid-canvas.tsx` (no divider inside a merged area or a stack) |
 | Record Edit mode in field boxes (FLOW-388) | `src/app/live-edit/record-editing.tsx`, `FieldEditorContext` in `src/components/layout-boxes.tsx` |
 | Which blocks and tables are editable, and why not (FLOW-392) | `shared/layout-editability.ts` |
@@ -412,9 +414,30 @@ a restore hint; a permanently removed block has none. `gridProblems`
   `page-grid-editor.spec.ts` and `page-grid-cross-device.spec.ts`; model tests
   in `tests/settings/page-grid.test.ts`.
 
-## Card headings (FLOW-363)
+## Card headings (FLOW-363, retired by FLOW-464)
 
-Every block on a page grid has a heading line. A built-in block whose content already has a heading (`h1`–`h4` or `role="heading"`) keeps it. One without gets `BlockHeading` (`src/app/live-edit/block-heading.tsx`): an `h2` reading "Heading" whose wording key is `layout.block-heading.<page key>.<block id>`, so the Admin renames it live like any other text. The wrapper is `display: contents`, so pages with no saved layout keep their own flow. The card style's "Hide title bar" hides it. A card added in the layout editor starts titled "Heading".
+FLOW-363 gave every block without a heading of its own an `h2` reading "Heading" (`BlockHeading`, `src/app/live-edit/block-heading.tsx`, wording key `layout.block-heading.<page key>.<block id>`). FLOW-464 retires it with no data migration: the line shows only where the Admin renamed it (a saved wording for that key) and the block still has no heading of its own, as a real heading keeping the key; an unrenamed placeholder shows nothing. A renamed one is deleted like any other text (below). New cards start with no heading (`NEW_CARD_TITLE = ""`); a custom card saved with the old default title "Heading" and never renamed shows none (`cardTitle` in `shared/layout.ts`), and the card's Content tab offers "+ Add heading" (which starts from "New heading").
+
+## Deleting any heading or text (FLOW-464)
+
+- Any static wording on a page (a `<T id>`) can be deleted: the wording editor
+  (`copy-editor.tsx`) offers **Delete text** when the words sit on a page grid
+  and aren't a control's (buttons, links, tabs, inputs and their labels), a
+  status pill, a table's header cell or a heading or subtitle that has its own
+  Delete heading. It saves `LayoutDoc.texts[<wording key>] = { deleted }`
+  (lifecycle like the other tombstones; an optional `style`, contrast-checked);
+  `<T>` renders nothing for that key on that page. Record values aren't `<T>`,
+  so they never offer it.
+- Deleted texts list in the Deleted panel as “words” in <block name>, with who
+  and when; Restore brings them back, Delete forever keeps them gone
+  (`removed`). `layoutItems` lists them as `text/<key>`.
+- A field box's label hides with "Show the field's label" (`labelHidden`), a
+  table's header row with "Show the header row" (`headerHidden`).
+- "Hide title bar" left the Style tab: a block saved with `style.titleHidden`
+  lists in the Deleted panel as a deleted heading, and Restore clears it.
+- A card with no visible heading is a region named after its block (view mode:
+  `labelIfUntitled` in `page-grid.tsx`; a custom card's `section` gets
+  `aria-label`).
 
 ## Cards grow to fit (FLOW-368)
 
@@ -530,11 +553,10 @@ editor shell; every capability stays.
 - **Tool rail** (left): Add, Structure, Grid, Menu, Words, Deleted. One panel at
   a time, docked beside the page (default), floating (drag its header) or
   closed; the choice and the floating place are remembered per Admin on the
-  device (`localStorage`, `editor-context.tsx`). The Grid panel is built
-  (below); Add, Structure, Deleted, Words and Menu say where their controls are
-  until FLOW-465 and FLOW-466 (the bottom toolbar keeps Add card, Add text,
-  Hidden items, Deleted items and Reset page layout; wording and the sidebar
-  are edited in place).
+  device (`localStorage`, `editor-context.tsx`). Grid is below; Add,
+  Structure, Deleted, Words and Menu are FLOW-465 and FLOW-466 (next section).
+  The bar at the bottom of the page keeps only the "pick a cell" prompt and
+  the status line.
 - **Selection**: a click (or focus and Enter) on a page block, a card's box,
   a heading or static text, a button or other row item, a filter bar or a
   layout-aware table selects it (FLOW-480, `selectable.tsx`): an indigo
@@ -641,6 +663,45 @@ editor shell; every capability stays.
   (FLOW-458 AC1–AC5); specs use `tests/e2e/live-edit.ts` (`startEditing`,
   `saveAndExit`, `select`, `tool`, `selectElement`, `inspectorTab`,
   `blockTab`, `tableSettings`, `addCard`, `cardContent`, `phoneToggle`).
+
+## The rail's panels (FLOW-465, FLOW-466)
+
+Each page grid editor registers `PageTools` with its grid handle
+(`editor-context.tsx`): adding, the page tree, moving, hide and lock, Hidden
+and Deleted, and Reset. Nested page grids (a card holding a page of its own,
+like an event's Timeline) register theirs too and follow the page's own.
+
+- **Add**: search, All / Cards / Tables / Content, and tiles: Card, Card ·
+  Standard / Elevated / Minimal (the presets set its style), Fields (one
+  record's fields as boxes), Table, Text, Heading, Note and Divider (a new text
+  variant, `pageTextVariants`, drawn as a line across its cell). A tile is
+  dragged (HTML drag data `application/x-flowbase-add`) onto an empty cell,
+  onto a cell of free elements (placed freely where dropped,
+  `addFreeBlock`) or between two rows (a new one-column row there, 20% of the
+  screen, `addBlockInNewRow`); or clicked, then a cell is picked (or "New row at
+  bottom"; with no empty cell it goes in at once). New items start without a
+  heading. The limits (40 blocks, 12 custom cards) disable a tile and say why.
+  "Add to" picks a nested page grid when there is one. No page offers
+  Admin-defined link buttons yet, so there is no Button tile; a filter belongs
+  to its table or filter bar, so there is no Filter tile.
+- **Structure**: the page header's elements, then rows → cells and stacks →
+  elements (with their kind) → each element's headings, buttons, filter bars,
+  tables and card boxes (read from the page). Click selects on the canvas (and
+  opens the inspector); the canvas's selection is highlighted. Drag an element
+  onto another (a taken cell swaps) or an empty cell, or press Alt+Up/Down on
+  it, to move it by the canvas's rules. Hover shows Hide (the page's own
+  cards) and Lock. Shift-click marks several (their actions: FLOW-467). Hidden
+  and deleted elements aren't listed.
+- **Deleted**: Hidden (n) with Show; Deleted (n) with who deleted it and when,
+  Restore (to its last place, or a cell the Admin picks) and Delete forever
+  (FLOW-282 rules: built-ins keep a tombstone, custom items go); deleted texts
+  and headings too; "Reset this page to the original…" with its confirmation.
+  `useDeletion` now saves the Admin's name as `by`.
+- **Words**: search this page's wording (a result opens it in place); "Changed
+  on this page" with the current words, "Was “<default>”" and Use original;
+  saved edits that no longer match a screen (moved here from their notice).
+  Editable words show a faint underline on hover instead of a dashed outline.
+- **Menu**: see Arranging the sidebar.
 
 ## Free placement inside a cell (FLOW-462)
 
@@ -759,10 +820,20 @@ inside cards.
   `custom.<heading>.<tab>`, `CustomTabPage` in `src/app/router.tsx`) filled
   with cards, notes and tables like an Overview page. A new heading starts with
   one such Overview tab. Ids are slugs of the first name; renaming keeps them.
-- Reorder with the arrow buttons beside each heading and tab (keyboard
-  operable); there is no drag handle. Role visibility (FLOW-284) applies to
-  custom headings and tabs too.
-- Code: `src/app/live-edit/nav-editor.tsx`, `src/app/navigation.ts`
+- FLOW-466 moved all of it into the editor's **Menu** panel: headings with
+  their tabs, dragged into order (a heading above another, a tab before
+  another under its heading) or moved with the arrow buttons (keyboard); a
+  click opens a heading or tab to rename it (a built-in's name is its live
+  wording `nav.<id>`), set "Who sees this" (FLOW-284/406, the same checks as
+  the sidebar's popover) or remove it; "+ Add heading" and "+ Tab"; a Removed
+  section with Restore. Changes preview in the sidebar and save with Save
+  changes. A tab stays under its own heading: its route and page layout
+  belong to that heading, so a drop onto another heading says so. The
+  sidebar's own arrow, rename, add and Removed controls are gone; its "Who
+  sees this" popover stays. Role visibility applies to custom headings and
+  tabs too.
+- Code: `src/app/live-edit/editor-words-menu.tsx` (Menu panel),
+  `src/app/live-edit/nav-editor.tsx` (`useArrangement`, save), `src/app/navigation.ts`
   (`arrangedGroups`, `setNavLayoutPreview`), `src/components/layout/AppShell.tsx`.
   Tests: `tests/settings/navigation-layout.test.ts`,
   `tests/e2e/settings/nav-layout.spec.ts`.
@@ -846,7 +917,10 @@ that remain (`FloatingPopover`).
   the Calendar list and All tasks work this way; Export CSV still writes every
   matching row (`exportAll`). The Leads and Sales Overview lead tables use the
   same pager, with their own per-person, per-table page size. The old lead page
-  size is carried into the shared storage key on first use.
+  size is carried into the shared storage key on first use. FLOW-481: their
+  pager starts from the table's "Rows per page default" (`tables
+  ["leads.inbox.table"].pageSize`, read with `usePageLayout` of the page), and
+  the table's inspector shows that control (`TableLayout paged`).
 - A record page's own tables (a client's Events, a venue's Event history) pass
   `allRows`: every row, no pager, so a record's lines are never on page 2 (Q1 A1).
 - Tests: `tests/core/page-size.test.ts`, `tests/core/data-table-pager.test.tsx`,
@@ -954,8 +1028,14 @@ that remain (`FloatingPopover`).
   (or a wrapper such as `EventsHeading`), Section action or FilterBar child
   with no id. Use `<LayoutItem id="<area>.<thing>" name="…">` for a component
   without wording of its own, or one whose wording changes with state.
+- FLOW-481: the proposal page's Delete is a row item (`proposal-toolbar.end`,
+  `LayoutItem id="proposals.delete"`, with the page's layout since the toolbar
+  sits outside its PageGrid), so it is selected, recolored, moved and hidden
+  like the others; unedited it stays #a91e34.
 - Tests: `tests/settings/layout-row.test.tsx`,
-  `tests/e2e/settings/layout-spacing-rows.spec.ts`.
+  `tests/e2e/settings/layout-spacing-rows.spec.ts`; FLOW-481 in
+  `tests/e2e/settings/editor-shell.spec.ts` and
+  `tests/e2e/settings/layout-followups.spec.ts`.
 
 ## Loading indicator (FLOW-450, Q1 D)
 
