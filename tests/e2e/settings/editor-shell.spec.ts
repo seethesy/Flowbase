@@ -334,7 +334,8 @@ test("FLOW-480 AC4: Esc from a card's heading selects the card, then its row", a
   await expect(crumbsOf(page)).not.toContainText("Notes title");
   await expect(page.getByRole("toolbar", { name: /tools$/ })).toHaveCount(1);
   await page.keyboard.press("Escape");
-  await expect(crumbsOf(page)).toHaveText(/^\s*Row \d+ \([\d.]+% of screen\)\s*$/);
+  // The breadcrumb starts with the page's scope ("Event").
+  await expect(crumbsOf(page)).toHaveText(/›\s*Row \d+ \([\d.]+% of screen\)\s*$/);
   await cancelEditing(page);
 });
 
@@ -369,7 +370,7 @@ test("FLOW-459 AC3: switching a custom card's source keeps the fields the new so
   await expect(content).toBeVisible();
   await content.getByRole("checkbox", { name: "Show Guests" }).check();
   await choose(content.getByRole("combobox", { name: "Shows" }), "list:tasks");
-  await expect(content.getByRole("status")).toHaveText("Not in this source, so dropped: Guests.");
+  await expect(content.getByText(/^Not in this source, so dropped:/)).toHaveText("Not in this source, so dropped: Guests.");
   // A field the tasks source also has stays picked.
   await expect(content.getByRole("checkbox", { name: /^Show (Title|Task)$/ }).first()).toBeChecked();
   await cancelEditing(page);

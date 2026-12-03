@@ -385,6 +385,9 @@ export function GridCanvas<I extends GridItem>({
         "data-drop-target": target && sameSlot(target, slot) && carry?.id !== item.id ? (preview?.ok ? "ok" : "refused") : undefined,
         "aria-label": `${names(item.id)}, ${placeName(slot)}: Enter picks it up to move`,
         onPointerDown: (event) => {
+          // A press in a portal drawn from inside the element (its inspector
+          // tabs, a dropdown's list) bubbles here through React, not the page.
+          if (!event.currentTarget.contains(event.target as Node)) return;
           if (handled.has(event.nativeEvent)) return;
           handled.add(event.nativeEvent);
           // A heading, button, filter bar or table inside took the press (FLOW-480).
