@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "../auth-fixture";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
-import { proposals, proposalVersions } from "../../../worker/db/schema";
+import { events, proposals, proposalVersions } from "../../../worker/db/schema";
 
 // FLOW-517 as the seeded Admin: New from template opens the structured editor
 // with the event's details, a custom section is added, the client preview
@@ -31,13 +31,20 @@ async function storage(page: Page) {
   return uploads;
 }
 
-test("New from template fills the event's details and saves a structured version (AC1, AC4, AC5, AC6)", async ({ page }) => {
+test("New from template fills the event's details and saves a structured version (AC1, AC2, AC4, AC6)", async ({ page }) => {
   await seedProposal();
   const uploads = await storage(page);
   await page.goto(`/#/proposals/${gala.proposal}/edit?new=template`);
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("New from template");
   await expect(page.getByRole("spinbutton", { name: "# of Guests" })).toHaveValue("120");
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-11-14");
+
+  // AC2: the guest count saves to the event and the locked Contract shows it.
+  const guests = page.getByRole("spinbutton", { name: "# of Guests" });
+  await guests.fill("50");
+  await guests.blur();
+  await expect(page.getByRole("region", { name: "Contract" })).toContainText("for 50 guests");
+  await expect.poll(async () => (await browserDb((db) => db.select({ n: events.guestCount }).from(events).where(eq(events.id, fallGala().id))))[0].n).toBe(50);
 
   await page.getByRole("button", { name: "Add custom section" }).click();
   await page.getByRole("textbox", { name: "Title of custom section 1" }).fill("String trio");
