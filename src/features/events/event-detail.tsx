@@ -8,6 +8,7 @@ import { Pencil, Archive, RotateCcw } from "lucide-react";
 import { contactRoleLabels, eventStatusSchema, type Client, type FlowEvent } from "../../../shared/core-records";
 import { type HubSection } from "../../../shared/event-hub";
 import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core";
+import { preparationApi } from "../../services/preparation";
 import { useResource } from "../../app/useResource";
 import { useOpenFor } from "../../app/useOpenFor";
 import { useDebounced } from "../../app/paging";
@@ -143,6 +144,11 @@ export function EventDetail() {
   // FLOW-483: the cards this event shows or hides, and the ones this viewer
   // could see on the page (for the Cards menu).
   const cards = useResource(["event-cards", id], () => eventsApi.cards(id));
+  // FLOW-492: a non-Admin is sent only the pull lists they pull, so only those
+  // cards are on the page (and in the Cards menu). Shared with each card's load.
+  const pulls = useResource(["event-pull-list", id], () => preparationApi.pullList(id), {
+    enabled: Boolean(hub.data?.sections.includes("pull_list")),
+  });
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
   // Edit mode (FLOW-335): the event's own fields as inputs in place, saved
   // together. Null when not editing.
@@ -623,7 +629,7 @@ export function EventDetail() {
           ))
           // FLOW-489: the pull list is three cards, one per list.
           : section === "pull_list"
-          ? pullListKeys.map((key) => (
+          ? pullListKeys.filter((key) => pulls.error || pulls.data?.lists.some((each) => each.list === key)).map((key) => (
             <Block key={pullListCards[key]} id={pullListCards[key]} name={pullListLabels[key]} h={12}>
               <div className="event-hub-section" data-hub-section="pull_list" data-pull-list={key}>
                 <FoldableSections defaultOpen={false}>

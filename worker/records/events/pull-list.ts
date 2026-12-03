@@ -447,7 +447,8 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
       missingSchedule: true,
       tbdCount: 0,
       generatedAt: null,
-      lists: listsOf([], []),
+      // FLOW-492: with no list yet nobody pulls, so a non-Admin sees none.
+      lists: manage ? listsOf([], []) : [],
       can: access,
     };
 
@@ -508,7 +509,9 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
       suggestions: shortfall > 0 ? [...pullSuggestions] : [],
     };
   });
-  const lists = listsOf(lines, pullers);
+  // FLOW-492: a non-Admin sees only the lists they pull.
+  const lists = listsOf(lines, pullers).filter((each) => manage || each.pullers.some((puller) => puller.id === actor.userId));
+  const shown = new Set(lists.map((each) => each.list));
   const scheduled = list.scheduledAt ? utcToBusinessTime(list.scheduledAt) : null;
   return {
     eventId,
@@ -520,7 +523,7 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
     missingSchedule:
       list.scheduledAt === null ||
       lists.some((each) => !each.hidden && !each.pullers.length && (each.list === "rental" || each.lines.length > 0)),
-    tbdCount: lines.filter((line) => line.tbd).length,
+    tbdCount: lines.filter((line) => line.tbd && shown.has(line.list)).length,
     generatedAt: list.generatedAt?.toISOString() ?? null,
     lists,
     can: access,
@@ -533,6 +536,18 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
 // add a line, check one off or remove one's own unchecked line.
 function requireManage(actor: Actor) {
   if (!managesPullList(actor)) throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
+}
+
+// FLOW-492: a non-Admin works only on the lists they pull (FLOW-489's pullers);
+// the Admin on every list.
+async function requirePuller(tx: DbLike, actor: Actor, eventId: string, list: PullListKey) {
+  if (managesPullList(actor)) return;
+  const [row] = await tx
+    .select({ userId: pullListPullers.userId })
+    .from(pullListPullers)
+    .innerJoin(pullLists, eq(pullLists.id, pullListPullers.pullListId))
+    .where(and(eq(pullLists.eventId, eventId), eq(pullListPullers.list, list), eq(pullListPullers.userId, actor.userId)));
+  if (!row) throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
 }
 
 // The Admin removes any line; anyone else only a line they added by hand
@@ -608,6 +623,7 @@ export async function addPullLine(
     throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
+    await requirePuller(tx, actor, eventId, input.list);
     // FLOW-378: an item from the current Inventory List, or a free-text name.
     const item = input.itemId
       ? await currentItem(tx, input.itemId, input.list)
@@ -681,6 +697,7 @@ export async function removePullLine(db: Db, actor: Actor, eventId: string, line
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
     const before = await findLine(tx, eventId, lineId);
+    await requirePuller(tx, actor, eventId, before.list as PullListKey);
     if (!mayRemoveLine(actor, before)) throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
     const [row] = await tx
       .update(pullListLines)
@@ -711,6 +728,7 @@ export async function setPullLineStatus(
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
     const before = await findLine(tx, eventId, lineId);
+    await requirePuller(tx, actor, eventId, before.list as PullListKey);
     if (before.status === status) return;
     const [row] = await tx
       .update(pullListLines)

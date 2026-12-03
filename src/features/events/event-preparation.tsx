@@ -670,7 +670,10 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
   const data: PullList = list.data;
   const manage = data.can.manage;
   const change = (action: () => Promise<PullList>) => run(async () => list.replace(await action()));
-  const own = data.lists.find((each) => each.list === key)!;
+  const found = data.lists.find((each) => each.list === key);
+  // FLOW-492: a list the viewer doesn't pull isn't sent; its card isn't shown.
+  if (!found) return null;
+  const own = found;
   const lines = own.lines;
   const shownLines = searchPullLines(lines, search);
   const searching = search.trim() !== "";

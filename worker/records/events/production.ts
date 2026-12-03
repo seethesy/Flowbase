@@ -1,7 +1,7 @@
 import { productionTaskTypes } from "../../../shared/tasks";
 import { and, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
-import { mayViewAllProduction } from "../../../shared/policy";
+import { managesPullList, mayViewAllProduction } from "../../../shared/policy";
 import { completion, type ProductionItem, type ProductionList, type ProductionOverview, type ProductionWindow } from "../../../shared/production";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { eventsHeadingStatuses } from "../../../shared/leads";
@@ -157,7 +157,9 @@ export async function getProductionLists(db: DbLike, actor: Actor, eventIds: str
     for (const check of readiness.get(eventId) ?? [])
       if (check.state === "open") items.push({ ...base, id: `readiness:${check.key}`, type: "readiness",
         title: check.question, due, complete: false, team: "Production", assignedUserIds: [] });
-    const visible = all ? items : items.filter((item) => item.assignedUserIds.includes(actor.userId));
+    // FLOW-492: pull entries only for the Admin and that list's pullers.
+    const visible = (all ? items : items.filter((item) => item.assignedUserIds.includes(actor.userId)))
+      .filter((item) => item.type !== "pull" || managesPullList(actor) || item.assignedUserIds.includes(actor.userId));
     result.set(eventId, { eventId, eventTitle: event.title, eventDate, items: visible.sort((a, b) => a.due.localeCompare(b.due)), ...completion(visible) });
   }
   return result;
