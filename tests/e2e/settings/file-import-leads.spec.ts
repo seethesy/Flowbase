@@ -83,6 +83,8 @@ test("PDF-only past proposals: read status, a new lead from the file, its review
   // AC4: the row opens the full proposal review.
   await holiday.getByRole("button", { name: "Review Holiday Party.pdf" }).click();
   const drawer = page.getByRole("dialog", { name: "Review Holiday Party.pdf" });
+  // Its text shows what the drawer holds when the review isn't there.
+  await expect(drawer).toContainText("Review and map", { timeout: 15_000 });
   await expect(drawer.getByLabel("Proposal total (USD) *")).toHaveValue("8770.30");
   await expect(drawer.getByLabel("Client", { exact: true })).toHaveValue("Morgan Testwell");
   await expect(drawer.getByRole("region", { name: "Proposal document" })).toContainText("CATERING QUOTE");

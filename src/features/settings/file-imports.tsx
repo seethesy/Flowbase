@@ -527,7 +527,7 @@ function ProposalFileImportPage() {
               {catalog.data ? (
                 <ProposalReviewFields blocks={reviewing.blocks} draft={reviewing.mapping} catalog={catalog.data} canWrite guestCount={null}
                   onChange={(mapping) => setRows((current) => current.map((row) => (row.key === reviewing.key ? { ...row, mapping } : row)))} />
-              ) : <LoadingSkeleton />}
+              ) : catalog.error ? <ErrorText message={catalog.error} /> : <LoadingSkeleton />}
             </FormDrawer>
           )}
         </>
