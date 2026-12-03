@@ -54,7 +54,7 @@ async function readLines(db: DbLike, eventId: string) {
     .where(
       and(eq(pullLists.eventId, eventId), isNull(pullListLines.archivedAt), isNull(pullLists.archivedAt)),
     )
-    .orderBy(asc(pullListLines.group), asc(pullListLines.name), asc(pullListLines.id));
+    .orderBy(asc(pullListLines.list), asc(pullListLines.name), asc(pullListLines.id));
 }
 
 export async function getCloseout(db: DbLike, actor: Actor, eventId: string): Promise<Closeout> {
@@ -82,8 +82,8 @@ export async function getCloseout(db: DbLike, actor: Actor, eventId: string): Pr
         lineId: line.id,
         itemId: line.itemId,
         name: line.name,
-        group: line.group,
-        consumable: kind === "consumable" || line.group === "supplies",
+        list: line.list,
+        consumable: kind === "consumable",
         pulled: num(line.quantity),
         returned: result ? num(result.returned) : null,
         damaged: result ? num(result.damaged) : null,
@@ -192,7 +192,7 @@ export async function closeOutEvent(
     const returnedLineIds: string[] = [];
     for (const { line, sub, kind } of rows) {
       const entry = given.get(line.id)!;
-      const consumable = kind === "consumable" || line.group === "supplies";
+      const consumable = kind === "consumable";
       const c = {
         returned: entry.returned ?? 0,
         damaged: entry.damaged ?? 0,

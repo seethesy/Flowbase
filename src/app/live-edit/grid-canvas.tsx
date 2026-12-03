@@ -12,6 +12,7 @@ import {
   type Ref,
 } from "react";
 import { Plus } from "lucide-react";
+import { screenScale } from "../../components/shared/screen-scale";
 import {
   blockShown,
   FREE_TOTAL,
@@ -106,8 +107,10 @@ export type ItemFrame = {
 };
 
 type Carry = { id: string; to: Slot | null; pointer: boolean };
-type ColumnDrag = { ref: LineRef; index: number; startX: number; pairPx: number; start: number[]; first: number };
-type EdgeDrag = { ref: LineRef; startY: number; start: number; height: number };
+// `scale` is the live-edit zoom's screen px per layout px when the drag began
+// (FLOW-490), so a drag at 75% moves a divider as far as the pointer went.
+type ColumnDrag = { ref: LineRef; index: number; startX: number; pairPx: number; start: number[]; first: number; scale: number };
+type EdgeDrag = { ref: LineRef; startY: number; start: number; height: number; scale: number };
 type Exact = { ref: LineRef; index: number | "height" };
 // FLOW-462: dragging a free element inside its cell, or one of its handles.
 type Handle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
@@ -698,12 +701,13 @@ export function GridCanvas<I extends GridItem>({
     const line = getLine(doc.grid, ref)!;
     const width = event.currentTarget.parentElement?.parentElement?.clientWidth ?? 0;
     const px = trackPixels(width, line.cols, colGap);
-    setColumnDrag({ ref, index, startX: event.clientX, pairPx: px[index] + px[index + 1], start: line.cols, first: line.cols[index] });
+    const scale = screenScale(event.currentTarget);
+    setColumnDrag({ ref, index, startX: event.clientX, pairPx: px[index] + px[index + 1], start: line.cols, first: line.cols[index], scale });
   };
   const onColumnMove = (event: ReactPointerEvent<HTMLElement>) => {
     if (!columnDrag) return;
     const pair = columnDrag.start[columnDrag.index] + columnDrag.start[columnDrag.index + 1];
-    const delta = columnDrag.pairPx ? ((event.clientX - columnDrag.startX) * pair) / columnDrag.pairPx : 0;
+    const delta = columnDrag.pairPx ? ((event.clientX - columnDrag.startX) / columnDrag.scale * pair) / columnDrag.pairPx : 0;
     const first = Math.round((columnDrag.start[columnDrag.index] + delta) / 10) * 10;
     if (first !== columnDrag.first) {
       setColumnDrag({ ...columnDrag, first });
@@ -736,11 +740,12 @@ export function GridCanvas<I extends GridItem>({
     event.currentTarget.focus();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const height = getLine(doc.grid, ref)!.height;
-    setEdgeDrag({ ref, startY: event.clientY, start: height, height });
+    setEdgeDrag({ ref, startY: event.clientY, start: height, height, scale: screenScale(event.currentTarget) });
   };
   const onEdgeMove = (event: ReactPointerEvent<HTMLElement>) => {
     if (!edgeDrag) return;
-    const height = edgeDrag.start + (screen ? ((event.clientY - edgeDrag.startY) * 10000) / screen : 0);
+    // Rows are a % of the real screen height, so the drag counts layout px (FLOW-490).
+    const height = edgeDrag.start + (screen ? ((event.clientY - edgeDrag.startY) / edgeDrag.scale * 10000) / screen : 0);
     const next = getLine(resizeLine(doc, edgeDrag.ref, height).grid, edgeDrag.ref)!.height;
     if (next !== edgeDrag.height) {
       setEdgeDrag({ ...edgeDrag, height: next });

@@ -1,0 +1,109 @@
+import type { Page } from "@playwright/test";
+import { choose } from "../dropdown";
+import { test, expect } from "../auth-fixture";
+import { consumable, fallGala, juniper } from "../fixtures";
+import { browserDb, seedInventory, seedRecords } from "../database";
+import * as s from "../../../worker/db/schema";
+
+// FLOW-484: drink packages in Settings › Records. FLOW-487: the event's Drinks
+// card, which replaced the Bar plan (FLOW-170). Synthetic items only.
+const bar = (name: string, onHand: number) => consumable(name, { subtype: "bar", unit: "each", onHand });
+
+async function openRecords(page: Page) {
+  await page.goto("/#/settings?view=records");
+  await page.getByRole("heading", { name: "Drink packages" }).scrollIntoViewIfNeeded();
+}
+
+test("builds a drink package with lines, backups and amounts, and warns about an archived item (FLOW-484 AC1, AC3, AC5)", async ({ page }) => {
+  const prosecco = bar("Synthetic prosecco", 10);
+  const cava = bar("Synthetic cava", 10);
+  const lager = bar("Synthetic lager", 48);
+  await seedInventory({ items: [prosecco, cava, lager] });
+  await openRecords(page);
+  await page.getByRole("button", { name: "New package" }).click();
+  const form = page.getByRole("form", { name: "Drink package" });
+  await form.getByLabel("Package name").fill("Synthetic Open Bar");
+  await form.getByLabel("Price per guest").fill("18.50");
+
+  await form.getByRole("button", { name: "Add line" }).click();
+  await choose(form.getByRole("combobox", { name: "Item of line 1" }), { label: "Synthetic prosecco" });
+  await choose(form.getByRole("combobox", { name: "Amount of line 1" }), { label: "1 per N guests" });
+  await form.getByLabel("Amount value of line 1").fill("6");
+  await choose(form.getByRole("combobox", { name: "Add a backup to line 1" }), { label: "Synthetic cava" });
+  await expect(form.getByRole("list", { name: "Backups of line 1" })).toContainText("Backup 1: Synthetic cava");
+
+  await form.getByRole("button", { name: "Add line" }).click();
+  await choose(form.getByRole("combobox", { name: "Item of line 2" }), { label: "Synthetic lager" });
+  await form.getByLabel("Amount value of line 2").fill("1.5");
+  await form.getByRole("button", { name: "Save package" }).click();
+  await expect(page.getByText("Package saved.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Drink packages" })).toContainText("Synthetic Open Bar");
+
+  const [saved] = await browserDb((db) => db.select().from(s.drinkPackages));
+  expect(saved).toMatchObject({ name: "Synthetic Open Bar", pricePerGuestCents: 1850 });
+  expect(saved.lines).toEqual([
+    { itemId: prosecco.id, backups: [cava.id], amount: { type: "per_guests", value: 6 } },
+    { itemId: lager.id, backups: [], amount: { type: "per_guest", value: 1.5 } },
+  ]);
+  const audit = await browserDb((db) => db.select().from(s.auditLog));
+  expect(audit.some((row) => row.entityType === "drink_package" && row.action === "create")).toBe(true);
+
+  // AC5: an item archived in Bar Inventory shows a yellow warning on its line.
+  await browserDb((db) => db.update(s.barInventoryItems).set({ archivedAt: new Date() }));
+  await page.reload();
+  await page.getByRole("heading", { name: "Drink packages" }).scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: /Synthetic Open Bar/ }).click();
+  await expect(page.getByText("This line names an item archived in Bar Inventory. Choose another.").first()).toBeVisible();
+
+  // AC3: archived packages aren't offered for new choices.
+  await page.getByRole("form", { name: "Drink package" }).getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Drink packages" })).toContainText("(archived)");
+});
+
+test("adds a package to an event, works out quantities, takes a shortfall from the backup and keeps hand changes (FLOW-487 AC1–AC4)", async ({ page }) => {
+  const prosecco = bar("Synthetic prosecco", 3);
+  const cava = bar("Synthetic cava", 10);
+  const lime = bar("Synthetic limes", 50);
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), guestCount: 30 }] });
+  await seedInventory({ items: [prosecco, cava, lime] });
+  await browserDb(async (db) => {
+    await db.insert(s.drinkPackages).values({ name: "Synthetic Bubbles", lines: [
+      { itemId: prosecco.id, backups: [cava.id], amount: { type: "per_guests", value: 6 } },
+    ] });
+    // Drinks is hidden by default (FLOW-483): show it on this event.
+    await db.insert(s.eventCardChoices).values({ eventId: fallGala().id, cardId: "drinks", shown: true });
+  });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await page.locator('[data-hub-section="drinks"]').scrollIntoViewIfNeeded();
+  await choose(page.getByRole("combobox", { name: "Add package" }), { label: "Synthetic Bubbles" });
+
+  // 30 guests at 1 per 6 = 5 bottles; 3 in stock, so 2 come from backup 1.
+  const pkg = page.locator('.drinks-package[data-package="Synthetic Bubbles"]');
+  await expect(pkg.locator("summary")).toContainText("30 guests");
+  await expect(page.getByLabel("Quantity of Synthetic prosecco")).toHaveValue("5");
+  await expect(pkg).toContainText("Backup 1 for Synthetic prosecco: Synthetic cava");
+  await expect.poll(() => browserDb(async (db) => (await db.select().from(s.eventRequirements))
+    .filter((row) => row.source === "bar" && !row.archivedAt).map((row) => [row.itemId, row.quantity]).sort()))
+    .toEqual([[cava.id, 2], [prosecco.id, 3]].sort());
+
+  // An event-only quantity change; the package in Settings is unchanged.
+  await page.getByLabel("Quantity of Synthetic prosecco").fill("2");
+  await page.getByLabel("Quantity of Synthetic prosecco").blur();
+  await expect(pkg).toContainText("(changed)");
+  await expect(pkg).not.toContainText("Backup 1 for");
+  const [stored] = await browserDb((db) => db.select().from(s.drinkPackages));
+  expect(stored.lines[0].amount).toEqual({ type: "per_guests", value: 6 });
+
+  // An item just for this event.
+  await choose(page.getByRole("combobox", { name: "Item just for this event" }), { label: "Synthetic limes" });
+  await page.getByLabel("Quantity just for this event").fill("12");
+  await page.getByRole("button", { name: "Add an item just for this event" }).click();
+  await expect(page.getByLabel("Quantity of Synthetic limes")).toHaveValue("12");
+
+  // Remove the package's item from this event only.
+  await page.getByRole("button", { name: "Remove Synthetic prosecco from this event" }).click();
+  await expect(pkg).toContainText("Removed on this event: Synthetic prosecco");
+  await expect.poll(() => browserDb(async (db) => (await db.select().from(s.eventRequirements))
+    .filter((row) => row.source === "bar" && !row.archivedAt).map((row) => [row.itemId, row.quantity])))
+    .toEqual([[lime.id, 12]]);
+});

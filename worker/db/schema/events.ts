@@ -8,14 +8,15 @@ import { eventStatuses } from "../../../shared/core-records";
 import { departments, shiftKinds } from "../../../shared/event-staff";
 import { timelineKinds, timelineWhoKinds } from "../../../shared/event-timeline";
 import { planningStepStatuses, planningSteps } from "../../../shared/planning";
-import { pullStatuses, type PullGroupLayout } from "../../../shared/pull-list";
+import { pullListKeys, pullStatuses } from "../../../shared/pull-list";
+import type { EventDrinksValue } from "../../../shared/drinks";
 import { type RentalRequestSettings } from "../../../shared/rental-requests";
 import { truckStatuses } from "../../../shared/trucks";
 import { paymentMethods } from "../../../shared/payments";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 import { users } from "./access";
 import { quantity, trigram } from "./common";
-import { inventoryLocations, masterInventoryItems, vendors } from "./inventory";
+import { barInventoryItems, inventoryLocations, masterInventoryItems, vendors } from "./inventory";
 import { leadChannels } from "../../../shared/leads";
 import { retiredLeads } from "./leads";
 import { clientContacts, clients, proposals, venues } from "./sales";
@@ -315,7 +316,9 @@ export const readinessResponses = pgTable("readiness_responses", {
   uniqueIndex("readiness_responses_event_key_idx").on(table.eventId, table.checkKey),
   oneOf("readiness_responses_state_check", table.state, ["answered", "dismissed"]),
 ]).enableRLS();
-// The pull list (FLOW-134): one per event, with a scheduled pull time and a puller.
+// The pull list (FLOW-134): one per event, with a scheduled pull time. FLOW-489:
+// its lines sit on three lists (Rental, Bar, Misc), each with its own pullers
+// (pull_list_pullers); the schedule stays one per event.
 export const pullLists = pgTable("pull_lists", {
   ...baseColumns(),
   eventId: uuid("event_id")
@@ -323,11 +326,7 @@ export const pullLists = pgTable("pull_lists", {
     .unique()
     .references(() => events.id),
   scheduledAt: timestamptz("scheduled_at"),
-  pullerId: uuid("puller_id").references(() => users.id),
   generatedAt: timestamptz("generated_at"),
-  // FLOW-440: group order, hidden groups and custom groups for this event.
-  groupLayout: jsonb("group_layout").$type<PullGroupLayout>().notNull()
-    .default({ order: [], hidden: [], custom: [] }),
 }).enableRLS();
 // A line is a catalog item or, for something not in the catalog, a name. A null
 // quantity is TBD. source_key ties a generated line to the proposal line it came
@@ -341,10 +340,13 @@ export const pullListLines = pgTable(
       .notNull()
       .references(() => pullLists.id),
     truckId: uuid("truck_id").references(() => trucks.id),
-    // A built-in group (shared/pull-list.ts pullGroups) or a custom group id from
-    // the list's group_layout (FLOW-440).
-    group: text("line_group").notNull(),
+    // FLOW-489: which of the event's pull lists the line is on (rental, bar or
+    // misc; shared/pull-list.ts pullListKeys). The column kept its old name from
+    // FLOW-440's groups, which the lists replaced.
+    list: text("line_group").notNull(),
     itemId: uuid("item_id").references(() => masterInventoryItems.id),
+    // FLOW-489: the Bar Pull List also takes Bar Inventory items.
+    barItemId: uuid("bar_item_id").references(() => barInventoryItems.id),
     name: text("name").notNull().default(""),
     sectionId: uuid("section_id").references(() => inventoryLocations.id),
     quantity: quantity("quantity"),
@@ -365,11 +367,59 @@ export const pullListLines = pgTable(
       .on(table.pullListId, table.sourceKey)
       .where(sql`${table.sourceKey} is not null`),
     oneOf("pull_list_lines_status_check", table.status, pullStatuses),
+    oneOf("pull_list_lines_list_check", table.list, pullListKeys),
+    check("pull_list_lines_one_item_check", sql`${table.itemId} is null or ${table.barItemId} is null`),
     check(
       "pull_list_lines_quantity_check",
       sql`${table.quantity} is null or ${table.quantity} >= 0`,
     ),
   ],
+).enableRLS();
+// FLOW-489: who pulls each of the event's pull lists (Rental, Bar, Misc).
+// Rows go with their pull list or user.
+export const pullListPullers = pgTable(
+  "pull_list_pullers",
+  {
+    ...baseColumns(),
+    pullListId: uuid("pull_list_id")
+      .notNull()
+      .references(() => pullLists.id, { onDelete: "cascade" }),
+    list: text("list").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("pull_list_pullers_line_idx").on(table.pullListId, table.list, table.userId),
+    oneOf("pull_list_pullers_list_check", table.list, pullListKeys),
+  ],
+).enableRLS();
+// FLOW-483: an event's own choice to show or hide one of its cards, for
+// everyone who opens it. A card with no row follows the Settings default.
+export const eventCardChoices = pgTable(
+  "event_card_choices",
+  {
+    ...baseColumns(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    cardId: text("card_id").notNull(),
+    shown: boolean("shown").notNull(),
+  },
+  (table) => [uniqueIndex("event_card_choices_card_idx").on(table.eventId, table.cardId)],
+).enableRLS();
+// FLOW-487: an event's Drinks card: the drink packages it picked (with this
+// event's own quantity changes and removed items) and items added just for it.
+export const eventDrinks = pgTable(
+  "event_drinks",
+  {
+    ...baseColumns(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    value: jsonb("value").$type<EventDrinksValue>().notNull().default({ packages: [], extras: [] }),
+  },
+  (table) => [uniqueIndex("event_drinks_event_idx").on(table.eventId)],
 ).enableRLS();
 // Post-event closeout (FLOW-157): one per event, with what came back of each pull
 // line. The stock movements it created link to the event.

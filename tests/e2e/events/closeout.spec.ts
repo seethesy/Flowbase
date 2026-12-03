@@ -15,7 +15,7 @@ test("returns 38 of 40 chairs with 2 damaged and finishes the event", async ({ p
     const [list] = await db.insert(s.pullLists).values({ eventId: fallGala().id }).returning();
     await db.insert(s.pullListLines).values({
       pullListId: list.id,
-      group: "kitchen_equipment",
+      list: "rental",
       itemId: chairs().id,
       name: "Chiavari Chair",
       quantity: 40,

@@ -59,12 +59,14 @@ describe("live-edit key manifest", () => {
     // Event hub blocks come from blockIds: one per hub section, plus the lead
     // cards (FLOW-386). Documents is a field box in Event details (FLOW-396).
     // FLOW-429: the Details section is three blocks, never one; FLOW-452: the
-    // Inventory section is four.
+    // Inventory section is three (FLOW-487 moved bar quantities to Drinks, beside
+    // the Kitchen menu); FLOW-489: the pull list is three cards.
     const leadCards = ["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload"];
     const detailCards = ["event-details", "event-notes", "communication-log"];
-    const inventoryCards = ["equipment-holds", "rental-requests", "consumable-needs", "bar-plan"];
+    const inventoryCards = ["equipment-holds", "rental-requests", "consumable-needs"];
+    const pullListCards = ["rental-pull-list", "bar-pull-list", "misc-pull-list"];
     expect(manifest.layout["events.detail"].blocks).toEqual(
-      [...hubSectionSchema.options.filter((section) => section !== "details" && section !== "inventory").map((section) => section.replace(/_/g, "-")), ...detailCards, ...inventoryCards, ...leadCards].sort(),
+      [...hubSectionSchema.options.filter((section) => !["details", "inventory", "pull_list"].includes(section)).map((section) => section.replace(/_/g, "-")), ...detailCards, ...inventoryCards, ...pullListCards, "drinks", ...leadCards].sort(),
     );
   });
 

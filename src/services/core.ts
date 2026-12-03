@@ -1,4 +1,5 @@
 import { documentSchema } from "../../shared/documents";
+import { eventCardStateSchema } from "../../shared/event-cards";
 import type { z } from "zod";
 import { queryClient } from "../app/queryClient";
 import { markStale } from "../app/queryAreas";
@@ -226,6 +227,10 @@ export const eventsApi = {
   },
   get: (id: string) => request(eventSchema, at("events", id)),
   hub: (id: string) => request(eventHubSchema, at("events", id, "hub")),
+  // FLOW-483: which cards the event shows, for everyone who opens it.
+  cards: (id: string) => request(eventCardStateSchema, at("events", id, "cards")),
+  setCards: (id: string, cards: Record<string, boolean>) =>
+    request(eventCardStateSchema, at("events", id, "cards"), "PUT", { cards }),
   // The Event Details "Docs" card (FLOW-379).
   docs: (id: string) => request(eventDocsSchema, at("events", id, "docs")),
   create: (input: EventInput) =>

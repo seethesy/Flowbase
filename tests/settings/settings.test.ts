@@ -57,13 +57,15 @@ it("fills defaults and bounds every business default", () => {
     monthlySmsCap: 1000,
     hideCompletedTasksAfterDays: 7,
     freeTierLimits: { workerRequests: 100_000, dbQueries: 100_000,
-      r2Bytes: 10 * 1024 ** 3, supabaseBytes: 500 * 1024 ** 2,
+      storageBytes: 100 * 1024 ** 3, supabaseBytes: 8 * 1024 ** 3,
       githubMinutes: 2_000 },
     idleCutoffMinutes: 5,
     timeIntervalMinutes: 15,
     beoKeyFields: ["date_time", "location", "guest_count", "menu"],
     runOfShowGuestThreshold: 150,
     cleanupTemplate: defaultCleanupTemplate,
+    // FLOW-483: cards new events hide until shown.
+    hiddenEventCards: ["drinks", "bar-pull-list", "misc-pull-list"],
   });
   for (const input of [
     { rentalBufferDaysBefore: 31 },

@@ -9,6 +9,7 @@ import {
 import type { Bindings } from "./bindings";
 import { createJobRegistry, runScheduledJobs } from "./jobs/cron";
 import { APP_VERSION } from "../shared/version";
+import { withFileStorage } from "./attachments/s3";
 
 const app = createApp({
   checkDatabase,
@@ -48,10 +49,10 @@ export default Sentry.withSentry(
       request: Request,
       env: Bindings,
       ctx: Parameters<typeof app.fetch>[2],
-    ) => app.fetch(request, env, ctx),
+    ) => app.fetch(request, withFileStorage(env), ctx),
     // Each tick's work follows its scheduled time (FLOW-307).
     scheduled: async (controller: { scheduledTime: number }, env: Bindings) => {
-      await runScheduledJobs(env, jobRegistry, { scheduledTime: controller.scheduledTime });
+      await runScheduledJobs(withFileStorage(env), jobRegistry, { scheduledTime: controller.scheduledTime });
     },
   },
 );

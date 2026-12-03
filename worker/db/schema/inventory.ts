@@ -7,6 +7,7 @@ import { pullOwners, type includedItemSchema } from "../../../shared/inventory";
 import { vendorTypes } from "../../../shared/vendors";
 import { approvalStatuses, type ProposedChange } from "../../../shared/approvals";
 import { requirementBases } from "../../../shared/allocation";
+import type { DrinkPackageLines } from "../../../shared/drinks";
 import { orderListStatuses, vendorOrderStatuses, type OrderLine, type VendorOrderLine, type VendorOrderReceipt } from "../../../shared/order-lists";
 import { conflictStates, holdStatuses, issueKinds, type ConflictResolution } from "../../../shared/reservations";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
@@ -562,6 +563,16 @@ export const reservationConflicts = pgTable(
     oneOf("reservation_conflicts_state_check", table.state, conflictStates),
   ],
 ).enableRLS();
+// FLOW-484: a drink package ("Premium Open Bar"): its name and description for
+// the client, a price per guest, and its lines (shared/drinks.ts): a Bar
+// Inventory item, its backups in order and an amount rule.
+export const drinkPackages = pgTable("drink_packages", {
+  ...baseColumns(),
+  name: text("name").notNull(),
+  clientDescription: text("client_description").notNull().default(""),
+  pricePerGuestCents: integer("price_per_guest_cents"),
+  lines: jsonb("lines").$type<DrinkPackageLines>().notNull().default([]),
+}).enableRLS();
 // What an event needs of a consumable (FLOW-85). Menu, bar and supply planning
 // (FLOW-135, FLOW-170, FLOW-214) write their own `source`; people enter `manual` ones.
 export const eventRequirements = pgTable(

@@ -116,8 +116,9 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("events.detail", "mixed", ["lead-duplicates"]),
   ...fixed("events.detail", "files", ["files"]),
   ...fixed("events.detail", "history", ["history"]),
-  // FLOW-452: the Inventory section's four cards, each its own block.
-  ...fixed("events.detail", "planning", ["equipment-holds", "rental-requests", "consumable-needs", "bar-plan", "planning", "production", "pull-list", "staff", "timeline", "trucks"]),
+  // FLOW-452: the Inventory section's cards, each its own block; FLOW-487 Drinks
+  // and FLOW-489's three pull lists.
+  ...fixed("events.detail", "planning", ["equipment-holds", "rental-requests", "consumable-needs", "drinks", "planning", "production", "rental-pull-list", "bar-pull-list", "misc-pull-list", "staff", "timeline", "trucks"]),
   ...fixed("events.detail", "no-source", ["kitchen-menu", "payments"]),
   ...fixed("events.payments", "no-source", ["received", "schedule", "suggestions"]),
   ...fixed("events.payments", "report", ["summary"]),
@@ -208,7 +209,8 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("settings.operations", "history", ["jobs", "receipts"]),
   ...fixed("settings.company", "controls", ["email-settings"]),
   ...fixed("settings.staff", "controls", ["roles", "areas", "cards", "navigation", "time-tracking"]),
-  ...fixed("settings.records", "controls", ["lists", "fields"]),
+  // FLOW-483 Event cards and FLOW-484 Drink packages: editors with their own controls.
+  ...fixed("settings.records", "controls", ["lists", "fields", "event-cards", "drink-packages"]),
   ...fixed("settings.history", "controls", ["roles"]),
   ...fixed("settings.usage", "report", ["current-usage", "limits"]),
   ...fixed("sops.detail", "files", ["attachments"]),

@@ -32,11 +32,12 @@ export function NothingYet() {
 // A Notes card everyone who sees the tab may type in (FLOW-341 A2): one shared
 // text per tab, saved with Save notes. The last save wins; the card says who
 // saved it and when.
-function NotesForm({ note, onSaved }: { note: AreaNote; onSaved: (note: AreaNote) => void }) {
+// "Notes saved." lives in the card: the reload after a save remounts the form
+// with the new text, which would otherwise drop it at once.
+function NotesForm({ note, onSaved, saved, setSaved }: { note: AreaNote; onSaved: (note: AreaNote) => void; saved: boolean; setSaved: (saved: boolean) => void }) {
   const [value, setValue] = useState(note.body);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
   return (
     <form className="area-notes" onSubmit={async (event) => {
       event.preventDefault();
@@ -72,11 +73,12 @@ function NotesForm({ note, onSaved }: { note: AreaNote; onSaved: (note: AreaNote
 
 function AreaNotesCard({ noteKey }: { noteKey: AreaNoteKey }) {
   const note = useResource(["area-notes", noteKey], () => areaNotesApi.get(noteKey));
+  const [saved, setSaved] = useState(false);
   return (
     <Section title={<T id="heading-overview.notes.title">Notes</T>}>
       {note.error ? <ErrorText message={note.error} />
         : !note.data ? <LoadingSkeleton />
-        : <NotesForm key={note.data.updatedAt ?? "new"} note={note.data} onSaved={() => note.reload()} />}
+        : <NotesForm key={note.data.updatedAt ?? "new"} note={note.data} onSaved={() => note.reload()} saved={saved} setSaved={setSaved} />}
     </Section>
   );
 }

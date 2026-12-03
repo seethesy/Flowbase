@@ -30,12 +30,12 @@ test("pull lines can be checked off and given a section on a phone", async ({ pa
   await browserDb(async (db) => {
     const [list] = await db.insert(s.pullLists).values({ eventId: fallGala().id }).returning();
     await db.insert(s.pullListLines).values([
-      { pullListId: list.id, group: "decor", name: "Lantern", quantity: 2 },
-      { pullListId: list.id, group: "decor", name: "Vase", quantity: null },
+      { pullListId: list.id, list: "rental", name: "Lantern", quantity: 2 },
+      { pullListId: list.id, list: "rental", name: "Vase", quantity: null },
     ]);
   });
   await page.goto(`/#/events/${fallGala().id}`);
-  await expect(page.getByText("Readiness check: Missing schedule — set the pull date, time and puller.")).toBeVisible();
+  await expect(page.getByText("Readiness check: Missing schedule — set the pull date, time and pullers.")).toBeVisible();
   // FLOW-478: the line's section and status are in its ⋯ menu.
   await page.getByRole("button", { name: "More for Lantern" }).click();
   await choose(page.getByRole("combobox", { name: "Section of Lantern" }), defaultSections[0].id);

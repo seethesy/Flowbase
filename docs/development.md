@@ -10,14 +10,16 @@ The workflow is split into parallel jobs (FLOW-285), so a PR takes about as long
 
 | Job | Runs | Postgres |
 |---|---|---|
-| `changes` | Markdown-only detection; its output gates `e2e` | no |
+| `changes` | which specs run (`scripts/select-e2e.mjs`) and each shard's spec list; its output gates `e2e` | no |
 | `static` | `lint`, `build` (type-checks app and Worker, then bundles), chunk budget | no |
 | `unit` | `npm test`, `npm run test:worker` | no |
 | `db` | `db:check`, `test:db` twice (second shuffled), `db:seed` | yes |
-| `e2e (1..4)` | `npm run test:e2e:ci -- --shard=N/4` after `vite build` | one per shard |
+| `e2e (1..8)` | `npm run test:e2e:ci -- <this shard's spec files>` after `vite build` | one per shard |
 | `ci-ok` | passes only if every job above succeeded or was skipped | no |
 
-`ci-ok` is the single required status check in branch protection, so adding or removing shards does not change required checks. Each e2e shard has its own database and `wrangler dev`, so the one-database / one-Worker setup below holds inside a shard. Failure traces upload as `browser-failure-artifacts-N` for the failing shard. To run one shard locally: `npx playwright test --project=desktop --project=webkit-offline --shard=1/4`.
+`ci-ok` is the single required status check in branch protection, so adding or removing shards does not change required checks. Each e2e shard has its own database and `wrangler dev`, so the one-database / one-Worker setup below holds inside a shard. Failure traces upload as `browser-failure-artifacts-N` for the failing shard. Every shard, passing or failing, also uploads `e2e-timings-<run>-<attempt>-N`: one record of how long each spec file and test took, written by `tests/e2e/timing-reporter.ts` (FLOW-494). `node scripts/e2e-timings.mjs summary [--full] <folders>` prints the median seconds and retry rate per spec file across downloaded runs; `--full` keeps only runs that covered every spec. The full suite runs on eight shards (FLOW-496). Playwright's `--shard=k/N` splits by test count, which left one shard about 60% slower than another, so `scripts/e2e-shards.mjs` instead assigns whole spec files to shards by their recorded seconds in `tests/e2e/timings.json`; `node scripts/e2e-shards.mjs` prints the predicted minutes per shard. A draft PR's selection gets one shard per about three minutes of predicted time, from one to eight. To run one shard locally: `npm run test:e2e:ci -- $(node scripts/e2e-shards.mjs --shards 8 --shard 1)`.
+
+After every full-suite run, `ci-ok` writes each shard's predicted and actual Playwright minutes to its job summary, names spec files that have no manifest entry yet (they are placed at the median weight; a new spec never needs a manifest entry to pass CI), and adds a warning annotation, without failing the run, when the slowest shard of a passing run took more than 1.25 times the fastest (FLOW-497). Refresh the manifest when that warning appears, after a batch that adds or reworks many specs, or about monthly: run `node scripts/e2e-timings.mjs refresh` with `gh` signed in. It downloads the `e2e-timings-*` artifacts of the five most recent complete full-suite runs (`--runs N` to change), writes `tests/e2e/timings.json` from their median seconds per spec, prints the predicted eight-shard split, and says so when nothing changed. It runs locally and starts no CI run; commit the manifest in its own PR or with the batch that needed it.
 
 The `mobile` Playwright project (iPhone 13 on Chromium) is not run in CI for now (FLOW-286): CI runs `npm run test:e2e:ci`, which is only `desktop` and `webkit-offline`; `npm run test:e2e` still runs every project. Phone-width coverage stays in CI where specs set their own 390×844 viewport under `desktop` (`counts`, `closeout`, `beo-print`, `beo-sections`); the `isMobile` paths in `live-edit` and `calendar` (the nav drawer) are no longer exercised in CI. When a change touches the mobile nav drawer, the `AppShell` responsive layout or phone-only screens, run `npx playwright test --project=mobile` locally. Superseded runs on the same PR are cancelled; npm and Chromium are cached. Merge-to-main does not start a duplicate CI run. No workflow requires production credentials or repository secrets.
 
@@ -36,7 +38,7 @@ npm test
 npm run test:worker
 npm run db:check
 npm run test:db
-npm run test:e2e:ci -- --shard=N/4
+npm run test:e2e:ci -- <spec files of shard N>   # from scripts/select-e2e.mjs
 ```
 
 `npm run typecheck` and `npm run typecheck:worker` remain for local use.

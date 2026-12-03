@@ -1,6 +1,6 @@
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
-import { editPage, startEditing as openEditor, saveAndExit, saveChanges } from "../live-edit";
+import { editPage, startEditing as openEditor, saveAndExit, saveChanges, unfoldSidebar } from "../live-edit";
 
 // Admin live text editing (FLOW-240), against the real Worker and database.
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
@@ -19,6 +19,8 @@ const editor = (page: Page) => page.getByRole("dialog", { name: "Edit text" });
 const startEditing = async (page: Page) => {
   await openEditor(page);
   await expect(saveChanges(page)).toBeDisabled();
+  // The sidebar folds while editing (FLOW-486); these tests edit its words.
+  await unfoldSidebar(page);
 };
 
 test("saves a sidebar label and an empty state for everyone (AC2, AC8)", async ({ page, browser, isMobile }) => {

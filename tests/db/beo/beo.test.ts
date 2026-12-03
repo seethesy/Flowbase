@@ -15,6 +15,8 @@ import type { Client, FlowEvent } from "../../../shared/core-records";
 import type { EventRoster } from "../../../shared/event-staff";
 import { createJobRegistry } from "../../../worker/jobs/cron";
 import { runDueJobs } from "../../../worker/jobs/queue";
+import { supabaseFiles } from "../../../worker/attachments/s3";
+import { fakeS3, mapStore } from "../../worker/fake-s3";
 
 // The BEO core (FLOW-143, 144, 148) through the real API, jobs and database.
 const url = process.env.DATABASE_URL;
@@ -572,6 +574,60 @@ describe("FLOW-146: setup areas and the cleanup checklist", () => {
   });
 });
 
+// FLOW-237, also run against Supabase Storage (FLOW-499 AC4).
+async function copiesLayoutImages() {
+  const past = await seed();
+  const [{ venueId }] = await db.select({ venueId: schema.events.venueId }).from(schema.events).where(eq(schema.events.id, past.id));
+  await sam.send("POST", `/api/events/${past.id}/beo`, {});
+  const pastView = await sam.send<BeoView>("POST", `/api/events/${past.id}/beo/areas`, { kind: "layout", name: "Ballroom" });
+  const source = pastView.content.layout.areas.find((a) => a.name === "Ballroom")!;
+  const keys = { image: `beo_area/${source.id}/img/original.png`, annotated: `beo_area/${source.id}/ann/display.png` };
+  bucket.set(keys.image, { body: new Uint8Array([1, 2, 3]).buffer, contentType: "image/png" });
+  bucket.set(keys.annotated, { body: new Uint8Array([4, 5]).buffer, contentType: "image/png" });
+  await db.insert(schema.attachments).values([
+    { recordType: "beo_area", recordId: source.id, group: "image", fileName: "plan.png", status: "ready",
+      variants: [{ name: "original", key: keys.image, contentType: "image/png", size: 3 }] },
+    { recordType: "beo_area", recordId: source.id, group: "annotated", fileName: "plan-annotated.png", status: "ready",
+      variants: [{ name: "display", key: keys.annotated, contentType: "image/png", size: 2 }] },
+    // Not copied: a setup photo and an archived image.
+    { recordType: "beo_area", recordId: source.id, group: "reference", fileName: "other.png", status: "ready",
+      variants: [{ name: "original", key: "beo_area/other.png", contentType: "image/png", size: 1 }] },
+    { recordType: "beo_area", recordId: source.id, group: "image", fileName: "old.png", status: "ready", archivedAt: new Date(),
+      variants: [{ name: "original", key: "beo_area/old.png", contentType: "image/png", size: 1 }] },
+  ]);
+  const next = await sam.send<FlowEvent>("POST", "/api/events", {
+    title: "Winter gala",
+    date: later,
+    startTime: "18:00",
+    endTime: "23:00",
+    clientId: past.client!.id,
+    pocContactId: past.pocContactId,
+    guestCount: 40,
+    assignedSalespersonId: people.sam,
+  });
+  await db.update(schema.events).set({ venueId }).where(eq(schema.events.id, next.id));
+  await sam.send("POST", `/api/events/${next.id}/beo`, {});
+  const copied = await sam.send<BeoView>(
+    "POST",
+    `/api/events/${next.id}/beo/layout/copy`,
+    { from: "event", eventId: past.id },
+    200,
+  );
+  const target = copied.content.layout.areas.find((a) => a.name === "Ballroom")!;
+  expect(target.id).not.toBe(source.id);
+  const rows = await db.select().from(schema.attachments).where(eq(schema.attachments.recordId, target.id));
+  expect(rows.map((row) => row.group).sort()).toEqual(["annotated", "image"]);
+  const newKeys = rows.flatMap((row) => row.variants.map((variant) => variant.key));
+  expect(newKeys.every((key) => key.startsWith(`beo_area/${target.id}/`))).toBe(true);
+  expect(newKeys).not.toContain(keys.image);
+  expect(rows.every((row) => row.status === "ready")).toBe(true);
+  const image = rows.find((row) => row.group === "image")!;
+  expect(new Uint8Array(bucket.get(image.variants[0].key)!.body)).toEqual(new Uint8Array([1, 2, 3]));
+  // Removing the source's objects (as archiving does) leaves the copy intact.
+  bucket.delete(keys.image);
+  expect(bucket.has(image.variants[0].key)).toBe(true);
+}
+
 describe("FLOW-147: layouts and annotations", () => {
   it("stores and returns an annotation scene for a layout area (AC1)", async () => {
     const event = await seed();
@@ -595,58 +651,7 @@ describe("FLOW-147: layouts and annotations", () => {
     expect(second.content.layout.areas.map((a) => a.name).sort()).toEqual(first.content.layout.areas.map((a) => a.name).sort());
   });
 
-  it("FLOW-237: copies a past event's layout image to new R2 keys, so archiving the source can't remove it", async () => {
-    const past = await seed();
-    const [{ venueId }] = await db.select({ venueId: schema.events.venueId }).from(schema.events).where(eq(schema.events.id, past.id));
-    await sam.send("POST", `/api/events/${past.id}/beo`, {});
-    const pastView = await sam.send<BeoView>("POST", `/api/events/${past.id}/beo/areas`, { kind: "layout", name: "Ballroom" });
-    const source = pastView.content.layout.areas.find((a) => a.name === "Ballroom")!;
-    const keys = { image: `beo_area/${source.id}/img/original.png`, annotated: `beo_area/${source.id}/ann/display.png` };
-    bucket.set(keys.image, { body: new Uint8Array([1, 2, 3]).buffer, contentType: "image/png" });
-    bucket.set(keys.annotated, { body: new Uint8Array([4, 5]).buffer, contentType: "image/png" });
-    await db.insert(schema.attachments).values([
-      { recordType: "beo_area", recordId: source.id, group: "image", fileName: "plan.png", status: "ready",
-        variants: [{ name: "original", key: keys.image, contentType: "image/png", size: 3 }] },
-      { recordType: "beo_area", recordId: source.id, group: "annotated", fileName: "plan-annotated.png", status: "ready",
-        variants: [{ name: "display", key: keys.annotated, contentType: "image/png", size: 2 }] },
-      // Not copied: a setup photo and an archived image.
-      { recordType: "beo_area", recordId: source.id, group: "reference", fileName: "other.png", status: "ready",
-        variants: [{ name: "original", key: "beo_area/other.png", contentType: "image/png", size: 1 }] },
-      { recordType: "beo_area", recordId: source.id, group: "image", fileName: "old.png", status: "ready", archivedAt: new Date(),
-        variants: [{ name: "original", key: "beo_area/old.png", contentType: "image/png", size: 1 }] },
-    ]);
-    const next = await sam.send<FlowEvent>("POST", "/api/events", {
-      title: "Winter gala",
-      date: later,
-      startTime: "18:00",
-      endTime: "23:00",
-      clientId: past.client!.id,
-      pocContactId: past.pocContactId,
-      guestCount: 40,
-      assignedSalespersonId: people.sam,
-    });
-    await db.update(schema.events).set({ venueId }).where(eq(schema.events.id, next.id));
-    await sam.send("POST", `/api/events/${next.id}/beo`, {});
-    const copied = await sam.send<BeoView>(
-      "POST",
-      `/api/events/${next.id}/beo/layout/copy`,
-      { from: "event", eventId: past.id },
-      200,
-    );
-    const target = copied.content.layout.areas.find((a) => a.name === "Ballroom")!;
-    expect(target.id).not.toBe(source.id);
-    const rows = await db.select().from(schema.attachments).where(eq(schema.attachments.recordId, target.id));
-    expect(rows.map((row) => row.group).sort()).toEqual(["annotated", "image"]);
-    const newKeys = rows.flatMap((row) => row.variants.map((variant) => variant.key));
-    expect(newKeys.every((key) => key.startsWith(`beo_area/${target.id}/`))).toBe(true);
-    expect(newKeys).not.toContain(keys.image);
-    expect(rows.every((row) => row.status === "ready")).toBe(true);
-    const image = rows.find((row) => row.group === "image")!;
-    expect(new Uint8Array(bucket.get(image.variants[0].key)!.body)).toEqual(new Uint8Array([1, 2, 3]));
-    // Removing the source's objects (as archiving does) leaves the copy intact.
-    bucket.delete(keys.image);
-    expect(bucket.has(image.variants[0].key)).toBe(true);
-  });
+  it("FLOW-237: copies a past event's layout image to new R2 keys, so archiving the source can't remove it", copiesLayoutImages);
 });
 
 describe("FLOW-150: BEOs for offline use", () => {
@@ -1017,4 +1022,32 @@ describe("FLOW-338: importing a BEO from a file", () => {
     expect((await casey.call("POST", "/api/beos/import", { newEvent: { title: "X", date: later, startTime: "17:00" }, ...values })).status).toBe(403);
     expect((await sam.call("POST", "/api/beos/import", { fileName: "beo.docx" })).status).toBe(400);
   });
+});
+
+// FLOW-499 AC4: with the supabase provider, FILES is the Supabase backend; the
+// approved BEO's PDF and a copied layout's images go through it unchanged.
+describe("FLOW-499: on Supabase Storage", () => {
+  const r2 = { ...env.FILES };
+  beforeAll(() => {
+    const s3 = fakeS3(mapStore(bucket), { bucket: "files", basePath: "/storage/v1/s3" });
+    Object.assign(env.FILES, supabaseFiles({ endpoint: "https://project.storage.supabase.co/storage/v1/s3",
+      region: "us-east-1", bucket: "files", accessKeyId: "id", secretAccessKey: "secret" }, s3.fetch));
+  });
+  afterAll(() => {
+    Object.assign(env.FILES, r2);
+  });
+
+  it("stores the approved BEO's PDF", async () => {
+    const event = await seed();
+    await approved(event);
+    await drain();
+    const [pdf] = await db.select().from(schema.attachments)
+      .where(and(eq(schema.attachments.recordId, event.id), eq(schema.attachments.docType, "beo")));
+    expect(pdf.variants[0].key).toMatch(new RegExp(`^beo/${event.id}/[0-9a-f-]+/beo\\.pdf$`));
+    const stored = bucket.get(pdf.variants[0].key)!;
+    expect(stored.contentType).toBe("application/pdf");
+    expect(new TextDecoder().decode(stored.body.slice(0, 5))).toBe("%PDF-");
+  });
+
+  it("copies a past event's layout images", copiesLayoutImages);
 });

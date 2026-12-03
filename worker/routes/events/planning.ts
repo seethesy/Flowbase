@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { barPlanInputSchema, requirementsInputSchema } from "../../../shared/allocation";
+import { requirementsInputSchema } from "../../../shared/allocation";
+import { eventDrinksInputSchema } from "../../../shared/drinks";
 import {
   conflictStateSchema,
   reservationInputSchema,
@@ -19,12 +20,11 @@ import {
   type RunWithDb,
 } from "../../hono";
 import {
-  getBarPlan,
   itemAllocations,
   listRequirements,
-  setBarPlan,
   setManualRequirements,
 } from "../../records/inventory/allocations";
+import { getEventDrinks, setEventDrinks } from "../../records/events/drinks";
 import {
   eventConflicts,
   eventReservations,
@@ -138,15 +138,15 @@ export function planningRoutes(options: { withDb?: RunWithDb }) {
     const input = await parseBody(c, requirementsInputSchema);
     return c.json(await record(c, (db, actor) => setManualRequirements(db, actor, id, input)));
   });
-  // Bar plan (FLOW-170): bar quantities by item and by tier.
-  routes.get("/events/:id/bar-plan", requirePermission("events.read"), async (c) => {
+  // The Drinks card (FLOW-487), which replaced the Bar plan (FLOW-170).
+  routes.get("/events/:id/drinks", requirePermission("events.read"), async (c) => {
     const id = idParam(c, "Event");
-    return c.json(await record(c, (db, actor) => getBarPlan(db, actor, id)));
+    return c.json(await record(c, (db, actor) => getEventDrinks(db, actor, id)));
   });
-  routes.put("/events/:id/bar-plan", requirePermission("events.write"), async (c) => {
+  routes.put("/events/:id/drinks", requirePermission("events.write"), async (c) => {
     const id = idParam(c, "Event");
-    const input = await parseBody(c, barPlanInputSchema);
-    return c.json(await record(c, (db, actor) => setBarPlan(db, actor, id, input)));
+    const input = await parseBody(c, eventDrinksInputSchema);
+    return c.json(await record(c, (db, actor) => setEventDrinks(db, actor, id, input)));
   });
   routes.get(
     "/inventory/items/:id/allocations",

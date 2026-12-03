@@ -1,46 +1,36 @@
 import { z } from "zod";
 import { id, localDate, text, timestamp } from "./schema-primitives";
 
-// The inventory pull list (FLOW-134): everything to pull from inventory for one
-// event, grouped like the BEO's equipment lists (Q-27).
-export const pullGroups = ["kitchen_equipment", "decor", "supplies"] as const;
-export const pullGroupSchema = z.enum(pullGroups);
-export type PullGroup = z.infer<typeof pullGroupSchema>;
-export const pullGroupLabels: Record<PullGroup, string> = {
-  kitchen_equipment: "Kitchen equipment",
-  decor: "Decor",
-  supplies: "Supplies",
+// The inventory pull list (FLOW-134). FLOW-489: each event has three pull
+// lists, each its own card with its own pullers: Rental, Bar and Misc. The list
+// a line is on replaces FLOW-440's groups (Kitchen equipment, Decor, Supplies,
+// custom groups), which are gone.
+export const pullListKeys = ["rental", "bar", "misc"] as const;
+export const pullListKeySchema = z.enum(pullListKeys);
+export type PullListKey = z.infer<typeof pullListKeySchema>;
+export const pullListLabels: Record<PullListKey, string> = {
+  rental: "Rental Pull List",
+  bar: "Bar Pull List",
+  misc: "Misc Pull List",
 };
-export const isBuiltInPullGroup = (key: string): key is PullGroup =>
-  (pullGroups as readonly string[]).includes(key);
+// Each list's card on the event page (shared/event-cards.ts).
+export const pullListCards: Record<PullListKey, string> = {
+  rental: "rental-pull-list",
+  bar: "bar-pull-list",
+  misc: "misc-pull-list",
+};
+// What each list's add row offers: Rental and Misc pick from Master Inventory;
+// Bar from Bar Inventory and Master Inventory. A typed name works on any list.
+export const pullListSources: Record<PullListKey, readonly ("master" | "bar")[]> = {
+  rental: ["master"],
+  bar: ["bar", "master"],
+  misc: ["master"],
+};
 
-// FLOW-440: a line's group is one of the built-in groups or the id of a custom
-// group the event's pull list added. The list's layout keeps the group order,
-// which groups are hidden (left off the card, its print view and the BEO) and
-// the custom groups.
-export const pullGroupKeySchema = z.string().trim().min(1).max(64);
-export const pullCustomGroupSchema = z.object({ id, name: z.string().trim().min(1, "Name the group.").max(60) });
-export const pullGroupLayoutSchema = z.object({
-  order: z.array(pullGroupKeySchema).max(100).default([]),
-  hidden: z.array(pullGroupKeySchema).max(100).default([]),
-  custom: z.array(pullCustomGroupSchema).max(50).default([]),
-});
-export type PullGroupLayout = z.infer<typeof pullGroupLayoutSchema>;
-export const emptyPullGroupLayout: PullGroupLayout = { order: [], hidden: [], custom: [] };
-
-export type OrderedPullGroup = { key: string; label: string; custom: boolean; hidden: boolean };
-// The groups in their saved order; groups the order doesn't name yet (a new
-// custom group, or every group before anyone reordered) follow in default order.
-export function orderedPullGroups(layout: PullGroupLayout): OrderedPullGroup[] {
-  const all: OrderedPullGroup[] = [
-    ...pullGroups.map((key) => ({ key, label: pullGroupLabels[key], custom: false, hidden: false })),
-    ...layout.custom.map((group) => ({ key: group.id, label: group.name, custom: true, hidden: false })),
-  ];
-  const byKey = new Map(all.map((group) => [group.key, group]));
-  const hidden = new Set(layout.hidden);
-  const keys = [...new Set([...layout.order.filter((key) => byKey.has(key)), ...all.map((group) => group.key)])];
-  return keys.map((key) => ({ ...byKey.get(key)!, hidden: hidden.has(key) }));
-}
+// FLOW-489 migration and generation: Kitchen equipment and custom groups go to
+// Rental, Decor and Supplies to Misc.
+export const legacyGroupList = (group: string): PullListKey =>
+  group === "decor" || group === "supplies" ? "misc" : "rental";
 
 export const pullStatuses = ["to_pull", "pulled", "loaded", "returned"] as const;
 export const pullStatusSchema = z.enum(pullStatuses);
@@ -52,12 +42,11 @@ export const pullStatusLabels: Record<PullStatus, string> = {
   returned: "Returned",
 };
 
-// Rental items go to Decor when their subtype says so and to Kitchen equipment
-// otherwise (equipment, furniture, linen, tableware, glassware, bar); consumables
-// are Supplies.
-export function pullGroupOf(item: { kind: string; subtype: string | null }): PullGroup {
-  if (item.kind === "consumable") return "supplies";
-  return item.subtype === "decor" ? "decor" : "kitchen_equipment";
+// FLOW-489: generated lines from the proposal. Rental items go to Rental,
+// except decor, which goes to Misc with supplies and other consumables.
+export function pullListOf(item: { kind: string; subtype: string | null }): PullListKey {
+  if (item.kind === "consumable") return "misc";
+  return item.subtype === "decor" ? "misc" : "rental";
 }
 
 // A quantity of null is "TBD" (the sample BEO's "#_" and "MUCHO"): flagged until
@@ -69,7 +58,7 @@ const quantitySchema = z.number().finite().min(0).max(1_000_000).nullable();
 // line is "not linked" and carries a warning on the card.
 export const pullLineInputSchema = z
   .object({
-    group: pullGroupKeySchema,
+    list: pullListKeySchema,
     itemId: id.nullable().default(null),
     // A line for something not in the Inventory List.
     name: text(200).default(""),
@@ -89,8 +78,8 @@ export type PullLineInput = z.input<typeof pullLineInputSchema>;
 
 export const pullLineUpdateSchema = z
   .object({
-    // FLOW-440: move the line to another group.
-    group: pullGroupKeySchema,
+    // FLOW-489: Move to list.
+    list: pullListKeySchema,
     sectionId: id.nullable(),
     quantity: quantitySchema,
     notes: text(1000),
@@ -106,16 +95,20 @@ export const pullLineStatusInputSchema = z.object({ status: pullStatusSchema });
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a time.");
 export const pullScheduleInputSchema = z
   .object({
-    // New York date and time to start pulling, and who pulls.
+    // New York date and time to start pulling (one for the event, FLOW-489).
     date: localDate.nullable(),
     time: time.nullable(),
-    pullerId: id.nullable(),
   })
   .refine((value) => (value.date === null) === (value.time === null), {
     message: "Enter both a date and a time, or neither.",
     path: ["time"],
   });
 export type PullScheduleInput = z.infer<typeof pullScheduleInputSchema>;
+// FLOW-489: one list's pullers, replaced as a set (Admin).
+export const pullPullersInputSchema = z
+  .object({ list: pullListKeySchema, userIds: z.array(id).max(30).refine((ids) => new Set(ids).size === ids.length, "List each puller once.") })
+  .strict();
+export type PullPullersInput = z.infer<typeof pullPullersInputSchema>;
 
 export const pullSuggestions = ["order", "sub_rent", "substitute"] as const;
 export const pullSuggestionLabels: Record<(typeof pullSuggestions)[number], string> = {
@@ -127,7 +120,7 @@ export const pullSuggestionLabels: Record<(typeof pullSuggestions)[number], stri
 export const pullLineSchema = z.object({
   id,
   truckId: id.nullable(),
-  group: z.string(),
+  list: pullListKeySchema,
   itemId: id.nullable(),
   name: z.string(),
   sectionId: id.nullable(),
@@ -162,25 +155,23 @@ export const pullListSchema = z.object({
   scheduledAt: timestamp.nullable(),
   scheduledDate: localDate.nullable(),
   scheduledTime: time.nullable(),
-  pullerId: id.nullable(),
-  pullerName: z.string().nullable(),
-  // The date, time or puller is missing (cleared by FLOW-134 AC3).
+  // The date or time is missing, or a shown list has no puller (FLOW-134 AC3).
   missingSchedule: z.boolean(),
   tbdCount: z.number().int(),
   generatedAt: timestamp.nullable(),
-  groups: z.array(
+  // FLOW-489: Rental, Bar and Misc, in that order, each with its pullers and
+  // lines. A list hidden on the event (its card) is still listed, with hidden.
+  lists: z.array(
     z.object({
-      group: z.string(),
+      list: pullListKeySchema,
       label: z.string(),
-      // FLOW-440: added for this event (renamable, deletable).
-      custom: z.boolean(),
-      // Left off the card (behind "Show hidden"), its print view and the BEO.
+      // Left off the event page, its printout and the BEO (FLOW-483 Cards).
       hidden: z.boolean(),
+      pullers: z.array(z.object({ id, name: z.string() })),
       lines: z.array(pullLineSchema),
     }),
   ),
-  layout: pullGroupLayoutSchema,
-  // What the viewer may do (FLOW-479). manage: the Admin's tools (groups,
+  // What the viewer may do (FLOW-479). manage: the Admin's tools (pullers,
   // schedule, regenerate, line details, quantity and notes). add and check:
   // anyone who can see the event.
   can: z.object({ manage: z.boolean(), add: z.boolean(), check: z.boolean() }),
@@ -189,7 +180,7 @@ export type PullList = z.infer<typeof pullListSchema>;
 
 // What generation produces and regeneration compares (worker/records/events/pull-list.ts).
 export type PullLineValue = {
-  group: string;
+  list: PullListKey;
   itemId: string | null;
   name: string;
   sectionId: string | null;
@@ -198,7 +189,7 @@ export type PullLineValue = {
   setupDay: boolean;
 };
 export const samePullValue = (a: PullLineValue, b: PullLineValue) =>
-  a.group === b.group &&
+  a.list === b.list &&
   a.itemId === b.itemId &&
   a.sectionId === b.sectionId &&
   a.quantity === b.quantity &&
@@ -211,20 +202,11 @@ export const toggledPullStatus = (status: PullStatus): PullStatus =>
   isPullLineChecked(status) ? "to_pull" : "pulled";
 
 // FLOW-478: the card's search. Matches a line's item name or notes, case-
-// insensitive; a group with no match drops out while searching.
-export function searchPullGroups<G extends { lines: { name: string; notes: string }[] }>(
-  groups: G[],
-  query: string,
-): G[] {
+// insensitive.
+export function searchPullLines<L extends { name: string; notes: string }>(lines: L[], query: string): L[] {
   const needle = query.trim().toLowerCase();
-  if (!needle) return groups;
-  return groups
-    .map((group) => ({
-      ...group,
-      lines: group.lines.filter((line) =>
-        line.name.toLowerCase().includes(needle) || line.notes.toLowerCase().includes(needle)),
-    }))
-    .filter((group) => group.lines.length > 0);
+  if (!needle) return lines;
+  return lines.filter((line) => line.name.toLowerCase().includes(needle) || line.notes.toLowerCase().includes(needle));
 }
 
 // FLOW-478: the add row's item suggestions: names containing what was typed,

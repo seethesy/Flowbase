@@ -34,7 +34,11 @@ export const QUERY_AREAS: Record<string, readonly ChangeArea[]> = {
   "document-sop-search": ["documents"],
   documents: ["documents"],
   "event-addendums": proposals,
-  "event-bar-plan": eventPlanning,
+  "event-drinks": eventPlanning,
+  // FLOW-483: the event's shown and hidden cards, and their Settings default.
+  "event-cards": ["events", "settings"],
+  // FLOW-484: drink packages (Settings › Records).
+  "drink-packages": ["settings", "inventory", "events"],
   "event-beo": eventPaperwork,
   "event-closeout": ["events", "inventory"],
   "event-conflicts": eventPlanning,

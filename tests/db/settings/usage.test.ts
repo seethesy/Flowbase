@@ -4,17 +4,18 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
-import { countUsage, flushUsage, readUsage, refreshUsage, recordGithubUsage, resetPendingUsage, setUsage } from "../../../worker/records/settings/usage";
+import { countUsage, flushUsage, readUsage, refreshUsage, recordGithubUsage, resetPendingUsage, setUsage, storageBytes } from "../../../worker/records/settings/usage";
 import { createApp } from "../../../worker/app";
 import { createJobRegistry, runScheduledJobs } from "../../../worker/jobs/cron";
 import { runDueJobs } from "../../../worker/jobs/queue";
 import type { RunWithDb } from "../../../worker/hono";
+import { readFileSync } from "node:fs";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
 const client = postgres(url, { max: 1 });
 const db = drizzle(client, { schema });
-const clear = sql`truncate table usage_counters, sms_outbox, notifications, ingest_receipts, jobs, settings, users cascade`;
+const clear = sql`truncate table usage_counters, sms_outbox, notifications, ingest_receipts, jobs, settings, attachments, users cascade`;
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 beforeEach(async () => {
   await db.execute(clear);
@@ -121,4 +122,52 @@ it("still raises the 70% and 90% alerts from counts the isolate flushed (FLOW-30
   const alerts = await db.select().from(schema.notifications).where(eq(schema.notifications.type, "production_alert"));
   expect(alerts.filter((row) => row.title.startsWith("Worker API")).map((row) => row.title).sort())
     .toEqual(["Worker API requests reached 70%", "Worker API requests reached 90%"]);
+});
+
+// FLOW-503: migration 0123 moves the R2 figure, its alerts and the saved limits
+// to Supabase Storage and the Pro plan, without losing history or re-alerting.
+it("keeps the storage history and alerts under the new metric, with Pro limits (FLOW-503 AC3, AC4)", async () => {
+  const now = new Date();
+  const month = now.toISOString().slice(0, 7);
+  const [admin] = await db.select().from(schema.users);
+  await db.execute(sql`delete from usage_counters`);
+  await db.insert(schema.usageCounters).values({ metric: "r2_bytes", period: "current", value: "5000" });
+  await db.insert(schema.notifications).values({ userId: admin.id, type: "production_alert",
+    title: "R2 storage reached 70%", body: "", link: "/settings/usage", sourceKey: `usage:r2_bytes:${month}:70` });
+  await db.update(schema.settings).set({ value: { freeTierLimits: { workerRequests: 100, dbQueries: 100,
+    r2Bytes: 10 * 1024 ** 3, supabaseBytes: 500 * 1024 ** 2, githubMinutes: 2000 }, monthlySmsCap: 10 } })
+    .where(eq(schema.settings.key, "defaults"));
+  const migration = readFileSync("drizzle/0123_flow_503_storage_usage.sql", "utf8");
+  // Twice: re-running it changes nothing more.
+  for (let run = 0; run < 2; run += 1)
+    for (const statement of migration.split("--> statement-breakpoint")) await db.execute(sql.raw(statement));
+
+  const counters = await db.select().from(schema.usageCounters);
+  expect(counters.map((row) => [row.metric, row.period, Number(row.value)])).toEqual([["storage_bytes", "current", 5000]]);
+  const [defaults] = await db.select().from(schema.settings).where(eq(schema.settings.key, "defaults"));
+  expect((defaults.value as { freeTierLimits: Record<string, number> }).freeTierLimits).toEqual({
+    workerRequests: 100, dbQueries: 100, storageBytes: 100 * 1024 ** 3, supabaseBytes: 8 * 1024 ** 3, githubMinutes: 2000 });
+
+  // Past 70% and 90% of a small limit: the 70% alert already sent is not sent again.
+  await db.insert(schema.attachments).values({ recordType: "venue", recordId: crypto.randomUUID(), fileName: "plan.jpg",
+    status: "ready", variants: [{ name: "display", key: "venue/x/a/display.jpg", contentType: "image/jpeg", size: 95 }] });
+  await db.update(schema.settings).set({ value: { ...defaults.value,
+    freeTierLimits: { ...(defaults.value as { freeTierLimits: object }).freeTierLimits, storageBytes: 100 } } })
+    .where(eq(schema.settings.key, "defaults"));
+  const rows = await refreshUsage(db, now);
+  expect(rows.find((row) => row.metric === "storage_bytes")).toMatchObject({ label: "Supabase Storage", value: 95, limit: 100 });
+  const alerts = await db.select().from(schema.notifications).where(eq(schema.notifications.type, "production_alert"));
+  const storageAlerts = alerts.filter((row) => row.sourceKey.startsWith("usage:storage_bytes:")).map((row) => row.sourceKey).sort();
+  expect(storageAlerts).toEqual([`usage:storage_bytes:${month}:70`, `usage:storage_bytes:${month}:90`]);
+  expect(alerts.some((row) => row.sourceKey.startsWith("usage:r2_bytes:"))).toBe(false);
+});
+
+it("counts ready attachments for Storage when the storage schema isn't readable (FLOW-503)", async () => {
+  await db.insert(schema.attachments).values([
+    { recordType: "venue", recordId: crypto.randomUUID(), fileName: "a.jpg", status: "ready",
+      variants: [{ name: "thumb", key: "k1", contentType: "image/jpeg", size: 10 }, { name: "display", key: "k2", contentType: "image/jpeg", size: 20 }] },
+    { recordType: "venue", recordId: crypto.randomUUID(), fileName: "b.jpg", status: "pending",
+      variants: [{ name: "display", key: "k3", contentType: "image/jpeg", size: 1000 }] },
+  ]);
+  expect(await storageBytes(db)).toEqual({ bytes: 30, source: "estimate" });
 });

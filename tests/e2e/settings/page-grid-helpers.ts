@@ -49,7 +49,9 @@ export const edit = (page: Page) => startEditing(page);
 export async function save(page: Page) {
   await saveAndExit(page);
 }
-export const toolbar = (page: Page, pageKey: string) => page.locator(`[data-page-layout="${pageKey}"] > [role="toolbar"]`);
+// The page's own grid toolbar is drawn beside the page (FLOW-490); a nested grid's stays in its cell.
+export const toolbar = (page: Page, pageKey: string) =>
+  page.locator(`[data-page-layout="${pageKey}"] > [role="toolbar"], .app-shell > [role="toolbar"][aria-label="Page layout"]`).first();
 
 // The grid element: the frame in edit mode, the grid itself in view mode.
 export const viewGrid = (page: Page, pageKey: string) => page.locator(`.page-grid[data-page-layout="${pageKey}"]`);
@@ -73,7 +75,7 @@ export async function halfWidthAndMove(page: Page, pageKey: string, name: string
   const item = namedBlock(page, pageKey, name);
   const label = (await item.getAttribute("aria-label")) ?? "";
   const rowNumber = Number(/, row (\d+)/.exec(label)?.[1] ?? "1");
-  await item.click({ position: { x: 3, y: 3 } });
+  await pressFrame(item);
   await (await openGridPanel(page)).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
   await expect(editGrid(page, pageKey).getByRole("button", { name: `Empty cell, row ${rowNumber}, column 2`, exact: true })).toBeVisible();
   await item.focus();
@@ -85,8 +87,9 @@ export async function halfWidthAndMove(page: Page, pageKey: string, name: string
 }
 export async function openGridPanel(page: Page) {
   const button = page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Grid" });
-  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
   const panel = page.getByRole("complementary", { name: "Grid panel" });
+  // Open, or brought forward from behind the dock's Inspector tab (FLOW-486).
+  if ((await button.getAttribute("aria-pressed")) !== "true" || !(await panel.isVisible())) await button.click();
   await expect(panel).toBeVisible();
   return panel;
 }
@@ -159,11 +162,17 @@ export function expectInCell(actual: Box, cell: Box, label: string, setHeight = 
   expect(actual.height, `${label} height ${actual.height} at least ${setHeight}`).toBeGreaterThanOrEqual(setHeight - 1);
 }
 // The screen height rows are a percentage of (FLOW-357): the window's height
-// less the app header.
+// less the app header. In live edit it is as drawn at the editor's zoom
+// (FLOW-490), so rows measured on screen compare with it.
 export async function screenHeight(page: Page) {
   // The app shell (and its header, or the editor's top bar) must be on screen first.
   await expect(page.locator(".top-header, .editor-top-bar").first()).toBeVisible();
-  return page.evaluate(() => window.innerHeight - (document.querySelector<HTMLElement>(".top-header, .editor-top-bar")?.offsetHeight ?? 0));
+  return page.evaluate(() => {
+    const zoom = document.body.classList.contains("workspace-editing")
+      ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--page-zoom")) || 1
+      : 1;
+    return (window.innerHeight - (document.querySelector<HTMLElement>(".top-header, .editor-top-bar")?.offsetHeight ?? 0)) * zoom;
+  });
 }
 // Each row within 1px of its percentage of the screen height.
 export function expectRowHeights(rows: number[], percents: number[], screen: number, label = "") {
@@ -192,3 +201,55 @@ export async function contentWidth(page: Page) {
 }
 // A track's share of the tracks' total size (gaps excluded).
 export const share = (sizes: number[], index: number) => sizes[index] / sizes.reduce((a, b) => a + b, 0);
+
+// A point on a grid element where a press drags the element itself: not on a
+// control, an inner selectable part (FLOW-480) or a resize handle. The page is
+// laid out at its reference width while editing (FLOW-490), so an element's
+// own controls can sit anywhere in its frame; this looks from its top right.
+export async function dragPoint(frame: Locator) {
+  await frame.scrollIntoViewIfNeeded();
+  const point = await frame.evaluate((el) => {
+    const skip = "input, textarea, select, button, a, [contenteditable='true'], [role='button'], [role='separator'], [role='menuitem'], label, [data-selectable], [data-handle]";
+    const box = el.getBoundingClientRect();
+    const free = (x: number, y: number) => {
+      const hit = document.elementFromPoint(box.x + x, box.y + y);
+      if (!hit || !el.contains(hit)) return false;
+      const inner = hit.closest(skip);
+      return !inner || !el.contains(inner) || inner === el;
+    };
+    for (let y = 4; y < box.height - 4; y += 4) {
+      for (let x = box.width - 22; x > 4; x -= 6) if (free(x, y)) return { x: box.x + x, y: box.y + y };
+    }
+    // An element its content fills (a table takes its own presses, FLOW-480)
+    // is still dragged by its frame's top edge.
+    for (const d of [0.5, 1.5, 2.5, 3.5]) {
+      for (let x = box.width - 22; x > 16; x -= 6) if (free(x, d)) return { x: box.x + x, y: box.y + d };
+      for (let y = 16; y < box.height - 16; y += 6) {
+        if (free(d, y)) return { x: box.x + d, y: box.y + y };
+        if (free(box.width - d, y)) return { x: box.x + box.width - d, y: box.y + y };
+      }
+      for (let x = box.width - 22; x > 16; x -= 6) if (free(x, box.height - d)) return { x: box.x + x, y: box.y + box.height - d };
+    }
+    const seen = [4, 12, 24].map((y) => {
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + y);
+      return hit ? `${hit.tagName.toLowerCase()}.${hit.className}${hit.closest("[data-selectable]") ? " in selectable" : ""}${el.contains(hit) ? "" : " (outside)"}` : "nothing";
+    });
+    return { miss: seen.join(" | ") };
+  });
+  if ("miss" in point) throw new Error(`No free spot to drag the element by: ${point.miss}`);
+  return point;
+}
+
+// Presses an element's frame where the element itself takes the press (not a
+// control or an inner selectable part), with Shift when asked.
+export async function pressFrame(frame: Locator, shift = false) {
+  const page = frame.page();
+  // No clear spot (a small element its content fills): its corner, as before.
+  const at = await dragPoint(frame).catch(async () => {
+    const box = (await frame.boundingBox())!;
+    return { x: box.x + 3, y: box.y + 3 };
+  });
+  if (shift) await page.keyboard.down("Shift");
+  await page.mouse.click(at.x, at.y);
+  if (shift) await page.keyboard.up("Shift");
+}

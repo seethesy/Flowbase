@@ -23,7 +23,6 @@ import {
   Settings,
   CircleHelp,
   ChevronDown,
-  Eye,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -198,7 +197,6 @@ function Sidebar({
   const { match, pathname } = useNavMatch();
   const displayName = auth?.user.name ?? "Profile";
   useNavigationVersion();
-  const { editing } = useLiveEdit();
   const groups = visibleGroups(actor);
   const logoAlt = useCopy("app-shell.sidebar.logo-alt", "Events by DMV Cater");
   return (
@@ -245,15 +243,6 @@ function Sidebar({
                   <span className="sidebar-text">
                     <T id={navKey(copyId)}>{name}</T>
                   </span>
-                  {/* FLOW-406 AC3: Settings and live edit always show for Admin. */}
-                  {editing && to === "/settings" && (
-                    <span className="nav-who-sees">
-                      <button type="button" className="nav-who-sees-toggle" disabled aria-label="Who sees Settings"
-                        title="Settings and live edit are always shown to Admin, so nothing can be locked out.">
-                        <Eye size={14} />
-                      </button>
-                    </span>
-                  )}
                 </Link>
               );
             })}
@@ -310,8 +299,8 @@ function SidebarHeading({ shown, active, close }: { shown: NavGroup; active: boo
         </span>
         {hidden && <NavEdit kind="hidden" group={group} />}
       </Link>
-      {/* Live edit (FLOW-284): which roles see this heading. */}
-      <NavWhoSees group={group} />
+      {/* Which roles see a heading is set in the editor's Menu panel (FLOW-466): the
+          sidebar shows no eye buttons while editing (FLOW-486). */}
     </>
   );
 }
@@ -499,21 +488,33 @@ export function AppShell() {
   const dashboardParams = new URLSearchParams(location.search);
   const dashboardRole = dashboardParams.get("dashboardRole");
   const [collapsed, setCollapsedState] = useState(storedCollapsed);
-  const setCollapsed = (value: boolean) => {
-    setCollapsedState(value);
-    storeCollapsed(value);
-  };
   const [mobile, setMobile] = useState(false);
   useActivityTracking();
   const live = useLiveEdit();
+  // FLOW-486: live edit folds the sidebar to its icons for room; the edge can
+  // still open it for this session. Ending the edit brings back the Admin's own
+  // choice, which editing never changes.
+  const [editFolded, setEditFolded] = useState(true);
+  useEffect(() => {
+    if (live.editing) setEditFolded(true);
+  }, [live.editing]);
+  const shownCollapsed = live.editing ? editFolded : collapsed;
+  const setCollapsed = (value: boolean) => {
+    if (live.editing) {
+      setEditFolded(value);
+      return;
+    }
+    setCollapsedState(value);
+    storeCollapsed(value);
+  };
   const pageName = usePageName();
   const userId = usePermissions().actor?.userId ?? null;
   return (
-    <EditorProvider userId={userId}><NavigationTrail><div className={`app-shell ${collapsed ? "shell-collapsed" : ""}`}>
+    <EditorProvider userId={userId}><NavigationTrail><div className={`app-shell ${shownCollapsed ? "shell-collapsed" : ""}`} data-sidebar={collapsed ? "collapsed" : "open"}>
       <a className="skip-link" href="#main-content">
         <T id="app-shell.app-shell.skip-to-content">Skip to content</T>
       </a>
-      <Sidebar {...{ collapsed, setCollapsed, mobile, setMobile }} />
+      <Sidebar {...{ collapsed: shownCollapsed, setCollapsed, mobile, setMobile }} />
       <div className="app-main">
         {/* FLOW-450: runs while the page or anything on it is loading. */}
         <TopLoadingBar />
@@ -530,9 +531,12 @@ export function AppShell() {
           <SectionTabs />
           <div className="fold-all-corner"><FoldAllSlot rank={FOLD_ALL_RANK.page} /></div>
           {dashboardParams.get("fromDashboard") === "1" && <TrailBackLink to={`/${dashboardRole ? `?role=${encodeURIComponent(dashboardRole)}` : ""}`}><T id="app-shell.app-shell.back-to-dashboard">← Back</T></TrailBackLink>}
+          {/* Live edit lays the page out at the width staff see and scales it to fit (FLOW-490). */}
+          <div className="page-zoom">
           <HiddenPageGuard>
             <Suspense fallback={<LoadingIndicator label={<T id="app-shell.app-shell.loading-screen">Loading screen…</T>} />}><Outlet /></Suspense>
           </HiddenPageGuard>
+          </div>
           </FoldAllProvider>
         </main>
         <footer className="app-footer">

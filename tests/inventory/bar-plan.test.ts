@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { allocatePool, barPlanInputSchema, reorderItem, type PoolDemand, type PoolItem } from "../../shared/allocation";
+import { allocatePool, reorderItem, type PoolDemand, type PoolItem } from "../../shared/allocation";
 import { suggestOrderLines } from "../../shared/order-lists";
 
 // Bar plan (FLOW-170): tiers are allocated as a pool (A1); a tier's shortage is
@@ -64,10 +64,4 @@ it("turns a bar shortage into an order line rounded up to the case", () => {
     orderingInstructions: "", onHand: 0, parLevel: null,
     shortages: [{ eventId: "00000000-0000-4000-8000-000000000002", eventTitle: "Gala", quantity: 6, orderBy: "2026-11-18" }] }]);
   expect(line).toMatchObject({ quantity: 1, purchaseUnit: "case", shortage: 6 });
-});
-
-it("rejects the same tier twice in one plan", () => {
-  const tier = { category: "Liquor", subcategory: "Vodka", tier: "rail" as const, quantity: 12 };
-  expect(barPlanInputSchema.safeParse({ tiers: [tier] }).success).toBe(true);
-  expect(barPlanInputSchema.safeParse({ tiers: [tier, tier] }).success).toBe(false);
 });

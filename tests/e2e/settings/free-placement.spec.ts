@@ -4,7 +4,7 @@ import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { browserDb } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
-import { builtin, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
+import { builtin, dragPoint, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
 import { editorBar, inspectorTab, saveAndExit, select, startEditing, tool } from "../live-edit";
 
 // FLOW-462 on the real Worker and database: free (unsnapped) placement of
@@ -20,9 +20,6 @@ const stored = async () =>
 const status = (page: Page) => editorBar(page).getByRole("status");
 const frame = (page: Page, id: string) => page.locator(`[data-grid-key="page:${KEY}"][data-item-id="${id}"]`);
 const box = async (locator: Locator) => (await locator.boundingBox())!;
-// A free element is dragged by its name tag at the frame's top right: clear of
-// the card's own controls and of the corner handle.
-const grab = (frame: { x: number; y: number; width: number }) => ({ x: frame.x + frame.width - 22, y: frame.y + 4 });
 
 // Filters alone on row 1 (40% of the screen), List alone on row 2.
 async function seed(page: Page) {
@@ -67,8 +64,7 @@ async function overlap(page: Page) {
   await page.mouse.up();
   await expect(status(page)).toHaveText("List is 50% wide and 50% tall in its cell.");
   // A quarter of the way across: its centre catches the cell's centre line.
-  const list = await box(frame(page, "list"));
-  await drag(page, grab(list), area.width / 4, 0);
+  await drag(page, await dragPoint(frame(page, "list")), area.width / 4, 0);
   await page.mouse.up();
   await expect(status(page)).toHaveText("List is at 25% across, 0% down of its cell.");
   return area;
@@ -123,8 +119,8 @@ test("pink guides show when edges line up, and Alt turns the catch off (AC3)", a
   const area = await overlap(page);
   const guides = page.locator(".layout-free-guide.is-x");
   // List's left edge 2px from the cell's left edge (Filters' left edge too): a guide, and it catches.
-  // From the name tag, clear of the card's controls, links and the handles.
-  const from = grab(await box(frame(page, "list")));
+  // Clear of the card's controls, links and the handles.
+  const from = await dragPoint(frame(page, "list"));
   await drag(page, from, -(area.width / 4) + 2, 0);
   await expect(status(page)).toContainText("Moving List inside its cell");
   await expect(guides.first()).toBeVisible();

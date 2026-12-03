@@ -25,7 +25,7 @@ export function adminRoutes(options: {
     const provider = providerMetricsConfigured(c.env);
     return c.json(await runDb(options.withDb, c, async (db) => {
       if (!provider) await flushUsage(db).catch((error: unknown) => console.error("usage_flush_failed", error));
-      return refreshUsage(db, new Date(), { provider });
+      return refreshUsage(db, new Date(), { provider, storageBucket: c.env?.STORAGE_BUCKET });
     }));
   });
 

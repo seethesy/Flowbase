@@ -4,7 +4,7 @@ import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
-import { builtin, namedBlock, putLayout, row, rowsDoc } from "./page-grid-helpers";
+import { builtin, namedBlock, pressFrame, putLayout, row, rowsDoc } from "./page-grid-helpers";
 import { editorBar, inspectorTab, openPanel, saveAndExit, select, startEditing, tool } from "../live-edit";
 
 // FLOW-467 on the real Worker and database: Shift-click (or Ctrl/Cmd+A)
@@ -15,7 +15,7 @@ const stored = async () =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, KEY)))[0]?.layout as LayoutDoc | undefined);
 const status = (page: Page) => editorBar(page).getByRole("status");
 const block = (page: Page, name: string) => namedBlock(page, KEY, name);
-const shiftSelect = (page: Page, name: string) => block(page, name).click({ position: { x: 3, y: 3 }, modifiers: ["Shift"] });
+const shiftSelect = (page: Page, name: string) => pressFrame(block(page, name), true);
 const groupTools = (page: Page, count: number) => page.getByRole("toolbar", { name: `${count} selected tools` });
 
 async function open(page: Page, layout?: LayoutDoc) {

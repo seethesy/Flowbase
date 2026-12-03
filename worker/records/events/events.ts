@@ -13,6 +13,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import { syncDrinkRequirements } from "./drinks";
 import type { z } from "zod";
 import type { Version } from "../../../shared/schema-primitives";
 import type { PaymentMethod } from "../../../shared/payments";
@@ -573,6 +574,12 @@ export async function updateEvent(
     if (causes.length) await markPlanningStale(tx, actor, id, causes.join(", "));
     // A new date, venue buffer or guest count moves holds and per-guest needs.
     await syncEventHolds(tx, id);
+    // FLOW-487: the Drinks card's quantities follow the guest count (except
+    // those changed by hand).
+    if (current.guestCount !== input.guestCount || current.servingsCount !== input.servingsCount) {
+      const [fresh] = await tx.select().from(events).where(eq(events.id, id));
+      await syncDrinkRequirements(tx, actor, fresh);
+    }
     await requestEventRecompute(tx, id);
   });
   return getEvent(db, actor, id);
