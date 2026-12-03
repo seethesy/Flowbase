@@ -22,6 +22,20 @@ export type LiveEditRenames = {
 
 export const liveEditRenames: LiveEditRenames = {
   copy: {
+    // FLOW-475: the Archived page's table moved to Settings › History › Deleted records.
+    "archived.archived-page.column.deleted": "settings.deleted-records.column.deleted",
+    "archived.archived-page.column.deleted-by": "settings.deleted-records.column.deleted-by",
+    "archived.archived-page.column.name": "settings.deleted-records.column.name",
+    "archived.archived-page.column.type": "settings.deleted-records.column.type",
+    "archived.archived-page.deleted-records": "settings.deleted-records.title",
+    "archived.archived-page.empty": "settings.deleted-records.empty",
+    "archived.archived-page.empty-hint": "settings.deleted-records.empty-hint",
+    "archived.archived-page.no-access": "settings.deleted-records.no-access",
+    "archived.archived-page.purge": "settings.deleted-records.purge",
+    "archived.archived-page.purge-body": "settings.deleted-records.purge-body",
+    "archived.archived-page.purge-confirm": "settings.deleted-records.purge-confirm",
+    "archived.archived-page.purge-title": "settings.deleted-records.purge-title",
+    "archived.archived-page.restore": "settings.deleted-records.restore",
     // FLOW-478: the pull list's add row ends in "Add".
     "event-preparation.event-pull-list-section.add-line": "event-preparation.pull-add-row.add",
     // FLOW-450: the proposal view says "Loading proposal…" beside its spinner.
@@ -73,6 +87,36 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-471/472/473/475: the Settings sub-pages folded into the Staff, Records and History tabs.
+      "archived.archived-page.subtitle",
+      "archived.archived-page.title",
+      "inventory-categories.add-category",
+      "inventory-categories.back",
+      "inventory-categories.title",
+      "inventory-sections.locations-page.settings",
+      "inventory-sections.locations-page.settings-eyebrow",
+      "nav.archived",
+      "nav.fields",
+      "nav.imports",
+      "nav.locations",
+      "nav.roles-permissions",
+      "nav.users",
+      "settings.default-settings.per-guest-ratio-defaults-by",
+      "settings.records.links",
+      "settings.settings-history.system",
+      "settings.settings-history.unable-to-load-the-change",
+      "settings.settings-page.archived",
+      "settings.settings-page.deleted-records",
+      "settings.settings-page.fields",
+      "settings.settings-page.imports",
+      "settings.settings-page.inventory-categories",
+      "settings.settings-page.locations",
+      "settings.settings-page.manage-users",
+      "settings.settings-page.roles-permissions",
+      "settings.settings-page.staff-access",
+      "users.user-list.invite-staff-and-manage-their",
+      "users.user-list.users",
+      "users.user-management.only-admin-can-manage-users",
       // FLOW-478: the pull list's item picker and separate name box are one
       // type-ahead item box.
       "event-preparation.event-pull-list-section.item.placeholder",
@@ -494,6 +538,25 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.lead-facts.title",
     ],
     blocks: [
+      // FLOW-471/472/475: blocks of the retired Settings sub-pages.
+      "imports.list/importers",
+      "imports.list/log",
+      "inventory.categories/add",
+      "inventory.categories/categories",
+      "inventory.sections/add",
+      "inventory.sections/filters",
+      "inventory.sections/sections",
+      "settings.archived/records",
+      "settings.archived/roles",
+      "settings.fields/fields-client",
+      "settings.fields/fields-event",
+      "settings.permissions/areas",
+      "settings.permissions/cards",
+      "settings.permissions/navigation",
+      "settings.permissions/roles",
+      "settings.records/records-links",
+      "settings.users/invite",
+      "settings.users/staff-access",
       // FLOW-470: each Settings tab starts with its own saved layout.
       "settings.page/staff-access",
       "settings.page/deleted-records",

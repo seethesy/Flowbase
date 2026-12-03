@@ -11,22 +11,30 @@ test("Admin Settings tabs keep their URL and show only their own cards", async (
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toHaveCount(1);
   await expect(page.getByRole("tab")).toHaveText(["Company", "Staff", "Records", "History"]);
   const cards = page.locator("#record-panel section.panel h2");
-  await expect(cards).toHaveText(["Company profile", "Email settings", "Defaults"]);
+  await expect(cards).toHaveText(["Company profile", "Email settings", "Defaults", "SMS settings"]);
 
   await page.getByRole("tab", { name: "Staff" }).click();
   await expect(page).toHaveURL(/view=staff/);
-  await expect(cards).toHaveText(["Time tracking", "Staff access"]);
+  // FLOW-471: Users and Roles & permissions are cards here.
+  await expect(cards).toHaveText(["Invite a user", "Staff access", "Roles", "Areas", "Dashboard and custom cards", "Navigation", "Time tracking"]);
   await expect(page.getByRole("link", { name: "Staff directory" })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Records" }).click();
   await page.reload();
   await expect(page.getByRole("tab", { name: "Records" })).toHaveAttribute("aria-selected", "true");
-  await expect(cards).toHaveText(["Lists", "Records"]);
+  // FLOW-472: two columns, then Imports full width.
+  await expect(cards).toHaveText(["Lists", "Per-guest ratio defaults", "Fields", "Categories and types", "Locations", "Imports"]);
+  const lists = await page.getByRole("heading", { name: "Lists", exact: true }).boundingBox();
+  const fields = await page.getByRole("heading", { name: "Fields", exact: true }).boundingBox();
+  const imports = await page.getByRole("heading", { name: "Imports", exact: true }).boundingBox();
+  expect(fields!.x).toBeGreaterThan(lists!.x + lists!.width);
+  expect(Math.abs(fields!.y - lists!.y)).toBeLessThan(5);
+  expect(imports!.y).toBeGreaterThan(lists!.y);
   await expect(page.getByRole("heading", { name: "Heading", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Fold Lists" })).toBeVisible();
 
   await page.getByRole("tab", { name: "History" }).click();
-  await expect(cards).toHaveText(["Recent changes", "Deleted records"]);
+  await expect(cards).toHaveText(["Deleted records", "Archived roles", "Recent changes"]);
   await page.goBack();
   await expect(page.getByRole("tab", { name: "Records" })).toHaveAttribute("aria-selected", "true");
 });
@@ -75,8 +83,26 @@ test("Company profile, defaults and Email settings still save from their tab", a
   await expect(page.getByRole("status").filter({ hasText: "Company profile saved." })).toBeVisible();
   await page.getByRole("button", { name: "Save defaults" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Defaults saved." })).toBeVisible();
+  // FLOW-473: SMS settings save on their own.
+  await page.getByLabel("Monthly SMS cap").fill("321");
+  await page.getByRole("button", { name: "Save SMS settings" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "SMS settings saved." })).toBeVisible();
   await page.getByRole("button", { name: "Save notification settings" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Notification settings saved." })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Company name *")).toHaveValue("Example Catering");
+  await expect(page.getByLabel("Monthly SMS cap")).toHaveValue("321");
+});
+
+test("saving Defaults keeps unsaved SMS edits and the saved cap (FLOW-473 AC4)", async ({ page }) => {
+  await page.goto("/#/settings");
+  const cap = page.getByLabel("Monthly SMS cap");
+  const saved = await cap.inputValue();
+  await cap.fill("77");
+  await page.getByRole("button", { name: "Save defaults" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Defaults saved." })).toBeVisible();
+  // The SMS card's draft is still there, and the save didn't write it.
+  await expect(cap).toHaveValue("77");
+  await page.reload();
+  await expect(page.getByLabel("Monthly SMS cap")).toHaveValue(saved);
 });

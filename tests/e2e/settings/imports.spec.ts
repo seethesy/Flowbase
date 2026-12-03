@@ -31,7 +31,7 @@ async function chooseFile(page: Page) {
 test("checks rows in a dry run, then imports them and skips the row with an error", async ({
   page,
 }) => {
-  await page.goto("/#/settings/imports");
+  await page.goto("/#/settings?view=records");
   await page.getByRole("link", { name: "Test rentals" }).click();
   await expect(page).toHaveURL(/#\/settings\/imports\/test_rentals$/);
   await expect(
@@ -167,7 +167,7 @@ test("a workbook with several sheets asks which one to import (FLOW-290 AC3)", a
 });
 
 test("Settings › Imports offers Leads as not available yet (FLOW-290)", async ({ page }) => {
-  await page.goto("/#/settings/imports");
+  await page.goto("/#/settings?view=records");
   const leads = page.getByRole("list", { name: "Importers" }).getByRole("listitem").filter({ hasText: "Leads" });
   await expect(leads).toContainText("Importer not available yet");
   await expect(leads.getByRole("link")).toHaveCount(0);

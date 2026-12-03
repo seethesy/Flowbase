@@ -13,7 +13,7 @@ import type { DeletedRecord } from "../../../shared/deletions";
 import { DOCX_TYPE, type Proposal, type ProposalDetail, type ProposalLibraryFile } from "../../../shared/proposals";
 
 // FLOW-400: deleting a proposal archives it with its versions (restorable from
-// Settings › Archived); the Admin can delete it permanently, removing its files.
+// Settings › History); the Admin can delete it permanently, removing its files.
 // A1: only the Admin and the record's salesperson; A2: a signed or BEO'd
 // proposal only by the Admin.
 const url = process.env.DATABASE_URL;
@@ -94,7 +94,7 @@ const setup = async () => {
 const listed = async (eventId: string) => (await sam<Proposal[]>("GET", `/api/proposals?eventId=${eventId}`)).map((row) => row.id);
 
 describe("FLOW-400 delete a proposal", () => {
-  it("archives it with its versions, and Settings › Archived restores both (AC1)", async () => {
+  it("archives it with its versions, and Settings › History restores both (AC1)", async () => {
     const { event, proposal, versionId } = await setup();
     // The record's salesperson may delete it and sees Delete.
     expect((await sam<ProposalDetail>("GET", `/api/proposals/${proposal.id}`)).canDelete).toBe(true);
@@ -122,14 +122,17 @@ describe("FLOW-400 delete a proposal", () => {
     expect((await db.select().from(auditLog).where(eq(auditLog.entityId, proposal.id))).map((row) => row.action)).toContain("restore");
   });
 
-  it("deletes it permanently from Settings › Archived, removing its files (AC2)", async () => {
+  it("deletes it permanently from Settings › History, removing its files (AC2)", async () => {
     const { proposal } = await setup();
     await sam("DELETE", `/api/proposals/${proposal.id}`);
     // Only the Admin deletes permanently, and only a deleted proposal.
     await sam("POST", "/api/deletions/proposal/purge", { ids: [proposal.id] }, 403);
     expect(bucket.size).toBe(2);
-    expect(await admin("POST", "/api/deletions/proposal/purge", { ids: [proposal.id] })).toEqual({ purged: [proposal.id] });
+    expect(await admin("POST", "/api/deletions/proposal/purge", { ids: [proposal.id] })).toEqual({ purged: [proposal.id], skipped: [] });
     expect(bucket.size).toBe(0);
+    // FLOW-475: the rows are deleted, the proposal's versions with it.
+    expect(await db.select().from(proposals).where(eq(proposals.id, proposal.id))).toEqual([]);
+    expect(await db.select().from(proposalVersions).where(eq(proposalVersions.proposalId, proposal.id))).toEqual([]);
     expect(await db.select().from(attachments).where(eq(attachments.documentId, proposal.id))).toEqual([]);
     // Gone from Archived and no longer restorable.
     expect(await admin<DeletedRecord[]>("GET", "/api/deletions")).toEqual([]);

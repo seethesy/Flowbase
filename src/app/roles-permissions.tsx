@@ -1,8 +1,6 @@
-import { TrailBackLink } from "./navigation-trail";
-import { Block, PageGrid } from "./live-edit/page-grid";
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Dropdown } from "../components/ui/Dropdown";
-import { Button, LoadingSkeleton, PageHeader, Section, ErrorText } from "../components/shared";
+import { Button, LoadingSkeleton, Section, ErrorText } from "../components/shared";
 import { activeRoleKeys } from "../../shared/access";
 
 // Every assignable role, custom ones too (FLOW-393), in the Admin's order.
@@ -29,7 +27,7 @@ import { roleLabel } from "../services/users";
 import { useResource } from "./useResource";
 import { usePermissions } from "./permissions";
 import { codeDefault, withBuiltins, type BuiltinBlock } from "./live-edit/layout-state";
-import { layoutQueryKey } from "./copy";
+import { layoutQueryKey, T } from "./copy";
 import { queryClient } from "./queryClient";
 import { arrangedGroups, type NavGroup, type NavTab } from "./navigation";
 import { headingBlocked, keyOf, tabBlocked, withCell } from "./live-edit/nav-visibility-editor";
@@ -37,11 +35,13 @@ import { RoundCheck } from "../components/ui/round-check";
 import "./roles-permissions.css";
 import { RoleManager } from "./role-manager";
 
-// Settings › Roles & permissions (FLOW-269): a grid of areas × roles, each cell a
-// colored pill dropdown (None / Read / Own / Write), and a second grid for which
-// roles see each dashboard and custom card. Changes stay a draft behind a sticky
-// bar until Save; Admin's column is locked. Admin configuration chrome, so its
-// wording isn't wrapped in <T> (like the live-edit chrome in src/app).
+// Roles & permissions (FLOW-269), cards on Settings › Staff since FLOW-471: a
+// grid of areas × roles, each cell a colored pill dropdown (None / Read / Own /
+// Write), a grid for which roles see each dashboard and custom card, and one for
+// the sidebar. The three grids share one draft (PermissionsEditor, around the
+// tab's page grid) behind a sticky bar until Save; Admin's column is locked.
+// Admin configuration chrome, so its wording isn't wrapped in <T> (like the
+// live-edit chrome in src/app); the card titles are (FLOW-471).
 
 const pillClass = (level: string) => `perm-pill perm-pill--${level}`;
 const dashboardBuiltins: BuiltinBlock[] = dashboardCards.map((card) => ({
@@ -70,8 +70,36 @@ function cardRolesOf(doc: LayoutDoc | null): CardRoles {
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function RolesPermissionsPage() {
+type Editor = {
+  matrix: Matrix | null;
+  setLevel: (role: Role, area: AreaKey, level: Level) => void;
+  rows: CardRow[];
+  cards: CardRoles;
+  toggleCard: (id: string, role: Role, shown: boolean) => void;
+  nav: NavHidden | null;
+  setNav: (next: NavHidden) => void;
+  reload: () => void;
+};
+const EditorContext = createContext<Editor | null>(null);
+const useEditor = () => {
+  const editor = useContext(EditorContext);
+  if (!editor) throw new Error("A permissions card must sit inside PermissionsEditor.");
+  return editor;
+};
+
+// Only Admin edits roles and permissions.
+export function useCanEditPermissions() {
   const { can, actor } = usePermissions();
+  return actor?.role === "admin" && can("users.manage");
+}
+
+// The permissions cards' shared draft, its messages and the Save bar. Renders
+// its children alone for anyone who can't edit permissions.
+export function PermissionsEditor({ children }: { children: ReactNode }) {
+  return useCanEditPermissions() ? <Loaded>{children}</Loaded> : <>{children}</>;
+}
+
+function Loaded({ children }: { children: ReactNode }) {
   const loaded = useResource(["permissions", "editor"], async () => {
     const [{ matrix }, layout, { hidden }] = await Promise.all([
       request(permissionsSchema, "/api/permissions"),
@@ -93,8 +121,23 @@ export function RolesPermissionsPage() {
     setNav(loaded.data.hidden);
   }, [loaded.data]);
   const rows = useMemo(() => cardRows(loaded.data?.doc ?? null), [loaded.data]);
-
-  if (actor?.role !== "admin" || !can("users.manage")) return <p role="alert">Only Admin can change roles and permissions.</p>;
+  const { reload } = loaded;
+  const editor = useMemo<Editor>(() => ({
+    matrix,
+    setLevel: (role, area, level) =>
+      setMatrix((current) => current && { ...current, [role]: { ...current[role], [area]: level } }),
+    rows,
+    cards,
+    toggleCard: (id, role, shown) =>
+      setCards((current) => {
+        const base = current[id] ?? activeRoleKeys();
+        const next = shown ? activeRoleKeys().filter((r) => r === role || base.includes(r)) : base.filter((r) => r !== role);
+        return { ...current, [id]: next.length === activeRoleKeys().length ? undefined : next };
+      }),
+    nav,
+    setNav,
+    reload,
+  }), [matrix, rows, cards, nav, reload]);
 
   const savedMatrix = loaded.data?.matrix;
   const savedCards = cardRolesOf(loaded.data?.doc ?? null);
@@ -103,14 +146,6 @@ export function RolesPermissionsPage() {
   const navDirty = !!nav && !!loaded.data && !sameJson(nav, loaded.data.hidden);
   const dirty = matrixDirty || cardsDirty || navDirty;
 
-  const setLevel = (role: Role, area: AreaKey, level: Level) =>
-    setMatrix((current) => current && { ...current, [role]: { ...current[role], [area]: level } });
-  const toggleCard = (id: string, role: Role, shown: boolean) =>
-    setCards((current) => {
-      const base = current[id] ?? activeRoleKeys();
-      const next = shown ? activeRoleKeys().filter((r) => r === role || base.includes(r)) : base.filter((r) => r !== role);
-      return { ...current, [id]: next.length === activeRoleKeys().length ? undefined : next };
-    });
   const discard = () => {
     if (!loaded.data) return;
     setMatrix(loaded.data.matrix);
@@ -156,145 +191,145 @@ export function RolesPermissionsPage() {
   };
 
   return (
-    <>
-      <TrailBackLink to="/settings">
-        ← Settings
-      </TrailBackLink>
-      <PageHeader pageKey="settings.permissions"
-        title="Roles & permissions"
-        subtitle="What each role can read or write, area by area, and which roles see each dashboard card, sidebar heading and tab."
-      />
-      {loaded.error ? (
-        <ErrorText message={loaded.error} />
-      ) : !matrix ? (
-        <LoadingSkeleton />
-      ) : (
-        <>
-          <PageGrid pageKey="settings.permissions">
-          <Block id="roles" name="Roles" h={12}><RoleManager onChanged={loaded.reload} /></Block>
-          <Block id="areas" name="Area permissions" h={24}>
-          <Section title="Areas">
-            <p className="muted">
-              None hides the area. Read lets a role view every record. Own lets a role work only on records assigned to
-              them. Write lets a role change every record. Admin always has Write.
-            </p>
-            <div className="table-scroll">
-              <table className="perm-grid" aria-label="Area permissions by role">
-                <thead>
-                  <tr>
-                    <th scope="col">Area</th>
-                    {activeRoleKeys().filter((role) => matrix[role]).map((role) => (
-                      <th scope="col" key={role}>
-                        {roleLabel(role)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {areas.map((area) => (
-                    <tr key={area.key}>
-                      <th scope="row">{area.label}</th>
-                      {activeRoleKeys().filter((role) => matrix[role]).map((role) => (
-                        <td key={role}>
-                          {role === "admin" ? (
-                            <span
-                              className={pillClass("write")}
-                              aria-label={`${area.label} for ${roleLabel(role)}: Write, locked`}
-                            >
-                              {levelLabels.write}
-                            </span>
-                          ) : (
-                            <Dropdown
-                              variant="pill"
-                              aria-label={`${area.label} for ${roleLabel(role)}`}
-                              value={matrix[role][area.key]}
-                              pill={pillClass}
-                              options={levelsFor(area).map((option) => ({ value: option, label: levelLabels[option] }))}
-                              onValueChange={(next) => setLevel(role, area.key, next as Level)}
-                            />
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Section>
-          </Block>
-          <Block id="cards" name="Card visibility" h={16}>
-          <Section title="Dashboard and custom cards">
-            <p className="muted">
-              A card shows only to the roles marked Visible, and only if the role can also read the area it comes from.
-            </p>
-            <div className="table-scroll">
-              <table className="perm-grid" aria-label="Card visibility by role">
-                <thead>
-                  <tr>
-                    <th scope="col">Card</th>
-                    {activeRoleKeys().map((role) => (
-                      <th scope="col" key={role}>
-                        {roleLabel(role)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.id}>
-                      <th scope="row">{row.name}</th>
-                      {activeRoleKeys().map((role) => (
-                        <td key={role}>
-                          <Dropdown
-                            variant="pill"
-                            aria-label={`${row.name} for ${roleLabel(role)}`}
-                            value={cardShown(cards[row.id], role) ? "visible" : "hidden"}
-                            pill={(value) => pillClass(value === "visible" ? "write" : "none")}
-                            options={[
-                              { value: "visible", label: "Visible" },
-                              { value: "hidden", label: "Hidden" },
-                            ]}
-                            onValueChange={(next) => toggleCard(row.id, role, next === "visible")}
-                          />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Section>
-          </Block>
-          {nav && (
-            <Block id="navigation" name="Navigation visibility" h={24}>
-              <NavigationSection hidden={nav} onChange={setNav} />
-            </Block>
-          )}
-          </PageGrid>
-          <ErrorText message={error} />
-          {notice && <p role="status">{notice}</p>}
-          {dirty && (
-            <div className="perm-save-bar" role="region" aria-label="Unsaved changes">
-              <span>You have unsaved changes.</span>
-              <Button variant="outline" onClick={discard} disabled={saving}>
-                Discard
-              </Button>
-              <Button onClick={() => void save()} disabled={saving}>
-                {saving ? "Saving…" : "Save permissions"}
-              </Button>
-            </div>
-          )}
-        </>
+    <EditorContext.Provider value={editor}>
+      <ErrorText message={loaded.error} />
+      {children}
+      <ErrorText message={error} />
+      {notice && <p role="status">{notice}</p>}
+      {dirty && (
+        <div className="perm-save-bar" role="region" aria-label="Unsaved changes">
+          <span>You have unsaved changes.</span>
+          <Button variant="outline" onClick={discard} disabled={saving}>
+            Discard
+          </Button>
+          <Button onClick={() => void save()} disabled={saving}>
+            {saving ? "Saving…" : "Save permissions"}
+          </Button>
+        </div>
       )}
-    </>
+    </EditorContext.Provider>
   );
+}
+
+export function RolesCard() {
+  return <RoleManager onChanged={useEditor().reload} />;
+}
+
+export function AreaPermissionsCard() {
+  const { matrix, setLevel } = useEditor();
+  return (
+    <Section title={<T id="roles-permissions.areas.areas">Areas</T>} collapsible>
+      <p className="muted">
+        None hides the area. Read lets a role view every record. Own lets a role work only on records assigned to
+        them. Write lets a role change every record. Admin always has Write.
+      </p>
+      {!matrix ? <LoadingSkeleton /> : (
+        <div className="table-scroll">
+          <table className="perm-grid" aria-label="Area permissions by role">
+            <thead>
+              <tr>
+                <th scope="col">Area</th>
+                {activeRoleKeys().filter((role) => matrix[role]).map((role) => (
+                  <th scope="col" key={role}>
+                    {roleLabel(role)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {areas.map((area) => (
+                <tr key={area.key}>
+                  <th scope="row">{area.label}</th>
+                  {activeRoleKeys().filter((role) => matrix[role]).map((role) => (
+                    <td key={role}>
+                      {role === "admin" ? (
+                        <span
+                          className={pillClass("write")}
+                          aria-label={`${area.label} for ${roleLabel(role)}: Write, locked`}
+                        >
+                          {levelLabels.write}
+                        </span>
+                      ) : (
+                        <Dropdown
+                          variant="pill"
+                          aria-label={`${area.label} for ${roleLabel(role)}`}
+                          value={matrix[role][area.key]}
+                          pill={pillClass}
+                          options={levelsFor(area).map((option) => ({ value: option, label: levelLabels[option] }))}
+                          onValueChange={(next) => setLevel(role, area.key, next as Level)}
+                        />
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+export function CardVisibilityCard() {
+  const { matrix, rows, cards, toggleCard } = useEditor();
+  return (
+    <Section title={<T id="roles-permissions.cards.dashboard-and-custom-cards">Dashboard and custom cards</T>} collapsible>
+      <p className="muted">
+        A card shows only to the roles marked Visible, and only if the role can also read the area it comes from.
+      </p>
+      {!matrix ? <LoadingSkeleton /> : (
+        <div className="table-scroll">
+          <table className="perm-grid" aria-label="Card visibility by role">
+            <thead>
+              <tr>
+                <th scope="col">Card</th>
+                {activeRoleKeys().map((role) => (
+                  <th scope="col" key={role}>
+                    {roleLabel(role)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <th scope="row">{row.name}</th>
+                  {activeRoleKeys().map((role) => (
+                    <td key={role}>
+                      <Dropdown
+                        variant="pill"
+                        aria-label={`${row.name} for ${roleLabel(role)}`}
+                        value={cardShown(cards[row.id], role) ? "visible" : "hidden"}
+                        pill={(value) => pillClass(value === "visible" ? "write" : "none")}
+                        options={[
+                          { value: "visible", label: "Visible" },
+                          { value: "hidden", label: "Hidden" },
+                        ]}
+                        onValueChange={(next) => toggleCard(row.id, role, next === "visible")}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+export function NavigationVisibilityCard() {
+  const { nav, setNav } = useEditor();
+  return <NavigationSection hidden={nav} onChange={setNav} />;
 }
 
 // Which roles see each sidebar heading and tab (FLOW-284): headings with their
 // tabs under them, a checkbox per role. Unchecking a heading hides every tab
 // under it. A cell the role can't reach anyway is disabled with the reason.
-function NavigationSection({ hidden, onChange }: { hidden: NavHidden; onChange: (next: NavHidden) => void }) {
-  const cell = (group: NavGroup, tab: NavTab | undefined, role: Role) => {
+function NavigationSection({ hidden, onChange }: { hidden: NavHidden | null; onChange: (next: NavHidden) => void }) {
+  const cell = (hidden: NavHidden, group: NavGroup, tab: NavTab | undefined, role: Role) => {
     const name = tab ? `${group.name} › ${tab.name}` : group.name;
     const headingOff = !!tab && (hidden[role] ?? []).includes(group.copyId);
     const blocked = headingOff ? `${group.name} is hidden` : tab ? tabBlocked(group, tab, role) : headingBlocked(group, role);
@@ -312,14 +347,14 @@ function NavigationSection({ hidden, onChange }: { hidden: NavHidden; onChange: 
     );
   };
   return (
-    <Section title="Navigation">
+    <Section title={<T id="roles-permissions.navigation.navigation">Navigation</T>} collapsible>
       <p className="muted">
         Choose which roles see each sidebar heading and tab. A role sees a tab only if it is checked here and the role
         can open it. This only hides navigation: it isn't a security boundary, and what a role can read or write still
         follows the areas above. Hiding something from Admin hides it in Admin's normal view only: live edit always
         shows everything to Admin (FLOW-406), and Settings can't be hidden.
       </p>
-      <div className="table-scroll">
+      {!hidden ? <LoadingSkeleton /> : <div className="table-scroll">
         <table className="perm-grid perm-nav-grid" aria-label="Navigation by role">
           <thead>
             <tr>
@@ -336,7 +371,7 @@ function NavigationSection({ hidden, onChange }: { hidden: NavHidden; onChange: 
               <tr key={group.copyId} className="perm-nav-heading">
                 <th scope="row">{group.name}</th>
                 {activeRoleKeys().map((role) => (
-                  <td key={role}>{cell(group, undefined, role)}</td>
+                  <td key={role}>{cell(hidden, group, undefined, role)}</td>
                 ))}
               </tr>,
               ...group.tabs.map((tab) => (
@@ -345,14 +380,14 @@ function NavigationSection({ hidden, onChange }: { hidden: NavHidden; onChange: 
                     {tab.name}
                   </th>
                   {activeRoleKeys().map((role) => (
-                    <td key={role}>{cell(group, tab, role)}</td>
+                    <td key={role}>{cell(hidden, group, tab, role)}</td>
                   ))}
                 </tr>
               )),
             ])}
           </tbody>
         </table>
-      </div>
+      </div>}
     </Section>
   );
 }

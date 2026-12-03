@@ -15,9 +15,6 @@ import { RouteError } from "../components/RouteError";
 const Dashboard = lazy(() =>
   import("../features/home/dashboard").then((module) => ({ default: module.Dashboard })),
 );
-const ArchivedPage = lazy(() => import("../features/settings/archived").then((module) => ({ default: module.ArchivedPage })));
-const FieldsSettingsPage = lazy(() => import("../features/settings/fields").then((module) => ({ default: module.FieldsSettingsPage })));
-const RolesPermissionsPage = lazy(() => import("./roles-permissions").then((module) => ({ default: module.RolesPermissionsPage })));
 const OperationsPage = lazy(() => import("../features/events/operations").then((module) => ({ default: module.OperationsPage })));
 const ClientDetail = lazy(() =>
   import("../features/sales/clients").then((module) => ({ default: module.ClientDetail })),
@@ -83,8 +80,6 @@ const DocumentsOverview = lazy(() => import("../features/home/heading-overview")
 const SettingsPage = lazy(() =>
   import("../features/settings/settings").then((module) => ({ default: module.SettingsPage })),
 );
-const InventoryCategoriesPage = lazy(() => import("../features/inventory/inventory-categories")
-  .then((module) => ({ default: module.InventoryCategoriesPage })));
 const DocumentsPage = lazy(() => import("../features/documents/documents")
   .then((module) => ({ default: module.DocumentsPage })));
 const TemplatesPage = lazy(() => import("../features/documents/documents")
@@ -127,13 +122,9 @@ const IngredientList = lazy(() =>
 const BarList = lazy(() =>
   import("../features/inventory/inventory").then((module) => ({ default: module.BarList })),
 );
-const LocationsPage = lazy(() =>
-  import("../features/inventory/inventory").then((module) => ({ default: module.LocationsPage })),
-);
 const CountMode = lazy(() =>
   import("../features/inventory/stock-counts").then((module) => ({ default: module.CountMode })),
 );
-const ImportList = lazy(() => import("../features/settings/imports").then((module) => ({ default: module.ImportList })));
 const ProposalFileImport = lazy(() => import("../features/settings/file-imports").then((module) => ({ default: module.ProposalFileImport })));
 const BeoFileImport = lazy(() => import("../features/settings/file-imports").then((module) => ({ default: module.BeoFileImport })));
 const ImportPage = lazy(() => import("../features/settings/imports").then((module) => ({ default: module.ImportPage })));
@@ -176,9 +167,6 @@ const SopLibrary = lazy(() => import("../features/tasks/sops").then((module) => 
 const SopDetail = lazy(() => import("../features/tasks/sops").then((module) => ({ default: module.SopDetail })));
 const VendorList = lazy(() => import("../features/inventory/vendors").then((module) => ({ default: module.VendorList })));
 const VendorDetail = lazy(() => import("../features/inventory/vendors").then((module) => ({ default: module.VendorDetail })));
-const UserManagement = lazy(() =>
-  import("../features/settings/users").then((module) => ({ default: module.UserManagement })),
-);
 function Placeholder() {
   return (
     <>
@@ -328,7 +316,7 @@ export const getRouter = () =>
         { path: "/inventory/supplies", element: <Navigate to="/inventory" replace /> },
         { path: "/inventory/counts", element: <Navigate to="/inventory" replace /> },
         { path: "/inventory/counts/:id", element: <CountMode /> },
-        { path: "/inventory/sections", element: <Navigate to="/settings/locations" replace /> },
+        { path: "/inventory/sections", element: <Navigate to="/settings?view=records" replace /> },
         { path: "/inventory/:id", element: <InventoryDetail /> },
         { path: "/recipes", element: <RecipeList /> },
         { path: "/kitchen/overview", element: <KitchenOverviewPage /> },
@@ -376,24 +364,27 @@ export const getRouter = () =>
         { path: "/sops/:id", element: <SopDetail /> },
         { path: "/reports", element: <Navigate to="/sales/time-tracking" replace /> },
         { path: "/reports/operations", element: <Navigate to="/sales/time-tracking" replace /> },
-        // Imports left the Inventory heading for Settings (FLOW-290/291); old
-        // /imports links land on the Settings page.
-        { path: "/settings/imports", element: <ImportList /> },
+        // Imports left the Inventory heading for Settings (FLOW-290/291); its
+        // list is the Records tab's Imports card since FLOW-472, and old
+        // /imports links land there.
+        { path: "/settings/imports", element: <Navigate to="/settings?view=records" replace /> },
         { path: "/settings/imports/files/proposals", element: <ProposalFileImport /> },
         { path: "/settings/imports/files/beos", element: <BeoFileImport /> },
         { path: "/settings/imports/:module", element: <ImportPage /> },
-        { path: "/imports", element: <Navigate to="/settings/imports" replace /> },
+        { path: "/imports", element: <Navigate to="/settings?view=records" replace /> },
         { path: "/imports/:id", element: <LegacyRoute to="/settings/imports" /> },
         { path: "/settings", element: <SettingsPage /> },
-        { path: "/settings/inventory-categories", element: <InventoryCategoriesPage /> },
-        { path: "/settings/locations", element: <LocationsPage /> },
+        // FLOW-471/472/475: former Settings pages, now cards on its tabs.
+        ...["/settings/fields", "/settings/inventory-categories", "/settings/locations"].map((path) => ({
+          path, element: <Navigate to="/settings?view=records" replace />,
+        })),
+        ...["/settings/users", "/settings/permissions"].map((path) => ({
+          path, element: <Navigate to="/settings?view=staff" replace />,
+        })),
+        { path: "/settings/archived", element: <Navigate to="/settings?view=history" replace /> },
         { path: "/settings/collector", element: <CollectorHealthPage /> },
         { path: "/settings/usage", element: <UsagePage /> },
         { path: "/settings/operations", element: <OperationsPage /> },
-        { path: "/settings/users", element: <UserManagement /> },
-        { path: "/settings/permissions", element: <RolesPermissionsPage /> },
-        { path: "/settings/fields", element: <FieldsSettingsPage /> },
-        { path: "/settings/archived", element: <ArchivedPage /> },
         // FLOW-405: the Admin's own tabs.
         { path: "/:group/p/:tab", element: <CustomTabPage /> },
         ...["help", "*"].map((path) => ({

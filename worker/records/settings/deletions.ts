@@ -1,13 +1,18 @@
-import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, getTableName, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import {
   deletePermission,
-  isPurgeable,
   type BulkDelete,
+  type ClearResult,
   type DeletableEntity,
   type DeleteResult,
   type DeletedRecord,
+  type PurgeResult,
 } from "../../../shared/deletions";
+import type { AuditEntity } from "../../../shared/audit";
+import { writeAudit } from "../../audit/log";
+import { itemTableOf } from "../inventory/inventory-common";
+import { PurgeBlocked, purgeRows, storageUnavailable } from "./purge";
 import { can } from "../../policy";
 import type { Db, DbLike } from "../../db/client";
 import {
@@ -20,8 +25,8 @@ import {
   vendorOrders,
 } from "../../db/schema";
 import type { Bindings } from "../../bindings";
-import { ApiError, forbidden, notFound } from "../../hono";
-import { proposalDeleteBlocked, proposalDeleteName, purgeProposal, setProposalArchived } from "../sales/proposals";
+import { ApiError, forbidden } from "../../hono";
+import { proposalDeleteBlocked, proposalDeleteName, setProposalArchived } from "../sales/proposals";
 import { beoDeleteBlocked, beoDeleteName, setBeoArchived } from "../beo/beo";
 import { getClient, setClientArchived } from "../sales/clients";
 import { getEvent, setEventArchived } from "../events/events";
@@ -47,8 +52,9 @@ type Entity = {
   // Why the record can't be deleted, or null.
   blocked?: (db: DbLike, actor: Actor, id: string) => Promise<string | null>;
   archive: (db: Db, actor: Actor, id: string, archived: boolean) => Promise<unknown>;
-  // FLOW-400: deletes the archived record's files for good (Admin).
-  purge?: (db: Db, actor: Actor, env: Partial<Bindings>, id: string) => Promise<unknown>;
+  // The table its row lives in, for Delete permanently (FLOW-475).
+  table: string | ((db: Db, id: string) => Promise<string>);
+  audit: AuditEntity;
 };
 
 const exists = async (db: DbLike, query: SQL) => {
@@ -65,6 +71,8 @@ const entities: Record<DeletableEntity, Entity> = {
       return lead.clientId ? "already has a client record" : null;
     },
     archive: setLeadArchived,
+    table: "events",
+    audit: "lead",
   },
   client: {
     name: async (db, actor, id) => (await getClient(db, actor, id)).name,
@@ -73,6 +81,8 @@ const entities: Record<DeletableEntity, Entity> = {
         ? "has events"
         : null,
     archive: setClientArchived,
+    table: "clients",
+    audit: "client",
   },
   venue: {
     name: async (db, actor, id) => (await getVenue(db, actor, id)).name,
@@ -81,6 +91,8 @@ const entities: Record<DeletableEntity, Entity> = {
         ? "is used by events"
         : null,
     archive: setVenueArchived,
+    table: "venues",
+    audit: "venue",
   },
   event: {
     name: async (db, actor, id) => (await getEvent(db, actor, id)).title,
@@ -92,6 +104,8 @@ const entities: Record<DeletableEntity, Entity> = {
       return null;
     },
     archive: setEventArchived,
+    table: "events",
+    audit: "event",
   },
   vendor: {
     name: async (db, actor, id) => (await getVendor(db, actor, id)).name,
@@ -103,6 +117,8 @@ const entities: Record<DeletableEntity, Entity> = {
         ? "has open orders"
         : null,
     archive: setVendorArchived,
+    table: "vendors",
+    audit: "vendor",
   },
   inventory_item: {
     name: async (db, actor, id) => (await getItem(db, actor, id)).name,
@@ -116,12 +132,16 @@ const entities: Record<DeletableEntity, Entity> = {
       return null;
     },
     archive: (db, actor, id, archived) => setItemArchived(db, actor, id, archived),
+    table: async (db, id) => getTableName(itemTableOf(await findItem(db, id))),
+    audit: "inventory_item",
   },
   recipe: {
     name: async (db, actor, id) => (await getRecipe(db, actor, id)).name,
     // FLOW-301: recipes on upcoming event menus are skipped.
     blocked: recipeDeleteBlocked,
     archive: setRecipeArchived,
+    table: "recipes",
+    audit: "recipe",
   },
   // The staff directory (FLOW-270): your own account and people on upcoming
   // shifts are skipped.
@@ -129,29 +149,38 @@ const entities: Record<DeletableEntity, Entity> = {
     name: staffDeleteName,
     blocked: staffDeleteBlocked,
     archive: setStaffArchived,
+    table: "users",
+    audit: "user",
   },
   sop: {
     name: async (db, _actor, id) => (await findSop(db, id)).title,
     archive: setSopArchived,
+    table: "sops",
+    audit: "sop",
   },
   // The BEOs tab (FLOW-288). The id is the BEO's; the event must be visible.
   beo: {
     name: beoDeleteName,
     blocked: beoDeleteBlocked,
     archive: setBeoArchived,
+    table: "beos",
+    audit: "beo",
   },
   // The Purchasing tab (FLOW-300): lists past Draft, Rejected or Cancelled are skipped.
   order_list: {
     name: orderListDeleteName,
     blocked: orderListDeleteBlocked,
     archive: setOrderListArchived,
+    table: "order_lists",
+    audit: "order_list",
   },
   // FLOW-400: a proposal with its versions; signed or BEO'd ones only by an Admin.
   proposal: {
     name: proposalDeleteName,
     blocked: proposalDeleteBlocked,
     archive: setProposalArchived,
-    purge: purgeProposal,
+    table: "proposals",
+    audit: "proposal",
   },
 };
 
@@ -236,36 +265,90 @@ export async function restoreRecords(db: Db, actor: Actor, input: BulkDelete): P
   return { restored };
 }
 
-// FLOW-400: Settings › Archived's Delete permanently (Admin): removes the deleted
-// record's files for good; it leaves the Archived list and can't be restored.
-export async function purgeRecords(db: Db, actor: Actor, env: Partial<Bindings>, input: BulkDelete): Promise<{ purged: string[] }> {
-  if (!isAdmin(actor)) throw forbidden();
-  const purge = entities[input.entityType].purge;
-  if (!isPurgeable(input.entityType) || !purge) throw notFound("Deleted record");
-  const open = await db
-    .select()
-    .from(deletions)
-    .where(
-      and(
-        eq(deletions.entityType, input.entityType),
-        inArray(deletions.entityId, input.ids),
-        isNull(deletions.restoredAt),
-        isNull(deletions.purgedAt),
-      ),
-    );
-  const purged: string[] = [];
-  for (const row of open) {
-    await purge(db, actor, env, row.entityId);
-    await db
-      .update(deletions)
-      .set({ purgedAt: new Date(), purgedBy: actor.userId, updatedBy: actor.userId })
-      .where(eq(deletions.id, row.id));
-    purged.push(row.entityId);
+const openDeletions = (db: DbLike, where?: SQL) =>
+  db.select().from(deletions).where(and(isNull(deletions.restoredAt), isNull(deletions.purgedAt), where));
+type OpenDeletion = typeof deletions.$inferSelect;
+const STORAGE_BATCH = 1000;
+
+// Delete permanently (FLOW-400, every type since FLOW-475 A1): the deleted
+// record's row goes for good with the rows it owns and their files, in one
+// transaction; it leaves Settings › History and can't be restored. A record
+// something else still uses is skipped with the reason. Returns that reason, or
+// null once purged.
+async function purgeOne(db: Db, actor: Actor, env: Partial<Bindings>, row: OpenDeletion): Promise<string | null> {
+  const entity = entities[row.entityType];
+  let keys: string[];
+  try {
+    const table = typeof entity.table === "string" ? entity.table : await entity.table(db, row.entityId);
+    keys = await db.transaction(async (tx) => {
+      const [root] = (await tx.execute(sql`select archived_at from ${sql.identifier(table)} where id = ${row.entityId}`)) as unknown as
+        { archived_at: Date | null }[];
+      if (root && !root.archived_at) throw new PurgeBlocked("isn't deleted");
+      const found = root ? await purgeRows(tx, table, row.entityId) : [];
+      if (found.length && !env.FILES) throw storageUnavailable();
+      await tx.update(deletions)
+        .set({ purgedAt: new Date(), purgedBy: actor.userId, updatedBy: actor.userId })
+        .where(eq(deletions.id, row.id));
+      await writeAudit(tx, actor, {
+        entityType: entity.audit,
+        entityId: row.entityId,
+        action: "update",
+        before: { name: row.name, deletedPermanently: false },
+        after: { name: row.name, deletedPermanently: true, files: found.length },
+      });
+      return found;
+    });
+  } catch (error) {
+    if (error instanceof PurgeBlocked) return error.message;
+    if (error instanceof ApiError && error.status === 404) return "was not found";
+    throw error;
   }
-  return { purged };
+  // After the commit: a failed storage delete leaves unreachable files, never a
+  // record pointing at missing ones.
+  for (let at = 0; at < keys.length; at += STORAGE_BATCH) await env.FILES!.delete(keys.slice(at, at + STORAGE_BATCH));
+  return null;
 }
 
-// Settings › Archived: every deleted record not yet restored, newest first.
+async function purgeAll(db: Db, actor: Actor, env: Partial<Bindings>, rows: OpenDeletion[]) {
+  const result: ClearResult = { purged: [], skipped: [] };
+  for (const row of rows) {
+    const reason = await purgeOne(db, actor, env, row);
+    if (reason) result.skipped.push({ id: row.entityId, entityType: row.entityType, name: row.name, reason });
+    else result.purged.push({ id: row.entityId, entityType: row.entityType });
+  }
+  return result;
+}
+
+export async function purgeRecords(db: Db, actor: Actor, env: Partial<Bindings>, input: BulkDelete): Promise<PurgeResult> {
+  if (!isAdmin(actor)) throw forbidden();
+  const rows = await openDeletions(db, and(eq(deletions.entityType, input.entityType), inArray(deletions.entityId, input.ids)));
+  const result = await purgeAll(db, actor, env, rows);
+  return {
+    purged: result.purged.map((row) => row.id),
+    skipped: result.skipped.map(({ id, name, reason }) => ({ id, name, reason })),
+  };
+}
+
+// Settings › History's Clear history (FLOW-475): Delete permanently for every
+// deleted record at once, oldest first; what can't go stays, with the reason.
+export async function clearDeleted(db: Db, actor: Actor, env: Partial<Bindings>): Promise<ClearResult> {
+  if (!isAdmin(actor)) throw forbidden();
+  let rows = await openDeletions(db);
+  rows.sort((a, b) => a.deletedAt.getTime() - b.deletedAt.getTime());
+  const result: ClearResult = { purged: [], skipped: [] };
+  // A record used only by another deleted record (a client by its deleted
+  // events) goes on the next pass, once that one has gone.
+  for (;;) {
+    const pass = await purgeAll(db, actor, env, rows);
+    result.purged.push(...pass.purged);
+    result.skipped = pass.skipped;
+    if (!pass.purged.length || !pass.skipped.length) return result;
+    const left = new Set(pass.skipped.map((row) => `${row.entityType}/${row.id}`));
+    rows = rows.filter((row) => left.has(`${row.entityType}/${row.entityId}`));
+  }
+}
+
+// Settings › History: every deleted record not yet restored, newest first.
 export async function listDeleted(db: DbLike, actor: Actor): Promise<DeletedRecord[]> {
   if (!isAdmin(actor)) throw forbidden();
   const rows = await db

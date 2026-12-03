@@ -19,17 +19,17 @@ const screens = [
   "/sales/analytics?view=marketing", "/marketing/socials", "/marketing/movies", "/marketing/other-events", "/marketing/seo",
   "/marketing/website", "/marketing/analytics",
   "/inventory", "/inventory/order", "/inventory/orders", "/purchasing", "/inventory/low-stock", "/kitchen/orders",
-  "/approvals", "/kitchen/ingredients", "/inventory/bar", "/inventory/master", "/inventory/counts", "/inventory/sections",
+  "/approvals", "/kitchen/ingredients", "/inventory/bar", "/inventory/master", "/inventory/counts",
   "/recipes", "/kitchen/overview", "/kitchen/menus", "/recipes/client", "/events", "/events/overview", "/calendar",
   "/beos", "/day-of", "/production", "/venues", "/vendors", "/staff", "/staffing/schedule", "/staffing/payroll",
   "/marketing", "/kitchen/photos", "/documents", "/profile", "/tasks", "/tasks/all", "/tasks/templates", "/sops",
   "/reports", "/settings", "/settings?view=staff", "/settings?view=records", "/settings?view=history",
-  "/settings/imports", "/settings/inventory-categories",
   // Not /settings/collector or /reports/operations (which shows the collector's
   // health): their SMS outbox endpoint has no shared response contract yet,
   // which the fixture rejects on any visit.
-  "/settings/locations", "/settings/usage", "/settings/operations", "/settings/users",
-  "/settings/permissions", "/settings/archived",
+  // FLOW-471/472/475: Users, Roles & permissions, Fields, Locations, Categories,
+  // Imports and Archived are cards on the Staff, Records and History tabs.
+  "/settings/usage", "/settings/operations",
 ];
 
 async function editAndSave(page: Page, path: string) {

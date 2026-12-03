@@ -1,8 +1,6 @@
-import { TrailBackLink } from "../../app/navigation-trail";
-import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useState } from "react";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { Button, PageHeader, Section, ErrorText } from "../../components/shared";
+import { Button, Section, ErrorText } from "../../components/shared";
 import { useResource } from "../../app/useResource";
 import { T } from "../../app/copy";
 import { usePermissions } from "../../app/permissions";
@@ -10,7 +8,9 @@ import { inventoryCategoriesApi } from "../../services/inventory-categories";
 
 const kinds = ["rental", "ingredient", "bar", "supply", "service"];
 
-export function InventoryCategoriesPage() {
+// Settings › Records › Categories and types (FLOW-472; a page before): the Add
+// category form is the card's first row, then each category with its types.
+export function CategoriesCard() {
   const { can } = usePermissions();
   const catalog = useResource(["inventory-categories"], inventoryCategoriesApi.list);
   const [kind, setKind] = useState("rental");
@@ -24,30 +24,23 @@ export function InventoryCategoriesPage() {
   };
   const categories = (catalog.data?.categories ?? []).filter((row) => row.kind === kind);
   if (!can("inventory.sections")) return <p role="alert"><T id="inventory-categories.forbidden">Only Admins can manage inventory categories.</T></p>;
-  return <>
-    <TrailBackLink to="/settings"><T id="inventory-categories.back">← Settings</T></TrailBackLink>
-    <PageHeader pageKey="inventory.categories" title={<T id="inventory-categories.title">Inventory categories</T>}
-      subtitle={<T id="inventory-categories.subtitle">Manage categories and their types. Move items before archiving an entry in use.</T>} />
+  return <Section title={<T id="inventory-categories.categories-and-types">Categories and types</T>} collapsible>
+    <p className="settings-hint"><T id="inventory-categories.subtitle">Manage categories and their types. Move items before archiving an entry in use.</T></p>
     <ErrorText message={error} />
-    <PageGrid pageKey="inventory.categories">
-    <Block id="add" name="Add category" h={5}>
-    <Section title={<T id="inventory-categories.add-category">Add category</T>}>
-      <div className="form-grid">
-        <Dropdown aria-label="Kind" value={kind} onValueChange={setKind}>
-          {kinds.map((entry) => <option key={entry} value={entry}>{entry}</option>)}
-        </Dropdown>
-        <input aria-label="New category name" value={name} onChange={(event) => setName(event.target.value)} />
-        <Button disabled={!name.trim()} onClick={() => void run(async () => { await inventoryCategoriesApi.createCategory(kind, name.trim()); setName(""); })}>
-          <T id="inventory-categories.create">Add category</T>
-        </Button>
-      </div>
-    </Section>
-    </Block>
-    <Block id="categories" name="Categories and types" h={20}>
+    <div className="form-grid">
+      <Dropdown aria-label="Kind" value={kind} onValueChange={setKind}>
+        {kinds.map((entry) => <option key={entry} value={entry}>{entry}</option>)}
+      </Dropdown>
+      <input aria-label="New category name" value={name} onChange={(event) => setName(event.target.value)} />
+      <Button disabled={!name.trim()} onClick={() => void run(async () => { await inventoryCategoriesApi.createCategory(kind, name.trim()); setName(""); })}>
+        <T id="inventory-categories.create">Add category</T>
+      </Button>
+    </div>
     {catalog.error && <p role="alert">{catalog.error}</p>}
     {categories.map((category) => {
       const types = (catalog.data?.types ?? []).filter((row) => row.categoryId === category.id);
-      return <Section key={category.id} title={category.name}>
+      return <div key={category.id} className="settings-category">
+        <h3>{category.name}</h3>
         <div className="form-grid">
           <input aria-label={`Rename ${category.name}`} defaultValue={category.name} key={category.id + category.name}
             onBlur={(event) => { const next = event.target.value.trim(); if (next && next !== category.name) void run(() => inventoryCategoriesApi.updateCategory(category.id, { name: next })); }} />
@@ -72,9 +65,7 @@ export function InventoryCategoriesPage() {
             setTypeNames((current) => ({ ...current, [category.id]: "" }));
           })}><T id="inventory-categories.add-type">Add type</T></Button>
         </div>
-      </Section>;
+      </div>;
     })}
-    </Block>
-    </PageGrid>
-  </>;
+  </Section>;
 }

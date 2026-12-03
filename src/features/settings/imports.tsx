@@ -65,73 +65,68 @@ const fileImporters = [
 const importPath = (key: string) => `/settings/imports/${encodeURIComponent(key)}`;
 
 const adminOnly = <p role="alert"><T id="imports.import-list.admin-only">Only an Admin can import spreadsheets.</T></p>;
-export function ImportList() {
-  return usePermissions().can("imports.run") ? <ImportListPage /> : adminOnly;
+
+// Settings › Records › Imports (FLOW-472; a page before): the importers on top,
+// the import log below, in one card. Each importer still opens its own page.
+export function ImportsCard() {
+  return usePermissions().can("imports.run") ? <Imports /> : adminOnly;
 }
-function ImportListPage() {
+
+function Imports() {
   const modules = useResource(["imports", "modules"], () => importsApi.modules());
   const logs = useResource(["imports", "logs", undefined, 0], () => importsApi.list(undefined), { keepPrevious: true });
   const lastRun = (key: string) => logs.data?.find((log) => log.module === key);
   return (
-    <>
-      <PageHeader pageKey="imports.list"
-        title={<T id="imports.import-list.settings-imports">Imports</T>}
-        subtitle={<T id="inventory-screen.imports.bring-records-in-from">Bring records in from a spreadsheet. Re-running a file updates what it imported before.</T>}
-      />
-      <PageGrid pageKey="imports.list">
-      <Block id="importers" name="Importers" h={8}>
-        {modules.error ? (
-          <ErrorText message={modules.error} />
-        ) : !modules.data ? (
-          <LoadingSkeleton />
-        ) : !modules.data.length ? (
-          <p className="muted"><T id="imports.import-list.no-importers-are-available-to">No importers are available to you yet.</T></p>
-        ) : (
-          <ul className="import-cards" aria-label="Importers">
-            {modules.data.map((module) => {
-              const last = lastRun(module.key);
-              return (
-                <li key={module.key}>
-                  <h3><Link to={importPath(module.key)}>{module.label}</Link></h3>
-                  {importerDescriptions[module.key] && <p>{importerDescriptions[module.key]}</p>}
-                  <small>
-                    {last
-                      ? <T id="imports.import-list.last-run" values={{ date: dateTimeLabel(last.createdAt), name: last.createdByName ?? "—" }}>{"Last run {date} by {name}"}</T>
-                      : <T id="imports.import-list.never-run">Never run</T>}
-                  </small>
-                  <Button variant="outline" asChild>
-                    <Link to={importPath(module.key)}>
-                      <T id="imports.import-list.import-file">Import file</T>
-                    </Link>
-                  </Button>
-                </li>
-              );
-            })}
-            {fileImporters.map((importer) => (
-              <li key={importer.path}>
-                <h3><Link to={importer.path}>{importer.label}</Link></h3>
-                <p>{importer.description}</p>
+    <Section title={<T id="imports.import-list.settings-imports">Imports</T>} collapsible>
+      <p className="settings-hint"><T id="inventory-screen.imports.bring-records-in-from">Bring records in from a spreadsheet. Re-running a file updates what it imported before.</T></p>
+      {modules.error ? (
+        <ErrorText message={modules.error} />
+      ) : !modules.data ? (
+        <LoadingSkeleton />
+      ) : !modules.data.length ? (
+        <p className="muted"><T id="imports.import-list.no-importers-are-available-to">No importers are available to you yet.</T></p>
+      ) : (
+        <ul className="import-cards" aria-label="Importers">
+          {modules.data.map((module) => {
+            const last = lastRun(module.key);
+            return (
+              <li key={module.key}>
+                <h3><Link to={importPath(module.key)}>{module.label}</Link></h3>
+                {importerDescriptions[module.key] && <p>{importerDescriptions[module.key]}</p>}
+                <small>
+                  {last
+                    ? <T id="imports.import-list.last-run" values={{ date: dateTimeLabel(last.createdAt), name: last.createdByName ?? "—" }}>{"Last run {date} by {name}"}</T>
+                    : <T id="imports.import-list.never-run">Never run</T>}
+                </small>
                 <Button variant="outline" asChild>
-                  <Link to={importer.path}><T id="imports.import-list.import-files">Import files</T></Link>
+                  <Link to={importPath(module.key)}>
+                    <T id="imports.import-list.import-file">Import file</T>
+                  </Link>
                 </Button>
               </li>
+            );
+          })}
+          {fileImporters.map((importer) => (
+            <li key={importer.path}>
+              <h3><Link to={importer.path}>{importer.label}</Link></h3>
+              <p>{importer.description}</p>
+              <Button variant="outline" asChild>
+                <Link to={importer.path}><T id="imports.import-list.import-files">Import files</T></Link>
+              </Button>
+            </li>
+          ))}
+          {plannedImporters
+            .filter((planned) => !modules.data?.some((module) => module.key === planned.key))
+            .map((planned) => (
+              <li key={planned.key} aria-disabled="true">
+                <h3>{planned.label}</h3>
+                <small><T id="imports.import-list.not-available-yet">Importer not available yet</T></small>
+              </li>
             ))}
-            {plannedImporters
-              .filter((planned) => !modules.data?.some((module) => module.key === planned.key))
-              .map((planned) => (
-                <li key={planned.key} aria-disabled="true">
-                  <h3>{planned.label}</h3>
-                  <small><T id="imports.import-list.not-available-yet">Importer not available yet</T></small>
-                </li>
-              ))}
-          </ul>
-        )}
-      </Block>
-      <Block id="log" name="Import log" h={16}>
+        </ul>
+      )}
       <ImportLogTable />
-      </Block>
-      </PageGrid>
-    </>
+    </Section>
   );
 }
 
@@ -149,7 +144,7 @@ function ImportModulePage() {
         subtitle={<T id="imports.import-page.choose-a-csv-or-excel">Choose a CSV or Excel (.xlsx) file. Nothing is saved until you import.</T>}
       >
         <Button asChild variant="outline">
-          <Link to="/settings/imports"><T id="imports.import-page.all-imports">All imports</T></Link>
+          <Link to="/settings?view=records"><T id="imports.import-page.all-imports">All imports</T></Link>
         </Button>
       </PageHeader>
       {module.error ? (

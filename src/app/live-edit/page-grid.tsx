@@ -28,6 +28,7 @@ import {
   usePageLayout,
   withBuiltins,
   type BuiltinBlock,
+  type CodeColumns,
   type PageLayout,
 } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
@@ -151,10 +152,14 @@ export function PageGrid({
   pageKey,
   record = null,
   blockIds,
+  columns,
   children,
 }: {
   pageKey: string;
   record?: PageLayout["record"];
+  // The code default in columns rather than one column (FLOW-472): shown on
+  // the grid even before a layout is saved, and where live edit starts.
+  columns?: CodeColumns;
   // Every id a <Block> here can have, when the ids aren't literal (built from a
   // list). The key manifest (FLOW-277, scripts/live-edit-keys.mjs) reads it.
   blockIds?: readonly string[];
@@ -174,14 +179,14 @@ export function PageGrid({
     h: element.props.h ?? 8,
   }));
   const content = new Map(elements.map((element) => [element.props.id, element.props.children]));
-  const layout = usePageLayout(pageKey, builtins, record);
+  const layout = usePageLayout(pageKey, builtins, record, columns);
   const { actor } = usePermissions();
   // "Preview as…" a role (FLOW-455): the page as that role sees it.
   const preview = useLiveEdit().previewRole;
   const role = preview ?? (actor ? roleKeyOf(actor) : undefined);
   // No saved layout: the page as its code lays it out, minus the cards this role
   // can't read (FLOW-269).
-  if (!layout.doc && !layout.editing)
+  if (!layout.doc && !layout.editing && !columns)
     return (
       <PageLayoutProvider value={layout}>
         {Children.toArray(children).filter(
@@ -192,7 +197,7 @@ export function PageGrid({
         )}
       </PageLayoutProvider>
     );
-  const doc = layout.doc ? withBuiltins(layout.doc, builtins) : codeDefault(builtins);
+  const doc = layout.doc ? withBuiltins(layout.doc, builtins) : codeDefault(builtins, columns);
   return (
     <PageLayoutProvider value={layout}>
       {layout.editing ? (

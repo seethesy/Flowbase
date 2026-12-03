@@ -306,6 +306,38 @@ export function codeDefaultGrid(builtins: CodeBlock[]): Pick<LayoutDoc, "grid" |
   };
 }
 
+// A code default in columns (FLOW-472, the Settings Records tab): one row whose
+// cells are the columns, equal widths, a column of several blocks a stack with a
+// sub-row each, then a full-width row per block in `below`. Blocks the spec
+// doesn't name, or the code didn't render, follow in the one-column default.
+export function codeColumnsGrid(builtins: CodeBlock[], spec: { columns: string[][]; below?: string[] }): Pick<LayoutDoc, "grid" | "blocks"> {
+  const has = (id: string) => builtins.some((block) => block.id === id);
+  const columns = spec.columns.map((ids) => ids.filter(has)).filter((ids) => ids.length);
+  const below = (spec.below ?? []).filter(has);
+  const named = new Set([...columns.flat(), ...below]);
+  const rest = codeDefaultGrid(builtins.filter((block) => !named.has(block.id)));
+  if (!columns.length) return codeDefaultGrid(builtins);
+  const heightOf = (id: string) => codeRow(builtins.find((block) => block.id === id)!.h);
+  const cols = apportion(columns.map(() => 1), SHARE_TOTAL);
+  const height = clampRow(Math.max(...columns.map((ids) => sum(ids.map(heightOf)))));
+  const top: GridRow = {
+    ...newRow(cols, height),
+    stacks: columns.flatMap((ids, x) => (ids.length > 1 ? [{ x, w: 1, rows: ids.map((id) => newLine([SHARE_TOTAL], heightOf(id))) }] : [])),
+  };
+  const blocks: LayoutBlock[] = columns.flatMap((ids, x) =>
+    ids.map((id, sub): LayoutBlock => (ids.length > 1
+      ? { kind: "builtin", id, x: 0, y: 0, w: 1, h: 1, at: x, sub }
+      : { kind: "builtin", id, x, y: 0, w: 1, h: 1 })),
+  );
+  const rows: GridRow[] = [top, ...below.map((id) => newRow([SHARE_TOTAL], heightOf(id)))];
+  below.forEach((id, index) => blocks.push({ kind: "builtin", id, x: 0, y: index + 1, w: 1, h: 1 }));
+  if (rest.blocks.length) {
+    rest.blocks.forEach((block) => blocks.push({ ...block, y: block.y + rows.length }));
+    rows.push(...rest.grid.rows);
+  }
+  return { grid: { rows }, blocks };
+}
+
 const trivialGrid = (grid: PageGridSpec) =>
   grid.rows.length === 1 && grid.rows[0].cols.length === 1 && !grid.rows[0].merges.length && !grid.rows[0].stacks.length;
 

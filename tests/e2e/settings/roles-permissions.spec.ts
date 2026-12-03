@@ -2,15 +2,16 @@ import { test, databaseTest, expect, mockBrowserAuth } from "../auth-fixture";
 import { choose } from "../dropdown";
 import { seedUsers } from "../../../worker/db/seed";
 
-// Settings › Roles & permissions (FLOW-269) on the real Worker and database.
+// Roles & permissions (FLOW-269), cards on Settings › Staff since FLOW-471, on
+// the real Worker and database.
 const staff = seedUsers.find((user) => user.role === "staff")!;
 const salesManager = seedUsers.find((user) => user.role === "sales_manager")!;
 // The Worker keeps the matrix in memory across scenarios, so each one that changes
 // it puts the seeded rules back before it ends.
 
 test("an Admin removes Inventory from Staff, and the change applies (AC2, AC3)", async ({ page, browser }) => {
-  await page.goto("/#/settings/permissions");
-  await expect(page.getByRole("heading", { name: "Roles & permissions" })).toBeVisible();
+  await page.goto("/#/settings?view=staff");
+  await expect(page.getByRole("heading", { name: "Areas", exact: true })).toBeVisible();
   // The Admin column is locked.
   await expect(page.getByLabel("Inventory and Bar for Admin: Write, locked")).toBeVisible();
   await expect(page.getByRole("region", { name: "Unsaved changes" })).toHaveCount(0);
@@ -44,7 +45,7 @@ test("an Admin removes Inventory from Staff, and the change applies (AC2, AC3)",
 });
 
 test("hiding a dashboard card for a role hides it on their dashboard (AC4)", async ({ page, browser }) => {
-  await page.goto("/#/settings/permissions");
+  await page.goto("/#/settings?view=staff");
   await choose(page.getByLabel("Working Staff for Sales Manager", { exact: true }), { label: "Hidden" });
   await page.getByRole("button", { name: "Save permissions" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Permissions saved" })).toBeVisible();
@@ -61,20 +62,22 @@ test("hiding a dashboard card for a role hides it on their dashboard (AC4)", asy
   await page.goto("/#/");
   await expect(page.getByRole("heading", { name: /^Working Staff/ })).toBeVisible();
 
-  await page.goto("/#/settings/permissions");
+  await page.goto("/#/settings?view=staff");
   await choose(page.getByLabel("Working Staff for Sales Manager", { exact: true }), { label: "Visible" });
   await page.getByRole("button", { name: "Save permissions" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Permissions saved" })).toBeVisible();
 });
 
-databaseTest("only Admin reaches the editor", async ({ page }) => {
+databaseTest("only Admin sees the permissions cards", async ({ page }) => {
   await mockBrowserAuth(page, { userId: salesManager.id });
-  await page.goto("/#/settings/permissions");
-  await expect(page.getByText("Only Admin can change roles and permissions.")).toBeVisible();
+  await page.goto("/#/settings?view=staff");
+  await expect(page.getByRole("heading", { name: "Time tracking" })).toBeVisible();
+  for (const name of ["Roles", "Areas", "Navigation"])
+    await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);
 });
 
 test("an Admin creates, renames, assigns, removes and restores a role (FLOW-394)", async ({ page }) => {
-  await page.goto("/#/settings/permissions");
+  await page.goto("/#/settings?view=staff");
   const roles = page.getByRole("table", { name: "Roles" });
   await expect(roles).toBeVisible();
   await expect(roles.getByRole("row", { name: /^Staff Built-in Staff / })).toBeVisible();
@@ -92,10 +95,10 @@ test("an Admin creates, renames, assigns, removes and restores a role (FLOW-394)
   await expect(roles.getByRole("row", { name: /Event Lead/ })).toBeVisible();
   await expect(page.getByLabel("Inventory and Bar for Event Lead", { exact: true })).toBeVisible();
 
-  await page.goto("/#/settings/users");
+  await page.goto("/#/settings?view=staff");
   await choose(page.getByLabel(`Role for ${staff.name}`), { label: "Event Lead" });
   await expect(page.getByLabel(`Role for ${staff.name}`)).toContainText("Event Lead");
-  await page.goto("/#/settings/permissions");
+  await page.goto("/#/settings?view=staff");
   const assigned = page.getByRole("table", { name: "Roles" }).getByRole("row", { name: /Event Lead/ });
   await expect(assigned).toContainText("1 user");
   await assigned.getByRole("button", { name: "Remove" }).click();
@@ -103,10 +106,11 @@ test("an Admin creates, renames, assigns, removes and restores a role (FLOW-394)
   await choose(page.getByLabel("Move to role"), { label: "Staff" });
   await page.getByRole("button", { name: "Move and remove" }).click();
   await expect(page.getByRole("table", { name: "Roles" }).getByRole("row", { name: /Event Lead/ })).toHaveCount(0);
-  await page.goto("/#/settings/archived");
-  const archivedRole = page.getByRole("listitem").filter({ hasText: "Event Lead" });
+  await page.goto("/#/settings?view=history");
+  const archivedRole = page.locator("section.panel", { has: page.getByRole("heading", { name: "Archived roles" }) })
+    .getByRole("listitem").filter({ hasText: "Event Lead" });
   await expect(archivedRole).toBeVisible();
   await archivedRole.getByRole("button", { name: "Restore role" }).click();
-  await page.goto("/#/settings/permissions");
+  await page.goto("/#/settings?view=staff");
   await expect(page.getByRole("table", { name: "Roles" }).getByRole("row", { name: /Event Lead/ })).toBeVisible();
 });

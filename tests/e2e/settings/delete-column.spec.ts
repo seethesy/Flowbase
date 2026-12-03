@@ -6,7 +6,7 @@ import { editPage, saveAndExit } from "../live-edit";
 
 // FLOW-425 against the real Worker and database: an Admin adds the Delete
 // column to Kitchen › Ingredients; a row's trash button asks, deletes (restorable
-// from Settings › Archived) and never opens the row; a role that can't delete
+// from Settings › History) and never opens the row; a role that can't delete
 // ingredients gets no Delete column; a refused delete shows the reason.
 const kitchenStaff = seedUsers.find((user) => user.role === "kitchen_staff")!;
 
@@ -34,19 +34,19 @@ test("adds Delete to Kitchen › Ingredients; a row's trash button deletes it, r
   // AC5 + Cancel: the button doesn't open the record, and Cancel keeps the row.
   await page.getByRole("button", { name: "Delete Synthetic flour" }).click();
   const confirm = page.getByRole("dialog", { name: "Delete Synthetic flour?" });
-  await expect(confirm).toContainText("You can restore it from Settings › Archived.");
+  await expect(confirm).toContainText("You can restore it from Settings › History.");
   await confirm.getByRole("button", { name: "Cancel" }).click();
   await expect(page).toHaveURL(/#\/kitchen\/ingredients$/);
   await expect(page.getByRole("row", { name: /Synthetic flour/ })).toBeVisible();
 
-  // AC2: Delete removes it from the table and lists it in Settings › Archived.
+  // AC2: Delete removes it from the table and lists it in Settings › History.
   await page.getByRole("button", { name: "Delete Synthetic flour" }).click();
   await confirm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("row", { name: /Synthetic flour/ })).toHaveCount(0);
   await expect(page.getByRole("row", { name: /Synthetic sugar/ })).toBeVisible();
   await expect(page).toHaveURL(/#\/kitchen\/ingredients$/);
 
-  await page.goto("/#/settings/archived");
+  await page.goto("/#/settings?view=history");
   const archived = page.getByRole("row", { name: /Synthetic flour/ });
   await expect(archived).toBeVisible();
   await archived.getByRole("button", { name: "Restore Synthetic flour" }).click();
@@ -87,4 +87,43 @@ test("a delete the server refuses shows the reason and the row stays (AC4)", asy
   await page.getByRole("dialog", { name: "Delete Synthetic flour?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "is reserved for events" })).toBeVisible();
   await expect(page.getByRole("row", { name: /Synthetic flour/ })).toBeVisible();
+});
+
+// FLOW-475: Settings › History deletes a record permanently, or every one with
+// Clear history, after asking.
+test("deletes one record permanently, then clears the rest of the history (FLOW-475 AC1, AC3)", async ({ page }) => {
+  await seedInventory({ items: [consumable("Synthetic flour", { unit: "lb" }), consumable("Synthetic sugar", { unit: "lb" }), consumable("Synthetic salt", { unit: "lb" })] });
+  await addDeleteColumn(page);
+  for (const name of ["Synthetic flour", "Synthetic sugar", "Synthetic salt"]) {
+    await page.getByRole("button", { name: `Delete ${name}` }).click();
+    await page.getByRole("dialog", { name: `Delete ${name}?` }).getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
+  }
+
+  await page.goto("/#/settings?view=history");
+  await expect(page.getByRole("row", { name: /Synthetic flour/ })).toBeVisible();
+  // Search and the Type filter narrow the table.
+  await page.getByPlaceholder("Search deleted records…").fill("sugar");
+  await expect(page.getByRole("row", { name: /Synthetic flour/ })).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /Synthetic sugar/ })).toBeVisible();
+  await page.getByPlaceholder("Search deleted records…").fill("");
+
+  await page.getByRole("button", { name: "Delete Synthetic flour permanently" }).click();
+  const purge = page.getByRole("dialog", { name: "Delete permanently?" });
+  await expect(purge).toContainText("can't be undone");
+  await purge.getByRole("button", { name: "Delete permanently" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Synthetic flour deleted permanently." })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Synthetic flour/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Clear history" }).click();
+  const clear = page.getByRole("dialog", { name: "Permanently delete 2 records?" });
+  await expect(clear).toContainText("can't be undone");
+  await clear.getByRole("button", { name: "Clear history" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "2 records deleted permanently." })).toBeVisible();
+  await expect(page.getByText("Nothing has been deleted.")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Synthetic/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Clear history" })).toBeDisabled();
+
+  await page.goto("/#/kitchen/ingredients");
+  await expect(page.getByText("Synthetic sugar", { exact: true })).toHaveCount(0);
 });
