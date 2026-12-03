@@ -4822,3 +4822,10 @@ button.layout-delete.layout-delete--words {
   border: 1px solid currentColor;
   border-radius: 6px;
 }
+/* FLOW-480: a block's body scrolls in edit mode, so the mini toolbar of an
+   element selected inside it opens below the element; above, it would be cut
+   off by the block's top edge. */
+.layout-block-body [data-selectable] .layout-mini-toolbar {
+  bottom: auto;
+  top: calc(100% + 4px);
+}

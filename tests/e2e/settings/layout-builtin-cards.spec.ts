@@ -37,7 +37,7 @@ test("edits My Leads' columns, filter, sort and rows for everyone, then resets i
   await expect(builder.getByLabel("Heading")).toHaveCount(0);
   await expect(builder.getByText(/A built-in card: its heading and what it shows stay as they are/)).toBeVisible();
   await builder.getByRole("checkbox", { name: "Show Guests" }).check();
-  await builder.getByRole("checkbox", { name: "Show Event date" }).check();
+  await builder.getByRole("checkbox", { name: "Show Event date" }).uncheck();
   await builder.getByRole("button", { name: "Add filter" }).click();
   const field = builder.getByRole("combobox", { name: "Filter field" }).last();
   await choose(field, { label: "Status" });
@@ -72,7 +72,7 @@ test("edits a client's Events related list (AC2)", async ({ page }) => {
   await page.goto(`/#/clients/${juniper().id}`);
   await edit(page);
   const builder = await cardContent(page, "Events");
-  await builder.getByRole("checkbox", { name: "Show Status" }).check();
+  await builder.getByRole("checkbox", { name: "Show Status" }).uncheck();
   await builder.getByRole("checkbox", { name: "Show Venue" }).check();
   await save(page);
   await page.reload();

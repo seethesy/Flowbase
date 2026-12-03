@@ -232,7 +232,7 @@ test("a This record 2 × 2 Boxes card and an event's Tasks related list: add, ed
   await edit(page);
   builder = await cardContent(page, "This client");
   await builder.getByLabel("Heading").fill("Renamed card");
-  await expect(page.getByRole("heading", { name: "Renamed card" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Page grid" }).getByRole("heading", { name: "Renamed card" })).toBeVisible();
   await editorBar(page).getByRole("button", { name: "Undo", exact: true }).click();
   await expect(builder.getByLabel("Heading")).toHaveValue("This client");
   await builder.getByLabel("Heading").fill("Our client");
