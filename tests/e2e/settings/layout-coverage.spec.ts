@@ -4,6 +4,7 @@ import { seedUsers } from "../../../worker/db/seed";
 import { choose } from "../dropdown";
 import { fallGala, juniper, lead } from "../fixtures";
 import { seedLeads, seedRecords } from "../database";
+import { dragPoint } from "./page-grid-helpers";
 import { editPage, editorBar, saveAndExit, tool, tableSettings, blockTab, addCard, addTile, cardContent, setCardHeading } from "../live-edit";
 
 // FLOW-274: the layout features FLOW-273 left without Playwright coverage, on the
@@ -41,7 +42,8 @@ test("an Admin moves and resizes a built-in card, saves, and another user sees i
   // From the frame's own edge, clear of the card's controls, to the empty cell.
   await frame.scrollIntoViewIfNeeded();
   const at = (await frame.boundingBox())!;
-  await page.mouse.move(at.x + 4, at.y + 4);
+  const from = await dragPoint(frame);
+  await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(at.x + 4 + at.width / 2, at.y + at.height / 2, { steps: 5 });
   await page.mouse.move(at.x + at.width * 1.5, at.y + at.height / 2, { steps: 5 });

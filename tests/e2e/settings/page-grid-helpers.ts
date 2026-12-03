@@ -221,7 +221,14 @@ export async function dragPoint(frame: Locator) {
     }
     // An element its content fills (a table takes its own presses, FLOW-480)
     // is still dragged by its frame's top edge.
-    for (let x = box.width - 22; x > 16; x -= 6) if (free(x, 0.3)) return { x: box.x + x, y: box.y + 0.3 };
+    for (const d of [0.5, 1.5, 2.5, 3.5]) {
+      for (let x = box.width - 22; x > 16; x -= 6) if (free(x, d)) return { x: box.x + x, y: box.y + d };
+      for (let y = 16; y < box.height - 16; y += 6) {
+        if (free(d, y)) return { x: box.x + d, y: box.y + y };
+        if (free(box.width - d, y)) return { x: box.x + box.width - d, y: box.y + y };
+      }
+      for (let x = box.width - 22; x > 16; x -= 6) if (free(x, box.height - d)) return { x: box.x + x, y: box.y + box.height - d };
+    }
     const seen = [4, 12, 24].map((y) => {
       const hit = document.elementFromPoint(box.x + box.width / 2, box.y + y);
       return hit ? `${hit.tagName.toLowerCase()}.${hit.className}${hit.closest("[data-selectable]") ? " in selectable" : ""}${el.contains(hit) ? "" : " (outside)"}` : "nothing";
