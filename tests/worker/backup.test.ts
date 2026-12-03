@@ -66,7 +66,7 @@ const posixShell = process.platform !== "win32";
 // Runs scripts/backup.sh with fake pg_dump and aws binaries that log their
 // arguments. Throws when the shell never ran the script to an exit code, so a
 // launch failure can never satisfy a failure-path assertion (FLOW-204).
-function runBackup(pgDump: string, listedKeys: string[], shell = "bash") {
+function runBackup(pgDump: string, listedKeys: string[], shell = "bash", envOverrides: Record<string, string | undefined> = {}) {
   const dir = mkdtempSync(join(tmpdir(), "flowbase-backup-"));
   try {
     const log = join(dir, "aws.log");
@@ -83,13 +83,16 @@ if [[ "$1 $2" == "s3api list-objects-v2" ]]; then printf '%s\\t' ${listedKeys.ma
     );
     const result = spawnSync(shell, [join(root, "scripts/backup.sh")], {
       encoding: "utf8",
-      env: {
+      // An override of undefined removes that variable.
+      env: Object.fromEntries(Object.entries({
         PATH: `${dir}:${process.env.PATH ?? ""}`,
         DATABASE_URL: "postgres://example",
-        R2_ACCOUNT_ID: "account",
-        R2_ACCESS_KEY_ID: "id",
-        R2_SECRET_ACCESS_KEY: "secret",
-      },
+        SUPABASE_S3_ENDPOINT: "https://project.storage.supabase.co/storage/v1/s3",
+        SUPABASE_S3_REGION: "us-east-1",
+        SUPABASE_S3_ACCESS_KEY_ID: "id",
+        SUPABASE_S3_SECRET_ACCESS_KEY: "secret",
+        ...envOverrides,
+      }).filter(([, value]) => value !== undefined)),
     });
     if (result.error || typeof result.status !== "number") {
       throw new Error(
@@ -139,13 +142,28 @@ describe.skipIf(!posixShell)("backup script (FLOW-30 AC1; needs a POSIX bash, sk
     expect(dumpRan).toBe(true);
     expect(status).toBe(0);
     expect(calls[0]).toMatch(
-      /^s3 cp .*flowbase-\d{4}-\d{2}-\d{2}T\d{6}Z\.dump s3:\/\/flowbase-backups\/production\/flowbase-/,
+      /^s3 cp .*flowbase-\d{4}-\d{2}-\d{2}T\d{6}Z\.dump s3:\/\/backups\/production\/flowbase-/,
     );
-    expect(calls[0]).toContain("--endpoint-url https://account.r2.cloudflarestorage.com");
-    expect(calls[1]).toMatch(/^s3api list-objects-v2 --bucket flowbase-backups --prefix production\//);
+    expect(calls[0]).toContain("--endpoint-url https://project.storage.supabase.co/storage/v1/s3");
+    expect(calls[1]).toMatch(/^s3api list-objects-v2 --bucket backups --prefix production\//);
+    expect(calls[1]).toContain("--endpoint-url https://project.storage.supabase.co/storage/v1/s3");
     expect(calls.slice(2)).toEqual([
-      `s3 rm s3://flowbase-backups/${old} --endpoint-url https://account.r2.cloudflarestorage.com --only-show-errors`,
+      `s3 rm s3://backups/${old} --endpoint-url https://project.storage.supabase.co/storage/v1/s3 --only-show-errors`,
     ]);
+  });
+
+  // FLOW-502 AC3: each Supabase setting is required by name; nothing is dumped or uploaded without it.
+  for (const name of ["SUPABASE_S3_ENDPOINT", "SUPABASE_S3_REGION", "SUPABASE_S3_ACCESS_KEY_ID", "SUPABASE_S3_SECRET_ACCESS_KEY"])
+    it(`fails naming ${name} when it is missing`, () => {
+      const result = runBackup("exit 0", [], "bash", { [name]: undefined });
+      expect(result.status).toBeGreaterThan(0);
+      expect(result.stderr).toContain(`${name} is required`);
+      expect(result.dumpRan).toBe(false);
+      expect(result.calls).toEqual([]);
+    });
+
+  it("no longer reads the R2 settings", () => {
+    expect(read("scripts/backup.sh")).not.toMatch(/R2_|r2\.cloudflarestorage/);
   });
 });
 
@@ -160,12 +178,13 @@ describe("ops backup template (FLOW-30 AC3, FLOW-175)", () => {
     expect(secretNames).toEqual([
       "FLOWBASE_READ_TOKEN",
       "FLOWBASE_PROD_DATABASE_URL",
-      "R2_ACCOUNT_ID",
-      "R2_BACKUP_ACCESS_KEY_ID",
-      "R2_BACKUP_SECRET_ACCESS_KEY",
+      "SUPABASE_S3_ENDPOINT",
+      "SUPABASE_S3_REGION",
+      "SUPABASE_BACKUP_ACCESS_KEY_ID",
+      "SUPABASE_BACKUP_SECRET_ACCESS_KEY",
     ]);
     for (const value of envValues) {
-      expect(value).toMatch(/^\$\{\{ secrets\.[A-Z0-9_]+ \}\}$|^flowbase-backups$|^\/usr\/lib\/postgresql\//);
+      expect(value).toMatch(/^\$\{\{ secrets\.[A-Z0-9_]+ \}\}$|^backups$|^\/usr\/lib\/postgresql\//);
     }
     expect(template).not.toMatch(/postgres(ql)?:\/\//);
   });
@@ -175,6 +194,11 @@ describe("ops backup template (FLOW-30 AC3, FLOW-175)", () => {
     const used = new Set([...template.matchAll(/\$\{\{ secrets\.([A-Z0-9_]+) \}\}/g)].map((m) => m[1]));
     const documented = new Set([...secretsTable.matchAll(/^\s*\| `([A-Z0-9_]+)` \|/gm)].map((m) => m[1]));
     expect(documented).toEqual(used);
+  });
+
+  it("restores from Supabase Storage, not R2 (FLOW-502 AC4)", () => {
+    expect(restore).not.toMatch(/cloudflarestorage|flowbase-backups|Cloudflare dashboard|R2 →/);
+    expect(restore).toContain("s3://backups/production/");
   });
 
   it("runs the Flowbase script from the reviewed ops-v1 tag", () => {

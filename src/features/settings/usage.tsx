@@ -13,7 +13,7 @@ const rowSchema = z.object({ metric: z.string(), label: z.string(), value: z.num
   source: z.enum(["cloudflare", "estimate"]).optional() });
 const labels = {
   workerRequests: "Worker requests per day", dbQueries: "Database queries per day",
-  r2Bytes: "R2 storage bytes", supabaseBytes: "Supabase database bytes",
+  storageBytes: "Supabase Storage bytes", supabaseBytes: "Supabase database bytes",
   githubMinutes: "GitHub Actions minutes per month",
 } as const;
 const format = (metric: string, value: number) =>
@@ -48,7 +48,7 @@ export function UsagePage({ embedded = false }: { embedded?: boolean } = {}) {
         {row.source === "cloudflare" && <> · <T id="usage.usage-page.source-cloudflare">from Cloudflare</T></>}
         {row.source === "estimate" && <> · <T id="usage.usage-page.source-estimate">estimate</T></>}
       </li>)}</ul>
-      <p><T id="usage.usage-page.worker-and-query-counts-are">Worker requests and database queries come from Cloudflare, read hourly, once its Analytics token is set up. Until then they are estimated by the Worker and can run low. R2 counts completed Flowbase attachments; GitHub minutes are reported by the ops workflow.</T></p>
+      <p><T id="usage.usage-page.usage-sources">Worker requests and database queries come from Cloudflare, read hourly, once its Analytics token is set up. Until then they are estimated by the Worker and can run low. Supabase Storage is the size of the files bucket and Supabase database the size of the database, each against what the Supabase Pro plan includes; GitHub minutes are reported by the ops workflow.</T></p>
     </Section>
     </Block>
     {manage && <Block id="limits" name="Free-tier limits" h={12}><Section title={<T id="usage.usage-page.free-tier-limits">Free-tier limits</T>}>

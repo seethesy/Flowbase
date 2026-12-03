@@ -151,6 +151,11 @@ export const defaultCleanupTemplate: CleanupSection[] = [
 const days = z.number().int().min(0).max(30);
 // Minutes between the times a time box suggests (FLOW-453).
 export const timeIntervalChoices = [5, 10, 15, 30, 60] as const;
+// Included in the Supabase Pro plan (FLOW-503): Storage size, and the default
+// gp3 database disk per project.
+export const SUPABASE_PRO_STORAGE_BYTES = 100 * 1024 ** 3;
+export const SUPABASE_PRO_DISK_BYTES = 8 * 1024 ** 3;
+
 export const businessDefaultsSchema = z.object({
   defaultTaskManagers: z.discriminatedUnion("mode", [
     z.object({ mode: z.literal("all_admins"), userIds: z.array(id).default([]) }),
@@ -198,14 +203,16 @@ export const businessDefaultsSchema = z.object({
   // SMS messages the app may send in a calendar month; 0 sends none.
   monthlySmsCap: z.number().int().min(0).max(100_000).default(1000),
   hideCompletedTasksAfterDays: z.number().int().min(0).max(90).default(7),
+  // FLOW-503: Supabase Pro includes 100 GB of Storage and an 8 GB database disk
+  // per project ("Manage Storage size usage", "Manage Disk size usage").
   freeTierLimits: z.object({
     workerRequests: z.number().int().positive().default(100_000),
     dbQueries: z.number().int().positive().default(100_000),
-    r2Bytes: z.number().int().positive().default(10 * 1024 ** 3),
-    supabaseBytes: z.number().int().positive().default(500 * 1024 ** 2),
+    storageBytes: z.number().int().positive().default(SUPABASE_PRO_STORAGE_BYTES),
+    supabaseBytes: z.number().int().positive().default(SUPABASE_PRO_DISK_BYTES),
     githubMinutes: z.number().int().positive().default(2_000),
   }).default({ workerRequests: 100_000, dbQueries: 100_000,
-    r2Bytes: 10 * 1024 ** 3, supabaseBytes: 500 * 1024 ** 2,
+    storageBytes: SUPABASE_PRO_STORAGE_BYTES, supabaseBytes: SUPABASE_PRO_DISK_BYTES,
     githubMinutes: 2_000 }),
   // Minutes without typing or clicking before time tracking stops (FLOW-119's
   // answer: 5).

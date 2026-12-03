@@ -9,6 +9,8 @@ import {
   ATTACHMENT_CLEANUP_BATCH,
   cleanupAttachments,
 } from "../../../worker/attachments/cleanup";
+import { supabaseFiles } from "../../../worker/attachments/s3";
+import { fakeS3, mapStore, type StoredObject } from "../../worker/fake-s3";
 
 // Abandoned uploads and long-archived files leave R2 (FLOW-188).
 const url = process.env.DATABASE_URL;
@@ -125,5 +127,23 @@ it("works through a backlog one batch per run", async () => {
   expect(first.abandonedUploadsRemoved).toBe(ATTACHMENT_CLEANUP_BATCH);
   const second = await cleanupAttachments(db, env, NOW);
   expect(second.abandonedUploadsRemoved).toBe(5);
+  expect(await names()).toEqual([]);
+});
+
+// FLOW-499 AC2: on Supabase Storage a full batch (25 attachments, two objects
+// each) costs one DeleteObjects request, far inside the Worker's 50 subrequests.
+it("removes a full batch from Supabase Storage in no more than 3 storage requests", async () => {
+  const objects = new Map<string, StoredObject>();
+  for (let index = 0; index < ATTACHMENT_CLEANUP_BATCH; index += 1) {
+    const row = await add(`orphan-${index}`, { status: "pending", createdAt: hoursAgo(48) });
+    for (const variant of row.variants) objects.set(variant.key, { body: new ArrayBuffer(1), contentType: "image/jpeg" });
+  }
+  const s3 = fakeS3(mapStore(objects), { bucket: "files", basePath: "/storage/v1/s3" });
+  const FILES = supabaseFiles({ endpoint: "https://project.storage.supabase.co/storage/v1/s3", region: "us-east-1",
+    bucket: "files", accessKeyId: "id", secretAccessKey: "secret" }, s3.fetch);
+  const summary = await cleanupAttachments(db, { FILES }, NOW);
+  expect(summary.abandonedUploadsRemoved).toBe(ATTACHMENT_CLEANUP_BATCH);
+  expect(objects.size).toBe(0);
+  expect(s3.requests.length).toBeLessThanOrEqual(3);
   expect(await names()).toEqual([]);
 });

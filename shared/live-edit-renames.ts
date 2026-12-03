@@ -564,6 +564,8 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.lead-detail.view-client",
       "lead-detail.lead-detail.view-event",
       "lead-detail.lead-facts.title",
+      // FLOW-503: the usage sources line no longer describes an R2 figure.
+      "usage.usage-page.worker-and-query-counts-are",
     ],
     blocks: [
       // FLOW-487: the Bar plan card, replaced by the Drinks card.
