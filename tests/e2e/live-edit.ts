@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { choose } from "./dropdown";
 
 // The Workspace Builder's editor shell (FLOW-455) for every spec: the Edit page
 // button, the top bar's Save changes ▾ and Cancel, and selecting an element on
@@ -77,14 +78,54 @@ export async function blockTab(page: Page, element: string, name: "Content" | "L
   await tool(page, element, `Edit ${element}`);
   return inspectorTab(page, name);
 }
-// Add card (FLOW-459): the card goes on the page at once, selected, with its
-// Content tab open; returns that tab's "Card content" group. `from` is the
-// toolbar to press it in when a page has more than one.
-export async function addCard(page: Page, from?: Locator) {
-  await (from ?? page).getByRole("button", { name: "Add card", exact: true }).first().click();
+// ---- The rail's panels (FLOW-465, FLOW-466) ------------------------------------
+
+export type PanelName = "Add" | "Structure" | "Grid" | "Menu" | "Words" | "Deleted";
+// Opens a panel from the tool rail (once) and returns it.
+export async function openPanel(page: Page, name: PanelName) {
+  const button = page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name, exact: true });
+  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+  const panel = page.getByRole("complementary", { name: `${name} panel` });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+// The Add panel's tile (FLOW-465): "Card", "Card · Elevated", "Table",
+// "Fields", "Text", "Heading", "Note" or "Divider". `to` is a nested page
+// grid's name ("Detail") when the page has more than one.
+export async function addTile(page: Page, tile: string, to?: string) {
+  const panel = await openPanel(page, "Add");
+  if (to) await choose(panel.getByRole("combobox", { name: "Add to" }), { label: to });
+  await panel.getByRole("button", { name: tile, exact: true }).click();
+  // With an empty cell it asks where (then: a new row at the bottom); else it goes in at once.
+  const bottom = page.getByRole("button", { name: "New row at bottom", exact: true });
+  const said = page.locator(".layout-grid-message").filter({ hasText: /goes into|Pick an empty cell/ });
+  await expect(bottom.or(said).first()).toBeVisible();
+  if (await bottom.isVisible()) await bottom.click();
+}
+// Add a card (FLOW-459, FLOW-465): it goes on the page, selected, with its
+// Content tab open; returns that tab's "Card content" group.
+export async function addCard(page: Page, to?: string) {
+  await addTile(page, "Card", to);
   const content = inspector(page).getByRole("group", { name: "Card content" });
   await expect(content).toBeVisible();
   return content;
+}
+// A card's heading in its Content tab: new cards have none (FLOW-464), so
+// + Add heading first.
+export async function setCardHeading(content: Locator, text: string) {
+  const add = content.getByRole("button", { name: "+ Add heading" });
+  if (await add.isVisible()) await add.click();
+  await content.getByLabel("Heading", { exact: true }).fill(text);
+}
+// The Deleted panel's lists (FLOW-466).
+export async function deletedPanel(page: Page) {
+  return openPanel(page, "Deleted");
+}
+// Reset this page to the original, confirmed.
+export async function resetPage(page: Page, label = "Reset this page to the original…") {
+  const panel = await deletedPanel(page);
+  await panel.getByRole("button", { name: label, exact: true }).click();
+  await panel.getByRole("alertdialog", { name: "Reset page layout?" }).getByRole("button", { name: "Reset", exact: true }).click();
 }
 // A card's Content tab, from its mini toolbar's Edit.
 export async function cardContent(page: Page, name: string) {

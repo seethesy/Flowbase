@@ -8,7 +8,7 @@ import { choose } from "../dropdown";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, editBlock, namedBlock, openGridPanel, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing } from "../live-edit";
+import { addCard, cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing } from "../live-edit";
 
 // FLOW-455 on the real Worker and database: the Workspace Builder's editor
 // shell. A labelled Edit page button for Admins; the top bar (page and scope,
@@ -364,11 +364,7 @@ test("FLOW-459 AC3: switching a custom card's source keeps the fields the new so
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/sales/overview");
   await startEditing(page);
-  await page.getByRole("button", { name: "Add card", exact: true }).first().click();
-  const picker = page.getByRole("group", { name: "Where it goes" });
-  if (await picker.count()) await picker.getByRole("button", { name: "New row at bottom" }).click();
-  const content = inspector(page).getByRole("group", { name: "Card content" });
-  await expect(content).toBeVisible();
+  const content = await addCard(page);
   await content.getByRole("checkbox", { name: "Show Guests" }).check();
   await choose(content.getByRole("combobox", { name: "Shows" }), "list:tasks");
   await expect(content.getByText(/^Not in this source, so dropped:/)).toHaveText("Not in this source, so dropped: Guests.");

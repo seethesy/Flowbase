@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "../auth-fixture";
 import { builtin, editBlock, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { cancelEditing, editorBar, saveAndExit, startEditing } from "../live-edit";
+import { cancelEditing, editorBar, openPanel, saveAndExit, startEditing } from "../live-edit";
 
 // FLOW-468 on the real Worker and database: unsaved live-edit changes survive
 // a reload on this device. The next Edit page offers them; Pick up shows them
@@ -36,9 +36,11 @@ async function fourChanges(page: Page) {
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
   await rename(page, "Sales", "Selling");
   await rename(page, "Marketing", "Outreach");
-  await sidebar(page).getByRole("button", { name: "Add heading" }).click();
-  await page.getByRole("textbox", { name: "New heading" }).fill("Partners");
-  await page.getByRole("textbox", { name: "New heading" }).press("Enter");
+  // FLOW-466: the Menu panel's + Add heading.
+  const menu = await openPanel(page, "Menu");
+  await menu.getByRole("button", { name: "Add heading" }).click();
+  await menu.getByRole("textbox", { name: "New heading" }).fill("Partners");
+  await menu.getByRole("textbox", { name: "New heading" }).press("Enter");
   await expect(editorBar(page).getByText("4 unsaved changes")).toBeVisible();
   // Kept a second after the last change.
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("flowbase.live-edit-draft.")))).toBe(true);

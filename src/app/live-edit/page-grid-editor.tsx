@@ -596,10 +596,10 @@ export default function PageGridEditor({
           {message.text}
         </p>
       </div>
-      <div className="page-grid-drop" onDragOver={(event) => dropAdd(event, false)} onDrop={(event) => dropAdd(event, true)}>
       <GridCanvas<LayoutBlock>
         gridKey={gridKey}
         page={pageTools}
+        rootProps={{ onDragOver: (event) => dropAdd(event, false), onDrop: (event) => dropAdd(event, true) }}
         label="Page grid"
         main={!nested}
         doc={doc}
@@ -692,7 +692,6 @@ export default function PageGridEditor({
           );
         }}
       />
-      </div>
       {/* The selected card's inspector tabs, drawn in the shell's inspector frame (FLOW-455, FLOW-459). */}
       {selected && inspectorFor(selected)}
       {/* Room to scroll the last row out from under the fixed toolbar; below the frame, so it never moves it. */}

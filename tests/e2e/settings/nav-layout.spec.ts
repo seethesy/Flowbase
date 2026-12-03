@@ -1,13 +1,13 @@
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
-import { choose } from "../dropdown";
 import { juniper } from "../fixtures";
 import { seedRecords } from "../database";
 import { builtin, edit, editBlock, gridDoc, putLayout, save, viewBlock } from "./page-grid-helpers";
-import { cancelEditing } from "../live-edit";
+import { cancelEditing, openPanel } from "../live-edit";
 
-// Arranging the sidebar in live edit (FLOW-405) and hiding things from Admin's
-// own normal view (FLOW-406), on the real Worker and database.
+// Arranging the sidebar in live edit (FLOW-405), now in the editor's Menu
+// panel (FLOW-466), and hiding things from Admin's own normal view (FLOW-406),
+// on the real Worker and database.
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main" });
 const salesTabs = (page: Page) => page.getByRole("navigation", { name: "Sales pages" });
@@ -22,9 +22,10 @@ test("Admin adds a Vendors notes tab under Sales with a note; everyone who sees 
 }) => {
   await page.goto("/#/sales/overview");
   await edit(page);
-  await salesTabs(page).getByRole("button", { name: "Add tab under Sales" }).click();
-  await page.getByRole("textbox", { name: "New tab under Sales" }).fill("Vendors notes");
-  await page.getByRole("textbox", { name: "New tab under Sales" }).press("Enter");
+  const menu = await openPanel(page, "Menu");
+  await menu.getByRole("button", { name: "Add tab under Sales" }).click();
+  await menu.getByRole("textbox", { name: "New tab under Sales" }).fill("Vendors notes");
+  await menu.getByRole("textbox", { name: "New tab under Sales" }).press("Enter");
   await expect(salesTabs(page).getByRole("link", { name: "Vendors notes" })).toBeVisible();
   // Live edit doesn't leave a page with unsaved changes: save, then open the tab.
   await save(page);
@@ -32,10 +33,7 @@ test("Admin adds a Vendors notes tab under Sales with a note; everyone who sees 
   await expect(page).toHaveURL(/#\/sales\/p\/vendors-notes$/);
   await expect(page.getByRole("heading", { name: "Vendors notes" })).toBeVisible();
   await edit(page);
-  await choose(
-    page.locator('[data-page-layout="custom.sales.vendors-notes"] > [role="toolbar"]').getByRole("combobox", { name: "Add text" }),
-    "note",
-  );
+  await (await openPanel(page, "Add")).getByRole("button", { name: "Note", exact: true }).click();
   // The blank page has an empty cell: the note goes there.
   await page.getByRole("button", { name: /^Place here: Empty/ }).first().click();
   await page.getByRole("textbox", { name: "Note text" }).last().fill("Call the linen vendor by Friday");
@@ -61,9 +59,9 @@ test("reordering Sales tabs with the keyboard changes the order and the heading'
   const before = await tabNames(page);
   expect(before[0]).toBe("Overview");
   await edit(page);
-  // Keyboard only: focus the control and press Enter.
-  const right = salesTabs(page).getByRole("button", { name: "Move Sales › Overview right" });
-  await right.focus();
+  // Keyboard only: focus the Menu panel's arrow button and press Enter.
+  const down = (await openPanel(page, "Menu")).getByRole("button", { name: "Move Sales › Overview down" });
+  await down.focus();
   await page.keyboard.press("Enter");
   await save(page);
   const after = await tabNames(page);
@@ -81,7 +79,9 @@ test("reordering Sales tabs with the keyboard changes the order and the heading'
 test("removing a tab hides it for everyone and Restore brings it back; Cancel discards (FLOW-405 AC3, AC4)", async ({ page, browser }) => {
   await page.goto("/#/sales/overview");
   await edit(page);
-  await salesTabs(page).getByRole("button", { name: "Remove Sales › Pricing" }).click();
+  const menu = await openPanel(page, "Menu");
+  await menu.getByRole("button", { name: "Sales › Pricing", exact: true }).click();
+  await menu.getByRole("button", { name: "Remove Sales › Pricing" }).click();
   await expect(salesTabs(page).getByRole("link", { name: "Pricing" })).toHaveCount(0);
   await save(page);
   await expect(salesTabs(page).getByRole("link", { name: "Pricing" })).toHaveCount(0);
@@ -94,14 +94,15 @@ test("removing a tab hides it for everyone and Restore brings it back; Cancel di
   await context.close();
 
   await edit(page);
-  await sidebar(page).getByRole("button", { name: "Removed (1)" }).click();
-  await page.getByRole("dialog", { name: "Removed headings and tabs" }).getByRole("button", { name: "Restore Sales › Pricing" }).click();
+  await expect(menu.getByRole("heading", { name: "Removed (1)" })).toBeVisible();
+  await menu.getByRole("region", { name: "Removed headings and tabs" }).getByRole("button", { name: "Restore Sales › Pricing" }).click();
   await save(page);
   await expect(salesTabs(page).getByRole("link", { name: "Pricing" })).toBeVisible();
 
   // Cancel discards the session's tab changes.
   await edit(page);
-  await salesTabs(page).getByRole("button", { name: "Remove Sales › Analytics" }).click();
+  await menu.getByRole("button", { name: "Sales › Analytics", exact: true }).click();
+  await menu.getByRole("button", { name: "Remove Sales › Analytics" }).click();
   await cancelEditing(page);
   await expect(salesTabs(page).getByRole("link", { name: "Analytics" })).toBeVisible();
   await page.reload();
@@ -111,13 +112,14 @@ test("removing a tab hides it for everyone and Restore brings it back; Cancel di
 test("Admin adds and renames a heading of their own, and moves it up (FLOW-405 A1)", async ({ page }) => {
   await page.goto("/#/sales/overview");
   await edit(page);
-  await sidebar(page).getByRole("button", { name: "Add heading" }).click();
-  await page.getByRole("textbox", { name: "New heading" }).fill("Partners");
-  await page.getByRole("textbox", { name: "New heading" }).press("Enter");
-  await sidebar(page).getByRole("button", { name: "Rename Partners" }).click();
-  await page.getByRole("textbox", { name: "Name of Partners" }).fill("Vendor partners");
-  await page.getByRole("textbox", { name: "Name of Partners" }).press("Enter");
-  await sidebar(page).getByRole("button", { name: "Move Vendor partners up" }).click();
+  const menu = await openPanel(page, "Menu");
+  await menu.getByRole("button", { name: "Add heading" }).click();
+  await menu.getByRole("textbox", { name: "New heading" }).fill("Partners");
+  await menu.getByRole("textbox", { name: "New heading" }).press("Enter");
+  await menu.getByRole("button", { name: "Partners", exact: true }).click();
+  await menu.getByRole("textbox", { name: "Name of Partners" }).fill("Vendor partners");
+  await menu.getByRole("textbox", { name: "Name of Partners" }).press("Enter");
+  await menu.getByRole("button", { name: "Move Vendor partners up" }).click();
   await save(page);
   await sidebar(page).getByRole("link", { name: "Vendor partners" }).click();
   // The address keeps the id it was created with.

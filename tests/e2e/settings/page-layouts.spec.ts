@@ -1,7 +1,6 @@
 import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
-import { choose } from "../dropdown";
-import { startEditing, saveAndExit, saveChanges, tableSettings, blockTab } from "../live-edit";
+import { startEditing, saveAndExit, saveChanges, tableSettings, blockTab, addTile, resetPage } from "../live-edit";
 
 // Page layouts (FLOW-253/254), against the real Worker and database: an Admin
 // hides a column, adds a text block and colors it, saves for everyone, and
@@ -22,7 +21,7 @@ test("saves columns and a text block for everyone, then resets the page", async 
   await expect(page.getByRole("columnheader", { name: /Address/ })).toHaveCount(0);
 
   // A heading block, colored; a low-contrast pair blocks Save (FLOW-253 AC).
-  await choose(toolbar.getByRole("combobox", { name: "Add text" }), "heading");
+  await addTile(page, "Heading");
   await page.getByRole("textbox", { name: "Heading text" }).fill("Partner venues");
   const style = await blockTab(page, "Heading", "Style");
   await style.getByRole("textbox", { name: "Text color hex" }).fill("#e8e7e7");
@@ -43,10 +42,9 @@ test("saves columns and a text block for everyone, then resets the page", async 
   await expect(other.getByRole("toolbar", { name: "Page layout" })).toHaveCount(0);
   await context.close();
 
-  // Reset page layout: back to the code default, colors included.
+  // Reset this page to the original: back to the code default, colors included.
   await startEditing(page);
-  await toolbar.getByRole("button", { name: "Reset page layout" }).click();
-  await page.getByRole("alertdialog", { name: "Reset page layout?" }).getByRole("button", { name: "Reset" }).click();
+  await resetPage(page);
   await saveAndExit(page);
   await expect(page.getByRole("heading", { name: "Partner venues" })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: /Address/ })).toBeVisible();

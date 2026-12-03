@@ -1,6 +1,5 @@
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
-import { choose } from "../dropdown";
-import { blockTab, saveAndExit, saveChanges, startEditing } from "../live-edit";
+import { addTile, blockTab, saveAndExit, saveChanges, startEditing } from "../live-edit";
 
 // FLOW-456: the live-edit color palette (Flowbase colors, then the Admin's
 // saved colors) and the app's red #a91e34, against the real Worker and database.
@@ -8,8 +7,7 @@ import { blockTab, saveAndExit, saveChanges, startEditing } from "../live-edit";
 const openHeadingStyle = async (page: Page) => {
   await page.goto("/#/venues");
   await startEditing(page);
-  const toolbar = page.getByRole("toolbar", { name: "Page layout" });
-  await choose(toolbar.getByRole("combobox", { name: "Add text" }), "heading");
+  await addTile(page, "Heading");
   await page.getByRole("textbox", { name: "Heading text" }).fill("Palette check");
   return blockTab(page, "Heading", "Style");
 };

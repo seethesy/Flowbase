@@ -1,6 +1,7 @@
 import { useEffect, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Eye, EyeOff, Lock, Search, Unlock } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { Dropdown } from "../../components/ui/Dropdown";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { DeleteLayoutButton } from "./layout-deletion";
 import { addName } from "./text-variants";
@@ -36,9 +37,11 @@ const tiles: Tile[] = [
 const addTabs = ["All", "Cards", "Tables", "Content"] as const;
 
 export function AddPanel() {
-  const [page] = usePages();
+  const pages = usePages();
+  const [to, setTo] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<(typeof addTabs)[number]>("All");
+  const page = pages.find((each) => each.pageKey === to) ?? pages[0];
   if (!page) return <p className="muted">This page has no grid to add to.</p>;
   const words = query.trim().toLowerCase();
   const shown = tiles.filter(
@@ -50,6 +53,18 @@ export function AddPanel() {
         <Search size={14} aria-hidden="true" />
         <input type="search" aria-label="Search elements" placeholder="Search elements" value={query} onChange={(event) => setQuery(event.target.value)} />
       </label>
+      {pages.length > 1 && (
+        <label className="form-field">
+          <span>Add to</span>
+          <Dropdown aria-label="Add to" value={page.pageKey} onChange={(event) => setTo(event.target.value)}>
+            {pages.map((each) => (
+              <option key={each.pageKey} value={each.pageKey}>
+                {each.label}
+              </option>
+            ))}
+          </Dropdown>
+        </label>
+      )}
       <div className="editor-tabs" role="tablist" aria-label="Element kinds">
         {addTabs.map((name) => (
           <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => setTab(name)}>
@@ -73,6 +88,7 @@ export function AddPanel() {
                 <button
                   type="button"
                   className="editor-tile"
+                  aria-label={name}
                   draggable={!why}
                   aria-disabled={why ? true : undefined}
                   aria-describedby={why ? id : undefined}
@@ -148,7 +164,7 @@ export function StructurePanel() {
   };
   const leaf = (node: DomNode) => (
     <li key={node.key} role="treeitem" aria-selected={selectedKey === node.key || several.includes(node.key)}>
-      <button type="button" className="editor-tree-item" onClick={(event) => pick(node.key, event.shiftKey, () => pressSelect(node.element))}>
+      <button type="button" className="editor-tree-item" aria-label={node.label} title={node.kind} onClick={(event) => pick(node.key, event.shiftKey, () => pressSelect(node.element))}>
         <span>{node.label}</span>
         <small>{node.kind}</small>
       </button>
@@ -227,6 +243,8 @@ function TreeBranch({
           <button
             type="button"
             className="editor-tree-item"
+            aria-label={node.label}
+            title={`${node.kind}. Alt+Arrow keys move it.`}
             draggable={!node.locked}
             onDragStart={(event) => {
               event.dataTransfer.setData(TREE_MIME, block);

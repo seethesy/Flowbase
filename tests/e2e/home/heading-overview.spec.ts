@@ -2,7 +2,7 @@ import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import type { Page } from "@playwright/test";
 import { seedUsers } from "../../../worker/db/seed";
 import { choose } from "../dropdown";
-import { startEditing, saveAndExit, addCard } from "../live-edit";
+import { startEditing, saveAndExit, addCard, setCardHeading } from "../live-edit";
 
 // FLOW-295 on the real Worker and database: Sales, Marketing, Documents and
 // These headings open on an Overview tab that starts empty, an Admin adds a card there
@@ -55,7 +55,7 @@ test("an Admin adds a card to the Sales overview that everyone sees (AC2)", asyn
   // The Leads table fills the grid, so Add card puts the card in a new row,
   // selected with its Content tab open (FLOW-459).
   const builder = await addCard(page);
-  await builder.getByLabel("Heading").fill("Pipeline at a glance");
+  await setCardHeading(builder, "Pipeline at a glance");
   await choose(builder.getByRole("combobox", { name: "Shows" }), "list:leads");
   await builder.getByRole("checkbox", { name: "Show Client" }).check();
   await saveAndExit(page);
@@ -86,7 +86,7 @@ test("an Admin adds a card to Marketing › Socials only (FLOW-341)", async ({ p
   await page.goto("/#/marketing/socials");
   await startEditing(page);
   const builder = await addCard(page);
-  await builder.getByLabel("Heading").fill("Posting plan");
+  await setCardHeading(builder, "Posting plan");
   await choose(builder.getByRole("combobox", { name: "Shows" }), "list:leads");
   await builder.getByRole("checkbox", { name: "Show Client" }).check();
   await saveAndExit(page);
