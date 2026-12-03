@@ -41,7 +41,10 @@ type Props<I extends GridItem> = {
   lineChrome?: (ref: LineRef, line: GridLine) => ReactNode;
 };
 
-const column = (slot: Slot): CSSProperties => ({ gridColumn: `${slot.x + 1} / span ${slot.w}` });
+// Each GridLine is one row. Explicitly anchor its cells to that row so a
+// folded block's overlapping space keeper cannot advance CSS auto placement
+// and push the next cell into an implicit second row.
+const column = (slot: Slot): CSSProperties => ({ gridColumn: `${slot.x + 1} / span ${slot.w}`, gridRow: 1 });
 
 export function GridLayout<I extends GridItem>({
   grid,
