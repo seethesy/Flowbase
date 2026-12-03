@@ -5,7 +5,7 @@ import { browserDb } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { editorBar, saveAndExit, select, startEditing, tool } from "../live-edit";
+import { editorBar, inspectorTab, saveAndExit, select, startEditing, tool } from "../live-edit";
 
 // FLOW-462 on the real Worker and database: free (unsnapped) placement of
 // elements inside their cell. An element set to Free sits at a % position and
@@ -18,7 +18,6 @@ const PATH = "/#/inventory/bar";
 const stored = async () =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, KEY)))[0]?.layout as LayoutDoc | undefined);
 const status = (page: Page) => editorBar(page).getByRole("status");
-const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 const frame = (page: Page, id: string) => page.locator(`[data-grid-key="page:${KEY}"][data-item-id="${id}"]`);
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 // A free element is dragged by its name tag at the frame's top right: clear of
@@ -35,7 +34,9 @@ async function seed(page: Page) {
 }
 async function setFree(page: Page, name: string, free: boolean) {
   await select(page, namedBlock(page, KEY, name), name);
-  await inspector(page).getByRole("group", { name: "Placement" }).getByRole("button", { name: free ? "Free" : "Snap to grid", exact: true }).click();
+  // Placement sits on the inspector's Layout tab (FLOW-459).
+  const layout = await inspectorTab(page, "Layout");
+  await layout.getByRole("group", { name: "Placement" }).getByRole("button", { name: free ? "Free" : "Snap to grid", exact: true }).click();
 }
 // Drag with the mouse from a point by (dx, dy) pixels, in small steps.
 async function drag(page: Page, from: { x: number; y: number }, dx: number, dy: number) {
@@ -112,9 +113,10 @@ test("Bring forward and Send back order overlapping free elements (AC2)", async 
   await page.getByRole("toolbar", { name: "List tools" }).getByRole("button", { name: "Bring List forward" }).click();
   await expect(status(page)).toHaveText("List is in front of Filters.");
   expect(await z("list")).toBeGreaterThan(await z("filters"));
-  // The inspector has the same two buttons.
-  await expect(inspector(page).getByRole("button", { name: "Bring forward" })).toBeVisible();
-  await expect(inspector(page).getByRole("button", { name: "Send back" })).toBeVisible();
+  // The inspector's Layout tab has the same two buttons.
+  const layout = await inspectorTab(page, "Layout");
+  await expect(layout.getByRole("button", { name: "Bring forward" })).toBeVisible();
+  await expect(layout.getByRole("button", { name: "Send back" })).toBeVisible();
 });
 
 test("pink guides show when edges line up, and Alt turns the catch off (AC3)", async ({ page }) => {
