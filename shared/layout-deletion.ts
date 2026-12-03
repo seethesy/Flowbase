@@ -1,5 +1,5 @@
 import { layoutItemGone, type BoxGrid, type LayoutBox, type LayoutLifecycle, type StoredLayoutDoc } from "./layout";
-import { placeRestoredBox } from "./page-grid";
+import { placeRestoredBox } from "./page-grid-edit";
 
 export type DeletedItem = { key: string; kind: string; builtin: boolean; state: LayoutLifecycle };
 // Stable paths are internal identifiers, never inferred from editable labels.

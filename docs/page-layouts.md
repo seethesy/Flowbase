@@ -12,12 +12,13 @@ wording. With no saved layout a page renders exactly as its code does.
 | --- | --- |
 | Field registry: every field a layout may show, per source, with its read rule | `shared/fields/` |
 | `LayoutDoc` schema, limits, contrast check, server validation (`layoutProblems`) | `shared/layout.ts` |
-| Page grid: track math, editing operations, v1 conversion, grid invariants (`gridProblems`) | `shared/page-grid.ts` |
+| Page grid: model, conversion to version 5, view sizing, grid invariants (`gridProblems`) | `shared/page-grid.ts` (track math `shared/grid-tracks.ts`, versions 1–4 `shared/page-grid-v4.ts`) |
+| Page grid editing operations (move, merge, columns, rows, stacks, add and restore) and track editing, loaded only with the editors so the app's first chunk stays under 500 kB | `shared/page-grid-edit.ts`, `shared/grid-tracks-edit.ts` |
 | `fields=` projection and card queries (`where`, `orderBy`, `take`) | `worker/fields.ts`; card filters, sort and limit in the list's own SQL query (FLOW-308) in `worker/card-sql.ts` |
 | `GET/PUT/DELETE /api/layout/:pageKey` (`layout.edit`, Admin), audit-logged | `worker/routes/settings/layout.ts`, `worker/records/settings/layout.ts` |
 | Page grid in view mode and its sizing frame (`useGridFrame`) | `src/app/live-edit/page-grid.tsx` |
 | Page grid editor: guides, dividers, tracks, merge, placement, toolbar, Hidden items, Reset page layout | `src/app/live-edit/page-grid-editor.tsx` |
-| Card grid editor for boxes inside cards and field cards (FLOW-390) | `src/app/live-edit/card-grid-editor.tsx`; shared track controls in `grid-editor-parts.tsx` |
+| Card grid editor for boxes inside cards and field cards (FLOW-390) | `src/app/live-edit/card-grid-editor.tsx`; shared canvas, guides and dividers in `grid-canvas.tsx` (no divider inside a merged area or a stack) |
 | Record Edit mode in field boxes (FLOW-388) | `src/app/live-edit/record-editing.tsx`, `FieldEditorContext` in `src/components/layout-boxes.tsx` |
 | Which blocks and tables are editable, and why not (FLOW-392) | `shared/layout-editability.ts` |
 | Style popover (text and background colors, 4.5:1 guard) | `src/app/live-edit/layout-style.tsx` |

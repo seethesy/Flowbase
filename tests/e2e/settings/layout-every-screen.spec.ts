@@ -111,8 +111,11 @@ test.describe("on a phone (FLOW-278 AC5, FLOW-320 AC4)", () => {
   test("keeps the saved arrangement and drops only the blocks hidden on phone, their cells left empty", async ({ page, browser }) => {
     await page.goto("/#/tasks");
     await startEditing(page);
-    // Two columns in row 1: My tasks half width on desktop and on a phone alike.
-    await (await openGridPanel(page)).getByRole("button", { name: "Add a column to row 1", exact: true }).click();
+    // Two columns in My tasks' row (each row has its own columns, FLOW-454):
+    // My tasks half width on desktop and on a phone alike.
+    const label = await page.locator("[data-grid-key][data-slot-key]").and(page.getByLabel(/^My tasks, row \d/)).first().getAttribute("aria-label");
+    const row = /, row (\d+)/.exec(label ?? "")![1];
+    await (await openGridPanel(page)).getByRole("button", { name: `Add a column to row ${row}`, exact: true }).click();
     await (await tool(page, "Managing", "Hide on phone: Managing")).click();
     await save(page);
     await expect(block(page, "tasks.dashboard", "overseeing")).toBeVisible();

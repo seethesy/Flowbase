@@ -20,7 +20,7 @@ import { fillStyle, GridLayout } from "./grid-layout";
 import { BlockFoldContext } from "../../components/shared/card-fold";
 import { CustomCard } from "../../components/custom-card";
 import { BlockHeading } from "./block-heading";
-import { variantNames } from "./box-editor";
+import { variantNames } from "./text-variants";
 import {
   codeDefault,
   PageLayoutProvider,

@@ -18,9 +18,15 @@ import { RoundCheck } from "../../components/ui/round-check";
 import { roles } from "../../../shared/access";
 import { recordPages } from "../../../shared/layout";
 import {
+  getLine,
+  type GridDoc,
+  type GridLine,
+  type LineRef,
+  type Slot,
+} from "../../../shared/page-grid";
+import {
   addColumn,
   addRow,
-  getLine,
   mergeCells,
   removeColumn,
   removeRow,
@@ -29,11 +35,7 @@ import {
   splitIntoStack,
   unmergeRegion,
   unstack,
-  type GridDoc,
-  type GridLine,
-  type LineRef,
-  type Slot,
-} from "../../../shared/page-grid";
+} from "../../../shared/page-grid-edit";
 import { roleLabel } from "../../services/users";
 import { layoutStyleProblems, pendingCount, pendingProblems, useLiveEdit } from "../copy";
 import { useEditor, type GridHandle, type PanelName } from "./editor-context";

@@ -11,8 +11,11 @@ const edit = (page: Page) => editPage(page).click();
 const save = async (page: Page) => {
   await saveAndExit(page);
 };
-async function remove(page: Page, name: string) {
-  await (await tool(page, name, `Delete ${name}`)).click();
+// A grid element (a card's box) deletes from its mini toolbar; a header item
+// (a button, a heading) keeps its own Delete beside it.
+async function remove(page: Page, name: string, header = false) {
+  const button = header ? page.getByRole("button", { name: `Delete ${name}`, exact: true }) : await tool(page, name, `Delete ${name}`);
+  await button.click();
   await page.getByRole("dialog", { name: `Delete ${name}?`, exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
 }
 async function asUser(browser: import("@playwright/test").Browser, userId: string) {
@@ -69,7 +72,7 @@ test("FLOW-432: Events › Overview loses New event and swaps the view switch, t
   await page.goto("/#/events/overview");
   await expect(page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
   await edit(page);
-  await remove(page, "New event");
+  await remove(page, "New event", true);
   await page.getByRole("button", { name: "Move Month/Week/Day left", exact: true }).click();
   await save(page);
   const x = async (p: Page, selector: string) => (await p.locator(selector).boundingBox())!.x;
@@ -97,7 +100,7 @@ test("FLOW-432: the Notes heading on an event page restyles and deletes (AC2)", 
   await save(page);
   await expect(page.locator(".layout-header-styled.layout-styled-text").getByRole("heading", { name: "Notes" })).toBeVisible();
   await edit(page);
-  await remove(page, "Notes header");
+  await remove(page, "Notes header", true);
   await save(page);
   await expect(page.getByRole("heading", { name: "Notes", exact: true })).toHaveCount(0);
 });

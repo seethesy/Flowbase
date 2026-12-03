@@ -71,16 +71,19 @@ for (const width of [1280, 1920])
     await page.setViewportSize({ width, height: 900 });
     await seedLead(page, sideBySide(v3Boxes));
 
-    // FLOW-461: Lead notes is as tall as Event details beside it.
-    const facts = await boxOf(viewBlock(page, LEAD_KEY, "event-details"));
-    const notes = await boxOf(viewBlock(page, LEAD_KEY, "lead-notes"));
-    expect(notes.height).toBeGreaterThanOrEqual((await screenHeight(page)) * 0.1 - 1);
-    expect(Math.abs(notes.height - facts.height)).toBeLessThanOrEqual(1);
-
-    // View mode: every converted box shows, none overlaps, no value is cut off.
+    // Both cards loaded first: the page is still filling in until then.
     const card = page.locator('[data-field-card="event-facts"]');
     const viewBoxes = card.locator("[data-box-id]");
     await expect(viewBoxes).toHaveCount(v3Boxes.length);
+
+    // FLOW-461: Lead notes is as tall as Event details beside it, measured at
+    // one moment.
+    const facts = viewBlock(page, LEAD_KEY, "event-details");
+    const notes = viewBlock(page, LEAD_KEY, "lead-notes");
+    await expect.poll(async () => Math.abs((await notes.evaluate((e) => e.getBoundingClientRect().height)) - (await facts.evaluate((e) => e.getBoundingClientRect().height)))).toBeLessThanOrEqual(1);
+    expect((await boxOf(notes)).height).toBeGreaterThanOrEqual((await screenHeight(page)) * 0.1 - 1);
+
+    // View mode: every converted box shows, none overlaps, no value is cut off.
     const placed = await boxes(viewBoxes);
     for (const [i, a] of placed.entries()) for (const b of placed.slice(i + 1)) expect(intersects(a, b)).toBe(false);
     for (const box of await viewBoxes.all()) {
@@ -139,9 +142,10 @@ test("an Admin gives a card row its own columns, sets one to 30%, merges two cel
   // Move the title ("Event") one cell right with the keyboard: it swaps with the box there.
   const name = editor.locator(".layout-card-box-frame").filter({ hasText: /^Event(?! type)/ }).first();
   await name.focus();
-  await name.press("Enter");
-  await name.press("ArrowRight");
-  await name.press("Enter");
+  // Picked up, the frame's text changes; the keys go to the focused frame.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
   await expect(editor.locator(".layout-card-box-frame").filter({ hasText: /^Event(?! type)/ }).first()).toHaveAttribute("aria-label", /row 1, column 2/);
 
   // Split row 2's first cell into a stack.

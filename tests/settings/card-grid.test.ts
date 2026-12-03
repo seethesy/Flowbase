@@ -2,28 +2,30 @@ import { describe, expect, it } from "vitest";
 import { emptyLayout, layoutDocSaveSchema, layoutDocSchema, layoutProblems, type BoxGrid, type LayoutBox, type LayoutDoc } from "../../shared/layout";
 import { changeDeletedItem } from "../../shared/layout-deletion";
 import {
-  addBlock,
-  addColumn,
   asLatest,
   boxGridDoc,
   boxGridOf,
   convertBoxes,
   defaultBoxGrid,
-  dragLineDivider,
   fromBoxGridDoc,
   gridProblems,
-  mergeCells,
-  moveBlock,
   newRow,
-  placeRestoredBox,
-  setColumnShare,
   slotKey,
   slotOf,
-  splitIntoStack,
   BOX_ROW,
   SHARE_TOTAL,
   type GridResult,
 } from "../../shared/page-grid";
+import {
+  addBlock,
+  addColumn,
+  dragLineDivider,
+  mergeCells,
+  moveBlock,
+  placeRestoredBox,
+  setColumnShare,
+  splitIntoStack,
+} from "../../shared/page-grid-edit";
 
 // FLOW-390: a card's boxes on their own grid (the page grid's rules and
 // operations); FLOW-454: version 5, so each card row has its own columns and

@@ -5,17 +5,23 @@ import { X } from "lucide-react";
 import { fieldDef, readableFields, type SourceKey } from "../../../shared/fields";
 import { layoutItemGone, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
 import { usePermissions } from "../permissions";
-import { addBlock, boxGridDoc, emptyBoxGrid, emptySlots, fromBoxGridDoc, type Target } from "../../../shared/page-grid";
+import { variantNames } from "./text-variants";
+import {
+  boxGridDoc,
+  emptyBoxGrid,
+  emptySlots,
+  fromBoxGridDoc,
+  type Target,
+} from "../../../shared/page-grid";
+import {
+  addBlock,
+} from "../../../shared/page-grid-edit";
 
 // Adding and removing boxes on a card's inner grid (FLOW-255/256): field boxes
 // from the source's registry and free-text boxes (Heading, Text, Note). Edit
 // chrome: its wording isn't wrapped in <T>.
 
-export const variantNames: Record<(typeof textVariants)[number], string> = {
-  heading: "Heading",
-  text: "Text",
-  note: "Note",
-};
+export { variantNames };
 
 // A fresh id that no box or block uses yet.
 export function newBoxId(prefix: string, taken: Iterable<string>): string {

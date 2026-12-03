@@ -5,7 +5,17 @@ import { EyeOff, Info, Lock, Move, Palette, Pencil, Smartphone, Unlock } from "l
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Button } from "../../components/ui/button";
 import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, textVariants, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
-import { addBlock, emptySlots, restoreBlock, type GridDoc, type GridResult, type Slot, type Target } from "../../../shared/page-grid";
+import {
+  emptySlots,
+  type GridDoc,
+  type GridResult,
+  type Slot,
+  type Target,
+} from "../../../shared/page-grid";
+import {
+  addBlock,
+  restoreBlock,
+} from "../../../shared/page-grid-edit";
 import { roles } from "../../../shared/access";
 import { roleLabel } from "../../services/users";
 import { blockFixedReason, fixedReasonText } from "../../../shared/layout-editability";

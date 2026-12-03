@@ -4,7 +4,18 @@ import { EyeOff, Lock, Move, Palette, Pencil, Unlock } from "lucide-react";
 import { fieldDef, type SourceKey } from "../../../shared/fields";
 import { layoutItemGone, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
 import { NoteSettings } from "./note-settings";
-import { addBlock, boxGridDoc, emptySlots, fromBoxGridDoc, type GridDoc, type GridResult, type Slot, type Target } from "../../../shared/page-grid";
+import {
+  boxGridDoc,
+  emptySlots,
+  fromBoxGridDoc,
+  type GridDoc,
+  type GridResult,
+  type Slot,
+  type Target,
+} from "../../../shared/page-grid";
+import {
+  addBlock,
+} from "../../../shared/page-grid-edit";
 import { Button } from "../../components/ui/button";
 import { BoxContent, BOX_COL_GAP, BOX_ROW_GAP } from "../../components/layout-boxes";
 import { AddFieldMenu, AddTextMenu, fieldBox, textBox, variantNames } from "./box-editor";

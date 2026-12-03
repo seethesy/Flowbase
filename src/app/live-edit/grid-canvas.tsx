@@ -15,31 +15,34 @@ import { Plus } from "lucide-react";
 import {
   allSlots,
   columnEdge,
-  dragLineDivider,
   getLine,
   inStack,
   lineName,
   MAX_ROW,
   MIN_ROW,
-  moveBlock,
   occupant,
   placeName,
-  resizeLine,
   sameLine,
   sameSlot,
-  setColumnShare,
-  setLineHeight,
   slotKey,
   slotOf,
   trackPixels,
   type GridDoc,
   type GridItem,
   type GridLine,
+  type GridRow,
   type GridResult,
   type LineRef,
   type Names,
   type Slot,
 } from "../../../shared/page-grid";
+import {
+  dragLineDivider,
+  moveBlock,
+  resizeLine,
+  setColumnShare,
+  setLineHeight,
+} from "../../../shared/page-grid-edit";
 import { useEditor, useRegisterGrid, type GridHandle, type MiniAction, type Selection } from "./editor-context";
 import { fillStyle, GridLayout } from "./grid-layout";
 
@@ -94,10 +97,18 @@ type ColumnDrag = { ref: LineRef; index: number; startX: number; pairPx: number;
 type EdgeDrag = { ref: LineRef; startY: number; start: number; height: number };
 type Exact = { ref: LineRef; index: number | "height" };
 
+// No divider inside a merged area or a stack: the boundary between columns
+// `index` and `index + 1` is covered there, and an element sits across it.
+function inside(line: GridLine, ref: LineRef, index: number) {
+  const across = (span: { x: number; w: number }) => span.x <= index && span.x + span.w > index + 1;
+  return line.merges.some(across) || (!inStack(ref) && "stacks" in line && (line as GridRow).stacks.some(across));
+}
+
 // Clicks on these inside an element act on them, not on the element.
 const INTERACTIVE = "input, textarea, select, button, a, [contenteditable='true'], [role='button'], [role='separator'], [role='menuitem'], label";
 // A native event already handled by an inner grid (a card grid inside a page block).
 const handled = new WeakSet<Event>();
+const clicked = new WeakSet<Event>();
 
 export function GridCanvas<I extends GridItem>({
   gridKey,
@@ -375,10 +386,20 @@ export function GridCanvas<I extends GridItem>({
           if (handled.has(event.nativeEvent)) return;
           handled.add(event.nativeEvent);
           if (event.shiftKey && pickCell(slot, true)) return;
+          // A control inside the element (a heading's Style, a button) selects
+          // the element on click instead: the mini toolbar showing up under
+          // the pointer would otherwise take the click.
+          if ((event.target as HTMLElement).closest(INTERACTIVE)) return;
           if (!isSelected) selectItem(item, slot);
           editor?.setPick({ gridKey, slot });
-          if (event.button === 0 && !(event.target as HTMLElement).closest(INTERACTIVE) && !item.locked)
-            pending.current = { id: item.id, x: event.clientX, y: event.clientY };
+          if (event.button === 0 && !item.locked) pending.current = { id: item.id, x: event.clientX, y: event.clientY };
+        },
+        onClick: (event) => {
+          if (clicked.has(event.nativeEvent)) return;
+          clicked.add(event.nativeEvent);
+          if (!(event.target as HTMLElement).closest(INTERACTIVE) || event.shiftKey) return;
+          if (!isSelected) selectItem(item, slot);
+          editor?.setPick({ gridKey, slot });
         },
         onFocus: (event) => {
           if (event.target === event.currentTarget && !isSelected) selectItem(item, slot);
@@ -546,7 +567,7 @@ export function GridCanvas<I extends GridItem>({
               )}
             </span>
           ))}
-          {line.cols.slice(0, -1).map((_, index) => (
+          {line.cols.slice(0, -1).map((_, index) => inside(line, ref, index) ? null : (
             <div
               key={`divider-${index}`}
               className={`layout-divider is-col${columnDrag && sameLine(columnDrag.ref, ref) && columnDrag.index === index ? " is-dragging" : ""}`}
