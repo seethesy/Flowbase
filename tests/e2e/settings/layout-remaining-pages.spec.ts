@@ -1,6 +1,7 @@
 import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
-import { editGrid, halfWidthAndDown, namedBlock } from "./page-grid-helpers";
+import { editGrid, halfWidthAndMove, namedBlock, openGridPanel } from "./page-grid-helpers";
+import { startEditing, saveAndExit, tool } from "../live-edit";
 
 for (const entry of [
   { path: "/#/documents", key: "documents.library", block: "filters", name: "Document filters" },
@@ -28,24 +29,26 @@ for (const entry of [
       await expect(page.getByRole("heading", { name: "Sample task" })).toBeVisible();
       path = page.url();
     } else await page.goto(path);
-    await page.getByRole("button", { name: "Edit screen text" }).click();
-    // A second column: the block is half width, then moves (FLOW-321).
-    await halfWidthAndDown(page, entry.key, entry.name);
+    await startEditing(page);
+    // A second column in its row: the block is half width, then moves (FLOW-458).
+    await halfWidthAndMove(page, entry.key, entry.name);
     if (entry.path === "sop") {
       // Edit history goes up beside Procedure, into the new column's top cell.
+      await (await openGridPanel(page)).getByRole("button", { name: "Add a column to row 1" }).click();
       const item = namedBlock(page, entry.key, entry.name);
-      await item.press("Enter");
-      for (let n = 0; n < 10; n++) await item.press("ArrowUp");
-      await item.press("ArrowRight");
-      await item.press("Enter");
-      await expect(item).toHaveAttribute("data-slot", "1,0");
+      await item.focus();
+      await page.keyboard.press("Enter");
+      // Up to row 1 (rows between have their own columns), then its right cell.
+      for (let n = 0; n < 10; n++) await page.keyboard.press("ArrowUp");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+      await expect(namedBlock(page, entry.key, entry.name)).toHaveAttribute("aria-label", /row 1, column 2/);
       await expect(editGrid(page, entry.key)).toBeVisible();
-      await page.getByRole("button", { name: "Delete SOP facts", exact: true }).click();
+      await (await tool(page, "SOP facts", "Delete SOP facts")).click();
       await page.getByRole("dialog", { name: "Delete SOP facts?", exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
     }
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
-    const selector = `[data-page-layout="${entry.key}"] > [data-block-id="${entry.block}"]`;
+    await saveAndExit(page);
+    const selector = `.page-grid[data-page-layout="${entry.key}"] > .grid-line > [data-block-id="${entry.block}"]`;
     await expect(page.locator(selector)).toHaveCSS("grid-column-end", "span 1");
     const context = await browser.newContext();
     const other = await context.newPage();

@@ -5,13 +5,19 @@ import { seedUsers } from "../../../worker/db/seed";
 import { uiLayout, events, auditLog } from "../../../worker/db/schema";
 import type { LayoutDocV1 } from "../../../shared/layout";
 import { eq } from "drizzle-orm";
-const edit = (page: Page) => page.getByRole("button", { name: "Edit screen text" }).click();
+import { editPage, saveAndExit, tool } from "../live-edit";
+const edit = (page: Page) => editPage(page).click();
 const save = async (page: Page) => {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 };
 async function remove(page: Page, name: string, permanent = false) {
-  await page.getByRole("button", { name: `${permanent ? "Delete permanently" : "Delete"} ${name}`, exact: true }).click();
+  // A block on the page is deleted from its mini toolbar; a hidden or deleted one from its tray.
+  const button = page.getByRole("button", { name: `${permanent ? "Delete permanently" : "Delete"} ${name}`, exact: true });
+  // Header and table items render their own Delete after loading. Page blocks
+  // expose Delete through the selection toolbar instead.
+  if (name.endsWith(" table") || name === "Page subtitle") await expect(button).toBeVisible();
+  else if (!permanent && !(await button.count())) await tool(page, name, `Delete ${name}`);
+  await button.click();
   const dialog = page.getByRole("dialog", { name: `${permanent ? "Delete permanently" : "Delete"} ${name}?`, exact: true });
   if (permanent) await expect(dialog.getByText(/This can't be undone/)).toBeVisible();
   await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
@@ -36,11 +42,11 @@ for (const entry of [
   await browserDb((db) => db.insert(uiLayout).values({ pageKey: entry.key, layout: doc }));
   await page.goto(path); await edit(page);
   // Save once as a page grid (version 2) before measuring the last saved position.
-  await page.getByRole("button", { name: `Hide on phone: ${entry.name}`, exact: true }).click(); await save(page);
+  await (await tool(page, entry.name, `Hide on phone: ${entry.name}`)).click(); await save(page);
   const original = (await saved(entry.key)).blocks.find((b) => b.id === entry.id);
   await edit(page); await remove(page, entry.name);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await expect(editPage(page)).toBeVisible();
   expect((await saved(entry.key)).blocks.find((b) => b.id === entry.id)?.deleted).toBeUndefined();
   await edit(page);
   for (const name of [entry.name, "Note", "Lifecycle custom"]) await remove(page, name);
@@ -54,7 +60,7 @@ for (const entry of [
   await mockBrowserAuth(other, { userId: seedUsers.find((u) => u.role === "sales_manager")!.id });
   await other.goto(path);
   await expect(other.locator(`[data-page-layout="${entry.key}"]`)).toBeVisible();
-  for (const id of [entry.id, "note-1", "card-1"]) await expect(other.locator(`[data-page-layout="${entry.key}"] > [data-block-id="${id}"]`)).toHaveCount(0);
+  for (const id of [entry.id, "note-1", "card-1"]) await expect(other.locator(`.page-grid[data-page-layout="${entry.key}"] [data-block-id="${id}"]`)).toHaveCount(0);
   await expect(other.getByRole("button", { name: /Delete|Deleted items|Hidden items/ })).toHaveCount(0);
   await otherContext.close();
   await edit(page); await page.getByRole("button", { name: "Deleted items (3)", exact: true }).click();

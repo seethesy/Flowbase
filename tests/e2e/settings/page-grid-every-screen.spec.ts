@@ -3,6 +3,7 @@ import { test, expect, type Page } from "../auth-fixture";
 import { browserDb, seedLeads, seedRecords } from "../database";
 import { fallGala, juniper, lead } from "../fixtures";
 import { uiLayout } from "../../../worker/db/schema";
+import { startEditing, cancelEditing, saveAndExit, saveChanges } from "../live-edit";
 
 // FLOW-322 AC5, extending layout-every-screen.spec.ts: every screen's page
 // grids enter live edit with their guides drawn, take an edit, and save as
@@ -33,30 +34,31 @@ const screens = [
 
 async function editAndSave(page: Page, path: string) {
   await page.goto(`/#${path}`);
-  await page.getByRole("button", { name: "Edit screen text" }).click();
+  await startEditing(page);
   const grids = page.locator(".page-grid-editing");
   await expect(grids.first(), path).toBeVisible();
   const keys: string[] = [];
   for (const grid of await grids.all()) {
     const key = (await grid.getAttribute("data-page-layout"))!;
     keys.push(key);
-    // The guides: a frame with its track labels, and every boundary or empty
-    // cell drawn.
+    // The guides: a frame with each row's labels (FLOW-458).
     const frame = grid.locator("> .page-grid-frame");
     await expect(frame, key).toBeVisible();
-    await expect(frame.locator("> .layout-grid-guides > .layout-track-label").first(), key).toBeAttached();
-    // An edit to save: Hide on phone on the grid's first block.
-    const toggle = frame.locator("> [data-block-id] > .layout-block-bar").first().getByRole("button", { name: /^Hide on phone: / });
-    if (await toggle.count()) await toggle.click();
+    await expect(frame.locator("> .grid-row > .layout-line-guides .layout-row-label").first(), key).toBeAttached();
+    // An edit to save: Hide on phone on the grid's first block, from its mini toolbar.
+    const block = frame.locator("> .grid-line > [data-block-id]").first();
+    if (await block.count()) {
+      await block.click({ position: { x: 3, y: 3 } });
+      const toggle = block.getByRole("toolbar").getByRole("button", { name: /^Hide on phone: / });
+      if (await toggle.count()) await toggle.click();
+    }
   }
-  const save = page.getByRole("button", { name: "Save", exact: true });
-  if (await save.isEnabled()) {
-    await save.click();
-    await expect(page.getByRole("button", { name: "Edit screen text" }), path).toBeVisible();
+  if (await saveChanges(page).isEnabled()) {
+    await saveAndExit(page);
     await expect(page.getByRole("alert").filter({ hasText: /layout|grid|cell|row|column/i }), path).toHaveCount(0);
-  } else await page.getByRole("group", { name: "Editing screen text" }).getByRole("button", { name: "Cancel", exact: true }).click();
+  } else await cancelEditing(page);
   const saved = await browserDb((db) => db.select().from(uiLayout).where(inArray(uiLayout.pageKey, keys)));
-  for (const row of saved) expect(row.layout.version, `${path} ${row.pageKey}`).toBe(4);
+  for (const row of saved) expect(row.layout.version, `${path} ${row.pageKey}`).toBe(5);
 }
 
 test("every main screen's page grids show guides and save as version 4 (AC5)", async ({ page, isMobile }) => {

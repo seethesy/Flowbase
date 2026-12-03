@@ -2,17 +2,20 @@ import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper } from "../fixtures";
 import { seedRecords } from "../database";
+import { editPage, saveAndExit, tool } from "../live-edit";
 
 // FLOW-430 (px spacing), FLOW-431 (required field boxes deletable) and
 // FLOW-432 (buttons, headings, toggles and filters as layout items).
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
-const edit = (page: Page) => page.getByRole("button", { name: "Edit screen text" }).click();
+const edit = (page: Page) => editPage(page).click();
 const save = async (page: Page) => {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 };
-async function remove(page: Page, name: string) {
-  await page.getByRole("button", { name: `Delete ${name}`, exact: true }).click();
+// A grid element (a card's box) deletes from its mini toolbar; a header item
+// (a button, a heading) keeps its own Delete beside it.
+async function remove(page: Page, name: string, header = false) {
+  const button = header ? page.getByRole("button", { name: `Delete ${name}`, exact: true }) : await tool(page, name, `Delete ${name}`);
+  await button.click();
   await page.getByRole("dialog", { name: `Delete ${name}?`, exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
 }
 async function asUser(browser: import("@playwright/test").Browser, userId: string) {
@@ -25,7 +28,7 @@ async function asUser(browser: import("@playwright/test").Browser, userId: strin
 test("FLOW-430: 24px padding and a 16px left margin on a card, seen by everyone after reload (AC1)", async ({ page, browser }) => {
   await page.goto("/#/venues");
   await edit(page);
-  await page.getByRole("button", { name: "Style List", exact: true }).click();
+  await (await tool(page, "List", "Style List")).click();
   const style = page.getByRole("dialog", { name: "Style" });
   await style.getByRole("button", { name: "Custom…" }).click();
   await style.getByRole("spinbutton", { name: "Padding px" }).fill("24");
@@ -35,7 +38,7 @@ test("FLOW-430: 24px padding and a 16px left margin on a card, seen by everyone 
   await save(page);
   const other = await asUser(browser, salesperson.id);
   await other.page.goto("/#/venues");
-  const block = other.page.locator('[data-page-layout="venues.list"] > [data-block-id="list"]');
+  const block = other.page.locator('.page-grid[data-page-layout="venues.list"] > .grid-line > [data-block-id="list"]');
   await expect(block).toHaveCSS("margin-left", "16px");
   await expect(block).toHaveAttribute("style", /--layout-pad: min\(24px, 8vw\)/);
   await expect(block).toHaveClass(/layout-custom-padding/);
@@ -56,7 +59,7 @@ test("FLOW-431: the Event box deletes and restores, and the event still saves wi
   await expect(page.getByRole("textbox", { name: "Event", exact: true })).toHaveCount(0);
   await page.getByLabel("Dress code").first().fill("Cocktail attire");
   await page.getByRole("button", { name: "Save", exact: true }).first().click();
-  await expect(page.getByText("Cocktail attire")).toBeVisible();
+  await expect(page.getByText("Cocktail attire", { exact: true })).toBeVisible();
   // Restore puts it back.
   await edit(page);
   await page.getByRole("button", { name: /^Deleted items \(1\)$/ }).first().click();
@@ -69,7 +72,7 @@ test("FLOW-432: Events › Overview loses New event and swaps the view switch, t
   await page.goto("/#/events/overview");
   await expect(page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
   await edit(page);
-  await remove(page, "New event");
+  await remove(page, "New event", true);
   await page.getByRole("button", { name: "Move Month/Week/Day left", exact: true }).click();
   await save(page);
   const x = async (p: Page, selector: string) => (await p.locator(selector).boundingBox())!.x;
@@ -97,7 +100,7 @@ test("FLOW-432: the Notes heading on an event page restyles and deletes (AC2)", 
   await save(page);
   await expect(page.locator(".layout-header-styled.layout-styled-text").getByRole("heading", { name: "Notes" })).toBeVisible();
   await edit(page);
-  await remove(page, "Notes header");
+  await remove(page, "Notes header", true);
   await save(page);
   await expect(page.getByRole("heading", { name: "Notes", exact: true })).toHaveCount(0);
 });

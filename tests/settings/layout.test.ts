@@ -24,6 +24,7 @@ import { compileCardSql } from "../../worker/card-sql";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { codeDefault, readingOrder, withBuiltins } from "../../src/app/live-edit/layout-state";
+import { newRow } from "../../shared/page-grid";
 
 // Page layouts (FLOW-253 to 256): the field registry and its read rules, the
 // LayoutDoc schema and server checks, contrast, and card queries.
@@ -121,7 +122,7 @@ describe("layout document (FLOW-253)", () => {
   it("rejects raw CSS, other versions, and blocks outside the 12 columns", () => {
     const builtin = { kind: "builtin", id: "notes", x: 0, y: 0, w: 6, h: 4 };
     expect(layoutDocSchema.safeParse({ version: 2 }).success).toBe(false);
-    expect(layoutDocSchema.safeParse({ ...emptyLayout(), version: 5 }).success).toBe(false);
+    expect(layoutDocSchema.safeParse({ ...emptyLayout(), version: 6 }).success).toBe(false);
     expect(layoutDocSchema.safeParse({ version: 1, blocks: [{ ...builtin, style: { text: "red" } }] }).success).toBe(false);
     expect(layoutDocSchema.safeParse({ version: 1, blocks: [{ ...builtin, style: { text: "#fff; x" } }] }).success).toBe(false);
     expect(layoutDocSchema.safeParse({ version: 1, blocks: [{ ...builtin, x: 8, w: 6 }] }).success).toBe(false);
@@ -191,9 +192,9 @@ describe("block placement (FLOW-253)", () => {
 
   it("stacks built-ins in code order by default: one column, a row each, heights from their code heights (FLOW-319 20, FLOW-357)", () => {
     expect(codeDefault(builtins)).toMatchObject({
-      version: 4,
+      version: 5,
       // 2.5% of the screen height per unit: h 4 is 10%, h 3 is 7.5%.
-      grid: { cols: [10000], rows: [1000, 750], regions: [] },
+      grid: { rows: [newRow([10000], 1000), newRow([10000], 750)] },
       blocks: [
         { kind: "builtin", id: "a", x: 0, y: 0, w: 1, h: 1 },
         { kind: "builtin", id: "b", x: 0, y: 1, w: 1, h: 1 },
@@ -202,13 +203,13 @@ describe("block placement (FLOW-253)", () => {
   });
 
   it("adds a built-in new in code as a row above the next built-in in code order, or at the bottom (FLOW-319 21)", () => {
-    const saved = { ...emptyLayout(), grid: { cols: [10000], rows: [5000, 5000], regions: [] }, blocks: [
+    const saved = { ...emptyLayout(), grid: { rows: [newRow([10000], 5000), newRow([10000], 5000)] }, blocks: [
       { kind: "builtin" as const, id: "old", x: 0, y: 0, w: 1, h: 1 },
       { kind: "builtin" as const, id: "b", x: 0, y: 1, w: 1, h: 1 },
     ] };
     const merged = withBuiltins(saved, builtins);
     // A new row of A's code height (h 4: 10%); the others keep theirs (FLOW-357).
-    expect(merged.grid.rows).toEqual([5000, 1000, 5000]);
+    expect(merged.grid.rows.map((row) => row.height)).toEqual([5000, 1000, 5000]);
     expect(merged.blocks).toEqual([
       { kind: "builtin", id: "old", x: 0, y: 0, w: 1, h: 1 },
       { kind: "builtin", id: "b", x: 0, y: 2, w: 1, h: 1 },
@@ -226,17 +227,17 @@ describe("block placement (FLOW-253)", () => {
     const merged = withBuiltins(saved, [{ id: "closeout", name: "Closeout", w: 12, h: 8 }]);
     expect(merged.blocks.map((block) => block.id)).toEqual(["day-of", "closeout"]);
     // The space it took is an empty row; its tombstone has no place.
-    expect(merged.grid.rows).toEqual([5000, 5000]);
+    expect(merged.grid.rows.map((row) => row.height)).toEqual([5000, 5000]);
     expect(merged.blocks[0]).toMatchObject({ removed: true, x: 0, y: 0, w: 1, h: 1 });
     expect(merged.blocks[1]).toMatchObject({ x: 0, y: 1, w: 1, h: 1 });
   });
 
-  it("orders boxes top to bottom, then left to right, for phones", () => {
-    expect(readingOrder([{ id: "r", x: 6, y: 0 }, { id: "l", x: 0, y: 0 }, { id: "d", x: 0, y: 2 }]).map((b) => b.id)).toEqual([
-      "l",
-      "r",
-      "d",
-    ]);
+  it("orders boxes row by row, left to right, a stack's rows where the stack sits (FLOW-454)", () => {
+    const items = [
+      { id: "r", x: 1, y: 0, w: 1 }, { id: "l", x: 0, y: 0, w: 1 }, { id: "d", x: 0, y: 2, w: 1 },
+      { id: "s1", x: 0, y: 0, w: 1, at: 0, sub: 1 }, { id: "s0", x: 0, y: 0, w: 1, at: 0, sub: 0 },
+    ];
+    expect(readingOrder(items).map((b) => b.id)).toEqual(["l", "s0", "s1", "r", "d"]);
   });
 });
 

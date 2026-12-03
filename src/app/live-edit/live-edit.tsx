@@ -29,60 +29,17 @@ const CopyEditor = lazy(() => import("./copy-editor").then((module) => ({ defaul
 // wrapped in <T>: in edit mode a click on it would open the editor instead of
 // saving. The lint rule (FLOW-244) does not cover src/app.
 
-// Header: the pencil for copy.edit; in edit mode, Save and Cancel instead.
+// Header: the labelled Edit page button for Admins (copy.edit; FLOW-455
+// replaces the pencil). In edit mode the editor shell's top bar takes over the
+// header, with Save changes ▾ and Cancel (editor-shell.tsx).
 export function LiveEditControls() {
   const live = useLiveEdit();
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  if (!live.canEdit) return null;
-  if (!live.editing)
-    return (
-      <button
-        type="button"
-        className="live-edit-toggle"
-        aria-label="Edit screen text"
-        title="Edit screen text"
-        onClick={() => live.setEditing(true)}
-      >
-        <Pencil size={17} />
-      </button>
-    );
-  const count = pendingCount(live);
-  const invalid = pendingProblems(live.pending).length > 0 || layoutStyleProblems(live.layoutPending).length > 0;
+  if (!live.canEdit || live.editing) return null;
   return (
-    <div className="live-edit-controls" role="group" aria-label="Editing screen text">
-      {error && (
-        <span role="alert" className="error-message">
-          {error}
-        </span>
-      )}
-      <Button
-        disabled={!count || invalid || saving}
-        onClick={async () => {
-          setError("");
-          setSaving(true);
-          try {
-            await live.save();
-            live.setEditing(false);
-          } catch (e) {
-            setError((e as Error).message);
-          } finally {
-            setSaving(false);
-          }
-        }}
-      >
-        {saving ? "Saving…" : "Save"}
-      </Button>
-      <Button
-        variant="outline"
-        onClick={() => {
-          setError("");
-          live.cancel();
-        }}
-      >
-        Cancel
-      </Button>
-    </div>
+    <button type="button" className="live-edit-toggle" onClick={() => live.setEditing(true)}>
+      <Pencil size={16} aria-hidden="true" />
+      <span>Edit page</span>
+    </button>
   );
 }
 
@@ -92,8 +49,9 @@ export function LiveEditLayer() {
   const { editing, open } = live;
   // Inputs with a useCopy placeholder: a click edits the placeholder. The body
   // class outlines them, drawers included.
+  const previewing = Boolean(live.previewRole);
   useEffect(() => {
-    if (!editing) return;
+    if (!editing || previewing) return;
     document.body.classList.add("live-editing");
     const click = (event: globalThis.MouseEvent) => {
       const element = (event.target as HTMLElement | null)?.closest?.(
@@ -112,7 +70,7 @@ export function LiveEditLayer() {
       document.body.classList.remove("live-editing");
       document.removeEventListener("click", click, true);
     };
-  }, [editing, open]);
+  }, [editing, previewing, open]);
   return (
     <>
       {live.editing && live.target && (

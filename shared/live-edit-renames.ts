@@ -583,13 +583,14 @@ export function resolveBlockId(pageKey: string, id: string, renames: LiveEditRen
 // next Save of the page stores the new ids, so the entry can later be dropped.
 export function renameLayoutDoc<D extends StoredLayoutDoc>(pageKey: string, doc: D, renames: LiveEditRenames = liveEditRenames): D {
   const taken = new Set(doc.blocks.filter((block) => resolveBlockId(pageKey, block.id, renames) === block.id).map((b) => b.id));
-  const blocks = doc.blocks.flatMap((block): D["blocks"] => {
+  type Block = D["blocks"][number];
+  const blocks = (doc.blocks as Block[]).flatMap((block): Block[] => {
     if (block.kind !== "builtin") return [block];
     const id = resolveBlockId(pageKey, block.id, renames);
     if (id === block.id) return [block];
     if (taken.has(id)) return [];
     taken.add(id);
-    return [{ ...block, id }];
+    return [{ ...block, id } as Block];
   });
   const fieldBoxes: LayoutDoc["fieldBoxes"] = {};
   const entries = Object.entries(doc.fieldBoxes);

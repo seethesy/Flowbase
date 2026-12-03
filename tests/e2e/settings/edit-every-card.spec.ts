@@ -5,6 +5,7 @@ import { browserDb, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
 import { builtinCards, layoutTables } from "../../../shared/layout";
 import { edit } from "./page-grid-helpers";
+import { editPage, tool } from "../live-edit";
 
 // FLOW-414 (A1: "all of them"): in live edit, every built-in card's pencil
 // opens the card builder (AC2), and every layout-aware table with a source
@@ -67,7 +68,7 @@ test("the sweep covers every built-in card and every table with a source", () =>
 
 const opened = async (page: Page, path: string) => {
   await page.goto(path);
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await expect(editPage(page)).toBeVisible();
   await edit(page);
 };
 
@@ -77,7 +78,7 @@ for (const [key, { path, name }] of Object.entries(cardPages))
     await page.setViewportSize({ width: 1440, height: 900 });
     await seedEverything();
     await opened(page, path());
-    await page.getByRole("button", { name: `Edit ${name}`, exact: true }).click();
+    await (await tool(page, name, `Edit ${name}`)).click();
     const builder = page.getByRole("dialog", { name: "Card builder" });
     await expect(builder).toBeVisible();
     await expect(builder.getByRole("spinbutton", { name: "Row limit" })).toBeVisible();

@@ -2765,8 +2765,27 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
    its percentage of the screen height (FLOW-357); content larger than its cell
    scrolls inside the cell. */
 .page-grid {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
+}
+/* Version 5 (FLOW-454): each row is its own CSS grid with its own columns
+   (inline grid-template-columns) and its set height as a minimum (inline
+   min-height); a stack is a column of sub-rows, each its own grid, sharing
+   the row's height. Every element stretches to fill its cell (FLOW-461). */
+.grid-line {
+  display: grid;
+  position: relative;
+  min-width: 0;
+  align-items: stretch;
+}
+.grid-stack {
+  display: grid;
+  min-width: 0;
+  align-self: stretch;
+}
+.grid-subrow {
+  min-height: 0;
 }
 /* The grid spans the whole content width of a record page or the dashboard
    (FLOW-358): every column of the wrapper, on its own row. */
@@ -2785,16 +2804,14 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   min-height: 0;
   overflow: auto;
 }
-/* FLOW-368: in view mode a card shows all its rows; its grid row grows to fit
-   (growingRowTemplate) instead of the card scrolling inside a fixed box. */
-.page-grid > .page-grid-block {
+/* FLOW-368: in view mode a card shows all its rows; its row grows to fit
+   instead of the card scrolling inside a fixed box. FLOW-461 (replacing
+   FLOW-389's rule): the block stretches to its row's height (inline
+   align-self) and the card inside fills it; its content stays at the top. With
+   "Fill the whole space" off the block starts at the top at its row's set
+   height (inline min-height) and grows only for its own content. */
+.page-grid-block {
   overflow: visible;
-}
-/* FLOW-389: a card is at least its rows' set height (inline min-height) and
-   grows only for its own content: it starts at the top of its area instead of
-   stretching to a taller neighbour, and the card inside fills the block. */
-.page-grid > .page-grid-block {
-  align-self: start;
   display: flex;
   flex-direction: column;
 }
@@ -2803,7 +2820,35 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .page-grid-block[data-folded] .panel--folded {
   margin-bottom: 0;
 }
-.page-grid > .page-grid-block > :is(.panel, .dashboard-card, section, .page-grid) {
+/* Live edit keeps the authored sizes whatever is folded (FLOW-422 AC4): with
+   rows growing to their content (FLOW-461), a folded card in the editor keeps
+   its body's space, unseen, so folding moves no row. */
+.section-body--folded {
+  visibility: hidden;
+}
+.page-grid-block > :is(.panel, .dashboard-card, section, .page-grid) {
+  flex: 1 0 auto;
+}
+/* FLOW-461: the card fills the block through the wrappers around it (a
+   card's heading wrapper, an event page's section), so its background, border
+   and corners cover the whole cell; its content stays at the top. */
+.page-grid-block :is(.block-heading-wrap, .event-hub-section),
+.layout-block-body :is(.block-heading-wrap, .event-hub-section) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+.page-grid-block :is(.block-heading-wrap, .event-hub-section) > :is(.panel, .dashboard-card, section):last-child,
+.layout-block-body :is(.block-heading-wrap, .event-hub-section) > :is(.panel, .dashboard-card, section):last-child {
+  flex: 1 0 auto;
+  margin-bottom: 0;
+}
+.layout-block-body {
+  display: flex;
+  flex-direction: column;
+}
+.layout-block-body > :is(.panel, .dashboard-card, section, .block-heading-wrap) {
   flex: 1 0 auto;
 }
 .page-grid-block > .panel,
@@ -2920,7 +2965,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 /* "Hide on phone" (FLOW-278): its cell stays empty (FLOW-319 A4). */
 @media (max-width: 899px) {
-  .page-grid > .layout-hide-phone {
+  .page-grid .grid-line > .layout-hide-phone {
     display: none !important;
   }
 }
@@ -2947,8 +2992,9 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
    that grow to fit). Phones keep the columns. A box is never shorter than its
    label and value and never clips them; a long value wraps (FLOW-389). */
 .layout-boxes {
-  display: grid;
-  gap: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .layout-box {
   display: flex;
@@ -3804,8 +3850,10 @@ button.layout-box-remove { color: var(--info); }
   align-items: center;
   gap: 6px;
 }
+/* Room above for the first row's guides; the guides overlay the grid, so it
+   keeps view mode's width (FLOW-461). */
 .layout-card-grid-area {
-  padding: 40px 0 10px 64px;
+  padding: 12px 0 10px 24px;
 }
 .layout-card-grid-frame {
   position: relative;
@@ -4097,3 +4145,616 @@ button.layout-box-remove { color: var(--info); }
 }
 .unsent-alert p { margin: 0; }
 .unsent-alert__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---- Workspace Builder (FLOW-455, FLOW-458, FLOW-461) -------------------------
+   The editor's chrome is indigo (#4f46e5); the app keeps its green. */
+:root {
+  --editor: #4f46e5;
+  --editor-soft: #eef2ff;
+  --editor-rail: 64px;
+  --editor-panel: 300px;
+  --editor-inspector: 320px;
+}
+.live-edit-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--editor);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--editor);
+  font-weight: 600;
+  cursor: pointer;
+}
+.live-edit-toggle:hover {
+  background: var(--editor-soft);
+}
+.editor-top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  min-height: 72px;
+  padding: 6px 16px;
+  box-sizing: border-box;
+  background: var(--surface);
+  border-bottom: 2px solid var(--editor);
+}
+.editor-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.editor-page {
+  display: flex;
+  flex-direction: column;
+  margin-right: 8px;
+}
+.editor-page-name {
+  color: var(--editor);
+}
+.editor-scope {
+  font-size: 12px;
+  color: var(--muted);
+}
+.editor-history {
+  display: inline-flex;
+  gap: 2px;
+}
+.editor-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--editor);
+  font-size: 12px;
+  cursor: pointer;
+}
+.editor-icon-button:hover:not(:disabled) {
+  background: var(--editor-soft);
+}
+.editor-icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.editor-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.editor-status {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.editor-status.is-refused {
+  color: var(--danger, #b42318);
+}
+.editor-save {
+  position: relative;
+}
+.editor-save > button {
+  background: var(--editor);
+  border-color: var(--editor);
+}
+.editor-save-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #0002;
+}
+.editor-save-menu button,
+.layout-add-menu button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.editor-save-menu button:hover,
+.layout-add-menu button:hover {
+  background: var(--editor-soft);
+}
+.editor-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.editor-crumb:last-child {
+  color: var(--editor);
+  font-weight: 600;
+}
+.editor-crumb-separator {
+  margin-right: 4px;
+}
+.editor-rail {
+  position: fixed;
+  z-index: 65;
+  left: var(--sidebar-width, 240px);
+  top: 88px;
+  bottom: 0;
+  width: var(--editor-rail);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 4px;
+  box-sizing: border-box;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+.editor-rail-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.editor-rail-button[aria-pressed="true"],
+.editor-rail-button:hover {
+  background: var(--editor-soft);
+  color: var(--editor);
+}
+.editor-panel,
+.editor-inspector {
+  position: fixed;
+  z-index: 66;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 100px);
+  box-sizing: border-box;
+  background: var(--surface);
+  border: 1px solid var(--editor);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px #0002;
+}
+.editor-panel.is-docked {
+  left: calc(var(--sidebar-width, 240px) + var(--editor-rail));
+  top: 88px;
+  bottom: 0;
+  width: var(--editor-panel);
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  border-width: 0 1px 0 0;
+  border-color: var(--border);
+}
+.editor-inspector.is-docked {
+  right: 0;
+  top: 88px;
+  bottom: 0;
+  width: var(--editor-inspector);
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  border-width: 0 0 0 1px;
+  border-color: var(--border);
+}
+.editor-panel.is-floating,
+.editor-inspector.is-floating {
+  width: var(--editor-panel);
+}
+.editor-floating-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--editor);
+}
+.editor-floating-header strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-floating > .editor-floating-header {
+  cursor: move;
+  user-select: none;
+}
+.editor-floating-body {
+  overflow: auto;
+  padding: 10px;
+  font-size: 13px;
+}
+/* The page makes room for the rail, a docked panel and a docked inspector. */
+body.workspace-editing main#main-content {
+  margin-left: var(--editor-rail);
+}
+body.workspace-panel-docked main#main-content {
+  margin-left: calc(var(--editor-rail) + var(--editor-panel));
+}
+body.workspace-inspector-docked main#main-content {
+  margin-right: var(--editor-inspector);
+}
+/* The page fits between them rather than sliding under a docked panel or the
+   inspector: its width follows the margins. */
+body.workspace-editing main#main-content {
+  width: auto;
+  --editor-left: var(--editor-rail);
+  --editor-right: 0px;
+}
+body.workspace-panel-docked main#main-content {
+  --editor-left: calc(var(--editor-rail) + var(--editor-panel));
+}
+body.workspace-inspector-docked main#main-content {
+  --editor-right: var(--editor-inspector);
+}
+/* The page grid's toolbar sits centred under the page, clear of the docked
+   panel and inspector. */
+body.workspace-editing main#main-content .layout-toolbar {
+  left: calc((var(--sidebar-width, 240px) + var(--editor-left) + 100vw - var(--editor-right)) / 2);
+  max-width: calc(100vw - var(--sidebar-width, 240px) - var(--editor-left) - var(--editor-right) - 24px);
+}
+/* Scrolling an element into view leaves it clear of the sticky top bar and
+   breadcrumb and of the page grid's toolbar. */
+html:has(body.workspace-editing) {
+  scroll-padding-top: 104px;
+  scroll-padding-bottom: 72px;
+}
+.editor-grid-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.editor-grid-of {
+  margin: 0;
+  font-weight: 600;
+}
+.editor-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.editor-hint {
+  margin: 0;
+  font-size: 11px;
+}
+.editor-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 6px;
+  background: var(--editor-soft);
+  font-size: 12px;
+}
+.editor-grid-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.editor-grid-row,
+.editor-grid-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px dotted var(--editor);
+  border-radius: 8px;
+}
+.editor-grid-stack {
+  margin-left: 8px;
+}
+.editor-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.editor-line-title {
+  font-weight: 600;
+}
+.editor-line input {
+  width: 4.2em;
+  padding: 2px 4px;
+}
+.editor-line-height,
+.editor-line-col,
+.editor-line-cols {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.editor-line-cols {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.editor-grid-row-actions,
+.editor-grid-subrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.layout-inspector-tablist {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.layout-inspector-tablist button {
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.layout-inspector-tablist button[aria-selected="true"] {
+  border-color: var(--editor);
+  color: var(--editor);
+}
+.layout-inspector-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.layout-inspector-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.layout-inspector-hint {
+  margin: 0 0 0 22px;
+  font-size: 11px;
+}
+.layout-inspector-action {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border: 1px solid var(--editor);
+  border-radius: 6px;
+  background: none;
+  color: var(--editor);
+  cursor: pointer;
+}
+
+/* The canvas (FLOW-458): guides over each row, outside its cells. */
+.page-grid-editing,
+.layout-card-grid {
+  --layout-guide: var(--editor);
+}
+.page-grid-frame {
+  padding-top: 14px;
+}
+.layout-line-guides {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+.layout-col-labels {
+  position: absolute;
+  inset: 0;
+}
+/* Each column's % sits in the gap above its row; each row's height runs down
+   the gutter at its left, so no label covers a card. */
+.layout-col-label {
+  position: absolute;
+  top: calc(-1 * var(--guide-gap, 12px));
+  height: var(--guide-gap, 12px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.layout-col-label button,
+.layout-row-label button {
+  pointer-events: auto;
+  padding: 0 5px;
+  border: 1px dotted var(--layout-guide);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--layout-guide);
+  font-size: 10px;
+  line-height: 10px;
+  cursor: pointer;
+}
+.layout-exact-input {
+  pointer-events: auto;
+  width: 4.5em;
+  font-size: 11px;
+}
+.layout-row-label {
+  position: absolute;
+  left: -22px;
+  top: 0;
+  bottom: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+}
+.layout-row-label button {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  padding: 5px 0;
+  width: 16px;
+}
+.layout-card-grid-frame {
+  --guide-gap: 8px;
+}
+.layout-col-labels .layout-divider.is-col {
+  top: 0;
+  bottom: 0;
+  width: var(--guide-gap, 12px);
+  transform: translateX(-50%);
+}
+.layout-line-guides > .layout-divider.is-row {
+  left: 0;
+  right: 0;
+}
+.is-unguided .layout-grid-cell {
+  outline-color: transparent;
+  background: none;
+}
+.layout-grid-cell {
+  position: relative;
+  min-height: 24px;
+}
+.layout-grid-cell[data-picked="true"],
+:is(.layout-block-frame, .layout-card-box-frame)[data-picked="true"] {
+  box-shadow: inset 0 0 0 2px var(--layout-guide);
+  background: color-mix(in srgb, var(--layout-guide) 10%, transparent);
+}
+:is(.layout-grid-cell, .layout-block-frame, .layout-card-box-frame)[data-drop-target="ok"] {
+  box-shadow: inset 0 0 0 3px var(--layout-guide);
+  background: color-mix(in srgb, var(--layout-guide) 14%, transparent);
+}
+:is(.layout-grid-cell, .layout-block-frame, .layout-card-box-frame)[data-drop-target="refused"] {
+  box-shadow: inset 0 0 0 3px var(--danger, #b42318);
+}
+/* The selection's outline stays when guides are hidden (FLOW-458 AC4). */
+:is(.layout-block-frame, .layout-card-box-frame)[data-selected="true"] {
+  outline: 2px solid var(--editor);
+  outline-offset: 1px;
+  z-index: 20;
+}
+.layout-add-here {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.layout-add-here > button {
+  display: inline-flex;
+  padding: 4px;
+  border: 1px dashed var(--layout-guide);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--layout-guide);
+  cursor: pointer;
+}
+.is-unguided .layout-add-here > button {
+  opacity: 0;
+}
+.layout-grid-cell:hover .layout-add-here > button,
+.layout-grid-cell:focus-within .layout-add-here > button {
+  opacity: 1;
+}
+.layout-add-menu {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+  padding: 4px;
+  transform: translateX(-50%);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #0002;
+}
+.layout-block-frame,
+.layout-card-box-frame {
+  cursor: grab;
+}
+.is-moving,
+.is-moving * {
+  cursor: grabbing !important;
+}
+.layout-block-tag {
+  position: absolute;
+  top: -1px;
+  right: 6px;
+  z-index: 3;
+  display: inline-flex;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 0 0 6px 6px;
+  background: var(--editor-soft);
+  color: var(--editor);
+  font-size: 10px;
+  pointer-events: none;
+}
+.layout-locked-tag {
+  font-weight: 700;
+}
+.layout-block-badge {
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  z-index: 3;
+}
+.layout-block-frame {
+  height: auto;
+}
+.layout-mini-toolbar {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 4px);
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--editor);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px #0003;
+  cursor: default;
+}
+.layout-mini-button,
+.layout-mini-toolbar .layout-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+.layout-mini-button:hover:not(:disabled),
+.layout-mini-button[aria-pressed="true"],
+.layout-mini-toolbar .layout-delete:hover:not(:disabled) {
+  background: #ffffff2e;
+}
+.layout-mini-button:disabled,
+.layout-mini-toolbar .layout-delete:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.layout-mini-toolbar .layout-fixed-note {
+  color: #fff;
+}
+.layout-card-box-frame > .layout-box {
+  flex: 1 0 auto;
+}

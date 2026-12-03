@@ -12,12 +12,13 @@ wording. With no saved layout a page renders exactly as its code does.
 | --- | --- |
 | Field registry: every field a layout may show, per source, with its read rule | `shared/fields/` |
 | `LayoutDoc` schema, limits, contrast check, server validation (`layoutProblems`) | `shared/layout.ts` |
-| Page grid: track math, editing operations, v1 conversion, grid invariants (`gridProblems`) | `shared/page-grid.ts` |
+| Page grid: model, conversion to version 5, view sizing, grid invariants (`gridProblems`) | `shared/page-grid.ts` (track math `shared/grid-tracks.ts`, versions 1–4 `shared/page-grid-v4.ts`) |
+| Page grid editing operations (move, merge, columns, rows, stacks, add and restore) and track editing, loaded only with the editors so the app's first chunk stays under 500 kB | `shared/page-grid-edit.ts`, `shared/grid-tracks-edit.ts` |
 | `fields=` projection and card queries (`where`, `orderBy`, `take`) | `worker/fields.ts`; card filters, sort and limit in the list's own SQL query (FLOW-308) in `worker/card-sql.ts` |
 | `GET/PUT/DELETE /api/layout/:pageKey` (`layout.edit`, Admin), audit-logged | `worker/routes/settings/layout.ts`, `worker/records/settings/layout.ts` |
 | Page grid in view mode and its sizing frame (`useGridFrame`) | `src/app/live-edit/page-grid.tsx` |
 | Page grid editor: guides, dividers, tracks, merge, placement, toolbar, Hidden items, Reset page layout | `src/app/live-edit/page-grid-editor.tsx` |
-| Card grid editor for boxes inside cards and field cards (FLOW-390) | `src/app/live-edit/card-grid-editor.tsx`; shared track controls in `grid-editor-parts.tsx` |
+| Card grid editor for boxes inside cards and field cards (FLOW-390) | `src/app/live-edit/card-grid-editor.tsx`; shared canvas, guides and dividers in `grid-canvas.tsx` (no divider inside a merged area or a stack) |
 | Record Edit mode in field boxes (FLOW-388) | `src/app/live-edit/record-editing.tsx`, `FieldEditorContext` in `src/components/layout-boxes.tsx` |
 | Which blocks and tables are editable, and why not (FLOW-392) | `shared/layout-editability.ts` |
 | Style popover (text and background colors, 4.5:1 guard) | `src/app/live-edit/layout-style.tsx` |
@@ -286,9 +287,55 @@ optional fields to show.
 
 Integration with main preserves FLOW-296 aggregate column resizing (no registry field chooser), FLOW-266 inventory filters and shortcuts, and the Documents `documents-table` id.
 
-## Page grid (FLOW-319 to 322, rows FLOW-357)
+## Page grid, version 5 (FLOW-454)
 
-A saved layout is a `LayoutDoc` version 3, in basis points (1% = 100):
+Since FLOW-454 ("Workspace Builder") a saved layout is a `LayoutDoc` version 5:
+`grid.rows[i] = { height, cols, merges, stacks }`. Each row is its own height
+(a percentage of the screen height, the FLOW-357 rule below, unchanged) and has
+its **own columns**: shares of the content width in basis points, exactly 10000,
+each at least 1%. Changing one row's columns or height never changes another
+row's. `merges` are cells next to each other in that row joined into one area
+(`{ x, w }`, two or more columns). Merging **across rows** is gone: instead a
+cell (or merged area) can be split into a **stack** (`stacks[k] = { x, w, rows }`),
+a column of sub-rows, each with its own height and its own columns like a row;
+this lets one tall element sit beside two short ones. A stack has 2 to 40
+sub-rows and can't be split again.
+
+- An element's place: `y` (its row), `x`/`w` (its columns in its line) and, in
+  a stack, `at` (the stack's column in the row) and `sub` (its sub-row); `h` is
+  always 1. One element per cell, merged area or stack cell; empty cells stay.
+- `gridProblems` (`shared/page-grid.ts`) validates version 5 and names the path
+  (`grid.rows.0.cols`, `grid.rows.1.stacks.0.rows.1.height`, `blocks.3`, …) for
+  the client schema and `PUT /api/layout`.
+- Operations, per line (a row or a stack's sub-row): `moveBlock` (onto a taken
+  cell: swap), `mergeCells` / `unmergeRegion` within a row, `addColumn` /
+  `removeColumn` (only that line's columns change), `addRow` / `removeRow` (the
+  page's rows, or a stack's), `setLineHeight` / `resizeLine`, `setColumnShare`,
+  `dragLineDivider`, `splitIntoStack` / `unstack`, `addBlock`, `restoreBlock`.
+  A new row is 20% of the screen with its neighbour's columns; a block added at
+  "the bottom" gets a new one-column row. A locked element (FLOW-455) can't be
+  moved, swapped away, merged over or stacked until unlocked.
+- **Conversion** (`asLatest`, the server's `getLayout`, the client schema):
+  versions 1 to 3 convert to version 4 as before (below), then `convertV4`:
+  every row takes the version 4 columns and its one-row merged areas; rows
+  joined by a region spanning several rows become one row (as tall as they were
+  together, at most 200%), its columns split where no region crosses: a run
+  covered by one full-height region is one cell holding that region's element,
+  any other run becomes a stack with one sub-row per old row (their heights,
+  columns and merges kept). Every element keeps its place and reading order.
+  `PUT` accepts versions 4 and 5 and stores version 5; versions 1 to 3 are
+  refused. No SQL migration.
+- **Rendering** (`src/app/live-edit/grid-layout.tsx`, view and edit mode
+  alike): the rows one under another, each its own CSS grid with its own
+  `grid-template-columns`; a stack is a column of sub-rows sharing the row's
+  height. `viewGrid` drops a column, row or stack row whose only occupants are
+  absent (FLOW-320 A3). Phones keep each row's arrangement and shares.
+- Pre-FLOW-454 notes on the version 3 and 4 grid follow; the row rule, the
+  conversions from versions 1 and 2, the code default and view mode still hold.
+
+### Before FLOW-454: version 3 and 4 (FLOW-319 to 322, rows FLOW-357)
+
+A saved layout was a `LayoutDoc` version 3, in basis points (1% = 100):
 `grid.cols` are shares of the content width (exactly 10000, every column at
 least 1%); each of `grid.rows` is its own height, a percentage of the **screen
 height** (the window's height less the app header, the same on every page of a
@@ -371,21 +418,38 @@ Every block on a page grid has a heading line. A built-in block whose content al
 
 ## Cards grow to fit (FLOW-368)
 
-In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`shared/page-grid.ts`) sets `minmax(<px>, auto)`, and `.page-grid > .page-grid-block` doesn't scroll, so a card whose rows don't fit grows and pushes the rows below it down. The dashboard cards, custom cards and the calendar's events table dropped their fixed-height inner scrolls for the same reason; tables still page (8 rows). Edit mode keeps the exact heights (`rowTemplate`) so the Admin resizes what they see.
+In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`shared/page-grid.ts`) sets `minmax(<px>, auto)`, and `.page-grid > .page-grid-block` doesn't scroll, so a card whose rows don't fit grows and pushes the rows below it down. The dashboard cards, custom cards and the calendar's events table dropped their fixed-height inner scrolls for the same reason; tables still page (8 rows). Version 5 (FLOW-454): each row's set height is its inline `min-height` in `GridLayout`; since FLOW-461 edit mode grows the same way, so it draws what view mode shows.
 
-## Cards keep their own height (FLOW-389)
+## Cards fill their whole cell (FLOW-461, replacing FLOW-389's rule)
 
-- View mode: a page block starts at the top of its area (`align-self: start`)
-  with an inline `min-height` of its rows' set height plus the gaps between them
-  (`spanPixels`, `shared/page-grid.ts`). A taller card in the same row grows
-  the row but never stretches its neighbours; a merged area spanning rows
-  follows the same rule. The card inside fills the block.
-- A deletable header's delete button sits on the heading's line
-  (`.layout-header`), never on a line of its own above a card's content.
-- Field boxes never clip: rows of a card grid grow to fit, values wrap, and in
-  the card grid editor each box's controls are in a bar above its label and
-  value, the track labels in a margin outside the grid and the dividers in the
-  gaps.
+FLOW-389 kept a card its own height ("a taller card never stretches its
+neighbours"). Art reversed that on 2026-12-02: rows are equal-height.
+
+- View mode: every page block stretches to its cell (`align-self: stretch`,
+  `fillStyle` in `grid-layout.tsx`) and the card inside fills it at 100% width
+  and height, through its heading and section wrappers, so its background,
+  border and corners cover the whole cell or merged area. Its content stays at
+  the top.
+- A row keeps its set height (% of the screen, FLOW-357) as a minimum and grows
+  to its tallest element (FLOW-368); every element in a grown row stretches to
+  the new height. The same holds in a stack (its sub-rows share the extra
+  space) and in card grids: field boxes fill their cells, so there are no gaps
+  under short values.
+- **Fill the whole space** (the inspector's Layout tab; on by default): off
+  saves `fill: false` on the block or box, which then keeps FLOW-389's rule:
+  its row's set height at least (inline `min-height`), then only as tall as its
+  own content (`data-fill="false"`).
+- Folded cards (FLOW-422) still shrink to their header. A row whose elements are
+  all folded collapses; a folded card beside an open one shows its header and
+  leaves the rest of its cell empty (folding is the viewer's choice).
+- Edit mode draws the same rows with the same stretching (`GridLayout`), with
+  the guides on top.
+- Still from FLOW-389: a deletable header's delete button sits on the heading's
+  line (`.layout-header`); field boxes never clip (rows grow, values wrap) and
+  no guide or control covers a label or value: column percentages sit in the
+  gap above a row, row heights in the gutter at its left, dividers in the gaps.
+- Playwright: "cards fill their whole cell (FLOW-461)" in
+  `tests/e2e/settings/page-grid-render.spec.ts` (AC1–AC5).
 
 ## Folded cards shrink to their header (FLOW-422)
 
@@ -394,7 +458,7 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
   A block whose foldable cards are all folded drops its `min-height` and is
   header height (`data-folded="true"`).
 - A kept row whose present blocks are all folded becomes `auto` in the row
-  template (`foldedRows`, `growingRowTemplate`, `shared/page-grid.ts`), so the
+  template (version 5: `lineFolded` drops the row's or stack row's `min-height`, `shared/page-grid.ts`), so the
   rows below move up; a row with any unfolded block keeps its set minimum, and
   a row no block covers keeps its authored space. Unfolding restores the set
   sizes. Nested page grids follow the same rule.
@@ -403,6 +467,11 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
 
 ## Card grids (FLOW-390)
 
+- Version 5 (FLOW-454): a card's grid is a version 5 grid too, so each card row
+  has its own columns and a box's cell can be split into a stack, with the same
+  operations and the same Grid panel (it edits the card's grid while one of its
+  boxes is selected). Version 4 card grids and version 3 pixel boxes convert on
+  read and on save (`boxGridOf`). The notes below describe version 4.
 - `LayoutDoc` version 4: every card's boxes (a field card's `fieldBoxes[key]`,
   a custom or built-in card's Boxes `display`) carry their own `grid` with the
   page grid's rules: columns as shares of the card's width (exactly 100%),
@@ -437,6 +506,79 @@ In view mode each row's height (FLOW-357) is a minimum: `growingRowTemplate` (`s
 - Tables inside cards keep their Columns editor (A2).
 - Tests: `tests/settings/card-grid.test.ts`; Playwright
   `tests/e2e/settings/card-grid.spec.ts`.
+
+## Workspace Builder editor (FLOW-455, FLOW-458)
+
+Art chose the "Workspace Builder" direction on 2026-12-02. It replaces the
+pencil, the bottom toolbar's grid controls and the per-block bars with one
+editor shell; every capability stays.
+
+- **Entry**: a labelled **Edit page** button in the header, for Admins
+  (`copy.edit`). While editing, the header becomes the editor's **top bar**
+  (`src/app/live-edit/editor-shell.tsx`, loaded only then): the page's name and
+  scope ("Applies to every event" on record pages), **Undo** and **Redo**
+  (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y outside text fields), **Preview as…**
+  a role (the pages as that role sees them, without edit chrome, until "Back to
+  editing"), **Cancel** (discards everything) and **Save changes ▾** (Save and
+  keep editing / Save and exit). No device-size switcher. Edit chrome is indigo
+  (`#4f46e5`); the app keeps its green. The leave-page guard and edit mode
+  across pages are unchanged.
+- **Undo replaces preview/Apply**: every edit applies at once; a refused one
+  says why in the top bar's status line. The history (`edit-history.ts`) covers
+  every staged kind (wording, layout, nav visibility, nav arrangement) until Save
+  or Cancel; typing into one field within a second is one step.
+- **Tool rail** (left): Add, Structure, Grid, Menu, Words, Deleted. One panel at
+  a time, docked beside the page (default), floating (drag its header) or
+  closed; the choice and the floating place are remembered per Admin on the
+  device (`localStorage`, `editor-context.tsx`). The Grid panel is built
+  (below); Add, Structure, Deleted, Words and Menu say where their controls are
+  until FLOW-465 and FLOW-466 (the bottom toolbar keeps Add card, Add text,
+  Hidden items, Deleted items and Reset page layout; wording and the sidebar
+  are edited in place).
+- **Selection**: a click (or focus) on a page block or a card's box selects it:
+  an indigo outline, the **breadcrumb** under the top bar ("Event page › Row 1
+  (40% of screen) › Column 2 › Event details"; Esc selects the parent), a
+  floating **mini toolbar** above it (Edit, Move, Lock, Hide, Delete; until the
+  inspector's tabs land in FLOW-459 it also keeps Style and Hide on phone) and
+  the **inspector** (dockable on the right, floating or closed; docked, it
+  stays for the whole session and says "Select a card or a box…" until
+  something is selected, so selecting never narrows the page) with Content,
+  Layout, Style and Visibility tabs; Layout holds Fill the whole space and Lock.
+  **Lock** saves `locked: true`: the element shows a "Locked" tag and can't be
+  moved, resized (merged, stacked) or deleted until unlocked. Headings, buttons,
+  filter bars and tables keep their FLOW-282/432 controls for now. A click on
+  one of those controls (or any button, field or link inside an element) acts
+  on its own and doesn't select the element, so nothing moves under the
+  pointer. Each session starts with nothing selected.
+- **Room for the page**: the page fits between the rail, a docked panel and a
+  docked inspector (its width follows their margins); the page grid's bottom
+  toolbar is centred in that space, and scrolling to an element keeps it clear
+  of the top bar. Popovers (Style, Filters) draw above the panels.
+- **Folding in live edit** (FLOW-422 AC4): a folded card keeps its body's
+  space, unseen, so folding moves no row while rows grow to their content.
+- **Canvas** (`grid-canvas.tsx`, page and card grids alike, FLOW-458): over each
+  row its own columns' percentages with draggable dividers (only that row
+  changes; arrow keys 1%, Shift 5%); in the gutter at its left its height as
+  "40% of screen", resized by dragging its lower edge (5%–200%, 0.1% steps).
+  Each percentage is one click from an exact value. Rows never show as shares
+  of 100%. Empty cells are outlined with "+" to put a card or text there. A
+  stack's rows show their dividers and lower edge; their exact sizes are in the
+  Grid panel. Guides show only in edit mode.
+- **Grid panel**: each row's height (exact % of screen) and columns (exact %),
+  "+ Column", remove a column, "Split a cell ▾" (into a stack of two), Remove
+  row; each stack's rows the same, "+ Stack row" and Unstack; "+ Add row" (20%).
+  Merge and "Split merged cell" act on the cells picked on the canvas (click a
+  cell, then Shift and click another in the same row). **Show grid lines** off
+  hides the guides but keeps the selection outline; **Snap to grid** (and Alt
+  while dragging, which switches it the other way) is stored for free placement
+  inside a cell, which FLOW-462 adds; until then a drop always lands on a cell.
+- **Move**: drag the element itself, or its mini toolbar's Move; the drop target
+  highlights and a taken cell swaps. Keyboard: Enter picks up, the arrow keys
+  move between cells on screen, Enter drops, Esc cancels.
+- Tests: `tests/settings/edit-history.test.ts`; Playwright
+  `tests/e2e/settings/editor-shell.spec.ts` (FLOW-455 AC1–AC6) and
+  `page-grid-editor.spec.ts` (FLOW-458 AC1–AC5); specs use
+  `tests/e2e/live-edit.ts` (`startEditing`, `saveAndExit`, `select`, `tool`).
 
 ## Edit mode follows the layout (FLOW-388)
 

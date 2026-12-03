@@ -3,9 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { CopyProvider, useLiveEdit } from "../../src/app/copy";
-import { LiveEditControls } from "../../src/app/live-edit/live-edit";
 import { ColorPalette } from "../../src/app/live-edit/color-palette";
 import { flowbaseColors } from "../../shared/layout-palette";
+import { EditorControls, saveAndExit, saveButton, startEditing } from "./editor-controls";
 
 // FLOW-456: every live-edit color control shows the Flowbase colors, then the
 // Admin's saved colors; adding and removing one is saved with the live-edit Save.
@@ -15,7 +15,7 @@ function Harness() {
   const [color, setColor] = useState<string | undefined>();
   return (
     <>
-      <LiveEditControls />
+      <EditorControls />
       {live.editing && (
         <>
           <ColorPalette label="Background color" value={color} onChange={setColor} />
@@ -51,7 +51,7 @@ function mount(saved: string[] | null) {
       </CopyProvider>
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Edit screen text" }));
+  startEditing();
   return { puts };
 }
 
@@ -75,7 +75,7 @@ it("shows the Flowbase colors in order, named, then Your colors (AC2)", async ()
 
 it("adds a color for every control and saves it with Save (AC3)", async () => {
   const { puts } = mount([]);
-  const save = screen.getByRole("button", { name: "Save" });
+  const save = saveButton();
   expect(save).toBeDisabled();
   fireEvent.click(within(yours()).getByRole("button", { name: "+ Add color (hex)" }));
   fireEvent.change(within(yours()).getByRole("textbox", { name: "Background color: new color hex" }), { target: { value: "#327459" } });
@@ -86,7 +86,7 @@ it("adds a color for every control and saves it with Save (AC3)", async () => {
   // Shared by every color control.
   expect(within(yours("Text color")).getByRole("button", { name: "Text color: Your color #0f766e" })).toBeInTheDocument();
   expect(save).toBeEnabled();
-  fireEvent.click(save);
+  saveAndExit();
   await waitFor(() => expect(puts).toEqual([{ version: 1, colors: ["#0f766e"] }]));
 });
 
@@ -94,6 +94,6 @@ it("removes a saved color with its ✕", async () => {
   const { puts } = mount(["#0f766e", "#123456"]);
   fireEvent.click(await within(yours()).findByRole("button", { name: "Remove #0f766e from Your colors" }));
   expect(within(yours()).queryByRole("button", { name: /#0f766e/ })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  saveAndExit();
   await waitFor(() => expect(puts).toEqual([{ version: 1, colors: ["#123456"] }]));
 });

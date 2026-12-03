@@ -6,7 +6,7 @@ import type { PageLayout } from "../../app/live-edit/layout-context";
 import { isValidElement } from "react";
 import { Dropdown } from "../ui/Dropdown";
 import { LoadingIndicator } from "./loading";
-import { createContext, lazy, Suspense, useContext, useId, useState, useRef, useEffect, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useId, useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent, type ReactNode } from "react";
 
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -982,7 +982,12 @@ export function Section({
   const collapsible = collapsibleProp ?? group !== null;
   const defaultOpen = defaultOpenProp ?? group?.defaultOpen ?? true;
   const { actor } = usePermissions();
-  const pageKey = usePageLayoutContext()?.pageKey ?? "page";
+  const pageLayout = usePageLayoutContext();
+  const pageKey = pageLayout?.pageKey ?? "page";
+  // Live edit keeps the authored sizes whatever is folded (FLOW-422 AC4): rows
+  // grow to their content (FLOW-461), so a folded card there keeps its body's
+  // space, unseen, instead of collapsing.
+  const keepSpace = Boolean(pageLayout?.editing);
   const [foldedState, toggle, setFolded] = useCardFold({ userId: actor?.userId ?? null, pageKey, cardKey: headerKey, defaultOpen });
   const folded = collapsible && foldedState;
   const bodyId = useId();
@@ -992,9 +997,12 @@ export function Section({
     registerFold(bodyId, { folded, set: setFolded });
     return () => registerFold(bodyId, null);
   }, [bodyId, collapsible, folded, registerFold, setFolded]);
-  // FLOW-422: tell the page grid's block whether this card is folded.
+  // FLOW-422: tell the page grid's block whether this card is folded. A layout
+  // effect, so the block is marked folded before the browser lays out the
+  // hidden body: otherwise the grid notes the shrunken card as its open height
+  // and the row loses the space it keeps for its open neighbours.
   const reportFold = useContext(BlockFoldContext);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!collapsible || !reportFold) return;
     reportFold(bodyId, folded);
     return () => reportFold(bodyId, null);
@@ -1016,13 +1024,17 @@ export function Section({
     </button>
   ) : null;
   return (
-    <section className={folded ? "panel panel--folded" : "panel"}>
+    <section className={folded && !keepSpace ? "panel panel--folded" : "panel"}>
       <LayoutHeader headerKey={headerKey} name={`${label} header`}>
         <div className="section-heading"><h2>{title}</h2>{collapsible ? <span className="section-heading-actions">{actions}{arrow}</span> : actions}</div>
       </LayoutHeader>
       <SectionFoldContext.Provider value={null}>
         <BlockFoldContext.Provider value={null}>
-          {collapsible ? <div id={bodyId} hidden={folded}>{children}</div> : children}
+          {collapsible ? (
+            <div id={bodyId} hidden={folded && !keepSpace} className={folded && keepSpace ? "section-body--folded" : undefined} aria-hidden={folded && keepSpace ? true : undefined}>
+              {children}
+            </div>
+          ) : children}
         </BlockFoldContext.Provider>
       </SectionFoldContext.Provider>
     </section>

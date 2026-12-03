@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../queryClient";
 import { emptyLayout, type LayoutDoc, type SavedLayout } from "../../../shared/layout";
-import { codeDefaultGrid, withCodeBlocks } from "../../../shared/page-grid";
+import { codeDefaultGrid, slotOf, slotOrder, withCodeBlocks, type Slot } from "../../../shared/page-grid";
 import { layoutApi } from "../../services/layout";
 import { layoutQueryKey, useLiveEdit } from "../copy";
 import { PageLayoutProvider, usePageLayoutContext, type PageLayout } from "./layout-context";
@@ -30,9 +30,9 @@ export const codeDefault = (builtins: BuiltinBlock[]): LayoutDoc => ({ ...emptyL
 // in their cells (FLOW-320 A3).
 export const withBuiltins = (doc: LayoutDoc, builtins: BuiltinBlock[]): LayoutDoc => withCodeBlocks(doc, builtins);
 
-// Reading order: top to bottom, then left to right (card boxes; FLOW-255).
-export const readingOrder = <T extends { x: number; y: number }>(items: T[]) =>
-  [...items].sort((a, b) => a.y - b.y || a.x - b.x);
+// Reading order: row by row, left to right, a stack's rows top to bottom
+// (card boxes; FLOW-255, FLOW-454).
+export const readingOrder = <T extends Slot>(items: T[]) => [...items].sort((a, b) => slotOrder(slotOf(a), slotOf(b)));
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -50,7 +50,8 @@ export function usePageLayout(
   const saved: LayoutDoc | null = (query.data as SavedLayout | undefined)?.layout ?? null;
   const pending = live.layoutPending[pageKey];
   const doc = pending === undefined ? saved : pending;
-  const editing = live.editing && live.canEditLayout;
+  // Previewing as a role (FLOW-455) shows the page as that role sees it, without edit chrome.
+  const editing = live.editing && live.canEditLayout && !live.previewRole;
   const { stageLayout } = live;
   const builtinKey = builtins.map((block) => `${block.id}:${block.h}`).join(",");
   const update = useCallback(

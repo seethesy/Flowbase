@@ -3,7 +3,8 @@ import { seedUsers } from "../../../worker/db/seed";
 import { eq } from "drizzle-orm";
 import { browserDb } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
-import { halfWidthAndDown } from "./page-grid-helpers";
+import { halfWidthAndMove } from "./page-grid-helpers";
+import { saveAndExit, startEditing, tool } from "../live-edit";
 
 test("Admin Settings tabs keep their URL and show only their own cards", async ({ page }) => {
   await page.goto("/#/settings");
@@ -51,18 +52,16 @@ test("staff sees Company and Staff and an inaccessible view falls back", async (
 
 test("moving a Company card saves only the Company layout", async ({ page }) => {
   await page.goto("/#/settings?view=staff");
-  await page.getByRole("button", { name: "Edit screen text" }).click();
-  await page.getByRole("button", { name: "Hide on phone: Time tracking" }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await startEditing(page);
+  await (await tool(page, "Time tracking", "Hide on phone: Time tracking")).click();
+  await saveAndExit(page);
   const staffBefore = await browserDb((db) => db.select().from(uiLayout).where(eq(uiLayout.pageKey, "settings.staff")));
   expect(staffBefore).toHaveLength(1);
 
   await page.getByRole("tab", { name: "Company" }).click();
-  await page.getByRole("button", { name: "Edit screen text" }).click();
-  await halfWidthAndDown(page, "settings.company", "Company");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await startEditing(page);
+  await halfWidthAndMove(page, "settings.company", "Company");
+  await saveAndExit(page);
   const company = await browserDb((db) => db.select().from(uiLayout).where(eq(uiLayout.pageKey, "settings.company")));
   const staffAfter = await browserDb((db) => db.select().from(uiLayout).where(eq(uiLayout.pageKey, "settings.staff")));
   expect(company).toHaveLength(1);

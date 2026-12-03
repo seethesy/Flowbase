@@ -1,16 +1,17 @@
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { choose } from "../dropdown";
+import { saveAndExit, saveChanges, startEditing, tool } from "../live-edit";
 
 // FLOW-456: the live-edit color palette (Flowbase colors, then the Admin's
 // saved colors) and the app's red #a91e34, against the real Worker and database.
 
 const openHeadingStyle = async (page: Page) => {
   await page.goto("/#/venues");
-  await page.getByRole("button", { name: "Edit screen text" }).click();
+  await startEditing(page);
   const toolbar = page.getByRole("toolbar", { name: "Page layout" });
   await choose(toolbar.getByRole("combobox", { name: "Add text" }), "heading");
   await page.getByRole("textbox", { name: "Heading text" }).fill("Palette check");
-  await page.getByRole("button", { name: "Style Heading" }).click();
+  await (await tool(page, "Heading", "Style Heading")).click();
   return page.getByRole("dialog", { name: "Style" });
 };
 
@@ -27,16 +28,15 @@ test("an Admin's saved color shows in every Style control after reload, and remo
   await yours.getByRole("button", { name: "Add", exact: true }).click();
   await expect(style.getByRole("group", { name: "Text color: Your colors" }).getByRole("button", { name: "Text color: Your color #0f766e" })).toBeVisible();
   await style.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 
   // Another Admin session sees it after reload.
   const context = await browser.newContext();
   const other = await context.newPage();
   await mockBrowserAuth(other);
   await other.goto("/#/venues");
-  await other.getByRole("button", { name: "Edit screen text" }).click();
-  await other.getByRole("button", { name: "Style Heading" }).click();
+  await startEditing(other);
+  await (await tool(other, "Heading", "Style Heading")).click();
   const otherStyle = other.getByRole("dialog", { name: "Style" });
   const otherYours = otherStyle.getByRole("group", { name: "Accent stripe: Your colors" });
   await expect(otherYours.getByRole("button", { name: "Accent stripe: Your color #0f766e" })).toBeVisible();
@@ -45,13 +45,12 @@ test("an Admin's saved color shows in every Style control after reload, and remo
   await otherYours.getByRole("button", { name: "Remove #0f766e from Your colors" }).click();
   await expect(otherYours.getByRole("button", { name: /#0f766e/ })).toHaveCount(0);
   await otherStyle.getByRole("button", { name: "Done" }).click();
-  await other.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(other.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(other);
   await context.close();
 
   await page.reload();
-  await page.getByRole("button", { name: "Edit screen text" }).click();
-  await page.getByRole("button", { name: "Style Heading" }).click();
+  await startEditing(page);
+  await (await tool(page, "Heading", "Style Heading")).click();
   await expect(page.getByRole("dialog", { name: "Style" }).getByRole("button", { name: /Your color #0f766e/ })).toHaveCount(0);
 });
 
@@ -61,7 +60,7 @@ test("a low-contrast pair is still refused, its reason in the app's red (AC1, AC
   const reason = style.getByRole("alert");
   await expect(reason).toContainText("hard to read");
   await expect(reason).toHaveCSS("color", "rgb(169, 30, 52)");
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(saveChanges(page)).toBeDisabled();
   await style.getByRole("button", { name: "Text color: Flowbase green #327459" }).click();
   await expect(reason).toHaveCount(0);
 });

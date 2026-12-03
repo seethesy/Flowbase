@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CopyProvider, T } from "../../src/app/copy";
-import { LiveEditControls } from "../../src/app/live-edit/live-edit";
+import { EditorControls, saveAndExit } from "./editor-controls";
 import { Block, PageGrid } from "../../src/app/live-edit/page-grid";
 import { queryClient } from "../../src/app/queryClient";
 import { DataTable } from "../../src/components/shared";
@@ -41,7 +41,7 @@ function mount(page: ReactNode, { role = "admin" }: { role?: Role } = {}) {
                 path: "/",
                 element: (
                   <>
-                    <LiveEditControls />
+                    <EditorControls />
                     {page}
                   </>
                 ),
@@ -151,17 +151,18 @@ describe("PageGrid", () => {
     const blocks = [...grid.querySelectorAll<HTMLElement>(".page-grid-block")];
     expect(blocks.map((block) => block.dataset.blockId)).toEqual(["heading-1", "second"]);
     expect(blocks[1].style.getPropertyValue("--layout-bg")).toBe("#edf3ee");
-    // A saved version 1 layout reads as a page grid (FLOW-319): two 50% columns,
-    // "second" filling the right column's two rows.
+    // A saved version 1 layout reads as a page grid (FLOW-319, version 5
+    // FLOW-454): two 50% columns; "second" spanned two rows, so it fills the
+    // right column of one row and the heading sits in a stack beside it.
     expect(blocks[1].style.gridColumn).toBe("2 / span 1");
-    expect(blocks[1].style.gridRow).toBe("1 / span 2");
-    expect(grid.getAttribute("style")).toContain("grid-template-columns: minmax(0, 5000fr) minmax(0, 5000fr)");
+    expect(blocks[0].closest(".grid-stack")).not.toBeNull();
+    expect(grid.querySelector(".grid-row")!.getAttribute("style")).toContain("grid-template-columns: minmax(0, 5000fr) minmax(0, 5000fr)");
   });
 
   it("shows no layout chrome to a role without layout.edit", async () => {
     mount(<Page />, { role: "salesperson" });
     await screen.findByText("First block");
-    expect(screen.queryByRole("button", { name: "Edit screen text" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit page" })).toBeNull();
     expect(screen.queryByRole("toolbar", { name: "Page layout" })).toBeNull();
   });
 });
@@ -201,19 +202,19 @@ describe("Columns (FLOW-254)", () => {
   it("hides a column in edit mode and saves it with the page's Save", async () => {
     mount(<Table />);
     await screen.findByText("1 Pier Rd");
-    fireEvent.click(screen.getByRole("button", { name: "Edit screen text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit page" }));
     fireEvent.click(await screen.findByRole("button", { name: /Columns/ }));
     const picker = screen.getByRole("dialog", { name: "Columns" });
     // Name is required: it can't be hidden.
     expect(within(picker).getByRole("checkbox", { name: "Show Venue" })).toBeDisabled();
     fireEvent.click(within(picker).getByRole("checkbox", { name: "Show Address" }));
     await waitFor(() => expect(screen.queryByText("1 Pier Rd")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    saveAndExit();
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toMatchObject({
       method: "PUT",
       path: "/api/layout/venues.list",
-      body: { version: 4, tables: { "venues.venue-list": { columns: [{ key: "name" }] } } },
+      body: { version: 5, tables: { "venues.venue-list": { columns: [{ key: "name" }] } } },
     });
   });
 
@@ -228,11 +229,11 @@ describe("Columns (FLOW-254)", () => {
     await screen.findByText("Harbor Hall");
     // The saved column set arrives with the layout.
     await waitFor(() => expect(screen.queryByText("1 Pier Rd")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Edit screen text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit page" }));
     fireEvent.click(await screen.findByRole("button", { name: /Columns/ }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Columns" })).getByRole("button", { name: "Reset columns" }));
     await screen.findByText("1 Pier Rd");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    saveAndExit();
     await waitFor(() => expect(writes).toHaveLength(1));
     expect((writes[0].body as { tables: object }).tables).toEqual({});
   });

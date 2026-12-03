@@ -42,6 +42,9 @@ import { GlobalSearch } from "../../features/home/search";
 import { NotificationBell } from "../../features/home/notifications";
 import { useActivityTracking } from "../../app/useActivityTracking";
 import { LiveEditControls, LiveEditLayer } from "../../app/live-edit/live-edit";
+import { EditorProvider } from "../../app/live-edit/editor-context";
+// The Workspace Builder's shell (FLOW-455) loads only when an Admin edits.
+const EditorShell = lazy(() => import("../../app/live-edit/editor-shell"));
 import { T, useCopy, useLiveEdit } from "../../app/copy";
 import { useAuth } from "../../app/auth";
 import {
@@ -78,6 +81,12 @@ const groupIcons: Record<string, LucideIcon> = {
 // Navigation links say which heading they came from,
 // so the sidebar, tabs and breadcrumb stay on it.
 type NavState = { navGroup?: string } | null;
+// The page's name for the editor's top bar: the breadcrumb's last step.
+function usePageName() {
+  const { pathname, preferredGroup } = useNavMatch();
+  const { actor } = usePermissions();
+  return breadcrumbTrail(pathname, actor, preferredGroup).at(-1)?.label ?? "This page";
+}
 function useNavMatch() {
   const location = useLocation();
   const state = location.state as NavState;
@@ -509,8 +518,11 @@ export function AppShell() {
   };
   const [mobile, setMobile] = useState(false);
   useActivityTracking();
+  const live = useLiveEdit();
+  const pageName = usePageName();
+  const userId = usePermissions().actor?.userId ?? null;
   return (
-    <NavigationTrail><div className={`app-shell ${collapsed ? "shell-collapsed" : ""}`}>
+    <EditorProvider userId={userId}><NavigationTrail><div className={`app-shell ${collapsed ? "shell-collapsed" : ""}`}>
       <a className="skip-link" href="#main-content">
         <T id="app-shell.app-shell.skip-to-content">Skip to content</T>
       </a>
@@ -518,7 +530,12 @@ export function AppShell() {
       <div className="app-main">
         {/* FLOW-450: runs while the page or anything on it is loading. */}
         <TopLoadingBar />
-        <TopHeader setMobile={setMobile} />
+        {/* While an Admin edits, the editor's top bar takes the header's place (FLOW-455). */}
+        {live.editing ? (
+          <Suspense fallback={<TopHeader setMobile={setMobile} />}><EditorShell pageName={pageName} /></Suspense>
+        ) : (
+          <TopHeader setMobile={setMobile} />
+        )}
         <main id="main-content">
           <FoldAllProvider key={location.pathname}>
           <AppUpdateNotice />
@@ -548,6 +565,6 @@ export function AppShell() {
           <X size={20} />
         </button>
       )}
-    </div></NavigationTrail>
+    </div></NavigationTrail></EditorProvider>
   );
 }

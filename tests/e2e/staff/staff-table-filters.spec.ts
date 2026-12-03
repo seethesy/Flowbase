@@ -4,6 +4,7 @@ import { browserDb } from "../database";
 import { choose } from "../dropdown";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
+import { startEditing, saveAndExit } from "../live-edit";
 
 // FLOW-391 on the real Worker and database: the Admin arranges the Staff
 // table's filters in live edit, saved in the page layout for everyone.
@@ -25,7 +26,7 @@ test("Admin adds an Account status filter and hides Has a car; everyone gets the
   await page.goto("/#/staff");
   await expect(filtersBar(page).getByLabel("Has a car", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Edit screen text" }).click();
+  await startEditing(page);
   await page.getByRole("button", { name: /^Edit filters of staff\.staff-directory/ }).click();
   const editor = page.getByRole("dialog", { name: "Filters" });
   await choose(editor.getByLabel("Add filter", { exact: true }), "status");
@@ -37,8 +38,7 @@ test("Admin adds an Account status filter and hides Has a car; everyone gets the
     await up.click();
   }
   await editor.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 
   await expect(filtersBar(page).getByLabel("Has a car", { exact: true })).toHaveCount(0);
   const status = filtersBar(page).getByLabel("Account status", { exact: true });
@@ -62,20 +62,19 @@ test("Admin adds an Account status filter and hides Has a car; everyone gets the
 
 test("Reset page layout brings the code's filters back (FLOW-391 AC2)", async ({ page }) => {
   await page.goto("/#/staff");
-  await page.getByRole("button", { name: "Edit screen text" }).click();
+  await startEditing(page);
   await page.getByRole("button", { name: /^Edit filters of staff\.staff-directory/ }).click();
   const editor = page.getByRole("dialog", { name: "Filters" });
   await choose(editor.getByLabel("Add filter", { exact: true }), "status");
   await editor.getByRole("button", { name: "Hide Has a car filter" }).click();
   await editor.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await saveAndExit(page);
   await expect(filtersBar(page).getByLabel("Has a car", { exact: true })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Edit screen text" }).click();
+  await startEditing(page);
   await page.getByRole("button", { name: "Reset page layout", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Reset page layout?" }).getByRole("button", { name: "Reset" }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
   await expect(filtersBar(page).getByLabel("Has a car", { exact: true })).toBeVisible();
   await expect(filtersBar(page).getByLabel("Account status", { exact: true })).toHaveCount(0);
 });

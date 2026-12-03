@@ -28,6 +28,7 @@ import { styleContrastOk } from "../../shared/contrast";
 import type { NavHidden } from "../../shared/nav-visibility";
 import type { NavLayoutDoc } from "../../shared/navigation-layout";
 import { setNavLayoutPreview, setNavShowingEverything } from "./navigation";
+import { record, redo as redoStep, resetHistory, startHistory, undo as undoStep, type History } from "./live-edit/edit-history";
 
 // Admin live text editing (FLOW-240). Every built-in string on a screen is a
 // <T id="area.screen.element">Default text</T> (or useCopy for an input
@@ -95,6 +96,15 @@ type LiveEdit = {
   stage: (id: string, text: string | null, defaultText: string, placeholders: string[]) => void;
   save: () => Promise<void>;
   cancel: () => void;
+  // FLOW-455: every staged change above can be undone and redone until Save.
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  // FLOW-455 "Preview as…": the pages as this role sees them, edit chrome
+  // off, until the Admin goes back to editing. Null while editing.
+  previewRole: string | null;
+  setPreviewRole: (role: string | null) => void;
 };
 
 const inert: LiveEdit = {
@@ -118,6 +128,12 @@ const inert: LiveEdit = {
   stage: () => {},
   save: async () => {},
   cancel: () => {},
+  undo: () => {},
+  redo: () => {},
+  canUndo: false,
+  canRedo: false,
+  previewRole: null,
+  setPreviewRole: () => {},
 };
 const LiveEditContext = createContext<LiveEdit>(inert);
 export const useLiveEdit = () => useContext(LiveEditContext);
@@ -160,6 +176,16 @@ export const pendingCount = (
   (live.navLayoutPending ? 1 : 0) +
   (live.palettePending ? 1 : 0);
 
+// Everything staged in a live-edit session (FLOW-455 undoes and redoes it).
+type Staged = {
+  pending: Record<string, PendingEdit>;
+  layoutPending: Record<string, LayoutDoc | null>;
+  navPending: NavHidden | null;
+  navLayoutPending: NavLayoutDoc | null;
+  palettePending: string[] | null;
+};
+const noEdits: Staged = { pending: {}, layoutPending: {}, navPending: null, navLayoutPending: null, palettePending: null };
+
 export function CopyProvider({
   canEdit,
   canEditLayout = false,
@@ -178,43 +204,58 @@ export function CopyProvider({
   });
   const overrides = useMemo(() => query.data ?? {}, [query.data]);
   const [editing, setEditingState] = useState(false);
-  const [pending, setPending] = useState<Record<string, PendingEdit>>({});
   const [target, setTarget] = useState<EditorTarget | null>(null);
-  const [layoutPending, setLayoutPending] = useState<Record<string, LayoutDoc | null>>({});
+  const [previewRole, setPreviewRole] = useState<string | null>(null);
+  // Everything staged in this session, with its undo history (FLOW-455).
+  const [history, setHistory] = useState<History<Staged>>(() => startHistory(noEdits));
+  const { pending, layoutPending, navPending, navLayoutPending, palettePending } = history.present;
+  const change = useCallback(
+    (key: string, apply: (staged: Staged) => Staged) =>
+      setHistory((current) => record(current, apply(current.present), key, Date.now())),
+    [],
+  );
   const stageLayout = useCallback((pageKey: string, layout: LayoutDoc | null | undefined) =>
-    setLayoutPending((current) => {
-      const next = { ...current };
+    change(`layout:${pageKey}`, (staged) => {
+      if (layout === undefined ? !(pageKey in staged.layoutPending) : staged.layoutPending[pageKey] === layout) return staged;
+      const next = { ...staged.layoutPending };
       if (layout === undefined) delete next[pageKey];
       else next[pageKey] = layout;
-      return next;
-    }), []);
-  const [navPending, stageNav] = useState<NavHidden | null>(null);
-  const [navLayoutPending, stageNavLayout] = useState<NavLayoutDoc | null>(null);
-  const [palettePending, stagePalette] = useState<string[] | null>(null);
+      return { ...staged, layoutPending: next };
+    }), [change]);
+  const stageNav = useCallback((hidden: NavHidden | null) =>
+    change("nav", (staged) => (staged.navPending === hidden ? staged : { ...staged, navPending: hidden })), [change]);
+  const stageNavLayout = useCallback((doc: NavLayoutDoc | null) =>
+    change("nav-layout", (staged) => (staged.navLayoutPending === doc ? staged : { ...staged, navLayoutPending: doc })), [change]);
+  const stagePalette = useCallback((colors: string[] | null) =>
+    change("palette", (staged) => (staged.palettePending === colors ? staged : { ...staged, palettePending: colors })), [change]);
   // The sidebar and tabs preview a staged arrangement (FLOW-405); live edit
   // shows every heading and tab, hidden ones dimmed (FLOW-406).
-  const showing = editing && canEdit;
+  const showing = editing && canEdit && !previewRole;
   useEffect(() => setNavLayoutPreview(navLayoutPending ?? undefined), [navLayoutPending]);
   useEffect(() => setNavShowingEverything(showing), [showing]);
   const setEditing = useCallback(
     (on: boolean) => {
       setEditingState(on && canEdit);
-      if (!on) setTarget(null);
+      if (!on) {
+        setTarget(null);
+        setPreviewRole(null);
+      }
     },
     [canEdit],
   );
   const stage = useCallback(
     (id: string, text: string | null, defaultText: string, placeholders: string[]) =>
-      setPending((current) => {
-        const next = { ...current };
+      change(`copy:${id}`, (staged) => {
+        const next = { ...staged.pending };
         const saved = overrides[id];
         // Back to what is already saved: nothing to do on Save.
-        if ((text === null && saved === undefined) || (text !== null && text === (saved ?? defaultText)))
+        if ((text === null && saved === undefined) || (text !== null && text === (saved ?? defaultText))) {
+          if (!(id in next)) return staged;
           delete next[id];
-        else next[id] = { text, defaultText, placeholders };
-        return next;
+        } else next[id] = { text, defaultText, placeholders };
+        return { ...staged, pending: next };
       }),
-    [overrides],
+    [overrides, change],
   );
   const save = useCallback(async () => {
     const entries = Object.entries(pending);
@@ -243,22 +284,17 @@ export function CopyProvider({
     if (navLayoutPending) await (await import("./live-edit/nav-editor")).saveNavLayout(navLayoutPending);
     if (navPending) await (await import("./live-edit/nav-visibility-editor")).saveNavHidden(navPending);
     if (palettePending) await (await import("./live-edit/color-palette")).savePalette(client, palettePending);
-    setPending({});
-    setLayoutPending({});
-    stageNav(null);
-    stageNavLayout(null);
-    stagePalette(null);
+    setHistory(resetHistory(noEdits));
     setTarget(null);
   }, [client, pending, layoutPending, navPending, navLayoutPending, palettePending]);
   const cancel = useCallback(() => {
-    setPending({});
-    setLayoutPending({});
-    stageNav(null);
-    stageNavLayout(null);
-    stagePalette(null);
+    setHistory(resetHistory(noEdits));
     setTarget(null);
+    setPreviewRole(null);
     setEditingState(false);
   }, []);
+  const undo = useCallback(() => setHistory(undoStep), []);
+  const redo = useCallback(() => setHistory(redoStep), []);
   const value = useMemo<LiveEdit>(
     () => ({
       overrides,
@@ -281,8 +317,15 @@ export function CopyProvider({
       stage,
       save,
       cancel,
+      undo,
+      redo,
+      canUndo: history.past.length > 0,
+      canRedo: history.future.length > 0,
+      previewRole,
+      setPreviewRole,
     }),
-    [overrides, canEdit, canEditLayout, layoutPending, stageLayout, navPending, navLayoutPending, palettePending, editing, pending, target, setEditing, stage, save, cancel],
+    [overrides, canEdit, canEditLayout, layoutPending, stageLayout, navPending, stageNav, navLayoutPending, stageNavLayout, palettePending, stagePalette, editing, pending, target,
+      setEditing, stage, save, cancel, undo, redo, history.past.length, history.future.length, previewRole],
   );
   return <LiveEditContext.Provider value={value}>{children}</LiveEditContext.Provider>;
 }
@@ -332,7 +375,8 @@ export function T({
   const live = useLiveEdit();
   const text = currentText(live, id, children);
   const content = interpolate(text, values);
-  if (!live.editing) return <>{content}</>;
+  // Previewing as a role (FLOW-455): the words read as they will, not editable.
+  if (!live.editing || live.previewRole) return <>{content}</>;
   const edited = text !== children;
   const stale = !live.pending[id] && staleOverride(live.overrides, id, children);
   const names = placeholderNames(children);

@@ -32,7 +32,7 @@ const boxesCard: CardConfig = cardConfigSchema.parse({
   // fields side by side below it.
   display: {
     type: "boxes",
-    grid: { cols: [5000, 5000], rows: [600, 600], regions: [{ x: 0, y: 0, w: 2, h: 1 }] },
+    grid: { rows: [{ height: 600, cols: [5000, 5000], merges: [{ x: 0, w: 2 }] }, { height: 600, cols: [5000, 5000] }] },
     boxes: [
       { id: "heading-1", kind: "heading", text: "About", x: 0, y: 0, w: 2, h: 1 },
       { id: "field-1", kind: "field", field: "name", x: 0, y: 1, w: 1, h: 1 },
@@ -59,10 +59,10 @@ describe("card fields", () => {
     // A newly picked field goes into the first empty cell (FLOW-390): name's.
     const back = withPickedFields(fewer, ["email", "phone"]);
     expect(back.display.type === "boxes" && back.display.boxes.find((box) => box.field === "phone")).toMatchObject({ x: 0, y: 1, w: 1, h: 1 });
-    // With no empty cell, a new row at the bottom spanning both columns.
+    // With no empty cell, a new one-column row at the bottom (FLOW-454).
     const more = withPickedFields(boxesCard, ["name", "email", "phone"]);
     expect(more.display.type === "boxes" && more.display.grid?.rows).toHaveLength(3);
-    expect(more.display.type === "boxes" && more.display.boxes.find((box) => box.field === "phone")).toMatchObject({ x: 0, y: 2, w: 2, h: 1 });
+    expect(more.display.type === "boxes" && more.display.boxes.find((box) => box.field === "phone")).toMatchObject({ x: 0, y: 2, w: 1, h: 1 });
   });
 
   it("carries the picked fields across Table | Boxes", () => {

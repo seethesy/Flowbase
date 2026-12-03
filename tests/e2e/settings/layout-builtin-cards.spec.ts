@@ -5,16 +5,16 @@ import { seedUsers } from "../../../worker/db/seed";
 import { choose } from "../dropdown";
 import { consumable, fallGala, juniper, lead } from "../fixtures";
 import { seedInventory, seedLeads, seedRecords } from "../database";
+import { editPage, saveAndExit, tool } from "../live-edit";
 
 // FLOW-279 against the real Worker and database: an Admin edits what a built-in
 // card shows (Dashboard My Leads, a client's Events), everyone sees it, Reset
 // card restores it; and the inventory tables take a column set and export it.
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
 
-const edit = (page: Page) => page.getByRole("button", { name: "Edit screen text" }).click();
+const edit = (page: Page) => editPage(page).click();
 const save = async (page: Page) => {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 };
 async function asUser(browser: Browser, userId: string) {
   const context = await browser.newContext();
@@ -31,7 +31,7 @@ test("edits My Leads' columns, filter, sort and rows for everyone, then resets i
   ]);
   await page.goto("/#/");
   await edit(page);
-  await page.getByRole("button", { name: "Edit My Leads", exact: true }).click();
+  await (await tool(page, "My Leads", "Edit My Leads")).click();
   const builder = page.getByRole("dialog", { name: "Card builder" });
   // Source and title stay the card's own.
   await expect(builder.getByRole("combobox", { name: "Source" })).toBeDisabled();
@@ -62,7 +62,7 @@ test("edits My Leads' columns, filter, sort and rows for everyone, then resets i
 
   // Reset card: the code's card again.
   await edit(page);
-  await page.getByRole("button", { name: "Edit My Leads", exact: true }).click();
+  await (await tool(page, "My Leads", "Edit My Leads")).click();
   await page.getByRole("dialog", { name: "Card builder" }).getByRole("button", { name: "Reset card" }).click();
   await save(page);
   await expect(page.locator('[data-card-id="my-leads"]')).toHaveCount(0);
@@ -73,7 +73,7 @@ test("edits a client's Events related list (AC2)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/clients/${juniper().id}`);
   await edit(page);
-  await page.getByRole("button", { name: "Edit Events", exact: true }).click();
+  await (await tool(page, "Events", "Edit Events")).click();
   const builder = page.getByRole("dialog", { name: "Card builder" });
   await builder.getByRole("checkbox", { name: "Show Status" }).click();
   await builder.getByRole("checkbox", { name: "Show Venue" }).click();
@@ -118,7 +118,7 @@ for (const entry of [
     await page.goto(entry.path);
     if (entry.tab) await page.getByRole("tab", { name: entry.tab, exact: true }).click();
     await edit(page);
-    await page.getByRole("button", { name: `Edit ${entry.name}`, exact: true }).click();
+    await (await tool(page, entry.name, `Edit ${entry.name}`)).click();
     const builder = page.getByRole("dialog", { name: "Card builder" });
     await expect(builder.getByLabel("Title", { exact: true })).toHaveValue(entry.name);
     await expect(builder.getByRole("combobox", { name: "Source", exact: true })).toBeDisabled();
@@ -131,10 +131,10 @@ for (const entry of [
     await other.page.goto(entry.path);
     if (entry.tab) await other.page.getByRole("tab", { name: entry.tab, exact: true }).click();
     await expect(other.page.locator(`[data-card-id="${entry.id}"]`).getByRole("heading", { name: entry.name, exact: true })).toBeVisible();
-    await expect(other.page.getByRole("button", { name: "Edit screen text" })).toHaveCount(0);
+    await expect(editPage(other.page)).toHaveCount(0);
     await other.close();
     await edit(page);
-    await page.getByRole("button", { name: `Edit ${entry.name}`, exact: true }).click();
+    await (await tool(page, entry.name, `Edit ${entry.name}`)).click();
     await expect(builder.getByRole("spinbutton", { name: "Row limit" })).toHaveValue("2");
     await builder.getByRole("button", { name: "Reset card" }).click();
     await save(page);

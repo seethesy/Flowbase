@@ -2,6 +2,7 @@ import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { consumable } from "../fixtures";
 import { seedInventory } from "../database";
+import { editPage, saveAndExit } from "../live-edit";
 
 // FLOW-425 against the real Worker and database: an Admin adds the Delete
 // column to Kitchen › Ingredients; a row's trash button asks, deletes (restorable
@@ -9,10 +10,9 @@ import { seedInventory } from "../database";
 // ingredients gets no Delete column; a refused delete shows the reason.
 const kitchenStaff = seedUsers.find((user) => user.role === "kitchen_staff")!;
 
-const edit = (page: Page) => page.getByRole("button", { name: "Edit screen text" }).click();
+const edit = (page: Page) => editPage(page).click();
 const save = async (page: Page) => {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 };
 
 async function addDeleteColumn(page: Page) {

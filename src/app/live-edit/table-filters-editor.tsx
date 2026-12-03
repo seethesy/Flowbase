@@ -8,6 +8,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { arrangedFilters } from "../../components/table-filters";
 import { usePageLayoutContext } from "./layout-context";
 import { usePermissions } from "../permissions";
+import { FloatingPopover } from "./floating-popover";
 
 // A table's filters in live edit (FLOW-391): add a filter on any filterable
 // field of the table's source, rename an added one, hide or show a built-in,
@@ -41,8 +42,9 @@ export default function TableFiltersEditor({
       <Button variant="outline" aria-expanded={open} aria-label={`Edit filters of ${table}`} onClick={() => setOpen(!open)}>
         <SlidersHorizontal size={14} /> Filters
       </Button>
+      {/* Drawn above the page and the editor's panels (FLOW-455). */}
       {open && (
-        <div className="table-filters-popover" role="dialog" aria-label="Filters">
+        <FloatingPopover className="table-filters-popover" label="Filters" onClose={() => setOpen(false)}>
           <ul>
             {items.map((item, index) => {
               if (item.removed) return null;
@@ -115,7 +117,7 @@ export default function TableFiltersEditor({
               Done
             </Button>
           </div>
-        </div>
+        </FloatingPopover>
       )}
     </span>
   );

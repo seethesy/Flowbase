@@ -3,7 +3,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CopyProvider, Plural, T, useCopy } from "../../src/app/copy";
-import { LiveEditControls, LiveEditLayer } from "../../src/app/live-edit/live-edit";
+import { LiveEditLayer } from "../../src/app/live-edit/live-edit";
+import { EditorControls, saveAndExit, saveButton, startEditing } from "./editor-controls";
 import { queryClient } from "../../src/app/queryClient";
 import { comparePlaceholders, copySlug, placeholderError, placeholderLabel, placeholderNames } from "../../shared/copy";
 
@@ -13,7 +14,7 @@ function Screen({ onAction }: { onAction: () => void }) {
   const searchPlaceholder = useCopy("test.screen.search.placeholder", "Search leads…");
   return (
     <>
-      <LiveEditControls />
+      <EditorControls />
       <h1>
         <T id="test.screen.title">Inbox</T>
       </h1>
@@ -84,7 +85,6 @@ function mount({
   return { onAction, writes, router };
 }
 const editor = () => screen.getByRole("dialog", { name: "Edit text" });
-const startEditing = () => fireEvent.click(screen.getByRole("button", { name: "Edit screen text" }));
 // The wording box (FLOW-457) is contentEditable; data-text holds its text with
 // live values as {name}.
 const textBox = () => within(editor()).getByRole("textbox", { name: "Text" });
@@ -146,7 +146,7 @@ describe("live edit mode", () => {
     expect(await screen.findByRole("heading", { name: "<b>Leads</b><script>alert(1)</script>" })).toBeInTheDocument();
     expect(document.querySelector("h1 b, h1 script")).toBeNull();
     // Only copy.edit sees the pencil (AC1).
-    expect(screen.queryByRole("button", { name: "Edit screen text" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit page" })).toBeNull();
   });
 
   it("edits text inside a button or link without firing it (AC8)", async () => {
@@ -165,22 +165,21 @@ describe("live edit mode", () => {
   it("previews an edit, marks it changed and saves the batch (AC2)", async () => {
     const { writes } = mount();
     startEditing();
-    const save = screen.getByRole("button", { name: "Save" });
-    expect(save).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
     fireEvent.click(screen.getByText("Inbox"));
     typeText("Lead inbox");
     expect(screen.getByRole("heading", { name: "Lead inbox" }).querySelector(".live-copy-edited")).not.toBeNull();
     fireEvent.click(screen.getByText("{count} leads".replace("{count}", "3")));
     typeText("{count} open leads");
     expect(screen.getByTestId("count")).toHaveTextContent("3 open leads");
-    fireEvent.click(save);
+    saveAndExit();
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0].body).toEqual([
       { key: "test.screen.title", text: "Lead inbox", placeholders: [] },
       { key: "test.screen.leads", text: "{count} open leads", placeholders: ["count"] },
     ]);
     // Saved: edit mode ends and the new wording stays.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Edit screen text" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit page" })).toBeInTheDocument());
     expect(await screen.findByRole("heading", { name: "Lead inbox" })).toBeInTheDocument();
   });
 
@@ -197,7 +196,7 @@ describe("live edit mode", () => {
     expect(textBox().querySelector(".live-copy-chip")).toBeNull();
     expect(screen.getByTestId("count")).toHaveTextContent(/^leads$/);
     expect(within(editor()).queryByRole("alert")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    saveAndExit();
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0].body).toEqual([{ key: "test.screen.leads", text: " leads", placeholders: ["count"] }]);
   });
@@ -216,7 +215,7 @@ describe("live edit mode", () => {
     fireEvent.click(within(editor()).getByRole("button", { name: /Insert value/ }));
     fireEvent.click(within(editor()).getByRole("menuitem", { name: "count" }));
     expect(textBox().querySelectorAll(".live-copy-chip")).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(saveButton()).toBeEnabled();
   });
 
   it("refuses a value the text can't show (FLOW-457 AC3)", () => {
@@ -225,7 +224,7 @@ describe("live edit mode", () => {
     fireEvent.click(screen.getByText("3 leads"));
     typeText("{foo} leads");
     expect(within(editor()).getByRole("alert")).toHaveTextContent("{foo} isn't a value this text can show");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
     // A text with no live values offers no Insert value.
     fireEvent.click(screen.getByText("Inbox"));
     expect(within(editor()).queryByRole("button", { name: /Insert value/ })).toBeNull();
@@ -243,7 +242,7 @@ describe("live edit mode", () => {
     other.textContent = "Several rows";
     fireEvent.input(other);
     expect(screen.getByTestId("rows")).toHaveTextContent("Several rows");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    saveAndExit();
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0].body).toEqual([{ key: "test.screen.rows.other", text: "Several rows", placeholders: ["count"] }]);
   });
@@ -256,7 +255,7 @@ describe("live edit mode", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Edit text" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Edit screen text" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit page" })).toBeInTheDocument();
     expect(writes).toEqual([]);
   });
 
@@ -267,7 +266,7 @@ describe("live edit mode", () => {
     fireEvent.click(screen.getByText("Lead inbox"));
     fireEvent.click(within(editor()).getByRole("button", { name: "Use original" }));
     expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    saveAndExit();
     await waitFor(() => expect(writes).toEqual([{ method: "DELETE", path: "/api/copy/test.screen.title", body: null }]));
     await waitFor(() => expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument());
   });
@@ -327,9 +326,9 @@ describe("live edits across releases", () => {
     expect(textBox()).toHaveAttribute("data-text", "{total} open leads");
     expect(within(editor()).getByText(/saved for an older version/)).toBeInTheDocument();
     typeText("{total} leads!");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
     typeText("open leads");
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(saveButton()).toBeEnabled();
   });
 
   it("keeps rendering an override that leaves a value out (FLOW-457 AC4)", async () => {
@@ -344,7 +343,7 @@ describe("live edits across releases", () => {
     startEditing();
     fireEvent.click(screen.getByText("Save lead"));
     typeText("Save Changes\n\n");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    saveAndExit();
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0].body).toEqual([{ key: "test.screen.save-lead", text: "Save Changes", placeholders: [] }]);
   });

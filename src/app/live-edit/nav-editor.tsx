@@ -39,7 +39,7 @@ function useArrangement() {
     live.stageNavLayout(JSON.stringify(navDocOf(mergeNav(navigationGroups, saved))) === JSON.stringify(doc) ? null : doc);
   };
   const removal = () => ({ at: new Date().toISOString(), by: actor?.userId ?? "Admin" });
-  return { live, groups, stage, removal, canEdit: live.editing && live.canEditLayout };
+  return { live, groups, stage, removal, canEdit: live.editing && live.canEditLayout && !live.previewRole };
 }
 
 // Who a heading or tab is hidden from (FLOW-406), Admin included, with the
@@ -51,7 +51,7 @@ export function hiddenFromRoles(hiddenSetting: ReturnType<typeof navHidden>, gro
 // The "Hidden" badge in live edit (FLOW-406 AC1): dimmed with who it's hidden from.
 export function HiddenBadge({ group, tab }: { group: NavGroup; tab?: NavTab }) {
   const live = useLiveEdit();
-  if (!live.editing) return null;
+  if (!live.editing || live.previewRole) return null;
   const hidden = hiddenFromRoles(live.navPending ?? navHidden(), group.copyId, tab?.copyId);
   if (!hidden.length) return null;
   const who = hidden.map(roleLabel).join(", ");

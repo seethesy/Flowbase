@@ -1,9 +1,9 @@
 import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { canReadField, type SourceKey } from "../../shared/fields";
-import { layoutItemGone, type BoxGrid, type LayoutBox } from "../../shared/layout";
-import { boxGridOf, gridTemplate, growingRowTemplate, keptPlace, keptTracks, rowPixels, type Rect } from "../../shared/page-grid";
+import { layoutItemGone, type LayoutBox } from "../../shared/layout";
+import { boxGridOf, viewGrid, type PageGridSpec, type PageGridSpecV4 } from "../../shared/page-grid";
 import { usePermissions } from "../app/permissions";
-import { readingOrder } from "../app/live-edit/layout-state";
+import { fillStyle, GridLayout } from "../app/live-edit/grid-layout";
 import { styleClass, styleVars } from "../app/live-edit/layout-style-view";
 import { useScreenHeight } from "../app/live-edit/screen-height";
 import { FieldLabel, FieldValue } from "./layout-fields";
@@ -12,19 +12,21 @@ import { usePageLayoutContext } from "../app/live-edit/layout-context";
 import { LazyPageNote } from "../features/notes/lazy-page-note";
 
 // Field boxes (label + value) and free-text boxes on a card's own grid
-// (FLOW-255/256, FLOW-390), as everyone sees them: columns as shares of the
-// card's width, each row its percentage of the screen height at least and
-// growing to fit its boxes, so a value is never cut off (FLOW-389); a long
-// value wraps. Phones keep the card's columns (FLOW-390 AC5). A viewer who
-// can't read a field doesn't get its box; a row or column holding only such
-// boxes collapses, like a page grid's (FLOW-320 A3).
+// (FLOW-255/256, FLOW-390, version 5 FLOW-454), as everyone sees them: each
+// row with its own columns as shares of the card's width, each its percentage
+// of the screen height at least and growing to fit its boxes, so a value is
+// never cut off (FLOW-389); a long value wraps. Every box fills its cell, so
+// there are no gaps under short values (FLOW-461). Phones keep the card's
+// columns (FLOW-390 AC5). A viewer who can't read a field doesn't get its box;
+// a column or row holding only such boxes collapses, like a page grid's
+// (FLOW-320 A3).
 
 // Gaps between a card grid's columns and rows, px (matches .layout-boxes).
 export const BOX_COL_GAP = 12;
 export const BOX_ROW_GAP = 8;
 
-export function boxPosition(box: Rect): CSSProperties {
-  return { gridColumn: `${box.x + 1} / span ${box.w}`, gridRow: `${box.y + 1} / span ${box.h}` };
+export function boxPosition(box: { x: number; w: number }): CSSProperties {
+  return { gridColumn: `${box.x + 1} / span ${box.w}` };
 }
 
 // A field box's value in record Edit mode (FLOW-388): set by the record page
@@ -74,33 +76,33 @@ export function BoxesView({
   source,
   row,
 }: {
-  // A card's boxes with their grid; a version 3 card's pixel boxes convert.
-  boxes: { grid?: BoxGrid["grid"]; boxes: LayoutBox[] };
+  // A card's boxes with their grid; older cards' boxes convert.
+  boxes: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[] };
   source: SourceKey;
   row: Record<string, unknown> | null;
 }) {
   const { grid, boxes } = boxGridOf(container);
   const visible = useVisibleBoxes(boxes, source);
   const screen = useScreenHeight();
-  const kept = keptTracks(grid, boxes.filter((box) => !layoutItemGone(box)), visible);
+  const view = viewGrid(grid, boxes.filter((box) => !layoutItemGone(box)), visible);
   return (
-    <div
+    <GridLayout
+      grid={view.grid}
+      items={view.items}
+      screen={screen}
+      colGap={BOX_COL_GAP}
+      rowGap={BOX_ROW_GAP}
       className="layout-boxes"
-      style={{
-        gridTemplateColumns: gridTemplate(kept.cols.map((index) => grid.cols[index])),
-        gridTemplateRows: growingRowTemplate(rowPixels(kept.rows.map((index) => grid.rows[index]), screen)),
-      }}
-    >
-      {readingOrder(visible).map((box) => (
+      renderItem={(box, place) => (
         <div
           key={box.id}
           className={`layout-box layout-box--${box.kind} ${styleClass(box.style)}`}
-          style={{ ...keptPlace(box, kept), ...styleVars(box.style) }}
+          style={{ ...place.style, ...fillStyle(box, view.grid, place.slot, screen, false), ...styleVars(box.style) }}
           data-box-id={box.id}
         >
           <BoxContent box={box} source={source} row={row} />
         </div>
-      ))}
-    </div>
+      )}
+    />
   );
 }

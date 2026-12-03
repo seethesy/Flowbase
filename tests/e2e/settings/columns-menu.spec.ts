@@ -1,14 +1,14 @@
 import { test, expect, type Page } from "../auth-fixture";
 import { consumable } from "../fixtures";
 import { seedInventory } from "../database";
+import { editPage, saveAndExit } from "../live-edit";
 
 // FLOW-423 against the real Worker: a table's Columns menu is drawn above the
 // page, so its card never clips it, it stays on screen, and no two options
 // share a name.
-const edit = (page: Page) => page.getByRole("button", { name: "Edit screen text" }).click();
+const edit = (page: Page) => editPage(page).click();
 const save = async (page: Page) => {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 };
 
 test("Kitchen › Ingredients' Columns menu opens fully visible, scrolls, and names every option once (AC1–AC4)", async ({ page }) => {
