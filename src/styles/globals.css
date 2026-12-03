@@ -213,28 +213,30 @@ strong {
   background: var(--soft);
   color: var(--text);
 }
-/* FLOW-449: delete buttons are red. White on #b91c1c is 6.5:1, on the hover
-   #991b1b 8.3:1; disabled keeps 7.7:1 instead of fading (button:disabled). */
+/* FLOW-449: delete buttons are red. FLOW-456: the app's red is #a91e34 (white
+   on it 7.2:1), hover and pressed #8a1829 (9.4:1); disabled keeps 7.7:1
+   instead of fading (button:disabled). */
 .btn-danger {
-  background: #b91c1c;
+  background: #a91e34;
   color: #fff;
 }
-.btn-danger:hover:not(:disabled) {
-  background: #991b1b;
+.btn-danger:hover:not(:disabled),
+.btn-danger:active:not(:disabled) {
+  background: #8a1829;
 }
 .btn-danger:disabled {
   opacity: 1;
   background: #f6dcdc;
   color: #7f1d1d;
 }
-/* Red text or icon on no fill: 6.5:1 on white, hover 7.3:1, disabled 6.8:1. */
+/* Red text or icon on no fill: 7.2:1 on white, hover 8.2:1. */
 .btn-danger-ghost {
   background: transparent;
   color: var(--error);
 }
 .btn-danger-ghost:hover:not(:disabled) {
   background: #fdecec;
-  color: #991b1b;
+  color: #8a1829;
 }
 .btn-danger-ghost:disabled {
   opacity: 1;
@@ -858,7 +860,7 @@ strong {
   background: #fef3c7;
 }
 .error {
-  color: #b91c1c;
+  color: #a91e34;
   background: #fee2e2;
 }
 .info {
@@ -1320,8 +1322,8 @@ tbody tr.table-row-openable {
 .time-input, .date-time-input { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; max-width: 100%; }
 /* FLOW-434: one typed time box ("7:30 PM"). */
 .time-input > input { width: 9em; max-width: 100%; }
-.time-input > input[aria-invalid="true"] { border-color: var(--danger, #b42318); }
-.time-input__error { flex-basis: 100%; color: var(--danger, #b42318); }
+.time-input > input[aria-invalid="true"] { border-color: var(--error); }
+.time-input__error { flex-basis: 100%; color: var(--error); }
 .event-time-note { color: var(--muted); }
 .date-time-input > input { min-width: 130px; flex: 1; }
 /* FLOW-421: the fold-all control is quiet text like the section tab text, at the
@@ -1372,7 +1374,7 @@ tbody tr.table-row-openable {
 }
 .error-message {
   background: #fef2f2;
-  color: #b91c1c;
+  color: #a91e34;
   padding: 12px;
   border-radius: 7px;
   font-size: 12px;
@@ -2602,13 +2604,118 @@ input.round-check:disabled {
   text-transform: none;
   letter-spacing: normal;
 }
-.live-copy-editor textarea {
-  width: 100%;
-  resize: vertical;
+/* FLOW-457: the wording box with live values as chips; a plural's two forms
+   side by side. */
+.live-copy-editor--plural {
+  width: min(560px, calc(100vw - 16px));
+}
+.live-copy-fields {
+  display: grid;
+  gap: 10px;
+}
+.live-copy-editor--plural .live-copy-fields {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.live-copy-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.live-copy-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.live-copy-input {
+  min-height: 2.6em;
+  max-height: 10em;
+  overflow-y: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border-dark);
+  border-radius: 6px;
+  background: var(--surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  cursor: text;
+}
+.live-copy-input:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.live-copy-input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.live-copy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 1px;
+  padding: 0 2px 0 7px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid #b9d2c1;
+  color: var(--primary-hover);
+  font-size: 0.86em;
+  line-height: 1.5;
+  white-space: nowrap;
+  user-select: none;
+}
+.live-copy-chip-remove {
+  border: 0;
+  background: none;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+.live-copy-chip-remove:hover {
+  color: var(--text);
+}
+.live-copy-insert {
+  position: relative;
+}
+.live-copy-insert-toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.live-copy-insert-menu {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: 0;
+  display: grid;
+  min-width: 160px;
+  margin-top: 4px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border-dark);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+.live-copy-insert-menu button {
+  border: 0;
+  background: none;
+  padding: 5px 8px;
+  text-align: left;
   font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.live-copy-insert-menu button:hover,
+.live-copy-insert-menu button:focus-visible {
+  background: var(--soft);
+}
+.live-copy-original {
+  justify-self: start;
 }
 .live-copy-error {
-  color: var(--danger, #b42318);
+  color: var(--error);
   font-size: 13px;
   margin: 0;
 }
@@ -2945,7 +3052,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   display: none;
 }
 .layout-grid-message.is-refused {
-  color: var(--danger, #b42318);
+  color: var(--error);
 }
 .layout-picker,
 .layout-preview {
@@ -2987,8 +3094,8 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   background: color-mix(in srgb, var(--layout-guide) 12%, transparent);
 }
 .layout-grid-highlight.is-refused {
-  border-color: var(--danger, #b42318);
-  background: color-mix(in srgb, #b42318 10%, transparent);
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
 }
 .layout-grid-highlight.is-selection {
   border-style: dashed;
@@ -3405,6 +3512,46 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .layout-color-row {
   display: flex;
   gap: 6px;
+}
+/* FLOW-456: Your colors under the Flowbase colors, each with a small ✕. */
+.layout-palette-custom {
+  margin-bottom: 6px;
+}
+.layout-palette-heading {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.layout-swatch-custom {
+  position: relative;
+  display: inline-flex;
+}
+.layout-swatch-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--border-dark);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 8px;
+  line-height: 12px;
+  cursor: pointer;
+}
+.layout-swatch-remove:hover {
+  color: var(--text);
+}
+.layout-palette-add {
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  color: var(--primary);
+  font-size: 12px;
+  cursor: pointer;
 }
 .layout-style-preview {
   padding: 8px;

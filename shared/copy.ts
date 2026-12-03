@@ -33,7 +33,8 @@ export const copyOverridesSchema = z.record(copyKeySchema, z.string());
 export type CopyOverrides = z.infer<typeof copyOverridesSchema>;
 
 // PUT /api/copy: one batch. Each entry carries its default's placeholder names so
-// the Worker can refuse an edit that drops or misspells one.
+// the Worker can refuse an edit that uses a value the text can't show
+// (FLOW-457: dropping one is allowed).
 export const copyEditSchema = z.object({
   key: copyKeySchema,
   text: copyTextSchema,
@@ -51,14 +52,16 @@ export function placeholderNames(text: string): string[] {
 
 // Whether a saved text still fits its default's placeholders (FLOW-277). A later
 // release can rename or drop a {placeholder}; an override written for the old
-// default would then show "{oldname}" or leave the new value out.
+// default would then show "{oldname}". Since FLOW-457 the Admin may leave a
+// value out, so a text fits when every placeholder it uses is one the default
+// has (a subset); it is stale only when it uses one the default no longer has.
 export function placeholdersMatch(defaultText: string, text: string): boolean {
-  const expected = placeholderNames(defaultText);
-  const found = placeholderNames(text);
-  return expected.length === found.length && expected.every((name, index) => name === found[index]);
+  const allowed = new Set(placeholderNames(defaultText));
+  return placeholderNames(text).every((name) => allowed.has(name));
 }
 
-// Names the edit is missing and names it added that the default doesn't have.
+// Names the edit left out (allowed since FLOW-457) and names it uses that the
+// default doesn't have (refused).
 export function comparePlaceholders(expected: readonly string[], text: string) {
   const found = placeholderNames(text);
   const want = new Set(expected);
@@ -68,15 +71,24 @@ export function comparePlaceholders(expected: readonly string[], text: string) {
   };
 }
 
-// The inline message for a text whose placeholders don't match, or null.
+// The inline message for a text that uses a value its default can't show, or
+// null. Leaving a value out is fine (FLOW-457).
 export function placeholderError(expected: readonly string[], text: string): string | null {
-  const { missing, unknown } = comparePlaceholders(expected, text);
-  if (missing.length) return `Keep ${missing.map((name) => `{${name}}`).join(", ")} in the text`;
-  if (unknown.length)
-    return `${unknown.map((name) => `{${name}}`).join(", ")} isn't available here. Use ${
-      expected.length ? expected.map((name) => `{${name}}`).join(", ") : "plain text"
-    }`;
-  return null;
+  const { unknown } = comparePlaceholders(expected, text);
+  if (!unknown.length) return null;
+  const names = unknown.map((name) => `{${name}}`).join(", ");
+  return unknown.length === 1 ? `${names} isn't a value this text can show` : `${names} aren't values this text can show`;
+}
+
+// A placeholder's readable name for its chip (FLOW-457): clientName -> "client
+// name", first_name -> "first name".
+export function placeholderLabel(name: string): string {
+  return name
+    .replace(/_/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .toLowerCase()
+    .trim();
 }
 
 // Splits a text into literal parts and placeholder names, in order.

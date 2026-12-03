@@ -1,8 +1,9 @@
 import { layoutLifecycleChanges } from "../../../shared/layout-deletion";
 import { emptyLayout } from "../../../shared/layout";
 import { asLatest } from "../../../shared/page-grid";
-import { eq, ne, sql } from "drizzle-orm";
+import { eq, notInArray, sql } from "drizzle-orm";
 import { NAV_LAYOUT_KEY } from "../../../shared/navigation-layout";
+import { PALETTE_KEY } from "../../../shared/layout-palette";
 import type { Actor } from "../../../shared/access";
 import type { LayoutDoc, SavedLayout, StoredLayoutDoc } from "../../../shared/layout";
 import { writeAudit } from "../../audit/log";
@@ -29,8 +30,12 @@ export async function getLayout(db: DbLike, pageKey: string): Promise<SavedLayou
 
 // Every saved page layout (FLOW-277 orphan report).
 export async function listLayouts(db: DbLike): Promise<{ pageKey: string; layout: StoredLayoutDoc }[]> {
-  // The navigation arrangement (FLOW-405) shares the table but isn't a page layout.
-  return db.select({ pageKey: uiLayout.pageKey, layout: uiLayout.layout }).from(uiLayout).where(ne(uiLayout.pageKey, NAV_LAYOUT_KEY));
+  // The navigation arrangement (FLOW-405) and the saved colors (FLOW-456)
+  // share the table but aren't page layouts.
+  return db
+    .select({ pageKey: uiLayout.pageKey, layout: uiLayout.layout })
+    .from(uiLayout)
+    .where(notInArray(uiLayout.pageKey, [NAV_LAYOUT_KEY, PALETTE_KEY]));
 }
 
 export async function saveLayout(db: Db, actor: Actor, pageKey: string, layout: LayoutDoc): Promise<SavedLayout> {

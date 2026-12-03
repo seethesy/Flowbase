@@ -8,6 +8,7 @@ import { orphansSchema } from "../../shared/live-edit-orphans";
 import { savedLayoutSchema } from "../../shared/layout";
 import { permissionsSchema } from "../../shared/role-permissions";
 import { navLayoutSchema } from "../../shared/navigation-layout-schema";
+import { paletteSchema } from "../../shared/layout-palette";
 import { shiftRowSchema } from "../../shared/schedule";
 import { navVisibilitySchema } from "../../shared/nav-visibility-schema";
 import { authConfigSchema, userSchema } from "../../shared/users";
@@ -146,6 +147,8 @@ export function responseSchema(
   // Page layouts (FLOW-253): GET and PUT answer with the saved layout, or null
   // with none saved. DELETE answers 204.
   if (resource === "layout") return savedLayoutSchema;
+  // The Admin's saved colors (FLOW-456): GET and PUT answer with them, or null.
+  if (resource === "layout-palette") return z.object({ palette: paletteSchema.nullable() });
   // Which roles see each heading and tab (FLOW-284): GET and PUT answer with every list.
   if (resource === "permissions" && id === "navigation") return navVisibilitySchema;
   // The sidebar's arrangement (FLOW-405): GET and PUT answer with it, or null.

@@ -37,6 +37,7 @@ import { timeTrackingRoutes } from "./routes/staff/time-tracking";
 import { settingsRoutes } from "./routes/settings/settings";
 import { copyRoutes } from "./routes/settings/copy";
 import { layoutRoutes } from "./routes/settings/layout";
+import { layoutPaletteRoutes } from "./routes/settings/layout-palette";
 import { permissionRoutes } from "./routes/settings/permissions";
 import { roleRoutes } from "./routes/settings/roles";
 import { notesRoutes } from "./routes/notes";
@@ -360,6 +361,8 @@ export function createApp(options: Options = {}) {
   app.route("/api/settings", settingsRoutes(options));
   app.route("/api/copy", copyRoutes(options));
   app.route("/api/layout", layoutRoutes(options));
+  // The Admin's saved colors (FLOW-456).
+  app.route("/api/layout-palette", layoutPaletteRoutes(options));
   app.route("/api/permissions", permissionRoutes(options));
   app.route("/api/roles", roleRoutes(options));
   app.route("/api/notes", notesRoutes(options));

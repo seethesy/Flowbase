@@ -1,0 +1,136 @@
+import { useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { RotateCcw } from "lucide-react";
+import { COPY_MAX_LENGTH, placeholderError, placeholderNames, placeholdersMatch } from "../../../shared/copy";
+import { Button } from "../../components/ui/button";
+import { useLiveEdit, type EditorTarget } from "../copy";
+import { WordingEditor } from "./wording-editor";
+
+// The inline wording editor (FLOW-240): one text, or a plural's two forms side
+// by side, each in the chip box (FLOW-457). Loaded on demand by LiveEditLayer.
+// Edit chrome, so its wording isn't wrapped in <T>.
+
+// One wording key's text in the editor: the chip box (FLOW-457), its checks,
+// the stale-override note and Use original.
+function WordingField({
+  id,
+  defaultText,
+  label,
+  autoFocus,
+}: {
+  id: string;
+  defaultText: string;
+  label: string;
+  autoFocus?: boolean;
+}) {
+  const live = useLiveEdit();
+  const placeholders = placeholderNames(defaultText);
+  const pending = live.pending[id];
+  const saved = live.overrides[id];
+  const [draft, setDraft] = useState(() => (pending ? (pending.text ?? defaultText) : (saved ?? defaultText)));
+  const errorId = `live-copy-error-${id.replace(/[^a-z0-9-]/gi, "-")}`;
+  const error = placeholderError(placeholders, draft) ?? (draft.length > COPY_MAX_LENGTH ? `Keep the text under ${COPY_MAX_LENGTH} characters` : null);
+  const resettable = saved !== undefined || (pending?.text ?? null) !== null;
+  const update = (text: string) => {
+    setDraft(text);
+    live.stage(id, text, defaultText, placeholders);
+  };
+  return (
+    <div className="live-copy-field">
+      {label !== "Text" && <span className="live-copy-field-label">{label}</span>}
+      <WordingEditor
+        value={draft}
+        allowed={placeholders}
+        label={label}
+        invalid={Boolean(error)}
+        describedBy={error ? errorId : undefined}
+        autoFocus={autoFocus}
+        onChange={update}
+      />
+      {error && (
+        <p id={errorId} className="live-copy-error" role="alert">
+          {error}
+        </p>
+      )}
+      {!draft.trim() && <p className="live-copy-error" role="alert">The text can't be empty</p>}
+      {saved !== undefined && !pending && !placeholdersMatch(defaultText, saved) && (
+        <p className="live-copy-stale-note">
+          {`This text was saved for an older version of the screen, so the original shows. Update it to use only ${
+            placeholders.length ? placeholders.map((name) => `{${name}}`).join(", ") : "plain text"
+          } to use it again.`}
+        </p>
+      )}
+      {resettable && (
+        <Button
+          variant="ghost"
+          className="live-copy-original"
+          onClick={() => {
+            setDraft(defaultText);
+            live.stage(id, null, defaultText, placeholders);
+          }}
+        >
+          <RotateCcw size={14} />
+          Use original
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function CopyEditor({ target }: { target: EditorTarget }) {
+  const live = useLiveEdit();
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  // A plural's two forms side by side (FLOW-457); otherwise the one text.
+  const forms = target.plural
+    ? [
+        { id: target.plural.one.id, defaultText: target.plural.one.defaultText, label: "One" },
+        { id: target.plural.other.id, defaultText: target.plural.other.defaultText, label: "Other" },
+      ]
+    : [{ id: target.id, defaultText: target.defaultText, label: "Text" }];
+  useLayoutEffect(() => {
+    const place = () => {
+      const rect = target.anchor.getBoundingClientRect();
+      const width = Math.min(target.plural ? 560 : 360, window.innerWidth - 16);
+      setPosition({
+        top: Math.min(rect.bottom + 6, window.innerHeight - 260),
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [target.anchor, target.plural]);
+  // Inside a modal drawer the editor must sit in the drawer, or it can't take focus.
+  const host = (target.anchor.closest("[role='dialog']") as HTMLElement | null) ?? document.body;
+  return createPortal(
+    <div
+      className={`live-copy-editor${target.plural ? " live-copy-editor--plural" : ""}`}
+      role="dialog"
+      aria-label="Edit text"
+      style={{ top: position.top, left: position.left }}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Escape") live.close();
+      }}
+      onClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <div className="live-copy-fields">
+        {forms.map((form) => (
+          <WordingField key={form.id} id={form.id} defaultText={form.defaultText} label={form.label} autoFocus={form.id === target.id} />
+        ))}
+      </div>
+      <div className="live-copy-editor-actions">
+        <small>{target.plural ? target.id.replace(/\.(one|other)$/, "") : target.id}</small>
+        <Button variant="outline" onClick={() => live.close()}>
+          Done
+        </Button>
+      </div>
+    </div>,
+    host,
+  );
+}

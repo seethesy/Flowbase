@@ -142,7 +142,10 @@ describe("text checks", () => {
   it("compares an override's placeholders with the current default (AC4)", () => {
     expect(placeholdersMatch("{count} leads", "{count} open leads")).toBe(true);
     expect(placeholdersMatch("{count} leads", "{total} leads")).toBe(false);
-    expect(placeholdersMatch("{count} of {total}", "{count} leads")).toBe(false);
+    // FLOW-457: leaving a value out still fits; only a value the default lacks is stale.
+    expect(placeholdersMatch("{count} of {total}", "{count} leads")).toBe(true);
+    expect(placeholdersMatch("{count} leads", "Leads")).toBe(true);
+    expect(placeholdersMatch("{count} leads", "{count} of {total} leads")).toBe(false);
     expect(placeholdersMatch("Leads", "Open leads")).toBe(true);
   });
 });

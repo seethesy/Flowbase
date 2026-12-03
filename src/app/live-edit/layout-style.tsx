@@ -20,33 +20,14 @@ import { RoundCheck } from "../../components/ui/round-check";
 import { activeRoleKeys } from "../../../shared/access";
 import { roleLabel } from "../../services/users";
 import { FloatingPopover } from "./floating-popover";
+import { ColorPalette } from "./color-palette";
 
 // The look of a block or box: text and background colors (FLOW-253), border,
-// corners, padding, title bar, accent stripe and presets (FLOW-278). Colors: a swatch palette of
-// Flowbase tokens and the eight pipeline colors (FLOW-251), a custom hex, and
-// Default. Text color reaches headings, labels, values and free text; links,
+// corners, padding, title bar, accent stripe and presets (FLOW-278). Colors:
+// the shared ColorPalette (FLOW-456: Flowbase colors, Your colors, a hex input
+// and Default). Text color reaches headings, labels, values and free text; links,
 // status pills and buttons keep their own colors (see .layout-styled in
 // globals.css). Edit chrome, so its wording isn't wrapped in <T>.
-
-export const swatches: { name: string; hex: string }[] = [
-  { name: "Text", hex: "#202c27" },
-  { name: "Muted", hex: "#64746b" },
-  { name: "Primary", hex: "#327459" },
-  { name: "Success", hex: "#166534" },
-  { name: "Warning", hex: "#92400e" },
-  { name: "Error", hex: "#b91c1c" },
-  { name: "Info", hex: "#1d4ed8" },
-  { name: "White", hex: "#ffffff" },
-  { name: "Soft green", hex: "#edf3ee" },
-  { name: "Inquiry", hex: "#e8e7e7" },
-  { name: "Pitching", hex: "#f8d5cc" },
-  { name: "P Creation", hex: "#c9d9df" },
-  { name: "P Sent", hex: "#d9d3fb" },
-  { name: "Negotiation", hex: "#fbe4a7" },
-  { name: "Closing", hex: "#f7d0c9" },
-  { name: "Closed", hex: "#a1261d" },
-  { name: "Lost", hex: "#3f3f3f" },
-];
 
 // Named looks (FLOW-278): each sets the whole style; Default clears it.
 export const stylePresets: { name: string; style: BlockStyle }[] = [
@@ -91,63 +72,6 @@ function Choice<V extends string>({
           {names[option]}
         </button>
       ))}
-    </fieldset>
-  );
-}
-
-function ColorControl({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string | undefined;
-  onChange: (value: string | undefined) => void;
-}) {
-  const [draft, setDraft] = useState(value ?? "");
-  const valid = /^#[0-9a-fA-F]{6}$/.test(draft);
-  return (
-    <fieldset className="layout-color">
-      <legend>{label}</legend>
-      <div className="layout-swatches">
-        {swatches.map((swatch) => (
-          <button
-            type="button"
-            key={swatch.hex}
-            className="layout-swatch"
-            style={{ background: swatch.hex }}
-            aria-label={`${label}: ${swatch.name}`}
-            aria-pressed={value === swatch.hex}
-            title={swatch.name}
-            onClick={() => {
-              setDraft(swatch.hex);
-              onChange(swatch.hex);
-            }}
-          />
-        ))}
-      </div>
-      <div className="layout-color-row">
-        <input
-          aria-label={`${label} hex`}
-          value={draft}
-          maxLength={7}
-          placeholder="#rrggbb"
-          aria-invalid={draft !== "" && !valid ? true : undefined}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            if (/^#[0-9a-fA-F]{6}$/.test(event.target.value)) onChange(event.target.value.toLowerCase());
-          }}
-        />
-        <Button
-          variant="ghost"
-          onClick={() => {
-            setDraft("");
-            onChange(undefined);
-          }}
-        >
-          Default
-        </Button>
-      </div>
     </fieldset>
   );
 }
@@ -308,8 +232,8 @@ export function StylePopover({
           Default look
         </button>
       </fieldset>
-      <ColorControl key={`text-${version}`} label="Text color" value={style?.text} onChange={(value) => set("text", value)} />
-      <ColorControl key={`background-${version}`} label="Background color" value={style?.background} onChange={(value) => set("background", value)} />
+      <ColorPalette key={`text-${version}`} label="Text color" value={style?.text} onChange={(value) => set("text", value)} />
+      <ColorPalette key={`background-${version}`} label="Background color" value={style?.background} onChange={(value) => set("background", value)} />
       <fieldset className="layout-style-choice">
         <legend>Border</legend>
         <button type="button" aria-pressed={style?.border === "none"} onClick={() => set("border", style?.border === "none" ? undefined : "none")}>
@@ -317,9 +241,9 @@ export function StylePopover({
         </button>
       </fieldset>
       {style?.border !== "none" && (
-        <ColorControl key={`border-${version}`} label="Border color" value={style?.border} onChange={(value) => set("border", value)} />
+        <ColorPalette key={`border-${version}`} label="Border color" value={style?.border} onChange={(value) => set("border", value)} />
       )}
-      <ColorControl key={`accent-${version}`} label="Accent stripe" value={style?.accent} onChange={(value) => set("accent", value)} />
+      <ColorPalette key={`accent-${version}`} label="Accent stripe" value={style?.accent} onChange={(value) => set("accent", value)} />
       <Choice
         label="Corners"
         value={style?.radius}
