@@ -5,7 +5,7 @@ import { activeRoleKeys } from "../../shared/access";
 
 // Every assignable role, custom ones too (FLOW-393), in the Admin's order.
 type Role = string;
-import { layoutItemGone, type LayoutBlock, type LayoutDoc } from "../../shared/layout";
+import { cardTitle, layoutItemGone, type LayoutBlock, type LayoutDoc } from "../../shared/layout";
 import {
   areas,
   cardShown,
@@ -57,7 +57,7 @@ type CardRow = { id: string; name: string };
 
 function cardRows(doc: LayoutDoc | null): CardRow[] {
   const custom = (doc?.blocks ?? []).flatMap((block) =>
-    block.kind === "card" && !layoutItemGone(block) ? [{ id: block.id, name: block.card.title }] : [],
+    block.kind === "card" && !layoutItemGone(block) ? [{ id: block.id, name: cardTitle(block.card) || "Card" }] : [],
   );
   return [...dashboardCards.filter((card) => !doc?.blocks.some((block) => block.id === card.key && layoutItemGone(block))).map((card) => ({ id: card.key, name: card.label })), ...custom];
 }

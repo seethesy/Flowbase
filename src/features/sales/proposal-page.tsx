@@ -20,6 +20,8 @@ import { useResource } from "../../app/useResource";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { T, LabelT } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
+import { LayoutItem, LayoutRow } from "../../app/live-edit/layout-row";
+import { usePageLayout } from "../../app/live-edit/layout-state";
 import { FieldCard } from "../../app/live-edit/field-card";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import {
@@ -62,7 +64,6 @@ import {
 } from "./proposal-edit-fields";
 import "../events/event-proposals.css";
 import "./proposal-page.css";
-import { LayoutItem } from "../../app/live-edit/layout-row";
 
 // FLOW-419: a proposal's own page (/proposals/:id), replacing the drawer on the
 // event page. The current version shows as a scrollable PDF; the toolbar holds
@@ -120,6 +121,8 @@ export function ProposalPage() {
   const owners = useResource(["lead-owners"], leadsApi.owners, { enabled: editing });
   // A different proposal (same page component) leaves Edit mode.
   const [draftFor, setDraftFor] = useState(id);
+  // FLOW-481: the toolbar's Delete is a row item, so the Admin can recolor, move or hide it.
+  const toolbarLayout = usePageLayout("proposals.detail", [], null);
   if (draftFor !== id) {
     setDraftFor(id);
     setDraft(null);
@@ -300,7 +303,9 @@ export function ProposalPage() {
       {!editing && (
         <div className="proposal-toolbar__end">
           {/* FLOW-400: the Admin and the record's salesperson. */}
-          <DeleteProposalButton proposal={p} onDeleted={leave} />
+          <LayoutRow layout={toolbarLayout} rowKey="proposal-toolbar.end">
+            <LayoutItem id="proposals.delete" name="Delete proposal"><DeleteProposalButton proposal={p} onDeleted={leave} /></LayoutItem>
+          </LayoutRow>
         </div>
       )}
     </div>

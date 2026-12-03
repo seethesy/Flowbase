@@ -126,12 +126,15 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
 export function TableLayout({
   tableKey,
   codeColumns,
+  paged = false,
   children,
 }: {
   tableKey: string;
   codeColumns: CodeColumn[];
+  // A table with its own pager that reads the rows per page default (FLOW-481).
+  paged?: boolean;
   children: (layout: ReturnType<typeof useTableLayout>) => ReactNode;
 }) {
-  const layout = useTableLayout(tableKey, codeColumns);
+  const layout = useTableLayout(tableKey, codeColumns, paged);
   return layout.deleted || layout.hidden ? null : <>{layout.wrap(children(layout))}</>;
 }

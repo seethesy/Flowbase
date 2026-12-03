@@ -16,7 +16,6 @@ import {
   type Sides,
 } from "../../../shared/layout";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { RoundCheck } from "../../components/ui/round-check";
 import { buttonContrastOk, DEFAULT_BUTTON_FILL, DEFAULT_BUTTON_TEXT } from "../../../shared/contrast";
 import { ColorPalette } from "./color-palette";
 
@@ -361,13 +360,6 @@ export function StylePanel({
             names={{ small: "Small", normal: "Normal", large: "Large" }}
             onChange={(value) => set("titleSize", value)}
           />
-          <label className="layout-visible-to">
-            <RoundCheck
-              checked={Boolean(style?.titleHidden)}
-              onChange={(event) => set("titleHidden", event.target.checked || undefined)}
-            />{" "}
-            Hide title bar
-          </label>
         </>
       )}
       <p className="layout-style-preview" style={{ color: style?.text ?? DEFAULT_TEXT, background: style?.background ?? DEFAULT_BACKGROUND }}>

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../app/queryClient";
 import { canReadField, fieldRegistry, type SourceKey } from "../../shared/fields";
-import { layoutItemGone, type CardConfig } from "../../shared/layout";
+import { cardTitle, layoutItemGone, type CardConfig } from "../../shared/layout";
 import type { Actor } from "../../shared/access";
 import { T } from "../app/copy";
 import { usePermissions } from "../app/permissions";
@@ -67,22 +67,24 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
   const problem = cardProblem(card, source ?? null, actor);
   // FLOW-463: a custom card folds when the Admin lets people collapse it. A
   // card without a heading has nowhere for the arrow, so it stays open.
-  const titled = Boolean(card.title.trim());
-  const folding = useCardFolding({ label: card.title, cardKey: `${cardId}.title`, collapsible: false });
+  // FLOW-464: the old placeholder title "Heading" counts as none.
+  const title = cardTitle(card);
+  const titled = Boolean(title);
+  const folding = useCardFolding({ label: title, cardKey: `${cardId}.title`, collapsible: false });
   const fold = titled && !preview ? folding : { ...folding, collapsible: false, folded: false, arrow: null };
   const heading = (
     <div className="section-heading">
-      <h2>{card.title}</h2>
+      <h2>{title}</h2>
       {fold.arrow && <span className="section-heading-actions">{fold.arrow}</span>}
     </div>
   );
   return (
-    <section className={`panel layout-card${fold.folded && !fold.keepSpace ? " panel--folded" : ""}`} data-card-id={cardId}>
+    <section className={`panel layout-card${fold.folded && !fold.keepSpace ? " panel--folded" : ""}`} data-card-id={cardId} aria-label={titled ? undefined : "Card"}>
       {/* FLOW-459: a card whose heading was deleted shows none. */}
       {!titled ? null : preview ? (
         heading
       ) : (
-        <LayoutHeader headerKey={`${cardId}.title`} name={`${card.title} header`}>
+        <LayoutHeader headerKey={`${cardId}.title`} name={`${title} header`}>
         {heading}
         </LayoutHeader>
       )}

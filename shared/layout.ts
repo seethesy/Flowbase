@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { copyKeySchema } from "./copy";
 import { roleKeySchema } from "./access";
 import { fieldDef, fieldRegistry, isSourceKey, sourceKeys, type SourceKey } from "./fields";
 import { styleContrastOk } from "./contrast";
@@ -174,6 +175,8 @@ export const gridSchema = z
 // coordinates, like a page block's; in version 3 it spanned columns of 12 with
 // a pixel top (y) and height (h) (FLOW-357), 28px rows before that.
 export const textVariants = ["heading", "text", "note"] as const;
+// A page's text blocks, plus a Divider (FLOW-465): a plain line across its cell.
+export const pageTextVariants = ["heading", "text", "note", "divider"] as const;
 export const MAX_BOX_TOP = 20000;
 export const MAX_BOX_HEIGHT = 4000;
 export const boxSchema = z
@@ -370,7 +373,7 @@ function schemasFor<G extends z.ZodType>(grid: G) {
           id: blockId,
           ...position,
           ...blockOptions,
-          variant: z.enum(textVariants),
+          variant: z.enum(pageTextVariants),
           text: plainText(2000),
           // A Note's notes doc settings (FLOW-355), as on a note box.
           noteTitle: plainText(200).optional(),
@@ -392,6 +395,9 @@ function schemasFor<G extends z.ZodType>(grid: G) {
     // card heading's actions, a filter bar. Keyed by the row's key; each item by
     // its id (its wording key, or a LayoutItem id). Order, style and deletion.
     rows: z.record(rowKeySchema, layoutRowSchema).optional(),
+    // FLOW-464: static wording deleted from this page, by its wording key (a
+    // <T id>): the text renders nothing here until restored. Never record values.
+    texts: z.record(copyKeySchema, z.object({ ...lifecycleShape, style: styleSchema.optional() }).strict()).optional(),
     // Each layout-aware table's filter bar (FLOW-391), in order. Absent: the code's.
     tableFilters: z.record(layoutKeySchema, tableFilterItemSchema.array().max(MAX_TABLE_FILTERS)).optional(),
   };
@@ -403,6 +409,10 @@ const v4 = schemasFor(gridSchemaV4);
 export const cardDisplaySchema = v5.display;
 export const cardConfigSchema = v5.card;
 export type CardConfig = z.infer<typeof cardConfigSchema>;
+// FLOW-464: a card created with the old default title "Heading" (FLOW-363)
+// and never renamed shows no heading; new cards start with none.
+export const LEGACY_CARD_TITLE = "Heading";
+export const cardTitle = (card: { title: string }) => (card.title.trim() === LEGACY_CARD_TITLE ? "" : card.title.trim());
 export const builtinDataSchema = v5.builtinData;
 export type BuiltinData = z.infer<typeof builtinDataSchema>;
 export const blockSchema = v5.block;
@@ -792,6 +802,9 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
   for (const [key, header] of Object.entries(doc.headers ?? {}))
     if (!styleContrastOk(header.style))
       problems.push({ path: `headers.${key}.style`, message: "Text and background colors are too close." });
+  for (const [key, text] of Object.entries(doc.texts ?? {}))
+    if (!styleContrastOk(text.style))
+      problems.push({ path: `texts.${key}.style`, message: "Text and background colors are too close." });
   for (const [key, row] of Object.entries(doc.rows ?? {})) {
     if (!styleContrastOk(row.style))
       problems.push({ path: `rows.${key}.style`, message: "Text and background colors are too close." });

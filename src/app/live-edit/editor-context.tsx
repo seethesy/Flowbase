@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLiveEdit } from "../copy";
-import type { GridDoc, GridResult, Names, Slot } from "../../../shared/page-grid";
+import type { CellRef, GridDoc, GridResult, Names, Slot } from "../../../shared/page-grid";
 
 // The Workspace Builder's editor state (FLOW-455), shared by the editor shell
 // (top bar, tool rail, panels, breadcrumb, inspector) and the grids being
@@ -70,9 +70,72 @@ export type GridHandle = {
   // Applies a result at once (Undo takes it back, FLOW-455) or says why not.
   run: (result: GridResult<GridDoc>) => boolean;
   commit: (doc: GridDoc) => void;
+  // A page's own grid: its tools for the Add, Structure and Deleted panels.
+  page?: PageTools;
   // FLOW-467: Ctrl/Cmd+A selects every element on it (grids that allow several).
   selectAll?: () => void;
 };
+// ---- The page's own tools for the rail's panels (FLOW-465, FLOW-466) --------
+// What the Add panel puts on the page: a card (with a style preset), a table
+// or field card, a text block, a heading, a Note or a Divider.
+export type AddWhat =
+  | { kind: "card"; preset?: "Standard" | "Elevated" | "Minimal" }
+  | { kind: "table" }
+  | { kind: "fields" }
+  | { kind: "text"; variant: "heading" | "text" | "note" | "divider" };
+// Where: an empty cell (or one of free elements, at a point), a new row
+// between rows (`between` is the new row's index), or a new row at the bottom.
+export type AddTarget = CellRef | { between: number } | "bottom";
+// The drag data of an Add panel tile (an AddWhat as JSON).
+export const ADD_MIME = "application/x-flowbase-add";
+// One line of the Structure panel's tree.
+export type TreeNode = {
+  key: string;
+  // "Row", "Cell", "Stack", "Card", "Table", "Heading", "Button"…
+  kind: string;
+  label: string;
+  selected?: boolean;
+  // A page block: its id, for moving and the eye and lock.
+  blockId?: string;
+  // An empty cell: where a dragged element goes.
+  slot?: Slot;
+  locked?: boolean;
+  // Hide is only for the page's own cards.
+  canHide?: boolean;
+  // An element drawn inside a block (a heading, a button, a box): its DOM key.
+  domKey?: string;
+  children: TreeNode[];
+};
+// A hidden element (Show) or a deleted one (Restore, Delete forever).
+export type HiddenEntry = { key: string; name: string; kind: string; show: () => void };
+export type DeletedEntry = { key: string; name: string; kind: string; by: string; at: string; restore: () => void; forever?: () => void };
+export type PageTools = {
+  pageKey: string;
+  // "This page", or a nested page grid's name ("Timeline").
+  label: string;
+  main: boolean;
+  // Why Add can't put this on the page now (the limits), or undefined.
+  refusal: (what: AddWhat) => string | undefined;
+  add: (what: AddWhat, target: AddTarget, point?: { x: number; y: number }) => void;
+  // Click a tile: then pick a cell, or New row at bottom.
+  startAdd: (what: AddWhat) => void;
+  placing: boolean;
+  tree: TreeNode[];
+  selectBlock: (id: string) => void;
+  // Shift-click in the tree: adds it to, or takes it from, the selection (FLOW-467).
+  toggleBlock: (id: string) => void;
+  // Moves a block to another block's cell (a taken cell swaps) or an empty cell.
+  moveTo: (id: string, to: { blockId: string } | { slot: Slot }) => void;
+  // The previous or next element in reading order: Alt+Arrow in the tree.
+  moveBy: (id: string, step: -1 | 1) => void;
+  setHidden: (id: string) => void;
+  setLocked: (id: string, locked: boolean) => void;
+  hidden: HiddenEntry[];
+  deleted: DeletedEntry[];
+  canReset: boolean;
+  reset: () => void;
+};
+
 export type PanelName = "add" | "structure" | "grid" | "menu" | "words" | "deleted";
 export type Placement = "docked" | "floating" | "closed";
 export type EditorPrefs = {
@@ -270,11 +333,18 @@ export function useRegisterGrid(handle: GridHandle | null) {
       get names() { return read().names; },
       run: (result) => read().run(result),
       commit: (doc) => read().commit(doc),
+      get page() { return read().page; },
       get selectAll() { return read().selectAll; },
     };
     return register(entry);
   }, [key, register]);
-  const content = handle ? JSON.stringify(handle.doc.grid) + JSON.stringify(handle.doc.blocks.map((b) => [b.id, b.x, b.y, b.w, b.at, b.sub, b.hidden, b.deleted ? 1 : 0, b.removed])) : "";
+  // A page's panels list its hidden and deleted elements and its tree, so any
+  // change to its document (or to placing) redraws them.
+  const content = handle
+    ? handle.page
+      ? JSON.stringify(handle.doc) + String(handle.page.placing)
+      : JSON.stringify(handle.doc.grid) + JSON.stringify(handle.doc.blocks.map((b) => [b.id, b.x, b.y, b.w, b.at, b.sub, b.hidden, b.deleted ? 1 : 0, b.removed]))
+    : "";
   useEffect(() => {
     if (content) bump?.();
   }, [content, bump]);

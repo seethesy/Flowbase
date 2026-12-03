@@ -78,7 +78,6 @@ export function LiveEditLayer() {
           <CopyEditor key={live.target.id} target={live.target} />
         </Suspense>
       )}
-      {live.editing && <OrphanNotice />}
       {/* Mounted only in edit mode: useBlocker needs the app's data router. */}
       {live.editing && <LeaveGuard />}
     </>
@@ -157,11 +156,11 @@ function LeaveGuard() {
 
 // Saved edits that no longer match a screen (FLOW-277): wording under a key no
 // screen renders, and layout blocks or field cards a page no longer has. The
-// Admin deletes each, or moves it to a key or id a screen has.
-function OrphanNotice() {
+// Admin deletes each, or moves it to a key or id a screen has. In the Words
+// panel (FLOW-466).
+export function OrphanList() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: COPY_ORPHANS_QUERY_KEY, queryFn: copyApi.orphans, retry: false });
-  const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const resolve = useMutation({
     mutationFn: copyApi.resolveOrphan,
@@ -175,14 +174,13 @@ function OrphanNotice() {
   });
   const orphans: Orphans | undefined = query.data;
   const count = orphans ? orphans.copy.length + orphans.blocks.length : 0;
-  if (!count) return null;
   const act = (action: OrphanAction) => resolve.mutate(action);
   return (
-    <div className="live-edit-orphans" role="region" aria-label="Saved edits that no longer match a screen">
-      <button type="button" className="live-edit-orphans-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {count === 1 ? "1 saved edit no longer matches a screen" : `${count} saved edits no longer match a screen`}
-      </button>
-      {open && (
+    <section className="live-edit-orphans" aria-label="Saved edits that no longer match a screen">
+      <h5>{`Saved edits that no longer match a screen (${count})`}</h5>
+      {!count ? (
+        <p className="muted">Every saved edit matches a screen.</p>
+      ) : (
         <div className="live-edit-orphans-list">
           <ErrorText message={error} />
           <ul>
@@ -211,7 +209,7 @@ function OrphanNotice() {
           </ul>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

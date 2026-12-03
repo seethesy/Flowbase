@@ -49,7 +49,7 @@ import {
   setLineHeight,
   trackPixels,
 } from "../../../shared/page-grid-edit";
-import { useEditor, useRegisterGrid, type GridHandle, type Selection } from "./editor-context";
+import { useEditor, useRegisterGrid, type GridHandle, type PageTools, type Selection } from "./editor-context";
 import { fillStyle, GridLayout } from "./grid-layout";
 
 // The Workspace Builder canvas (FLOW-458): one grid being edited, page or
@@ -232,6 +232,7 @@ export function GridCanvas<I extends GridItem>({
   selectionFor,
   renderItem,
   onMessage,
+  page,
   multiSelect = false,
 }: {
   gridKey: string;
@@ -257,6 +258,8 @@ export function GridCanvas<I extends GridItem>({
   selectionFor: (item: I, slot: Slot, crumbs: string[]) => Selection;
   renderItem: (item: I, frame: ItemFrame) => ReactNode;
   onMessage?: (text: string, refused: boolean) => void;
+  // A page's own grid: its tools for the rail's panels (FLOW-465, FLOW-466).
+  page?: PageTools;
   // FLOW-467: Shift-click adds or removes an element, Ctrl/Cmd+A selects all.
   multiSelect?: boolean;
 }) {
@@ -304,13 +307,14 @@ export function GridCanvas<I extends GridItem>({
       names,
       run: run as GridHandle["run"],
       commit: commit as GridHandle["commit"],
+      page,
       selectAll: multiSelect
         ? () => editor?.selectGroup(doc.blocks.filter(blockShown).map((item) => selectionFor(item, slotOf(item), [...crumbs, ...slotCrumbs(doc, slotOf(item))])))
         : undefined,
     }),
     // selectionFor and crumbs are rebuilt each render; doc stands for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [gridKey, label, main, doc, names, run, commit, multiSelect, editor?.selectGroup],
+    [gridKey, label, main, doc, names, run, commit, page, multiSelect, editor?.selectGroup],
   );
   useRegisterGrid(editor ? handle : null);
 

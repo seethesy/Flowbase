@@ -4,7 +4,7 @@ import { browserDb } from "../database";
 import { choose } from "../dropdown";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
-import { startEditing, saveAndExit, inspectorTab, selectElement } from "../live-edit";
+import { startEditing, saveAndExit, inspectorTab, selectElement, resetPage } from "../live-edit";
 
 // FLOW-391 on the real Worker and database: the Admin arranges the Staff
 // table's filters in live edit, saved in the page layout for everyone.
@@ -60,7 +60,7 @@ test("Admin adds an Account status filter and hides Has a car; everyone gets the
   await context.close();
 });
 
-test("Reset page layout brings the code's filters back (FLOW-391 AC2)", async ({ page }) => {
+test("Reset this page to the original brings the code's filters back (FLOW-391 AC2)", async ({ page }) => {
   await page.goto("/#/staff");
   await startEditing(page);
   // FLOW-460: the bar's filters are in its inspector's Content tab.
@@ -72,8 +72,7 @@ test("Reset page layout brings the code's filters back (FLOW-391 AC2)", async ({
   await expect(filtersBar(page).getByLabel("Has a car", { exact: true })).toHaveCount(0);
 
   await startEditing(page);
-  await page.getByRole("button", { name: "Reset page layout", exact: true }).click();
-  await page.getByRole("alertdialog", { name: "Reset page layout?" }).getByRole("button", { name: "Reset" }).click();
+  await resetPage(page);
   await saveAndExit(page);
   await expect(filtersBar(page).getByLabel("Has a car", { exact: true })).toBeVisible();
   await expect(filtersBar(page).getByLabel("Account status", { exact: true })).toHaveCount(0);

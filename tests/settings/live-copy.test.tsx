@@ -359,14 +359,16 @@ describe("live edits across releases", () => {
       },
     });
     startEditing();
-    fireEvent.click(await screen.findByRole("button", { name: "2 saved edits no longer match a screen" }));
-    const notice = screen.getByRole("region", { name: "Saved edits that no longer match a screen" });
+    // FLOW-466: they are listed in the Words panel.
+    fireEvent.click(await screen.findByRole("button", { name: "Words" }));
+    const notice = await screen.findByRole("region", { name: "Saved edits that no longer match a screen" });
+    expect(await within(notice).findByText("Saved edits that no longer match a screen (2)")).toBeInTheDocument();
     const first = within(notice).getByText('"Old title"').closest("li")!;
     fireEvent.click(within(first as HTMLElement).getByRole("button", { name: "Delete" }));
     await waitFor(() =>
       expect(writes.at(-1)?.body).toEqual({ action: "delete", type: "copy", key: "retired.screen.title" }),
     );
-    expect(await screen.findByRole("button", { name: "1 saved edit no longer matches a screen" })).toBeInTheDocument();
+    expect(await within(notice).findByText("Saved edits that no longer match a screen (1)")).toBeInTheDocument();
     const second = within(notice).getByText('"Old note"').closest("li") as HTMLElement;
     fireEvent.click(within(second).getByRole("button", { name: "Move to key" }));
     fireEvent.change(within(second).getByRole("textbox", { name: "New wording key" }), { target: { value: "test.screen.title" } });
@@ -374,6 +376,6 @@ describe("live edits across releases", () => {
     await waitFor(() =>
       expect(writes.at(-1)?.body).toEqual({ action: "move", type: "copy", key: "retired.screen.note", to: "test.screen.title" }),
     );
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Saved edits that no longer match a screen" })).toBeNull());
+    expect(await within(notice).findByText("Every saved edit matches a screen.")).toBeInTheDocument();
   });
 });

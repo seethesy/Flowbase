@@ -5,7 +5,7 @@ import { browserDb, seedRecords } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, namedBlock, putLayout, row, rowsDoc } from "./page-grid-helpers";
-import { editorBar, inspectorTab, saveAndExit, select, startEditing, tool } from "../live-edit";
+import { editorBar, inspectorTab, openPanel, saveAndExit, select, startEditing, tool } from "../live-edit";
 
 // FLOW-467 on the real Worker and database: Shift-click (or Ctrl/Cmd+A)
 // selects several elements; the mini toolbar and inspector act on them all
@@ -78,8 +78,10 @@ test("deleting two selected cards asks once, and both go to Deleted items (AC3)"
   await expect(confirm).toContainText("Delete 2 items from this layout?");
   await confirm.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(status(page)).toContainText("Deleted 2 items.");
-  await page.getByRole("button", { name: "Deleted items (2)", exact: true }).click();
-  const tray = page.getByRole("dialog", { name: "Deleted items", exact: true });
+  // FLOW-466: the Deleted panel lists them.
+  const panel = await openPanel(page, "Deleted");
+  await expect(panel.getByRole("heading", { name: "Deleted (2)", exact: true })).toBeVisible();
+  const tray = panel.getByRole("list", { name: "Deleted on this page" });
   await expect(tray).toContainText("Client");
   await expect(tray).toContainText("Notes");
 });

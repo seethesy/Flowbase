@@ -19,11 +19,10 @@ import {
   save,
   screenHeight,
   selectBlock,
-  toolbar,
   viewBlock,
   viewGrid,
 } from "./page-grid-helpers";
-import { cancelEditing, editorBar, inspector, inspectorTab } from "../live-edit";
+import { cancelEditing, editorBar, inspector, inspectorTab, openPanel, resetPage, setCardHeading } from "../live-edit";
 
 // FLOW-322 on the version 5 grid (FLOW-454): end-to-end proof, on the real
 // Worker and database, that a grid authored in the editor keeps its
@@ -98,13 +97,14 @@ test("Inventory Bar: a card added in a new row below List starts at its boundary
   await edit(page);
   const panel = await openGridPanel(page);
   await panel.getByRole("button", { name: "+ Add row" }).click();
-  await toolbar(page, KEY).getByRole("button", { name: "Add card", exact: true }).click();
+  // FLOW-465: the Add panel's Card tile, then a cell.
+  await (await openPanel(page, "Add")).getByRole("button", { name: "Card", exact: true }).click();
   const cell = editGrid(page, KEY).getByRole("button", { name: "Place here: Empty cell, row 3, column 1" });
   const previewed = await boxOf(cell);
   await cell.click();
   // FLOW-459: the card is placed at once and its Content tab opens.
   const builder = inspector(page).getByRole("group", { name: "Card content" });
-  await builder.getByLabel("Heading").fill("Below the list");
+  await setCardHeading(builder, "Below the list");
   await builder.getByRole("checkbox", { name: /^Show / }).first().check();
   expect(Math.abs((await boxOf(editGrid(page, KEY).locator("[data-block-id^=card-]"))).y - previewed.y)).toBeLessThanOrEqual(1);
   await save(page);
@@ -201,21 +201,19 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   expect(m.cols).toHaveLength(2);
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "upcoming-events")), cellBox(m, { x: 0, y: 1, w: 1 }), "upcoming events");
   await edit(page);
-  await expect(page.getByRole("button", { name: "Hidden items (1)", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Deleted items (1)", exact: true }).click();
-  await page.getByRole("dialog", { name: "Deleted items" }).getByRole("button", { name: "Restore", exact: true }).click();
-  // Close the Deleted items tray before opening Hidden items.
-  await page.getByRole("button", { name: "Deleted items (0)", exact: true }).click();
-  await page.getByRole("button", { name: "Hidden items (1)", exact: true }).click();
-  await page.getByRole("dialog", { name: "Hidden items" }).getByRole("button", { name: "Show", exact: true }).click();
+  // FLOW-466: the Deleted panel's Hidden and Deleted lists.
+  const trash = await openPanel(page, "Deleted");
+  await expect(trash.getByRole("heading", { name: "Hidden (1)", exact: true })).toBeVisible();
+  await trash.getByRole("list", { name: "Deleted on this page" }).getByRole("button", { name: /^Restore / }).click();
+  await expect(trash.getByRole("heading", { name: "Deleted (0)", exact: true })).toBeVisible();
+  await trash.getByRole("list", { name: "Hidden on this page" }).getByRole("button", { name: /^Show / }).click();
   await save(page);
   m = await measure(dash);
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "my-tasks")), cellBox(m, { x: 1, y: 0, w: 1 }), "my tasks restored");
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "working-staff")), cellBox(m, { x: 1, y: 1, w: 1 }), "working staff restored");
   expect((await stored("dashboard.home"))?.version).toBe(5);
   await edit(page);
-  await page.getByRole("button", { name: "Reset page layout", exact: true }).click();
-  await page.getByRole("alertdialog", { name: "Reset page layout?" }).getByRole("button", { name: "Reset" }).click();
+  await resetPage(page);
   await save(page);
   await expect(dash).toHaveCount(0);
   expect(await stored("dashboard.home")).toBeUndefined();

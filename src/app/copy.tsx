@@ -24,6 +24,7 @@ import { request } from "../services/core";
 import { z } from "zod";
 import { orphansSchema, type OrphanAction } from "../../shared/live-edit-orphans";
 import type { LayoutDoc } from "../../shared/layout";
+import { usePageLayoutContext } from "./live-edit/layout-context";
 import { styleContrastOk } from "../../shared/contrast";
 import type { NavHidden } from "../../shared/nav-visibility";
 import type { NavLayoutDoc } from "../../shared/navigation-layout";
@@ -64,6 +65,9 @@ export type EditorTarget = {
   placeholders: string[];
   anchor: HTMLElement;
   plural?: PluralForms;
+  // FLOW-464: deletes this wording from the current page (static text on a
+  // page grid, not a control's words); the editor offers "Delete text".
+  remove?: (deleted: { at: string; by: string; name: string }) => void;
 };
 
 type LiveEdit = {
@@ -385,6 +389,12 @@ function interpolate(text: string, values?: Record<string, ReactNode>): ReactNod
   );
 }
 
+// Words that keep their own rules (FLOW-464): a control's words (buttons,
+// links, tabs, inputs and their labels), a status pill, a table's header row
+// (hidden from the table's inspector) and a heading with its own Delete heading.
+const NOT_DELETABLE =
+  "button, a, input, select, textarea, label, th, summary, [role='button'], [role='tab'], [role='menuitem'], [role='option'], [role='switch'], .status-pill, .badge, .layout-header, .layout-subtitle, .layout-row-item";
+
 // One built-in string. `children` is the default wording; `{name}` placeholders
 // are filled from `values` (text or elements). Overrides render as text only.
 export function T({
@@ -400,10 +410,16 @@ export function T({
   plural?: PluralForms;
 }) {
   const live = useLiveEdit();
+  const layout = usePageLayoutContext();
   const text = currentText(live, id, children);
+  // FLOW-464: wording the Admin deleted from this page shows nothing here.
+  const gone = layout?.doc?.texts?.[id];
+  if (gone && (gone.deleted || gone.removed)) return null;
   const content = interpolate(text, values);
   // Previewing as a role (FLOW-455): the words read as they will, not editable.
   if (!live.editing || live.previewRole) return <>{content}</>;
+  // The Words panel (FLOW-466) shows each changed text's original.
+  copyDefaults.set(id, children);
   const edited = text !== children;
   const stale = !live.pending[id] && staleOverride(live.overrides, id, children);
   const names = placeholderNames(children);
@@ -411,12 +427,16 @@ export function T({
     // Text inside a button or link is edited; the button or link does nothing.
     event.preventDefault();
     event.stopPropagation();
+    const anchor = event.currentTarget;
     live.open({
       id,
       defaultText: children,
       placeholders: placeholderNames(children),
-      anchor: event.currentTarget,
+      anchor,
       plural,
+      remove: layout?.editing && !plural && !anchor.closest(NOT_DELETABLE)
+        ? (deleted) => layout.update((doc) => ({ ...doc, texts: { ...doc.texts, [id]: { ...doc.texts?.[id], deleted } } }))
+        : undefined,
     });
   };
   return (

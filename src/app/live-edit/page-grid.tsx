@@ -15,12 +15,12 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { builtinCard, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
+import { builtinCard, cardTitle, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import { blockShown, lineFolded, sameLine, viewGrid, type LineRef } from "../../../shared/page-grid";
 import { fillStyle, GridLayout } from "./grid-layout";
 import { BlockFoldConfigContext, BlockFoldContext } from "../../components/shared/card-fold";
 import { CustomCard } from "../../components/custom-card";
-import { BlockHeading } from "./block-heading";
+import { BlockHeading, blockHeadingKey } from "./block-heading";
 import { variantNames } from "./text-variants";
 import {
   codeDefault,
@@ -114,7 +114,7 @@ export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
   block.kind === "builtin"
     ? (builtins.find((b) => b.id === block.id)?.name ?? block.id)
     : block.kind === "card"
-      ? block.card.title.trim() || "Card"
+      ? cardTitle(block.card) || "Card"
       : variantNames[block.variant];
 
 // Whether a block shows to this role (FLOW-269): the card's visibleTo roles, and
@@ -144,6 +144,8 @@ export function blockClass(block: LayoutBlock) {
 
 function TextBlock({ pageKey, block }: { pageKey: string; block: Extract<LayoutBlock, { kind: "text" }> }) {
   if (block.variant === "heading") return <h2 className="layout-text-heading">{block.text}</h2>;
+  // FLOW-465: a Divider is a line across its cell.
+  if (block.variant === "divider") return <hr className="layout-text-divider" />;
   // FLOW-355: a Note is a notes doc, read and edited here in normal mode.
   if (block.variant === "note") return <LazyPageNote pageKey={pageKey} itemId={block.id} fallback={block.text} className="layout-text-note" />;
   return <p className="layout-text-body">{block.text}</p>;
@@ -204,7 +206,7 @@ export function PageGrid({
       {layout.editing ? (
         <Suspense fallback={null}><PageGridEditor layout={layout} doc={doc} builtins={builtins} content={content} /></Suspense>
       ) : (
-        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={role} actor={actor} />
+        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={role} actor={actor} builtins={builtins} />
       )}
     </PageLayoutProvider>
   );
@@ -223,6 +225,7 @@ function GridView({
   content,
   record,
   role,
+  builtins,
   actor,
 }: {
   pageKey: string;
@@ -230,6 +233,7 @@ function GridView({
   content: Map<string, ReactNode>;
   record: PageLayout["record"];
   role: string | undefined;
+  builtins: BuiltinBlock[];
   actor: Actor | null;
 }) {
   // FLOW-469: a block whose conditions the record doesn't meet is left out and
@@ -299,6 +303,7 @@ function GridView({
           // content). Folded (FLOW-422): just its header.
           style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, frame.screen, folded), ...styleVars(block.style) }}
           data-block-id={block.id}
+          {...(headingDeleted(pageKey, doc, block) && { role: "region", "aria-label": blockName(block, builtins) })}
           data-fill={block.fill === false ? "false" : undefined}
           data-folded={folds.folded.has(block.id) ? "true" : undefined}
         >
@@ -314,6 +319,16 @@ function GridView({
       }}
     />
   );
+}
+
+// FLOW-464: a card whose heading the Admin deleted (its renamed block
+// heading, or a title bar hidden before FLOW-464) is a region named after its
+// block, so a screen reader still announces it. A custom card without a title
+// names its own section (custom-card.tsx).
+function headingDeleted(pageKey: string, doc: LayoutDoc, block: LayoutBlock) {
+  if (block.style?.titleHidden) return true;
+  const text = block.kind === "builtin" ? doc.texts?.[blockHeadingKey(pageKey, block.id)] : undefined;
+  return Boolean(text && (text.deleted || text.removed));
 }
 
 // Each block's foldable cards report whether they are folded (FLOW-422); a

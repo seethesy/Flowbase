@@ -49,6 +49,7 @@ import { T, useCopy, LabelT } from "../../app/copy";
 import { copySlug } from "../../../shared/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { TableLayout } from "../../app/live-edit/table-layout";
+import { usePageLayout } from "../../app/live-edit/layout-state";
 import { FilterItem } from "../../components/table-filters";
 import { FieldLabel, FieldValue } from "../../components/layout-fields";
 import type { JSONContent } from "@tiptap/core";
@@ -105,7 +106,9 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
       return updated;
     }, { replace: true });
   };
-  const [pageSize, setPageSize] = usePageSize(heading === "leads" ? "leads.inbox" : "sales.overview", true);
+  // FLOW-481: the Rows per page default an Admin set in the table's inspector.
+  const tableDefault = usePageLayout(heading === "leads" ? "leads.inbox" : "sales.overview", [], null).doc?.tables["leads.inbox.table"]?.pageSize;
+  const [pageSize, setPageSize] = usePageSize(heading === "leads" ? "leads.inbox" : "sales.overview", true, tableDefault);
   const [pageNumber, setPageNumber] = useState(1);
   useEffect(() => { setPageNumber(1); }, [status, source, owner, search, sort, direction]);
   const [error, setError] = useState("");
@@ -226,7 +229,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
       {unsent.alert}
       {selection.bar}
       {leads.error ? <ErrorText message={leads.error} /> : leads.loading && !leads.data ? <LoadingSkeleton /> :
-        <TableLayout tableKey="leads.inbox.table" codeColumns={leadColumns.map((column) => ({ key: column.key, header: column.heading }))}>
+        <TableLayout tableKey="leads.inbox.table" paged codeColumns={leadColumns.map((column) => ({ key: column.key, header: column.heading }))}>
           {(layout) => {
             // FLOW-425: the Delete column only for a viewer who can delete leads.
             const visible: { key: string; width?: number }[] = (layout.custom ? layout.columns : leadColumns.map((column) => ({ key: column.key })))

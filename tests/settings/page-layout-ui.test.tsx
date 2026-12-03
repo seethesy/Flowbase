@@ -27,6 +27,7 @@ const columns: ColumnDef<Venue, unknown>[] = [
   { accessorKey: "address", header: "Address" },
 ];
 
+let copy: Record<string, string> = {};
 let saved: Record<string, unknown> = {};
 const writes: { method: string; path: string; body: unknown }[] = [];
 
@@ -53,12 +54,13 @@ function mount(page: ReactNode, { role = "admin" }: { role?: Role } = {}) {
 
 beforeEach(() => {
   queryClient.clear();
+  copy = {};
   saved = {};
   writes.length = 0;
   vi.mocked(fetch).mockImplementation(async (input, init) => {
     const path = String(input);
     const method = init?.method ?? "GET";
-    if (path === "/api/copy") return Response.json({});
+    if (path === "/api/copy") return Response.json(copy);
     const match = path.match(/^\/api\/layout\/(.+)$/);
     if (match) {
       const key = decodeURIComponent(match[1]);
@@ -97,18 +99,22 @@ const Page = () => (
 );
 
 describe("PageGrid", () => {
-  it("adds a Heading line only to blocks without a heading of their own (FLOW-363)", async () => {
+  it("shows no placeholder Heading line; a renamed one stays as a real heading on a block without its own (FLOW-464 AC3)", async () => {
+    copy = { "layout.block-heading.test-page.plain": "Notes - proposal contract payment beo" };
     mount(
       <div data-testid="page">
         <PageGrid pageKey="test.page">
           <Block id="titled" name="Titled"><section className="panel"><h2>Own title</h2></section></Block>
           <Block id="plain" name="Plain"><section className="panel">Plain block</section></Block>
+          <Block id="other" name="Other"><section className="panel">Other block</section></Block>
         </PageGrid>
       </div>,
     );
     expect(await screen.findByRole("heading", { name: "Own title" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByRole("heading", { name: "Heading" })).toHaveLength(1));
-    expect(screen.getByRole("heading", { name: "Heading" }).closest(".block-heading-wrap")).toHaveTextContent("Plain block");
+    const renamed = await screen.findByRole("heading", { name: "Notes - proposal contract payment beo" });
+    expect(renamed.closest(".block-heading-wrap")).toHaveTextContent("Plain block");
+    expect(screen.queryByRole("heading", { name: "Heading" })).toBeNull();
+    expect(screen.getAllByRole("heading")).toHaveLength(2);
   });
 
   it("renders the page exactly as its code does with no saved layout", async () => {
@@ -118,11 +124,10 @@ describe("PageGrid", () => {
     );
     const page = screen.getByTestId("page");
     expect(page.querySelector(".page-grid")).toBeNull();
-    // Each block keeps its own content; a block with no heading of its own gets
-    // the "Heading" line (FLOW-363) inside a wrapper that adds no box.
-    expect([...page.children].map((child) => child.className)).toEqual(["block-heading-wrap", "block-heading-wrap"]);
+    // Each block keeps its own content, with no wrapper and no placeholder heading (FLOW-464).
+    expect([...page.children].map((child) => child.tagName)).toEqual(["SECTION", "SECTION"]);
     expect([...page.querySelectorAll("section.panel")].map((child) => child.textContent)).toEqual(["First block", "Second block"]);
-    expect(screen.getAllByRole("heading", { name: "Heading" })).toHaveLength(2);
+    expect(screen.queryByRole("heading", { name: "Heading" })).toBeNull();
   });
 
   it("places, hides and colors blocks from the saved layout, in reading order", async () => {

@@ -2,7 +2,13 @@ import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper } from "../fixtures";
 import { seedRecords } from "../database";
-import { editPage, saveAndExit, tool, blockTab, inspectorTab, selectElement } from "../live-edit";
+import { editPage, saveAndExit, tool, blockTab, inspectorTab, selectElement, openPanel } from "../live-edit";
+// The one deleted item, restored from the Deleted panel (FLOW-466).
+async function restoreOnly(page: Page) {
+  const panel = await openPanel(page, "Deleted");
+  await expect(panel.getByRole("heading", { name: "Deleted (1)", exact: true }).first()).toBeVisible();
+  await panel.getByRole("button", { name: /^Restore / }).click();
+}
 
 // FLOW-430 (px spacing), FLOW-431 (required field boxes deletable) and
 // FLOW-432 (buttons, headings, toggles and filters as layout items).
@@ -61,8 +67,7 @@ test("FLOW-431: the Event box deletes and restores, and the event still saves wi
   await expect(page.getByText("Cocktail attire", { exact: true })).toBeVisible();
   // Restore puts it back.
   await edit(page);
-  await page.getByRole("button", { name: /^Deleted items \(1\)$/ }).first().click();
-  await page.getByRole("dialog", { name: "Deleted items" }).getByRole("button", { name: "Restore", exact: true }).click();
+  await restoreOnly(page);
   await save(page);
   await expect(card.getByText(fallGala().title, { exact: true })).toBeVisible();
 });
@@ -83,8 +88,7 @@ test("FLOW-432: Events › Overview loses New event and swaps the view switch, t
   expect(await x(other.page, ".calendar-view-switch")).toBeLessThan(await x(other.page, ".calendar-toolbar-nav"));
   await other.close();
   await edit(page);
-  await page.getByRole("button", { name: /^Deleted items \(1\)$/ }).first().click();
-  await page.getByRole("dialog", { name: "Deleted items" }).getByRole("button", { name: "Restore", exact: true }).click();
+  await restoreOnly(page);
   await save(page);
   await expect(page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
 });

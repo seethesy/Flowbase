@@ -3,11 +3,12 @@ import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
+import { proposals } from "../../../worker/db/schema";
 import { choose } from "../dropdown";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, editBlock, namedBlock, openGridPanel, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing } from "../live-edit";
+import { addCard, addMenuHeading, cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing } from "../live-edit";
 
 // FLOW-455 on the real Worker and database: the Workspace Builder's editor
 // shell. A labelled Edit page button for Admins; the top bar (page and scope,
@@ -79,9 +80,7 @@ test("Undo and Redo step through a move, a wording change and a nav heading, and
   await sidebar(page).getByText("Sales", { exact: true }).click();
   await editText(page).getByRole("textbox", { name: "Text" }).fill("Selling");
   await editText(page).getByRole("button", { name: "Done" }).click();
-  await sidebar(page).getByRole("button", { name: "Add heading" }).click();
-  await page.getByRole("textbox", { name: "New heading" }).fill("Partners");
-  await page.getByRole("textbox", { name: "New heading" }).press("Enter");
+  await addMenuHeading(page, "Partners");
   await expect(sidebar(page).getByText("Partners", { exact: true })).toBeVisible();
   await expect(sidebar(page).getByText("Selling", { exact: true })).toBeVisible();
 
@@ -128,9 +127,7 @@ test("Save changes ▾ › Save and exit saves wording, layout and menu together
   await sidebar(page).getByText("Sales", { exact: true }).click();
   await editText(page).getByRole("textbox", { name: "Text" }).fill("Selling");
   await editText(page).getByRole("button", { name: "Done" }).click();
-  await sidebar(page).getByRole("button", { name: "Add heading" }).click();
-  await page.getByRole("textbox", { name: "New heading" }).fill("Partners");
-  await page.getByRole("textbox", { name: "New heading" }).press("Enter");
+  await addMenuHeading(page, "Partners");
   await saveAndExit(page);
   expect(puts.filter((path) => path === "/api/copy")).toHaveLength(1);
   expect(puts.filter((path) => path === `/api/layout/${KEY}`)).toHaveLength(1);
@@ -363,15 +360,34 @@ test("FLOW-459 AC3: switching a custom card's source keeps the fields the new so
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/sales/overview");
   await startEditing(page);
-  await page.getByRole("button", { name: "Add card", exact: true }).first().click();
-  const picker = page.getByRole("group", { name: "Where it goes" });
-  if (await picker.count()) await picker.getByRole("button", { name: "New row at bottom" }).click();
-  const content = inspector(page).getByRole("group", { name: "Card content" });
-  await expect(content).toBeVisible();
+  const content = await addCard(page);
   await content.getByRole("checkbox", { name: "Show Guests" }).check();
   await choose(content.getByRole("combobox", { name: "Shows" }), "list:tasks");
   await expect(content.getByText(/^Not in this source, so dropped:/)).toHaveText("Not in this source, so dropped: Guests.");
   // A field the tasks source also has stays picked.
   await expect(content.getByRole("checkbox", { name: /^Show (Title|Task)$/ }).first()).toBeChecked();
   await cancelEditing(page);
+});
+
+test("FLOW-481 AC1: the proposal's Delete button starts red, turns Dark from its inspector, and still deletes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  const id = "f0000000-0000-4000-8000-000000000481";
+  await browserDb(async (db) => { await db.insert(proposals).values({ id, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal" }); });
+  await page.goto(`/#/proposals/${id}`);
+  const remove = () => page.locator('[data-row-item="proposals.delete"] button', { hasText: "Delete" }).first();
+  // Unedited: the app's red (FLOW-456).
+  await expect(page.getByRole("button", { name: "Delete Gala proposal" })).toHaveCSS("background-color", "rgb(169, 30, 52)");
+  await startEditing(page);
+  await selectElement(page, "Delete proposal");
+  const style = await inspectorTab(page, "Style");
+  await style.getByRole("group", { name: "Button colors" }).getByRole("button", { name: "Dark", exact: true }).click();
+  await saveAndExit(page);
+  const saved = (await storedOf("proposals.detail"))!;
+  expect(saved.rows?.["proposal-toolbar.end"]?.items?.["proposals.delete"]?.style).toMatchObject({ buttonFill: "#202c27", buttonText: "#ffffff" });
+  await expect(remove()).toHaveCSS("background-color", "rgb(32, 44, 39)");
+  // Recolored, it still deletes.
+  await remove().click();
+  await page.getByRole("button", { name: "Delete proposal", exact: true }).click();
+  await expect.poll(async () => browserDb(async (db) => Boolean((await db.select().from(proposals).where(eq(proposals.id, id)))[0]?.archivedAt))).toBe(true);
 });

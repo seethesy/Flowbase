@@ -75,12 +75,6 @@ export function NavWhoSees({ group, tab }: { group: NavGroup; tab?: NavTab }) {
   }, [open]);
   if (!live.editing || live.previewRole || !can("users.manage")) return null;
   const name = tab ? `${group.name} › ${tab.name}` : group.name;
-  const key = keyOf(group, tab);
-  const current = live.navPending ?? navHidden();
-  const set = (role: Role, shown: boolean) => {
-    const next = withCell(current, role, key, shown);
-    live.stageNav(sameHidden(next, navHidden()) ? null : next);
-  };
   return (
     <span className="nav-who-sees" ref={wrap}>
       <button
@@ -116,27 +110,7 @@ export function NavWhoSees({ group, tab }: { group: NavGroup; tab?: NavTab }) {
         >
           <strong>Who sees this</strong>
           <p className="muted">Hides it from the sidebar, tabs and breadcrumb. The role's permissions still apply. Live edit always shows it to Admin.</p>
-          <ul>
-            {activeRoleKeys().map((role) => {
-              const headingOff = !!tab && (current[role] ?? []).includes(group.copyId);
-              const blocked = headingOff ? `${group.name} is hidden` : tab ? tabBlocked(group, tab, role) : headingBlocked(group, role);
-              const shown = !headingOff && !(current[role] ?? []).includes(key);
-              return (
-                <li key={role}>
-                  <label title={blocked ?? undefined}>
-                    <RoundCheck
-                      checked={shown && !blocked}
-                      disabled={!!blocked}
-                      onChange={(event) => set(role, event.target.checked)}
-                    />
-                    {roleLabel(role)}
-                    {/* FLOW-406: hiding it from Admin hides it in Admin's normal view only. */}
-                    {role === "admin" ? <small> normal view only</small> : blocked ? <small> {blocked}</small> : null}
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
+          <WhoSeesChecks group={group} tab={tab} />
         </div>
       )}
     </span>
@@ -177,5 +151,41 @@ export function HiddenPage({ first }: { first: string | null }) {
         </p>
       )}
     </section>
+  );
+}
+
+// Each role's "sees it" check for a heading or tab (FLOW-284): in the sidebar's
+// "Who sees this" popover and the Menu panel (FLOW-466). Changes stay pending
+// until the live-edit Save.
+export function WhoSeesChecks({ group, tab }: { group: NavGroup; tab?: NavTab }) {
+  const live = useLiveEdit();
+  const key = keyOf(group, tab);
+  const current = live.navPending ?? navHidden();
+  const set = (role: Role, shown: boolean) => {
+    const next = withCell(current, role, key, shown);
+    live.stageNav(sameHidden(next, navHidden()) ? null : next);
+  };
+  return (
+    <ul>
+      {activeRoleKeys().map((role) => {
+        const headingOff = !!tab && (current[role] ?? []).includes(group.copyId);
+        const blocked = headingOff ? `${group.name} is hidden` : tab ? tabBlocked(group, tab, role) : headingBlocked(group, role);
+        const shown = !headingOff && !(current[role] ?? []).includes(key);
+        return (
+          <li key={role}>
+            <label title={blocked ?? undefined}>
+              <RoundCheck
+                checked={shown && !blocked}
+                disabled={!!blocked}
+                onChange={(event) => set(role, event.target.checked)}
+              />
+              {roleLabel(role)}
+              {/* FLOW-406: hiding it from Admin hides it in Admin's normal view only. */}
+              {role === "admin" ? <small> normal view only</small> : blocked ? <small> {blocked}</small> : null}
+            </label>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

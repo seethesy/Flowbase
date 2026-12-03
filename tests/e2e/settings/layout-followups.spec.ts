@@ -3,6 +3,7 @@ import { seedUsers } from "../../../worker/db/seed";
 import { lead } from "../fixtures";
 import { seedLeads } from "../database";
 import { startEditing, saveAndExit, tableSettings } from "../live-edit";
+import { choose } from "../dropdown";
 
 // FLOW-273 against the real Worker and database: Leads columns (add Guests, hide
 // and reorder, drag a width), and a field added to the lead page's boxes showing
@@ -48,3 +49,23 @@ test("adds Guests, hides Source and resizes a column on Leads, for everyone (FLO
 // The lead page and its field-box layout (FLOW-255 AC1 on leads.detail) were
 // retired by FLOW-386: a lead opens the Event page, whose lead cards edit the
 // lead fields (tests/e2e/leads/leads.spec.ts).
+
+test("FLOW-481 AC2: the Leads inbox's Rows per page default comes from its table inspector", async ({ page, browser }) => {
+  await seedLeads(Array.from({ length: 12 }, (_, index) => lead({ name: `Inbox lead ${String(index + 1).padStart(2, "0")}`, assignedSalespersonId: salesperson.id })));
+  await page.goto("/#/leads");
+  const rows = (where: typeof page) => where.locator("tbody tr.lead-row");
+  await expect(rows(page)).toHaveCount(12);
+  await startEditing(page);
+  const content = await tableSettings(page);
+  await choose(content.getByRole("combobox", { name: "Rows per page default" }), "10");
+  await saveAndExit(page);
+  await expect(rows(page)).toHaveCount(10);
+
+  // Someone who never chose a page size starts with it.
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await mockBrowserAuth(other, { userId: salesperson.id });
+  await other.goto("/#/leads");
+  await expect(rows(other)).toHaveCount(10);
+  await context.close();
+});

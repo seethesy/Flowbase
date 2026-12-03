@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "../auth-fixture";
 import { browserDb } from "../database";
 import * as s from "../../../worker/db/schema";
-import { startEditing } from "../live-edit";
+import { openPanel, startEditing } from "../live-edit";
 
 // FLOW-277: saved edits that no longer match a screen, on the real Worker and
 // database (AC3), and the nav label kept by its fixed key (AC5).
@@ -20,22 +20,24 @@ test("lists orphaned edits; Delete removes one and Move to key re-keys another (
   });
   await page.goto("/#/venues");
   await startEditing(page);
-  await notice(page).getByRole("button", { name: "3 saved edits no longer match a screen" }).click();
+  // FLOW-466: they are listed in the Words panel.
+  await openPanel(page, "Words");
+  await expect(notice(page).getByText("Saved edits that no longer match a screen (3)")).toBeVisible();
 
   const title = notice(page).getByRole("listitem").filter({ hasText: "Old title" });
   await title.getByRole("button", { name: "Delete" }).click();
-  await expect(notice(page).getByRole("button", { name: "2 saved edits no longer match a screen" })).toBeVisible();
+  await expect(notice(page).getByText("Saved edits that no longer match a screen (2)")).toBeVisible();
 
   const heading = notice(page).getByRole("listitem").filter({ hasText: "Our venues" });
   await heading.getByRole("button", { name: "Move to key" }).click();
   await heading.getByRole("textbox", { name: "New wording key" }).fill("nav.network");
   await heading.getByRole("button", { name: "Move", exact: true }).click();
-  await expect(notice(page).getByRole("button", { name: "1 saved edit no longer matches a screen" })).toBeVisible();
+  await expect(notice(page).getByText("Saved edits that no longer match a screen (1)")).toBeVisible();
   // The moved text now names the Network tab (Venues are under it, FLOW-340).
   await expect(page.getByRole("navigation", { name: "Sales pages" }).getByText("Our venues")).toBeVisible();
 
   await notice(page).getByRole("listitem").filter({ hasText: "gone-section" }).getByRole("button", { name: "Delete" }).click();
-  await expect(notice(page)).toHaveCount(0);
+  await expect(notice(page).getByText("Every saved edit matches a screen.")).toBeVisible();
   const rows = await browserDb((db) => db.select({ key: s.uiCopy.key }).from(s.uiCopy));
   expect(rows.map((row) => row.key)).toEqual(["nav.network"]);
 });

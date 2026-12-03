@@ -4,7 +4,7 @@ import { seedUsers } from "../../../worker/db/seed";
 import { choose } from "../dropdown";
 import { fallGala, juniper, lead } from "../fixtures";
 import { seedLeads, seedRecords } from "../database";
-import { editPage, editorBar, saveAndExit, tool, tableSettings, blockTab, addCard, cardContent } from "../live-edit";
+import { editPage, editorBar, saveAndExit, tool, tableSettings, blockTab, addCard, addTile, cardContent, setCardHeading } from "../live-edit";
 
 // FLOW-274: the layout features FLOW-273 left without Playwright coverage, on the
 // real Worker and database: drag and resize, colors, restricted roles, the event
@@ -71,7 +71,7 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
 
   // A custom card, with its own background.
   const builder = await addCard(page);
-  await builder.getByLabel("Heading").fill("Client snapshot");
+  await setCardHeading(builder, "Client snapshot");
   await choose(builder.getByRole("combobox", { name: "Shows" }), "record");
   await builder.getByRole("radio", { name: "Boxes" }).check();
   // One Fields picker for Table and Boxes (FLOW-327).
@@ -140,7 +140,7 @@ test("event page: hide a field with Edit mode matching, required fields can go t
   // The card's grid asks where it goes (FLOW-390): a new row at the bottom.
   await card.getByRole("button", { name: "New row at bottom" }).click();
   await page.getByRole("textbox", { name: "Heading text" }).first().fill("Gala facts");
-  await choose(page.locator('[data-page-layout="events.detail"] > [role="toolbar"]').getByRole("combobox", { name: "Add text" }), "note");
+  await addTile(page, "Note");
   await page.getByRole("textbox", { name: "Note text" }).last().fill("Confirm the load-in window");
   await save(page);
   await expect(page.getByRole("heading", { name: "Gala facts" })).toBeVisible();
@@ -195,7 +195,7 @@ test("Dashboard: an Unassigned leads card works for an Admin and a Salesperson (
   await page.goto("/#/");
   await edit(page);
   const builder = await addCard(page);
-  await builder.getByLabel("Heading").fill("Unassigned leads");
+  await setCardHeading(builder, "Unassigned leads");
   await choose(builder.getByRole("combobox", { name: "Shows" }), "list:leads");
   await builder.getByRole("button", { name: "Add filter" }).click();
   await choose(builder.getByRole("combobox", { name: "Filter field" }), { label: "Owner" });
@@ -219,7 +219,7 @@ test("a This record 2 × 2 Boxes card and an event's Tasks related list: add, ed
   await page.goto(`/#/clients/${juniper().id}`);
   await edit(page);
   let builder = await addCard(page);
-  await builder.getByLabel("Heading").fill("This client");
+  await setCardHeading(builder, "This client");
   await choose(builder.getByRole("combobox", { name: "Shows" }), "record");
   await builder.getByRole("radio", { name: "Boxes" }).check();
   for (const field of ["Name", "Type", "Notes", "Created"])
@@ -231,11 +231,11 @@ test("a This record 2 × 2 Boxes card and an event's Tasks related list: add, ed
   // An edit applies at once; Undo takes it back (FLOW-459).
   await edit(page);
   builder = await cardContent(page, "This client");
-  await builder.getByLabel("Heading").fill("Renamed card");
+  await setCardHeading(builder, "Renamed card");
   await expect(page.getByRole("group", { name: "Page grid" }).getByRole("heading", { name: "Renamed card" })).toBeVisible();
   await editorBar(page).getByRole("button", { name: "Undo", exact: true }).click();
   await expect(builder.getByLabel("Heading")).toHaveValue("This client");
-  await builder.getByLabel("Heading").fill("Our client");
+  await setCardHeading(builder, "Our client");
   await save(page);
   await expect(page.getByRole("heading", { name: "Our client" })).toBeVisible();
 
@@ -249,8 +249,8 @@ test("a This record 2 × 2 Boxes card and an event's Tasks related list: add, ed
   // An event's related Tasks list.
   await page.goto(`/#/events/${fallGala().id}`);
   await edit(page);
-  builder = await addCard(page, page.locator('[data-page-layout="events.detail"] > [role="toolbar"]'));
-  await builder.getByLabel("Heading").fill("Event tasks");
+  builder = await addCard(page);
+  await setCardHeading(builder, "Event tasks");
   await choose(builder.getByRole("combobox", { name: "Shows" }), "related:tasks");
   await builder.getByRole("checkbox", { name: /^Show / }).first().check();
   await save(page);
