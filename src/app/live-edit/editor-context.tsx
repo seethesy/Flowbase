@@ -70,6 +70,8 @@ export type GridHandle = {
   // Applies a result at once (Undo takes it back, FLOW-455) or says why not.
   run: (result: GridResult<GridDoc>) => boolean;
   commit: (doc: GridDoc) => void;
+  // FLOW-467: Ctrl/Cmd+A selects every element on it (grids that allow several).
+  selectAll?: () => void;
 };
 export type PanelName = "add" | "structure" | "grid" | "menu" | "words" | "deleted";
 export type Placement = "docked" | "floating" | "closed";
@@ -96,8 +98,18 @@ export const defaultPrefs: EditorPrefs = {
 export type CellPick = { gridKey: string; slot: Slot };
 
 type Editor = {
+  // The selected element; with several selected (FLOW-467), the last one picked.
   selection: Selection | null;
+  // Selecting one element clears a multi-selection.
   select: (selection: Selection | null) => void;
+  // FLOW-467: every selected element when two or more are, else empty. They
+  // are on one grid; the first is the anchor (Same width, Same height).
+  group: Selection[];
+  // Shift-click: adds or removes an element. One on another grid, or of
+  // another kind, starts a new selection.
+  toggleSelect: (selection: Selection) => void;
+  // Ctrl/Cmd+A: these elements, all selected.
+  selectGroup: (selections: Selection[]) => void;
   pick: CellPick | null;
   setPick: (pick: CellPick | null) => void;
   grids: GridHandle[];
@@ -143,6 +155,7 @@ export const useEditor = () => useContext(EditorContext);
 
 export function EditorProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [group, setGroup] = useState<Selection[]>([]);
   const [pick, setPick] = useState<CellPick | null>(null);
   const [prefs, setPrefsState] = useState(() => readPrefs(userId));
   const [message, setMessage] = useState({ text: "", refused: false });
@@ -157,6 +170,7 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
   useEffect(() => {
     if (editing) return;
     setSelection(null);
+    setGroup([]);
     setPick(null);
   }, [editing]);
   const setPrefs = useCallback(
@@ -178,8 +192,33 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
   }, []);
   const select = useCallback((next: Selection | null) => {
     setSelection(next);
+    setGroup([]);
     if (next?.kind !== "cell") setPick(null);
   }, []);
+  const selectGroup = useCallback((list: Selection[]) => {
+    setPick(null);
+    if (list.length < 2) {
+      setGroup([]);
+      setSelection(list[0] ?? null);
+      return;
+    }
+    setGroup(list);
+    setSelection(list[list.length - 1]);
+  }, []);
+  const groupRef = useRef<{ selection: Selection | null; group: Selection[] }>({ selection: null, group: [] });
+  groupRef.current = { selection, group };
+  const toggleSelect = useCallback((next: Selection) => {
+    const { selection: current, group: members } = groupRef.current;
+    const together = (a: Selection, b: Selection) => a.gridKey !== undefined && a.gridKey === b.gridKey && a.kind === b.kind;
+    if (!current || !together(current, next)) {
+      setSelection(next);
+      setGroup([]);
+      setPick(null);
+      return;
+    }
+    const list = members.length ? members : [current];
+    selectGroup(list.some((each) => each.key === next.key) ? list.filter((each) => each.key !== next.key) : [...list, next]);
+  }, [selectGroup]);
   const announce = useCallback((text: string, refused = false) =>
     setMessage((current) => (current.text === text && current.refused === refused ? current : { text, refused })), []);
   const gridChanged = useCallback(() => setVersion((v) => v + 1), []);
@@ -199,12 +238,12 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
     const grids = [...handles.current.values()];
     const activeGrid = grids.find((grid) => grid.key === (pick?.gridKey ?? selection?.gridKey)) ?? grids.find((grid) => grid.main) ?? grids[0];
     return {
-      selection, select, pick, setPick, grids, registerGrid, gridChanged, activeGrid, prefs, setPrefs, message, announce,
+      selection, select, group, toggleSelect, selectGroup, pick, setPick, grids, registerGrid, gridChanged, activeGrid, prefs, setPrefs, message, announce,
       inspectorHost, setInspectorHost, inspectorTab, setInspectorTab, showInspector,
     };
     // version stands for the registered grids.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection, select, pick, registerGrid, gridChanged, prefs, setPrefs, message, announce, version, inspectorHost, inspectorTab, showInspector]);
+  }, [selection, select, group, toggleSelect, selectGroup, pick, registerGrid, gridChanged, prefs, setPrefs, message, announce, version, inspectorHost, inspectorTab, showInspector]);
   return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>;
 }
 
@@ -231,6 +270,7 @@ export function useRegisterGrid(handle: GridHandle | null) {
       get names() { return read().names; },
       run: (result) => read().run(result),
       commit: (doc) => read().commit(doc),
+      get selectAll() { return read().selectAll; },
     };
     return register(entry);
   }, [key, register]);

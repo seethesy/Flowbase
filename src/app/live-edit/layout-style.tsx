@@ -250,15 +250,27 @@ export function ButtonColors({ style, onChange }: { style: BlockStyle | undefine
 // The Style tab's contents (FLOW-459): presets, colors from the palette
 // (FLOW-456), border, corners, shadow, spacing (FLOW-430) and, for a card, its
 // title; the 4.5:1 guard. Every change applies at once (Undo takes it back).
+// The inspector's names for style options, for the "Mixed" note (FLOW-467).
+const styleOptionNames: Record<string, string> = {
+  text: "Text color", background: "Background color", border: "Border", accent: "Accent stripe",
+  radius: "Corners", radiusPx: "Corners", shadow: "Shadow", titleSize: "Title size", titleHidden: "Title bar",
+  padding: "Spacing", paddingPx: "Spacing", margin: "Spacing", borderWidth: "Spacing", borderStyle: "Spacing",
+  buttonFill: "Button fill", buttonText: "Button text", buttonBorder: "Button border",
+};
 export function StylePanel({
   style,
   onChange,
   kind = "card",
+  mixed,
 }: {
   style: BlockStyle | undefined;
   onChange: (style: BlockStyle | undefined) => void;
   kind?: StyleKind;
+  // FLOW-467: with several elements selected, the options that differ show
+  // "Mixed"; changing one sets it for all.
+  mixed?: ReadonlySet<string>;
 }) {
+  const label = (text: string, ...keys: (keyof BlockStyle)[]) => (keys.some((key) => mixed?.has(key)) ? `${text} (Mixed)` : text);
   // Bumped by a preset or Default, so the hex inputs show the new colors.
   const [version, setVersion] = useState(0);
   const set = <K extends keyof BlockStyle>(key: K, value: BlockStyle[K] | undefined) =>
@@ -271,6 +283,9 @@ export function StylePanel({
     from ? { buttonFill: from.buttonFill, buttonText: from.buttonText, buttonBorder: from.buttonBorder } : {};
   return (
     <div className="layout-style-panel" onClick={(event) => event.stopPropagation()}>
+      {mixed && mixed.size > 0 && (
+        <p className="muted layout-inspector-hint layout-mixed">{`Mixed: ${[...new Set([...mixed].map((key) => styleOptionNames[key] ?? key))].join(", ")} differ between the selected elements. A change you make here applies to all of them.`}</p>
+      )}
       {kind === "button" && <ButtonColors style={style} onChange={onChange} />}
       {kind === "button" && <h4 className="layout-inspector-subhead">Around the button</h4>}
       {(kind === "card" || kind === "box") && (
@@ -311,22 +326,22 @@ export function StylePanel({
           Default look
         </button>
       )}
-      <ColorPalette key={`text-${version}`} label="Text color" value={style?.text} onChange={(value) => set("text", value)} />
-      <ColorPalette key={`background-${version}`} label="Background color" value={style?.background} onChange={(value) => set("background", value)} />
+      <ColorPalette key={`text-${version}`} label={label("Text color", "text")} value={style?.text} onChange={(value) => set("text", value)} />
+      <ColorPalette key={`background-${version}`} label={label("Background color", "background")} value={style?.background} onChange={(value) => set("background", value)} />
       <fieldset className="layout-style-choice">
-        <legend>Border</legend>
+        <legend>{label("Border", "border")}</legend>
         <button type="button" aria-pressed={style?.border === "none"} onClick={() => set("border", style?.border === "none" ? undefined : "none")}>
           No border
         </button>
       </fieldset>
       {style?.border !== "none" && (
-        <ColorPalette key={`border-${version}`} label="Border color" value={style?.border} onChange={(value) => set("border", value)} />
+        <ColorPalette key={`border-${version}`} label={label("Border color", "border")} value={style?.border} onChange={(value) => set("border", value)} />
       )}
       {kind !== "button" && (
-        <ColorPalette key={`accent-${version}`} label="Accent stripe" value={style?.accent} onChange={(value) => set("accent", value)} />
+        <ColorPalette key={`accent-${version}`} label={label("Accent stripe", "accent")} value={style?.accent} onChange={(value) => set("accent", value)} />
       )}
       <Choice
-        label="Corners"
+        label={label("Corners", "radius", "radiusPx")}
         value={style?.radius}
         options={radiusOptions}
         names={{ none: "Square", small: "Small", large: "Large" }}
@@ -334,13 +349,13 @@ export function StylePanel({
         onChange={(value) => patch({ radius: value, radiusPx: undefined })}
       />
       {(kind === "card" || kind === "box") && (
-        <Choice label="Shadow" value={style?.shadow} options={shadowOptions} names={{ none: "None", small: "Small", large: "Large" }} onChange={(value) => set("shadow", value)} />
+        <Choice label={label("Shadow", "shadow")} value={style?.shadow} options={shadowOptions} names={{ none: "None", small: "Small", large: "Large" }} onChange={(value) => set("shadow", value)} />
       )}
       <SpacingControl key={`spacing-${version}`} style={style} set={patch} defaults={spacing} />
       {kind === "card" && (
         <>
           <Choice
-            label="Title size"
+            label={label("Title size", "titleSize")}
             value={style?.titleSize}
             options={titleSizeOptions}
             names={{ small: "Small", normal: "Normal", large: "Large" }}

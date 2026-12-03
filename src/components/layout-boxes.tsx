@@ -10,6 +10,7 @@ import { FieldLabel, FieldValue } from "./layout-fields";
 import { EventDocsRow } from "../features/events/event-docs";
 import { usePageLayoutContext } from "../app/live-edit/layout-context";
 import { LazyPageNote } from "../features/notes/lazy-page-note";
+import { conditionsMet } from "../../shared/show-when";
 
 // Field boxes (label + value) and free-text boxes on a card's own grid
 // (FLOW-255/256, FLOW-390, version 5 FLOW-454), as everyone sees them: each
@@ -82,7 +83,12 @@ export function BoxesView({
   source: SourceKey;
   row: Record<string, unknown> | null;
 }) {
-  const { grid, boxes } = boxGridOf(container);
+  const { grid, boxes: all } = boxGridOf(container);
+  // FLOW-469: a box whose conditions the page's record doesn't meet is left
+  // out and its cell stays empty.
+  const record = usePageLayoutContext()?.record ?? null;
+  const { actor } = usePermissions();
+  const boxes = all.filter((box) => !box.showWhen?.length || !record || conditionsMet(record.source, record.row ?? null, box.showWhen, { actor }));
   const visible = useVisibleBoxes(boxes, source);
   const screen = useScreenHeight();
   const view = viewGrid(grid, boxes.filter((box) => !layoutItemGone(box)), visible);
