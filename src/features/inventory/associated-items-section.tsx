@@ -71,8 +71,8 @@ export function AssociatedItemsSection({ source, id }: { source: "recipe" | "bar
         </tr>;
       })}
     </tbody></table>
-    {editable && <div className="inline-row"><Button type="button" variant="outline" onClick={() => setRows((current) => [...current, emptyRow()])}><T id="associated-items.add">+ Add associated item</T></Button>
-      <Button type="button" disabled={busy} onClick={() => void save()}><T id="associated-items.save">Save associated items</T></Button></div>}
+    {editable && <div className="inline-row"><Button type="button" variant="outline" disabled={!saved.data} onClick={() => setRows((current) => [...current, emptyRow()])}><T id="associated-items.add">+ Add associated item</T></Button>
+      <Button type="button" disabled={!saved.data || busy} onClick={() => void save()}><T id="associated-items.save">Save associated items</T></Button></div>}
     <ErrorText message={error} />
   </Section>;
 }

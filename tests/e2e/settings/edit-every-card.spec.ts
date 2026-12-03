@@ -73,6 +73,7 @@ const fieldCardPages: Record<string, string> = {
   "settings.company/sms-settings": "/#/settings?view=company",
   "settings.staff/invite": "/#/settings?view=staff",
   "settings.records/ratio-defaults": "/#/settings?view=records",
+  "settings.records/pull-list-buffer": "/#/settings?view=records",
 };
 
 test("the sweep covers every built-in card and every table with a source", () => {

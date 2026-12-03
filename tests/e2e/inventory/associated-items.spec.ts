@@ -72,7 +72,7 @@ test("saves a bar item's selected Subitem and uses the Settings buffer", async (
   await expect(page.getByRole("spinbutton", { name: "Buffer percent 1" })).toHaveValue("20");
 });
 
-test("a recipe viewer sees associated items without edit controls", async ({ page }) => {
+test("a recipe viewer sees associated items without edit controls", async ({ browser }) => {
   const lamp = master("Heat Lamp");
   await seedInventory({ items: [lamp] });
   const admin = seedUsers[0];
@@ -82,9 +82,15 @@ test("a recipe viewer sees associated items without edit controls", async ({ pag
     await db.insert(associatedItems).values({ sourceType: "recipe", sourceId: recipe.id, items: [{ item: "Heat Lamp", subitem: null, quantity: 1, basis: "event", perGuests: null, countOnce: false, buffer: { mode: "default" } }] });
   });
   const viewer = seedUsers.find((user) => user.role === "part_time_staff")!;
-  await mockBrowserAuth(page, { userId: viewer.id });
-  await page.goto(`/#/recipes/${recipe.id}`);
-  await expect(page.getByRole("cell", { name: "Heat Lamp" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "+ Add associated item" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Save associated items" })).toHaveCount(0);
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await mockBrowserAuth(page, { userId: viewer.id });
+    await page.goto(`/#/recipes/${recipe.id}`);
+    await expect(page.getByRole("cell", { name: "Heat Lamp" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "+ Add associated item" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save associated items" })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
 });
