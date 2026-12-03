@@ -135,9 +135,7 @@ test("Admin can invite staff, resend/revoke pending invites, and deactivate/reac
     page.getByText("staff@gmail.com", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Resend invite" }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "Invitation email sent.",
-  );
+  await expect(page.getByRole("status").filter({ hasText: "Invitation email sent." })).toBeVisible();
   await page.getByRole("button", { name: "Revoke invite" }).click();
   await expect(page.getByText("(202) 555-0102 · Revoked")).toBeVisible();
   staff = { ...staff, name: "Staff Person", status: "active" };

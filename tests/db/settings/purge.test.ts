@@ -52,7 +52,7 @@ afterAll(async () => {
 });
 
 const newClient = (name: string) =>
-  admin<Client>("POST", "/api/clients", { name, kind: "organization", contacts: [{ name: "Ada", role: "primary_poc", email: "ada@example.com" }] }, 201);
+  admin<Client>("POST", "/api/clients", { name, kind: "organization", contacts: [{ name: "Ada", role: "primary_poc", email: `${name.toLowerCase().replace(/[^a-z]+/g, "")}@example.com` }] }, 201);
 const newVenue = (name: string) => admin<Venue>("POST", "/api/venues", { name }, 201);
 
 describe("FLOW-475 delete permanently", () => {

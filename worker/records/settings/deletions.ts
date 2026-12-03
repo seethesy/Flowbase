@@ -323,9 +323,12 @@ export async function purgeRecords(db: Db, actor: Actor, env: Partial<Bindings>,
   if (!isAdmin(actor)) throw forbidden();
   const rows = await openDeletions(db, and(eq(deletions.entityType, input.entityType), inArray(deletions.entityId, input.ids)));
   const result = await purgeAll(db, actor, env, rows);
+  // An id with no open deletion (live, restored or already purged) is left alone.
+  const open = new Set(rows.map((row) => row.entityId));
+  const notDeleted = [...new Set(input.ids)].filter((id) => !open.has(id)).map((id) => ({ id, name: "", reason: "isn't deleted" }));
   return {
     purged: result.purged.map((row) => row.id),
-    skipped: result.skipped.map(({ id, name, reason }) => ({ id, name, reason })),
+    skipped: [...result.skipped.map(({ id, name, reason }) => ({ id, name, reason })), ...notDeleted],
   };
 }
 
