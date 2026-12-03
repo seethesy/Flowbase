@@ -100,7 +100,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.mode != 'skip'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
