@@ -4371,6 +4371,40 @@ button.layout-box-remove { color: var(--info); }
   border-radius: 10px;
   box-shadow: 0 10px 30px #0002;
 }
+/* FLOW-490: the top bar's zoom control. */
+.editor-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.editor-zoom-button {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.editor-zoom-button[aria-pressed="true"],
+.editor-zoom-button:hover {
+  background: var(--editor-soft);
+  color: var(--editor);
+}
+.editor-zoom-level {
+  min-width: 40px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.editor-top-row .editor-icon-button[aria-pressed="true"] {
+  background: var(--editor-soft);
+  color: var(--editor);
+}
 /* FLOW-486: the docked panel and inspector share one dock on the right, as
    tabs; its inner edge resizes it. */
 .editor-dock {

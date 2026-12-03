@@ -38,7 +38,10 @@ export async function cancelEditing(page: Page) {
 // Selects an element (a page block or a card's box) by clicking its frame's
 // edge, so its mini toolbar shows; returns the toolbar.
 export async function select(page: Page, frame: Locator, name: string) {
-  await frame.click({ position: { x: 3, y: 3 } });
+  // 3 layout px in from the corner, as drawn at the editor's zoom (FLOW-490):
+  // further in would land on what the frame holds.
+  const zoom = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--page-zoom")) || 1);
+  await frame.click({ position: { x: 3 * zoom, y: 3 * zoom } });
   const tools = page.getByRole("toolbar", { name: `${name} tools` });
   await expect(tools).toBeVisible();
   return tools;

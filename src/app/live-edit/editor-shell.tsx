@@ -287,7 +287,8 @@ export default function EditorShell({ pageName }: { pageName: string }) {
               <button type="button" className="editor-icon-button" aria-label="Zoom out" title="Zoom out (Ctrl+scroll)" disabled={zoom.percent <= ZOOM_MIN} onClick={() => zoomBy(-1)}>
                 <Minus size={14} aria-hidden="true" />
               </button>
-              <output className="editor-zoom-level" aria-label="Zoom level">{`${zoom.percent}%`}</output>
+              {/* Not an <output>: the top bar's one status line is the editor's messages. */}
+              <span className="editor-zoom-level" aria-label="Zoom level">{`${zoom.percent}%`}</span>
               <button type="button" className="editor-icon-button" aria-label="Zoom in" title="Zoom in (Ctrl+scroll)" disabled={zoom.percent >= ZOOM_MAX} onClick={() => zoomBy(1)}>
                 <Plus size={14} aria-hidden="true" />
               </button>

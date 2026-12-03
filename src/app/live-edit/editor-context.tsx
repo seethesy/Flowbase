@@ -269,7 +269,12 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
   // nothing (or a row or cell) selected the panel's tab comes back.
   const inspecting = inspectable(selection?.kind);
   const selectedKey = selection?.key;
-  useEffect(() => setDockTab(inspecting ? "inspector" : "panel"), [inspecting, selectedKey]);
+  // A selection made from inside a panel (the Structure tree) keeps that panel
+  // in front, so the Admin can go on working in it.
+  useEffect(() => {
+    if (inspecting && document.activeElement?.closest?.(".editor-panel")) return;
+    setDockTab(inspecting ? "inspector" : "panel");
+  }, [inspecting, selectedKey]);
   const setPrefs = useCallback(
     (change: Partial<EditorPrefs>) =>
       setPrefsState((current) => {

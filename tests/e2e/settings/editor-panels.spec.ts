@@ -112,7 +112,9 @@ test("FLOW-465 AC3, AC4: clicking Client in the tree selects it; dragging Notes 
   await openPanel(page, "Structure");
   await tree(page).getByRole("button", { name: "Client", exact: true }).click();
   await expect(editBlock(page, "events.detail", "client")).toHaveAttribute("data-selected", "true");
-  await expect(inspector(page)).toBeVisible();
+  // Selected from the tree, the Structure panel stays in front; its inspector
+  // is the dock's other tab (FLOW-486).
+  await expect(page.getByRole("tablist", { name: "Dock tabs" }).getByRole("tab", { name: "Inspector" })).toBeVisible();
   await expect(tree(page).getByRole("treeitem", { name: /Client/ }).first()).toHaveAttribute("aria-selected", "true");
 
   // The whole tree in view: a drag can't scroll the panel on its way.
