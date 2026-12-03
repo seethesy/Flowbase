@@ -35,7 +35,7 @@ async function fourChanges(page: Page) {
   await page.keyboard.press("Enter");
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
   await rename(page, "Sales", "Selling");
-  await rename(page, "Settings", "Admin settings");
+  await rename(page, "Marketing", "Outreach");
   await sidebar(page).getByRole("button", { name: "Add heading" }).click();
   await page.getByRole("textbox", { name: "New heading" }).fill("Partners");
   await page.getByRole("textbox", { name: "New heading" }).press("Enter");
@@ -58,7 +58,7 @@ test("4 changes survive a reload: the notice offers them and Pick up shows all 4
   await expect(editorBar(page).getByText("4 unsaved changes")).toBeVisible();
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
   await expect(sidebar(page).getByText("Selling", { exact: true })).toBeVisible();
-  await expect(sidebar(page).getByText("Admin settings", { exact: true })).toBeVisible();
+  await expect(sidebar(page).getByText("Outreach", { exact: true })).toBeVisible();
   await expect(sidebar(page).getByText("Partners", { exact: true })).toBeVisible();
   await cancelEditing(page);
 });
