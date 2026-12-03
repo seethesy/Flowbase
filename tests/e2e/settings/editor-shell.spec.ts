@@ -29,14 +29,15 @@ async function seed(page: Page) {
   await page.reload();
   await expect(viewBlock(page, KEY, "list")).toBeVisible();
 }
-// Filters swaps with List by keyboard.
-async function moveFilters(page: Page) {
+// Filters swaps with List by keyboard: right into column 2, or back left.
+async function moveFilters(page: Page, back = false) {
   const filters = namedBlock(page, KEY, "Filters");
   await filters.focus();
-  await filters.press("Enter");
-  await filters.press("ArrowRight");
-  await filters.press("Enter");
-  await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
+  // Picked up, the frame's label changes; the keys go to the focused frame.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press(back ? "ArrowLeft" : "ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", back ? /row 1, column 1/ : /row 1, column 2/);
 }
 
 test("an Admin's Edit page opens the top bar, the rail and the breadcrumb; there is no device switcher; a non-Admin has no Edit page (AC1, AC6)", async ({ page, browser }) => {
@@ -138,7 +139,7 @@ test("Save changes ▾ › Save and exit saves wording, layout and menu together
   expect((await stored())?.blocks.find((block) => block.id === "filters")).toMatchObject({ x: 1 });
   // Save and keep editing stays in edit mode.
   await startEditing(page);
-  await moveFilters(page);
+  await moveFilters(page, true);
   await editorBar(page).getByRole("button", { name: "Save changes" }).click();
   await page.getByRole("menuitem", { name: "Save and keep editing" }).click();
   await expect(editorBar(page).getByRole("button", { name: "Save changes" })).toBeDisabled();

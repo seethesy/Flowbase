@@ -10,6 +10,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { useLiveEdit } from "../copy";
 import type { GridDoc, GridResult, Names, Slot } from "../../../shared/page-grid";
 
 // The Workspace Builder's editor state (FLOW-455), shared by the editor shell
@@ -136,6 +137,14 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
   const handles = useRef(new Map<string, GridHandle>());
   const [version, setVersion] = useState(0);
   useEffect(() => setPrefsState(readPrefs(userId)), [userId]);
+  // Each edit session starts with nothing selected: a selection left from the
+  // last one would show its mini toolbar over the page.
+  const { editing } = useLiveEdit();
+  useEffect(() => {
+    if (editing) return;
+    setSelection(null);
+    setPick(null);
+  }, [editing]);
   const setPrefs = useCallback(
     (change: Partial<EditorPrefs>) =>
       setPrefsState((current) => {

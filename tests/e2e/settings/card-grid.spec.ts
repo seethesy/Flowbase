@@ -140,13 +140,13 @@ test("an Admin gives a card row its own columns, sets one to 30%, merges two cel
   await expect(channel).toHaveAttribute("aria-label", /^Channel, row 1, column 3/);
 
   // Move the title ("Event") one cell right with the keyboard: it swaps with the box there.
-  const name = editor.locator(".layout-card-box-frame").filter({ hasText: /^Event(?! type)/ }).first();
+  // By its label: focused, it is selected and its mini toolbar adds text.
+  const name = editor.locator(".layout-card-box-frame").and(page.getByLabel(/^Event, row \d/));
   await name.focus();
-  // Picked up, the frame's text changes; the keys go to the focused frame.
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
-  await expect(editor.locator(".layout-card-box-frame").filter({ hasText: /^Event(?! type)/ }).first()).toHaveAttribute("aria-label", /row 1, column 2/);
+  await expect(name).toHaveAttribute("aria-label", /row 1, column 2/);
 
   // Split row 2's first cell into a stack.
   await choose(panel.getByRole("combobox", { name: "Split a cell of row 2 into a stack" }), { label: "Column 1" });
