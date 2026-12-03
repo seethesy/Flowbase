@@ -115,6 +115,8 @@ test("FLOW-465 AC3, AC4: clicking Client in the tree selects it; dragging Notes 
   await expect(inspector(page)).toBeVisible();
   await expect(tree(page).getByRole("treeitem", { name: /Client/ }).first()).toHaveAttribute("aria-selected", "true");
 
+  // The whole tree in view: a drag can't scroll the panel on its way.
+  await page.setViewportSize({ width: 1440, height: 2600 });
   const [notesRow, clientRow] = [await rowOf(page, "event-notes"), await rowOf(page, "client")];
   expect(notesRow).toBeGreaterThan(clientRow);
   await tree(page).getByRole("button", { name: "Notes", exact: true }).dragTo(tree(page).getByRole("button", { name: "Client", exact: true }));
