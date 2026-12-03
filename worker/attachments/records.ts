@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import type { Actor } from "../../shared/access";
 import {
@@ -295,4 +295,28 @@ export async function updateAttachment(
     .where(eq(attachments.id, id))
     .returning();
   return toAttachment(row, env, now);
+}
+
+// FLOW-516/517: short-lived links to pictures by attachment id (a template's
+// logo and watermark, a structured proposal's photos), the display size where
+// there is one. Ids that aren't ready pictures are left out; without file
+// storage there are no links.
+export async function pictureUrls(db: DbLike, env: Partial<Bindings>, ids: string[], now = new Date()) {
+  const urls: Record<string, string> = {};
+  const wanted = [...new Set(ids)];
+  if (!wanted.length) return urls;
+  let storage: ReturnType<typeof fileStorage>;
+  try {
+    storage = fileStorage(env);
+  } catch {
+    return urls;
+  }
+  const rows = await db.select().from(attachments)
+    .where(and(inArray(attachments.id, wanted), eq(attachments.status, "ready"), isNull(attachments.archivedAt)));
+  for (const row of rows) {
+    const variant = row.variants.find((one) => one.name === "display") ?? row.variants.find((one) => one.name === "original");
+    if (variant?.contentType.startsWith("image/"))
+      urls[row.id] = await storage.downloadUrl(variant.key, DOWNLOAD_URL_SECONDS, now);
+  }
+  return urls;
 }

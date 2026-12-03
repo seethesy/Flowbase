@@ -1,0 +1,322 @@
+import type { DocBlock, DocCell, DocImage, DocModel, DocPage, DocParagraph, DocTable } from "../export/doc-model";
+
+// FLOW-516: page layout of a structured document. The model is laid out once
+// into pages of positioned text, boxes, lines and pictures; the PDF draws those
+// pages and the client preview shows the very same pages, so what the preview
+// shows is what the PDF contains (AC6). Pure: the same model and font metrics
+// give the same pages. Units are points, y grows downward from the page's top.
+
+export const LETTER = { width: 612, height: 792 } as const;
+
+export type FaceStyle = "regular" | "bold" | "italic" | "boldItalic";
+export type FaceFamily = "body" | "heading";
+export type Face = `${FaceFamily}-${FaceStyle}`;
+export const faceOf = (family: FaceFamily, bold?: boolean, italic?: boolean): Face =>
+  `${family}-${bold ? (italic ? "boldItalic" : "bold") : italic ? "italic" : "regular"}`;
+
+export type Metrics = {
+  // The width of a text in a face at a size.
+  width(text: string, face: Face, size: number): number;
+  // Height above the baseline, as a share of the size.
+  ascent: number;
+  // The text as the font can draw it (characters it lacks replaced).
+  clean?(text: string, face: Face): string;
+};
+
+export type TextItem = { kind: "text"; x: number; y: number; text: string; face: Face; size: number; color: string; width: number };
+export type RectItem = { kind: "rect"; x: number; y: number; w: number; h: number; fill: string };
+export type LineItem = { kind: "line"; x1: number; y1: number; x2: number; y2: number; color: string; width: number };
+export type ImageItem = { kind: "image"; x: number; y: number; w: number; h: number; image: DocImage; opacity: number };
+export type ArrowItem = { kind: "arrow"; x: number; y: number; size: number; color: string };
+export type DotItem = { kind: "dot"; x: number; y: number; r: number; color: string };
+export type LayoutItem = TextItem | RectItem | LineItem | ImageItem | ArrowItem | DotItem;
+export type LayoutPage = { number: number; items: LayoutItem[] };
+export type Layout = { pages: LayoutPage[]; fonts: { body: DocPage["font"]; heading: DocPage["font"] } };
+
+const DEFAULT_PAGE: DocPage = { margins: { top: 72, right: 72, bottom: 72, left: 72 }, font: "Times New Roman", fontSize: 11 };
+const PT_PER_PX = 0.75;
+const LINE = 1.3;
+const LIST_INDENT = 20;
+const CELL_PAD = 4;
+const LIGHT_BORDER = "bfbfbf";
+const headingSize = (level: number, base: number) => [20, 14, 12, 11.5, 11, 11][level - 1] ?? base;
+
+type Segment = { text: string; face: Face; size: number; color: string; underline: boolean; highlight?: string; width: number };
+type Line = { segments: Segment[]; width: number; height: number; ascent: number; image?: { image: DocImage; w: number; h: number } };
+
+class Flow {
+  readonly pages: LayoutPage[] = [];
+  private page!: LayoutPage;
+  y = 0;
+  readonly box: { left: number; right: number; top: number; bottom: number };
+  private readonly strong: LineItem[] = [];
+
+  constructor(private readonly metrics: Metrics, private readonly settings: DocPage, headerHeight: number) {
+    const { margins } = settings;
+    this.box = {
+      left: margins.left,
+      right: LETTER.width - margins.right,
+      top: margins.top + headerHeight,
+      // Room for the page number.
+      bottom: LETTER.height - margins.bottom - (settings.pageNumbers ? 14 : 0),
+    };
+    this.newPage();
+  }
+
+  get width() {
+    return this.box.right - this.box.left;
+  }
+  get color() {
+    return this.settings.color ?? "000000";
+  }
+
+  newPage() {
+    this.flushStrong();
+    this.page = { number: this.pages.length + 1, items: [] };
+    this.pages.push(this.page);
+    this.y = this.box.top;
+  }
+  fits(height: number) {
+    return this.y + height <= this.box.bottom + 0.01;
+  }
+  // Starts a new page unless this is the top of one.
+  ensure(height: number) {
+    if (!this.fits(height) && this.y > this.box.top + 0.01) this.newPage();
+  }
+  push(item: LayoutItem) {
+    this.page.items.push(item);
+  }
+  // Black borders are drawn over the grey ones.
+  strongLine(line: LineItem) {
+    this.strong.push(line);
+  }
+  flushStrong() {
+    if (this.page) this.page.items.push(...this.strong.splice(0));
+  }
+
+  // --- Paragraphs ---------------------------------------------------------------
+
+  lines(block: DocParagraph, width: number): Line[] {
+    const base = this.settings.fontSize;
+    const family: FaceFamily = block.heading ? "heading" : "body";
+    const lines: Line[] = [];
+    let current: Segment[] = [];
+    let used = 0;
+    const finish = () => {
+      // Trailing spaces don't count toward the width.
+      while (current.length && !current[current.length - 1].text.trim()) used -= current.pop()!.width;
+      const last = current[current.length - 1];
+      if (last && last.text !== last.text.trimEnd()) {
+        const trimmed = last.text.trimEnd();
+        used -= last.width - this.metrics.width(trimmed, last.face, last.size);
+        current[current.length - 1] = { ...last, text: trimmed, width: this.metrics.width(trimmed, last.face, last.size) };
+      }
+      const size = current.reduce((max, segment) => Math.max(max, segment.size), block.heading ? headingSize(block.heading, base) : base);
+      lines.push({ segments: mergeSegments(current), width: used, height: size * LINE, ascent: size * this.metrics.ascent + (size * (LINE - 1)) / 2 });
+      current = [];
+      used = 0;
+    };
+    const add = (segment: Omit<Segment, "width">) => {
+      const cleaned = this.metrics.clean ? this.metrics.clean(segment.text, segment.face) : segment.text;
+      const width = this.metrics.width(cleaned, segment.face, segment.size);
+      current.push({ ...segment, text: cleaned, width });
+      used += width;
+    };
+    for (const part of block.content) {
+      if (part.kind === "lineBreak") {
+        finish();
+        continue;
+      }
+      if (part.kind === "image") {
+        if (current.length) finish();
+        const scale = Math.min(1, width / (part.width * PT_PER_PX));
+        const w = part.width * PT_PER_PX * scale;
+        const h = part.height * PT_PER_PX * scale;
+        lines.push({ segments: [], width: w, height: h + 4, ascent: h, image: { image: part, w, h } });
+        continue;
+      }
+      const size = part.size ?? (block.heading ? headingSize(block.heading, base) : base);
+      const face = faceOf(family, part.bold ?? (block.heading ? block.heading <= 2 : false), part.italic);
+      const style = { face, size, color: part.color ?? this.color, underline: Boolean(part.underline), highlight: part.highlight };
+      // Words with the spaces after them, so a line breaks between words.
+      for (const word of part.text.match(/\S+\s*|\s+/g) ?? []) {
+        const wordWidth = this.metrics.width(word.trimEnd(), face, size);
+        if (used + wordWidth > width && current.some((segment) => segment.text.trim())) finish();
+        if (!current.length && !word.trim()) continue;
+        if (wordWidth > width) {
+          // A word longer than the line is cut where it must.
+          let rest = word;
+          while (rest) {
+            let take = rest.length;
+            while (take > 1 && used + this.metrics.width(rest.slice(0, take), face, size) > width) take--;
+            add({ ...style, text: rest.slice(0, take) });
+            rest = rest.slice(take);
+            if (rest) finish();
+          }
+          continue;
+        }
+        add({ ...style, text: word });
+      }
+    }
+    if (current.length || !lines.length) finish();
+    return lines;
+  }
+
+  // Draws lines at (x, y) within width; returns the height used.
+  drawLines(lines: Line[], block: DocParagraph, x: number, width: number, onPage: (line: Line) => void) {
+    for (const line of lines) {
+      onPage(line);
+      const offset = block.align === "center" ? (width - line.width) / 2 : block.align === "right" ? width - line.width : 0;
+      if (line.image) {
+        this.push({ kind: "image", x: x + offset, y: this.y, w: line.image.w, h: line.image.h, image: line.image.image, opacity: 1 });
+        this.y += line.height;
+        continue;
+      }
+      let at = x + offset;
+      const baseline = this.y + line.ascent;
+      for (const segment of line.segments) {
+        const size = segment.size;
+        if (segment.highlight)
+          this.push({ kind: "rect", x: at, y: baseline - size * this.metrics.ascent - 1, w: segment.width, h: size * (this.metrics.ascent + 0.28) + 1, fill: segment.highlight });
+        this.push({ kind: "text", x: at, y: baseline, text: segment.text, face: segment.face, size, color: segment.color, width: segment.width });
+        if (segment.underline)
+          this.push({ kind: "line", x1: at, y1: baseline + size * 0.12, x2: at + segment.width, y2: baseline + size * 0.12, color: segment.color, width: Math.max(0.5, size / 18) });
+        at += segment.width;
+      }
+      this.y += line.height;
+    }
+  }
+
+  paragraph(block: DocParagraph) {
+    const indent = block.list ? LIST_INDENT * (block.list.level + 1) : 0;
+    const width = this.width - indent;
+    const lines = this.lines(block, width);
+    const before = block.spaceBefore ?? (block.heading ? 6 : 0);
+    // A heading stays with the line after it: keep room for two lines.
+    const keep = lines[0].height + (block.heading ? this.settings.fontSize * LINE * 2 : 0);
+    if (this.y > this.box.top + 0.01) {
+      if (!this.fits(before + keep)) this.newPage();
+      else this.y += before;
+    }
+    let first = true;
+    this.drawLines(lines, block, this.box.left + indent, width, (line) => {
+      if (!this.fits(line.height)) this.newPage();
+      if (first && block.list) {
+        const size = line.segments[0]?.size ?? this.settings.fontSize;
+        const middle = this.y + line.ascent - size * 0.32;
+        const markerX = this.box.left + indent - LIST_INDENT + 4;
+        if (block.list.type === "arrow") this.push({ kind: "arrow", x: markerX, y: middle, size: size * 0.75, color: this.color });
+        else if (block.list.type === "bullet") this.push({ kind: "dot", x: markerX + 3, y: middle, r: size * 0.14, color: this.color });
+        else this.push({ kind: "text", x: markerX, y: this.y + line.ascent, text: "•", face: faceOf("body"), size, color: this.color, width: this.metrics.width("•", faceOf("body"), size) });
+      }
+      first = false;
+    });
+    this.y += 3;
+  }
+
+  // --- Tables -------------------------------------------------------------------
+
+  table(block: DocTable) {
+    const columns = Math.max(1, ...block.rows.map((row) => row.cells.reduce((sum, one) => sum + (one.colSpan ?? 1), 0)));
+    const shares = block.widths?.length === columns ? block.widths : Array.from({ length: columns }, () => 1);
+    const total = shares.reduce((sum, share) => sum + share, 0);
+    const widths = shares.map((share) => (share / total) * this.width);
+    this.y += 4;
+    for (const row of block.rows) {
+      let column = 0;
+      const placed = row.cells.map((one) => {
+        const span = one.colSpan ?? 1;
+        const x = this.box.left + widths.slice(0, column).reduce((sum, w) => sum + w, 0);
+        const w = widths.slice(column, column + span).reduce((sum, value) => sum + value, 0);
+        column += span;
+        const inner = w - 2 * CELL_PAD;
+        const paragraphs = one.blocks.map((inside) => ({ block: inside, lines: this.lines(cellParagraph(inside, one), inner) }));
+        const height = paragraphs.reduce((sum, entry) => sum + entry.lines.reduce((lineSum, line) => lineSum + line.height, 0), 0) + 2 * CELL_PAD;
+        return { one, x, w, paragraphs, height };
+      });
+      const height = Math.max(this.settings.fontSize * LINE + 2 * CELL_PAD, ...placed.map((entry) => entry.height));
+      if (!this.fits(height)) this.newPage();
+      const top = this.y;
+      for (const { one, x, w, paragraphs } of placed) {
+        if (one.fill) this.push({ kind: "rect", x, y: top, w, h: height, fill: one.fill });
+        this.y = top + CELL_PAD;
+        for (const { block: inside, lines } of paragraphs) this.drawLines(lines, cellParagraph(inside, one), x + CELL_PAD, w - 2 * CELL_PAD, () => undefined);
+        if (block.borders) {
+          const strong = Boolean(one.strong);
+          const edge = (x1: number, y1: number, x2: number, y2: number): LineItem =>
+            ({ kind: "line", x1, y1, x2, y2, color: strong ? "000000" : LIGHT_BORDER, width: strong ? 1.5 : 1 });
+          const edges = [edge(x, top, x + w, top), edge(x, top + height, x + w, top + height), edge(x, top, x, top + height), edge(x + w, top, x + w, top + height)];
+          for (const line of edges) {
+            if (strong) this.strongLine(line);
+            else this.push(line);
+          }
+        }
+      }
+      this.y = top + height;
+    }
+    this.flushStrong();
+    this.y += 6;
+  }
+
+  block(block: DocBlock) {
+    if (block.kind === "pageBreak") this.newPage();
+    else if (block.kind === "table") this.table(block);
+    else this.paragraph(block);
+  }
+}
+
+const cellParagraph = (inside: DocParagraph, one: DocCell): DocParagraph =>
+  one.header ? { ...inside, content: inside.content.map((part) => (part.kind === "text" ? { ...part, bold: true } : part)) } : inside;
+
+// Neighbouring words in the same style become one text run.
+function mergeSegments(segments: Segment[]) {
+  const merged: Segment[] = [];
+  for (const segment of segments) {
+    const last = merged[merged.length - 1];
+    if (last && last.face === segment.face && last.size === segment.size && last.color === segment.color && last.underline === segment.underline && last.highlight === segment.highlight)
+      merged[merged.length - 1] = { ...last, text: last.text + segment.text, width: last.width + segment.width };
+    else merged.push(segment);
+  }
+  return merged;
+}
+
+export function layoutDocument(model: DocModel, metrics: Metrics): Layout {
+  const settings = model.page ?? DEFAULT_PAGE;
+  // The header's height, from a trial layout on a scratch page.
+  const scratch = new Flow(metrics, { ...settings, pageNumbers: false }, 0);
+  for (const one of model.header) scratch.paragraph(one);
+  const headerHeight = model.header.length ? scratch.y - scratch.box.top + 6 : 0;
+
+  const flow = new Flow(metrics, settings, headerHeight);
+  for (const block of model.body) flow.block(block);
+  flow.flushStrong();
+
+  // Header, watermark and page number on every page.
+  const width = LETTER.width - settings.margins.left - settings.margins.right;
+  for (const page of flow.pages) {
+    const extra: LayoutItem[] = [];
+    const watermark = settings.watermark;
+    if (watermark) {
+      const w0 = watermark.image.width * PT_PER_PX;
+      const h0 = watermark.image.height * PT_PER_PX;
+      const scale = Math.min(1, (width * 0.8) / w0, ((LETTER.height - settings.margins.top - settings.margins.bottom) * 0.8) / h0);
+      const w = w0 * scale;
+      const h = h0 * scale;
+      extra.push({ kind: "image", x: (LETTER.width - w) / 2, y: (LETTER.height - h) / 2, w, h, image: watermark.image, opacity: watermark.opacity });
+    }
+    const header = new Flow(metrics, { ...settings, pageNumbers: false }, 0);
+    for (const one of model.header) header.paragraph(one);
+    extra.push(...header.pages[0].items);
+    page.items.unshift(...extra);
+    if (settings.pageNumbers) {
+      const size = 9;
+      const label = String(page.number);
+      page.items.push({ kind: "text", x: settings.margins.left, y: LETTER.height - settings.margins.bottom, text: label, face: faceOf("body"), size, color: settings.color ?? "000000", width: metrics.width(label, faceOf("body"), size) });
+    }
+  }
+  return { pages: flow.pages, fonts: { body: settings.font, heading: settings.headingFont ?? settings.font } };
+}
+
+// The text of each page in reading order (tests compare it with the PDF's text).
+export const layoutText = (layout: Layout) =>
+  layout.pages.map((page) => page.items.filter((item): item is TextItem => item.kind === "text").map((item) => item.text));

@@ -1,0 +1,122 @@
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from "pdf-lib";
+import type { DocImage, DocModel, DocPage } from "../export/doc-model";
+import { LETTER, layoutDocument, type Face, type FaceFamily, type FaceStyle, type Layout, type Metrics } from "./layout";
+
+// FLOW-516: the PDF of a structured document, drawn from its page layout with
+// real text (a text layer, AC6) in the template's font: Playfair Display is
+// embedded from the app's own font files; Times and Helvetica are PDF standard
+// fonts. The preview measures with the same fonts, so its pages are the PDF's.
+
+export type FontLoader = (family: "Playfair Display", style: FaceStyle) => Promise<Uint8Array>;
+
+const standard: Record<"Times New Roman" | "Helvetica", Record<FaceStyle, StandardFonts>> = {
+  "Times New Roman": { regular: StandardFonts.TimesRoman, bold: StandardFonts.TimesRomanBold, italic: StandardFonts.TimesRomanItalic, boldItalic: StandardFonts.TimesRomanBoldItalic },
+  Helvetica: { regular: StandardFonts.Helvetica, bold: StandardFonts.HelveticaBold, italic: StandardFonts.HelveticaOblique, boldItalic: StandardFonts.HelveticaBoldOblique },
+};
+const styles: FaceStyle[] = ["regular", "bold", "italic", "boldItalic"];
+
+// Characters a font lacks, written as the nearest plain ones.
+const fallbacks: Record<string, string> = { "➢": ">", "’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-", "·": "-", "•": "-", "…": "...", " ": " " };
+
+export type Fonts = { faces: Record<Face, PDFFont>; metrics: Metrics };
+
+export async function embedFonts(pdf: PDFDocument, families: Layout["fonts"], load: FontLoader): Promise<Fonts> {
+  const cache = new Map<string, PDFFont>();
+  const embed = async (family: DocPage["font"], style: FaceStyle) => {
+    const key = `${family}/${style}`;
+    if (!cache.has(key)) {
+      if (family === "Playfair Display") {
+        const { default: fontkit } = await import("@pdf-lib/fontkit");
+        pdf.registerFontkit(fontkit);
+        cache.set(key, await pdf.embedFont(await load(family, style), { subset: true }));
+      } else cache.set(key, await pdf.embedFont(standard[family][style]));
+    }
+    return cache.get(key)!;
+  };
+  const faces = {} as Record<Face, PDFFont>;
+  for (const family of ["body", "heading"] as FaceFamily[])
+    for (const style of styles) faces[`${family}-${style}`] = await embed(families[family], style);
+  const supported = new Map<PDFFont, Set<number>>();
+  const charset = (font: PDFFont) => {
+    if (!supported.has(font)) supported.set(font, new Set(font.getCharacterSet()));
+    return supported.get(font)!;
+  };
+  const clean = (text: string, face: Face) => {
+    const set = charset(faces[face]);
+    return Array.from(text, (char) => (set.has(char.codePointAt(0)!) ? char : (fallbacks[char] ?? (char.trim() ? "?" : " ")))).join("");
+  };
+  const body = faces["body-regular"];
+  const metrics: Metrics = {
+    width: (text, face, size) => faces[face].widthOfTextAtSize(clean(text, face), size),
+    ascent: body.heightAtSize(1, { descender: false }),
+    clean,
+  };
+  return { faces, metrics };
+}
+
+const color = (hex: string) => rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255);
+
+async function embedImage(pdf: PDFDocument, image: DocImage, cache: Map<DocImage, PDFImage | null>) {
+  if (!cache.has(image)) {
+    try {
+      cache.set(image, image.type === "png" ? await pdf.embedPng(image.data) : image.type === "jpg" ? await pdf.embedJpg(image.data) : null);
+    } catch {
+      cache.set(image, null);
+    }
+  }
+  return cache.get(image) ?? null;
+}
+
+export async function drawLayout(pdf: PDFDocument, layout: Layout, fonts: Fonts) {
+  const images = new Map<DocImage, PDFImage | null>();
+  const flip = (y: number) => LETTER.height - y;
+  for (const laid of layout.pages) {
+    const page = pdf.addPage([LETTER.width, LETTER.height]);
+    for (const item of laid.items) {
+      switch (item.kind) {
+        case "text":
+          page.drawText(fonts.metrics.clean?.(item.text, item.face) ?? item.text, { x: item.x, y: flip(item.y), size: item.size, font: fonts.faces[item.face], color: color(item.color) });
+          break;
+        case "rect":
+          page.drawRectangle({ x: item.x, y: flip(item.y + item.h), width: item.w, height: item.h, color: color(item.fill) });
+          break;
+        case "line":
+          page.drawLine({ start: { x: item.x1, y: flip(item.y1) }, end: { x: item.x2, y: flip(item.y2) }, thickness: item.width, color: color(item.color) });
+          break;
+        case "dot":
+          page.drawCircle({ x: item.x, y: flip(item.y), size: item.r, color: color(item.color) });
+          break;
+        case "arrow": {
+          const s = item.size;
+          page.drawSvgPath(`M 0 ${-s / 2} L ${s} 0 L 0 ${s / 2} L ${s * 0.3} 0 Z`, { x: item.x, y: flip(item.y), color: color(item.color) });
+          break;
+        }
+        case "image": {
+          const embedded = await embedImage(pdf, item.image, images);
+          if (embedded) page.drawImage(embedded, { x: item.x, y: flip(item.y + item.h), width: item.w, height: item.h, opacity: item.opacity });
+          break;
+        }
+      }
+    }
+  }
+}
+
+// The model laid out with these fonts (a new PDF document holds them).
+export async function prepare(model: DocModel, load: FontLoader) {
+  const pdf = await PDFDocument.create();
+  const families = { body: model.page?.font ?? "Times New Roman", heading: model.page?.headingFont ?? model.page?.font ?? "Times New Roman" } as Layout["fonts"];
+  const fonts = await embedFonts(pdf, families, load);
+  return { pdf, fonts, layout: layoutDocument(model, fonts.metrics) };
+}
+
+export async function renderPdf(model: DocModel, load: FontLoader, title = "Proposal") {
+  const { pdf, fonts, layout } = await prepare(model, load);
+  pdf.setTitle(title);
+  pdf.setCreator("Flowbase");
+  pdf.setProducer("Flowbase");
+  // Fixed dates, so the same input gives the same file.
+  pdf.setCreationDate(new Date(0));
+  pdf.setModificationDate(new Date(0));
+  await drawLayout(pdf, layout, fonts);
+  return { bytes: await pdf.save(), layout };
+}

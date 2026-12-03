@@ -14,6 +14,12 @@
   --warning: #92400e;
   --error: #a91e34;
   --info: #1d4ed8;
+  /* Structured proposal editor's colour key (FLOW-517). */
+  --doc-locked: #8a918d;
+  --doc-field: #0f766e;
+  --doc-priced: #1d4ed8;
+  --doc-custom: #7e22ce;
+  --doc-photos: #15803d;
   --status-inquiry-bg: #e8e7e7;
   --status-inquiry-fg: #242424;
   --status-pitching-bg: #f8d5cc;

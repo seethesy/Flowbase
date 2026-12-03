@@ -13,6 +13,7 @@ import { id as uuid } from "../../../shared/schema-primitives";
 import { proposalMappingSchema } from "../../../shared/proposal-mapping";
 import { proposalGenerateSchema } from "../../../shared/proposal-pricing";
 import { generateProposalVersion } from "../../records/sales/proposal-generate";
+import { getStructuredProposal, newStructuredProposal } from "../../records/sales/proposal-structured";
 import { recordContractSchema, recordAddendumSchema, signAddendumSchema } from "../../../shared/contracts";
 import { requirePermission } from "../../auth";
 import { salesProposals } from "../../fields";
@@ -149,6 +150,14 @@ export function proposalRoutes(options: { withDb?: RunWithDb }) {
       await record(c, (db, actor) => updateProposal(db, actor, env(c), id, input)),
     );
   });
+  // FLOW-517: the structured editor's document (current version), and a fresh
+  // one from the default template (New from template; nothing is stored).
+  routes.get("/:id/structured", requirePermission("proposals.read"), async (c) =>
+    c.json(await record(c, (db, actor) => getStructuredProposal(db, actor, env(c), proposalId(c)))),
+  );
+  routes.post("/:id/structured/new", requirePermission("proposals.write"), async (c) =>
+    c.json(await record(c, (db, actor) => newStructuredProposal(db, actor, env(c), proposalId(c)))),
+  );
   // FLOW-401: the document editor's lock (whoever may upload a version may edit).
   routes.post("/:id/edit-lock", requirePermission("proposals.write"), async (c) => {
     const id = proposalId(c);

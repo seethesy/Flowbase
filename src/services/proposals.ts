@@ -19,6 +19,7 @@ import {
 import { at, query, request } from "./core";
 import { putToStorage } from "./attachments";
 import { beoViewSchema } from "../../shared/beo";
+import { structuredContextSchema, type StructuredDocument } from "../../shared/structured-document";
 import type { ProposalGenerateInput } from "../../shared/proposal-pricing";
 import { proposalCatalogSchema, proposalMappingSchema, type ProposalMapping } from "../../shared/proposal-mapping";
 import { contractSchema, addendumSchema, openAddendumSchema, type RecordContractInput } from "../../shared/contracts";
@@ -28,6 +29,9 @@ export const proposalsApi = {
   list: (eventId: string) =>
     request(proposalSchema.array(), `/api/proposals${query({ eventId })}`),
   get: (id: string) => request(proposalDetailSchema, at("proposals", id)),
+  // FLOW-517: the structured editor's document; a fresh one from the default template.
+  structured: (id: string) => request(structuredContextSchema, at("proposals", id, "structured")),
+  newStructured: (id: string) => request(structuredContextSchema, at("proposals", id, "structured/new"), "POST", {}),
   // FLOW-401: the document editor's lock.
   editLock: (id: string, takeOver = false) =>
     request(proposalEditLockSchema, at("proposals", id, "edit-lock"), "POST", { takeOver }),
@@ -95,7 +99,7 @@ export const proposalsApi = {
 // with their signed URLs, then completes the version. A file that can't reach
 // storage raises StorageUnreachableError (FLOW-381) and the pending version is
 // removed, so no half-uploaded version is left.
-export async function uploadProposalVersion(id: string, files: File[]) {
+export async function uploadProposalVersion(id: string, files: File[], document?: StructuredDocument) {
   const problem = checkProposalFiles(files);
   if (problem) throw new Error(problem);
   // FLOW-443: a .docx, a PDF, or one of each.
@@ -109,6 +113,7 @@ export async function uploadProposalVersion(id: string, files: File[]) {
   const ticket = await proposalsApi.startUpload(id, {
     ...(docx && { docx: describe(docx) }),
     ...(pdf && { pdf: describe(pdf) }),
+    ...(document && { document }),
   });
   try {
     for (const upload of ticket.uploads)
