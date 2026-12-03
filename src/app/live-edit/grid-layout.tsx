@@ -37,14 +37,13 @@ type Props<I extends GridItem> = {
   renderEmpty?: (slot: Slot, style: CSSProperties) => ReactNode;
   // A line whose elements are all folded (FLOW-422) drops its set height.
   collapsed?: (ref: LineRef) => boolean;
+  // A partly folded line keeps the height it had while all its cards were open.
+  reservedHeight?: (ref: LineRef) => number;
   // Edit mode: guides drawn over a line (absolutely placed in it).
   lineChrome?: (ref: LineRef, line: GridLine) => ReactNode;
 };
 
-// Each GridLine is one row. Explicitly anchor its cells to that row so a
-// folded block's overlapping space keeper cannot advance CSS auto placement
-// and push the next cell into an implicit second row.
-const column = (slot: Slot): CSSProperties => ({ gridColumn: `${slot.x + 1} / span ${slot.w}`, gridRow: 1 });
+const column = (slot: Slot): CSSProperties => ({ gridColumn: `${slot.x + 1} / span ${slot.w}` });
 
 export function GridLayout<I extends GridItem>({
   grid,
@@ -58,6 +57,7 @@ export function GridLayout<I extends GridItem>({
   renderItem,
   renderEmpty,
   collapsed,
+  reservedHeight,
   lineChrome,
 }: Props<I>) {
   // A line's cells left to right; a row's stacks where they sit, so the
@@ -83,7 +83,7 @@ export function GridLayout<I extends GridItem>({
   const lineStyle = (line: GridLine, ref: LineRef): CSSProperties => ({
     gridTemplateColumns: gridTemplate(line.cols),
     columnGap: colGap,
-    minHeight: collapsed?.(ref) ? undefined : linePixels(line, screen),
+    minHeight: collapsed?.(ref) ? undefined : Math.max(linePixels(line, screen), reservedHeight?.(ref) ?? 0),
   });
   return (
     <div ref={rootRef} className={className} style={{ rowGap }} {...rootProps}>
@@ -100,7 +100,10 @@ export function GridLayout<I extends GridItem>({
                   ...column({ y, x: stack.x, w: stack.w }),
                   rowGap,
                   gridTemplateRows: stack.rows
-                    .map((line, sub) => (collapsed?.({ y, at: stack.x, sub }) ? "auto" : `minmax(${linePixels(line, screen)}px, auto)`))
+                    .map((line, sub) => {
+                      const subRef = { y, at: stack.x, sub };
+                      return collapsed?.(subRef) ? "auto" : `minmax(${Math.max(linePixels(line, screen), reservedHeight?.(subRef) ?? 0)}px, auto)`;
+                    })
                     .join(" "),
                 }}
               >

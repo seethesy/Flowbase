@@ -3,7 +3,6 @@ import { screenHeight } from "./screen-height";
 import {
   Children,
   createContext,
-  Fragment,
   isValidElement,
   lazy,
   Suspense,
@@ -17,7 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import { builtinCard, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
-import { blockShown, lineFolded, viewGrid, type LineRef } from "../../../shared/page-grid";
+import { blockShown, lineFolded, sameLine, viewGrid, type LineRef } from "../../../shared/page-grid";
 import { fillStyle, GridLayout } from "./grid-layout";
 import { BlockFoldContext } from "../../components/shared/card-fold";
 import { CustomCard } from "../../components/custom-card";
@@ -261,6 +260,9 @@ function GridView({
     const id = element.dataset.blockId;
     if (id && !element.dataset.folded) openHeights.current.set(id, element.getBoundingClientRect().height);
   }
+  const reservedHeight = (ref: LineRef) => collapsed(ref) ? 0 : Math.max(0, ...view.items
+    .filter((block) => folds.folded.has(block.id) && sameLine(block, ref))
+    .map((block) => openHeights.current.get(block.id) ?? 0));
   return (
     <GridLayout
       grid={view.grid}
@@ -272,21 +274,19 @@ function GridView({
       rootRef={frame.ref}
       rootProps={{ "data-page-layout": pageKey }}
       collapsed={collapsed}
+      reservedHeight={reservedHeight}
       renderItem={(block, place) => {
         const folded = folds.folded.has(block.id);
         // FLOW-422 with FLOW-461: a folded card beside an open one shrinks to
-        // its header and leaves the rest of its cell empty; the row keeps the
-        // height it had open, so its neighbours keep theirs.
-        const keep = folded && !collapsed(place.slot) && openHeights.current.has(block.id);
+        // its header; the line's minimum height keeps the open neighbor's size.
         return (
-        <Fragment key={block.id}>
         <div
-          key="block"
+          key={block.id}
           className={`page-grid-block ${blockClass(block)}`}
           // FLOW-461: the card fills its cell; "Fill the whole space" off keeps
           // FLOW-389's rule (its row's set height at least, then its own
           // content). Folded (FLOW-422): just its header.
-          style={{ ...place.style, ...(keep ? { gridRow: 1 } : {}), ...fillStyle(block, view.grid, place.slot, frame.screen, folded), ...styleVars(block.style) }}
+          style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, frame.screen, folded), ...styleVars(block.style) }}
           data-block-id={block.id}
           data-fill={block.fill === false ? "false" : undefined}
           data-folded={folds.folded.has(block.id) ? "true" : undefined}
@@ -297,8 +297,6 @@ function GridView({
             </BlockFoldContext.Provider>
           </GridNesting.Provider>
         </div>
-        {keep && <div key="space" className="page-grid-fold-space" aria-hidden="true" style={{ ...place.style, gridRow: 1, height: openHeights.current.get(block.id) }} />}
-        </Fragment>
         );
       }}
     />
