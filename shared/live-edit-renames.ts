@@ -22,6 +22,8 @@ export type LiveEditRenames = {
 
 export const liveEditRenames: LiveEditRenames = {
   copy: {
+    // FLOW-478: the pull list's add row ends in "Add".
+    "event-preparation.event-pull-list-section.add-line": "event-preparation.pull-add-row.add",
     // FLOW-450: the proposal view says "Loading proposal…" beside its spinner.
     "proposal-page.pdf.loading": "proposal-page.pdf.loading-proposal",
     // FLOW-265: the Events screen's rebuilt Calendar panel and Day-of board.
@@ -71,6 +73,10 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-478: the pull list's item picker and separate name box are one
+      // type-ahead item box.
+      "event-preparation.event-pull-list-section.item.placeholder",
+      "event-preparation.event-pull-list-section.name.placeholder",
       // FLOW-477: both lead overviews use the shared table pager wording.
       "leads.inbox.rows-per-page",
       "leads.inbox.page-range",
