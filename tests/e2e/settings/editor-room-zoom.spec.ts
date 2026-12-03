@@ -108,14 +108,16 @@ test("FLOW-486 AC4: dragging the dock's edge resizes it within 240–480 px and 
   await startEditing(page);
   const edge = page.getByRole("separator", { name: "Resize dock" });
   const start = (await edge.boundingBox())!;
-  await page.mouse.move(start.x + start.width / 2, start.y + 200);
+  // On the edge's inner half, over the dock itself.
+  const x = start.x + start.width * 0.75;
+  await page.mouse.move(x, start.y + 200);
   await page.mouse.down();
-  await page.mouse.move(start.x + start.width / 2 - 100, start.y + 200, { steps: 8 });
+  await page.mouse.move(x - 100, start.y + 200, { steps: 8 });
   await page.mouse.up();
   expect(Math.abs((await dock(page).boundingBox())!.width - 420)).toBeLessThanOrEqual(1);
   // Past the limit, it stops at 480.
   const wide = (await edge.boundingBox())!;
-  await page.mouse.move(wide.x + wide.width / 2, wide.y + 200);
+  await page.mouse.move(wide.x + wide.width * 0.75, wide.y + 200);
   await page.mouse.down();
   await page.mouse.move(wide.x - 300, wide.y + 200, { steps: 8 });
   await page.mouse.up();
@@ -262,7 +264,8 @@ test("FLOW-490 AC4: at 75%, free placement and arrow-key nudges store the same p
   await drag({ x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }, -area.width / 2, -area.height / 2);
   await expect(status(page)).toHaveText("List is 50% wide and 50% tall in its cell.");
   const frame = (await list.boundingBox())!;
-  await drag({ x: frame.x + frame.width - 22, y: frame.y + 4 }, area.width / 4, 0);
+  // The name tag is drawn at 75% too.
+  await drag({ x: frame.x + frame.width - 22 * 0.75, y: frame.y + 4 * 0.75 }, area.width / 4, 0);
   await expect(status(page)).toHaveText("List is at 25% across, 0% down of its cell.");
   // The arrow keys nudge by 0.5%, Shift+arrow by 5%, whatever the zoom.
   await list.focus();

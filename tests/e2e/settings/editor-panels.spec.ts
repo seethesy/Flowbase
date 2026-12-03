@@ -297,13 +297,14 @@ test("FLOW-464 AC1: a renamed card heading and the page heading both delete, sta
 test("FLOW-464 AC2: a new card, table and note start with no heading", async ({ page }) => {
   await seedBar(page);
   await startEditing(page);
-  const add = await openPanel(page, "Add");
+  // Each new element is selected with its inspector in front (FLOW-459); the
+  // rail brings the Add panel's tab back (FLOW-486).
   for (const [tile, where] of [["Card", "row 2, column 1"], ["Note", "row 2, column 2"]] as const) {
-    await add.getByRole("button", { name: tile, exact: true }).click();
+    await (await openPanel(page, "Add")).getByRole("button", { name: tile, exact: true }).click();
     await emptyCell(page, where).click();
   }
   // No empty cell left: it goes into a new row at the bottom at once.
-  await add.getByRole("button", { name: "Table", exact: true }).click();
+  await (await openPanel(page, "Add")).getByRole("button", { name: "Table", exact: true }).click();
   await expect(blockFrames(page)).toHaveCount(5);
   for (const prefix of ["card-", "note"]) {
     for (const frame of await editGrid(page, KEY).locator(`[data-block-id^=${prefix}]`).all())
