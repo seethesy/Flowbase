@@ -51,6 +51,8 @@ async function seed(page: import("@playwright/test").Page, doc: unknown, path = 
   // The page read its layout before the PUT.
   await page.reload();
 }
+const rowOf = (page: import("@playwright/test").Page, key: string, id: string) =>
+  viewBlock(page, key, id).evaluate((element) => Number(element.closest(".grid-row")?.getAttribute("data-row")));
 
 for (const viewport of [
   { width: 1920, height: 1080 },
@@ -89,9 +91,11 @@ test("rows with different columns save and render exactly: 40/30/30 above 45/55,
     await seed(page, doc, `/#/events/${fallGala().id}`, "events.detail");
     await expect(viewBlock(page, "events.detail", "communication-log")).toBeVisible();
     const m = await measure(viewGrid(page, "events.detail"));
+    const first = await rowOf(page, "events.detail", "event-details");
+    const second = await rowOf(page, "events.detail", "communication-log");
     const label = `${viewport.width}px`;
-    expect(m.rowCols[0].map((_, k) => share(m.rowCols[0], k)).map((v) => Math.round(v * 100)), label).toEqual([40, 30, 30]);
-    expect(m.rowCols[1].map((_, k) => share(m.rowCols[1], k)).map((v) => Math.round(v * 100)), label).toEqual([45, 55]);
+    expect(m.rowCols[first].map((_, k) => share(m.rowCols[first], k)).map((v) => Math.round(v * 100)), label).toEqual([40, 30, 30]);
+    expect(m.rowCols[second].map((_, k) => share(m.rowCols[second], k)).map((v) => Math.round(v * 100)), label).toEqual([45, 55]);
     // Side by side, as authored, phones included.
     const [details, client] = [await boxOf(viewBlock(page, "events.detail", "event-details")), await boxOf(viewBlock(page, "events.detail", "client"))];
     expect(Math.abs(details.y - client.y), label).toBeLessThanOrEqual(1);
@@ -265,11 +269,12 @@ test.describe("cards fill their whole cell (FLOW-461)", () => {
     await seed(page, sideBySide(), `/#/events/${fallGala().id}`, PAGE);
     await expect(card(page, "client")).toBeVisible();
     const m = await measure(viewGrid(page, PAGE));
+    const y = await rowOf(page, PAGE, "client");
     const details = await boxOf(viewBlock(page, PAGE, "event-details"));
     const client = await boxOf(viewBlock(page, PAGE, "client"));
     // The row grew to Event details; Client stretched with it.
-    expect(m.rows[0]).toBeGreaterThan(900 * 0.2);
-    expectFills(client, cellBox(m, { x: 1, y: 0, w: 1 }), "client block");
+    expect(m.rows[y]).toBeGreaterThan(900 * 0.2);
+    expectFills(client, cellBox(m, { x: 1, y, w: 1 }), "client block");
     expect(Math.abs(client.height - details.height)).toBeLessThanOrEqual(1);
     // The card inside (background, border, corners) covers the whole cell.
     const panel = await boxOf(card(page, "client"));
@@ -303,10 +308,11 @@ test.describe("cards fill their whole cell (FLOW-461)", () => {
     await expect(card(page, "client")).toBeVisible();
     const screen = await screenHeight(page);
     const m = await measure(viewGrid(page, PAGE));
+    const y = await rowOf(page, PAGE, "client");
     const client = await boxOf(viewBlock(page, PAGE, "client"));
     const details = await boxOf(viewBlock(page, PAGE, "event-details"));
     expect(client.height).toBeLessThan(details.height - 20);
-    expectInCell(client, cellBox(m, { x: 1, y: 0, w: 1 }), "client", screen * 0.2);
+    expectInCell(client, cellBox(m, { x: 1, y, w: 1 }), "client", screen * 0.2);
   });
 
   test("folding one card leaves its neighbour full height and shows only the folded header (AC5)", async ({ page }) => {

@@ -29,7 +29,9 @@ async function seed(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/settings");
   expect((await putLayout(page, KEY, doc)).status).toBe(200);
-  await page.reload();
+  // Defaults first renders built-in values, then the saved settings arrive.
+  // Measure only after that request settles so folding is the only change.
+  await page.reload({ waitUntil: "networkidle" });
   await expect(viewBlock(page, KEY, "defaults")).toBeVisible();
 }
 const block = (page: Page, id: string) => viewBlock(page, KEY, id);

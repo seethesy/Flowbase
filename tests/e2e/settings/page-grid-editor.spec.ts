@@ -135,15 +135,17 @@ test("a cell split into a stack of two holds two cards beside one tall card (AC3
   await edit(page);
   // Selecting a card points the Grid panel at the page's grid (the page also
   // has card grids).
-  await editBlock(page, key, "client").click({ position: { x: 3, y: 3 } });
+  const clientFrame = editBlock(page, key, "client");
+  const rowNumber = Number(/row (\d+)/.exec((await clientFrame.getAttribute("aria-label")) ?? "")?.[1]);
+  await clientFrame.focus();
   const panel = await openGridPanel(page);
   await expect(panel.getByText("Grid: Page grid", { exact: true })).toBeVisible();
-  await choose(panel.getByRole("combobox", { name: "Split a cell of row 1 into a stack" }), { label: "Column 2" });
-  await expect(editorBar(page).getByRole("status")).toContainText("Split row 1, column 2 into a stack of 2 rows");
+  await choose(panel.getByRole("combobox", { name: `Split a cell of row ${rowNumber} into a stack` }), { label: "Column 2" });
+  await expect(editorBar(page).getByRole("status")).toContainText(`Split row ${rowNumber}, column 2 into a stack of 2 rows`);
   // Notes goes into the stack's second row by drag.
-  const target = editGrid(page, key).getByRole("button", { name: "Empty cell, row 1, stack row 2, column 1" });
+  const target = editGrid(page, key).getByRole("button", { name: `Empty cell, row ${rowNumber}, stack row 2, column 1` });
   await drag(page, namedBlock(page, key, "Notes"), await boxOf(target));
-  await expect(editBlock(page, key, "event-notes")).toHaveAttribute("aria-label", /^Notes, row 1, stack row 2, column 1/);
+  await expect(editBlock(page, key, "event-notes")).toHaveAttribute("aria-label", new RegExp(`^Notes, row ${rowNumber}, stack row 2, column 1`));
   await save(page);
   await expect(viewBlock(page, key, "event-notes")).toBeVisible();
   const [details, client, notes] = await Promise.all(["event-details", "client", "event-notes"].map((id) => boxOf(viewBlock(page, key, id))));
