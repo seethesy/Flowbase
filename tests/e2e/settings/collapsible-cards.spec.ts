@@ -10,10 +10,10 @@ const card = (page: Page, title: string) =>
 test("every Settings card folds to its title bar and back, by mouse and keyboard (AC1, AC2)", async ({ page }) => {
   await page.goto("/#/settings");
   for (const [view, titles] of [
-    ["Company", ["Company profile", "Email settings", "Defaults"]],
-    ["Staff", ["Time tracking", "Staff access"]],
-    ["Records", ["Lists", "Records"]],
-    ["History", ["Recent changes", "Deleted records"]],
+    ["Company", ["Company profile", "Email settings", "Defaults", "SMS settings"]],
+    ["Staff", ["Invite a user", "Staff access", "Roles", "Areas", "Time tracking"]],
+    ["Records", ["Lists", "Per-guest ratio defaults", "Fields", "Categories and types", "Locations", "Imports"]],
+    ["History", ["Deleted records", "Archived roles", "Recent changes"]],
   ] as const) {
     await page.getByRole("tab", { name: view, exact: true }).click();
     for (const title of titles)

@@ -25,8 +25,9 @@ test("the old addresses lead to their new places (FLOW-291, FLOW-292)", async ({
     ["/inventory/supplies", /#\/inventory$/],
     ["/inventory/counts", /#\/inventory$/],
     ["/inventory/ingredients", /#\/kitchen\/ingredients$/],
-    ["/inventory/sections", /#\/settings\/locations$/],
-    ["/imports", /#\/settings\/imports$/],
+    // FLOW-472: Locations and Imports are cards on Settings › Records.
+    ["/inventory/sections", /#\/settings\?view=records$/],
+    ["/imports", /#\/settings\?view=records$/],
     ["/imports/master_inventory", /#\/settings\/imports\/master_inventory$/],
     ["/purchasing", /#\/inventory\/order$/],
     ["/inventory/low-stock", /#\/inventory\/order$/],
@@ -91,7 +92,7 @@ test("Below par only shows the items under par on Inventory", async ({ page }) =
 });
 
 test("Settings › Imports shows a card per importer, with Never run until it has run", async ({ page }) => {
-  await page.goto("/#/settings/imports");
+  await page.goto("/#/settings?view=records");
   const cards = page.getByRole("list", { name: "Importers" });
   await expect(cards.getByRole("listitem").first()).toContainText(/Never run|Last run/);
   await expect(cards.getByRole("link", { name: "Import file" }).first()).toBeVisible();

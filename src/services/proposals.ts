@@ -32,7 +32,7 @@ export const proposalsApi = {
   editLock: (id: string, takeOver = false) =>
     request(proposalEditLockSchema, at("proposals", id, "edit-lock"), "POST", { takeOver }),
   releaseEditLock: (id: string) => request(proposalEditLockSchema, at("proposals", id, "edit-lock"), "DELETE"),
-  // FLOW-400: archives it with its versions; Settings › Archived restores it.
+  // FLOW-400: archives it with its versions; Settings › History restores it.
   remove: (id: string) => request(proposalDeleteResultSchema, at("proposals", id), "DELETE"),
   // FLOW-443: make it its event's Active proposal.
   activate: (id: string) => request(proposalDetailSchema, at("proposals", id, "activate"), "POST", {}),

@@ -1,5 +1,3 @@
-import { TrailBackLink } from "../../app/navigation-trail";
-import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed } from "../../app/permissions";
 import { useState } from "react";
@@ -12,7 +10,6 @@ import {
 import { sectionsApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
 import {
-  PageHeader,
   Button,
   FilterBar,
   Section,
@@ -24,10 +21,11 @@ import "./inventory.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T, LabelT } from "../../app/copy";
 
-// Settings › Locations (FLOW-70, FLOW-289 AC4): where stock lives, and the
-// kitchen's storage areas. Admin adds, renames, reorders and archives them; a
-// location that still holds stock can't be archived.
-export function LocationsPage() {
+// Settings › Records › Locations (FLOW-70, FLOW-289 AC4; a card since
+// FLOW-472): where stock lives, and the kitchen's storage areas. Admin adds,
+// renames, reorders and archives them; a location that still holds stock can't
+// be archived.
+export function LocationsCard() {
   const [archived, setArchived] = useState(false);
   const sections = useResource(
     ["sections", { archived }],
@@ -49,18 +47,9 @@ export function LocationsPage() {
     }
   };
   return (
-    <>
-      <TrailBackLink to="/settings">
-        <T id="inventory-sections.locations-page.settings">← Settings</T>
-      </TrailBackLink>
-      <PageHeader pageKey="inventory.sections"
-        title={<T id="inventory-sections.locations-page.locations">Locations</T>}
-        subtitle={<T id="inventory-sections.locations-page.where-stock-lives-vendor-holds">Where stock lives. Vendor holds sub-rented items; the kitchen keeps ingredients in its own storage.</T>}
-        eyebrow={<T id="inventory-sections.locations-page.settings-eyebrow">SETTINGS</T>}
-      />
+    <Section title={<T id="inventory-sections.locations-page.locations">Locations</T>} collapsible>
+      <p className="settings-hint"><T id="inventory-sections.locations-page.where-stock-lives-vendor-holds">Where stock lives. Vendor holds sub-rented items; the kitchen keeps ingredients in its own storage.</T></p>
       <ErrorText message={error} />
-      <PageGrid pageKey="inventory.sections">
-      <Block id="add" name="Add location" h={5}>
       {!archived && (
         <Allowed action="inventory.sections">
           <form
@@ -96,8 +85,6 @@ export function LocationsPage() {
           </form>
         </Allowed>
       )}
-      </Block>
-      <Block id="filters" name="Location filters" h={3}>
       <FilterBar>
         <label className="checkbox-filter">
           <RoundCheck
@@ -107,8 +94,6 @@ export function LocationsPage() {
           <T id="inventory-sections.locations-page.show-archived">Show archived</T>
         </label>
       </FilterBar>
-      </Block>
-      <Block id="sections" name="Locations" h={20}>
       {sections.error ? (
         <ErrorText message={sections.error} />
       ) : !sections.data ? (
@@ -123,7 +108,8 @@ export function LocationsPage() {
             void run(() => sectionsApi.reorder(group, ids));
           };
           return (
-          <Section title={<LabelT id="labels.section-kind" value={group}>{sectionKindLabels[group]}</LabelT>} key={group}>
+          <div className="settings-category" key={group}>
+            <h3><LabelT id="labels.section-kind" value={group}>{sectionKindLabels[group]}</LabelT></h3>
             <table className="stock-table">
               <tbody>
                 {rows.map((section, index) => (
@@ -222,12 +208,10 @@ export function LocationsPage() {
                   ))}
               </tbody>
             </table>
-          </Section>
+          </div>
           );
         })
       )}
-      </Block>
-      </PageGrid>
-    </>
+    </Section>
   );
 }

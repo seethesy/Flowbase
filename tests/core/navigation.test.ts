@@ -172,14 +172,12 @@ describe("breadcrumb trail", () => {
     expect(trail("/inventory/counts/c-1")).toEqual([
       "Workspace>/", "Inventory>/inventory", "Inventory>/inventory", "Stock count",
     ]);
-    expect(trail("/settings/locations")).toEqual(["Workspace>/", "Settings>/settings", "Locations"]);
     expect(trail("/sops/new").at(-1)).toBe("New SOP");
     // /events redirects to Events › Overview (FLOW-349); it has no crumb of its own.
     expect(trail("/events").at(-1)).not.toBe("All events");
-    expect(trail("/settings/users")).toEqual(["Workspace>/", "Settings>/settings", "Users"]);
-    // Settings › Imports and an importer under it (FLOW-290).
-    expect(trail("/settings/imports")).toEqual(["Workspace>/", "Settings>/settings", "Imports"]);
-    expect(trail("/settings/imports/kitchen_inventory")).toEqual(["Workspace>/", "Settings>/settings", "Imports>/settings/imports", "Import"]);
+    expect(trail("/settings/operations")).toEqual(["Workspace>/", "Settings>/settings", "Operations"]);
+    // An importer, opened from Settings › Records › Imports (FLOW-290, FLOW-472).
+    expect(trail("/settings/imports/kitchen_inventory")).toEqual(["Workspace>/", "Settings>/settings", "Import"]);
     expect(breadcrumbTrail("/inventory/bar", admin).some((crumb) => crumb.record)).toBe(false);
   });
 

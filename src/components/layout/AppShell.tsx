@@ -468,7 +468,7 @@ function TopHeader({ setMobile }: { setMobile: (v: boolean) => void }) {
                   <T id="app-shell.top-header.employee-profile">Employee profile</T>
                 </Link>
                 {permissions.can("users.manage") && (
-                  <Link to="/settings/users" onClick={() => setProfile(false)}>
+                  <Link to="/settings?view=staff" onClick={() => setProfile(false)}>
                     <T id="app-shell.top-header.manage-users">Manage users</T>
                   </Link>
                 )}

@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { codeColumnsGrid, codeRow, gridProblems, SHARE_TOTAL } from "../../shared/page-grid";
+
+// FLOW-472: the Settings › Records tab's code default, in two columns.
+const builtins = [
+  { id: "lists", h: 20 },
+  { id: "ratio-defaults", h: 10 },
+  { id: "fields", h: 14 },
+  { id: "categories", h: 12 },
+  { id: "locations", h: 12 },
+  { id: "imports", h: 14 },
+];
+const spec = { columns: [["lists", "ratio-defaults"], ["fields", "categories", "locations"]], below: ["imports"] };
+
+describe("codeColumnsGrid (FLOW-472)", () => {
+  it("lays the columns side by side, stacked, with imports full width below", () => {
+    const doc = codeColumnsGrid(builtins, spec);
+    expect(gridProblems(doc)).toEqual([]);
+    const [top, below] = doc.grid.rows;
+    expect(doc.grid.rows).toHaveLength(2);
+    expect(top.cols).toEqual([SHARE_TOTAL / 2, SHARE_TOTAL / 2]);
+    expect(top.stacks.map((stack) => [stack.x, stack.rows.length])).toEqual([[0, 2], [1, 3]]);
+    expect(below.cols).toEqual([SHARE_TOTAL]);
+    expect(below.height).toBe(codeRow(14));
+    const place = Object.fromEntries(doc.blocks.map((block) => [block.id, block]));
+    expect(place.lists).toMatchObject({ y: 0, at: 0, sub: 0 });
+    expect(place["ratio-defaults"]).toMatchObject({ y: 0, at: 0, sub: 1 });
+    expect(place.locations).toMatchObject({ y: 0, at: 1, sub: 2 });
+    expect(place.imports).toMatchObject({ x: 0, y: 1 });
+  });
+
+  it("leaves out blocks the code didn't render", () => {
+    const doc = codeColumnsGrid(builtins.filter((block) => !["ratio-defaults", "imports"].includes(block.id)), spec);
+    expect(gridProblems(doc)).toEqual([]);
+    expect(doc.grid.rows).toHaveLength(1);
+    expect(doc.blocks.find((block) => block.id === "lists")).toMatchObject({ x: 0, y: 0 });
+    expect(doc.blocks.map((block) => block.id).sort()).toEqual(["categories", "fields", "lists", "locations"]);
+  });
+
+  it("puts blocks the spec doesn't name in rows below", () => {
+    const doc = codeColumnsGrid([...builtins, { id: "extra", h: 8 }], spec);
+    expect(gridProblems(doc)).toEqual([]);
+    expect(doc.blocks.find((block) => block.id === "extra")).toMatchObject({ x: 0, y: 2 });
+  });
+});

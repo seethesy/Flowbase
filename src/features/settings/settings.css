@@ -151,3 +151,10 @@
 .settings-links a { text-decoration-line: underline; text-underline-offset: 0.15em; }
 .settings-links a:hover,
 .settings-links a:focus-visible { text-decoration-line: underline; text-decoration-thickness: 2px; }
+
+/* FLOW-472: one group per kind inside a Records card (categories, locations). */
+.settings-category { display: grid; gap: var(--space-2, 0.5rem); padding-top: var(--space-3, 0.75rem); }
+.settings-category + .settings-category { border-top: 1px solid var(--border, #e5e7eb); margin-top: var(--space-3, 0.75rem); }
+.settings-category h3 { margin: 0; font-size: 0.95rem; }
+/* Recent changes' Changes cell: one line per field. */
+.settings-changes { margin: 0; padding-left: 1rem; }

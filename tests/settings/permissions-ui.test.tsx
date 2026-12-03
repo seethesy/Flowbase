@@ -120,14 +120,14 @@ it("hides protected controls without a signed-in profile", () => {
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
 it("shows Settings › Imports only to the Admin (FLOW-290 AC1)", async () => {
-  const { ImportList, ImportPage } = await import("../../src/features/settings/imports");
+  const { ImportsCard, ImportPage } = await import("../../src/features/settings/imports");
   vi.mocked(fetch).mockClear();
   vi.mocked(fetch).mockResolvedValue(Response.json([]));
   for (const role of ["technical", "kitchen_lead"] as const) {
     const { unmount } = render(
       <TestAuth role={role}>
         <MemoryRouter>
-          <ImportList />
+          <ImportsCard />
           <ImportPage />
         </MemoryRouter>
       </TestAuth>,

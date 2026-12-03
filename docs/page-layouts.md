@@ -935,7 +935,7 @@ that remain (`FloatingPopover`).
 - Each row's Delete cell is a trash button (`RowDeleteButton`,
   `src/components/shared/row-delete.tsx`, named "Delete <record name>" from the
   source's `titleField`). It asks first, then deletes through the table's own
-  delete (`useDeletable`: archive, restorable from Settings › Archived), with
+  delete (`useDeletable`: archive, restorable from Settings › History), with
   the bulk bar's Undo toast and the server's skipped reasons. It never opens
   the row. A viewer without the record type's delete permission gets no Delete
   column. The lead table renders it in its own code.

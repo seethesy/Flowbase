@@ -1,21 +1,31 @@
-import { Link } from "react-router-dom";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
-import { Section } from "../../../components/shared";
 import { usePermissions } from "../../../app/permissions";
-import { T } from "../../../app/copy";
+import {
+  AreaPermissionsCard,
+  CardVisibilityCard,
+  NavigationVisibilityCard,
+  PermissionsEditor,
+  RolesCard,
+  useCanEditPermissions,
+} from "../../../app/roles-permissions";
 import { TimeTrackingSettings } from "../../staff/time-tracking";
+import { InviteUserCard, StaffAccessCard } from "../users";
 
+// Settings › Staff (FLOW-471): people and access as cards. The Users page's
+// two cards (users.manage) and the Roles & permissions cards (Admin), which
+// share one draft and Save bar, then Time tracking, which everyone sees.
 export function StaffTab() {
   const canManageUsers = usePermissions().can("users.manage");
-  return <PageGrid pageKey="settings.staff">
-    <Block id="time-tracking" name="Time tracking" h={8}><TimeTrackingSettings /></Block>
-    {canManageUsers && <Block id="staff-access" name="Staff access" h={4}>
-      <Section title={<T id="settings.settings-page.staff-access">Staff access</T>} collapsible>
-        <p className="settings-links">
-          <Link to="/settings/users"><T id="settings.settings-page.manage-users">Manage users</T></Link> ·{" "}
-          <Link to="/settings/permissions"><T id="settings.settings-page.roles-permissions">Roles & permissions</T></Link>
-        </p>
-      </Section>
-    </Block>}
-  </PageGrid>;
+  const canEditPermissions = useCanEditPermissions();
+  return <PermissionsEditor>
+    <PageGrid pageKey="settings.staff">
+      {canManageUsers && <Block id="invite" name="Invite a user" h={8}><InviteUserCard /></Block>}
+      {canManageUsers && <Block id="staff-access" name="Staff access" h={24}><StaffAccessCard /></Block>}
+      {canEditPermissions && <Block id="roles" name="Roles" h={12}><RolesCard /></Block>}
+      {canEditPermissions && <Block id="areas" name="Area permissions" h={24}><AreaPermissionsCard /></Block>}
+      {canEditPermissions && <Block id="cards" name="Card visibility" h={16}><CardVisibilityCard /></Block>}
+      {canEditPermissions && <Block id="navigation" name="Navigation visibility" h={24}><NavigationVisibilityCard /></Block>}
+      <Block id="time-tracking" name="Time tracking" h={8}><TimeTrackingSettings /></Block>
+    </PageGrid>
+  </PermissionsEditor>;
 }

@@ -9,21 +9,30 @@ import { listKeys, listLabels, type ListKey, type ListValue } from "../../../../
 import { settingsApi, useBusinessSettings } from "../../../services/settings";
 import { T, useCopy } from "../../../app/copy";
 import { SaveMessages, useSaveState } from "./common";
+import type { CodeColumns } from "../../../app/live-edit/layout-state";
+import { RatioDefaultsCard } from "./defaults";
+import { FieldsCard } from "../fields";
+import { CategoriesCard } from "../../inventory/inventory-categories";
+import { LocationsCard } from "../../inventory/inventory-sections";
+import { ImportsCard } from "../imports";
+
+// Lists and per-guest ratios on the left; fields, categories and locations on
+// the right; imports full width below (FLOW-472).
+const columns: CodeColumns = {
+  columns: [["lists", "ratio-defaults"], ["fields", "categories", "locations"]],
+  below: ["imports"],
+};
 
 export function RecordsTab() {
   const permissions = usePermissions();
-  return <PageGrid pageKey="settings.records">
+  const manage = permissions.can("settings.manage");
+  return <PageGrid pageKey="settings.records" columns={columns}>
     <Block id="lists" name="Lists" h={20}><ListSettings /></Block>
-    <Block id="records-links" name="Records" h={5}>
-      <Section title={<T id="settings.records.links">Records</T>} collapsible>
-        <div className="settings-links">
-          <p><Link to="/settings/fields"><T id="settings.settings-page.fields">Fields</T></Link></p>
-          <p><Link to="/settings/inventory-categories"><T id="settings.settings-page.inventory-categories">Inventory categories</T></Link></p>
-          <p><Link to="/settings/locations"><T id="settings.settings-page.locations">Locations</T></Link></p>
-          {permissions.can("imports.run") && <p><Link to="/settings/imports"><T id="settings.settings-page.imports">Imports</T></Link></p>}
-        </div>
-      </Section>
-    </Block>
+    {manage && <Block id="ratio-defaults" name="Per-guest ratio defaults" h={10}><RatioDefaultsCard /></Block>}
+    <Block id="fields" name="Fields" h={14}><FieldsCard /></Block>
+    <Block id="categories" name="Categories and types" h={12}><CategoriesCard /></Block>
+    <Block id="locations" name="Locations" h={12}><LocationsCard /></Block>
+    {permissions.can("imports.run") && <Block id="imports" name="Imports" h={14}><ImportsCard /></Block>}
   </PageGrid>;
 }
 
@@ -51,7 +60,7 @@ function ListSettings() {
   return (
     <Section title={<T id="settings.list-settings.lists">Lists</T>} collapsible>
       <p className="settings-hint">
-        <T id="settings.list-settings.the-choices-offered-in-forms">{"The choices offered in forms. Archived values stay on records that already use them but can't be picked for new ones. Inventory locations are managed on "}</T><Link to="/settings/locations"><T id="settings.list-settings.inventory-locations">Locations</T></Link><T id="settings.list-settings.bar-categories-are-built-in">; bar categories are built in.</T>
+        <T id="settings.list-settings.the-choices-offered-in-forms">{"The choices offered in forms. Archived values stay on records that already use them but can't be picked for new ones. Inventory locations are managed on "}</T><Link to="/settings?view=records"><T id="settings.list-settings.inventory-locations">Locations</T></Link><T id="settings.list-settings.bar-categories-are-built-in">; bar categories are built in.</T>
       </p>
       <SaveMessages error={save.error} notice={save.notice} />
       <FormField label={<T id="settings.list-settings.list">List</T>}>

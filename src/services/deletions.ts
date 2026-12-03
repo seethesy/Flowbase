@@ -1,9 +1,10 @@
 import { z } from "zod";
 import {
+  clearResultSchema,
   deletedRecordSchema,
   deleteResultSchema,
+  purgeResultSchema,
   type DeletableEntity,
-  type PurgeableEntity,
 } from "../../shared/deletions";
 import { id } from "../../shared/schema-primitives";
 import { request } from "./core";
@@ -14,9 +15,10 @@ export const deletionsApi = {
     request(deleteResultSchema, `/api/deletions/${entityType}`, "POST", { ids }),
   restore: (entityType: DeletableEntity, ids: string[]) =>
     request(z.object({ restored: z.array(id) }), `/api/deletions/${entityType}/restore`, "POST", { ids }),
-  // Settings › Archived (Admin).
+  // Settings › History (Admin).
   list: () => request(deletedRecordSchema.array(), "/api/deletions"),
-  // FLOW-400: Delete permanently (Admin), for purgeable record types.
-  purge: (entityType: PurgeableEntity, ids: string[]) =>
-    request(z.object({ purged: z.array(id) }), `/api/deletions/${entityType}/purge`, "POST", { ids }),
+  // FLOW-400 / FLOW-475: Delete permanently (Admin), one record or all of them.
+  purge: (entityType: DeletableEntity, ids: string[]) =>
+    request(purgeResultSchema, `/api/deletions/${entityType}/purge`, "POST", { ids }),
+  clear: () => request(clearResultSchema, "/api/deletions/clear", "POST", {}),
 };

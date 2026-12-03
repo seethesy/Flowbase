@@ -32,23 +32,6 @@
     "approval-queue.approval-queue.unknown-proposer": [],
     "approval-queue.approval-queue.view-record": [],
     "approval-queue.approval-queue.workflow": [],
-    "archived.archived-page.column.deleted": [],
-    "archived.archived-page.column.deleted-by": [],
-    "archived.archived-page.column.name": [],
-    "archived.archived-page.column.type": [],
-    "archived.archived-page.deleted-records": [],
-    "archived.archived-page.empty": [],
-    "archived.archived-page.empty-hint": [],
-    "archived.archived-page.no-access": [],
-    "archived.archived-page.purge": [],
-    "archived.archived-page.purge-body": [
-      "name"
-    ],
-    "archived.archived-page.purge-confirm": [],
-    "archived.archived-page.purge-title": [],
-    "archived.archived-page.restore": [],
-    "archived.archived-page.subtitle": [],
-    "archived.archived-page.title": [],
     "archived.roles.empty": [],
     "archived.roles.restore": [],
     "archived.roles.title": [],
@@ -1280,16 +1263,14 @@
     "imports.import-page.import-2": [],
     "imports.import-page.imports": [],
     "imports.row-table.row": [],
-    "inventory-categories.add-category": [],
     "inventory-categories.add-type": [],
     "inventory-categories.archive": [],
-    "inventory-categories.back": [],
+    "inventory-categories.categories-and-types": [],
     "inventory-categories.create": [],
     "inventory-categories.forbidden": [],
     "inventory-categories.move-down": [],
     "inventory-categories.move-up": [],
     "inventory-categories.subtitle": [],
-    "inventory-categories.title": [],
     "inventory-detail.included-items.includes": [],
     "inventory-detail.included-items.kit-components": [],
     "inventory-detail.included-items.per-kit": [],
@@ -1618,8 +1599,6 @@
       "name"
     ],
     "inventory-sections.locations-page.save-name": [],
-    "inventory-sections.locations-page.settings": [],
-    "inventory-sections.locations-page.settings-eyebrow": [],
     "inventory-sections.locations-page.show-archived": [],
     "inventory-sections.locations-page.where-stock-lives-vendor-holds": [],
     "inventory-stock-forms.color-select.color": [],
@@ -1864,7 +1843,6 @@
     "nav.all-tasks": [],
     "nav.analytics": [],
     "nav.approvals": [],
-    "nav.archived": [],
     "nav.bar": [],
     "nav.beo": [],
     "nav.beos": [],
@@ -1877,10 +1855,8 @@
     "nav.employee-profile": [],
     "nav.event": [],
     "nav.events": [],
-    "nav.fields": [],
     "nav.help-resources": [],
     "nav.import": [],
-    "nav.imports": [],
     "nav.ingredients": [],
     "nav.inventory": [],
     "nav.item": [],
@@ -1888,7 +1864,6 @@
     "nav.lead": [],
     "nav.lead-dashboard": [],
     "nav.leads": [],
-    "nav.locations": [],
     "nav.marketing": [],
     "nav.menus": [],
     "nav.movies": [],
@@ -1912,7 +1887,6 @@
     "nav.proposals": [],
     "nav.recipe": [],
     "nav.recipes": [],
-    "nav.roles-permissions": [],
     "nav.sales": [],
     "nav.schedule": [],
     "nav.seo": [],
@@ -1929,7 +1903,6 @@
     "nav.templates": [],
     "nav.time-tracking": [],
     "nav.usage": [],
-    "nav.users": [],
     "nav.vendor": [],
     "nav.vendors": [],
     "nav.venue": [],
@@ -2603,6 +2576,9 @@
     "rich-text-editor.rich-text-editor.link-url": [],
     "rich-text-editor.rich-text-editor.remove-link": [],
     "rich-text-editor.rich-text-editor.use-an-http-https-mailto": [],
+    "roles-permissions.areas.areas": [],
+    "roles-permissions.cards.dashboard-and-custom-cards": [],
+    "roles-permissions.navigation.navigation": [],
     "roles.manager.add": [],
     "roles.manager.add-title": [],
     "roles.manager.based-on": [],
@@ -2774,27 +2750,72 @@
     "settings.company-settings.website": [],
     "settings.default-settings.a-new-inventory-item-in": [],
     "settings.default-settings.add-ratio-default": [],
+    "settings.default-settings.addendum-reminder-days": [],
+    "settings.default-settings.addendum-reminder-days-hint": [],
     "settings.default-settings.all-admins": [],
+    "settings.default-settings.balance-warning-days": [],
+    "settings.default-settings.balance-warning-days-hint": [],
+    "settings.default-settings.beo-approval-warning-days": [],
+    "settings.default-settings.beo-approval-warning-days-hint": [],
     "settings.default-settings.beo-cleanup-checklist-template": [],
     "settings.default-settings.beo-key-fields": [],
     "settings.default-settings.category.placeholder": [],
     "settings.default-settings.choose-task-managers": [],
+    "settings.default-settings.choose-task-managers-hint": [],
     "settings.default-settings.default-payment-terms": [],
+    "settings.default-settings.default-payment-terms-hint": [],
     "settings.default-settings.default-task-managers": [],
+    "settings.default-settings.default-task-managers-hint": [],
     "settings.default-settings.defaults": [],
+    "settings.default-settings.hide-completed-tasks": [],
+    "settings.default-settings.hide-completed-tasks-hint": [],
+    "settings.default-settings.idle-cutoff": [],
+    "settings.default-settings.idle-cutoff-hint": [],
+    "settings.default-settings.monthly-sms-cap": [],
+    "settings.default-settings.monthly-sms-cap-hint": [],
     "settings.default-settings.one-field-key-per-line": [],
     "settings.default-settings.one-section-per-line-items": [],
-    "settings.default-settings.per-guest-ratio-defaults-by": [],
+    "settings.default-settings.payment-reminder-days": [],
+    "settings.default-settings.payment-reminder-days-hint": [],
+    "settings.default-settings.production-escalation-hours": [],
+    "settings.default-settings.production-escalation-hours-hint": [],
     "settings.default-settings.quantity.placeholder": [],
     "settings.default-settings.readiness-checks-start-days-before": [],
+    "settings.default-settings.readiness-hint": [],
     "settings.default-settings.recorded-in-the-sms-outbox": [],
     "settings.default-settings.remove": [],
+    "settings.default-settings.rental-buffer-days-after": [],
+    "settings.default-settings.rental-buffer-days-after-hint": [],
+    "settings.default-settings.rental-buffer-days-before": [],
+    "settings.default-settings.rental-buffer-days-before-hint": [],
+    "settings.default-settings.run-of-show-guest-threshold": [],
+    "settings.default-settings.run-of-show-guest-threshold-hint": [],
     "settings.default-settings.save-defaults": [],
     "settings.default-settings.specific-people": [],
     "settings.default-settings.specific-task-managers": [],
     "settings.default-settings.time-interval": [],
     "settings.default-settings.time-interval-hint": [],
     "settings.default-settings.urgent-notification-types-sms": [],
+    "settings.deleted-records.clear": [],
+    "settings.deleted-records.clear-body": [],
+    "settings.deleted-records.clear-confirm": [],
+    "settings.deleted-records.clear-title": [
+      "count"
+    ],
+    "settings.deleted-records.empty": [],
+    "settings.deleted-records.empty-hint": [],
+    "settings.deleted-records.hint": [],
+    "settings.deleted-records.label": [],
+    "settings.deleted-records.no-access": [],
+    "settings.deleted-records.purge": [],
+    "settings.deleted-records.purge-body": [
+      "name"
+    ],
+    "settings.deleted-records.purge-confirm": [],
+    "settings.deleted-records.purge-title": [],
+    "settings.deleted-records.restore": [],
+    "settings.deleted-records.search.placeholder": [],
+    "settings.deleted-records.title": [],
     "settings.list-settings.add": [],
     "settings.list-settings.archive": [],
     "settings.list-settings.archived": [
@@ -2811,25 +2832,19 @@
     "settings.list-settings.restore": [],
     "settings.list-settings.save": [],
     "settings.list-settings.the-choices-offered-in-forms": [],
-    "settings.records.links": [],
+    "settings.ratio-defaults.per-guest-ratio-defaults": [],
+    "settings.ratio-defaults.save": [],
     "settings.settings-history.changes-to-settings-and-lists": [],
+    "settings.settings-history.label": [],
     "settings.settings-history.no-changes-yet": [],
     "settings.settings-history.recent-changes": [],
-    "settings.settings-history.system": [],
-    "settings.settings-history.unable-to-load-the-change": [],
-    "settings.settings-page.archived": [],
-    "settings.settings-page.deleted-records": [],
+    "settings.settings-history.search.placeholder": [],
     "settings.settings-page.email-settings": [],
-    "settings.settings-page.fields": [],
     "settings.settings-page.how-flowbase-works-for-the": [],
     "settings.settings-page.how-flowbase-works-for-you": [],
-    "settings.settings-page.imports": [],
-    "settings.settings-page.inventory-categories": [],
-    "settings.settings-page.locations": [],
-    "settings.settings-page.manage-users": [],
-    "settings.settings-page.roles-permissions": [],
     "settings.settings-page.settings": [],
-    "settings.settings-page.staff-access": [],
+    "settings.sms-settings.save": [],
+    "settings.sms-settings.sms-settings": [],
     "shared.confirmation-dialog.cancel": [],
     "shared.confirmation-dialog.confirm": [],
     "shared.data-table.cancel": [],
@@ -3266,7 +3281,6 @@
     "users.user-list.change-email": [],
     "users.user-list.email": [],
     "users.user-list.invite-a-user": [],
-    "users.user-list.invite-staff-and-manage-their": [],
     "users.user-list.loading-users": [],
     "users.user-list.mobile-number": [],
     "users.user-list.no-users-yet": [],
@@ -3276,8 +3290,6 @@
     "users.user-list.send-invite": [],
     "users.user-list.staff-access": [],
     "users.user-list.unable-to-load-users": [],
-    "users.user-list.users": [],
-    "users.user-management.only-admin-can-manage-users": [],
     "vendors.vendor-detail.account-number": [],
     "vendors.vendor-detail.all-vendors": [],
     "vendors.vendor-detail.archive": [],
@@ -3421,7 +3433,6 @@
     "labels.deletable-entity.",
     "labels.department.",
     "labels.document-type.",
-    "labels.field-record-type.",
     "labels.hold-status.",
     "labels.import-outcome.",
     "labels.item-kind.",
@@ -3473,6 +3484,9 @@
     "sales.analytics.",
     "sales.network.",
     "sales.past-events-views.",
+    "settings.default-settings.readiness-kind.",
+    "settings.deleted-records.",
+    "settings.settings-history.",
     "settings.views.",
     "shared.file-list.",
     "sops.library.",
@@ -3692,24 +3706,10 @@
       ],
       "fieldCards": []
     },
-    "imports.list": {
-      "blocks": [
-        "importers",
-        "log"
-      ],
-      "fieldCards": []
-    },
     "inventory.bar": {
       "blocks": [
         "filters",
         "list"
-      ],
-      "fieldCards": []
-    },
-    "inventory.categories": {
-      "blocks": [
-        "add",
-        "categories"
       ],
       "fieldCards": []
     },
@@ -3776,14 +3776,6 @@
       "blocks": [
         "filters",
         "gallery"
-      ],
-      "fieldCards": []
-    },
-    "inventory.sections": {
-      "blocks": [
-        "add",
-        "filters",
-        "sections"
       ],
       "fieldCards": []
     },
@@ -4026,13 +4018,6 @@
       ],
       "fieldCards": []
     },
-    "settings.archived": {
-      "blocks": [
-        "records",
-        "roles"
-      ],
-      "fieldCards": []
-    },
     "settings.collector": {
       "blocks": [
         "monitoring",
@@ -4045,21 +4030,16 @@
       "blocks": [
         "company",
         "defaults",
-        "email-settings"
-      ],
-      "fieldCards": []
-    },
-    "settings.fields": {
-      "blocks": [
-        "fields-client",
-        "fields-event"
+        "email-settings",
+        "sms-settings"
       ],
       "fieldCards": []
     },
     "settings.history": {
       "blocks": [
         "deleted-records",
-        "history"
+        "history",
+        "roles"
       ],
       "fieldCards": []
     },
@@ -4070,24 +4050,24 @@
       ],
       "fieldCards": []
     },
-    "settings.permissions": {
-      "blocks": [
-        "areas",
-        "cards",
-        "navigation",
-        "roles"
-      ],
-      "fieldCards": []
-    },
     "settings.records": {
       "blocks": [
+        "categories",
+        "fields",
+        "imports",
         "lists",
-        "records-links"
+        "locations",
+        "ratio-defaults"
       ],
       "fieldCards": []
     },
     "settings.staff": {
       "blocks": [
+        "areas",
+        "cards",
+        "invite",
+        "navigation",
+        "roles",
         "staff-access",
         "time-tracking"
       ],
@@ -4097,13 +4077,6 @@
       "blocks": [
         "current-usage",
         "limits"
-      ],
-      "fieldCards": []
-    },
-    "settings.users": {
-      "blocks": [
-        "invite",
-        "staff-access"
       ],
       "fieldCards": []
     },

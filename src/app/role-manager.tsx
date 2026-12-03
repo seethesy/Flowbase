@@ -70,7 +70,7 @@ export function RoleManager({ onChanged }: { onChanged: () => void }) {
     }
   };
 
-  return <Section title={<T id="roles.manager.title">Roles</T>}>
+  return <Section title={<T id="roles.manager.title">Roles</T>} collapsible>
     <p className="muted"><T id="roles.manager.description">Add roles based on a built-in role, then adjust their permissions below.</T></p>
     <Button onClick={() => open("add")}><T id="roles.manager.add">Add role</T></Button>
     <ErrorText message={roles.error || holders.error} />

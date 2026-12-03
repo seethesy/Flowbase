@@ -257,16 +257,10 @@ const subPages: Record<string, NavLabel> = {
   "/tasks/templates": { copyId: "templates", label: "Templates" },
   "/sops/new": { copyId: "new-sop", label: "New SOP" },
   "/inventory/orders": { copyId: "order-lists", label: "Order lists" },
-  "/settings/locations": { copyId: "locations", label: "Locations" },
-  "/settings/imports": { copyId: "imports", label: "Imports" },
   "/recipes/client": { copyId: "client-recipe-book", label: "Client recipe book" },
-  "/settings/users": { copyId: "users", label: "Users" },
-  "/settings/permissions": { copyId: "roles-permissions", label: "Roles & permissions" },
-  "/settings/fields": { copyId: "fields", label: "Fields" },
   "/settings/collector": { copyId: "collector-health", label: "Collector health" },
   "/settings/usage": { copyId: "usage", label: "Usage" },
   "/settings/operations": { copyId: "operations", label: "Operations" },
-  "/settings/archived": { copyId: "archived", label: "Archived" },
 };
 
 // `<base>/<id>` is a record page. Named kinds are looked up for their name; the
@@ -309,9 +303,10 @@ const recordBases: Record<string, RecordKind | NavLabel> = {
   "/settings/imports": { copyId: "import", label: "Import" },
 };
 // Path segments with no page of their own: count mode (/inventory/counts/:id)
-// sits under Inventory now the Counts list is gone (FLOW-291); the bulk file
-// imports (FLOW-403) under Imports.
-const passThrough = new Set(["/inventory/counts", "/settings/imports/files"]);
+// sits under Inventory now the Counts list is gone (FLOW-291); an importer's
+// page and the bulk file imports (FLOW-403) under Settings, whose Records tab
+// lists them (FLOW-472).
+const passThrough = new Set(["/inventory/counts", "/settings/imports", "/settings/imports/files"]);
 // Pages below a record, e.g. an event's BEO.
 const recordChildren: Record<string, NavLabel> = { beo: { copyId: "beo", label: "BEO" } };
 
