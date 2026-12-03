@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: true
 # FLOW-285: independent jobs run in parallel and Playwright is sharded, so a PR
 # takes about as long as its slowest job. `ci-ok` is the single required check.
+# FLOW-496: the full suite runs on eight shards balanced by recorded duration.
 jobs:
   changes:
     runs-on: ubuntu-latest
@@ -26,6 +27,9 @@ jobs:
       # FLOW-315: a draft PR runs the smoke specs plus the areas it changed; a PR
       # that is ready for review (and a manual run) runs every spec; Markdown,
       # docs and unit/DB-test-only changes run none (scripts/select-e2e.mjs).
+      # FLOW-496: `shards` is the e2e matrix, one entry per shard with its own
+      # spec list from the time-balanced splitter: eight for the full suite,
+      # about three minutes each (1 to 8) for a selection.
       - name: Choose the Playwright specs
         id: select
         env:
@@ -99,12 +103,13 @@ jobs:
   e2e:
     needs: changes
     if: needs.changes.outputs.mode != 'skip'
+    name: e2e (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.shards) }}
+        include: ${{ fromJSON(needs.changes.outputs.shards) }}
     # Each shard has its own database and its own `wrangler dev`, so the
     # one-database / one-Worker assumption in playwright.config.ts holds per shard.
     services:
@@ -147,12 +152,27 @@ jobs:
         run: |
           echo 'https://archive.ubuntu.com/ubuntu' | sudo tee /etc/apt/apt-mirrors.txt > /dev/null
           npx playwright install-deps chromium webkit
-      # FLOW-286: the `mobile` project is not run in CI for now. SPECS is empty for
-      # the full suite; --pass-with-no-tests covers a project with no selected spec.
+      # FLOW-286: the `mobile` project is not run in CI for now. FLOW-496: each
+      # shard runs its own spec files; --pass-with-no-tests covers a project
+      # (webkit-offline) with no spec on this shard.
       - name: Playwright desktop and webkit-offline, shard ${{ matrix.shard }}/${{ strategy.job-total }}
         env:
-          SPECS: ${{ needs.changes.outputs.specs }}
-        run: npm run test:e2e:ci -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --pass-with-no-tests $SPECS
+          SPECS: ${{ matrix.specs }}
+          # FLOW-494: tests/e2e/timing-reporter.ts labels its duration record with these.
+          E2E_MODE: ${{ needs.changes.outputs.mode }}
+          E2E_SHARD: ${{ matrix.shard }}
+          E2E_SHARD_TOTAL: ${{ strategy.job-total }}
+          E2E_PREDICTED_SECONDS: ${{ matrix.predicted }}
+        run: npm run test:e2e:ci -- --pass-with-no-tests $SPECS
+      # FLOW-494: per-spec durations, on success and failure, one artifact per
+      # shard and run. Aggregate with `node scripts/e2e-timings.mjs summary`.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-timings-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: e2e-timings/
+          if-no-files-found: warn
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -166,8 +186,24 @@ jobs:
     needs: [changes, static, unit, db, e2e]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
     steps:
+      # FLOW-497: after a full-suite run, each shard's predicted and actual
+      # minutes go to the job summary, with a warning annotation (never a
+      # failure) when the slowest shard is more than 25% slower than the fastest.
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.mode == 'full' && needs.e2e.result != 'skipped'
+        continue-on-error: true
+      - uses: actions/download-artifact@v4
+        if: needs.changes.outputs.mode == 'full' && needs.e2e.result != 'skipped'
+        continue-on-error: true
+        with:
+          pattern: e2e-timings-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: e2e-timings
+      - name: Report Playwright shard times
+        if: needs.changes.outputs.mode == 'full' && needs.e2e.result != 'skipped'
+        continue-on-error: true
+        run: node scripts/e2e-timings.mjs report e2e-timings
       - name: Every job succeeded or was skipped
         env:
           RESULTS: ${{ toJSON(needs) }}

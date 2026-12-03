@@ -10,7 +10,10 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   // Stop repeated systemic failures early instead of exhausting the CI budget.
   maxFailures: process.env.CI ? 3 : undefined,
-  reporter: process.env.CI ? "github" : "list",
+  // FLOW-494: CI also records per-spec durations (e2e-timings/, uploaded per shard).
+  reporter: process.env.CI
+    ? [["github"], ["./tests/e2e/timing-reporter.ts"]]
+    : "list",
   use: {
     baseURL: "http://127.0.0.1:4173",
     trace: "retain-on-failure",
