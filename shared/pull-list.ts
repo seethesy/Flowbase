@@ -65,7 +65,8 @@ export function pullGroupOf(item: { kind: string; subtype: string | null }): Pul
 const quantitySchema = z.number().finite().min(0).max(1_000_000).nullable();
 
 // FLOW-378: a line is an item from the current Inventory List (picked from the
-// list) or, for something not in it, a free-text name.
+// list) or, for something not in it, a free-text name. FLOW-478: a typed-name
+// line is "not linked" and carries a warning on the card.
 export const pullLineInputSchema = z
   .object({
     group: pullGroupKeySchema,
@@ -145,6 +146,9 @@ export const pullLineSchema = z.object({
   // Who moved it to its current status, and when.
   statusBy: z.string().nullable(),
   statusAt: timestamp.nullable(),
+  // FLOW-479: the viewer may remove it (the Admin any line; anyone else a line
+  // they added by hand that is still To pull).
+  canRemove: z.boolean(),
   // The event can't get this much of the item (an open conflict), with the ways out.
   shortfall: z.number().nullable(),
   suggestions: z.array(z.enum(pullSuggestions)),
@@ -176,8 +180,10 @@ export const pullListSchema = z.object({
     }),
   ),
   layout: pullGroupLayoutSchema,
-  // events.write: edit lines, schedule, regenerate. Anyone on the event checks lines off.
-  canEdit: z.boolean(),
+  // What the viewer may do (FLOW-479). manage: the Admin's tools (groups,
+  // schedule, regenerate, line details, quantity and notes). add and check:
+  // anyone who can see the event.
+  can: z.object({ manage: z.boolean(), add: z.boolean(), check: z.boolean() }),
 });
 export type PullList = z.infer<typeof pullListSchema>;
 
@@ -198,6 +204,42 @@ export const samePullValue = (a: PullLineValue, b: PullLineValue) =>
   a.quantity === b.quantity &&
   a.notes === b.notes &&
   a.setupDay === b.setupDay;
+// FLOW-478: the card's check. A line at Pulled or further along shows checked;
+// checking sets it to Pulled and unchecking back to To pull (Q11 = A).
+export const isPullLineChecked = (status: PullStatus) => status !== "to_pull";
+export const toggledPullStatus = (status: PullStatus): PullStatus =>
+  isPullLineChecked(status) ? "to_pull" : "pulled";
+
+// FLOW-478: the card's search. Matches a line's item name or notes, case-
+// insensitive; a group with no match drops out while searching.
+export function searchPullGroups<G extends { lines: { name: string; notes: string }[] }>(
+  groups: G[],
+  query: string,
+): G[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return groups;
+  return groups
+    .map((group) => ({
+      ...group,
+      lines: group.lines.filter((line) =>
+        line.name.toLowerCase().includes(needle) || line.notes.toLowerCase().includes(needle)),
+    }))
+    .filter((group) => group.lines.length > 0);
+}
+
+// FLOW-478: the add row's item suggestions: names containing what was typed,
+// those starting with it first, then by name.
+export function pullItemSuggestions<I extends { name: string }>(items: I[], query: string, limit = 8): I[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  return items
+    .filter((item) => item.name.toLowerCase().includes(needle))
+    .sort((a, b) =>
+      Number(!a.name.toLowerCase().startsWith(needle)) - Number(!b.name.toLowerCase().startsWith(needle)) ||
+      a.name.localeCompare(b.name))
+    .slice(0, limit);
+}
+
 export const pullValueLabel = (value: PullLineValue) => value.name;
 export const pullValueSummary = (value: PullLineValue) =>
   `${value.quantity === null ? "TBD" : value.quantity} × ${value.name}${value.notes ? ` (${value.notes})` : ""}`;

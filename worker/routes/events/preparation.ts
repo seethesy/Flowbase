@@ -122,7 +122,9 @@ export function preparationRoutes(options: { withDb?: RunWithDb }) {
     return c.json(await record(c, (db, actor) => regeneratePlanningOutput(db, actor, id, kind, input.expectedStaleAt)));
   });
 
-  // Pull list
+  // Pull list. FLOW-479: adding a line, checking one off and removing one's own
+  // unchecked line need only the event; everything else is the Admin's (the
+  // records return 403).
   routes.get("/:id/pull-list", read, async (c) => {
     const id = idParam(c, "Event");
     return c.json(await record(c, (db, actor) => getPullList(db, actor, id)));

@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { kitRequirements } from "../../../shared/inventory-requirements";
-import { can } from "../../../shared/policy";
+import { managesPullList } from "../../../shared/policy";
 import {
   describeRegeneration,
   planRegeneration,
@@ -283,6 +283,7 @@ export async function previewPullRegeneration(
   eventId: string,
   discardEdits: boolean,
 ): Promise<RegeneratePreview> {
+  requireManage(actor);
   await findVisibleEvent(db, actor, eventId);
   return describeRegeneration(
     await planFor(db, eventId, discardEdits),
@@ -399,7 +400,7 @@ export async function regeneratePullList(
   eventId: string,
   discardEdits: boolean,
 ) {
-  if (!can(actor, "events.write")) throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
+  requireManage(actor);
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
     await generatePullList(tx, actor, eventId, discardEdits);
@@ -412,7 +413,8 @@ export async function regeneratePullList(
 
 export async function getPullList(db: Db, actor: Actor, eventId: string): Promise<PullList> {
   await findVisibleEvent(db, actor, eventId);
-  const canEdit = can(actor, "events.write");
+  const manage = managesPullList(actor);
+  const access = { manage, add: true, check: true };
   const [list] = await db.select().from(pullLists).where(eq(pullLists.eventId, eventId));
   const empty: PullList = {
     eventId,
@@ -429,7 +431,7 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
       group: group.key, label: group.label, custom: group.custom, hidden: group.hidden, lines: [],
     })),
     layout: emptyPullGroupLayout,
-    canEdit,
+    can: access,
   };
   if (!list) return empty;
 
@@ -477,6 +479,7 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
       edited: line.edited,
       statusBy: by,
       statusAt: line.statusAt?.toISOString() ?? null,
+      canRemove: mayRemoveLine(actor, line),
       shortfall: shortfall > 0 ? shortfall : null,
       suggestions: shortfall > 0 ? [...pullSuggestions] : [],
     };
@@ -506,14 +509,23 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
       lines: lines.filter((line) => line.group === group.key),
     })),
     layout: list.groupLayout,
-    canEdit,
+    can: access,
   };
 }
 
 // --- Editing --------------------------------------------------------------------
 
-function requireEdit(actor: Actor) {
-  if (!can(actor, "events.write")) throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
+// FLOW-479: the Admin's tools. Seeing the event (findVisibleEvent) is enough to
+// add a line, check one off or remove one's own unchecked line.
+function requireManage(actor: Actor) {
+  if (!managesPullList(actor)) throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
+}
+
+// The Admin removes any line; anyone else only a line they added by hand
+// (generated lines count as added by nobody) while it is still To pull (Q12).
+function mayRemoveLine(actor: Actor, line: Pick<LineRow, "createdBy" | "sourceKey" | "status">) {
+  if (managesPullList(actor)) return true;
+  return line.sourceKey === null && line.createdBy === actor.userId && line.status === "to_pull";
 }
 
 // A line's group must be a built-in group or one of the list's custom groups.
@@ -570,7 +582,10 @@ export async function addPullLine(
   eventId: string,
   input: PullLineInput & { group: string },
 ) {
-  requireEdit(actor);
+  // FLOW-479: anyone who can see the event adds a line through the add row
+  // (Category, quantity, item, notes); the line's other details are the Admin's.
+  if (!managesPullList(actor) && (input.sectionId || input.unload?.trim() || input.setupDay))
+    throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
     // FLOW-378: an item from the current Inventory List, or a free-text name.
@@ -613,7 +628,7 @@ export async function updatePullLine(
   lineId: string,
   input: PullLineUpdate,
 ) {
-  requireEdit(actor);
+  requireManage(actor);
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
     const before = await findLine(tx, eventId, lineId);
@@ -642,10 +657,10 @@ export async function updatePullLine(
 // Removing keeps the row (archived) so regenerating doesn't bring a generated line
 // back; the audit log records who removed it.
 export async function removePullLine(db: Db, actor: Actor, eventId: string, lineId: string) {
-  requireEdit(actor);
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
     const before = await findLine(tx, eventId, lineId);
+    if (!mayRemoveLine(actor, before)) throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
     const [row] = await tx
       .update(pullListLines)
       .set({ archivedAt: new Date(), updatedBy: actor.userId })
@@ -663,7 +678,8 @@ export async function removePullLine(db: Db, actor: Actor, eventId: string, line
   return getPullList(db, actor, eventId);
 }
 
-// Anyone on the event moves a line along (FLOW-134 AC2); it records who and when.
+// Anyone on the event moves a line along (FLOW-134 AC2) or checks it off on the
+// card (FLOW-478); it records who and when.
 export async function setPullLineStatus(
   db: Db,
   actor: Actor,
@@ -699,7 +715,7 @@ export async function setPullSchedule(
   eventId: string,
   input: PullScheduleInput,
 ) {
-  requireEdit(actor);
+  requireManage(actor);
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
     if (input.pullerId) {
@@ -743,7 +759,7 @@ export async function setPullGroupLayout(
   eventId: string,
   input: PullGroupLayout,
 ) {
-  requireEdit(actor);
+  requireManage(actor);
   await findVisibleEvent(db, actor, eventId);
   const names = input.custom.map((group) => group.name.trim().toLowerCase());
   const builtIn = Object.values(pullGroupLabels).map((label) => label.toLowerCase());

@@ -33,6 +33,7 @@ const people = {
   sam: "c0000000-0000-4000-8000-000000000003",
   sue: "c0000000-0000-4000-8000-000000000004",
   kitchen: "c0000000-0000-4000-8000-000000000006",
+  manager: "c0000000-0000-4000-8000-000000000002",
 };
 const as = (userId: string, role: Role, employmentType: Actor["employmentType"] = "full_time") => {
   const actor: Actor = { userId, role: employmentType === "part_time" ? "part_time_staff" : role, employmentType };
@@ -424,6 +425,82 @@ describe("pull list (FLOW-134)", () => {
     await db.update(schema.masterInventoryItems).set({ archivedAt: new Date() }).where(eq(schema.masterInventoryItems.id, old.id));
     expect((await admin.call("POST", path, { group: "decor", itemId: old.id })).status).toBe(400);
     expect(names(await pullList(event.id)).some((name) => name.includes("Old urn"))).toBe(false);
+  });
+});
+
+// FLOW-479: only the Admin builds the pull list; anyone else who can see the
+// event adds lines, checks them off and removes their own unchecked lines.
+describe("pull list access (FLOW-479)", () => {
+  const manager = as(people.manager, "sales_manager");
+  const lineNamed = (list: PullList, name: string) => list.groups.flatMap((g) => g.lines).find((l) => l.name === name)!;
+
+  it("gives the Admin every tool and a Sales Manager with Events write the staff view", async () => {
+    const { event } = await planned();
+    const own = await pullList(event.id);
+    expect(own.can).toEqual({ manage: true, add: true, check: true });
+    expect(own.groups.flatMap((g) => g.lines).every((l) => l.canRemove)).toBe(true);
+    const view = await manager.send<PullList>("GET", `/api/events/${event.id}/pull-list`);
+    expect(view.can).toEqual({ manage: false, add: true, check: true });
+    // Generated lines count as added by nobody.
+    expect(view.groups.flatMap((g) => g.lines).some((l) => l.canRemove)).toBe(false);
+  });
+
+  it("lets staff add lines, check them off and remove their own line until it is checked", async () => {
+    const { event } = await planned();
+    const path = `/api/events/${event.id}/pull-list`;
+    const candles = await rental("Candles", "decor");
+    await manager.send("POST", `${path}/lines`, { group: "decor", itemId: candles.id, quantity: 24 }, 201);
+    let list = await manager.send<PullList>("POST", `${path}/lines`, { group: "decor", name: "Balloon arch kit", quantity: 2, notes: "front door" }, 201);
+    const arch = lineNamed(list, "Balloon arch kit");
+    expect(arch).toMatchObject({ itemId: null, notes: "front door", canRemove: true });
+    expect(lineNamed(list, "Candles")).toMatchObject({ itemId: candles.id, canRemove: true });
+    const [row] = await db.select().from(schema.pullListLines).where(eq(schema.pullListLines.id, arch.id));
+    expect(row.createdBy).toBe(people.manager);
+
+    // Checked: no longer theirs to remove.
+    list = await manager.send<PullList>("POST", `${path}/lines/${arch.id}/status`, { status: "pulled" });
+    expect(lineNamed(list, "Balloon arch kit")).toMatchObject({ status: "pulled", canRemove: false });
+    expect((await manager.call("POST", `${path}/lines/${arch.id}/archive`, {})).status).toBe(403);
+    list = await manager.send<PullList>("POST", `${path}/lines/${arch.id}/status`, { status: "to_pull" });
+    expect(lineNamed(list, "Balloon arch kit").canRemove).toBe(true);
+
+    // Someone else's line: no remove control and 403; the Admin removes any line.
+    const samView = await sam.send<PullList>("GET", path);
+    expect(lineNamed(samView, "Balloon arch kit").canRemove).toBe(false);
+    expect((await sam.call("POST", `${path}/lines/${arch.id}/archive`, {})).status).toBe(403);
+    list = await manager.send<PullList>("POST", `${path}/lines/${arch.id}/archive`, {});
+    expect(list.groups.flatMap((g) => g.lines).some((l) => l.name === "Balloon arch kit")).toBe(false);
+    list = await admin.send<PullList>("POST", `${path}/lines/${lineNamed(list, "Candles").id}/archive`, {});
+    expect(list.groups.flatMap((g) => g.lines).some((l) => l.name === "Candles")).toBe(false);
+  });
+
+  it("refuses staff the Admin's actions (403) and changes nothing", async () => {
+    const { event } = await planned();
+    const path = `/api/events/${event.id}/pull-list`;
+    const before = await pullList(event.id);
+    const chair = lineNamed(before, "Gold chair");
+    const added = lineNamed(await admin.send<PullList>("POST", `${path}/lines`, { group: "decor", name: "Synthetic urn" }, 201), "Synthetic urn");
+    const refused: [string, string, unknown][] = [
+      ["PUT", `${path}/groups`, { order: [], hidden: ["decor"], custom: [] }],
+      ["PUT", `${path}/schedule`, { date: "2026-12-10", time: "09:30", pullerId: null }],
+      ["POST", `${path}/regenerate`, { discardEdits: true }],
+      ["POST", `${path}/regenerate/preview`, {}],
+      ["PATCH", `${path}/lines/${chair.id}`, { quantity: 99 }],
+      ["PATCH", `${path}/lines/${chair.id}`, { notes: "changed" }],
+      ["PATCH", `${path}/lines/${chair.id}`, { group: "supplies" }],
+      ["POST", `${path}/lines/${chair.id}/archive`, {}],
+      ["POST", `${path}/lines/${added.id}/archive`, {}],
+      ["POST", `${path}/lines`, { group: "decor", name: "Rug", unload: "Bar" }],
+      ["POST", `${path}/lines`, { group: "decor", name: "Rug", setupDay: true }],
+    ];
+    for (const [method, url, body] of refused)
+      expect((await manager.call(method, url, body)).status, `${method} ${url} ${JSON.stringify(body)}`).toBe(403);
+    const after = await pullList(event.id);
+    expect(lineNamed(after, "Gold chair")).toMatchObject({ quantity: chair.quantity, notes: chair.notes, group: chair.group });
+    expect(after.groups.map((g) => g.hidden)).toEqual(before.groups.map((g) => g.hidden));
+    expect(after.scheduledAt).toBeNull();
+    expect(names(after).some((name) => name.includes("Rug"))).toBe(false);
+    expect(names(after)).toContain("decor:Synthetic urn:null");
   });
 });
 

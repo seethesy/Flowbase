@@ -335,6 +335,12 @@ export const mayStartPlanning = (
 export const mayEditKitchenMenu = (actor: Actor) =>
   can(actor, "events.write") || actor.role === "kitchen_lead";
 
+// The pull list (FLOW-479, Q10 = A): only the Admin role builds it (groups,
+// schedule, regenerate, line details, removing any line). Everyone else who can
+// see the event searches, checks lines off, adds lines and removes their own
+// unchecked ones.
+export const managesPullList = (actor: Actor) => actor.role === "admin";
+
 // Production leads can see their event's full list; operational managers can
 // see all lists and respond to readiness checks.
 export const mayViewAllProduction = (actor: Actor) =>

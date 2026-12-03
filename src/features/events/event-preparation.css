@@ -31,12 +31,6 @@
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
 }
-.pull-lines > li[data-status="pulled"],
-.pull-lines > li[data-status="loaded"],
-.pull-lines > li[data-status="returned"] {
-  color: var(--muted);
-}
-.pull-lines > li[data-tbd],
 .kitchen-lines > li[data-tbd] {
   background: color-mix(in srgb, var(--warning, #f5a524) 12%, transparent);
 }
@@ -111,4 +105,182 @@
 .pull-group-rename { display: flex; gap: 0.25rem; flex: 1 1 auto; }
 @media print {
   .pull-group[data-hidden], .pull-group-tools, .pull-group-grip, .pull-show-hidden, .pull-add-group { display: none !important; }
+}
+
+/* FLOW-478: the pull list as a checklist. One row per line: check | quantity |
+   item | notes | ⋯. A checked line is crossed off in place. Warnings are a
+   yellow icon whose reason shows on hover or focus. */
+.pull-search {
+  width: 100%;
+  margin: 8px 0 12px;
+}
+.pull-check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid var(--border-strong, #9ca3af);
+  border-radius: 6px;
+  background: var(--surface, #fff);
+  color: var(--primary-foreground, #fff);
+  cursor: pointer;
+}
+.pull-check[aria-pressed="true"] {
+  border-color: var(--primary, #1f2937);
+  background: var(--primary, #1f2937);
+}
+.pull-check:focus-visible {
+  outline: 2px solid var(--ring, #2563eb);
+  outline-offset: 2px;
+}
+.pull-lines > li[data-checked] .pull-item,
+.pull-lines > li[data-checked] .pull-notes,
+.pull-lines > li[data-checked] .pull-quantity {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.pull-name {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.pull-notes {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.pull-line-details {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.pull-setup-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pull-warn {
+  position: relative;
+  display: inline-flex;
+  margin-left: 4px;
+}
+.pull-warn-icon,
+.pull-warn-glyph {
+  display: inline-flex;
+  color: var(--warning-icon, #ca8a04);
+}
+.pull-warn-icon {
+  border-radius: 4px;
+  cursor: help;
+}
+.pull-warn-icon:focus-visible {
+  outline: 2px solid var(--ring, #2563eb);
+  outline-offset: 1px;
+}
+.pull-warn-tip {
+  visibility: hidden;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: 260px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #1f2937;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.pull-warn:hover .pull-warn-tip,
+.pull-warn:focus-within .pull-warn-tip {
+  visibility: visible;
+}
+.pull-card-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pull-add-line {
+  flex-direction: column;
+  align-items: stretch;
+}
+.pull-add-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pull-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pull-add-item {
+  position: relative;
+  flex: 1 1 220px;
+  display: flex;
+}
+.pull-add-item > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pull-suggestions {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
+}
+.pull-suggestions > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.pull-suggestions > li[aria-selected="true"] {
+  background: var(--accent, #f3f4f6);
+}
+.pull-suggestions small {
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .pull-add-row > input,
+  .pull-add-item {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+  .pull-check {
+    width: 32px;
+    height: 32px;
+  }
+}
+/* Printouts are unchanged (Q13): checked lines print normally. */
+@media print {
+  .pull-lines > li[data-checked] .pull-item,
+  .pull-lines > li[data-checked] .pull-notes,
+  .pull-lines > li[data-checked] .pull-quantity {
+    color: inherit;
+    text-decoration: none;
+  }
+  .pull-search, .pull-warn-tip { display: none !important; }
 }

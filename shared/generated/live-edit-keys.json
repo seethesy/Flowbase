@@ -725,19 +725,17 @@
       "title"
     ],
     "event-preparation.event-pull-list-section.add-group": [],
-    "event-preparation.event-pull-list-section.add-line": [],
     "event-preparation.event-pull-list-section.cancel-group-name": [],
     "event-preparation.event-pull-list-section.collapse-hidden": [],
     "event-preparation.event-pull-list-section.group-name.placeholder": [],
     "event-preparation.event-pull-list-section.hidden": [],
-    "event-preparation.event-pull-list-section.item.placeholder": [],
     "event-preparation.event-pull-list-section.lines-need-a-quantity.one": [
       "count"
     ],
     "event-preparation.event-pull-list-section.lines-need-a-quantity.other": [
       "count"
     ],
-    "event-preparation.event-pull-list-section.name.placeholder": [],
+    "event-preparation.event-pull-list-section.no-lines-match": [],
     "event-preparation.event-pull-list-section.no-pull-list-yet-start": [],
     "event-preparation.event-pull-list-section.nothing-to-pull": [],
     "event-preparation.event-pull-list-section.of-lines-pulled-or-further": [
@@ -755,6 +753,7 @@
     "event-preparation.event-pull-list-section.readiness-check-missing-schedule-set": [],
     "event-preparation.event-pull-list-section.regenerate-pull-list": [],
     "event-preparation.event-pull-list-section.save-group-name": [],
+    "event-preparation.event-pull-list-section.search.placeholder": [],
     "event-preparation.event-pull-list-section.setup-day": [],
     "event-preparation.event-pull-list-section.short": [
       "shortfall"
@@ -771,6 +770,16 @@
     "event-preparation.event-pull-list-section.tbd": [],
     "event-preparation.event-pull-list-section.tbd.placeholder": [],
     "event-preparation.event-pull-list-section.unload.placeholder": [],
+    "event-preparation.pull-add-row.add": [],
+    "event-preparation.pull-add-row.category": [],
+    "event-preparation.pull-add-row.item.placeholder": [],
+    "event-preparation.pull-add-row.notes.placeholder": [],
+    "event-preparation.pull-add-row.on-hand": [
+      "count"
+    ],
+    "event-preparation.pull-line-row.no-quantity-yet-tbd": [],
+    "event-preparation.pull-line-row.not-linked-to-an-inventory": [],
+    "event-preparation.pull-line-row.notes.placeholder": [],
     "event-preparation.refresh-planning-output.cancel": [],
     "event-preparation.refresh-planning-output.no-derived-values-changed-manual": [],
     "event-preparation.refresh-planning-output.preview-regeneration": [

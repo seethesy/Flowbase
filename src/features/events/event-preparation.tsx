@@ -1,9 +1,9 @@
 import { TimeInput } from "../../components/shared/time-input";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Pencil, Plus, Printer, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Ellipsis, Eye, EyeOff, GripVertical, Pencil, Plus, Printer, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import type { RegeneratePreview } from "../../../shared/planning";
 import type { PlanningProgress } from "../../../shared/planning";
@@ -11,11 +11,18 @@ import {
   planningStepStatusLabels,
 } from "../../../shared/planning";
 import {
+  isPullLineChecked,
   pullGroupOf,
+  pullItemSuggestions,
   pullStatuses,
   pullStatusLabels,
   pullSuggestionLabels,
+  searchPullGroups,
+  toggledPullStatus,
   type PullGroupLayout,
+  type PullLine,
+  type PullLineInput,
+  type PullLineUpdate,
   type PullList,
   type PullStatus,
 } from "../../../shared/pull-list";
@@ -270,27 +277,392 @@ export function EventPlanningProgressSection({
 
 // --- Pull list ------------------------------------------------------------------
 
-export function EventPullListSection({ event }: { event: FlowEvent }) {
+// FLOW-478: every line or card warning is a yellow icon. Its reason shows on
+// hover or keyboard focus and names the icon for screen readers.
+export function PullWarning({ children }: { children: ReactNode }) {
+  const id = useId();
+  return (
+    <span className="pull-warn">
+      <span className="pull-warn-icon" tabIndex={0} role="img" aria-labelledby={id}>
+        <TriangleAlert size={14} aria-hidden />
+      </span>
+      <span id={id} role="tooltip" className="pull-warn-tip">{children}</span>
+    </span>
+  );
+}
+
+function PullCardWarning({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="warning-message pull-card-warning">
+      <TriangleAlert size={14} aria-hidden className="pull-warn-glyph" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+type PullItemOption = { id: string; name: string; kind: string; subtype: string | null; totalQuantity: number };
+
+// FLOW-478: the add row. Category above, then quantity | item | notes | Add.
+// Typing an item lists matching Inventory items; arrow keys move the highlight
+// and Enter or a click picks it. Enter with nothing highlighted adds the line and
+// focus goes back to the quantity for the next one.
+export function PullAddRow({
+  groups,
+  inventory,
+  onAdd,
+}: {
+  groups: { group: string; label: string }[];
+  inventory: PullItemOption[];
+  onAdd: (input: PullLineInput) => Promise<boolean>;
+}) {
+  const qtyPlaceholder = useCopy("event-preparation.event-pull-list-section.qty.placeholder", "Qty");
+  const itemPlaceholder = useCopy("event-preparation.pull-add-row.item.placeholder", "Item name");
+  const notesPlaceholder = useCopy("event-preparation.pull-add-row.notes.placeholder", "Notes");
+  const [group, setGroup] = useState("kitchen_equipment");
+  // The Category the person chose since the last add wins over the item's group.
+  const [groupChosen, setGroupChosen] = useState(false);
+  const [quantity, setQuantity] = useState("");
+  const [name, setName] = useState("");
+  const [item, setItem] = useState<PullItemOption | null>(null);
+  const [notes, setNotes] = useState("");
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(-1);
+  const [busy, setBusy] = useState(false);
+  const quantityRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const suggestions = open ? pullItemSuggestions(inventory, name) : [];
+  const active = highlight >= 0 && highlight < suggestions.length ? highlight : -1;
+  const category = groups.some((option) => option.group === group) ? group : (groups[0]?.group ?? group);
+  const pick = (option: PullItemOption) => {
+    setItem(option);
+    setName(option.name);
+    setOpen(false);
+    setHighlight(-1);
+    if (!groupChosen) setGroup(pullGroupOf(option));
+  };
+  const submit = async () => {
+    if (busy || (!item && !name.trim())) return;
+    const parsed = quantity.trim() === "" ? null : Number(quantity);
+    setBusy(true);
+    const added = await onAdd({
+      group: category,
+      itemId: item?.id ?? null,
+      name: item ? "" : name.trim(),
+      quantity: parsed !== null && Number.isFinite(parsed) ? parsed : null,
+      notes: notes.trim(),
+    });
+    setBusy(false);
+    if (!added) return;
+    setQuantity("");
+    setName("");
+    setItem(null);
+    setNotes("");
+    setGroupChosen(false);
+    setOpen(false);
+    setHighlight(-1);
+    quantityRef.current?.focus();
+  };
+  return (
+    <form
+      className="pull-add pull-add-line"
+      aria-label="Add a line"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <span className="pull-add-category">
+        <span className="pull-add-category-label"><T id="event-preparation.pull-add-row.category">Category</T></span>
+        <Dropdown
+          aria-label="Category"
+          value={category}
+          onChange={(e) => {
+            setGroup(e.target.value);
+            setGroupChosen(true);
+          }}
+        >
+          {groups.map((option) => (
+            <option key={option.group} value={option.group}>
+              {option.label}
+            </option>
+          ))}
+        </Dropdown>
+      </span>
+      <span className="pull-add-row">
+        <input
+          ref={quantityRef}
+          className="pull-quantity"
+          aria-label="New line quantity"
+          placeholder={qtyPlaceholder} data-copy-id="event-preparation.event-pull-list-section.qty.placeholder"
+          inputMode="decimal"
+          value={quantity}
+          onChange={(e) => setQuantity(e.target.value)}
+        />
+        <span className="pull-add-item">
+          <input
+            role="combobox"
+            aria-label="New line item"
+            aria-autocomplete="list"
+            aria-expanded={suggestions.length > 0}
+            aria-controls={listId}
+            aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+            autoComplete="off"
+            maxLength={200}
+            placeholder={itemPlaceholder} data-copy-id="event-preparation.pull-add-row.item.placeholder"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setItem(null);
+              setOpen(true);
+              setHighlight(pullItemSuggestions(inventory, e.target.value).length ? 0 : -1);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" && suggestions.length) {
+                e.preventDefault();
+                setHighlight((active + 1) % suggestions.length);
+              } else if (e.key === "ArrowUp" && suggestions.length) {
+                e.preventDefault();
+                setHighlight(active <= 0 ? suggestions.length - 1 : active - 1);
+              } else if (e.key === "Enter" && active >= 0) {
+                e.preventDefault();
+                pick(suggestions[active]);
+              } else if (e.key === "Escape" && suggestions.length) {
+                e.preventDefault();
+                setOpen(false);
+                setHighlight(-1);
+              }
+            }}
+            onBlur={() => setOpen(false)}
+          />
+          {suggestions.length > 0 && (
+            <ul id={listId} role="listbox" aria-label="Inventory items" className="pull-suggestions">
+              {suggestions.map((option, index) => (
+                <li
+                  key={option.id}
+                  id={`${listId}-${index}`}
+                  role="option"
+                  aria-selected={index === active}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setHighlight(index)}
+                  onClick={() => pick(option)}
+                >
+                  <span>{option.name}</span>
+                  <small><T id="event-preparation.pull-add-row.on-hand" values={{ count: option.totalQuantity }}>{"{count} on hand"}</T></small>
+                </li>
+              ))}
+            </ul>
+          )}
+        </span>
+        <input
+          className="pull-notes"
+          aria-label="New line notes"
+          maxLength={1000}
+          placeholder={notesPlaceholder} data-copy-id="event-preparation.pull-add-row.notes.placeholder"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+        <Button type="submit" variant="outline" disabled={busy}>
+          <Plus size={14} />
+          <T id="event-preparation.pull-add-row.add">Add</T>
+        </Button>
+      </span>
+    </form>
+  );
+}
+
+function PullLineRow({
+  eventId,
+  line,
+  list,
+  sections,
+  change,
+}: {
+  eventId: string;
+  line: PullLine;
+  list: PullList;
+  sections: { id: string; name: string; archivedAt: string | null }[];
+  change: (action: () => Promise<PullList>) => Promise<void>;
+}) {
   const tbdPlaceholder = useCopy("event-preparation.event-pull-list-section.tbd.placeholder", "TBD");
   const unloadPlaceholder = useCopy("event-preparation.event-pull-list-section.unload.placeholder", "Unload at (buffet, bar…)");
-  const itemPlaceholder = useCopy("event-preparation.event-pull-list-section.item.placeholder", "Choose an item");
-  const qtyPlaceholder = useCopy("event-preparation.event-pull-list-section.qty.placeholder", "Qty");
+  const notesPlaceholder = useCopy("event-preparation.pull-line-row.notes.placeholder", "Notes");
+  const [details, setDetails] = useState(false);
+  const manage = list.can.manage;
+  const checked = isPullLineChecked(line.status);
+  const stamped = line.statusAt ? utcToBusinessTime(new Date(line.statusAt)) : null;
+  const checkedBy = checked && line.statusBy && stamped
+    ? `${pullStatusLabels[line.status]} by ${line.statusBy}, ${date(stamped.date)} ${time(stamped.time)}`
+    : undefined;
+  const update = (input: PullLineUpdate) => void change(() => preparationApi.updatePullLine(eventId, line.id, input));
+  return (
+    <li data-status={line.status} data-checked={checked || undefined} data-tbd={line.tbd || undefined}>
+      <button
+        type="button"
+        className="pull-check"
+        aria-pressed={checked}
+        aria-label={`Cross off ${line.name}`}
+        title={checkedBy}
+        disabled={!list.can.check}
+        onClick={() => void change(() => preparationApi.setPullStatus(eventId, line.id, toggledPullStatus(line.status)))}
+      >
+        {checked && <Check size={14} aria-hidden />}
+      </button>
+      {manage ? (
+        <input
+          className="pull-quantity"
+          aria-label={`Quantity of ${line.name}`}
+          inputMode="decimal"
+          placeholder={tbdPlaceholder} data-copy-id="event-preparation.event-pull-list-section.tbd.placeholder"
+          defaultValue={line.quantity ?? ""}
+          onBlur={(e) => {
+            const text = e.target.value.trim();
+            const next = text === "" ? null : Number(text);
+            if (next !== null && !Number.isFinite(next)) return;
+            if (next !== line.quantity) update({ quantity: next });
+          }}
+        />
+      ) : (
+        <span className="pull-quantity">{line.quantity ?? <T id="event-preparation.event-pull-list-section.tbd">TBD</T>}</span>
+      )}
+      <span className="pull-name">
+        <span className="pull-item">{line.name}</span>
+        {line.tbd && (
+          <PullWarning><T id="event-preparation.pull-line-row.no-quantity-yet-tbd">No quantity yet (TBD).</T></PullWarning>
+        )}
+        {line.itemId === null && (
+          <PullWarning><T id="event-preparation.pull-line-row.not-linked-to-an-inventory">{"Not linked to an Inventory item, so its stock isn't checked or held."}</T></PullWarning>
+        )}
+        {line.shortfall !== null && (
+          <PullWarning>
+            <T id="event-preparation.event-pull-list-section.short" values={{ shortfall: line.shortfall }}>{"{shortfall} short. "}</T>
+            {joined(line.suggestions.map((s) => <LabelT id="labels.pull-suggestion" value={s}>{pullSuggestionLabels[s]}</LabelT>))}
+          </PullWarning>
+        )}
+      </span>
+      {manage ? (
+        <input
+          className="pull-notes"
+          aria-label={`Notes for ${line.name}`}
+          maxLength={1000}
+          placeholder={notesPlaceholder} data-copy-id="event-preparation.pull-line-row.notes.placeholder"
+          defaultValue={line.notes}
+          onBlur={(e) => {
+            const next = e.target.value.trim();
+            if (next !== line.notes) update({ notes: next });
+          }}
+        />
+      ) : (
+        <span className="pull-notes">{line.notes}</span>
+      )}
+      {manage ? (
+        <Button
+          variant="ghost"
+          aria-label={`More for ${line.name}`}
+          aria-expanded={details}
+          onClick={() => setDetails(!details)}
+        >
+          <Ellipsis size={14} />
+        </Button>
+      ) : (
+        line.canRemove && (
+          <Button
+            variant="destructive-ghost"
+            aria-label={`Remove ${line.name}`}
+            onClick={() => void change(() => preparationApi.removePullLine(eventId, line.id))}
+          >
+            <Trash2 size={14} />
+          </Button>
+        )
+      )}
+      {manage && details && (
+        <div className="pull-line-details" role="group" aria-label={`Details of ${line.name}`}>
+          <Dropdown
+            aria-label={`Section of ${line.name}`}
+            value={line.sectionId ?? ""}
+            onChange={(e) => update({ sectionId: e.target.value || null })}
+          >
+            <option value="">No section</option>
+            {sections.filter((section) => !section.archivedAt || section.id === line.sectionId)
+              .map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
+          </Dropdown>
+          {/* FLOW-361: where it is unloaded on site, the BEO pull list's Unload. */}
+          <input
+            className="pull-unload"
+            aria-label={`Unload ${line.name} at`}
+            maxLength={100}
+            placeholder={unloadPlaceholder} data-copy-id="event-preparation.event-pull-list-section.unload.placeholder"
+            defaultValue={line.unload}
+            onBlur={(e) => {
+              const next = e.target.value.trim();
+              if (next !== line.unload) update({ unload: next });
+            }}
+          />
+          <label className="pull-setup-day">
+            <RoundCheck
+              aria-label={`Setup day for ${line.name}`}
+              checked={line.setupDay}
+              onChange={(e) => update({ setupDay: e.target.checked })}
+            />
+            <T id="event-preparation.event-pull-list-section.setup-day">Setup day</T>
+          </label>
+          <Dropdown
+            aria-label={`Status of ${line.name}`}
+            value={line.status}
+            onChange={(e) => void change(() => preparationApi.setPullStatus(eventId, line.id, e.target.value as PullStatus))}
+          >
+            {pullStatuses.map((status) => (
+              <option key={status} value={status}>
+                {pullStatusLabels[status]}
+              </option>
+            ))}
+          </Dropdown>
+          {/* FLOW-440: move the line to another group. */}
+          <Dropdown
+            aria-label={`Group of ${line.name}`}
+            value={line.group}
+            onChange={(e) => update({ group: e.target.value })}
+          >
+            {list.groups.map((option) => <option key={option.group} value={option.group}>{option.label}</option>)}
+          </Dropdown>
+          {line.statusBy && line.statusAt && (
+            <small className="muted">
+              <T id="event-preparation.event-pull-list-section.status-by" values={{ status: <LabelT id="labels.pull-status" value={line.status}>{pullStatusLabels[line.status]}</LabelT>, statusBy: line.statusBy }}>{"{status} by {statusBy}"}</T>
+              {stamped && ` · ${date(stamped.date)} ${time(stamped.time)}`}
+            </small>
+          )}
+          <Button
+            variant="destructive-ghost"
+            aria-label={`Remove ${line.name}`}
+            onClick={() => void change(() => preparationApi.removePullLine(eventId, line.id))}
+          >
+            <Trash2 size={14} />
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+// FLOW-478: the card is a checklist (search, one row per line, the check
+// crosses a line off, the add row at the bottom). FLOW-479: only the Admin
+// gets the group tools, Regenerate, the schedule and the ⋯ details; everyone
+// else who can see the event searches, checks lines off and adds lines.
+export function EventPullListSection({ event }: { event: FlowEvent }) {
+  const searchPlaceholder = useCopy("event-preparation.event-pull-list-section.search.placeholder", "Search items or notes");
+  const groupNamePlaceholder = useCopy("event-preparation.event-pull-list-section.group-name.placeholder", "New group (e.g. Linens)");
   const list = useResource(["event-pull-list", event.id], () => preparationApi.pullList(event.id));
   const sections = useResource(["inventory-sections"], () => sectionsApi.list());
   const staff = useResource(["staff"], () => staffApi.list());
-  // FLOW-378: lines are picked from the current Inventory List (the master
+  // FLOW-378: suggestions come from the current Inventory List (the master
   // list; the API leaves archived items out). Services aren't pulled.
   const items = useResource(
     ["inventory-items", "master"],
     () => allPages((cursor) => inventoryApi.list({ list: "master" }, cursor)),
     { reference: true },
   );
-  const inventory = (items.data ?? []).filter((item) => item.kind !== "service")
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const inventory = (items.data ?? []).filter((item) => item.kind !== "service");
   const { error, run } = useAction();
-  const namePlaceholder = useCopy("event-preparation.event-pull-list-section.name.placeholder", "Or type a name");
-  const groupNamePlaceholder = useCopy("event-preparation.event-pull-list-section.group-name.placeholder", "New group (e.g. Linens)");
-  const [draft, setDraft] = useState({ group: "kitchen_equipment" as string, itemId: "", name: "", quantity: "" });
+  const [search, setSearch] = useState("");
   // FLOW-440: hidden groups, adding and renaming groups, and dragging one.
   const [showHidden, setShowHidden] = useState(false);
   const [newGroup, setNewGroup] = useState("");
@@ -304,6 +676,7 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
     );
   if (!list.data) return <LoadingSkeleton />;
   const data: PullList = list.data;
+  const manage = data.can.manage;
   const change = (action: () => Promise<PullList>) => run(async () => list.replace(await action()));
   const lines = data.groups.flatMap((group) => group.lines);
   // FLOW-440: every layout change saves the whole order, so the first reorder
@@ -319,7 +692,16 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
   const setHidden = (key: string, hidden: boolean) =>
     saveLayout({ hidden: hidden ? [...data.layout.hidden, key] : data.layout.hidden.filter((other) => other !== key) });
   const hiddenCount = data.groups.filter((group) => group.hidden).length;
-  const shownGroups = data.groups.filter((group) => showHidden || !group.hidden);
+  const searching = search.trim() !== "";
+  const shownGroups = searchPullGroups(data.groups.filter((group) => showHidden || !group.hidden), search);
+  const addLine = async (input: PullLineInput) => {
+    let added = false;
+    await run(async () => {
+      list.replace(await preparationApi.addPullLine(event.id, input));
+      added = true;
+    });
+    return added;
+  };
   return (
     <Section
       title={<T id="event-preparation.event-pull-list-section.pull-list">Pull list</T>}
@@ -329,7 +711,7 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
             <Printer size={14} />
             <T id="event-preparation.event-pull-list-section.print">Print</T>
           </Button>
-          {data.canEdit && (
+          {manage && (
             <RegenerateButton
               label={<T id="event-preparation.event-pull-list-section.regenerate-pull-list">Regenerate pull list</T>}
               preview={(discard) => preparationApi.previewPull(event.id, discard)}
@@ -342,16 +724,16 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
       <ErrorText message={error} />
       {!data.exists && <p className="muted"><T id="event-preparation.event-pull-list-section.no-pull-list-yet-start">No pull list yet. Start planning or add a line.</T></p>}
       {data.missingSchedule && (
-        <p role="status" className="warning-message">
+        <PullCardWarning>
           <T id="event-preparation.event-pull-list-section.readiness-check-missing-schedule-set">Readiness check: Missing schedule — set the pull date, time and puller.</T>
-        </p>
+        </PullCardWarning>
       )}
       {data.tbdCount > 0 && (
-        <p role="status" className="warning-message">
+        <PullCardWarning>
           <Plural id="event-preparation.event-pull-list-section.lines-need-a-quantity" count={data.tbdCount} one="{count} line needs a quantity." other="{count} lines need a quantity." />
-        </p>
+        </PullCardWarning>
       )}
-      {data.canEdit && (
+      {manage && (
         <div className="form-grid pull-schedule">
           <FormField label={<T id="event-preparation.event-pull-list-section.start-pulling-date">Start pulling (date)</T>}>
             <input
@@ -407,10 +789,21 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
           </FormField>
         </div>
       )}
-      {!data.canEdit && data.scheduledAt && (
+      {!manage && data.scheduledAt && (
         <p>
           <T id="event-preparation.event-pull-list-section.pulling-starts-at" values={{ date: date(data.scheduledDate!), scheduledTime: time(data.scheduledTime), value: data.pullerName ? ` · ${data.pullerName}` : "" }}>{"Pulling starts {date} at {scheduledTime}{value}"}</T>
         </p>
+      )}
+      <input
+        type="search"
+        className="pull-search"
+        aria-label="Search the pull list"
+        placeholder={searchPlaceholder} data-copy-id="event-preparation.event-pull-list-section.search.placeholder"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      {searching && shownGroups.length === 0 && (
+        <p className="muted"><T id="event-preparation.event-pull-list-section.no-lines-match">No lines match.</T></p>
       )}
       {shownGroups.map((group) => (
         <div
@@ -419,15 +812,15 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
           data-group={group.group}
           data-hidden={group.hidden || undefined}
           data-dragging={dragging === group.group || undefined}
-          onDragOver={data.canEdit && dragging ? (e) => e.preventDefault() : undefined}
-          onDrop={data.canEdit && dragging ? (e) => {
+          onDragOver={manage && dragging ? (e) => e.preventDefault() : undefined}
+          onDrop={manage && dragging ? (e) => {
             e.preventDefault();
             if (dragging !== group.group) moveGroupTo(dragging, orderKeys.indexOf(group.group));
             setDragging(null);
           } : undefined}
         >
           <div className="pull-group-head">
-            {data.canEdit && (
+            {manage && (
               <span
                 className="pull-group-grip"
                 draggable
@@ -463,7 +856,7 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
             ) : (
               <h3>{group.label}{group.hidden && <small className="muted"> <T id="event-preparation.event-pull-list-section.hidden">(hidden)</T></small>}</h3>
             )}
-            {data.canEdit && (
+            {manage && (
               <span className="pull-group-tools">
                 <Button variant="ghost" aria-label={`Move ${group.label} up`} disabled={orderKeys.indexOf(group.group) === 0}
                   onClick={() => moveGroupTo(group.group, orderKeys.indexOf(group.group) - 1)}>
@@ -500,112 +893,14 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
           ) : (
             <ul className="pull-lines">
               {group.lines.map((line) => (
-                <li key={line.id} data-status={line.status} data-tbd={line.tbd || undefined}>
-                  <span className="pull-name">
-                    <strong>{line.name}</strong>
-                    <small>
-                      {joined([
-                        line.sectionName,
-                        line.setupDay ? <T id="event-preparation.event-pull-list-section.setup-day">Setup day</T> : null,
-                        line.notes,
-                        line.statusBy && line.statusAt ? (
-                          <T id="event-preparation.event-pull-list-section.status-by" values={{ status: <LabelT id="labels.pull-status" value={line.status}>{pullStatusLabels[line.status]}</LabelT>, statusBy: line.statusBy }}>{"{status} by {statusBy}"}</T>
-                        ) : null,
-                      ])}
-                    </small>
-                    {line.shortfall !== null && (
-                      <small className="warning-message">
-                        <T id="event-preparation.event-pull-list-section.short" values={{ shortfall: line.shortfall }}>{"{shortfall} short. "}</T>{joined(line.suggestions.map((s) => <LabelT id="labels.pull-suggestion" value={s}>{pullSuggestionLabels[s]}</LabelT>))}
-                      </small>
-                    )}
-                  </span>
-                  {data.canEdit ? (
-                    <input
-                      className="pull-quantity"
-                      aria-label={`Quantity of ${line.name}`}
-                      inputMode="decimal"
-                      placeholder={tbdPlaceholder} data-copy-id="event-preparation.event-pull-list-section.tbd.placeholder"
-                      defaultValue={line.quantity ?? ""}
-                      onBlur={(e) => {
-                        const text = e.target.value.trim();
-                        const next = text === "" ? null : Number(text);
-                        if (next !== null && !Number.isFinite(next)) return;
-                        if (next !== line.quantity)
-                          void change(() =>
-                            preparationApi.updatePullLine(event.id, line.id, { quantity: next }),
-                          );
-                      }}
-                    />
-                  ) : (
-                    <span className="pull-quantity">{line.quantity ?? <T id="event-preparation.event-pull-list-section.tbd">TBD</T>}</span>
-                  )}
-                  {data.canEdit && (
-                    <Dropdown
-                      aria-label={`Section of ${line.name}`}
-                      value={line.sectionId ?? ""}
-                      onChange={(e) => void change(() => preparationApi.updatePullLine(
-                        event.id, line.id, { sectionId: e.target.value || null },
-                      ))}
-                    >
-                      <option value="">No section</option>
-                      {(sections.data ?? []).filter((section) => !section.archivedAt || section.id === line.sectionId)
-                        .map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
-                    </Dropdown>
-                  )}
-                  {/* FLOW-361: where it is unloaded on site, the BEO pull list's Unload. */}
-                  {data.canEdit ? (
-                    <input
-                      className="pull-unload"
-                      aria-label={`Unload ${line.name} at`}
-                      maxLength={100}
-                      placeholder={unloadPlaceholder} data-copy-id="event-preparation.event-pull-list-section.unload.placeholder"
-                      defaultValue={line.unload}
-                      onBlur={(e) => {
-                        const next = e.target.value.trim();
-                        if (next !== line.unload)
-                          void change(() => preparationApi.updatePullLine(event.id, line.id, { unload: next }));
-                      }}
-                    />
-                  ) : (
-                    line.unload && <span className="pull-unload">{line.unload}</span>
-                  )}
-                  {/* FLOW-440: move the line to another group. */}
-                  {data.canEdit && (
-                    <Dropdown
-                      aria-label={`Group of ${line.name}`}
-                      value={line.group}
-                      onChange={(e) => void change(() => preparationApi.updatePullLine(
-                        event.id, line.id, { group: e.target.value },
-                      ))}
-                    >
-                      {data.groups.map((option) => <option key={option.group} value={option.group}>{option.label}</option>)}
-                    </Dropdown>
-                  )}
-                  <Dropdown
-                    aria-label={`Status of ${line.name}`}
-                    value={line.status}
-                    onChange={(e) =>
-                      void change(() =>
-                        preparationApi.setPullStatus(event.id, line.id, e.target.value as PullStatus),
-                      )
-                    }
-                  >
-                    {pullStatuses.map((status) => (
-                      <option key={status} value={status}>
-                        {pullStatusLabels[status]}
-                      </option>
-                    ))}
-                  </Dropdown>
-                  {data.canEdit && (
-                    <Button
-                      variant="destructive-ghost"
-                      aria-label={`Remove ${line.name}`}
-                      onClick={() => void change(() => preparationApi.removePullLine(event.id, line.id))}
-                    >
-                      <Trash2 size={14} />
-                    </Button>
-                  )}
-                </li>
+                <PullLineRow
+                  key={line.id}
+                  eventId={event.id}
+                  line={line}
+                  list={data}
+                  sections={sections.data ?? []}
+                  change={change}
+                />
               ))}
             </ul>
           )}
@@ -618,7 +913,7 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
             : <T id="event-preparation.event-pull-list-section.show-hidden" values={{ hiddenCount }}>{"Show hidden ({hiddenCount})"}</T>}
         </Button>
       )}
-      {data.canEdit && (
+      {manage && (
         <form
           className="pull-add pull-add-group"
           onSubmit={(e) => {
@@ -643,69 +938,12 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
           </Button>
         </form>
       )}
-      {data.canEdit && (
-        <form
-          className="pull-add"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!draft.itemId && !draft.name.trim()) return;
-            const quantity = draft.quantity.trim() === "" ? null : Number(draft.quantity);
-            void change(async () => {
-              const next = await preparationApi.addPullLine(event.id, {
-                group: draft.group,
-                // FLOW-378: the picked item, else the typed name.
-                itemId: draft.itemId || null,
-                name: draft.itemId ? "" : draft.name.trim(),
-                quantity: quantity !== null && Number.isFinite(quantity) ? quantity : null,
-              });
-              setDraft({ group: draft.group, itemId: "", name: "", quantity: "" });
-              return next;
-            });
-          }}
-        >
-          <Dropdown
-            aria-label="New line group"
-            value={draft.group}
-            onChange={(e) => setDraft({ ...draft, group: e.target.value })}
-          >
-            {data.groups.map((group) => (
-              <option key={group.group} value={group.group}>
-                {group.label}
-              </option>
-            ))}
-          </Dropdown>
-          {/* FLOW-378: pick an Inventory List item (its kind sets the group), or
-              type a name for something not in the list. */}
-          <Dropdown
-            aria-label="New line item"
-            value={draft.itemId}
-            onChange={(e) => {
-              const item = inventory.find((option) => option.id === e.target.value);
-              setDraft({ ...draft, itemId: e.target.value, name: "", group: item ? pullGroupOf(item) : draft.group });
-            }}
-          >
-            <option value="">{itemPlaceholder}</option>
-            {inventory.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </Dropdown>
-          <input
-            aria-label="New line name"
-            placeholder={namePlaceholder} data-copy-id="event-preparation.event-pull-list-section.name.placeholder"
-            maxLength={200}
-            value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value, itemId: e.target.value.trim() ? "" : draft.itemId })}
-          />
-          <input
-            aria-label="New line quantity"
-            placeholder={qtyPlaceholder} data-copy-id="event-preparation.event-pull-list-section.qty.placeholder"
-            inputMode="decimal"
-            value={draft.quantity}
-            onChange={(e) => setDraft({ ...draft, quantity: e.target.value })}
-          />
-          <Button type="submit" variant="outline">
-            <Plus size={14} />
-            <T id="event-preparation.event-pull-list-section.add-line">Add line</T>
-          </Button>
-        </form>
+      {data.can.add && (
+        <PullAddRow
+          groups={data.groups.map((group) => ({ group: group.group, label: group.label }))}
+          inventory={inventory}
+          onAdd={addLine}
+        />
       )}
       {lines.length > 0 && (
         <small className="muted">
