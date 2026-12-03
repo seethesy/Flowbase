@@ -294,7 +294,7 @@ export function RecipeDetail() {
       </Block>
       <Block id="tags" name="Allergens and dietary tags" w={6} h={10}><TagsSection recipe={r} /></Block>
       <Block id="ingredients" name="Ingredients" h={16}><IngredientsSection recipe={r} /></Block>
-      <Block id="associated-items" name="Associated items" h={12}><AssociatedItemsSection source="recipe" id={r.id} /></Block>
+      <Block id="associated-items" name="Associated items" h={18}><AssociatedItemsSection source="recipe" id={r.id} /></Block>
       <Block id="method" name="Method" h={12}>
       <Section title={<T id="recipes.recipe-detail.method">Method</T>}>
         {r.steps.length ? (

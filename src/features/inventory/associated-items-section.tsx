@@ -33,7 +33,7 @@ export function AssociatedItemsSection({ source, id }: { source: "recipe" | "bar
   };
   return <Section title={<T id="associated-items.title">Associated items</T>}>
     {saved.error && <ErrorText message={saved.error} />}
-    <table className="stock-table"><thead><tr>
+    <div style={{ maxHeight: 430, overflowY: "auto" }}><table className="stock-table"><thead><tr>
       <th><T id="associated-items.item">Item</T></th>
       <th><T id="associated-items.subitem">Subitem</T></th>
       <th><T id="associated-items.how-many">How many</T></th>
@@ -70,7 +70,7 @@ export function AssociatedItemsSection({ source, id }: { source: "recipe" | "bar
           {editable && <td><Button type="button" variant="outline" onClick={() => setRows((current) => current.filter((_, at) => at !== index))}><T id="associated-items.remove">Remove</T></Button></td>}
         </tr>;
       })}
-    </tbody></table>
+    </tbody></table></div>
     {editable && <div className="inline-row"><Button type="button" variant="outline" disabled={!saved.data} onClick={() => setRows((current) => [...current, emptyRow()])}><T id="associated-items.add">+ Add associated item</T></Button>
       <Button type="button" disabled={!saved.data || busy} onClick={() => void save()}><T id="associated-items.save">Save associated items</T></Button></div>}
     <ErrorText message={error} />

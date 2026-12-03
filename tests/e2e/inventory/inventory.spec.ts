@@ -75,7 +75,7 @@ test("creates and edits fixed, per-person and quoted services with includes and 
     await page.goto("/#/inventory");
     await page.getByRole("button", { name: "New Item", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Name *", { exact: true }).fill(name);
+    await dialog.getByLabel("Item *", { exact: true }).fill(name);
     // Master items read "Rental"; Stock tracking makes one a service (FLOW-289).
     await choose(dialog
       .getByRole("combobox", { name: "Stock tracking", exact: true }), "not_stocked");
@@ -134,7 +134,7 @@ test("creates a decor kit and a used-up Master item, filters below par and count
   await page.goto("/#/inventory");
   await page.getByRole("button", { name: "New Item", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Name *", { exact: true }).fill("Candles");
+  await dialog.getByLabel("Item *", { exact: true }).fill("Candles");
   await choose(dialog.getByRole("combobox", { name: "Stock tracking", exact: true }), "used_up");
   await expect(dialog.getByRole("combobox", { name: "Subtype", exact: true })).toHaveCount(0);
   await dialog.getByLabel(/^Par level/).fill("10");
@@ -155,7 +155,7 @@ test("creates a decor kit and a used-up Master item, filters below par and count
   await page.goto("/#/inventory");
   await page.getByRole("button", { name: "New Item", exact: true }).click();
   await dialog
-    .getByLabel("Name *", { exact: true })
+    .getByLabel("Item *", { exact: true })
     .fill("Centerpiece Candle Set");
   await choose(dialog
     .getByRole("combobox", { name: "Subtype", exact: true }), "decor");

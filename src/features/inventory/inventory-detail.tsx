@@ -345,7 +345,7 @@ export function InventoryDetail() {
             <ServiceTaskTemplates itemId={i.id} />
           </Block>
         )}
-        {i.list === "bar" && <Block id="associated-items" name="Associated items" w={12} h={12}>
+        {i.list === "bar" && <Block id="associated-items" name="Associated items" w={12} h={18}>
           <AssociatedItemsSection source="bar" id={i.id} />
         </Block>}
         <Block id="stock" name="Stock" w={12} h={12}>
