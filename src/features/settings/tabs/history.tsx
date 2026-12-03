@@ -8,6 +8,8 @@ import { useBusinessSettings, settingsApi } from "../../../services/settings";
 import type { SettingsHistoryEntry } from "../../../../shared/settings";
 import { T, useCopy } from "../../../app/copy";
 import { ArchivedRolesCard, DeletedRecordsCard, dateTimeOf } from "../archived";
+import { FilterItem } from "../../../components/table-filters";
+import { usePageLayoutContext } from "../../../app/live-edit/layout-state";
 
 export function HistoryTab() {
   const manage = usePermissions().can("settings.manage");
@@ -49,6 +51,7 @@ const columns: ColumnDef<SettingsHistoryEntry, unknown>[] = [
 ];
 
 function SettingsHistory() {
+  const editing = usePageLayoutContext()?.editing;
   const searchPlaceholder = useCopy("settings.settings-history.search.placeholder", "Search changes…");
   const settings = useBusinessSettings();
   const [search, setSearch] = useState("");
@@ -67,14 +70,14 @@ function SettingsHistory() {
   return (
     <Section title={<T id="settings.settings-history.recent-changes">Recent changes</T>} collapsible>
       {history.error && <ErrorText message="Unable to load the change history." />}
-      {!history.data ? !history.error && <LoadingSkeleton /> : !all.length ? (
+      {!history.data ? !history.error && <LoadingSkeleton /> : !all.length && !editing ? (
         <EmptyState
           title={<T id="settings.settings-history.no-changes-yet">No changes yet</T>}
           description={<T id="settings.settings-history.changes-to-settings-and-lists">Changes to settings and lists show here.</T>}
         />
       ) : <>
-        <FilterBar>
-          <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="settings.settings-history.search.placeholder" />
+        <FilterBar table="settings.settings-history">
+          <FilterItem id="settings-history-search" name="Search"><SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="settings.settings-history.search.placeholder" /></FilterItem>
         </FilterBar>
         <DataTable copyKey="settings.settings-history" data={rows} columns={columns} label={<T id="settings.settings-history.label">changes</T>} />
       </>}

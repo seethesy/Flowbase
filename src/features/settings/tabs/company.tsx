@@ -8,6 +8,8 @@ import { DefaultsCard, SmsSettingsCard } from "./defaults";
 import { EmailSettings } from "../../home/notifications";
 import { usePermissions } from "../../../app/permissions";
 import { messageOf, SaveMessages, useSaveState } from "./common";
+import { SettingsFields } from "../settings-fields";
+import { LayoutRow } from "../../../app/live-edit/layout-row";
 
 export function CompanyTab() {
   const manage = usePermissions().can("settings.manage");
@@ -57,61 +59,43 @@ function CompanySettings() {
     if (!parsed.success) return save.fail(parsed.error.issues[0].message);
     await save.run(() => settingsApi.saveCompany(parsed.data), "Company profile saved.");
   };
+  const fields = [
+    { id: "company-name", content: <FormField label={<T id="settings.company-settings.company-name">Company name *</T>}>
+      <input value={draft.name} maxLength={200} onChange={(e) => set("name", e.target.value)} />
+    </FormField> },
+    { id: "website", content: <FormField label={<T id="settings.company-settings.website">Website</T>}>
+      <input value={draft.website} maxLength={200} onChange={(e) => set("website", e.target.value)} />
+    </FormField> },
+    { id: "sales-contact", content: <FormField label={<T id="settings.company-settings.sales-contact">Sales contact</T>} hint={<T id="settings.company-settings.e-g-sales-sales-phone">e.g. Sales · sales@… · phone</T>}>
+      <textarea rows={2} value={draft.salesContact} maxLength={500} onChange={(e) => set("salesContact", e.target.value)} />
+    </FormField> },
+    { id: "logo", content: <><FormField label={<T id="settings.company-settings.logo">Logo</T>} hint={<T id="settings.company-settings.png-jpeg-or-webp-resized">PNG, JPEG or WebP; resized before saving.</T>}>
+      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        resizeLogo(file).then((logo) => set("logo", logo), (error) => save.fail(messageOf(error)));
+      }} />
+    </FormField>
+      {draft.logo && <div className="settings-logo">
+        <img src={draft.logo} alt="Logo preview" />
+        <LayoutRow rowKey="company.logo-actions"><Button type="button" variant="outline" onClick={() => set("logo", null)}>
+          <T id="settings.company-settings.remove-logo">Remove logo</T>
+        </Button></LayoutRow>
+      </div>}</> },
+  ];
   return (
     <Section title={<T id="settings.company-settings.company-profile">Company profile</T>} collapsible>
-      <p className="settings-hint"><T id="settings.company-settings.shown-at-the-top-of">Shown at the top of printed documents.</T></p>
+      <LayoutRow rowKey="company.hint"><p className="settings-hint"><T id="settings.company-settings.shown-at-the-top-of">Shown at the top of printed documents.</T></p></LayoutRow>
       <form className="settings-form" noValidate onSubmit={(e) => void submit(e)}>
         <SaveMessages error={save.error} notice={save.notice} />
-        <div className="form-grid">
-          <FormField label={<T id="settings.company-settings.company-name">Company name *</T>}>
-            <input
-              value={draft.name}
-              maxLength={200}
-              onChange={(e) => set("name", e.target.value)}
-            />
-          </FormField>
-          <FormField label={<T id="settings.company-settings.website">Website</T>}>
-            <input
-              value={draft.website}
-              maxLength={200}
-              onChange={(e) => set("website", e.target.value)}
-            />
-          </FormField>
-        </div>
-        <FormField label={<T id="settings.company-settings.sales-contact">Sales contact</T>} hint={<T id="settings.company-settings.e-g-sales-sales-phone">e.g. Sales · sales@… · phone</T>}>
-          <textarea
-            rows={2}
-            value={draft.salesContact}
-            maxLength={500}
-            onChange={(e) => set("salesContact", e.target.value)}
-          />
-        </FormField>
-        <FormField label={<T id="settings.company-settings.logo">Logo</T>} hint={<T id="settings.company-settings.png-jpeg-or-webp-resized">PNG, JPEG or WebP; resized before saving.</T>}>
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              resizeLogo(file).then(
-                (logo) => set("logo", logo),
-                (error) => save.fail(messageOf(error)),
-              );
-            }}
-          />
-        </FormField>
-        {draft.logo && (
-          <div className="settings-logo">
-            <img src={draft.logo} alt="Logo preview" />
-            <Button type="button" variant="outline" onClick={() => set("logo", null)}>
-              <T id="settings.company-settings.remove-logo">Remove logo</T>
-            </Button>
-          </div>
-        )}
+        <SettingsFields cardKey="company" fields={fields}>
+          <div className="form-grid">{fields[0].content}{fields[1].content}</div>
+          {fields[2].content}{fields[3].content}
+        </SettingsFields>
         <div className="form-actions">
-          <Button type="submit" disabled={save.busy}>
+          <LayoutRow rowKey="company.actions"><Button type="submit" disabled={save.busy}>
             <T id="settings.company-settings.save-company-profile">Save company profile</T>
-          </Button>
+          </Button></LayoutRow>
         </div>
       </form>
     </Section>

@@ -77,11 +77,13 @@ export function BoxesView({
   boxes: container,
   source,
   row,
+  renderField,
 }: {
   // A card's boxes with their grid; older cards' boxes convert.
   boxes: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[] };
   source: SourceKey;
   row: Record<string, unknown> | null;
+  renderField?: (field: string) => ReactNode;
 }) {
   const { grid, boxes: all } = boxGridOf(container);
   // FLOW-469: a box whose conditions the page's record doesn't meet is left
@@ -107,7 +109,7 @@ export function BoxesView({
           style={{ ...place.style, ...fillStyle(box, view.grid, place.slot, screen, false), ...styleVars(box.style) }}
           data-box-id={box.id}
         >
-          <BoxContent box={box} source={source} row={row} />
+          {box.kind === "field" && renderField ? renderField(box.field!) : <BoxContent box={box} source={source} row={row} />}
         </div>
       )}
     />

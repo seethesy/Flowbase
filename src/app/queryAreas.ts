@@ -124,6 +124,12 @@ export const SOURCE_AREAS: Record<SourceKey, readonly ChangeArea[]> = {
   staff: ["staff", "users"],
   venues: ["clients"],
   vendors: ["vendors", "inventory"],
+  "settings-fields": ["settings"],
+  "settings-deleted": ["settings"],
+  "settings-history": ["settings"],
+  "settings-locations": ["inventory"],
+  "settings-categories": ["inventory"],
+  "settings-imports": ["settings"],
 };
 
 // The areas a query shows, or null when any change may alter it.

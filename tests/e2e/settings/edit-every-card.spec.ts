@@ -3,9 +3,9 @@ import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../sha
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
-import { builtinCards, layoutTables } from "../../../shared/layout";
+import { builtinCards, layoutTables, settingsFieldCards } from "../../../shared/layout";
 import { edit } from "./page-grid-helpers";
-import { editPage, cardContent, inspectorTab } from "../live-edit";
+import { editPage, cardContent, inspectorTab, saveAndExit, tool } from "../live-edit";
 
 // FLOW-414 (A1: "all of them"): in live edit, every built-in card's pencil
 // opens the card builder (AC2), and every layout-aware table with a source
@@ -58,12 +58,29 @@ const tablePages: Record<string, string> = {
   "sops.library": "/#/sops",
   "recipes.recipe-list": "/#/recipes",
   "documents.library": "/#/documents",
+  "settings.staff-access": "/#/settings?view=staff",
+  "settings.deleted-records": "/#/settings?view=history",
+  "settings.settings-history": "/#/settings?view=history",
+  "settings.locations": "/#/settings?view=records",
+  "settings.categories": "/#/settings?view=records",
+  "settings.import-log": "/#/settings?view=records",
+};
+
+const fieldCardPages: Record<string, string> = {
+  "settings.company/company": "/#/settings?view=company",
+  "settings.company/defaults": "/#/settings?view=company",
+  "settings.company/sms-settings": "/#/settings?view=company",
+  "settings.staff/invite": "/#/settings?view=staff",
+  "settings.records/ratio-defaults": "/#/settings?view=records",
 };
 
 test("the sweep covers every built-in card and every table with a source", () => {
   expect(Object.keys(cardPages).sort()).toEqual(Object.keys(builtinCards).sort());
   const sourced = Object.entries(layoutTables).filter(([, table]) => table.source).map(([key]) => key);
   expect(Object.keys(tablePages).sort()).toEqual(sourced.sort());
+  expect(Object.keys(fieldCardPages).sort()).toEqual(
+    Object.entries(settingsFieldCards).flatMap(([page, cards]) => cards.map((card) => `${page}/${card}`)).sort(),
+  );
 });
 
 const opened = async (page: Page, path: string) => {
@@ -97,3 +114,42 @@ for (const [key, path] of Object.entries(tablePages))
     await expect(content.locator(".layout-column-picker").getByRole("checkbox").first()).toBeVisible();
     await expect(await inspectorTab(page, "Visibility")).toBeVisible();
   });
+
+for (const [key, path] of Object.entries(fieldCardPages))
+  test(`${key}: Settings form fields open their own grid (FLOW-474)`, async ({ page, isMobile }) => {
+    test.skip(isMobile, "Live edit is a desktop tool.");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await opened(page, path);
+    const card = key.split("/")[1];
+    const grid = page.getByRole("group", { name: `Fields of ${card}`, exact: true });
+    await expect(grid).toBeVisible();
+    await expect(grid.locator("[data-box-id]").first()).toBeVisible();
+    await expect(grid.getByRole("toolbar", { name: `Fields of ${card}: layout` })).toBeVisible();
+  });
+
+test("FLOW-474: hiding Logo keeps its saved value when Company profile is saved", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Live edit is a desktop tool.");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/settings?view=company");
+  await page.getByLabel("Logo").setInputFiles({
+    name: "logo.png", mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==", "base64"),
+  });
+  await page.getByRole("button", { name: "Save company profile" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Company profile saved." })).toBeVisible();
+  const originalLogo = await page.evaluate(async () => (await (await fetch("/api/settings")).json()).company.logo);
+  expect(originalLogo).toMatch(/^data:image\//);
+
+  await opened(page, "/#/settings?view=company");
+  await (await tool(page, "Logo", "Hide Logo")).click();
+  await saveAndExit(page);
+  await expect(page.getByLabel("Logo")).toHaveCount(0);
+  await page.getByLabel("Website").fill("https://example.test");
+  await page.getByRole("button", { name: "Save company profile" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Company profile saved." })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Logo")).toHaveCount(0);
+  const saved = await page.evaluate(async () => (await (await fetch("/api/settings")).json()).company);
+  expect(saved.logo).toBe(originalLogo);
+  expect(saved.website).toBe("https://example.test");
+});

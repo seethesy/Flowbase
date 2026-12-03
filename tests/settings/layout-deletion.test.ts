@@ -9,6 +9,13 @@ const fixture = (): LayoutDoc => ({ ...emptyLayout(), blocks: [{ ...builtin, del
   fieldBoxes: { "lead-facts": { boxes: [{ id: "field-1", kind: "field", field: "name", x: 0, y: 0, w: 6, h: 2, deleted }, { id: "note-1", kind: "note", text: "Inner note", x: 0, y: 2, w: 12, h: 2, deleted }] } },
 });
 describe("layout deletion lifecycle", () => {
+  it("lists a deleted built-in Settings filter and restores it", () => {
+    const doc: LayoutDoc = { ...emptyLayout(), tableFilters: { "settings.locations": [{ id: "locations-show-archived", deleted: { ...deleted, name: "Show archived filter" } }] } };
+    expect(layoutItems(doc).find((item) => item.key === "table-filter/settings.locations/locations-show-archived")?.state.deleted?.name).toBe("Show archived filter");
+    const restored = changeDeletedItem(doc, "table-filter/settings.locations/locations-show-archived", "restore");
+    expect(restored.tableFilters?.["settings.locations"]).toEqual([{ id: "locations-show-archived" }]);
+    expect(doc.tableFilters?.["settings.locations"][0].deleted).toBeTruthy();
+  });
   it("restores the exact position, dimensions, styles and visibleTo without mutating the input", () => {
     const doc = fixture(); const restored = changeDeletedItem(doc, "block/facts", "restore");
     expect(restored.blocks[0]).toEqual(builtin); expect(doc.blocks[0].deleted).toEqual(deleted);

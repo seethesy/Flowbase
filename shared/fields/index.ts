@@ -15,6 +15,8 @@ import { sourceKeys, type FieldDef, type SourceDef, type SourceKey } from "./typ
 import { vendorFields } from "./vendors";
 import { fieldAvailable } from "../field-availability";
 import { venueFields } from "./venues";
+import { settingsFields } from "./settings-fields";
+import { categoryFields, deletedRecordFields, importLogFields, locationFields, settingsHistoryFields } from "./settings-records";
 
 export * from "./types";
 
@@ -33,6 +35,12 @@ export const fieldRegistry: Record<SourceKey, SourceDef> = {
   staff: staffFields,
   venues: venueFields,
   vendors: vendorFields,
+  "settings-fields": settingsFields,
+  "settings-deleted": deletedRecordFields,
+  "settings-history": settingsHistoryFields,
+  "settings-locations": locationFields,
+  "settings-categories": categoryFields,
+  "settings-imports": importLogFields,
 };
 
 export const isSourceKey = (value: unknown): value is SourceKey =>

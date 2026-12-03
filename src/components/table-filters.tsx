@@ -46,7 +46,7 @@ export function useTableFilterValues(table: string | undefined): TableFilterValu
   const layout = usePageLayoutContext();
   if (!table) return [];
   const items = layout?.doc?.tableFilters?.[table] ?? [];
-  const fields = new Set(items.filter((item) => item.field && !item.hidden && !item.removed).map((item) => item.field!));
+  const fields = new Set(items.filter((item) => item.field && !item.hidden && !item.deleted && !item.removed).map((item) => item.field!));
   return (picked.get(table) ?? []).filter((value) => fields.has(value.field));
 }
 // The `tableWhere=` a paged table adds to its list request (AC5).
@@ -97,7 +97,7 @@ export function LayoutFilterBar({ table, children }: { table: string; children: 
   const before = first === -1 ? all : all.slice(0, first);
   const after = first === -1 ? [] : all.slice(last + 1).filter((child) => !isItem(child));
   const shown = arranged.flatMap((item) => {
-    if (item.hidden || item.removed) return [];
+    if (item.hidden || item.deleted || item.removed) return [];
     if (!item.field) {
       const builtin = items.find((each) => each.props.id === item.id);
       return builtin ? [<FilterSlot key={item.id} id={item.id}>{builtin.props.children}</FilterSlot>] : [];

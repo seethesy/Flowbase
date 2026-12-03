@@ -33,18 +33,19 @@ import "./time-tracking.css";
 
 import { trackingNoticeText } from "../../components/TrackingNotice";
 import { T, LabelT, useCopy } from "../../app/copy";
+import { LayoutRow } from "../../app/live-edit/layout-row";
 
 // The time tracking section of the Settings screen.
 export function TimeTrackingSettings() {
   const idleMinutes = useBusinessSettings().defaults.idleCutoffMinutes;
   return (
     <Section title={<T id="time-tracking.time-tracking-settings.time-tracking">Time tracking</T>} collapsible>
-      <p>
+      <LayoutRow rowKey="time-tracking.status"><p>
         <strong><T id="time-tracking.time-tracking-settings.time-tracking-is-on">Time tracking is on.</T></strong> {trackingNoticeText(idleMinutes)}
-      </p>
-      <p>
+      </p></LayoutRow>
+      <LayoutRow rowKey="time-tracking.hint"><p>
         <T id="time-tracking.time-tracking-settings.time-is-credited-to-the">{"Time is credited to the lead, client, event, proposal or task on screen and to the kind of work the screen is for. Admin and Sales Managers see everyone's time in "}</T><Link to="/reports"><T id="time-tracking.time-tracking-settings.reports">Reports</T></Link><T id="time-tracking.time-tracking-settings.everyone-else-sees-only-their">; everyone else sees only their own.</T>
-      </p>
+      </p></LayoutRow>
     </Section>
   );
 }

@@ -1,6 +1,7 @@
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useMemo, useState, type ReactNode } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Link, useParams } from "react-router-dom";
 import {
   applyTransformsWithNotes,
@@ -23,7 +24,11 @@ import {
   Section,
   ErrorText,
   rowOpenProps,
+  DataTable,
+  FilterBar,
 } from "../../components/shared";
+import { usePageLayoutContext } from "../../app/live-edit/layout-state";
+import { LayoutRow } from "../../app/live-edit/layout-row";
 import { readImportFile, type NamedSheet } from "../../services/import-files";
 import { usePermissions } from "../../app/permissions";
 import { importsApi } from "../../services/imports";
@@ -78,7 +83,7 @@ function Imports() {
   const lastRun = (key: string) => logs.data?.find((log) => log.module === key);
   return (
     <Section title={<T id="imports.import-list.settings-imports">Imports</T>} collapsible>
-      <p className="settings-hint"><T id="inventory-screen.imports.bring-records-in-from">Bring records in from a spreadsheet. Re-running a file updates what it imported before.</T></p>
+      <LayoutRow rowKey="imports.hint"><p className="settings-hint"><T id="inventory-screen.imports.bring-records-in-from">Bring records in from a spreadsheet. Re-running a file updates what it imported before.</T></p></LayoutRow>
       {modules.error ? (
         <ErrorText message={modules.error} />
       ) : !modules.data ? (
@@ -660,16 +665,28 @@ function ImportLogTable({
     { keepPrevious: true },
   );
   const modules = useResource(["imports", "modules"], () => importsApi.modules());
+  const layout = usePageLayoutContext();
+  const tableMode = layout?.pageKey === "settings.records" && Boolean(layout.editing || layout.doc?.tables["settings.import-log"]);
   const [open, setOpen] = useState<ImportLog | null>(null);
+  const columns: ColumnDef<ImportLog, unknown>[] = [
+    { accessorKey: "createdAt", header: "Date", cell: ({ row }) => <button type="button" className="table-link" onClick={() => setOpen(row.original)}>{dateTimeLabel(row.original.createdAt)}</button> },
+    { accessorKey: "module", header: "Importer", cell: ({ row }) => importerLabel(row.original.module, modules.data) },
+    { accessorKey: "fileName", header: "File" },
+    { accessorKey: "created", header: "New" },
+    { accessorKey: "updated", header: "Updated" },
+    { accessorKey: "failed", header: "Errors" },
+    { id: "createdByName", accessorFn: (row) => row.createdByName ?? "—", header: "By" },
+  ];
   return (
     <Section title={<T id="imports.import-log-table.recent-imports">Recent imports</T>}>
       {logs.error ? (
         <ErrorText message={logs.error} />
       ) : !logs.data ? (
         <LoadingSkeleton />
-      ) : !logs.data.length ? (
+      ) : !logs.data.length && !tableMode ? (
         <p className="muted"><T id="imports.import-log-table.no-imports-yet">No imports yet.</T></p>
-      ) : (
+      ) : tableMode ? <><FilterBar table="settings.import-log">{null}</FilterBar>
+        <DataTable copyKey="settings.import-log" data={logs.data} columns={columns} label={<T id="imports.import-log-table.recent-imports">Recent imports</T>} /></> : (
         <div className="table-scroll">
           <table className="stock-table" aria-label="Recent imports">
             <thead>

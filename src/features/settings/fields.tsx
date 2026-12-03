@@ -8,6 +8,7 @@ import {
 } from "../../../shared/field-availability";
 import { fieldRegistry } from "../../../shared/fields";
 import { T } from "../../app/copy";
+import { LayoutItem, LayoutRow } from "../../app/live-edit/layout-row";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
 import { Button, ErrorText, LoadingSkeleton, Section } from "../../components/shared";
@@ -61,9 +62,9 @@ export function FieldsCard() {
   };
   return (
     <Section title={<T id="settings-fields.page.title">Fields</T>} collapsible>
-      <p className="settings-hint"><T id="settings-fields.page.subtitle">Choose which fields each record type offers in layouts, tables, cards and Edit mode. Stored values are kept.</T></p>
-      <SegmentedControl label="Record type" value={type} onChange={setType}
-        options={fieldRecordTypes.map((value) => ({ value, label: fieldRecordTypeLabels[value] }))} />
+      <LayoutRow rowKey="fields.hint"><p className="settings-hint"><T id="settings-fields.page.subtitle">Choose which fields each record type offers in layouts, tables, cards and Edit mode. Stored values are kept.</T></p></LayoutRow>
+      <LayoutRow rowKey="fields.switch"><LayoutItem id="settings.fields.record-type" name="Record type"><SegmentedControl label="Record type" value={type} onChange={setType}
+        options={fieldRecordTypes.map((value) => ({ value, label: fieldRecordTypeLabels[value] }))} /></LayoutItem></LayoutRow>
       <ErrorText message={stored.error || error} />
       {!draft ? <LoadingSkeleton /> : (
         <div className="table-card"><div className="table-scroll"><table aria-label={`${fieldRecordTypeLabels[type]} fields`}>
@@ -96,12 +97,13 @@ export function FieldsCard() {
       )}
       <div className="form-actions">
         {saved && !dirty && <span role="status"><T id="settings-fields.page.saved">Saved.</T></span>}
-        <Button variant="outline" disabled={!dirty || saving} onClick={() => { setDraft(stored.data ?? null); setError(""); }}>
+        <LayoutRow rowKey="fields.actions"><Button variant="outline" disabled={!dirty || saving} onClick={() => { setDraft(stored.data ?? null); setError(""); }}>
           <T id="settings-fields.page.discard">Discard</T>
         </Button>
         <Button disabled={!dirty || saving} onClick={() => void save()}>
           <T id="settings-fields.page.save">Save</T>
         </Button>
+        </LayoutRow>
       </div>
     </Section>
   );

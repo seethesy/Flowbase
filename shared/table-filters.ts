@@ -23,6 +23,7 @@ export const tableFilterItemSchema = z
     field: z.string().max(60).optional(),
     label: z.string().trim().min(1).max(60).optional(),
     hidden: z.literal(true).optional(),
+    deleted: z.object({ at: z.string().datetime(), by: z.string().min(1).max(200), name: z.string().min(1).max(200) }).strict().optional(),
     removed: z.literal(true).optional(),
   })
   .strict();

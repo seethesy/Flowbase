@@ -24,7 +24,7 @@ import { compileCardSql } from "../../worker/card-sql";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { codeDefault, readingOrder, withBuiltins } from "../../src/app/live-edit/layout-state";
-import { newRow } from "../../shared/page-grid";
+import { defaultBoxGrid, newRow } from "../../shared/page-grid";
 
 // Page layouts (FLOW-253 to 256): the field registry and its read rules, the
 // LayoutDoc schema and server checks, contrast, and card queries.
@@ -53,7 +53,7 @@ const doc = (input: Record<string, unknown>): LayoutDoc => layoutDocSchema.parse
 describe("field registry (FLOW-253 AC1)", () => {
   it("covers every registered source, each with a required name field", () => {
     expect([...sourceKeys].sort()).toEqual(
-      ["clients", "documents", "events", "inventory", "leads", "proposals", "recipes", "sops", "staff", "tasks", "vendors", "venues", "working-staff"],
+      ["clients", "documents", "events", "inventory", "leads", "proposals", "recipes", "settings-categories", "settings-deleted", "settings-fields", "settings-history", "settings-imports", "settings-locations", "sops", "staff", "tasks", "vendors", "venues", "working-staff"],
     );
     for (const source of sourceKeys) {
       const def = fieldRegistry[source];
@@ -111,6 +111,13 @@ describe("field registry (FLOW-253 AC1)", () => {
 });
 
 describe("layout document (FLOW-253)", () => {
+  it("accepts Settings form boxes only on their registered cards", () => {
+    const fieldBoxes = { company: defaultBoxGrid(["logo"]) };
+    expect(layoutProblems("settings.company", { ...emptyLayout(), fieldBoxes }).length).toBe(0);
+    expect(layoutProblems("settings.staff", { ...emptyLayout(), fieldBoxes }).map((problem) => problem.path)).toContain("fieldBoxes.company");
+    const unknown = { company: { ...fieldBoxes.company, boxes: [{ ...fieldBoxes.company.boxes[0], field: "private-data" }] } };
+    expect(layoutProblems("settings.company", { ...emptyLayout(), fieldBoxes: unknown }).map((problem) => problem.path)).toContain("fieldBoxes.company.boxes.0.field");
+  });
   it("accepts the empty layout and fills defaults", () => {
     // A saved version 1 document reads as a page grid (FLOW-319).
     expect(layoutDocSchema.parse({ version: 1 })).toEqual(emptyLayout());

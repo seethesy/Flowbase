@@ -12,6 +12,8 @@ export function layoutItems(doc: StoredLayoutDoc): DeletedItem[] {
       items.push({ key: `card-box/${block.id}/${box.id}`, kind: box.kind === "field" ? "Field box" : "Text box", builtin: false, state: box });
   }
   for (const [key, state] of Object.entries(doc.tables)) items.push({ key: `table/${key}`, kind: "Table", builtin: true, state });
+  for (const [table, filters] of Object.entries(doc.tableFilters ?? {})) for (const filter of filters)
+    items.push({ key: `table-filter/${table}/${filter.id}`, kind: "Filter", builtin: !filter.field, state: filter });
   for (const [key, state] of Object.entries(doc.headers ?? {})) items.push({ key: `header/${key}`, kind: "Header", builtin: true, state });
   // FLOW-432: a button, toggle or filter in a row.
   for (const [row, config] of Object.entries(doc.rows ?? {})) for (const [id, state] of Object.entries(config.items ?? {}))

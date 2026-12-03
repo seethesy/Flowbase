@@ -6,7 +6,9 @@ import { usePermissions } from "../../app/permissions";
 import { LabelT, T, useCopy } from "../../app/copy";
 import { Button, ConfirmationDialog, DataTable, DateTimeCell, EmptyState, ErrorText, FilterBar, LoadingSkeleton, SearchInput, Section } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { LayoutItem } from "../../app/live-edit/layout-row";
+import { LayoutRow } from "../../app/live-edit/layout-row";
+import { FilterItem } from "../../components/table-filters";
+import { usePageLayoutContext } from "../../app/live-edit/layout-state";
 import { deletableEntities, deletableLabels, type ClearResult, type DeletedRecord } from "../../../shared/deletions";
 import { utcToBusinessTime } from "../../../shared/time";
 import { deletionsApi } from "../../services/deletions";
@@ -29,6 +31,7 @@ const skippedText = (skipped: { name: string; reason: string }[]) =>
 // used by a live record is kept and listed with the reason).
 export function DeletedRecordsCard() {
   const { can } = usePermissions();
+  const editing = usePageLayoutContext()?.editing;
   const searchPlaceholder = useCopy("settings.deleted-records.search.placeholder", "Search deleted records…");
   const deleted = useResource(["deletions"], deletionsApi.list);
   const [search, setSearch] = useState("");
@@ -95,18 +98,18 @@ export function DeletedRecordsCard() {
       action={<Button variant="destructive" disabled={!all.length} onClick={() => setClearing(true)}>
         <Trash2 size={16} /><T id="settings.deleted-records.clear">Clear history</T>
       </Button>}>
-      <p className="settings-hint"><T id="settings.deleted-records.hint">Records deleted from a table. Restore puts one back where it was; Delete permanently removes it and its files for good.</T></p>
+      <LayoutRow rowKey="deleted-records.hint"><p className="settings-hint"><T id="settings.deleted-records.hint">Records deleted from a table. Restore puts one back where it was; Delete permanently removes it and its files for good.</T></p></LayoutRow>
       <SaveMessages error={error || deleted.error || ""} notice={notice} />
-      {!deleted.data ? <LoadingSkeleton /> : !all.length ? (
+      {!deleted.data ? <LoadingSkeleton /> : !all.length && !editing ? (
         <EmptyState title={<T id="settings.deleted-records.empty">Nothing has been deleted.</T>}
           description={<T id="settings.deleted-records.empty-hint">Deleted records show here until they are restored.</T>} />
       ) : <>
-        <FilterBar>
-          <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="settings.deleted-records.search.placeholder" />
-          <LayoutItem id="settings.deleted-records.type" name="Type"><Dropdown aria-label="Type" value={type} onValueChange={setType}>
+        <FilterBar table="settings.deleted-records">
+          <FilterItem id="deleted-records-search" name="Search"><SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="settings.deleted-records.search.placeholder" /></FilterItem>
+          <FilterItem id="deleted-records-type" name="Type"><Dropdown aria-label="Type" value={type} onValueChange={setType}>
             <option value="">All types</option>
             {deletableEntities.map((entry) => <option key={entry} value={entry}>{deletableLabels[entry]}</option>)}
-          </Dropdown></LayoutItem>
+          </Dropdown></FilterItem>
         </FilterBar>
         <DataTable copyKey="settings.deleted-records" data={rows} columns={columns} label={<T id="settings.deleted-records.label">deleted records</T>} />
       </>}

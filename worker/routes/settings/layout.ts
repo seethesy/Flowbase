@@ -9,6 +9,7 @@ import { getLayout, resetLayout, saveLayout } from "../../records/settings/layou
 import { NAV_LAYOUT_KEY } from "../../../shared/navigation-layout";
 import { PALETTE_KEY } from "../../../shared/layout-palette";
 import { unchanged } from "../../realtime";
+import { can } from "../../../shared/policy";
 
 // Every layout block id the code has (FLOW-277), built by scripts/live-edit-keys.mjs.
 const manifest = manifestJson as LiveEditManifest;
@@ -38,8 +39,11 @@ export function layoutRoutes(options: { withDb?: RunWithDb }) {
   // page's next Save stores them that way. A version 1 row reads as version 2.
   routes.get("/:pageKey", requirePermission("auth.read"), async (c) => {
     const key = pageKey(c);
-    const saved = await record(c, (db) => getLayout(db, key));
-    return c.json(saved ? { ...saved, layout: withoutDroppedBuiltins(key, renameLayoutDoc(key, saved.layout, liveEditRenames)) } : null);
+    const saved = await record(c, (db, actor) => getLayout(db, key).then((layout) => ({ layout, manageSettings: can(actor, "settings.manage") })));
+    if (!saved.layout) return c.json(null);
+    const layout = withoutDroppedBuiltins(key, renameLayoutDoc(key, saved.layout.layout, liveEditRenames));
+    const visible = key.startsWith("settings.") && !saved.manageSettings ? { ...layout, fieldBoxes: {} } : layout;
+    return c.json({ ...saved.layout, layout: visible });
   });
   routes.put("/:pageKey", requirePermission("layout.edit"), async (c) => {
     const key = pageKey(c);

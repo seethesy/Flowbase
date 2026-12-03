@@ -12,6 +12,8 @@ import { settingsApi, useBusinessSettings } from "../../../services/settings";
 import { staffApi } from "../../../services/staff";
 import { cardFields, cardChanged, draftOf, mergeCard, valuesOf, type DefaultsCard, type DefaultsDraft, type NumberKey } from "../defaults-draft";
 import { SaveMessages, useSaveState } from "./common";
+import { SettingsFieldBox, SettingsFields } from "../settings-fields";
+import { LayoutRow } from "../../../app/live-edit/layout-row";
 
 // The business defaults as three cards (FLOW-473): Defaults and SMS settings on
 // the Company tab, Per-guest ratio defaults on the Records tab. Each keeps its
@@ -85,69 +87,69 @@ export function DefaultsCard() {
     <Section title={<T id="settings.default-settings.defaults">Defaults</T>} collapsible>
       <form className="settings-form" noValidate onSubmit={(e) => submit(e, "Defaults saved.")}>
         <SaveMessages error={save.error} notice={save.notice} />
-        <div className="form-grid">
-          <FormField label={<T id="settings.default-settings.default-task-managers">Default task managers</T>}
+        <SettingsFields cardKey="defaults"><div className="form-grid">
+          <SettingsFieldBox id="default-task-managers"><FormField label={<T id="settings.default-settings.default-task-managers">Default task managers</T>}
             hint={<T id="settings.default-settings.default-task-managers-hint">Who manages a new task when nobody else is chosen for it.</T>}>
             <Dropdown value={draft.defaultTaskManagers.mode} onChange={(e) => set("defaultTaskManagers", e.target.value === "all_admins" ? { mode: "all_admins", userIds: [] } : { mode: "people", userIds: [] })}>
               <option value="all_admins"><T id="settings.default-settings.all-admins">All Admins</T></option>
               <option value="people"><T id="settings.default-settings.specific-people">Specific people</T></option>
             </Dropdown>
-          </FormField>
+          </FormField></SettingsFieldBox>
           {draft.defaultTaskManagers.mode === "people" && (
-            <FormField label={<T id="settings.default-settings.choose-task-managers">Choose task managers</T>}
+            <SettingsFieldBox id="choose-task-managers"><FormField label={<T id="settings.default-settings.choose-task-managers">Choose task managers</T>}
               hint={<T id="settings.default-settings.choose-task-managers-hint">The Admins who manage new tasks by default.</T>}>
               <PeoplePicker staff={staff.data ?? []} kind="managers" label={specificManagersLabel}
                 value={draft.defaultTaskManagers.userIds}
                 onChange={(userIds) => set("defaultTaskManagers", { mode: "people", userIds })} />
-            </FormField>
+            </FormField></SettingsFieldBox>
           )}
-          <NumberField {...number("rentalBufferDaysBefore")}
+          <SettingsFieldBox id="rental-buffer-before"><NumberField {...number("rentalBufferDaysBefore")}
             label={<T id="settings.default-settings.rental-buffer-days-before">Rental buffer days before</T>}
-            hint={<T id="settings.default-settings.rental-buffer-days-before-hint">Days a rental is held before its event.</T>} />
-          <NumberField {...number("rentalBufferDaysAfter")}
+            hint={<T id="settings.default-settings.rental-buffer-days-before-hint">Days a rental is held before its event.</T>} /></SettingsFieldBox>
+          <SettingsFieldBox id="rental-buffer-after"><NumberField {...number("rentalBufferDaysAfter")}
             label={<T id="settings.default-settings.rental-buffer-days-after">Rental buffer days after</T>}
-            hint={<T id="settings.default-settings.rental-buffer-days-after-hint">Days a rental is held after its event.</T>} />
-          <NumberField {...number("hideCompletedTasksAfterDays")}
+            hint={<T id="settings.default-settings.rental-buffer-days-after-hint">Days a rental is held after its event.</T>} /></SettingsFieldBox>
+          <SettingsFieldBox id="hide-completed-tasks"><NumberField {...number("hideCompletedTasksAfterDays")}
             label={<T id="settings.default-settings.hide-completed-tasks">Hide completed tasks after N days</T>}
-            hint={<T id="settings.default-settings.hide-completed-tasks-hint">Completed tasks stay on the dashboard for this many days, from 0 to 90.</T>} />
-          <NumberField {...number("idleCutoffMinutes")} min={1}
+            hint={<T id="settings.default-settings.hide-completed-tasks-hint">Completed tasks stay on the dashboard for this many days, from 0 to 90.</T>} /></SettingsFieldBox>
+          <SettingsFieldBox id="idle-cutoff"><NumberField {...number("idleCutoffMinutes")} min={1}
             label={<T id="settings.default-settings.idle-cutoff">Time tracking idle cutoff (minutes)</T>}
-            hint={<T id="settings.default-settings.idle-cutoff-hint">Time stops after this long without typing or clicking.</T>} />
-          <FormField label={<T id="settings.default-settings.time-interval">Time suggestions every</T>}
+            hint={<T id="settings.default-settings.idle-cutoff-hint">Time stops after this long without typing or clicking.</T>} /></SettingsFieldBox>
+          <SettingsFieldBox id="time-interval"><FormField label={<T id="settings.default-settings.time-interval">Time suggestions every</T>}
             hint={<T id="settings.default-settings.time-interval-hint">Time boxes suggest times this far apart. Any other time can still be typed.</T>}>
             <Dropdown aria-label="Time suggestions every" value={String(draft.timeIntervalMinutes)}
               onChange={(e) => set("timeIntervalMinutes", Number(e.target.value))}>
               {timeIntervalChoices.map((minutes) => <option key={minutes} value={String(minutes)}>{minutes} min</option>)}
             </Dropdown>
-          </FormField>
-          <NumberField {...number("addendumReminderDays")} min={1}
+          </FormField></SettingsFieldBox>
+          <SettingsFieldBox id="addendum-reminder"><NumberField {...number("addendumReminderDays")} min={1}
             label={<T id="settings.default-settings.addendum-reminder-days">Addendum reminder days</T>}
-            hint={<T id="settings.default-settings.addendum-reminder-days-hint">Remind the salesperson when an addendum remains unsigned.</T>} />
-          <NumberField {...number("paymentReminderDays")}
+            hint={<T id="settings.default-settings.addendum-reminder-days-hint">Remind the salesperson when an addendum remains unsigned.</T>} /></SettingsFieldBox>
+          <SettingsFieldBox id="payment-reminder"><NumberField {...number("paymentReminderDays")}
             label={<T id="settings.default-settings.payment-reminder-days">Payment reminder days</T>}
-            hint={<T id="settings.default-settings.payment-reminder-days-hint">Days before a payment is due that the assigned salesperson is reminded.</T>} />
-          <NumberField {...number("productionEscalationHours")} min={1}
+            hint={<T id="settings.default-settings.payment-reminder-days-hint">Days before a payment is due that the assigned salesperson is reminded.</T>} /></SettingsFieldBox>
+          <SettingsFieldBox id="production-escalation"><NumberField {...number("productionEscalationHours")} min={1}
             label={<T id="settings.default-settings.production-escalation-hours">Production escalation hours</T>}
-            hint={<T id="settings.default-settings.production-escalation-hours-hint">Hours before an unaddressed production alert reaches the Sales Manager.</T>} />
-          <NumberField {...number("beoApprovalDays")}
+            hint={<T id="settings.default-settings.production-escalation-hours-hint">Hours before an unaddressed production alert reaches the Sales Manager.</T>} /></SettingsFieldBox>
+          <SettingsFieldBox id="beo-approval-warning"><NumberField {...number("beoApprovalDays")}
             label={<T id="settings.default-settings.beo-approval-warning-days">BEO approval warning days</T>}
-            hint={<T id="settings.default-settings.beo-approval-warning-days-hint">Days before an event that a BEO not yet approved raises a production alert.</T>} />
-          <NumberField {...number("balanceWarningDays")}
+            hint={<T id="settings.default-settings.beo-approval-warning-days-hint">Days before an event that a BEO not yet approved raises a production alert.</T>} /></SettingsFieldBox>
+          <SettingsFieldBox id="balance-warning"><NumberField {...number("balanceWarningDays")}
             label={<T id="settings.default-settings.balance-warning-days">Balance warning days</T>}
-            hint={<T id="settings.default-settings.balance-warning-days-hint">Days before an event that an unpaid scheduled balance raises an urgent alert.</T>} />
-          <NumberField {...number("runOfShowGuestThreshold")} min={1}
+            hint={<T id="settings.default-settings.balance-warning-days-hint">Days before an event that an unpaid scheduled balance raises an urgent alert.</T>} /></SettingsFieldBox>
+          <SettingsFieldBox id="run-of-show-threshold"><NumberField {...number("runOfShowGuestThreshold")} min={1}
             label={<T id="settings.default-settings.run-of-show-guest-threshold">Run of show guest threshold</T>}
-            hint={<T id="settings.default-settings.run-of-show-guest-threshold-hint">Events at or above this guest count get a run of show on the BEO.</T>} />
+            hint={<T id="settings.default-settings.run-of-show-guest-threshold-hint">Events at or above this guest count get a run of show on the BEO.</T>} /></SettingsFieldBox>
         </div>
-        <fieldset className="settings-urgent"><legend><T id="settings.default-settings.readiness-checks-start-days-before">Readiness checks start (days before event)</T></legend>
+        <SettingsFieldBox id="readiness"><fieldset className="settings-urgent"><legend><T id="settings.default-settings.readiness-checks-start-days-before">Readiness checks start (days before event)</T></legend>
           {(Object.keys(draft.readinessStartDays) as (keyof BusinessDefaults["readinessStartDays"])[]).map((kind) =>
             <FormField key={kind} label={<LabelT id="settings.default-settings.readiness-kind" value={kind}>{readinessLabels[kind]}</LabelT>}
               hint={<T id="settings.default-settings.readiness-hint">Days before the event that this kind of readiness check starts showing.</T>}>
               <input type="number" min="0" max="30" value={draft.readinessStartDays[kind]}
                 onChange={(event) => set("readinessStartDays", { ...draft.readinessStartDays, [kind]: Number(event.target.value) })} />
             </FormField>)}
-        </fieldset>
-        <FormField label={<T id="settings.default-settings.default-payment-terms">Default payment terms</T>}
+        </fieldset></SettingsFieldBox>
+        <SettingsFieldBox id="payment-terms"><FormField label={<T id="settings.default-settings.default-payment-terms">Default payment terms</T>}
           hint={<T id="settings.default-settings.default-payment-terms-hint">The business's standard payment terms, kept as the default wording.</T>}>
           <textarea
             rows={3}
@@ -155,25 +157,25 @@ export function DefaultsCard() {
             value={draft.paymentTerms}
             onChange={(e) => set("paymentTerms", e.target.value)}
           />
-        </FormField>
-        <FormField label={<T id="settings.default-settings.beo-key-fields">BEO key fields</T>} hint={<T id="settings.default-settings.one-field-key-per-line">One field key per line (date_time, location, guest_count, menu, dress_code, staff_roster, timeline, equipment). A change to one sends an approved BEO back for approval.</T>}>
+        </FormField></SettingsFieldBox>
+        <SettingsFieldBox id="beo-key-fields"><FormField label={<T id="settings.default-settings.beo-key-fields">BEO key fields</T>} hint={<T id="settings.default-settings.one-field-key-per-line">One field key per line (date_time, location, guest_count, menu, dress_code, staff_roster, timeline, equipment). A change to one sends an approved BEO back for approval.</T>}>
           <textarea
             rows={3}
             value={draft.beoKeyFields}
             onChange={(e) => set("beoKeyFields", e.target.value)}
           />
-        </FormField>
-        <FormField label={<T id="settings.default-settings.beo-cleanup-checklist-template">BEO cleanup checklist template</T>} hint={<T id="settings.default-settings.one-section-per-line-items">One section per line, items separated by semicolons (Kitchen: wipe counters; empty fridge). Copied into each new BEO.</T>}>
+        </FormField></SettingsFieldBox>
+        <SettingsFieldBox id="cleanup-template"><FormField label={<T id="settings.default-settings.beo-cleanup-checklist-template">BEO cleanup checklist template</T>} hint={<T id="settings.default-settings.one-section-per-line-items">One section per line, items separated by semicolons (Kitchen: wipe counters; empty fridge). Copied into each new BEO.</T>}>
           <textarea
             rows={5}
             value={draft.cleanupTemplate}
             onChange={(e) => set("cleanupTemplate", e.target.value)}
           />
-        </FormField>
+        </FormField></SettingsFieldBox></SettingsFields>
         <div className="form-actions">
-          <Button type="submit" disabled={save.busy}>
+          <LayoutRow rowKey="defaults.actions"><Button type="submit" disabled={save.busy}>
             <T id="settings.default-settings.save-defaults">Save defaults</T>
-          </Button>
+          </Button></LayoutRow>
         </div>
       </form>
     </Section>
@@ -188,7 +190,7 @@ export function SmsSettingsCard() {
     <Section title={<T id="settings.sms-settings.sms-settings">SMS settings</T>} collapsible>
       <form className="settings-form" noValidate onSubmit={(e) => submit(e, "SMS settings saved.")}>
         <SaveMessages error={save.error} notice={save.notice} />
-        <fieldset className="settings-urgent">
+        <SettingsFields cardKey="sms-settings"><SettingsFieldBox id="urgent-types"><fieldset className="settings-urgent">
           <legend><T id="settings.default-settings.urgent-notification-types-sms">Urgent notification types (SMS)</T></legend>
           <p className="settings-hint"><T id="settings.default-settings.recorded-in-the-sms-outbox">Recorded in the SMS outbox for staff who opted in. No text is sent by the stub provider.</T></p>
           {notificationTypes.map((type) => (
@@ -207,14 +209,14 @@ export function SmsSettingsCard() {
               {notificationCatalog[type].label}
             </label>
           ))}
-        </fieldset>
-        <NumberField value={draft.monthlySmsCap} onChange={(value) => set("monthlySmsCap", value)}
+        </fieldset></SettingsFieldBox>
+        <SettingsFieldBox id="monthly-sms-cap"><NumberField value={draft.monthlySmsCap} onChange={(value) => set("monthlySmsCap", value)}
           label={<T id="settings.default-settings.monthly-sms-cap">Monthly SMS cap</T>}
-          hint={<T id="settings.default-settings.monthly-sms-cap-hint">Texts sent per calendar month; 0 sends none.</T>} />
+          hint={<T id="settings.default-settings.monthly-sms-cap-hint">Texts sent per calendar month; 0 sends none.</T>} /></SettingsFieldBox></SettingsFields>
         <div className="form-actions">
-          <Button type="submit" disabled={save.busy}>
+          <LayoutRow rowKey="sms-settings.actions"><Button type="submit" disabled={save.busy}>
             <T id="settings.sms-settings.save">Save SMS settings</T>
-          </Button>
+          </Button></LayoutRow>
         </div>
       </form>
     </Section>
@@ -250,13 +252,13 @@ export function RatioDefaultsCard() {
     <Section title={<T id="settings.ratio-defaults.per-guest-ratio-defaults">Per-guest ratio defaults</T>} collapsible>
       <form className="settings-form" noValidate onSubmit={(e) => submit(e, "Ratio defaults saved.")}>
         <SaveMessages error={save.error} notice={save.notice} />
-        <p className="settings-hint"><T id="settings.default-settings.a-new-inventory-item-in">A new inventory item in the category starts with this ratio.</T></p>
+        <LayoutRow rowKey="ratio-defaults.hint"><p className="settings-hint"><T id="settings.default-settings.a-new-inventory-item-in">A new inventory item in the category starts with this ratio.</T></p></LayoutRow>
         <datalist id="ratio-categories">
           {categories.map((category) => (
             <option key={category} value={category} />
           ))}
         </datalist>
-        {draft.ratioDefaults.map((row, index) => (
+        <SettingsFields cardKey="ratio-defaults"><SettingsFieldBox id="ratio-rows">{draft.ratioDefaults.map((row, index) => (
           <div className="settings-inline" key={index}>
             <input
               aria-label={`Ratio ${index + 1} category`}
@@ -298,9 +300,9 @@ export function RatioDefaultsCard() {
               <T id="settings.default-settings.remove">Remove</T>
             </Button>
           </div>
-        ))}
+        ))}</SettingsFieldBox></SettingsFields>
         <div className="form-actions">
-          <Button
+          <LayoutRow rowKey="ratio-defaults.actions"><Button
             type="button"
             variant="outline"
             onClick={() =>
@@ -315,6 +317,7 @@ export function RatioDefaultsCard() {
           <Button type="submit" disabled={save.busy}>
             <T id="settings.ratio-defaults.save">Save ratio defaults</T>
           </Button>
+          </LayoutRow>
         </div>
       </form>
     </Section>

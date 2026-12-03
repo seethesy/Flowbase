@@ -64,6 +64,20 @@ it("gives every signed-in role the page's layout, or null for the code default",
   }
 });
 
+it("keeps Settings form box layouts readable only by Admin", async () => {
+  vi.mocked(getLayout).mockResolvedValue({
+    pageKey: "settings.company",
+    layout: { ...layout, fieldBoxes: { company: { boxes: [{ id: "field-1", kind: "field", field: "logo", x: 0, y: 0, w: 1, h: 1 }] } } } as never,
+    updatedAt: "2026-12-03T00:00:00.000Z",
+    updatedBy: userId,
+  });
+  const adminView = await send("/api/layout/settings.company");
+  expect((await adminView.json()).layout.fieldBoxes.company.boxes[0].field).toBe("logo");
+  actor = { userId, role: "staff" };
+  const staffView = await send("/api/layout/settings.company");
+  expect((await staffView.json()).layout.fieldBoxes).toEqual({});
+});
+
 it("lets only an Admin save or reset a layout (AC: layout.edit)", async () => {
   for (const role of ["technical", "sales_manager", "salesperson", "kitchen_lead", "kitchen_staff", "staff", "part_time_staff"] as const) {
     actor = { userId, role };

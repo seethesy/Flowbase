@@ -11,6 +11,7 @@ import { layoutApi } from "../services/layout";
 import { DASHBOARD_PAGE_KEY } from "../../shared/role-permissions";
 import { layoutQueryKey } from "./copy";
 import { queryClient } from "./queryClient";
+import { LayoutRow } from "./live-edit/layout-row";
 
 type DialogState = { action: "add" | "rename" | "remove"; role?: RoleInfo };
 
@@ -71,8 +72,8 @@ export function RoleManager({ onChanged }: { onChanged: () => void }) {
   };
 
   return <Section title={<T id="roles.manager.title">Roles</T>} collapsible>
-    <p className="muted"><T id="roles.manager.description">Add roles based on a built-in role, then adjust their permissions below.</T></p>
-    <Button onClick={() => open("add")}><T id="roles.manager.add">Add role</T></Button>
+    <LayoutRow rowKey="roles.hint"><p className="muted"><T id="roles.manager.description">Add roles based on a built-in role, then adjust their permissions below.</T></p></LayoutRow>
+    <LayoutRow rowKey="roles.actions"><Button onClick={() => open("add")}><T id="roles.manager.add">Add role</T></Button></LayoutRow>
     <ErrorText message={roles.error || holders.error} />
     {!roles.data || !holders.data ? <LoadingSkeleton /> : <div className="table-scroll"><table className="perm-grid" aria-label="Roles">
       <thead><tr>
