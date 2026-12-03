@@ -3,6 +3,7 @@ import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../sha
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
+import { eq } from "drizzle-orm";
 import { builtinCards, layoutTables, settingsFieldCards } from "../../../shared/layout";
 import { edit } from "./page-grid-helpers";
 import { editPage, cardContent, inspectorTab, saveAndExit, tool } from "../live-edit";
@@ -137,7 +138,10 @@ test("FLOW-474: hiding Logo keeps its saved value when Company profile is saved"
   });
   await page.getByRole("button", { name: "Save company profile" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Company profile saved." })).toBeVisible();
-  const originalLogo = await page.evaluate(async () => (await (await fetch("/api/settings")).json()).company.logo);
+  const readCompany = () => browserDb(async (db) =>
+    (await db.select().from(s.settings).where(eq(s.settings.key, "company")))[0]?.value as { logo: string | null; website: string },
+  );
+  const originalLogo = (await readCompany()).logo;
   expect(originalLogo).toMatch(/^data:image\//);
 
   await opened(page, "/#/settings?view=company");
@@ -149,7 +153,7 @@ test("FLOW-474: hiding Logo keeps its saved value when Company profile is saved"
   await expect(page.getByRole("status").filter({ hasText: "Company profile saved." })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Logo")).toHaveCount(0);
-  const saved = await page.evaluate(async () => (await (await fetch("/api/settings")).json()).company);
+  const saved = await readCompany();
   expect(saved.logo).toBe(originalLogo);
   expect(saved.website).toBe("https://example.test");
 });
