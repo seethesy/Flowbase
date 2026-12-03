@@ -544,7 +544,16 @@ editor shell; every capability stays.
   Layout, Style and Visibility tabs; Layout holds Fill the whole space and Lock.
   **Lock** saves `locked: true`: the element shows a "Locked" tag and can't be
   moved, resized (merged, stacked) or deleted until unlocked. Headings, buttons,
-  filter bars and tables keep their FLOW-282/432 controls for now.
+  filter bars and tables keep their FLOW-282/432 controls for now; a click on
+  one of those controls (or any button inside an element) selects the element
+  on click, not on pointer down, so the mini toolbar never appears under the
+  pointer. Each session starts with nothing selected.
+- **Room for the page**: the page fits between the rail, a docked panel and a
+  docked inspector (its width follows their margins); the page grid's bottom
+  toolbar is centred in that space, and scrolling to an element keeps it clear
+  of the top bar. Popovers (Style, Filters) draw above the panels.
+- **Folding in live edit** (FLOW-422 AC4): a folded card keeps its body's
+  space, unseen, so folding moves no row while rows grow to their content.
 - **Canvas** (`grid-canvas.tsx`, page and card grids alike, FLOW-458): over each
   row its own columns' percentages with draggable dividers (only that row
   changes; arrow keys 1%, Shift 5%); in the gutter at its left its height as

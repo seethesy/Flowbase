@@ -2823,8 +2823,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 /* Live edit keeps the authored sizes whatever is folded (FLOW-422 AC4): with
    rows growing to their content (FLOW-461), a folded card in the editor keeps
    its body's space, unseen, so folding moves no row. */
-.page-grid-editing .panel--folded > [hidden] {
-  display: block;
+.section-body--folded {
   visibility: hidden;
 }
 .page-grid-block > :is(.panel, .dashboard-card, section, .page-grid) {
@@ -4398,6 +4397,31 @@ body.workspace-panel-docked main#main-content {
 }
 body.workspace-inspector-docked main#main-content {
   margin-right: var(--editor-inspector);
+}
+/* The page fits between them rather than sliding under a docked panel or the
+   inspector: its width follows the margins. */
+body.workspace-editing main#main-content {
+  width: auto;
+  --editor-left: var(--editor-rail);
+  --editor-right: 0px;
+}
+body.workspace-panel-docked main#main-content {
+  --editor-left: calc(var(--editor-rail) + var(--editor-panel));
+}
+body.workspace-inspector-docked main#main-content {
+  --editor-right: var(--editor-inspector);
+}
+/* The page grid's toolbar sits centred under the page, clear of the docked
+   panel and inspector. */
+body.workspace-editing main#main-content .layout-toolbar {
+  left: calc((var(--sidebar-width, 240px) + var(--editor-left) + 100vw - var(--editor-right)) / 2);
+  max-width: calc(100vw - var(--sidebar-width, 240px) - var(--editor-left) - var(--editor-right) - 24px);
+}
+/* Scrolling an element into view leaves it clear of the sticky top bar and
+   breadcrumb and of the page grid's toolbar. */
+html:has(body.workspace-editing) {
+  scroll-padding-top: 104px;
+  scroll-padding-bottom: 72px;
 }
 .editor-grid-panel {
   display: flex;

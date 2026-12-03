@@ -279,7 +279,10 @@ export function GridCanvas<I extends GridItem>({
     return () => document.removeEventListener("keydown", onKey, true);
   }, [carry, columnDrag, edgeDrag, say]);
   useEffect(() => {
-    if (!carry || !preview) return;
+    if (!carry || !preview || !carry.to) return;
+    // Still over its own cell: "Picked up …" stays.
+    const from = doc.blocks.find((block) => block.id === carry.id);
+    if (from && sameSlot(slotOf(from), carry.to)) return;
     say(preview.ok ? preview.outcome.message : preview.reason, !preview.ok);
     // preview follows carry.to.
     // eslint-disable-next-line react-hooks/exhaustive-deps

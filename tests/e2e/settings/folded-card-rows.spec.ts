@@ -34,12 +34,18 @@ async function seed(page: Page) {
 }
 const block = (page: Page, id: string) => viewBlock(page, KEY, id);
 const fold = (page: Page, title: string) => page.getByRole("button", { name: `Fold ${title}`, exact: true }).click();
+// All three blocks at one moment, in page coordinates: no scrolling between
+// them, so a page taller than the window measures the same.
 async function boxes(page: Page) {
-  return {
-    company: await boxOf(block(page, "company")),
-    defaults: await boxOf(block(page, "defaults")),
-    email: await boxOf(block(page, "email-settings")),
-  };
+  await expect(block(page, "email-settings")).toBeVisible();
+  return page.evaluate((key) => {
+    const box = (id: string) => {
+      const element = document.querySelector(`.page-grid[data-page-layout="${key}"] > .grid-line > [data-block-id="${id}"]`)!;
+      const rect = element.getBoundingClientRect();
+      return { x: rect.x + window.scrollX, y: rect.y + window.scrollY, width: rect.width, height: rect.height };
+    };
+    return { company: box("company"), defaults: box("defaults"), email: box("email-settings") };
+  }, KEY);
 }
 
 test("a folded card alone on its row leaves no gap; in a shared row only it shrinks; Expand restores every size (AC1–AC3)", async ({ page }) => {

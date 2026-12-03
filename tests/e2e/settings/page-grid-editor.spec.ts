@@ -133,6 +133,9 @@ test("a cell split into a stack of two holds two cards beside one tall card (AC3
   const key = "events.detail";
   await seed(page, rowsDoc([row([6000, 4000], 4000)], [builtin("event-details", 0, 0), builtin("client", 1, 0)]), `/#/events/${fallGala().id}`, key);
   await edit(page);
+  // Selecting a card points the Grid panel at the page's grid (the page also
+  // has card grids).
+  await editBlock(page, key, "client").click({ position: { x: 3, y: 3 } });
   const panel = await openGridPanel(page);
   await choose(panel.getByRole("combobox", { name: "Split a cell of row 1 into a stack" }), { label: "Column 2" });
   await expect(editorBar(page).getByRole("status")).toContainText("Split row 1, column 2 into a stack of 2 rows");

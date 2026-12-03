@@ -982,7 +982,12 @@ export function Section({
   const collapsible = collapsibleProp ?? group !== null;
   const defaultOpen = defaultOpenProp ?? group?.defaultOpen ?? true;
   const { actor } = usePermissions();
-  const pageKey = usePageLayoutContext()?.pageKey ?? "page";
+  const pageLayout = usePageLayoutContext();
+  const pageKey = pageLayout?.pageKey ?? "page";
+  // Live edit keeps the authored sizes whatever is folded (FLOW-422 AC4): rows
+  // grow to their content (FLOW-461), so a folded card there keeps its body's
+  // space, unseen, instead of collapsing.
+  const keepSpace = Boolean(pageLayout?.editing);
   const [foldedState, toggle, setFolded] = useCardFold({ userId: actor?.userId ?? null, pageKey, cardKey: headerKey, defaultOpen });
   const folded = collapsible && foldedState;
   const bodyId = useId();
@@ -1022,7 +1027,11 @@ export function Section({
       </LayoutHeader>
       <SectionFoldContext.Provider value={null}>
         <BlockFoldContext.Provider value={null}>
-          {collapsible ? <div id={bodyId} hidden={folded}>{children}</div> : children}
+          {collapsible ? (
+            <div id={bodyId} hidden={folded && !keepSpace} className={folded && keepSpace ? "section-body--folded" : undefined} aria-hidden={folded && keepSpace ? true : undefined}>
+              {children}
+            </div>
+          ) : children}
         </BlockFoldContext.Provider>
       </SectionFoldContext.Provider>
     </section>
