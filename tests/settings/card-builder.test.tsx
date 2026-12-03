@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../../src/app/queryClient";
 import {
-  CardBuilder,
+  CardContent,
   cardSaveProblem,
   pickedFields,
   switchDisplay,
@@ -13,9 +14,10 @@ import {
 import { cardConfigSchema, type CardConfig } from "../../shared/layout";
 import { TestAuth } from "../auth-provider";
 
-// FLOW-327: the Add/Edit card drawer: one Fields picker for Table and Boxes,
-// Save card disabled with a reason, and an existing card's config round-trips
-// through the drawer unchanged.
+// FLOW-327, FLOW-459: a card's Content tab: one Fields picker for Table and
+// Boxes, every change applied at once, "Not applied yet" with a reason while
+// the settings are incomplete, and an existing card's config round-trips
+// unchanged.
 
 const eventsTable: CardConfig = cardConfigSchema.parse({
   title: "Upcoming events",
@@ -72,29 +74,45 @@ describe("card fields", () => {
     expect(pickedFields(switchDisplay(boxes, "table"))).toEqual(["title", "date"]);
   });
 
-  it("gives a reason Save card is disabled (AC4)", () => {
+  it("gives a reason a change isn't applied yet (AC4)", () => {
     expect(cardSaveProblem(eventsTable, "events")).toBeNull();
     expect(cardSaveProblem(eventsTable, null)).toMatch(/source/);
-    expect(cardSaveProblem({ ...eventsTable, title: " " }, "events")).toMatch(/title/);
+    // FLOW-459: a card's heading can be deleted.
+    expect(cardSaveProblem({ ...eventsTable, title: "" }, "events")).toBeNull();
     expect(cardSaveProblem(withPickedFields(eventsTable, []), "events")).toMatch(/at least one field/);
     // A text box alone isn't a field.
     expect(cardSaveProblem(withPickedFields(boxesCard, []), "staff")).toMatch(/at least one field/);
   });
 });
 
-function mount(card: CardConfig, onDone: (card: CardConfig) => void) {
+// The page keeps the applied card, as the page grid editor does.
+function Applied({ initial, onChange }: { initial: CardConfig; onChange: (card: CardConfig) => void }) {
+  const [card, setCard] = useState(initial);
+  return (
+    <CardContent
+      card={card}
+      recordSource={null}
+      onChange={(next) => {
+        setCard(next);
+        onChange(next);
+      }}
+    />
+  );
+}
+
+function mount(card: CardConfig, onChange: (card: CardConfig) => void) {
   render(
     <QueryClientProvider client={queryClient}>
       <TestAuth role="admin">
         <MemoryRouter>
-          <CardBuilder initial={card} recordSource={null} onDone={onDone} onCancel={() => {}} />
+          <Applied initial={card} onChange={onChange} />
         </MemoryRouter>
       </TestAuth>
     </QueryClientProvider>,
   );
 }
 
-describe("the card drawer", () => {
+describe("the card's Content tab", () => {
   beforeEach(() => {
     queryClient.clear();
     vi.mocked(fetch).mockImplementation(async (input) => {
@@ -105,36 +123,40 @@ describe("the card drawer", () => {
     });
   });
 
-  it("opens an existing card filled in and saves it unchanged (AC3)", async () => {
-    const onDone = vi.fn();
-    mount(eventsTable, onDone);
-    const drawer = screen.getByRole("dialog", { name: "Card builder" });
-    expect(within(drawer).getByLabelText("Title")).toHaveProperty("value", "Upcoming events");
-    expect(within(drawer).getByRole("radio", { name: "Table" }).getAttribute("aria-checked")).toBe("true");
-    expect(within(drawer).getByRole("checkbox", { name: "Show Event" })).toHaveProperty("checked", true);
-    expect(within(drawer).getByRole("spinbutton", { name: "Row limit" })).toHaveProperty("value", "5");
-    expect(within(drawer).getAllByRole("combobox", { name: "Filter field" })).toHaveLength(1);
-    fireEvent.click(within(drawer).getByRole("button", { name: "Save card" }));
-    expect(onDone).toHaveBeenCalledWith(eventsTable);
+  it("opens an existing card filled in and applies a change at once (AC3)", async () => {
+    const onChange = vi.fn();
+    mount(eventsTable, onChange);
+    const content = screen.getByRole("group", { name: "Card content" });
+    expect(within(content).getByLabelText("Heading")).toHaveProperty("value", "Upcoming events");
+    expect(within(content).getByRole("radio", { name: "Table" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(content).getByRole("checkbox", { name: "Show Event" })).toHaveProperty("checked", true);
+    expect(within(content).getByRole("spinbutton", { name: "Row limit" })).toHaveProperty("value", "5");
+    expect(within(content).getAllByRole("combobox", { name: "Filter field" })).toHaveLength(1);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(within(content).getByLabelText("Heading"), { target: { value: "Next events" } });
+    expect(onChange).toHaveBeenLastCalledWith({ ...eventsTable, title: "Next events" });
+    // Delete heading leaves the card without one; + Add heading brings "Heading" back.
+    fireEvent.click(within(content).getByRole("button", { name: "Delete heading" }));
+    expect(onChange.mock.lastCall?.[0].title).toBe("");
+    fireEvent.click(within(content).getByRole("button", { name: "+ Add heading" }));
+    expect(onChange.mock.lastCall?.[0].title).toBe("Heading");
   });
 
-  it("previews picked fields and disables Save card with a reason when none is picked (AC2, AC4)", async () => {
-    const onDone = vi.fn();
-    mount(withPickedFields(eventsTable, ["title"]), onDone);
-    const drawer = screen.getByRole("dialog", { name: "Card builder" });
-    const preview = within(drawer).getByRole("region", { name: "Preview" });
+  it("previews picked fields and holds a change back with a reason when none is picked (AC2, AC4)", async () => {
+    const onChange = vi.fn();
+    mount(withPickedFields(eventsTable, ["title"]), onChange);
+    const content = screen.getByRole("group", { name: "Card content" });
+    const preview = within(content).getByRole("region", { name: "Preview" });
     await waitFor(() => expect(within(preview).getByText("Synthetic gala")).toBeTruthy());
-    fireEvent.click(within(drawer).getByRole("checkbox", { name: "Show Event" }));
-    const save = within(drawer).getByRole("button", { name: "Save card" });
-    expect(save).toHaveProperty("disabled", true);
-    expect(within(drawer).getByText("Pick at least one field to show.")).toBeTruthy();
-    // Picking a field through search brings Save back, with that field.
-    fireEvent.change(within(drawer).getByRole("searchbox", { name: "Search fields" }), { target: { value: "dat" } });
-    fireEvent.click(within(drawer).getByRole("checkbox", { name: "Show Date" }));
-    fireEvent.click(within(drawer).getByRole("radio", { name: "Boxes" }));
-    expect(save).toHaveProperty("disabled", false);
-    fireEvent.click(save);
-    expect(pickedFields(onDone.mock.calls[0][0])).toEqual(["date"]);
-    expect(onDone.mock.calls[0][0].display.type).toBe("boxes");
+    fireEvent.click(within(content).getByRole("checkbox", { name: "Show Event" }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(within(content).getByText("Not applied yet: Pick at least one field to show.")).toBeTruthy();
+    // Picking a field through search applies it, with that field.
+    fireEvent.change(within(content).getByRole("searchbox", { name: "Search fields" }), { target: { value: "dat" } });
+    fireEvent.click(within(content).getByRole("checkbox", { name: "Show Date" }));
+    expect(pickedFields(onChange.mock.lastCall?.[0])).toEqual(["date"]);
+    fireEvent.click(within(content).getByRole("radio", { name: "Boxes" }));
+    expect(pickedFields(onChange.mock.lastCall?.[0])).toEqual(["date"]);
+    expect(onChange.mock.lastCall?.[0].display.type).toBe("boxes");
   });
 });

@@ -2,7 +2,7 @@ import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import type { Page } from "@playwright/test";
 import { seedUsers } from "../../../worker/db/seed";
 import { choose } from "../dropdown";
-import { startEditing, saveAndExit } from "../live-edit";
+import { startEditing, saveAndExit, addCard } from "../live-edit";
 
 // FLOW-295 on the real Worker and database: Sales, Marketing, Documents and
 // These headings open on an Overview tab that starts empty, an Admin adds a card there
@@ -52,14 +52,12 @@ test("an Admin adds a card to the Sales overview that everyone sees (AC2)", asyn
   // The leads table is there from the start (FLOW-328); the card goes around it.
   await expect(page.getByLabel("Statuses", { exact: true })).toBeVisible();
   await startEditing(page);
-  await page.getByRole("button", { name: "Add card" }).click();
-  // The Leads table fills the grid, so Add card opens the builder in a new row.
-  const builder = page.getByRole("dialog", { name: "Card builder" });
-  await builder.getByLabel("Title").fill("Pipeline at a glance");
-  // A table card needs at least one column before Save card.
-  await choose(builder.getByRole("combobox", { name: "Source" }), "list:leads");
-  await builder.getByRole("checkbox", { name: "Show Client" }).click();
-  await builder.getByRole("button", { name: "Save card" }).click();
+  // The Leads table fills the grid, so Add card puts the card in a new row,
+  // selected with its Content tab open (FLOW-459).
+  const builder = await addCard(page);
+  await builder.getByLabel("Heading").fill("Pipeline at a glance");
+  await choose(builder.getByRole("combobox", { name: "Shows" }), "list:leads");
+  await builder.getByRole("checkbox", { name: "Show Client" }).check();
   await saveAndExit(page);
   await expect(page.getByRole("heading", { name: "Pipeline at a glance" })).toBeVisible();
   await expect(page.getByLabel("Statuses", { exact: true })).toBeVisible();
@@ -87,12 +85,10 @@ test("an Admin adds a card to Marketing › Socials only (FLOW-341)", async ({ p
   }
   await page.goto("/#/marketing/socials");
   await startEditing(page);
-  await page.getByRole("button", { name: "Add card" }).click();
-  const builder = page.getByRole("dialog", { name: "Card builder" });
-  await builder.getByLabel("Title").fill("Posting plan");
-  await choose(builder.getByRole("combobox", { name: "Source" }), "list:leads");
-  await builder.getByRole("checkbox", { name: "Show Client" }).click();
-  await builder.getByRole("button", { name: "Save card" }).click();
+  const builder = await addCard(page);
+  await builder.getByLabel("Heading").fill("Posting plan");
+  await choose(builder.getByRole("combobox", { name: "Shows" }), "list:leads");
+  await builder.getByRole("checkbox", { name: "Show Client" }).check();
   await saveAndExit(page);
   await expect(page.getByRole("heading", { name: "Posting plan" })).toBeVisible();
   await page.goto("/#/marketing/movies");

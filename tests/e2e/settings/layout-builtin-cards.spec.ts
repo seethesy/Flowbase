@@ -5,7 +5,7 @@ import { seedUsers } from "../../../worker/db/seed";
 import { choose } from "../dropdown";
 import { consumable, fallGala, juniper, lead } from "../fixtures";
 import { seedInventory, seedLeads, seedRecords } from "../database";
-import { editPage, saveAndExit, tool } from "../live-edit";
+import { editPage, saveAndExit, tableSettings, cardContent } from "../live-edit";
 
 // FLOW-279 against the real Worker and database: an Admin edits what a built-in
 // card shows (Dashboard My Leads, a client's Events), everyone sees it, Reset
@@ -31,13 +31,13 @@ test("edits My Leads' columns, filter, sort and rows for everyone, then resets i
   ]);
   await page.goto("/#/");
   await edit(page);
-  await (await tool(page, "My Leads", "Edit My Leads")).click();
-  const builder = page.getByRole("dialog", { name: "Card builder" });
+  const builder = await cardContent(page, "My Leads");
   // Source and title stay the card's own.
-  await expect(builder.getByRole("combobox", { name: "Source" })).toBeDisabled();
-  await expect(builder.getByLabel("Title")).toBeDisabled();
-  await builder.getByRole("checkbox", { name: "Show Guests" }).click();
-  await builder.getByRole("checkbox", { name: "Show Event date" }).click();
+  await expect(builder.getByRole("combobox", { name: "Shows" })).toBeDisabled();
+  await expect(builder.getByLabel("Heading")).toHaveCount(0);
+  await expect(builder.getByText(/A built-in card: its heading and what it shows stay as they are/)).toBeVisible();
+  await builder.getByRole("checkbox", { name: "Show Guests" }).check();
+  await builder.getByRole("checkbox", { name: "Show Event date" }).uncheck();
   await builder.getByRole("button", { name: "Add filter" }).click();
   const field = builder.getByRole("combobox", { name: "Filter field" }).last();
   await choose(field, { label: "Status" });
@@ -46,7 +46,6 @@ test("edits My Leads' columns, filter, sort and rows for everyone, then resets i
   await choose(builder.getByRole("combobox", { name: "Sort by" }), { label: "Guests" });
   await choose(builder.getByRole("combobox", { name: "Sort direction" }), { label: "Descending" });
   await builder.getByRole("spinbutton", { name: "Row limit" }).fill("5");
-  await builder.getByRole("button", { name: "Save card" }).click();
   await save(page);
 
   // A Salesperson sees their own leads through the edited card.
@@ -62,8 +61,7 @@ test("edits My Leads' columns, filter, sort and rows for everyone, then resets i
 
   // Reset card: the code's card again.
   await edit(page);
-  await (await tool(page, "My Leads", "Edit My Leads")).click();
-  await page.getByRole("dialog", { name: "Card builder" }).getByRole("button", { name: "Reset card" }).click();
+  await (await cardContent(page, "My Leads")).getByRole("button", { name: "Reset card" }).click();
   await save(page);
   await expect(page.locator('[data-card-id="my-leads"]')).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /My Leads/ })).toBeVisible();
@@ -73,11 +71,9 @@ test("edits a client's Events related list (AC2)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/clients/${juniper().id}`);
   await edit(page);
-  await (await tool(page, "Events", "Edit Events")).click();
-  const builder = page.getByRole("dialog", { name: "Card builder" });
-  await builder.getByRole("checkbox", { name: "Show Status" }).click();
-  await builder.getByRole("checkbox", { name: "Show Venue" }).click();
-  await builder.getByRole("button", { name: "Save card" }).click();
+  const builder = await cardContent(page, "Events");
+  await builder.getByRole("checkbox", { name: "Show Status" }).uncheck();
+  await builder.getByRole("checkbox", { name: "Show Venue" }).check();
   await save(page);
   await page.reload();
   const card = page.locator('[data-card-id="events"]');
@@ -95,11 +91,9 @@ for (const table of inventoryTables)
     await page.goto(table.path);
     await expect(page.getByText(table.item.name).first()).toBeVisible();
     await edit(page);
-    await page.getByRole("button", { name: "Columns" }).click();
-    const picker = page.getByRole("dialog", { name: "Columns" });
+    const picker = await tableSettings(page);
     await picker.getByRole("checkbox", { name: "Show Unit", exact: true }).click();
     await picker.getByRole("checkbox", { name: `Show ${table.hide}`, exact: true }).click();
-    await picker.getByRole("button", { name: "Done" }).click();
     await save(page);
     await expect(page.getByRole("columnheader", { name: "Unit", exact: true })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: table.hide, exact: true })).toHaveCount(0);
@@ -118,14 +112,12 @@ for (const entry of [
     await page.goto(entry.path);
     if (entry.tab) await page.getByRole("tab", { name: entry.tab, exact: true }).click();
     await edit(page);
-    await (await tool(page, entry.name, `Edit ${entry.name}`)).click();
-    const builder = page.getByRole("dialog", { name: "Card builder" });
-    await expect(builder.getByLabel("Title", { exact: true })).toHaveValue(entry.name);
-    await expect(builder.getByRole("combobox", { name: "Source", exact: true })).toBeDisabled();
+    const builder = await cardContent(page, entry.name);
+    await expect(builder.getByLabel("Heading", { exact: true })).toHaveCount(0);
+    await expect(builder.getByRole("combobox", { name: "Shows", exact: true })).toBeDisabled();
     await expect(builder.getByRole("checkbox", { name: `Show ${entry.field}`, exact: true })).toBeChecked();
     await builder.getByRole("checkbox", { name: `Show ${entry.field}`, exact: true }).click();
     await builder.getByRole("spinbutton", { name: "Row limit" }).fill("2");
-    await builder.getByRole("button", { name: "Save card", exact: true }).click();
     await save(page);
     const other = await asUser(browser, seedUsers.find((u) => u.role === "sales_manager")!.id);
     await other.page.goto(entry.path);
@@ -134,7 +126,7 @@ for (const entry of [
     await expect(editPage(other.page)).toHaveCount(0);
     await other.close();
     await edit(page);
-    await (await tool(page, entry.name, `Edit ${entry.name}`)).click();
+    await cardContent(page, entry.name);
     await expect(builder.getByRole("spinbutton", { name: "Row limit" })).toHaveValue("2");
     await builder.getByRole("button", { name: "Reset card" }).click();
     await save(page);
@@ -152,12 +144,10 @@ test("FLOW-281: SOP columns save order and width and export only visible fields"
   await page.getByRole("link", { name: /SOP library/ }).click();
   await expect(page.getByRole("heading", { name: "SOP library", exact: true })).toBeVisible();
   await edit(page);
-  await page.getByRole("button", { name: "Columns", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Columns" });
+  const picker = await tableSettings(page);
   // Owner is shown by default (FLOW-270); Last updated is an extra SOP field.
   await picker.getByRole("checkbox", { name: "Show Owner", exact: true }).click();
   await picker.getByRole("checkbox", { name: "Show Last updated", exact: true }).click();
-  await picker.getByRole("button", { name: "Done", exact: true }).click();
   const resize = page.getByRole("separator", { name: /Title/ });
   await resize.focus();
   await resize.press("ArrowRight");

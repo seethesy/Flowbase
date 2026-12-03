@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { browserDb } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
 import { halfWidthAndMove } from "./page-grid-helpers";
-import { saveAndExit, startEditing, tool } from "../live-edit";
+import { saveAndExit, startEditing, phoneToggle } from "../live-edit";
 
 test("Admin Settings tabs keep their URL and show only their own cards", async ({ page }) => {
   await page.goto("/#/settings");
@@ -53,7 +53,7 @@ test("staff sees Company and Staff and an inaccessible view falls back", async (
 test("moving a Company card saves only the Company layout", async ({ page }) => {
   await page.goto("/#/settings?view=staff");
   await startEditing(page);
-  await (await tool(page, "Time tracking", "Hide on phone: Time tracking")).click();
+  await (await phoneToggle(page, "Time tracking")).click();
   await saveAndExit(page);
   const staffBefore = await browserDb((db) => db.select().from(uiLayout).where(eq(uiLayout.pageKey, "settings.staff")));
   expect(staffBefore).toHaveLength(1);

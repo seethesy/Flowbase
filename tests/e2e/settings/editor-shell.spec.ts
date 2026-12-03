@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
-import { browserDb } from "../database";
+import { browserDb, seedRecords } from "../database";
+import { fallGala, juniper } from "../fixtures";
 import { choose } from "../dropdown";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, editBlock, namedBlock, openGridPanel, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { cancelEditing, editorBar, editPage, saveAndExit, select, startEditing } from "../live-edit";
+import { cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing } from "../live-edit";
 
 // FLOW-455 on the real Worker and database: the Workspace Builder's editor
 // shell. A labelled Edit page button for Admins; the top bar (page and scope,
@@ -244,5 +245,133 @@ test("Preview as a role shows the page as that role sees it, without edit chrome
   await expect(page.getByRole("navigation", { name: "Editor tools" })).toHaveCount(0);
   await editorBar(page).getByRole("button", { name: "Back to editing" }).click();
   await expect(editBlock(page, KEY, "list")).toBeVisible();
+  await cancelEditing(page);
+});
+
+// ---- FLOW-480: headings, text, buttons, filter bars and tables are selectable ----
+// ---- FLOW-460: their inspectors (button colors, a table's settings in one place) --
+
+const crumbsOf = (page: Page) => page.getByRole("navigation", { name: "Selection" });
+const storedOf = async (pageKey: string) =>
+  browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, pageKey)))[0]?.layout as LayoutDoc | undefined);
+
+test("FLOW-480 AC1, AC5: the Proposals heading selects with Edit words, Style and Delete heading; its tabs follow", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/proposals");
+  await startEditing(page);
+  await selectElement(page, "Page heading");
+  await expect(crumbsOf(page)).toHaveText(/Page heading$/);
+  const tools = page.getByRole("toolbar", { name: "Page heading tools" });
+  for (const name of ["Edit words: Page heading", "Style Page heading", "Delete Page heading"])
+    await expect(tools.getByRole("button", { name, exact: true })).toBeVisible();
+  // Style opens the inspector's Style tab; Content has the size and Delete.
+  await tools.getByRole("button", { name: "Style Page heading", exact: true }).click();
+  await expect(inspector(page).getByRole("tab", { name: "Style", exact: true })).toHaveAttribute("aria-selected", "true");
+  const content = await inspectorTab(page, "Content");
+  await expect(content.getByRole("button", { name: "Delete this heading" })).toBeVisible();
+  await expect(await inspectorTab(page, "Visibility")).toContainText("Not a security setting");
+  await cancelEditing(page);
+});
+
+test("FLOW-480 AC2, FLOW-460 AC1: New proposal moves right, turns Indigo (a low-contrast pair is refused), and everyone sees it", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/proposals");
+  await startEditing(page);
+  await selectElement(page, "New proposal");
+  const tools = page.getByRole("toolbar", { name: "New proposal tools" });
+  await tools.getByRole("button", { name: "Move New proposal right", exact: true }).click();
+  const style = await inspectorTab(page, "Style");
+  const colors = style.getByRole("group", { name: "Button colors" });
+  await colors.getByRole("textbox", { name: "Button text hex" }).fill("#5a55e6");
+  await expect(colors.getByRole("alert")).toContainText("hard to read");
+  await expect(editorBar(page).getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await colors.getByRole("button", { name: "Indigo", exact: true }).click();
+  await expect(colors.getByRole("alert")).toHaveCount(0);
+  await saveAndExit(page);
+  const saved = (await storedOf("proposals.library"))!;
+  const row = Object.values(saved.rows ?? {}).find((r) => r.items?.["proposal-library.new-proposal"]);
+  expect(row?.items?.["proposal-library.new-proposal"]?.style).toMatchObject({ buttonFill: "#4f46e5", buttonText: "#ffffff" });
+  expect(row?.order?.indexOf("proposal-library.new-proposal")).toBeGreaterThan(row!.order!.indexOf("proposals.library.list-view"));
+
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await mockBrowserAuth(other, { userId: salesperson.id });
+  await other.goto("/#/proposals");
+  const button = other.locator('[data-row-item="proposal-library.new-proposal"] button').first();
+  await expect(button).toHaveCSS("background-color", "rgb(79, 70, 229)");
+  await context.close();
+});
+
+test("FLOW-480 AC3: a filter bar and a table are selected, hidden, and Undo brings them back", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/staff");
+  await startEditing(page);
+  const bar = await selectElement(page, "Filter bar");
+  await page.getByRole("toolbar", { name: "Filter bar tools" }).getByRole("button", { name: "Hide Filter bar", exact: true }).click();
+  await expect(bar).toHaveCount(0);
+  await editorBar(page).getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator("[data-selectable]").and(page.getByRole("group", { name: "Filter bar" })).first()).toBeVisible();
+
+  const table = page.locator('[data-layout-table="staff.staff-directory"]').first();
+  await table.focus();
+  await table.press("Enter");
+  const name = (await table.getAttribute("aria-label"))!;
+  await page.getByRole("toolbar", { name: `${name} tools` }).getByRole("button", { name: `Hide ${name}`, exact: true }).click();
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await editorBar(page).getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByRole("table")).toBeVisible();
+  await cancelEditing(page);
+});
+
+test("FLOW-480 AC4: Esc from a card's heading selects the card, then its row", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await startEditing(page);
+  await selectElement(page, "Notes title");
+  await expect(crumbsOf(page)).toHaveText(/Notes title$/);
+  await page.keyboard.press("Escape");
+  await expect(crumbsOf(page)).not.toContainText("Notes title");
+  await expect(page.getByRole("toolbar", { name: /tools$/ })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  // The breadcrumb starts with the page's scope ("Event").
+  await expect(crumbsOf(page)).toHaveText(/›\s*Row \d+ \([\d.]+% of screen\)\s*$/);
+  await cancelEditing(page);
+});
+
+test("FLOW-460 AC3: a table's columns, filters and rows per page change from one inspector and Save keeps them", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/staff");
+  await startEditing(page);
+  const table = page.locator('[data-layout-table="staff.staff-directory"]').first();
+  await table.focus();
+  await table.press("Enter");
+  const content = await inspectorTab(page, "Content");
+  await content.getByRole("region", { name: "Columns" }).getByRole("checkbox", { name: "Show Notes", exact: true }).check();
+  await content.getByRole("region", { name: "Filters" }).getByRole("button", { name: "Hide Has a car filter" }).click();
+  await choose(content.getByRole("combobox", { name: "Rows per page default" }), "25");
+  await saveAndExit(page);
+  await expect(page.getByRole("columnheader", { name: "Notes" })).toBeVisible();
+  const saved = (await storedOf("staff.list"))!;
+  expect(saved.tables["staff.staff-directory"]).toMatchObject({ pageSize: 25 });
+  expect(saved.tables["staff.staff-directory"].columns.map((column) => column.key)).toContain("notes");
+  await page.reload();
+  await expect(page.getByLabel("Has a car", { exact: true })).toHaveCount(0);
+});
+
+test("FLOW-459 AC3: switching a custom card's source keeps the fields the new source has and names the dropped ones", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/sales/overview");
+  await startEditing(page);
+  await page.getByRole("button", { name: "Add card", exact: true }).first().click();
+  const picker = page.getByRole("group", { name: "Where it goes" });
+  if (await picker.count()) await picker.getByRole("button", { name: "New row at bottom" }).click();
+  const content = inspector(page).getByRole("group", { name: "Card content" });
+  await expect(content).toBeVisible();
+  await content.getByRole("checkbox", { name: "Show Guests" }).check();
+  await choose(content.getByRole("combobox", { name: "Shows" }), "list:tasks");
+  await expect(content.getByText(/^Not in this source, so dropped:/)).toHaveText("Not in this source, so dropped: Guests.");
+  // A field the tasks source also has stays picked.
+  await expect(content.getByRole("checkbox", { name: /^Show (Title|Task)$/ }).first()).toBeChecked();
   await cancelEditing(page);
 });

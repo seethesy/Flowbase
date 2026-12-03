@@ -21,9 +21,31 @@ export function contrastRatio(a: string, b: string): number {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
 }
+// A button's default fill and words (FLOW-460): the app's primary green with
+// white words.
+export const DEFAULT_BUTTON_FILL = "#327459";
+export const DEFAULT_BUTTON_TEXT = "#ffffff";
+
 // Whether a style keeps text readable (4.5:1), checking a single override
-// against the default of the other color.
-export function styleContrastOk(style: { text?: string; background?: string } | undefined): boolean {
-  if (!style || (!style.text && !style.background)) return true;
-  return contrastRatio(style.text ?? DEFAULT_TEXT, style.background ?? DEFAULT_BACKGROUND) >= MIN_CONTRAST;
+// against the default of the other color. A button's colors (FLOW-460) are
+// checked too: its words against its fill (or, with only words set, against
+// the default fill).
+export function styleContrastOk(
+  style: { text?: string; background?: string; buttonFill?: string; buttonText?: string } | undefined,
+): boolean {
+  if (!style) return true;
+  if ((style.text || style.background) && contrastRatio(style.text ?? DEFAULT_TEXT, style.background ?? DEFAULT_BACKGROUND) < MIN_CONTRAST)
+    return false;
+  return buttonContrastOk(style);
+}
+export function buttonContrastOk(style: { buttonFill?: string; buttonText?: string } | undefined): boolean {
+  if (!style || (!style.buttonFill && !style.buttonText)) return true;
+  return contrastRatio(style.buttonText ?? DEFAULT_BUTTON_TEXT, style.buttonFill ?? DEFAULT_BUTTON_FILL) >= MIN_CONTRAST;
+}
+
+// A hover color derived from a fill (FLOW-460): about 10% darker.
+export function darker(hex: string, amount = 0.1): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const part = (shift: number) => Math.max(0, Math.round(((n >> shift) & 255) * (1 - amount)));
+  return `#${[16, 8, 0].map((shift) => part(shift).toString(16).padStart(2, "0")).join("")}`;
 }

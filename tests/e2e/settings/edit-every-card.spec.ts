@@ -5,7 +5,7 @@ import { browserDb, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
 import { builtinCards, layoutTables } from "../../../shared/layout";
 import { edit } from "./page-grid-helpers";
-import { editPage, tool } from "../live-edit";
+import { editPage, cardContent, inspectorTab } from "../live-edit";
 
 // FLOW-414 (A1: "all of them"): in live edit, every built-in card's pencil
 // opens the card builder (AC2), and every layout-aware table with a source
@@ -73,30 +73,27 @@ const opened = async (page: Page, path: string) => {
 };
 
 for (const [key, { path, name }] of Object.entries(cardPages))
-  test(`${key}: the pencil opens the card builder (FLOW-414 AC2)`, async ({ page, isMobile }) => {
+  test(`${key}: the pencil opens the card's Content tab (FLOW-414 AC2, FLOW-459)`, async ({ page, isMobile }) => {
     test.skip(isMobile, "Live edit is a desktop tool.");
     await page.setViewportSize({ width: 1440, height: 900 });
     await seedEverything();
     await opened(page, path());
-    await (await tool(page, name, `Edit ${name}`)).click();
-    const builder = page.getByRole("dialog", { name: "Card builder" });
-    await expect(builder).toBeVisible();
-    await expect(builder.getByRole("spinbutton", { name: "Row limit" })).toBeVisible();
-    await builder.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(builder).toHaveCount(0);
+    const content = await cardContent(page, name);
+    await expect(content.getByRole("spinbutton", { name: "Row limit" })).toBeVisible();
+    // Every card has its Layout, Style and Visibility tabs too.
+    for (const tab of ["Layout", "Style", "Visibility"] as const) await expect(await inspectorTab(page, tab)).toBeVisible();
   });
 
 for (const [key, path] of Object.entries(tablePages))
-  test(`${key}: Columns opens its editor (FLOW-414 AC1)`, async ({ page, isMobile }) => {
+  test(`${key}: selecting the table opens its Columns (FLOW-414 AC1, FLOW-460)`, async ({ page, isMobile }) => {
     test.skip(isMobile, "Live edit is a desktop tool.");
     await page.setViewportSize({ width: 1440, height: 900 });
     await seedEverything();
     await opened(page, path);
-    const columns = page.getByRole("button", { name: "Columns", exact: true }).first();
-    await columns.click();
-    const editor = page.getByRole("dialog", { name: "Columns" });
-    await expect(editor).toBeVisible();
-    await expect(editor.getByRole("checkbox").first()).toBeVisible();
-    await columns.click();
-    await expect(editor).toHaveCount(0);
+    const table = page.locator(`[data-layout-table="${key}"]`).first();
+    await table.focus();
+    await table.press("Enter");
+    const content = await inspectorTab(page, "Content");
+    await expect(content.locator(".layout-column-picker").getByRole("checkbox").first()).toBeVisible();
+    await expect(await inspectorTab(page, "Visibility")).toBeVisible();
   });

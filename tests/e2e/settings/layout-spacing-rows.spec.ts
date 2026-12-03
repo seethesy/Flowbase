@@ -2,7 +2,7 @@ import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper } from "../fixtures";
 import { seedRecords } from "../database";
-import { editPage, saveAndExit, tool } from "../live-edit";
+import { editPage, saveAndExit, tool, blockTab, inspectorTab, selectElement } from "../live-edit";
 
 // FLOW-430 (px spacing), FLOW-431 (required field boxes deletable) and
 // FLOW-432 (buttons, headings, toggles and filters as layout items).
@@ -12,8 +12,9 @@ const save = async (page: Page) => {
   await saveAndExit(page);
 };
 // A grid element (a card's box) deletes from its mini toolbar; a header item
-// (a button, a heading) keeps its own Delete beside it.
+// (a button, a heading) is selected first (FLOW-480), then its own Delete.
 async function remove(page: Page, name: string, header = false) {
+  if (header) await selectElement(page, name.replace(/ header$/, " title"));
   const button = header ? page.getByRole("button", { name: `Delete ${name}`, exact: true }) : await tool(page, name, `Delete ${name}`);
   await button.click();
   await page.getByRole("dialog", { name: `Delete ${name}?`, exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
@@ -28,13 +29,11 @@ async function asUser(browser: import("@playwright/test").Browser, userId: strin
 test("FLOW-430: 24px padding and a 16px left margin on a card, seen by everyone after reload (AC1)", async ({ page, browser }) => {
   await page.goto("/#/venues");
   await edit(page);
-  await (await tool(page, "List", "Style List")).click();
-  const style = page.getByRole("dialog", { name: "Style" });
+  const style = await blockTab(page, "List", "Style");
   await style.getByRole("button", { name: "Custom…" }).click();
   await style.getByRole("spinbutton", { name: "Padding px" }).fill("24");
   await style.getByRole("button", { name: "Edit sides ›" }).click();
   await style.getByRole("spinbutton", { name: "Margin left px" }).fill("16");
-  await style.getByRole("button", { name: "Done" }).click();
   await save(page);
   const other = await asUser(browser, salesperson.id);
   await other.page.goto("/#/venues");
@@ -73,6 +72,7 @@ test("FLOW-432: Events › Overview loses New event and swaps the view switch, t
   await expect(page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
   await edit(page);
   await remove(page, "New event", true);
+  await selectElement(page, "Month/Week/Day");
   await page.getByRole("button", { name: "Move Month/Week/Day left", exact: true }).click();
   await save(page);
   const x = async (p: Page, selector: string) => (await p.locator(selector).boundingBox())!.x;
@@ -93,10 +93,10 @@ test("FLOW-432: the Notes heading on an event page restyles and deletes (AC2)", 
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   await edit(page);
-  await page.getByRole("button", { name: "Style Notes header", exact: true }).click();
-  const style = page.getByRole("dialog", { name: "Style" });
+  await selectElement(page, "Notes title");
+  await page.getByRole("button", { name: "Style Notes title", exact: true }).click();
+  const style = await inspectorTab(page, "Style");
   await style.getByRole("button", { name: "Text color: Blue" }).dispatchEvent("click");
-  await style.getByRole("button", { name: "Done" }).dispatchEvent("click");
   await save(page);
   await expect(page.locator(".layout-header-styled.layout-styled-text").getByRole("heading", { name: "Notes" })).toBeVisible();
   await edit(page);
@@ -108,11 +108,11 @@ test("FLOW-432: the Notes heading on an event page restyles and deletes (AC2)", 
 test("FLOW-432: a Leads filter moves and is removed from the bar (AC3)", async ({ page }) => {
   await page.goto("/#/leads");
   await edit(page);
-  await page.getByRole("button", { name: "Edit filters of leads.inbox.table" }).click();
-  const filters = page.getByRole("dialog", { name: "Filters" });
+  // FLOW-460: the bar's filters are in its inspector's Content tab.
+  await selectElement(page, "Filter bar");
+  const filters = (await inspectorTab(page, "Content")).getByRole("group", { name: "Filters" });
   await filters.getByRole("button", { name: "Move Statuses filter up" }).click();
   await filters.getByRole("button", { name: "Hide Sources filter" }).click();
-  await filters.getByRole("button", { name: "Done" }).click();
   await save(page);
   await page.reload();
   const slots = page.locator('[data-table-filters="leads.inbox.table"] [data-filter-id]');

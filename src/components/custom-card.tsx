@@ -67,7 +67,8 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
   const problem = cardProblem(card, source ?? null, actor);
   return (
     <section className="panel layout-card" data-card-id={cardId}>
-      {preview ? (
+      {/* FLOW-459: a card whose heading was deleted shows none. */}
+      {!card.title.trim() ? null : preview ? (
         <div className="section-heading">
           <h2>{card.title}</h2>
         </div>

@@ -23,7 +23,7 @@ import {
   viewBlock,
   viewGrid,
 } from "./page-grid-helpers";
-import { cancelEditing, editorBar } from "../live-edit";
+import { cancelEditing, editorBar, inspector, inspectorTab } from "../live-edit";
 
 // FLOW-322 on the version 5 grid (FLOW-454): end-to-end proof, on the real
 // Worker and database, that a grid authored in the editor keeps its
@@ -102,10 +102,10 @@ test("Inventory Bar: a card added in a new row below List starts at its boundary
   const cell = editGrid(page, KEY).getByRole("button", { name: "Place here: Empty cell, row 3, column 1" });
   const previewed = await boxOf(cell);
   await cell.click();
-  const builder = page.getByRole("dialog", { name: "Card builder" });
-  await builder.getByLabel("Title").fill("Below the list");
-  await builder.getByRole("checkbox", { name: /^Show / }).first().click();
-  await builder.getByRole("button", { name: "Save card" }).click();
+  // FLOW-459: the card is placed at once and its Content tab opens.
+  const builder = inspector(page).getByRole("group", { name: "Card content" });
+  await builder.getByLabel("Heading").fill("Below the list");
+  await builder.getByRole("checkbox", { name: /^Show / }).first().check();
   expect(Math.abs((await boxOf(editGrid(page, KEY).locator("[data-block-id^=card-]"))).y - previewed.y)).toBeLessThanOrEqual(1);
   await save(page);
   for (const viewport of viewports) {
@@ -186,7 +186,8 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   expectRowsAtLeast(m.rows, [11.11, 88.89], await screenHeight(page));
   await edit(page);
   await expect((await openGridPanel(page)).getByRole("textbox", { name: "Row 1 height (% of screen)" })).toHaveValue("11.11");
-  await (await selectBlock(page, KEY, "Filters")).getByRole("button", { name: "Hide on phone: Filters" }).click();
+  await selectBlock(page, KEY, "Filters");
+  await (await inspectorTab(page, "Layout")).getByRole("checkbox", { name: "Show on phones" }).click();
   await save(page);
   expect((await stored(KEY))?.version).toBe(5);
 
@@ -231,7 +232,8 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   expectFills(await boxOf(viewBlock(page, "clients.detail", "events")), cellBox(m, { x: 1, y: 0, w: 1 }), "client events");
   await expect(viewBlock(page, "clients.detail", "files")).toBeVisible();
   await edit(page);
-  await (await selectBlock(page, "clients.detail", "Files")).getByRole("button", { name: "Hide on phone: Files" }).click();
+  await selectBlock(page, "clients.detail", "Files");
+  await (await inspectorTab(page, "Layout")).getByRole("checkbox", { name: "Show on phones" }).click();
   await save(page);
   const client2 = await stored("clients.detail");
   expect(client2?.version).toBe(5);

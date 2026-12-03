@@ -274,8 +274,14 @@ test.describe("cards fill their whole cell (FLOW-461)", () => {
     await seed(page, sideBySide(), `/#/events/${fallGala().id}`, PAGE);
     await expect(card(page, "client")).toBeVisible();
     await settled(viewBlock(page, PAGE, "event-details"));
-    const m = await measure(viewGrid(page, PAGE));
     const y = await rowOf(page, PAGE, "client");
+    // The event's cards finish loading after the Client card shows; measure
+    // once the row and the Client block agree (a real gap still fails here).
+    await expect.poll(async () => {
+      const grid = await measure(viewGrid(page, PAGE));
+      return Math.abs((await boxOf(viewBlock(page, PAGE, "client"))).height - grid.rows[y]);
+    }).toBeLessThanOrEqual(1);
+    const m = await measure(viewGrid(page, PAGE));
     const details = await boxOf(viewBlock(page, PAGE, "event-details"));
     const client = await boxOf(viewBlock(page, PAGE, "client"));
     // The row grew to Event details; Client stretched with it.

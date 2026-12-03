@@ -1,9 +1,11 @@
-import { createContext, lazy, Suspense, useContext, useState, type ReactNode } from "react";
+import { createContext, lazy, useContext, useState, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import { ConfirmationDialog } from "../../components/shared";
 import { usePermissions } from "../permissions";
+import { Selectable } from "./selectable";
+import { shownTo, useViewerRole } from "./viewer-role";
 import { usePageLayoutContext, usePageLayout } from "./layout-state";
-import { layoutItemGone, type BlockStyle } from "../../../shared/layout";
+import { layoutItemGone } from "../../../shared/layout";
 import type { PageLayout } from "./layout-context";
 import { styleClass, styleVars } from "./layout-style-view";
 
@@ -12,11 +14,12 @@ export function useDeletion() {
   const { actor } = usePermissions();
   return (name: string) => ({ at: new Date().toISOString(), by: actor?.userId ?? "Admin", name: name.slice(0, 200) || "Item" });
 }
-export function DeleteLayoutButton({ name, onDelete, permanent = false }: { name: string; onDelete: () => void; permanent?: boolean }) {
+// `label`: a button that reads as words (the inspector's "Delete heading").
+export function DeleteLayoutButton({ name, onDelete, permanent = false, label }: { name: string; onDelete: () => void; permanent?: boolean; label?: string }) {
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" className={permanent ? "layout-delete layout-delete--permanent" : "layout-delete"} aria-label={`${permanent ? "Delete permanently" : "Delete"} ${name}`} onClick={() => setOpen(true)}>
-      {permanent ? "Delete permanently" : <Trash2 size={14} />}
+    <button type="button" className={permanent ? "layout-delete layout-delete--permanent" : label ? "layout-delete layout-delete--words" : "layout-delete"} aria-label={label ?? `${permanent ? "Delete permanently" : "Delete"} ${name}`} onClick={() => setOpen(true)}>
+      {permanent ? "Delete permanently" : label ? <><Trash2 size={14} /> {label}</> : <Trash2 size={14} />}
     </button>
     <ConfirmationDialog confirmLabel="Confirm" cancelLabel="Cancel" description="Changes apply when you save the layout." open={open} onClose={() => setOpen(false)} title={`${permanent ? "Delete permanently" : "Delete"} ${name}?`}
       onConfirm={() => { onDelete(); setOpen(false); }}>
@@ -24,35 +27,54 @@ export function DeleteLayoutButton({ name, onDelete, permanent = false }: { name
     </ConfirmationDialog>
   </>;
 }
-const HeaderStyleButton = lazy(() => import("./layout-header-style"));
+const ElementChrome = lazy(() => import("./element-chrome").then((module) => ({ default: module.HeaderChrome })));
+// A heading's name in the breadcrumb: "Proposals header" reads "Proposals title".
+export const headingLabel = (name: string) => name.replace(/ header$/, " title");
 // A card heading or the page heading (FLOW-282, FLOW-432): deleted to Deleted
-// items, or restyled. `layout` is the page's when the heading sits outside its
-// PageGrid (a PageHeader); else the surrounding grid's.
+// items, restyled, or shown only to some roles (FLOW-460). In live edit it is
+// selected like a block (FLOW-480): its mini toolbar has Edit words, Style and
+// Delete heading, and the inspector its Content, Style and Visibility tabs.
+// `layout` is the page's when the heading sits outside its PageGrid (a
+// PageHeader); else the surrounding grid's.
 export function LayoutHeader({ headerKey, name, children, layout: given }: { headerKey: string; name: string; children: ReactNode; layout?: PageLayout | null }) {
   const context = usePageLayoutContext();
   const layout = given === undefined ? context : given;
-  const deletion = useDeletion();
+  const role = useViewerRole();
   const state = layout?.doc?.headers?.[headerKey];
   if (state && layoutItemGone(state)) return null;
   const look = state?.style;
   const styled = look ? { className: styleClass(look), style: styleVars(look) } : null;
-  if (!layout?.editing) return styled ? <div {...styled} className={`layout-header-styled ${styled.className}`}>{children}</div> : <>{children}</>;
-  const change = (values: { style?: BlockStyle; deleted?: ReturnType<typeof deletion> }) => layout.update((doc) => ({
-    ...doc, headers: { ...doc.headers, [headerKey]: { ...doc.headers?.[headerKey], ...values } },
-  }));
-  // FLOW-389 AC4: the delete button sits on the heading's own line, never on a
-  // line of its own above the card's content.
-  return <div className={`layout-header ${styled?.className ?? ""}`} style={styled?.style}>{children}
-    <Suspense fallback={null}><HeaderStyleButton name={name} style={look} onChange={(style) => change({ style })} /></Suspense>
-    <DeleteLayoutButton name={name} onDelete={() => change({ deleted: deletion(name) })} />
-  </div>;
+  if (!layout?.editing) {
+    if (!shownTo(state?.visibleTo, role)) return null;
+    return styled ? <div {...styled} className={`layout-header-styled ${styled.className}`}>{children}</div> : <>{children}</>;
+  }
+  const key = `heading:${layout.pageKey}:${headerKey}`;
+  return (
+    <Selectable
+      as="div"
+      kind="heading"
+      selectionKey={key}
+      label={headingLabel(name)}
+      className={`layout-header ${styled?.className ?? ""}${state?.visibleTo ? " is-hidden-from" : ""}`}
+      style={styled?.style}
+      chrome={<ElementChrome layout={layout} headerKey={headerKey} name={name} selectionKey={key} />}
+    >
+      {children}
+    </Selectable>
+  );
 }
+// The page's subtitle: static text (FLOW-480), selected like a heading; it
+// can be deleted.
 export function PageSubtitle({ pageKey, children }: { pageKey: string; children: ReactNode }) {
   const layout = usePageLayout(pageKey, [], null);
-  const deletion = useDeletion();
   if (layout.doc?.headers?.["page-subtitle"] && layoutItemGone(layout.doc.headers["page-subtitle"])) return null;
-  return <p>{children}{layout.editing && <DeleteLayoutButton name="Page subtitle" onDelete={() => layout.update((doc) => ({
-    ...doc, headers: { ...doc.headers, "page-subtitle": { deleted: deletion("Page subtitle") } },
-  }))} />}</p>;
+  if (!layout.editing) return <p>{children}</p>;
+  const key = `text:${pageKey}:page-subtitle`;
+  return (
+    <Selectable as="div" kind="text" selectionKey={key} label="Page subtitle" className="layout-subtitle"
+      chrome={<ElementChrome layout={layout} headerKey="page-subtitle" name="Page subtitle" selectionKey={key} text />}>
+      <p>{children}</p>
+    </Selectable>
+  );
 }
 export const useLayoutBlockId = () => useContext(LayoutBlockContext);

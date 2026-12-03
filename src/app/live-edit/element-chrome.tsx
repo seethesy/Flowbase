@@ -1,0 +1,375 @@
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Palette, Pencil, Type } from "lucide-react";
+import type { SourceKey } from "../../../shared/fields";
+import { layoutTables, TABLE_PAGE_SIZES, titleSizeOptions, type BlockStyle, type ColumnConfig, type LayoutDoc, type LayoutRow, type TableConfig } from "../../../shared/layout";
+import { Button } from "../../components/ui/button";
+import { Dropdown } from "../../components/ui/Dropdown";
+import { tableFilterBuiltins } from "../../components/table-filters";
+import { DEFAULT_PAGE_SIZE } from "../../components/shared/page-size";
+import type { PageLayout } from "./layout-context";
+import { useEditor, type MiniAction } from "./editor-context";
+import { DeleteLayoutButton, headingLabel, useDeletion } from "./layout-deletion";
+import { arrangedRow } from "./layout-row";
+import { Choice, StylePanel } from "./layout-style";
+import { MiniToolbar } from "./mini-toolbar";
+import { InspectorCheck, InspectorPortal, VisibilityPanel, VisibleToChecks } from "./inspector-tabs";
+import { ColumnsSection } from "./table-columns-editor";
+import { FiltersList } from "./table-filters-editor";
+import type { CodeColumn } from "./table-layout";
+
+// The mini toolbar and inspector tabs of the elements inside a block
+// (FLOW-480, FLOW-460): headings and static text, buttons and other row items
+// (FLOW-432), filter bars and layout-aware tables. Loaded only while one is
+// selected in live edit. They replace the inline heading controls (FLOW-282),
+// the row item controls (FLOW-432), the Columns and Filters popovers and the
+// heading's Style popover; every capability they had is here. Edit chrome:
+// its wording isn't wrapped in <T>.
+
+const icon = { size: 14, "aria-hidden": true } as const;
+
+// Opens the wording editor on the element's first words (the FLOW-457 chip
+// editor); false when it has none of its own (a custom card's title).
+function editWords(selectionKey: string) {
+  const words = document.querySelector<HTMLElement>(`[data-selectable="${CSS.escape(selectionKey)}"] [data-copy-id]`);
+  words?.click();
+  return Boolean(words);
+}
+
+function useAfterRemoval() {
+  const editor = useEditor();
+  // The element is gone: its block (or nothing) is selected instead.
+  return () => editor?.select(editor.selection?.parent ?? null);
+}
+
+// ---- Headings and static text --------------------------------------------------
+
+export function HeaderChrome({
+  layout,
+  headerKey,
+  name,
+  selectionKey,
+  text = false,
+}: {
+  layout: PageLayout;
+  headerKey: string;
+  // "Notes header", "Page heading", "Page subtitle".
+  name: string;
+  selectionKey: string;
+  // Static text (the page subtitle) rather than a heading.
+  text?: boolean;
+}) {
+  const editor = useEditor();
+  const deletion = useDeletion();
+  const removed = useAfterRemoval();
+  const label = headingLabel(name);
+  const state = layout.doc?.headers?.[headerKey];
+  const change = (values: { style?: BlockStyle; visibleTo?: string[]; deleted?: ReturnType<typeof deletion> }) =>
+    layout.update((doc) => ({ ...doc, headers: { ...doc.headers, [headerKey]: { ...doc.headers?.[headerKey], ...values } } }));
+  const remove = () => {
+    change({ deleted: deletion(name) });
+    removed();
+  };
+  const words = () => {
+    if (!editWords(selectionKey)) editor?.announce("These words are the card's heading: change them in the card's Content tab.", true);
+  };
+  const noun = text ? "text" : "heading";
+  const actions: MiniAction[] = [
+    { id: "words", label: "Edit words", name: `Edit words: ${label}`, icon: <Type {...icon} />, onClick: words },
+    ...(text ? [] : [{ id: "style", label: "Style", name: `Style ${label}`, icon: <Palette {...icon} />, onClick: () => editor?.showInspector("style") }]),
+  ];
+  const style = state?.style;
+  return (
+    <>
+      <MiniToolbar name={label} actions={actions} extra={<DeleteLayoutButton name={name} onDelete={remove} />} />
+      <InspectorPortal
+        name={label}
+        tabs={{
+          content: (
+            <>
+              <Button variant="outline" onClick={words}>
+                Edit words
+              </Button>
+              <p className="muted layout-inspector-hint">Live values show as chips; Insert value puts one back.</p>
+              {!text && (
+                <Choice
+                  label="Size"
+                  value={style?.titleSize}
+                  options={titleSizeOptions}
+                  names={{ small: "S", normal: "M", large: "L" }}
+                  onChange={(titleSize) => change({ style: { ...style, titleSize } })}
+                />
+              )}
+              <DeleteLayoutButton name={name} onDelete={remove} label={`Delete this ${noun}`} />
+            </>
+          ),
+          ...(text ? {} : { style: <StylePanel kind="inline" style={style} onChange={(next) => change({ style: next })} /> }),
+          visibility: text ? (
+            <VisibilityPanel name={label} note="The page subtitle shows to everyone who sees this page." />
+          ) : (
+            <VisibleToChecks visibleTo={state?.visibleTo} onChange={(visibleTo) => change({ visibleTo })} />
+          ),
+        }}
+      />
+    </>
+  );
+}
+
+// ---- Buttons and other row items -------------------------------------------------
+
+const rowChange = (layout: PageLayout, rowKey: string, edit: (row: LayoutRow) => LayoutRow) =>
+  layout.update((doc: LayoutDoc) => ({ ...doc, rows: { ...doc.rows, [rowKey]: edit(doc.rows?.[rowKey] ?? {}) } }));
+type ItemState = NonNullable<LayoutRow["items"]>[string];
+
+export function RowItemChrome({
+  layout,
+  rowKey,
+  item,
+  order,
+  live,
+  selectionKey,
+}: {
+  layout: PageLayout;
+  rowKey: string;
+  item: { id: string; name: string };
+  // Every item id in the row in its current order, and the ones still shown.
+  order: string[];
+  live: string[];
+  selectionKey: string;
+}) {
+  const editor = useEditor();
+  const deletion = useDeletion();
+  const removed = useAfterRemoval();
+  const state = layout.doc?.rows?.[rowKey]?.items?.[item.id];
+  const setItem = (values: Partial<ItemState>) =>
+    rowChange(layout, rowKey, (row) => ({ ...row, items: { ...row.items, [item.id]: { ...row.items?.[item.id], ...values } } }));
+  const position = live.indexOf(item.id);
+  const move = (step: -1 | 1) => {
+    const other = live[position + step];
+    if (!other) return;
+    const next = [...order];
+    const a = next.indexOf(item.id);
+    const b = next.indexOf(other);
+    [next[a], next[b]] = [next[b], next[a]];
+    rowChange(layout, rowKey, (row) => ({ ...row, order: next }));
+    editor?.announce(`${item.name} moved ${step < 0 ? "left" : "right"}.`);
+  };
+  const hide = () => {
+    setItem({ hidden: true });
+    removed();
+  };
+  const remove = () => {
+    setItem({ deleted: deletion(item.name) });
+    removed();
+  };
+  const actions: MiniAction[] = [
+    { id: "edit", label: "Edit", name: `Edit ${item.name}`, icon: <Pencil {...icon} />, onClick: () => editor?.showInspector("content") },
+    { id: "left", label: "Move left", name: `Move ${item.name} left`, icon: <ChevronLeft {...icon} />, disabled: position <= 0 ? "It is already first in its row." : undefined, onClick: () => move(-1) },
+    { id: "right", label: "Move right", name: `Move ${item.name} right`, icon: <ChevronRight {...icon} />, disabled: position < 0 || position >= live.length - 1 ? "It is already last in its row." : undefined, onClick: () => move(1) },
+    { id: "hide", label: "Hide", name: `Hide ${item.name}`, icon: <EyeOff {...icon} />, onClick: hide },
+  ];
+  return (
+    <>
+      <MiniToolbar name={item.name} actions={actions} extra={<DeleteLayoutButton name={item.name} onDelete={remove} />} />
+      <InspectorPortal
+        name={item.name}
+        tabs={{
+          content: (
+            <>
+              <h4 className="layout-inspector-subhead">Button text</h4>
+              <Button variant="outline" onClick={() => {
+                if (!editWords(selectionKey)) editor?.announce(`${item.name}'s words are set by the page.`, true);
+              }}>
+                Edit words
+              </Button>
+              <h4 className="layout-inspector-subhead">What it does</h4>
+              <p className="muted">Set by Flowbase. Hiding or deleting it hides the button only: who may do this is set in Roles and permissions.</p>
+            </>
+          ),
+          style: <StylePanel kind="button" style={state?.style} onChange={(style) => setItem({ style })} />,
+          visibility: (
+            <VisibilityPanel name={item.name} visibleTo={state?.visibleTo} onVisibleTo={(visibleTo) => setItem({ visibleTo })} onHide={hide} onDelete={remove} />
+          ),
+        }}
+      />
+    </>
+  );
+}
+
+// ---- Filter bars ------------------------------------------------------------------
+
+export function FilterBarChrome({
+  layout,
+  rowKey,
+  items = [],
+  table,
+}: {
+  layout: PageLayout;
+  // The bar's row: "<block>.filters", or "<table>.filters" for a table's bar.
+  rowKey: string;
+  // A bar of row items (FLOW-432): its items in code order.
+  items?: { id: string; name: string }[];
+  // A table's filter bar (FLOW-391).
+  table?: { key: string; source: SourceKey; builtins: { id: string; name: string }[] };
+  selectionKey: string;
+}) {
+  const editor = useEditor();
+  const removed = useAfterRemoval();
+  const row = layout.doc?.rows?.[rowKey];
+  const name = "Filter bar";
+  const hide = () => {
+    rowChange(layout, rowKey, (current) => ({ ...current, hidden: true }));
+    removed();
+  };
+  const actions: MiniAction[] = [
+    { id: "edit", label: "Edit", name: `Edit ${name}`, icon: <Pencil {...icon} />, onClick: () => editor?.showInspector("content") },
+    { id: "hide", label: "Hide", name: `Hide ${name}`, icon: <EyeOff {...icon} />, onClick: hide },
+  ];
+  const order = arrangedRow(row?.order, items.map((item) => item.id));
+  const moveItem = (index: number, step: -1 | 1) => {
+    const next = [...order];
+    const to = index + step;
+    if (to < 0 || to >= next.length) return;
+    [next[index], next[to]] = [next[to], next[index]];
+    rowChange(layout, rowKey, (current) => ({ ...current, order: next }));
+  };
+  const setHidden = (id: string, hidden: boolean) =>
+    rowChange(layout, rowKey, (current) => ({ ...current, items: { ...current.items, [id]: { ...current.items?.[id], hidden: hidden || undefined } } }));
+  return (
+    <>
+      <MiniToolbar name={name} actions={actions} />
+      <InspectorPortal
+        name={name}
+        tabs={{
+          content: table ? (
+            <FiltersList table={table.key} source={table.source} builtins={table.builtins} />
+          ) : (
+            <ul className="layout-bar-items" aria-label="Filters in this bar">
+              {order.map((id, index) => {
+                const item = items.find((each) => each.id === id)!;
+                const hidden = Boolean(row?.items?.[id]?.hidden);
+                return (
+                  <li key={id} className={hidden ? "is-hidden" : undefined}>
+                    <span>{item.name}</span>
+                    <span className="table-filters-actions">
+                      <button type="button" aria-label={`Move ${item.name} up`} disabled={index === 0} onClick={() => moveItem(index, -1)}>
+                        <ArrowUp size={13} />
+                      </button>
+                      <button type="button" aria-label={`Move ${item.name} down`} disabled={index === order.length - 1} onClick={() => moveItem(index, 1)}>
+                        <ArrowDown size={13} />
+                      </button>
+                      <button type="button" aria-label={`${hidden ? "Show" : "Hide"} ${item.name}`} onClick={() => setHidden(id, !hidden)}>
+                        {hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ),
+          style: <StylePanel kind="inline" style={row?.style} onChange={(style) => rowChange(layout, rowKey, (current) => ({ ...current, style }))} />,
+          visibility: <VisibilityPanel name={name} onHide={hide} note="The filter bar shows to everyone who sees this page; each filter in it can be limited to some roles." />,
+        }}
+      />
+    </>
+  );
+}
+
+// ---- Tables -------------------------------------------------------------------------
+
+export function TableChrome({
+  layout,
+  tableKey,
+  name,
+  columns,
+  codeColumns,
+  custom,
+  config,
+  paged,
+  onColumns,
+  onChange,
+  onReset,
+}: {
+  layout: PageLayout;
+  tableKey: string;
+  name: string;
+  columns: ColumnConfig[];
+  codeColumns: CodeColumn[];
+  custom: boolean;
+  config: TableConfig | undefined;
+  // A DataTable, whose pager takes the rows per page default.
+  paged: boolean;
+  onColumns: (columns: ColumnConfig[]) => void;
+  onChange: (values: Partial<TableConfig>) => void;
+  onReset: () => void;
+}) {
+  const editor = useEditor();
+  const deletion = useDeletion();
+  const removed = useAfterRemoval();
+  const source = layoutSource(tableKey);
+  const builtins = tableFilterBuiltins.get(tableKey);
+  const hide = () => {
+    onChange({ hidden: true });
+    removed();
+  };
+  const remove = () => {
+    layout.update((doc) => ({ ...doc, tables: { ...doc.tables, [tableKey]: { ...(doc.tables[tableKey] ?? { columns }), deleted: deletion(`${tableKey} table`) } } }));
+    removed();
+  };
+  const actions: MiniAction[] = [
+    { id: "edit", label: "Edit", name: `Edit ${name}`, icon: <Pencil {...icon} />, onClick: () => editor?.showInspector("content") },
+    { id: "hide", label: "Hide", name: `Hide ${name}`, icon: <EyeOff {...icon} />, onClick: hide },
+  ];
+  return (
+    <>
+      <MiniToolbar name={name} actions={actions} extra={<DeleteLayoutButton name={`${tableKey} table`} onDelete={remove} />} />
+      <InspectorPortal
+        name={name}
+        tabs={{
+          content: (
+            <div className="layout-table-inspector">
+              <section aria-label="Columns">
+                <h4 className="layout-inspector-subhead">Columns</h4>
+                <ColumnsSection tableKey={tableKey} columns={columns} codeColumns={codeColumns} custom={custom} onChange={onColumns} onReset={onReset} />
+              </section>
+              <section aria-label="Filters">
+                <h4 className="layout-inspector-subhead">Filters</h4>
+                {source && builtins ? (
+                  <FiltersList table={tableKey} source={source} builtins={builtins} />
+                ) : (
+                  <p className="muted">This table has no filter bar on this page.</p>
+                )}
+              </section>
+              <section aria-label="Rows">
+                <h4 className="layout-inspector-subhead">Rows</h4>
+                {paged && (
+                  <label className="form-field">
+                    <span>Rows per page</span>
+                    <Dropdown
+                      aria-label="Rows per page default"
+                      value={String(config?.pageSize ?? "")}
+                      onChange={(event) =>
+                        onChange({ pageSize: event.target.value ? (Number(event.target.value) as TableConfig["pageSize"]) : undefined })
+                      }
+                    >
+                      <option value="">{`Default (${DEFAULT_PAGE_SIZE})`}</option>
+                      {TABLE_PAGE_SIZES.map((size) => (
+                        <option key={size} value={String(size)}>
+                          {String(size)}
+                        </option>
+                      ))}
+                    </Dropdown>
+                    <small className="layout-field-help">What everyone starts with; a person's own choice on their device still wins.</small>
+                  </label>
+                )}
+                <InspectorCheck label="Show the header row" checked={!config?.headerHidden} onChange={(shown) => onChange({ headerHidden: shown ? undefined : true })} />
+              </section>
+            </div>
+          ),
+          visibility: <VisibilityPanel name={name} onHide={hide} onDelete={remove} note={`${name} shows to everyone who can read its records.`} />,
+        }}
+      />
+    </>
+  );
+}
+
+// A table's source, for its filters.
+const layoutSource = (tableKey: string) => layoutTables[tableKey]?.source ?? null;

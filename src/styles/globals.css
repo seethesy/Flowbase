@@ -3830,9 +3830,16 @@ button.layout-delete.layout-delete--neutral { color: var(--muted); }
 button.layout-header-style { padding: 2px; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .layout-row-item { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .layout-row-item.is-editing { outline: 1px dashed var(--border); outline-offset: 2px; border-radius: 4px; }
-.layout-row-chrome { display: inline-flex; align-items: center; gap: 1px; }
-.layout-row-chrome > button { display: inline-flex; padding: 2px; border: 0; border-radius: 3px; background: var(--surface); color: var(--muted); cursor: pointer; }
-.layout-row-chrome > button:disabled { opacity: 0.35; cursor: default; }
+/* FLOW-459: a card's shadow. */
+.layout-shadow-small { box-shadow: 0 1px 3px #0000001f, 0 1px 2px #00000014; }
+.layout-shadow-large { box-shadow: 0 10px 24px #0000001f, 0 2px 6px #00000014; }
+/* FLOW-460: a recolored button, a Delete button too (the Admin's colors win
+   over the default red); hover is the fill about 10% darker. Edit chrome
+   inside the item keeps its own colors. */
+.layout-button-fill :is(.btn, button):not(.layout-mini-button, .layout-delete) { background: var(--button-fill); }
+.layout-button-fill :is(.btn, button):not(.layout-mini-button, .layout-delete):is(:hover, :active):not(:disabled) { background: var(--button-fill-hover); }
+.layout-button-text :is(.btn, button):not(.layout-mini-button, .layout-delete) { color: var(--button-text); }
+.layout-button-border :is(.btn, button):not(.layout-mini-button, .layout-delete) { border-color: var(--button-border); }
 button.layout-delete--permanent { padding: 2px 8px; border: 1px solid var(--error); border-radius: 6px; background: var(--surface); font-size: 12px; cursor: pointer; }
 button.layout-delete--permanent:hover { background: var(--error); color: #fff; }
 button.layout-action-hide,
@@ -4579,29 +4586,7 @@ html:has(body.workspace-editing) {
   margin: 0 0 0 22px;
   font-size: 11px;
 }
-/* FLOW-462: Snap to grid or Free, and a free element's stacking buttons. */
-.layout-inspector-segments {
-  display: inline-flex;
-  align-self: flex-start;
-  border: 1px solid var(--editor);
-  border-radius: 6px;
-  overflow: hidden;
-}
-.layout-inspector-segments button {
-  padding: 4px 10px;
-  border: 0;
-  background: none;
-  color: var(--editor);
-  cursor: pointer;
-}
-.layout-inspector-segments button[aria-pressed="true"] {
-  background: var(--editor);
-  color: #fff;
-}
-.layout-inspector-segments button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
+/* FLOW-462: a free element's stacking buttons. */
 .layout-inspector-row {
   display: flex;
   flex-wrap: wrap;
@@ -4863,4 +4848,68 @@ html:has(body.workspace-editing) {
 }
 .layout-card-box-frame > .layout-box {
   flex: 1 0 auto;
+}
+
+/* FLOW-480: any element on the page can be selected in edit mode: a heading,
+   words, a button, a filter bar or a table. Its outline shows while selected. */
+[data-selectable] { position: relative; }
+[data-selectable]:focus-visible { outline: 2px dashed var(--editor); outline-offset: 2px; }
+[data-selectable][data-selected="true"] {
+  outline: 2px solid var(--editor);
+  outline-offset: 2px;
+  border-radius: 4px;
+  z-index: 20;
+}
+.layout-select-tag {
+  display: inline-block;
+  margin-bottom: 2px;
+  color: var(--editor);
+  font-size: 11px;
+  font-weight: 600;
+}
+/* FLOW-460: a heading's size. */
+.layout-header.layout-title-small :is(h1, h2, h3) { font-size: 0.95rem; }
+.layout-header.layout-title-large :is(h1, h2, h3) { font-size: 1.5rem; }
+/* FLOW-459/460: the inspector's lines. */
+.layout-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.layout-inspector-subhead {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.layout-inspector-number {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.layout-inspector-number input { width: 5.5em; padding: 2px 4px; }
+.layout-style-panel { display: flex; flex-direction: column; gap: 8px; }
+.layout-button-swatch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 12px;
+}
+button.layout-delete.layout-delete--words {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+}
+/* FLOW-480: a block's body scrolls in edit mode, so the mini toolbar of an
+   element selected inside it opens below the element; above, it would be cut
+   off by the block's top edge. */
+.layout-block-body [data-selectable] .layout-mini-toolbar {
+  bottom: auto;
+  top: calc(100% + 4px);
 }

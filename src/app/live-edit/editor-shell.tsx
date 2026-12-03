@@ -43,7 +43,7 @@ import { roleLabel } from "../../services/users";
 import { draftKey, layoutQueryKey, layoutStyleProblems, pendingCount, pendingProblems, useLiveEdit } from "../copy";
 import { usePermissions } from "../permissions";
 import { changesText, draftChanges, navBase, readDraft, writeDraft, type DraftBases, type LiveEditDraft } from "./edit-draft";
-import { useEditor, type GridHandle, type PanelName } from "./editor-context";
+import { inspectable, useEditor, type GridHandle, type PanelName } from "./editor-context";
 import { cellCrumb, pct } from "./grid-canvas";
 
 // The Workspace Builder's editor shell (FLOW-455): while an Admin edits, the
@@ -109,7 +109,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
   }, [live, editor]);
   // The page's padding follows the docked panel and inspector.
   const docked = Boolean(prefs?.panel && prefs.panelMode === "docked");
-  const inspecting = Boolean(editor?.selection && (editor.selection.kind === "block" || editor.selection.kind === "box"));
+  const inspecting = inspectable(editor?.selection?.kind);
   // A docked inspector stays for the whole session (empty until something is
   // selected), so selecting never narrows the page under the pointer.
   const inspectorDocked = prefs?.inspector === "docked";
@@ -285,7 +285,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
               onMove={(inspectorAt) => editor?.setPrefs({ inspectorAt })}
               onClose={() => editor?.setPrefs({ inspector: "closed" })}
             >
-              {!inspecting && <p className="muted editor-inspector-empty">Select a card or a box to see its settings.</p>}
+              {!inspecting && <p className="muted editor-inspector-empty">Select a card, a box, a heading, a button, a filter bar or a table to see its settings.</p>}
               <div ref={inspectorHost} />
             </Floating>
           )}

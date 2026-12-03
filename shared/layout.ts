@@ -79,6 +79,8 @@ export const presetPx = {
   radius: { none: 0, small: 4, large: 16 },
 } as const;
 export const borderStyleOptions = ["solid", "dashed", "none"] as const;
+// FLOW-459: a card's shadow in the inspector's Style tab.
+export const shadowOptions = ["none", "small", "large"] as const;
 const clampedPx = (max: number) => z.number().finite().transform((value) => Math.min(max, Math.max(0, Math.round(value))));
 const sidesSchema = (max: number) =>
   z.object({ top: clampedPx(max), right: clampedPx(max), bottom: clampedPx(max), left: clampedPx(max) }).strict();
@@ -102,6 +104,12 @@ export const styleSchema = z
     borderWidth: sidesSchema(SPACING_MAX.border).optional(),
     borderStyle: z.enum(borderStyleOptions).optional(),
     radiusPx: clampedPx(SPACING_MAX.radius).optional(),
+    // FLOW-459: a shadow under the card.
+    shadow: z.enum(shadowOptions).optional(),
+    // FLOW-460: a button's fill, words and border; hover is derived (10% darker).
+    buttonFill: hexColorSchema.optional(),
+    buttonText: hexColorSchema.optional(),
+    buttonBorder: hexColorSchema.optional(),
   })
   .strict();
 export type BlockStyle = z.infer<typeof styleSchema>;
@@ -190,6 +198,8 @@ export const boxSchema = z
     // FLOW-461: false keeps the box its own height instead of filling its cell.
     fill: z.boolean().optional(),
     free: freeSchema.optional(),
+    // FLOW-459: a field box shows its value without its label.
+    labelHidden: z.boolean().optional(),
     ...lifecycleShape,
   })
   .strict()
@@ -202,8 +212,19 @@ export const columnSchema = z
   .object({ key: z.string().max(60), width: z.number().int().min(40).max(1200).optional() })
   .strict();
 export type ColumnConfig = z.infer<typeof columnSchema>;
-// A table's visible columns in order (FLOW-254).
-export const tableConfigSchema = z.object({ columns: columnSchema.array().max(60), ...lifecycleShape }).strict();
+// A table's visible columns in order (FLOW-254); FLOW-460: its rows per page
+// default (a person's own choice still wins on their device), its header row
+// hidden, and the whole table hidden (Hidden items brings it back).
+export const TABLE_PAGE_SIZES = [10, 25, 50, 100] as const;
+export const tableConfigSchema = z
+  .object({
+    columns: columnSchema.array().max(60),
+    pageSize: z.union([z.literal(10), z.literal(25), z.literal(50), z.literal(100)]).optional(),
+    headerHidden: z.boolean().optional(),
+    hidden: z.boolean().optional(),
+    ...lifecycleShape,
+  })
+  .strict();
 export type TableConfig = z.infer<typeof tableConfigSchema>;
 // A record card's field boxes and free-text boxes (FLOW-255), on the card's
 // grid (FLOW-390). The grid is absent only in version 3 documents (pixel
@@ -267,9 +288,19 @@ export const rowKeySchema = z
   .string()
   .max(160)
   .regex(/^[a-z0-9]+(?:[-_.][a-z0-9]+)*$/, "Use a key such as page-actions.");
-export const rowItemSchema = z.object({ style: styleSchema.optional(), ...lifecycleShape }).strict();
+// FLOW-480/460: an item can be hidden (Hidden items brings it back) and shown
+// only to some roles; a whole row (a filter bar) can be hidden.
+export const rowItemSchema = z
+  .object({ style: styleSchema.optional(), hidden: z.boolean().optional(), visibleTo: visibleToSchema.optional(), ...lifecycleShape })
+  .strict();
 export const layoutRowSchema = z
-  .object({ order: rowItemIdSchema.array().max(60).optional(), items: z.record(rowItemIdSchema, rowItemSchema).optional() })
+  .object({
+    order: rowItemIdSchema.array().max(60).optional(),
+    items: z.record(rowItemIdSchema, rowItemSchema).optional(),
+    hidden: z.boolean().optional(),
+    // A filter bar's own look (FLOW-460).
+    style: styleSchema.optional(),
+  })
   .strict();
 export type LayoutRow = z.infer<typeof layoutRowSchema>;
 
@@ -340,7 +371,8 @@ function schemasFor<G extends z.ZodType>(grid: G) {
     tables: z.record(layoutKeySchema, tableConfigSchema).default({}),
     fieldBoxes: z.record(layoutKeySchema, fieldBoxes).default({}),
     // A card heading or page heading/subtitle: deleted (FLOW-282) or restyled (FLOW-432).
-    headers: z.record(layoutKeySchema, z.object({ ...lifecycleShape, style: styleSchema.optional() }).strict()).optional(),
+    // FLOW-460: shown only to some roles.
+    headers: z.record(layoutKeySchema, z.object({ ...lifecycleShape, style: styleSchema.optional(), visibleTo: visibleToSchema.optional() }).strict()).optional(),
     // Buttons, toggles and filters in a row (FLOW-432): a page's action row, a
     // card heading's actions, a filter bar. Keyed by the row's key; each item by
     // its id (its wording key, or a LayoutItem id). Order, style and deletion.
@@ -731,6 +763,8 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
     if (!styleContrastOk(header.style))
       problems.push({ path: `headers.${key}.style`, message: "Text and background colors are too close." });
   for (const [key, row] of Object.entries(doc.rows ?? {})) {
+    if (!styleContrastOk(row.style))
+      problems.push({ path: `rows.${key}.style`, message: "Text and background colors are too close." });
     for (const [id, item] of Object.entries(row.items ?? {}))
       if (!styleContrastOk(item.style))
         problems.push({ path: `rows.${key}.items.${id}.style`, message: "Text and background colors are too close." });
