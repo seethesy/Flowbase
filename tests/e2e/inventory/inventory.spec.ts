@@ -147,7 +147,7 @@ test("creates a decor kit and a used-up Master item, filters below par and count
   await expect(page.getByRole("row", { name: /Candles/ })).toContainText("Rental");
   await page.getByLabel("Below par only").check();
   await expect(
-    page.getByRole("button", { name: "Candles", exact: true }),
+    page.getByRole("button", { name: "Candles", exact: true }).first(),
   ).toBeVisible();
   await choose(page.getByRole("combobox", { name: "Start stock count" }), { label: "Warehouse" });
   await expect(page).toHaveURL(/#\/inventory\/counts\/[0-9a-f-]{36}$/);
