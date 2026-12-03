@@ -22,7 +22,7 @@ export function NothingYet() {
       <EmptyState
         title={<T id="heading-overview.empty.title">Nothing here yet</T>}
         description={can("layout.edit")
-          ? <T id="heading-overview.empty.admin">Turn on Edit screen text to add cards, tables and text to this page.</T>
+          ? <T id="heading-overview.empty.admin">Click Edit page to add cards, tables and text to this page.</T>
           : <T id="heading-overview.empty.description">Cards added to this page will show here.</T>}
       />
     </section>

@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { fieldDef, readableFields, type SourceKey } from "../../../shared/fields";
 import { layoutItemGone, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
 import { usePermissions } from "../permissions";
-import { addBlock, boxGridDoc, emptySlots, fromBoxGridDoc, type Target } from "../../../shared/page-grid";
+import { addBlock, boxGridDoc, emptyBoxGrid, emptySlots, fromBoxGridDoc, type Target } from "../../../shared/page-grid";
 
 // Adding and removing boxes on a card's inner grid (FLOW-255/256): field boxes
 // from the source's registry and free-text boxes (Heading, Text, Note). Edit
@@ -27,15 +27,15 @@ export function newBoxId(prefix: string, taken: Iterable<string>): string {
 }
 
 // A card with no boxes yet (FLOW-390): one column, one row.
-export const emptyBoxGrid = (): BoxGrid => ({ grid: { cols: [10000], rows: [600], regions: [] }, boxes: [] });
+export { emptyBoxGrid };
 
 // Puts a box on the card's grid (FLOW-390): into the cell the Admin picked, or
-// the first empty cell, or a new row at the bottom spanning every column.
+// the first empty cell, or a new one-column row at the bottom.
 // Unchanged when the grid is full (40 rows).
 export function addBox(container: BoxGrid, box: LayoutBox, target?: Target): BoxGrid {
   const doc = boxGridDoc(container);
   const empty = emptySlots(doc)[0];
-  const result = addBlock(doc, box, target ?? (empty ? { x: empty.x, y: empty.y } : "bottom"));
+  const result = addBlock(doc, box, target ?? empty ?? "bottom");
   return result.ok ? fromBoxGridDoc(result.doc) : container;
 }
 export const fieldBox = (boxes: LayoutBox[], field: string): LayoutBox => ({

@@ -7,6 +7,7 @@ import { createTask } from "../../../worker/records/tasks/tasks";
 import { taskInputSchema, type TaskInput } from "../../../shared/tasks";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { calendarWhenParts } from "../../../src/features/events/calendar-entries";
+import { startEditing, saveAndExit } from "../live-edit";
 
 // FLOW-296 and FLOW-297 on the real Worker and database: a dropdown in a table
 // row changes its value without opening the record, a click elsewhere on the
@@ -86,12 +87,11 @@ test("an Admin resizes columns on SOPs and My Dashboard tasks, for everyone (FLO
   await expect(page.getByRole("heading", { name: "Truck loading procedure" })).toBeVisible();
   for (const [path, column] of [["/#/tasks", "Due"], ["/#/sops", "Title"]] as const) {
     await page.goto(path);
-    await page.getByRole("button", { name: "Edit screen text" }).click();
+    await startEditing(page);
     const handle = page.getByRole("separator", { name: `Resize ${column}` }).first();
     await handle.focus();
     for (let i = 0; i < 5; i += 1) await handle.press("ArrowRight");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+    await saveAndExit(page);
     await page.reload();
     await expect(page.getByRole("columnheader", { name: column }).first()).toHaveAttribute("style", /width: \d+px/);
     await expect(page.getByRole("separator", { name: `Resize ${column}` }).first()).toBeVisible();

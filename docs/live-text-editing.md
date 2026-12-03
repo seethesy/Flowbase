@@ -12,11 +12,15 @@ for anyone adding or changing screen text.
   `GET /api/copy` returns every override; `PUT /api/copy` saves a batch in one
   transaction; `DELETE /api/copy/:key` resets one key to its default. Saving needs
   `copy.edit` (Admin only). Overrides render as text, never HTML.
-- In the header, the Admin's pencil turns on edit mode: every string gets a dashed
-  outline, a click opens an inline editor (a click on text inside a button or link
-  edits it and doesn't press it), a dot marks strings that differ from their
-  default, and **Save** / **Cancel** replace the pencil. Leaving a page with unsaved
-  edits asks Save, Discard or Stay. Saved wording shows for everyone at once.
+- In the header, the Admin's **Edit page** button turns on edit mode (FLOW-455;
+  it was a pencil): every string gets a dashed outline, a click opens an inline
+  editor (a click on text inside a button or link edits it and doesn't press
+  it), a dot marks strings that differ from their default, and the editor's top
+  bar replaces the header with **Undo** / **Redo**, **Cancel** and **Save
+  changes ▾** (Save and keep editing, Save and exit), saving wording, layouts and
+  the sidebar together (docs/page-layouts.md, "Workspace Builder editor").
+  Leaving a page with unsaved edits asks Save, Discard or Stay. Saved wording
+  shows for everyone at once.
 
 Out of scope: record data, print and PDF documents (`/print/*`,
 `src/components/print`, `print-sample`, `beo-print`, `offline-beos`, recipe print

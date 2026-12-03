@@ -1,5 +1,6 @@
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
+import { startEditing, cancelEditing, saveAndExit } from "../live-edit";
 
 // Which roles see each sidebar heading and tab (FLOW-284), on the real Worker and
 // database. Each scenario starts from an empty database: nothing hidden.
@@ -61,13 +62,12 @@ test("Admin hides Sales › Network, Past Events and Time Tracking from Part-tim
 
 test("the live-edit popover and the Settings grid show and save the same values (AC5)", async ({ page }) => {
   await page.goto("/#/sales/overview");
-  await page.getByRole("button", { name: "Edit screen text" }).click();
+  await startEditing(page);
   await page.getByRole("button", { name: "Who sees Sales › Network" }).click();
   const popover = page.getByRole("dialog", { name: "Who sees Sales › Network" });
   await expect(popover.getByRole("checkbox", { name: /^Admin/ })).toBeEnabled();
   await popover.getByRole("checkbox", { name: /^Part Time Staff/ }).uncheck();
-  await page.getByRole("group", { name: "Editing screen text" }).getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 
   // The grid shows what the popover saved.
   await page.goto("/#/settings/permissions");
@@ -76,10 +76,10 @@ test("the live-edit popover and the Settings grid show and save the same values 
   await venuesCell(page).check();
   await saveSettings(page);
   await page.goto("/#/sales/overview");
-  await page.getByRole("button", { name: "Edit screen text" }).click();
+  await startEditing(page);
   await page.getByRole("button", { name: "Who sees Sales › Network" }).click();
   await expect(
     page.getByRole("dialog", { name: "Who sees Sales › Network" }).getByRole("checkbox", { name: /^Part Time Staff/ }),
   ).toBeChecked();
-  await page.getByRole("group", { name: "Editing screen text" }).getByRole("button", { name: "Cancel" }).click();
+  await cancelEditing(page);
 });

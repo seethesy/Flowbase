@@ -4,6 +4,7 @@ import { choose } from "../dropdown";
 import { juniper } from "../fixtures";
 import { seedRecords } from "../database";
 import { builtin, edit, editBlock, gridDoc, putLayout, save, viewBlock } from "./page-grid-helpers";
+import { cancelEditing } from "../live-edit";
 
 // Arranging the sidebar in live edit (FLOW-405) and hiding things from Admin's
 // own normal view (FLOW-406), on the real Worker and database.
@@ -101,7 +102,7 @@ test("removing a tab hides it for everyone and Restore brings it back; Cancel di
   // Cancel discards the session's tab changes.
   await edit(page);
   await salesTabs(page).getByRole("button", { name: "Remove Sales › Analytics" }).click();
-  await page.getByRole("group", { name: "Editing screen text" }).getByRole("button", { name: "Cancel" }).click();
+  await cancelEditing(page);
   await expect(salesTabs(page).getByRole("link", { name: "Analytics" })).toBeVisible();
   await page.reload();
   await expect(salesTabs(page).getByRole("link", { name: "Analytics" })).toBeVisible();
@@ -143,7 +144,7 @@ test("Admin hides Marketing › SEO from Admin: gone in normal view, dimmed with
   const seo = page.getByRole("navigation", { name: "Marketing pages" }).getByRole("link", { name: /^SEO/ });
   await expect(seo).toHaveClass(/nav-is-hidden/);
   await expect(seo).toContainText("Hidden");
-  await page.getByRole("group", { name: "Editing screen text" }).getByRole("button", { name: "Cancel" }).click();
+  await cancelEditing(page);
   await page.goto("/#/marketing/overview");
   await expect(page.getByRole("navigation", { name: "Marketing pages" }).getByRole("link", { name: /^SEO/ })).toHaveCount(0);
 

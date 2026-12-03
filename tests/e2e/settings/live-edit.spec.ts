@@ -1,5 +1,6 @@
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
+import { editPage, startEditing as openEditor, saveAndExit, saveChanges } from "../live-edit";
 
 // Admin live text editing (FLOW-240), against the real Worker and database.
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
@@ -16,8 +17,8 @@ const closeNav = async (page: Page, isMobile: boolean) => {
 };
 const editor = (page: Page) => page.getByRole("dialog", { name: "Edit text" });
 const startEditing = async (page: Page) => {
-  await page.getByRole("button", { name: "Edit screen text" }).click();
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await openEditor(page);
+  await expect(saveChanges(page)).toBeDisabled();
 };
 
 test("saves a sidebar label and an empty state for everyone (AC2, AC8)", async ({ page, browser, isMobile }) => {
@@ -34,8 +35,7 @@ test("saves a sidebar label and an empty state for everyone (AC2, AC8)", async (
   await closeNav(page, isMobile);
   await page.getByText("No records found").click();
   await editor(page).getByRole("textbox", { name: "Text" }).fill("<b>Nothing here yet</b>");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 
   // Another user sees the new wording, as plain text (AC7), and no pencil (AC1).
   // The new context takes the project's viewport, so phones open the drawer.
@@ -45,7 +45,7 @@ test("saves a sidebar label and an empty state for everyone (AC2, AC8)", async (
   await other.goto("/#/venues");
   await expect((await openNav(other, isMobile)).getByText("Selling", { exact: true })).toBeVisible();
   await expect(other.getByText("<b>Nothing here yet</b>")).toBeVisible();
-  await expect(other.getByRole("button", { name: "Edit screen text" })).toHaveCount(0);
+  await expect(editPage(other)).toHaveCount(0);
   await context.close();
 });
 
@@ -57,7 +57,7 @@ test("Cancel discards every pending edit (AC3)", async ({ page, isMobile }) => {
   await editor(page).getByRole("button", { name: "Done" }).click();
   await closeNav(page, isMobile);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await expect(editPage(page)).toBeVisible();
   await expect((await openNav(page, isMobile)).getByText("Sales", { exact: true })).toBeVisible();
   await page.reload();
   await expect((await openNav(page, isMobile)).getByText("Sales", { exact: true })).toBeVisible();
@@ -106,9 +106,9 @@ test("blocks Save while a placeholder is missing (AC5)", async ({ page }) => {
   await page.getByText(/^0–0 of 0/).click({ position: { x: 2, y: 4 } });
   await editor(page).getByRole("textbox", { name: "Text" }).fill("{first} of {total} {label}");
   await expect(editor(page).getByRole("alert")).toHaveText("Keep {last} in the text");
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(saveChanges(page)).toBeDisabled();
   await editor(page).getByRole("textbox", { name: "Text" }).fill("{first}–{last} of {total} {label} shown");
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await expect(saveChanges(page)).toBeEnabled();
 });
 
 test("resets a saved string to its default (AC6)", async ({ page, isMobile }) => {
@@ -118,7 +118,7 @@ test("resets a saved string to its default (AC6)", async ({ page, isMobile }) =>
   await editor(page).getByRole("textbox", { name: "Text" }).fill("Selling");
   await editor(page).getByRole("button", { name: "Done" }).click();
   await closeNav(page, isMobile);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await saveAndExit(page);
   await expect((await openNav(page, isMobile)).getByText("Selling", { exact: true })).toBeVisible();
   await closeNav(page, isMobile);
   await startEditing(page);
@@ -126,8 +126,7 @@ test("resets a saved string to its default (AC6)", async ({ page, isMobile }) =>
   await editor(page).getByRole("button", { name: "Reset to default" }).click();
   await editor(page).getByRole("button", { name: "Done" }).click();
   await closeNav(page, isMobile);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
   await page.reload();
   await expect((await openNav(page, isMobile)).getByText("Sales", { exact: true })).toBeVisible();
 });

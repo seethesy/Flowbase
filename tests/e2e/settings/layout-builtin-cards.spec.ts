@@ -5,16 +5,16 @@ import { seedUsers } from "../../../worker/db/seed";
 import { choose } from "../dropdown";
 import { consumable, fallGala, juniper, lead } from "../fixtures";
 import { seedInventory, seedLeads, seedRecords } from "../database";
+import { editPage, saveAndExit } from "../live-edit";
 
 // FLOW-279 against the real Worker and database: an Admin edits what a built-in
 // card shows (Dashboard My Leads, a client's Events), everyone sees it, Reset
 // card restores it; and the inventory tables take a column set and export it.
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
 
-const edit = (page: Page) => page.getByRole("button", { name: "Edit screen text" }).click();
+const edit = (page: Page) => editPage(page).click();
 const save = async (page: Page) => {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 };
 async function asUser(browser: Browser, userId: string) {
   const context = await browser.newContext();
@@ -131,7 +131,7 @@ for (const entry of [
     await other.page.goto(entry.path);
     if (entry.tab) await other.page.getByRole("tab", { name: entry.tab, exact: true }).click();
     await expect(other.page.locator(`[data-card-id="${entry.id}"]`).getByRole("heading", { name: entry.name, exact: true })).toBeVisible();
-    await expect(other.page.getByRole("button", { name: "Edit screen text" })).toHaveCount(0);
+    await expect(editPage(other.page)).toHaveCount(0);
     await other.close();
     await edit(page);
     await page.getByRole("button", { name: `Edit ${entry.name}`, exact: true }).click();

@@ -4,6 +4,7 @@ import { seedUsers } from "../../../worker/db/seed";
 import { choose } from "../dropdown";
 import { fallGala, juniper, lead } from "../fixtures";
 import { seedLeads, seedRecords } from "../database";
+import { editPage, saveAndExit, tool } from "../live-edit";
 
 // FLOW-274: the layout features FLOW-273 left without Playwright coverage, on the
 // real Worker and database: drag and resize, colors, restricted roles, the event
@@ -13,22 +14,10 @@ const partTime = seedUsers.find((user) => user.role === "part_time_staff")!;
 
 const csvHeader = async (download: import("@playwright/test").Download) =>
   (await readFile((await download.path())!, "utf8")).split(/\r?\n/)[0];
-const edit = (page: Page) => page.getByRole("button", { name: "Edit screen text" }).click();
+const edit = (page: Page) => editPage(page).click();
 const save = async (page: Page) => {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 };
-async function dragBy(page: Page, handle: ReturnType<Page["locator"]>, dx: number, dy = 0) {
-  await handle.scrollIntoViewIfNeeded();
-  const box = (await handle.boundingBox())!;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 5 });
-  await page.mouse.move(x + dx, y + dy, { steps: 5 });
-  await page.mouse.up();
-}
 async function asUser(browser: import("@playwright/test").Browser, userId: string) {
   const context = await browser.newContext();
   const other = await context.newPage();
@@ -39,25 +28,33 @@ async function asUser(browser: import("@playwright/test").Browser, userId: strin
 test("an Admin moves and resizes a built-in card, saves, and another user sees it (AC1)", async ({ page, browser }) => {
   await page.goto("/#/venues");
   await edit(page);
-  // Page grid (FLOW-321): a second column halves every block; the List then
-  // moves into the new column by its handle.
-  const frame = page.locator('[data-page-layout="venues.list"] > .page-grid-frame > [data-block-id="list"]');
+  // Page grid (FLOW-321, FLOW-458): a second column in List's row halves it;
+  // List then moves into the new column by dragging it.
+  const frame = page.locator('[data-grid-key="page:venues.list"][data-block-id="list"]');
   await expect(frame).toBeVisible();
   const before = (await frame.boundingBox())!;
-  await page.getByRole("button", { name: "Add column right of column 1", exact: true }).click();
-  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  const rowNumber = /, row (\d+)/.exec((await frame.getAttribute("aria-label")) ?? "")?.[1] ?? "1";
+  await page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Grid" }).click();
+  await page.getByRole("complementary", { name: "Grid panel" }).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
   const resized = (await frame.boundingBox())!;
   expect(resized.width).toBeLessThan(before.width * 0.75);
-  await dragBy(page, frame.locator(".layout-handle"), Math.round(before.width / 2));
+  // From the frame's own edge, clear of the card's controls, to the empty cell.
+  await frame.scrollIntoViewIfNeeded();
+  const at = (await frame.boundingBox())!;
+  await page.mouse.move(at.x + 4, at.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 4 + at.width / 2, at.y + at.height / 2, { steps: 5 });
+  await page.mouse.move(at.x + at.width * 1.5, at.y + at.height / 2, { steps: 5 });
+  await page.mouse.up();
   const moved = (await frame.boundingBox())!;
   expect(moved.x).toBeGreaterThan(resized.x + 20);
   await save(page);
 
   const saved = page.locator('[data-block-id="list"]');
-  await expect(saved).toHaveAttribute("style", /grid-area: \d+ \/ 2 \/ span 1 \/ span 1;/);
+  await expect(saved).toHaveAttribute("style", /grid-column: 2 \/ span 1;/);
   const other = await asUser(browser, salesperson.id);
   await other.page.goto("/#/venues");
-  await expect(other.page.locator('[data-block-id="list"]')).toHaveAttribute("style", /grid-area: \d+ \/ 2 \/ span 1 \/ span 1;/);
+  await expect(other.page.locator('[data-block-id="list"]')).toHaveAttribute("style", /grid-column: 2 \/ span 1;/);
   await other.close();
 });
 
@@ -68,7 +65,7 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
   await edit(page);
 
   // A single field box.
-  await page.getByRole("button", { name: "Style Name", exact: true }).click();
+  await (await tool(page, "Name", "Style Name")).click();
   const boxStyle = page.getByRole("dialog", { name: "Style" });
   await boxStyle.getByRole("button", { name: "Background color: Soft green" }).dispatchEvent("click");
   await boxStyle.getByRole("button", { name: "Text color: Primary" }).dispatchEvent("click");
@@ -83,7 +80,7 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
   // One Fields picker for Table and Boxes (FLOW-327).
   await builder.getByRole("checkbox", { name: "Show Name", exact: true }).click();
   await builder.getByRole("button", { name: "Save card" }).click();
-  await page.getByRole("button", { name: "Style Client snapshot", exact: true }).click();
+  await (await tool(page, "Client snapshot", "Style Client snapshot")).click();
   const cardStyle = page.getByRole("dialog", { name: "Style" });
   await cardStyle.getByRole("button", { name: "Background color: Soft green" }).click();
   await cardStyle.getByRole("button", { name: "Done" }).click();
@@ -99,7 +96,7 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
 
   // Default on the box restores its look.
   await edit(page);
-  await page.getByRole("button", { name: "Style Name", exact: true }).click();
+  await (await tool(page, "Name", "Style Name")).click();
   const again = page.getByRole("dialog", { name: "Style" });
   await again.getByRole("group", { name: "Background color" }).getByRole("button", { name: "Default" }).dispatchEvent("click");
   await again.getByRole("group", { name: "Text color" }).getByRole("button", { name: "Default" }).dispatchEvent("click");
@@ -143,9 +140,9 @@ test("event page: hide a field with Edit mode matching, required fields can go t
 
   await edit(page);
   // FLOW-431: required fields can be hidden and deleted too.
-  await expect(page.getByRole("button", { name: "Hide Event", exact: true })).toHaveCount(1);
+  await expect(await tool(page, "Event", "Hide Event")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Delete Event", exact: true })).toHaveCount(1);
-  await page.getByRole("button", { name: "Hide Dress code" }).click();
+  await (await tool(page, "Dress code", "Hide Dress code")).click();
   // A heading inside the card, and a note on the page.
   const card = page.locator('[data-field-card="event-facts"]');
   await choose(card.locator("xpath=ancestor::section[1]").getByRole("combobox", { name: "Add text" }), "heading");
@@ -171,9 +168,9 @@ test("event page: hide a field with Edit mode matching, required fields can go t
 
   // Delete both texts.
   await edit(page);
-  await page.getByRole("button", { name: "Delete Note", exact: true }).click();
+  await (await tool(page, "Note", "Delete Note")).click();
   await page.getByRole("dialog", { name: "Delete Note?", exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
-  await page.getByRole("button", { name: "Delete Heading", exact: true }).click();
+  await (await tool(page, "Heading", "Delete Heading")).click();
   await page.getByRole("dialog", { name: "Delete Heading?", exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
   await save(page);
   await expect(page.getByRole("heading", { name: "Gala facts" })).toHaveCount(0);
@@ -246,7 +243,7 @@ test("a This record 2 × 2 Boxes card and an event's Tasks related list: add, ed
 
   // Editing, then Cancel leaves the card as it was.
   await edit(page);
-  await page.getByRole("button", { name: "Edit This client" }).click();
+  await (await tool(page, "This client", "Edit This client")).click();
   builder = page.getByRole("dialog", { name: "Card builder" });
   await builder.getByLabel("Title").fill("Renamed card");
   await builder.getByRole("button", { name: "Cancel" }).click();
@@ -261,7 +258,7 @@ test("a This record 2 × 2 Boxes card and an event's Tasks related list: add, ed
 
   // Delete it.
   await edit(page);
-  await page.getByRole("button", { name: "Delete Our client", exact: true }).click();
+  await (await tool(page, "Our client", "Delete Our client")).click();
   await page.getByRole("dialog", { name: "Delete Our client?", exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
   await save(page);
   await expect(page.getByRole("heading", { name: "Our client" })).toHaveCount(0);

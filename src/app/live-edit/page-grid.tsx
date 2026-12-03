@@ -15,7 +15,8 @@ import {
   type ReactNode,
 } from "react";
 import { builtinCard, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
-import { blockShown, foldedRows, gridTemplate, growingRowTemplate, keptPlace, keptTracks, rowPixels, spanPixels } from "../../../shared/page-grid";
+import { blockShown, lineFolded, viewGrid, type LineRef } from "../../../shared/page-grid";
+import { fillStyle, GridLayout } from "./grid-layout";
 import { BlockFoldContext } from "../../components/shared/card-fold";
 import { CustomCard } from "../../components/custom-card";
 import { BlockHeading } from "./block-heading";
@@ -23,7 +24,6 @@ import { variantNames } from "./box-editor";
 import {
   codeDefault,
   PageLayoutProvider,
-  readingOrder,
   usePageLayout,
   withBuiltins,
   type BuiltinBlock,
@@ -31,6 +31,7 @@ import {
 } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
 import { usePermissions } from "../permissions";
+import { useLiveEdit } from "../copy";
 import {
   cardShown,
   dashboardCards,
@@ -48,12 +49,12 @@ import { LazyPageNote } from "../../features/notes/lazy-page-note";
 // A page's arrangeable layout (FLOW-253). Each <Block> is one of the page's
 // built-in sections. With no saved layout and outside edit mode the page renders
 // its children exactly as before, with no wrapper. With a saved layout the
-// blocks sit on the page grid (FLOW-319/320): columns keep their shares of the
-// content width; each row is its own percentage of the screen height (FLOW-357),
-// so rows adding up to more than the screen make the page scroll. Each block
-// fills its cell or merged region, empty cells keeping their space. In edit mode
-// an Admin edits that grid (FLOW-321). The edit chrome's wording isn't wrapped
-// in <T>.
+// blocks sit on the page grid (FLOW-319/320, version 5 FLOW-454): each row has
+// its own columns, shares of the content width, and is its own percentage of
+// the screen height (FLOW-357), so rows adding up to more than the screen make
+// the page scroll. Each block fills its whole cell, merged area or stack row
+// (FLOW-461), empty cells keeping their space. In edit mode an Admin edits that
+// grid (FLOW-321, FLOW-458). The edit chrome's wording isn't wrapped in <T>.
 
 // Set inside a page grid's cell: a PageGrid there (an event tab's grid). Its
 // rows follow the same rule (FLOW-357 A1) and the outer cell scrolls; only its
@@ -117,6 +118,7 @@ export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
 // the role must be able to read the card's source area. Edit mode shows every
 // block so an Admin can always reach them.
 export function blockVisible(pageKey: string, block: LayoutBlock, role: string | undefined): boolean {
+  // Previewing as a role (FLOW-455) applies the same rules for that role.
   if (!role || block.kind === "text") return true;
   if (!cardShown(block.visibleTo, role)) return false;
   const matrix = policyMatrix();
@@ -173,6 +175,9 @@ export function PageGrid({
   const content = new Map(elements.map((element) => [element.props.id, element.props.children]));
   const layout = usePageLayout(pageKey, builtins, record);
   const { actor } = usePermissions();
+  // "Preview as…" a role (FLOW-455): the page as that role sees it.
+  const preview = useLiveEdit().previewRole;
+  const role = preview ?? (actor ? roleKeyOf(actor) : undefined);
   // No saved layout: the page as its code lays it out, minus the cards this role
   // can't read (FLOW-269).
   if (!layout.doc && !layout.editing)
@@ -182,7 +187,7 @@ export function PageGrid({
           (child) =>
             !isValidElement<BlockProps>(child) ||
             child.type !== Block ||
-            blockVisible(pageKey, { kind: "builtin", id: child.props.id, x: 0, y: 0, w: 1, h: 1 }, actor ? roleKeyOf(actor) : undefined),
+            blockVisible(pageKey, { kind: "builtin", id: child.props.id, x: 0, y: 0, w: 1, h: 1 }, role),
         )}
       </PageLayoutProvider>
     );
@@ -192,7 +197,7 @@ export function PageGrid({
       {layout.editing ? (
         <Suspense fallback={null}><PageGridEditor layout={layout} doc={doc} builtins={builtins} content={content} /></Suspense>
       ) : (
-        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={actor ? roleKeyOf(actor) : undefined} />
+        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={role} />
       )}
     </PageLayoutProvider>
   );
@@ -200,10 +205,11 @@ export function PageGrid({
 
 // View mode (FLOW-320): no guides, labels or controls. A block the code didn't
 // render this time (another tab, a permission) or that this role can't see is
-// absent: a row or column holding only absent blocks collapses, the other
-// columns keep their ratios and the other rows their heights; tracks authored
-// empty keep their space (FLOW-320 A3). Each row is its percentage of the
-// screen height (FLOW-357) at least, and grows to fit its cards (FLOW-368).
+// absent: a column, row or stack row holding only absent blocks collapses, the
+// others keep their shares and heights; tracks authored empty keep their space
+// (FLOW-320 A3). Each row is its percentage of the screen height at least and
+// grows to fit its cards (FLOW-368); every card fills its cell, so a row that
+// grows stretches each card in it (FLOW-461).
 function GridView({
   pageKey,
   doc,
@@ -221,32 +227,33 @@ function GridView({
   const present = shown.filter(
     (block) => blockVisible(pageKey, block, role) && (block.kind !== "builtin" || content.has(block.id)),
   );
-  const kept = keptTracks(doc.grid, shown, present);
+  const view = viewGrid(doc.grid, shown, present);
   const frame = useGridFrame();
-  const rowPx = rowPixels(kept.rows.map((index) => doc.grid.rows[index]), frame.screen);
   // FLOW-422: a folded card is only as tall as its header, and a row whose
   // cards are all folded shrinks to them, so the cards below move up.
   const folds = useBlockFolds();
-  const collapsed = foldedRows(present, kept, folds.folded);
+  const collapsed = (ref: LineRef) => lineFolded(view.items, ref, folds.folded);
   return (
-    <div
-      ref={frame.ref}
+    <GridLayout
+      grid={view.grid}
+      items={view.items}
+      screen={frame.screen}
+      colGap={GRID_GAP}
+      rowGap={GRID_GAP}
       className="page-grid"
-      data-page-layout={pageKey}
-      style={{
-        gridTemplateColumns: gridTemplate(kept.cols.map((index) => doc.grid.cols[index])),
-        gridTemplateRows: growingRowTemplate(rowPx, collapsed),
-      }}
-    >
-      {readingOrder(present).map((block) => (
+      rootRef={frame.ref}
+      rootProps={{ "data-page-layout": pageKey }}
+      collapsed={collapsed}
+      renderItem={(block, place) => (
         <div
           key={block.id}
           className={`page-grid-block ${blockClass(block)}`}
-          // FLOW-389: at least its rows' set height, then only as tall as its
-          // own content; a taller card in the same row doesn't stretch it.
-          // Folded (FLOW-422): just its header.
-          style={{ ...keptPlace(block, kept), minHeight: folds.folded.has(block.id) ? undefined : spanPixels(block, kept, rowPx, GRID_GAP), ...styleVars(block.style) }}
+          // FLOW-461: the card fills its cell; "Fill the whole space" off keeps
+          // FLOW-389's rule (its row's set height at least, then its own
+          // content). Folded (FLOW-422): just its header.
+          style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, frame.screen, folds.folded.has(block.id)), ...styleVars(block.style) }}
           data-block-id={block.id}
+          data-fill={block.fill === false ? "false" : undefined}
           data-folded={folds.folded.has(block.id) ? "true" : undefined}
         >
           <GridNesting.Provider value={true}>
@@ -255,8 +262,8 @@ function GridView({
             </BlockFoldContext.Provider>
           </GridNesting.Provider>
         </div>
-      ))}
-    </div>
+      )}
+    />
   );
 }
 

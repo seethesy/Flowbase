@@ -2,6 +2,7 @@ import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { lead } from "../fixtures";
 import { seedLeads } from "../database";
+import { startEditing, saveAndExit } from "../live-edit";
 
 // FLOW-273 against the real Worker and database: Leads columns (add Guests, hide
 // and reorder, drag a width), and a field added to the lead page's boxes showing
@@ -14,7 +15,7 @@ test("adds Guests, hides Source and resizes a column on Leads, for everyone (FLO
   await expect(page.getByRole("columnheader", { name: "Source" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Guests" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Edit screen text" }).click();
+  await startEditing(page);
   await page.getByRole("button", { name: "Columns" }).click();
   const picker = page.getByRole("dialog", { name: "Columns" });
   await picker.getByRole("checkbox", { name: "Show Guests" }).click();
@@ -30,8 +31,7 @@ test("adds Guests, hides Source and resizes a column on Leads, for everyone (FLO
   const handle = page.getByRole("separator", { name: "Resize Guests" });
   await handle.focus();
   for (let i = 0; i < 5; i += 1) await handle.press("ArrowRight");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
   // The saved width is applied to the header (the table may lay out wider).
   await expect(page.getByRole("columnheader", { name: "Guests" })).toHaveAttribute("style", /width: \d+px/);
   await expect(page.getByRole("separator", { name: "Resize Guests" })).toBeVisible();

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "../auth-fixture";
+import { startEditing, tool } from "../live-edit";
 
 // FLOW-347: every Settings card has a fold arrow at its top right. Settings
 // cards start open (A2); a fold is remembered on this device (A1).
@@ -34,9 +35,9 @@ test("every Settings card folds to its title bar and back, by mouse and keyboard
 test("a folded card keeps its live-edit chrome (AC4)", async ({ page }) => {
   await page.goto("/#/settings");
   await card(page, "Company profile").getByRole("button", { name: "Fold Company profile" }).click();
-  await page.getByRole("button", { name: "Edit screen text" }).click();
-  await expect(page.getByRole("button", { name: "Hide on phone: Company", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Delete Company", exact: true }).click();
+  await startEditing(page);
+  await expect(await tool(page, "Company", "Hide on phone: Company")).toBeVisible();
+  await page.getByRole("toolbar", { name: "Company tools" }).getByRole("button", { name: "Delete Company", exact: true }).click();
   await page.getByRole("dialog", { name: "Delete Company?", exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(card(page, "Company profile")).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();

@@ -4,7 +4,8 @@ import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
-import { halfWidthAndDown } from "./page-grid-helpers";
+import { halfWidthAndMove, openGridPanel } from "./page-grid-helpers";
+import { startEditing, saveAndExit } from "../live-edit";
 
 const sections = [
   ["events.staff", "leads", "Production leads"],
@@ -20,12 +21,11 @@ for (const [pageKey, id, name] of sections) {
     await seedRecords({ clients: [juniper()], events: [fallGala()] });
     await browserDb((db) => db.update(s.events).set({ status: "preparation" }).where(eq(s.events.id, fallGala().id)));
     await page.goto(`/#/events/${fallGala().id}`);
-    await page.getByRole("button", { name: "Edit screen text" }).click();
-    // A second column: the block is half width, then moves (FLOW-321).
-    await halfWidthAndDown(page, pageKey, name);
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
-    const selector = `[data-page-layout="${pageKey}"] > [data-block-id="${id}"]`;
+    await startEditing(page);
+    // A second column in its row: the block is half width, then moves (FLOW-458).
+    await halfWidthAndMove(page, pageKey, name);
+    await saveAndExit(page);
+    const selector = `.page-grid[data-page-layout="${pageKey}"] > .grid-line > [data-block-id="${id}"]`;
     await expect(page.locator(selector)).toHaveCSS("grid-column-end", "span 1");
     const placed = await page.locator(selector).getAttribute("style");
     const context = await browser.newContext();
@@ -43,16 +43,19 @@ for (const [path, pageKey] of [["staff", "staff.list"], ["inventory", "inventory
     await browserDb((db) => db.insert(s.uiLayout).values({ pageKey, updatedBy: seedUsers[0].id,
       layout: { version: 1, blocks: [{ kind: "builtin", id: "list", x: 0, y: 0, w: 12, h: 24 }], tables: {}, fieldBoxes: {} } }));
     await page.goto(`/#/${path}`);
-    await expect(page.locator(`[data-page-layout="${pageKey}"] > [data-block-id="list"]`)).toBeVisible();
-    await page.getByRole("button", { name: "Edit screen text" }).click();
+    await expect(page.locator(`.page-grid[data-page-layout="${pageKey}"] > .grid-line > [data-block-id="list"]`)).toBeVisible();
+    await startEditing(page);
     // The saved version 1 layout reads as a page grid (FLOW-321): a second
-    // column makes Filters half width.
-    await page.locator(`[data-page-layout="${pageKey}"] > .page-grid-frame > .layout-grid-guides`).getByRole("button", { name: "Add column right of column 1" }).click();
-    await page.locator(`[data-page-layout="${pageKey}"] > [role=toolbar]`).getByRole("button", { name: "Apply", exact: true }).click();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    // column in Filters' row makes it half width.
+    const label = (await page.locator(`[data-grid-key="page:${pageKey}"][data-block-id="filters"]`).getAttribute("aria-label")) ?? "";
+    const rowNumber = /, row (\d+)/.exec(label)?.[1] ?? "1";
+    await (await openGridPanel(page)).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
+    await saveAndExit(page);
     await page.reload();
-    await expect(page.locator(`[data-page-layout="${pageKey}"] > [data-block-id="filters"]`)).toHaveCSS("grid-column-end", "span 1");
-    await expect(page.locator(`[data-page-layout="${pageKey}"] > [data-block-id="list"]`)).toBeVisible();
+    const filters = page.locator(`.page-grid[data-page-layout="${pageKey}"] > .grid-line > [data-block-id="filters"]`);
+    await expect(filters).toHaveCSS("grid-column-end", "span 1");
+    expect(await filters.evaluate((element) => getComputedStyle(element.parentElement!).gridTemplateColumns.split(" ").length)).toBe(2);
+    await expect(page.locator(`.page-grid[data-page-layout="${pageKey}"] > .grid-line > [data-block-id="list"]`)).toBeVisible();
   });
 }
 

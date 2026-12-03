@@ -3,7 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { CopyProvider, joined, LabelT } from "../../src/app/copy";
-import { LiveEditControls } from "../../src/app/live-edit/live-edit";
+import { EditorControls } from "./editor-controls";
 import { queryClient } from "../../src/app/queryClient";
 import { RoleText } from "../../src/components/shared";
 import { StatusPill } from "../../src/components/ui/status-pill";
@@ -21,7 +21,7 @@ function mount(children: ReactNode, overrides: Record<string, string> = {}) {
   return render(
     <QueryClientProvider client={queryClient}>
       <CopyProvider canEdit>
-        <LiveEditControls />
+        <EditorControls />
         {children}
       </CopyProvider>
     </QueryClientProvider>,
@@ -59,7 +59,7 @@ describe("labels from constant maps", () => {
       </>,
     );
     await waitFor(() => expect(fetch).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: "Edit screen text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit page" }));
     expect(screen.getByText("P Creation").closest("[data-copy-id]")?.getAttribute("data-copy-id")).toBe(
       "labels.pipeline-status.p-creation",
     );

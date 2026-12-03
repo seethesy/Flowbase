@@ -4,26 +4,27 @@ import type { Page } from "@playwright/test";
 import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
-import { halfWidthAndDown } from "./page-grid-helpers";
+import { halfWidthAndMove, openGridPanel } from "./page-grid-helpers";
 import * as s from "../../../worker/db/schema";
+import { startEditing, saveAndExit, saveChanges, tool } from "../live-edit";
 
-// FLOW-278 against the real Worker and database, on the page grid (FLOW-321):
-// the newly wrapped screens get a second column (every block half width) and
-// a block moves with the keyboard, the new style options save for everyone,
-// and phones keep the arrangement while dropping the blocks hidden on phone.
+// FLOW-278 against the real Worker and database, on the page grid (FLOW-321,
+// version 5 FLOW-454): a block's row gets a second column (the block half
+// width) and the block moves into it with the keyboard, the new style options
+// save for everyone, and phones keep the arrangement while dropping the
+// blocks hidden on phone.
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
 const manager = seedUsers.find((user) => user.role === "sales_manager") ?? salesperson;
 
-// One cell of the left column of two, as the inline style the browser
+// The right column of two in its row, as the inline style the browser
 // serializes.
-const halfWidth = /grid-area: \d+ \/ 1 \/ span 1 \/ span 1;/;
+const halfWidth = /grid-column: 2 \/ span 1;/;
 
 const block = (page: Page, pageKey: string, id: string) =>
-  page.locator(`[data-page-layout="${pageKey}"] > [data-block-id="${id}"]`);
+  page.locator(`.page-grid[data-page-layout="${pageKey}"] > .grid-line > [data-block-id="${id}"]`);
 
 async function save(page: Page) {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 }
 
 const screens = [
@@ -39,8 +40,8 @@ for (const screen of screens)
   test(`moves and resizes a card on ${screen.title} for everyone (FLOW-278 AC1, AC2)`, async ({ page, browser, isMobile }) => {
     test.skip(isMobile, "The phone has its own 390px test (AC5).");
     await page.goto(screen.path);
-    await page.getByRole("button", { name: "Edit screen text" }).click();
-    await halfWidthAndDown(page, screen.pageKey, screen.name);
+    await startEditing(page);
+    await halfWidthAndMove(page, screen.pageKey, screen.name);
     await save(page);
     await expect(block(page, screen.pageKey, screen.id)).toHaveAttribute("style", halfWidth);
     const placed = await block(page, screen.pageKey, screen.id).getAttribute("style");
@@ -61,8 +62,8 @@ test("moves a card on an event tab without moving the tab (FLOW-278 AC1)", async
   await browserDb((db) => db.update(s.events).set({ status: "preparation" }).where(eq(s.events.id, fallGala().id)));
   await page.goto(`/#/events/${fallGala().id}`);
   await expect(page.getByRole("heading", { name: "Closeout and returns" })).toBeVisible();
-  await page.getByRole("button", { name: "Edit screen text" }).click();
-  await halfWidthAndDown(page, "events.closeout", "Final notes");
+  await startEditing(page);
+  await halfWidthAndMove(page, "events.closeout", "Final notes");
   await save(page);
   await expect(block(page, "events.closeout", "finish")).toHaveAttribute("style", halfWidth);
   await page.reload();
@@ -72,8 +73,8 @@ test("moves a card on an event tab without moving the tab (FLOW-278 AC1)", async
 
 test("saves the new style options and Default look restores the card (FLOW-278 AC3)", async ({ page, browser }) => {
   await page.goto("/#/recipes");
-  await page.getByRole("button", { name: "Edit screen text" }).click();
-  await page.getByRole("button", { name: "Style List", exact: true }).click();
+  await startEditing(page);
+  await (await tool(page, "List", "Style List")).click();
   const style = page.getByRole("dialog", { name: "Style" });
   await style.getByRole("button", { name: "Highlight" }).click();
   await style.getByRole("group", { name: "Corners" }).getByRole("button", { name: "Square" }).click();
@@ -83,7 +84,7 @@ test("saves the new style options and Default look restores the card (FLOW-278 A
   // Low contrast is refused before saving.
   await style.getByRole("textbox", { name: "Text color hex" }).fill("#eef3ee");
   await expect(style.getByRole("alert")).toContainText("hard to read");
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(saveChanges(page)).toBeDisabled();
   await style.getByRole("textbox", { name: "Text color hex" }).fill("#1f2a24");
   await expect(style.getByRole("alert")).toHaveCount(0);
   await style.getByRole("button", { name: "Done" }).click();
@@ -98,8 +99,8 @@ test("saves the new style options and Default look restores the card (FLOW-278 A
     await expect(list).toHaveClass(new RegExp(name));
   await context.close();
 
-  await page.getByRole("button", { name: "Edit screen text" }).click();
-  await page.getByRole("button", { name: "Style List", exact: true }).click();
+  await startEditing(page);
+  await (await tool(page, "List", "Style List")).click();
   await page.getByRole("dialog", { name: "Style" }).getByRole("button", { name: "Default look" }).click();
   await page.getByRole("dialog", { name: "Style" }).getByRole("button", { name: "Done" }).click();
   await save(page);
@@ -109,12 +110,10 @@ test("saves the new style options and Default look restores the card (FLOW-278 A
 test.describe("on a phone (FLOW-278 AC5, FLOW-320 AC4)", () => {
   test("keeps the saved arrangement and drops only the blocks hidden on phone, their cells left empty", async ({ page, browser }) => {
     await page.goto("/#/tasks");
-    await page.getByRole("button", { name: "Edit screen text" }).click();
-    // Two columns: every block half width on desktop and on a phone alike.
-    const grid = page.locator('[data-page-layout="tasks.dashboard"]');
-    await grid.getByRole("button", { name: "Add column right of column 1", exact: true }).click();
-    await grid.locator("> [role=toolbar]").getByRole("button", { name: "Apply", exact: true }).click();
-    await page.getByRole("button", { name: "Hide on phone: Managing" }).click();
+    await startEditing(page);
+    // Two columns in row 1: My tasks half width on desktop and on a phone alike.
+    await (await openGridPanel(page)).getByRole("button", { name: "Add a column to row 1", exact: true }).click();
+    await (await tool(page, "Managing", "Hide on phone: Managing")).click();
     await save(page);
     await expect(block(page, "tasks.dashboard", "overseeing")).toBeVisible();
 

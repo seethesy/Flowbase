@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "../auth-fixture";
 import { browserDb } from "../database";
 import * as s from "../../../worker/db/schema";
+import { startEditing } from "../live-edit";
 
 // FLOW-277: saved edits that no longer match a screen, on the real Worker and
 // database (AC3), and the nav label kept by its fixed key (AC5).
@@ -18,7 +19,7 @@ test("lists orphaned edits; Delete removes one and Move to key re-keys another (
     });
   });
   await page.goto("/#/venues");
-  await page.getByRole("button", { name: "Edit screen text" }).click();
+  await startEditing(page);
   await notice(page).getByRole("button", { name: "3 saved edits no longer match a screen" }).click();
 
   const title = notice(page).getByRole("listitem").filter({ hasText: "Old title" });

@@ -1,22 +1,33 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import type { LayoutBlock, LayoutDoc } from "../../../shared/layout";
+import type { LayoutBlock, LayoutDoc, LayoutDocV4 } from "../../../shared/layout";
+import type { GridRow } from "../../../shared/page-grid";
+import { startEditing, saveAndExit, select } from "../live-edit";
 
-// Page grid (FLOW-319 to 322) helpers for the specs in this folder: seeding a
-// layout through the real API, entering and saving live edit, and measuring a
-// grid's tracks and boxes.
+// Page grid (FLOW-319 to 322, version 5 FLOW-454) helpers for the specs in
+// this folder: seeding a layout through the real API, entering and saving live
+// edit, selecting elements, and measuring a grid's rows and boxes.
 
 export const GAP = 12;
 
-// A version 4 document (FLOW-357, FLOW-390): column shares and row heights (%
-// of the screen height) in basis points, blocks in track coordinates.
+// A version 4 document (FLOW-357, FLOW-390): one set of columns for every row
+// and merged regions. PUT /api/layout still accepts it and stores version 5
+// (FLOW-454): every row gets these columns, a region across rows becomes a
+// stack beside it.
 export const gridDoc = (
   cols: number[],
   rows: number[],
   blocks: LayoutBlock[],
-  regions: LayoutDoc["grid"]["regions"] = [],
-): LayoutDoc => ({ version: 4, grid: { cols, rows, regions }, blocks, tables: {}, fieldBoxes: {} });
+  regions: LayoutDocV4["grid"]["regions"] = [],
+): LayoutDocV4 => ({ version: 4, grid: { cols, rows, regions }, blocks, tables: {}, fieldBoxes: {} }) as LayoutDocV4;
+// A version 5 row: its height (% of the screen, basis points) and its own columns.
+export const row = (cols: number[], height: number, extra: Partial<GridRow> = {}): GridRow => ({ height, cols, merges: [], stacks: [], ...extra });
+export const stackRow = (cols: number[], height: number) => ({ height, cols, merges: [] });
+export const rowsDoc = (rows: GridRow[], blocks: LayoutBlock[]): LayoutDoc => ({ version: 5, grid: { rows }, blocks, tables: {}, fieldBoxes: {} });
 export const builtin = (id: string, x: number, y: number, w = 1, h = 1, extra: Partial<LayoutBlock> = {}) =>
   ({ kind: "builtin", id, x, y, w, h, ...extra }) as LayoutBlock;
+// A built-in in sub-row `sub` of the stack at column `at` of row y.
+export const stacked = (id: string, y: number, at: number, sub: number, x = 0, w = 1, extra: Partial<LayoutBlock> = {}) =>
+  builtin(id, x, y, w, 1, { at, sub, ...extra });
 
 // PUT /api/layout/:pageKey as the signed-in browser user.
 export async function putLayout(page: Page, pageKey: string, layout: unknown) {
@@ -34,66 +45,75 @@ export async function putLayout(page: Page, pageKey: string, layout: unknown) {
   );
 }
 
-export const edit = (page: Page) => page.getByRole("button", { name: "Edit screen text" }).click();
+export const edit = (page: Page) => startEditing(page);
 export async function save(page: Page) {
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
+  await saveAndExit(page);
 }
 export const toolbar = (page: Page, pageKey: string) => page.locator(`[data-page-layout="${pageKey}"] > [role="toolbar"]`);
-// Applies the edit the toolbar previews.
-export async function apply(page: Page, pageKey: string) {
-  await toolbar(page, pageKey).getByRole("button", { name: "Apply", exact: true }).click();
-}
 
 // The grid element: the frame in edit mode, the grid itself in view mode.
 export const viewGrid = (page: Page, pageKey: string) => page.locator(`.page-grid[data-page-layout="${pageKey}"]`);
 export const editGrid = (page: Page, pageKey: string) => page.locator(`[data-page-layout="${pageKey}"] > .page-grid-frame`);
-export const viewBlock = (page: Page, pageKey: string, id: string) => page.locator(`.page-grid[data-page-layout="${pageKey}"] > [data-block-id="${id}"]`);
-export const editBlock = (page: Page, pageKey: string, id: string) => editGrid(page, pageKey).locator(`> [data-block-id="${id}"]`);
+// A block in view mode: in a row, or in a row's stack.
+export const viewBlock = (page: Page, pageKey: string, id: string) =>
+  viewGrid(page, pageKey).locator(`> .grid-line > [data-block-id="${id}"], > .grid-line > .grid-stack > .grid-subrow > [data-block-id="${id}"]`);
+export const editBlock = (page: Page, pageKey: string, id: string) => page.locator(`[data-grid-key="page:${pageKey}"][data-block-id="${id}"]`);
 // A block in edit mode by its name (its frame's label starts "<name>, row").
 export const namedBlock = (page: Page, pageKey: string, name: string) =>
-  editGrid(page, pageKey)
-    .locator("> [data-block-id]")
-    .and(page.getByLabel(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, rows? \\d`)));
-// Adds a column right of column 1 (every block, in column 1, is then half
-// width) and moves the block down a row with the keyboard (FLOW-321).
-export async function halfWidthAndDown(page: Page, pageKey: string, name: string) {
-  const root = page.locator(`[data-page-layout="${pageKey}"]`);
-  await editGrid(page, pageKey).locator("> .layout-grid-guides").getByRole("button", { name: "Add column right of column 1", exact: true }).click();
-  await root.locator("> [role=toolbar]").getByRole("button", { name: "Apply", exact: true }).click();
+  page
+    .locator(`[data-grid-key="page:${pageKey}"][data-block-id]`)
+    .and(page.getByLabel(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, row \\d`)));
+// Selects a block in edit mode; its mini toolbar (FLOW-455).
+export const selectBlock = (page: Page, pageKey: string, name: string) => select(page, namedBlock(page, pageKey, name), name);
+// The page's own grid's guides, controls and dividers (FLOW-458).
+export const dividers = (grid: Locator) => grid.locator(".layout-divider");
+// Gives the block's row a second column from the Grid panel (the block is then
+// half width) and moves the block into it with the keyboard (FLOW-458).
+export async function halfWidthAndMove(page: Page, pageKey: string, name: string) {
   const item = namedBlock(page, pageKey, name);
+  const label = (await item.getAttribute("aria-label")) ?? "";
+  const rowNumber = Number(/, row (\d+)/.exec(label)?.[1] ?? "1");
+  await item.click({ position: { x: 3, y: 3 } });
+  await (await openGridPanel(page)).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
+  await item.focus();
   await item.press("Enter");
-  await item.press("ArrowDown");
+  await item.press("ArrowRight");
   await item.press("Enter");
+  await expect(namedBlock(page, pageKey, name)).toHaveAttribute("aria-label", new RegExp(`row ${rowNumber}, column 2`));
+}
+export async function openGridPanel(page: Page) {
+  const button = page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Grid" });
+  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+  const panel = page.getByRole("complementary", { name: "Grid panel" });
+  await expect(panel).toBeVisible();
+  return panel;
 }
 
 // Boxes are in page coordinates, so a grid taller than the viewport measures
 // the same however far the page has scrolled.
 export type Box = { x: number; y: number; width: number; height: number };
-// The grid's box and its resolved track sizes in px.
+// The grid's box, each row's box, and each row's resolved column sizes in px.
+// `rows` are the rows' heights and `cols` the first row's columns.
 export async function measure(grid: Locator) {
   await grid.scrollIntoViewIfNeeded();
   return grid.evaluate((element) => {
-    const style = getComputedStyle(element);
     const px = (value: string) => value.split(" ").filter(Boolean).map((part) => parseFloat(part));
-    const box = element.getBoundingClientRect();
-    return {
-      box: { x: box.x + window.scrollX, y: box.y + window.scrollY, width: box.width, height: box.height },
-      cols: px(style.gridTemplateColumns),
-      rows: px(style.gridTemplateRows),
+    const boxOf = (node: Element) => {
+      const r = node.getBoundingClientRect();
+      return { x: r.x + window.scrollX, y: r.y + window.scrollY, width: r.width, height: r.height };
     };
+    const lines = [...element.children].filter((child) => child.classList.contains("grid-row"));
+    const rowBoxes = lines.map(boxOf);
+    const rowCols = lines.map((line) => px(getComputedStyle(line).gridTemplateColumns));
+    return { box: boxOf(element), rowBoxes, rows: rowBoxes.map((r) => r.height), rowCols, cols: rowCols[0] ?? [] };
   });
 }
-// A rectangle of tracks as a box, from a grid's measure.
-export function cellBox(grid: Awaited<ReturnType<typeof measure>>, r: { x: number; y: number; w: number; h: number }): Box {
-  const offset = (sizes: number[], index: number) => sizes.slice(0, index).reduce((a, b) => a + b, 0) + GAP * index;
-  const size = (sizes: number[], from: number, count: number) => sizes.slice(from, from + count).reduce((a, b) => a + b, 0) + GAP * (count - 1);
-  return {
-    x: grid.box.x + offset(grid.cols, r.x),
-    y: grid.box.y + offset(grid.rows, r.y),
-    width: size(grid.cols, r.x, r.w),
-    height: size(grid.rows, r.y, r.h),
-  };
+// A cell (or merged area) of a row as a box, from a grid's measure.
+export function cellBox(grid: Awaited<ReturnType<typeof measure>>, r: { x: number; y: number; w: number }): Box {
+  const cols = grid.rowCols[r.y];
+  const row = grid.rowBoxes[r.y];
+  const offset = cols.slice(0, r.x).reduce((a, b) => a + b, 0) + GAP * r.x;
+  return { x: row.x + offset, y: row.y, width: cols.slice(r.x, r.x + r.w).reduce((a, b) => a + b, 0) + GAP * (r.w - 1), height: row.height };
 }
 export async function boxOf(locator: Locator): Promise<Box> {
   await locator.scrollIntoViewIfNeeded();
@@ -107,15 +127,15 @@ export async function centre(page: Page, box: Box) {
   const [x, y] = await page.evaluate(() => [window.scrollX, window.scrollY]);
   return { x: box.x + box.width / 2 - x, y: box.y + box.height / 2 - y };
 }
-// The grid's own boundaries (a table's column handles are separators too).
-export const dividers = (grid: Locator) => grid.locator("> .layout-grid-guides > .layout-divider");
 // Two boxes within 1px on every edge.
 export function expectSameBox(actual: Box, expected: Box, label: string) {
   for (const key of ["x", "y", "width", "height"] as const)
     expect(Math.abs(actual[key] - expected[key]), `${label} ${key}: ${actual[key]} vs ${expected[key]}`).toBeLessThanOrEqual(1);
 }
-// A view-mode block in its cell or merged area (FLOW-389): its left, top and
-// width are the cell's; it is its rows' set height at least (`setHeight`) and
+// FLOW-461: a view-mode block fills its whole cell, as tall as its row.
+export const expectFills = (actual: Box, cell: Box, label: string) => expectSameBox(actual, cell, label);
+// "Fill the whole space" off (FLOW-461 AC4, FLOW-389's rule): left, top and
+// width are the cell's; it is its row's set height at least (`setHeight`) and
 // grows only for its own content, so a row grown by a neighbour leaves it
 // shorter than the cell.
 export function expectInCell(actual: Box, cell: Box, label: string, setHeight = 0) {
@@ -126,9 +146,9 @@ export function expectInCell(actual: Box, cell: Box, label: string, setHeight = 
 // The screen height rows are a percentage of (FLOW-357): the window's height
 // less the app header.
 export async function screenHeight(page: Page) {
-  // The app shell (and its header) must be on screen first.
-  await expect(page.locator(".top-header")).toBeVisible();
-  return page.evaluate(() => window.innerHeight - (document.querySelector<HTMLElement>(".top-header")?.offsetHeight ?? 0));
+  // The app shell (and its header, or the editor's top bar) must be on screen first.
+  await expect(page.locator(".top-header, .editor-top-bar").first()).toBeVisible();
+  return page.evaluate(() => window.innerHeight - (document.querySelector<HTMLElement>(".top-header, .editor-top-bar")?.offsetHeight ?? 0));
 }
 // Each row within 1px of its percentage of the screen height.
 export function expectRowHeights(rows: number[], percents: number[], screen: number, label = "") {
@@ -143,8 +163,7 @@ export function expectRowsAtLeast(rows: number[], percents: number[], screen: nu
   percents.forEach((percent, index) =>
     expect(rows[index], `${label} row ${index + 1}: ${rows[index]}px`).toBeGreaterThanOrEqual((screen * percent) / 100 - 1));
 }
-// Two boxes in the same columns (x and width within 1px): view and edit agree on
-// columns; a view row may have grown (FLOW-368).
+// Two boxes in the same columns (x and width within 1px).
 export function expectSameColumns(actual: Box, expected: Box, label: string) {
   for (const key of ["x", "width"] as const)
     expect(Math.abs(actual[key] - expected[key]), `${label} ${key}: ${actual[key]} vs ${expected[key]}`).toBeLessThanOrEqual(1);

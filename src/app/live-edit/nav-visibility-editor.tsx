@@ -73,7 +73,7 @@ export function NavWhoSees({ group, tab }: { group: NavGroup; tab?: NavTab }) {
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
-  if (!live.editing || !can("users.manage")) return null;
+  if (!live.editing || live.previewRole || !can("users.manage")) return null;
   const name = tab ? `${group.name} › ${tab.name}` : group.name;
   const key = keyOf(group, tab);
   const current = live.navPending ?? navHidden();

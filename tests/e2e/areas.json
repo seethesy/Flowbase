@@ -252,6 +252,8 @@
         "shared/nav-visibility-schema.ts",
         "shared/nav-visibility.ts",
         "shared/page-grid.ts",
+        "shared/page-grid-v4.ts",
+        "shared/grid-tracks.ts",
         "shared/role-permissions.ts",
         "shared/settings.ts",
         "shared/users.ts",
