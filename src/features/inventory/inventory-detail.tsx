@@ -192,6 +192,12 @@ export function InventoryDetail() {
               <InfoItem wide label={<T id="inventory-detail.inventory-detail.description">Description</T>} editing input={factInput("description")}>{i.description || "—"}</InfoItem>
             </div>
           ) : (<>
+          {i.list === "master" && <>
+            <small><T id="inventory-item-form.item-form-fields.item">Item *</T></small>
+            <p>{i.item}</p>
+            <small><T id="inventory-item-form.item-form-fields.subitem">Subitem</T></small>
+            <p>{i.subitem || "—"}</p>
+          </>}
           <small><T id="inventory-detail.inventory-detail.category">Category</T></small>
           <p>{i.category || "—"}</p>
           <small><T id="inventory-detail.inventory-detail.group-variant">Group / variant</T></small>

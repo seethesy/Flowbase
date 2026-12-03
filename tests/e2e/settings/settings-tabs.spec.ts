@@ -23,7 +23,7 @@ test("Admin Settings tabs keep their URL and show only their own cards", async (
   await page.reload();
   await expect(page.getByRole("tab", { name: "Records" })).toHaveAttribute("aria-selected", "true");
   // FLOW-472: two columns, then Imports full width.
-  await expect(cards).toHaveText(["Lists", "Per-guest ratio defaults", "Fields", "Categories and types", "Locations", "Imports", "Recent imports"]);
+  await expect(cards).toHaveText(["Lists", "Per-guest ratio defaults", "Pull list buffer", "Fields", "Categories and types", "Locations", "Imports", "Recent imports"]);
   const lists = await page.getByRole("heading", { name: "Lists", exact: true }).boundingBox();
   const fields = await page.getByRole("heading", { name: "Fields", exact: true }).boundingBox();
   const imports = await page.getByRole("heading", { name: "Imports", exact: true }).boundingBox();

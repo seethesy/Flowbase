@@ -82,6 +82,7 @@ import { communicationSchema } from "../../shared/communications";
 import { sopSchema, sopSummarySchema } from "../../shared/sops";
 import { historyEntrySchema } from "../../shared/audit";
 import { clientRecipeSchema, recipeSchema, scaledRecipeSchema } from "../../shared/recipes";
+import { associatedItemViewSchema, masterItemLookupSchema } from "../../shared/associated-items";
 import {
   businessDefaultsSchema,
   businessSettingsSchema,
@@ -232,6 +233,8 @@ export function responseSchema(
   }
   if (resource === "inventory") {
     const tail = path.split("/")[5];
+    if (id === "master-items") return masterItemLookupSchema;
+    if (tail === "associated-items") return associatedItemViewSchema.array();
     if (id === "categories") return !action && method === "GET"
       ? z.object({ categories: inventoryCategorySchema.array(), types: inventoryTypeSchema.array() })
       : inventoryCategorySchema;
@@ -257,6 +260,7 @@ export function responseSchema(
     return !action && method === "GET" ? itemSchema.array() : itemSchema;
   }
   if (resource === "recipes") {
+    if (action === "associated-items") return associatedItemViewSchema.array();
     if (id === "client") return clientRecipeSchema.array();
     // The stored client recipe book (FLOW-301).
     if (id === "client-book") return documentSchema;

@@ -16,6 +16,7 @@ import { CategoriesCard } from "../../inventory/inventory-categories";
 import { LocationsCard } from "../../inventory/inventory-sections";
 import { ImportsCard } from "../imports";
 import { LayoutRow } from "../../../app/live-edit/layout-row";
+import { SettingsFieldBox, SettingsFields } from "../settings-fields";
 
 // Lists and per-guest ratios on the left; fields, categories and locations on
 // the right; imports full width below (FLOW-472).
@@ -50,11 +51,11 @@ function PullListBufferCard() {
         await settingsApi.saveDefaults({ ...latest, pullListBufferPercent: Number(value) });
       }, "Pull list buffer saved.");
     }}>
-      <FormField label={<T id="settings.records.pull-list-buffer-percent">Default buffer (%)</T>}>
+      <SettingsFields cardKey="pull-list-buffer"><SettingsFieldBox id="pull-list-buffer-percent"><FormField label={<T id="settings.records.pull-list-buffer-percent">Default buffer (%)</T>}>
         <input type="number" min="0" max="1000" step="any" value={value} onChange={(event) => setValue(event.target.value)} />
-      </FormField>
+      </FormField></SettingsFieldBox></SettingsFields>
       <SaveMessages error={save.error} notice={save.notice} />
-      <Button type="submit" disabled={save.busy}><T id="settings.records.save-pull-list-buffer">Save</T></Button>
+      <Button type="submit" disabled={save.busy}><T id="settings.records.save-pull-list-buffer">Save buffer</T></Button>
     </form>
   </Section>;
 }

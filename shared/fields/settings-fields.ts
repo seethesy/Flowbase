@@ -22,6 +22,7 @@ export const settingsFields: SourceDef = {
     ["payment-terms", "Default payment terms"], ["beo-key-fields", "BEO key fields"],
     ["cleanup-template", "BEO cleanup checklist template"], ["urgent-types", "Urgent notification types"],
     ["monthly-sms-cap", "Monthly SMS cap"], ["ratio-rows", "Per-guest ratios"],
+    ["pull-list-buffer-percent", "Pull list buffer"],
     ["invite-email", "Email"], ["invite-role", "Role"], ["invite-mobile", "Mobile number"],
   ].map(([key, label]) => ({ key, label, type: key === "invite-mobile" ? "phone" as const : "text" as const,
     ...(key === "company-name" && { required: true }) })),

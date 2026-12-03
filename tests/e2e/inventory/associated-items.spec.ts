@@ -56,7 +56,7 @@ test("saves a bar item's selected Subitem and uses the Settings buffer", async (
   await seedInventory({ items: [stemless, stemmed, wine] });
   await page.goto("/#/settings?view=records");
   await page.getByRole("spinbutton", { name: "Default buffer (%)" }).fill("20");
-  await page.locator("section", { has: page.getByRole("heading", { name: "Pull list buffer" }) }).getByRole("button", { name: "Save" }).click();
+  await page.locator("section", { has: page.getByRole("heading", { name: "Pull list buffer" }) }).getByRole("button", { name: "Save buffer" }).click();
   await page.goto(`/#/inventory/${wine.id}`);
   await page.getByRole("button", { name: "+ Add associated item" }).click();
   await choose(page.getByRole("combobox", { name: "Item 1" }), { label: "Wine Glass" });
