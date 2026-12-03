@@ -4,7 +4,7 @@ import { seedUsers } from "../../../worker/db/seed";
 import { choose } from "../dropdown";
 import { fallGala, juniper, lead } from "../fixtures";
 import { seedLeads, seedRecords } from "../database";
-import { editPage, saveAndExit, tool } from "../live-edit";
+import { editPage, editorBar, saveAndExit, tool, tableSettings, blockTab, addCard, cardContent } from "../live-edit";
 
 // FLOW-274: the layout features FLOW-273 left without Playwright coverage, on the
 // real Worker and database: drag and resize, colors, restricted roles, the event
@@ -65,25 +65,19 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
   await edit(page);
 
   // A single field box.
-  await (await tool(page, "Name", "Style Name")).click();
-  const boxStyle = page.getByRole("dialog", { name: "Style" });
+  const boxStyle = await blockTab(page, "Name", "Style");
   await boxStyle.getByRole("button", { name: "Background color: Soft green" }).dispatchEvent("click");
   await boxStyle.getByRole("button", { name: "Text color: Flowbase green" }).dispatchEvent("click");
-  await boxStyle.getByRole("button", { name: "Done" }).dispatchEvent("click");
 
   // A custom card, with its own background.
-  await page.getByRole("button", { name: "Add card" }).click();
-  const builder = page.getByRole("dialog", { name: "Card builder" });
-  await builder.getByLabel("Title").fill("Client snapshot");
-  await choose(builder.getByRole("combobox", { name: "Source" }), "record");
+  const builder = await addCard(page);
+  await builder.getByLabel("Heading").fill("Client snapshot");
+  await choose(builder.getByRole("combobox", { name: "Shows" }), "record");
   await builder.getByRole("radio", { name: "Boxes" }).check();
   // One Fields picker for Table and Boxes (FLOW-327).
-  await builder.getByRole("checkbox", { name: "Show Name", exact: true }).click();
-  await builder.getByRole("button", { name: "Save card" }).click();
-  await (await tool(page, "Client snapshot", "Style Client snapshot")).click();
-  const cardStyle = page.getByRole("dialog", { name: "Style" });
+  await builder.getByRole("checkbox", { name: "Show Name", exact: true }).check();
+  const cardStyle = await blockTab(page, "Client snapshot", "Style");
   await cardStyle.getByRole("button", { name: "Background color: Soft green" }).click();
-  await cardStyle.getByRole("button", { name: "Done" }).click();
   await save(page);
 
   const colored = (p: Page) => p.locator('[data-field-card="staff-facts"] .layout-styled-bg');
@@ -96,11 +90,9 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
 
   // Default on the box restores its look.
   await edit(page);
-  await (await tool(page, "Name", "Style Name")).click();
-  const again = page.getByRole("dialog", { name: "Style" });
+  const again = await blockTab(page, "Name", "Style");
   await again.getByRole("group", { name: "Background color" }).getByRole("button", { name: "Default" }).dispatchEvent("click");
   await again.getByRole("group", { name: "Text color" }).getByRole("button", { name: "Default" }).dispatchEvent("click");
-  await again.getByRole("button", { name: "Done" }).dispatchEvent("click");
   await save(page);
   await expect(colored(page)).toHaveCount(0);
 });
@@ -108,11 +100,9 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
 test("a role that can't read a column never gets it, and Export CSV matches the visible columns (AC3)", async ({ page, browser }) => {
   await page.goto("/#/staff");
   await edit(page);
-  await page.getByRole("button", { name: "Columns" }).click();
-  const picker = page.getByRole("dialog", { name: "Columns" });
+  const picker = await tableSettings(page);
   // Notes is readable by full-time staff and above only.
   await picker.getByRole("checkbox", { name: "Show Notes" }).click();
-  await picker.getByRole("button", { name: "Done" }).click();
   await save(page);
   await expect(page.getByRole("columnheader", { name: "Notes" })).toBeVisible();
   const download = page.waitForEvent("download");
@@ -204,15 +194,13 @@ test("Dashboard: an Unassigned leads card works for an Admin and a Salesperson (
   ]);
   await page.goto("/#/");
   await edit(page);
-  await page.getByRole("button", { name: "Add card" }).click();
-  const builder = page.getByRole("dialog", { name: "Card builder" });
-  await builder.getByLabel("Title").fill("Unassigned leads");
-  await choose(builder.getByRole("combobox", { name: "Source" }), "list:leads");
+  const builder = await addCard(page);
+  await builder.getByLabel("Heading").fill("Unassigned leads");
+  await choose(builder.getByRole("combobox", { name: "Shows" }), "list:leads");
   await builder.getByRole("button", { name: "Add filter" }).click();
   await choose(builder.getByRole("combobox", { name: "Filter field" }), { label: "Owner" });
   await choose(builder.getByRole("combobox", { name: "Filter operator" }), { label: "is empty" });
-  await builder.getByRole("checkbox", { name: "Show Client" }).click();
-  await builder.getByRole("button", { name: "Save card" }).click();
+  await builder.getByRole("checkbox", { name: "Show Client" }).check();
   await save(page);
   const card = page.locator("[data-card-id]").filter({ has: page.getByRole("heading", { name: "Unassigned leads" }) });
   await expect(card.getByText("Nobody Owns Me")).toBeVisible();
@@ -230,29 +218,24 @@ test("a This record 2 × 2 Boxes card and an event's Tasks related list: add, ed
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/clients/${juniper().id}`);
   await edit(page);
-  await page.getByRole("button", { name: "Add card" }).click();
-  let builder = page.getByRole("dialog", { name: "Card builder" });
-  await builder.getByLabel("Title").fill("This client");
-  await choose(builder.getByRole("combobox", { name: "Source" }), "record");
+  let builder = await addCard(page);
+  await builder.getByLabel("Heading").fill("This client");
+  await choose(builder.getByRole("combobox", { name: "Shows" }), "record");
   await builder.getByRole("radio", { name: "Boxes" }).check();
   for (const field of ["Name", "Type", "Notes", "Created"])
-    await builder.getByRole("checkbox", { name: `Show ${field}`, exact: true }).click();
-  await builder.getByRole("button", { name: "Save card" }).click();
+    await builder.getByRole("checkbox", { name: `Show ${field}`, exact: true }).check();
   await save(page);
   const card = page.locator("[data-card-id]").filter({ has: page.getByRole("heading", { name: "This client" }) });
   await expect(card.getByText(juniper().name)).toBeVisible();
 
-  // Editing, then Cancel leaves the card as it was.
+  // An edit applies at once; Undo takes it back (FLOW-459).
   await edit(page);
-  await (await tool(page, "This client", "Edit This client")).click();
-  builder = page.getByRole("dialog", { name: "Card builder" });
-  await builder.getByLabel("Title").fill("Renamed card");
-  await builder.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("dialog", { name: "Card builder" })).toHaveCount(0);
-  await (await tool(page, "This client", "Edit This client")).click();
-  builder = page.getByRole("dialog", { name: "Card builder" });
-  await builder.getByLabel("Title").fill("Our client");
-  await builder.getByRole("button", { name: "Save card" }).click();
+  builder = await cardContent(page, "This client");
+  await builder.getByLabel("Heading").fill("Renamed card");
+  await expect(page.getByRole("heading", { name: "Renamed card" })).toBeVisible();
+  await editorBar(page).getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(builder.getByLabel("Heading")).toHaveValue("This client");
+  await builder.getByLabel("Heading").fill("Our client");
   await save(page);
   await expect(page.getByRole("heading", { name: "Our client" })).toBeVisible();
 
@@ -266,12 +249,10 @@ test("a This record 2 × 2 Boxes card and an event's Tasks related list: add, ed
   // An event's related Tasks list.
   await page.goto(`/#/events/${fallGala().id}`);
   await edit(page);
-  await page.locator('[data-page-layout="events.detail"] > [role="toolbar"]').getByRole("button", { name: "Add card" }).click();
-  builder = page.getByRole("dialog", { name: "Card builder" });
-  await builder.getByLabel("Title").fill("Event tasks");
-  await choose(builder.getByRole("combobox", { name: "Source" }), "related:tasks");
-  await builder.getByRole("checkbox", { name: /^Show / }).first().click();
-  await builder.getByRole("button", { name: "Save card" }).click();
+  builder = await addCard(page, page.locator('[data-page-layout="events.detail"] > [role="toolbar"]'));
+  await builder.getByLabel("Heading").fill("Event tasks");
+  await choose(builder.getByRole("combobox", { name: "Shows" }), "related:tasks");
+  await builder.getByRole("checkbox", { name: /^Show / }).first().check();
   await save(page);
   await expect(page.getByRole("heading", { name: "Event tasks" })).toBeVisible();
 });

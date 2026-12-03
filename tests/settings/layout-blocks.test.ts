@@ -64,7 +64,7 @@ describe("appearance options (AC3)", () => {
   });
 
   it("ships presets that pass the contrast guard and the schema", () => {
-    expect(stylePresets.map((preset) => preset.name)).toEqual(["Plain", "Card", "Highlight", "Warning"]);
+    expect(stylePresets.map((preset) => preset.name)).toEqual(["Standard", "Elevated", "Minimal", "Plain", "Highlight", "Warning"]);
     for (const preset of stylePresets) {
       expect(styleSchema.safeParse(preset.style).success, preset.name).toBe(true);
       expect(styleContrastOk(preset.style), preset.name).toBe(true);

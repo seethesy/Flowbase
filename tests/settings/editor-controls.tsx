@@ -1,4 +1,5 @@
-import { fireEvent, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { useLiveEdit } from "../../src/app/copy";
 import { EditorProvider } from "../../src/app/live-edit/editor-context";
 import EditorShell from "../../src/app/live-edit/editor-shell";
@@ -10,13 +11,27 @@ function Shell() {
   const live = useLiveEdit();
   return live.editing ? <EditorShell pageName="Test page" /> : null;
 }
-export function EditorControls() {
+// The page goes inside (`children`) when a test selects an element on it, so
+// its inspector tabs reach the shell (FLOW-459/460/480).
+export function EditorControls({ children }: { children?: ReactNode }) {
   return (
     <EditorProvider userId={null}>
       <LiveEditControls />
       <Shell />
+      {children}
     </EditorProvider>
   );
+}
+// The inspector, and one of its tabs.
+export const inspector = () => screen.getByRole("complementary", { name: "Inspector" });
+// (Its chrome loads lazily, so the tab is awaited.)
+export async function inspectorTab(name: "Content" | "Layout" | "Style" | "Visibility") {
+  fireEvent.click(await within(inspector()).findByRole("tab", { name }));
+  return within(inspector()).getByRole("tabpanel");
+}
+// Selects an element on the page by its name (a heading, a button, a table).
+export async function selectElement(name: string | RegExp) {
+  fireEvent.pointerDown(await screen.findByRole("group", { name }));
 }
 export const startEditing = () => fireEvent.click(screen.getByRole("button", { name: "Edit page" }));
 export const saveButton = () => screen.getByRole("button", { name: "Save changes" });

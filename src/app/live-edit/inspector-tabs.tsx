@@ -1,51 +1,42 @@
+import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Trash2 } from "lucide-react";
 import { RoundCheck } from "../../components/ui/round-check";
+import { Button } from "../../components/ui/button";
+import { activeRoleKeys } from "../../../shared/access";
+import { roleLabel } from "../../services/users";
 import { useEditor } from "./editor-context";
+import { DeleteLayoutButton } from "./layout-deletion";
 
-// The selected element's tabs in the floating inspector (FLOW-455 frame). The
-// Layout tab holds "Fill the whole space" (FLOW-461) and Lock. Content, Style
-// and Visibility open today's card builder and Style popover until FLOW-459
-// brings their full contents. Edit chrome: not wrapped in <T>.
+// The selected element's tabs in the floating inspector (FLOW-455 frame;
+// FLOW-459 cards and boxes, FLOW-460 tables, buttons, headings and filter
+// bars). Each kind gives the tabs it has; a tab it doesn't have isn't shown,
+// and the inspector keeps the tab the Admin last chose when the next element
+// has it too. Edit chrome: its wording isn't wrapped in <T>.
 
-const tabs = [
+export type InspectorTabId = "content" | "layout" | "style" | "visibility";
+const order: { id: InspectorTabId; label: string }[] = [
   { id: "content", label: "Content" },
   { id: "layout", label: "Layout" },
   { id: "style", label: "Style" },
   { id: "visibility", label: "Visibility" },
-] as const;
+];
 
-export function InspectorTabs({
-  name,
-  fill,
-  onFill,
-  locked,
-  onLock,
-  onEdit,
-  onStyle,
-  hidePhone,
-  onHidePhone,
-}: {
-  name: string;
-  fill: boolean;
-  onFill: (fill: boolean) => void;
-  locked: boolean;
-  onLock: (locked: boolean) => void;
-  onEdit?: () => void;
-  onStyle: () => void;
-  hidePhone?: boolean;
-  onHidePhone?: (on: boolean) => void;
-}) {
+export function InspectorTabs({ name, tabs }: { name: string; tabs: Partial<Record<InspectorTabId, ReactNode>> }) {
   const editor = useEditor();
-  const current = tabs.some((tab) => tab.id === editor?.inspectorTab) ? editor!.inspectorTab : "layout";
+  const shown = order.filter((tab) => tabs[tab.id] !== undefined);
+  const current = shown.find((tab) => tab.id === editor?.inspectorTab) ?? shown[0];
+  if (!current) return null;
   return (
-    <div className="layout-inspector-tabs">
+    <div className="layout-inspector-tabs" data-inspecting={name}>
       <div role="tablist" aria-label={`${name} settings`} className="layout-inspector-tablist">
-        {tabs.map((tab) => (
+        {shown.map((tab) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
             id={`inspector-tab-${tab.id}`}
-            aria-selected={current === tab.id}
+            aria-selected={current.id === tab.id}
             aria-controls={`inspector-panel-${tab.id}`}
             onClick={() => editor?.setInspectorTab(tab.id)}
           >
@@ -53,49 +44,120 @@ export function InspectorTabs({
           </button>
         ))}
       </div>
-      <div role="tabpanel" id={`inspector-panel-${current}`} aria-labelledby={`inspector-tab-${current}`} className="layout-inspector-panel">
-        {current === "content" &&
-          (onEdit ? (
-            <button type="button" className="layout-inspector-action" onClick={onEdit}>
-              {`Edit ${name}…`}
-            </button>
-          ) : (
-            <p className="muted">This card's content is set by the page.</p>
-          ))}
-        {current === "layout" && (
-          <>
-            <label className="layout-inspector-check">
-              <RoundCheck checked={fill} onChange={(event) => onFill(event.target.checked)} />
-              <span>Fill the whole space</span>
-            </label>
-            <p className="muted layout-inspector-hint">
-              {fill ? "Fills its cell, as tall as the tallest card in its row." : "Keeps its own height: its row's set height at least."}
-            </p>
-            <label className="layout-inspector-check">
-              <RoundCheck checked={locked} onChange={(event) => onLock(event.target.checked)} />
-              <span>Locked</span>
-            </label>
-          </>
-        )}
-        {current === "style" && (
-          <button type="button" className="layout-inspector-action" onClick={onStyle}>
-            Colors, border and spacing…
-          </button>
-        )}
-        {current === "visibility" && (
-          <>
-            {onHidePhone && (
-              <label className="layout-inspector-check">
-                <RoundCheck checked={Boolean(hidePhone)} onChange={(event) => onHidePhone(event.target.checked)} />
-                <span>Hide on phone</span>
-              </label>
-            )}
-            <button type="button" className="layout-inspector-action" onClick={onStyle}>
-              Who sees this…
-            </button>
-          </>
-        )}
+      <div role="tabpanel" id={`inspector-panel-${current.id}`} aria-labelledby={`inspector-tab-${current.id}`} className="layout-inspector-panel">
+        {tabs[current.id]}
       </div>
     </div>
+  );
+}
+
+// The tabs, drawn in the shell's inspector frame while their element is selected.
+export function InspectorPortal({ name, tabs }: { name: string; tabs: Partial<Record<InspectorTabId, ReactNode>> }) {
+  const host = useEditor()?.inspectorHost;
+  if (!host) return null;
+  return createPortal(<InspectorTabs name={name} tabs={tabs} />, host);
+}
+
+// A checkbox line in a tab.
+export function InspectorCheck({
+  label,
+  checked,
+  onChange,
+  disabled,
+  hint,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: string;
+  hint?: string;
+}) {
+  return (
+    <>
+      <label className="layout-inspector-check" title={disabled}>
+        <RoundCheck checked={checked} disabled={Boolean(disabled)} onChange={(event) => onChange(event.target.checked)} />
+        <span>{label}</span>
+      </label>
+      {hint && <p className="muted layout-inspector-hint">{hint}</p>}
+    </>
+  );
+}
+
+// The roles an element shows to (FLOW-269, FLOW-406: custom roles and Admin
+// included); every role again means no limit.
+export function VisibleToChecks({
+  visibleTo,
+  onChange,
+}: {
+  visibleTo: string[] | undefined;
+  onChange: (visibleTo: string[] | undefined) => void;
+}) {
+  const all = activeRoleKeys();
+  return (
+    <fieldset className="layout-color layout-visible-roles">
+      <legend>Visible to</legend>
+      {all.map((role) => {
+        const shown = !visibleTo || visibleTo.includes(role);
+        return (
+          <label key={role} className="layout-visible-to">
+            <RoundCheck
+              checked={shown}
+              onChange={(event) => {
+                const current = visibleTo ?? all;
+                const next = event.target.checked ? all.filter((r) => r === role || current.includes(r)) : current.filter((r) => r !== role);
+                onChange(next.length === all.length ? undefined : next);
+              }}
+            />{" "}
+            {roleLabel(role)}
+          </label>
+        );
+      })}
+      <p className="muted layout-inspector-hint layout-not-security">
+        Not a security setting: it only hides this from a role's screen. What a role may read and change is set in Roles and permissions.
+      </p>
+    </fieldset>
+  );
+}
+
+// The Visibility tab (FLOW-459): who sees it, then Hide and Delete.
+export function VisibilityPanel({
+  name,
+  visibleTo,
+  onVisibleTo,
+  onHide,
+  hideDisabled,
+  onDelete,
+  deleteDisabled,
+  note,
+}: {
+  name: string;
+  visibleTo?: string[];
+  // Absent: this element shows to everyone who sees the page.
+  onVisibleTo?: (visibleTo: string[] | undefined) => void;
+  onHide?: () => void;
+  hideDisabled?: string;
+  onDelete?: () => void;
+  deleteDisabled?: string;
+  note?: string;
+}) {
+  return (
+    <>
+      {onVisibleTo ? <VisibleToChecks visibleTo={visibleTo} onChange={onVisibleTo} /> : <p className="muted">{note ?? `${name} shows to everyone who sees this page.`}</p>}
+      <div className="layout-inspector-actions">
+        {onHide && (
+          <Button variant="outline" title={hideDisabled} disabled={Boolean(hideDisabled)} onClick={onHide}>
+            Hide
+          </Button>
+        )}
+        {onDelete &&
+          (deleteDisabled ? (
+            <button type="button" className="layout-delete layout-delete--words" title={deleteDisabled} disabled>
+              <Trash2 size={14} /> Delete
+            </button>
+          ) : (
+            <DeleteLayoutButton name={name} onDelete={onDelete} label="Delete" />
+          ))}
+      </div>
+    </>
   );
 }

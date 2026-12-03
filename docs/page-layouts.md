@@ -21,7 +21,7 @@ wording. With no saved layout a page renders exactly as its code does.
 | Card grid editor for boxes inside cards and field cards (FLOW-390) | `src/app/live-edit/card-grid-editor.tsx`; shared canvas, guides and dividers in `grid-canvas.tsx` (no divider inside a merged area or a stack) |
 | Record Edit mode in field boxes (FLOW-388) | `src/app/live-edit/record-editing.tsx`, `FieldEditorContext` in `src/components/layout-boxes.tsx` |
 | Which blocks and tables are editable, and why not (FLOW-392) | `shared/layout-editability.ts` |
-| Style popover (text and background colors, 4.5:1 guard) | `src/app/live-edit/layout-style.tsx` |
+| Style tab (`StylePanel`: colors, presets, button colors, 4.5:1 guard; was the Style popover until FLOW-459) | `src/app/live-edit/layout-style.tsx` |
 | Columns editor and layout-aware tables | `src/app/live-edit/column-picker.tsx`, `src/app/live-edit/table-layout.tsx`, `DataTable` |
 | Field boxes on record pages | `src/app/live-edit/field-card.tsx` |
 | Custom cards and their builder | `src/components/custom-card.tsx`, `src/app/live-edit/card-builder.tsx` |
@@ -38,7 +38,7 @@ wording. With no saved layout a page renders exactly as its code does.
 - Edit mode matches added boxes: a field added as a box on the lead page gets an
   Edit input (Guests, `guestCount`, which `PUT /api/leads/:id` now accepts). Hiding a
   box only hides it; stored data is never changed.
-- The Style popover also styles each box in a custom card's Boxes display.
+- The Style tab also styles each box in a custom card's Boxes display.
 
 ## Added in FLOW-274
 
@@ -68,7 +68,7 @@ wording. With no saved layout a page renders exactly as its code does.
   moved with the arrow keys. Since FLOW-321 page blocks use the page grid
   instead and keep only "Hide on phone"; boxes inside cards and field cards keep
   the presets and arrow keys (`src/app/live-edit/layout-sizes.ts`).
-- Style popover: presets (Plain, Card, Highlight, Warning), "Default look",
+- Style tab (the Style popover until FLOW-459): presets (Standard, Elevated, Minimal, Plain, Highlight, Warning; "Card" became Standard), "Default look",
   text and background colors, no border or a border color, an accent stripe,
   corners, padding, title size and "Hide title bar". The 4.5:1 text/background
   check applies to every combination, presets included.
@@ -94,7 +94,7 @@ wording. With no saved layout a page renders exactly as its code does.
 
 - Built-in cards that list records can be edited in place: a pencil on the
   block opens the card builder with the card's current setup, title and source
-  locked. Saving stores `data` (filters, sort, rows, columns or boxes) on the
+  locked (since FLOW-459: Edit opens the card's inspector Content tab). Saving stores `data` (filters, sort, rows, columns or boxes) on the
   builtin block; the card then renders through the custom-card path with
   `fields=`, so a viewer only gets fields their role can read. "Reset card"
   drops `data` and the code's card comes back. Editable cards and their code
@@ -507,7 +507,7 @@ neighbours"). Art reversed that on 2026-12-02: rows are equal-height.
 - Tests: `tests/settings/card-grid.test.ts`; Playwright
   `tests/e2e/settings/card-grid.spec.ts`.
 
-## Workspace Builder editor (FLOW-455, FLOW-458)
+## Workspace Builder editor (FLOW-455, FLOW-458, FLOW-459, FLOW-460, FLOW-480)
 
 Art chose the "Workspace Builder" direction on 2026-12-02. It replaces the
 pencil, the bottom toolbar's grid controls and the per-block bars with one
@@ -535,25 +535,82 @@ editor shell; every capability stays.
   until FLOW-465 and FLOW-466 (the bottom toolbar keeps Add card, Add text,
   Hidden items, Deleted items and Reset page layout; wording and the sidebar
   are edited in place).
-- **Selection**: a click (or focus) on a page block or a card's box selects it:
-  an indigo outline, the **breadcrumb** under the top bar ("Event page › Row 1
-  (40% of screen) › Column 2 › Event details"; Esc selects the parent), a
-  floating **mini toolbar** above it (Edit, Move, Lock, Hide, Delete; until the
-  inspector's tabs land in FLOW-459 it also keeps Style and Hide on phone) and
-  the **inspector** (dockable on the right, floating or closed; docked, it
-  stays for the whole session and says "Select a card or a box…" until
-  something is selected, so selecting never narrows the page) with Content,
-  Layout, Style and Visibility tabs; Layout holds Fill the whole space and Lock.
+- **Selection**: a click (or focus and Enter) on a page block, a card's box,
+  a heading or static text, a button or other row item, a filter bar or a
+  layout-aware table selects it (FLOW-480, `selectable.tsx`): an indigo
+  outline, the **breadcrumb** under the top bar ("Event page › Row 1 (40% of
+  screen) › Column 2 › Event details › Notes title"; Esc selects the parent:
+  a heading's card, then the card's row), a floating **mini toolbar** above it
+  and the **inspector** (dockable on the right, floating or closed; docked, it
+  stays for the whole session and says "Select a card, a box, a heading…"
+  until something is selected, so selecting never narrows the page). The
+  innermost selectable element under the pointer wins. Mini toolbars:
+  - block or box: Edit (opens the Content tab), Move, Lock, Hide, Delete;
+  - heading or text: Edit words, Style (opens the Style tab), Delete heading
+    (FLOW-282 rules until FLOW-464);
+  - button or row item: Edit, Move left/right, Hide, Delete (FLOW-432);
+  - filter bar: Edit, Hide; table: Edit, Hide, Delete.
+  A button's first click selects it rather than pressing it (unless the click
+  lands on its words, which opens the word editor); a click on a control
+  inside a table or filter bar acts on the control and doesn't select.
+  The old inline controls (FLOW-282 heading Style/Delete beside the heading,
+  FLOW-432 row-item arrows, the Columns and Filters popovers,
+  `layout-row-editor.tsx`, `layout-header-style.tsx`) are gone; every action
+  is in the mini toolbar or the inspector.
   **Lock** saves `locked: true`: the element shows a "Locked" tag and can't be
-  moved, resized (merged, stacked) or deleted until unlocked. Headings, buttons,
-  filter bars and tables keep their FLOW-282/432 controls for now. A click on
-  one of those controls (or any button, field or link inside an element) acts
-  on its own and doesn't select the element, so nothing moves under the
-  pointer. Each session starts with nothing selected.
+  moved, resized (merged, stacked) or deleted until unlocked. Each session
+  starts with nothing selected.
+- **Inspector tabs** (`inspector-tabs.tsx`; each kind shows the tabs it has,
+  and the last tab chosen stays while the next element has it):
+  - **Card** (FLOW-459; replaces the Add/Edit card drawer, the Style popover,
+    the block bar's Style and No phone, and the Note settings): **Content**
+    (`CardContent` in `card-builder.tsx`: Heading with Delete heading, or
+    "+ Add heading"; Shows; Display as; Fields with drag handles and, for
+    boxes, "Label of X"; "+ Add field or text"; filters, sort, Row limit;
+    the preview; Reset card for an edited built-in card; a built-in card
+    whose content can't change shows its FLOW-392 reason; a text block its
+    words and, for a Note, its doc title and edit roles). Every change applies
+    at once; incomplete settings say "Not applied yet: …" and apply once
+    complete. **Layout** (`layout-panel.tsx`: Placement Snap to grid / Free,
+    Free disabled until FLOW-462; Width in this row and Row height as exact
+    %; Fill the whole space; Show on phones; Locked). **Style**
+    (`StylePanel` in `layout-style.tsx`: presets Standard, Elevated, Minimal,
+    Plain, Highlight, Warning and Default look; text, background, border and
+    accent colors from the palette; No border, Corners, Shadow
+    none/small/large; Spacing S/M/L/Custom…; Title size and Hide title bar;
+    the 4.5:1 guard). **Visibility** (Visible to roles, the "Not a security
+    setting" note, Hide for built-in cards, Delete). Add card puts a card
+    titled "Heading" showing its source's name field on the page at once,
+    selected with its Content tab open (FLOW-464 changes the heading).
+  - **Box in a card**: Content (Show the field's label, or a text box's
+    words and a Note's settings), Layout (no phone toggle), Style (box
+    presets), Visibility (Hide for a field box, Delete).
+  - **Heading / text** (FLOW-460): Content (Edit words, size S/M/L, Delete
+    this heading), Style (inline: colors, spacing), Visibility (Visible to).
+  - **Button / row item** (FLOW-460): Content (its words with Edit words;
+    What it does, read-only), Style (button colors: presets Primary,
+    Indigo, Outline, Soft green, Amber, Dark, Red and Default colors; custom
+    fill, text and border from the palette; hover is the fill about 10%
+    darker; the 4.5:1 guard on text against fill), Visibility. Saved in
+    `rows[row].items[id].style` as `buttonFill`, `buttonText`,
+    `buttonBorder`; `.layout-button-fill` recolors the item's button, Delete
+    buttons included (they start red #a91e34; the FLOW-449 guard checks code
+    defaults only). Hidden items save `hidden: true`; `visibleTo` hides an
+    item from roles in view mode.
+  - **Filter bar**: Content (a table's filters: add, rename, hide/show,
+    reorder, remove, FLOW-391; or a row's items in order with hide/show),
+    Style, Visibility. Saved in `rows[row].hidden`/`style`.
+  - **Table**: Content with Columns (show/hide, drag, locked marked,
+    "+ Add column", Delete column, Reset columns), Filters (its filter bar's
+    list) and Rows (Rows per page default, saved as `tables[key].pageSize`:
+    10/25/50/100, a person's own choice still wins; Show the header row,
+    `headerHidden`); Visibility (Hide, `tables[key].hidden`; Delete).
+  - Hidden tables, filter bars and row items are listed in **Hidden items**
+    with Show.
 - **Room for the page**: the page fits between the rail, a docked panel and a
   docked inspector (its width follows their margins); the page grid's bottom
   toolbar is centred in that space, and scrolling to an element keeps it clear
-  of the top bar. Popovers (Style, Filters) draw above the panels.
+  of the top bar. Popovers draw above the panels.
 - **Folding in live edit** (FLOW-422 AC4): a folded card keeps its body's
   space, unseen, so folding moves no row while rows grow to their content.
 - **Canvas** (`grid-canvas.tsx`, page and card grids alike, FLOW-458): over each
@@ -575,10 +632,15 @@ editor shell; every capability stays.
 - **Move**: drag the element itself, or its mini toolbar's Move; the drop target
   highlights and a taken cell swaps. Keyboard: Enter picks up, the arrow keys
   move between cells on screen, Enter drops, Esc cancels.
-- Tests: `tests/settings/edit-history.test.ts`; Playwright
-  `tests/e2e/settings/editor-shell.spec.ts` (FLOW-455 AC1–AC6) and
-  `page-grid-editor.spec.ts` (FLOW-458 AC1–AC5); specs use
-  `tests/e2e/live-edit.ts` (`startEditing`, `saveAndExit`, `select`, `tool`).
+- Tests: `tests/settings/edit-history.test.ts`,
+  `tests/settings/card-builder.test.tsx` (Content tab),
+  `tests/settings/button-colors.test.ts`; Playwright
+  `tests/e2e/settings/editor-shell.spec.ts` (FLOW-455 AC1–AC6, FLOW-480
+  AC1–AC5, FLOW-460 AC1 and AC3, FLOW-459 AC3), `edit-every-card.spec.ts`
+  (every built-in card's and table's inspector) and `page-grid-editor.spec.ts`
+  (FLOW-458 AC1–AC5); specs use `tests/e2e/live-edit.ts` (`startEditing`,
+  `saveAndExit`, `select`, `tool`, `selectElement`, `inspectorTab`,
+  `blockTab`, `tableSettings`, `addCard`, `cardContent`, `phoneToggle`).
 
 ## Edit mode follows the layout (FLOW-388)
 
@@ -703,11 +765,16 @@ editor shell; every capability stays.
 ## Every card and table opens its editor (FLOW-414)
 
 - `tests/e2e/settings/edit-every-card.spec.ts` opens every `builtinCards`
-  pencil (the card builder must open) and every sourced `layoutTables` table's
-  Columns editor on its page, and fails if a card or table is added without a
+  card's inspector (Content with Row limit, then Layout, Style, Visibility;
+  FLOW-459 AC2) and every sourced `layoutTables` table's inspector Columns on
+  its page (FLOW-460 AC4), and fails if a card or table is added without a
   place in the sweep.
 
 ## Popovers above the page (FLOW-423)
+
+Since FLOW-459/460 the Columns, Filters and Style popovers are gone (their
+controls are in the inspector); the notes below still apply to the popovers
+that remain (`FloatingPopover`).
 
 - The Columns and Style popovers render through `FloatingPopover`
   (`src/app/live-edit/floating-popover.tsx`): a portal on `document.body`,

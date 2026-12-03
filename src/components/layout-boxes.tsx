@@ -50,15 +50,16 @@ export function BoxContent({ box, source, row }: { box: LayoutBox; source: Sourc
   if (input)
     return (
       <div className="layout-box-input">
-        <small>
+        <small className={box.labelHidden ? "sr-only" : undefined}>
           <FieldLabel source={source} field={box.field!} />
         </small>
         {input}
       </div>
     );
+  // FLOW-459: a box's label can be hidden (its value still names it for screen readers).
   return (
     <>
-      <small>
+      <small className={box.labelHidden ? "sr-only" : undefined}>
         <FieldLabel source={source} field={box.field!} />
       </small>
       <strong>{row ? <FieldValue source={source} field={box.field!} row={row} /> : "—"}</strong>

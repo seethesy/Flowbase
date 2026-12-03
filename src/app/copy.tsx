@@ -156,6 +156,9 @@ export function layoutStyleProblems(layouts: Record<string, LayoutDoc | null>) {
         block.kind === "card" && block.card.display.type === "boxes" ? block.card.display.boxes.map((box) => box.style) : [],
       ),
       ...Object.values(doc.fieldBoxes).flatMap((card) => card.boxes.map((box) => box.style)),
+      // Headings and row items (buttons, FLOW-460) too: the server refuses them.
+      ...Object.values(doc.headers ?? {}).map((header) => header.style),
+      ...Object.values(doc.rows ?? {}).flatMap((row) => [row.style, ...Object.values(row.items ?? {}).map((item) => item.style)]),
     ];
     return styles.some((style) => !styleContrastOk(style)) ? [{ pageKey }] : [];
   });

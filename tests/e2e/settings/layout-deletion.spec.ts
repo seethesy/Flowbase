@@ -5,7 +5,7 @@ import { seedUsers } from "../../../worker/db/seed";
 import { uiLayout, events, auditLog } from "../../../worker/db/schema";
 import type { LayoutDocV1 } from "../../../shared/layout";
 import { eq } from "drizzle-orm";
-import { editPage, saveAndExit, tool } from "../live-edit";
+import { editPage, saveAndExit, tool, phoneToggle } from "../live-edit";
 const edit = (page: Page) => editPage(page).click();
 const save = async (page: Page) => {
   await saveAndExit(page);
@@ -13,9 +13,16 @@ const save = async (page: Page) => {
 async function remove(page: Page, name: string, permanent = false) {
   // A block on the page is deleted from its mini toolbar; a hidden or deleted one from its tray.
   const button = page.getByRole("button", { name: `${permanent ? "Delete permanently" : "Delete"} ${name}`, exact: true });
-  // Header and table items render their own Delete after loading. Page blocks
-  // expose Delete through the selection toolbar instead.
-  if (name.endsWith(" table") || name === "Page subtitle") await expect(button).toBeVisible();
+  // A table or the page subtitle is selected first (FLOW-480); its Delete is
+  // in its mini toolbar. Page blocks expose Delete through theirs too.
+  if (name.endsWith(" table") || name === "Page subtitle") {
+    const element = name.endsWith(" table")
+      ? page.locator(`[data-layout-table="${name.replace(/ table$/, "")}"]`).first()
+      : page.locator("[data-selectable]").and(page.getByRole("group", { name, exact: true })).first();
+    await element.focus();
+    await element.press("Enter");
+    await expect(button).toBeVisible();
+  }
   else if (!permanent && !(await button.count())) await tool(page, name, `Delete ${name}`);
   await button.click();
   const dialog = page.getByRole("dialog", { name: `${permanent ? "Delete permanently" : "Delete"} ${name}?`, exact: true });
@@ -42,7 +49,7 @@ for (const entry of [
   await browserDb((db) => db.insert(uiLayout).values({ pageKey: entry.key, layout: doc }));
   await page.goto(path); await edit(page);
   // Save once as a page grid (version 2) before measuring the last saved position.
-  await (await tool(page, entry.name, `Hide on phone: ${entry.name}`)).click(); await save(page);
+  await (await phoneToggle(page, entry.name)).click(); await save(page);
   const original = (await saved(entry.key)).blocks.find((b) => b.id === entry.id);
   await edit(page); await remove(page, entry.name);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { BlockStyle, Sides } from "../../../shared/layout";
+import { darker } from "../../../shared/contrast";
 
 // Four sides as a CSS shorthand. Padding and margin never outgrow a phone
 // screen: each side is at most 8% of the viewport width (FLOW-430).
@@ -20,6 +21,10 @@ export function styleVars(style: BlockStyle | undefined): CSSProperties | undefi
     ...(style.borderWidth ? { "--layout-border-width": sides(style.borderWidth, false) } : {}),
     ...(style.borderStyle ? { "--layout-border-style": style.borderStyle } : {}),
     ...(style.radiusPx !== undefined ? { "--layout-radius": `${style.radiusPx}px` } : {}),
+    // FLOW-460: a button's colors; hover is the fill about 10% darker.
+    ...(style.buttonFill ? { "--button-fill": style.buttonFill, "--button-fill-hover": darker(style.buttonFill) } : {}),
+    ...(style.buttonText ? { "--button-text": style.buttonText } : {}),
+    ...(style.buttonBorder ? { "--button-border": style.buttonBorder } : {}),
   };
   return Object.keys(vars).length ? (vars as CSSProperties) : undefined;
 }
@@ -38,6 +43,10 @@ export const styleClass = (style: BlockStyle | undefined) =>
     style?.titleHidden && "layout-title-hidden",
     style?.titleSize && `layout-title-${style.titleSize}`,
     style?.accent && "layout-styled-accent",
+    style?.shadow && style.shadow !== "none" && `layout-shadow-${style.shadow}`,
+    style?.buttonFill && "layout-button-fill",
+    style?.buttonText && "layout-button-text",
+    style?.buttonBorder && "layout-button-border",
   ]
     .filter(Boolean)
     .join(" ");

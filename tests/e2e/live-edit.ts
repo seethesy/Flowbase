@@ -36,10 +36,66 @@ export async function select(page: Page, frame: Locator, name: string) {
 }
 // An element's mini-toolbar button (FLOW-455): selects the page block or card
 // box named `element` (its frame's label starts "<element>, row"), then
-// returns the button, e.g. tool(page, "List", "Style List").
+// returns the button, e.g. tool(page, "List", "Lock List").
 export async function tool(page: Page, element: string, button: string) {
   const name = new RegExp(`^${element.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, row \\d`);
   const frame = page.locator("[data-grid-key][data-slot-key]").and(page.getByLabel(name)).first();
   const tools = await select(page, frame, element);
   return tools.getByRole("button", { name: button, exact: true });
+}
+
+// ---- The inspector (FLOW-459/460/480) ------------------------------------------
+
+export const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
+// One of the selected element's tabs: Content, Layout, Style or Visibility.
+export async function inspectorTab(page: Page, name: "Content" | "Layout" | "Style" | "Visibility") {
+  await inspector(page).getByRole("tab", { name, exact: true }).click();
+  return inspector(page).getByRole("tabpanel");
+}
+// Selects a heading, words, a button, a filter bar or a table by its name
+// (FLOW-480), from the keyboard so no click reaches what's inside it.
+export async function selectElement(page: Page, name: string | RegExp) {
+  const element = page.locator("[data-selectable]").and(page.getByRole("group", { name, exact: typeof name === "string" })).first();
+  await element.focus();
+  await element.press("Enter");
+  await expect(element).toHaveAttribute("data-selected", "true");
+  return element;
+}
+// A table's Content tab (Columns, Filters, Rows): the first table on the page,
+// or the one named ("Events table").
+export async function tableSettings(page: Page, name?: string) {
+  const table = name
+    ? page.locator("[data-layout-table]").and(page.getByRole("group", { name, exact: true })).first()
+    : page.locator("[data-layout-table]").first();
+  await table.focus();
+  await table.press("Enter");
+  await expect(table).toHaveAttribute("data-selected", "true");
+  return inspectorTab(page, "Content");
+}
+// A page block's or card box's tab, after selecting it with tool()'s frame.
+export async function blockTab(page: Page, element: string, name: "Content" | "Layout" | "Style" | "Visibility") {
+  await tool(page, element, `Edit ${element}`);
+  return inspectorTab(page, name);
+}
+// Add card (FLOW-459): the card goes on the page at once, selected, with its
+// Content tab open; returns that tab's "Card content" group. `from` is the
+// toolbar to press it in when a page has more than one.
+export async function addCard(page: Page, from?: Locator) {
+  await (from ?? page).getByRole("button", { name: "Add card", exact: true }).first().click();
+  const content = inspector(page).getByRole("group", { name: "Card content" });
+  await expect(content).toBeVisible();
+  return content;
+}
+// A card's Content tab, from its mini toolbar's Edit.
+export async function cardContent(page: Page, name: string) {
+  await (await tool(page, name, `Edit ${name}`)).click();
+  const content = inspector(page).getByRole("group", { name: "Card content" });
+  await expect(content).toBeVisible();
+  return content;
+}
+// A page block's "Show on phones" in its Layout tab (FLOW-459; was the mini
+// toolbar's "Hide on phone"): pressing it toggles the block on phones.
+export async function phoneToggle(page: Page, element: string) {
+  const layout = await blockTab(page, element, "Layout");
+  return layout.getByRole("checkbox", { name: "Show on phones" });
 }

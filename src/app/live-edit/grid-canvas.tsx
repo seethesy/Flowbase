@@ -43,7 +43,7 @@ import {
   setColumnShare,
   setLineHeight,
 } from "../../../shared/page-grid-edit";
-import { useEditor, useRegisterGrid, type GridHandle, type MiniAction, type Selection } from "./editor-context";
+import { useEditor, useRegisterGrid, type GridHandle, type Selection } from "./editor-context";
 import { fillStyle, GridLayout } from "./grid-layout";
 
 // The Workspace Builder canvas (FLOW-458): one grid being edited, page or
@@ -387,6 +387,9 @@ export function GridCanvas<I extends GridItem>({
         onPointerDown: (event) => {
           if (handled.has(event.nativeEvent)) return;
           handled.add(event.nativeEvent);
+          // A heading, button, filter bar or table inside took the press (FLOW-480).
+          const inner = (event.target as HTMLElement).closest("[data-selectable]");
+          if (inner && event.currentTarget.contains(inner)) return;
           if (event.shiftKey && pickCell(slot, true)) return;
           // A control inside the element (a heading's Style, a fold arrow, a
           // button) acts on its own and doesn't select the element: selecting
@@ -706,28 +709,4 @@ export function GridCanvas<I extends GridItem>({
   );
 }
 
-// The selection's floating mini toolbar (FLOW-455): above the selected
-// element, its buttons by kind (a card: Edit, Move, Lock, Hide, Delete).
-export function MiniToolbar({ name, actions, extra }: { name: string; actions: MiniAction[]; extra?: ReactNode }) {
-  return (
-    <div className="layout-mini-toolbar" role="toolbar" aria-label={`${name} tools`} onPointerDown={(event) => event.stopPropagation()}>
-      {actions.map((action) => (
-        <button
-          key={action.id}
-          type="button"
-          className={`layout-mini-button${action.danger ? " is-danger" : ""}`}
-          aria-label={action.name}
-          aria-pressed={action.pressed === undefined ? undefined : action.pressed}
-          title={action.disabled ?? action.label}
-          disabled={Boolean(action.disabled)}
-          onPointerDown={action.onPointerDown}
-          onClick={(event) => action.onClick?.(event)}
-        >
-          {action.icon}
-          <span>{action.label}</span>
-        </button>
-      ))}
-      {extra}
-    </div>
-  );
-}
+export { MiniToolbar } from "./mini-toolbar";

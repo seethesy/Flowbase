@@ -5,7 +5,7 @@ import { seedLeads, seedRecords } from "../database";
 import { choose } from "../dropdown";
 import type { Locator } from "@playwright/test";
 import { boxOf, builtin, edit, gridDoc, openGridPanel, putLayout, save, screenHeight, selectBlock, viewBlock, type Box } from "./page-grid-helpers";
-import { editorBar, select } from "../live-edit";
+import { editorBar, select, inspector } from "../live-edit";
 
 // On the real Worker and database:
 // - FLOW-461 (replacing FLOW-389's own-height rule): a card fills its cell, as
@@ -250,10 +250,10 @@ test("record-list cards have a pencil and save their setup; a fixed card says wh
   await page.goto("/#/");
   await edit(page);
   await (await selectBlock(page, "dashboard.home", "My Tasks")).getByRole("button", { name: "Edit My Tasks", exact: true }).click();
-  const builder = page.getByRole("dialog", { name: "Card builder" });
+  // FLOW-459: the card's settings are its inspector's Content tab.
+  const builder = inspector(page).getByRole("group", { name: "Card content" });
   await expect(builder.getByRole("spinbutton", { name: "Row limit" })).toHaveValue("10");
   await builder.getByRole("spinbutton", { name: "Row limit" }).fill("5");
-  await builder.getByRole("button", { name: "Save card" }).click();
   await save(page);
   await expect(page.locator('[data-card-id="my-tasks"]')).toBeVisible();
 

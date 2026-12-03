@@ -35,10 +35,18 @@ export type MiniAction = {
   pressed?: boolean;
   danger?: boolean;
 };
+// What can be selected (FLOW-455, FLOW-480): page blocks and card boxes on a
+// grid, a row of a grid (Esc from a block), an empty cell, and the elements
+// inside a block: headings and static text, buttons (row items), filter bars
+// and layout-aware tables.
+export type SelectionKind = "block" | "box" | "row" | "cell" | "heading" | "text" | "button" | "filters" | "table";
+// The kinds whose settings show in the inspector (a row and a cell have none).
+export const inspectable = (kind: SelectionKind | undefined) => Boolean(kind && kind !== "row" && kind !== "cell");
 export type Selection = {
-  // Unique on the page: "block:<page>:<id>", "box:<card>:<id>", "cell:<grid>:<slot>", "heading:<key>".
+  // Unique on the page: "block:<page>:<id>", "box:<card>:<id>", "cell:<grid>:<slot>",
+  // "row:<grid>:<y>", "heading:<key>", "item:<row>:<id>", "filters:<key>", "table:<key>".
   key: string;
-  kind: "block" | "box" | "heading" | "cell";
+  kind: SelectionKind;
   label: string;
   // The breadcrumb, outermost first, without the page itself.
   crumbs: string[];
@@ -105,6 +113,9 @@ type Editor = {
   setInspectorHost: (element: HTMLElement | null) => void;
   inspectorTab: string;
   setInspectorTab: (tab: string) => void;
+  // Opens the inspector (docked when it was closed) on one of its tabs: a mini
+  // toolbar's Edit or Style.
+  showInspector: (tab: string) => void;
 };
 
 const prefsKey = (userId: string | null) => `flowbase.editor-prefs.${userId ?? "anonymous"}`;
@@ -133,7 +144,7 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
   const [prefs, setPrefsState] = useState(() => readPrefs(userId));
   const [message, setMessage] = useState({ text: "", refused: false });
   const [inspectorHost, setInspectorHost] = useState<HTMLElement | null>(null);
-  const [inspectorTab, setInspectorTab] = useState("layout");
+  const [inspectorTab, setInspectorTab] = useState("content");
   const handles = useRef(new Map<string, GridHandle>());
   const [version, setVersion] = useState(0);
   useEffect(() => setPrefsState(readPrefs(userId)), [userId]);
@@ -169,16 +180,28 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
   const announce = useCallback((text: string, refused = false) =>
     setMessage((current) => (current.text === text && current.refused === refused ? current : { text, refused })), []);
   const gridChanged = useCallback(() => setVersion((v) => v + 1), []);
+  const showInspector = useCallback(
+    (tab: string) => {
+      setInspectorTab(tab);
+      setPrefsState((current) => {
+        if (current.inspector !== "closed") return current;
+        const next = { ...current, inspector: "docked" as const };
+        writePrefs(userId, next);
+        return next;
+      });
+    },
+    [userId],
+  );
   const value = useMemo<Editor>(() => {
     const grids = [...handles.current.values()];
     const activeGrid = grids.find((grid) => grid.key === (pick?.gridKey ?? selection?.gridKey)) ?? grids.find((grid) => grid.main) ?? grids[0];
     return {
       selection, select, pick, setPick, grids, registerGrid, gridChanged, activeGrid, prefs, setPrefs, message, announce,
-      inspectorHost, setInspectorHost, inspectorTab, setInspectorTab,
+      inspectorHost, setInspectorHost, inspectorTab, setInspectorTab, showInspector,
     };
     // version stands for the registered grids.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection, select, pick, registerGrid, gridChanged, prefs, setPrefs, message, announce, version, inspectorHost, inspectorTab]);
+  }, [selection, select, pick, registerGrid, gridChanged, prefs, setPrefs, message, announce, version, inspectorHost, inspectorTab, showInspector]);
   return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>;
 }
 

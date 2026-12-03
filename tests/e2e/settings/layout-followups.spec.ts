@@ -2,7 +2,7 @@ import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { lead } from "../fixtures";
 import { seedLeads } from "../database";
-import { startEditing, saveAndExit } from "../live-edit";
+import { startEditing, saveAndExit, tableSettings } from "../live-edit";
 
 // FLOW-273 against the real Worker and database: Leads columns (add Guests, hide
 // and reorder, drag a width), and a field added to the lead page's boxes showing
@@ -16,14 +16,12 @@ test("adds Guests, hides Source and resizes a column on Leads, for everyone (FLO
   await expect(page.getByRole("columnheader", { name: "Guests" })).toHaveCount(0);
 
   await startEditing(page);
-  await page.getByRole("button", { name: "Columns" }).click();
-  const picker = page.getByRole("dialog", { name: "Columns" });
+  const picker = await tableSettings(page);
   await picker.getByRole("checkbox", { name: "Show Guests" }).click();
   await picker.getByRole("checkbox", { name: "Show Source" }).click();
   // Guests goes to the far right; move it left twice.
   await picker.getByRole("button", { name: "Move Guests left" }).click();
   await picker.getByRole("button", { name: "Move Guests left" }).click();
-  await picker.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("columnheader", { name: "Source" })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: "Guests" })).toBeVisible();
 
