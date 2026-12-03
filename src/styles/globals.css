@@ -2468,16 +2468,22 @@ input.round-check:disabled {
   margin: 4px;
 }
 
-/* Admin live text editing (FLOW-240). */
+/* Admin live editing: the header's round pencil, "Edit page" (FLOW-240, FLOW-482). */
 .live-edit-toggle {
   display: grid;
   place-items: center;
+  flex: none;
   width: 34px;
   height: 34px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
+  background: none;
   color: var(--muted);
+  cursor: pointer;
 }
-.live-edit-toggle:hover {
+.live-edit-toggle:hover,
+.live-edit-toggle:focus-visible {
   color: var(--primary);
   background: var(--primary-soft, rgba(50, 116, 89, 0.08));
 }
@@ -4166,22 +4172,8 @@ button.layout-box-remove { color: var(--info); }
   --editor-soft: #eef2ff;
   --editor-rail: 64px;
   --editor-panel: 300px;
-  --editor-inspector: 320px;
-}
-.live-edit-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid var(--editor);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--editor);
-  font-weight: 600;
-  cursor: pointer;
-}
-.live-edit-toggle:hover {
-  background: var(--editor-soft);
+  /* FLOW-486: the one dock on the right; its width is the Admin's (editor-shell.tsx). */
+  --editor-dock: 320px;
 }
 .editor-top-bar {
   position: sticky;
@@ -4379,27 +4371,68 @@ button.layout-box-remove { color: var(--info); }
   border-radius: 10px;
   box-shadow: 0 10px 30px #0002;
 }
-.editor-panel.is-docked {
-  left: calc(var(--sidebar-width, 240px) + var(--editor-rail));
-  top: 88px;
-  bottom: 0;
-  width: var(--editor-panel);
-  max-height: none;
-  border-radius: 0;
-  box-shadow: none;
-  border-width: 0 1px 0 0;
-  border-color: var(--border);
-}
-.editor-inspector.is-docked {
+/* FLOW-486: the docked panel and inspector share one dock on the right, as
+   tabs; its inner edge resizes it. */
+.editor-dock {
+  position: fixed;
+  z-index: 66;
   right: 0;
   top: 88px;
   bottom: 0;
-  width: var(--editor-inspector);
+  width: var(--editor-dock);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+.editor-dock-resize {
+  position: absolute;
+  left: -4px;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+.editor-dock-resize:hover,
+.editor-dock-resize:focus-visible {
+  background: linear-gradient(to right, transparent 3px, var(--editor) 3px, var(--editor) 5px, transparent 5px);
+  outline: none;
+}
+.editor-dock-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.editor-dock-tab {
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.editor-dock-tab[aria-selected="true"] {
+  color: var(--editor);
+  border-bottom-color: var(--editor);
+}
+.editor-dock > .editor-panel.is-docked,
+.editor-dock > .editor-inspector.is-docked {
+  position: static;
+  flex: 1;
+  min-height: 0;
+  width: auto;
   max-height: none;
+  border: 0;
   border-radius: 0;
   box-shadow: none;
-  border-width: 0 0 0 1px;
-  border-color: var(--border);
+}
+.editor-dock > [hidden] {
+  display: none;
 }
 .editor-panel.is-floating,
 .editor-inspector.is-floating {
@@ -4429,34 +4462,41 @@ button.layout-box-remove { color: var(--info); }
   padding: 10px;
   font-size: 13px;
 }
-/* The page makes room for the rail, a docked panel and a docked inspector. */
-body.workspace-editing main#main-content {
-  margin-left: var(--editor-rail);
-}
-body.workspace-panel-docked main#main-content {
-  margin-left: calc(var(--editor-rail) + var(--editor-panel));
-}
-body.workspace-inspector-docked main#main-content {
-  margin-right: var(--editor-inspector);
-}
-/* The page fits between them rather than sliding under a docked panel or the
-   inspector: its width follows the margins. */
-body.workspace-editing main#main-content {
-  width: auto;
+/* The page makes room for the rail and the dock (FLOW-486). */
+body.workspace-editing {
   --editor-left: var(--editor-rail);
   --editor-right: 0px;
 }
-body.workspace-panel-docked main#main-content {
-  --editor-left: calc(var(--editor-rail) + var(--editor-panel));
+body.workspace-dock {
+  --editor-right: var(--editor-dock);
 }
-body.workspace-inspector-docked main#main-content {
-  --editor-right: var(--editor-inspector);
+body.workspace-editing main#main-content {
+  margin-left: var(--editor-left);
+  margin-right: var(--editor-right);
+  width: auto;
 }
-/* The page grid's toolbar sits centred under the page, clear of the docked
-   panel and inspector. */
-body.workspace-editing main#main-content .layout-toolbar {
-  left: calc((var(--sidebar-width, 240px) + var(--editor-left) + 100vw - var(--editor-right)) / 2);
-  max-width: calc(100vw - var(--sidebar-width, 240px) - var(--editor-left) - var(--editor-right) - 24px);
+/* FLOW-490: the page's content is laid out at the width staff see and drawn
+   at the editor's zoom (editor-shell.tsx sets the variables). Its flow height
+   follows the scale; drawers and dialogs sit outside it, unscaled. */
+body.workspace-editing .page-zoom {
+  width: var(--page-ref-width, auto);
+  transform: scale(var(--page-zoom, 1));
+  transform-origin: 0 0;
+  margin-bottom: calc(var(--page-zoom-height, 0px) * (var(--page-zoom, 1) - 1));
+}
+/* Zoomed wider than the space, the page scrolls sideways far enough to bring
+   its right edge out from under the dock. */
+body.workspace-editing main#main-content::after {
+  content: "";
+  display: block;
+  height: 0;
+  width: var(--page-spill, 0px);
+}
+/* The page grid's toolbar (drawn beside the page) sits centred under it,
+   clear of the rail and the dock. */
+body.workspace-editing .app-shell > .layout-toolbar {
+  left: calc((var(--sidebar-width, 240px) + var(--editor-left, 0px) + 100vw - var(--editor-right, 0px)) / 2);
+  max-width: calc(100vw - var(--sidebar-width, 240px) - var(--editor-left, 0px) - var(--editor-right, 0px) - 24px);
 }
 /* Scrolling an element into view leaves it clear of the sticky top bar and
    breadcrumb and of the page grid's toolbar. */

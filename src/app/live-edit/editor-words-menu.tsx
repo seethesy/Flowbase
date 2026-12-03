@@ -277,6 +277,8 @@ export function MenuPanel() {
   return (
     <div className="editor-menu-panel">
       <p className="muted editor-hint">Drag headings and tabs into order, or use the arrow buttons. Click one to rename it or choose who sees it.</p>
+      {/* FLOW-486: what the sidebar's Settings eye said, now that the sidebar shows none while editing (FLOW-406 AC3). */}
+      <p className="muted editor-hint">Settings and live edit are always shown to Admin, so nothing can be locked out.</p>
       <ol className="editor-menu-list" aria-label="Sidebar headings">
         {shown.map((group, position) => {
           const name = groupName(group);

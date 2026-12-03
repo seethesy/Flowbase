@@ -9,6 +9,7 @@ import { LoadingIndicator } from "./loading";
 import { createContext, lazy, Suspense, useContext, useId, useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent, type ReactNode } from "react";
 
 import * as Dialog from "@radix-ui/react-dialog";
+import { screenScale } from "./screen-scale";
 import {
   Search,
   X,
@@ -467,7 +468,8 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
 // The drag handle on a column header (FLOW-273/428): drag it, or
 // focus it and press the arrow keys, to set the column's width in pixels.
 export function ColumnResizeHandle({ label, onResize }: { label: string; onResize: (width: number) => void }) {
-  const widthOf = (element: HTMLElement) => element.parentElement!.getBoundingClientRect().width;
+  // In layout px: the live-edit zoom draws the page scaled (FLOW-490).
+  const widthOf = (element: HTMLElement) => element.parentElement!.getBoundingClientRect().width / screenScale(element);
   return (
     <span
       role="separator"
@@ -481,7 +483,8 @@ export function ColumnResizeHandle({ label, onResize }: { label: string; onResiz
         event.stopPropagation();
         const startX = event.clientX;
         const startWidth = widthOf(event.currentTarget);
-        const move = (next: PointerEvent) => onResize(startWidth + next.clientX - startX);
+        const scale = screenScale(event.currentTarget);
+        const move = (next: PointerEvent) => onResize(startWidth + (next.clientX - startX) / scale);
         const stop = () => {
           window.removeEventListener("pointermove", move);
           window.removeEventListener("pointerup", stop);

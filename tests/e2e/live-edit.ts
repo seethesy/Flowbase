@@ -12,6 +12,14 @@ export async function startEditing(page: Page) {
   await editPage(page).click();
   await expect(editorBar(page)).toBeVisible();
 }
+// Live edit folds the sidebar to its icons (FLOW-486); its edge opens it for
+// this edit session, to click a heading's words. A phone's drawer is separate.
+export async function unfoldSidebar(page: Page) {
+  if ((page.viewportSize()?.width ?? 1280) < 768) return;
+  const expand = page.getByRole("button", { name: "Expand sidebar" });
+  if (await page.locator(".sidebar.collapsed").isVisible() && (await expand.isVisible())) await expand.click();
+  await expect(page.locator(".app-shell")).not.toHaveClass(/shell-collapsed/);
+}
 // Save changes ▾ › Save and exit; back to the Edit page button.
 export async function saveAndExit(page: Page) {
   await saveChanges(page).click();
@@ -84,8 +92,9 @@ export type PanelName = "Add" | "Structure" | "Grid" | "Menu" | "Words" | "Delet
 // Opens a panel from the tool rail (once) and returns it.
 export async function openPanel(page: Page, name: PanelName) {
   const button = page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name, exact: true });
-  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
   const panel = page.getByRole("complementary", { name: `${name} panel` });
+  // Open, or brought forward from behind the dock's Inspector tab (FLOW-486).
+  if ((await button.getAttribute("aria-pressed")) !== "true" || !(await panel.isVisible())) await button.click();
   await expect(panel).toBeVisible();
   return panel;
 }

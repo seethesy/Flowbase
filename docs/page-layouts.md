@@ -536,8 +536,8 @@ Art chose the "Workspace Builder" direction on 2026-12-02. It replaces the
 pencil, the bottom toolbar's grid controls and the per-block bars with one
 editor shell; every capability stays.
 
-- **Entry**: a labelled **Edit page** button in the header, for Admins
-  (`copy.edit`). While editing, the header becomes the editor's **top bar**
+- **Entry**: a round pencil button in the header, named and titled **Edit
+  page**, for Admins (`copy.edit`; FLOW-482 brought the icon back). While editing, the header becomes the editor's **top bar**
   (`src/app/live-edit/editor-shell.tsx`, loaded only then): the page's name and
   scope ("Applies to every event" on record pages), **Undo** and **Redo**
   (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y outside text fields), **Preview as…**
@@ -551,8 +551,8 @@ editor shell; every capability stays.
   every staged kind (wording, layout, nav visibility, nav arrangement) until Save
   or Cancel; typing into one field within a second is one step.
 - **Tool rail** (left): Add, Structure, Grid, Menu, Words, Deleted. One panel at
-  a time, docked beside the page (default), floating (drag its header) or
-  closed; the choice and the floating place are remembered per Admin on the
+  a time, docked (default; in the dock, see "Room to work" below), floating
+  (drag its header) or closed; the choice and the floating place are remembered per Admin on the
   device (`localStorage`, `editor-context.tsx`). Grid is below; Add,
   Structure, Deleted, Words and Menu are FLOW-465 and FLOW-466 (next section).
   The bar at the bottom of the page keeps only the "pick a cell" prompt and
@@ -663,6 +663,58 @@ editor shell; every capability stays.
   (FLOW-458 AC1–AC5); specs use `tests/e2e/live-edit.ts` (`startEditing`,
   `saveAndExit`, `select`, `tool`, `selectElement`, `inspectorTab`,
   `blockTab`, `tableSettings`, `addCard`, `cardContent`, `phoneToggle`).
+
+## Room to work: one dock, folded sidebar, Hide panels (FLOW-486)
+
+- While editing, the app sidebar folds to its 68 px icon strip; its edge can
+  open it for that session (e.g. to click a heading's words). Ending the edit
+  (Cancel or Save and exit) brings back the Admin's own sidebar choice, which
+  editing never changes (`AppShell.tsx`).
+- The sidebar shows no eye ("Who sees this") buttons while editing: who sees a
+  heading or tab is set in the Menu panel, which also notes that Settings and
+  live edit always show for Admin. The section tabs' eye buttons stay.
+- **One dock** on the right (`.editor-dock`): a docked panel and the docked
+  inspector are its two tabs ("<Panel name>" | "Inspector"). Selecting an
+  element that has settings shows Inspector; Esc to a row or nothing, or
+  closing the inspector, shows the panel's tab again; the panel's rail button
+  also brings its tab forward (a second press closes it). Either can still
+  float. There is never a second docked column.
+- **Resize**: drag the dock's inner edge (or focus it and use ←/→, Shift for
+  bigger steps), 240–480 px, default 320; kept as `dockWidth` with the other
+  editor preferences (`flowbase.editor-prefs.<user>`).
+- **Hide panels**: Ctrl+\ (Cmd+\ on Mac) or the top bar's Hide panels button
+  hides or shows the dock and any floating panel at once; the rail, the
+  selection and the mini toolbar keep working. Not remembered across sessions.
+- At 1280×800 with a docked panel the page area is at least 780 px wide
+  (68 sidebar + 64 rail + 320 dock).
+
+## Fit-to-screen zoom (FLOW-490)
+
+- While editing, the page's content (`.page-zoom` in `AppShell.tsx`, around the
+  routed page; section tabs and notices stay outside) is laid out at its
+  **reference width**: the width it has outside live edit on this screen (the
+  viewport less the Admin's normal sidebar, within `main`'s 1800 px cap). It is
+  then drawn with `transform: scale()` (`usePageZoom` in `editor-shell.tsx`,
+  CSS variables `--page-ref-width`, `--page-zoom`, `--page-zoom-height`,
+  `--page-spill`). So cards that sit side by side for staff sit side by side
+  while editing.
+- **Zoom control** in the top bar: Fit (default: scales the page to the space
+  beside the rail and dock, never above 100%), 100%, − and + in 10% steps
+  between 50% and 150%, and the current %. Ctrl/Cmd+scroll zooms; Ctrl/Cmd+0
+  returns to Fit. Kept as `zoom` ("fit" or a %) in the editor preferences.
+  Preview as uses the same zoom.
+- **Pointer math**: screen px are turned into layout px with `screenScale()`
+  (`src/components/shared/screen-scale.ts`): row edges, column dividers and
+  table column widths divide the pointer's movement by the zoom; free
+  placement, moves and drops already work in proportions of on-screen boxes.
+  Rows stay a % of the real screen height, so an edit at 75% saves what the
+  same edit at 100% saves.
+- The page grid's own toolbar is drawn beside the page (portalled into
+  `.app-shell`), so it is neither scaled nor pinned to the zoomed page; a
+  nested grid's toolbar stays in its cell. Drawers, dialogs, popovers and the
+  editor's panels are portalled too and keep their normal size.
+- Zoomed wider than the space (e.g. 100% beside the dock), the page scrolls
+  sideways far enough to bring its right edge out from under the dock.
 
 ## The rail's panels (FLOW-465, FLOW-466)
 

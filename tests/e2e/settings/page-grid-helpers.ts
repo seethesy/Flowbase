@@ -49,7 +49,9 @@ export const edit = (page: Page) => startEditing(page);
 export async function save(page: Page) {
   await saveAndExit(page);
 }
-export const toolbar = (page: Page, pageKey: string) => page.locator(`[data-page-layout="${pageKey}"] > [role="toolbar"]`);
+// The page's own grid toolbar is drawn beside the page (FLOW-490); a nested grid's stays in its cell.
+export const toolbar = (page: Page, pageKey: string) =>
+  page.locator(`[data-page-layout="${pageKey}"] > [role="toolbar"], .app-shell > [role="toolbar"][aria-label="Page layout"]`).first();
 
 // The grid element: the frame in edit mode, the grid itself in view mode.
 export const viewGrid = (page: Page, pageKey: string) => page.locator(`.page-grid[data-page-layout="${pageKey}"]`);
@@ -85,8 +87,9 @@ export async function halfWidthAndMove(page: Page, pageKey: string, name: string
 }
 export async function openGridPanel(page: Page) {
   const button = page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Grid" });
-  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
   const panel = page.getByRole("complementary", { name: "Grid panel" });
+  // Open, or brought forward from behind the dock's Inspector tab (FLOW-486).
+  if ((await button.getAttribute("aria-pressed")) !== "true" || !(await panel.isVisible())) await button.click();
   await expect(panel).toBeVisible();
   return panel;
 }
@@ -159,11 +162,17 @@ export function expectInCell(actual: Box, cell: Box, label: string, setHeight = 
   expect(actual.height, `${label} height ${actual.height} at least ${setHeight}`).toBeGreaterThanOrEqual(setHeight - 1);
 }
 // The screen height rows are a percentage of (FLOW-357): the window's height
-// less the app header.
+// less the app header. In live edit it is as drawn at the editor's zoom
+// (FLOW-490), so rows measured on screen compare with it.
 export async function screenHeight(page: Page) {
   // The app shell (and its header, or the editor's top bar) must be on screen first.
   await expect(page.locator(".top-header, .editor-top-bar").first()).toBeVisible();
-  return page.evaluate(() => window.innerHeight - (document.querySelector<HTMLElement>(".top-header, .editor-top-bar")?.offsetHeight ?? 0));
+  return page.evaluate(() => {
+    const zoom = document.body.classList.contains("workspace-editing")
+      ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--page-zoom")) || 1
+      : 1;
+    return (window.innerHeight - (document.querySelector<HTMLElement>(".top-header, .editor-top-bar")?.offsetHeight ?? 0)) * zoom;
+  });
 }
 // Each row within 1px of its percentage of the screen height.
 export function expectRowHeights(rows: number[], percents: number[], screen: number, label = "") {

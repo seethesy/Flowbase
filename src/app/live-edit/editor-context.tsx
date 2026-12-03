@@ -147,7 +147,20 @@ export type EditorPrefs = {
   // FLOW-458: guides on the canvas, and snapping to cells while dragging.
   gridLines: boolean;
   snap: boolean;
+  // FLOW-486: the right-hand dock's width in px (DOCK_MIN–DOCK_MAX).
+  dockWidth: number;
+  // FLOW-490: the page's zoom, Fit or a percentage (ZOOM_MIN–ZOOM_MAX).
+  zoom: "fit" | number;
 };
+export const DOCK_MIN = 240;
+export const DOCK_MAX = 480;
+export const ZOOM_MIN = 50;
+export const ZOOM_MAX = 150;
+export const ZOOM_STEP = 10;
+export const clampDock = (width: number) => Math.round(Math.min(DOCK_MAX, Math.max(DOCK_MIN, width)));
+export const clampZoom = (zoom: number) => Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)));
+// The dock's tab: the open tool panel's, or the inspector's (FLOW-486).
+export type DockTab = "panel" | "inspector";
 export const defaultPrefs: EditorPrefs = {
   panel: null,
   panelMode: "docked",
@@ -156,6 +169,8 @@ export const defaultPrefs: EditorPrefs = {
   inspectorAt: { x: 0, y: 140 },
   gridLines: true,
   snap: true,
+  dockWidth: 320,
+  zoom: "fit",
 };
 // A range of cells picked on the canvas (Merge in the Grid panel).
 export type CellPick = { gridKey: string; slot: Slot };
@@ -194,13 +209,24 @@ type Editor = {
   // Opens the inspector (docked when it was closed) on one of its tabs: a mini
   // toolbar's Edit or Style.
   showInspector: (tab: string) => void;
+  // FLOW-486: which of the dock's tabs shows, and Hide panels (Ctrl+\ or Cmd+\).
+  dockTab: DockTab;
+  setDockTab: (tab: DockTab) => void;
+  panelsHidden: boolean;
+  setPanelsHidden: (hidden: boolean) => void;
 };
 
 const prefsKey = (userId: string | null) => `flowbase.editor-prefs.${userId ?? "anonymous"}`;
 export function readPrefs(userId: string | null): EditorPrefs {
   try {
     const saved = JSON.parse(localStorage.getItem(prefsKey(userId)) ?? "null") as Partial<EditorPrefs> | null;
-    return { ...defaultPrefs, ...(saved && typeof saved === "object" ? saved : {}) };
+    const prefs = { ...defaultPrefs, ...(saved && typeof saved === "object" ? saved : {}) };
+    // A stored width or zoom from elsewhere is brought into range.
+    return {
+      ...prefs,
+      dockWidth: typeof prefs.dockWidth === "number" && Number.isFinite(prefs.dockWidth) ? clampDock(prefs.dockWidth) : defaultPrefs.dockWidth,
+      zoom: typeof prefs.zoom === "number" && Number.isFinite(prefs.zoom) ? clampZoom(prefs.zoom) : "fit",
+    };
   } catch {
     return defaultPrefs;
   }
@@ -224,6 +250,8 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
   const [message, setMessage] = useState({ text: "", refused: false });
   const [inspectorHost, setInspectorHost] = useState<HTMLElement | null>(null);
   const [inspectorTab, setInspectorTab] = useState("content");
+  const [dockTab, setDockTab] = useState<DockTab>("panel");
+  const [panelsHidden, setPanelsHidden] = useState(false);
   const handles = useRef(new Map<string, GridHandle>());
   const [version, setVersion] = useState(0);
   useEffect(() => setPrefsState(readPrefs(userId)), [userId]);
@@ -235,7 +263,13 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
     setSelection(null);
     setGroup([]);
     setPick(null);
+    setPanelsHidden(false);
   }, [editing]);
+  // FLOW-486: selecting an element shows the dock's Inspector tab; with
+  // nothing (or a row or cell) selected the panel's tab comes back.
+  const inspecting = inspectable(selection?.kind);
+  const selectedKey = selection?.key;
+  useEffect(() => setDockTab(inspecting ? "inspector" : "panel"), [inspecting, selectedKey]);
   const setPrefs = useCallback(
     (change: Partial<EditorPrefs>) =>
       setPrefsState((current) => {
@@ -288,6 +322,8 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
   const showInspector = useCallback(
     (tab: string) => {
       setInspectorTab(tab);
+      setDockTab("inspector");
+      setPanelsHidden(false);
       setPrefsState((current) => {
         if (current.inspector !== "closed") return current;
         const next = { ...current, inspector: "docked" as const };
@@ -302,11 +338,11 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
     const activeGrid = grids.find((grid) => grid.key === (pick?.gridKey ?? selection?.gridKey)) ?? grids.find((grid) => grid.main) ?? grids[0];
     return {
       selection, select, group, toggleSelect, selectGroup, pick, setPick, grids, registerGrid, gridChanged, activeGrid, prefs, setPrefs, message, announce,
-      inspectorHost, setInspectorHost, inspectorTab, setInspectorTab, showInspector,
+      inspectorHost, setInspectorHost, inspectorTab, setInspectorTab, showInspector, dockTab, setDockTab, panelsHidden, setPanelsHidden,
     };
     // version stands for the registered grids.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection, select, group, toggleSelect, selectGroup, pick, registerGrid, gridChanged, prefs, setPrefs, message, announce, version, inspectorHost, inspectorTab, showInspector]);
+  }, [selection, select, group, toggleSelect, selectGroup, pick, registerGrid, gridChanged, prefs, setPrefs, message, announce, version, inspectorHost, inspectorTab, showInspector, dockTab, panelsHidden]);
   return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>;
 }
 
