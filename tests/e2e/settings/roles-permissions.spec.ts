@@ -102,7 +102,7 @@ test("an Admin creates, renames, assigns, removes and restores a role (FLOW-394)
   const assigned = page.getByRole("table", { name: "Roles" }).getByRole("row", { name: /Event Lead/ });
   await expect(assigned).toContainText("1 user");
   await assigned.getByRole("button", { name: "Remove" }).click();
-  await expect(page.getByText(staff.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole("listitem").and(page.getByText(staff.name, { exact: true }))).toBeVisible();
   await choose(page.getByLabel("Move to role"), { label: "Staff" });
   await page.getByRole("button", { name: "Move and remove" }).click();
   await expect(page.getByRole("table", { name: "Roles" }).getByRole("row", { name: /Event Lead/ })).toHaveCount(0);
