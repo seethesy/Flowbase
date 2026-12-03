@@ -55,9 +55,12 @@ test("a viewer's own choice is reset once when the Admin changes how the card st
 
 test("Collapse all leaves a card that can't collapse open (AC4)", async ({ page }) => {
   await open(page, { allowed: false, start: "open" }, { allowed: true, start: "open", stamp: "s1" });
-  // Every other foldable card open first, then Collapse.
-  const expand = page.getByRole("button", { name: "Expand", exact: true });
-  if (await expand.isVisible()) await expand.click();
+  // Every event card has mounted and registered its fold first (as in
+  // fold-all.spec.ts); some start folded, so the control reads Expand.
+  for (const title of ["Event files", "History"])
+    await expect(page.getByRole("button", { name: `Unfold ${title}`, exact: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Expand", exact: true }).click();
   await page.getByRole("button", { name: "Collapse", exact: true }).click();
   await expect(card(page, "Payments").getByRole("button", { name: "Unfold Payments" })).toBeVisible();
   await expect(card(page, "Event details")).not.toHaveClass(/panel--folded/);
