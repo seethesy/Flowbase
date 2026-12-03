@@ -2,6 +2,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { formatPhone } from "../../../shared/phone";
 import { usePermissions } from "../../app/permissions";
 import { useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
 import {
   inviteInputSchema,
@@ -12,12 +13,15 @@ import {
 import { activeRoleKeys } from "../../../shared/access";
 import { useResource } from "../../app/useResource";
 import { request } from "../../services/core";
-import { Button, ErrorText, LoadingIndicator, RoleText, Section } from "../../components/shared";
+import { Button, DataTable, ErrorText, FilterBar, LoadingIndicator, RoleText, Section } from "../../components/shared";
+import { usePageLayoutContext } from "../../app/live-edit/layout-state";
 
 import { roleLabel } from "../../services/users";
 import { rolesApi } from "../../services/roles";
 import { staffApi } from "../../services/staff";
 import { T } from "../../app/copy";
+import { SettingsFieldBox, SettingsFields } from "./settings-fields";
+import { LayoutRow } from "../../app/live-edit/layout-row";
 const actions: Record<User["status"], UserAction[]> = {
   pending: ["resend", "revoke"],
   active: ["deactivate"],
@@ -75,11 +79,11 @@ export function InviteUserCard() {
           }
         }}
       >
-        <label>
+        <SettingsFields cardKey="invite"><SettingsFieldBox id="invite-email"><label>
           <T id="users.user-list.email">Email</T>
           <input name="email" type="email" required maxLength={254} />
-        </label>
-        <label>
+        </label></SettingsFieldBox>
+        <SettingsFieldBox id="invite-role"><label>
           <T id="users.user-list.role">Role</T>
           <Dropdown name="role" defaultValue="staff">
             {(roles.data?.filter((role) => !role.archived).map((role) => role.key) ?? activeRoleKeys()).map((r) => (
@@ -88,14 +92,14 @@ export function InviteUserCard() {
               </option>
             ))}
           </Dropdown>
-        </label>
-        <label>
+        </label></SettingsFieldBox>
+        <SettingsFieldBox id="invite-mobile"><label>
           <T id="users.user-list.mobile-number">Mobile number</T>
           <input name="mobile" type="tel" required maxLength={40} />
-        </label>
-        <Button type="submit" disabled={busy}>
+        </label></SettingsFieldBox></SettingsFields>
+        <LayoutRow rowKey="invite.actions"><Button type="submit" disabled={busy}>
           <T id="users.user-list.send-invite">Send invite</T>
-        </Button>
+        </Button></LayoutRow>
       </form>
     </Section>
   );
@@ -103,6 +107,8 @@ export function InviteUserCard() {
 
 export function StaffAccessCard() {
   const { actor } = usePermissions();
+  const layout = usePageLayoutContext();
+  const tableMode = Boolean(layout?.editing || layout?.doc?.tables["settings.staff-access"]);
   const roles = useResource(["roles"], rolesApi.list);
   // One key: after a change the list reloads in place (FLOW-189), keeping the
   // current rows on screen until the new ones arrive.
@@ -133,6 +139,37 @@ export function StaffAccessCard() {
       resource.reload();
     }
   };
+  const columns: ColumnDef<User, unknown>[] = [
+    { accessorKey: "name", header: "Name", cell: ({ row }) => row.original.status === "revoked" ? row.original.name : <Link to={`/staff/${row.original.id}`}>{row.original.name}</Link> },
+    { accessorKey: "email", header: "Email" },
+    { accessorKey: "role", header: "Role", cell: ({ row }) => <RoleText role={row.original.role} /> },
+    { accessorKey: "mobile", header: "Mobile", cell: ({ row }) => formatPhone(row.original.mobile) },
+    { accessorKey: "status", header: "Status", cell: ({ row }) => <RoleText role={row.original.status} id="labels.user-status" /> },
+    { id: "actions", header: "", enableSorting: false, cell: ({ row }) => {
+      const user = row.original;
+      return <span className="settings-actions">
+        {user.status !== "revoked" && <Dropdown aria-label={`Role for ${user.name}`} value={user.role} disabled={busy || user.id === actor?.userId}
+          onValueChange={async (role) => {
+            setBusy(true); setError("");
+            try { await staffApi.update(user.id, { role }); resource.reload(); }
+            catch (cause) { setError((cause as Error).message); }
+            finally { setBusy(false); }
+          }}>
+          {(roles.data ?? []).filter((role) => !role.archived).map((role) => <option key={role.key} value={role.key}>{role.label}</option>)}
+        </Dropdown>}
+        {actions[user.status].map((action) => <Button key={action} variant="outline" disabled={busy} onClick={() => void change(user, action)}>{labels[action]}</Button>)}
+        {user.status !== "revoked" && <Button variant="outline" disabled={busy} onClick={() => { setEditingEmail(user.id); setEmailDraft(user.email); }}><T id="users.user-list.change-email">Change primary email</T></Button>}
+        {editingEmail === user.id && <form onSubmit={async (event) => {
+          event.preventDefault(); setBusy(true); setError(""); setNotice("");
+          try { await request(userSchema, `/api/admin/users/${user.id}/email`, "PUT", { email: emailDraft }); setEditingEmail(null); setNotice("Contact email changed. The user's Google sign-in stays linked, and they were notified."); resource.reload(); }
+          catch (cause) { setError((cause as Error).message); }
+          finally { setBusy(false); }
+        }}><input aria-label="Primary contact email" type="email" required maxLength={254} value={emailDraft} onChange={(event) => setEmailDraft(event.target.value)} />
+          <Button type="submit" disabled={busy}><T id="users.user-list.save-email">Save email</T></Button>
+          <Button type="button" variant="outline" onClick={() => setEditingEmail(null)}><T id="users.user-list.cancel-email">Cancel</T></Button></form>}
+      </span>;
+    } },
+  ];
   return (
       <Section title={<T id="users.user-list.staff-access">Staff access</T>} collapsible>
         <ErrorText message={error} />
@@ -141,7 +178,9 @@ export function StaffAccessCard() {
         {!resource.data && !resource.error && (
           <LoadingIndicator compact label={<T id="users.user-list.loading-users">Loading users…</T>} />
         )}
-        {resource.data?.map((user) => (
+        {resource.data && tableMode && <><FilterBar table="settings.staff-access">{null}</FilterBar>
+          <DataTable copyKey="settings.staff-access" data={resource.data} columns={columns} label={<T id="users.user-list.staff-access">Staff access</T>} /></>}
+        {!tableMode && resource.data?.map((user) => (
           <article className="user-access-row" key={user.id}>
             <div>
               <strong>

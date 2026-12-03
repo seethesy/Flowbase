@@ -55,6 +55,8 @@ export default function CardGridEditor({
   row = null,
   addFields = true,
   actions,
+  renderField,
+  allowedFields,
 }: {
   // The card's name for keyboard users ("Fields of Event details").
   label: string;
@@ -68,6 +70,8 @@ export default function CardGridEditor({
   addFields?: boolean;
   // More toolbar buttons (Reset fields).
   actions?: ReactNode;
+  renderField?: (field: string) => ReactNode;
+  allowedFields?: readonly string[];
 }) {
   const doc: Doc = boxGridDoc(container);
   const deletion = useDeletion();
@@ -261,7 +265,7 @@ export default function CardGridEditor({
   return (
     <div className="layout-card-grid" role="group" aria-label={label}>
       <div className="layout-card-grid-toolbar" role="toolbar" aria-label={`${label}: layout`}>
-        {addFields && <AddFieldMenu source={source} boxes={doc.blocks.filter((box) => !layoutItemGone(box))} onAdd={(field) => startPlacing({ kind: "field", field })} />}
+        {addFields && <AddFieldMenu source={source} boxes={doc.blocks.filter((box) => !layoutItemGone(box))} allowedKeys={allowedFields} onAdd={(field) => startPlacing({ kind: "field", field })} />}
         <AddTextMenu onAdd={(variant) => startPlacing({ kind: "text", variant })} />
         {actions}
         {placing && (
@@ -337,7 +341,7 @@ export default function CardGridEditor({
                 )}
                 <div className={`layout-box layout-box--${box.kind} ${styleClass(box.style)}`} style={styleVars(box.style)}>
                   {box.kind === "field" ? (
-                    <BoxContent box={box} source={source} row={row} />
+                    renderField ? renderField(box.field!) : <BoxContent box={box} source={source} row={row} />
                   ) : (
                     <textarea
                       className={`layout-text-input layout-text-input--${box.kind}`}

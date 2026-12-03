@@ -59,6 +59,12 @@ export const sourceKeys = [
   "staff",
   "venues",
   "vendors",
+  "settings-fields",
+  "settings-deleted",
+  "settings-history",
+  "settings-locations",
+  "settings-categories",
+  "settings-imports",
 ] as const;
 export type SourceKey = (typeof sourceKeys)[number];
 

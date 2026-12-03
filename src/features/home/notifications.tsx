@@ -16,6 +16,7 @@ import { dateTimeLabel } from "../inventory/inventory-labels";
 import "./notifications.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T } from "../../app/copy";
+import { LayoutRow } from "../../app/live-edit/layout-row";
 
 // Notification center and email preferences (FLOW-43). The bell shows the unread
 // count; opening a notification marks it read and goes to its record.
@@ -205,9 +206,9 @@ export function EmailSettings({ title, collapsible = false }: { title: ReactNode
             void save();
           }}
         >
-          <p className="notification-hint">
+          <LayoutRow rowKey="email-settings.hint"><p className="notification-hint">
             <T id="notifications.settings.hint">Notifications always appear in the app. Choose Email and SMS for each update.</T>
-          </p>
+          </p></LayoutRow>
           <ErrorText message={error} />
           {notice && <p role="status">{notice}</p>}
           <ul>
@@ -236,9 +237,9 @@ export function EmailSettings({ title, collapsible = false }: { title: ReactNode
             ))}
           </ul>
           <div className="form-actions">
-            <Button type="submit" disabled={saving}>
+            <LayoutRow rowKey="email-settings.actions"><Button type="submit" disabled={saving}>
               {saving ? <T id="notifications.settings.saving">Saving…</T> : <T id="notifications.settings.save">Save notification settings</T>}
-            </Button>
+            </Button></LayoutRow>
           </div>
         </form>
     </Section>

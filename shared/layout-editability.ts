@@ -58,6 +58,17 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "sales.lost-events/table": { tables: ["events.event-table"] },
   "sales.overview/lead-table": { tables: ["leads.inbox.table"] },
   "sales.past-events/table": { tables: ["events.event-table"] },
+  "settings.company/company": { fieldCards: ["company"] },
+  "settings.company/defaults": { fieldCards: ["defaults"] },
+  "settings.company/sms-settings": { fieldCards: ["sms-settings"] },
+  "settings.staff/invite": { fieldCards: ["invite"] },
+  "settings.staff/staff-access": { tables: ["settings.staff-access"] },
+  "settings.records/ratio-defaults": { fieldCards: ["ratio-defaults"] },
+  "settings.records/locations": { tables: ["settings.locations"] },
+  "settings.records/categories": { tables: ["settings.categories"] },
+  "settings.records/imports": { tables: ["settings.import-log"] },
+  "settings.history/deleted-records": { tables: ["settings.deleted-records"] },
+  "settings.history/history": { tables: ["settings.settings-history"] },
   "sops.library/procedures": { tables: ["sops.library"] },
   "staff.list/list": { tables: ["staff.staff-directory"] },
   "staffing.schedule/all-shifts": { tables: ["staffing.schedule.all-shifts"] },
@@ -192,12 +203,9 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("sales.tracker", "report", ["table"]),
   ...fixed("settings.collector", "form", ["monitoring", "sites", "sms"]),
   ...fixed("settings.operations", "history", ["jobs", "receipts"]),
-  ...fixed("settings.company", "form", ["company", "defaults", "email-settings", "sms-settings"]),
-  ...fixed("settings.staff", "form", ["invite", "staff-access", "roles", "areas", "cards", "navigation", "time-tracking"]),
-  ...fixed("settings.records", "form", ["lists", "fields", "ratio-defaults", "categories", "locations"]),
-  ...fixed("settings.records", "mixed", ["imports"]),
-  ...fixed("settings.history", "history", ["history"]),
-  ...fixed("settings.history", "mixed", ["deleted-records"]),
+  ...fixed("settings.company", "controls", ["email-settings"]),
+  ...fixed("settings.staff", "controls", ["roles", "areas", "cards", "navigation", "time-tracking"]),
+  ...fixed("settings.records", "controls", ["lists", "fields"]),
   ...fixed("settings.history", "controls", ["roles"]),
   ...fixed("settings.usage", "report", ["current-usage", "limits"]),
   ...fixed("sops.detail", "files", ["attachments"]),
@@ -224,9 +232,6 @@ export const fixedBlocks: Record<string, FixedReason> = {
 export const fixedTables: Record<string, string> = {
   // FLOW-281: the legacy Proposals component is not routed.
   "proposals.proposals": "Not on a routed page.",
-  // FLOW-472/475: Settings › History's tables, written by the system.
-  "settings.deleted-records": "It lists deleted records, with their own Restore and Delete permanently.",
-  "settings.settings-history": "It is a history, written as changes happen.",
 };
 
 // Why a block's content can't be changed in live edit, or null when it can.

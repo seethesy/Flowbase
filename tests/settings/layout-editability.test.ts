@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { builtinCards, layoutTables } from "../../shared/layout";
+import { builtinCards, layoutTables, recordPages, settingsFieldCards } from "../../shared/layout";
 import { blockFixedReason, blockParts, fixedBlocks, fixedReasons, fixedReasonText, fixedTables } from "../../shared/layout-editability";
 import manifest from "../../shared/generated/live-edit-keys.json";
 
@@ -23,7 +23,8 @@ function unlistedBlocks(layout: Manifest): string[] {
         const editable =
           key in builtinCards ||
           page.fieldCards.includes(block) ||
-          Boolean(parts && (parts.tables ?? []).every((table) => table in layoutTables) && (parts.fieldCards ?? []).every((card) => page.fieldCards.includes(card)));
+          Boolean(parts && (parts.tables ?? []).every((table) => table in layoutTables) &&
+            (parts.fieldCards ?? []).every((card) => page.fieldCards.includes(card) || recordPages[pageKey]?.fieldCards.includes(card) || settingsFieldCards[pageKey]?.includes(card)));
         return !editable && !(key in fixedBlocks);
       }),
   );
@@ -56,6 +57,31 @@ function dataTableKeys(): string[] {
 }
 
 describe("live-edit editability coverage (FLOW-392)", () => {
+  it("registers every Settings form and record table as editable (FLOW-474/476)", () => {
+    for (const [page, block, card] of [
+      ["settings.company", "company", "company"], ["settings.company", "defaults", "defaults"],
+      ["settings.company", "sms-settings", "sms-settings"], ["settings.staff", "invite", "invite"],
+      ["settings.records", "ratio-defaults", "ratio-defaults"],
+    ]) {
+      expect(blockParts[`${page}/${block}`]?.fieldCards).toContain(card);
+      expect(fixedBlocks[`${page}/${block}`]).toBeUndefined();
+    }
+    for (const [page, block, table] of [
+      ["settings.staff", "staff-access", "settings.staff-access"],
+      ["settings.records", "locations", "settings.locations"],
+      ["settings.records", "categories", "settings.categories"],
+      ["settings.records", "imports", "settings.import-log"],
+      ["settings.history", "deleted-records", "settings.deleted-records"],
+      ["settings.history", "history", "settings.settings-history"],
+    ]) {
+      expect(blockParts[`${page}/${block}`]?.tables).toContain(table);
+      expect(layoutTables[table]?.source).toBeTruthy();
+      expect(fixedBlocks[`${page}/${block}`]).toBeUndefined();
+    }
+    for (const [pageKey, page] of Object.entries(pages).filter(([key]) => key.startsWith("settings.")))
+      for (const block of page.blocks)
+        expect(Boolean(fixedBlocks[`${pageKey}/${block}`] || blockParts[`${pageKey}/${block}`]), `${pageKey}/${block}`).toBe(true);
+  });
   it("lists every block on a page grid as editable or fixed with a reason (AC1, AC3)", () => {
     expect(unlistedBlocks(pages)).toEqual([]);
   });

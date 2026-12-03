@@ -15,6 +15,7 @@ import { FieldsCard } from "../fields";
 import { CategoriesCard } from "../../inventory/inventory-categories";
 import { LocationsCard } from "../../inventory/inventory-sections";
 import { ImportsCard } from "../imports";
+import { LayoutRow } from "../../../app/live-edit/layout-row";
 
 // Lists and per-guest ratios on the left; fields, categories and locations on
 // the right; imports full width below (FLOW-472).
@@ -59,11 +60,11 @@ function ListSettings() {
   };
   return (
     <Section title={<T id="settings.list-settings.lists">Lists</T>} collapsible>
-      <p className="settings-hint">
+      <LayoutRow rowKey="lists.hint"><p className="settings-hint">
         <T id="settings.list-settings.the-choices-offered-in-forms">{"The choices offered in forms. Archived values stay on records that already use them but can't be picked for new ones. Inventory locations are managed on "}</T><Link to="/settings?view=records"><T id="settings.list-settings.inventory-locations">Locations</T></Link><T id="settings.list-settings.bar-categories-are-built-in">; bar categories are built in.</T>
-      </p>
+      </p></LayoutRow>
       <SaveMessages error={save.error} notice={save.notice} />
-      <FormField label={<T id="settings.list-settings.list">List</T>}>
+      <LayoutRow rowKey="lists.picker"><FormField label={<T id="settings.list-settings.list">List</T>}>
         <Dropdown
           value={key}
           onChange={(e) => {
@@ -77,7 +78,7 @@ function ListSettings() {
             </option>
           ))}
         </Dropdown>
-      </FormField>
+      </FormField></LayoutRow>
       <ul className="settings-list" aria-label={listLabels[key]}>
         {active.map((value, index) => (
           <li key={value.id}>
@@ -164,7 +165,7 @@ function ListSettings() {
             .then((ok) => ok && setLabel(""));
         }}
       >
-        <input
+        <LayoutRow rowKey="lists.add"><input
           aria-label={`Add to ${listLabels[key]}`}
           placeholder={newValuePlaceholder} data-copy-id="settings.list-settings.new-value.placeholder"
           value={label}
@@ -173,7 +174,7 @@ function ListSettings() {
         />
         <Button type="submit" disabled={save.busy}>
           <T id="settings.list-settings.add">Add</T>
-        </Button>
+        </Button></LayoutRow>
       </form>
       {archived.length > 0 && (
         <details className="settings-archived">

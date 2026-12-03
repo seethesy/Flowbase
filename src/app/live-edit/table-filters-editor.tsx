@@ -6,6 +6,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { arrangedFilters } from "../../components/table-filters";
 import { usePageLayoutContext } from "./layout-context";
 import { usePermissions } from "../permissions";
+import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 
 // A table's filters in live edit (FLOW-391): add a filter on any filterable
 // field of the table's source, rename an added one, hide or show a built-in,
@@ -24,6 +25,7 @@ export function FiltersList({
 }) {
   const layout = usePageLayoutContext()!;
   const { actor } = usePermissions();
+  const deleted = useDeletion();
   const items = arrangedFilters(layout.doc?.tableFilters?.[table], builtins);
   const set = (next: TableFilterItem[]) =>
     layout.update((doc) => ({ ...doc, tableFilters: { ...doc.tableFilters, [table]: next } }));
@@ -31,14 +33,14 @@ export function FiltersList({
     set(items.map((item, k) => (k === index ? { ...item, ...values } : item)));
   const nameOf = (item: TableFilterItem) =>
     item.field ? (item.label ?? fieldDef(source, item.field)?.label ?? item.field) : (builtins.find((each) => each.id === item.id)?.name ?? item.id);
-  const live = items.filter((item) => !item.removed);
+  const live = items.filter((item) => !item.deleted && !item.removed);
   const used = new Set(live.flatMap((item) => (item.field ? [item.field] : [])));
   const addable = actor ? readableFields(actor, source).filter((field) => field.filterable && !used.has(field.key)) : [];
   return (
     <div className="table-filters-editor" role="group" aria-label="Filters">
           <ul>
             {items.map((item, index) => {
-              if (item.removed) return null;
+              if (item.deleted || item.removed) return null;
               const name = nameOf(item);
               const position = live.indexOf(item);
               return (
@@ -70,15 +72,11 @@ export function FiltersList({
                       <button type="button" className="layout-delete layout-delete--neutral" aria-label={`Remove ${name} filter`} onClick={() => patch(index, { removed: true })}>
                         <Trash2 size={13} />
                       </button>
-                    ) : item.hidden ? (
-                      <button type="button" aria-label={`Show ${name} filter`} onClick={() => patch(index, { hidden: undefined })}>
-                        <Eye size={13} />
-                      </button>
-                    ) : (
-                      <button type="button" className="layout-action-hide" aria-label={`Hide ${name} filter`} onClick={() => patch(index, { hidden: true })}>
-                        <EyeOff size={13} />
-                      </button>
-                    )}
+                    ) : <>
+                      {item.hidden ? <button type="button" aria-label={`Show ${name} filter`} onClick={() => patch(index, { hidden: undefined })}><Eye size={13} /></button>
+                        : <button type="button" className="layout-action-hide" aria-label={`Hide ${name} filter`} onClick={() => patch(index, { hidden: true })}><EyeOff size={13} /></button>}
+                      <DeleteLayoutButton name={`${name} filter`} onDelete={() => patch(index, { deleted: deleted(`${name} filter`) })} />
+                    </>}
                   </span>
                 </li>
               );

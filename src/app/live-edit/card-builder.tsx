@@ -336,7 +336,7 @@ export function CardContent({
             </optgroup>
           )}
           <optgroup label="Main list">
-            {sourceKeys.map((key) => (
+            {sourceKeys.filter((key) => !key.startsWith("settings-")).map((key) => (
               <option key={key} value={`list:${key}`}>
                 {fieldRegistry[key].label}
               </option>

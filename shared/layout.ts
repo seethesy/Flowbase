@@ -488,6 +488,12 @@ export const layoutTables: Record<string, LayoutTable> = {
   "venues.venue-list": { source: "venues", locked: [], code: ["areas"], deletable: "venue" },
   "vendors.vendor-list": { source: "vendors", locked: [], code: ["leadTime"], deletable: "vendor" },
   "staff.staff-directory": { source: "staff", locked: [], code: [], deletable: "staff_member" },
+  "settings.staff-access": { source: "staff", locked: [], code: ["actions"] },
+  "settings.deleted-records": { source: "settings-deleted", locked: [], code: ["type", "actions"] },
+  "settings.settings-history": { source: "settings-history", locked: [], code: ["who"] },
+  "settings.locations": { source: "settings-locations", locked: [], code: ["actions"] },
+  "settings.categories": { source: "settings-categories", locked: [], code: ["types", "actions"] },
+  "settings.import-log": { source: "settings-imports", locked: [], code: [] },
   "inventory-lists.inventory-list": {
     source: "inventory",
     locked: [],
@@ -552,6 +558,14 @@ export const recordPages: Record<string, { source: SourceKey; fieldCards: string
   "staff.detail": { source: "staff", fieldCards: ["staff-facts"] },
   "inventory.detail": { source: "inventory", fieldCards: ["item-facts"] },
   "proposals.detail": { source: "proposals", fieldCards: ["proposal-facts"] },
+};
+
+// Settings form grids have field boxes but no record source or generic record
+// endpoint. Their values remain in the Settings forms.
+export const settingsFieldCards: Record<string, string[]> = {
+  "settings.company": ["company", "defaults", "sms-settings"],
+  "settings.staff": ["invite"],
+  "settings.records": ["ratio-defaults"],
 };
 
 // Built-in cards whose values the Admin can edit (FLOW-279), keyed
@@ -699,6 +713,10 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
       else source = relation.source;
     }
     if (!source) return;
+    if (source.startsWith("settings-")) {
+      problems.push({ path: `${path}.source`, message: "Settings layout sources cannot be used by custom cards." });
+      return;
+    }
     for (const [i, filter] of card.filters.entries()) {
       const def = fieldDef(source, filter.field);
       if (!def?.filterable) problems.push({ path: `${path}.filters.${i}`, message: `Can't filter on "${filter.field}".` });
@@ -789,12 +807,14 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
     });
   }
   for (const [key, boxes] of Object.entries(doc.fieldBoxes)) {
-    if (!recordSource || !recordPages[pageKey].fieldCards.includes(key)) {
+    const source = recordSource && recordPages[pageKey].fieldCards.includes(key)
+      ? recordSource : settingsFieldCards[pageKey]?.includes(key) ? "settings-fields" : null;
+    if (!source) {
       problems.push({ path: `fieldBoxes.${key}`, message: `Unknown field card "${key}".` });
       continue;
     }
     checkBoxGrid(boxes, `fieldBoxes.${key}`, problems);
-    checkBoxes(boxes.boxes, recordSource, `fieldBoxes.${key}.boxes`, problems, recordSource);
+    checkBoxes(boxes.boxes, source, `fieldBoxes.${key}.boxes`, problems, recordSource);
     // FLOW-431: a required field's box can be hidden or deleted too; the
     // record keeps its value and the New form still asks for it.
   }

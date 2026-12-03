@@ -64,14 +64,16 @@ export function AddFieldMenu({
   source,
   boxes,
   onAdd,
+  allowedKeys,
 }: {
   source: SourceKey;
   boxes: LayoutBox[];
   onAdd: (field: string) => void;
+  allowedKeys?: readonly string[];
 }) {
   const { actor } = usePermissions();
   const placed = new Set(boxes.flatMap((box) => (box.kind === "field" ? [box.field] : [])));
-  const options = actor ? readableFields(actor, source).filter((field) => !placed.has(field.key)) : [];
+  const options = actor ? readableFields(actor, source).filter((field) => !placed.has(field.key) && (!allowedKeys || allowedKeys.includes(field.key))) : [];
   if (!options.length) return null;
   return (
     <Dropdown
