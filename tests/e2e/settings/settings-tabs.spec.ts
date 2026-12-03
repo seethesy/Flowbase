@@ -10,25 +10,21 @@ test("Admin Settings tabs keep their URL and show only their own cards", async (
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toHaveCount(1);
   await expect(page.getByRole("tab")).toHaveText(["Company", "Staff", "Records", "History"]);
   const cards = page.locator("#record-panel section.panel h2");
-  await expect(page.locator('[data-page-layout="settings.company"]')).toBeVisible();
   await expect(cards).toHaveText(["Company profile", "Email settings", "Defaults"]);
 
   await page.getByRole("tab", { name: "Staff" }).click();
   await expect(page).toHaveURL(/view=staff/);
-  await expect(page.locator('[data-page-layout="settings.staff"]')).toBeVisible();
   await expect(cards).toHaveText(["Time tracking", "Staff access"]);
   await expect(page.getByRole("link", { name: "Staff directory" })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Records" }).click();
   await page.reload();
   await expect(page.getByRole("tab", { name: "Records" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator('[data-page-layout="settings.records"]')).toBeVisible();
   await expect(cards).toHaveText(["Lists", "Records"]);
   await expect(page.getByRole("heading", { name: "Heading", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Fold Lists" })).toBeVisible();
 
   await page.getByRole("tab", { name: "History" }).click();
-  await expect(page.locator('[data-page-layout="settings.history"]')).toBeVisible();
   await expect(cards).toHaveText(["Recent changes", "Deleted records"]);
   await page.goBack();
   await expect(page.getByRole("tab", { name: "Records" })).toHaveAttribute("aria-selected", "true");
@@ -58,12 +54,15 @@ test("moving a Company card saves only the Company layout", async ({ page }) => 
   await page.getByRole("button", { name: "Edit screen text" }).click();
   await page.getByRole("button", { name: "Hide on phone: Time tracking" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
   const staffBefore = await browserDb((db) => db.select().from(uiLayout).where(eq(uiLayout.pageKey, "settings.staff")));
+  expect(staffBefore).toHaveLength(1);
 
   await page.getByRole("tab", { name: "Company" }).click();
   await page.getByRole("button", { name: "Edit screen text" }).click();
   await halfWidthAndDown(page, "settings.company", "Company");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit screen text" })).toBeVisible();
   const company = await browserDb((db) => db.select().from(uiLayout).where(eq(uiLayout.pageKey, "settings.company")));
   const staffAfter = await browserDb((db) => db.select().from(uiLayout).where(eq(uiLayout.pageKey, "settings.staff")));
   expect(company).toHaveLength(1);

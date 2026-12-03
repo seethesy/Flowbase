@@ -10,7 +10,7 @@ const decoration = (locator: ReturnType<Page["locator"]>) =>
 
 test("Staff access and Deleted records links are underlined, on hover and focus too", async ({ page }) => {
   await page.goto("/#/settings");
-  for (const [view, title] of [["staff", "Staff access"], ["history", "Deleted records"]] as const) {
+  for (const [view, title] of [["Staff", "Staff access"], ["History", "Deleted records"]] as const) {
     await page.getByRole("tab", { name: view, exact: true }).click();
     const links = card(page, title).getByRole("link");
     await expect(links.first()).toBeVisible();
