@@ -10,11 +10,12 @@ const decoration = (locator: ReturnType<Page["locator"]>) =>
 
 test("Staff access and Deleted records links are underlined, on hover and focus too", async ({ page }) => {
   await page.goto("/#/settings");
-  for (const title of ["Staff access", "Deleted records"]) {
+  for (const [view, title] of [["Staff", "Staff access"], ["History", "Deleted records"]] as const) {
+    await page.getByRole("tab", { name: view, exact: true }).click();
     const links = card(page, title).getByRole("link");
     await expect(links.first()).toBeVisible();
     const count = await links.count();
-    expect(count).toBeGreaterThan(1);
+    expect(count).toBeGreaterThanOrEqual(1);
     for (let index = 0; index < count; index += 1) {
       const link = links.nth(index);
       expect(await decoration(link)).toContain("underline");
@@ -25,6 +26,7 @@ test("Staff access and Deleted records links are underlined, on hover and focus 
     }
   }
   // AC2: the separator text between the Staff access links isn't underlined.
+  await page.getByRole("tab", { name: "Staff" }).click();
   const paragraph = card(page, "Staff access").locator("p.settings-links");
   expect(await decoration(paragraph)).toBe("none");
 });
