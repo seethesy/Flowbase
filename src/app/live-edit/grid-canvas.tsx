@@ -49,7 +49,7 @@ import {
   setLineHeight,
   trackPixels,
 } from "../../../shared/page-grid-edit";
-import { useEditor, useRegisterGrid, type GridHandle, type Selection } from "./editor-context";
+import { useEditor, useRegisterGrid, type GridHandle, type PageTools, type Selection } from "./editor-context";
 import { fillStyle, GridLayout } from "./grid-layout";
 
 // The Workspace Builder canvas (FLOW-458): one grid being edited, page or
@@ -228,6 +228,7 @@ export function GridCanvas<I extends GridItem>({
   selectionFor,
   renderItem,
   onMessage,
+  page,
 }: {
   gridKey: string;
   label: string;
@@ -252,6 +253,8 @@ export function GridCanvas<I extends GridItem>({
   selectionFor: (item: I, slot: Slot, crumbs: string[]) => Selection;
   renderItem: (item: I, frame: ItemFrame) => ReactNode;
   onMessage?: (text: string, refused: boolean) => void;
+  // A page's own grid: its tools for the rail's panels (FLOW-465, FLOW-466).
+  page?: PageTools;
 }) {
   const editor = useEditor();
   const prefs = editor?.prefs;
@@ -297,8 +300,9 @@ export function GridCanvas<I extends GridItem>({
       names,
       run: run as GridHandle["run"],
       commit: commit as GridHandle["commit"],
+      page,
     }),
-    [gridKey, label, main, doc, names, run, commit],
+    [gridKey, label, main, doc, names, run, commit, page],
   );
   useRegisterGrid(editor ? handle : null);
 

@@ -674,6 +674,41 @@ export function addBlock<D extends GridDoc>(doc: D, block: D["blocks"][number], 
   return putBlock(doc, block, target, names, "goes into");
 }
 
+// FLOW-465: a new block dropped between two rows (or above the first) goes
+// into a new one-column row there, 20% of the screen high; the rows below move
+// down one.
+export function addBlockInNewRow<D extends GridDoc>(doc: D, block: D["blocks"][number], at: number, names: Names = plainName): GridResult<D> {
+  if (doc.grid.rows.length >= MAX_GRID_ROWS) return refuse(`A grid holds at most ${MAX_GRID_ROWS} rows.`);
+  const y = Math.max(0, Math.min(at, doc.grid.rows.length));
+  const rows = [...doc.grid.rows];
+  rows.splice(y, 0, newRow());
+  const moved = doc.blocks.map((b) => (!b.removed && b.y >= y ? { ...b, y: b.y + 1 } : b));
+  const slot: Slot = { y, x: 0, w: 1 };
+  const blocks = [...moved, place(block, slot)];
+  const where = y === 0 ? "a new row at the top" : y === doc.grid.rows.length ? "a new row at the bottom" : `a new row between rows ${y} and ${y + 1}`;
+  return {
+    ok: true,
+    doc: withBlocks(doc, blocks, { rows }),
+    outcome: { message: `${capital(names(block.id))} goes into ${where}, ${NEW_ROW / 100}% of the screen height.`, moves: [{ id: block.id, from: null, to: slot }], highlight: [slot] },
+  };
+}
+
+// FLOW-465: a new block dropped into a cell of free elements (FLOW-462) is
+// placed freely there, in front of them, centred where it was dropped.
+export function addFreeBlock<D extends GridDoc>(doc: D, block: D["blocks"][number], to: CellRef, rect: Omit<FreeRect, "z">, names: Names = plainName): GridResult<D> {
+  const target = slotAt(doc.grid, to);
+  if (!target) return refuse("That place isn't a cell of the grid.");
+  const others = occupants(doc, target);
+  const snapped = others.find((other) => !other.free);
+  if (snapped) return refuse(`${capital(names(snapped.id))} fills ${placeName(target)}: a cell holds one snapped element or free ones.`, { highlight: [target] });
+  const free = clampFree({ ...rect, z: frontZ(others) });
+  return {
+    ok: true,
+    doc: withBlocks(doc, [...doc.blocks, { ...place(block, target), free }]),
+    outcome: { message: `${capital(names(block.id))} goes into ${placeName(target)}, placed freely at ${freeName(free)}.`, moves: [{ id: block.id, from: null, to: target }], highlight: [target] },
+  };
+}
+
 // Show a hidden block or restore a deleted one: to its last place when that
 // is still one empty slot, else to the place the Admin picks (FLOW-319 A3).
 export function restoreBlock<D extends GridDoc>(doc: D, id: string, target?: Target, names: Names = plainName): GridResult<D> {

@@ -139,7 +139,8 @@ describe("the card's Content tab", () => {
     fireEvent.click(within(content).getByRole("button", { name: "Delete heading" }));
     expect(onChange.mock.lastCall?.[0].title).toBe("");
     fireEvent.click(within(content).getByRole("button", { name: "+ Add heading" }));
-    expect(onChange.mock.lastCall?.[0].title).toBe("Heading");
+    // FLOW-464: not the retired placeholder "Heading".
+    expect(onChange.mock.lastCall?.[0].title).toBe("New heading");
   });
 
   it("previews picked fields and holds a change back with a reason when none is picked (AC2, AC4)", async () => {

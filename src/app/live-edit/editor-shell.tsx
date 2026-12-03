@@ -44,6 +44,8 @@ import { draftKey, layoutQueryKey, layoutStyleProblems, pendingCount, pendingPro
 import { usePermissions } from "../permissions";
 import { changesText, draftChanges, navBase, readDraft, writeDraft, type DraftBases, type LiveEditDraft } from "./edit-draft";
 import { inspectable, useEditor, type GridHandle, type PanelName } from "./editor-context";
+import { AddPanel, DeletedPanel, StructurePanel } from "./editor-panels";
+import { MenuPanel, WordsPanel } from "./editor-words-menu";
 import { cellCrumb, pct } from "./grid-canvas";
 
 // The Workspace Builder's editor shell (FLOW-455): while an Admin edits, the
@@ -52,17 +54,18 @@ import { cellCrumb, pct } from "./grid-canvas";
 // under it; a tool rail on the left opens one panel at a time (docked,
 // floating or closed, remembered per Admin on this device); the selected
 // element's inspector floats or docks on the right. The Grid panel edits a
-// grid's rows (FLOW-458); the other panels' contents come in their own
-// tickets, and until then their controls stay where they are today. Edit
+// grid's rows (FLOW-458); Add and Structure (FLOW-465) put elements on the
+// page and list its tree; Deleted, Words and Menu (FLOW-466) bring back hidden
+// and deleted elements, list the page's wording and arrange the sidebar. Edit
 // chrome uses indigo; its wording isn't wrapped in <T>.
 
-const panels: { name: PanelName; label: string; icon: ReactNode; interim: string }[] = [
-  { name: "add", label: "Add", icon: <Plus size={18} aria-hidden="true" />, interim: "Add a card or text with “+” in an empty cell, or with Add card and Add text in the bar at the bottom of the page." },
-  { name: "structure", label: "Structure", icon: <LayoutList size={18} aria-hidden="true" />, interim: "The page's rows, stacks and cells: use the Grid panel, or select an element on the page to see where it sits in the breadcrumb." },
-  { name: "grid", label: "Grid", icon: <Grid3x3 size={18} aria-hidden="true" />, interim: "" },
-  { name: "menu", label: "Menu", icon: <MenuIcon size={18} aria-hidden="true" />, interim: "Rename, hide and arrange the sidebar's headings and tabs right in the sidebar." },
-  { name: "words", label: "Words", icon: <Type size={18} aria-hidden="true" />, interim: "Click any words on the page to change them." },
-  { name: "deleted", label: "Deleted", icon: <Trash2 size={18} aria-hidden="true" />, interim: "Hidden items and Deleted items are in the bar at the bottom of the page." },
+const panels: { name: PanelName; label: string; icon: ReactNode }[] = [
+  { name: "add", label: "Add", icon: <Plus size={18} aria-hidden="true" /> },
+  { name: "structure", label: "Structure", icon: <LayoutList size={18} aria-hidden="true" /> },
+  { name: "grid", label: "Grid", icon: <Grid3x3 size={18} aria-hidden="true" /> },
+  { name: "menu", label: "Menu", icon: <MenuIcon size={18} aria-hidden="true" /> },
+  { name: "words", label: "Words", icon: <Type size={18} aria-hidden="true" /> },
+  { name: "deleted", label: "Deleted", icon: <Trash2 size={18} aria-hidden="true" /> },
 ];
 
 // The record a record page's layout applies to (FLOW-455: "Applies to every event").
@@ -270,7 +273,19 @@ export default function EditorShell({ pageName }: { pageName: string }) {
               onMove={(panelAt) => editor?.setPrefs({ panelAt })}
               onClose={() => editor?.setPrefs({ panel: null })}
             >
-              {prefs.panel === "grid" ? <GridPanel /> : <p className="muted">{panels.find((panel) => panel.name === prefs.panel)!.interim}</p>}
+              {prefs.panel === "grid" ? (
+                <GridPanel />
+              ) : prefs.panel === "add" ? (
+                <AddPanel />
+              ) : prefs.panel === "structure" ? (
+                <StructurePanel />
+              ) : prefs.panel === "deleted" ? (
+                <DeletedPanel />
+              ) : prefs.panel === "words" ? (
+                <WordsPanel />
+              ) : (
+                <MenuPanel />
+              )}
             </Floating>
           )}
           {inspectorShown && prefs && (

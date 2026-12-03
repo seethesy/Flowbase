@@ -2486,17 +2486,21 @@ input.round-check:disabled {
   align-items: center;
   gap: 8px;
 }
+/* FLOW-466: editable words show a faint underline on hover, not a dashed
+   outline on every string. */
 .live-copy {
-  outline: 1px dashed var(--border-dark);
-  outline-offset: 2px;
   border-radius: 3px;
   cursor: text;
   position: relative;
+  text-decoration-color: transparent;
 }
 .live-copy:hover,
 .live-copy-active {
-  outline-color: var(--primary);
-  background: rgba(50, 116, 89, 0.06);
+  text-decoration: underline;
+  text-decoration-color: rgba(79, 70, 229, 0.45);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  background: rgba(79, 70, 229, 0.05);
 }
 .live-copy-edited::after {
   content: "";
@@ -2511,7 +2515,7 @@ input.round-check:disabled {
 /* An override saved for an older default's placeholders (FLOW-277): the default
    shows, with a warning dot. */
 .live-copy-stale {
-  outline-color: var(--warning, #92400e);
+  text-decoration: underline dotted var(--warning, #92400e);
 }
 .live-copy-stale::after {
   content: "";
@@ -2528,30 +2532,15 @@ input.round-check:disabled {
   font-size: 13px;
   color: var(--warning, #92400e);
 }
-/* Saved edits that no longer match a screen (FLOW-277). */
-.live-edit-orphans {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  z-index: 900;
-  max-width: min(520px, calc(100vw - 32px));
-  background: #fff;
-  border: 1px solid var(--border-dark);
-  border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
-  font-size: 14px;
-}
-.live-edit-orphans-toggle {
-  width: 100%;
-  padding: 8px 12px;
-  text-align: left;
+/* Saved edits that no longer match a screen (FLOW-277), in the Words panel (FLOW-466). */
+.live-edit-orphans h5 {
+  margin: 4px 0;
+  font-size: 12px;
   color: var(--warning, #92400e);
-  font-weight: 600;
 }
 .live-edit-orphans-list {
   max-height: 50vh;
   overflow: auto;
-  padding: 0 12px 12px;
 }
 .live-edit-orphans-list ul {
   display: grid;
@@ -4912,4 +4901,229 @@ button.layout-delete.layout-delete--words {
 .layout-block-body [data-selectable] .layout-mini-toolbar {
   bottom: auto;
   top: calc(100% + 4px);
+}
+
+/* ---- The rail's Add, Structure, Deleted, Words and Menu panels (FLOW-465, FLOW-466) ---- */
+.editor-add-panel,
+.editor-structure-panel,
+.editor-deleted-panel,
+.editor-words-panel,
+.editor-menu-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.editor-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.editor-search input {
+  border: 0;
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  font: inherit;
+}
+.editor-tabs {
+  display: flex;
+  gap: 4px;
+}
+.editor-tabs [role="tab"] {
+  border: 1px solid var(--border);
+  background: transparent;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.editor-tabs [role="tab"][aria-selected="true"] {
+  background: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+}
+.editor-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.editor-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface, #ffffff);
+  padding: 8px;
+  cursor: grab;
+  font: inherit;
+}
+.editor-tile:hover,
+.editor-tile:focus-visible {
+  border-color: #4f46e5;
+}
+.editor-tile[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.editor-tile small,
+.editor-tile-why {
+  color: var(--muted, #5b6b63);
+  font-size: 11px;
+}
+.editor-structure-panel h4,
+.editor-deleted-panel h4,
+.editor-deleted-panel h5,
+.editor-words-panel h5,
+.editor-menu-panel h5 {
+  margin: 4px 0;
+  font-size: 12px;
+}
+.editor-structure-panel ul,
+.editor-menu-list,
+.editor-menu-tabs,
+.editor-deleted-list,
+.editor-words-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.editor-structure-panel ul ul,
+.editor-menu-tabs {
+  padding-left: 14px;
+}
+.editor-tree-row,
+.editor-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.editor-tree-item,
+.editor-words-item,
+.editor-menu-name {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 3px 4px;
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+.editor-words-item {
+  flex-direction: column;
+}
+.editor-tree-item small,
+.editor-words-item small,
+.editor-tree-label small,
+.editor-deleted-list small {
+  color: var(--muted, #5b6b63);
+  font-size: 11px;
+}
+.editor-tree-item:hover,
+.editor-words-item:hover,
+.editor-menu-name:hover,
+[role="treeitem"][aria-selected="true"] > .editor-tree-row > .editor-tree-item,
+[role="treeitem"][aria-selected="true"] > .editor-tree-item {
+  background: rgba(79, 70, 229, 0.1);
+}
+.editor-tree-tools {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+}
+.editor-tree-row:hover .editor-tree-tools,
+.editor-tree-row:focus-within .editor-tree-tools {
+  opacity: 1;
+}
+.editor-tree-tools button,
+.editor-menu-row > button:not(.editor-menu-name) {
+  border: 0;
+  background: transparent;
+  padding: 2px;
+  cursor: pointer;
+}
+.editor-tree-label {
+  display: block;
+  padding: 3px 0;
+  color: var(--muted, #5b6b63);
+}
+.is-drop-target {
+  outline: 2px dashed #4f46e5;
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+.editor-deleted-list li,
+.editor-words-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+}
+.editor-deleted-list li > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.editor-grip {
+  cursor: grab;
+  color: var(--muted, #5b6b63);
+}
+.editor-menu-heading {
+  border-bottom: 1px solid var(--border);
+  padding: 4px 0;
+}
+.editor-menu-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0 6px 18px;
+}
+.editor-menu-name-form {
+  display: flex;
+  gap: 4px;
+}
+.editor-menu-name-form input {
+  flex: 1;
+  min-width: 0;
+}
+.editor-menu-who {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.editor-menu-who ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.editor-menu-add {
+  border: 0;
+  background: transparent;
+  color: #4f46e5;
+  cursor: pointer;
+  padding: 2px 18px;
+  font: inherit;
+}
+/* FLOW-465: a Divider is a line across its cell. */
+.layout-text-divider {
+  border: 0;
+  border-top: 1px solid var(--style-border, var(--border-dark, #c4ccc7));
+  margin: 8px 0;
+  width: 100%;
 }

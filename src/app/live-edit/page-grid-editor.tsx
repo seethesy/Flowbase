@@ -1,11 +1,16 @@
-import { lazy, Suspense, useContext, useState, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useState, type DragEvent, type ReactNode } from "react";
 import { defaultNoteEditRoles } from "../../../shared/notes";
 import { BringToFront, EyeOff, Info, Lock, Move, Pencil, SendToBack, Unlock } from "lucide-react";
-import { Dropdown } from "../../components/ui/Dropdown";
 import { Button } from "../../components/ui/button";
 import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, textVariants, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
+import { changeDeletedItem, layoutItems } from "../../../shared/layout-deletion";
 import {
+  defaultBoxGrid,
+  FREE_TOTAL,
   getLine,
+  sameSlot,
+  slotAt,
+  slotKey,
   slotOf,
   type GridDoc,
   type GridResult,
@@ -14,7 +19,13 @@ import {
 } from "../../../shared/page-grid";
 import {
   addBlock,
+  addBlockInNewRow,
+  addFreeBlock,
+  allSlots,
   emptySlots,
+  moveBlock,
+  occupants,
+  placeName,
   restack,
   restoreBlock,
   setPlacement,
@@ -25,17 +36,17 @@ import { roleLabel } from "../../services/users";
 import { blockFixedReason, fixedReasonText } from "../../../shared/layout-editability";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { newBoxId, variantNames } from "./box-editor";
+import { addName } from "./text-variants";
 import { NoteSettings } from "./note-settings";
 import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
-import { StylePanel } from "./layout-style";
+import { StylePanel, stylePresets } from "./layout-style";
 import { BlockContent, blockName, GRID_GAP, GridNesting, useGridFrame } from "./page-grid";
 import { GridCanvas, lineCrumb, MiniToolbar, slotCrumbs, type ItemFrame } from "./grid-canvas";
-import { EditorOwner, useEditor, type MiniAction, type Selection } from "./editor-context";
+import { ADD_MIME, EditorOwner, useEditor, type AddTarget, type AddWhat, type DeletedEntry, type HiddenEntry, type MiniAction, type PageTools, type Selection, type TreeNode } from "./editor-context";
 import { InspectorPortal, VisibilityPanel } from "./inspector-tabs";
 import { LayoutPanel } from "./layout-panel";
 import { tableName } from "./table-layout";
-const DeletedItemsTray = lazy(() => import("./layout-deleted-tray").then((module) => ({ default: module.DeletedItemsTray })));
 const CardContent = lazy(() => import("./card-builder").then((module) => ({ default: module.CardContent })));
 
 // The page grid editor (FLOW-321; Workspace Builder FLOW-455/458). The page's
@@ -45,21 +56,29 @@ const CardContent = lazy(() => import("./card-builder").then((module) => ({ defa
 // inspector tabs (FLOW-459: Content, Layout, Style, Visibility; they replace
 // the card builder drawer, the Style popover, the block bar's Style and No
 // phone buttons, and the Note settings). Every edit applies at once and Undo
-// takes it back. Until the Add and Deleted panels land (FLOW-465, FLOW-466),
-// the bottom toolbar keeps Add card, Add text, Hidden items, Deleted items
-// and Reset page layout. Edit chrome wording isn't wrapped in <T>.
+// takes it back. The rail's Add, Structure and Deleted panels (FLOW-465,
+// FLOW-466) work through this editor's PageTools: adding (by drag or by
+// picking a cell), the page tree, Hidden and Deleted, and Reset page. The
+// bar at the bottom keeps the "pick a cell" prompt and the status line. Edit
+// chrome wording isn't wrapped in <T>.
 
 // FLOW-464: a new card starts with no heading (its Content tab has + Add heading). FLOW-459: a new card goes
 // on the page at once, showing its source's name field, selected with its
 // Content tab open.
 export const NEW_CARD_TITLE = "";
-const newCard = (recordSource: SourceKey | null): CardConfig => ({
-  title: NEW_CARD_TITLE,
-  source: recordSource ? { type: "record" } : { type: "list", list: "events" },
-  filters: [],
-  limit: 10,
-  display: { type: "table", columns: [{ key: fieldRegistry[recordSource ?? "events"].titleField }] },
-});
+// FLOW-465: a Card or Table tile shows its source's rows in a table; Fields
+// shows one record's fields as boxes (this record on a record page).
+const newCard = (recordSource: SourceKey | null, display: "table" | "boxes" = "table"): CardConfig => {
+  const field = fieldRegistry[recordSource ?? "events"].titleField;
+  return {
+    title: NEW_CARD_TITLE,
+    source: recordSource ? { type: "record" } : { type: "list", list: "events" },
+    filters: [],
+    limit: display === "boxes" ? 1 : 10,
+    display: display === "boxes" ? { type: "boxes", ...defaultBoxGrid([field]) } : { type: "table", columns: [{ key: field }] },
+  };
+};
+
 // A hidden element's name in Hidden items, from its id ("new-event": "New event").
 const idName = (id: string) => {
   const words = (id.split(".").pop() ?? id).replace(/[-_]+/g, " ").trim();
@@ -67,7 +86,7 @@ const idName = (id: string) => {
 };
 
 // What an Add or Restore will put into the cell the Admin picks.
-type Placing = { kind: "card" } | { kind: "text"; variant: (typeof textVariants)[number] } | { kind: "restore"; id: string; deleted: boolean };
+type Placing = { kind: "add"; what: AddWhat } | { kind: "restore"; id: string; deleted: boolean };
 
 export default function PageGridEditor({
   layout,
@@ -84,8 +103,6 @@ export default function PageGridEditor({
   const frame = useGridFrame();
   const editor = useEditor();
   const deletion = useDeletion();
-  const [tray, setTray] = useState(false);
-  const [resetting, setResetting] = useState(false);
   const [placing, setPlacing] = useState<Placing | null>(null);
   const [message, setMessage] = useState({ text: "", refused: false });
   const gridKey = `page:${layout.pageKey}`;
@@ -108,7 +125,6 @@ export default function PageGridEditor({
           : []),
     ]),
   ];
-  const hiddenCount = hidden.length + hiddenElements.length;
   const cards = doc.blocks.filter((block) => !layoutItemGone(block) && block.kind === "card").length;
   const full = doc.blocks.filter((block) => !layoutItemGone(block)).length >= MAX_BLOCKS;
   const recordSource = recordPages[layout.pageKey]?.source ?? layout.record?.source ?? null;
@@ -137,8 +153,14 @@ export default function PageGridEditor({
     return true;
   };
 
-  // ---- Placement: Add card, Add text, Show and Restore -----------------------
+  // ---- Placement: the Add panel (FLOW-465), Show and Restore ------------------
+  const refusal = (what: AddWhat) =>
+    full ? `A page holds at most ${MAX_BLOCKS} blocks.` : what.kind !== "text" && cards >= MAX_CARDS ? `A page holds at most ${MAX_CARDS} custom cards.` : undefined;
   const startPlacing = (next: Placing) => {
+    if (next.kind === "add") {
+      const why = refusal(next.what);
+      if (why) return say(why, true);
+    }
     // No empty cell: straight into a new row at the bottom (FLOW-319 17).
     if (!emptySlots(doc).length) {
       place(next, "bottom");
@@ -147,32 +169,54 @@ export default function PageGridEditor({
     setPlacing(next);
     say("Pick an empty cell, or a new row at the bottom. Esc cancels.");
   };
+  // The new block for a tile; a card preset sets its style (FLOW-465).
+  const newBlock = (what: AddWhat): LayoutBlock => {
+    const ids = doc.blocks.map((block) => block.id);
+    if (what.kind === "text")
+      return {
+        kind: "text", id: newBoxId(what.variant, ids), variant: what.variant, text: what.variant === "divider" ? "" : variantNames[what.variant], x: 0, y: 0, w: 1, h: 1,
+        // FLOW-355: a new Note's doc is titled "Note" and every role may edit it.
+        ...(what.variant === "note" && { noteTitle: "Note", editRoles: [...defaultNoteEditRoles] }),
+      };
+    const card = newCard(recordSource, what.kind === "fields" ? "boxes" : "table");
+    const style = what.kind === "card" && what.preset ? stylePresets.find((preset) => preset.name === what.preset)?.style : undefined;
+    return { kind: "card", id: newBoxId("card", ids), card, x: 0, y: 0, w: 1, h: 1, ...(style && { style }) };
+  };
+  const add = (what: AddWhat, target: AddTarget, point?: { x: number; y: number }) => {
+    setPlacing(null);
+    const why = refusal(what);
+    if (why) return say(why, true);
+    const block = newBlock(what);
+    const label = (id: string) => (id === block.id ? addName(what) : names(id));
+    let result: GridResult<LayoutDoc>;
+    if (target === "bottom") result = addBlock(doc, block, "bottom", label);
+    else if ("between" in target) result = addBlockInNewRow(doc, block, target.between, label);
+    else {
+      const cell = slotAt(doc.grid, target);
+      const others = cell ? occupants(doc, cell) : [];
+      // A cell of free elements (FLOW-462): placed freely where it was dropped.
+      if (others.length && others.every((other) => other.free)) {
+        const box = cell && document.querySelector<HTMLElement>(`[data-grid-key="${CSS.escape(gridKey)}"][data-free-area="${CSS.escape(slotKey(cell))}"]`)?.getBoundingClientRect();
+        const w = FREE_TOTAL / 2;
+        const h = FREE_TOTAL / 2;
+        const cx = box && point && box.width ? ((point.x - box.left) / box.width) * FREE_TOTAL : FREE_TOTAL / 2;
+        const cy = box && point && box.height ? ((point.y - box.top) / box.height) * FREE_TOTAL : FREE_TOTAL / 2;
+        result = addFreeBlock(doc, block, target, { x: cx - w / 2, y: cy - h / 2, w, h }, label);
+      } else result = addBlock(doc, block, target, label);
+    }
+    if (run(result) && result.ok) {
+      // FLOW-459: the new element is selected with its Content tab open.
+      const added = result.doc.blocks.find((b) => b.id === block.id);
+      if (added) {
+        editor?.select(selectionFor(added, slotOf(added), slotCrumbs(result.doc, slotOf(added)), result.doc));
+        editor?.showInspector("content");
+      }
+    }
+  };
   const place = (what: Placing, target: Target) => {
     setPlacing(null);
-    if (what.kind === "card") {
-      const card = newCard(recordSource);
-      const id = newBoxId("card", doc.blocks.map((block) => block.id));
-      const result = addBlock(doc, { kind: "card", id, card, x: 0, y: 0, w: 1, h: 1 }, target, (other) => (other === id ? "Card" : names(other)));
-      if (run(result) && result.ok) {
-        const added = result.doc.blocks.find((block) => block.id === id);
-        if (added) {
-          editor?.select(selectionFor(added, slotOf(added), slotCrumbs(result.doc, slotOf(added)), result.doc));
-          editor?.showInspector("content");
-        }
-      }
-      return;
-    }
-    if (what.kind === "text") {
-      run(
-        addBlock(
-          doc,
-          { kind: "text", id: newBoxId(what.variant, doc.blocks.map((block) => block.id)), variant: what.variant, text: variantNames[what.variant], x: 0, y: 0, w: 1, h: 1,
-            // FLOW-355: a new Note's doc is titled "Note" and every role may edit it.
-            ...(what.variant === "note" && { noteTitle: "Note", editRoles: [...defaultNoteEditRoles] }) },
-          target,
-          (id) => (id.startsWith(what.variant) ? variantNames[what.variant] : names(id)),
-        ),
-      );
+    if (what.kind === "add") {
+      add(what.what, target);
       return;
     }
     run(restoreBlock(doc, what.id, target, names));
@@ -213,6 +257,7 @@ export default function PageGridEditor({
   });
   const editAction = (block: LayoutBlock, name: string): MiniAction => {
     const base = { id: "edit", label: "Edit", name: `Edit ${name}`, icon: <Pencil size={14} aria-hidden="true" /> };
+    if (block.kind === "text" && block.variant === "divider") return { ...base, disabled: "A divider has no words." };
     if (block.kind === "text")
       return { ...base, label: "Edit words", onClick: () => document.querySelector<HTMLTextAreaElement>(`[data-block-id="${block.id}"] textarea`)?.focus() };
     if (block.kind === "card" || builtinCard(layout.pageKey, block.id, block.data)) return { ...base, onClick: () => editor?.showInspector("content") };
@@ -312,6 +357,8 @@ export default function PageGridEditor({
             onChange={(card) => patch(block.id, { data: { filters: card.filters, sort: card.sort, limit: card.limit, display: card.display } })}
           />
         </Suspense>
+      ) : block.kind === "text" && block.variant === "divider" ? (
+        <p className="muted layout-fixed-reason">A divider is a line across its cell. Style sets its color and spacing.</p>
       ) : block.kind === "text" ? (
         <>
           <label className="form-field">
@@ -374,103 +421,166 @@ export default function PageGridEditor({
 
   const renderAdd = (slot: Slot, close: () => void) => (
     <>
-      <button type="button" role="menuitem" disabled={full || cards >= MAX_CARDS} onClick={() => { close(); place({ kind: "card" }, slot); }}>
+      <button type="button" role="menuitem" disabled={full || cards >= MAX_CARDS} onClick={() => { close(); add({ kind: "card" }, slot); }}>
         Card
       </button>
       {textVariants.map((variant) => (
-        <button key={variant} type="button" role="menuitem" disabled={full} onClick={() => { close(); place({ kind: "text", variant }, slot); }}>
+        <button key={variant} type="button" role="menuitem" disabled={full} onClick={() => { close(); add({ kind: "text", variant }, slot); }}>
           {variantNames[variant]}
         </button>
       ))}
     </>
   );
 
+  // ---- The page's tools for the rail's panels (FLOW-465, FLOW-466) -----------
+  const kindOf = (block: LayoutBlock) =>
+    block.kind === "text" ? variantNames[block.variant] : block.kind === "card" ? (block.card.display.type === "boxes" ? "Fields" : "Card") : "Card";
+  const blockSelection = (block: LayoutBlock) => selectionFor(block, slotOf(block), slotCrumbs(doc, slotOf(block)));
+  const tree: TreeNode[] = doc.grid.rows.map((row, y) => {
+    const slots = allSlots(doc.grid).filter((slot) => slot.y === y);
+    const cellNode = (slot: Slot): TreeNode => {
+      const items = occupants(doc, slot);
+      return {
+        key: `cell:${slotKey(slot)}`,
+        kind: "Cell",
+        label: `${slot.w > 1 ? "Cells" : "Cell"}: ${placeName(slot)}`,
+        slot,
+        children: items.map((block) => ({
+          key: `block:${block.id}`,
+          kind: kindOf(block),
+          label: blockName(block, builtins),
+          blockId: block.id,
+          selected: editor?.selection?.key === `block:${layout.pageKey}:${block.id}`,
+          locked: Boolean(block.locked),
+          canHide: block.kind === "builtin",
+          children: [],
+        })),
+      };
+    };
+    const stacks = row.stacks.map((stack): TreeNode & { x: number } => ({
+      x: stack.x,
+      key: `stack:${y}.${stack.x}`,
+      kind: "Stack",
+      label: `Stack: row ${y + 1}, ${stack.w > 1 ? `columns ${stack.x + 1}–${stack.x + stack.w}` : `column ${stack.x + 1}`}`,
+      children: slots.filter((slot) => slot.at === stack.x).map(cellNode),
+    }));
+    const cells = slots.filter((slot) => slot.at === undefined).map((slot) => ({ ...cellNode(slot), x: slot.x }));
+    return {
+      key: `row:${y}`,
+      kind: "Row",
+      label: `Row ${y + 1} (${row.height / 100}% of screen)`,
+      children: [...cells, ...stacks].sort((a, b) => a.x - b.x),
+    };
+  });
+  const readingOrder = allSlots(doc.grid).flatMap((slot) => occupants(doc, slot));
+  const hiddenEntries: HiddenEntry[] = [
+    ...hidden.map((block) => ({ key: `block/${block.id}`, name: blockName(block, builtins), kind: "Card", show: () => restore(block.id, false) })),
+    ...hiddenElements.map((element) => ({ key: element.key, name: element.name, kind: element.key.startsWith("table/") ? "Table" : element.key.startsWith("row/") ? "Filter bar" : "Button", show: element.show })),
+  ];
+  const deletedEntries: DeletedEntry[] = [
+    ...layoutItems(doc)
+      .filter((item) => item.state.deleted && !item.state.removed)
+      .map((item) => ({
+        key: item.key,
+        name: item.state.deleted!.name,
+        kind: item.kind === "Header" ? "Heading" : item.kind,
+        by: item.state.deleted!.by,
+        at: item.state.deleted!.at,
+        restore: () => (item.key.startsWith("block/") ? restore(item.key.slice("block/".length), true) : commit(changeDeletedItem(doc, item.key, "restore"))),
+        forever: () => commit(changeDeletedItem(doc, item.key, "permanent")),
+      })),
+    // FLOW-464: "Hide title bar" is now Delete heading; a block saved with it
+    // lists here as a deleted heading.
+    ...doc.blocks
+      .filter((block) => !layoutItemGone(block) && block.style?.titleHidden)
+      .map((block) => ({
+        key: `title/${block.id}`,
+        name: `${blockName(block, builtins)} heading`,
+        kind: "Heading",
+        by: "",
+        at: "",
+        restore: () => patch(block.id, { style: { ...block.style, titleHidden: undefined } }),
+      })),
+  ];
+  const pageTools: PageTools = {
+        pageKey: layout.pageKey,
+        // A page grid nested in a card (an event's Timeline tab) by its own name.
+        label: nested ? idName(layout.pageKey) : "This page",
+        main: !nested,
+        refusal,
+        add,
+        startAdd: (what) => startPlacing({ kind: "add", what }),
+        placing: Boolean(placing),
+        tree,
+        selectBlock: (id) => {
+          const block = doc.blocks.find((b) => b.id === id);
+          if (!block) return;
+          editor?.select(blockSelection(block));
+          editor?.showInspector("content");
+          document.querySelector<HTMLElement>(`[data-grid-key="${CSS.escape(gridKey)}"][data-block-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+        },
+        moveTo: (id, to) => {
+          const target = "slot" in to ? to.slot : (() => { const other = doc.blocks.find((b) => b.id === to.blockId); return other ? slotOf(other) : null; })();
+          if (!target) return;
+          const block = doc.blocks.find((b) => b.id === id);
+          if (block && sameSlot(slotOf(block), target)) return say(`${blockName(block, builtins)} is already there.`);
+          run(moveBlock(doc, id, target, names));
+        },
+        moveBy: (id, step) => {
+          const index = readingOrder.findIndex((block) => block.id === id);
+          const other = readingOrder[index + step];
+          if (index < 0 || !other) return say(step < 0 ? `${names(id)} is already first.` : `${names(id)} is already last.`, true);
+          run(moveBlock(doc, id, slotOf(other), names));
+        },
+        setHidden: (id) => {
+          const block = doc.blocks.find((b) => b.id === id);
+          if (!block) return;
+          if (block.locked) return say(`${blockName(block, builtins)} is locked. Unlock it first.`, true);
+          if (block.kind !== "builtin") return say("Only the page's own cards can be hidden; delete this one instead.", true);
+          patch(id, { hidden: true });
+          say(`${blockName(block, builtins)} is hidden. Show it from the Deleted panel.`);
+        },
+        setLocked: (id, on) => {
+          patch(id, { locked: on ? true : undefined });
+          say(on ? `${names(id)} is locked: it can't be moved, resized or deleted until you unlock it.` : `${names(id)} is unlocked.`);
+        },
+        hidden: hiddenEntries,
+        deleted: deletedEntries,
+        canReset: Boolean(layout.saved || layout.dirty),
+        reset: () => {
+          layout.reset();
+          say("The page is back to its original layout. Save changes keeps it.");
+        },
+      };
+
+  // FLOW-465: an Add panel tile dropped on the canvas: into an empty cell, a
+  // cell of free elements, or between two rows (a new row there).
+  const dropAdd = (event: DragEvent<HTMLDivElement>, drop: boolean) => {
+    if (!event.dataTransfer.types.includes(ADD_MIME)) return;
+    event.preventDefault();
+    const root = frame.ref.current;
+    if (!root) return;
+    const at = { x: event.clientX, y: event.clientY };
+    const cell = document.elementsFromPoint(at.x, at.y).map((element) => (element as HTMLElement).closest?.<HTMLElement>("[data-slot-key]")).find((element) => element?.dataset.gridKey === gridKey);
+    const slot = cell ? allSlots(doc.grid).find((candidate) => slotKey(candidate) === cell.dataset.slotKey) : undefined;
+    event.stopPropagation();
+    const rows = [...root.querySelectorAll<HTMLElement>(":scope > .grid-row")];
+    const between = slot ? undefined : rows.filter((row) => row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2 < at.y).length;
+    event.dataTransfer.dropEffect = "copy";
+    if (!drop) return;
+    let what: AddWhat;
+    try {
+      what = JSON.parse(event.dataTransfer.getData(ADD_MIME)) as AddWhat;
+    } catch {
+      return;
+    }
+    if (slot) add(what, slot, at);
+    else add(what, { between: between ?? doc.grid.rows.length });
+  };
+
   return (
     <div className={`page-grid-editing${nested ? " page-grid-editing--nested" : ""}`} data-page-layout={layout.pageKey}>
       <div className="layout-toolbar" role="toolbar" aria-label="Page layout">
-        <Button
-          disabled={full || cards >= MAX_CARDS}
-          title={full ? `A page holds at most ${MAX_BLOCKS} blocks.` : cards >= MAX_CARDS ? `A page holds at most ${MAX_CARDS} cards.` : undefined}
-          onClick={() => startPlacing({ kind: "card" })}
-        >
-          Add card
-        </Button>
-        <Dropdown
-          aria-label="Add text"
-          className="layout-add-text"
-          value=""
-          disabled={full}
-          onChange={(event) => {
-            if (event.target.value) startPlacing({ kind: "text", variant: event.target.value as (typeof textVariants)[number] });
-          }}
-        >
-          <option value="">Add text…</option>
-          {textVariants.map((variant) => (
-            <option key={variant} value={variant}>
-              {variantNames[variant]}
-            </option>
-          ))}
-        </Dropdown>
-        <div className="layout-tray">
-          <Button variant="outline" className="layout-btn-accent" aria-expanded={tray} onClick={() => setTray(!tray)}>
-            {`Hidden items (${hiddenCount})`}
-          </Button>
-          {tray && (
-            <div className="layout-tray-list" role="dialog" aria-label="Hidden items">
-              {hiddenCount === 0 ? (
-                <p className="muted">Nothing is hidden.</p>
-              ) : (
-                <ul>
-                  {hidden.map((block) => (
-                    <li key={block.id}>
-                      <span>{blockName(block, builtins)}</span>
-                      <DeleteLayoutButton name={blockName(block, builtins)} onDelete={() => remove(block)} />
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          setTray(false);
-                          restore(block.id, false);
-                        }}
-                      >
-                        Show
-                      </Button>
-                    </li>
-                  ))}
-                  {hiddenElements.map((element) => (
-                    <li key={element.key}>
-                      <span>{element.name}</span>
-                      <Button variant="ghost" aria-label={`Show ${element.name}`} onClick={element.show}>
-                        Show
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
-        <Suspense fallback={null}><DeletedItemsTray onRestoreBlock={(id) => restore(id, true)} /></Suspense>
-        {resetting ? (
-          <span className="layout-confirm" role="alertdialog" aria-label="Reset page layout?">
-            <span>Reset this page to its default layout? Custom cards, text and colors go too. Permanently removed built-in items return.</span>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                layout.reset();
-                setResetting(false);
-              }}
-            >
-              Reset
-            </Button>
-            <Button variant="ghost" onClick={() => setResetting(false)}>
-              Keep
-            </Button>
-          </span>
-        ) : (
-          <Button variant="ghost" className="layout-btn-muted" disabled={!layout.saved && !layout.dirty} onClick={() => setResetting(true)}>
-            Reset page layout
-          </Button>
-        )}
         {placing && (
           <span className="layout-picker" role="group" aria-label="Where it goes">
             <span>Pick an empty cell, or</span>
@@ -486,8 +596,10 @@ export default function PageGridEditor({
           {message.text}
         </p>
       </div>
+      <div className="page-grid-drop" onDragOver={(event) => dropAdd(event, false)} onDrop={(event) => dropAdd(event, true)}>
       <GridCanvas<LayoutBlock>
         gridKey={gridKey}
+        page={pageTools}
         label="Page grid"
         main={!nested}
         doc={doc}
@@ -558,7 +670,9 @@ export default function PageGridEditor({
               <div className="layout-block-body">
                 <EditorOwner.Provider value={{ crumbs: [...slotCrumbs(doc, item.slot), name], selection: selectionFor(block, item.slot, slotCrumbs(doc, item.slot)) }}>
                 <GridNesting.Provider value={true}>
-                  {block.kind === "text" ? (
+                  {block.kind === "text" && block.variant === "divider" ? (
+                    <hr className="layout-text-divider" />
+                  ) : block.kind === "text" ? (
                     <textarea
                       className={`layout-text-input layout-text-input--${block.variant}`}
                       aria-label={`${variantNames[block.variant]} text`}
@@ -578,6 +692,7 @@ export default function PageGridEditor({
           );
         }}
       />
+      </div>
       {/* The selected card's inspector tabs, drawn in the shell's inspector frame (FLOW-455, FLOW-459). */}
       {selected && inspectorFor(selected)}
       {/* Room to scroll the last row out from under the fixed toolbar; below the frame, so it never moves it. */}

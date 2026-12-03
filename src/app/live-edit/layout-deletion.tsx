@@ -2,6 +2,7 @@ import { createContext, lazy, useContext, useState, type ReactNode } from "react
 import { Trash2 } from "lucide-react";
 import { ConfirmationDialog } from "../../components/shared";
 import { usePermissions } from "../permissions";
+import { useAuth } from "../auth";
 import { Selectable } from "./selectable";
 import { shownTo, useViewerRole } from "./viewer-role";
 import { usePageLayoutContext, usePageLayout } from "./layout-state";
@@ -10,20 +11,22 @@ import type { PageLayout } from "./layout-context";
 import { styleClass, styleVars } from "./layout-style-view";
 
 export const LayoutBlockContext = createContext<string | null>(null);
+// Who deleted it shows in the Deleted panel (FLOW-466): their name.
 export function useDeletion() {
   const { actor } = usePermissions();
-  return (name: string) => ({ at: new Date().toISOString(), by: actor?.userId ?? "Admin", name: name.slice(0, 200) || "Item" });
+  const who = useAuth()?.user.name;
+  return (name: string) => ({ at: new Date().toISOString(), by: (who || actor?.userId || "Admin").slice(0, 200), name: name.slice(0, 200) || "Item" });
 }
 // `label`: a button that reads as words (the inspector's "Delete heading").
 export function DeleteLayoutButton({ name, onDelete, permanent = false, label }: { name: string; onDelete: () => void; permanent?: boolean; label?: string }) {
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" className={permanent ? "layout-delete layout-delete--permanent" : label ? "layout-delete layout-delete--words" : "layout-delete"} aria-label={label ?? `${permanent ? "Delete permanently" : "Delete"} ${name}`} onClick={() => setOpen(true)}>
-      {permanent ? "Delete permanently" : label ? <><Trash2 size={14} /> {label}</> : <Trash2 size={14} />}
+    <button type="button" className={permanent ? "layout-delete layout-delete--permanent" : label ? "layout-delete layout-delete--words" : "layout-delete"} aria-label={label ?? `${permanent ? "Delete forever" : "Delete"} ${name}`} onClick={() => setOpen(true)}>
+      {permanent ? "Delete forever" : label ? <><Trash2 size={14} /> {label}</> : <Trash2 size={14} />}
     </button>
-    <ConfirmationDialog confirmLabel="Confirm" cancelLabel="Cancel" description="Changes apply when you save the layout." open={open} onClose={() => setOpen(false)} title={`${permanent ? "Delete permanently" : "Delete"} ${name}?`}
+    <ConfirmationDialog confirmLabel="Confirm" cancelLabel="Cancel" description="Changes apply when you save the layout." open={open} onClose={() => setOpen(false)} title={`${permanent ? "Delete forever" : "Delete"} ${name}?`}
       onConfirm={() => { onDelete(); setOpen(false); }}>
-      {permanent ? "This can't be undone. Built-in items return only through Reset page layout." : `Delete ${name} from this layout? You can restore it from Deleted items.`}
+      {permanent ? "This can't be undone. Built-in items return only through Reset this page to the original." : `Delete ${name} from this layout? You can restore it from the Deleted panel.`}
     </ConfirmationDialog>
   </>;
 }

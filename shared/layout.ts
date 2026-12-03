@@ -174,6 +174,8 @@ export const gridSchema = z
 // coordinates, like a page block's; in version 3 it spanned columns of 12 with
 // a pixel top (y) and height (h) (FLOW-357), 28px rows before that.
 export const textVariants = ["heading", "text", "note"] as const;
+// A page's text blocks, plus a Divider (FLOW-465): a plain line across its cell.
+export const pageTextVariants = ["heading", "text", "note", "divider"] as const;
 export const MAX_BOX_TOP = 20000;
 export const MAX_BOX_HEIGHT = 4000;
 export const boxSchema = z
@@ -356,7 +358,7 @@ function schemasFor<G extends z.ZodType>(grid: G) {
           id: blockId,
           ...position,
           ...blockOptions,
-          variant: z.enum(textVariants),
+          variant: z.enum(pageTextVariants),
           text: plainText(2000),
           // A Note's notes doc settings (FLOW-355), as on a note box.
           noteTitle: plainText(200).optional(),

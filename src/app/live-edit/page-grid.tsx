@@ -142,6 +142,8 @@ export function blockClass(block: LayoutBlock) {
 
 function TextBlock({ pageKey, block }: { pageKey: string; block: Extract<LayoutBlock, { kind: "text" }> }) {
   if (block.variant === "heading") return <h2 className="layout-text-heading">{block.text}</h2>;
+  // FLOW-465: a Divider is a line across its cell.
+  if (block.variant === "divider") return <hr className="layout-text-divider" />;
   // FLOW-355: a Note is a notes doc, read and edited here in normal mode.
   if (block.variant === "note") return <LazyPageNote pageKey={pageKey} itemId={block.id} fallback={block.text} className="layout-text-note" />;
   return <p className="layout-text-body">{block.text}</p>;

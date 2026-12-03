@@ -226,9 +226,6 @@ function Sidebar({
           {groups.map((shown) => (
             <SidebarHeading key={shown.copyId} shown={shown} active={match?.group.copyId === shown.copyId} close={() => setMobile(false)} />
           ))}
-          {/* Live edit (FLOW-405): add a heading; restore removed ones. */}
-          {editing && <NavEdit kind="add-heading" />}
-          {editing && <NavEdit kind="removed" />}
         </nav>
         <div className="sidebar-bottom">
           <nav className="secondary-nav" aria-label="Settings and help">
@@ -294,7 +291,6 @@ function Sidebar({
 }
 // One heading in the sidebar, with its live-edit controls (FLOW-284, 405, 406).
 function SidebarHeading({ shown, active, close }: { shown: NavGroup; active: boolean; close: () => void }) {
-  const { editing } = useLiveEdit();
   const group = arrangedGroups(true).find((each) => each.copyId === shown.copyId) ?? shown;
   const hidden = useHiddenClass(group);
   const Icon = groupIcons[shown.name] ?? LayoutDashboard;
@@ -316,12 +312,10 @@ function SidebarHeading({ shown, active, close }: { shown: NavGroup; active: boo
       </Link>
       {/* Live edit (FLOW-284): which roles see this heading. */}
       <NavWhoSees group={group} />
-      {editing && <NavEdit kind="heading" group={group} />}
     </>
   );
 }
 function SectionTab({ group, tab, active }: { group: NavGroup; tab: NavTab; active: boolean }) {
-  const { editing } = useLiveEdit();
   const hidden = useHiddenClass(group, tab);
   return (
     <>
@@ -336,7 +330,6 @@ function SectionTab({ group, tab, active }: { group: NavGroup; tab: NavTab; acti
       </Link>
       {/* Live edit (FLOW-284): which roles see this tab. */}
       <NavWhoSees group={group} tab={tab} />
-      {editing && <NavEdit kind="tab" group={group} tab={tab} />}
     </>
   );
 }
@@ -357,21 +350,15 @@ function SectionTabs() {
           <SectionTab group={match.group} tab={tab} active={tab.to === match.tab.to} />
         </Fragment>
       ))}
-      {editing && <NavEdit kind="add-tab" group={match.group} />}
     </nav>
   );
 }
-// The navigation's live-edit pieces (FLOW-405, FLOW-406), loaded only in edit mode.
+// The navigation's live-edit "Hidden" badge (FLOW-406), loaded only in edit
+// mode. Headings and tabs are arranged in the editor's Menu panel (FLOW-466).
 const NavEditPieces = lazy(() => import("../../app/live-edit/nav-editor").then((module) => ({
-  default: ({ kind, group, tab }: { kind: "heading" | "tab" | "add-tab" | "add-heading" | "removed" | "hidden"; group?: NavGroup; tab?: NavTab }) =>
-    kind === "heading" ? <module.NavHeadingControls group={group!} />
-    : kind === "tab" ? <module.NavTabControls group={group!} tab={tab!} />
-    : kind === "add-tab" ? <module.NavAddTab group={group!} />
-    : kind === "add-heading" ? <module.NavAddHeading />
-    : kind === "hidden" ? <module.HiddenBadge group={group!} tab={tab} />
-    : <module.NavRemovedTray />,
+  default: ({ group, tab }: { kind: "hidden"; group?: NavGroup; tab?: NavTab }) => <module.HiddenBadge group={group!} tab={tab} />,
 })));
-function NavEdit(props: { kind: "heading" | "tab" | "add-tab" | "add-heading" | "removed" | "hidden"; group?: NavGroup; tab?: NavTab }) {
+function NavEdit(props: { kind: "hidden"; group?: NavGroup; tab?: NavTab }) {
   const { editing } = useLiveEdit();
   if (!editing) return null;
   return (

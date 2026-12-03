@@ -418,6 +418,8 @@ export function T({
   const content = interpolate(text, values);
   // Previewing as a role (FLOW-455): the words read as they will, not editable.
   if (!live.editing || live.previewRole) return <>{content}</>;
+  // The Words panel (FLOW-466) shows each changed text's original.
+  copyDefaults.set(id, children);
   const edited = text !== children;
   const stale = !live.pending[id] && staleOverride(live.overrides, id, children);
   const names = placeholderNames(children);
