@@ -52,6 +52,7 @@ import {
   proposalDeleteResultSchema,
 } from "../../shared/proposals";
 import { proposalCatalogSchema, proposalMappingSchema } from "../../shared/proposal-mapping";
+import { importLeadResultSchema } from "../../shared/import-file-match";
 import { addendumSchema, contractListSchema, contractSchema, openAddendumSchema } from "../../shared/contracts";
 import {
   itemSchema,
@@ -331,6 +332,8 @@ export function responseSchema(
     if (id === "files" && !action) return proposalLibraryFileSchema.array();
     // FLOW-376 AC4: whether a proposal template exists.
     if (id === "template" && !action) return proposalTemplateStatusSchema;
+    // FLOW-511: the whole catalog, for the bulk import's reviews.
+    if (id === "catalog" && !action) return proposalCatalogSchema;
     if (id === "event") {
       const tail = path.split("/");
       if (tail.includes("contracts")) return contractSchema.array();
@@ -366,6 +369,8 @@ export function responseSchema(
     if (id === "modules")
       return action ? importModuleSchema : importModuleSchema.array();
     if (id === "dry-run") return importRowPlanSchema.array();
+    // FLOW-511: a bulk-imported file's new lead.
+    if (id === "leads") return importLeadResultSchema;
     if (action === "rows") return importBatchResultSchema;
     return !id && method === "GET" ? importLogSchema.array() : importLogSchema;
   }

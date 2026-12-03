@@ -1,8 +1,7 @@
 // Tasks, task lists, templates and SOPs.
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { proposalLineKinds } from "../../../shared/proposal-mapping";
-import { taskPriorities, taskStatuses, taskTypes, type TaskFilter } from "../../../shared/tasks";
+import { taskPriorities, taskStatuses, taskTemplateLineKinds, taskTypes, type TaskFilter } from "../../../shared/tasks";
 import { type JSONContent } from "@tiptap/core";
 import { baseColumns, oneOf, timestamptz } from "../conventions";
 
@@ -159,14 +158,14 @@ export const taskTemplates = pgTable(
     sopUrl: text("sop_url"),
     sopId: uuid("sop_id").references(() => sops.id),
     matchCatalogId: uuid("match_catalog_id"),
-    matchLineKind: text("match_line_kind", { enum: proposalLineKinds }),
+    matchLineKind: text("match_line_kind", { enum: taskTemplateLineKinds }),
     matchEventType: text("match_event_type"),
   },
   (table) => [
     uniqueIndex("task_templates_name_idx")
       .on(sql`lower(${table.name})`)
       .where(sql`${table.archivedAt} is null`),
-    oneOf("task_templates_match_line_kind_check", table.matchLineKind, proposalLineKinds),
+    oneOf("task_templates_match_line_kind_check", table.matchLineKind, taskTemplateLineKinds),
   ],
 ).enableRLS();
 export const taskTemplateItems = pgTable(

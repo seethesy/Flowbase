@@ -1,7 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { FlowEvent } from "../../../shared/core-records";
-import { extractBeo, eventFromSummary } from "../../../shared/beo-import";
+import { extractBeo, eventFromSummary, type BeoImportDraft } from "../../../shared/beo-import";
+import { proposalDate, proposalTime } from "../../../shared/beo-from-proposal";
+import { suggestCatalog, unmatchedLines, type ProposalMapping } from "../../../shared/proposal-mapping";
 import {
   checkProposalFiles,
   importedProposalStage,
@@ -14,10 +16,12 @@ import {
   matchByName,
   matchByText,
   matchEvent,
+  newLeadProblem,
   outcomesCsv,
   pairFiles,
   parseFileName,
   type FileOutcome,
+  type NewLeadDraft,
 } from "../../../shared/import-file-match";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
@@ -25,26 +29,37 @@ import { LabelT, T } from "../../app/copy";
 import { Button, ErrorText, FormDrawer, LoadingSkeleton, PageHeader, Section } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { allPages, eventsApi } from "../../services/core";
+import { allPages, eventsApi, venuesApi } from "../../services/core";
+import { importsApi } from "../../services/imports";
 import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
 import { beoApi } from "../../services/beo";
 import { uploadDocument } from "../../services/documents";
 import { useUploadError } from "../common/upload-error";
 import { readBeoFile } from "../beo/beo-import-read";
 import { BeoReviewFields, reviewedValues, reviewOf, type Review } from "../beo/import-beo";
+import { parseProposalDocx, type ProposalBlock } from "../sales/proposal-docx";
+import { readProposalPdf } from "../sales/proposal-pdf";
+import { extractProposalTemplate } from "../sales/proposal-template-rules";
+import { ProposalReviewFields, pointedBlocks } from "../sales/proposal-review";
+import { TimeInput } from "../../components/shared/time-input";
 import { date as eventDay } from "../events/event-format";
 import "../inventory/inventory.css";
 import "./imports.css";
 
 // Bulk file imports on Settings › Imports (FLOW-403), Admin only: many proposal
-// files or many BEO files at once. Each file is matched to its event in the
-// browser, from its name ("Luana_ Holiday Party 12.5.docx") and, failing that,
-// its text; a review lists every file with its event (searchable, or Skip).
-// Every file must be matched or skipped before Confirm (AC3). Nothing is stored
-// until then; Confirm goes through the usual upload and import paths, and a
-// summary lists each file's outcome, downloadable as CSV (AC4).
+// files or many BEO files at once. Each file is read in the browser (Word, or a
+// PDF through the PDF layout reader, FLOW-508) and matched to its event from its
+// name ("Luana_ Holiday Party 12.5.docx") and, failing that, its text; a review
+// lists every file with its event (searchable, or Skip) and the fields read
+// from it. FLOW-511: a file whose event isn't in Flowbase defaults to "Create
+// new lead", its details filled from the file and editable; it needs a title
+// and a date. Every file must be matched, created or skipped before Confirm
+// (AC3). Nothing is stored until then; Confirm goes through the usual upload and
+// import paths (and saves a proposal's reviewed mapping), and a summary lists
+// each file's outcome, downloadable as CSV (AC4).
 
 const SKIP = "skip";
+const NEW = "new";
 const adminOnly = <p role="alert"><T id="imports.files.admin-only">Only an Admin can import files.</T></p>;
 
 function useAllEvents() {
@@ -53,28 +68,77 @@ function useAllEvents() {
 
 const eventText = (event: FlowEvent) => `${event.title} · ${eventDay(event.date)}`;
 
-// The searchable event choice of a row: an event, or Skip.
-function EventChoice({ label, events, eventId, skip, onChange }: {
+// The searchable event choice of a row: an event, Create new lead (FLOW-511), or Skip.
+type Choice = { eventId: string | null; skip: boolean; createNew: boolean };
+function EventChoice({ label, events, eventId, skip, createNew, onChange }: {
   label: string;
   events: FlowEvent[];
   eventId: string | null;
   skip: boolean;
-  onChange: (choice: { eventId: string | null; skip: boolean }) => void;
+  createNew: boolean;
+  onChange: (choice: Choice) => void;
 }) {
   return (
     <Dropdown
       aria-label={label}
       searchable
-      value={skip ? SKIP : (eventId ?? "")}
+      value={skip ? SKIP : createNew ? NEW : (eventId ?? "")}
       options={[
         { value: "", label: <T id="imports.files.choose-event">Choose an event</T>, text: "Choose an event" },
+        { value: NEW, label: <T id="imports.files.create-new-lead">Create new lead</T>, text: "Create new lead" },
         { value: SKIP, label: <T id="imports.files.skip">Skip this file</T>, text: "Skip this file" },
         ...events.map((event) => ({ value: event.id, label: eventText(event), text: eventText(event) })),
       ]}
-      onValueChange={(value) => onChange(value === SKIP ? { eventId, skip: true } : { eventId: value || null, skip: false })}
+      onValueChange={(value) => onChange(value === SKIP ? { eventId, skip: true, createNew: false }
+        : value === NEW ? { eventId: null, skip: false, createNew: true }
+          : { eventId: value || null, skip: false, createNew: false })}
     />
   );
 }
+
+// FLOW-511: how reading a file went, and how many of the expected fields it gave.
+type ReadStatus = "reading" | "read" | "unreadable";
+function ReadNote({ status, found, expected }: { status: ReadStatus; found: number; expected: number }) {
+  if (status === "reading") return <small role="status" className="muted"><T id="imports.files.status-reading">Reading…</T></small>;
+  if (status === "unreadable") return <small className="muted"><T id="imports.files.status-unreadable">{"Couldn't read (no text layer)"}</T></small>;
+  return <small className="muted"><T id="imports.files.status-read" values={{ found, expected }}>{"Read ({found} of {expected} fields found)"}</T></small>;
+}
+
+// FLOW-511: a new lead's details, read from the file and editable before Confirm.
+const leadFields: [keyof NewLeadDraft, string][] = [
+  ["title", "Title"], ["client", "Client"], ["phone", "Phone"], ["email", "Email"], ["date", "Date"],
+  ["startTime", "Start time"], ["endTime", "End time"], ["guests", "Guests"], ["address", "Location"], ["eventType", "Event type"],
+];
+function NewLeadFields({ label, lead, onChange }: { label: string; lead: NewLeadDraft; onChange: (lead: NewLeadDraft) => void }) {
+  const problem = newLeadProblem(lead);
+  return (
+    <div className="file-import-new-lead" aria-label={`New lead for ${label}`} role="group">
+      {leadFields.map(([key, name]) => {
+        const aria = `${name} for ${label}`;
+        const set = (value: string) => onChange({ ...lead, [key]: value });
+        return (
+          <label key={key}>
+            <LabelT id="labels.import-new-lead" value={key}>{name}</LabelT>
+            {key === "date" ? <input aria-label={aria} type="date" value={lead.date} onChange={(e) => set(e.target.value)} />
+              : key === "startTime" || key === "endTime" ? <TimeInput aria-label={aria} value={lead[key]} onChange={(e) => set(e.target.value)} />
+                : <input aria-label={aria} value={lead[key]} inputMode={key === "guests" ? "numeric" : undefined} onChange={(e) => set(e.target.value)} />}
+          </label>
+        );
+      })}
+      {problem && <p role="alert" className="error-text">{problem}</p>}
+    </div>
+  );
+}
+const leadInput = (lead: NewLeadDraft) => ({
+  title: lead.title.trim(),
+  date: lead.date,
+  startTime: /^\d{2}:\d{2}$/.test(lead.startTime) ? lead.startTime : null,
+  endTime: /^\d{2}:\d{2}$/.test(lead.endTime) ? lead.endTime : null,
+  guestCount: /^\d+$/.test(lead.guests.trim()) ? Number(lead.guests.trim()) : null,
+  address: lead.address.trim(),
+  eventType: lead.eventType.trim(),
+  client: { name: lead.client.trim(), phone: lead.phone.trim(), email: lead.email.trim() },
+});
 
 type How = "name" | "text" | "picked" | null;
 function MatchNote({ how }: { how: How }) {
@@ -100,7 +164,7 @@ function FilePicker({ label, onFiles, busy }: { label: string; onFiles: (files: 
 function OutcomeSummary({ outcomes, name }: { outcomes: FileOutcome[]; name: string }) {
   const counts = useMemo(() => {
     const count = (outcome: FileOutcome["outcome"]) => outcomes.filter((row) => row.outcome === outcome).length;
-    return { created: count("created"), versions: count("version_added"), replaced: count("replaced"), skipped: count("skipped"), failed: count("failed") };
+    return { leads: count("created_lead"), created: count("created"), versions: count("version_added"), replaced: count("replaced"), skipped: count("skipped"), failed: count("failed") };
   }, [outcomes]);
   const download = () => {
     const url = URL.createObjectURL(new Blob([outcomesCsv(outcomes)], { type: "text/csv" }));
@@ -113,6 +177,7 @@ function OutcomeSummary({ outcomes, name }: { outcomes: FileOutcome[]; name: str
   return (
     <Section title={<T id="imports.files.summary">Import summary</T>}>
       <p role="status">
+        {counts.leads > 0 && <><T id="imports.files.summary-leads" values={{ leads: counts.leads }}>{"{leads} leads created, "}</T></>}
         <T id="imports.files.summary-counts" values={counts}>{"{created} created, {versions} versions added, {replaced} replaced, {skipped} skipped, {failed} failed."}</T>
       </p>
       <Button variant="outline" onClick={download}><T id="imports.files.download-csv">Download summary (CSV)</T></Button>
@@ -155,10 +220,17 @@ function Page({ title, subtitle, children }: { title: ReactNode; subtitle: React
   );
 }
 
-const textOf = async (file: File) => (await readBeoFile(file)).map((block) => [block.text, ...(block.rows ?? []).flat()].join(" ")).join("\n");
+const blockText = (blocks: { text: string; rows?: string[][] }[]) => blocks.map((block) => [block.text, ...(block.rows ?? []).flat()].join(" ")).join("\n");
 const unmatchedMessage = "Choose the event for every file, or skip it, before importing.";
+const newLeadMessage = "Give every new lead a title and a date before importing.";
+// The venues Flowbase knows, so a file's location can name one (FLOW-509).
+const loadVenues = () => allPages((cursor) => venuesApi.list({}, cursor)).then((rows) => rows.map((venue) => venue.name)).catch(() => [] as string[]);
 
 // ---------- Proposals ----------
+
+// The fields a proposal file is expected to give (FLOW-511's "found vs expected").
+const proposalExpected = ["client", "phone", "email", "eventDate", "startTime", "endTime", "guestCount", "address", "eventType"] as const;
+const PENDING_VERSION = "00000000-0000-4000-8000-000000000000";
 
 type ProposalRow = {
   key: string;
@@ -168,13 +240,59 @@ type ProposalRow = {
   eventId: string | null;
   how: How;
   skip: boolean;
+  // FLOW-511: no event matched, so Confirm creates one from `lead`.
+  createNew: boolean;
+  lead: NewLeadDraft;
   // "" takes the event's status (A1).
   stage: ProposalStage | "";
   // add: a version on the event's proposal (or the one this import made);
   // new: a proposal of its own.
   mode: "add" | "new";
   problem: string;
+  status: ReadStatus;
+  blocks: ProposalBlock[];
+  mapping: ProposalMapping | null;
+  signed: boolean;
 };
+
+// What a proposal's mapping read: its fields found (of those expected).
+function proposalFound(mapping: ProposalMapping | null) {
+  if (!mapping) return 0;
+  return proposalExpected.filter((key) => key === "address" ? mapping.fields.address || mapping.fields.venue : mapping.fields[key]).length + (mapping.totalCents !== null ? 1 : 0);
+}
+
+// A new lead's details from what the proposal file says (FLOW-511).
+export function leadFromProposal(mapping: ProposalMapping | null, hintTitle: string, blocks: ProposalBlock[]): NewLeadDraft {
+  const value = (key: string) => mapping?.fields[key]?.value ?? "";
+  const heading = blocks.find((block) => block.kind === "heading")?.text ?? "";
+  return {
+    title: hintTitle || heading,
+    client: value("client"),
+    phone: value("phone"),
+    email: value("email"),
+    date: proposalDate(value("eventDate")) ?? "",
+    startTime: proposalTime(value("startTime")) ?? "",
+    endTime: proposalTime(value("endTime")) ?? "",
+    guests: value("guestCount"),
+    address: [value("venue"), value("address")].filter(Boolean).join(", "),
+    eventType: value("eventType"),
+  };
+}
+
+// Lines with one catalog item of exactly their name are matched to it; the
+// rest are left for the review.
+function matchExact(mapping: ProposalMapping, catalog: Awaited<ReturnType<typeof proposalsApi.catalogAll>> | null): ProposalMapping {
+  if (!catalog) return mapping;
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  return {
+    ...mapping,
+    lines: mapping.lines.map((line) => {
+      const choices = line.kind === "menu" ? catalog.recipes : catalog.items.filter((item) => item.kind === (line.kind === "service" ? "service" : line.kind === "rental" || line.kind === "decor" ? "rental" : "consumable"));
+      const exact = suggestCatalog(line.name, choices).filter((item) => same(item.name, line.name));
+      return exact.length === 1 ? { ...line, catalogId: exact[0].id } : line;
+    }),
+  };
+}
 
 export function ProposalFileImport() {
   return usePermissions().can("imports.run") ? <ProposalFileImportPage /> : adminOnly;
@@ -182,7 +300,9 @@ export function ProposalFileImport() {
 
 function ProposalFileImportPage() {
   const events = useAllEvents();
+  const catalog = useResource(["proposal-catalog", "file-import"], () => proposalsApi.catalogAll(), { reference: true });
   const [rows, setRows] = useState<ProposalRow[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [outcomes, setOutcomes] = useState<FileOutcome[] | null>(null);
@@ -194,43 +314,93 @@ function ProposalFileImportPage() {
     setBusy(true);
     setError("");
     setOutcomes(null);
-    const next: ProposalRow[] = [];
-    for (const group of pairFiles(files)) {
+    const groups = pairFiles(files);
+    const empty = { title: "", client: "", phone: "", email: "", date: "", startTime: "", endTime: "", guests: "", address: "", eventType: "" };
+    // Every file is listed at once as Reading, then filled in as it is read.
+    setRows(groups.map((group) => {
       const hint = parseFileName(group.files[0].name);
-      let match = matchEvent(list, hint);
-      const word = group.files.find((file) => /\.docx$/i.test(file.name)) ?? group.files[0];
-      if (!match.eventId) {
-        const text = await textOf(word).catch(() => "");
-        match = matchEvent(list, hint, text);
-      }
-      const problem = checkProposalFiles(group.files) ?? "";
-      next.push({
+      return {
         key: group.base, label: group.files.map((file) => file.name).join(" + "), files: group.files,
-        title: hint.title || group.base, eventId: match.eventId, how: match.how, skip: false, stage: "", mode: "add", problem,
-      });
+        title: hint.title || group.base, eventId: null, how: null, skip: false, createNew: false, lead: empty, stage: "", mode: "add",
+        problem: checkProposalFiles(group.files) ?? "", status: "reading", blocks: [], mapping: null, signed: false,
+      };
+    }));
+    const venues = await loadVenues();
+    for (const group of groups) {
+      const hint = parseFileName(group.files[0].name);
+      // A version with a Word file is read from it; a PDF-only one from the PDF.
+      const word = group.files.find((file) => /\.docx$/i.test(file.name));
+      const source = word ?? group.files.find((file) => /\.pdf$/i.test(file.name));
+      let blocks: ProposalBlock[] = [];
+      let signed = /signed|docusign|executed/i.test(group.base);
+      try {
+        if (word) blocks = await parseProposalDocx(word);
+        else if (source) {
+          const read = await readProposalPdf(source);
+          blocks = read.blocks;
+          signed ||= read.envelope;
+        }
+      } catch {
+        blocks = [];
+      }
+      const extracted = blocks.length
+        ? matchExact(extractProposalTemplate(blocks, PENDING_VERSION, { uploadedAt: new Date().toISOString(), venues }), catalog.data ?? null)
+        : null;
+      const match = matchEvent(list, hint, blockText(blocks));
+      const createNew = !match.eventId;
+      setRows((current) => current.map((row) => row.key !== group.base ? row : {
+        ...row, eventId: match.eventId, how: match.how, createNew, blocks, mapping: extracted, signed,
+        status: blocks.length ? "read" : "unreadable",
+        lead: leadFromProposal(extracted, hint.title, blocks),
+        // A new record has no event stage to take: Closed for a signed file, else P Creation.
+        stage: createNew ? (signed ? "closed" : "p_creation") : "",
+      }));
     }
-    setRows(next);
     setBusy(false);
   };
 
   const change = (index: number, patch: Partial<ProposalRow>) => setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
+  // The reviewed mapping on the new version, as confirming the review screen
+  // saves it; a line still unmatched is kept as not tracked.
+  const saveMapping = async (proposalId: string, versionId: string, row: ProposalRow) => {
+    if (!row.mapping) return "";
+    if (row.mapping.totalCents === null) return "The file gave no total, so its review wasn't saved: open the proposal to review it.";
+    const lines = row.mapping.lines.map((line) => (unmatchedLines({ ...row.mapping!, lines: [line] }).length ? { ...line, notTracked: true } : line));
+    const pointed = pointedBlocks(row.mapping);
+    try {
+      await proposalsApi.saveMapping(proposalId, { ...row.mapping, versionId, lines, unextractedBlockIds: row.blocks.filter((block) => !pointed.has(block.id)).map((block) => block.id) });
+      const untracked = lines.filter((line, index) => line.notTracked && !row.mapping!.lines[index].notTracked).length;
+      return untracked ? `${untracked} lines with no catalog match were saved as not tracked.` : "";
+    } catch (cause) {
+      return `The proposal was imported, but its review wasn't saved: ${(cause as Error).message}`;
+    }
+  };
+
   const confirm = async () => {
-    if (rows.some((row) => !row.skip && !row.eventId)) return setError(unmatchedMessage);
+    if (rows.some((row) => !row.skip && !row.createNew && !row.eventId)) return setError(unmatchedMessage);
+    if (rows.some((row) => !row.skip && row.createNew && newLeadProblem(row.lead))) return setError(newLeadMessage);
     setBusy(true);
     setError("");
     const done: FileOutcome[] = [];
     // The proposal each event's files go on in this import (one per event).
     const made = new Map<string, string>();
     for (const row of rows) {
-      const event = row.eventId ? byId.get(row.eventId) : undefined;
-      const base = { file: row.label, event: event ? eventText(event) : "" };
-      if (row.skip) { done.push({ ...base, outcome: "skipped", detail: "Skipped in the review." }); continue; }
-      if (row.problem) { done.push({ ...base, outcome: "failed", detail: row.problem }); continue; }
-      if (!event) { done.push({ ...base, outcome: "failed", detail: "The event wasn't found." }); continue; }
+      let event: { id: string; title: string; status: string; date: string } | undefined = row.eventId ? byId.get(row.eventId) : undefined;
+      const base = () => ({ file: row.label, event: event ? `${event.title} · ${eventDay(event.date)}` : row.createNew ? row.lead.title : "" });
+      if (row.skip) { done.push({ ...base(), outcome: "skipped", detail: "Skipped in the review." }); continue; }
+      if (row.problem) { done.push({ ...base(), outcome: "failed", detail: row.problem }); continue; }
       let proposalId: string | undefined;
       let created = false;
+      let lead = false;
       try {
+        if (row.createNew) {
+          const input = leadInput(row.lead);
+          const result = await importsApi.createLead({ ...input, status: row.stage || "p_creation" });
+          event = { id: result.eventId, title: input.title, status: row.stage || "p_creation", date: input.date };
+          lead = true;
+        }
+        if (!event) { done.push({ ...base(), outcome: "failed", detail: "The event wasn't found." }); continue; }
         if (row.mode === "add") {
           proposalId = made.get(event.id);
           if (!proposalId) proposalId = (await proposalsApi.list(event.id)).find((proposal) => proposal.stage !== "lost")?.id;
@@ -240,13 +410,15 @@ function ProposalFileImportPage() {
           created = true;
         }
         made.set(event.id, proposalId);
-        await uploadProposalVersion(proposalId, row.files);
-        if (created || row.stage)
+        const detail = await uploadProposalVersion(proposalId, row.files);
+        const versionId = detail.versions.find((version) => version.current)?.id;
+        const note = versionId ? await saveMapping(proposalId, versionId, row) : "";
+        if (created || lead || row.stage)
           await proposalsApi.importStage(proposalId, { stage: row.stage || importedProposalStage(event.status) });
-        done.push({ ...base, outcome: created ? "created" : "version_added", detail: "" });
+        done.push({ ...base(), outcome: lead ? "created_lead" : created ? "created" : "version_added", detail: note });
       } catch (cause) {
         const reason = uploadError(cause);
-        done.push({ ...base, outcome: "failed", detail: created ? `The proposal was created, but: ${reason}` : reason });
+        done.push({ ...base(), outcome: "failed", detail: lead ? `The lead was created, but: ${reason}` : created ? `The proposal was created, but: ${reason}` : reason });
       }
     }
     setOutcomes(done);
@@ -254,10 +426,11 @@ function ProposalFileImportPage() {
     setBusy(false);
   };
 
+  const reviewing = rows.find((row) => row.key === open);
   return (
     <Page
       title={<T id="imports.files.proposals-title">Import proposals</T>}
-      subtitle={<T id="imports.files.proposals-subtitle">{"Many proposal files at once. A .docx and a PDF with the same name are one version. Each file goes on the event its name (or text) points to."}</T>}
+      subtitle={<T id="imports.files.proposals-subtitle-2">{"Many proposal files at once, Word or PDF. A .docx and a PDF with the same name are one version. Each file goes on the event its name (or text) points to, or creates its lead."}</T>}
     >
       {events.error ? <ErrorText message={events.error} /> : !events.data ? <LoadingSkeleton /> : (
         <>
@@ -278,25 +451,34 @@ function ProposalFileImportPage() {
                       <th><T id="imports.files.column-title">Title</T></th>
                       <th><T id="imports.files.column-stage">Stage</T></th>
                       <th><T id="imports.files.column-goes-on">Goes on</T></th>
+                      <th><T id="imports.files.column-review">Review</T></th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((row, index) => {
                       const event = row.eventId ? byId.get(row.eventId) : undefined;
                       const inherited = importedProposalStage(event?.status);
-                      return (
+                      return [
                         <tr key={row.key} aria-label={row.label}>
-                          <td>{row.label}{row.problem && <p role="alert" className="error-text">{row.problem}</p>}</td>
                           <td>
-                            <EventChoice label={`Event for ${row.label}`} events={list} eventId={row.eventId} skip={row.skip}
-                              onChange={(choice) => change(index, { ...choice, how: choice.eventId === row.eventId ? row.how : choice.eventId ? "picked" : null })} />
-                            {!row.skip && <MatchNote how={row.how} />}
+                            {row.label}
+                            <ReadNote status={row.status} found={proposalFound(row.mapping)} expected={proposalExpected.length + 1} />
+                            {row.problem && <p role="alert" className="error-text">{row.problem}</p>}
+                          </td>
+                          <td>
+                            <EventChoice label={`Event for ${row.label}`} events={list} eventId={row.eventId} skip={row.skip} createNew={row.createNew}
+                              onChange={(choice) => change(index, {
+                                ...choice, how: choice.eventId === row.eventId ? row.how : choice.eventId ? "picked" : null,
+                                stage: choice.createNew && !row.stage ? (row.signed ? "closed" : "p_creation") : row.stage,
+                              })} />
+                            {!row.skip && !row.createNew && <MatchNote how={row.how} />}
                           </td>
                           <td><input aria-label={`Title for ${row.label}`} value={row.title} maxLength={200} onChange={(e) => change(index, { title: e.target.value })} /></td>
                           <td>
                             <Dropdown aria-label={`Stage for ${row.label}`} value={row.stage}
                               options={[
-                                { value: "", label: `From the event: ${proposalStageLabels[inherited]}`, text: `From the event: ${proposalStageLabels[inherited]}` },
+                                // A new record has no event stage to take.
+                                ...(row.createNew ? [] : [{ value: "", label: `From the event: ${proposalStageLabels[inherited]}`, text: `From the event: ${proposalStageLabels[inherited]}` }]),
                                 ...proposalStages.map((stage) => ({ value: stage, label: proposalStageLabels[stage], text: proposalStageLabels[stage] })),
                               ]}
                               onValueChange={(value) => change(index, { stage: value as ProposalStage | "" })} />
@@ -309,8 +491,20 @@ function ProposalFileImportPage() {
                               ]}
                               onValueChange={(value) => change(index, { mode: value as "add" | "new" })} />
                           </td>
-                        </tr>
-                      );
+                          <td>
+                            {row.mapping && (
+                              <Button variant="outline" aria-label={`Review ${row.label}`} onClick={() => setOpen(row.key)}>
+                                <T id="imports.files.review-file">Review</T>
+                              </Button>
+                            )}
+                          </td>
+                        </tr>,
+                        row.createNew && !row.skip && (
+                          <tr key={`${row.key}-lead`} className="file-import-lead-row">
+                            <td colSpan={6}><NewLeadFields label={row.label} lead={row.lead} onChange={(lead) => change(index, { lead })} /></td>
+                          </tr>
+                        ),
+                      ];
                     })}
                   </tbody>
                 </table>
@@ -323,6 +517,19 @@ function ProposalFileImportPage() {
           {outcomes && <OutcomeSummary outcomes={outcomes} name="Proposals" />}
           </Block>
           </PageGrid>
+          {reviewing?.mapping && (
+            <FormDrawer wide onClose={() => setOpen(null)}
+              title={<T id="imports.files.review-title" values={{ file: reviewing.label }}>{"Review {file}"}</T>}
+              description={<T id="imports.files.review-proposal-description">Fix anything read from the file; it is saved with the proposal when you import.</T>}
+              onSubmit={() => setOpen(null)}
+              saveLabel={<T id="imports.files.review-done">Done</T>}
+              cancelLabel={<T id="imports.files.review-close">Close</T>}>
+              {catalog.data ? (
+                <ProposalReviewFields blocks={reviewing.blocks} draft={reviewing.mapping} catalog={catalog.data} canWrite guestCount={null}
+                  onChange={(mapping) => setRows((current) => current.map((row) => (row.key === reviewing.key ? { ...row, mapping } : row)))} />
+              ) : catalog.error ? <ErrorText message={catalog.error} /> : <LoadingSkeleton />}
+            </FormDrawer>
+          )}
         </>
       )}
     </Page>
@@ -331,14 +538,42 @@ function ProposalFileImportPage() {
 
 // ---------- BEOs ----------
 
+// The fields a BEO file is expected to give.
+const beoExpected = ["title", "date", "client", "address", "guests", "eventType"] as const;
+function beoFound(draft: BeoImportDraft | null) {
+  if (!draft) return 0;
+  return beoExpected.filter((key) => draft.summary[key]).length + (draft.menu.length ? 1 : 0) + (draft.schedule.length ? 1 : 0);
+}
+// A new lead's details from what the BEO says (FLOW-511). Its contacts aren't
+// the client (FLOW-510), so the client's phone and email start empty.
+export function leadFromBeo(draft: BeoImportDraft | null, hintTitle: string): NewLeadDraft {
+  const summary = draft ? eventFromSummary(draft) : null;
+  return {
+    title: summary?.title || hintTitle,
+    client: draft?.summary.client ?? "",
+    phone: "",
+    email: "",
+    date: summary?.date ?? "",
+    startTime: draft?.schedule[0]?.time ?? "",
+    endTime: "",
+    guests: summary?.guestCount !== null && summary?.guestCount !== undefined ? String(summary.guestCount) : "",
+    address: summary?.address ?? "",
+    eventType: summary?.eventType ?? "",
+  };
+}
+
 type BeoRow = {
   key: string;
   file: File;
   review: Review | null;
+  draft: BeoImportDraft | null;
   readError: string;
+  status: ReadStatus;
   eventId: string | null;
   how: How;
   skip: boolean;
+  createNew: boolean;
+  lead: NewLeadDraft;
   // For an event that already has a BEO: replace it, or skip the file.
   replace: boolean;
 };
@@ -364,48 +599,75 @@ function BeoFileImportPage() {
     setBusy(true);
     setError("");
     setOutcomes(null);
-    const next: BeoRow[] = [];
-    for (const [index, file] of files.entries()) {
-      const row: BeoRow = { key: `${index}-${file.name}`, file, review: null, readError: "", eventId: null, how: null, skip: false, replace: false };
+    const empty = { title: "", client: "", phone: "", email: "", date: "", startTime: "", endTime: "", guests: "", address: "", eventType: "" };
+    const keyed = files.map((file, index) => ({ key: `${index}-${file.name}`, file }));
+    setRows(keyed.map(({ key, file }) => ({ key, file, review: null, draft: null, readError: "", status: "reading", eventId: null, how: null, skip: false, createNew: false, lead: empty, replace: false })));
+    for (const { key, file } of keyed) {
+      const row: Partial<BeoRow> = {};
+      const hint = parseFileName(file.name);
       try {
         const blocks = await readBeoFile(file);
         const draft = extractBeo(blocks);
         row.review = reviewOf(file, draft);
+        row.draft = draft;
+        row.status = "read";
         // The name first; then the BEO's own title and date; then its text.
-        const hint = parseFileName(file.name);
         let eventId = matchByName(list, hint);
         let how: How = eventId ? "name" : null;
         if (!eventId) {
           const summary = eventFromSummary(draft);
           const [year, month, day] = summary.date ? summary.date.split("-").map(Number) : [null, null, null];
-          eventId = matchByName(list, { base: hint.base, title: summary.title, month, day, year })
-            ?? matchByText(list, blocks.map((block) => [block.text, ...(block.rows ?? []).flat()].join(" ")).join("\n"));
+          eventId = matchByName(list, { base: hint.base, title: summary.title, month, day, year }) ?? matchByText(list, blockText(blocks));
           how = eventId ? "text" : null;
         }
         row.eventId = eventId;
         row.how = how;
+        row.createNew = !eventId;
+        row.lead = leadFromBeo(draft, hint.title);
       } catch (cause) {
         row.readError = (cause as Error).message;
+        row.status = "unreadable";
       }
-      next.push(row);
+      setRows((current) => current.map((each) => (each.key === key ? { ...each, ...row } : each)));
     }
-    setRows(next);
     setBusy(false);
   };
 
   const change = (index: number, patch: Partial<BeoRow>) => setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
   const confirm = async () => {
-    if (rows.some((row) => !row.skip && !row.readError && !row.eventId)) return setError(unmatchedMessage);
+    if (rows.some((row) => !row.skip && !row.readError && !row.createNew && !row.eventId)) return setError(unmatchedMessage);
+    if (rows.some((row) => !row.skip && !row.readError && row.createNew && newLeadProblem(row.lead))) return setError(newLeadMessage);
     setBusy(true);
     setError("");
     const done: FileOutcome[] = [];
     const given = new Set<string>();
     for (const row of rows) {
       const event = row.eventId ? byId.get(row.eventId) : undefined;
-      const base = { file: row.file.name, event: event ? eventText(event) : "" };
+      const base = { file: row.file.name, event: event ? eventText(event) : row.createNew ? row.lead.title : "" };
       if (row.skip) { done.push({ ...base, outcome: "skipped", detail: "Skipped in the review." }); continue; }
       if (row.readError || !row.review) { done.push({ ...base, outcome: "failed", detail: row.readError || "The file couldn't be read." }); continue; }
+      if (row.createNew) {
+        // FLOW-511: the record starts at Preparation, with the client read from the file.
+        const input = leadInput(row.lead);
+        try {
+          const result = await beoApi.importFile({
+            newEvent: { title: input.title, date: input.date, startTime: input.startTime ?? "12:00", endTime: input.endTime,
+              guestCount: input.guestCount, address: input.address, eventType: input.eventType, status: "preparation", client: input.client },
+            ...reviewedValues(row.review),
+          });
+          let detail = input.startTime ? "" : "The file gave no start time, so the event starts at noon.";
+          try {
+            await uploadDocument(row.file, { name: `BEO - ${input.title}`.slice(0, 200), docType: "beo", recordType: "event", recordId: result.eventId });
+          } catch (cause) {
+            detail = `The BEO was saved, but the file wasn't stored in Documents: ${uploadError(cause)}`;
+          }
+          done.push({ ...base, outcome: "created_lead", detail });
+        } catch (cause) {
+          done.push({ ...base, outcome: "failed", detail: uploadError(cause) });
+        }
+        continue;
+      }
       if (!event) { done.push({ ...base, outcome: "failed", detail: "The event wasn't found." }); continue; }
       const existing = hasBeo(event.id) || given.has(event.id);
       if (existing && !row.replace) {
@@ -435,7 +697,7 @@ function BeoFileImportPage() {
   return (
     <Page
       title={<T id="imports.files.beos-title">Import BEOs</T>}
-      subtitle={<T id="imports.files.beos-subtitle">{"Many BEO files at once. Each is read like Import BEO, matched to its event and can be reviewed before importing."}</T>}
+      subtitle={<T id="imports.files.beos-subtitle-2">{"Many BEO files at once. Each is read like Import BEO, matched to its event (or creates it, at Preparation) and can be reviewed before importing."}</T>}
     >
       {events.error || withBeo.error ? <ErrorText message={events.error ?? withBeo.error ?? ""} /> : !events.data || !withBeo.data ? <LoadingSkeleton /> : (
         <>
@@ -458,20 +720,24 @@ function BeoFileImportPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row, index) => (
+                    {rows.map((row, index) => [
                       <tr key={row.key} aria-label={row.file.name}>
-                        <td>{row.file.name}{row.readError && <p role="alert" className="error-text">{row.readError}</p>}</td>
                         <td>
-                          {!row.readError && (
+                          {row.file.name}
+                          <ReadNote status={row.status} found={beoFound(row.draft)} expected={beoExpected.length + 2} />
+                          {row.readError && <p role="alert" className="error-text">{row.readError}</p>}
+                        </td>
+                        <td>
+                          {!row.readError && row.status !== "reading" && (
                             <>
-                              <EventChoice label={`Event for ${row.file.name}`} events={list} eventId={row.eventId} skip={row.skip}
+                              <EventChoice label={`Event for ${row.file.name}`} events={list} eventId={row.eventId} skip={row.skip} createNew={row.createNew}
                                 onChange={(choice) => change(index, { ...choice, how: choice.eventId === row.eventId ? row.how : choice.eventId ? "picked" : null })} />
-                              {!row.skip && <MatchNote how={row.how} />}
+                              {!row.skip && !row.createNew && <MatchNote how={row.how} />}
                             </>
                           )}
                         </td>
                         <td>
-                          {!row.skip && hasBeo(row.eventId) ? (
+                          {!row.skip && !row.createNew && hasBeo(row.eventId) ? (
                             <Dropdown aria-label={`Existing BEO for ${row.file.name}`} value={row.replace ? "replace" : "skip"}
                               options={[
                                 { value: "skip", label: <T id="imports.files.existing-skip">Has a BEO: skip</T>, text: "Has a BEO: skip" },
@@ -487,8 +753,13 @@ function BeoFileImportPage() {
                             </Button>
                           )}
                         </td>
-                      </tr>
-                    ))}
+                      </tr>,
+                      row.createNew && !row.skip && !row.readError && (
+                        <tr key={`${row.key}-lead`} className="file-import-lead-row">
+                          <td colSpan={4}><NewLeadFields label={row.file.name} lead={row.lead} onChange={(lead) => change(index, { lead })} /></td>
+                        </tr>
+                      ),
+                    ])}
                   </tbody>
                 </table>
               </div>

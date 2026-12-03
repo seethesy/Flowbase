@@ -25,6 +25,8 @@ import {
   type ImportModule,
 } from "../../records/settings/imports";
 import { registeredImportModules } from "../../records/inventory/import-inventory";
+import { importLeadInputSchema } from "../../../shared/import-file-match";
+import { createImportedLead } from "../../records/settings/import-leads";
 
 // Data imports (FLOW-47), mounted at /api/imports. Settings › Imports is Admin
 // only (FLOW-290): every route needs imports.run, which only Admin holds and the
@@ -41,6 +43,11 @@ export function importRoutes(options: {
   const modules = options.modules ?? registeredImportModules;
   routes.use("*", requireActor(options.resolveActor));
 
+  // FLOW-511: a bulk proposal file import's new lead.
+  routes.post("/leads", requirePermission("imports.run"), async (c) => {
+    const input = await parseBody(c, importLeadInputSchema);
+    return c.json(await record(c, (db, actor) => createImportedLead(db, actor, input)), 201);
+  });
   routes.get("/modules", requirePermission("imports.run"), (c) =>
     c.json(listImportModules(modules, c.get("actor"))),
   );

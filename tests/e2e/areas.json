@@ -80,6 +80,7 @@
         "shared/proposal-drafts.ts",
         "shared/proposal-pricing.ts",
         "shared/proposals.ts",
+        "shared/pdf-layout.ts",
         "shared/file-names.ts",
         "shared/sales.ts"
       ],

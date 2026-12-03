@@ -34,6 +34,12 @@ export async function getPreviousProposalMapping(db: Db, actor: Actor, proposalI
 
 export async function getProposalCatalog(db: Db, actor: Actor, proposalId: string) {
   await findVisibleProposal(db, actor, proposalId);
+  return proposalCatalog(db);
+}
+
+// The recipes and items a proposal's lines can match; the bulk proposal import
+// (FLOW-511) reads it before any proposal exists.
+export async function proposalCatalog(db: Db) {
   const [dishes, items] = await Promise.all([
     db.select({ id: recipes.id, name: recipes.name }).from(recipes).where(and(eq(recipes.active, true), isNull(recipes.archivedAt))),
     db.select({ id: allInventoryItems.id, name: allInventoryItems.name, kind: allInventoryItems.kind, subtype: allInventoryItems.subtype }).from(allInventoryItems).where(and(eq(allInventoryItems.active, true), isNull(allInventoryItems.archivedAt))),
@@ -66,8 +72,10 @@ export async function saveProposalMapping(db: Db, actor: Actor, proposalId: stri
     if (!line.catalogId || line.notTracked) continue;
     const item = itemKinds.get(line.catalogId);
     if (line.kind === "menu" ? !recipeIds.has(line.catalogId) :
-      item?.kind !== (line.kind === "service" ? "service" : line.kind === "supply" ? "consumable" : "rental") ||
-      (line.kind === "supply" && item?.subtype !== "supply"))
+      item?.kind !== (line.kind === "service" ? "service" : line.kind === "supply" || line.kind === "drink" ? "consumable" : "rental") ||
+      (line.kind === "supply" && item?.subtype !== "supply") ||
+      // FLOW-509: a drink line matches a Bar Inventory item.
+      (line.kind === "drink" && item?.subtype !== "bar"))
       throw new ApiError(400, "INVALID_MAPPING", `Choose a valid catalog match for ${line.name}.`);
   }
   await db.transaction(async (tx) => {

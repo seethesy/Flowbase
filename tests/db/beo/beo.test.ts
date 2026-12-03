@@ -1024,6 +1024,61 @@ describe("FLOW-338: importing a BEO from a file", () => {
   });
 });
 
+// FLOW-511: the bulk file import creates the record a file is for: a BEO's at
+// Preparation, a proposal's new lead at its stage, each with the client read
+// from the file linked when one contact matches its email or phone, else made.
+describe("FLOW-511: creating the record a file is for", () => {
+  const values = { runOfShow: [], setupDetails: "", additionalNotes: "Menu\nInvented roast", fileName: "synthetic-beo.pdf" };
+  type Result = { eventId: string; beoId: string; created: boolean };
+  type Lead = { eventId: string; clientId: string | null; linked: boolean };
+  const client = async (name: string, email: string, phone = "") => {
+    const [row] = await db.insert(schema.clients).values({ name, kind: "person" }).returning();
+    await db.insert(schema.clientContacts).values({ clientId: row.id, name, role: "primary_poc", email, phone, phoneDigits: phone.replace(/\D/g, "") });
+    return row;
+  };
+
+  it("creates a BEO's event at Preparation with a new client from the file (AC6)", async () => {
+    const result = await sam.send<Result>("POST", "/api/beos/import", {
+      newEvent: { title: "Sample Cedar Anniversary", date: later, startTime: "15:00", endTime: "21:00", guestCount: 65, address: "88 Example Pier",
+        status: "preparation", client: { name: "Cedar Sample Family", email: "cedar@example.test" } },
+      ...values,
+    });
+    const event = await sam.send<FlowEvent>("GET", `/api/events/${result.eventId}`);
+    expect(event).toMatchObject({ status: "preparation", guestCount: 65, endTime: "21:00" });
+    const [made] = await db.select().from(schema.clients).where(eq(schema.clients.id, event.client!.id));
+    expect(made.name).toBe("Cedar Sample Family");
+    expect(await db.select().from(schema.beos).where(eq(schema.beos.eventId, result.eventId))).toHaveLength(1);
+  });
+
+  it("links a new lead to the client whose contact has the file's email (AC5), and needs a title and date (AC4)", async () => {
+    const existing = await client("Testwell Household", "morgan@example.test");
+    const result = await admin.send<Lead>("POST", "/api/imports/leads", {
+      title: "Sample Winter Holiday Party", date: later, startTime: "19:00", endTime: "23:00", guestCount: 45,
+      address: "250 Sample Boulevard", eventType: "Holiday Party", status: "closed",
+      client: { name: "Morgan Testwell", phone: "555-010-0147", email: "MORGAN@example.test" },
+    }, 201);
+    expect(result).toMatchObject({ clientId: existing.id, linked: true });
+    const event = await admin.send<FlowEvent>("GET", `/api/events/${result.eventId}`);
+    expect(event).toMatchObject({ title: "Sample Winter Holiday Party", status: "closed", guestCount: 45, eventType: "Holiday Party", startTime: "19:00" });
+    expect(await db.select().from(schema.clients)).toHaveLength(1);
+    expect((await admin.call("POST", "/api/imports/leads", { title: "Sample", status: "closed" })).status).toBe(400);
+    expect((await sam.call("POST", "/api/imports/leads", { title: "Sample", date: later, status: "closed" })).status).toBe(403);
+  });
+
+  it("makes the client when nothing matches, and keeps noon with a note when the file gave no start time", async () => {
+    const result = await admin.send<Lead>("POST", "/api/imports/leads", {
+      title: "Sample Spring Shower", date: later, status: "p_creation", client: { name: "Riley Example", phone: "555-010-0199" },
+    }, 201);
+    expect(result.linked).toBe(false);
+    const event = await admin.send<FlowEvent>("GET", `/api/events/${result.eventId}`);
+    expect(event).toMatchObject({ startTime: "12:00", timeNote: "Start time not in the imported file", status: "p_creation" });
+    const [made] = await db.select().from(schema.clients).where(eq(schema.clients.id, result.clientId!));
+    expect(made.name).toBe("Riley Example");
+    // Created at P Creation, it starts with its proposal (FLOW-398), which the import then adds the file to.
+    expect(await db.select().from(schema.proposals).where(eq(schema.proposals.eventId, result.eventId))).toHaveLength(1);
+  });
+});
+
 // FLOW-499 AC4: with the supabase provider, FILES is the Supabase backend; the
 // approved BEO's PDF and a copied layout's images go through it unchanged.
 describe("FLOW-499: on Supabase Storage", () => {
