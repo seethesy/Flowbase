@@ -5,6 +5,7 @@ import { beforeEach, expect, it } from "vitest";
 import type { ColumnDef } from "@tanstack/react-table";
 import { TestAuth } from "../auth-provider";
 import { DataTable } from "../../src/components/shared";
+import { TablePager } from "../../src/components/shared/table-pager";
 
 // FLOW-424: Rows per page on the shared DataTable, and paging past the rows an
 // API-paged list has loaded without a Load more button.
@@ -62,4 +63,20 @@ it("shows every row and no pager on a record page's table", () => {
   expect(screen.getAllByRole("row")).toHaveLength(41);
   expect(document.querySelector(".pagination")).toBeNull();
   expect(screen.queryByRole("combobox", { name: "Rows per page" })).toBeNull();
+});
+
+it("shares the same range and icon navigation with lead tables", async () => {
+  const click = { previous: 0, next: 0, size: 0 };
+  render(<TestAuth><TablePager pageIndex={1} pageSize={25} total={40} label="items"
+    onPageSize={(size) => { click.size = size; }}
+    onPrevious={() => { click.previous += 1; }} onNext={() => { click.next += 1; }} /></TestAuth>);
+  expect(range()).toContain("26–40 of 40 items");
+  expect(range()).toContain("Page 2 of 2");
+  expect(screen.queryByRole("button", { name: "1" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
+  expect(click.previous).toBe(1);
+  expect(screen.getByRole("button", { name: "Next page" })).toHaveProperty("disabled", true);
+  await userEvent.click(screen.getByRole("combobox", { name: "Rows per page" }));
+  await userEvent.click(screen.getByRole("option", { name: "50" }));
+  expect(click.size).toBe(50);
 });

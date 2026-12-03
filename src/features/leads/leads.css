@@ -18,9 +18,6 @@
 .lead-pipeline-table td { white-space: nowrap; }
 .lead-pipeline-table th:first-child, .lead-pipeline-table td:first-child { position: sticky; left: 0; z-index: 2; background: var(--surface); }
 .lead-pipeline-table tr.lead-needs-review td { background-color: var(--warning-soft, #fff8e6); }
-.lead-pager { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
-.lead-pager button { border: 1px solid var(--border); border-radius: 5px; background: var(--surface); padding: 5px 9px; }
-.lead-pager button[aria-current="page"] { background: var(--primary); color: white; }
 
 .communication-log {
   list-style: none;

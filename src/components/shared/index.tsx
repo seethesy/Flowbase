@@ -14,7 +14,6 @@ import {
   X,
   ArrowUpDown,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   FileText,
   Inbox,
@@ -34,7 +33,8 @@ import {
   type Table,
 } from "@tanstack/react-table";
 import { Button } from "../ui/button";
-import { PAGE_SIZES, usePageSize } from "./page-size";
+import { usePageSize } from "./page-size";
+import { TablePager } from "./table-pager";
 import { useTableSelection, type SelectionOptions } from "./table-selection-ui";
 export { useTableSelection, MAX_BULK_DELETE, type DeleteResult, type SelectionOptions } from "./table-selection-ui";
 import { DateTimeCell } from "./date-time-cell";
@@ -531,7 +531,6 @@ function DataTableView<Row>({
   const [chosenSize, setPageSize] = usePageSize(tableKey);
   const pageSize = allRows ? Math.max(1, data.length) : chosenSize;
   const [pageIndex, setPageIndex] = useState(0);
-  const rowsPerPage = useCopy("shared.data-table.rows-per-page", "Rows per page");
   const table = useReactTable({
     data,
     columns: renderedColumns,
@@ -706,53 +705,10 @@ function DataTableView<Row>({
       </TableRemoveContext.Provider>
       {!data.length && <EmptyState />}
       {selecting.toast}
-      {!allRows && <div className="pagination">
-        <div className="table-page-size">
-          <label>
-            <T id="shared.data-table.rows-per-page">Rows per page</T>
-            <Dropdown aria-label={rowsPerPage} value={String(pageSize)} onChange={(event) => {
-              setPageSize(Number(event.target.value));
-              setPageIndex(0);
-            }}>
-              {PAGE_SIZES.map((size) => <option key={size} value={String(size)}>{size}</option>)}
-            </Dropdown>
-          </label>
-          <span>
-            {more ? (
-              <T id="shared.data-table.of-more" values={{ first: pageIndex * pageSize + 1, last: Math.min(pageEnd, data.length), total: data.length, label }}>{"{first}–{last} of {total}+ {label}"}</T>
-            ) : (
-              <T id="shared.data-table.of" values={{ first: data.length ? pageIndex * pageSize + 1 : 0, last: Math.min(pageEnd, data.length), total: data.length, label }}>{"{first}–{last} of {total} {label}"}</T>
-            )}
-          </span>
-        </div>
-        <div>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Previous page"
-            disabled={!table.getCanPreviousPage()}
-            onClick={() => table.previousPage()}
-          >
-            <ChevronLeft size={16} />
-          </Button>
-          <span>
-            {more ? (
-              <T id="shared.data-table.page-of-more" values={{ page: pageIndex + 1, pages: pageCount }}>{"Page {page} of {pages}+"}</T>
-            ) : (
-              <T id="shared.data-table.page-of" values={{ page: pageIndex + 1, pages: pageCount }}>{"Page {page} of {pages}"}</T>
-            )}
-          </span>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Next page"
-            disabled={!(table.getCanNextPage() || more) || nextWanted}
-            onClick={() => (table.getCanNextPage() ? table.nextPage() : setNextWanted(true))}
-          >
-            <ChevronRight size={16} />
-          </Button>
-        </div>
-      </div>}
+      {!allRows && <TablePager pageIndex={pageIndex} pageSize={pageSize} total={data.length} label={label}
+        more={more} nextDisabled={nextWanted} onPageSize={(size) => { setPageSize(size); setPageIndex(0); }}
+        onPrevious={() => table.previousPage()}
+        onNext={() => (table.getCanNextPage() ? table.nextPage() : setNextWanted(true))} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { setDateTime } from "../time-input";
 import { choose, optionTexts } from "../dropdown";
-import { test, expect } from "../auth-fixture";
+import { test, expect, signedInUser } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { chairs, lead } from "../fixtures";
 import { seedInventory, seedLeads } from "../database";
@@ -13,6 +13,30 @@ const leadRow = (page: import("@playwright/test").Page, name: string) =>
 // FLOW-260/264: Ctrl/Cmd+click on a row (outside Status and links) selects it.
 const ctrlSelect = (page: import("@playwright/test").Page, name: string) =>
   leadRow(page, name).getByRole("cell").nth(1).click({ modifiers: ["ControlOrMeta"] });
+
+test("both Overview lead tables use the shared pager and carry over the old page size", async ({ page }) => {
+  await seedLeads([
+    ...Array.from({ length: 30 }, (_, index) => lead({ name: `Inquiry ${index + 1}` })),
+    ...Array.from({ length: 30 }, (_, index) => lead({ name: `Sales lead ${index + 1}`, status: "negotiation" })),
+  ]);
+  await page.addInitScript((userId) => {
+    localStorage.setItem(`flowbase.leads.page-size.${userId}`, "50");
+  }, signedInUser.id);
+  for (const route of ["/#/leads", "/#/sales/overview"]) {
+    await page.goto(route);
+    const pager = page.locator(".pagination");
+    await expect(pager).toContainText("1–30 of 30 items");
+    await expect(page.getByRole("combobox", { name: "Rows per page" })).toHaveAttribute("data-value", "50");
+    await choose(page.getByRole("combobox", { name: "Rows per page" }), "10");
+    await expect(pager).toContainText("1–10 of 30 items");
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(pager).toContainText("11–20 of 30 items");
+    await expect(pager).toContainText("Page 2 of 3");
+    await expect(pager.getByRole("button", { name: /^\d+$/ })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("combobox", { name: "Rows per page" })).toHaveAttribute("data-value", "10");
+  }
+});
 
 test("pipeline inbox filters by source, owner and status", async ({ page }) => {
   await seedLeads([maya(), noah(), priya()]);
