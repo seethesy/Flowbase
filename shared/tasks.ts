@@ -347,12 +347,15 @@ export const taskTemplateItemInputSchema = z.object({
   position: text(100).nullable().default(null),
 });
 export type TaskTemplateItemInput = z.input<typeof taskTemplateItemInputSchema>;
+// The proposal line kinds a task template can match (FLOW-509's drink lines
+// aren't among them).
+export const taskTemplateLineKinds = ["menu", "rental", "decor", "service", "supply"] as const;
 export const taskTemplateInputSchema = z.object({
   name: text(120).min(1, "Name the template."),
   sopUrl: httpUrl.nullable().default(null),
   sopId: id.nullable().default(null),
   matchCatalogId: id.nullable().default(null),
-  matchLineKind: z.enum(["menu", "rental", "decor", "service", "supply"]).nullable().default(null),
+  matchLineKind: z.enum(taskTemplateLineKinds).nullable().default(null),
   matchEventType: text(100).nullable().default(null),
   items: z
     .array(taskTemplateItemInputSchema)
@@ -375,7 +378,7 @@ export const taskTemplateSchema = z.object({
   sopUrl: z.string().nullable(),
   sopId: id.nullable(),
   matchCatalogId: id.nullable(),
-  matchLineKind: z.enum(["menu", "rental", "decor", "service", "supply"]).nullable(),
+  matchLineKind: z.enum(taskTemplateLineKinds).nullable(),
   matchEventType: z.string().nullable(),
   items: z.array(taskTemplateItemSchema),
   createdAt: timestamp,

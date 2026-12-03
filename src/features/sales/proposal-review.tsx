@@ -6,14 +6,19 @@ import { Button, FormField, LoadingSkeleton, ErrorText } from "../../components/
 import { queryClient } from "../../app/queryClient";
 import { proposalsApi } from "../../services/proposals";
 import { parseProposalDocx, type ProposalBlock } from "./proposal-docx";
+import { parseProposalPdf } from "./proposal-pdf";
+import { allPages, venuesApi } from "../../services/core";
 import { carryPreviousProposalReview, extractProposalTemplate } from "./proposal-template-rules";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T, useCopy } from "../../app/copy";
 
 const fieldLabels: Record<string, string> = {
+  // FLOW-509: the client's name, phone and email, and the price per guest (cents).
+  client: "Client", phone: "Phone", email: "Email",
   eventDate: "Event date", startTime: "Start time", endTime: "End time",
   venue: "Venue", address: "Address", guestCount: "Guest count",
   eventType: "Event type", serviceType: "Service type", foodServiceStyle: "Food service style",
+  pricePerGuest: "Price per guest (cents)",
 };
 const newLine = (guestCount: number | null): ProposalLine => ({
   id: crypto.randomUUID(), kind: "menu", section: "", name: "", notes: "",
@@ -25,10 +30,11 @@ export function ProposalReview({ id, version, canWrite, guestCount, onSubmitted 
   const itemNamePlaceholder = useCopy("proposal-review.proposal-review.item-name.placeholder", "Item name");
   const notesPlaceholder = useCopy("proposal-review.proposal-review.notes.placeholder", "Notes");
   const positionPlaceholder = useCopy("proposal-review.proposal-review.position.placeholder", "Position");
-  // FLOW-443: a PDF-only version has no paragraphs to read; its details are
-  // entered by hand.
-  const downloadUrl = useRef(version.docx?.url ?? null);
-  downloadUrl.current = version.docx?.url ?? null;
+  // FLOW-509: a version with a Word file is read from it; a PDF-only version
+  // (FLOW-443) through the shared PDF layout reader (FLOW-508).
+  const source = version.docx ? { url: version.docx.url, parse: parseProposalDocx } : version.pdf ? { url: version.pdf.url, parse: parseProposalPdf } : null;
+  const downloadUrl = useRef(source);
+  downloadUrl.current = source;
   const [blocks, setBlocks] = useState<ProposalBlock[] | null>(null);
   const [draft, setDraft] = useState<ProposalMapping | null>(null);
   const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof proposalsApi.catalog>> | null>(null);
@@ -37,19 +43,21 @@ export function ProposalReview({ id, version, canWrite, guestCount, onSubmitted 
   useEffect(() => {
     let active = true;
     Promise.all([
-      downloadUrl.current ? fetch(downloadUrl.current).then((response) => {
+      downloadUrl.current ? fetch(downloadUrl.current.url).then((response) => {
         if (!response.ok) throw new Error("The proposal file could not be downloaded.");
         return response.blob();
-      }).then(parseProposalDocx) : Promise.resolve([] as ProposalBlock[]),
+      }).then(downloadUrl.current.parse).catch(() => [] as ProposalBlock[]) : Promise.resolve([] as ProposalBlock[]),
       proposalsApi.mapping(id), proposalsApi.previousMapping(id), proposalsApi.catalog(id),
-    ]).then(([parsed, saved, previous, choices]) => {
+      allPages((cursor) => venuesApi.list({}, cursor)).catch(() => []),
+    ]).then(([parsed, saved, previous, choices, venues]) => {
       if (!active) return;
       setBlocks(parsed);
-      setDraft(saved?.versionId === version.id ? saved : carryPreviousProposalReview(extractProposalTemplate(parsed, version.id), previous));
+      const extracted = extractProposalTemplate(parsed, version.id, { uploadedAt: version.uploadedAt, venues: venues.map((venue) => venue.name) });
+      setDraft(saved?.versionId === version.id ? saved : carryPreviousProposalReview(extracted, previous));
       setCatalog(choices);
     }).catch((cause) => { if (active) setError((cause as Error).message); });
     return () => { active = false; };
-  }, [id, version.id]);
+  }, [id, version.id, version.uploadedAt]);
   if (error && !draft) return <ErrorText message={error} />;
   if (!blocks || !draft || !catalog) return <LoadingSkeleton />;
   const patchLine = (index: number, patch: Partial<ProposalLine>) =>
@@ -101,8 +109,8 @@ export function ProposalReview({ id, version, canWrite, guestCount, onSubmitted 
       <section><h4><T id="proposal-review.proposal-review.menu-rentals-decor-services-and">Menu, rentals, decor, services and supplies</T></h4>
         {draft.lines.map((line, index) => {
           const choices = line.kind === "menu" ? catalog.recipes : catalog.items.filter((item) =>
-            item.kind === (line.kind === "service" ? "service" : line.kind === "supply" ? "consumable" : "rental") &&
-            (line.kind !== "supply" || item.subtype === "supply"),
+            item.kind === (line.kind === "service" ? "service" : line.kind === "supply" || line.kind === "drink" ? "consumable" : "rental") &&
+            (line.kind !== "supply" || item.subtype === "supply") && (line.kind !== "drink" || item.subtype === "bar"),
           );
           const suggested = suggestCatalog(line.name, choices);
           return <div className="proposal-mapping-line" key={line.id}>
@@ -130,7 +138,7 @@ export function ProposalReview({ id, version, canWrite, guestCount, onSubmitted 
           {sourceSelect(line.sourceBlockId, (sourceBlockId) => setDraft({ ...draft, staffing: draft.staffing.map((item, at) => at === index ? { ...item, sourceBlockId } : item) }))}
           {canWrite && <Button variant="outline" onClick={() => setDraft({ ...draft, staffing: draft.staffing.filter((_, at) => at !== index) })}><T id="proposal-review.proposal-review.remove">Remove</T></Button>}
         </div>)}
-        {canWrite && <Button variant="outline" onClick={() => setDraft({ ...draft, staffing: [...draft.staffing, { position: "", count: 1, sourceBlockId: null }] })}><T id="proposal-review.proposal-review.add-staffing-line">Add staffing line</T></Button>}
+        {canWrite && <Button variant="outline" onClick={() => setDraft({ ...draft, staffing: [...draft.staffing, { position: "", count: 1, notes: "", sourceBlockId: null }] })}><T id="proposal-review.proposal-review.add-staffing-line">Add staffing line</T></Button>}
       </section>
       {listSection("timeline", "Timeline")}
       {listSection("charges", "Charges and totals")}

@@ -29,6 +29,7 @@ export const lineKindLabels: Record<(typeof proposalLineKinds)[number], string> 
   decor: "Decor",
   service: "Service",
   supply: "Supply",
+  drink: "Drink",
 };
 
 // A line as typed: quantity and price stay text until Save.

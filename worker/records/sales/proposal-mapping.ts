@@ -66,8 +66,10 @@ export async function saveProposalMapping(db: Db, actor: Actor, proposalId: stri
     if (!line.catalogId || line.notTracked) continue;
     const item = itemKinds.get(line.catalogId);
     if (line.kind === "menu" ? !recipeIds.has(line.catalogId) :
-      item?.kind !== (line.kind === "service" ? "service" : line.kind === "supply" ? "consumable" : "rental") ||
-      (line.kind === "supply" && item?.subtype !== "supply"))
+      item?.kind !== (line.kind === "service" ? "service" : line.kind === "supply" || line.kind === "drink" ? "consumable" : "rental") ||
+      (line.kind === "supply" && item?.subtype !== "supply") ||
+      // FLOW-509: a drink line matches a Bar Inventory item.
+      (line.kind === "drink" && item?.subtype !== "bar"))
       throw new ApiError(400, "INVALID_MAPPING", `Choose a valid catalog match for ${line.name}.`);
   }
   await db.transaction(async (tx) => {
