@@ -155,6 +155,12 @@ async function computeDrinks(db: DbLike, event: EventRow, value: EventDrinksValu
   return { guests, packages: shownPackages, extras };
 }
 
+// FLOW-491/493: the card worked out as the event saved it, for the pull list
+// and the proposal and BEO.
+export async function eventDrinksFor(db: DbLike, event: EventRow) {
+  return computeDrinks(db, event, await savedValue(db, event.id));
+}
+
 export async function getEventDrinks(db: DbLike, actor: Actor, eventId: string): Promise<EventDrinks> {
   const event = await findVisibleEvent(db, actor, eventId);
   const value = await savedValue(db, eventId);

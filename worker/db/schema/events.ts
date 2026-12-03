@@ -327,6 +327,10 @@ export const pullLists = pgTable("pull_lists", {
     .references(() => events.id),
   scheduledAt: timestamptz("scheduled_at"),
   generatedAt: timestamptz("generated_at"),
+  // FLOW-493: the Subitem the Admin picked for an associated Item set to "Each
+  // event picks", by the Item's name in lower case -> Master Inventory item id.
+  // Kept through regenerations.
+  subitemPicks: jsonb("subitem_picks").$type<Record<string, string>>().notNull().default({}),
 }).enableRLS();
 // A line is a catalog item or, for something not in the catalog, a name. A null
 // quantity is TBD. source_key ties a generated line to the proposal line it came

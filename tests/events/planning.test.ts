@@ -92,9 +92,11 @@ describe("pull list rules", () => {
   });
 
   it("compares generated values", () => {
-    const value: PullLineValue = { list: "misc", itemId: null, name: "Vase", sectionId: null, quantity: null, notes: "", setupDay: false };
+    const value: PullLineValue = { list: "misc", itemId: null, barItemId: null, name: "Vase", sectionId: null, quantity: null, notes: "", setupDay: false };
     expect(samePullValue(value, { ...value })).toBe(true);
     expect(samePullValue(value, { ...value, quantity: 2 })).toBe(false);
+    // FLOW-493: a drink line is its Bar Inventory item.
+    expect(samePullValue({ ...value, barItemId: "b0000000-0000-4000-8000-000000000001" }, value)).toBe(false);
   });
 
   it("needs a date and a time together", () => {

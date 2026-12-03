@@ -736,6 +736,14 @@
     "event-preparation.event-planning-progress-section.will-move-to-preparation-and": [
       "title"
     ],
+    "event-preparation.event-pull-list-section.lines-added-hidden.one": [
+      "count",
+      "list"
+    ],
+    "event-preparation.event-pull-list-section.lines-added-hidden.other": [
+      "count",
+      "list"
+    ],
     "event-preparation.event-pull-list-section.lines-need-a-quantity.one": [
       "count"
     ],
@@ -764,6 +772,7 @@
     "event-preparation.event-pull-list-section.short": [
       "shortfall"
     ],
+    "event-preparation.event-pull-list-section.show-hidden-list": [],
     "event-preparation.event-pull-list-section.start-pulling-date": [],
     "event-preparation.event-pull-list-section.start-pulling-time": [],
     "event-preparation.event-pull-list-section.status-by": [
@@ -782,6 +791,7 @@
     "event-preparation.pull-line-row.no-quantity-yet-tbd": [],
     "event-preparation.pull-line-row.not-linked-to-an-inventory": [],
     "event-preparation.pull-line-row.notes.placeholder": [],
+    "event-preparation.pull-line-row.pick-a-subitem": [],
     "event-preparation.pull-print-sheet.pulling-starts": [
       "date",
       "scheduledTime"
@@ -805,6 +815,9 @@
     ],
     "event-preparation.regenerate-button.regenerate": [],
     "event-preparation.regenerate-button.removed-by-hand-kept": [],
+    "event-preparation.regenerate-button.skipped": [
+      "items"
+    ],
     "event-proposals.event-proposal-plan.menu": [],
     "event-proposals.event-proposal-plan.payment-schedule": [],
     "event-proposals.event-proposal-plan.plan": [
