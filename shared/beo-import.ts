@@ -3,6 +3,7 @@ import { id, localDate, text } from "./schema-primitives";
 import { localTime } from "./core-records";
 import { runOfShowRowInputSchema } from "./beo";
 import { proposalDate, proposalTime } from "./beo-from-proposal";
+import { importClientSchema } from "./import-file-match";
 
 // Import a BEO written in the company's Word BEO template (FLOW-338). The file is
 // read in the browser into blocks (paragraphs, list items, table rows), and
@@ -285,6 +286,11 @@ export const beoImportNewEventSchema = z.object({
   guestCount: z.number().int().min(0).max(100_000).nullable().default(null),
   address: text(500).default(""),
   eventType: text(100).default(""),
+  // FLOW-511: the bulk import creates the record at Preparation (Import BEO
+  // keeps Closed), with its end time and the client read from the file.
+  status: z.enum(["closed", "preparation"]).default("closed"),
+  endTime: localTime.nullable().default(null),
+  client: importClientSchema.optional(),
 });
 export const beoImportInputSchema = z
   .object({

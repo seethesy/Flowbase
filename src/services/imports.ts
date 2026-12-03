@@ -1,3 +1,4 @@
+import { importLeadResultSchema, type ImportLeadInput } from "../../shared/import-file-match";
 import {
   importBatchResultSchema,
   importLogSchema,
@@ -10,6 +11,8 @@ import { at, query, request } from "./core";
 // Client for the data import API (FLOW-47).
 export const importsApi = {
   modules: () => request(importModuleSchema.array(), "/api/imports/modules"),
+  // FLOW-511: a proposal file's new lead, with its client linked or made.
+  createLead: (input: ImportLeadInput) => request(importLeadResultSchema, "/api/imports/leads", "POST", input),
   module: (key: string) =>
     request(importModuleSchema, at("imports/modules", key)),
   list: (module?: string) =>

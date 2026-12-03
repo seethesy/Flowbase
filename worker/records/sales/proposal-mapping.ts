@@ -34,6 +34,12 @@ export async function getPreviousProposalMapping(db: Db, actor: Actor, proposalI
 
 export async function getProposalCatalog(db: Db, actor: Actor, proposalId: string) {
   await findVisibleProposal(db, actor, proposalId);
+  return proposalCatalog(db);
+}
+
+// The recipes and items a proposal's lines can match; the bulk proposal import
+// (FLOW-511) reads it before any proposal exists.
+export async function proposalCatalog(db: Db) {
   const [dishes, items] = await Promise.all([
     db.select({ id: recipes.id, name: recipes.name }).from(recipes).where(and(eq(recipes.active, true), isNull(recipes.archivedAt))),
     db.select({ id: allInventoryItems.id, name: allInventoryItems.name, kind: allInventoryItems.kind, subtype: allInventoryItems.subtype }).from(allInventoryItems).where(and(eq(allInventoryItems.active, true), isNull(allInventoryItems.archivedAt))),

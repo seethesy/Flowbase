@@ -77,3 +77,13 @@ export async function pdfPageLayouts(data: Uint8Array, pdfjs?: Pdfjs): Promise<P
 export async function parseProposalPdf(file: Blob, pdfjs?: Pdfjs): Promise<ProposalBlock[]> {
   return pdfLayoutBlocks(await pdfPageLayouts(new Uint8Array(await file.arrayBuffer()), pdfjs));
 }
+
+// The blocks, and whether the PDF carries a DocuSign envelope id (a signed
+// file, FLOW-511: an imported proposal for a new lead then starts at Closed).
+export async function readProposalPdf(file: Blob, pdfjs?: Pdfjs): Promise<{ blocks: ProposalBlock[]; envelope: boolean }> {
+  const pages = await pdfPageLayouts(new Uint8Array(await file.arrayBuffer()), pdfjs);
+  return {
+    blocks: pdfLayoutBlocks(pages),
+    envelope: pages.some((page) => page.runs.some((run) => /docusign envelope id/i.test(run.text))),
+  };
+}

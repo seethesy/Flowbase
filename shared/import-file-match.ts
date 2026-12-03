@@ -1,3 +1,8 @@
+import { z } from "zod";
+import { localDate, text } from "./schema-primitives";
+import { localTime } from "./core-records";
+import { pipelineStatusSchema } from "./pipeline";
+
 // Bulk file imports (FLOW-403): which event a proposal or BEO file belongs to,
 // read from its file name and, failing that, from its text. Runs in the browser;
 // nothing is stored until the import is confirmed.
@@ -117,8 +122,10 @@ export function pairFiles<F extends { name: string }>(files: F[]): { base: strin
 }
 
 // The summary after Confirm (AC4), one row per file, downloadable as CSV.
-export type ImportOutcome = "created" | "version_added" | "replaced" | "skipped" | "failed";
+export type ImportOutcome = "created_lead" | "created" | "version_added" | "replaced" | "skipped" | "failed";
 export const importOutcomeLabels: Record<ImportOutcome, string> = {
+  // FLOW-511: the file's event wasn't in Flowbase, so the import made it.
+  created_lead: "Created lead",
   created: "Created",
   version_added: "Version added",
   replaced: "Replaced",
@@ -132,4 +139,40 @@ export function outcomesCsv(rows: FileOutcome[]) {
   return [["File", "Event", "Outcome", "Detail"], ...rows.map((row) => [row.file, row.event, importOutcomeLabels[row.outcome], row.detail])]
     .map((line) => line.map(cell).join(","))
     .join("\r\n");
+}
+
+// FLOW-511: the client read from a file: linked to the one client whose contact
+// has this email or phone (as lead intake does, FLOW-417), else made from it.
+export const importClientSchema = z.object({
+  name: text(200).default(""),
+  phone: text(50).default(""),
+  email: text(200).default(""),
+}).strict();
+export type ImportClient = z.input<typeof importClientSchema>;
+
+// FLOW-511: "Create new lead" for a proposal file whose event isn't in Flowbase.
+// Title and date are required; a file with no start time keeps noon with a note.
+export const importLeadInputSchema = z.object({
+  title: text(200).min(1, "The new lead needs a title."),
+  date: localDate,
+  startTime: localTime.nullable().default(null),
+  endTime: localTime.nullable().default(null),
+  guestCount: z.number().int().min(0).max(100_000).nullable().default(null),
+  address: text(500).default(""),
+  eventType: text(100).default(""),
+  // The record's status: the proposal's stage (Closed for a signed file).
+  status: pipelineStatusSchema,
+  client: importClientSchema.default({ name: "", phone: "", email: "" }),
+}).strict();
+export type ImportLeadInput = z.input<typeof importLeadInputSchema>;
+export const importLeadResultSchema = z.object({ eventId: z.string().uuid(), clientId: z.string().uuid().nullable(), linked: z.boolean() });
+
+// The new-lead fields of a review row, and what a row needs before Confirm (AC4).
+export type NewLeadDraft = {
+  title: string; client: string; phone: string; email: string; date: string;
+  startTime: string; endTime: string; guests: string; address: string; eventType: string;
+};
+export function newLeadProblem(draft: NewLeadDraft): string {
+  const missing = [!draft.title.trim() && "a title", !/^\d{4}-\d{2}-\d{2}$/.test(draft.date) && "a date"].filter(Boolean);
+  return missing.length ? `The new lead needs ${missing.join(" and ")}.` : "";
 }

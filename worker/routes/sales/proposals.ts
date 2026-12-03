@@ -43,7 +43,7 @@ import {
   setImportedProposalStage,
   activateProposal,
 } from "../../records/sales/proposals";
-import { getPreviousProposalMapping, getProposalCatalog, getProposalMapping, saveProposalMapping } from "../../records/sales/proposal-mapping";
+import { getPreviousProposalMapping, getProposalCatalog, getProposalMapping, proposalCatalog, saveProposalMapping } from "../../records/sales/proposal-mapping";
 import { listContracts, listEventContracts, recordContract, listEventAddendums, listOpenAddendums, recordAddendum, signAddendum } from "../../records/sales/contracts";
 import { deleteRecord } from "../../records/settings/deletions";
 
@@ -66,6 +66,10 @@ export function proposalRoutes(options: { withDb?: RunWithDb }) {
   // The Proposals library (FLOW-276): one file per event the user can open.
   routes.get("/files", requirePermission("proposals.read"), async (c) =>
     c.json(await record(c, (db, actor) => listProposalFiles(db, actor, env(c)))),
+  );
+  // FLOW-511: what a proposal's lines can match, before the proposal exists.
+  routes.get("/catalog", requirePermission("proposals.read"), async (c) =>
+    c.json(await record(c, (db) => proposalCatalog(db))),
   );
   // FLOW-376 AC4: whether the Admin has uploaded a proposal template.
   routes.get("/template", requirePermission("proposals.read"), async (c) =>

@@ -1,5 +1,5 @@
 import { Dropdown } from "../../components/ui/Dropdown";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ProposalVersion } from "../../../shared/proposals";
 import { proposalLineKinds, suggestCatalog, type ProposalLine, type ProposalMapping } from "../../../shared/proposal-mapping";
 import { Button, FormField, LoadingSkeleton, ErrorText } from "../../components/shared";
@@ -26,10 +26,6 @@ const newLine = (guestCount: number | null): ProposalLine => ({
 });
 
 export function ProposalReview({ id, version, canWrite, guestCount, onSubmitted }: { id: string; version: ProposalVersion; canWrite: boolean; guestCount: number | null; onSubmitted?: () => void }) {
-  const sectionForExampleMainsPlaceholder = useCopy("proposal-review.proposal-review.section-for-example-mains.placeholder", "Section (for example, Mains)");
-  const itemNamePlaceholder = useCopy("proposal-review.proposal-review.item-name.placeholder", "Item name");
-  const notesPlaceholder = useCopy("proposal-review.proposal-review.notes.placeholder", "Notes");
-  const positionPlaceholder = useCopy("proposal-review.proposal-review.position.placeholder", "Position");
   // FLOW-509: a version with a Word file is read from it; a PDF-only version
   // (FLOW-443) through the shared PDF layout reader (FLOW-508).
   const source = version.docx ? { url: version.docx.url, parse: parseProposalDocx } : version.pdf ? { url: version.pdf.url, parse: parseProposalPdf } : null;
@@ -60,6 +56,53 @@ export function ProposalReview({ id, version, canWrite, guestCount, onSubmitted 
   }, [id, version.id, version.uploadedAt]);
   if (error && !draft) return <ErrorText message={error} />;
   if (!blocks || !draft || !catalog) return <LoadingSkeleton />;
+  const pointed = pointedBlocks(draft);
+  const unextracted = blocks.filter((block) => !pointed.has(block.id));
+  return <ProposalReviewFields blocks={blocks} draft={draft} onChange={setDraft} catalog={catalog} canWrite={canWrite} guestCount={guestCount}>
+    <ErrorText message={error} />
+    {canWrite && <Button disabled={saving} onClick={async () => {
+      setSaving(true); setError("");
+      try {
+        const saved = await proposalsApi.saveMapping(id, { ...draft, unextractedBlockIds: unextracted.map((block) => block.id) });
+        setDraft(saved);
+        queryClient.setQueryData(["proposal-mapping", id, version.number], saved);
+        await proposalsApi.submit(id);
+        onSubmitted?.();
+      }
+      catch (cause) { setError((cause as Error).message); }
+      finally { setSaving(false); }
+    }}><T id="proposal-review.proposal-review.submit-for-approval">Submit for approval</T></Button>}
+  </ProposalReviewFields>;
+}
+
+// The blocks a value points at (FLOW-509: shown as Mapped, the rest Not extracted).
+export function pointedBlocks(draft: ProposalMapping) {
+  return new Set([
+    ...Object.values(draft.fields).map((field) => field.sourceBlockId),
+    ...draft.lines.map((line) => line.sourceBlockId),
+    ...draft.staffing.map((line) => line.sourceBlockId),
+    ...draft.timeline.map((line) => line.sourceBlockId),
+    ...draft.charges.map((line) => line.sourceBlockId),
+    ...draft.paymentSchedule.map((line) => line.sourceBlockId),
+  ]);
+}
+
+// The document beside the values read from it, each value editable and pointing
+// at its source block. The review screen saves it for approval; the bulk
+// proposal import (FLOW-511) shows it per file and saves it with the import.
+export function ProposalReviewFields({ blocks, draft, onChange: setDraft, catalog, canWrite, guestCount, children }: {
+  blocks: ProposalBlock[];
+  draft: ProposalMapping;
+  onChange: (draft: ProposalMapping) => void;
+  catalog: { recipes: { id: string; name: string }[]; items: { id: string; name: string; kind: string; subtype: string | null }[] };
+  canWrite: boolean;
+  guestCount: number | null;
+  children?: ReactNode;
+}) {
+  const sectionForExampleMainsPlaceholder = useCopy("proposal-review.proposal-review.section-for-example-mains.placeholder", "Section (for example, Mains)");
+  const itemNamePlaceholder = useCopy("proposal-review.proposal-review.item-name.placeholder", "Item name");
+  const notesPlaceholder = useCopy("proposal-review.proposal-review.notes.placeholder", "Notes");
+  const positionPlaceholder = useCopy("proposal-review.proposal-review.position.placeholder", "Position");
   const patchLine = (index: number, patch: Partial<ProposalLine>) =>
     setDraft({ ...draft, lines: draft.lines.map((line, at) => at === index ? { ...line, ...patch } : line) });
   const sourceSelect = (value: string | null, onChange: (next: string | null) => void) => (
@@ -68,14 +111,7 @@ export function ProposalReview({ id, version, canWrite, guestCount, onSubmitted 
       {blocks.map((block) => <option key={block.id} value={block.id}>{block.id}: {block.text.slice(0, 70)}</option>)}
     </Dropdown>{value && <button type="button" onClick={() => document.getElementById(value)?.scrollIntoView({ behavior: "smooth" })}><T id="proposal-review.source-select.view-source">View source</T></button>}</span>
   );
-  const pointed = new Set([
-    ...Object.values(draft.fields).map((field) => field.sourceBlockId),
-    ...draft.lines.map((line) => line.sourceBlockId),
-    ...draft.staffing.map((line) => line.sourceBlockId),
-    ...draft.timeline.map((line) => line.sourceBlockId),
-    ...draft.charges.map((line) => line.sourceBlockId),
-    ...draft.paymentSchedule.map((line) => line.sourceBlockId),
-  ]);
+  const pointed = pointedBlocks(draft);
   const unextracted = blocks.filter((block) => !pointed.has(block.id));
   const listSection = (key: "timeline" | "charges" | "paymentSchedule", title: string) => (
     <section><h4>{title}</h4>
@@ -98,7 +134,6 @@ export function ProposalReview({ id, version, canWrite, guestCount, onSubmitted 
     <div className="proposal-review-values">
       <h3><T id="proposal-review.proposal-review.review-and-map">Review and map</T></h3>
       <p className="muted"><T id="proposal-review.proposal-review.confirm-each-value-against-the">Confirm each value against the document. Add lines that were not extracted.</T></p>
-      <ErrorText message={error} />
       <FormField label={<T id="proposal-review.proposal-review.proposal-total-usd">Proposal total (USD) *</T>}><input aria-label="Proposal total (USD) *" type="number" min="0" step="0.01" value={draft.totalCents === null ? "" : (draft.totalCents / 100).toFixed(2)} disabled={!canWrite} onChange={(e) => setDraft({ ...draft, totalCents: e.target.value === "" ? null : Math.round(Number(e.target.value) * 100) })} /></FormField>
       <section><h4><T id="proposal-review.proposal-review.event-details">Event details</T></h4>
         {Object.entries(fieldLabels).map(([key, label]) => <div className="proposal-review-entry" key={key}>
@@ -144,18 +179,7 @@ export function ProposalReview({ id, version, canWrite, guestCount, onSubmitted 
       {listSection("charges", "Charges and totals")}
       {listSection("paymentSchedule", "Payment schedule")}
       <section><h4><T id="proposal-review.proposal-review.not-extracted-2">Not extracted</T></h4><ul>{unextracted.map((block) => <li key={block.id}><a href={`#${block.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(block.id)?.scrollIntoView({ behavior: "smooth" }); }}>{block.text.slice(0, 120)}</a></li>)}</ul></section>
-      {canWrite && <Button disabled={saving} onClick={async () => {
-        setSaving(true); setError("");
-        try {
-          const saved = await proposalsApi.saveMapping(id, { ...draft, unextractedBlockIds: unextracted.map((block) => block.id) });
-          setDraft(saved);
-          queryClient.setQueryData(["proposal-mapping", id, version.number], saved);
-          await proposalsApi.submit(id);
-          onSubmitted?.();
-        }
-        catch (cause) { setError((cause as Error).message); }
-        finally { setSaving(false); }
-      }}><T id="proposal-review.proposal-review.submit-for-approval">Submit for approval</T></Button>}
+      {children}
     </div>
   </div>;
 }
