@@ -1,6 +1,11 @@
 # Backups and restore
 
-Source: [FLOW-30](https://sybertechlabs.atlassian.net/browse/FLOW-30). Supabase Free keeps no backups, so Flowbase dumps production every night to the R2 bucket `flowbase-backups` (ADR-22). The job runs from the private ops repo, never from Flowbase's own Actions (ADR-26).
+Source: [FLOW-30](https://sybertechlabs.atlassian.net/browse/FLOW-30), moved to Supabase Storage by [FLOW-502](https://sybertechlabs.atlassian.net/browse/FLOW-502). Flowbase dumps production every night to the private Supabase Storage bucket `backups` in the `flowbase-prod` project and keeps 30 days of dumps (ADR-22). The job runs from the private ops repo, never from Flowbase's own Actions (ADR-26).
+
+Two things to know about where the dumps live (FLOW-502 Q1, answer A):
+
+- Supabase Pro also keeps 7 days of daily database backups of `flowbase-prod` (dashboard → Database → Backups). Neither those nor these dumps include uploaded files: files in Storage are not in any database backup, and Storage keeps no object versions, so a deleted file is gone.
+- The dumps are stored inside the production project. If `flowbase-prod` is deleted, its Storage objects (these dumps included) and its daily backups go with it, so the restore below then needs a dump you copied elsewhere beforehand.
 
 ## What a backup contains
 
@@ -11,20 +16,21 @@ Source: [FLOW-30](https://sybertechlabs.atlassian.net/browse/FLOW-30). Supabase 
 
 ## Set up the nightly job (developer, once)
 
-1. In Cloudflare, create an R2 API token with **Object Read & Write** on `flowbase-backups` only. Note the access key ID and secret.
-2. In the private ops repo, add these Actions secrets (names exactly as below):
+1. In the `flowbase-prod` Supabase project, open **Storage** and create a **private** bucket named `backups`. Then open **Storage → S3** (the S3 connection is already on, FLOW-498), note the **endpoint** and **region**, and create an access key pair named `flowbase-nightly-backup` just for this job, so it can be revoked on its own. Supabase S3 keys are project-wide (every bucket), so treat the pair like the secret key.
+2. In the private ops repo, add these Actions secrets (names exactly as below), and delete the old `R2_ACCOUNT_ID`, `R2_BACKUP_ACCESS_KEY_ID` and `R2_BACKUP_SECRET_ACCESS_KEY` once the new job has run:
 
    | Secret | Value |
    | --- | --- |
    | `FLOWBASE_READ_TOKEN` | Fine-grained PAT with read-only access to `seethesy/Flowbase` contents. The collector uses the same secret (`collector/README.md`). |
    | `FLOWBASE_PROD_DATABASE_URL` | `flowbase-prod` connection string. GitHub runners have no IPv6, so use the session pooler string. |
-   | `R2_ACCOUNT_ID` | Cloudflare account ID |
-   | `R2_BACKUP_ACCESS_KEY_ID` | R2 token access key ID |
-   | `R2_BACKUP_SECRET_ACCESS_KEY` | R2 token secret |
+   | `SUPABASE_S3_ENDPOINT` | `flowbase-prod` Storage S3 endpoint, `https://<project ref>.storage.supabase.co/storage/v1/s3` |
+   | `SUPABASE_S3_REGION` | `flowbase-prod` region shown next to the endpoint (`us-east-1`) |
+   | `SUPABASE_BACKUP_ACCESS_KEY_ID` | `flowbase-nightly-backup` access key ID |
+   | `SUPABASE_BACKUP_SECRET_ACCESS_KEY` | `flowbase-nightly-backup` secret access key |
 
 3. Make sure the `ops-v1` tag exists in Flowbase (see [Update the scripts the ops repo runs](#update-the-scripts-the-ops-repo-runs)).
 4. Copy `ops-templates/backup.yml` from Flowbase `main` to `.github/workflows/backup.yml` in the ops repo and commit it.
-5. Run it once with **Run workflow**, then confirm a new `production/flowbase-*.dump` object in the bucket.
+5. Run it once with **Run workflow**, then confirm a new `production/flowbase-*.dump` object in Supabase → Storage → `backups`.
 
 The job runs nightly at 07:15 UTC and uses about 2 Actions minutes per run from the shared 2,000 free minutes.
 
@@ -48,11 +54,11 @@ To create the tag the first time, run step 2 with the current `main` commit. If 
 
 Always restore into a new Supabase project (or one with no Flowbase tables yet), for drills and for real recovery alike. To recover production, restore into a new project and then point Flowbase at it (step 6). The damaged project stays untouched, so you can still copy data out of it.
 
-1. **Pick the dump.** In the Cloudflare dashboard, open R2 → `flowbase-backups` → `production/` and download the newest `flowbase-*.dump` (or the last one before the incident). With the AWS CLI and an R2 token:
+1. **Pick the dump.** In the `flowbase-prod` Supabase dashboard, open **Storage** → `backups` → `production/` and download the newest `flowbase-*.dump` (or the last one before the incident). Or with the AWS CLI and a Storage S3 key pair of `flowbase-prod` (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`):
 
    ```sh
-   aws s3 cp s3://flowbase-backups/production/<file>.dump . \
-     --endpoint-url https://<account-id>.r2.cloudflarestorage.com
+   aws s3 cp s3://backups/production/<file>.dump . \
+     --endpoint-url https://<project-ref>.storage.supabase.co/storage/v1/s3 --region us-east-1
    ```
 
 2. **Check the file.** `pg_restore --list <file>.dump | head` must list Flowbase tables. Use `pg_restore` 17 or newer.
