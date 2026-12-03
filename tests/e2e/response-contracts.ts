@@ -20,7 +20,9 @@ import {
   eventStatusChangeSchema,
 } from "../../shared/core-records";
 import { eventDocsSchema, eventHubSchema } from "../../shared/event-hub";
-import { barPlanSchema, itemAllocationSchema, requirementSchema } from "../../shared/allocation";
+import { itemAllocationSchema, requirementSchema } from "../../shared/allocation";
+import { drinkPackageSchema, eventDrinksSchema } from "../../shared/drinks";
+import { eventCardStateSchema } from "../../shared/event-cards";
 import { beoSceneSchema, beoViewSchema, offlineBeosSchema } from "../../shared/beo";
 import { beoListRowSchema } from "../../shared/beo-list";
 import { beoImportResultSchema } from "../../shared/beo-import";
@@ -266,6 +268,7 @@ export function responseSchema(
   }
   // Sales › Pricing's price list (FLOW-329): the list, otherwise one price.
   if (resource === "pricing") return !id && method === "GET" ? priceItemSchema.array() : priceItemSchema;
+  if (resource === "drink-packages") return !id && method === "GET" ? drinkPackageSchema.array() : drinkPackageSchema;
   // Vendor directory (FLOW-84): the list, otherwise the vendor with its items.
   if (resource === "vendors") {
     if (action === "history") return historyEntrySchema.array();
@@ -302,8 +305,9 @@ export function responseSchema(
       return method === "GET" ? reservationSchema.array() : reservationSchema;
     if (action === "conflicts") return conflictSchema.array();
     if (action === "requirements") return requirementSchema.array();
-    // Bar plan (FLOW-170).
-    if (action === "bar-plan") return barPlanSchema;
+    // The Drinks card (FLOW-487) and the event's Cards menu (FLOW-483).
+    if (action === "drinks") return eventDrinksSchema;
+    if (action === "cards") return eventCardStateSchema;
     const schema =
       resource === "clients"
         ? clientSchema

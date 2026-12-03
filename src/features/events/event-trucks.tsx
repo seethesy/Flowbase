@@ -110,9 +110,9 @@ export function EventTruckSection({ event }: { event: FlowEvent }) {
     <Block id="pull-lines" name="Pull-list lines by truck" h={12}>
     <ErrorText message={pull.error} />
     {pull.loading && !pull.data && <LoadingSkeleton />}
-    {pull.data && pull.data.groups.flatMap((group) => group.lines).length > 0 && <div>
+    {pull.data && pull.data.lists.flatMap((each) => each.lines).length > 0 && <div>
       <h3><T id="event-trucks.event-truck-section.pull-list-lines-by-truck">Pull-list lines by truck</T></h3>
-      {pull.data.groups.flatMap((group) => group.lines).map((line) => <div key={line.id} className="planning-row">
+      {pull.data.lists.flatMap((each) => each.lines).map((line) => <div key={line.id} className="planning-row">
         <span>{line.name}</span>
         <Dropdown aria-label={`Truck for ${line.name}`} disabled={!data.canEdit || busy}
           value={line.truckId ?? ""}

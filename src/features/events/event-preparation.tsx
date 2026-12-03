@@ -3,7 +3,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ArrowUp, Check, Ellipsis, Eye, EyeOff, GripVertical, Pencil, Plus, Printer, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Ellipsis, Plus, Printer, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import type { RegeneratePreview } from "../../../shared/planning";
 import type { PlanningProgress } from "../../../shared/planning";
@@ -12,15 +12,16 @@ import {
 } from "../../../shared/planning";
 import {
   isPullLineChecked,
-  pullGroupOf,
   pullItemSuggestions,
+  pullListKeys,
+  pullListLabels,
   pullStatuses,
   pullStatusLabels,
   pullSuggestionLabels,
-  searchPullGroups,
+  searchPullLines,
   toggledPullStatus,
-  type PullGroupLayout,
   type PullLine,
+  type PullListKey,
   type PullLineInput,
   type PullLineUpdate,
   type PullList,
@@ -302,25 +303,23 @@ function PullCardWarning({ children }: { children: ReactNode }) {
 
 type PullItemOption = { id: string; name: string; kind: string; subtype: string | null; totalQuantity: number };
 
-// FLOW-478: the add row. Category above, then quantity | item | notes | Add.
-// Typing an item lists matching Inventory items; arrow keys move the highlight
-// and Enter or a click picks it. Enter with nothing highlighted adds the line and
-// focus goes back to the quantity for the next one.
+// FLOW-478: the add row: quantity | item | notes | Add. FLOW-489: the line goes
+// on the card's own list, so there is no Category. Typing an item lists matching
+// Inventory items; arrow keys move the highlight and Enter or a click picks it.
+// Enter with nothing highlighted adds the line and focus goes back to the
+// quantity for the next one.
 export function PullAddRow({
-  groups,
+  list,
   inventory,
   onAdd,
 }: {
-  groups: { group: string; label: string }[];
+  list: PullListKey;
   inventory: PullItemOption[];
   onAdd: (input: PullLineInput) => Promise<boolean>;
 }) {
   const qtyPlaceholder = useCopy("event-preparation.event-pull-list-section.qty.placeholder", "Qty");
   const itemPlaceholder = useCopy("event-preparation.pull-add-row.item.placeholder", "Item name");
   const notesPlaceholder = useCopy("event-preparation.pull-add-row.notes.placeholder", "Notes");
-  const [group, setGroup] = useState("kitchen_equipment");
-  // The Category the person chose since the last add wins over the item's group.
-  const [groupChosen, setGroupChosen] = useState(false);
   const [quantity, setQuantity] = useState("");
   const [name, setName] = useState("");
   const [item, setItem] = useState<PullItemOption | null>(null);
@@ -332,20 +331,18 @@ export function PullAddRow({
   const listId = useId();
   const suggestions = open ? pullItemSuggestions(inventory, name) : [];
   const active = highlight >= 0 && highlight < suggestions.length ? highlight : -1;
-  const category = groups.some((option) => option.group === group) ? group : (groups[0]?.group ?? group);
   const pick = (option: PullItemOption) => {
     setItem(option);
     setName(option.name);
     setOpen(false);
     setHighlight(-1);
-    if (!groupChosen) setGroup(pullGroupOf(option));
   };
   const submit = async () => {
     if (busy || (!item && !name.trim())) return;
     const parsed = quantity.trim() === "" ? null : Number(quantity);
     setBusy(true);
     const added = await onAdd({
-      group: category,
+      list,
       itemId: item?.id ?? null,
       name: item ? "" : name.trim(),
       quantity: parsed !== null && Number.isFinite(parsed) ? parsed : null,
@@ -357,7 +354,6 @@ export function PullAddRow({
     setName("");
     setItem(null);
     setNotes("");
-    setGroupChosen(false);
     setOpen(false);
     setHighlight(-1);
     quantityRef.current?.focus();
@@ -365,29 +361,12 @@ export function PullAddRow({
   return (
     <form
       className="pull-add pull-add-line"
-      aria-label="Add a line"
+      aria-label={`Add a line to the ${pullListLabels[list]}`}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <span className="pull-add-category">
-        <span className="pull-add-category-label"><T id="event-preparation.pull-add-row.category">Category</T></span>
-        <Dropdown
-          aria-label="Category"
-          value={category}
-          onChange={(e) => {
-            setGroup(e.target.value);
-            setGroupChosen(true);
-          }}
-        >
-          {groups.map((option) => (
-            <option key={option.group} value={option.group}>
-              {option.label}
-            </option>
-          ))}
-        </Dropdown>
-      </span>
       <span className="pull-add-row">
         <input
           ref={quantityRef}
@@ -616,13 +595,13 @@ function PullLineRow({
               </option>
             ))}
           </Dropdown>
-          {/* FLOW-440: move the line to another group. */}
+          {/* FLOW-489: move the line to another list. */}
           <Dropdown
-            aria-label={`Group of ${line.name}`}
-            value={line.group}
-            onChange={(e) => update({ group: e.target.value })}
+            aria-label={`Move ${line.name} to list`}
+            value={line.list}
+            onChange={(e) => update({ list: e.target.value as PullListKey })}
           >
-            {list.groups.map((option) => <option key={option.group} value={option.group}>{option.label}</option>)}
+            {pullListKeys.map((key) => <option key={key} value={key}>{pullListLabels[key]}</option>)}
           </Dropdown>
           {line.statusBy && line.statusAt && (
             <small className="muted">
@@ -643,34 +622,47 @@ function PullLineRow({
   );
 }
 
-// FLOW-478: the card is a checklist (search, one row per line, the check
+// FLOW-478: each card is a checklist (search, one row per line, the check
 // crosses a line off, the add row at the bottom). FLOW-479: only the Admin
-// gets the group tools, Regenerate, the schedule and the ⋯ details; everyone
-// else who can see the event searches, checks lines off and adds lines.
-export function EventPullListSection({ event }: { event: FlowEvent }) {
+// gets Regenerate, the schedule, the pullers and the ⋯ details; everyone else
+// who can see the event searches, checks lines off and adds lines. FLOW-489:
+// the Rental, Bar and Misc Pull Lists are three cards over one pull list, with
+// one schedule for the event and pullers per list.
+export function EventPullListSection({ event, list: key }: { event: FlowEvent; list: PullListKey }) {
   const searchPlaceholder = useCopy("event-preparation.event-pull-list-section.search.placeholder", "Search items or notes");
-  const groupNamePlaceholder = useCopy("event-preparation.event-pull-list-section.group-name.placeholder", "New group (e.g. Linens)");
   const list = useResource(["event-pull-list", event.id], () => preparationApi.pullList(event.id));
   const sections = useResource(["inventory-sections"], () => sectionsApi.list());
   const staff = useResource(["staff"], () => staffApi.list());
   // FLOW-378: suggestions come from the current Inventory List (the master
-  // list; the API leaves archived items out). Services aren't pulled.
+  // list; the API leaves archived items out). Services aren't pulled. FLOW-489:
+  // the Bar Pull List also offers Bar Inventory.
   const items = useResource(
     ["inventory-items", "master"],
     () => allPages((cursor) => inventoryApi.list({ list: "master" }, cursor)),
     { reference: true },
   );
-  const inventory = (items.data ?? []).filter((item) => item.kind !== "service");
+  const barItems = useResource(
+    ["inventory-items", "bar"],
+    () => allPages((cursor) => inventoryApi.list({ list: "bar" }, cursor)),
+    { reference: true, enabled: key === "bar" },
+  );
+  const inventory = [...(key === "bar" ? (barItems.data ?? []) : []), ...(items.data ?? [])]
+    .filter((item) => item.kind !== "service");
   const { error, run } = useAction();
   const [search, setSearch] = useState("");
-  // FLOW-440: hidden groups, adding and renaming groups, and dragging one.
-  const [showHidden, setShowHidden] = useState(false);
-  const [newGroup, setNewGroup] = useState("");
-  const [renaming, setRenaming] = useState<{ key: string; name: string } | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    if (!printing) return;
+    document.body.classList.add("printing-pull-list");
+    const clear = () => { document.body.classList.remove("printing-pull-list"); setPrinting(false); };
+    window.addEventListener("afterprint", clear, { once: true });
+    const frame = requestAnimationFrame(() => window.print());
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("afterprint", clear); document.body.classList.remove("printing-pull-list"); };
+  }, [printing]);
+  const title = <LabelT id="labels.pull-list" value={key}>{pullListLabels[key]}</LabelT>;
   if (list.error)
     return (
-      <Section title={<T id="event-preparation.event-pull-list-section.pull-list">Pull list</T>}>
+      <Section title={title}>
         <ErrorText message={list.error} />
       </Section>
     );
@@ -678,22 +670,10 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
   const data: PullList = list.data;
   const manage = data.can.manage;
   const change = (action: () => Promise<PullList>) => run(async () => list.replace(await action()));
-  const lines = data.groups.flatMap((group) => group.lines);
-  // FLOW-440: every layout change saves the whole order, so the first reorder
-  // also pins the groups that were in default order.
-  const orderKeys = data.groups.map((group) => group.group);
-  const saveLayout = (next: Partial<PullGroupLayout>) =>
-    void change(() => preparationApi.setPullGroups(event.id, { ...data.layout, order: orderKeys, ...next }));
-  const moveGroupTo = (key: string, target: number) => {
-    const keys = orderKeys.filter((other) => other !== key);
-    keys.splice(Math.max(0, Math.min(target, keys.length)), 0, key);
-    saveLayout({ order: keys });
-  };
-  const setHidden = (key: string, hidden: boolean) =>
-    saveLayout({ hidden: hidden ? [...data.layout.hidden, key] : data.layout.hidden.filter((other) => other !== key) });
-  const hiddenCount = data.groups.filter((group) => group.hidden).length;
+  const own = data.lists.find((each) => each.list === key)!;
+  const lines = own.lines;
+  const shownLines = searchPullLines(lines, search);
   const searching = search.trim() !== "";
-  const shownGroups = searchPullGroups(data.groups.filter((group) => showHidden || !group.hidden), search);
   const addLine = async (input: PullLineInput) => {
     let added = false;
     await run(async () => {
@@ -702,12 +682,17 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
     });
     return added;
   };
+  const pullerIds = own.pullers.map((puller) => puller.id);
+  const staffOptions = (staff.data ?? [])
+    .filter((member) => member.active || pullerIds.includes(member.id))
+    .map((member) => ({ value: member.id, label: member.name }));
+  const tbdCount = lines.filter((line) => line.tbd).length;
   return (
     <Section
-      title={<T id="event-preparation.event-pull-list-section.pull-list">Pull list</T>}
+      title={title}
       action={
         <span className="page-actions">
-          <Button variant="outline" onClick={() => window.print()}>
+          <Button variant="outline" onClick={() => setPrinting(true)}>
             <Printer size={14} />
             <T id="event-preparation.event-pull-list-section.print">Print</T>
           </Button>
@@ -725,12 +710,12 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
       {!data.exists && <p className="muted"><T id="event-preparation.event-pull-list-section.no-pull-list-yet-start">No pull list yet. Start planning or add a line.</T></p>}
       {data.missingSchedule && (
         <PullCardWarning>
-          <T id="event-preparation.event-pull-list-section.readiness-check-missing-schedule-set">Readiness check: Missing schedule — set the pull date, time and puller.</T>
+          <T id="event-preparation.event-pull-list-section.readiness-check-missing-schedule-pullers">Readiness check: Missing schedule — set the pull date, time and pullers.</T>
         </PullCardWarning>
       )}
-      {data.tbdCount > 0 && (
+      {tbdCount > 0 && (
         <PullCardWarning>
-          <Plural id="event-preparation.event-pull-list-section.lines-need-a-quantity" count={data.tbdCount} one="{count} line needs a quantity." other="{count} lines need a quantity." />
+          <Plural id="event-preparation.event-pull-list-section.lines-need-a-quantity" count={tbdCount} one="{count} line needs a quantity." other="{count} lines need a quantity." />
         </PullCardWarning>
       )}
       {manage && (
@@ -744,7 +729,6 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
                   preparationApi.schedulePull(event.id, {
                     date: e.target.value || null,
                     time: e.target.value ? (data.scheduledTime ?? "09:00") : null,
-                    pullerId: data.pullerId,
                   }),
                 )
               }
@@ -758,199 +742,105 @@ export function EventPullListSection({ event }: { event: FlowEvent }) {
                   preparationApi.schedulePull(event.id, {
                     date: e.target.value ? (data.scheduledDate ?? event.date) : null,
                     time: e.target.value || null,
-                    pullerId: data.pullerId,
                   }),
                 )
               }
             />
           </FormField>
-          <FormField label={<T id="event-preparation.event-pull-list-section.puller">Puller</T>}>
+          <FormField label={<T id="event-preparation.event-pull-list-section.pullers">Pullers</T>}>
             <Dropdown
-              value={data.pullerId ?? ""}
-              onChange={(e) =>
-                void change(() =>
-                  preparationApi.schedulePull(event.id, {
-                    date: data.scheduledDate,
-                    time: data.scheduledTime,
-                    pullerId: e.target.value || null,
-                  }),
-                )
-              }
-            >
-              <option value="">Nobody</option>
-              {(staff.data ?? [])
-                .filter((member) => member.active || member.id === data.pullerId)
-                .map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.name}
-                  </option>
-                ))}
-            </Dropdown>
+              multiple
+              checkboxes
+              searchable
+              aria-label={`Pullers for the ${pullListLabels[key]}`}
+              value={pullerIds}
+              summary={own.pullers.length ? own.pullers.map((puller) => puller.name).join(", ") : <T id="event-preparation.event-pull-list-section.nobody">Nobody</T>}
+              options={staffOptions}
+              onValueChange={(userIds) => void change(() => preparationApi.setPullers(event.id, { list: key, userIds }))}
+            />
           </FormField>
         </div>
       )}
       {!manage && data.scheduledAt && (
         <p>
-          <T id="event-preparation.event-pull-list-section.pulling-starts-at" values={{ date: date(data.scheduledDate!), scheduledTime: time(data.scheduledTime), value: data.pullerName ? ` · ${data.pullerName}` : "" }}>{"Pulling starts {date} at {scheduledTime}{value}"}</T>
+          <T id="event-preparation.event-pull-list-section.pulling-starts-at" values={{ date: date(data.scheduledDate!), scheduledTime: time(data.scheduledTime), value: own.pullers.length ? ` · ${own.pullers.map((puller) => puller.name).join(", ")}` : "" }}>{"Pulling starts {date} at {scheduledTime}{value}"}</T>
         </p>
       )}
       <input
         type="search"
         className="pull-search"
-        aria-label="Search the pull list"
+        aria-label={`Search the ${pullListLabels[key]}`}
         placeholder={searchPlaceholder} data-copy-id="event-preparation.event-pull-list-section.search.placeholder"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
-      {searching && shownGroups.length === 0 && (
+      {searching && shownLines.length === 0 && (
         <p className="muted"><T id="event-preparation.event-pull-list-section.no-lines-match">No lines match.</T></p>
       )}
-      {shownGroups.map((group) => (
-        <div
-          key={group.group}
-          className="pull-group"
-          data-group={group.group}
-          data-hidden={group.hidden || undefined}
-          data-dragging={dragging === group.group || undefined}
-          onDragOver={manage && dragging ? (e) => e.preventDefault() : undefined}
-          onDrop={manage && dragging ? (e) => {
-            e.preventDefault();
-            if (dragging !== group.group) moveGroupTo(dragging, orderKeys.indexOf(group.group));
-            setDragging(null);
-          } : undefined}
-        >
-          <div className="pull-group-head">
-            {manage && (
-              <span
-                className="pull-group-grip"
-                draggable
-                role="img"
-                aria-label={`Drag ${group.label}`}
-                onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDragging(group.group); }}
-                onDragEnd={() => setDragging(null)}
-              >
-                <GripVertical size={14} />
-              </span>
-            )}
-            {renaming?.key === group.group ? (
-              <form
-                className="pull-group-rename"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const name = renaming.name.trim();
-                  setRenaming(null);
-                  if (name && name !== group.label)
-                    saveLayout({ custom: data.layout.custom.map((custom) => custom.id === group.group ? { ...custom, name } : custom) });
-                }}
-              >
-                <input
-                  aria-label={`Name of ${group.label}`}
-                  maxLength={60}
-                  autoFocus
-                  value={renaming.name}
-                  onChange={(e) => setRenaming({ key: group.group, name: e.target.value })}
-                />
-                <Button type="submit" variant="outline"><T id="event-preparation.event-pull-list-section.save-group-name">Save</T></Button>
-                <Button type="button" variant="ghost" onClick={() => setRenaming(null)}><T id="event-preparation.event-pull-list-section.cancel-group-name">Cancel</T></Button>
-              </form>
-            ) : (
-              <h3>{group.label}{group.hidden && <small className="muted"> <T id="event-preparation.event-pull-list-section.hidden">(hidden)</T></small>}</h3>
-            )}
-            {manage && (
-              <span className="pull-group-tools">
-                <Button variant="ghost" aria-label={`Move ${group.label} up`} disabled={orderKeys.indexOf(group.group) === 0}
-                  onClick={() => moveGroupTo(group.group, orderKeys.indexOf(group.group) - 1)}>
-                  <ArrowUp size={14} />
-                </Button>
-                <Button variant="ghost" aria-label={`Move ${group.label} down`} disabled={orderKeys.indexOf(group.group) === orderKeys.length - 1}
-                  onClick={() => moveGroupTo(group.group, orderKeys.indexOf(group.group) + 1)}>
-                  <ArrowDown size={14} />
-                </Button>
-                <Button variant="ghost" aria-label={group.hidden ? `Show ${group.label}` : `Hide ${group.label}`}
-                  onClick={() => setHidden(group.group, !group.hidden)}>
-                  {group.hidden ? <Eye size={14} /> : <EyeOff size={14} />}
-                </Button>
-                {group.custom && (
-                  <>
-                    <Button variant="ghost" aria-label={`Rename ${group.label}`} onClick={() => setRenaming({ key: group.group, name: group.label })}>
-                      <Pencil size={14} />
-                    </Button>
-                    <Button variant="destructive-ghost" aria-label={`Delete ${group.label}`}
-                      onClick={() => saveLayout({
-                        order: orderKeys.filter((key) => key !== group.group),
-                        hidden: data.layout.hidden.filter((key) => key !== group.group),
-                        custom: data.layout.custom.filter((custom) => custom.id !== group.group),
-                      })}>
-                      <Trash2 size={14} />
-                    </Button>
-                  </>
-                )}
-              </span>
-            )}
-          </div>
-          {group.lines.length === 0 ? (
-            <p className="muted"><T id="event-preparation.event-pull-list-section.nothing-to-pull">Nothing to pull.</T></p>
-          ) : (
-            <ul className="pull-lines">
-              {group.lines.map((line) => (
-                <PullLineRow
-                  key={line.id}
-                  eventId={event.id}
-                  line={line}
-                  list={data}
-                  sections={sections.data ?? []}
-                  change={change}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
-      ))}
-      {hiddenCount > 0 && (
-        <Button variant="ghost" className="pull-show-hidden" onClick={() => setShowHidden(!showHidden)}>
-          {showHidden
-            ? <T id="event-preparation.event-pull-list-section.collapse-hidden">Collapse hidden groups</T>
-            : <T id="event-preparation.event-pull-list-section.show-hidden" values={{ hiddenCount }}>{"Show hidden ({hiddenCount})"}</T>}
-        </Button>
+      {!searching && lines.length === 0 ? (
+        <p className="muted"><T id="event-preparation.event-pull-list-section.nothing-to-pull">Nothing to pull.</T></p>
+      ) : (
+        <ul className="pull-lines" data-list={key}>
+          {shownLines.map((line) => (
+            <PullLineRow
+              key={line.id}
+              eventId={event.id}
+              line={line}
+              list={data}
+              sections={sections.data ?? []}
+              change={change}
+            />
+          ))}
+        </ul>
       )}
-      {manage && (
-        <form
-          className="pull-add pull-add-group"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const name = newGroup.trim();
-            if (!name) return;
-            const id = crypto.randomUUID();
-            setNewGroup("");
-            saveLayout({ order: [...orderKeys, id], custom: [...data.layout.custom, { id, name }] });
-          }}
-        >
-          <input
-            aria-label="New group name"
-            placeholder={groupNamePlaceholder} data-copy-id="event-preparation.event-pull-list-section.group-name.placeholder"
-            maxLength={60}
-            value={newGroup}
-            onChange={(e) => setNewGroup(e.target.value)}
-          />
-          <Button type="submit" variant="outline">
-            <Plus size={14} />
-            <T id="event-preparation.event-pull-list-section.add-group">Add group</T>
-          </Button>
-        </form>
-      )}
-      {data.can.add && (
-        <PullAddRow
-          groups={data.groups.map((group) => ({ group: group.group, label: group.label }))}
-          inventory={inventory}
-          onAdd={addLine}
-        />
-      )}
+      {data.can.add && <PullAddRow list={key} inventory={inventory} onAdd={addLine} />}
       {lines.length > 0 && (
         <small className="muted">
           {lines.filter((line) => line.status !== "to_pull").length}<T id="event-preparation.event-pull-list-section.of-lines-pulled-or-further" values={{ linesCount: lines.length }}>{" of {linesCount} lines pulled or further along."}</T>
         </small>
       )}
+      {printing && <PullPrintSheet event={event} data={data} />}
     </Section>
+  );
+}
+
+// FLOW-489: one printout with a section per list; a list hidden on the event
+// is left off.
+function PullPrintSheet({ event, data }: { event: FlowEvent; data: PullList }) {
+  const pullers = (names: { name: string }[]) => names.map((puller) => puller.name).join(", ");
+  return (
+    <article className="pull-print-sheet" aria-label="Pull list printout">
+      <h2><T id="event-preparation.pull-print-sheet.title" values={{ title: event.title }}>{"{title} — pull list"}</T></h2>
+      <p>
+        {date(event.date)}
+        {data.scheduledAt && <> · <T id="event-preparation.pull-print-sheet.pulling-starts" values={{ date: date(data.scheduledDate!), scheduledTime: time(data.scheduledTime) }}>{"Pulling starts {date} at {scheduledTime}"}</T></>}
+      </p>
+      {data.lists.filter((each) => !each.hidden).map((each) => (
+        <section key={each.list} data-list={each.list}>
+          <h3>
+            <LabelT id="labels.pull-list" value={each.list}>{each.label}</LabelT>
+            {each.pullers.length > 0 && <small> · {pullers(each.pullers)}</small>}
+          </h3>
+          {each.lines.length === 0 ? (
+            <p><T id="event-preparation.event-pull-list-section.nothing-to-pull">Nothing to pull.</T></p>
+          ) : (
+            <table>
+              <tbody>
+                {each.lines.map((line) => (
+                  <tr key={line.id}>
+                    <td className="pull-print-box" aria-hidden>{"\u2610"}</td>
+                    <td className="pull-print-qty">{line.quantity ?? <T id="event-preparation.event-pull-list-section.tbd">TBD</T>}</td>
+                    <td>{line.name}</td>
+                    <td>{line.sectionName ?? ""}</td>
+                    <td>{line.notes}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      ))}
+    </article>
   );
 }
 

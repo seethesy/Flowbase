@@ -29,6 +29,9 @@ import { EventPaymentsSection } from "./event-payments";
 import { EventStaffSection } from "./event-staff";
 import { EventTimelineSection } from "./event-timeline";
 import { EventKitchenMenuSection, EventPlanningProgressSection, EventPullListSection } from "./event-preparation";
+import { EventCardsMenu } from "./event-cards-menu";
+import { EventDrinksSection } from "./event-drinks";
+import { pullListCards, pullListKeys, pullListLabels } from "../../../shared/pull-list";
 import { EventProposalsSection } from "./event-proposals";
 import { EventDocsRow } from "./event-docs";
 import { EventTasksSection } from "../tasks/task-lists";
@@ -137,6 +140,10 @@ export function EventDetail() {
     ["event-hub", id],
     () => eventsApi.hub(id),
   );
+  // FLOW-483: the cards this event shows or hides, and the ones this viewer
+  // could see on the page (for the Cards menu).
+  const cards = useResource(["event-cards", id], () => eventsApi.cards(id));
+  const [visibleIds, setVisibleIds] = useState<string[]>([]);
   // Edit mode (FLOW-335): the event's own fields as inputs in place, saved
   // together. Null when not editing.
   const [draft, setDraft] = useState<EventDraft | null>(null);
@@ -191,6 +198,7 @@ export function EventDetail() {
     );
   if (!hub.data) return <LoadingSkeleton />;
   const { event: e, client, sections, canEdit, canChangeStatus } = hub.data;
+  const hiddenHere = new Set(cards.data?.hidden ?? []);
   const setEvent = (event: FlowEvent) => hub.replace({ ...hub.data!, event });
   const editing = draft !== null;
   const areaText = e.areas.map((area) => area.name).join("\n");
@@ -404,7 +412,6 @@ export function EventDetail() {
     { id: "equipment-holds", name: "Equipment holds", card: "holds" },
     { id: "rental-requests", name: "Vendor rental requests", card: "rentals" },
     { id: "consumable-needs", name: "Consumable needs", card: "needs" },
-    { id: "bar-plan", name: "Bar plan", card: "bar" },
   ];
   // FLOW-350: every card folds. Client and Proposals start open; the rest
   // start closed (the Block wraps each section in FoldableSections below).
@@ -466,7 +473,6 @@ export function EventDetail() {
         onStarted={() => hub.reload()}
       />
     ),
-    pull_list: () => <EventPullListSection key={`pull-list:${e.id}`} event={e} />,
     trucks: () => <EventTruckSection key={`trucks:${e.id}`} event={e} />,
     closeout: () => <EventCloseoutSection key={`closeout:${e.id}`} event={e} />,
     kitchen_menu: () => (
@@ -499,6 +505,9 @@ export function EventDetail() {
           {/* FLOW-436: the record's warnings, in line with the title, to its right. */}
           <div className="record-title-line">
             <h1>{draft ? <input aria-label="Title" className="record-title-input" value={draft.title} onChange={(event) => set("title", event.target.value)} /> : e.title}</h1>
+            {cards.data && (
+              <EventCardsMenu eventId={e.id} state={cards.data} visibleIds={visibleIds} onChange={(next) => cards.replace(next)} />
+            )}
             {lead?.warnings}
           </div>
           <div className="record-heading-meta">
@@ -583,7 +592,9 @@ export function EventDetail() {
         pageKey="events.detail"
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "event-details", "event-notes", "communication-log", "client", "proposal", "booking", "payments", "beo", "planning", "pull-list", "kitchen-menu", "equipment-holds", "rental-requests", "consumable-needs", "bar-plan", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
+        blockIds={["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "event-details", "event-notes", "communication-log", "client", "proposal", "booking", "payments", "beo", "planning", "rental-pull-list", "bar-pull-list", "misc-pull-list", "kitchen-menu", "drinks", "equipment-holds", "rental-requests", "consumable-needs", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
+        hiddenHere={hiddenHere}
+        onVisibleIds={setVisibleIds}
       >
         {/* FLOW-386: the lead cards, for those who may see leads. */}
         {lead?.duplicates && <Block id="lead-duplicates" name="Possible duplicates" h={8}>{lead.duplicates}</Block>}
@@ -610,12 +621,31 @@ export function EventDetail() {
               </div>
             </Block>
           ))
+          // FLOW-489: the pull list is three cards, one per list.
+          : section === "pull_list"
+          ? pullListKeys.map((key) => (
+            <Block key={pullListCards[key]} id={pullListCards[key]} name={pullListLabels[key]} h={12}>
+              <div className="event-hub-section" data-hub-section="pull_list" data-pull-list={key}>
+                <FoldableSections defaultOpen={false}>
+                  <EventPullListSection key={`${key}:${e.id}`} event={e} list={key} />
+                </FoldableSections>
+              </div>
+            </Block>
+          ))
           : render[section] ? [
             <Block key={section} id={section.replace(/_/g, "-")} name={hubSectionNames[section]} h={12}>
               <div className="event-hub-section" data-hub-section={section}>
                 <FoldableSections defaultOpen={openByDefault.has(section)}>{render[section]!()}</FoldableSections>
               </div>
             </Block>,
+            // FLOW-487: Drinks sits with the Kitchen menu (Food & drinks).
+            ...(section === "kitchen_menu" ? [
+              <Block key="drinks" id="drinks" name="Drinks" h={12}>
+                <div className="event-hub-section" data-hub-section="drinks">
+                  <FoldableSections defaultOpen={false}><EventDrinksSection key={`drinks:${e.id}`} event={e} /></FoldableSections>
+                </div>
+              </Block>,
+            ] : []),
           ] : [])}
       </PageGrid>
       </RecordEditing>

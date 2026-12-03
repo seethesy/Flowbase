@@ -6,7 +6,7 @@ import { completion, type ProductionItem, type ProductionList, type ProductionOv
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { eventsHeadingStatuses } from "../../../shared/leads";
 import type { DbLike } from "../../db/client";
-import { consumableAllocations, eventShifts, eventStaffSlots, events, allInventoryItems, kitchenMenus, kitchenMenuLines, orderLists, pullListLines, pullLists, reservationConflicts, taskAssignees, tasks, truckAssignments, trucks, vendorOrders } from "../../db/schema";
+import { consumableAllocations, eventShifts, eventStaffSlots, events, allInventoryItems, kitchenMenus, kitchenMenuLines, orderLists, pullListLines, pullListPullers, pullLists, reservationConflicts, taskAssignees, tasks, truckAssignments, trucks, vendorOrders } from "../../db/schema";
 import { forbidden, notFound } from "../../hono";
 import { visibleEvents } from "./events";
 import { getReadiness, getReadinessForEvents } from "./readiness";
@@ -76,12 +76,16 @@ export async function getProductionLists(db: DbLike, actor: Actor, eventIds: str
   const pullIds = [...pullByEvent.values()].map((pull) => pull.id);
   const menuIds = [...menuByEvent.values()].map((menu) => menu.id);
   const relevantLists = listRows.filter((list) => list.lines.some((line) => line.eventIds.some((id) => ids.includes(id))));
-  const [lineRows, dishRows, orderRows] = await Promise.all([
+  const [lineRows, dishRows, orderRows, pullerRows] = await Promise.all([
     pullIds.length ? db.select().from(pullListLines).where(and(inArray(pullListLines.pullListId, pullIds), isNull(pullListLines.archivedAt))) : [],
     menuIds.length ? db.select({ id: kitchenMenuLines.id, menuId: kitchenMenuLines.menuId, quantity: kitchenMenuLines.plannedQuantity })
       .from(kitchenMenuLines).where(and(inArray(kitchenMenuLines.menuId, menuIds), isNull(kitchenMenuLines.archivedAt))) : [],
     relevantLists.length ? db.select().from(vendorOrders).where(and(inArray(vendorOrders.orderListId, relevantLists.map((list) => list.id)), isNull(vendorOrders.archivedAt))) : [],
+    pullIds.length ? db.select().from(pullListPullers).where(inArray(pullListPullers.pullListId, pullIds)) : [],
   ]);
+  // FLOW-489: pullers per list; the schedule goes to every puller of the event.
+  const pullersOf = (pullListId: string, list?: string) => [...new Set(pullerRows
+    .filter((row) => row.pullListId === pullListId && (list === undefined || row.list === list)).map((row) => row.userId))];
   const tasksByEvent = byKey(taskRows, (row) => row.task.eventId);
   const linesByPull = byKey(lineRows, (row) => row.pullListId);
   const dishesByMenu = byKey(dishRows, (row) => row.menuId);
@@ -107,13 +111,13 @@ export async function getProductionLists(db: DbLike, actor: Actor, eventIds: str
     const pull = pullByEvent.get(eventId);
     if (pull) {
       items.push({ ...base, id: `pull-schedule:${pull.id}:${pull.updatedAt.toISOString()}`, type: "pull", title: "Schedule inventory pull",
-        due, complete: pull.scheduledAt !== null, team: "Production", assignedUserIds: pull.pullerId ? [pull.pullerId] : [] });
+        due, complete: pull.scheduledAt !== null, team: "Production", assignedUserIds: pullersOf(pull.id) });
       for (const line of linesByPull.get(pull.id) ?? []) for (const [stage, complete] of [
         ["pulled", ["pulled", "loaded", "returned"].includes(line.status)],
         ["loaded", ["loaded", "returned"].includes(line.status)],
       ] as const) items.push({ ...base, id: `pull:${line.id}:${stage}:${line.updatedAt.toISOString()}`, type: "pull",
         title: `${line.name || "Inventory item"} ${stage}`, due: (pull.scheduledAt ?? event.startsAt).toISOString(),
-        complete, team: "Production", assignedUserIds: pull.pullerId ? [pull.pullerId] : [] });
+        complete, team: "Production", assignedUserIds: pullersOf(pull.id, line.list) });
     }
     const menu = menuByEvent.get(eventId);
     if (menu) for (const dish of dishesByMenu.get(menu.id) ?? []) items.push({ ...base, id: `dish:${dish.id}`, type: "kitchen", title: "Set dish quantity",

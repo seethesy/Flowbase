@@ -1,9 +1,7 @@
 import { z } from "zod";
 import {
-  barPlanSchema,
   itemAllocationSchema,
   requirementSchema,
-  type BarPlanInput,
   type RequirementsInput,
 } from "../../shared/allocation";
 import {
@@ -13,6 +11,12 @@ import {
   type ConflictState,
   type ResolveInput,
 } from "../../shared/reservations";
+import {
+  drinkPackageSchema,
+  eventDrinksSchema,
+  type DrinkPackageInput,
+  type EventDrinksInput,
+} from "../../shared/drinks";
 import { at, query, request } from "./core";
 
 // Equipment holds (FLOW-76), conflicts (FLOW-77) and consumable requirements and
@@ -44,10 +48,17 @@ export const planningApi = {
     request(requirementSchema.array(), at("events", eventId, "requirements")),
   setRequirements: (eventId: string, input: RequirementsInput) =>
     request(requirementSchema.array(), at("events", eventId, "requirements"), "PUT", input),
-  // Bar plan (FLOW-170): bar quantities by item and by tier.
-  barPlan: (eventId: string) => request(barPlanSchema, at("events", eventId, "bar-plan")),
-  setBarPlan: (eventId: string, input: BarPlanInput) =>
-    request(barPlanSchema, at("events", eventId, "bar-plan"), "PUT", input),
+  // The Drinks card (FLOW-487) and the drink packages it picks from (FLOW-484).
+  drinks: (eventId: string) => request(eventDrinksSchema, at("events", eventId, "drinks")),
+  setDrinks: (eventId: string, input: EventDrinksInput) =>
+    request(eventDrinksSchema, at("events", eventId, "drinks"), "PUT", input),
+  drinkPackages: () => request(drinkPackageSchema.array(), "/api/drink-packages"),
+  createDrinkPackage: (input: DrinkPackageInput) =>
+    request(drinkPackageSchema, "/api/drink-packages", "POST", input),
+  updateDrinkPackage: (id: string, input: DrinkPackageInput) =>
+    request(drinkPackageSchema, `/api/drink-packages/${encodeURIComponent(id)}`, "PUT", input),
+  setDrinkPackageArchived: (id: string, archived: boolean) =>
+    request(drinkPackageSchema, `/api/drink-packages/${encodeURIComponent(id)}/${archived ? "archive" : "restore"}`, "POST", {}),
   allocations: (itemId: string) =>
     request(itemAllocationSchema.array(), at("inventory/items", itemId, "allocations")),
 };

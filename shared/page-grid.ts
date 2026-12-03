@@ -485,6 +485,18 @@ export const asLatest = (doc: StoredLayoutDoc): LayoutDoc => (doc.version === 5 
 
 // ---- Rendering --------------------------------------------------------------------
 
+// FLOW-483: blocks hidden on this record (an event's Cards choice). A row whose
+// present blocks are all hidden here closes up (they count as absent); in a row
+// that still shows a block they leave an empty cell, so its neighbours stay put.
+export function hideHere<I extends GridItem>(shown: I[], present: I[], hidden: ReadonlySet<string>): { shown: I[]; present: I[] } {
+  if (!hidden.size) return { shown, present };
+  const closes = (y: number) => present.filter((item) => item.y === y).every((item) => hidden.has(item.id));
+  return {
+    shown: shown.filter((item) => !hidden.has(item.id) || closes(item.y)),
+    present: present.filter((item) => !hidden.has(item.id)),
+  };
+}
+
 // The grid view mode draws (FLOW-320 A3): a column of a line, a row or a
 // stack's sub-row whose only occupants are absent (not rendered by the code,
 // or hidden from the role) collapses; tracks authored empty never do. Returns

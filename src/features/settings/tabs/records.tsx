@@ -16,12 +16,16 @@ import { CategoriesCard } from "../../inventory/inventory-categories";
 import { LocationsCard } from "../../inventory/inventory-sections";
 import { ImportsCard } from "../imports";
 import { LayoutRow } from "../../../app/live-edit/layout-row";
+import { EventCardsSettingsCard } from "../event-cards-settings";
+import { DrinkPackagesCard } from "../drink-packages";
+import "../event-records-settings.css";
 
-// Lists and per-guest ratios on the left; fields, categories and locations on
-// the right; imports full width below (FLOW-472).
+// Lists, per-guest ratios and event cards on the left; fields, categories and
+// locations on the right; drink packages and imports full width below
+// (FLOW-472, FLOW-483, FLOW-484).
 const columns: CodeColumns = {
-  columns: [["lists", "ratio-defaults"], ["fields", "categories", "locations"]],
-  below: ["imports"],
+  columns: [["lists", "ratio-defaults", "event-cards"], ["fields", "categories", "locations"]],
+  below: ["drink-packages", "imports"],
 };
 
 export function RecordsTab() {
@@ -30,9 +34,11 @@ export function RecordsTab() {
   return <PageGrid pageKey="settings.records" columns={columns}>
     <Block id="lists" name="Lists" h={20}><ListSettings /></Block>
     {manage && <Block id="ratio-defaults" name="Per-guest ratio defaults" h={10}><RatioDefaultsCard /></Block>}
+    {manage && <Block id="event-cards" name="Event cards" h={14}><EventCardsSettingsCard /></Block>}
     <Block id="fields" name="Fields" h={14}><FieldsCard /></Block>
     <Block id="categories" name="Categories and types" h={12}><CategoriesCard /></Block>
     <Block id="locations" name="Locations" h={12}><LocationsCard /></Block>
+    {manage && <Block id="drink-packages" name="Drink packages" h={16}><DrinkPackagesCard /></Block>}
     {permissions.can("imports.run") && <Block id="imports" name="Imports" h={14}><ImportsCard /></Block>}
   </PageGrid>;
 }

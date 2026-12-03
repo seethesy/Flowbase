@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { kitchenLineInputSchema, kitchenLineUpdateSchema, kitchenTimesInputSchema } from "../../../shared/kitchen-menu";
 import { regenerateInputSchema, refreshableOutputSchema, refreshOutputInputSchema } from "../../../shared/planning";
 import {
-  pullGroupLayoutSchema,
+  pullPullersInputSchema,
   pullLineInputSchema,
   pullLineStatusInputSchema,
   pullLineUpdateSchema,
@@ -33,7 +33,7 @@ import {
   previewPullRegeneration,
   regeneratePullList,
   removePullLine,
-  setPullGroupLayout,
+  setPullPullers,
   setPullLineStatus,
   setPullSchedule,
   updatePullLine,
@@ -158,11 +158,11 @@ export function preparationRoutes(options: { withDb?: RunWithDb }) {
     const input = await parseBody(c, pullScheduleInputSchema);
     return c.json(await record(c, (db, actor) => setPullSchedule(db, actor, id, input)));
   });
-  // FLOW-440: group order, hidden groups and custom groups.
-  routes.put("/:id/pull-list/groups", read, async (c) => {
+  // FLOW-489: one list's pullers (Admin).
+  routes.put("/:id/pull-list/pullers", read, async (c) => {
     const id = idParam(c, "Event");
-    const input = await parseBody(c, pullGroupLayoutSchema);
-    return c.json(await record(c, (db, actor) => setPullGroupLayout(db, actor, id, input)));
+    const input = await parseBody(c, pullPullersInputSchema);
+    return c.json(await record(c, (db, actor) => setPullPullers(db, actor, id, input)));
   });
   routes.post("/:id/pull-list/regenerate/preview", read, async (c) => {
     const id = idParam(c, "Event");

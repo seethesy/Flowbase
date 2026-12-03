@@ -96,15 +96,27 @@
   }
 }
 
-/* FLOW-440: pull list group header with its tools; hidden groups don't print. */
-.pull-group-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.pull-group-head h3 { margin: 0; flex: 1 1 auto; }
-.pull-group-tools { display: inline-flex; gap: 0.125rem; }
-.pull-group-grip { cursor: grab; display: inline-flex; color: var(--muted-foreground, #666); }
-.pull-group[data-dragging] { opacity: 0.5; }
-.pull-group-rename { display: flex; gap: 0.25rem; flex: 1 1 auto; }
+/* FLOW-489: one printout of the Rental, Bar and Misc Pull Lists. */
+.pull-print-sheet { display: none; }
 @media print {
-  .pull-group[data-hidden], .pull-group-tools, .pull-group-grip, .pull-show-hidden, .pull-add-group { display: none !important; }
+  body.printing-pull-list .pull-print-sheet {
+    display: block;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    color: #000;
+    background: #fff;
+    font: 11pt/1.35 Arial, sans-serif;
+  }
+  body.printing-pull-list * { visibility: hidden !important; }
+  body.printing-pull-list .pull-print-sheet,
+  body.printing-pull-list .pull-print-sheet * { visibility: visible !important; }
+  body.printing-pull-list .pull-print-sheet h2 { margin: 0 0 8px; }
+  body.printing-pull-list .pull-print-sheet h3 { margin: 12px 0 4px; }
+  body.printing-pull-list .pull-print-sheet table { width: 100%; border-collapse: collapse; }
+  body.printing-pull-list .pull-print-sheet td { padding: 3px 6px 3px 0; border-bottom: 1px solid #ccc; vertical-align: top; }
+  body.printing-pull-list .pull-print-sheet .pull-print-box,
+  body.printing-pull-list .pull-print-sheet .pull-print-qty { width: 1%; white-space: nowrap; }
 }
 
 /* FLOW-478: the pull list as a checklist. One row per line: check | quantity |
@@ -213,11 +225,6 @@
 .pull-add-line {
   flex-direction: column;
   align-items: stretch;
-}
-.pull-add-category {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
 }
 .pull-add-row {
   display: flex;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { itemRequirements, type RequirementItem } from "../../shared/inventory-requirements";
 import { describeRegeneration, planRegeneration, type RegenRow } from "../../shared/planning";
-import { pullGroupOf, pullScheduleInputSchema, samePullValue, type PullLineValue } from "../../shared/pull-list";
+import { legacyGroupList, pullListOf, pullScheduleInputSchema, samePullValue, type PullLineValue } from "../../shared/pull-list";
 
 // The regeneration planner and the pull list's pure rules (FLOW-133/134).
 type V = { qty: number | null };
@@ -76,21 +76,29 @@ describe("describeRegeneration", () => {
 });
 
 describe("pull list rules", () => {
-  it("groups consumables as supplies, decor as decor and other rentals as kitchen equipment", () => {
-    expect(pullGroupOf({ kind: "consumable", subtype: "supply" })).toBe("supplies");
-    expect(pullGroupOf({ kind: "rental", subtype: "decor" })).toBe("decor");
-    expect(pullGroupOf({ kind: "rental", subtype: "glassware" })).toBe("kitchen_equipment");
-    expect(pullGroupOf({ kind: "rental", subtype: null })).toBe("kitchen_equipment");
+  // FLOW-489: rentals go on the Rental Pull List, decor and supplies on Misc.
+  it("puts rentals on Rental and decor and consumables on Misc", () => {
+    expect(pullListOf({ kind: "consumable", subtype: "supply" })).toBe("misc");
+    expect(pullListOf({ kind: "rental", subtype: "decor" })).toBe("misc");
+    expect(pullListOf({ kind: "rental", subtype: "glassware" })).toBe("rental");
+    expect(pullListOf({ kind: "rental", subtype: null })).toBe("rental");
+  });
+
+  it("moves the retired groups to lists: Kitchen equipment and custom groups to Rental, Decor and Supplies to Misc", () => {
+    expect(legacyGroupList("kitchen_equipment")).toBe("rental");
+    expect(legacyGroupList("a0000000-0000-4000-8000-000000000440")).toBe("rental");
+    expect(legacyGroupList("decor")).toBe("misc");
+    expect(legacyGroupList("supplies")).toBe("misc");
   });
 
   it("compares generated values", () => {
-    const value: PullLineValue = { group: "decor", itemId: null, name: "Vase", sectionId: null, quantity: null, notes: "", setupDay: false };
+    const value: PullLineValue = { list: "misc", itemId: null, name: "Vase", sectionId: null, quantity: null, notes: "", setupDay: false };
     expect(samePullValue(value, { ...value })).toBe(true);
     expect(samePullValue(value, { ...value, quantity: 2 })).toBe(false);
   });
 
   it("needs a date and a time together", () => {
-    const base = { pullerId: null };
+    const base = {};
     expect(pullScheduleInputSchema.safeParse({ ...base, date: "2026-12-10", time: "09:00" }).success).toBe(true);
     expect(pullScheduleInputSchema.safeParse({ ...base, date: null, time: null }).success).toBe(true);
     expect(pullScheduleInputSchema.safeParse({ ...base, date: "2026-12-10", time: null }).success).toBe(false);

@@ -71,7 +71,7 @@ beforeAll(async () => {
 const made = { items: [] as string[], recipes: [] as string[], vendors: [] as string[] };
 const clean = async () => {
   await db.execute(
-    sql`truncate table closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, notifications, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs`,
+    sql`truncate table event_card_choices, event_drinks, pull_list_pullers, closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, notifications, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs`,
   );
   await db.delete(schema.taskAssignees);
   // Task managers (FLOW-323) reference tasks.
@@ -186,7 +186,7 @@ const planned = async () => {
 };
 const pullList = (eventId: string) => admin.send<PullList>("GET", `/api/events/${eventId}/pull-list`);
 const kitchen = (eventId: string) => admin.send<KitchenMenu>("GET", `/api/events/${eventId}/kitchen-menu`);
-const names = (list: PullList) => list.groups.flatMap((group) => group.lines.map((line) => `${group.group}:${line.name}:${line.quantity}`)).sort();
+const names = (list: PullList) => list.lists.flatMap((each) => each.lines.map((line) => `${each.list}:${line.name}:${line.quantity}`)).sort();
 
 describe("FLOW-142 truck scheduling", () => {
   it("warns, records an acknowledged conflict, and audits pull-list moves", async () => {
@@ -206,9 +206,9 @@ describe("FLOW-142 truck scheduling", () => {
     const acknowledged = await admin.send<TruckLog>("POST", `/api/events/${second.event.id}/trucks/assignments`,
       assignment("2026-12-12T20:00:00.000Z", "2026-12-13T00:00:00.000Z", true), 201);
     expect(acknowledged.assignments[0].conflictAcknowledgedAt).not.toBeNull();
-    const line = (await pullList(first.event.id)).groups.flatMap((group) => group.lines)[0];
+    const line = (await pullList(first.event.id)).lists.flatMap((group) => group.lines)[0];
     await admin.send("PUT", `/api/events/${first.event.id}/trucks/lines/${line.id}`, { truckId: truck.id });
-    expect((await pullList(first.event.id)).groups.flatMap((group) => group.lines).find((row) => row.id === line.id)?.truckId).toBe(truck.id);
+    expect((await pullList(first.event.id)).lists.flatMap((group) => group.lines).find((row) => row.id === line.id)?.truckId).toBe(truck.id);
     const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityType, "pull_list_line"), eq(schema.auditLog.entityId, line.id)));
     expect(audit.some((row) => row.changes.truckId?.after === truck.id)).toBe(true);
   });
@@ -310,10 +310,10 @@ describe("start planning (FLOW-133)", () => {
     expect(progress.complete).toBe(true);
     const list = await pullList(event.id);
     expect(names(list)).toEqual([
-      "decor:Vase:null",
-      "kitchen_equipment:Coupe glass:6",
-      "kitchen_equipment:Gold chair:10",
-      "supplies:Cocktail napkins:100",
+      "misc:Cocktail napkins:100",
+      "misc:Vase:null",
+      "rental:Coupe glass:6",
+      "rental:Gold chair:10",
     ]);
     expect(list.tbdCount).toBe(1);
     expect(list.missingSchedule).toBe(true);
@@ -342,7 +342,7 @@ describe("start planning (FLOW-133)", () => {
 
   it("previews a proposal change, keeps hand edits, and discards them on request", async () => {
     const { event, proposal, data } = await planned();
-    const chairLine = (await pullList(event.id)).groups.flatMap((g) => g.lines).find((l) => l.name === "Gold chair")!;
+    const chairLine = (await pullList(event.id)).lists.flatMap((g) => g.lines).find((l) => l.name === "Gold chair")!;
     await admin.send("PATCH", `/api/events/${event.id}/pull-list/lines/${chairLine.id}`, { quantity: 12 });
     // The proposal now says 14 chairs and drops the vase.
     const lines = data.lines.filter((l) => l.id !== "L3").map((l) => (l.id === "L1" ? { ...l, quantity: 14 } : l));
@@ -352,17 +352,17 @@ describe("start planning (FLOW-133)", () => {
     expect(keep.changes.map((c) => [c.kind, c.label])).toEqual(expect.arrayContaining([["removed", "Vase"], ["kept", "Gold chair"]]));
     await admin.send("POST", `/api/events/${event.id}/pull-list/regenerate`, {});
     let list = await pullList(event.id);
-    expect(names(list)).toContain("kitchen_equipment:Gold chair:12");
+    expect(names(list)).toContain("rental:Gold chair:12");
     expect(names(list).some((n) => n.includes("Vase"))).toBe(false);
 
     await admin.send("POST", `/api/events/${event.id}/pull-list/regenerate`, { discardEdits: true });
     list = await pullList(event.id);
-    expect(names(list)).toContain("kitchen_equipment:Gold chair:14");
+    expect(names(list)).toContain("rental:Gold chair:14");
   });
 
   it("does not bring back a generated line someone removed, unless edits are discarded", async () => {
     const { event } = await planned();
-    const vase = (await pullList(event.id)).groups.flatMap((g) => g.lines).find((l) => l.name === "Vase")!;
+    const vase = (await pullList(event.id)).lists.flatMap((g) => g.lines).find((l) => l.name === "Vase")!;
     await admin.send("POST", `/api/events/${event.id}/pull-list/lines/${vase.id}/archive`, {});
     await admin.send("POST", `/api/events/${event.id}/pull-list/regenerate`, {});
     expect(names(await pullList(event.id)).some((n) => n.includes("Vase"))).toBe(false);
@@ -374,9 +374,9 @@ describe("start planning (FLOW-133)", () => {
 describe("pull list (FLOW-134)", () => {
   it("records who moved a line along and when, for anyone on the event", async () => {
     const { event } = await planned();
-    const line = (await pullList(event.id)).groups.flatMap((g) => g.lines)[0];
+    const line = (await pullList(event.id)).lists.flatMap((g) => g.lines)[0];
     const updated = await sam.send<PullList>("POST", `/api/events/${event.id}/pull-list/lines/${line.id}/status`, { status: "pulled" });
-    const moved = updated.groups.flatMap((g) => g.lines).find((l) => l.id === line.id)!;
+    const moved = updated.lists.flatMap((g) => g.lines).find((l) => l.id === line.id)!;
     expect(moved.status).toBe("pulled");
     expect(moved.statusAt).not.toBeNull();
     const [row] = await db.select().from(schema.pullListLines).where(eq(schema.pullListLines.id, line.id));
@@ -385,45 +385,50 @@ describe("pull list (FLOW-134)", () => {
 
   it("lets only event editors change lines and the schedule", async () => {
     const { event } = await planned();
-    const line = (await pullList(event.id)).groups.flatMap((g) => g.lines)[0];
+    const line = (await pullList(event.id)).lists.flatMap((g) => g.lines)[0];
     const kitchenLead = as(people.kitchen, "kitchen_lead", "part_time");
     expect((await kitchenLead.call("PATCH", `/api/events/${event.id}/pull-list/lines/${line.id}`, { quantity: 1 })).status).toBe(403);
-    expect((await kitchenLead.call("PUT", `/api/events/${event.id}/pull-list/schedule`, { date: null, time: null, pullerId: null })).status).toBe(403);
+    expect((await kitchenLead.call("PUT", `/api/events/${event.id}/pull-list/schedule`, { date: null, time: null })).status).toBe(403);
   });
 
-  it("stores the pull time in New York time and flags a list with no date, time or puller", async () => {
+  // FLOW-489: one schedule for the event; pullers per list.
+  it("stores the pull time in New York time and flags a list with no date, time or pullers", async () => {
     const { event } = await planned();
-    const set = await admin.send<PullList>("PUT", `/api/events/${event.id}/pull-list/schedule`, { date: "2026-12-10", time: "09:30", pullerId: null });
+    const set = await admin.send<PullList>("PUT", `/api/events/${event.id}/pull-list/schedule`, { date: "2026-12-10", time: "09:30" });
     expect(set).toMatchObject({ scheduledDate: "2026-12-10", scheduledTime: "09:30", missingSchedule: true });
     expect(set.scheduledAt).toBe("2026-12-10T14:30:00.000Z");
     const [puller] = await db.insert(schema.users).values({ id: randomUUID(), email: `${randomUUID()}@example.test`,
       name: "Puller", role: "staff", mobile: "", status: "active" }).returning();
-    const ready = await admin.send<PullList>("PUT", `/api/events/${event.id}/pull-list/schedule`,
-      { date: "2026-12-10", time: "09:30", pullerId: puller.id });
+    // The Rental Pull List has a puller; Bar and Misc are hidden by default, so they aren't asked for.
+    const ready = await admin.send<PullList>("PUT", `/api/events/${event.id}/pull-list/pullers`, { list: "rental", userIds: [puller.id] });
     expect(ready.missingSchedule).toBe(false);
-    const cleared = await admin.send<PullList>("PUT", `/api/events/${event.id}/pull-list/schedule`, { date: null, time: null, pullerId: null });
-    expect(cleared.scheduledAt).toBeNull();
-    expect((await admin.call("PUT", `/api/events/${event.id}/pull-list/schedule`, { date: "2026-12-10", time: null, pullerId: null })).status).toBe(400);
+    expect(ready.lists.find((each) => each.list === "rental")?.pullers).toEqual([{ id: puller.id, name: "Puller" }]);
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityType, "pull_list"));
+    expect(audit.some((row) => JSON.stringify(row.changes).includes(puller.id))).toBe(true);
+    const cleared = await admin.send<PullList>("PUT", `/api/events/${event.id}/pull-list/schedule`, { date: null, time: null });
+    expect(cleared).toMatchObject({ scheduledAt: null, missingSchedule: true });
+    expect((await admin.call("PUT", `/api/events/${event.id}/pull-list/schedule`, { date: "2026-12-10", time: null })).status).toBe(400);
+    expect((await admin.call("PUT", `/api/events/${event.id}/pull-list/pullers`, { list: "rental", userIds: [randomUUID()] })).status).toBe(400);
   });
 
   it("adds a hand-made line that regeneration never touches", async () => {
     const { event } = await planned();
     const candles = await rental("Candles", "decor");
-    await admin.send("POST", `/api/events/${event.id}/pull-list/lines`, { group: "decor", itemId: candles.id, quantity: 24 }, 201);
+    await admin.send("POST", `/api/events/${event.id}/pull-list/lines`, { list: "misc", itemId: candles.id, quantity: 24 }, 201);
     await admin.send("POST", `/api/events/${event.id}/pull-list/regenerate`, { discardEdits: true });
-    expect(names(await pullList(event.id))).toContain("decor:Candles:24");
+    expect(names(await pullList(event.id))).toContain("misc:Candles:24");
   });
 
   // FLOW-378: a line is a current Inventory List item or a free-text name.
   it("adds a free-text line, refuses a line with neither, and refuses an archived item", async () => {
     const { event } = await planned();
     const path = `/api/events/${event.id}/pull-list/lines`;
-    await admin.send("POST", path, { group: "decor", name: "Mystery bowls", quantity: 3 }, 201);
-    expect(names(await pullList(event.id))).toContain("decor:Mystery bowls:3");
-    expect((await admin.call("POST", path, { group: "decor", itemId: null, name: "" })).status).toBe(400);
+    await admin.send("POST", path, { list: "misc", name: "Mystery bowls", quantity: 3 }, 201);
+    expect(names(await pullList(event.id))).toContain("misc:Mystery bowls:3");
+    expect((await admin.call("POST", path, { list: "misc", itemId: null, name: "" })).status).toBe(400);
     const old = await rental("Old urn", "decor");
     await db.update(schema.masterInventoryItems).set({ archivedAt: new Date() }).where(eq(schema.masterInventoryItems.id, old.id));
-    expect((await admin.call("POST", path, { group: "decor", itemId: old.id })).status).toBe(400);
+    expect((await admin.call("POST", path, { list: "misc", itemId: old.id })).status).toBe(400);
     expect(names(await pullList(event.id)).some((name) => name.includes("Old urn"))).toBe(false);
   });
 });
@@ -432,25 +437,25 @@ describe("pull list (FLOW-134)", () => {
 // event adds lines, checks them off and removes their own unchecked lines.
 describe("pull list access (FLOW-479)", () => {
   const manager = as(people.manager, "sales_manager");
-  const lineNamed = (list: PullList, name: string) => list.groups.flatMap((g) => g.lines).find((l) => l.name === name)!;
+  const lineNamed = (list: PullList, name: string) => list.lists.flatMap((g) => g.lines).find((l) => l.name === name)!;
 
   it("gives the Admin every tool and a Sales Manager with Events write the staff view", async () => {
     const { event } = await planned();
     const own = await pullList(event.id);
     expect(own.can).toEqual({ manage: true, add: true, check: true });
-    expect(own.groups.flatMap((g) => g.lines).every((l) => l.canRemove)).toBe(true);
+    expect(own.lists.flatMap((g) => g.lines).every((l) => l.canRemove)).toBe(true);
     const view = await manager.send<PullList>("GET", `/api/events/${event.id}/pull-list`);
     expect(view.can).toEqual({ manage: false, add: true, check: true });
     // Generated lines count as added by nobody.
-    expect(view.groups.flatMap((g) => g.lines).some((l) => l.canRemove)).toBe(false);
+    expect(view.lists.flatMap((g) => g.lines).some((l) => l.canRemove)).toBe(false);
   });
 
   it("lets staff add lines, check them off and remove their own line until it is checked", async () => {
     const { event } = await planned();
     const path = `/api/events/${event.id}/pull-list`;
     const candles = await rental("Candles", "decor");
-    await manager.send("POST", `${path}/lines`, { group: "decor", itemId: candles.id, quantity: 24 }, 201);
-    let list = await manager.send<PullList>("POST", `${path}/lines`, { group: "decor", name: "Balloon arch kit", quantity: 2, notes: "front door" }, 201);
+    await manager.send("POST", `${path}/lines`, { list: "misc", itemId: candles.id, quantity: 24 }, 201);
+    let list = await manager.send<PullList>("POST", `${path}/lines`, { list: "misc", name: "Balloon arch kit", quantity: 2, notes: "front door" }, 201);
     const arch = lineNamed(list, "Balloon arch kit");
     expect(arch).toMatchObject({ itemId: null, notes: "front door", canRemove: true });
     expect(lineNamed(list, "Candles")).toMatchObject({ itemId: candles.id, canRemove: true });
@@ -469,9 +474,9 @@ describe("pull list access (FLOW-479)", () => {
     expect(lineNamed(samView, "Balloon arch kit").canRemove).toBe(false);
     expect((await sam.call("POST", `${path}/lines/${arch.id}/archive`, {})).status).toBe(403);
     list = await manager.send<PullList>("POST", `${path}/lines/${arch.id}/archive`, {});
-    expect(list.groups.flatMap((g) => g.lines).some((l) => l.name === "Balloon arch kit")).toBe(false);
+    expect(list.lists.flatMap((g) => g.lines).some((l) => l.name === "Balloon arch kit")).toBe(false);
     list = await admin.send<PullList>("POST", `${path}/lines/${lineNamed(list, "Candles").id}/archive`, {});
-    expect(list.groups.flatMap((g) => g.lines).some((l) => l.name === "Candles")).toBe(false);
+    expect(list.lists.flatMap((g) => g.lines).some((l) => l.name === "Candles")).toBe(false);
   });
 
   it("refuses staff the Admin's actions (403) and changes nothing", async () => {
@@ -479,76 +484,70 @@ describe("pull list access (FLOW-479)", () => {
     const path = `/api/events/${event.id}/pull-list`;
     const before = await pullList(event.id);
     const chair = lineNamed(before, "Gold chair");
-    const added = lineNamed(await admin.send<PullList>("POST", `${path}/lines`, { group: "decor", name: "Synthetic urn" }, 201), "Synthetic urn");
+    const added = lineNamed(await admin.send<PullList>("POST", `${path}/lines`, { list: "misc", name: "Synthetic urn" }, 201), "Synthetic urn");
     const refused: [string, string, unknown][] = [
-      ["PUT", `${path}/groups`, { order: [], hidden: ["decor"], custom: [] }],
-      ["PUT", `${path}/schedule`, { date: "2026-12-10", time: "09:30", pullerId: null }],
+      ["PUT", `${path}/pullers`, { list: "rental", userIds: [people.manager] }],
+      ["PUT", `${path}/schedule`, { date: "2026-12-10", time: "09:30" }],
       ["POST", `${path}/regenerate`, { discardEdits: true }],
       ["POST", `${path}/regenerate/preview`, {}],
       ["PATCH", `${path}/lines/${chair.id}`, { quantity: 99 }],
       ["PATCH", `${path}/lines/${chair.id}`, { notes: "changed" }],
-      ["PATCH", `${path}/lines/${chair.id}`, { group: "supplies" }],
+      ["PATCH", `${path}/lines/${chair.id}`, { list: "misc" }],
       ["POST", `${path}/lines/${chair.id}/archive`, {}],
       ["POST", `${path}/lines/${added.id}/archive`, {}],
-      ["POST", `${path}/lines`, { group: "decor", name: "Rug", unload: "Bar" }],
-      ["POST", `${path}/lines`, { group: "decor", name: "Rug", setupDay: true }],
+      ["POST", `${path}/lines`, { list: "misc", name: "Rug", unload: "Bar" }],
+      ["POST", `${path}/lines`, { list: "misc", name: "Rug", setupDay: true }],
     ];
     for (const [method, url, body] of refused)
       expect((await manager.call(method, url, body)).status, `${method} ${url} ${JSON.stringify(body)}`).toBe(403);
     const after = await pullList(event.id);
-    expect(lineNamed(after, "Gold chair")).toMatchObject({ quantity: chair.quantity, notes: chair.notes, group: chair.group });
-    expect(after.groups.map((g) => g.hidden)).toEqual(before.groups.map((g) => g.hidden));
+    expect(lineNamed(after, "Gold chair")).toMatchObject({ quantity: chair.quantity, notes: chair.notes, list: chair.list });
+    expect(after.lists.map((each) => each.pullers)).toEqual(before.lists.map((each) => each.pullers));
     expect(after.scheduledAt).toBeNull();
     expect(names(after).some((name) => name.includes("Rug"))).toBe(false);
-    expect(names(after)).toContain("decor:Synthetic urn:null");
+    expect(names(after)).toContain("misc:Synthetic urn:null");
   });
 });
 
-// FLOW-440: hide, add, rename, delete and reorder the card's groups; move lines.
-describe("pull list groups (FLOW-440)", () => {
-  const linens = "a0000000-0000-4000-8000-000000000440";
-  const groups = (list: PullList) => list.groups.map((g) => `${g.label}${g.hidden ? " (hidden)" : ""}`);
+// FLOW-489: the Rental, Bar and Misc Pull Lists. Lines move between lists; a
+// list hidden on the event is left off the BEO; Bar takes Bar Inventory items.
+describe("pull lists (FLOW-489)", () => {
+  const lineNamed = (list: PullList, name: string) => list.lists.flatMap((g) => g.lines).find((l) => l.name === name)!;
 
-  it("adds a custom group, moves lines into it, reorders and hides groups, and keeps it all on regenerate", async () => {
+  it("moves a line to another list, keeps it there on regenerate, and leaves a hidden list off the BEO", async () => {
     const { event } = await planned();
     const path = `/api/events/${event.id}/pull-list`;
-    let list = await admin.send<PullList>("PUT", `${path}/groups`, { order: [], hidden: [], custom: [{ id: linens, name: "Linens" }] });
-    expect(groups(list)).toEqual(["Kitchen equipment", "Decor", "Supplies", "Linens"]);
-    const [chair, glass] = ["Gold chair", "Coupe glass"].map((name) => list.groups.flatMap((g) => g.lines).find((l) => l.name === name)!);
-    await admin.send("PATCH", `${path}/lines/${chair.id}`, { group: linens });
-    await admin.send("PATCH", `${path}/lines/${glass.id}`, { group: linens });
-    list = await admin.send<PullList>("PUT", `${path}/groups`,
-      { order: [linens, "kitchen_equipment", "decor", "supplies"], hidden: ["decor"], custom: [{ id: linens, name: "Linens" }] });
-    expect(groups(list)).toEqual(["Linens", "Kitchen equipment", "Decor (hidden)", "Supplies"]);
-    expect(list.groups[0].lines.map((l) => l.name)).toEqual(["Coupe glass", "Gold chair"]);
-
-    // The BEO follows the order and leaves the hidden group out.
-    const beo = await admin.send<BeoView>("GET", `/api/events/${event.id}/beo`);
-    expect(beo.content.equipment.groups.map((g) => g.label)).toEqual(["Linens"]);
-    expect((beo.content.pullLists ?? []).flatMap((p) => p.lines).some((l) => l.name === "Vase")).toBe(false);
-
+    let list = await pullList(event.id);
+    expect(list.lists.map((each) => [each.list, each.label, each.hidden])).toEqual([
+      ["rental", "Rental Pull List", false], ["bar", "Bar Pull List", true], ["misc", "Misc Pull List", true],
+    ]);
+    const glass = lineNamed(list, "Coupe glass");
+    list = await admin.send<PullList>("PATCH", `${path}/lines/${glass.id}`, { list: "bar" });
+    expect(lineNamed(list, "Coupe glass").list).toBe("bar");
     await admin.send("POST", `${path}/regenerate`, {});
-    list = await pullList(event.id);
-    expect(groups(list)).toEqual(["Linens", "Kitchen equipment", "Decor (hidden)", "Supplies"]);
-    expect(list.groups[0].lines.map((l) => l.name)).toEqual(["Coupe glass", "Gold chair"]);
+    expect(lineNamed(await pullList(event.id), "Coupe glass").list).toBe("bar");
+
+    // Bar and Misc are hidden by default: the BEO lists Rental only.
+    let beo = await admin.send<BeoView>("GET", `/api/events/${event.id}/beo`);
+    expect(beo.content.equipment.groups.map((g) => g.label)).toEqual(["Rental Pull List"]);
+    expect((beo.content.pullLists ?? []).flatMap((p) => p.lines).some((l) => l.name === "Coupe glass")).toBe(false);
+    // Shown on this event, the Bar Pull List is on the BEO.
+    await admin.send("PUT", `/api/events/${event.id}/cards`, { cards: { "bar-pull-list": true } });
+    beo = await admin.send<BeoView>("GET", `/api/events/${event.id}/beo`);
+    expect(beo.content.equipment.groups.map((g) => g.label)).toEqual(["Rental Pull List", "Bar Pull List"]);
+    expect((beo.content.pullLists ?? []).flatMap((p) => p.lines).some((l) => l.name === "Coupe glass")).toBe(true);
   });
 
-  it("renames a custom group, sends a deleted group's lines back to their default group, and refuses unknown groups", async () => {
+  it("takes Bar Inventory items on the Bar Pull List only, and keeps them there", async () => {
     const { event } = await planned();
     const path = `/api/events/${event.id}/pull-list`;
-    const before = await admin.send<PullList>("PUT", `${path}/groups`, { order: [], hidden: [], custom: [{ id: linens, name: "Linens" }] });
-    const vase = before.groups.flatMap((g) => g.lines).find((l) => l.name === "Vase")!;
-    await admin.send("PATCH", `${path}/lines/${vase.id}`, { group: linens });
-    let list = await admin.send<PullList>("PUT", `${path}/groups`, { order: [], hidden: [], custom: [{ id: linens, name: "Table linens" }] });
-    expect(list.groups.find((g) => g.group === linens)).toMatchObject({ label: "Table linens", custom: true });
-    list = await admin.send<PullList>("PUT", `${path}/groups`, { order: [], hidden: [], custom: [] });
-    expect(list.groups.map((g) => g.group)).toEqual(["kitchen_equipment", "decor", "supplies"]);
-    expect(names(list)).toContain("decor:Vase:null");
-    expect((await admin.call("PATCH", `${path}/lines/${vase.id}`, { group: linens })).status).toBe(400);
-    expect((await admin.call("POST", `${path}/lines`, { group: "nope", name: "Thing" })).status).toBe(400);
-    expect((await admin.call("PUT", `${path}/groups`, { order: [], hidden: [], custom: [{ id: linens, name: "Decor" }] })).status).toBe(400);
-    const kitchenLead = as(people.kitchen, "kitchen_lead", "part_time");
-    expect((await kitchenLead.call("PUT", `${path}/groups`, { order: [], hidden: ["decor"], custom: [] })).status).toBe(403);
+    const [vodka] = await insertItems(db, { kind: "consumable", subtype: "bar", name: "Synthetic vodka", unit: "bottle" });
+    expect((await admin.call("POST", `${path}/lines`, { list: "rental", itemId: vodka.id, quantity: 2 })).status).toBe(400);
+    const list = await admin.send<PullList>("POST", `${path}/lines`, { list: "bar", itemId: vodka.id, quantity: 2 }, 201);
+    const line = lineNamed(list, "Synthetic vodka");
+    expect(line).toMatchObject({ list: "bar", itemId: vodka.id, quantity: 2 });
+    expect((await admin.call("PATCH", `${path}/lines/${line.id}`, { list: "misc" })).status).toBe(400);
+    expect((await admin.call("POST", `${path}/lines`, { list: "nope", name: "Thing" })).status).toBe(400);
   });
 });
 
@@ -655,8 +654,8 @@ describe("event supply requirements (FLOW-135/225)", () => {
     ));
     expect(rows.map((row) => row.quantity).sort((a, b) => a - b)).toEqual([120, 120, 240]);
     const pull = await pullList(event.id);
-    expect(pull.groups.flatMap((group) => group.lines).find((line) => line.name === "Napkin"))
-      .toMatchObject({ quantity: 240, group: "supplies" });
+    expect(pull.lists.flatMap((group) => group.lines).find((line) => line.name === "Napkin"))
+      .toMatchObject({ quantity: 240, list: "misc" });
   });
 });
 

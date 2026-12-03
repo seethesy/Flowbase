@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { defaultHiddenEventCards } from "./event-cards";
 import { id, text } from "./schema-primitives";
 import { allergenLabels, ingredientCategories, ratioBasisSchema } from "./inventory";
 import { defaultLeadSources } from "./leads";
@@ -220,6 +221,9 @@ export const businessDefaultsSchema = z.object({
   runOfShowGuestThreshold: z.number().int().min(1).max(10_000).default(150),
   // The cleanup checklist every new BEO starts from (FLOW-146).
   cleanupTemplate: z.array(cleanupSectionSchema).max(20).default(defaultCleanupTemplate),
+  // FLOW-483: event cards an event hides until someone shows them there
+  // (Settings › Records › Event cards).
+  hiddenEventCards: keyList.default([...defaultHiddenEventCards]),
 });
 export type BusinessDefaults = z.infer<typeof businessDefaultsSchema>;
 

@@ -13,36 +13,39 @@ const items = (page: Page) => page.locator(".pull-lines .pull-item");
 
 async function openPullList(page: Page) {
   await page.goto(`/#/events/${fallGala().id}`);
-  await page.getByRole("heading", { name: "Pull list" }).first().scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "Rental Pull List" }).first().scrollIntoViewIfNeeded();
 }
+const card = (page: Page, list: "Rental" | "Bar" | "Misc") =>
+  page.locator(`[data-pull-list="${list.toLowerCase()}"]`);
 
-async function seedList(lines: Partial<typeof s.pullListLines.$inferInsert>[]) {
+// FLOW-489: lines sit on the Rental list unless they say otherwise; `show`
+// shows the (by default hidden) Bar or Misc card on the event.
+async function seedList(lines: Partial<typeof s.pullListLines.$inferInsert>[], show: ("bar-pull-list" | "misc-pull-list")[] = []) {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await seedInventory({ items: [chairs(), chafingDish()] });
   await browserDb(async (db) => {
     const [list] = await db.insert(s.pullLists).values({ eventId: fallGala().id }).returning();
     if (lines.length)
-      await db.insert(s.pullListLines).values(lines.map((line) => ({ pullListId: list.id, group: "kitchen_equipment", name: "", ...line })));
+      await db.insert(s.pullListLines).values(lines.map((line) => ({ pullListId: list.id, list: "rental", name: "", ...line })));
+    if (show.length)
+      await db.insert(s.eventCardChoices).values(show.map((cardId) => ({ eventId: fallGala().id, cardId, shown: true })));
   });
 }
 
-// FLOW-478 AC1: the search bar filters lines by item name or notes across groups.
+// FLOW-478 AC1: the search bar filters the card's lines by item name or notes.
 test("searches the pull list by item name or notes and shows everything again when cleared", async ({ page }) => {
   await seedList([
-    { group: "kitchen_equipment", itemId: chafingDish().id, name: "Chafing dish", quantity: 4 },
-    { group: "kitchen_equipment", itemId: chairs().id, name: "Chiavari Chair", quantity: 40 },
-    { group: "decor", name: "Synthetic vases", quantity: 2, notes: "near the chafers" },
+    { itemId: chafingDish().id, name: "Chafing dish", quantity: 4 },
+    { itemId: chairs().id, name: "Chiavari Chair", quantity: 40 },
+    { name: "Synthetic vases", quantity: 2, notes: "near the chafers" },
   ]);
   await openPullList(page);
-  const headings = page.locator(".pull-group .pull-group-head h3");
-  const search = page.getByRole("searchbox", { name: "Search the pull list" });
+  const search = page.getByRole("searchbox", { name: "Search the Rental Pull List" });
   await search.fill("chaf");
   await expect(items(page)).toHaveText(["Chafing dish", "Synthetic vases"]);
-  await expect(headings).toHaveText(["Kitchen equipment", "Decor"]);
   await search.fill("no such thing");
   await expect(page.getByText("No lines match.")).toBeVisible();
   await search.fill("");
-  await expect(headings).toHaveText(["Kitchen equipment", "Decor", "Supplies"]);
   await expect(items(page)).toHaveCount(3);
 });
 
@@ -68,7 +71,8 @@ test("checks a line off in place and keeps it after a reload", async ({ page }) 
 test("adds lines from the type-ahead add row with the keyboard and flags a typed name", async ({ page }) => {
   await seedList([]);
   await openPullList(page);
-  await choose(page.getByRole("combobox", { name: "Category" }), { label: "Decor" });
+  // FLOW-489: no Category; the line goes on the card's list.
+  await expect(page.getByRole("combobox", { name: "Category" })).toHaveCount(0);
   await page.getByLabel("New line quantity").fill("4");
   await page.keyboard.press("Tab");
   await page.keyboard.type("chaf");
@@ -79,8 +83,7 @@ test("adds lines from the type-ahead add row with the keyboard and flags a typed
   await expect(page.getByLabel("New line notes")).toBeFocused();
   await page.keyboard.type("spare fuel");
   await page.keyboard.press("Enter");
-  // The Category the person chose wins over the item's group.
-  await expect(page.locator('.pull-group[data-group="decor"] .pull-item')).toHaveText(["Chafing dish"]);
+  await expect(card(page, "Rental").locator(".pull-item")).toHaveText(["Chafing dish"]);
   await expect(page.getByLabel("Notes for Chafing dish")).toHaveValue("spare fuel");
   await expect(page.getByLabel("Quantity of Chafing dish")).toHaveValue("4");
   await expect(page.getByLabel("New line quantity")).toBeFocused();
@@ -100,9 +103,9 @@ test("adds lines from the type-ahead add row with the keyboard and flags a typed
 // highlighted row; the ⋯ menu holds the line's other details.
 test("flags a line with no quantity with the yellow icon and edits details from the ⋯ menu", async ({ page }) => {
   await seedList([
-    { group: "kitchen_equipment", name: "Synthetic napkins", quantity: null },
-    { group: "kitchen_equipment", itemId: chairs().id, name: "Chiavari Chair", quantity: 40 },
-  ]);
+    { name: "Synthetic napkins", quantity: null },
+    { itemId: chairs().id, name: "Chiavari Chair", quantity: 40 },
+  ], ["misc-pull-list"]);
   await openPullList(page);
   const napkins = row(page, "Synthetic napkins");
   // No quantity and not linked.
@@ -122,67 +125,68 @@ test("flags a line with no quantity with the yellow icon and edits details from 
   await details.getByLabel("Setup day for Chiavari Chair").check();
   await choose(details.getByRole("combobox", { name: "Status of Chiavari Chair" }), "loaded");
   await expect(page.getByRole("button", { name: "Cross off Chiavari Chair" })).toHaveAttribute("aria-pressed", "true");
-  await choose(details.getByRole("combobox", { name: "Group of Chiavari Chair" }), { label: "Decor" });
-  await expect(page.locator('.pull-group[data-group="decor"] .pull-item')).toHaveText(["Chiavari Chair"]);
+  // FLOW-489: "Move to list" in place of "Move to group".
+  await choose(details.getByRole("combobox", { name: "Move Chiavari Chair to list" }), { label: "Misc Pull List" });
+  await expect(card(page, "Misc").locator(".pull-item")).toHaveText(["Chiavari Chair"]);
   await expect.poll(() => browserDb(async (db) => {
     const line = (await db.select().from(s.pullListLines)).find((l) => l.name === "Chiavari Chair")!;
-    return { unload: line.unload, setupDay: line.setupDay, status: line.status, group: line.group, section: line.sectionId !== null };
-  })).toEqual({ unload: "Buffet", setupDay: true, status: "loaded", group: "decor", section: true });
-  // The row remounted in its new group, so the menu starts closed.
+    return { unload: line.unload, setupDay: line.setupDay, status: line.status, list: line.list, section: line.sectionId !== null };
+  })).toEqual({ unload: "Buffet", setupDay: true, status: "loaded", list: "misc", section: true });
+  // The row remounted on its new card, so the menu starts closed.
   await page.getByRole("button", { name: "More for Chiavari Chair" }).click();
   await page.getByRole("group", { name: "Details of Chiavari Chair" }).getByRole("button", { name: "Remove Chiavari Chair" }).click();
   await expect(row(page, "Chiavari Chair")).toHaveCount(0);
 });
 
-// FLOW-440: add a custom group, move lines into it, move it to the top, hide a
-// group and bring it back. The layout is saved per event.
-test("adds, reorders and hides pull list groups and keeps them after a reload", async ({ page }) => {
+// FLOW-489 AC1–AC3: three cards, defaults Rental shown and Bar and Misc
+// hidden; pullers per list; one schedule shown on every card.
+test("shows the Rental, Bar and Misc Pull Lists as their own cards with pullers and one schedule", async ({ page }) => {
   await seedList([
-    { group: "kitchen_equipment", name: "Synthetic napkins", quantity: 10 },
-    { group: "kitchen_equipment", name: "Synthetic tablecloths", quantity: 4 },
-    { group: "decor", name: "Synthetic vases", quantity: 2 },
-  ]);
+    { itemId: chairs().id, name: "Chiavari Chair", quantity: 40 },
+    { list: "bar", name: "Synthetic ice bins", quantity: 3 },
+    { list: "misc", name: "Synthetic vases", quantity: 2 },
+  ], ["bar-pull-list"]);
   await openPullList(page);
-  const headings = page.locator(".pull-group .pull-group-head h3");
-  await expect(headings).toHaveText(["Kitchen equipment", "Decor", "Supplies"]);
-  const moveTo = async (name: string, group: string) => {
-    await page.getByRole("button", { name: `More for ${name}` }).click();
-    await choose(page.getByRole("combobox", { name: `Group of ${name}` }), { label: group });
-  };
+  await expect(page.getByRole("heading", { name: "Rental Pull List" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bar Pull List" })).toBeVisible();
+  // Misc is hidden by default on the event.
+  await expect(page.getByRole("heading", { name: "Misc Pull List" })).toHaveCount(0);
+  await expect(card(page, "Bar").locator(".pull-item")).toHaveText(["Synthetic ice bins"]);
+  await expect(page.getByRole("combobox", { name: "Category" })).toHaveCount(0);
+  await expect(page.getByLabel("New group name")).toHaveCount(0);
 
-  // AC1: add Linens, move two lines into it, move it to the top.
-  await page.getByLabel("New group name").fill("Linens");
-  await page.getByRole("button", { name: "Add group" }).click();
-  await expect(headings).toHaveText(["Kitchen equipment", "Decor", "Supplies", "Linens"]);
-  await moveTo("Synthetic napkins", "Linens");
-  await expect(page.locator('.pull-group:has(h3:text-is("Linens")) .pull-item')).toHaveText(["Synthetic napkins"]);
-  await moveTo("Synthetic tablecloths", "Linens");
-  await expect(page.locator('.pull-group:has(h3:text-is("Linens")) .pull-item')).toHaveText(["Synthetic napkins", "Synthetic tablecloths"]);
-  for (let step = 0; step < 3; step += 1) {
-    await page.getByRole("button", { name: "Move Linens up" }).click();
-    await expect(headings.nth(2 - step)).toHaveText("Linens");
-  }
-  await page.reload();
-  await expect(headings).toHaveText(["Linens", "Kitchen equipment", "Decor", "Supplies"]);
+  // One schedule: set on the Rental card, shown on the Bar card.
+  await card(page, "Rental").locator('input[type="date"]').fill("2026-12-10");
+  await expect(card(page, "Bar").locator('input[type="date"]')).toHaveValue("2026-12-10");
+  // Pullers per list (Admin).
+  await choose(page.getByRole("combobox", { name: "Pullers for the Rental Pull List" }), { label: "Test Admin" });
+  await expect(page.getByRole("combobox", { name: "Pullers for the Rental Pull List" })).toContainText("Test Admin");
+  await expect(page.getByRole("combobox", { name: "Pullers for the Bar Pull List" })).toContainText("Nobody");
+  await expect.poll(() => browserDb(async (db) => (await db.select().from(s.pullListPullers)).map((row) => row.list))).toEqual(["rental"]);
+});
 
-  // AC2: hide Decor; "Show hidden (1)" brings it back.
-  await page.getByRole("button", { name: "Hide Decor" }).click();
-  await expect(headings).toHaveText(["Linens", "Kitchen equipment", "Supplies"]);
-  await expect(items(page).filter({ hasText: "Synthetic vases" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Show hidden (1)" }).click();
-  await expect(page.locator(".pull-group[data-hidden] h3")).toContainText("Decor");
-  await page.getByRole("button", { name: "Show Decor" }).click();
-  await expect(headings).toHaveText(["Linens", "Kitchen equipment", "Decor", "Supplies"]);
-  await expect(page.getByRole("button", { name: /Show hidden/ })).toHaveCount(0);
+// FLOW-489 AC5: one printout with a section per shown list.
+test("prints one sheet with a section per shown list and leaves a hidden list off", async ({ page }) => {
+  await seedList([
+    { itemId: chairs().id, name: "Chiavari Chair", quantity: 40 },
+    { list: "bar", name: "Synthetic ice bins", quantity: 3 },
+    { list: "misc", name: "Synthetic vases", quantity: 2 },
+  ], ["bar-pull-list"]);
+  await openPullList(page);
+  await page.evaluate(() => { window.print = () => {}; });
+  await card(page, "Rental").getByRole("button", { name: "Print" }).click();
+  const sheet = page.locator(".pull-print-sheet");
+  await expect(sheet.locator("section h3")).toHaveText([/Rental Pull List/, /Bar Pull List/]);
+  await expect(sheet).toContainText("Synthetic ice bins");
+  await expect(sheet).not.toContainText("Synthetic vases");
 });
 
 // FLOW-479 AC5: the Admin keeps every FLOW-478 control.
-test("gives the Admin the group tools, schedule, Regenerate and ⋯ details", async ({ page }) => {
+test("gives the Admin the pullers, schedule, Regenerate and ⋯ details", async ({ page }) => {
   await seedList([{ itemId: chairs().id, name: "Chiavari Chair", quantity: 40, createdBy: seedUsers[1].id }]);
   await openPullList(page);
   await expect(page.getByRole("button", { name: "Regenerate pull list" })).toBeVisible();
-  await expect(page.getByLabel("New group name")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Hide Decor" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Pullers for the Rental Pull List" })).toBeVisible();
   await expect(page.getByText("Start pulling (date)")).toBeVisible();
   await expect(page.getByLabel("Quantity of Chiavari Chair")).toBeEditable();
   await expect(page.getByLabel("Notes for Chiavari Chair")).toBeEditable();
@@ -195,8 +199,8 @@ test("gives the Admin the group tools, schedule, Regenerate and ⋯ details", as
 databaseTest("gives other staff the simple view: search, check, add and remove their own unchecked lines", async ({ page }) => {
   const manager = seedUsers.find((u) => u.role === "sales_manager")!;
   await seedList([
-    { group: "kitchen_equipment", itemId: chairs().id, name: "Chiavari Chair", quantity: 40, sourceKey: "line:chairs" },
-    { group: "decor", name: "Synthetic vases", quantity: 2, createdBy: signedInUser.id },
+    { itemId: chairs().id, name: "Chiavari Chair", quantity: 40, sourceKey: "line:chairs" },
+    { name: "Synthetic vases", quantity: 2, createdBy: signedInUser.id },
   ]);
   await mockBrowserAuth(page, { userId: manager.id });
   await openPullList(page);
@@ -204,13 +208,12 @@ databaseTest("gives other staff the simple view: search, check, add and remove t
   await expect(page.getByRole("button", { name: "Cross off Chiavari Chair" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^More for / })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Regenerate pull list/ })).toHaveCount(0);
-  await expect(page.getByLabel("New group name")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^(Move|Hide|Show|Drag) / })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: /^Pullers for/ })).toHaveCount(0);
   await expect(page.getByText("Start pulling (date)")).toHaveCount(0);
   await expect(page.getByLabel("Quantity of Chiavari Chair")).toHaveCount(0);
-  await page.getByRole("searchbox", { name: "Search the pull list" }).fill("vases");
+  await page.getByRole("searchbox", { name: "Search the Rental Pull List" }).fill("vases");
   await expect(items(page)).toHaveText(["Synthetic vases"]);
-  await page.getByRole("searchbox", { name: "Search the pull list" }).fill("");
+  await page.getByRole("searchbox", { name: "Search the Rental Pull List" }).fill("");
 
   // Check a line; add a picked item and a typed name.
   await page.getByRole("button", { name: "Cross off Chiavari Chair" }).click();

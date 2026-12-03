@@ -4,8 +4,6 @@ import {
   allocateConsumable,
   allocatePool,
   allocatedEventStatuses,
-  type BarPlan,
-  type BarPlanInput,
   type PoolDemand,
   type PoolItem,
   requiredQuantity,
@@ -96,6 +94,9 @@ let onOrderSource: OnOrderSource = vendorOrdersOnOrder;
 export const registerOnOrderSource = (source: OnOrderSource) => {
   onOrderSource = source;
 };
+// What is on order for an item, with when each order is due (FLOW-487 reads it
+// for a Drinks item's projected stock).
+export const onOrderFor = (tx: DbLike, itemId: string) => onOrderSource(tx, itemId);
 
 const round = (value: number) => Math.round(value * 10_000) / 10_000;
 
@@ -624,137 +625,6 @@ export async function setManualRequirements(
     await replaceRequirements(tx, actor, eventId, "manual", input.lines);
   });
   return listRequirements(db, actor, eventId);
-}
-
-// --- Bar plan (FLOW-170) --------------------------------------------------------
-
-const tierKey = (line: { category: string; subcategory: string; tier: string }) =>
-  `${line.category}|${line.subcategory}|${line.tier}`;
-
-// The event's bar lines: by item (requirements with source "bar") and by tier,
-// with what the last recompute decided for each.
-export async function getBarPlan(db: Db, actor: Actor, eventId: string): Promise<BarPlan> {
-  const event = await findVisibleEvent(db, actor, eventId);
-  const items = (await listRequirements(db, actor, eventId)).filter((line) => line.source === "bar");
-  const lines = await db
-    .select({ line: eventBarTiers, reorderName: allInventoryItems.name })
-    .from(eventBarTiers)
-    .leftJoin(allInventoryItems, eq(allInventoryItems.id, eventBarTiers.reorderItemId))
-    .where(and(eq(eventBarTiers.eventId, eventId), isNull(eventBarTiers.archivedAt)))
-    .orderBy(asc(eventBarTiers.category), asc(eventBarTiers.subcategory), asc(eventBarTiers.tier));
-  const pools = lines.length
-    ? await db
-        .select({
-          name: allInventoryItems.name,
-          category: allInventoryItems.category,
-          tier: allInventoryItems.tier,
-          subcategory: inventoryBarDetails.subcategory,
-        })
-        .from(allInventoryItems)
-        .leftJoin(inventoryBarDetails, eq(inventoryBarDetails.itemId, allInventoryItems.id))
-        .where(
-          and(
-            eq(allInventoryItems.kind, "consumable"),
-            eq(allInventoryItems.subtype, "bar"),
-            eq(allInventoryItems.active, true),
-            isNull(allInventoryItems.archivedAt),
-            inArray(allInventoryItems.category, [...new Set(lines.map(({ line }) => line.category))]),
-          ),
-        )
-        .orderBy(asc(allInventoryItems.name))
-    : [];
-  return {
-    items,
-    tiers: lines.map(({ line, reorderName }) => ({
-      id: line.id,
-      category: line.category,
-      subcategory: line.subcategory,
-      tier: line.tier,
-      basis: line.basis,
-      quantity: line.quantity,
-      required: requiredQuantity(line, event.guestCount),
-      allocated: line.allocated,
-      shortage: line.shortage,
-      orderBy: line.orderBy,
-      reorderItemName: line.computedAt ? reorderName : null,
-      items: pools
-        .filter(
-          (item) =>
-            item.category === line.category &&
-            item.tier === line.tier &&
-            (!line.subcategory || item.subcategory === line.subcategory),
-        )
-        .map((item) => item.name),
-    })),
-  };
-}
-
-// Replaces the event's bar lines, by item and by tier, as a set, and asks for the
-// items and tier pools they touch to be recomputed.
-export async function setBarPlan(db: Db, actor: Actor, eventId: string, input: BarPlanInput): Promise<BarPlan> {
-  const items = input.items ?? [];
-  const tiers = (input.tiers ?? []).map((line) => ({
-    category: line.category,
-    subcategory: line.subcategory ?? "",
-    tier: line.tier,
-    basis: line.basis ?? "fixed",
-    quantity: line.quantity,
-  }));
-  await db.transaction(async (tx) => {
-    await lockVisibleEvent(tx, actor, eventId);
-    const ids = items.map((line) => line.itemId);
-    if (ids.length) {
-      const rows = await tx
-        .select({ id: allInventoryItems.id, subtype: allInventoryItems.subtype, archivedAt: allInventoryItems.archivedAt })
-        .from(allInventoryItems)
-        .where(inArray(allInventoryItems.id, ids));
-      if (rows.length !== ids.length || rows.some((row) => row.subtype !== "bar" || row.archivedAt))
-        throw new ApiError(400, "INVALID_REQUEST", "Bar lines can only name existing bar items.");
-    }
-    await replaceRequirements(tx, actor, eventId, "bar", items);
-
-    const existing = await tx
-      .select()
-      .from(eventBarTiers)
-      .where(and(eq(eventBarTiers.eventId, eventId), isNull(eventBarTiers.archivedAt)));
-    const wanted = new Map(tiers.map((line) => [tierKey(line), line]));
-    for (const row of existing) {
-      const line = wanted.get(tierKey(row));
-      if (!line)
-        await tx
-          .update(eventBarTiers)
-          .set({ archivedAt: new Date(), updatedBy: actor.userId })
-          .where(eq(eventBarTiers.id, row.id));
-      else if (row.basis !== line.basis || row.quantity !== line.quantity)
-        await tx
-          .update(eventBarTiers)
-          .set({ basis: line.basis, quantity: line.quantity, updatedBy: actor.userId })
-          .where(eq(eventBarTiers.id, row.id));
-    }
-    const kept = new Set(existing.map(tierKey));
-    const added = tiers.filter((line) => !kept.has(tierKey(line)));
-    if (added.length)
-      await tx
-        .insert(eventBarTiers)
-        .values(added.map((line) => ({ eventId, ...line, createdBy: actor.userId, updatedBy: actor.userId })));
-    await writeAudit(tx, actor, {
-      entityType: "event_requirements",
-      entityId: eventId,
-      action: "update",
-      before: Object.fromEntries(
-        existing.map((row) => [`tier:${tierKey(row)}`, { basis: row.basis, quantity: row.quantity }]),
-      ),
-      after: Object.fromEntries(
-        tiers.map((line) => [`tier:${tierKey(line)}`, { basis: line.basis, quantity: line.quantity }]),
-      ),
-    });
-    const pools = new Map(
-      [...existing, ...tiers].map((line) => [`${line.category}|${line.tier}`, line]),
-    );
-    for (const { category, tier } of pools.values()) await requestBarRecompute(tx, category, tier);
-    await requestEventRecompute(tx, eventId);
-  });
-  return getBarPlan(db, actor, eventId);
 }
 
 // Who gets the item, in booking order, and who is short (AC1/AC2).

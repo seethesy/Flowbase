@@ -39,10 +39,10 @@ describe("the Event page's Details cards (FLOW-429)", () => {
   });
 });
 
-// FLOW-452: the Inventory block is four blocks, Equipment holds where
-// Inventory was and the other three below it.
+// FLOW-452: the Inventory block is its own cards, Equipment holds where
+// Inventory was and the others below it (FLOW-487 retired the Bar plan card).
 describe("the Event page's Inventory cards (FLOW-452)", () => {
-  const cards = ["equipment-holds", "rental-requests", "consumable-needs", "bar-plan"];
+  const cards = ["equipment-holds", "rental-requests", "consumable-needs"];
   const before: LayoutDoc = {
     ...emptyLayout(),
     grid: { rows: [3000, 5000, 2000].map((height) => newRow([10000], height)) },
@@ -54,7 +54,7 @@ describe("the Event page's Inventory cards (FLOW-452)", () => {
     expect(liveEditRenames.blocks["events.detail/inventory"]).toBe("equipment-holds");
   });
 
-  it("shows all four cards on a layout saved before, Equipment holds where Inventory was (AC2)", () => {
+  it("shows every card on a layout saved before, Equipment holds where Inventory was (AC2)", () => {
     const merged = withCodeBlocks(renameLayoutDoc("events.detail", before), pageCode);
     const at = (id: string) => merged.blocks.find((block) => block.id === id);
     expect(at("inventory")).toBeUndefined();
@@ -68,5 +68,21 @@ describe("the Event page's Inventory cards (FLOW-452)", () => {
     const blocks = (manifest.layout as Record<string, { blocks: string[] }>)["events.detail"].blocks;
     expect(blocks).toEqual(expect.arrayContaining(cards));
     expect(blocks).not.toContain("inventory");
+  });
+});
+
+// FLOW-489: the pull list is three cards; the Rental Pull List keeps the old
+// block's place. FLOW-487: the Bar plan block is retired for the Drinks card.
+describe("the Event page's pull list and drinks cards (FLOW-487, FLOW-489)", () => {
+  it("renames the saved Pull list block to the Rental Pull List and retires Bar plan", () => {
+    expect(liveEditRenames.blocks["events.detail/pull-list"]).toBe("rental-pull-list");
+    expect(liveEditRenames.removed.blocks).toContain("events.detail/bar-plan");
+  });
+
+  it("lists the three pull list cards and Drinks, and no Pull list or Bar plan block", () => {
+    const blocks = (manifest.layout as Record<string, { blocks: string[] }>)["events.detail"].blocks;
+    expect(blocks).toEqual(expect.arrayContaining(["rental-pull-list", "bar-pull-list", "misc-pull-list", "drinks"]));
+    expect(blocks).not.toContain("pull-list");
+    expect(blocks).not.toContain("bar-plan");
   });
 });

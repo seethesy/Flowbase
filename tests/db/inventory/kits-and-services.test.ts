@@ -66,7 +66,7 @@ beforeAll(async () => {
 const made = { items: [] as string[] };
 const clean = async () => {
   await db.execute(
-    sql`truncate table closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, notifications, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, stock_count_lines, stock_counts, stock_movements, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs`,
+    sql`truncate table event_card_choices, event_drinks, pull_list_pullers, closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, notifications, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, stock_count_lines, stock_counts, stock_movements, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs`,
   );
   await db.delete(schema.taskAssignees);
   // Task managers (FLOW-323) reference tasks.
@@ -178,7 +178,7 @@ const startPlanning = async (eventId: string) => {
   await runJobs();
 };
 const pullLines = async (eventId: string) =>
-  (await admin.send<PullList>("GET", `/api/events/${eventId}/pull-list`)).groups.flatMap((group) => group.lines);
+  (await admin.send<PullList>("GET", `/api/events/${eventId}/pull-list`)).lists.flatMap((each) => each.lines);
 const holdsOf = (eventId: string) =>
   db.select().from(schema.reservations).where(and(eq(schema.reservations.eventId, eventId), isNull(schema.reservations.archivedAt)));
 const requirementsOf = (eventId: string, source: string) =>
@@ -248,19 +248,21 @@ describe("decor kits (FLOW-212)", () => {
     expect((await admin.send<Reservation[]>("GET", `/api/events/${event.id}/reservations`))[0]).toMatchObject({ allocated: 6, shortfall: 0, issue: null });
   });
 
-  it("lists a kit's parts in its Decor group and closes them out once: candles consumed, glassware returned (AC2)", async () => {
+  it("lists a kit's parts on its Misc Pull List and closes them out once: candles consumed, glassware returned (AC2)", async () => {
     const { hurricane, candle, kit } = await candleSet(20);
     const { event } = await eventWith([line("L1", "decor", "Centerpiece Candle Set", { quantity: 10, catalogId: kit.id })]);
     await startPlanning(event.id);
     const lines = await pullLines(event.id);
-    expect(lines.map((row) => `${row.group}:${row.name}:${row.quantity}`).sort()).toEqual([
-      "decor:Glass hurricane:10",
-      "decor:Taper candle:10",
+    expect(lines.map((row) => `${row.list}:${row.name}:${row.quantity}`).sort()).toEqual([
+      "misc:Glass hurricane:10",
+      "misc:Taper candle:10",
     ]);
     // Kit candles aren't also counted as Supplies.
     expect(await requirementsOf(event.id, "supply")).toHaveLength(0);
+    // FLOW-489: the Misc Pull List is hidden by default; shown, the BEO lists
+    // the kit's candles with it.
+    await admin.send("PUT", `/api/events/${event.id}/cards`, { cards: { "misc-pull-list": true } });
     const beo = await admin.send<{ content: unknown }>("GET", `/api/events/${event.id}/beo`);
-    // The BEO's equipment lists leave Supplies out; the kit's candles stay with it.
     expect(JSON.stringify(beo.content)).toContain("Glass hurricane");
     expect(JSON.stringify(beo.content)).toContain("Taper candle");
 
@@ -306,9 +308,9 @@ describe("service offerings in event planning (FLOW-213)", () => {
     expect((await holdsOf(event.id)).map((row) => [row.itemId, row.quantity])).toEqual([[chair.id, 80]]);
 
     await startPlanning(event.id);
-    expect((await pullLines(event.id)).map((row) => `${row.group}:${row.name}:${row.quantity}`).sort()).toEqual([
-      "kitchen_equipment:Chiavari chair:80",
-      "supplies:Linen napkin:160",
+    expect((await pullLines(event.id)).map((row) => `${row.list}:${row.name}:${row.quantity}`).sort()).toEqual([
+      "misc:Linen napkin:160",
+      "rental:Chiavari chair:80",
     ]);
     expect((await requirementsOf(event.id, "supply")).map((row) => [row.itemId, row.quantity])).toEqual([[napkin.id, 160]]);
   });
