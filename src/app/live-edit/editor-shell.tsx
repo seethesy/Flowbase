@@ -103,8 +103,18 @@ export default function EditorShell({ pageName }: { pageName: string }) {
         else live.undo();
         return;
       }
+      // FLOW-467: Ctrl/Cmd+A selects every element of the selection's grid (the page's own with nothing selected).
+      if (mod && (event.key === "a" || event.key === "A") && !event.shiftKey && !editable(event.target) && editor) {
+        const grid = editor.grids.find((each) => each.key === editor.selection?.gridKey) ?? (editor.selection ? undefined : editor.grids.find((each) => each.main));
+        if (grid?.selectAll) {
+          event.preventDefault();
+          grid.selectAll();
+        }
+        return;
+      }
       if (event.key === "Escape" && editor?.selection && !editable(event.target) && !document.querySelector("[role='dialog'][data-state='open'], .live-copy-editor")) {
-        editor.select(editor.selection.parent ?? null);
+        // Esc clears a multi-selection (FLOW-467); otherwise it selects the parent.
+        editor.select(editor.group.length ? null : (editor.selection.parent ?? null));
       }
     };
     document.addEventListener("keydown", onKey);
@@ -238,7 +248,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
         )}
         <nav className="editor-breadcrumb" aria-label="Selection">
           <span className="editor-crumb">{pageName}</span>
-          {(editor?.selection?.crumbs ?? []).map((crumb, index) => (
+          {(editor?.group.length ? [`${editor.group.length} selected`] : (editor?.selection?.crumbs ?? [])).map((crumb, index) => (
             <span className="editor-crumb" key={`${index}:${crumb}`}>
               <span className="editor-crumb-separator" aria-hidden="true">›</span>
               {crumb}
@@ -292,7 +302,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
             <Floating
               className="editor-inspector"
               label="Inspector"
-              title={inspecting ? editor!.selection!.label : "Inspector"}
+              title={editor?.group.length ? `${editor.group.length} selected` : inspecting ? editor!.selection!.label : "Inspector"}
               mode={prefs.inspector === "floating" ? "floating" : "docked"}
               at={prefs.inspectorAt}
               side="right"

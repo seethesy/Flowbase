@@ -153,6 +153,8 @@ export function StructurePanel() {
   }, [editor?.selection, pages.length]);
   if (!pages.length) return <p className="muted">This page has no grid.</p>;
   const selectedKey = editor?.selection?.key;
+  // FLOW-467: the elements selected together on the canvas.
+  const together = (editor?.group ?? []).map((each) => each.key);
   const header = domNodes(document.querySelector(".page-heading"), () => true);
   const pick = (key: string, shift: boolean, act: () => void) => {
     if (shift) {
@@ -172,7 +174,7 @@ export function StructurePanel() {
   );
   return (
     <div className="editor-structure-panel">
-      <p className="muted editor-hint">Click to select. Drag an element onto another (or Alt+Arrow keys) to move it; Shift and click picks several.</p>
+      <p className="muted editor-hint">Click to select; Shift and click adds to the selection. Drag an element onto another (or Alt+Arrow keys) to move it.</p>
       {header.length > 0 && (
         <section aria-label="Page header">
           <h4>Page header</h4>
@@ -184,7 +186,7 @@ export function StructurePanel() {
           {!page.main && <h4>{page.label}</h4>}
           <ul role="tree" aria-label={page.main ? "Page structure" : `${page.label} structure`}>
             {page.tree.map((row) => (
-              <TreeBranch key={row.key} page={page} node={row} selectedKey={selectedKey} several={several} pick={pick} leaf={leaf} />
+              <TreeBranch key={row.key} page={page} node={row} selectedKey={selectedKey} several={[...several, ...together]} pick={pick} leaf={leaf} />
             ))}
           </ul>
         </section>
@@ -251,7 +253,7 @@ function TreeBranch({
               event.dataTransfer.effectAllowed = "move";
             }}
             onKeyDown={onKeyDown}
-            onClick={(event) => pick(key, event.shiftKey, () => page.selectBlock(block))}
+            onClick={(event) => (event.shiftKey ? page.toggleBlock(block) : pick(key, false, () => page.selectBlock(block)))}
           >
             <span>{node.label}</span>
             <small>{node.kind}</small>

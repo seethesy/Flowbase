@@ -18,7 +18,7 @@ import {
 import { builtinCard, cardTitle, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import { blockShown, lineFolded, sameLine, viewGrid, type LineRef } from "../../../shared/page-grid";
 import { fillStyle, GridLayout } from "./grid-layout";
-import { BlockFoldContext } from "../../components/shared/card-fold";
+import { BlockFoldConfigContext, BlockFoldContext } from "../../components/shared/card-fold";
 import { CustomCard } from "../../components/custom-card";
 import { BlockHeading, blockHeadingKey } from "./block-heading";
 import { variantNames } from "./text-variants";
@@ -42,7 +42,8 @@ import {
   policyMatrix,
   sourceArea,
 } from "../../../shared/role-permissions";
-import { roleKeyOf } from "../../../shared/access";
+import { roleKeyOf, type Actor } from "../../../shared/access";
+import { conditionsMet, type Condition } from "../../../shared/show-when";
 
 // The entire layout toolbar and editor are loaded only when an Admin edits.
 const PageGridEditor = lazy(() => import("./page-grid-editor"));
@@ -205,7 +206,7 @@ export function PageGrid({
       {layout.editing ? (
         <Suspense fallback={null}><PageGridEditor layout={layout} doc={doc} builtins={builtins} content={content} /></Suspense>
       ) : (
-        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={role} builtins={builtins} />
+        <GridView pageKey={pageKey} doc={doc} content={content} record={layout.record} role={role} actor={actor} builtins={builtins} />
       )}
     </PageLayoutProvider>
   );
@@ -225,6 +226,7 @@ function GridView({
   record,
   role,
   builtins,
+  actor,
 }: {
   pageKey: string;
   doc: LayoutDoc;
@@ -232,8 +234,12 @@ function GridView({
   record: PageLayout["record"];
   role: string | undefined;
   builtins: BuiltinBlock[];
+  actor: Actor | null;
 }) {
-  const shown = doc.blocks.filter(blockShown);
+  // FLOW-469: a block whose conditions the record doesn't meet is left out and
+  // its cell stays empty, like a hidden block. Re-checked whenever the page's
+  // record changes (a status change, an Edit save).
+  const shown = doc.blocks.filter((block) => blockShown(block) && recordMeets(record, block.showWhen, actor));
   const present = shown.filter(
     (block) => blockVisible(pageKey, block, role) && (block.kind !== "builtin" || content.has(block.id)),
   );
@@ -303,7 +309,9 @@ function GridView({
         >
           <GridNesting.Provider value={true}>
             <BlockFoldContext.Provider value={folds.reporter(block.id)}>
-              <BlockContent pageKey={pageKey} block={block} content={content} record={record} />
+              <BlockFoldConfigContext.Provider value={block.fold ?? null}>
+                <BlockContent pageKey={pageKey} block={block} content={content} record={record} />
+              </BlockFoldConfigContext.Provider>
             </BlockFoldContext.Provider>
           </GridNesting.Provider>
         </div>
@@ -351,6 +359,13 @@ function useBlockFolds() {
     [reports],
   );
   return { folded, reporter };
+}
+
+// Whether the page record meets an element's conditions (FLOW-469). With no
+// record (not a record page) conditions don't apply.
+export function recordMeets(record: PageLayout["record"], conditions: Condition[] | undefined, actor: Actor | null): boolean {
+  if (!conditions?.length || !record) return true;
+  return conditionsMet(record.source, record.row ?? null, conditions, { actor });
 }
 
 export function BlockContent({

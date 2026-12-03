@@ -6,6 +6,7 @@ import { styleContrastOk } from "./contrast";
 import type { DeletableEntity } from "./deletions";
 import { asLatest, gridProblems, SHARE_TOTAL } from "./page-grid";
 import { MAX_TABLE_FILTERS, tableFilterItemSchema } from "./table-filters";
+import { conditionProblem, showWhenSchema, type Condition } from "./show-when";
 
 // Saved page layouts (FLOW-253): one LayoutDoc per page, shared by everyone, live
 // on Save through the same live-edit session as wording (FLOW-240). Table column
@@ -203,6 +204,8 @@ export const boxSchema = z
     free: freeSchema.optional(),
     // FLOW-459: a field box shows its value without its label.
     labelHidden: z.boolean().optional(),
+    // FLOW-469: shown only when the page record meets these conditions.
+    showWhen: showWhenSchema.optional(),
     ...lifecycleShape,
   })
   .strict()
@@ -266,6 +269,14 @@ export const cardSourceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("list"), list: z.enum(sourceKeys) }).strict(),
 ]);
 export type CardSource = z.infer<typeof cardSourceSchema>;
+// FLOW-463: whether people can collapse a card, and how it starts. `stamp`
+// changes whenever the Admin changes `start`, so everyone's remembered fold
+// for the card (FLOW-347 A1) is reset once. Absent: the code decides.
+export const foldStarts = ["open", "collapsed"] as const;
+export const foldSchema = z
+  .object({ allowed: z.boolean(), start: z.enum(foldStarts), stamp: z.string().max(40).optional() })
+  .strict();
+export type CardFoldConfig = z.infer<typeof foldSchema>;
 // Options every block has (FLOW-278): its look and "Hide on phone". "Fit
 // content" (`fit`) is read from version 1 documents only and dropped on
 // conversion: rows keep their shares (FLOW-319 A4).
@@ -279,6 +290,10 @@ const blockOptions = {
   // FLOW-461: false keeps the card its own height instead of filling its cell.
   fill: z.boolean().optional(),
   free: freeSchema.optional(),
+  // FLOW-463: can people collapse it, and does it start open.
+  fold: foldSchema.optional(),
+  // FLOW-469: shown only when the page record meets these conditions.
+  showWhen: showWhenSchema.optional(),
 };
 
 // One item of a row (FLOW-432) and the row's saved order.
@@ -637,10 +652,24 @@ function checkBoxGrid(container: { grid?: BoxGrid["grid"]; boxes: LayoutBox[] },
     problems.push({ path: `${path}.${problem.path.replace(/^blocks\./, "boxes.")}`, message: problem.message });
 }
 
-function checkBoxes(boxes: LayoutBox[], source: SourceKey | null, path: string, problems: LayoutProblem[]) {
+// FLOW-469: conditions name the page record's fields; only on a record page.
+function checkShowWhen(conditions: Condition[] | undefined, recordSource: SourceKey | null, path: string, problems: LayoutProblem[]) {
+  if (!conditions?.length) return;
+  if (!recordSource) {
+    problems.push({ path, message: "Conditions only work on a record's page." });
+    return;
+  }
+  conditions.forEach((condition, i) => {
+    const problem = conditionProblem(recordSource, condition);
+    if (problem) problems.push({ path: `${path}.${i}.${problem.path}`, message: problem.message });
+  });
+}
+
+function checkBoxes(boxes: LayoutBox[], source: SourceKey | null, path: string, problems: LayoutProblem[], recordSource: SourceKey | null) {
   boxes.forEach((box, index) => {
     if (!styleContrastOk(box.style))
       problems.push({ path: `${path}.${index}.style`, message: "Text and background colors are too close." });
+    checkShowWhen(box.showWhen, recordSource, `${path}.${index}.showWhen`, problems);
     if (box.kind !== "field") return;
     if (!source || !fieldDef(source, box.field!))
       problems.push({ path: `${path}.${index}.field`, message: `Unknown field "${box.field}".` });
@@ -685,7 +714,7 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
       });
     else {
       checkBoxGrid(card.display, `${path}.display`, problems);
-      checkBoxes(card.display.boxes, source, `${path}.display.boxes`, problems);
+      checkBoxes(card.display.boxes, source, `${path}.display.boxes`, problems, recordSource);
     }
   };
   // Validate lifecycle combinations even for direct callers, not only HTTP parsing.
@@ -705,6 +734,7 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
     ids.add(block.id);
     if (!styleContrastOk(block.style))
       problems.push({ path: `${path}.style`, message: "Text and background colors are too close." });
+    checkShowWhen(block.showWhen, recordSource, `${path}.showWhen`, problems);
     if (block.kind === "builtin") {
       if (!block.data) return;
       const card = builtinCard(pageKey, block.id, block.data);
@@ -764,7 +794,7 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
       continue;
     }
     checkBoxGrid(boxes, `fieldBoxes.${key}`, problems);
-    checkBoxes(boxes.boxes, recordSource, `fieldBoxes.${key}.boxes`, problems);
+    checkBoxes(boxes.boxes, recordSource, `fieldBoxes.${key}.boxes`, problems, recordSource);
     // FLOW-431: a required field's box can be hidden or deleted too; the
     // record keeps its value and the New form still asks for it.
   }

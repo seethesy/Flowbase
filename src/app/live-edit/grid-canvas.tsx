@@ -99,6 +99,10 @@ export type ItemFrame = {
   // FLOW-462: a free element's resize handles and alignment guides, drawn
   // inside its frame.
   freeChrome: ReactNode;
+  // FLOW-467: one of several selected elements, and the one that draws the
+  // group's mini toolbar (the last picked).
+  grouped: boolean;
+  groupLead: boolean;
 };
 
 type Carry = { id: string; to: Slot | null; pointer: boolean };
@@ -229,6 +233,7 @@ export function GridCanvas<I extends GridItem>({
   renderItem,
   onMessage,
   page,
+  multiSelect = false,
 }: {
   gridKey: string;
   label: string;
@@ -255,6 +260,8 @@ export function GridCanvas<I extends GridItem>({
   onMessage?: (text: string, refused: boolean) => void;
   // A page's own grid: its tools for the rail's panels (FLOW-465, FLOW-466).
   page?: PageTools;
+  // FLOW-467: Shift-click adds or removes an element, Ctrl/Cmd+A selects all.
+  multiSelect?: boolean;
 }) {
   const editor = useEditor();
   const prefs = editor?.prefs;
@@ -301,8 +308,13 @@ export function GridCanvas<I extends GridItem>({
       run: run as GridHandle["run"],
       commit: commit as GridHandle["commit"],
       page,
+      selectAll: multiSelect
+        ? () => editor?.selectGroup(doc.blocks.filter(blockShown).map((item) => selectionFor(item, slotOf(item), [...crumbs, ...slotCrumbs(doc, slotOf(item))])))
+        : undefined,
     }),
-    [gridKey, label, main, doc, names, run, commit, page],
+    // selectionFor and crumbs are rebuilt each render; doc stands for them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [gridKey, label, main, doc, names, run, commit, page, multiSelect, editor?.selectGroup],
   );
   useRegisterGrid(editor ? handle : null);
 
@@ -487,6 +499,10 @@ export function GridCanvas<I extends GridItem>({
 
   // ---- Selection -----------------------------------------------------------------
   const selectedKey = editor?.selection?.key;
+  // FLOW-467: several elements of this grid selected at once.
+  const group = editor?.group.length && editor.group[0].gridKey === gridKey ? editor.group : [];
+  // A Shift-press adds or removes; the focus that follows it mustn't reselect.
+  const toggling = useRef(false);
   const pick = editor?.pick?.gridKey === gridKey ? editor.pick.slot : null;
   const selectItem = (item: I, slot: Slot) => editor?.select(selectionFor(item, slot, [...crumbs, ...slotCrumbs(doc, slot)]));
   const cellSelection = (slot: Slot): Selection => ({
@@ -515,7 +531,7 @@ export function GridCanvas<I extends GridItem>({
 
   // The selection follows its element when it moves (fresh breadcrumb and cell).
   useEffect(() => {
-    if (!editor?.selection || editor.selection.gridKey !== gridKey || editor.selection.kind === "cell") return;
+    if (!editor?.selection || editor.group.length || editor.selection.gridKey !== gridKey || editor.selection.kind === "cell") return;
     const item = doc.blocks.find((b) => blockShown(b) && selectionFor(b, slotOf(b), []).key === editor.selection!.key);
     if (!item) return;
     const fresh = selectionFor(item, slotOf(item), [...crumbs, ...slotCrumbs(doc, slotOf(item))]);
@@ -563,7 +579,10 @@ export function GridCanvas<I extends GridItem>({
   };
 
   const itemFrame = (item: I, slot: Slot, style: CSSProperties): ItemFrame => {
-    const isSelected = selectedKey === selectionFor(item, slot, []).key;
+    const ownKey = selectionFor(item, slot, []).key;
+    const grouped = group.some((each) => each.key === ownKey);
+    // One of a group isn't "selected" alone: no handles, no single mini toolbar.
+    const isSelected = selectedKey === ownKey && !group.length;
     const picked = Boolean(pick && sameLine(pick, slot) && slot.x >= pick.x && slot.x + slot.w <= pick.x + pick.w);
     return {
       slot,
@@ -582,6 +601,8 @@ export function GridCanvas<I extends GridItem>({
         own.current?.querySelector<HTMLElement>(`[data-grid-key="${CSS.escape(gridKey)}"][data-item-id="${CSS.escape(item.id)}"]`)?.focus();
       },
       freeChrome: item.free ? freeChrome(item, isSelected) : null,
+      grouped,
+      groupLead: grouped && selectedKey === ownKey,
       frameProps: {
         tabIndex: 0,
         "data-grid-key": gridKey,
@@ -589,6 +610,7 @@ export function GridCanvas<I extends GridItem>({
         "data-item-id": item.id,
         "data-free": item.free ? "true" : undefined,
         "data-selected": isSelected ? "true" : undefined,
+        "data-grouped": grouped ? "true" : undefined,
         "data-picked": picked ? "true" : undefined,
         "data-drop-target": target && sameSlot(target, slot) && carry?.id !== item.id ? (preview?.ok ? "ok" : "refused") : undefined,
         "aria-label": `${names(item.id)}, ${placeName(slot)}: Enter picks it up to move`,
@@ -601,14 +623,21 @@ export function GridCanvas<I extends GridItem>({
           // A heading, button, filter bar or table inside took the press (FLOW-480).
           const inner = (event.target as HTMLElement).closest("[data-selectable]");
           if (inner && event.currentTarget.contains(inner)) return;
+          // FLOW-467: Shift adds the element to the selection, or takes it out.
+          if (multiSelect && event.shiftKey && editor) {
+            toggling.current = true;
+            window.setTimeout(() => (toggling.current = false), 0);
+            editor.toggleSelect(selectionFor(item, slot, [...crumbs, ...slotCrumbs(doc, slot)]));
+            return;
+          }
           if (event.shiftKey && pickCell(slot, true)) return;
           // A control inside the element (a heading's Style, a fold arrow, a
           // button) acts on its own and doesn't select the element: selecting
           // shows the mini toolbar under the pointer and docks the inspector,
           // which would move the page under the click.
           if ((event.target as HTMLElement).closest(INTERACTIVE)) return;
-          if (!isSelected) selectItem(item, slot);
-          editor?.setPick({ gridKey, slot });
+          if (!isSelected && !grouped) selectItem(item, slot);
+          if (!grouped) editor?.setPick({ gridKey, slot });
           // A free element drags inside its cell (FLOW-462); Move takes it to another.
           if (event.button === 0 && !item.locked)
             pending.current = { id: item.id, x: event.clientX, y: event.clientY, area: item.free ? event.currentTarget.closest<HTMLElement>("[data-free-area]") : undefined };
@@ -617,7 +646,8 @@ export function GridCanvas<I extends GridItem>({
         // drag, which cancels the pointer and ends the free drag at once.
         onDragStart: item.free ? (event) => event.preventDefault() : undefined,
         onFocus: (event) => {
-          if (event.target === event.currentTarget && !isSelected) selectItem(item, slot);
+          if (toggling.current) return;
+          if (event.target === event.currentTarget && !isSelected && !grouped) selectItem(item, slot);
         },
         onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
           if (event.target !== event.currentTarget) return;

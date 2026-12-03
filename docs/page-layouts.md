@@ -690,8 +690,9 @@ like an event's Timeline) register theirs too and follow the page's own.
   opens the inspector); the canvas's selection is highlighted. Drag an element
   onto another (a taken cell swaps) or an empty cell, or press Alt+Up/Down on
   it, to move it by the canvas's rules. Hover shows Hide (the page's own
-  cards) and Lock. Shift-click marks several (their actions: FLOW-467). Hidden
-  and deleted elements aren't listed.
+  cards) and Lock. Shift-click adds an element to the canvas's selection (or
+  takes it out), for FLOW-467's group actions. Hidden and deleted elements
+  aren't listed.
 - **Deleted**: Hidden (n) with Show; Deleted (n) with who deleted it and when,
   Restore (to its last place, or a cell the Admin picks) and Delete forever
   (FLOW-282 rules: built-ins keep a tombstone, custom items go); deleted texts
@@ -744,6 +745,78 @@ inside cards.
 - Tests: `tests/settings/free-placement.test.ts` (model, bounds, order,
   nudge), `free-placement-render.test.tsx` (view mode); Playwright
   `tests/e2e/settings/free-placement.spec.ts` (AC1–AC5).
+
+## Which cards can collapse (FLOW-463)
+
+- **Model** (`shared/layout.ts`): a block may carry
+  `fold: { allowed, start: "open" | "collapsed", stamp? }`. With no `fold`
+  the code decides, as before (`Section collapsible`, `FoldableSections`,
+  FLOW-347/350). No SQL migration.
+- **Render** (`src/components/shared/card-fold.tsx`, `index.tsx`): the page
+  grid gives each block's `fold` through `BlockFoldConfigContext`; the
+  block's outermost card (`Section`, or a custom card via `useCardFolding` /
+  `FoldBody`) takes it and its nested cards don't, so a nested grid's blocks
+  (event tabs) use their own. `allowed: false`: no arrow, always open, not
+  registered with Expand all / Collapse all (which hides when no card on the
+  page can fold). A custom card folds only when allowed and it has a heading.
+- **Remembered choice**: localStorage stores `open`/`closed`, plus
+  `:<stamp>` when the card has one. A stored choice whose stamp isn't the
+  card's current one doesn't count, so when the Admin changes Starts (or turns
+  collapsing on) everyone sees the new start once, then their choice is
+  remembered again.
+- **Editor**: the Layout tab's "People can collapse this card", "Starts: Open
+  / Collapsed" (each change a new stamp) and "Use the page's setting".
+- Tests: `tests/core/card-fold-setting.test.tsx`; Playwright
+  `tests/e2e/settings/card-fold-setting.spec.ts` (AC1–AC4).
+
+## Select several elements (FLOW-467)
+
+- **Selecting** (`editor-context.tsx`, `grid-canvas.tsx`): on a page grid,
+  Shift-click adds or removes a block (`toggleSelect`); one on another grid
+  starts a new selection. Ctrl/Cmd+A selects every block of the selection's
+  grid (the page's own with nothing selected; `GridHandle.selectAll`). Esc
+  clears. `editor.group` holds them in the order picked (the first is the
+  anchor); `selection` is the last picked. Grouped frames get
+  `data-grouped`; the last picked draws the group's mini toolbar. The
+  breadcrumb and inspector title read "N selected".
+- **Actions** (`page-grid-editor.tsx`, `shared/multi-select.ts`): mini toolbar
+  Align (opens Layout; disabled with the reason for snapped elements or
+  different cells), Lock/Unlock, Hide (only when every block is a built-in),
+  Delete (one confirmation naming the count). Inspector: Layout (Align left,
+  centre, right, top, middle, bottom; Distribute horizontally/vertically;
+  Same width/height as the first selected), Style (options that differ show
+  "(Mixed)" and a change applies only that option to all; a preset or
+  Default look replaces the whole style), Visibility (roles, "Mixed" when they
+  differ; not offered with text in the selection). Each action is one commit,
+  so one Undo. Locked blocks are skipped by align, hide and delete, and the
+  message says "N locked item(s) skipped".
+- Readings: boxes inside a card grid and headings/buttons are selected one at
+  a time; the Structure tree's Shift-click comes with FLOW-465.
+- Tests: `tests/settings/multi-select.test.ts`; Playwright
+  `tests/e2e/settings/multi-select.spec.ts` (AC1–AC4).
+
+## Show a card only when… (FLOW-469)
+
+- **Model** (`shared/show-when.ts`, `shared/layout.ts`): a block or a box may
+  carry `showWhen: [{ field, op, value }]` (AND, at most 10), on the page
+  record's source (`recordPages`). Operators by kind: pipeline status (a
+  status labelled `labels.pipeline-status`: is, is not, is at or after, is
+  before; Lost is off the order), choice (is, is not, is any of), yes/no,
+  number and money (=, ≠, >, ≥, <, ≤; money entered in dollars), date (before,
+  after, within the next N days, is set, is empty), text (contains, is empty,
+  is set). `layoutProblems` refuses an unknown field, an operator that doesn't
+  fit, a bad value, or conditions on a page without a record, with the path.
+- **View mode** (`page-grid.tsx`, `layout-boxes.tsx`): an element whose
+  conditions fail is left out and its cell stays empty, like a hidden block,
+  re-checked whenever the page's record row changes (status change, Edit
+  save). A field the viewer can't read counts as empty. Not a security
+  boundary.
+- **Edit mode**: everything shows; an element with conditions has a
+  "Conditional" tag whose tooltip gives the rule. Preview as (FLOW-455)
+  evaluates it. The Visibility tab's "Show only when…" / "+ Add condition"
+  (`show-when-editor.tsx`) lists the record's fields the Admin can read.
+- Tests: `tests/settings/show-when.test.ts`; Playwright
+  `tests/e2e/settings/show-when.spec.ts` (AC1–AC4).
 
 ## Edit mode follows the layout (FLOW-388)
 

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { BringToFront, EyeOff, Lock, Move, Pencil, SendToBack, Unlock } from "lucide-react";
 import { fieldDef, type SourceKey } from "../../../shared/fields";
-import { layoutItemGone, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
+import { layoutItemGone, recordPages, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
 import { NoteSettings } from "./note-settings";
 import {
   slotOf,
@@ -30,6 +30,7 @@ import { GridCanvas, MiniToolbar, type ItemFrame } from "./grid-canvas";
 import { useEditor, useEditorOwner, type MiniAction, type Selection } from "./editor-context";
 import { InspectorCheck, InspectorPortal, VisibilityPanel } from "./inspector-tabs";
 import { LayoutPanel } from "./layout-panel";
+import { ConditionalTag, ShowWhenEditor } from "./show-when-editor";
 
 // A card's grid editor (FLOW-390, version 5 FLOW-454/458): the page grid's
 // editing for the boxes inside a card. Each card row has its own columns and
@@ -74,6 +75,8 @@ export default function CardGridEditor({
   const editor = useEditor();
   const owner = useEditorOwner();
   const pageKey = usePageLayoutContext()?.pageKey ?? "builder";
+  // FLOW-469: a box's conditions read the record of a record page.
+  const conditionSource = recordPages[pageKey]?.source ?? null;
   const gridKey = `card:${pageKey}:${label}`;
   const [placing, setPlacing] = useState<Placing | null>(null);
   const [message, setMessage] = useState({ text: "", refused: false });
@@ -247,6 +250,7 @@ export default function CardGridEditor({
               hideDisabled={lockedReason}
               onDelete={() => remove(box)}
               deleteDisabled={lockedReason}
+              extra={conditionSource && <ShowWhenEditor source={conditionSource} conditions={box.showWhen} onChange={(showWhen) => patch(box.id, { showWhen })} />}
             />
           ),
         }}
@@ -315,6 +319,7 @@ export default function CardGridEditor({
                 data-fill={box.fill === false ? "false" : undefined}
               >
                 {item.freeChrome}
+                <ConditionalTag source={conditionSource} conditions={box.showWhen} />
                 {item.selected && (
                   <MiniToolbar
                     name={boxName}

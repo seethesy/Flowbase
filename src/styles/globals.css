@@ -4758,6 +4758,62 @@ html:has(body.workspace-editing) {
   left: 6px;
   z-index: 3;
 }
+/* FLOW-469: an element shown only when the record meets its conditions. */
+.layout-conditional-tag {
+  position: absolute;
+  bottom: 2px;
+  right: 6px;
+  z-index: 3;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--editor-soft);
+  color: var(--editor);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: help;
+}
+.layout-show-when {
+  display: grid;
+  gap: 8px;
+}
+.layout-condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.layout-condition > input {
+  min-width: 0;
+  max-width: 10rem;
+}
+.layout-condition-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.layout-condition-number input {
+  width: 6rem;
+}
+.layout-condition-and {
+  width: 100%;
+  color: var(--muted, #6b7280);
+  font-size: 12px;
+}
+.layout-condition-remove {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+/* FLOW-467: every element of a multi-selection keeps its outline. */
+[data-grouped="true"] {
+  outline: 2px solid var(--editor);
+  outline-offset: 2px;
+}
+.layout-mixed {
+  color: var(--muted, #6b7280);
+  font-style: italic;
+  font-weight: 400;
+}
 .layout-block-frame {
   height: auto;
 }
