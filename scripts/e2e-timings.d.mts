@@ -39,3 +39,8 @@ export function groupRuns(records: TimingRecord[]): Run[];
 export function fileStats(run: Run): Map<string, FileStat>;
 export function summarize(records: TimingRecord[], options?: { full?: boolean }): Summary;
 export function formatSummary(summary: Summary): string;
+export type Manifest = { $comment: string; runs: string[]; seconds: Record<string, number> };
+export function buildManifest(records: TimingRecord[]): Manifest | null;
+export function manifestText(manifest: Manifest): string;
+export function writeManifest(manifest: Manifest, root?: string): boolean;
+export function saveManifest(records: TimingRecord[], root?: string): boolean;
