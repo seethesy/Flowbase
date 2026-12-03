@@ -4,7 +4,7 @@ import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
-import { builtin, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
+import { builtin, namedBlock, putLayout, row, rowsDoc } from "./page-grid-helpers";
 import { editorBar, inspectorTab, saveAndExit, select, startEditing, tool } from "../live-edit";
 
 // FLOW-467 on the real Worker and database: Shift-click (or Ctrl/Cmd+A)
@@ -24,7 +24,8 @@ async function open(page: Page, layout?: LayoutDoc) {
   if (layout) {
     expect((await putLayout(page, KEY, layout)).status).toBe(200);
     await page.reload();
-    await expect(viewBlock(page, KEY, layout.blocks[0].id)).toBeVisible();
+    // Free blocks sit in their cell's free area, not straight in the row.
+    await expect(page.locator(`.page-grid[data-page-layout="${KEY}"] [data-block-id="${layout.blocks[0].id}"]`)).toBeVisible();
   }
   await startEditing(page);
 }
