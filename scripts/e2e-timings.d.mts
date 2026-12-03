@@ -1,3 +1,4 @@
+import type { TimingManifest } from "./e2e-shards.mjs";
 export type TestTiming = {
   title: string;
   seconds: number;
@@ -44,3 +45,14 @@ export function buildManifest(records: TimingRecord[]): Manifest | null;
 export function manifestText(manifest: Manifest): string;
 export function writeManifest(manifest: Manifest, root?: string): boolean;
 export function saveManifest(records: TimingRecord[], root?: string): boolean;
+export const IMBALANCE_WARNING: number;
+export type ShardReport = { markdown: string; ratio: number; warn: boolean; untimed: string[] };
+export function shardReport(records: TimingRecord[], options: { specs: string[]; manifest: TimingManifest }): ShardReport;
+export function report(paths: string[], options?: { root?: string; summaryFile?: string }): ShardReport;
+export function refresh(options?: {
+  runs?: number;
+  repo?: string;
+  root?: string;
+  gh?: (args: string[]) => string;
+  pages?: number;
+}): boolean;

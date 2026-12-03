@@ -1,9 +1,11 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TestTiming, TimingRecord } from "../../scripts/e2e-timings.mjs";
-import { formatSummary, groupRuns, median, readRecords, summarize } from "../../scripts/e2e-timings.mjs";
+import {
+  formatSummary, groupRuns, median, readRecords, refresh, report, shardReport, summarize,
+} from "../../scripts/e2e-timings.mjs";
 import TimingReporter from "../e2e/timing-reporter";
 
 // FLOW-494: per-spec durations from synthetic shard records (invented specs and numbers).
@@ -121,5 +123,99 @@ describe("timing reporter", () => {
         { title: "retried", seconds: 2.5, attemptSeconds: 6.5, retries: 1, outcome: "flaky" },
       ] },
     ]);
+  });
+});
+
+// FLOW-497: the CI shard report and the refresh command (synthetic data).
+describe("shard report", () => {
+  const shardRecord = (shard: number, secs: number, status = "passed"): TimingRecord => ({
+    ...record("500", shard, { [`tests/e2e/s${shard}.spec.ts`]: [test(secs - 5)] }),
+    shards: 8, predictedSeconds: 180, seconds: secs, status,
+  });
+  const eight = (slowest: number, status = "passed") =>
+    Array.from({ length: 8 }, (_, i) => shardRecord(i + 1, i === 7 ? slowest : 200, i === 7 ? status : "passed"));
+  const options = { specs: ["tests/e2e/s1.spec.ts", "tests/e2e/new.spec.ts"], manifest: { runs: [], seconds: { "tests/e2e/s1.spec.ts": 30 } } };
+
+  it("lists all eight shards with predicted and actual minutes (AC2)", () => {
+    const { markdown, ratio, warn } = shardReport(eight(240), options);
+    for (let shard = 1; shard <= 8; shard++) expect(markdown).toContain(`| ${shard} | 3.0 |`);
+    expect(markdown).toContain("| 8 | 3.0 | 4.0 | passed |");
+    expect(ratio).toBeCloseTo(1.2);
+    expect(warn).toBe(false);
+  });
+
+  it("warns above 1.25 on a passing run, never on a failing one (AC3)", () => {
+    expect(shardReport(eight(251), options).warn).toBe(true);
+    expect(shardReport(eight(251, "failed"), options).warn).toBe(false);
+    expect(shardReport(eight(251).slice(1), options).markdown).toContain("| 1 | – | – | no timing record |");
+  });
+
+  it("names spec files with no manifest entry (AC4)", () => {
+    const { markdown, untimed } = shardReport(eight(200), options);
+    expect(untimed).toEqual(["tests/e2e/new.spec.ts"]);
+    expect(markdown).toContain("- `tests/e2e/new.spec.ts`");
+  });
+
+  it("writes the summary file and the warning annotation", () => {
+    const dir = tempDir();
+    eight(300).forEach((r) => writeFileSync(join(dir, `shard-${r.shard}.json`), JSON.stringify(r)));
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const summaryFile = join(dir, "summary.md");
+    report([dir], { summaryFile });
+    expect(readFileSync(summaryFile, "utf8")).toContain("### Playwright shard times");
+    expect(log.mock.calls.flat().join("\n")).toContain("::warning title=Playwright shards out of balance::");
+    log.mockRestore();
+  });
+});
+
+describe("refresh", () => {
+  // A fake `gh` serving three runs: two complete full-suite runs and a selected one.
+  const fakeGh = (scale: number) => (args: string[]) => {
+    const [command, path] = args;
+    if (command === "api" && path.includes("/workflows/ci.yml/runs"))
+      return JSON.stringify({ workflow_runs: path.endsWith("page=1") ? [{ id: 3 }, { id: 2 }, { id: 1 }] : [] });
+    if (command === "api") {
+      const id = path.split("/runs/")[1].split("/")[0];
+      return JSON.stringify({ artifacts: [{ name: `e2e-timings-${id}-1-1`, expired: false }] });
+    }
+    const id = args[2];
+    const target = args[args.indexOf("-D") + 1];
+    const records = id === "3"
+      ? [record("3", 1, { "tests/e2e/a.spec.ts": [test(1)] }, { mode: "selected", shards: 1 })]
+      : fullRun(id, Number(id) * scale);
+    mkdirSync(target, { recursive: true });
+    records.forEach((r) => writeFileSync(join(target, `shard-${r.shard}.json`), JSON.stringify(r)));
+    return "";
+  };
+  const root = () => {
+    const dir = tempDir();
+    mkdirSync(join(dir, "tests/e2e"), { recursive: true });
+    return dir;
+  };
+
+  it("rebuilds the manifest from the newest complete full-suite runs", () => {
+    const dir = root();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(refresh({ runs: 5, repo: "owner/repo", root: dir, gh: fakeGh(1) })).toBe(true);
+    const manifest = JSON.parse(readFileSync(join(dir, "tests/e2e/timings.json"), "utf8"));
+    expect(manifest.runs).toEqual(["1-1", "2-1"]);
+    expect(manifest.seconds["tests/e2e/c.spec.ts"]).toBe(45);
+    expect(warn.mock.calls.flat().join(" ")).toContain("Found 2 complete full-suite run(s)");
+    log.mockRestore();
+    warn.mockRestore();
+  });
+
+  it("makes no change and says so when the runs give the same manifest (AC5)", () => {
+    const dir = root();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    refresh({ runs: 2, repo: "owner/repo", root: dir, gh: fakeGh(1) });
+    const before = readFileSync(join(dir, "tests/e2e/timings.json"), "utf8");
+    log.mockClear();
+    expect(refresh({ runs: 2, repo: "owner/repo", root: dir, gh: fakeGh(1) })).toBe(false);
+    expect(readFileSync(join(dir, "tests/e2e/timings.json"), "utf8")).toBe(before);
+    expect(log.mock.calls.flat().join("\n")).toContain("is unchanged");
+    vi.restoreAllMocks();
   });
 });

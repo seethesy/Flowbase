@@ -10,10 +10,20 @@
 // (FLOW-495) rebuilds the timing manifest tests/e2e/timings.json, the median
 // seconds per spec file over the complete full-suite runs given, and prints
 // the predicted 8-shard split.
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+//   node scripts/e2e-timings.mjs refresh [--runs 5] [--repo owner/name]
+// (FLOW-497) downloads the duration artifacts of the most recent complete
+// full-suite CI runs with `gh` and rebuilds the manifest from them. It starts
+// no CI run, and says so when the manifest does not change.
+//   node scripts/e2e-timings.mjs report <artifact folder>
+// (FLOW-497, CI's `ci-ok` job) writes each shard's predicted and actual minutes
+// to the job summary and warns when the slowest shard is more than 25% slower
+// than the fastest.
+import { execFileSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { formatSplit, MANIFEST, readManifest, splitSpecs } from "./e2e-shards.mjs";
+import { formatSplit, MANIFEST, readManifest, splitSpecs, weigh } from "./e2e-shards.mjs";
 import { listSpecs } from "./select-e2e.mjs";
 
 const round = (value) => Math.round(value * 10) / 10;
@@ -174,17 +184,107 @@ export function saveManifest(records, root = ".") {
   return changed;
 }
 
+// Above this slowest/fastest ratio of actual shard times, the manifest has
+// drifted; run-to-run noise alone is about 10 to 15%.
+export const IMBALANCE_WARNING = 1.25;
+const minutes = (seconds) => (seconds == null ? "–" : (seconds / 60).toFixed(1));
+
+// The job-summary report for one CI run's shard records.
+export function shardReport(records, { specs, manifest }) {
+  const [run] = groupRuns(records).slice(-1);
+  const byShard = new Map((run?.records ?? []).map((record) => [record.shard, record]));
+  const count = run?.shards ?? 0;
+  const rows = Array.from({ length: count }, (_, i) => byShard.get(i + 1));
+  const present = rows.filter(Boolean);
+  const times = present.map((record) => record.seconds);
+  const ratio = times.length > 1 && Math.min(...times) > 0 ? Math.max(...times) / Math.min(...times) : 1;
+  // A failing shard stops early or retries, so only a passing run is judged.
+  const comparable = count > 1 && present.length === count && present.every((record) => record.status === "passed");
+  const untimed = weigh(specs, manifest).missing;
+  const lines = [
+    "### Playwright shard times",
+    "",
+    "| Shard | Predicted min | Actual min | Result |",
+    "|---|---|---|---|",
+    ...rows.map((record, i) => record
+      ? `| ${i + 1} | ${minutes(record.predictedSeconds)} | ${minutes(record.seconds)} | ${record.status} |`
+      : `| ${i + 1} | – | – | no timing record |`),
+    "",
+    `Slowest/fastest: **${ratio.toFixed(2)}** (warning above ${IMBALANCE_WARNING}).`,
+  ];
+  if (untimed.length)
+    lines.push("", `Spec files not in \`${MANIFEST}\` (placed at the median weight until the next refresh):`, "", ...untimed.map((spec) => `- \`${spec}\``));
+  return { markdown: `${lines.join("\n")}\n`, ratio, warn: comparable && ratio > IMBALANCE_WARNING, untimed };
+}
+
+export function report(paths, { root = ".", summaryFile = process.env.GITHUB_STEP_SUMMARY } = {}) {
+  const result = shardReport(readRecords(paths), { specs: listSpecs(root), manifest: readManifest(root) });
+  if (summaryFile) appendFileSync(summaryFile, result.markdown);
+  else console.log(result.markdown);
+  if (result.warn)
+    console.log(`::warning title=Playwright shards out of balance::The slowest shard took ${result.ratio.toFixed(2)}x the fastest. Refresh the timing manifest: node scripts/e2e-timings.mjs refresh (docs/development.md).`);
+  return result;
+}
+
+const runGh = (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+
+function originRepo() {
+  const url = execFileSync("git", ["remote", "get-url", "origin"], { encoding: "utf8" }).trim();
+  const match = url.match(/github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?$/);
+  if (!match) throw new Error(`Cannot tell the GitHub repository from ${url}; pass --repo owner/name.`);
+  return match[1];
+}
+
+// Rebuilds the manifest from the newest `runs` complete full-suite CI runs.
+export function refresh({ runs = 5, repo, root = ".", gh = runGh, pages = 3 } = {}) {
+  const name = repo ?? originRepo();
+  const dir = mkdtempSync(join(tmpdir(), "e2e-timings-"));
+  const chosen = [];
+  try {
+    for (let page = 1; page <= pages && chosen.length < runs; page++) {
+      const list = JSON.parse(gh(["api", `repos/${name}/actions/workflows/ci.yml/runs?status=completed&per_page=100&page=${page}`]));
+      for (const run of list.workflow_runs ?? []) {
+        if (chosen.length >= runs) break;
+        const artifacts = JSON.parse(gh(["api", `repos/${name}/actions/runs/${run.id}/artifacts?per_page=100`]));
+        if (!(artifacts.artifacts ?? []).some((artifact) => artifact.name.startsWith(`e2e-timings-${run.id}-`) && !artifact.expired)) continue;
+        const target = join(dir, String(run.id));
+        gh(["run", "download", String(run.id), "-R", name, "-p", `e2e-timings-${run.id}-*`, "-D", target]);
+        const full = groupRuns(readRecords([target])).filter((group) => group.full);
+        // The latest complete attempt of the run.
+        if (full.length) chosen.push(...full.at(-1).records);
+        if (full.length) console.log(`Using run ${run.id} (${run.html_url ?? ""}).`);
+      }
+      if (!(list.workflow_runs ?? []).length) break;
+    }
+    const found = groupRuns(chosen).length;
+    if (found < runs) console.warn(`Found ${found} complete full-suite run(s) with timings; wanted ${runs}.`);
+    return saveManifest(chosen, root);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const USAGE = `Usage:
   node scripts/e2e-timings.mjs summary [--full] <artifact folder>...
-  node scripts/e2e-timings.mjs manifest <artifact folder>...`;
+  node scripts/e2e-timings.mjs manifest <artifact folder>...
+  node scripts/e2e-timings.mjs refresh [--runs 5] [--repo owner/name]
+  node scripts/e2e-timings.mjs report <artifact folder>`;
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [command, ...rest] = process.argv.slice(2);
+  const option = (name) => {
+    const i = rest.indexOf(name);
+    return i >= 0 ? rest.splice(i, 2)[1] : undefined;
+  };
+  const runs = Number(option("--runs") ?? 5);
+  const repo = option("--repo");
   const flags = new Set(rest.filter((arg) => arg.startsWith("--")));
   const paths = rest.filter((arg) => !arg.startsWith("--"));
   if (command === "summary" && paths.length)
     console.log(formatSummary(summarize(readRecords(paths), { full: flags.has("--full") })));
   else if (command === "manifest" && paths.length) saveManifest(readRecords(paths));
+  else if (command === "refresh") refresh({ runs, repo });
+  else if (command === "report" && paths.length) report(paths);
   else {
     console.error(USAGE);
     process.exit(2);

@@ -186,8 +186,24 @@ jobs:
     needs: [changes, static, unit, db, e2e]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
     steps:
+      # FLOW-497: after a full-suite run, each shard's predicted and actual
+      # minutes go to the job summary, with a warning annotation (never a
+      # failure) when the slowest shard is more than 25% slower than the fastest.
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.mode == 'full' && needs.e2e.result != 'skipped'
+        continue-on-error: true
+      - uses: actions/download-artifact@v4
+        if: needs.changes.outputs.mode == 'full' && needs.e2e.result != 'skipped'
+        continue-on-error: true
+        with:
+          pattern: e2e-timings-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: e2e-timings
+      - name: Report Playwright shard times
+        if: needs.changes.outputs.mode == 'full' && needs.e2e.result != 'skipped'
+        continue-on-error: true
+        run: node scripts/e2e-timings.mjs report e2e-timings
       - name: Every job succeeded or was skipped
         env:
           RESULTS: ${{ toJSON(needs) }}
