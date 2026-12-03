@@ -169,7 +169,9 @@ async function proposalPullLines(
   guests: number,
 ): Promise<GeneratedPullLine[]> {
   const lines = (await eventProposalLines(db, eventId)) ?? [];
-  const pulled = lines.filter((line) => line.kind !== "menu");
+  // FLOW-491: drinks reach the Bar Pull List from the Drinks card (FLOW-493),
+  // never from the proposal's Drinks lines.
+  const pulled = lines.filter((line) => line.kind !== "menu" && line.kind !== "drink");
   const tracked = pulled.filter((line) => line.catalogId && !line.notTracked);
   const catalog = await loadCatalog(
     db,

@@ -320,6 +320,19 @@ export const beoContentSchema = z.object({
     ),
   }),
   notes: z.object({ additionalNotes: z.string() }),
+  // FLOW-491: the Drinks card in use (packages or event-only items), in place of
+  // drink courses: each package with its items and quantities (a backup in use
+  // names its primary), then event-only items. shown is false when Drinks is
+  // hidden on the event: the BEO leaves the section out. Null when the card isn't
+  // in use, so the Drinks section lists the drink courses as before.
+  drinks: z.object({
+    shown: z.boolean(),
+    packages: z.array(z.object({
+      name: z.string(),
+      items: z.array(z.object({ name: z.string(), quantity: z.number(), unit: z.string(), backupFor: z.string().nullable() })),
+    })),
+    others: z.array(z.object({ name: z.string(), quantity: z.number(), unit: z.string() })),
+  }).nullable().default(null),
   // FLOW-361: the pull list by storage location, as the team's sample BEO
   // prints it (Left / Arrived / Qty / Item / Unload). Left is ticked once the
   // line is loaded; Arrived is ticked by hand on the printout.
@@ -384,6 +397,16 @@ export const beoPartSections: Record<BeoPart, readonly BeoSection[]> = {
 // A kitchen menu course that is drinks rather than food prints under Drinks.
 export const isDrinkCourse = (course: string) =>
   /\b(drinks?|bar|beverages?|cocktails|mocktails?|wines?|beers?|alcohol|sodas?)\b/i.test(course);
+// FLOW-491: the BEO's parts as shown: Drinks is left out when the Drinks card is
+// in use but hidden on the event.
+export const shownBeoParts = (content: Pick<BeoContent, "drinks">) =>
+  beoParts.filter((part) => part !== "drinks" || !content.drinks || content.drinks.shown);
+// The drink courses the Drinks section lists: none once the Drinks card is in use.
+export const beoDrinkCourses = (content: Pick<BeoContent, "drinks" | "foodSetup">) =>
+  content.drinks ? [] : content.foodSetup.courses.filter((course) => isDrinkCourse(course.course));
+// One line of the Drinks card on the BEO: "Synthetic cava × 7 bottle (backup for Synthetic prosecco)".
+export const beoDrinkItemLine = (item: { name: string; quantity: number; unit: string; backupFor?: string | null }) =>
+  `${item.name} × ${item.quantity}${item.unit && item.unit !== "each" ? ` ${item.unit}` : ""}${item.backupFor ? ` (backup for ${item.backupFor})` : ""}`;
 // "2:00pm-3:00pm" style range; empty when either end is missing.
 export const timeRange = (start: string | null, end: string | null) => (start && end ? `${start}–${end}` : "");
 export const displayTimeRange = (start: string | null, end: string | null) =>
@@ -444,6 +467,11 @@ export function beoFields(content: BeoContent): BeoField[] {
       list(foodSetup.courses.flatMap((c) => c.lines.map((l) => `${c.course}: ${l.name} × ${qty(l.quantity)}`))),
     ),
     field("leaves_kitchen", "Food leaves the kitchen", "food_setup", foodSetup.leavesKitchenTime ?? ""),
+    // FLOW-491: empty while the Drinks card isn't in use, so earlier BEOs show no change.
+    field("drinks", "Drinks", "food_setup", list([
+      ...(content.drinks?.packages ?? []).flatMap((p) => p.items.map((item) => `${p.name}: ${beoDrinkItemLine(item)}`)),
+      ...(content.drinks?.others ?? []).map((item) => `Other drinks: ${beoDrinkItemLine(item)}`),
+    ])),
     field(
       "staff_leads",
       "Production leads",

@@ -120,3 +120,40 @@ export function parseQuantity(text: string): number | null | undefined {
   const value = Number(cleaned);
   return Number.isFinite(value) && value >= 0 ? value : undefined;
 }
+
+// FLOW-491: the event's drink packages on its Active proposal. One priced line
+// per package on the Drinks card, in a "Drinks" section: the package name, its
+// client description, quantity = guest count and the package's price per guest
+// (blank to type when it has none). The client sees no items, brands or bottles.
+export const DRINKS_SECTION = "Drinks";
+export const drinkLineId = (packageId: string) => `drink:${packageId}`;
+export const isDrinkPackageLine = (line: { id: string }) => line.id.startsWith("drink:");
+export function drinkPackageLines(
+  packages: readonly { id: string; name: string; clientDescription: string; pricePerGuestCents: number | null }[],
+  guestCount: number | null,
+): PricedLine[] {
+  return packages.map((pack) => ({
+    id: drinkLineId(pack.id),
+    kind: "drink",
+    section: DRINKS_SECTION,
+    name: pack.name,
+    notes: pack.clientDescription,
+    quantity: guestCount,
+    unitPriceCents: pack.pricePerGuestCents,
+  }));
+}
+// The lines with their Drinks lines brought in line with the card: a package's
+// line updates in place, a removed package's line goes, a new one is added at
+// the end. A price already on a Drinks line (typed by hand, or taken from the
+// package earlier) is kept.
+export function syncDrinkLines(lines: readonly PricedLine[], wanted: readonly PricedLine[]): PricedLine[] {
+  const byId = new Map(wanted.map((line) => [line.id, line]));
+  const kept = lines.flatMap((line): PricedLine[] => {
+    if (!isDrinkPackageLine(line)) return [line];
+    const next = byId.get(line.id);
+    if (!next) return [];
+    byId.delete(line.id);
+    return [{ ...next, unitPriceCents: line.unitPriceCents ?? next.unitPriceCents }];
+  });
+  return [...kept, ...byId.values()];
+}

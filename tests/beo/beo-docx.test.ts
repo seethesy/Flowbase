@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beoPartLabels, beoParts, type BeoView } from "../../shared/beo";
+import { beoPartLabels, beoParts, shownBeoParts, type BeoView } from "../../shared/beo";
 import { beoDocModel } from "../../src/features/beo/beo-docx";
 import { readDocx } from "../../src/features/documents/export/docx-reader";
 import { writeDocxBytes } from "../../src/features/documents/export/docx-writer";
@@ -102,5 +102,40 @@ describe("FLOW-402 BEO as Word", () => {
     expect(reopened.body.filter((block) => block.kind === "table").length).toBeGreaterThanOrEqual(4);
     expect(reopened.body.some((block) => block.kind === "paragraph" && block.content.some((part) => part.kind === "image"))).toBe(true);
     expect(plainText(reopened.footer)).toContain("BEO status: Approved");
+  });
+});
+
+// FLOW-491: the Drinks card in use replaces the drink courses; hidden on the
+// event, the BEO leaves Drinks out.
+describe("FLOW-491 BEO Drinks section", () => {
+  const drinks = {
+    shown: true,
+    packages: [{ name: "Premium Open Bar", items: [
+      { name: "Synthetic house red", quantity: 18, unit: "bottle", backupFor: null },
+      { name: "Synthetic cava", quantity: 7, unit: "each", backupFor: "Synthetic prosecco" },
+    ] }],
+    others: [{ name: "Synthetic limes", quantity: 12, unit: "each" }],
+  };
+  const model = (shown: boolean) => beoDocModel({ ...view, content: { ...view.content, drinks: { ...drinks, shown } } }, {
+    printedAt: "", company: { name: "Sample Catering Co." },
+  });
+
+  it("lists each package with its items and quantities, naming a backup in use, then other drinks (AC5)", () => {
+    const all = plainText(model(true).body);
+    const at = all.indexOf("DRINKS");
+    expect(all.indexOf("Premium Open Bar")).toBeGreaterThan(at);
+    for (const expected of ["Synthetic house red × 18 bottle", "Synthetic cava × 7 (backup for Synthetic prosecco)", "Other drinks", "Synthetic limes × 12"])
+      expect(all).toContain(expected);
+    // The bar course is no longer listed under Drinks.
+    expect(all).not.toContain("Mock lemonade");
+  });
+
+  it("leaves Drinks out when it is hidden on the event (AC5)", () => {
+    const hidden = model(false);
+    const headings = hidden.body.filter((block) => block.kind === "paragraph" && block.heading === 2).map((block) => plainText([block]));
+    expect(headings).not.toContain("DRINKS");
+    expect(plainText(hidden.body)).not.toContain("Premium Open Bar");
+    expect(shownBeoParts({ drinks: null })).toEqual(beoParts);
+    expect(shownBeoParts({ drinks: { ...drinks, shown: false } })).not.toContain("drinks");
   });
 });

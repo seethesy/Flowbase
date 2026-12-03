@@ -16,6 +16,8 @@ import { ApiError, forbidden } from "../../hono";
 import { onOrderFor, replaceRequirements } from "../inventory/allocations";
 import { barItemsById, packageRows } from "../inventory/drink-packages";
 import { findVisibleEvent, lockVisibleEvent } from "./events";
+import { hiddenCardsOf } from "./event-cards";
+import type { BeoContent } from "../../../shared/beo";
 
 // An event's Drinks card (FLOW-487). The event picks drink packages (FLOW-484);
 // each line's quantity comes from its amount rule and the guest count (servings
@@ -159,6 +161,28 @@ async function computeDrinks(db: DbLike, event: EventRow, value: EventDrinksValu
 // and the proposal and BEO.
 export async function eventDrinksFor(db: DbLike, event: EventRow) {
   return computeDrinks(db, event, await savedValue(db, event.id));
+}
+
+// FLOW-491: the BEO's Drinks section: each package with its items (a backup in
+// use names its primary), then event-only items. Null when the card isn't in
+// use; shown is false when Drinks is hidden on the event.
+export async function beoDrinks(db: DbLike, eventId: string): Promise<BeoContent["drinks"]> {
+  const [event] = await db.select().from(events).where(eq(events.id, eventId));
+  if (!event) return null;
+  const computed = await eventDrinksFor(db, event);
+  if (!computed.packages.length && !computed.extras.length) return null;
+  const hidden = (await hiddenCardsOf(db, eventId)).includes("drinks");
+  return {
+    shown: !hidden,
+    packages: computed.packages.map((pack) => ({
+      name: pack.name,
+      items: pack.rows.filter((row) => row.quantity > 0).map((row) => ({
+        name: row.itemName, quantity: row.quantity, unit: row.unit, backupFor: row.backupNumber === null ? null : row.primaryName,
+      })),
+    })),
+    others: computed.extras.filter((extra) => extra.quantity > 0)
+      .map((extra) => ({ name: extra.itemName, quantity: extra.quantity, unit: extra.unit })),
+  };
 }
 
 export async function getEventDrinks(db: DbLike, actor: Actor, eventId: string): Promise<EventDrinks> {

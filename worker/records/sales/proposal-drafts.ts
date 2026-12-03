@@ -15,6 +15,8 @@ import {
   attachments,
   clientContacts,
   clients,
+  drinkPackages,
+  eventDrinks,
   events,
   proposals,
   proposalVersions,
@@ -22,6 +24,7 @@ import {
   venues,
 } from "../../db/schema";
 import { addPricingTable, fillDocxTemplate, isPricingPlaceholder } from "./proposal-draft-docx";
+import { drinkPackageLines, pricingOf, syncDrinkLines, type PricedLine, type ProposalPricing } from "../../../shared/proposal-pricing";
 
 // Generated proposal drafts (FLOW-376's generator, FLOW-377). A proposal with no
 // uploaded file gets version 1 filled in from the Admin's proposal template
@@ -130,6 +133,7 @@ export async function ensureProposalDrafts(db: Db, env: Partial<Bindings>, propo
       title: proposals.title,
       stage: proposals.stage,
       currentVersionId: proposals.currentVersionId,
+      active: proposals.active,
       draft: proposalVersions.draft,
       pricing: proposalVersions.pricing,
     })
@@ -140,8 +144,13 @@ export async function ensureProposalDrafts(db: Db, env: Partial<Bindings>, propo
     && (row.currentVersionId === null || row.draft !== null));
   if (!open.length) return;
   const values = await draftValuesFor(db, [...new Set(open.map((row) => row.eventId))]);
+  // FLOW-491: the Active proposal's Drinks lines follow the event's Drinks card.
+  const drinks = await drinkLinesFor(db, [...new Set(open.filter((row) => row.active).map((row) => row.eventId))]);
+  const pricingFor = (row: (typeof open)[number]) =>
+    row.active ? withDrinkLines(row.pricing, drinks.get(row.eventId) ?? []) : row.pricing;
   const due = open
-    .filter((row) => row.currentVersionId === null || !sameDraftValues(row.draft!.values, values.get(row.eventId) ?? {}))
+    .filter((row) => row.currentVersionId === null || !sameDraftValues(row.draft!.values, values.get(row.eventId) ?? {})
+      || JSON.stringify(pricingFor(row)) !== JSON.stringify(row.pricing))
     .slice(0, DRAFTS_PER_REQUEST);
   if (!due.length) return;
   const template = await findProposalTemplate(db);
@@ -150,11 +159,12 @@ export async function ensureProposalDrafts(db: Db, env: Partial<Bindings>, propo
   if (!object) return;
   const templateBytes = new Uint8Array(await object.arrayBuffer());
   for (const row of due) {
+    const pricing = pricingFor(row);
     const filledWith = values.get(row.eventId) ?? {};
     const filled = fillDocxTemplate(templateBytes, filledWith);
     // FLOW-420: a version saved from the proposal page keeps its priced lines.
-    const bytes = row.pricing ? addPricingTable(filled.bytes, row.pricing) : filled.bytes;
-    const unfilled = row.pricing ? filled.unfilled.filter((label) => !isPricingPlaceholder(label)) : filled.unfilled;
+    const bytes = pricing ? addPricingTable(filled.bytes, pricing) : filled.bytes;
+    const unfilled = pricing ? filled.unfilled.filter((label) => !isPricingPlaceholder(label)) : filled.unfilled;
     const versionId = crypto.randomUUID();
     const docx = {
       key: `proposal/${row.id}/${versionId}/proposal.docx`,
@@ -180,7 +190,7 @@ export async function ensureProposalDrafts(db: Db, env: Partial<Bindings>, propo
         docx,
         completedAt: new Date(),
         draft: { values: filledWith, unfilled },
-        pricing: row.pricing,
+        pricing,
       });
       await tx.update(proposals).set({ currentVersionId: versionId, sentAt: null, sentMethod: null }).where(eq(proposals.id, row.id));
       // The event's files list it, as an uploaded version (FLOW-123).
@@ -194,4 +204,32 @@ export async function ensureProposalDrafts(db: Db, env: Partial<Bindings>, propo
       });
     });
   }
+}
+
+// FLOW-491: each event's Drinks lines: one per package on its Drinks card.
+export async function drinkLinesFor(db: DbLike, eventIds: string[]): Promise<Map<string, PricedLine[]>> {
+  const result = new Map<string, PricedLine[]>();
+  if (!eventIds.length) return result;
+  const rows = await db
+    .select({ eventId: eventDrinks.eventId, value: eventDrinks.value, guestCount: events.guestCount })
+    .from(eventDrinks)
+    .innerJoin(events, eq(events.id, eventDrinks.eventId))
+    .where(inArray(eventDrinks.eventId, eventIds));
+  const packageIds = [...new Set(rows.flatMap((row) => row.value.packages.map((pack) => pack.packageId)))];
+  const packages = packageIds.length
+    ? await db.select({ id: drinkPackages.id, name: drinkPackages.name, clientDescription: drinkPackages.clientDescription,
+      pricePerGuestCents: drinkPackages.pricePerGuestCents }).from(drinkPackages).where(inArray(drinkPackages.id, packageIds))
+    : [];
+  const byId = new Map(packages.map((pack) => [pack.id, pack]));
+  for (const row of rows)
+    result.set(row.eventId, drinkPackageLines(row.value.packages.flatMap((pack) => byId.get(pack.packageId) ?? []), row.guestCount));
+  return result;
+}
+
+// A version's pricing with its Drinks lines brought in line; unchanged (the
+// same object) when there is nothing to change.
+export function withDrinkLines(pricing: ProposalPricing | null, wanted: PricedLine[]): ProposalPricing | null {
+  const lines = syncDrinkLines(pricing?.lines ?? [], wanted);
+  if (JSON.stringify(lines) === JSON.stringify(pricing?.lines ?? [])) return pricing;
+  return pricingOf(lines, pricing?.percentRows ?? []);
 }

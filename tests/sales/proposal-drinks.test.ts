@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { drinkPackageLines, pricingTotals, syncDrinkLines, type PricedLine } from "../../shared/proposal-pricing";
+
+// FLOW-491: the Active proposal's Drinks lines: one per package, by name only,
+// quantity = guest count, the package's price per guest; a price on a line is kept.
+const pack = (id: string, name: string, pricePerGuestCents: number | null, clientDescription = "") =>
+  ({ id: `d0000000-0000-4000-8000-00000000049${id}`, name, clientDescription, pricePerGuestCents });
+const premium = pack("1", "Premium Open Bar", 4500, "Beer, wine and cocktails");
+const soft = pack("2", "Soft Drinks", null);
+const menuLine: PricedLine = { id: "a", kind: "menu", section: "Mains", name: "Short rib", notes: "", quantity: 120, unitPriceCents: 3000 };
+
+describe("FLOW-491 proposal Drinks lines", () => {
+  it("makes one Drinks line per package with its description, the guest count and its price (AC1)", () => {
+    const [line] = drinkPackageLines([premium], 120);
+    expect(line).toEqual({ id: `drink:${premium.id}`, kind: "drink", section: "Drinks", name: "Premium Open Bar",
+      notes: "Beer, wine and cocktails", quantity: 120, unitPriceCents: 4500 });
+    expect(pricingTotals([line]).subtotalCents).toBe(540000);
+    expect(drinkPackageLines([soft], 120)[0].unitPriceCents).toBeNull();
+  });
+
+  it("updates the quantity, removes a removed package's line and adds a new one at the end (AC2)", () => {
+    const first = syncDrinkLines([menuLine], drinkPackageLines([premium], 120));
+    expect(first.map((line) => line.id)).toEqual(["a", `drink:${premium.id}`]);
+    const more = syncDrinkLines(first, drinkPackageLines([premium, soft], 150));
+    expect(more.map((line) => [line.name, line.quantity])).toEqual([["Short rib", 120], ["Premium Open Bar", 150], ["Soft Drinks", 150]]);
+    expect(syncDrinkLines(more, drinkPackageLines([soft], 150)).map((line) => line.name)).toEqual(["Short rib", "Soft Drinks"]);
+    expect(syncDrinkLines(more, [])).toEqual([{ ...menuLine }]);
+  });
+
+  it("keeps a price typed on a Drinks line through a later guest-count sync (AC4)", () => {
+    const typed = syncDrinkLines([menuLine], drinkPackageLines([soft], 120)).map((line) => line.id.startsWith("drink:") ? { ...line, unitPriceCents: 800 } : line);
+    const synced = syncDrinkLines(typed, drinkPackageLines([soft], 140));
+    expect(synced[1]).toMatchObject({ quantity: 140, unitPriceCents: 800 });
+  });
+});
