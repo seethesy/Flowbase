@@ -7,6 +7,7 @@ import { activeRoleKeys } from "../../../shared/access";
 import { roleLabel } from "../../services/users";
 import { useEditor } from "./editor-context";
 import { DeleteLayoutButton } from "./layout-deletion";
+import type { CardFoldConfig } from "../../../shared/layout";
 
 // The selected element's tabs in the floating inspector (FLOW-455 frame;
 // FLOW-459 cards and boxes, FLOW-460 tables, buttons, headings and filter
@@ -129,6 +130,7 @@ export function VisibilityPanel({
   onDelete,
   deleteDisabled,
   note,
+  extra,
 }: {
   name: string;
   visibleTo?: string[];
@@ -139,10 +141,13 @@ export function VisibilityPanel({
   onDelete?: () => void;
   deleteDisabled?: string;
   note?: string;
+  // More settings above Hide and Delete ("Show only when…", FLOW-469).
+  extra?: ReactNode;
 }) {
   return (
     <>
       {onVisibleTo ? <VisibleToChecks visibleTo={visibleTo} onChange={onVisibleTo} /> : <p className="muted">{note ?? `${name} shows to everyone who sees this page.`}</p>}
+      {extra}
       <div className="layout-inspector-actions">
         {onHide && (
           <Button variant="outline" title={hideDisabled} disabled={Boolean(hideDisabled)} onClick={onHide}>
@@ -158,6 +163,51 @@ export function VisibilityPanel({
             <DeleteLayoutButton name={name} onDelete={onDelete} label="Delete" />
           ))}
       </div>
+    </>
+  );
+}
+
+// FLOW-463: whether people can collapse a card, and how it starts, in its
+// Layout tab. Every change of how it starts gets a new stamp, so everyone's
+// remembered fold for the card is reset once. Not set: the page decides.
+export const newFoldStamp = () => Date.now().toString(36);
+export function FoldSettings({ fold, onChange }: { fold: CardFoldConfig | undefined; onChange: (fold: CardFoldConfig | undefined) => void }) {
+  return (
+    <>
+      <InspectorCheck
+        label="People can collapse this card"
+        checked={Boolean(fold?.allowed)}
+        onChange={(allowed) =>
+          onChange(allowed ? { allowed: true, start: fold?.start ?? "open", stamp: newFoldStamp() } : { allowed: false, start: fold?.start ?? "open", ...(fold?.stamp ? { stamp: fold.stamp } : {}) })
+        }
+        hint={
+          !fold
+            ? "Not set: the page decides, and some of its cards fold."
+            : fold.allowed
+              ? "A fold arrow shows; each person's own choice is remembered on their device."
+              : "No fold arrow: always open, and Expand all / Collapse all skip it."
+        }
+      />
+      {fold?.allowed && (
+        <fieldset className="layout-style-choice">
+          <legend>Starts</legend>
+          {(["open", "collapsed"] as const).map((start) => (
+            <button
+              key={start}
+              type="button"
+              aria-pressed={fold.start === start}
+              onClick={() => fold.start !== start && onChange({ ...fold, start, stamp: newFoldStamp() })}
+            >
+              {start === "open" ? "Open" : "Collapsed"}
+            </button>
+          ))}
+        </fieldset>
+      )}
+      {fold && (
+        <button type="button" className="layout-inspector-action" onClick={() => onChange(undefined)}>
+          Use the page's setting
+        </button>
+      )}
     </>
   );
 }

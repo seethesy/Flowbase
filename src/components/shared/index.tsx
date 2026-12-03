@@ -64,7 +64,7 @@ import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
 import { fieldAvailable } from "../../../shared/field-availability";
 import { useTableWidths } from "./table-widths";
 import type { SourceKey } from "../../../shared/fields/types";
-import { BlockFoldContext, FOLD_ALL_RANK, FoldAllContext, FoldAllSlot, SectionFoldContext, useCardFold } from "./card-fold";
+import { BlockFoldConfigContext, BlockFoldContext, FOLD_ALL_RANK, FoldAllContext, FoldAllSlot, SectionFoldContext, useCardFold } from "./card-fold";
 export { Button };
 
 // List export (FLOW-48). A column's CSV value is its accessor's value unless meta.csv
@@ -985,9 +985,43 @@ export function Section({
   const titleProps = isValidElement<{ id?: string; children?: ReactNode }>(title) ? title.props : null;
   const label = typeof title === "string" ? title : typeof titleProps?.children === "string" ? titleProps.children : "Section";
   const headerKey = titleProps?.id ?? `${blockId ?? "section"}.${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "title"}`;
+  const fold = useCardFolding({ label, cardKey: headerKey, collapsible: collapsibleProp, defaultOpen: defaultOpenProp });
+  const { collapsible, folded, keepSpace, arrow } = fold;
+  // FLOW-432: the heading's buttons are row items.
+  const actions = action ? <LayoutRow rowKey={`${headerKey}.actions`}>{action}</LayoutRow> : action;
+  return (
+    <section className={folded && !keepSpace ? "panel panel--folded" : "panel"}>
+      <LayoutHeader headerKey={headerKey} name={`${label} header`}>
+        <div className="section-heading"><h2>{title}</h2>{collapsible ? <span className="section-heading-actions">{actions}{arrow}</span> : actions}</div>
+      </LayoutHeader>
+      <FoldBody fold={fold}>{children}</FoldBody>
+    </section>
+  );
+}
+
+type CardFolding = { collapsible: boolean; folded: boolean; keepSpace: boolean; bodyId: string; arrow: ReactNode };
+
+// A card's folding (FLOW-347): the arrow, its remembered state, Expand all /
+// Collapse all (FLOW-383) and the page grid's folded rows (FLOW-422). The
+// Admin's setting on the card's block (FLOW-463) wins over the screen's: a
+// card that can't collapse has no arrow, stays open and is skipped by Expand
+// all / Collapse all; one that can starts as the Admin set it until the person
+// folds or unfolds it.
+export function useCardFolding({
+  label,
+  cardKey,
+  collapsible: collapsibleProp,
+  defaultOpen: defaultOpenProp,
+}: {
+  label: string;
+  cardKey: string;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+}): CardFolding {
   const group = useContext(SectionFoldContext);
-  const collapsible = collapsibleProp ?? group !== null;
-  const defaultOpen = defaultOpenProp ?? group?.defaultOpen ?? true;
+  const config = useContext(BlockFoldConfigContext);
+  const collapsible = config ? config.allowed : (collapsibleProp ?? group !== null);
+  const defaultOpen = config ? config.start === "open" : (defaultOpenProp ?? group?.defaultOpen ?? true);
   const { actor } = usePermissions();
   const pageLayout = usePageLayoutContext();
   const pageKey = pageLayout?.pageKey ?? "page";
@@ -995,7 +1029,13 @@ export function Section({
   // grow to their content (FLOW-461), so a folded card there keeps its body's
   // space, unseen, instead of collapsing.
   const keepSpace = Boolean(pageLayout?.editing);
-  const [foldedState, toggle, setFolded] = useCardFold({ userId: actor?.userId ?? null, pageKey, cardKey: headerKey, defaultOpen });
+  const [foldedState, toggle, setFolded] = useCardFold({
+    userId: actor?.userId ?? null,
+    pageKey,
+    cardKey,
+    defaultOpen,
+    stamp: config?.allowed ? config.stamp : undefined,
+  });
   const folded = collapsible && foldedState;
   const bodyId = useId();
   const registerFold = useContext(FoldAllContext)?.register;
@@ -1016,8 +1056,6 @@ export function Section({
   }, [bodyId, collapsible, folded, reportFold]);
   const foldLabel = useCopy("shared.section.fold", "Fold {title}", { title: label });
   const unfoldLabel = useCopy("shared.section.unfold", "Unfold {title}", { title: label });
-  // FLOW-432: the heading's buttons are row items.
-  const actions = action ? <LayoutRow rowKey={`${headerKey}.actions`}>{action}</LayoutRow> : action;
   const arrow = collapsible ? (
     <button
       type="button"
@@ -1030,12 +1068,16 @@ export function Section({
       {folded ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
     </button>
   ) : null;
+  return { collapsible, folded, keepSpace, bodyId, arrow };
+}
+
+// A card's body: hidden while folded. Cards nested inside don't inherit the
+// screen's or the block's fold settings.
+export function FoldBody({ fold, children }: { fold: CardFolding; children: ReactNode }) {
+  const { collapsible, folded, keepSpace, bodyId } = fold;
   return (
-    <section className={folded && !keepSpace ? "panel panel--folded" : "panel"}>
-      <LayoutHeader headerKey={headerKey} name={`${label} header`}>
-        <div className="section-heading"><h2>{title}</h2>{collapsible ? <span className="section-heading-actions">{actions}{arrow}</span> : actions}</div>
-      </LayoutHeader>
-      <SectionFoldContext.Provider value={null}>
+    <SectionFoldContext.Provider value={null}>
+      <BlockFoldConfigContext.Provider value={null}>
         <BlockFoldContext.Provider value={null}>
           {collapsible ? (
             <div id={bodyId} hidden={folded && !keepSpace} className={folded && keepSpace ? "section-body--folded" : undefined} aria-hidden={folded && keepSpace ? true : undefined}>
@@ -1043,8 +1085,8 @@ export function Section({
             </div>
           ) : children}
         </BlockFoldContext.Provider>
-      </SectionFoldContext.Provider>
-    </section>
+      </BlockFoldConfigContext.Provider>
+    </SectionFoldContext.Provider>
   );
 }
 export function KpiCard({

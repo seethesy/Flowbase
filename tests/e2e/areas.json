@@ -257,6 +257,8 @@
         "shared/grid-tracks.ts",
         "shared/page-grid-edit.ts",
         "shared/grid-tracks-edit.ts",
+        "shared/multi-select.ts",
+        "shared/show-when.ts",
         "shared/role-permissions.ts",
         "shared/settings.ts",
         "shared/users.ts",

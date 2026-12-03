@@ -11,7 +11,7 @@ import { usePermissions } from "../app/permissions";
 import { cardRequestPath, cardsApi } from "../services/layout";
 import { BoxesView, FieldEditorContext } from "./layout-boxes";
 import { FieldLabel, FieldValue } from "./layout-fields";
-import { ErrorText, LoadingIndicator, rowOpenProps } from "./shared";
+import { ErrorText, FoldBody, LoadingIndicator, rowOpenProps, useCardFolding } from "./shared";
 
 // A custom card (FLOW-256): a title, a source (this record, a related list or a
 // main list), and a table or boxes. The config is the same for everyone; the
@@ -65,20 +65,28 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
   }, queryClient);
   const source = target?.source;
   const problem = cardProblem(card, source ?? null, actor);
+  // FLOW-463: a custom card folds when the Admin lets people collapse it. A
+  // card without a heading has nowhere for the arrow, so it stays open.
+  const titled = Boolean(card.title.trim());
+  const folding = useCardFolding({ label: card.title, cardKey: `${cardId}.title`, collapsible: false });
+  const fold = titled && !preview ? folding : { ...folding, collapsible: false, folded: false, arrow: null };
+  const heading = (
+    <div className="section-heading">
+      <h2>{card.title}</h2>
+      {fold.arrow && <span className="section-heading-actions">{fold.arrow}</span>}
+    </div>
+  );
   return (
-    <section className="panel layout-card" data-card-id={cardId}>
+    <section className={`panel layout-card${fold.folded && !fold.keepSpace ? " panel--folded" : ""}`} data-card-id={cardId}>
       {/* FLOW-459: a card whose heading was deleted shows none. */}
-      {!card.title.trim() ? null : preview ? (
-        <div className="section-heading">
-          <h2>{card.title}</h2>
-        </div>
+      {!titled ? null : preview ? (
+        heading
       ) : (
         <LayoutHeader headerKey={`${cardId}.title`} name={`${card.title} header`}>
-        <div className="section-heading">
-          <h2>{card.title}</h2>
-        </div>
+        {heading}
         </LayoutHeader>
       )}
+      <FoldBody fold={fold}>
       {problem === "no-source" || !source ? (
         <p role="alert" className="error-message">
           <T id="layout.custom-card.no-source">This card's source isn't available on this page.</T>
@@ -158,6 +166,7 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
           })}
         </div>
       )}
+      </FoldBody>
     </section>
   );
 }

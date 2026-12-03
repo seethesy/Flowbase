@@ -1,6 +1,6 @@
 import { lazy, Suspense, useContext, useState, type ReactNode } from "react";
 import { defaultNoteEditRoles } from "../../../shared/notes";
-import { BringToFront, EyeOff, Info, Lock, Move, Pencil, SendToBack, Unlock } from "lucide-react";
+import { AlignHorizontalJustifyStart, BringToFront, EyeOff, Info, Lock, Move, Pencil, SendToBack, Unlock } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Button } from "../../components/ui/button";
 import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, textVariants, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
@@ -28,11 +28,14 @@ import { newBoxId, variantNames } from "./box-editor";
 import { NoteSettings } from "./note-settings";
 import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
-import { StylePanel } from "./layout-style";
+import { StylePanel, stylePresets } from "./layout-style";
 import { BlockContent, blockName, GRID_GAP, GridNesting, useGridFrame } from "./page-grid";
 import { GridCanvas, lineCrumb, MiniToolbar, slotCrumbs, type ItemFrame } from "./grid-canvas";
 import { EditorOwner, useEditor, type MiniAction, type Selection } from "./editor-context";
-import { InspectorPortal, VisibilityPanel } from "./inspector-tabs";
+import { FoldSettings, InspectorCheck, InspectorPortal, VisibilityPanel, VisibleToChecks } from "./inspector-tabs";
+import { alignFree, alignProblem, applyStyleChange, distributeFree, lockedText, matchSize, sharedStyle, sharedValue, type AlignEdge, type GroupResult } from "../../../shared/multi-select";
+import { ConditionalTag, ShowWhenEditor } from "./show-when-editor";
+import { BlockFoldConfigContext } from "../../components/shared/card-fold";
 import { LayoutPanel } from "./layout-panel";
 import { tableName } from "./table-layout";
 const DeletedItemsTray = lazy(() => import("./layout-deleted-tray").then((module) => ({ default: module.DeletedItemsTray })));
@@ -60,6 +63,7 @@ const newCard = (recordSource: SourceKey | null): CardConfig => ({
   limit: 10,
   display: { type: "table", columns: [{ key: fieldRegistry[recordSource ?? "events"].titleField }] },
 });
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 // A hidden element's name in Hidden items, from its id ("new-event": "New event").
 const idName = (id: string) => {
   const words = (id.split(".").pop() ?? id).replace(/[-_]+/g, " ").trim();
@@ -112,6 +116,8 @@ export default function PageGridEditor({
   const cards = doc.blocks.filter((block) => !layoutItemGone(block) && block.kind === "card").length;
   const full = doc.blocks.filter((block) => !layoutItemGone(block)).length >= MAX_BLOCKS;
   const recordSource = recordPages[layout.pageKey]?.source ?? layout.record?.source ?? null;
+  // FLOW-469: conditions read the record of a record page (the server checks the same).
+  const conditionSource = recordPages[layout.pageKey]?.source ?? null;
   const names = (id: string) => {
     const block = doc.blocks.find((b) => b.id === id);
     return block ? blockName(block, builtins) : id;
@@ -281,6 +287,175 @@ export default function PageGridEditor({
     },
   ];
 
+
+  // ---- Several selected (FLOW-467) ---------------------------------------------
+  // Blocks of this grid picked with Shift-click or Ctrl/Cmd+A, in the order
+  // picked (the first is the anchor for Same width / Same height). Each action
+  // is one change, so one Undo takes it back; locked blocks are skipped by
+  // align and delete, and the message counts them.
+  const groupBlocks = (editor?.group ?? [])
+    .filter((each) => each.gridKey === gridKey)
+    .map((each) => doc.blocks.find((block) => each.key === `block:${layout.pageKey}:${block.id}`))
+    .filter((block): block is LayoutBlock => Boolean(block));
+  const grouped = groupBlocks.length >= 2;
+  const groupName = `${groupBlocks.length} selected`;
+  const groupIds = groupBlocks.map((block) => block.id);
+  const groupUnlocked = groupBlocks.filter((block) => !block.locked);
+  const groupSkipped = groupBlocks.length - groupUnlocked.length;
+  const skippedNote = groupSkipped ? ` ${capitalize(lockedText(groupSkipped))}.` : "";
+  const plural = (count: number) => `${count} item${count === 1 ? "" : "s"}`;
+  const patchMany = (ids: string[], change: (block: LayoutBlock) => LayoutBlock) => {
+    const set = new Set(ids);
+    commit({ ...doc, blocks: doc.blocks.map((block) => (set.has(block.id) ? change(block) : block)) });
+  };
+  const groupAllLocked = groupBlocks.every((block) => block.locked);
+  const groupLock = () => {
+    patchMany(groupIds, (block) => ({ ...block, locked: groupAllLocked ? undefined : true }) as LayoutBlock);
+    say(groupAllLocked ? `Unlocked ${plural(groupBlocks.length)}.` : `Locked ${plural(groupBlocks.length)}: they can't be moved, resized or deleted until you unlock them.`);
+  };
+  // Hide: only the page's own cards can be hidden, so only when all are.
+  const groupHideReason = groupBlocks.some((block) => block.kind !== "builtin")
+    ? "Only the page's own cards can be hidden; a custom card or text in the selection can't."
+    : !groupUnlocked.length ? "Every selected card is locked. Unlock them first." : undefined;
+  const groupHide = () => {
+    patchMany(groupUnlocked.map((block) => block.id), (block) => ({ ...block, hidden: true }) as LayoutBlock);
+    editor?.select(null);
+    say(`Hid ${plural(groupUnlocked.length)}.${skippedNote}`);
+  };
+  const groupDelete = () => {
+    patchMany(groupUnlocked.map((block) => block.id), (block) => ({ ...block, deleted: deletion(blockName(block, builtins)) }) as LayoutBlock);
+    editor?.select(null);
+    say(`Deleted ${plural(groupUnlocked.length)}. Restore them from Deleted items.${skippedNote}`);
+  };
+  const runGroup = (result: GroupResult<LayoutBlock>, done: string) => {
+    if (!result.ok) {
+      say(result.reason, true);
+      return;
+    }
+    if (result.changed) commit({ ...doc, blocks: result.blocks });
+    const skipped = result.skipped ? ` ${capitalize(lockedText(result.skipped))}.` : "";
+    say(result.changed ? `${done}${skipped}` : `Already lined up.${skipped}`);
+  };
+  const alignReason = alignProblem(groupBlocks);
+  const groupAlign = (edge: AlignEdge) => runGroup(alignFree(doc.blocks, groupIds, edge), `Aligned ${edge}.`);
+  const groupActions: MiniAction[] = [
+    {
+      id: "align",
+      label: "Align",
+      name: `Align ${groupName}`,
+      icon: <AlignHorizontalJustifyStart size={14} aria-hidden="true" />,
+      // Snapped elements fill their cells: Align isn't offered, and says why.
+      disabled: alignReason ?? undefined,
+      onClick: () => editor?.showInspector("layout"),
+    },
+    {
+      id: "lock",
+      label: groupAllLocked ? "Unlock" : "Lock",
+      name: `${groupAllLocked ? "Unlock" : "Lock"} ${groupName}`,
+      icon: groupAllLocked ? <Unlock size={14} aria-hidden="true" /> : <Lock size={14} aria-hidden="true" />,
+      pressed: groupAllLocked,
+      onClick: groupLock,
+    },
+    // Items of different kinds only offer what they all support.
+    ...(groupBlocks.every((block) => block.kind === "builtin")
+      ? [{
+          id: "hide",
+          label: "Hide",
+          name: `Hide ${groupName}`,
+          icon: <EyeOff size={14} aria-hidden="true" />,
+          disabled: groupHideReason,
+          onClick: groupHide,
+        }]
+      : []),
+  ];
+  const groupDeleteButton = (words?: string) =>
+    groupUnlocked.length ? (
+      <DeleteLayoutButton name={plural(groupUnlocked.length)} onDelete={groupDelete} label={words} />
+    ) : (
+      <button type="button" className={words ? "layout-delete layout-delete--words" : "layout-delete"} aria-label={`Delete ${groupName}`} title="Every selected item is locked. Unlock them first." disabled>
+        {words ?? "Delete"}
+      </button>
+    );
+  const groupInspector = () => {
+    const shared = sharedStyle(groupBlocks.map((block) => block.style));
+    // Roles: not on text, which shows to everyone who sees the page.
+    const roleBlocks = groupBlocks.filter((block): block is Exclude<LayoutBlock, { kind: "text" }> => block.kind !== "text");
+    const roles = sharedValue(roleBlocks.map((block) => block.visibleTo));
+    const edges: { edge: AlignEdge; label: string }[] = [
+      { edge: "left", label: "Left" }, { edge: "centre", label: "Centre" }, { edge: "right", label: "Right" },
+      { edge: "top", label: "Top" }, { edge: "middle", label: "Middle" }, { edge: "bottom", label: "Bottom" },
+    ];
+    return (
+      <InspectorPortal
+        name={groupName}
+        tabs={{
+          layout: (
+            <>
+              <fieldset className="layout-style-choice" title={alignReason ?? undefined}>
+                <legend>Align</legend>
+                {edges.map(({ edge, label }) => (
+                  <button key={edge} type="button" aria-label={`Align ${label.toLowerCase()}`} disabled={Boolean(alignReason)} onClick={() => groupAlign(edge)}>
+                    {label}
+                  </button>
+                ))}
+              </fieldset>
+              <fieldset className="layout-style-choice" title={alignReason ?? undefined}>
+                <legend>Distribute and size</legend>
+                <button type="button" disabled={Boolean(alignReason)} onClick={() => runGroup(distributeFree(doc.blocks, groupIds, "horizontal"), "Spaced evenly across.")}>
+                  Distribute horizontally
+                </button>
+                <button type="button" disabled={Boolean(alignReason)} onClick={() => runGroup(distributeFree(doc.blocks, groupIds, "vertical"), "Spaced evenly down.")}>
+                  Distribute vertically
+                </button>
+                <button type="button" disabled={Boolean(alignReason)} onClick={() => runGroup(matchSize(doc.blocks, groupIds, "width"), `Same width as ${blockName(groupBlocks[0], builtins)}.`)}>
+                  Same width
+                </button>
+                <button type="button" disabled={Boolean(alignReason)} onClick={() => runGroup(matchSize(doc.blocks, groupIds, "height"), `Same height as ${blockName(groupBlocks[0], builtins)}.`)}>
+                  Same height
+                </button>
+              </fieldset>
+              <p className="muted layout-inspector-hint">
+                {alignReason ?? `Lines up free elements in their cell; Same width and Same height follow ${blockName(groupBlocks[0], builtins)}, the first selected.`}
+              </p>
+              <InspectorCheck label="Locked" checked={groupAllLocked} onChange={() => groupLock()} hint={groupAllLocked ? undefined : groupSkipped ? "Mixed: some are locked." : undefined} />
+            </>
+          ),
+          style: (
+            <StylePanel
+              kind="card"
+              style={shared.style}
+              mixed={shared.mixed as ReadonlySet<string>}
+              onChange={(next) => {
+                const replace = next === undefined || stylePresets.some((preset) => JSON.stringify(preset.style) === JSON.stringify(next));
+                patchMany(groupIds, (block) => ({ ...block, style: applyStyleChange(block.style, shared.style, next, replace) }) as LayoutBlock);
+              }}
+            />
+          ),
+          visibility: (
+            <VisibilityPanel
+              name={groupName}
+              note={roleBlocks.length < groupBlocks.length ? "Text shows to everyone who sees this page, so roles can't be set for this selection." : undefined}
+              onHide={groupBlocks.every((block) => block.kind === "builtin") ? groupHide : undefined}
+              hideDisabled={groupHideReason}
+              onDelete={groupUnlocked.length ? groupDelete : undefined}
+              extra={
+                roleBlocks.length === groupBlocks.length ? (
+                  <>
+                    {roles.mixed && <p className="muted layout-inspector-hint layout-mixed">Mixed: the selected cards show to different roles. A change here sets the same roles for all.</p>}
+                    <VisibleToChecks
+                      visibleTo={roles.value}
+                      onChange={(visibleTo) => patchMany(groupIds, (block) => ({ ...block, visibleTo }) as LayoutBlock)}
+                    />
+                  </>
+                ) : null
+              }
+            />
+          ),
+        }}
+      />
+    );
+  };
+
   const selected = editor?.selection?.gridKey === gridKey && editor.selection.kind === "block"
     ? doc.blocks.find((block) => editor.selection!.key === `block:${layout.pageKey}:${block.id}`)
     : undefined;
@@ -333,20 +508,24 @@ export default function PageGridEditor({
         tabs={{
           content,
           layout: (
-            <LayoutPanel
-              doc={doc}
-              slot={slotOf(block)}
-              run={run}
-              fill={block.fill !== false}
-              onFill={(fill) => patch(block.id, { fill: fill ? undefined : false })}
-              locked={locked}
-              onLock={(on) => patch(block.id, { locked: on ? true : undefined })}
-              free={Boolean(block.free)}
-              onFree={(free) => run(setPlacement(doc, block.id, free, names))}
-              onRestack={(direction) => run(restack(doc, block.id, direction, names))}
-              phone={!block.hidePhone}
-              onPhone={(shown) => patch(block.id, { hidePhone: shown ? undefined : true })}
-            />
+            <>
+              <LayoutPanel
+                doc={doc}
+                slot={slotOf(block)}
+                run={run}
+                fill={block.fill !== false}
+                onFill={(fill) => patch(block.id, { fill: fill ? undefined : false })}
+                locked={locked}
+                onLock={(on) => patch(block.id, { locked: on ? true : undefined })}
+                free={Boolean(block.free)}
+                onFree={(free) => run(setPlacement(doc, block.id, free, names))}
+                onRestack={(direction) => run(restack(doc, block.id, direction, names))}
+                phone={!block.hidePhone}
+                onPhone={(shown) => patch(block.id, { hidePhone: shown ? undefined : true })}
+              />
+              {/* FLOW-463: can people collapse the card, and how it starts (not text). */}
+              {block.kind !== "text" && <FoldSettings fold={block.fold} onChange={(fold) => patch(block.id, { fold })} />}
+            </>
           ),
           style: <StylePanel kind="card" style={block.style} onChange={(style) => patch(block.id, { style })} />,
           visibility: (
@@ -365,6 +544,12 @@ export default function PageGridEditor({
               hideDisabled={lockedReason}
               onDelete={() => remove(block)}
               deleteDisabled={lockedReason}
+              extra={
+                // FLOW-469: only on a record's page.
+                conditionSource && (
+                  <ShowWhenEditor source={conditionSource} conditions={block.showWhen} onChange={(showWhen) => patch(block.id, { showWhen })} />
+                )
+              }
             />
           ),
         }}
@@ -504,6 +689,7 @@ export default function PageGridEditor({
         renderAdd={renderAdd}
         selectionFor={selectionFor}
         onMessage={(text, refused) => setMessage({ text, refused })}
+        multiSelect
         renderItem={(block, item) => {
           const name = blockName(block, builtins);
           // FLOW-406: a block hidden from any role, Admin included, shows dimmed
@@ -525,12 +711,14 @@ export default function PageGridEditor({
                 {name}
                 {block.locked && <span className="layout-locked-tag">Locked</span>}
               </span>
+              <ConditionalTag source={conditionSource} conditions={block.showWhen} />
               {item.freeChrome}
               {hiddenFrom.length > 0 && (
                 <span className="nav-hidden-badge layout-block-badge" title={`Hidden from: ${hiddenFrom.map(roleLabel).join(", ")}`}>
                   Hidden
                 </span>
               )}
+              {item.groupLead && grouped && <MiniToolbar name={groupName} actions={groupActions} extra={groupDeleteButton()} />}
               {item.selected && (
                 <MiniToolbar
                   name={name}
@@ -569,7 +757,9 @@ export default function PageGridEditor({
                   ) : block.kind === "builtin" && !content.has(block.id) && !block.data ? (
                     <p className="muted layout-absent-note">Not shown on this view.</p>
                   ) : (
-                    <BlockContent pageKey={layout.pageKey} block={block} content={content} record={layout.record} />
+                    <BlockFoldConfigContext.Provider value={block.fold ?? null}>
+                      <BlockContent pageKey={layout.pageKey} block={block} content={content} record={layout.record} />
+                    </BlockFoldConfigContext.Provider>
                   )}
                 </GridNesting.Provider>
                 </EditorOwner.Provider>
@@ -579,7 +769,7 @@ export default function PageGridEditor({
         }}
       />
       {/* The selected card's inspector tabs, drawn in the shell's inspector frame (FLOW-455, FLOW-459). */}
-      {selected && inspectorFor(selected)}
+      {grouped ? groupInspector() : selected && inspectorFor(selected)}
       {/* Room to scroll the last row out from under the fixed toolbar; below the frame, so it never moves it. */}
       {!nested && <div className="layout-toolbar-spacer" aria-hidden="true" />}
     </div>

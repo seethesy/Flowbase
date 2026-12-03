@@ -1,3 +1,4 @@
+import type { CardFoldConfig } from "../../../shared/layout";
 import { createContext, useCallback, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { T } from "../../app/copy";
@@ -9,35 +10,53 @@ import { T } from "../../app/copy";
 const storageKey = (userId: string, pageKey: string, cardKey: string) =>
   `flowbase.card-fold.${userId}.${pageKey}.${cardKey}`;
 
-function readFolded(key: string): boolean | null {
+// A stored choice is "open" or "closed", with the card's fold stamp after a
+// colon when the Admin set how the card starts (FLOW-463): a stored choice
+// whose stamp isn't the card's current one is from before the Admin's last
+// change and no longer counts, so the card starts as the Admin set it, once.
+export function readFolded(key: string, stamp?: string): boolean | null {
   try {
     const value = window.localStorage.getItem(key);
-    return value === "closed" ? true : value === "open" ? false : null;
+    if (value === null) return null;
+    const [state, saved] = value.split(":", 2) as [string, string | undefined];
+    if (stamp !== undefined && saved !== stamp) return null;
+    return state === "closed" ? true : state === "open" ? false : null;
   } catch {
     return null;
   }
 }
 
-function writeFolded(key: string, folded: boolean) {
+function writeFolded(key: string, folded: boolean, stamp?: string) {
   try {
-    window.localStorage.setItem(key, folded ? "closed" : "open");
+    window.localStorage.setItem(key, `${folded ? "closed" : "open"}${stamp === undefined ? "" : `:${stamp}`}`);
   } catch {
     // Private windows and blocked storage: folding still works for the visit.
   }
 }
 
-export function useCardFold({ userId, pageKey, cardKey, defaultOpen }: {
+export function useCardFold({ userId, pageKey, cardKey, defaultOpen, stamp }: {
   userId: string | null;
   pageKey: string;
   cardKey: string;
   defaultOpen: boolean;
+  // FLOW-463: the Admin's saved fold stamp for this card, when there is one.
+  stamp?: string;
 }): [boolean, () => void, (folded: boolean) => void] {
   const key = userId ? storageKey(userId, pageKey, cardKey) : null;
-  const [folded, setFolded] = useState(() => (key ? readFolded(key) : null) ?? !defaultOpen);
+  const initial = () => (key ? readFolded(key, stamp) : null) ?? !defaultOpen;
+  const [folded, setFolded] = useState(initial);
+  // The Admin changed how the card starts (a new stamp, or a new default): the
+  // card follows at once, unless this person's choice still counts.
+  const basis = `${key}|${stamp ?? ""}|${defaultOpen}`;
+  const [seen, setSeen] = useState(basis);
+  if (seen !== basis) {
+    setSeen(basis);
+    setFolded(initial());
+  }
   const set = useCallback((next: boolean) => {
     setFolded(next);
-    if (key) writeFolded(key, next);
-  }, [key]);
+    if (key) writeFolded(key, next, stamp);
+  }, [key, stamp]);
   return [folded, () => set(!folded), set];
 }
 
@@ -114,3 +133,8 @@ export const BlockFoldContext = createContext<((id: string, folded: boolean | nu
 // the group says, unless the card says otherwise. Cards nested inside a card
 // don't inherit it.
 export const SectionFoldContext = createContext<{ defaultOpen: boolean } | null>(null);
+
+// FLOW-463: the Admin's fold setting for the block a card sits in (`fold` on
+// the saved block). The block's outermost card takes it and its nested cards
+// don't; a nested page grid's blocks give their own. Null: the code decides.
+export const BlockFoldConfigContext = createContext<CardFoldConfig | null>(null);
