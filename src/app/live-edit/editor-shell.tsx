@@ -36,8 +36,13 @@ import {
   unmergeRegion,
   unstack,
 } from "../../../shared/page-grid-edit";
+import { useQueryClient } from "@tanstack/react-query";
+import type { SavedLayout } from "../../../shared/layout";
+import { formatBusinessDateTime } from "../../../shared/time";
 import { roleLabel } from "../../services/users";
-import { layoutStyleProblems, pendingCount, pendingProblems, useLiveEdit } from "../copy";
+import { draftKey, layoutQueryKey, layoutStyleProblems, pendingCount, pendingProblems, useLiveEdit } from "../copy";
+import { usePermissions } from "../permissions";
+import { changesText, draftChanges, navBase, readDraft, writeDraft, type DraftBases, type LiveEditDraft } from "./edit-draft";
 import { useEditor, type GridHandle, type PanelName } from "./editor-context";
 import { cellCrumb, pct } from "./grid-canvas";
 
@@ -116,6 +121,8 @@ export default function EditorShell({ pageName }: { pageName: string }) {
     return () => document.body.classList.remove("workspace-editing", "workspace-panel-docked", "workspace-inspector-docked");
   }, [docked, inspectorDocked]);
 
+  const draft = useEditDraft(pageName);
+
   const save = async (exit: boolean) => {
     setSaveMenu(false);
     setError("");
@@ -165,6 +172,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
           <p className={`editor-status${editor?.message.refused ? " is-refused" : ""}`} role="status" aria-live="polite">
             {editor?.message.text}
           </p>
+          {count > 0 && <span className="editor-unsaved">{changesText(count)}</span>}
           {error && (
             <span role="alert" className="error-message">
               {error}
@@ -206,6 +214,25 @@ export default function EditorShell({ pageName }: { pageName: string }) {
             )}
           </div>
         </div>
+        {draft.offer && (
+          <div className="editor-draft" role="region" aria-label="Unsaved changes">
+            <p>
+              {`You have ${changesText(pendingCount(draft.offer.draft.staged))} from ${formatBusinessDateTime(new Date(draft.offer.draft.savedAt))}.`}
+              {draft.offer.changes === null
+                ? " Checking what changed since…"
+                : draft.offer.changes.length > 0 && ` Saved by someone else since then: ${draft.offer.changes.join(", ")}. Picked up, ${draft.offer.changes.length > 1 ? "they are" : "it is"} marked "Check before saving".`}
+            </p>
+            <Button onClick={draft.pickUp}>Pick up where I left off</Button>
+            <Button variant="outline" onClick={draft.throwAway}>
+              Throw them away
+            </Button>
+          </div>
+        )}
+        {draft.check.length > 0 && (
+          <p className="editor-check" role="note">
+            {`Check before saving: ${draft.check.join(", ")} changed since your unsaved edits were made.`}
+          </p>
+        )}
         <nav className="editor-breadcrumb" aria-label="Selection">
           <span className="editor-crumb">{pageName}</span>
           {(editor?.selection?.crumbs ?? []).map((crumb, index) => (
@@ -492,3 +519,109 @@ function SplitMenu({ grid, y }: { grid: GridHandle; y: number }) {
     </Dropdown>
   );
 }
+
+// FLOW-468: keeps this session's unsaved changes in the device's storage
+// (1 s after the last change) and, when Edit page starts with a recovered
+// draft and nothing staged, offers it: Pick up applies it as pending edits
+// (pages another Admin saved since are marked "Check before saving"), Throw
+// them away clears it. Save and Cancel clear it too (copy.tsx).
+type Offer = { draft: LiveEditDraft; changes: string[] | null };
+function useEditDraft(pageName: string) {
+  const live = useLiveEdit();
+  const client = useQueryClient();
+  const userId = usePermissions().actor?.userId ?? null;
+  const [offer, setOffer] = useState<Offer | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [check, setCheck] = useState<string[]>([]);
+  const bases = useRef<DraftBases>({ layouts: {}, copy: {}, nav: "" });
+  const names = useRef<Record<string, string>>({});
+  const savedAt = (pageKey: string) => client.getQueryData<SavedLayout>(layoutQueryKey(pageKey))?.updatedAt ?? null;
+
+  // On Edit page: a draft from an earlier session, when nothing is staged yet.
+  useEffect(() => {
+    bases.current.nav = navBase();
+    const found = userId && !pendingCount(live.staged) ? readDraft(userId) : null;
+    setChecked(true);
+    if (!found) return;
+    setOffer({ draft: found, changes: null });
+    let gone = false;
+    void (async () => {
+      const layouts: Record<string, string | null> = {};
+      try {
+        const { layoutApi } = await import("../../services/layout");
+        for (const pageKey of Object.keys(found.staged.layoutPending)) layouts[pageKey] = (await layoutApi.get(pageKey))?.updatedAt ?? null;
+      } catch {
+        // Offline or refused: the pages can't be checked; the draft still applies.
+      }
+      const changes = draftChanges(found, { layouts, copy: live.overrides, nav: navBase() });
+      if (!gone) setOffer((current) => (current?.draft === found ? { ...current, changes } : current));
+    })();
+    return () => {
+      gone = true;
+    };
+    // Once per session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the session's changes, 1 s after the last one.
+  const count = pendingCount(live.staged);
+  useEffect(() => {
+    if (!checked || offer || !userId) return;
+    const timer = window.setTimeout(() => {
+      if (!count) {
+        // Nothing left to keep (all undone, or saved).
+        writeDraftGone(userId);
+        return;
+      }
+      const staged = live.staged;
+      for (const pageKey of Object.keys(staged.layoutPending)) {
+        if (!(pageKey in bases.current.layouts)) bases.current.layouts[pageKey] = savedAt(pageKey);
+        names.current[pageKey] ??= pageName;
+      }
+      for (const key of Object.keys(staged.pending)) if (!(key in bases.current.copy)) bases.current.copy[key] = live.overrides[key] ?? null;
+      const keep = <V,>(record: Record<string, V>, keys: string[]) => Object.fromEntries(keys.filter((key) => key in record).map((key) => [key, record[key]]));
+      writeDraft(userId, {
+        version: 1,
+        savedAt: Date.now(),
+        staged,
+        bases: {
+          layouts: keep(bases.current.layouts, Object.keys(staged.layoutPending)),
+          copy: keep(bases.current.copy, Object.keys(staged.pending)),
+          nav: bases.current.nav,
+        },
+        names: keep(names.current, Object.keys(staged.layoutPending)),
+      });
+    }, 1000);
+    return () => window.clearTimeout(timer);
+    // live.staged stands for every staged change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.staged, checked, offer, userId]);
+  // "Check before saving" lasts until the changes are saved or dropped.
+  useEffect(() => {
+    if (!count && check.length) setCheck([]);
+  }, [count, check.length]);
+
+  return {
+    offer,
+    check,
+    pickUp: () => {
+      if (!offer) return;
+      bases.current = { ...offer.draft.bases, layouts: { ...offer.draft.bases.layouts }, copy: { ...offer.draft.bases.copy } };
+      names.current = { ...offer.draft.names };
+      live.restore(offer.draft.staged);
+      setCheck(offer.changes ?? []);
+      setOffer(null);
+    },
+    throwAway: () => {
+      if (userId) writeDraftGone(userId);
+      setOffer(null);
+    },
+  };
+}
+const writeDraftGone = (userId: string) => {
+  try {
+    window.localStorage.removeItem(draftKey(userId));
+  } catch {
+    // Blocked storage: nothing was kept.
+  }
+};
