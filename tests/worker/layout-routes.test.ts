@@ -35,8 +35,8 @@ const send = (path: string, method = "GET", body?: unknown) =>
     { ASSETS: { fetch } },
   );
 const layout = {
-  version: 3,
-  grid: { cols: [5000, 5000], rows: [10000], regions: [] },
+  version: 5,
+  grid: { rows: [{ height: 10000, cols: [5000, 5000], merges: [], stacks: [] }] },
   blocks: [{ kind: "builtin", id: "notes", x: 0, y: 0, w: 1, h: 1, style: { background: "#edf3ee" } }],
   tables: {},
   fieldBoxes: {},
@@ -98,22 +98,26 @@ it("rejects low contrast, unknown fields and bad keys with nothing saved", async
   expect(saveLayout).not.toHaveBeenCalled();
 });
 
-// The page grid (FLOW-319 AC1, FLOW-321 AC7, FLOW-357 AC5/AC6): every broken
-// invariant is a 400 naming its path, and versions 1 and 2 are no longer saved.
-it("refuses a page grid that breaks its invariants, naming the path, and refuses versions 1 and 2", async () => {
-  const grid = (patch: Record<string, unknown>) => ({ ...layout, grid: { ...layout.grid, ...patch } });
+// The page grid, version 5 (FLOW-454; FLOW-319 AC1, FLOW-357): every broken
+// invariant is a 400 naming its path; versions 1 to 3 are no longer saved;
+// version 4 is accepted and stored as version 5.
+it("refuses a page grid that breaks its invariants, naming the path, refuses versions 1 to 3 and stores version 4 as 5", async () => {
+  const base = layout.grid.rows[0];
+  const row = (patch: Record<string, unknown>) => ({ ...base, ...patch });
+  const grid = (...rows: Record<string, unknown>[]) => ({ ...layout, grid: { rows } });
   const block = (patch: Record<string, unknown>, id = "notes") => ({ kind: "builtin", id, x: 0, y: 0, w: 1, h: 1, ...patch });
+  const stack = { x: 1, w: 1, rows: [{ height: 2000, cols: [10000], merges: [] }, { height: 2000, cols: [10000], merges: [] }] };
   const cases: [unknown, string][] = [
-    [grid({ cols: [5000, 4000] }), "grid.cols"],
-    [grid({ cols: [9950, 50] }), "grid.cols.1"],
-    [grid({ cols: Array.from({ length: 13 }, (_, i) => (i < 12 ? 769 : 772)) }), "grid.cols"],
-    [grid({ rows: Array.from({ length: 41 }, () => 2000) }), "grid.rows"],
-    [grid({ rows: [499] }), "grid.rows.0"],
-    [grid({ rows: [20001] }), "grid.rows.0"],
-    [{ ...grid({ rows: [5000, 5000], regions: [{ x: 0, y: 0, w: 2, h: 1 }, { x: 1, y: 0, w: 1, h: 2 }] }), blocks: [] }, "grid.regions.1"],
-    [{ ...grid({ regions: [{ x: 1, y: 0, w: 2, h: 1 }] }), blocks: [] }, "grid.regions.0"],
+    [grid(row({ cols: [5000, 4000] })), "grid.rows.0.cols"],
+    [grid(row({ cols: [9950, 50] })), "grid.rows.0.cols.1"],
+    [grid(row({ cols: Array.from({ length: 13 }, (_, i) => (i < 12 ? 769 : 772)) })), "grid.rows.0.cols"],
+    [grid(...Array.from({ length: 41 }, () => row({ height: 2000 }))), "grid.rows"],
+    [grid(row({ height: 499 })), "grid.rows.0.height"],
+    [grid(row({ height: 20001 })), "grid.rows.0.height"],
+    [{ ...grid(row({ merges: [{ x: 0, w: 2 }, { x: 1, w: 1 }] })), blocks: [] }, "grid.rows.0.merges.1"],
+    [{ ...grid(row({ stacks: [{ ...stack, rows: [stack.rows[0]] }] })), blocks: [] }, "grid.rows.0.stacks.0.rows"],
     [{ ...layout, blocks: [block({}), block({}, "event-notes")] }, "blocks.1"],
-    [{ ...grid({ rows: [5000, 5000], regions: [{ x: 0, y: 0, w: 1, h: 2 }] }), blocks: [block({ y: 1 })] }, "blocks.0"],
+    [{ ...grid(row({ stacks: [stack] })), blocks: [block({ x: 1 })] }, "blocks.0"],
     [{ ...layout, blocks: [block({ x: 2 })] }, "blocks.0"],
   ];
   for (const [body, path] of cases) {
@@ -123,18 +127,27 @@ it("refuses a page grid that breaks its invariants, naming the path, and refuses
     expect(json.problems?.map((problem) => problem.path), path).toContain(path);
   }
   const v1 = { version: 1, blocks: [{ kind: "builtin", id: "notes", x: 0, y: 0, w: 6, h: 8 }], tables: {}, fieldBoxes: {} };
-  const refused = await send("/api/layout/leads.detail", "PUT", v1);
-  expect(refused.status).toBe(400);
-  expect(((await refused.json()) as { problems: { path: string }[] }).problems[0].path).toBe("version");
-  const v2 = await send("/api/layout/leads.detail", "PUT", { ...layout, version: 2 });
-  expect(v2.status).toBe(400);
-  expect(((await v2.json()) as { problems: { path: string }[] }).problems[0].path).toBe("version");
+  for (const old of [v1, { ...layout, version: 2, grid: { cols: [10000], rows: [10000], regions: [] } }, { ...layout, version: 3, grid: { cols: [10000], rows: [10000], regions: [] } }]) {
+    const refused = await send("/api/layout/leads.detail", "PUT", old);
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { problems: { path: string }[] }).problems[0].path).toBe("version");
+  }
   expect(saveLayout).not.toHaveBeenCalled();
   // Rows needn't total 100% (FLOW-357): a page taller than the screen saves.
-  expect((await send("/api/layout/leads.detail", "PUT", grid({ rows: [15000] }))).status).toBe(200);
-  // A merged area with its block at the top-left cell saves.
-  const merged = { ...grid({ rows: [3000, 7000], regions: [{ x: 0, y: 0, w: 2, h: 2 }] }), blocks: [block({ w: 2, h: 2 })] };
-  expect((await send("/api/layout/leads.detail", "PUT", merged)).status).toBe(200);
+  expect((await send("/api/layout/leads.detail", "PUT", grid(row({ height: 15000 })))).status).toBe(200);
+  // A block in a stack's row beside a merged area saves.
+  const stacked = { ...grid(row({ stacks: [stack] })), blocks: [block({}), block({ at: 1, sub: 1 }, "event-notes")] };
+  expect((await send("/api/layout/leads.detail", "PUT", stacked)).status).toBe(200);
+  // Version 4 with a block merged across two rows: stored as version 5, a stack beside it.
+  const v4 = { version: 4, grid: { cols: [5000, 5000], rows: [3000, 7000], regions: [{ x: 0, y: 0, w: 1, h: 2 }] },
+    blocks: [block({ h: 2 }), block({ x: 1 }, "event-notes")], tables: {}, fieldBoxes: {} };
+  const converted = await send("/api/layout/leads.detail", "PUT", v4);
+  expect(converted.status).toBe(200);
+  const stored = vi.mocked(saveLayout).mock.calls.at(-1)![3];
+  expect(stored.version).toBe(5);
+  expect(stored.grid.rows).toHaveLength(1);
+  expect(stored.grid.rows[0].stacks[0]).toMatchObject({ x: 1, w: 1 });
+  expect(stored.blocks.find((b) => b.id === "event-notes")).toMatchObject({ at: 1, sub: 0 });
 });
 
 // fields= and card queries, on a stand-in for the list and detail endpoints.

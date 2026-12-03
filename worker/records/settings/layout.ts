@@ -12,7 +12,7 @@ import { syncLayoutNotes } from "../notes/notes-docs";
 
 // Saved page layouts (FLOW-253): one row per page, shared by everyone. No row
 // means the page's code default. Save and reset are audit-logged. A row saved
-// as version 1 or 2 reads as version 3 (FLOW-321, FLOW-357); its next Save stores version 3.
+// as version 1 to 4 reads as version 5 (FLOW-321, FLOW-357, FLOW-454); its next Save stores version 5.
 
 type Row = typeof uiLayout.$inferSelect;
 const saved = (row: Row): NonNullable<SavedLayout> => ({

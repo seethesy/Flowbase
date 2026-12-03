@@ -27,9 +27,15 @@ import { MAX_TABLE_FILTERS, tableFilterItemSchema } from "./table-filters";
 // as shares of the card's width, rows as percentages of the screen height that
 // grow to fit, merged areas; a box's x, y, w and h are then track coordinates.
 // Version 3 boxes (pixel tops and heights on 12 columns) convert on read
-// (convertBoxes); PUT accepts versions 3 and 4 and stores version 4.
+// (convertBoxes).
+//
+// Version 5 (FLOW-454) gives each row its own columns, and replaces merging
+// across rows with stacks: a cell split into sub-rows with their own heights
+// and columns (shared/page-grid.ts). Card grids follow the same model. Saved
+// version 1 to 4 documents convert on read (convertV4); PUT accepts versions
+// 4 and 5 and stores version 5. No SQL migration.
 
-export const LAYOUT_VERSION = 4;
+export const LAYOUT_VERSION = 5;
 export const GRID_COLUMNS = 12;
 // Raised from 20 for pages with many sections (FLOW-278).
 export const MAX_BLOCKS = 40;
@@ -113,6 +119,10 @@ const position = {
   y: z.number().int().min(0).max(1000),
   w: z.number().int().min(1).max(GRID_COLUMNS),
   h: z.number().int().min(1).max(200),
+  // Version 5 (FLOW-454): inside the stack at column `at` of row y, on its
+  // sub-row `sub`; x and w are then that sub-row's columns.
+  at: z.number().int().min(0).max(GRID_COLUMNS - 1).optional(),
+  sub: z.number().int().min(0).max(100).optional(),
 };
 const insideGrid = (value: { x: number; w: number }) => value.x + value.w <= GRID_COLUMNS;
 const gridMessage = { message: "A block must fit inside the 12 columns." };
@@ -124,8 +134,25 @@ const rectSchema = z
 // Column shares and row heights in basis points (1% = 100; rows of the screen
 // height, FLOW-357). Limits and totals are checked by gridProblems, so a 400
 // names the offending path.
-export const gridSchema = z
+// Version 4 and before: one set of columns for every row, merged regions that
+// may span rows. Read only; converted to version 5 (FLOW-454).
+export const gridSchemaV4 = z
   .object({ cols: z.number().int().array().max(100), rows: z.number().int().array().max(100), regions: rectSchema.array().max(400).default([]) })
+  .strict();
+// Version 5 (FLOW-454): rows, each with its own height (% of the screen
+// height) and its own columns (shares of the width), merged cells within a
+// row, and stacks: a cell split into sub-rows with their own heights and
+// columns. Limits and totals are checked by gridProblems, so a 400 names the
+// offending path.
+const spanSchema = z.object({ x: z.number().int().min(0).max(100), w: z.number().int().min(1).max(100) }).strict();
+const lineShape = {
+  height: z.number().int(),
+  cols: z.number().int().array().max(100),
+  merges: spanSchema.array().max(100).default([]),
+};
+const stackSchema = z.object({ x: z.number().int().min(0).max(100), w: z.number().int().min(1).max(100), rows: z.object(lineShape).strict().array().max(100) }).strict();
+export const gridSchema = z
+  .object({ rows: z.object({ ...lineShape, stacks: stackSchema.array().max(100).default([]) }).strict().array().max(100) })
   .strict();
 
 // A box inside a card's inner grid: a field (label + value) or plain text. In
@@ -149,7 +176,14 @@ export const boxSchema = z
     y: z.number().int().min(0).max(MAX_BOX_TOP),
     w: z.number().int().min(1).max(100),
     h: z.number().int().min(1).max(MAX_BOX_HEIGHT),
+    // Version 5 (FLOW-454): a box in a stack of the card's grid.
+    at: z.number().int().min(0).max(100).optional(),
+    sub: z.number().int().min(0).max(100).optional(),
     style: styleSchema.optional(),
+    // FLOW-455: a locked box can't be moved, resized or deleted until unlocked.
+    locked: z.boolean().optional(),
+    // FLOW-461: false keeps the box its own height instead of filling its cell.
+    fill: z.boolean().optional(),
     ...lifecycleShape,
   })
   .strict()
@@ -168,10 +202,13 @@ export type TableConfig = z.infer<typeof tableConfigSchema>;
 // A record card's field boxes and free-text boxes (FLOW-255), on the card's
 // grid (FLOW-390). The grid is absent only in version 3 documents (pixel
 // boxes); version 4 requires it (layoutProblems).
-export const fieldBoxesSchema = z.object({ grid: gridSchema.optional(), boxes: boxSchema.array().max(60) }).strict();
+// Version 5 requires it (layoutProblems).
+const fieldBoxesFor = <G extends z.ZodTypeAny>(grid: G) => z.object({ grid: grid.optional(), boxes: boxSchema.array().max(60) }).strict();
+export const fieldBoxesSchema = fieldBoxesFor(gridSchema);
 export type FieldBoxesConfig = z.infer<typeof fieldBoxesSchema>;
 // A card's boxes with their grid (FLOW-390): a field card, or a Boxes display.
 export type BoxGrid = { grid: z.infer<typeof gridSchema>; boxes: LayoutBox[] };
+export type BoxGridV4 = { grid: z.infer<typeof gridSchemaV4>; boxes: LayoutBox[] };
 
 // Custom cards (FLOW-256).
 export const filterOperators = [
@@ -199,22 +236,6 @@ export const cardSourceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("list"), list: z.enum(sourceKeys) }).strict(),
 ]);
 export type CardSource = z.infer<typeof cardSourceSchema>;
-export const cardDisplaySchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("table"), columns: columnSchema.array().min(1).max(30) }).strict(),
-  z.object({ type: z.literal("boxes"), grid: gridSchema.optional(), boxes: boxSchema.array().max(30) }).strict(),
-]);
-export const cardConfigSchema = z
-  .object({
-    title: plainText(120),
-    source: cardSourceSchema,
-    filters: cardFilterSchema.array().max(10).default([]),
-    sort: z.object({ field: z.string().max(60), dir: z.enum(["asc", "desc"]) }).strict().optional(),
-    limit: z.number().int().min(1).max(MAX_CARD_ROWS).default(10),
-    display: cardDisplaySchema,
-  })
-  .strict();
-export type CardConfig = z.infer<typeof cardConfigSchema>;
-
 // Options every block has (FLOW-278): its look and "Hide on phone". "Fit
 // content" (`fit`) is read from version 1 documents only and dropped on
 // conversion: rows keep their shares (FLOW-319 A4).
@@ -223,54 +244,11 @@ const blockOptions = {
   style: styleSchema.optional(),
   fit: z.boolean().optional(),
   hidePhone: z.boolean().optional(),
+  // FLOW-455: a locked block can't be moved, resized or deleted until unlocked.
+  locked: z.boolean().optional(),
+  // FLOW-461: false keeps the card its own height instead of filling its cell.
+  fill: z.boolean().optional(),
 };
-
-// A built-in card's data override (FLOW-279): the card builder's settings
-// without title or source, which stay the card's own.
-export const builtinDataSchema = z
-  .object({
-    filters: cardFilterSchema.array().max(10).default([]),
-    sort: z.object({ field: z.string().max(60), dir: z.enum(["asc", "desc"]) }).strict().optional(),
-    limit: z.number().int().min(1).max(MAX_CARD_ROWS).default(10),
-    display: cardDisplaySchema,
-  })
-  .strict();
-export type BuiltinData = z.infer<typeof builtinDataSchema>;
-
-// A page block: one of the page's built-in sections, a custom card or a
-// free-text box. Built-ins retain tombstones until Reset page layout.
-export const blockSchema = z
-  .discriminatedUnion("kind", [
-    z
-      .object({
-        kind: z.literal("builtin"),
-        id: blockId,
-        ...position,
-        ...blockOptions,
-        hidden: z.boolean().optional(),
-        visibleTo: visibleToSchema.optional(),
-        // What a built-in card shows (FLOW-279): its fields, filters, sort and
-        // rows, over its code default. Absent: the card as its code renders it.
-        data: builtinDataSchema.optional(),
-      })
-      .strict(),
-    z.object({ kind: z.literal("card"), id: blockId, ...position, ...blockOptions, visibleTo: visibleToSchema.optional(), card: cardConfigSchema }).strict(),
-    z
-      .object({
-        kind: z.literal("text"),
-        id: blockId,
-        ...position,
-        ...blockOptions,
-        variant: z.enum(textVariants),
-        text: plainText(2000),
-        // A Note's notes doc settings (FLOW-355), as on a note box.
-        noteTitle: plainText(200).optional(),
-        editRoles: z.array(roleKeySchema).max(60).nullable().optional(),
-      })
-      .strict(),
-  ])
-  .refine(insideGrid, gridMessage);
-export type LayoutBlock = z.infer<typeof blockSchema>;
 
 // One item of a row (FLOW-432) and the row's saved order.
 export const rowItemIdSchema = z
@@ -288,51 +266,127 @@ export const layoutRowSchema = z
   .strict();
 export type LayoutRow = z.infer<typeof layoutRowSchema>;
 
-const docShape = {
-  // Empty: the page keeps its code order for built-in blocks.
-  blocks: blockSchema.array().max(400).refine((blocks) => blocks.filter((b) => !layoutItemGone(b)).length <= MAX_BLOCKS, `A page holds at most ${MAX_BLOCKS} blocks.`).default([]),
-  tables: z.record(layoutKeySchema, tableConfigSchema).default({}),
-  fieldBoxes: z.record(layoutKeySchema, fieldBoxesSchema).default({}),
-  // A card heading or page heading/subtitle: deleted (FLOW-282) or restyled (FLOW-432).
-  headers: z.record(layoutKeySchema, z.object({ ...lifecycleShape, style: styleSchema.optional() }).strict()).optional(),
-  // Buttons, toggles and filters in a row (FLOW-432): a page's action row, a
-  // card heading's actions, a filter bar. Keyed by the row's key; each item by
-  // its id (its wording key, or a LayoutItem id). Order, style and deletion.
-  rows: z.record(rowKeySchema, layoutRowSchema).optional(),
-  // Each layout-aware table's filter bar (FLOW-391), in order. Absent: the code's.
-  tableFilters: z.record(layoutKeySchema, tableFilterItemSchema.array().max(MAX_TABLE_FILTERS)).optional(),
-};
+// The card, block and document schemas for one grid version: version 5's
+// grid (FLOW-454), or version 4's for documents saved before it.
+function schemasFor<G extends z.ZodType>(grid: G) {
+  const display = z.discriminatedUnion("type", [
+    z.object({ type: z.literal("table"), columns: columnSchema.array().min(1).max(30) }).strict(),
+    z.object({ type: z.literal("boxes"), grid: grid.optional(), boxes: boxSchema.array().max(30) }).strict(),
+  ]);
+  const card = z
+    .object({
+      title: plainText(120),
+      source: cardSourceSchema,
+      filters: cardFilterSchema.array().max(10).default([]),
+      sort: z.object({ field: z.string().max(60), dir: z.enum(["asc", "desc"]) }).strict().optional(),
+      limit: z.number().int().min(1).max(MAX_CARD_ROWS).default(10),
+      display,
+    })
+    .strict();
+  // A built-in card's data override (FLOW-279): the card builder's settings
+  // without title or source, which stay the card's own.
+  const builtinData = z
+    .object({
+      filters: cardFilterSchema.array().max(10).default([]),
+      sort: z.object({ field: z.string().max(60), dir: z.enum(["asc", "desc"]) }).strict().optional(),
+      limit: z.number().int().min(1).max(MAX_CARD_ROWS).default(10),
+      display,
+    })
+    .strict();
+  // A page block: one of the page's built-in sections, a custom card or a
+  // free-text box. Built-ins retain tombstones until Reset page layout.
+  const block = z
+    .discriminatedUnion("kind", [
+      z
+        .object({
+          kind: z.literal("builtin"),
+          id: blockId,
+          ...position,
+          ...blockOptions,
+          hidden: z.boolean().optional(),
+          visibleTo: visibleToSchema.optional(),
+          // What a built-in card shows (FLOW-279): its fields, filters, sort and
+          // rows, over its code default. Absent: the card as its code renders it.
+          data: builtinData.optional(),
+        })
+        .strict(),
+      z.object({ kind: z.literal("card"), id: blockId, ...position, ...blockOptions, visibleTo: visibleToSchema.optional(), card }).strict(),
+      z
+        .object({
+          kind: z.literal("text"),
+          id: blockId,
+          ...position,
+          ...blockOptions,
+          variant: z.enum(textVariants),
+          text: plainText(2000),
+          // A Note's notes doc settings (FLOW-355), as on a note box.
+          noteTitle: plainText(200).optional(),
+          editRoles: z.array(roleKeySchema).max(60).nullable().optional(),
+        })
+        .strict(),
+    ])
+    .refine(insideGrid, gridMessage);
+  const fieldBoxes = fieldBoxesFor(grid);
+  const docShape = {
+    // Empty: the page keeps its code order for built-in blocks.
+    blocks: block.array().max(400).refine((blocks) => blocks.filter((b) => !layoutItemGone(b)).length <= MAX_BLOCKS, `A page holds at most ${MAX_BLOCKS} blocks.`).default([]),
+    tables: z.record(layoutKeySchema, tableConfigSchema).default({}),
+    fieldBoxes: z.record(layoutKeySchema, fieldBoxes).default({}),
+    // A card heading or page heading/subtitle: deleted (FLOW-282) or restyled (FLOW-432).
+    headers: z.record(layoutKeySchema, z.object({ ...lifecycleShape, style: styleSchema.optional() }).strict()).optional(),
+    // Buttons, toggles and filters in a row (FLOW-432): a page's action row, a
+    // card heading's actions, a filter bar. Keyed by the row's key; each item by
+    // its id (its wording key, or a LayoutItem id). Order, style and deletion.
+    rows: z.record(rowKeySchema, layoutRowSchema).optional(),
+    // Each layout-aware table's filter bar (FLOW-391), in order. Absent: the code's.
+    tableFilters: z.record(layoutKeySchema, tableFilterItemSchema.array().max(MAX_TABLE_FILTERS)).optional(),
+  };
+  return { display, card, builtinData, block, docShape };
+}
 
-// Versions 1 and 2, read from saved rows only.
-export const layoutDocV1Schema = z.object({ version: z.literal(1), ...docShape }).strict();
+const v5 = schemasFor(gridSchema);
+const v4 = schemasFor(gridSchemaV4);
+export const cardDisplaySchema = v5.display;
+export const cardConfigSchema = v5.card;
+export type CardConfig = z.infer<typeof cardConfigSchema>;
+export const builtinDataSchema = v5.builtinData;
+export type BuiltinData = z.infer<typeof builtinDataSchema>;
+export const blockSchema = v5.block;
+export type LayoutBlock = z.infer<typeof blockSchema>;
+export type LayoutBlockV4 = z.infer<typeof v4.block>;
+
+// Versions 1 to 4, read from saved rows only (version 4 also on PUT).
+export const layoutDocV1Schema = z.object({ version: z.literal(1), ...v4.docShape }).strict();
 export type LayoutDocV1 = z.infer<typeof layoutDocV1Schema>;
-export const layoutDocV2Schema = z.object({ version: z.literal(2), grid: gridSchema, ...docShape }).strict();
+export const layoutDocV2Schema = z.object({ version: z.literal(2), grid: gridSchemaV4, ...v4.docShape }).strict();
 export type LayoutDocV2 = z.infer<typeof layoutDocV2Schema>;
-// Version 3 (FLOW-357): pixel boxes inside cards. PUT still accepts it and
-// stores it converted (FLOW-390).
-export const layoutDocV3Schema = z.object({ version: z.literal(3), grid: gridSchema, ...docShape }).strict();
+// Version 3 (FLOW-357): pixel boxes inside cards.
+export const layoutDocV3Schema = z.object({ version: z.literal(3), grid: gridSchemaV4, ...v4.docShape }).strict();
 export type LayoutDocV3 = z.infer<typeof layoutDocV3Schema>;
-// Version 4 (FLOW-390): what PUT /api/layout stores; layoutProblems checks the
+// Version 4 (FLOW-390): every card's boxes on a grid like the page's.
+export const layoutDocV4Schema = z.object({ version: z.literal(4), grid: gridSchemaV4, ...v4.docShape }).strict();
+export type LayoutDocV4 = z.infer<typeof layoutDocV4Schema>;
+// Version 5 (FLOW-454): what PUT /api/layout stores; layoutProblems checks the
 // page grid and every card grid.
-export const layoutDocV4Schema = z.object({ version: z.literal(LAYOUT_VERSION), grid: gridSchema, ...docShape }).strict();
-export type LayoutDoc = z.infer<typeof layoutDocV4Schema>;
-export type LayoutDocInput = z.input<typeof layoutDocV4Schema>;
-// What PUT /api/layout reads: version 3 or 4, as version 4.
+export const layoutDocV5Schema = z.object({ version: z.literal(LAYOUT_VERSION), grid: gridSchema, ...v5.docShape }).strict();
+export type LayoutDoc = z.infer<typeof layoutDocV5Schema>;
+export type LayoutDocInput = z.input<typeof layoutDocV5Schema>;
+// What PUT /api/layout reads: version 4 or 5, as version 5.
 export const layoutDocSaveSchema = z
-  .union([layoutDocV3Schema, layoutDocV4Schema])
+  .union([layoutDocV4Schema, layoutDocV5Schema])
   .transform((doc): LayoutDoc => asLatest(doc));
 // A saved row: any version.
-export type StoredLayoutDoc = LayoutDoc | LayoutDocV3 | LayoutDocV2 | LayoutDocV1;
-// Any version, as version 4, with the grid's invariants checked: what the
+export type StoredLayoutDoc = LayoutDoc | LayoutDocV4 | LayoutDocV3 | LayoutDocV2 | LayoutDocV1;
+// Any version, as version 5, with the grid's invariants checked: what the
 // client reads.
 export const layoutDocSchema = z
-  .union([layoutDocV1Schema, layoutDocV2Schema, layoutDocV3Schema, layoutDocV4Schema])
+  .union([layoutDocV1Schema, layoutDocV2Schema, layoutDocV3Schema, layoutDocV4Schema, layoutDocV5Schema])
   .transform((doc): LayoutDoc => asLatest(doc))
   .superRefine((doc, ctx) => {
     for (const problem of gridProblems(doc))
       ctx.addIssue({ code: "custom", path: problem.path.split("."), message: problem.message });
   });
-export const emptyGrid = () => ({ cols: [SHARE_TOTAL], rows: [SHARE_TOTAL], regions: [] as z.infer<typeof rectSchema>[] });
+export const emptyGrid = (): LayoutDoc["grid"] => ({ rows: [{ height: SHARE_TOTAL, cols: [SHARE_TOTAL], merges: [], stacks: [] }] });
 export const emptyLayout = (): LayoutDoc => ({ version: LAYOUT_VERSION, grid: emptyGrid(), blocks: [], tables: {}, fieldBoxes: {} });
 
 // GET /api/layout/:pageKey: the saved document, or null for the code default.

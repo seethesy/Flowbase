@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyLayout, type LayoutBlock, type LayoutDoc } from "../../shared/layout";
 import { liveEditRenames, renameLayoutDoc } from "../../shared/live-edit-renames";
-import { blockShown, withCodeBlocks } from "../../shared/page-grid";
+import { blockShown, newRow, withCodeBlocks } from "../../shared/page-grid";
 import manifest from "../../shared/generated/live-edit-keys.json";
 
 // FLOW-429: the Event page's Details block is three blocks: Event details,
@@ -10,7 +10,7 @@ import manifest from "../../shared/generated/live-edit-keys.json";
 const builtin = (id: string, y: number): LayoutBlock => ({ kind: "builtin", id, x: 0, y, w: 1, h: 1 }) as LayoutBlock;
 const saved: LayoutDoc = {
   ...emptyLayout(),
-  grid: { cols: [10000], rows: [3000, 5000, 2000], regions: [] },
+  grid: { rows: [3000, 5000, 2000].map((height) => newRow([10000], height)) },
   blocks: [builtin("lead-contact", 0), builtin("details", 1), builtin("client", 2)],
 };
 // The page's code blocks, in its order (event-detail.tsx).
@@ -45,7 +45,7 @@ describe("the Event page's Inventory cards (FLOW-452)", () => {
   const cards = ["equipment-holds", "rental-requests", "consumable-needs", "bar-plan"];
   const before: LayoutDoc = {
     ...emptyLayout(),
-    grid: { cols: [10000], rows: [3000, 5000, 2000], regions: [] },
+    grid: { rows: [3000, 5000, 2000].map((height) => newRow([10000], height)) },
     blocks: [builtin("kitchen-menu", 0), builtin("inventory", 1), builtin("tasks", 2)],
   };
   const pageCode = ["kitchen-menu", ...cards, "tasks"].map((id) => ({ id, h: 12 }));

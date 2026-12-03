@@ -1,4 +1,4 @@
-import { layoutItemGone, type LayoutBox, type LayoutLifecycle, type StoredLayoutDoc } from "./layout";
+import { layoutItemGone, type BoxGrid, type LayoutBox, type LayoutLifecycle, type StoredLayoutDoc } from "./layout";
 import { placeRestoredBox } from "./page-grid";
 
 export type DeletedItem = { key: string; kind: string; builtin: boolean; state: LayoutLifecycle };
@@ -38,9 +38,10 @@ export function changeDeletedItem<D extends StoredLayoutDoc>(doc: D, key: string
     const block = type === "card-box" ? next.blocks.find((b) => b.id === parent) : undefined;
     const container = type === "field-box" ? next.fieldBoxes[parent]
       : block?.kind === "card" ? block.card.display : block?.kind === "builtin" ? block.data?.display : undefined;
-    if (container && "boxes" in container && container.grid) {
-      const placed = placeRestoredBox({ grid: container.grid, boxes: container.boxes as LayoutBox[] }, id);
-      container.grid = placed.grid;
+    // Only a version 5 grid (FLOW-454); an older one converts on read with the box at its hint.
+    if (container && "boxes" in container && container.grid && !("cols" in container.grid)) {
+      const placed = placeRestoredBox({ grid: container.grid as BoxGrid["grid"], boxes: container.boxes as LayoutBox[] }, id);
+      (container as { grid: BoxGrid["grid"] }).grid = placed.grid;
       container.boxes = placed.boxes;
     }
     return next;
@@ -48,7 +49,7 @@ export function changeDeletedItem<D extends StoredLayoutDoc>(doc: D, key: string
   if (item.builtin) { item.state.removed = true; return next; }
   const [type, parent, id] = key.split("/");
   if (type === "block") {
-    next.blocks = next.blocks.filter((block) => block.id !== parent);
+    next.blocks = (next.blocks as D["blocks"][number][]).filter((block) => block.id !== parent) as D["blocks"];
     for (const header of Object.keys(next.headers ?? {})) if (header.startsWith(`${parent}.`)) delete next.headers![header];
     for (const row of Object.keys(next.rows ?? {})) if (row.startsWith(`${parent}.`)) delete next.rows![row];
   }

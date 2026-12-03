@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import type { BoxGrid } from "../../shared/layout";
+import { newRow } from "../../shared/page-grid";
 import { recordFieldEditor, RecordEditing, registryInput } from "../../src/app/live-edit/record-editing";
 import { BoxesView, FieldEditorContext } from "../../src/components/layout-boxes";
 import { TestAuth } from "../auth-provider";
@@ -12,7 +13,7 @@ import { TestAuth } from "../auth-provider";
 // shows its value; list cards never turn into inputs.
 
 const card: BoxGrid = {
-  grid: { cols: [5000, 5000], rows: [600, 600], regions: [] },
+  grid: { rows: [newRow([5000, 5000], 600), newRow([5000, 5000], 600)] },
   boxes: [
     { id: "field-1", kind: "field", field: "name", x: 0, y: 0, w: 1, h: 1 },
     { id: "field-2", kind: "field", field: "guestCount", x: 1, y: 0, w: 1, h: 1 },
@@ -61,7 +62,7 @@ describe("record Edit mode in field boxes (FLOW-388)", () => {
   });
 
   it("edits one draft from every box that shows the field, and never in a list card (AC5)", () => {
-    mount({ grid: { cols: [10000], rows: [600], regions: [] }, boxes: [{ id: "field-1", kind: "field", field: "guestCount", x: 0, y: 0, w: 1, h: 1 }] });
+    mount({ grid: { rows: [newRow([10000], 600)] }, boxes: [{ id: "field-1", kind: "field", field: "guestCount", x: 0, y: 0, w: 1, h: 1 }] });
     const inputs = screen.getAllByRole("spinbutton", { name: "Guests" });
     expect(inputs).toHaveLength(2);
     fireEvent.change(inputs[1], { target: { value: "120" } });

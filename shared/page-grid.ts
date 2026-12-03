@@ -1,79 +1,192 @@
-import type { BoxGrid, LayoutBlock, LayoutBox, LayoutDoc, LayoutDocV1, LayoutDocV2, LayoutDocV3 } from "./layout";
+import type { BoxGrid, BoxGridV4, LayoutBlock, LayoutBox, LayoutDoc, LayoutDocV4, StoredLayoutDoc } from "./layout";
+import {
+  apportion,
+  clampRow,
+  dragDivider,
+  insertShare,
+  MAX_GRID_COLUMNS,
+  MAX_GRID_ROWS,
+  MAX_ROW,
+  MIN_ROW,
+  MIN_SHARE,
+  NEW_ROW,
+  removeShare,
+  setShare,
+  SHARE_TOTAL,
+  sum,
+  withMinimum,
+} from "./grid-tracks";
+import { asV4, BOX_ROW, boxGridOfV4, type PageGridSpecV4, type Rect } from "./page-grid-v4";
 
-// The page grid (FLOW-319): a page's blocks sit on explicit rows and columns,
-// with merged rectangular regions. Each shown block fills one cell or one
-// region. Sizes are integers in basis points (1% = 100). Columns are shares of
-// the content width and total exactly 10000. Each row is its own height, a
-// percentage of the screen height (FLOW-357): 5% to 200%, with no total, so
-// changing one row never resizes another. Pure functions only: the schema
-// (shared/layout.ts), the renderer (FLOW-320) and the editor (FLOW-321) build
-// on them.
+export * from "./grid-tracks";
+export { BOX_ROW, BOX_GAP_PX, BOX_ROW_PX, boxRowsToPx, CONVERT_SCREEN_PX, convertBoxes, convertV1, convertV2 } from "./page-grid-v4";
+export type { PageGridSpecV4, Rect } from "./page-grid-v4";
+
+// The page grid, version 5 (FLOW-454, "Workspace Builder"). A page is a stack
+// of rows. Each row is its own height, a percentage of the screen height
+// (FLOW-357: 5% to 200%, no total, so changing one row never resizes another),
+// and has its own columns: shares of the content width in basis points
+// (1% = 100) totalling exactly 10000. Cells next to each other in a row can be
+// merged; a cell (or merged area) can instead be split into a stack of
+// sub-rows, each with its own height and its own columns like a row, which
+// lets one tall element sit beside two short ones. Merging across rows is
+// gone: a version 4 region spanning rows converts into stacks (convertV4).
 //
-// Only type imports from ./layout, which imports this file's functions.
+// One element sits in each cell or merged area; empty cells keep their space.
+// An element's place is its line (row `y`, or sub-row `sub` of the stack at
+// column `at` of row y) and its columns in that line (`x`, `w`); `h` is
+// always 1. Card grids (FLOW-390: field boxes inside a field card or a Boxes
+// card) use the same model and the same operations, as { grid, blocks }.
+//
+// Pure functions only. Only type imports from ./layout, which imports this
+// file's functions.
 
-export const SHARE_TOTAL = 10000;
-export const MIN_SHARE = 100;
-export const MAX_GRID_COLUMNS = 12;
-export const MAX_GRID_ROWS = 40;
-// A row's height in basis points of the screen height (FLOW-357).
-export const MIN_ROW = 500;
-export const MAX_ROW = 20000;
-// A new row: 20% of the screen height.
-export const NEW_ROW = 2000;
-// Rows move in steps of 0.1%.
-export const ROW_STEP = 10;
-// The old (v1) grid: 12 columns of 24px rows.
-const V1_COLUMNS = 12;
-
-export type Rect = { x: number; y: number; w: number; h: number };
-export type PageGridSpec = { cols: number[]; rows: number[]; regions: Rect[] };
-export type Axis = "cols" | "rows";
-export type Refusal = { ok: false; reason: string; highlight?: Rect[]; needsPlace?: boolean };
-export type SharesResult = { ok: true; shares: number[] } | Refusal;
-export type Move = { id: string; from: Rect | null; to: Rect };
-export type Outcome = { message: string; moves: Move[]; highlight: Rect[] };
-// Anything placed on a grid: page blocks, and boxes on a card's grid (FLOW-390).
-export type GridItem = Rect & { id: string; kind: string; hidden?: boolean; deleted?: unknown; removed?: true };
-// A grid and what sits on it: a page (LayoutDoc) or a card's boxes as
-// { grid, blocks } (boxGridDoc). The operations below work on either.
+export type Span = { x: number; w: number };
+// A row or a stack's sub-row: its height, its columns, its merged cells.
+export type GridLine = { height: number; cols: number[]; merges: Span[] };
+// A cell or merged area of a row split into sub-rows.
+export type GridStack = Span & { rows: GridLine[] };
+export type GridRow = GridLine & { stacks: GridStack[] };
+export type PageGridSpec = { rows: GridRow[] };
+// A line: row y, or sub-row `sub` of the stack at column `at` of row y.
+export type LineRef = { y: number; at?: number; sub?: number };
+// A cell or merged area: its line and its columns there.
+export type Slot = LineRef & Span;
+// One cell, by its line and column.
+export type CellRef = LineRef & { x: number };
+export type Refusal = { ok: false; reason: string; highlight?: Slot[]; needsPlace?: boolean };
+export type Move = { id: string; from: Slot | null; to: Slot };
+export type Outcome = { message: string; moves: Move[]; highlight: Slot[] };
+// Anything placed on a grid: page blocks, and boxes on a card's grid.
+export type GridItem = Rect & {
+  id: string;
+  kind: string;
+  at?: number;
+  sub?: number;
+  hidden?: boolean;
+  deleted?: unknown;
+  removed?: true;
+  locked?: boolean;
+  fill?: boolean;
+};
 export type GridDoc<I extends GridItem = GridItem> = { grid: PageGridSpec; blocks: I[] };
 export type GridResult<D = LayoutDoc> = { ok: true; doc: D; outcome: Outcome } | Refusal;
 // A block's name in outcome messages.
 export type Names = (id: string) => string;
-export type Target = { x: number; y: number } | "bottom";
+export type Target = CellRef | "bottom";
 
 const refuse = (reason: string, extra: Partial<Refusal> = {}): Refusal => ({ ok: false, reason, ...extra });
-const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 const plainName: Names = (id) => id;
-
-// ---- Rectangles ---------------------------------------------------------------
-
-export const rectOf = ({ x, y, w, h }: Rect): Rect => ({ x, y, w, h });
-export const sameRect = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
-export const containsCell = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-export const intersects = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-export const within = (outer: Rect, inner: Rect) =>
-  inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
-const bounds = (a: Rect, b: Rect): Rect => {
-  const x = Math.min(a.x, b.x);
-  const y = Math.min(a.y, b.y);
-  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
-};
-const insideGrid = (grid: PageGridSpec, r: Rect) =>
-  r.x >= 0 && r.y >= 0 && r.w >= 1 && r.h >= 1 && r.x + r.w <= grid.cols.length && r.y + r.h <= grid.rows.length;
-const start = (r: Rect, axis: Axis) => (axis === "cols" ? r.x : r.y);
-const span = (r: Rect, axis: Axis) => (axis === "cols" ? r.w : r.h);
-const along = <R extends Rect>(r: R, axis: Axis, from: number, length: number): R =>
-  axis === "cols" ? { ...r, x: from, w: length } : { ...r, y: from, h: length };
-
-// "row 2, column 1" or "rows 1–2, columns 1–3", for messages and labels.
-const range = (noun: string, from: number, length: number) =>
-  length === 1 ? `${noun} ${from + 1}` : `${noun}s ${from + 1}–${from + length}`;
-export const placeName = (r: Rect) => `${range("row", r.y, r.h)}, ${range("column", r.x, r.w)}`;
-export const trackNoun = (axis: Axis) => (axis === "cols" ? "column" : "row");
-export const trackName = (axis: Axis, index: number) => `${axis === "cols" ? "Column" : "Row"} ${index + 1}`;
 const listNames = (names: string[]) =>
   names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+const range = (noun: string, from: number, length: number) =>
+  length === 1 ? `${noun} ${from + 1}` : `${noun}s ${from + 1}–${from + length}`;
+
+// ---- Lines and slots ---------------------------------------------------------------
+
+export const newLine = (cols: number[] = [SHARE_TOTAL], height = NEW_ROW): GridLine => ({ height, cols: [...cols], merges: [] });
+export const newRow = (cols: number[] = [SHARE_TOTAL], height = NEW_ROW): GridRow => ({ ...newLine(cols, height), stacks: [] });
+export const inStack = (ref: LineRef) => ref.at !== undefined && ref.sub !== undefined;
+// A line reference with nothing else in it.
+export const lineOf = (ref: LineRef): LineRef => (inStack(ref) ? { y: ref.y, at: ref.at, sub: ref.sub } : { y: ref.y });
+export const sameLine = (a: LineRef, b: LineRef) =>
+  a.y === b.y && (inStack(a) ? inStack(b) && a.at === b.at && a.sub === b.sub : !inStack(b));
+export const slotOf = (item: LineRef & Span): Slot => ({ ...lineOf(item), x: item.x, w: item.w });
+export const sameSlot = (a: Slot, b: Slot) => sameLine(a, b) && a.x === b.x && a.w === b.w;
+export const lineKey = (ref: LineRef) => (inStack(ref) ? `${ref.y}.${ref.at}.${ref.sub}` : `${ref.y}`);
+export const slotKey = (slot: Slot) => `${lineKey(slot)}:${slot.x}`;
+const overlaps = (a: Span, b: Span) => a.x < b.x + b.w && b.x < a.x + a.w;
+const covers = (span: Span, x: number) => x >= span.x && x < span.x + span.w;
+
+export function stackAt(grid: PageGridSpec, y: number, at: number): GridStack | undefined {
+  return grid.rows[y]?.stacks.find((stack) => stack.x === at);
+}
+// A line, or undefined when the reference names none.
+export function getLine(grid: PageGridSpec, ref: LineRef): GridLine | undefined {
+  if (!inStack(ref)) return grid.rows[ref.y];
+  return stackAt(grid, ref.y, ref.at!)?.rows[ref.sub!];
+}
+// The grid with one line changed.
+export function withLine(grid: PageGridSpec, ref: LineRef, change: (line: GridLine) => GridLine): PageGridSpec {
+  return {
+    rows: grid.rows.map((row, y) => {
+      if (y !== ref.y) return row;
+      if (!inStack(ref)) return { ...row, ...change(row), stacks: row.stacks };
+      return {
+        ...row,
+        stacks: row.stacks.map((stack) =>
+          stack.x === ref.at ? { ...stack, rows: stack.rows.map((line, k) => (k === ref.sub ? change(line) : line)) } : stack),
+      };
+    }),
+  };
+}
+// The cells and merged areas of a line, left to right. A row's stacks are
+// not slots of the row: their sub-rows' slots are.
+function lineSlots(line: GridLine, ref: LineRef, hosts: Span[] = []): Slot[] {
+  const result: Slot[] = [];
+  for (let x = 0; x < line.cols.length; ) {
+    const host = hosts.find((h) => covers(h, x));
+    const merge = line.merges.find((m) => covers(m, x));
+    const span = host ?? merge ?? { x, w: 1 };
+    if (!host) result.push({ ...lineOf(ref), x: span.x, w: span.w });
+    x = span.x + span.w;
+  }
+  return result;
+}
+// The slot holding a cell; undefined outside the grid or on a stack's
+// host cell (its sub-rows hold the slots).
+export function slotAt(grid: PageGridSpec, cell: CellRef): Slot | undefined {
+  const line = getLine(grid, cell);
+  if (!line || cell.x < 0 || cell.x >= line.cols.length) return undefined;
+  if (!inStack(cell) && grid.rows[cell.y].stacks.some((stack) => covers(stack, cell.x))) return undefined;
+  const merge = line.merges.find((m) => covers(m, cell.x));
+  return { ...lineOf(cell), x: merge?.x ?? cell.x, w: merge?.w ?? 1 };
+}
+export const isSlot = (grid: PageGridSpec, slot: Slot) => {
+  const found = slotAt(grid, slot);
+  return Boolean(found && sameSlot(found, slot));
+};
+// Every line, in reading order: each row, then its stacks' sub-rows.
+export function allLines(grid: PageGridSpec): LineRef[] {
+  return grid.rows.flatMap((row, y) => [
+    { y },
+    ...[...row.stacks].sort((a, b) => a.x - b.x).flatMap((stack) => stack.rows.map((_, sub) => ({ y, at: stack.x, sub }))),
+  ]);
+}
+// Every slot in reading order: row by row; in a row left to right, a stack's
+// slots where the stack sits, its sub-rows top to bottom.
+export function allSlots(grid: PageGridSpec): Slot[] {
+  return grid.rows.flatMap((row, y) => {
+    const result: Slot[] = [];
+    for (let x = 0; x < row.cols.length; ) {
+      const stack = row.stacks.find((s) => covers(s, x));
+      if (stack) {
+        stack.rows.forEach((line, sub) => result.push(...lineSlots(line, { y, at: stack.x, sub })));
+        x = stack.x + stack.w;
+        continue;
+      }
+      const merge = row.merges.find((m) => covers(m, x));
+      result.push({ y, x: merge?.x ?? x, w: merge?.w ?? 1 });
+      x = (merge?.x ?? x) + (merge?.w ?? 1);
+    }
+    return result;
+  });
+}
+// Reading order for anything placed on a grid (render order, tab order).
+export const slotOrder = (a: Slot, b: Slot) =>
+  a.y - b.y || (a.at ?? a.x) - (b.at ?? b.x) || (a.sub ?? -1) - (b.sub ?? -1) || a.x - b.x;
+
+// ---- Names, for messages, labels and the breadcrumb -------------------------------
+
+export const rowLabel = (y: number) => `Row ${y + 1}`;
+export function placeName(slot: Slot) {
+  const cols = range("column", slot.x, slot.w);
+  return inStack(slot) ? `row ${slot.y + 1}, stack row ${slot.sub! + 1}, ${cols}` : `row ${slot.y + 1}, ${cols}`;
+}
+export function lineName(ref: LineRef) {
+  return inStack(ref) ? `stack row ${ref.sub! + 1} in row ${ref.y + 1}` : `row ${ref.y + 1}`;
+}
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 // ---- Blocks -------------------------------------------------------------------
 
@@ -82,191 +195,81 @@ const gone = (block: GridItem) => Boolean(block.deleted || block.removed);
 // keep their last placement only as a restore hint.
 export const blockShown = (block: GridItem) => !gone(block) && !(block.kind === "builtin" && block.hidden);
 // A block's place on the grid; null for a permanently removed one.
-export const placementOf = (block: LayoutBlock): Rect | null => (block.removed ? null : rectOf(block));
-
-// ---- Track math -----------------------------------------------------------------
-
-// Splits `total` across `weights` proportionally in steps of `unit`; the rounding
-// residue goes to the largest remainders, ties to the earlier track. Integer
-// arithmetic throughout, so the result always totals exactly `total`.
-export function apportion(weights: number[], total: number, unit = 1): number[] {
-  if (!weights.length) return [];
-  const steps = Math.round(total / unit);
-  const base = sum(weights) > 0 ? weights : weights.map(() => 1);
-  const whole = sum(base);
-  const floors = base.map((weight) => Math.floor((weight * steps) / whole));
-  const order = base
-    .map((weight, index) => ({ index, rest: weight * steps - floors[index] * whole }))
-    .sort((a, b) => b.rest - a.rest || a.index - b.index);
-  // Flooring leaves fewer steps than there are tracks to hand out.
-  for (let left = steps - sum(floors), k = 0; left > 0; left--, k++) floors[order[k % order.length].index] += 1;
-  return floors.map((count) => count * unit);
-}
-
-// Raises tracks under 1% to 1%, taking the difference from the others
-// proportionally (conversion of very thin v1 rows).
-export function withMinimum(shares: number[]): number[] {
-  const fixed = new Set<number>();
-  let next = shares;
-  for (;;) {
-    const low = next.findIndex((share, index) => share < MIN_SHARE && !fixed.has(index));
-    if (low === -1) return next;
-    for (const [index, share] of next.entries()) if (share < MIN_SHARE) fixed.add(index);
-    const free = next.map((_, index) => index).filter((index) => !fixed.has(index));
-    const spread = apportion(free.map((index) => shares[index]), SHARE_TOTAL - MIN_SHARE * fixed.size);
-    next = next.map((_, index) => (fixed.has(index) ? MIN_SHARE : spread[free.indexOf(index)]));
-  }
-}
-
-// A row's height within its limits, to the 0.1% step (FLOW-357); resizing a
-// row changes only that row.
-export const clampRow = (value: number) => Math.min(MAX_ROW, Math.max(MIN_ROW, Math.round(value / ROW_STEP) * ROW_STEP));
-export function resizeRow(rows: number[], index: number, value: number): number[] {
-  const next = [...rows];
-  next[index] = clampRow(value);
-  return next;
-}
-
-// Dragging the divider after column `index`: only it and the next column
-// change, their combined share stays, and neither goes under 1%.
-export function dragDivider(shares: number[], index: number, first: number): number[] {
-  const pair = shares[index] + shares[index + 1];
-  const value = Math.min(pair - MIN_SHARE, Math.max(MIN_SHARE, Math.round(first)));
-  const next = [...shares];
-  next[index] = value;
-  next[index + 1] = pair - value;
-  return next;
-}
-
-// An exact size for one track. A row takes it alone, between 5% and 200% of
-// the screen height (FLOW-357). A column's share: the others scale
-// proportionally to absorb the difference, to the nearest 0.1% when that totals
-// exactly (so 30% of three equal columns gives 30/35/35), else to the basis
-// point.
-export function setShare(shares: number[], index: number, value: number, axis: Axis = "rows"): SharesResult {
-  const target = Math.round(value);
-  const name = trackName(axis, index);
-  if (axis === "rows") {
-    if (target < MIN_ROW) return refuse(`${name} can't be under ${MIN_ROW / 100}% of the screen height.`);
-    if (target > MAX_ROW) return refuse(`${name} can't be over ${MAX_ROW / 100}% of the screen height.`);
-    const next = [...shares];
-    next[index] = target;
-    return { ok: true, shares: next };
-  }
-  if (shares.length === 1)
-    return target === SHARE_TOTAL ? { ok: true, shares: [SHARE_TOTAL] } : refuse(`A single ${trackNoun(axis)} is always 100%.`);
-  if (target < MIN_SHARE) return refuse(`${name} can't be smaller than 1%.`);
-  const rest = SHARE_TOTAL - target;
-  const others = shares.filter((_, k) => k !== index);
-  if (rest < MIN_SHARE * others.length) return refuse(`That leaves less than 1% for another ${trackNoun(axis)}.`);
-  let scaled = apportion(others, rest, rest % 10 === 0 ? 10 : 1);
-  if (scaled.some((share) => share < MIN_SHARE)) scaled = apportion(others, rest);
-  const small = scaled.findIndex((share) => share < MIN_SHARE);
-  if (small !== -1) {
-    const original = small < index ? small : small + 1;
-    return refuse(`That would make ${trackName(axis, original)} smaller than 1%.`);
-  }
-  const next = [...scaled];
-  next.splice(index, 0, target);
-  return { ok: true, shares: next };
-}
-
-// A new row at position `at` is 20% of the screen height and leaves the others
-// alone (FLOW-357). A new column gets 1/(n+1); the others shrink proportionally.
-export function insertShare(shares: number[], at: number, axis: Axis = "rows"): SharesResult {
-  const max = axis === "cols" ? MAX_GRID_COLUMNS : MAX_GRID_ROWS;
-  if (shares.length >= max) return refuse(`A page grid holds at most ${max} ${trackNoun(axis)}s.`);
-  if (axis === "rows") return { ok: true, shares: [...shares.slice(0, at), NEW_ROW, ...shares.slice(at)] };
-  const weights = shares.map((share) => share * shares.length);
-  weights.splice(at, 0, SHARE_TOTAL);
-  const next = apportion(weights, SHARE_TOTAL);
-  if (next.some((share) => share < MIN_SHARE))
-    return refuse(`There isn't room for another ${trackNoun(axis)}: a ${trackNoun(axis)} would go under 1%.`);
-  return { ok: true, shares: next };
-}
-
-// A removed row leaves the others alone (FLOW-357); a removed column's share
-// goes to the others proportionally.
-export function removeShare(shares: number[], at: number, axis: Axis = "rows"): SharesResult {
-  if (shares.length === 1) return refuse(`A page grid keeps at least one ${trackNoun(axis)}.`);
-  if (axis === "rows") return { ok: true, shares: shares.filter((_, k) => k !== at) };
-  return { ok: true, shares: apportion(shares.filter((_, k) => k !== at), SHARE_TOTAL) };
-}
-
-// ---- Slots: cells and merged regions ----------------------------------------------
-
-// The slot holding cell (x, y): its merged region, or the cell itself.
-export function slotAt(grid: PageGridSpec, x: number, y: number): Rect {
-  return grid.regions.find((region) => containsCell(region, x, y)) ?? { x, y, w: 1, h: 1 };
-}
-// Whether a rectangle is exactly one slot: a merged region, or a cell outside every region.
-export function isSlot(grid: PageGridSpec, r: Rect) {
-  if (!insideGrid(grid, r)) return false;
-  if (grid.regions.some((region) => sameRect(region, r))) return true;
-  return r.w === 1 && r.h === 1 && !grid.regions.some((region) => containsCell(region, r.x, r.y));
-}
-// Every slot, top to bottom then left to right.
-export function allSlots(grid: PageGridSpec): Rect[] {
-  const result: Rect[] = [];
-  for (let y = 0; y < grid.rows.length; y++)
-    for (let x = 0; x < grid.cols.length; x++) {
-      const slot = slotAt(grid, x, y);
-      if (slot.x === x && slot.y === y) result.push(rectOf(slot));
-    }
-  return result;
-}
-export const occupant = <D extends GridDoc>(doc: D, r: Rect): D["blocks"][number] | undefined => doc.blocks.find((block) => blockShown(block) && sameRect(block, r));
+export const placementOf = (block: LayoutBlock): Slot | null => (block.removed ? null : slotOf(block));
+export const occupant = <D extends GridDoc>(doc: D, slot: Slot): D["blocks"][number] | undefined =>
+  doc.blocks.find((block) => blockShown(block) && sameSlot(slotOf(block), slot));
 export const emptySlots = (doc: GridDoc) => allSlots(doc.grid).filter((slot) => !occupant(doc, slot));
+// The shown items of a line.
+export const itemsIn = <I extends GridItem>(items: I[], ref: LineRef) => items.filter((item) => blockShown(item) && sameLine(item, ref));
+// The shown items of a row, its stacks' included.
+export const itemsInRow = <I extends GridItem>(items: I[], y: number) => items.filter((item) => blockShown(item) && item.y === y);
+const itemsInStack = <I extends GridItem>(items: I[], y: number, at: number) =>
+  items.filter((item) => blockShown(item) && item.y === y && inStack(item) && item.at === at);
 
-// ---- Validation (schema and server, FLOW-319 AC1) ------------------------------------
+// ---- Validation (schema and server) ---------------------------------------------
 
 export type GridProblem = { path: string; message: string };
 
+function lineProblems(line: GridLine, path: string, name: string, problems: GridProblem[]) {
+  if (!Number.isInteger(line.height) || line.height < MIN_ROW)
+    problems.push({ path: `${path}.height`, message: `${capital(name)} is under ${MIN_ROW / 100}% of the screen height.` });
+  else if (line.height > MAX_ROW)
+    problems.push({ path: `${path}.height`, message: `${capital(name)} is over ${MAX_ROW / 100}% of the screen height.` });
+  if (line.cols.length < 1 || line.cols.length > MAX_GRID_COLUMNS)
+    problems.push({ path: `${path}.cols`, message: `A row has 1 to ${MAX_GRID_COLUMNS} columns.` });
+  line.cols.forEach((share, index) => {
+    if (!Number.isInteger(share) || share < MIN_SHARE)
+      problems.push({ path: `${path}.cols.${index}`, message: `Column ${index + 1} of ${name} is under 1%.` });
+  });
+  if (sum(line.cols) !== SHARE_TOTAL) problems.push({ path: `${path}.cols`, message: `The columns of ${name} must total 100%.` });
+  line.merges.forEach((merge, index) => {
+    const at = `${path}.merges.${index}`;
+    if (merge.x < 0 || merge.w < 2 || merge.x + merge.w > line.cols.length)
+      problems.push({ path: at, message: `A merged area in ${name} spans two or more of its columns.` });
+    if (line.merges.some((other, k) => k < index && overlaps(other, merge)))
+      problems.push({ path: at, message: `Merged areas in ${name} can't overlap.` });
+  });
+}
+
 export function gridProblems(doc: GridDoc): GridProblem[] {
   const problems: GridProblem[] = [];
-  const { grid } = doc;
-  const axis = (key: Axis, max: number) => {
-    const shares = grid[key];
-    const noun = trackNoun(key);
-    if (shares.length < 1 || shares.length > max)
-      problems.push({ path: `grid.${key}`, message: `A page grid has 1 to ${max} ${noun}s.` });
-    shares.forEach((share, index) => {
-      const path = `grid.${key}.${index}`;
-      if (key === "rows") {
-        if (!Number.isInteger(share) || share < MIN_ROW)
-          problems.push({ path, message: `${trackName(key, index)} is under ${MIN_ROW / 100}% of the screen height.` });
-        else if (share > MAX_ROW)
-          problems.push({ path, message: `${trackName(key, index)} is over ${MAX_ROW / 100}% of the screen height.` });
-      } else if (!Number.isInteger(share) || share < MIN_SHARE)
-        problems.push({ path, message: `${trackName(key, index)} is under 1%.` });
+  const { rows } = doc.grid;
+  if (rows.length < 1 || rows.length > MAX_GRID_ROWS)
+    problems.push({ path: "grid.rows", message: `A grid has 1 to ${MAX_GRID_ROWS} rows.` });
+  rows.forEach((row, y) => {
+    const path = `grid.rows.${y}`;
+    lineProblems(row, path, `row ${y + 1}`, problems);
+    row.stacks.forEach((stack, index) => {
+      const at = `${path}.stacks.${index}`;
+      const host = slotAt({ rows: [{ ...row, stacks: [] }] }, { y: 0, x: stack.x });
+      if (!host || host.x !== stack.x || host.w !== stack.w)
+        problems.push({ path: at, message: `A stack in row ${y + 1} fills exactly one cell or merged area.` });
+      if (row.stacks.some((other, k) => k < index && overlaps(other, stack)))
+        problems.push({ path: at, message: `Stacks in row ${y + 1} can't overlap.` });
+      if (stack.rows.length < 2 || stack.rows.length > MAX_GRID_ROWS)
+        problems.push({ path: `${at}.rows`, message: `A stack has 2 to ${MAX_GRID_ROWS} rows.` });
+      stack.rows.forEach((line, sub) => lineProblems(line, `${at}.rows.${sub}`, `stack row ${sub + 1} in row ${y + 1}`, problems));
     });
-    // Rows have no total (FLOW-357).
-    if (key === "cols" && sum(shares) !== SHARE_TOTAL)
-      problems.push({ path: `grid.${key}`, message: `The ${noun}s must total 100%.` });
-  };
-  axis("cols", MAX_GRID_COLUMNS);
-  axis("rows", MAX_GRID_ROWS);
-  grid.regions.forEach((region, index) => {
-    const path = `grid.regions.${index}`;
-    if (!insideGrid(grid, region)) problems.push({ path, message: "A merged area must sit inside the grid." });
-    else if (region.w * region.h < 2) problems.push({ path, message: "A merged area spans two or more cells." });
-    if (grid.regions.some((other, k) => k < index && intersects(other, region)))
-      problems.push({ path, message: "Merged areas can't overlap." });
   });
   const taken = new Map<string, string>();
   doc.blocks.forEach((block, index) => {
     if (!blockShown(block)) return;
     const path = `blocks.${index}`;
-    if (!insideGrid(grid, block)) {
+    if ((block.at === undefined) !== (block.sub === undefined)) {
+      problems.push({ path, message: `"${block.id}" names a stack but not its row.` });
+      return;
+    }
+    const line = getLine(doc.grid, block);
+    if (!line) {
       problems.push({ path, message: `"${block.id}" sits outside the grid.` });
       return;
     }
-    const region = grid.regions.find((r) => containsCell(r, block.x, block.y));
-    if (region && (region.x !== block.x || region.y !== block.y))
-      problems.push({ path, message: `"${block.id}" sits inside a merged area but not at its top-left cell.` });
-    else if (region ? !sameRect(region, block) : block.w !== 1 || block.h !== 1)
+    const slot = slotAt(doc.grid, block);
+    if (block.h !== 1) problems.push({ path, message: `"${block.id}" spans one row.` });
+    else if (!slot) problems.push({ path, message: `"${block.id}" sits outside the grid, or on a cell that is split into a stack.` });
+    else if (slot.x !== block.x || slot.w !== block.w)
       problems.push({ path, message: `"${block.id}" must fill exactly one cell or merged area.` });
-    const key = `${block.x},${block.y}`;
+    const key = slotKey(slotOf(block));
     const other = taken.get(key);
     if (other) problems.push({ path, message: `"${block.id}" and "${other}" share a cell.` });
     taken.set(key, block.id);
@@ -274,21 +277,33 @@ export function gridProblems(doc: GridDoc): GridProblem[] {
   return problems;
 }
 
-// ---- Editing operations (FLOW-319 12–18) -------------------------------------------
+// ---- Editing operations --------------------------------------------------------------
 
 const withBlocks = <D extends GridDoc>(doc: D, blocks: D["blocks"][number][], grid = doc.grid): D => ({ ...doc, grid, blocks });
-const findShown = <D extends GridDoc>(doc: D, id: string): D["blocks"][number] | undefined => doc.blocks.find((block) => block.id === id && blockShown(block));
-const place = <B extends GridItem>(block: B, r: Rect): B => ({ ...block, ...rectOf(r) });
+const findShown = <D extends GridDoc>(doc: D, id: string): D["blocks"][number] | undefined =>
+  doc.blocks.find((block) => block.id === id && blockShown(block));
+// An item moved to a slot: its line and columns, and h 1.
+const place = <B extends GridItem>(block: B, slot: Slot): B => {
+  const next = { ...block, y: slot.y, x: slot.x, w: slot.w, h: 1 };
+  if (inStack(slot)) return { ...next, at: slot.at, sub: slot.sub };
+  delete next.at;
+  delete next.sub;
+  return next;
+};
+const lockedReason = (names: Names, block: GridItem) => `${names(block.id)} is locked. Unlock it first.`;
 
-// Place or move a block into a cell or region; an occupied one swaps.
-export function moveBlock<D extends GridDoc>(doc: D, id: string, x: number, y: number, names: Names = plainName): GridResult<D> {
+// Place or move a block into a cell or merged area; an occupied one swaps.
+// A locked block neither moves nor is swapped away (FLOW-455).
+export function moveBlock<D extends GridDoc>(doc: D, id: string, to: CellRef, names: Names = plainName): GridResult<D> {
   const block = findShown(doc, id);
   if (!block) return refuse("That block isn't on the grid.");
-  if (!insideGrid(doc.grid, { x, y, w: 1, h: 1 })) return refuse("That place is outside the grid.");
-  const target = slotAt(doc.grid, x, y);
-  const from = rectOf(block);
-  if (sameRect(target, from)) return refuse(`${names(id)} is already there.`, { highlight: [target] });
+  const target = slotAt(doc.grid, to);
+  if (!target) return refuse("That place isn't a cell of the grid.");
+  const from = slotOf(block);
+  if (sameSlot(target, from)) return refuse(`${names(id)} is already there.`, { highlight: [target] });
+  if (block.locked) return refuse(lockedReason(names, block), { highlight: [from] });
   const other = occupant(doc, target);
+  if (other?.locked) return refuse(lockedReason(names, other), { highlight: [target] });
   const blocks = doc.blocks.map((b) => (b === block ? place(b, target) : b === other ? place(b, from) : b));
   const moves: Move[] = [{ id, from, to: target }, ...(other ? [{ id: other.id, from: target, to: from }] : [])];
   const message = other
@@ -297,136 +312,327 @@ export function moveBlock<D extends GridDoc>(doc: D, id: string, x: number, y: n
   return { ok: true, doc: withBlocks(doc, blocks), outcome: { message, moves, highlight: [target, ...(other ? [from] : [])] } };
 }
 
-// Merge a rectangle of cells into one region, absorbing any region it touches.
-// A merged region holds one block: with several inside, the merge is refused
-// (FLOW-319 A1) and the blocks to move out are named.
-export function mergeCells<D extends GridDoc>(doc: D, area: Rect, names: Names = plainName): GridResult<D> {
-  if (!insideGrid(doc.grid, area)) return refuse("Pick cells inside the grid.");
-  let merged = rectOf(area);
+// Merge cells of one line, absorbing any merged area the span touches. A
+// merged area holds one block: with several inside, the merge is refused and
+// the blocks to move out are named. A row's stack can't be merged into.
+export function mergeCells<D extends GridDoc>(doc: D, area: Slot, names: Names = plainName): GridResult<D> {
+  const line = getLine(doc.grid, area);
+  if (!line || area.x < 0 || area.w < 1 || area.x + area.w > line.cols.length) return refuse("Pick cells inside the grid.");
+  let merged: Span = { x: area.x, w: area.w };
   for (let changed = true; changed; ) {
     changed = false;
-    for (const region of doc.grid.regions)
-      if (intersects(region, merged) && !within(merged, region)) {
-        merged = bounds(merged, region);
+    for (const m of line.merges)
+      if (overlaps(m, merged) && !(m.x >= merged.x && m.x + m.w <= merged.x + merged.w)) {
+        const x = Math.min(m.x, merged.x);
+        merged = { x, w: Math.max(m.x + m.w, merged.x + merged.w) - x };
         changed = true;
       }
   }
-  if (merged.w * merged.h < 2) return refuse("Pick two or more cells to merge.", { highlight: [merged] });
-  if (doc.grid.regions.some((region) => sameRect(region, merged))) return refuse("Those cells are already merged.", { highlight: [merged] });
-  const inside = doc.blocks.filter((block) => blockShown(block) && intersects(block, merged));
+  const slot: Slot = { ...lineOf(area), ...merged };
+  if (merged.w < 2) return refuse("Pick two or more cells next to each other in one row to merge.", { highlight: [slot] });
+  if (!inStack(area) && doc.grid.rows[area.y].stacks.some((stack) => overlaps(stack, merged)))
+    return refuse("A cell split into a stack can't be merged. Unstack it first.", { highlight: [slot] });
+  if (line.merges.some((m) => m.x === merged.x && m.w === merged.w)) return refuse("Those cells are already merged.", { highlight: [slot] });
+  const inside = itemsIn(doc.blocks, area).filter((block) => overlaps(block, merged));
   if (inside.length > 1)
-    return refuse(`Move ${listNames(inside.map((block) => names(block.id)))} out first: a merged area holds one block.`, {
-      highlight: inside.map(rectOf),
+    return refuse(`Move ${listNames(inside.map((block) => names(block.id)))} out first: a merged area holds one element.`, {
+      highlight: inside.map(slotOf),
     });
-  const regions = [...doc.grid.regions.filter((region) => !within(merged, region)), merged];
-  const blocks = doc.blocks.map((block) => (block === inside[0] ? place(block, merged) : block));
-  const message = inside[0]
-    ? `Merge ${placeName(merged)}; ${names(inside[0].id)} fills it.`
-    : `Merge ${placeName(merged)} into one area.`;
+  if (inside[0]?.locked) return refuse(lockedReason(names, inside[0]), { highlight: [slotOf(inside[0])] });
+  const grid = withLine(doc.grid, area, (l) => ({
+    ...l,
+    merges: [...l.merges.filter((m) => !(m.x >= merged.x && m.x + m.w <= merged.x + merged.w)), merged].sort((a, b) => a.x - b.x),
+  }));
+  const blocks = doc.blocks.map((block) => (block === inside[0] ? place(block, slot) : block));
+  const message = inside[0] ? `Merge ${placeName(slot)}; ${names(inside[0].id)} fills it.` : `Merge ${placeName(slot)} into one area.`;
   return {
     ok: true,
-    doc: withBlocks(doc, blocks, { ...doc.grid, regions }),
-    outcome: { message, moves: inside[0] ? [{ id: inside[0].id, from: rectOf(inside[0]), to: merged }] : [], highlight: [merged] },
+    doc: withBlocks(doc, blocks, grid),
+    outcome: { message, moves: inside[0] ? [{ id: inside[0].id, from: slotOf(inside[0]), to: slot }] : [], highlight: [slot] },
   };
 }
 
-// Unmerge the region holding cell (x, y); its block moves to the top-left cell.
-export function unmergeRegion<D extends GridDoc>(doc: D, x: number, y: number, names: Names = plainName): GridResult<D> {
-  const region = doc.grid.regions.find((r) => containsCell(r, x, y));
-  if (!region) return refuse("That cell isn't merged.");
-  const corner = { x: region.x, y: region.y, w: 1, h: 1 };
-  const inside = occupant(doc, region);
-  const blocks = doc.blocks.map((block) => (block === inside ? place(block, corner) : block));
-  const regions = doc.grid.regions.filter((r) => r !== region);
-  const message = inside
-    ? `Unmerge ${placeName(region)}; ${names(inside.id)} moves to ${placeName(corner)}.`
-    : `Unmerge ${placeName(region)}.`;
+// Split the merged area holding a cell back into cells; its block moves to the
+// area's first cell.
+export function unmergeRegion<D extends GridDoc>(doc: D, cell: CellRef, names: Names = plainName): GridResult<D> {
+  const line = getLine(doc.grid, cell);
+  const merge = line?.merges.find((m) => covers(m, cell.x));
+  if (!line || !merge) return refuse("That cell isn't merged.");
+  const area: Slot = { ...lineOf(cell), ...merge };
+  if (!inStack(cell) && doc.grid.rows[cell.y].stacks.some((stack) => overlaps(stack, merge)))
+    return refuse("That area is split into a stack. Unstack it first.", { highlight: [area] });
+  const first: Slot = { ...lineOf(cell), x: merge.x, w: 1 };
+  const inside = occupant(doc, area);
+  if (inside?.locked) return refuse(lockedReason(names, inside), { highlight: [area] });
+  const blocks = doc.blocks.map((block) => (block === inside ? place(block, first) : block));
+  const grid = withLine(doc.grid, cell, (l) => ({ ...l, merges: l.merges.filter((m) => m !== merge) }));
+  const message = inside ? `Unmerge ${placeName(area)}; ${names(inside.id)} moves to ${placeName(first)}.` : `Unmerge ${placeName(area)}.`;
   return {
     ok: true,
-    doc: withBlocks(doc, blocks, { ...doc.grid, regions }),
-    outcome: { message, moves: inside ? [{ id: inside.id, from: rectOf(region), to: corner }] : [], highlight: [region] },
+    doc: withBlocks(doc, blocks, grid),
+    outcome: { message, moves: inside ? [{ id: inside.id, from: area, to: first }] : [], highlight: [area] },
   };
 }
 
-// Shifts a rectangle for a track inserted at `at`: a rectangle spanning the
-// insert point grows to include the new track.
-const shiftForInsert = <R extends Rect>(r: R, axis: Axis, at: number): R => {
-  const s = start(r, axis);
-  const n = span(r, axis);
-  if (s >= at) return along(r, axis, s + 1, n);
-  if (s < at && at < s + n) return along(r, axis, s, n + 1);
-  return r;
+// A span after a column is inserted at `at`: one spanning the insert point
+// grows to include the new column.
+const shiftSpan = <S extends Span>(span: S, at: number): S =>
+  span.x >= at ? { ...span, x: span.x + 1 } : at < span.x + span.w ? { ...span, w: span.w + 1 } : span;
+// A span after column `index` is removed; null when nothing is left of it.
+const shrinkSpan = <S extends Span>(span: S, index: number): S | null => {
+  if (span.x > index) return { ...span, x: span.x - 1 };
+  if (covers(span, index)) return span.w > 1 ? { ...span, w: span.w - 1 } : null;
+  return span;
 };
 
-// Add a track at position `at` (0 = before the first, n = after the last).
-export function addTrack<D extends GridDoc>(doc: D, axis: Axis, at: number): GridResult<D> {
-  const shares = insertShare(doc.grid[axis], at, axis);
-  if (!shares.ok) return shares;
-  const regions = doc.grid.regions.map((region) => shiftForInsert(region, axis, at));
-  const blocks = doc.blocks.map((block) => (block.removed ? block : shiftForInsert(block, axis, at)));
-  const grid = { ...doc.grid, [axis]: shares.shares, regions };
-  const added = axis === "cols" ? { x: at, y: 0, w: 1, h: grid.rows.length } : { x: 0, y: at, w: grid.cols.length, h: 1 };
-  const noun = trackNoun(axis);
+// Add a column to one line at position `at` (0 = first, n = after the last):
+// it gets 1/(n+1) and the line's other columns shrink proportionally. Other
+// rows keep their columns (FLOW-454).
+export function addColumn<D extends GridDoc>(doc: D, ref: LineRef, at: number): GridResult<D> {
+  const line = getLine(doc.grid, ref);
+  if (!line) return refuse("That row isn't on the grid.");
+  const shares = insertShare(line.cols, at, "cols");
+  if (!shares.ok) return refuse(shares.reason.replace("A page grid holds", "A row holds"));
+  const top = !inStack(ref);
+  let grid = withLine(doc.grid, ref, (l) => ({ ...l, cols: shares.shares, merges: l.merges.map((m) => shiftSpan(m, at)) }));
+  if (top) grid = { rows: grid.rows.map((row, y) => (y === ref.y ? { ...row, stacks: row.stacks.map((s) => shiftSpan(s, at)) } : row)) };
+  const blocks = doc.blocks.map((block) => {
+    if (block.removed) return block;
+    if (sameLine(block, ref)) return shiftSpan(block, at);
+    // A row's new column moves its stacks' contents with the stack.
+    if (top && inStack(block) && block.y === ref.y && block.at! >= at) return { ...block, at: block.at! + 1 };
+    return block;
+  });
   return {
     ok: true,
     doc: withBlocks(doc, blocks, grid),
     outcome: {
-      message:
-        axis === "rows"
-          ? `Add row ${at + 1} at ${NEW_ROW / 100}% of the screen height; the other rows keep theirs.`
-          : `Add ${noun} ${at + 1}; the other ${noun}s shrink to make room.`,
+      message: `Add column ${at + 1} to ${lineName(ref)}; its other columns shrink to make room. Other rows keep theirs.`,
       moves: [],
-      highlight: [added],
+      highlight: [{ ...lineOf(ref), x: at, w: 1 }],
     },
   };
 }
 
-// Remove a track; a column's share goes to the others, the other rows keep
-// their heights. Regions that cross it shrink. A
-// block that sits only in it must move first (FLOW-319 A2).
-export function removeTrack<D extends GridDoc>(doc: D, axis: Axis, index: number, names: Names = plainName): GridResult<D> {
-  const count = doc.grid[axis].length;
-  const track = axis === "cols" ? { x: index, y: 0, w: 1, h: doc.grid.rows.length } : { x: 0, y: index, w: doc.grid.cols.length, h: 1 };
-  const inside = doc.blocks.filter((block) => blockShown(block) && start(block, axis) === index && span(block, axis) === 1);
-  if (count > 1 && inside.length)
-    return refuse(`Move ${listNames(inside.map((block) => names(block.id)))} out of ${trackName(axis, index).toLowerCase()} first.`, {
-      highlight: inside.map(rectOf),
-    });
-  const shares = removeShare(doc.grid[axis], index, axis);
-  if (!shares.ok) return shares;
-  const shrink = <R extends Rect>(r: R): R => {
-    const s = start(r, axis);
-    const n = span(r, axis);
-    if (s > index) return along(r, axis, s - 1, n);
-    if (s <= index && index < s + n) return along(r, axis, n > 1 ? s : Math.min(s, count - 2), Math.max(1, n - 1));
-    return r;
-  };
-  const regions = doc.grid.regions
-    .filter((region) => !(start(region, axis) === index && span(region, axis) === 1))
-    .map(shrink)
-    .filter((region) => region.w * region.h >= 2);
-  const crossing = doc.blocks.filter((block) => blockShown(block) && intersects(block, track));
-  const blocks = doc.blocks.map((block) => (block.removed ? block : shrink(block)));
+// Remove a column from one line; its share goes to the line's others. Merged
+// areas and stacks crossing it shrink. A block sitting only in it, or a stack
+// that is only it, must go first.
+export function removeColumn<D extends GridDoc>(doc: D, ref: LineRef, index: number, names: Names = plainName): GridResult<D> {
+  const line = getLine(doc.grid, ref);
+  if (!line || index < 0 || index >= line.cols.length) return refuse("That column isn't on the grid.");
+  const column: Slot = { ...lineOf(ref), x: index, w: 1 };
+  if (line.cols.length === 1) return refuse(`${capital(lineName(ref))} keeps at least one column.`, { highlight: [column] });
+  const inside = itemsIn(doc.blocks, ref).filter((block) => block.x === index && block.w === 1);
+  if (inside.length)
+    return refuse(`Move ${listNames(inside.map((block) => names(block.id)))} out of column ${index + 1} first.`, { highlight: inside.map(slotOf) });
+  const top = !inStack(ref);
+  const row = doc.grid.rows[ref.y];
+  if (top && row.stacks.some((stack) => stack.x === index && stack.w === 1))
+    return refuse(`Column ${index + 1} is split into a stack. Unstack it first.`, { highlight: [column] });
+  const shares = removeShare(line.cols, index, "cols");
+  if (!shares.ok) return refuse(shares.reason);
+  let grid = withLine(doc.grid, ref, (l) => ({
+    ...l,
+    cols: shares.shares,
+    merges: l.merges.map((m) => shrinkSpan(m, index)).filter((m): m is Span => Boolean(m && m.w >= 2)),
+  }));
+  if (top)
+    grid = {
+      rows: grid.rows.map((r, y) =>
+        y === ref.y ? { ...r, stacks: r.stacks.map((s) => shrinkSpan(s, index)).filter((s): s is GridStack => Boolean(s)) } : r),
+    };
+  const crossing = itemsIn(doc.blocks, ref).filter((block) => covers(block, index));
+  const blocks = doc.blocks.map((block) => {
+    if (block.removed) return block;
+    if (sameLine(block, ref)) return shrinkSpan(block, index) ?? { ...block, x: Math.max(0, Math.min(block.x, shares.shares.length - 1)), w: 1 };
+    if (top && inStack(block) && block.y === ref.y && block.at! > index) return { ...block, at: block.at! - 1 };
+    return block;
+  });
   const message = crossing.length
-    ? `Remove ${trackName(axis, index).toLowerCase()}; ${listNames(crossing.map((block) => names(block.id)))} ${crossing.length > 1 ? "shrink" : "shrinks"}.`
-    : `Remove ${trackName(axis, index).toLowerCase()}.`;
-  return { ok: true, doc: withBlocks(doc, blocks, { ...doc.grid, [axis]: shares.shares, regions }), outcome: { message, moves: [], highlight: [track] } };
+    ? `Remove column ${index + 1} of ${lineName(ref)}; ${listNames(crossing.map((block) => names(block.id)))} ${crossing.length > 1 ? "shrink" : "shrinks"}.`
+    : `Remove column ${index + 1} of ${lineName(ref)}.`;
+  return { ok: true, doc: withBlocks(doc, blocks, grid), outcome: { message, moves: [], highlight: [column] } };
 }
 
-// Puts a block (new, or restored) into an empty slot, or into a new row at the
-// bottom spanning every column. Replaces a block of the same id in place.
+// Where rows are added and removed: the page's rows, or one stack's sub-rows.
+export type RowScope = { y?: undefined } | { y: number; at: number };
+const scopeStack = (grid: PageGridSpec, scope: RowScope) => (scope.y === undefined ? undefined : stackAt(grid, scope.y, scope.at));
+const scopeLine = (scope: RowScope, index: number): LineRef => (scope.y === undefined ? { y: index } : { y: scope.y, at: scope.at, sub: index });
+
+// Add a row at position `at`: 20% of the screen height (a stack's sub-row: its
+// neighbour's height), with its neighbour's columns. The other rows keep their
+// heights and columns.
+export function addRow<D extends GridDoc>(doc: D, scope: RowScope, at: number): GridResult<D> {
+  if (scope.y === undefined) {
+    const count = doc.grid.rows.length;
+    if (count >= MAX_GRID_ROWS) return refuse(`A grid holds at most ${MAX_GRID_ROWS} rows.`);
+    const neighbour = doc.grid.rows[Math.max(0, Math.min(at - 1, count - 1))];
+    const rows = [...doc.grid.rows];
+    rows.splice(at, 0, newRow(neighbour?.cols ?? [SHARE_TOTAL]));
+    const blocks = doc.blocks.map((block) => (!block.removed && block.y >= at ? { ...block, y: block.y + 1 } : block));
+    const slot: Slot = { y: at, x: 0, w: rows[at].cols.length };
+    return {
+      ok: true,
+      doc: withBlocks(doc, blocks, { rows }),
+      outcome: { message: `Add row ${at + 1} at ${NEW_ROW / 100}% of the screen height; the other rows keep theirs.`, moves: [], highlight: [slot] },
+    };
+  }
+  const stack = scopeStack(doc.grid, scope);
+  if (!stack) return refuse("That stack isn't on the grid.");
+  if (stack.rows.length >= MAX_GRID_ROWS) return refuse(`A stack holds at most ${MAX_GRID_ROWS} rows.`);
+  const neighbour = stack.rows[Math.max(0, Math.min(at - 1, stack.rows.length - 1))];
+  const lines = [...stack.rows];
+  lines.splice(at, 0, newLine(neighbour.cols, neighbour.height));
+  const grid: PageGridSpec = {
+    rows: doc.grid.rows.map((row, y) => (y === scope.y ? { ...row, stacks: row.stacks.map((s) => (s === stack ? { ...s, rows: lines } : s)) } : row)),
+  };
+  const blocks = doc.blocks.map((block) =>
+    !block.removed && block.y === scope.y && inStack(block) && block.at === scope.at && block.sub! >= at ? { ...block, sub: block.sub! + 1 } : block);
+  return {
+    ok: true,
+    doc: withBlocks(doc, blocks, grid),
+    outcome: { message: `Add stack row ${at + 1} in row ${scope.y + 1}.`, moves: [], highlight: [{ ...scopeLine(scope, at), x: 0, w: neighbour.cols.length }] },
+  };
+}
+
+// Remove a row (or a stack's sub-row) holding no element. The others keep
+// their heights. A stack keeps at least two rows: Unstack instead.
+export function removeRow<D extends GridDoc>(doc: D, scope: RowScope, index: number, names: Names = plainName): GridResult<D> {
+  if (scope.y === undefined) {
+    const row = doc.grid.rows[index];
+    if (!row) return refuse("That row isn't on the grid.");
+    const whole: Slot = { y: index, x: 0, w: row.cols.length };
+    if (doc.grid.rows.length === 1) return refuse("A grid keeps at least one row.", { highlight: [whole] });
+    const inside = itemsInRow(doc.blocks, index);
+    if (inside.length)
+      return refuse(`Move ${listNames(inside.map((block) => names(block.id)))} out of row ${index + 1} first.`, { highlight: inside.map(slotOf) });
+    const rows = doc.grid.rows.filter((_, y) => y !== index);
+    // Hidden and deleted blocks keep a restore hint inside the grid.
+    const blocks = doc.blocks.map((block) => {
+      if (block.removed || block.y < index) return block;
+      if (block.y > index) return { ...block, y: block.y - 1 };
+      return place(block, { y: Math.min(index, rows.length - 1), x: 0, w: 1 });
+    });
+    return { ok: true, doc: withBlocks(doc, blocks, { rows }), outcome: { message: `Remove row ${index + 1}.`, moves: [], highlight: [whole] } };
+  }
+  const stack = scopeStack(doc.grid, scope);
+  const line = stack?.rows[index];
+  if (!stack || !line) return refuse("That stack row isn't on the grid.");
+  const ref = scopeLine(scope, index);
+  const whole: Slot = { ...ref, x: 0, w: line.cols.length };
+  if (stack.rows.length <= 2) return refuse("A stack keeps at least two rows. Unstack it instead.", { highlight: [whole] });
+  const inside = itemsIn(doc.blocks, ref);
+  if (inside.length)
+    return refuse(`Move ${listNames(inside.map((block) => names(block.id)))} out of ${lineName(ref)} first.`, { highlight: inside.map(slotOf) });
+  const grid: PageGridSpec = {
+    rows: doc.grid.rows.map((row, y) =>
+      y === scope.y ? { ...row, stacks: row.stacks.map((s) => (s === stack ? { ...s, rows: s.rows.filter((_, k) => k !== index) } : s)) } : row),
+  };
+  const blocks = doc.blocks.map((block) => {
+    if (block.removed || block.y !== scope.y || !inStack(block) || block.at !== scope.at || block.sub! < index) return block;
+    if (block.sub! > index) return { ...block, sub: block.sub! - 1 };
+    return place(block, { ...scopeLine(scope, Math.min(index, stack.rows.length - 2)), x: 0, w: 1 });
+  });
+  return { ok: true, doc: withBlocks(doc, blocks, grid), outcome: { message: `Remove ${lineName(ref)}.`, moves: [], highlight: [whole] } };
+}
+
+// A line's height, exactly (refused outside 5%–200% of the screen height), or
+// clamped to the range and the 0.1% step (dragging an edge).
+export function setLineHeight<D extends GridDoc>(doc: D, ref: LineRef, value: number): GridResult<D> {
+  const line = getLine(doc.grid, ref);
+  if (!line) return refuse("That row isn't on the grid.");
+  const target = Math.round(value);
+  if (target < MIN_ROW) return refuse(`${capital(lineName(ref))} can't be under ${MIN_ROW / 100}% of the screen height.`);
+  if (target > MAX_ROW) return refuse(`${capital(lineName(ref))} can't be over ${MAX_ROW / 100}% of the screen height.`);
+  return {
+    ok: true,
+    doc: withBlocks(doc, doc.blocks, withLine(doc.grid, ref, (l) => ({ ...l, height: target }))),
+    outcome: { message: `${capital(lineName(ref))} is ${target / 100}% of the screen height; the other rows keep theirs.`, moves: [], highlight: [] },
+  };
+}
+export const resizeLine = <D extends GridDoc>(doc: D, ref: LineRef, value: number): D =>
+  withBlocks(doc, doc.blocks, withLine(doc.grid, ref, (l) => ({ ...l, height: clampRow(value) })));
+// One column of a line to an exact share; the line's others scale to fit.
+export function setColumnShare<D extends GridDoc>(doc: D, ref: LineRef, index: number, value: number): GridResult<D> {
+  const line = getLine(doc.grid, ref);
+  if (!line) return refuse("That row isn't on the grid.");
+  const result = setShare(line.cols, index, value, "cols");
+  if (!result.ok) return refuse(result.reason);
+  return {
+    ok: true,
+    doc: withBlocks(doc, doc.blocks, withLine(doc.grid, ref, (l) => ({ ...l, cols: result.shares }))),
+    outcome: { message: `Column ${index + 1} of ${lineName(ref)} is ${value / 100}%; its other columns scale to fit.`, moves: [], highlight: [] },
+  };
+}
+// The divider after column `index` of one line, dragged: only it and the next
+// column of that line change (FLOW-454 AC2).
+export const dragLineDivider = <D extends GridDoc>(doc: D, ref: LineRef, index: number, first: number): D =>
+  withBlocks(doc, doc.blocks, withLine(doc.grid, ref, (l) => ({ ...l, cols: dragDivider(l.cols, index, first) })));
+
+// Split a row's cell or merged area into a stack of `count` sub-rows, each
+// one column wide and the row's height shared between them; its element goes
+// to the first sub-row. A stack's own cells aren't split again.
+export function splitIntoStack<D extends GridDoc>(doc: D, slot: Slot, count = 2, names: Names = plainName): GridResult<D> {
+  if (inStack(slot)) return refuse("A stack's cells can't be split again.", { highlight: [slot] });
+  const row = doc.grid.rows[slot.y];
+  if (row?.stacks.some((stack) => overlaps(stack, slot))) return refuse("That cell is already a stack.", { highlight: [slot] });
+  if (!row || !isSlot(doc.grid, slot)) return refuse("Pick one cell or merged area to split.");
+  if (count < 2 || count > MAX_GRID_ROWS) return refuse(`A stack has 2 to ${MAX_GRID_ROWS} rows.`);
+  const inside = occupant(doc, slot);
+  if (inside?.locked) return refuse(lockedReason(names, inside), { highlight: [slot] });
+  const height = clampRow(row.height / count);
+  const stack: GridStack = { x: slot.x, w: slot.w, rows: Array.from({ length: count }, () => newLine([SHARE_TOTAL], height)) };
+  const grid: PageGridSpec = {
+    rows: doc.grid.rows.map((r, y) => (y === slot.y ? { ...r, stacks: [...r.stacks, stack].sort((a, b) => a.x - b.x) } : r)),
+  };
+  const first: Slot = { y: slot.y, at: slot.x, sub: 0, x: 0, w: 1 };
+  const blocks = doc.blocks.map((block) => (block === inside ? place(block, first) : block));
+  const message = `Split ${placeName(slot)} into a stack of ${count} rows${inside ? `; ${names(inside.id)} goes to its first row` : ""}.`;
+  return {
+    ok: true,
+    doc: withBlocks(doc, blocks, grid),
+    outcome: { message, moves: inside ? [{ id: inside.id, from: slot, to: first }] : [], highlight: [slot] },
+  };
+}
+
+// Turn a stack back into one cell (or merged area). It holds one element at
+// most, which fills the cell.
+export function unstack<D extends GridDoc>(doc: D, y: number, at: number, names: Names = plainName): GridResult<D> {
+  const stack = stackAt(doc.grid, y, at);
+  if (!stack) return refuse("That cell isn't a stack.");
+  const host: Slot = { y, x: stack.x, w: stack.w };
+  const inside = itemsInStack(doc.blocks, y, at);
+  if (inside.length > 1)
+    return refuse(`Move ${listNames(inside.map((block) => names(block.id)))} out first: a cell holds one element.`, { highlight: inside.map(slotOf) });
+  if (inside[0]?.locked) return refuse(lockedReason(names, inside[0]), { highlight: [host] });
+  const grid: PageGridSpec = { rows: doc.grid.rows.map((row, k) => (k === y ? { ...row, stacks: row.stacks.filter((s) => s !== stack) } : row)) };
+  const blocks = doc.blocks.map((block) => {
+    if (block === inside[0]) return place(block, host);
+    // Hidden and deleted blocks of the stack keep a hint in the cell.
+    if (!block.removed && block.y === y && inStack(block) && block.at === at) return place(block, host);
+    return block;
+  });
+  const message = inside[0] ? `Unstack ${placeName(host)}; ${names(inside[0].id)} fills it.` : `Unstack ${placeName(host)}.`;
+  return {
+    ok: true,
+    doc: withBlocks(doc, blocks, grid),
+    outcome: { message, moves: inside[0] ? [{ id: inside[0].id, from: slotOf(inside[0]), to: host }] : [], highlight: [host] },
+  };
+}
+
+// Puts a block (new, or restored) into an empty slot, or into a new
+// one-column row at the bottom. Replaces a block of the same id in place.
 function putBlock<D extends GridDoc>(doc: D, block: D["blocks"][number], target: Target, names: Names, verb: string): GridResult<D> {
   let base: D = doc;
-  let slot: Rect;
+  let slot: Slot;
   if (target === "bottom") {
-    const added = addTrack(doc, "rows", doc.grid.rows.length);
-    if (!added.ok) return added;
-    base = added.doc;
-    slot = { x: 0, y: doc.grid.rows.length, w: base.grid.cols.length, h: 1 };
-    if (slot.w > 1) base = { ...base, grid: { ...base.grid, regions: [...base.grid.regions, slot] } };
+    if (doc.grid.rows.length >= MAX_GRID_ROWS) return refuse(`A grid holds at most ${MAX_GRID_ROWS} rows.`);
+    base = withBlocks(doc, doc.blocks, { rows: [...doc.grid.rows, newRow()] });
+    slot = { y: doc.grid.rows.length, x: 0, w: 1 };
   } else {
-    if (!insideGrid(doc.grid, { ...target, w: 1, h: 1 })) return refuse("That place is outside the grid.");
-    slot = slotAt(doc.grid, target.x, target.y);
+    const found = slotAt(doc.grid, target);
+    if (!found) return refuse("That place isn't a cell of the grid.");
+    slot = found;
     const other = occupant(doc, slot);
     if (other && other.id !== block.id) return refuse(`That cell holds ${names(other.id)}. Pick an empty one.`, { highlight: [slot] });
   }
@@ -459,12 +665,12 @@ export function restoreBlock<D extends GridDoc>(doc: D, id: string, target?: Tar
   delete restored.hidden;
   delete restored.deleted;
   if (target) return putBlock(doc, restored, target, names, "returns to");
-  const hint = rectOf(block);
+  const hint = slotOf(block);
   if (isSlot(doc.grid, hint) && !occupant(doc, hint)) return putBlock(doc, restored, hint, names, "returns to");
   return refuse(`${names(id)}'s last place is taken or gone. Pick an empty cell, or a new row at the bottom.`, { needsPlace: true });
 }
 
-// ---- Code default, new built-ins and conversion (FLOW-319 19–21) ----------------------
+// ---- Code default and new built-ins --------------------------------------------------------
 
 export type CodeBlock = { id: string; h: number };
 
@@ -472,12 +678,12 @@ export type CodeBlock = { id: string; h: number };
 // 2.5% of the screen height per unit, so the default is a 20% row.
 export const codeRow = (h: number) => clampRow(h * 250);
 
-// A page with no saved layout, in edit mode: one column, one row per built-in
-// block in code order, each row's height from the block's code height.
+// A page with no saved layout, in edit mode: one row per built-in block in
+// code order, each one column wide and as tall as the block's code height.
 export function codeDefaultGrid(builtins: CodeBlock[]): Pick<LayoutDoc, "grid" | "blocks"> {
   const rows = builtins.slice(0, MAX_GRID_ROWS);
   return {
-    grid: { cols: [SHARE_TOTAL], rows: rows.length ? rows.map((b) => codeRow(b.h)) : [SHARE_TOTAL], regions: [] },
+    grid: { rows: rows.length ? rows.map((b) => newRow([SHARE_TOTAL], codeRow(b.h))) : [newRow([SHARE_TOTAL], SHARE_TOTAL)] },
     blocks: builtins.map((block, index): LayoutBlock =>
       index < MAX_GRID_ROWS
         ? { kind: "builtin", id: block.id, x: 0, y: index, w: 1, h: 1 }
@@ -486,14 +692,15 @@ export function codeDefaultGrid(builtins: CodeBlock[]): Pick<LayoutDoc, "grid" |
   };
 }
 
-const trivialGrid = (grid: PageGridSpec) => grid.cols.length === 1 && grid.rows.length === 1 && !grid.regions.length;
+const trivialGrid = (grid: PageGridSpec) =>
+  grid.rows.length === 1 && grid.rows[0].cols.length === 1 && !grid.rows[0].merges.length && !grid.rows[0].stacks.length;
 
-// A saved document against the built-ins the code has now (replaces the v1
-// withBuiltins). A built-in added since the save (or rendered only after edit
-// mode started) goes into a new row spanning every column, as tall as its code
-// height, directly above the row where the next built-in in code order starts,
-// or at the bottom. With `codeIds`, built-ins the code dropped leave
-// their cell empty; without it they stay (absent blocks, FLOW-320 A3).
+// A saved document against the built-ins the code has now. A built-in added
+// since the save (or rendered only after edit mode started) goes into a new
+// one-column row as tall as its code height, directly above the row where the
+// next built-in in code order sits, or at the bottom. With `codeIds`,
+// built-ins the code dropped leave their cell empty; without it they stay
+// (absent blocks, FLOW-320 A3).
 export function withCodeBlocks(doc: LayoutDoc, builtins: CodeBlock[], codeIds?: readonly string[]): LayoutDoc {
   // Nothing placed yet (a document holding only header or table edits): the code default.
   if (!doc.blocks.length && trivialGrid(doc.grid)) return { ...doc, ...codeDefaultGrid(builtins) };
@@ -502,221 +709,150 @@ export function withCodeBlocks(doc: LayoutDoc, builtins: CodeBlock[], codeIds?: 
     : doc;
   builtins.forEach((block, index) => {
     if (next.blocks.some((b) => b.kind === "builtin" && b.id === block.id)) return;
+    const fresh: LayoutBlock = { kind: "builtin", id: block.id, x: 0, y: 0, w: 1, h: 1 };
+    if (next.grid.rows.length >= MAX_GRID_ROWS) {
+      next = { ...next, blocks: [...next.blocks, { ...fresh, y: next.grid.rows.length - 1, hidden: true }] };
+      return;
+    }
     const later = builtins
       .slice(index + 1)
       .map((code) => next.blocks.find((b) => b.kind === "builtin" && b.id === code.id && blockShown(b)))
       .find(Boolean);
     const at = later ? later.y : next.grid.rows.length;
-    const inserted = addTrack(next, "rows", at);
-    // Its row is as tall as its code height says (FLOW-357), not a plain new row.
-    const added: GridResult = inserted.ok
-      ? { ...inserted, doc: { ...inserted.doc, grid: { ...inserted.doc.grid, rows: resizeRow(inserted.doc.grid.rows, at, codeRow(block.h)) } } }
-      : inserted;
-    const fresh: LayoutBlock = { kind: "builtin", id: block.id, x: 0, y: Math.min(at, MAX_GRID_ROWS - 1), w: 1, h: 1 };
-    if (!added.ok) {
-      next = { ...next, blocks: [...next.blocks, { ...fresh, hidden: true }] };
-      return;
-    }
-    const row = { x: 0, y: at, w: added.doc.grid.cols.length, h: 1 };
-    const free = !added.doc.grid.regions.some((region) => intersects(region, row));
-    if (free) {
-      const regions = row.w > 1 ? [...added.doc.grid.regions, row] : added.doc.grid.regions;
-      next = { ...added.doc, grid: { ...added.doc.grid, regions }, blocks: [...added.doc.blocks, place(fresh, row)] };
-      return;
-    }
-    // A merged area crosses the new row: the first free cell in it.
-    const cell = allSlots(added.doc.grid).find((slot) => slot.y === at && slot.h === 1 && !occupant(added.doc, slot));
-    next = cell
-      ? { ...added.doc, blocks: [...added.doc.blocks, place(fresh, cell)] }
-      : { ...next, blocks: [...next.blocks, { ...fresh, hidden: true }] };
+    const rows = [...next.grid.rows];
+    rows.splice(at, 0, newRow([SHARE_TOTAL], codeRow(block.h)));
+    const blocks = next.blocks.map((b) => (!b.removed && b.y >= at ? { ...b, y: b.y + 1 } : b));
+    next = { ...next, grid: { rows }, blocks: [...blocks, { ...fresh, y: at }] };
   });
   return next;
 }
 
-// Saved v1 (12 columns of 24px rows) to v2: column edges at the shown blocks'
-// left and right edges, row edges at their tops and bottoms; each block fills
-// the cell or region covering its old rectangle, gaps become empty cells. A
-// block overlapping an earlier one moves into a new row at the bottom.
-// Deterministic. Rows come out as shares (version 2); convertV2 makes them
-// heights.
-export function convertV1(doc: LayoutDocV1): LayoutDocV2 {
-  const shown = doc.blocks.filter(blockShown);
-  const rects = new Map<string, Rect>();
-  const deferred: LayoutBlock[] = [];
-  for (const block of shown) {
-    if ([...rects.values()].some((r) => intersects(r, block))) deferred.push(block);
-    else rects.set(block.id, rectOf(block));
-  }
-  let bottom = Math.max(0, ...[...rects.values()].map((r) => r.y + r.h));
-  for (const block of deferred) {
-    rects.set(block.id, { x: block.x, y: bottom, w: block.w, h: block.h });
-    bottom += block.h;
-  }
-  const placed = [...rects.values()];
-  const colEdges = [...new Set([0, V1_COLUMNS, ...placed.flatMap((r) => [r.x, r.x + r.w])])].sort((a, b) => a - b);
-  let rowEdges = [...new Set([0, ...placed.flatMap((r) => [r.y, r.y + r.h])])].sort((a, b) => a - b);
-  if (rowEdges.length === 1) rowEdges = [0, 1];
-  // At most 40 rows: drop interior edges where no block starts (a block ending
-  // there just reaches the next edge), from the bottom up.
-  const starts = new Set(placed.map((r) => r.y));
-  for (let k = rowEdges.length - 2; rowEdges.length - 1 > MAX_GRID_ROWS && k > 0; k--)
-    if (!starts.has(rowEdges[k])) rowEdges.splice(k, 1);
-  const diffs = (edges: number[]) => edges.slice(1).map((edge, k) => edge - edges[k]);
-  const floorIndex = (edges: number[], value: number) => Math.max(0, edges.filter((edge) => edge <= value).length - 1);
-  const ceilIndex = (edges: number[], value: number) => {
-    const found = edges.findIndex((edge) => edge >= value);
-    return found === -1 ? edges.length - 1 : found;
-  };
-  const toTracks = (r: Rect): Rect => {
-    const x = Math.min(floorIndex(colEdges, r.x), colEdges.length - 2);
-    const y = Math.min(floorIndex(rowEdges, r.y), rowEdges.length - 2);
-    return { x, y, w: Math.max(1, ceilIndex(colEdges, r.x + r.w) - x), h: Math.max(1, ceilIndex(rowEdges, r.y + r.h) - y) };
-  };
-  const regions: Rect[] = [];
-  const blocks = doc.blocks.map((block): LayoutBlock => {
-    const kept = { ...block };
-    delete kept.fit;
-    if (block.removed) return { ...kept, x: 0, y: 0, w: 1, h: 1 };
-    const r = rects.get(block.id);
-    const tracks = toTracks(r ?? block);
-    if (r && tracks.w * tracks.h > 1) regions.push(tracks);
-    return place(kept, tracks);
-  });
-  return {
-    version: 2,
-    grid: {
-      cols: withMinimum(apportion(diffs(colEdges), SHARE_TOTAL)),
-      rows: withMinimum(apportion(diffs(rowEdges), SHARE_TOTAL)),
-      regions,
-    },
-    blocks,
-    tables: doc.tables,
-    fieldBoxes: doc.fieldBoxes,
-    ...(doc.headers && { headers: doc.headers }),
-  };
-}
+// ---- Version 4 to version 5 (FLOW-454) -------------------------------------------------------
 
-// Saved version 2 (rows as shares adding up to 100%; card boxes on rows of 28px
-// with 8px gaps) to version 3 (FLOW-357): a row share s becomes s% of the screen
-// height, kept between 5% and 200%, which is today's look on a typical screen;
-// card boxes keep their pixel place and height, now counted in pixels.
-export const BOX_ROW_PX = 28;
-export const BOX_GAP_PX = 8;
-export const boxRowsToPx = <B extends { y: number; h: number }>(box: B): B => ({
-  ...box,
-  y: box.y * (BOX_ROW_PX + BOX_GAP_PX),
-  h: box.h * BOX_ROW_PX + (box.h - 1) * BOX_GAP_PX,
-});
-const boxesToPx = (boxes: LayoutBox[]) => boxes.map(boxRowsToPx);
-const blockBoxesToPx = (block: LayoutBlock): LayoutBlock => {
-  if (block.kind === "card" && block.card.display.type === "boxes")
-    return { ...block, card: { ...block.card, display: { type: "boxes", boxes: boxesToPx(block.card.display.boxes) } } };
-  if (block.kind === "builtin" && block.data?.display.type === "boxes")
-    return { ...block, data: { ...block.data, display: { type: "boxes", boxes: boxesToPx(block.data.display.boxes) } } };
-  return block;
-};
-export function convertV2(doc: LayoutDocV2): LayoutDocV3 {
-  return {
-    ...doc,
-    version: 3,
-    grid: { ...doc.grid, rows: doc.grid.rows.map((share) => Math.min(MAX_ROW, Math.max(MIN_ROW, share))) },
-    blocks: doc.blocks.map(blockBoxesToPx),
-    fieldBoxes: Object.fromEntries(Object.entries(doc.fieldBoxes).map(([key, value]) => [key, { ...value, boxes: boxesToPx(value.boxes) }])),
-  };
+// Shares of a run of version 4 columns, as a line of their own.
+const lineCols = (cols: number[]) => withMinimum(apportion(cols, SHARE_TOTAL));
+
+// A version 4 grid (one set of columns for every row, merged regions that may
+// span rows) and what sits on it, as version 5, keeping every element in its
+// place and reading order (FLOW-454 AC4):
+// - rows no region crosses keep their heights; each takes the version 4
+//   columns and its one-row merged areas;
+// - rows joined by a region spanning rows become one row, as tall as they were
+//   together (at most 200% of the screen height). Its columns split where no
+//   region crosses: a run fully covered by one region is one cell holding
+//   that region's element; any other run becomes a stack with one sub-row per
+//   version 4 row, keeping their heights, columns and merges. An element of a
+//   region spanning some but not all of those rows keeps its columns in its
+//   first row (a stack can't be split again).
+// Hidden and deleted items keep a hint in the same place; removed ones stay
+// where they were.
+export function convertGridV4<I extends GridItem>(grid: PageGridSpecV4, items: I[]): { grid: PageGridSpec; items: I[] } {
+  const regions = grid.regions;
+  const bands: [number, number][] = [];
+  for (let y = 0; y < grid.rows.length; ) {
+    let end = y + 1;
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const r of regions)
+        if (r.y >= y && r.y < end && r.y + r.h > end) {
+          end = r.y + r.h;
+          grew = true;
+        }
+    }
+    bands.push([y, Math.min(end, grid.rows.length)]);
+    y = Math.min(end, grid.rows.length);
+  }
+  const rows: GridRow[] = [];
+  // Where each version 4 rectangle goes: a function per band.
+  const mappers: ((r: Rect) => Slot)[] = [];
+  bands.forEach(([a, b], band) => {
+    const inBand = regions.filter((r) => r.y >= a && r.y < b);
+    if (b - a === 1) {
+      rows.push({ height: grid.rows[a], cols: [...grid.cols], merges: inBand.map((r) => ({ x: r.x, w: r.w })), stacks: [] });
+      mappers.push((r) => {
+        const x = Math.min(Math.max(0, r.x), grid.cols.length - 1);
+        return { y: band, x, w: Math.max(1, Math.min(r.w, grid.cols.length - x)) };
+      });
+      return;
+    }
+    // Column edges no region in the band crosses split the band into runs.
+    const edges = [0];
+    for (let e = 1; e < grid.cols.length; e++) if (!inBand.some((r) => r.x < e && e < r.x + r.w)) edges.push(e);
+    edges.push(grid.cols.length);
+    const runs = edges.slice(1).map((end, k) => ({ x: edges[k], w: end - edges[k] }));
+    const row: GridRow = {
+      height: clampRow(sum(grid.rows.slice(a, b))),
+      cols: lineCols(runs.map((run) => sum(grid.cols.slice(run.x, run.x + run.w)))),
+      merges: [],
+      stacks: [],
+    };
+    runs.forEach((run, k) => {
+      const whole = inBand.some((r) => r.x === run.x && r.w === run.w && r.y === a && r.h === b - a);
+      if (whole) return;
+      row.stacks.push({
+        x: k,
+        w: 1,
+        rows: grid.rows.slice(a, b).map((height, sub) => ({
+          height,
+          cols: lineCols(grid.cols.slice(run.x, run.x + run.w)),
+          merges: inBand
+            .filter((r) => r.y === a + sub && r.x >= run.x && r.x + r.w <= run.x + run.w && r.w >= 2)
+            .map((r) => ({ x: r.x - run.x, w: r.w })),
+        })),
+      });
+    });
+    rows.push(row);
+    mappers.push((r) => {
+      const k = Math.max(0, runs.findIndex((run) => covers(run, Math.min(Math.max(0, r.x), grid.cols.length - 1))));
+      const run = runs[k];
+      if (!row.stacks.some((stack) => stack.x === k)) return { y: band, x: k, w: 1 };
+      const x = Math.min(Math.max(0, r.x - run.x), run.w - 1);
+      const sub = Math.min(Math.max(0, r.y - a), b - a - 1);
+      const w = Math.max(1, Math.min(r.w, run.w - x));
+      // Only a merge of the sub-row keeps a width over one column.
+      const merged = row.stacks.find((stack) => stack.x === k)!.rows[sub].merges.some((m) => m.x === x && m.w === w);
+      return { y: band, at: k, sub, x, w: merged ? w : 1 };
+    });
+  });
+  if (!rows.length) rows.push(newRow());
+  const bandOf = (y: number) => Math.max(0, bands.findIndex(([a, b]) => y >= a && y < b));
+  const converted = items.map((item) => {
+    const clean = { ...item };
+    delete clean.at;
+    delete clean.sub;
+    if (item.removed) return { ...clean, x: 0, y: 0, w: 1, h: 1 };
+    const band = bandOf(Math.min(Math.max(0, item.y), Math.max(0, grid.rows.length - 1)));
+    return place(clean, mappers[band]?.({ x: item.x, y: item.y, w: item.w, h: item.h }) ?? { y: 0, x: 0, w: 1 });
+  });
+  return { grid: { rows }, items: converted };
 }
 
 // ---- Card grids (FLOW-390) -----------------------------------------------------------
 
-// A card's boxes sit on their own grid with the page grid's rules: columns as
-// shares of the card's width, each row a percentage of the screen height that
-// grows to fit its boxes (FLOW-390 A1), merged areas, one box per cell or
-// merged area. The page grid's operations work on it as { grid, blocks }.
-
-// A new card row: 6% of the screen height (about one field box); rows grow to
-// fit their boxes anyway.
-export const BOX_ROW = 600;
-// The screen height a version 3 card's pixel rows are measured against when
-// they convert (a typical laptop screen less the app header).
-export const CONVERT_SCREEN_PX = 800;
-// Version 3 box edges closer than this many pixels are one grid line.
-const SNAP_PX = 12;
-const V3_BOX_COLUMNS = 12;
-
 export const boxGridDoc = (boxes: BoxGrid): GridDoc<LayoutBox> => ({ grid: boxes.grid, blocks: boxes.boxes });
 export const fromBoxGridDoc = (doc: GridDoc<LayoutBox>): BoxGrid => ({ grid: doc.grid, boxes: doc.blocks });
+export const emptyBoxGrid = (): BoxGrid => ({ grid: { rows: [newRow([SHARE_TOTAL], BOX_ROW)] }, boxes: [] });
 
 // The code's default field card (FLOW-390): two equal columns, the fields two
 // to a row in order.
 export function defaultBoxGrid(fields: string[]): BoxGrid {
-  const rows = Math.max(1, Math.ceil(fields.length / 2));
+  const count = Math.max(1, Math.min(Math.ceil(fields.length / 2), MAX_GRID_ROWS));
   return {
-    grid: { cols: [SHARE_TOTAL / 2, SHARE_TOTAL / 2], rows: Array.from({ length: Math.min(rows, MAX_GRID_ROWS) }, () => BOX_ROW), regions: [] },
+    grid: { rows: Array.from({ length: count }, () => newRow([SHARE_TOTAL / 2, SHARE_TOTAL / 2], BOX_ROW)) },
     boxes: fields.slice(0, MAX_GRID_ROWS * 2).map((field, index): LayoutBox => ({
       id: `field-${index + 1}`, kind: "field", field, x: index % 2, y: Math.floor(index / 2), w: 1, h: 1,
     })),
   };
 }
 
-// Version 3 boxes (12 columns, pixel tops and heights) on a card grid, keeping
-// their arrangement (FLOW-390 AC2): column lines at the boxes' left and right
-// edges, row lines at their tops and bottoms (lines closer than 12px are one),
-// each box in the cell or merged area covering its old rectangle, gaps as empty
-// cells. A box that would share cells with an earlier one in reading order
-// goes into a new row at the bottom, so every box stays and none overlap. Row
-// heights are their pixels' share of an 800px screen, kept between 5% and
-// 200%. Deleted boxes keep a place only as a restore hint.
-export function convertBoxes(boxes: LayoutBox[]): BoxGrid {
-  const shown = boxes.filter((box) => !gone(box)).sort((a, b) => a.y - b.y || a.x - b.x);
-  if (!shown.length)
-    return { grid: { cols: [SHARE_TOTAL], rows: [BOX_ROW], regions: [] }, boxes: boxes.map((box) => ({ ...box, x: 0, y: 0, w: 1, h: 1 })) };
-  const clampX = (box: LayoutBox) => {
-    const x = Math.min(Math.max(0, box.x), V3_BOX_COLUMNS - 1);
-    return { x, w: Math.max(1, Math.min(V3_BOX_COLUMNS - x, box.w)) };
-  };
-  const colEdges = [...new Set([0, V3_BOX_COLUMNS, ...shown.flatMap((box) => { const c = clampX(box); return [c.x, c.x + c.w]; })])].sort((a, b) => a - b);
-  const raw = [...new Set([0, ...shown.flatMap((box) => [box.y, box.y + box.h])])].sort((a, b) => a - b);
-  const rowEdges: number[] = [];
-  for (const edge of raw) if (!rowEdges.length || edge - rowEdges[rowEdges.length - 1] >= SNAP_PX) rowEdges.push(edge);
-  if (rowEdges.length === 1) rowEdges.push(rowEdges[0] + BOX_ROW);
-  const nearest = (edges: number[], value: number) =>
-    edges.reduce((best, edge, index) => (Math.abs(edge - value) < Math.abs(edges[best] - value) ? index : best), 0);
-  const cols = colEdges.slice(1).map((edge, k) => edge - colEdges[k]);
-  const heights = rowEdges.slice(1).map((edge, k) => edge - rowEdges[k]);
-  const toTracks = (box: LayoutBox): Rect => {
-    const c = clampX(box);
-    const x = colEdges.indexOf(c.x);
-    const y = Math.min(nearest(rowEdges, box.y), heights.length - 1);
-    const bottom = Math.max(y + 1, Math.min(nearest(rowEdges, box.y + box.h), heights.length));
-    return { x, y, w: colEdges.indexOf(c.x + c.w) - x, h: bottom - y };
-  };
-  const placed = new Map<string, Rect>();
-  for (const box of shown) {
-    let r = toTracks(box);
-    if ([...placed.values()].some((other) => intersects(other, r))) {
-      r = { x: r.x, y: heights.length, w: r.w, h: 1 };
-      heights.push(box.h);
-    }
-    placed.set(box.id, r);
-  }
-  // At most 40 rows: the extra boxes share the last row's cells, in order.
-  const rows = heights.slice(0, MAX_GRID_ROWS).map((px) => clampRow((px * SHARE_TOTAL) / CONVERT_SCREEN_PX));
-  const grid: PageGridSpec = { cols: withMinimum(apportion(cols, SHARE_TOTAL)), rows, regions: [] };
-  for (const [id, r] of placed) {
-    if (r.y + r.h <= rows.length) continue;
-    const free = allSlots(grid).find((slot) => ![...placed.values()].some((other) => other !== r && intersects(other, slot)));
-    placed.set(id, free ?? { x: 0, y: rows.length - 1, w: 1, h: 1 });
-  }
-  grid.regions = [...placed.values()].filter((r) => r.w * r.h > 1);
-  return {
-    grid,
-    boxes: boxes.map((box) => {
-      const r = placed.get(box.id);
-      if (r) return { ...box, ...r };
-      if (box.removed) return { ...box, x: 0, y: 0, w: 1, h: 1 };
-      const hint = toTracks(box);
-      return { ...box, ...rectOf({ ...hint, y: Math.min(hint.y, rows.length - 1), h: 1, w: Math.min(hint.w, grid.cols.length - hint.x) }) };
-    }),
-  };
+const isV4Grid = (grid: unknown): grid is PageGridSpecV4 => Boolean(grid && typeof grid === "object" && "cols" in grid);
+// A card's boxes on their version 5 grid: as saved, or converted from a
+// version 4 grid or version 3 pixel boxes.
+export function boxGridOf(container: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[] }): BoxGrid {
+  if (container.grid && !isV4Grid(container.grid)) return { grid: container.grid, boxes: container.boxes };
+  const v4: BoxGridV4 = boxGridOfV4(container as BoxGridV4);
+  const { grid, items } = convertGridV4(v4.grid, v4.boxes);
+  return { grid, boxes: items };
 }
 
 // A restored box (FLOW-390): back to its last cell when that is still one free
@@ -726,101 +862,119 @@ export function placeRestoredBox(container: BoxGrid, id: string): BoxGrid {
   const box = doc.blocks.find((b) => b.id === id);
   if (!box) return container;
   const others = { ...doc, blocks: doc.blocks.filter((b) => b.id !== id) };
-  if (isSlot(doc.grid, box) && !occupant(others, box)) return container;
+  if (isSlot(doc.grid, slotOf(box)) && !occupant(others, slotOf(box))) return container;
   const empty = emptySlots(others)[0];
-  const result = addBlock(others, { ...box, x: 0, y: 0, w: 1, h: 1 }, empty ? { x: empty.x, y: empty.y } : "bottom");
+  const result = addBlock(others, { ...box, x: 0, y: 0, w: 1, h: 1 }, empty ?? "bottom");
   return result.ok ? fromBoxGridDoc(result.doc) : container;
 }
 
-// A card's boxes on their grid: as saved (version 4), or converted from
-// version 3 pixel boxes.
-export const boxGridOf = (container: { grid?: BoxGrid["grid"]; boxes: LayoutBox[] }): BoxGrid =>
-  container.grid ? { grid: container.grid, boxes: container.boxes } : convertBoxes(container.boxes);
-
-const blockBoxGrids = (block: LayoutBlock): LayoutBlock => {
+type V4Block = LayoutDocV4["blocks"][number];
+const blockToV5 = (block: V4Block): LayoutBlock => {
   if (block.kind === "card" && block.card.display.type === "boxes")
-    return { ...block, card: { ...block.card, display: { type: "boxes", ...boxGridOf(block.card.display) } } };
+    return { ...block, card: { ...block.card, display: { type: "boxes", ...boxGridOf(block.card.display) } } } as LayoutBlock;
   if (block.kind === "builtin" && block.data?.display.type === "boxes")
-    return { ...block, data: { ...block.data, display: { type: "boxes", ...boxGridOf(block.data.display) } } };
-  return block;
+    return { ...block, data: { ...block.data, display: { type: "boxes", ...boxGridOf(block.data.display) } } } as LayoutBlock;
+  return block as LayoutBlock;
 };
-// Every card's boxes on a grid: version 3 to version 4 (FLOW-390). Idempotent.
-export function withBoxGrids(doc: LayoutDoc | LayoutDocV3): LayoutDoc {
-  const displays = doc.blocks.flatMap((block) =>
-    block.kind === "card" ? [block.card.display] : block.kind === "builtin" && block.data ? [block.data.display] : []);
-  const gridded = [...displays, ...Object.values(doc.fieldBoxes)].every((container) => !("boxes" in container) || container.grid);
-  if (doc.version === 4 && gridded) return doc;
+
+// A version 4 document as version 5: the page grid and every card grid.
+export function convertV4(doc: LayoutDocV4): LayoutDoc {
+  const { grid, items } = convertGridV4(doc.grid, doc.blocks);
   return {
     ...doc,
-    version: 4,
-    blocks: doc.blocks.map(blockBoxGrids),
+    version: 5,
+    grid,
+    blocks: items.map(blockToV5),
     fieldBoxes: Object.fromEntries(Object.entries(doc.fieldBoxes).map(([key, value]) => [key, boxGridOf(value)])),
+  } as LayoutDoc;
+}
+
+// A version 5 document whose cards all have a version 5 grid is returned as it
+// is; a card without one (or with an older one) gets it.
+function withBoxGrids(doc: LayoutDoc): LayoutDoc {
+  const gridded = (container: { grid?: unknown }) => Boolean(container.grid && !isV4Grid(container.grid));
+  const displays = doc.blocks.flatMap((block) =>
+    block.kind === "card" ? [block.card.display] : block.kind === "builtin" && block.data ? [block.data.display] : []);
+  if ([...displays, ...Object.values(doc.fieldBoxes)].every((container) => !("boxes" in container) || gridded(container))) return doc;
+  return {
+    ...doc,
+    blocks: doc.blocks.map((block) => blockToV5(block as V4Block)),
+    fieldBoxes: Object.fromEntries(Object.entries(doc.fieldBoxes).map(([key, value]) => [key, gridded(value) ? value : boxGridOf(value)])),
   };
 }
 
-// Any saved version as the current one. Idempotent: a version 4 document is
-// returned as it is (any card without a grid gets one).
-export const asLatest = (doc: LayoutDoc | LayoutDocV3 | LayoutDocV2 | LayoutDocV1): LayoutDoc =>
-  withBoxGrids(doc.version === 4 || doc.version === 3 ? doc : convertV2(doc.version === 2 ? doc : convertV1(doc)));
+// Any saved version as the current one. Idempotent: a version 5 document with
+// every card on a grid is returned as it is.
+export const asLatest = (doc: StoredLayoutDoc): LayoutDoc => (doc.version === 5 ? withBoxGrids(doc) : convertV4(asV4(doc)));
 
-// ---- Rendering (FLOW-320) ----------------------------------------------------------
+// ---- Rendering --------------------------------------------------------------------
 
-// The tracks view mode draws (FLOW-320 A3): a row or column whose only
-// occupants are absent (not rendered by the code, or hidden from the role)
-// collapses; tracks authored empty never do. Returns the kept tracks' original
-// indices per axis.
-export function keptTracks(grid: PageGridSpec, shown: Rect[], present: Rect[]): Record<Axis, number[]> {
-  const keep = (axis: Axis) =>
-    grid[axis]
-      .map((_, index) => index)
-      .filter((index) => {
-        const covers = (r: Rect) => start(r, axis) <= index && index < start(r, axis) + span(r, axis);
-        return !shown.some(covers) || present.some(covers);
-      });
-  return { cols: keep("cols"), rows: keep("rows") };
-}
-// A rectangle in kept-track coordinates (1-based CSS grid lines).
-export function keptPlace(r: Rect, kept: Record<Axis, number[]>) {
-  const map = (axis: Axis) => {
-    const inside = kept[axis].filter((index) => index >= start(r, axis) && index < start(r, axis) + span(r, axis));
-    return { from: kept[axis].indexOf(inside[0]) + 1, span: inside.length };
+// The grid view mode draws (FLOW-320 A3): a column of a line, a row or a
+// stack's sub-row whose only occupants are absent (not rendered by the code,
+// or hidden from the role) collapses; tracks authored empty never do. Returns
+// the pruned grid and the present items placed on it. Column shares stay as
+// they were (fr units), so the kept ones keep their ratios.
+export function viewGrid<I extends GridItem>(grid: PageGridSpec, shown: I[], present: I[]): { grid: PageGridSpec; items: I[] } {
+  const presentIds = new Set(present.map((item) => item.id));
+  const keepIndex = (count: number, keep: (index: number) => boolean) => Array.from({ length: count }, (_, k) => k).filter(keep);
+  const covering = (items: I[], x: number) => items.filter((item) => covers(item, x));
+  const decide = (items: I[]) => !items.length || items.some((item) => presentIds.has(item.id));
+  const remapSpan = <S extends Span>(span: S, kept: number[]): S | null => {
+    const inside = kept.filter((k) => covers(span, k));
+    return inside.length ? { ...span, x: kept.indexOf(inside[0]), w: inside.length } : null;
   };
-  const col = map("cols");
-  const row = map("rows");
-  return { gridColumn: `${col.from} / span ${col.span}`, gridRow: `${row.from} / span ${row.span}` };
-}
-
-// The rows' pixel heights (FLOW-357): each row is exactly its share of the
-// screen height (basis points), on every page, nested or not, and in edit and
-// view mode alike. Rows adding up to more than the screen make the page scroll.
-export function rowPixels(rows: number[], screen: number): number[] {
-  return rows.map((row) => (row * screen) / SHARE_TOTAL);
-}
-// CSS grid rows of exact pixel heights.
-export const rowTemplate = (pixels: number[]) => pixels.map((px) => `${px}px`).join(" ");
-// View mode (FLOW-368): each row's set height is its minimum; a row grows to fit
-// a card whose rows don't fit, pushing the rows below it down. Edit mode keeps
-// the exact heights (rowTemplate) so the Admin resizes what they see.
-// A row marked collapsed (FLOW-422, all its cards folded) drops its set height
-// and is only as tall as its folded headers.
-export const growingRowTemplate = (pixels: number[], collapsed: boolean[] = []) =>
-  pixels.map((px, k) => (collapsed[k] ? "auto" : `minmax(${px}px, auto)`)).join(" ");
-// View mode (FLOW-422): which kept rows collapse because every present block
-// covering them is folded. A row no block covers keeps its authored space
-// (FLOW-320 A3); a row with any unfolded block keeps its set height.
-export function foldedRows(blocks: (Rect & { id: string })[], kept: Record<Axis, number[]>, folded: ReadonlySet<string>): boolean[] {
-  return kept.rows.map((index) => {
-    const covering = blocks.filter((r) => r.y <= index && index < r.y + r.h);
-    return covering.length > 0 && covering.every((r) => folded.has(r.id));
+  const pruneLine = (line: GridLine, kept: number[]): GridLine => ({
+    height: line.height,
+    cols: kept.map((k) => line.cols[k]),
+    merges: line.merges.map((m) => remapSpan(m, kept)).filter((m): m is Span => Boolean(m && m.w >= 2)),
   });
+  const rows: GridRow[] = [];
+  const placed: I[] = [];
+  grid.rows.forEach((row, y) => {
+    const inRow = shown.filter((item) => item.y === y);
+    if (!decide(inRow)) return;
+    const newY = rows.length;
+    const rowLevel = inRow.filter((item) => !inStack(item));
+    const keptCols = keepIndex(row.cols.length, (x) => {
+      const stack = row.stacks.find((s) => covers(s, x));
+      return decide(stack ? inRow.filter((item) => inStack(item) && item.at === stack.x) : covering(rowLevel, x));
+    });
+    const stacks: GridStack[] = [];
+    for (const stack of row.stacks) {
+      const host = remapSpan(stack, keptCols);
+      if (!host) continue;
+      const inStackItems = inRow.filter((item) => inStack(item) && item.at === stack.x);
+      const subs: GridLine[] = [];
+      stack.rows.forEach((line, sub) => {
+        const inLine = inStackItems.filter((item) => item.sub === sub);
+        if (!decide(inLine)) return;
+        const keptSub = keepIndex(line.cols.length, (x) => decide(covering(inLine, x)));
+        const newSub = subs.length;
+        subs.push(pruneLine(line, keptSub));
+        for (const item of inLine.filter((i) => presentIds.has(i.id))) {
+          const span = remapSpan(item, keptSub);
+          if (span) placed.push({ ...item, ...span, y: newY, at: host.x, sub: newSub });
+        }
+      });
+      if (subs.length) stacks.push({ ...host, rows: subs });
+    }
+    rows.push({ ...pruneLine(row, keptCols), stacks });
+    for (const item of rowLevel.filter((i) => presentIds.has(i.id))) {
+      const span = remapSpan(item, keptCols);
+      if (span) placed.push({ ...item, ...span, y: newY });
+    }
+  });
+  return { grid: { rows }, items: placed.sort((a, b) => slotOrder(slotOf(a), slotOf(b))) };
 }
-// The height a block's cell or merged area is set to, in pixels: its kept
-// rows' heights plus the gaps between them (FLOW-389). In view mode a card is
-// at least this tall and grows only for its own content; a taller neighbour
-// grows the row but never stretches it.
-export function spanPixels(r: Rect, kept: Record<Axis, number[]>, keptRowPixels: number[], gap: number): number {
-  const rows = kept.rows.map((index, k) => ({ index, px: keptRowPixels[k] })).filter(({ index }) => index >= r.y && index < r.y + r.h);
-  return rows.reduce((total, row) => total + row.px, 0) + gap * Math.max(0, rows.length - 1);
+
+// A line's pixel height (FLOW-357): exactly its share of the screen height.
+export const rowPixels = (rows: number[], screen: number): number[] => rows.map((row) => (row * screen) / SHARE_TOTAL);
+export const linePixels = (line: GridLine, screen: number) => (line.height * screen) / SHARE_TOTAL;
+// View mode (FLOW-422): a line collapses when every element in it, and every
+// element of its stacks, is folded. A line with nothing in it keeps its space.
+export function lineFolded(items: (GridItem & { id: string })[], ref: LineRef, folded: ReadonlySet<string>): boolean {
+  const inside = inStack(ref) ? items.filter((item) => sameLine(item, ref)) : items.filter((item) => item.y === ref.y);
+  return inside.length > 0 && inside.every((item) => folded.has(item.id));
 }
 // Each column's pixel size: (usable width − gaps) × share.
 export function trackPixels(size: number, shares: number[], gap: number): number[] {
@@ -831,3 +985,11 @@ export function trackPixels(size: number, shares: number[], gap: number): number
 // CSS grid columns for shares: fr units with a zero minimum, so content never
 // stretches a column.
 export const gridTemplate = (shares: number[]) => shares.map((share) => `minmax(0, ${share}fr)`).join(" ");
+// Where a column starts inside its line, as CSS (a fraction of the line's
+// width less its gaps, plus the gaps before it): guides and dividers sit
+// there without measuring anything.
+export function columnEdge(shares: number[], index: number, gap: number) {
+  const total = sum(shares) || 1;
+  const before = sum(shares.slice(0, index)) / total;
+  return `calc((100% - ${gap * (shares.length - 1)}px) * ${before} + ${gap * index}px)`;
+}
