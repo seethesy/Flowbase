@@ -58,7 +58,7 @@ test("lists one file per event with labels, links, search and the upload-date fi
   await expect(brunchRow.locator(".proposal-file-type")).toHaveText(["DOCX"]);
   await expect(galaRow.getByRole("link")).toHaveCount(0);
   // FLOW-449: a row's Delete is red.
-  await expect(galaRow.getByRole("button", { name: "Delete Gala proposal" })).toHaveCSS("background-color", "rgb(185, 28, 28)");
+  await expect(galaRow.getByRole("button", { name: "Delete Gala proposal" })).toHaveCSS("background-color", "rgb(169, 30, 52)");
   // AC6: search by name, then the upload-date filter.
   await page.getByPlaceholder("Search files…").fill("brunch");
   await expect(table.getByRole("row")).toHaveCount(2);

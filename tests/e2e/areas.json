@@ -245,6 +245,7 @@
         "shared/layout-editability.ts",
         "shared/navigation-layout.ts",
         "shared/navigation-layout-schema.ts",
+        "shared/layout-palette.ts",
         "shared/table-filters.ts",
         "shared/layout.ts",
         "shared/live-edit-orphans.ts",

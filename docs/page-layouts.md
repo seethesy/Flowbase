@@ -71,6 +71,17 @@ wording. With no saved layout a page renders exactly as its code does.
   text and background colors, no border or a border color, an accent stripe,
   corners, padding, title size and "Hide title bar". The 4.5:1 text/background
   check applies to every combination, presets included.
+- Color palette (FLOW-456, `src/app/live-edit/color-palette.tsx`): every color
+  control shows the Flowbase colors in a fixed order (`flowbaseColors` in
+  `shared/layout-palette.ts`: White, Flowbase green, Dark green, Sidebar, Soft
+  green, Background, Muted, Blue, Amber, Red #a91e34, the pipeline backgrounds,
+  the task pastels), each named in its tooltip and aria-label, then **Your
+  colors**: the Admin's saved colors, shared by all Admins, added with "+ Add
+  color (hex)" and removed with ✕ (up to 24), then the hex input and Default.
+  Your colors are stored in `ui_layout` under the reserved key `app.palette`
+  (no migration), read with `GET /api/layout-palette` (everyone signed in) and
+  saved with the live-edit Save (`PUT /api/layout-palette`, `layout.edit`,
+  audit-logged). The page layout routes refuse the reserved key.
 - Phones keep the page grid's arrangement and shares (FLOW-320; no stacking)
   and drop blocks set to hide on phone, leaving their cells empty. Boxes inside
   cards still stack below 900px.
@@ -736,13 +747,17 @@ editor shell; every capability stays.
 
 ## Red Delete buttons (FLOW-449)
 
+- FLOW-456: the app's red is `#a91e34` everywhere (`--error`, delete buttons,
+  error text, live-edit trash icons, confirm dialogs); hover and pressed are
+  `#8a1829`. Pipeline status colors keep their own reds (Closed `#a1261d`).
+
 - Every button that deletes is red: a labelled one uses `Button
-  variant="destructive"` (`btn-danger`, white on `#b91c1c`); an icon-only
+  variant="destructive"` (`btn-danger`, white on `#a91e34`, FLOW-456); an icon-only
   trash button, a table row's Delete and the proposal editor's Delete row,
   column and table use `variant="destructive-ghost"` (`btn-danger-ghost`, red
   text or icon on no fill). Live-edit trash icons keep `layout-delete` (red).
   Confirm dialogs' confirm button is always destructive.
-- Contrast stays at least 4.5:1 in every state: hover darkens to `#991b1b`, and
+- Contrast stays at least 4.5:1 in every state: hover and pressed darken to `#8a1829`, and
   disabled red buttons don't fade (they override `button:disabled`'s opacity).
 - Not red (AC2): removing a filter in live edit only takes it off the view
   (`layout-delete--neutral`). Judgement calls made red because they delete

@@ -56,11 +56,14 @@ export const copyApi = {
 
 // A pending edit: new text, or null to reset to the default on Save.
 export type PendingEdit = { text: string | null; defaultText: string; placeholders: string[] };
+// A plural's two keys (FLOW-457): the editor shows both forms side by side.
+export type PluralForms = { one: { id: string; defaultText: string }; other: { id: string; defaultText: string } };
 export type EditorTarget = {
   id: string;
   defaultText: string;
   placeholders: string[];
   anchor: HTMLElement;
+  plural?: PluralForms;
 };
 
 type LiveEdit = {
@@ -80,6 +83,10 @@ type LiveEdit = {
   // null when unchanged. Saved with the same Save.
   navLayoutPending: NavLayoutDoc | null;
   stageNavLayout: (doc: NavLayoutDoc | null) => void;
+  // The Admin's saved colors (FLOW-456), changed from any color control; null
+  // when unchanged. Saved with the same Save.
+  palettePending: string[] | null;
+  stagePalette: (colors: string[] | null) => void;
   editing: boolean;
   pending: Record<string, PendingEdit>;
   target: EditorTarget | null;
@@ -110,6 +117,8 @@ const inert: LiveEdit = {
   stageNav: () => {},
   navLayoutPending: null,
   stageNavLayout: () => {},
+  palettePending: null,
+  stagePalette: () => {},
   editing: false,
   pending: {},
   target: null,
@@ -152,10 +161,20 @@ export function layoutStyleProblems(layouts: Record<string, LayoutDoc | null>) {
   });
 }
 
-// Everything the session would save: wording edits, page layouts and who sees
-// each sidebar heading and tab.
-export const pendingCount = (live: Pick<LiveEdit, "pending" | "layoutPending"> & { navPending?: NavHidden | null; navLayoutPending?: NavLayoutDoc | null }) =>
-  Object.keys(live.pending).length + Object.keys(live.layoutPending).length + (live.navPending ? 1 : 0) + (live.navLayoutPending ? 1 : 0);
+// Everything the session would save: wording edits, page layouts, who sees
+// each sidebar heading and tab, the arrangement and the saved colors.
+export const pendingCount = (
+  live: Pick<LiveEdit, "pending" | "layoutPending"> & {
+    navPending?: NavHidden | null;
+    navLayoutPending?: NavLayoutDoc | null;
+    palettePending?: string[] | null;
+  },
+) =>
+  Object.keys(live.pending).length +
+  Object.keys(live.layoutPending).length +
+  (live.navPending ? 1 : 0) +
+  (live.navLayoutPending ? 1 : 0) +
+  (live.palettePending ? 1 : 0);
 
 // Everything staged in a live-edit session (FLOW-455 undoes and redoes it).
 type Staged = {
@@ -163,8 +182,9 @@ type Staged = {
   layoutPending: Record<string, LayoutDoc | null>;
   navPending: NavHidden | null;
   navLayoutPending: NavLayoutDoc | null;
+  palettePending: string[] | null;
 };
-const noEdits: Staged = { pending: {}, layoutPending: {}, navPending: null, navLayoutPending: null };
+const noEdits: Staged = { pending: {}, layoutPending: {}, navPending: null, navLayoutPending: null, palettePending: null };
 
 export function CopyProvider({
   canEdit,
@@ -188,7 +208,7 @@ export function CopyProvider({
   const [previewRole, setPreviewRole] = useState<string | null>(null);
   // Everything staged in this session, with its undo history (FLOW-455).
   const [history, setHistory] = useState<History<Staged>>(() => startHistory(noEdits));
-  const { pending, layoutPending, navPending, navLayoutPending } = history.present;
+  const { pending, layoutPending, navPending, navLayoutPending, palettePending } = history.present;
   const change = useCallback(
     (key: string, apply: (staged: Staged) => Staged) =>
       setHistory((current) => record(current, apply(current.present), key, Date.now())),
@@ -206,6 +226,8 @@ export function CopyProvider({
     change("nav", (staged) => (staged.navPending === hidden ? staged : { ...staged, navPending: hidden })), [change]);
   const stageNavLayout = useCallback((doc: NavLayoutDoc | null) =>
     change("nav-layout", (staged) => (staged.navLayoutPending === doc ? staged : { ...staged, navLayoutPending: doc })), [change]);
+  const stagePalette = useCallback((colors: string[] | null) =>
+    change("palette", (staged) => (staged.palettePending === colors ? staged : { ...staged, palettePending: colors })), [change]);
   // The sidebar and tabs preview a staged arrangement (FLOW-405); live edit
   // shows every heading and tab, hidden ones dimmed (FLOW-406).
   const showing = editing && canEdit && !previewRole;
@@ -238,7 +260,7 @@ export function CopyProvider({
   const save = useCallback(async () => {
     const entries = Object.entries(pending);
     const layouts = Object.entries(layoutPending);
-    if ((!entries.length && !layouts.length && !navPending && !navLayoutPending) || pendingProblems(pending).length || layoutStyleProblems(layoutPending).length)
+    if ((!entries.length && !layouts.length && !navPending && !navLayoutPending && !palettePending) || pendingProblems(pending).length || layoutStyleProblems(layoutPending).length)
       return;
     const edits = entries.flatMap(([key, edit]) =>
       edit.text === null ? [] : [{ key, text: trimLineBreaks(edit.text), placeholders: edit.placeholders }],
@@ -261,9 +283,10 @@ export function CopyProvider({
     // The arrangement first, so new custom tabs exist before who sees them.
     if (navLayoutPending) await (await import("./live-edit/nav-editor")).saveNavLayout(navLayoutPending);
     if (navPending) await (await import("./live-edit/nav-visibility-editor")).saveNavHidden(navPending);
+    if (palettePending) await (await import("./live-edit/color-palette")).savePalette(client, palettePending);
     setHistory(resetHistory(noEdits));
     setTarget(null);
-  }, [client, pending, layoutPending, navPending, navLayoutPending]);
+  }, [client, pending, layoutPending, navPending, navLayoutPending, palettePending]);
   const cancel = useCallback(() => {
     setHistory(resetHistory(noEdits));
     setTarget(null);
@@ -283,6 +306,8 @@ export function CopyProvider({
       stageNav,
       navLayoutPending,
       stageNavLayout,
+      palettePending,
+      stagePalette,
       editing: editing && canEdit,
       pending,
       target,
@@ -299,7 +324,7 @@ export function CopyProvider({
       previewRole,
       setPreviewRole,
     }),
-    [overrides, canEdit, canEditLayout, layoutPending, stageLayout, navPending, stageNav, navLayoutPending, stageNavLayout, editing, pending, target,
+    [overrides, canEdit, canEditLayout, layoutPending, stageLayout, navPending, stageNav, navLayoutPending, stageNavLayout, palettePending, stagePalette, editing, pending, target,
       setEditing, stage, save, cancel, undo, redo, history.past.length, history.future.length, previewRole],
   );
   return <LiveEditContext.Provider value={value}>{children}</LiveEditContext.Provider>;
@@ -339,10 +364,13 @@ export function T({
   id,
   values,
   children,
+  plural,
 }: {
   id: string;
   values?: Record<string, ReactNode>;
   children: string;
+  // Set by <Plural>: the editor shows both forms (FLOW-457).
+  plural?: PluralForms;
 }) {
   const live = useLiveEdit();
   const text = currentText(live, id, children);
@@ -361,6 +389,7 @@ export function T({
       defaultText: children,
       placeholders: placeholderNames(children),
       anchor: event.currentTarget,
+      plural,
     });
   };
   return (
@@ -390,12 +419,13 @@ export function Plural({
   values?: Record<string, ReactNode>;
 }) {
   const all = { count, ...values };
+  const forms: PluralForms = { one: { id: `${id}.one`, defaultText: one }, other: { id: `${id}.other`, defaultText: other } };
   return count === 1 ? (
-    <T id={`${id}.one`} values={all}>
+    <T id={`${id}.one`} values={all} plural={forms}>
       {one}
     </T>
   ) : (
-    <T id={`${id}.other`} values={all}>
+    <T id={`${id}.other`} values={all} plural={forms}>
       {other}
     </T>
   );

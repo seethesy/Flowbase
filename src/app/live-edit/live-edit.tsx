@@ -1,11 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useUnsavedEdits } from "../unsavedEdits";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createPortal } from "react-dom";
 import { useBlocker } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Pencil, RotateCcw } from "lucide-react";
-import { placeholderError, placeholderNames, placeholdersMatch } from "../../../shared/copy";
+import { Pencil } from "lucide-react";
+import { placeholderNames } from "../../../shared/copy";
 import type { OrphanAction, Orphans } from "../../../shared/live-edit-orphans";
 import { Button } from "../../components/ui/button";
 import {
@@ -18,9 +17,12 @@ import {
   pendingCount,
   pendingProblems,
   useLiveEdit,
-  type EditorTarget,
 } from "../copy";
 import { ErrorText } from "../../components/shared";
+
+// The wording editor loads with the first text the Admin opens (FLOW-457), so
+// the app's first load stays under the chunk budget.
+const CopyEditor = lazy(() => import("./copy-editor").then((module) => ({ default: module.CopyEditor })));
 
 // The admin's live text editing chrome (FLOW-240): the header pencil, Save and
 // Cancel, the inline editor and the leave-page guard. Its own wording is not
@@ -71,104 +73,15 @@ export function LiveEditLayer() {
   }, [editing, previewing, open]);
   return (
     <>
-      {live.editing && live.target && <CopyEditor key={live.target.id} target={live.target} />}
+      {live.editing && live.target && (
+        <Suspense fallback={null}>
+          <CopyEditor key={live.target.id} target={live.target} />
+        </Suspense>
+      )}
       {live.editing && <OrphanNotice />}
       {/* Mounted only in edit mode: useBlocker needs the app's data router. */}
       {live.editing && <LeaveGuard />}
     </>
-  );
-}
-
-function CopyEditor({ target }: { target: EditorTarget }) {
-  const live = useLiveEdit();
-  const pending = live.pending[target.id];
-  const saved = live.overrides[target.id];
-  const initial = pending ? (pending.text ?? target.defaultText) : (saved ?? target.defaultText);
-  const [draft, setDraft] = useState(initial);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
-  const field = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const place = () => {
-      const rect = target.anchor.getBoundingClientRect();
-      const width = Math.min(360, window.innerWidth - 16);
-      setPosition({
-        top: Math.min(rect.bottom + 6, window.innerHeight - 220),
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
-      });
-    };
-    place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-    };
-  }, [target.anchor]);
-  useEffect(() => field.current?.focus(), []);
-  const error = placeholderError(target.placeholders, draft);
-  const resettable = saved !== undefined || (pending?.text ?? null) !== null;
-  const update = (text: string) => {
-    setDraft(text);
-    live.stage(target.id, text, target.defaultText, target.placeholders);
-  };
-  // Inside a modal drawer the editor must sit in the drawer, or it can't take focus.
-  const host = (target.anchor.closest("[role='dialog']") as HTMLElement | null) ?? document.body;
-  return createPortal(
-    <div
-      className="live-copy-editor"
-      role="dialog"
-      aria-label="Edit text"
-      style={{ top: position.top, left: position.left }}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.key === "Escape") live.close();
-      }}
-      onClick={(event) => event.stopPropagation()}
-      onPointerDown={(event) => event.stopPropagation()}
-    >
-      <textarea
-        ref={field}
-        aria-label="Text"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? "live-copy-error" : undefined}
-        value={draft}
-        maxLength={500}
-        rows={Math.min(6, Math.max(2, Math.ceil(draft.length / 40)))}
-        onChange={(event) => update(event.target.value)}
-      />
-      {error && (
-        <p id="live-copy-error" className="live-copy-error" role="alert">
-          {error}
-        </p>
-      )}
-      {!draft.trim() && <p className="live-copy-error" role="alert">The text can't be empty</p>}
-      {saved !== undefined && !pending && !placeholdersMatch(target.defaultText, saved) && (
-        <p className="live-copy-stale-note">
-          {`This text was saved for an older version of the screen, so the default shows. Update it for ${
-            target.placeholders.length ? target.placeholders.map((name) => `{${name}}`).join(", ") : "plain text"
-          } to use it again.`}
-        </p>
-      )}
-      <div className="live-copy-editor-actions">
-        <small>{target.id}</small>
-        {resettable && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setDraft(target.defaultText);
-              live.stage(target.id, null, target.defaultText, target.placeholders);
-            }}
-          >
-            <RotateCcw size={14} />
-            Reset to default
-          </Button>
-        )}
-        <Button variant="outline" onClick={() => live.close()}>
-          Done
-        </Button>
-      </div>
-    </div>,
-    host,
   );
 }
 
@@ -204,7 +117,7 @@ function LeaveGuard() {
           <p id="live-edit-leave-text">
             You have unsaved text changes on this page. Save them before you leave, or discard them.
           </p>
-          {invalid && <p className="live-copy-error">Fix the highlighted placeholder or color before saving.</p>}
+          {invalid && <p className="live-copy-error">Fix the highlighted value or color before saving.</p>}
           <ErrorText message={error} />
           <div className="form-actions">
             <Button

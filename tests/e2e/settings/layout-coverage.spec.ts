@@ -68,7 +68,7 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
   await (await tool(page, "Name", "Style Name")).click();
   const boxStyle = page.getByRole("dialog", { name: "Style" });
   await boxStyle.getByRole("button", { name: "Background color: Soft green" }).dispatchEvent("click");
-  await boxStyle.getByRole("button", { name: "Text color: Primary" }).dispatchEvent("click");
+  await boxStyle.getByRole("button", { name: "Text color: Flowbase green" }).dispatchEvent("click");
   await boxStyle.getByRole("button", { name: "Done" }).dispatchEvent("click");
 
   // A custom card, with its own background.

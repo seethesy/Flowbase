@@ -74,8 +74,8 @@ it("saves a batch in one call", async () => {
   expect(await response.json()).toEqual({ "nav.sales": "Selling", "shared.empty-state.title": "Nothing here yet" });
 });
 
-it("rejects text that drops, misspells or adds a placeholder (AC5)", async () => {
-  for (const text of ["Showing rows", "Showing {cuont} rows", "Showing {count} rows of {total}"]) {
+it("rejects text that misspells or adds a placeholder (AC5)", async () => {
+  for (const text of ["Showing {cuont} rows", "Showing {count} rows of {total}"]) {
     const response = await send("/api/copy", "PUT", [
       { key: "shared.data-table.showing", text, placeholders: ["count"] },
     ]);
@@ -86,6 +86,26 @@ it("rejects text that drops, misspells or adds a placeholder (AC5)", async () =>
   expect((await send("/api/copy", "PUT", [
     { key: "shared.data-table.showing", text: "{count} rows shown", placeholders: ["count"] },
   ])).status).toBe(200);
+});
+
+// FLOW-457: a live value may be left out, but never one the text can't show.
+it("saves text that leaves a placeholder out and refuses an unknown one (FLOW-457 AC1, AC3)", async () => {
+  const dropped = await send("/api/copy", "PUT", [
+    { key: "proposals.list.showing", text: "Showing proposals for {clientName}", placeholders: ["clientName", "count"] },
+  ]);
+  expect(dropped.status).toBe(200);
+  expect(vi.mocked(saveCopy).mock.calls[0][2][0].text).toBe("Showing proposals for {clientName}");
+  expect((await send("/api/copy", "PUT", [{ key: "proposals.list.showing", text: "Showing proposals", placeholders: ["clientName", "count"] }])).status).toBe(200);
+  const unknown = await send("/api/copy", "PUT", [
+    { key: "proposals.list.showing", text: "Showing {foo} proposals", placeholders: ["clientName", "count"] },
+  ]);
+  expect(unknown.status).toBe(400);
+  const body = await unknown.json();
+  expect(body.error.code).toBe("INVALID_PLACEHOLDERS");
+  expect(body.error.message).toBe("{foo} isn't a value this text can show");
+  expect(body.unknown).toEqual(["foo"]);
+  expect(body.invalid).toEqual([{ key: "proposals.list.showing", unknown: ["foo"] }]);
+  expect(saveCopy).toHaveBeenCalledTimes(2);
 });
 
 it("rejects bad keys, empty or overlong text and empty batches", async () => {

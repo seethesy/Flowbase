@@ -37,8 +37,14 @@ native `<option>` labels and server-generated text (notification messages).
 
 - Live values go in `{placeholders}`, filled from `values` (text or elements).
   Never build a sentence by concatenating strings around `<T>`: the Admin edits the
-  whole sentence. The editor refuses an edit that drops, misspells or adds a
-  placeholder, and so does the Worker.
+  whole sentence. In the editor each `{name}` shows as a chip with a readable
+  label ("client name") and an ✕ that removes it; **Insert value ▾** puts one of
+  the default's values back at the cursor, once or several times (FLOW-457,
+  `src/app/live-edit/wording-editor.tsx`). An edit may leave any value out but
+  may only use the default's values: `{foo}` is refused ("{foo} isn't a value
+  this text can show") by the editor and by `PUT /api/copy` (400
+  `INVALID_PLACEHOLDERS`, `unknown: ["foo"]`).
+- A `<Plural>`'s two forms are edited side by side in one editor.
 - Plurals are two keys, `<id>.one` and `<id>.other`, through `<Plural>`.
 - A prop that shows text takes `ReactNode`, so the caller passes
   `title={<T id="…">Venues</T>}`. Props also used for an `aria-label` stay strings.
@@ -134,10 +140,12 @@ Admin's edit silently: the row stays in the database and nothing reads it.
   renders, and saved blocks or field cards a page no longer has. Each can be
   deleted, or moved to a key or block id a screen has (`POST /api/copy/orphans`;
   a moved text must keep the new key's placeholders).
-- **Placeholders.** An override whose `{placeholders}` no longer match its default
-  (a release renamed or dropped one) isn't shown: the default shows, and in edit
-  mode the string gets a warning dot and "Update for new {…}". Save still refuses
-  an edit with the wrong placeholders.
+- **Placeholders.** An override that uses a `{placeholder}` its default no
+  longer has (a release renamed or dropped one) isn't shown: the default shows,
+  and in edit mode the string gets a warning dot and "Update for new {…}". An
+  override that only leaves values out still fits (FLOW-457, `placeholdersMatch`
+  is a subset check). Save refuses an edit that uses an unknown placeholder.
+  "Use original" restores the default text, chips included.
 - **Line breaks.** Saved wording loses leading and trailing line breaks
   (`copyTextSchema`); spaces are kept as typed. Migration 0067 cleaned older rows.
 

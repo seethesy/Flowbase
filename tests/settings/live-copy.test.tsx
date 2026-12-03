@@ -1,12 +1,12 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CopyProvider, Plural, T, useCopy } from "../../src/app/copy";
 import { LiveEditLayer } from "../../src/app/live-edit/live-edit";
 import { EditorControls, saveAndExit, saveButton, startEditing } from "./editor-controls";
 import { queryClient } from "../../src/app/queryClient";
-import { comparePlaceholders, copySlug, placeholderError, placeholderNames } from "../../shared/copy";
+import { comparePlaceholders, copySlug, placeholderError, placeholderLabel, placeholderNames } from "../../shared/copy";
 
 // Admin live text editing (FLOW-240): <T>, plurals, edit mode, save and reset.
 
@@ -28,6 +28,9 @@ function Screen({ onAction }: { onAction: () => void }) {
         <T id="test.screen.leads" values={{ count: 3 }}>
           {"{count} leads"}
         </T>
+      </p>
+      <p data-testid="rows">
+        <Plural id="test.screen.rows" count={2} one="{count} row" other="{count} rows" />
       </p>
       <input aria-label="Search" placeholder={searchPlaceholder} data-copy-id="test.screen.search.placeholder" />
       <LiveEditLayer />
@@ -82,6 +85,14 @@ function mount({
   return { onAction, writes, router };
 }
 const editor = () => screen.getByRole("dialog", { name: "Edit text" });
+// The wording box (FLOW-457) is contentEditable; data-text holds its text with
+// live values as {name}.
+const textBox = () => within(editor()).getByRole("textbox", { name: "Text" });
+const typeText = (value: string) => {
+  const box = textBox();
+  box.textContent = value;
+  fireEvent.input(box);
+};
 
 describe("<T> outside the providers", () => {
   it("renders the default, fills placeholders and picks the plural key", () => {
@@ -102,13 +113,34 @@ describe("placeholder helpers", () => {
     expect(placeholderNames("{count} of {total}, {count}")).toEqual(["count", "total"]);
     expect(comparePlaceholders(["count"], "rows")).toEqual({ missing: ["count"], unknown: [] });
     expect(comparePlaceholders(["count"], "{cuont} rows")).toEqual({ missing: ["count"], unknown: ["cuont"] });
-    expect(placeholderError(["count"], "rows")).toBe("Keep {count} in the text");
+    // FLOW-457: leaving a value out is fine; one the text can't show is refused.
+    expect(placeholderError(["count"], "rows")).toBeNull();
+    expect(placeholderError(["count"], "{count} rows, {count} shown")).toBeNull();
+    expect(placeholderError(["count"], "{foo} rows")).toBe("{foo} isn't a value this text can show");
+    expect(placeholderError([], "{foo} of {bar}")).toBe("{bar}, {foo} aren't values this text can show");
     expect(placeholderError(["count"], "{count} rows")).toBeNull();
+    expect(placeholderLabel("clientName")).toBe("client name");
+    expect(placeholderLabel("first_name")).toBe("first name");
+    expect(placeholderLabel("count")).toBe("count");
     expect(copySlug("Staff & roles…")).toBe("staff-roles");
   });
 });
 
 describe("live edit mode", () => {
+  // The wording editor is loaded on demand (lazy): load it once, so each test
+  // can open it without waiting.
+  let loaded = false;
+  beforeEach(async () => {
+    if (loaded) return;
+    mount();
+    startEditing();
+    fireEvent.click(screen.getByText("Inbox"));
+    await screen.findByRole("dialog", { name: "Edit text" });
+    cleanup();
+    queryClient.clear();
+    loaded = true;
+  });
+
   it("shows the saved wording as plain text to everyone (AC2, AC7)", async () => {
     mount({ canEdit: false, overrides: { "test.screen.title": "<b>Leads</b><script>alert(1)</script>" } });
     expect(await screen.findByRole("heading", { name: "<b>Leads</b><script>alert(1)</script>" })).toBeInTheDocument();
@@ -123,11 +155,11 @@ describe("live edit mode", () => {
     expect(screen.getByText("Inbox").closest(".live-copy")).not.toBeNull();
     fireEvent.click(screen.getByText("Save lead"));
     expect(onAction).not.toHaveBeenCalled();
-    expect(within(editor()).getByRole("textbox", { name: "Text" })).toHaveValue("Save lead");
+    expect(textBox()).toHaveAttribute("data-text", "Save lead");
     fireEvent.click(screen.getByText("Open lead"));
     expect(onAction).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe("/");
-    expect(within(editor()).getByRole("textbox", { name: "Text" })).toHaveValue("Open lead");
+    expect(textBox()).toHaveAttribute("data-text", "Open lead");
   });
 
   it("previews an edit, marks it changed and saves the batch (AC2)", async () => {
@@ -135,10 +167,10 @@ describe("live edit mode", () => {
     startEditing();
     expect(saveButton()).toBeDisabled();
     fireEvent.click(screen.getByText("Inbox"));
-    fireEvent.change(within(editor()).getByRole("textbox", { name: "Text" }), { target: { value: "Lead inbox" } });
+    typeText("Lead inbox");
     expect(screen.getByRole("heading", { name: "Lead inbox" }).querySelector(".live-copy-edited")).not.toBeNull();
     fireEvent.click(screen.getByText("{count} leads".replace("{count}", "3")));
-    fireEvent.change(within(editor()).getByRole("textbox", { name: "Text" }), { target: { value: "{count} open leads" } });
+    typeText("{count} open leads");
     expect(screen.getByTestId("count")).toHaveTextContent("3 open leads");
     saveAndExit();
     await waitFor(() => expect(writes).toHaveLength(1));
@@ -151,20 +183,75 @@ describe("live edit mode", () => {
     expect(await screen.findByRole("heading", { name: "Lead inbox" })).toBeInTheDocument();
   });
 
-  it("blocks Save while a placeholder is missing (AC5)", () => {
+  // FLOW-457: live values show as chips that can be removed and put back.
+  it("shows live values as chips, removes one and saves without it (FLOW-457 AC1)", async () => {
+    const { writes } = mount();
+    startEditing();
+    fireEvent.click(screen.getByText("3 leads"));
+    const chip = textBox().querySelector(".live-copy-chip");
+    expect(chip).toHaveTextContent("count");
+    expect(chip).toHaveAttribute("data-placeholder", "count");
+    fireEvent.click(within(textBox()).getByRole("button", { name: "Remove count" }));
+    expect(textBox()).toHaveAttribute("data-text", " leads");
+    expect(textBox().querySelector(".live-copy-chip")).toBeNull();
+    expect(screen.getByTestId("count")).toHaveTextContent(/^leads$/);
+    expect(within(editor()).queryByRole("alert")).toBeNull();
+    saveAndExit();
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].body).toEqual([{ key: "test.screen.leads", text: " leads", placeholders: ["count"] }]);
+  });
+
+  it("puts a value back with Insert value (FLOW-457 AC2)", () => {
     mount();
     startEditing();
     fireEvent.click(screen.getByText("3 leads"));
-    fireEvent.change(within(editor()).getByRole("textbox", { name: "Text" }), { target: { value: "open leads" } });
-    expect(within(editor()).getByRole("alert")).toHaveTextContent("Keep {count} in the text");
+    fireEvent.click(within(textBox()).getByRole("button", { name: "Remove count" }));
+    fireEvent.click(within(editor()).getByRole("button", { name: /Insert value/ }));
+    fireEvent.click(within(editor()).getByRole("menuitem", { name: "count" }));
+    expect(textBox().querySelectorAll(".live-copy-chip")).toHaveLength(1);
+    expect(textBox().getAttribute("data-text")).toContain("{count}");
+    expect(screen.getByTestId("count")).toHaveTextContent("3");
+    // Twice is allowed.
+    fireEvent.click(within(editor()).getByRole("button", { name: /Insert value/ }));
+    fireEvent.click(within(editor()).getByRole("menuitem", { name: "count" }));
+    expect(textBox().querySelectorAll(".live-copy-chip")).toHaveLength(2);
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it("refuses a value the text can't show (FLOW-457 AC3)", () => {
+    mount();
+    startEditing();
+    fireEvent.click(screen.getByText("3 leads"));
+    typeText("{foo} leads");
+    expect(within(editor()).getByRole("alert")).toHaveTextContent("{foo} isn't a value this text can show");
     expect(saveButton()).toBeDisabled();
+    // A text with no live values offers no Insert value.
+    fireEvent.click(screen.getByText("Inbox"));
+    expect(within(editor()).queryByRole("button", { name: /Insert value/ })).toBeNull();
+  });
+
+  it("edits both plural forms side by side", async () => {
+    const { writes } = mount();
+    startEditing();
+    fireEvent.click(screen.getByText("2 rows"));
+    const one = within(editor()).getByRole("textbox", { name: "One" });
+    const other = within(editor()).getByRole("textbox", { name: "Other" });
+    expect(one).toHaveAttribute("data-text", "{count} row");
+    expect(other).toHaveAttribute("data-text", "{count} rows");
+    fireEvent.click(within(other).getByRole("button", { name: "Remove count" }));
+    other.textContent = "Several rows";
+    fireEvent.input(other);
+    expect(screen.getByTestId("rows")).toHaveTextContent("Several rows");
+    saveAndExit();
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].body).toEqual([{ key: "test.screen.rows.other", text: "Several rows", placeholders: ["count"] }]);
   });
 
   it("discards every pending edit on Cancel (AC3)", () => {
     const { writes } = mount();
     startEditing();
     fireEvent.click(screen.getByText("Inbox"));
-    fireEvent.change(within(editor()).getByRole("textbox", { name: "Text" }), { target: { value: "Lead inbox" } });
+    typeText("Lead inbox");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Edit text" })).toBeNull();
@@ -177,7 +264,7 @@ describe("live edit mode", () => {
     expect(await screen.findByRole("heading", { name: "Lead inbox" })).toBeInTheDocument();
     startEditing();
     fireEvent.click(screen.getByText("Lead inbox"));
-    fireEvent.click(within(editor()).getByRole("button", { name: "Reset to default" }));
+    fireEvent.click(within(editor()).getByRole("button", { name: "Use original" }));
     expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument();
     saveAndExit();
     await waitFor(() => expect(writes).toEqual([{ method: "DELETE", path: "/api/copy/test.screen.title", body: null }]));
@@ -188,7 +275,7 @@ describe("live edit mode", () => {
     mount();
     startEditing();
     fireEvent.click(screen.getByRole("textbox", { name: "Search" }));
-    fireEvent.change(within(editor()).getByRole("textbox", { name: "Text" }), { target: { value: "Find a lead…" } });
+    typeText("Find a lead…");
     expect(screen.getByRole("textbox", { name: "Search" })).toHaveAttribute("placeholder", "Find a lead…");
   });
 
@@ -196,7 +283,7 @@ describe("live edit mode", () => {
     const { router, writes } = mount();
     startEditing();
     fireEvent.click(screen.getByText("Inbox"));
-    fireEvent.change(within(editor()).getByRole("textbox", { name: "Text" }), { target: { value: "Lead inbox" } });
+    typeText("Lead inbox");
     void router.navigate("/elsewhere");
     expect(await screen.findByRole("dialog", { name: "Save your text changes?" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Stay" }));
@@ -214,7 +301,7 @@ describe("live edit mode", () => {
     const { router, writes } = mount();
     startEditing();
     fireEvent.click(screen.getByText("Inbox"));
-    fireEvent.change(within(editor()).getByRole("textbox", { name: "Text" }), { target: { value: "Lead inbox" } });
+    typeText("Lead inbox");
     void router.navigate("/elsewhere");
     const prompt = await screen.findByRole("dialog", { name: "Save your text changes?" });
     fireEvent.click(within(prompt).getByRole("button", { name: "Save" }));
@@ -235,20 +322,27 @@ describe("live edits across releases", () => {
     const flagged = screen.getByTestId("count").querySelector(".live-copy-stale");
     expect(flagged).toHaveAttribute("title", "Update for new {count}");
     fireEvent.click(screen.getByText("3 leads"));
-    // The editor opens on the saved text; Save stays blocked until {count} is back.
-    expect(within(editor()).getByRole("textbox", { name: "Text" })).toHaveValue("{total} open leads");
+    // The editor opens on the saved text; Save stays blocked while it uses {total}.
+    expect(textBox()).toHaveAttribute("data-text", "{total} open leads");
     expect(within(editor()).getByText(/saved for an older version/)).toBeInTheDocument();
-    fireEvent.change(within(editor()).getByRole("textbox", { name: "Text" }), { target: { value: "{total} leads!" } });
+    typeText("{total} leads!");
     expect(saveButton()).toBeDisabled();
-    fireEvent.change(within(editor()).getByRole("textbox", { name: "Text" }), { target: { value: "{count} open leads" } });
+    typeText("open leads");
     expect(saveButton()).toBeEnabled();
+  });
+
+  it("keeps rendering an override that leaves a value out (FLOW-457 AC4)", async () => {
+    mount({ overrides: { "test.screen.leads": "Some leads" } });
+    await waitFor(() => expect(screen.getByTestId("count")).toHaveTextContent("Some leads"));
+    startEditing();
+    expect(screen.getByTestId("count").querySelector(".live-copy-stale")).toBeNull();
   });
 
   it("trims line breaks before saving (AC6)", async () => {
     const { writes } = mount();
     startEditing();
     fireEvent.click(screen.getByText("Save lead"));
-    fireEvent.change(within(editor()).getByRole("textbox", { name: "Text" }), { target: { value: "Save Changes\n\n" } });
+    typeText("Save Changes\n\n");
     saveAndExit();
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0].body).toEqual([{ key: "test.screen.save-lead", text: "Save Changes", placeholders: [] }]);
