@@ -71,6 +71,13 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-477: both lead overviews use the shared table pager wording.
+      "leads.inbox.rows-per-page",
+      "leads.inbox.page-range",
+      "leads.inbox.previous",
+      "leads.inbox.next",
+      // FLOW-470: Staff directory stays under Staffing, not Settings.
+      "settings.settings-page.staff-directory",
       // FLOW-452: the Inventory section's shared "Equipment & stock" title (each
       // card loads under its own title now).
       "event-planning.event-planning-section.equipment-stock",
@@ -481,6 +488,15 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.lead-facts.title",
     ],
     blocks: [
+      // FLOW-470: each Settings tab starts with its own saved layout.
+      "settings.page/staff-access",
+      "settings.page/deleted-records",
+      "settings.page/company",
+      "settings.page/lists",
+      "settings.page/defaults",
+      "settings.page/history",
+      "settings.page/time-tracking",
+      "settings.page/email-settings",
       // FLOW-355: Staffing › Schedule's placeholder page is the schedule page
       // (staffing.schedule) now.
       "coming-soon.page/content",

@@ -57,7 +57,7 @@ test("filters the staff directory by position and exports the filtered list", as
 test("a list value Admin adds in Settings is offered in the event form, and archiving removes it", async ({
   page,
 }) => {
-  await page.goto("/#/settings");
+  await page.goto("/#/settings?view=records");
   await choose(page.getByLabel(/^List/), { label: "Event types" });
   await page.getByLabel("Add to Event types").fill("Gala");
   await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -71,7 +71,7 @@ test("a list value Admin adds in Settings is offered in the event form, and arch
   await expect.poll(() => optionTexts(page.getByRole("dialog").getByLabel(/^Event type/))).toEqual(["—", "Corporate", "Wedding", "Private", "Gala"]);
   await page.getByRole("button", { name: "Cancel" }).click();
 
-  await page.goto("/#/settings");
+  await page.goto("/#/settings?view=records");
   await choose(page.getByLabel(/^List/), { label: "Event types" });
   await page
     .getByRole("list", { name: "Event types" })

@@ -1823,18 +1823,10 @@
     "leads.inbox.lead-dashboard": [],
     "leads.inbox.needs-review": [],
     "leads.inbox.new-lead": [],
-    "leads.inbox.next": [],
     "leads.inbox.owner-count": [
       "count"
     ],
     "leads.inbox.owner.unassigned": [],
-    "leads.inbox.page-range": [
-      "end",
-      "start",
-      "total"
-    ],
-    "leads.inbox.previous": [],
-    "leads.inbox.rows-per-page": [],
     "leads.inbox.search-placeholder": [],
     "leads.inbox.select-all": [],
     "leads.inbox.source-count": [
@@ -2810,6 +2802,7 @@
     "settings.list-settings.restore": [],
     "settings.list-settings.save": [],
     "settings.list-settings.the-choices-offered-in-forms": [],
+    "settings.records.links": [],
     "settings.settings-history.changes-to-settings-and-lists": [],
     "settings.settings-history.no-changes-yet": [],
     "settings.settings-history.recent-changes": [],
@@ -2828,7 +2821,6 @@
     "settings.settings-page.roles-permissions": [],
     "settings.settings-page.settings": [],
     "settings.settings-page.staff-access": [],
-    "settings.settings-page.staff-directory": [],
     "shared.confirmation-dialog.cancel": [],
     "shared.confirmation-dialog.confirm": [],
     "shared.data-table.cancel": [],
@@ -2840,6 +2832,7 @@
     "shared.data-table.exporting-rows.other": [
       "count"
     ],
+    "shared.data-table.items": [],
     "shared.data-table.of": [
       "first",
       "label",
@@ -3471,6 +3464,7 @@
     "sales.analytics.",
     "sales.network.",
     "sales.past-events-views.",
+    "settings.views.",
     "shared.file-list.",
     "sops.library.",
     "staff.staff-directory.",
@@ -4038,10 +4032,25 @@
       ],
       "fieldCards": []
     },
+    "settings.company": {
+      "blocks": [
+        "company",
+        "defaults",
+        "email-settings"
+      ],
+      "fieldCards": []
+    },
     "settings.fields": {
       "blocks": [
         "fields-client",
         "fields-event"
+      ],
+      "fieldCards": []
+    },
+    "settings.history": {
+      "blocks": [
+        "deleted-records",
+        "history"
       ],
       "fieldCards": []
     },
@@ -4052,25 +4061,26 @@
       ],
       "fieldCards": []
     },
-    "settings.page": {
-      "blocks": [
-        "company",
-        "defaults",
-        "deleted-records",
-        "email-settings",
-        "history",
-        "lists",
-        "staff-access",
-        "time-tracking"
-      ],
-      "fieldCards": []
-    },
     "settings.permissions": {
       "blocks": [
         "areas",
         "cards",
         "navigation",
         "roles"
+      ],
+      "fieldCards": []
+    },
+    "settings.records": {
+      "blocks": [
+        "lists",
+        "records-links"
+      ],
+      "fieldCards": []
+    },
+    "settings.staff": {
+      "blocks": [
+        "staff-access",
+        "time-tracking"
       ],
       "fieldCards": []
     },
