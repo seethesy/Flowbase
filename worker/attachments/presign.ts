@@ -84,13 +84,81 @@ export async function presignUrl(input: PresignInput) {
     scope,
     await sha256(canonicalRequest),
   ].join("\n");
+  const signature = await sign(input.secretAccessKey, date, input.region, service, stringToSign);
+  return `https://${input.host}${input.path}?${query}&X-Amz-Signature=${signature}`;
+}
+
+async function sign(secretAccessKey: string, date: string, region: string, service: string, stringToSign: string) {
   let key: ArrayBuffer = await hmac(
     // Copied into a plain ArrayBuffer-backed array for both DOM and Workers types.
-    new Uint8Array(encoder.encode(`AWS4${input.secretAccessKey}`)),
+    new Uint8Array(encoder.encode(`AWS4${secretAccessKey}`)),
     date,
   );
-  for (const part of [input.region, service, "aws4_request"])
+  for (const part of [region, service, "aws4_request"])
     key = await hmac(key, part);
-  const signature = hex(await hmac(key, stringToSign));
-  return `https://${input.host}${input.path}?${query}&X-Amz-Signature=${signature}`;
+  return hex(await hmac(key, stringToSign));
+}
+
+export const sha256Hex = async (body: ArrayBuffer | Uint8Array<ArrayBuffer>) =>
+  hex(await crypto.subtle.digest("SHA-256", body));
+
+export type SignedRequestInput = {
+  method: "GET" | "HEAD" | "PUT" | "POST" | "DELETE";
+  host: string;
+  // Already-encoded absolute path, e.g. "/storage/v1/s3/bucket/key".
+  path: string;
+  region: string;
+  service?: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  now: Date;
+  // Unencoded query parameters (e.g. { delete: "" } or list-type=2).
+  query?: Record<string, string>;
+  // Extra headers to send and sign, e.g. content-type.
+  headers?: Record<string, string>;
+  // Hex SHA-256 of the body ("" body when absent).
+  payloadHash: string;
+};
+
+// AWS Signature V4 with the Authorization header, for the Worker's and the copy
+// script's own requests to an S3 endpoint (FLOW-499, FLOW-501). Returns the URL
+// and every header the request must send.
+export async function signRequest(input: SignedRequestInput) {
+  const service = input.service ?? "s3";
+  const amzDate = input.now.toISOString().replace(/[-:]|\.\d{3}/g, "");
+  const date = amzDate.slice(0, 8);
+  const scope = `${date}/${input.region}/${service}/aws4_request`;
+  const headers = Object.fromEntries(
+    Object.entries({
+      host: input.host,
+      "x-amz-content-sha256": input.payloadHash,
+      "x-amz-date": amzDate,
+      ...input.headers,
+    }).map(([name, value]) => [name.toLowerCase(), value.trim()]),
+  );
+  const headerNames = Object.keys(headers).sort();
+  const signedHeaders = headerNames.join(";");
+  const query = Object.entries(input.query ?? {})
+    .map(([key, value]) => `${encode(key)}=${encode(value)}`)
+    .sort()
+    .join("&");
+  const canonicalRequest = [
+    input.method,
+    input.path,
+    query,
+    headerNames.map((name) => `${name}:${headers[name]}\n`).join(""),
+    signedHeaders,
+    input.payloadHash,
+  ].join("\n");
+  const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, await sha256(canonicalRequest)].join("\n");
+  const signature = await sign(input.secretAccessKey, date, input.region, service, stringToSign);
+  // fetch sets Host itself.
+  const sent = Object.fromEntries(Object.entries(headers).filter(([name]) => name !== "host"));
+  return {
+    url: `https://${input.host}${input.path}${query ? `?${query}` : ""}`,
+    headers: {
+      ...sent,
+      authorization: `AWS4-HMAC-SHA256 Credential=${input.accessKeyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
+    },
+  };
 }

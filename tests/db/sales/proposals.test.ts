@@ -23,6 +23,8 @@ import {
 import { emitAddendumReminders } from "../../../worker/records/sales/contracts";
 import { insertItems } from "../../fixtures/inventory-tables";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { supabaseFiles } from "../../../worker/attachments/s3";
+import { fakeS3 } from "../../worker/fake-s3";
 
 // Proposals through the real API and database: the record and its stages
 // (FLOW-122) and immutable file versions (FLOW-123).
@@ -757,6 +759,30 @@ describe("Generated proposal drafts and duplicate proposals (FLOW-377)", () => {
     await upload(proposal, { docx: docx() });
     const [uploaded] = await library();
     expect(uploaded).toMatchObject({ versionNumber: 3, unfinished: false });
+  });
+
+  // FLOW-499 AC4: the same regeneration with the Supabase backend in FILES.
+  it("drafts and regenerates through Supabase Storage", async () => {
+    const s3 = fakeS3({
+      get: (key) => objects.has(key) ? { body: objects.get(key)!.slice().buffer, contentType: "" } : undefined,
+      set: (key, value) => void objects.set(key, new Uint8Array(value.body)),
+      delete: (key) => void objects.delete(key),
+      keys: () => objects.keys(),
+    }, { bucket: "files", basePath: "/storage/v1/s3" });
+    const supabase = supabaseFiles({ endpoint: "https://project.storage.supabase.co/storage/v1/s3", region: "us-east-1",
+      bucket: "files", accessKeyId: "id", secretAccessKey: "secret" }, s3.fetch);
+    files.get = supabase.get;
+    files.put = supabase.put;
+    const event = await newEvent();
+    const proposal = await newProposal(event);
+    await uploadTemplate();
+    expect((await library())[0]).toMatchObject({ proposalId: proposal.id, versionNumber: 1, unfinished: true });
+    await db.update(schema.events).set({ guestCount: 150 }).where(eq(schema.events.id, event.id));
+    expect((await library())[0]).toMatchObject({ versionNumber: 2 });
+    const versions = await db.select().from(schema.proposalVersions)
+      .where(eq(schema.proposalVersions.proposalId, proposal.id)).orderBy(schema.proposalVersions.number);
+    expect(unzipText(objects.get(versions[1].docx!.key)!)).toContain("Proposal for Fall gala");
+    expect(s3.requests.some((request) => request.method === "PUT")).toBe(true);
   });
 
   it("clears Unfinished when every detail and placeholder is filled", async () => {
