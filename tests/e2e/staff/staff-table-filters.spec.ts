@@ -4,7 +4,7 @@ import { browserDb } from "../database";
 import { choose } from "../dropdown";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
-import { startEditing, saveAndExit } from "../live-edit";
+import { startEditing, saveAndExit, inspectorTab, selectElement } from "../live-edit";
 
 // FLOW-391 on the real Worker and database: the Admin arranges the Staff
 // table's filters in live edit, saved in the page layout for everyone.
@@ -27,8 +27,9 @@ test("Admin adds an Account status filter and hides Has a car; everyone gets the
   await expect(filtersBar(page).getByLabel("Has a car", { exact: true })).toBeVisible();
 
   await startEditing(page);
-  await page.getByRole("button", { name: /^Edit filters of staff\.staff-directory/ }).click();
-  const editor = page.getByRole("dialog", { name: "Filters" });
+  // FLOW-460: the bar's filters are in its inspector's Content tab.
+  await selectElement(page, "Filter bar");
+  const editor = (await inspectorTab(page, "Content")).getByRole("group", { name: "Filters" });
   await choose(editor.getByLabel("Add filter", { exact: true }), "status");
   await editor.getByRole("button", { name: "Hide Has a car filter" }).click();
   // The added filter moves to the front.
@@ -37,7 +38,6 @@ test("Admin adds an Account status filter and hides Has a car; everyone gets the
     if (await up.isDisabled()) break;
     await up.click();
   }
-  await editor.getByRole("button", { name: "Done" }).click();
   await saveAndExit(page);
 
   await expect(filtersBar(page).getByLabel("Has a car", { exact: true })).toHaveCount(0);
@@ -63,11 +63,11 @@ test("Admin adds an Account status filter and hides Has a car; everyone gets the
 test("Reset page layout brings the code's filters back (FLOW-391 AC2)", async ({ page }) => {
   await page.goto("/#/staff");
   await startEditing(page);
-  await page.getByRole("button", { name: /^Edit filters of staff\.staff-directory/ }).click();
-  const editor = page.getByRole("dialog", { name: "Filters" });
+  // FLOW-460: the bar's filters are in its inspector's Content tab.
+  await selectElement(page, "Filter bar");
+  const editor = (await inspectorTab(page, "Content")).getByRole("group", { name: "Filters" });
   await choose(editor.getByLabel("Add filter", { exact: true }), "status");
   await editor.getByRole("button", { name: "Hide Has a car filter" }).click();
-  await editor.getByRole("button", { name: "Done" }).click();
   await saveAndExit(page);
   await expect(filtersBar(page).getByLabel("Has a car", { exact: true })).toHaveCount(0);
 

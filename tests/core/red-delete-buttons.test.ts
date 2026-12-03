@@ -5,6 +5,12 @@ import { findDeleteButtons } from "./delete-buttons";
 // FLOW-449: every Delete button in the app is red. This guard reads every
 // component and fails on a button that says "delete" or shows a trash icon
 // without the red style, so new ones stay red.
+//
+// FLOW-460 change: the guard checks each button's DEFAULT style only (what the
+// code draws). In live edit an Admin may recolor a button, Delete buttons
+// included (`rows[row].items[id].style.buttonFill`, `.layout-button-fill` in
+// globals.css); a recolored Delete button isn't an offender. The default stays
+// red #a91e34 (FLOW-456).
 
 // Trash buttons that only take something off a view (AC2): not red.
 const notDeleting: { file: string; label: RegExp; reason: string }[] = [
@@ -60,5 +66,12 @@ describe("red Delete buttons (FLOW-449)", () => {
     expect(globals).toMatch(/button\.layout-delete \{ color: var\(--error\); \}/);
     const old = globSync("src/**/*.{ts,tsx,css}").filter((file) => /#b91c1c|#991b1b/i.test(readFileSync(file, "utf8")));
     expect(old).toEqual([]);
+  });
+});
+
+describe("recolored Delete buttons (FLOW-460)", () => {
+  it("lets an Admin's button colors win over the default red, but never on edit chrome", () => {
+    const css = readFileSync("src/styles/globals.css", "utf8");
+    expect(css).toMatch(/\.layout-button-fill :is\(\.btn, button\):not\(\.layout-mini-button, \.layout-delete\) \{ background: var\(--button-fill\); \}/);
   });
 });

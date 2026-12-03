@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { emptyLayout, layoutDocSchema, layoutProblems, type LayoutDoc } from "../../shared/layout";
 import { changeDeletedItem, layoutItems } from "../../shared/layout-deletion";
 import { T } from "../../src/app/copy";
+import { EditorProvider } from "../../src/app/live-edit/editor-context";
 import { PageLayoutProvider, type PageLayout } from "../../src/app/live-edit/layout-context";
 import { arrangedRow, LayoutItem, rowItemOf } from "../../src/app/live-edit/layout-row";
 import { PageHeader, Section } from "../../src/components/shared";
@@ -22,7 +23,9 @@ const header = (
   </PageHeader>
 );
 const mount = (layout: PageLayout, node = header) =>
-  render(<TestAuth><PageLayoutProvider value={layout}>{node}</PageLayoutProvider></TestAuth>);
+  render(<TestAuth><EditorProvider userId={null}><PageLayoutProvider value={layout}>{node}</PageLayoutProvider></EditorProvider></TestAuth>);
+// FLOW-480: a heading or a button is selected first; its mini toolbar follows.
+const select = async (name: string) => fireEvent.pointerDown(await screen.findByRole("group", { name }));
 const buttons = () => within(document.querySelector(".page-actions") as HTMLElement).getAllByRole("button").map((b) => b.textContent);
 
 describe("row items (FLOW-432)", () => {
@@ -53,11 +56,13 @@ describe("row items (FLOW-432)", () => {
   it("moves an item within its row and deletes it to Deleted items in live edit", async () => {
     const update = vi.fn();
     mount(layoutOf(null, true, update));
+    await select("New event");
     fireEvent.click(await screen.findByRole("button", { name: "Move New event right" }));
     const moved = update.mock.calls[0][0](emptyLayout());
     expect(moved.rows["page-actions"].order).toEqual(["test.page.import", "test.page.new-event", "test.page.export"]);
     expect(screen.getByRole("button", { name: "Move New event left" })).toBeDisabled();
     // The page heading can be restyled or deleted too.
+    await select("Page heading");
     expect(await screen.findByRole("button", { name: "Style Page heading" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Delete Page heading" })).toBeTruthy();
   });
@@ -78,7 +83,9 @@ describe("row items (FLOW-432)", () => {
     unmount();
     const update = vi.fn();
     mount(layoutOf(doc, true, update), notes);
-    expect(await screen.findByRole("button", { name: "Style Notes header" })).toBeTruthy();
+    await select("Notes title");
+    expect(await screen.findByRole("button", { name: "Style Notes title" })).toBeTruthy();
+    await select("Add");
     expect(await screen.findByRole("button", { name: "Move Add left" })).toBeTruthy();
     expect(layoutProblems("events.detail", { ...doc, headers: { "test.notes": { style: { text: "#ffffff" } } } })[0].message).toMatch(/too close/);
   });

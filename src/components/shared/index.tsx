@@ -1,6 +1,6 @@
 import { TimeInput } from "./time-input";
 import { LayoutHeader, PageSubtitle, useLayoutBlockId } from "../../app/live-edit/layout-deletion";
-import { LayoutRow } from "../../app/live-edit/layout-row";
+import { FilterRow, LayoutRow } from "../../app/live-edit/layout-row";
 import { usePageLayout } from "../../app/live-edit/layout-state";
 import type { PageLayout } from "../../app/live-edit/layout-context";
 import { isValidElement } from "react";
@@ -300,7 +300,7 @@ export function SearchInput({
 export function FilterBar({ table, children }: { table?: string; children: ReactNode }) {
   const blockId = useLayoutBlockId();
   if (table) return <LayoutFilterBar table={table}>{children}</LayoutFilterBar>;
-  return <div className="filter-bar">{blockId ? <LayoutRow rowKey={`${blockId}.filters`}>{children}</LayoutRow> : children}</div>;
+  return blockId ? <FilterRow rowKey={`${blockId}.filters`}>{children}</FilterRow> : <div className="filter-bar">{children}</div>;
 }
 export function Select({
   value,
@@ -456,8 +456,9 @@ export function DataTable<Row>(input: DataTableProps<Row>) {
   return (
     <Suspense fallback={<LoadingSkeleton />}>
       <LayoutColumns copyKey={tableKey} columns={availableColumns(props.columns) as unknown as ColumnDef<unknown, unknown>[]}>
-        {(columns, editor, resize) => (
-          <DataTableView {...props} tableKey={tableKey} columns={columns as unknown as ColumnDef<Row, unknown>[]} editor={editor} onResize={resize} />
+        {(columns, editor, resize, options) => (
+          <DataTableView {...props} tableKey={tableKey} columns={columns as unknown as ColumnDef<Row, unknown>[]} editor={editor} onResize={resize}
+            defaultPageSize={options?.pageSize} headerHidden={options?.headerHidden} />
         )}
       </LayoutColumns>
     </Suspense>
@@ -513,10 +514,16 @@ function DataTableView<Row>({
   tableKey = copyKey,
   paging,
   allRows = false,
+  defaultPageSize,
+  headerHidden = false,
 }: DataTableProps<Row> & {
   editor?: ReactNode;
   // A drag handle on each header sets that column's width.
   onResize?: (key: string, width: number) => void;
+  // FLOW-460: the Admin's rows per page default (a person's own choice wins)
+  // and the header row hidden (still read by screen readers).
+  defaultPageSize?: number;
+  headerHidden?: boolean;
 }) {
   const { actor } = usePermissions();
   const headerId = useId();
@@ -528,7 +535,7 @@ function DataTableView<Row>({
   // isn't an inline editor) opens it.
   const renderedColumns: ColumnDef<Row, unknown>[] = columns.map((column) => ({ ...column, meta: { ...column.meta, edit: column.meta?.edit ?? "none" } }));
   // Rows per page (FLOW-424), remembered per person and table.
-  const [chosenSize, setPageSize] = usePageSize(tableKey);
+  const [chosenSize, setPageSize] = usePageSize(tableKey, false, defaultPageSize);
   const pageSize = allRows ? Math.max(1, data.length) : chosenSize;
   const [pageIndex, setPageIndex] = useState(0);
   const table = useReactTable({
@@ -622,7 +629,7 @@ function DataTableView<Row>({
       <TableRowIdContext.Provider value={selection?.onDelete ? (selection.rowId as (row: unknown) => string) : null}>
       <div className="table-scroll">
         <table className={onResize ? "table-with-resize" : undefined}>
-          <thead>
+          <thead className={headerHidden ? "sr-only" : undefined}>
             <tr>
               {table.getHeaderGroups()[0].headers.map((h) => (
                 <th

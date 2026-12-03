@@ -235,7 +235,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
             return <>
               {layout.editor && <div className="table-toolbar">{layout.editor}</div>}
               <div className={["table-card", selection.dragging ? "is-selecting" : ""].filter(Boolean).join(" ")} tabIndex={0} onKeyDown={selection.onKeyDown}><div className="table-scroll"><table className="lead-pipeline-table table-with-resize">
-                <thead><tr>{visible.map((column) => {
+                <thead className={layout.headerHidden ? "sr-only" : undefined}><tr>{visible.map((column) => {
                   const heading = code(column.key)?.heading;
                   const width = layout.personalWidths[column.key] ?? column.width;
                   return <th key={column.key} style={width ? { width, minWidth: width } : undefined} className={layout.resize ? "column-resizable" : undefined}

@@ -1,6 +1,6 @@
 import { Dropdown } from "../../components/ui/Dropdown";
 import { lazy, Suspense, useState } from "react";
-import { ArrowDown, ArrowUp, LayoutGrid, Table2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, LayoutGrid, Table2, Trash2 } from "lucide-react";
 import { fieldDef, fieldRegistry, readableFields, sourceKeys, type FieldDef, type SourceKey } from "../../../shared/fields";
 import {
   cardConfigSchema,
@@ -10,22 +10,26 @@ import {
   type BoxGrid,
   type CardFilter,
   layoutItemGone,
+  textVariants,
 } from "../../../shared/layout";
 import { boxGridOf } from "../../../shared/page-grid";
 import { Button } from "../../components/ui/button";
 import { RoundCheck } from "../../components/ui/round-check";
 import { SegmentedControl } from "../../components/ui/segmented-control";
 import { CustomCard } from "../../components/custom-card";
-import { addFieldBox, BoxEditorList, emptyBoxGrid } from "./box-editor";
+import { addFieldBox, addTextBox, BoxEditorList, emptyBoxGrid, variantNames } from "./box-editor";
 import { usePermissions } from "../permissions";
 
 const CardGridEditor = lazy(() => import("./card-grid-editor"));
 
-// The custom card builder (FLOW-256), a side panel in edit mode. FLOW-327 order:
-// Title, Source, Display as (Table | Boxes), Fields (one picker for both
-// displays), Which rows (filters, sort, rows) and a live preview, then Save card,
-// disabled with a reason until the card has a source and a field. The card
-// config format is unchanged. Edit chrome: its wording isn't wrapped in <T>.
+// A card's settings (FLOW-256/327), shown in the inspector's Content tab
+// since FLOW-459 (the card builder drawer is gone): Heading, Shows (the
+// source), Display as (Table | Boxes), Fields (one list for both displays),
+// Which rows (filters, sort, rows) and a live preview. The card config format
+// is unchanged. Edit chrome: its wording isn't wrapped in <T>.
+
+// "+ Add heading" on a card that has none.
+export const NEW_HEADING = "Heading";
 
 // Rows the preview shows at most.
 const PREVIEW_ROWS = 3;
@@ -114,29 +118,34 @@ export function switchDisplay(card: CardConfig, type: CardConfig["display"]["typ
     : { ...card, display: { type: "boxes", ...keys.reduce<BoxGrid>((container, key) => addFieldBox(container, key), emptyBoxGrid()) } };
 }
 
-// Why Save card is disabled (FLOW-327 AC4), or null when the card can be saved.
+// Why a card's settings aren't applied yet (FLOW-327 AC4), or null when they
+// are complete. A card may have no heading (FLOW-459).
 export function cardSaveProblem(card: CardConfig, source: SourceKey | null): string | null {
   if (!source) return "Choose a source for this card.";
-  if (!card.title.trim()) return "Give the card a title.";
   if (!pickedFields(card).length) return "Pick at least one field to show.";
   if (!cardConfigSchema.safeParse(card).success) return "Finish the card's settings: a filter may be missing its value.";
   return null;
 }
 
-// One field picker for both displays (FLOW-327): search, then the picked
-// fields numbered in their order with arrows to move them, then the rest.
+// One field picker for both displays (FLOW-327; FLOW-459: one list with drag
+// handles, checkboxes and, for boxes, "Label ✓"): the picked fields in their
+// order with handles and arrows, then search and the rest.
 function FieldPicker({
   fields,
   picked,
   noun,
   onChange,
+  labels,
 }: {
   fields: FieldDef[];
   picked: string[];
   noun: "columns" | "fields";
   onChange: (keys: string[]) => void;
+  // A boxes card: each field's label shown or hidden (FLOW-459).
+  labels?: { shown: (key: string) => boolean; set: (key: string, shown: boolean) => void };
 }) {
   const [search, setSearch] = useState("");
+  const [dragging, setDragging] = useState<string | null>(null);
   const term = search.trim().toLowerCase();
   const label = (key: string) => fields.find((field) => field.key === key)?.label ?? key;
   // A table's required column stays (the row's name); a box card's fields can
@@ -152,11 +161,24 @@ function FieldPicker({
   const rest = fields.filter((field) => !picked.includes(field.key) && (!term || field.label.toLowerCase().includes(term)));
   return (
     <div className="layout-field-picker">
-      <input type="search" aria-label="Search fields" placeholder="Search fields…" value={search} onChange={(event) => setSearch(event.target.value)} />
       {picked.length > 0 && (
         <ol className="layout-field-picked" aria-label={`Shown ${noun}, in order`}>
           {picked.map((key, index) => (
-            <li key={key}>
+            <li
+              key={key}
+              draggable
+              onDragStart={() => setDragging(key)}
+              onDragOver={(event) => {
+                if (dragging) event.preventDefault();
+              }}
+              onDrop={() => {
+                if (dragging && dragging !== key) move(picked.indexOf(dragging), index);
+                setDragging(null);
+              }}
+              onDragEnd={() => setDragging(null)}
+              className={dragging === key ? "dragging" : undefined}
+            >
+              <span className="layout-drag" aria-hidden="true"><GripVertical size={14} /></span>
               <span className="layout-field-order" aria-hidden="true">{index + 1}</span>
               <label>
                 <RoundCheck
@@ -167,6 +189,12 @@ function FieldPicker({
                 />
                 {label(key)}
               </label>
+              {labels && (
+                <label className="layout-field-label-toggle" title="Show this field's label">
+                  <RoundCheck checked={labels.shown(key)} aria-label={`Label of ${label(key)}`} onChange={(event) => labels.set(key, event.target.checked)} />
+                  Label
+                </label>
+              )}
               <span className="layout-column-moves">
                 <button type="button" aria-label={`Move ${label(key)} up`} disabled={index === 0} onClick={() => move(index, index - 1)}>
                   <ArrowUp size={12} />
@@ -179,6 +207,7 @@ function FieldPicker({
           ))}
         </ol>
       )}
+      <input type="search" aria-label="Search fields" placeholder="Search fields…" value={search} onChange={(event) => setSearch(event.target.value)} />
       <ul className="layout-field-options" aria-label="More fields">
         {rest.map((field) => (
           <li key={field.key}>
@@ -194,37 +223,52 @@ function FieldPicker({
   );
 }
 
-export function CardBuilder({
-  initial,
+// A card's Content tab in the inspector (FLOW-459; it replaces the card
+// builder drawer of FLOW-256/327): Heading, Shows (the source), Display as,
+// Fields, Which rows and a live preview, and Reset card for a built-in card.
+// Every complete change applies at once (Undo takes it back); an unfinished
+// one (a filter without its value) waits, and says what is missing.
+export function CardContent({
+  card: applied,
   recordSource,
   record = null,
   lockSource = false,
-  isNew = false,
   onReset,
-  onDone,
-  onCancel,
+  onChange,
 }: {
-  initial: CardConfig;
+  card: CardConfig;
   // The record page's source, for "This record" and related lists.
   recordSource: SourceKey | null;
   // The record on screen, for the preview's rows.
   record?: { source: SourceKey; id: string } | null;
-  // A built-in card (FLOW-279): its title and source stay the card's own.
+  // A built-in card (FLOW-279): its heading and source stay the card's own.
   lockSource?: boolean;
-  // Adding a card rather than editing one (its title starts as "Heading", FLOW-363).
-  isNew?: boolean;
   // "Reset card": back to the built-in card's code default.
   onReset?: () => void;
-  onDone: (card: CardConfig) => void;
-  onCancel: () => void;
+  onChange: (card: CardConfig) => void;
 }) {
   const { actor } = usePermissions();
-  const [card, setCard] = useState<CardConfig>(initial);
+  const [card, setCard] = useState<CardConfig>(applied);
+  // The card as last applied: a change from outside (Undo, another card
+  // selected) replaces the draft.
+  const [seen, setSeen] = useState(applied);
+  if (seen !== applied && JSON.stringify(seen) !== JSON.stringify(applied)) {
+    setSeen(applied);
+    setCard(applied);
+  }
   // What the last source switch dropped (FLOW-279).
   const [dropped, setDropped] = useState<string[]>([]);
   const source = cardSourceKey(card, recordSource);
   const fields = source && actor ? readableFields(actor, source) : [];
-  const set = (patch: Partial<CardConfig>) => setCard((current) => ({ ...current, ...patch }));
+  const update = (next: CardConfig) => {
+    setCard(next);
+    if (cardSaveProblem(next, cardSourceKey(next, recordSource)) === null) {
+      const parsed = cardConfigSchema.parse(next);
+      setSeen(parsed);
+      onChange(parsed);
+    }
+  };
+  const set = (patch: Partial<CardConfig>) => update({ ...card, ...patch });
   const sourceValue =
     card.source.type === "list" ? `list:${card.source.list}` : card.source.type === "related" ? `related:${card.source.relation}` : "record";
   const changeSource = (value: string) => {
@@ -232,7 +276,7 @@ export function CardBuilder({
     const next: CardConfig["source"] =
       type === "list" ? { type: "list", list: key as SourceKey } : type === "related" ? { type: "related", relation: key } : { type: "record" };
     const switched = switchCardSource(card, next, recordSource);
-    setCard(switched.card);
+    update(switched.card);
     setDropped(switched.dropped);
   };
   const setFilter = (index: number, filter: CardFilter) =>
@@ -243,22 +287,38 @@ export function CardBuilder({
   const setBoxes = (next: BoxGrid) => set({ display: { type: "boxes", ...next } });
   const picked = pickedFields(card);
   const relations = recordSource ? (fieldRegistry[recordSource].relations ?? []) : [];
+  const labels = card.display.type === "boxes"
+    ? {
+        shown: (key: string) => !container.boxes.find((box) => box.kind === "field" && box.field === key && !layoutItemGone(box))?.labelHidden,
+        set: (key: string, shown: boolean) =>
+          setBoxes({ ...container, boxes: container.boxes.map((box) => (box.kind === "field" && box.field === key ? { ...box, labelHidden: shown ? undefined : true } : box)) }),
+      }
+    : undefined;
+  const addable = fields.filter((field) => !picked.includes(field.key));
   return (
-    <aside className="layout-card-builder" role="dialog" aria-label="Card builder">
-      <h2>{lockSource ? `Edit ${initial.title}` : isNew ? "Add card" : "Edit card"}</h2>
-      {lockSource && (
+    <div className="layout-card-content" role="group" aria-label="Card content">
+      {lockSource ? (
         <p className="layout-scope-note">
-          A built-in card: its title and source stay as they are. Choose its fields, filters, sort and rows.
+          A built-in card: its heading and what it shows stay as they are. Choose its fields, filters, sort and rows.
         </p>
+      ) : card.title ? (
+        <div className="layout-card-heading">
+          <label className="form-field">
+            <span>Heading</span>
+            <input value={card.title} maxLength={120} onChange={(event) => set({ title: event.target.value })} />
+          </label>
+          <Button variant="destructive-ghost" onClick={() => set({ title: "" })}>
+            <Trash2 size={14} /> Delete heading
+          </Button>
+        </div>
+      ) : (
+        <Button variant="outline" onClick={() => set({ title: NEW_HEADING })}>
+          + Add heading
+        </Button>
       )}
       <label className="form-field">
-        <span>Title</span>
-        <input value={card.title} maxLength={120} disabled={lockSource} onChange={(event) => set({ title: event.target.value })} />
-      </label>
-      <small className="layout-field-help layout-field-help--below">The heading shown on the card.</small>
-      <label className="form-field">
-        <span>Source</span>
-        <Dropdown value={sourceValue} disabled={lockSource} onChange={(event) => changeSource(event.target.value)} aria-label="Source">
+        <span>Shows</span>
+        <Dropdown value={sourceValue} disabled={lockSource} onChange={(event) => changeSource(event.target.value)} aria-label="Shows">
           {recordSource && (
             <optgroup label="This record">
               <option value="record">This record</option>
@@ -296,25 +356,43 @@ export function CardBuilder({
               { value: "table", label: "Table", icon: <Table2 size={14} /> },
               { value: "boxes", label: "Boxes", icon: <LayoutGrid size={14} /> },
             ]}
-            onChange={(type) => setCard((current) => switchDisplay(current, type))}
+            onChange={(type) => update(switchDisplay(card, type))}
           />
-          <small className="layout-field-help">
-            {card.display.type === "table" ? "One row per record, fields as columns." : "Each record as a block of labeled fields."}
-          </small>
         </div>
       )}
       {source && (
         <fieldset className="layout-card-fields">
           <legend>Fields</legend>
-          <small className="layout-field-help">
-            {card.display.type === "table" ? "Pick the columns, in the order they show." : "Pick the fields, in the order they're added."}
-          </small>
           <FieldPicker
             fields={fields}
             picked={picked}
             noun={card.display.type === "table" ? "columns" : "fields"}
-            onChange={(keys) => setCard((current) => withPickedFields(current, keys))}
+            onChange={(keys) => update(withPickedFields(card, keys))}
+            labels={labels}
           />
+          <Dropdown
+            aria-label={card.display.type === "boxes" ? "Add field or text" : "Add field"}
+            value=""
+            onChange={(event) => {
+              const value = event.target.value;
+              if (!value) return;
+              if (value.startsWith("text:")) setBoxes(addTextBox(container, value.slice(5) as (typeof textVariants)[number]));
+              else update(withPickedFields(card, [...picked, value]));
+            }}
+          >
+            <option value="">{card.display.type === "boxes" ? "+ Add field or text" : "+ Add field"}</option>
+            {addable.map((field) => (
+              <option key={field.key} value={field.key}>
+                {field.label}
+              </option>
+            ))}
+            {card.display.type === "boxes" &&
+              textVariants.map((variant) => (
+                <option key={variant} value={`text:${variant}`}>
+                  {variantNames[variant]}
+                </option>
+              ))}
+          </Dropdown>
           {card.display.type === "boxes" && (
             <>
               <BoxEditorList source={source} container={container} onChange={setBoxes} textOnly />
@@ -462,6 +540,11 @@ export function CardBuilder({
           </div>
         </fieldset>
       )}
+      {problem && (
+        <p className="live-copy-error" id="card-save-problem" role="status">
+          {`Not applied yet: ${problem}`}
+        </p>
+      )}
       {source && picked.length > 0 && (
         <section className="layout-card-preview" aria-label="Preview">
           <h3>Preview</h3>
@@ -469,28 +552,11 @@ export function CardBuilder({
           <CustomCard card={{ ...card, limit: Math.min(card.limit, PREVIEW_ROWS) }} cardId="card-preview" record={record} preview />
         </section>
       )}
-      {problem && (
-        <p className="live-copy-error" id="card-save-problem" role="status">
-          {problem}
-        </p>
+      {onReset && (
+        <Button variant="ghost" onClick={onReset}>
+          Reset card
+        </Button>
       )}
-      <div className="form-actions">
-        <Button
-          disabled={problem !== null}
-          aria-describedby={problem ? "card-save-problem" : undefined}
-          onClick={() => onDone(cardConfigSchema.parse(card))}
-        >
-          Save card
-        </Button>
-        <Button variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-        {onReset && (
-          <Button variant="ghost" onClick={onReset}>
-            Reset card
-          </Button>
-        )}
-      </div>
-    </aside>
+    </div>
   );
 }

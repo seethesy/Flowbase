@@ -2,7 +2,7 @@ import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { consumable } from "../fixtures";
 import { seedInventory } from "../database";
-import { editPage, saveAndExit } from "../live-edit";
+import { editPage, saveAndExit, tableSettings } from "../live-edit";
 
 // FLOW-425 against the real Worker and database: an Admin adds the Delete
 // column to Kitchen › Ingredients; a row's trash button asks, deletes (restorable
@@ -19,10 +19,8 @@ async function addDeleteColumn(page: Page) {
   await page.goto("/#/kitchen/ingredients");
   await expect(page.getByText("Synthetic flour").first()).toBeVisible();
   await edit(page);
-  await page.getByRole("button", { name: "Columns" }).click();
-  const picker = page.getByRole("dialog", { name: "Columns" });
+  const picker = await tableSettings(page);
   await picker.getByRole("checkbox", { name: "Show Delete", exact: true }).click();
-  await picker.getByRole("button", { name: "Done" }).click();
   await save(page);
   await expect(page.getByRole("columnheader", { name: "Delete", exact: true })).toBeVisible();
 }
