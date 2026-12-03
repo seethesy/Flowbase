@@ -88,7 +88,8 @@ test("adds lines from the type-ahead add row with the keyboard and flags a typed
   // AC4: a typed name that isn't picked is added with a yellow warning.
   await page.getByRole("combobox", { name: "New line item" }).fill("Balloon arch kit");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  const warning = row(page, "Balloon arch kit").locator(".pull-warn-icon");
+  // A typed line with no quantity has two warnings: no quantity and not linked.
+  const warning = row(page, "Balloon arch kit").locator('[data-warning="unlinked"] .pull-warn-icon');
   await expect(warning).toHaveCount(1);
   await warning.hover();
   await expect(page.getByRole("tooltip")).toHaveText("Not linked to an Inventory item, so its stock isn't checked or held.");
@@ -105,9 +106,9 @@ test("flags a line with no quantity with the yellow icon and edits details from 
   await openPullList(page);
   const napkins = row(page, "Synthetic napkins");
   // No quantity and not linked.
-  await expect(napkins.locator(".pull-warn-icon")).toHaveCount(2);
+  await expect(napkins.locator("[data-warning]")).toHaveCount(2);
   await expect(napkins).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await napkins.locator(".pull-warn-icon").first().focus();
+  await napkins.locator('[data-warning="tbd"] .pull-warn-icon').focus();
   await expect(page.getByRole("tooltip")).toHaveText("No quantity yet (TBD).");
   await expect(page.getByText("1 line needs a quantity.")).toBeVisible();
 
@@ -221,7 +222,7 @@ databaseTest("gives other staff the simple view: search, check, add and remove t
   await expect(row(page, "Chafing dish")).toHaveCount(1);
   await page.getByRole("combobox", { name: "New line item" }).fill("Balloon arch kit");
   await page.keyboard.press("Enter");
-  await expect(row(page, "Balloon arch kit").locator(".pull-warn-icon")).toHaveCount(1);
+  await expect(row(page, "Balloon arch kit").locator('[data-warning="unlinked"]')).toHaveCount(1);
 
   // AC2: their checked line and others' lines have no remove control; their
   // unchecked line does.

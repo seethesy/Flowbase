@@ -279,10 +279,10 @@ export function EventPlanningProgressSection({
 
 // FLOW-478: every line or card warning is a yellow icon. Its reason shows on
 // hover or keyboard focus and names the icon for screen readers.
-export function PullWarning({ children }: { children: ReactNode }) {
+export function PullWarning({ kind, children }: { kind?: "tbd" | "unlinked" | "short"; children: ReactNode }) {
   const id = useId();
   return (
-    <span className="pull-warn">
+    <span className="pull-warn" data-warning={kind}>
       <span className="pull-warn-icon" tabIndex={0} role="img" aria-labelledby={id}>
         <TriangleAlert size={14} aria-hidden />
       </span>
@@ -527,13 +527,13 @@ function PullLineRow({
       <span className="pull-name">
         <span className="pull-item">{line.name}</span>
         {line.tbd && (
-          <PullWarning><T id="event-preparation.pull-line-row.no-quantity-yet-tbd">No quantity yet (TBD).</T></PullWarning>
+          <PullWarning kind="tbd"><T id="event-preparation.pull-line-row.no-quantity-yet-tbd">No quantity yet (TBD).</T></PullWarning>
         )}
         {line.itemId === null && (
-          <PullWarning><T id="event-preparation.pull-line-row.not-linked-to-an-inventory">{"Not linked to an Inventory item, so its stock isn't checked or held."}</T></PullWarning>
+          <PullWarning kind="unlinked"><T id="event-preparation.pull-line-row.not-linked-to-an-inventory">{"Not linked to an Inventory item, so its stock isn't checked or held."}</T></PullWarning>
         )}
         {line.shortfall !== null && (
-          <PullWarning>
+          <PullWarning kind="short">
             <T id="event-preparation.event-pull-list-section.short" values={{ shortfall: line.shortfall }}>{"{shortfall} short. "}</T>
             {joined(line.suggestions.map((s) => <LabelT id="labels.pull-suggestion" value={s}>{pullSuggestionLabels[s]}</LabelT>))}
           </PullWarning>
@@ -600,7 +600,7 @@ function PullLineRow({
           <label className="pull-setup-day">
             <RoundCheck
               aria-label={`Setup day for ${line.name}`}
-              checked={line.setupDay}
+              defaultChecked={line.setupDay}
               onChange={(e) => update({ setupDay: e.target.checked })}
             />
             <T id="event-preparation.event-pull-list-section.setup-day">Setup day</T>
