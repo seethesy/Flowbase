@@ -152,7 +152,20 @@ jobs:
       - name: Playwright desktop and webkit-offline, shard ${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           SPECS: ${{ needs.changes.outputs.specs }}
+          # FLOW-494: tests/e2e/timing-reporter.ts labels its duration record with these.
+          E2E_MODE: ${{ needs.changes.outputs.mode }}
+          E2E_SHARD: ${{ matrix.shard }}
+          E2E_SHARD_TOTAL: ${{ strategy.job-total }}
         run: npm run test:e2e:ci -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --pass-with-no-tests $SPECS
+      # FLOW-494: per-spec durations, on success and failure, one artifact per
+      # shard and run. Aggregate with `node scripts/e2e-timings.mjs summary`.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-timings-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: e2e-timings/
+          if-no-files-found: warn
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
