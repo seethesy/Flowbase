@@ -601,8 +601,11 @@ export function GridCanvas<I extends GridItem>({
           editor?.setPick({ gridKey, slot });
           // A free element drags inside its cell (FLOW-462); Move takes it to another.
           if (event.button === 0 && !item.locked)
-            pending.current = { id: item.id, x: event.clientX, y: event.clientY, area: item.free ? event.currentTarget.parentElement : undefined };
+            pending.current = { id: item.id, x: event.clientX, y: event.clientY, area: item.free ? event.currentTarget.closest<HTMLElement>("[data-free-area]") : undefined };
         },
+        // A link or picture inside a free element would start the browser's own
+        // drag, which cancels the pointer and ends the free drag at once.
+        onDragStart: item.free ? (event) => event.preventDefault() : undefined,
         onFocus: (event) => {
           if (event.target === event.currentTarget && !isSelected) selectItem(item, slot);
         },
