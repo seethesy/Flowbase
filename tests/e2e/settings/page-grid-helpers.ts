@@ -201,3 +201,25 @@ export async function contentWidth(page: Page) {
 }
 // A track's share of the tracks' total size (gaps excluded).
 export const share = (sizes: number[], index: number) => sizes[index] / sizes.reduce((a, b) => a + b, 0);
+
+// A point on a grid element where a press drags the element itself: not on a
+// control, an inner selectable part (FLOW-480) or a resize handle. The page is
+// laid out at its reference width while editing (FLOW-490), so an element's
+// own controls can sit anywhere in its frame; this looks from its top right.
+export async function dragPoint(frame: Locator) {
+  const point = await frame.evaluate((el) => {
+    const skip = "input, textarea, select, button, a, [contenteditable='true'], [role='button'], [role='separator'], [role='menuitem'], label, [data-selectable], [data-handle]";
+    const box = el.getBoundingClientRect();
+    for (let y = 4; y < box.height - 4; y += 4) {
+      for (let x = box.width - 22; x > 4; x -= 6) {
+        const hit = document.elementFromPoint(box.x + x, box.y + y);
+        if (!hit || !el.contains(hit)) continue;
+        const inner = hit.closest(skip);
+        if (!inner || !el.contains(inner) || inner === el) return { x: box.x + x, y: box.y + y };
+      }
+    }
+    return null;
+  });
+  expect(point, "a free spot to drag the element by").not.toBeNull();
+  return point!;
+}

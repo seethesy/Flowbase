@@ -4,7 +4,7 @@ import { browserDb } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { choose } from "../dropdown";
-import { builtin, editBlock, editGrid, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
+import { builtin, dragPoint, editBlock, editGrid, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
 import { cancelEditing, editorBar, editPage, inspectorTab, openPanel, saveAndExit, select, startEditing } from "../live-edit";
 
 // On the real Worker and database:
@@ -108,19 +108,23 @@ test("FLOW-486 AC4: dragging the dock's edge resizes it within 240–480 px and 
   await startEditing(page);
   const edge = page.getByRole("separator", { name: "Resize dock" });
   const start = (await edge.boundingBox())!;
-  // On the edge's inner half, over the dock itself.
-  const x = start.x + start.width * 0.75;
-  await page.mouse.move(x, start.y + 200);
+  // Hovering first checks nothing covers the edge there.
+  await edge.hover({ position: { x: start.width / 2, y: 200 } });
+  const x = start.x + start.width / 2;
   await page.mouse.down();
-  await page.mouse.move(x - 100, start.y + 200, { steps: 8 });
+  await page.mouse.move(x - 50, start.y + 200, { steps: 4 });
+  await expect(edge).toHaveAttribute("aria-valuenow", "370");
+  await page.mouse.move(x - 100, start.y + 200, { steps: 4 });
   await page.mouse.up();
+  await expect(edge).toHaveAttribute("aria-valuenow", "420");
   expect(Math.abs((await dock(page).boundingBox())!.width - 420)).toBeLessThanOrEqual(1);
   // Past the limit, it stops at 480.
   const wide = (await edge.boundingBox())!;
-  await page.mouse.move(wide.x + wide.width * 0.75, wide.y + 200);
+  await edge.hover({ position: { x: wide.width / 2, y: 200 } });
   await page.mouse.down();
   await page.mouse.move(wide.x - 300, wide.y + 200, { steps: 8 });
   await page.mouse.up();
+  await expect(edge).toHaveAttribute("aria-valuenow", "480");
   expect(Math.abs((await dock(page).boundingBox())!.width - 480)).toBeLessThanOrEqual(1);
   await cancelEditing(page);
   await page.reload();
@@ -263,9 +267,7 @@ test("FLOW-490 AC4: at 75%, free placement and arrow-key nudges store the same p
   const handle = (await list.locator('[data-handle="se"]').boundingBox())!;
   await drag({ x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }, -area.width / 2, -area.height / 2);
   await expect(status(page)).toHaveText("List is 50% wide and 50% tall in its cell.");
-  const frame = (await list.boundingBox())!;
-  // The name tag is drawn at 75% too.
-  await drag({ x: frame.x + frame.width - 22 * 0.75, y: frame.y + 4 * 0.75 }, area.width / 4, 0);
+  await drag(await dragPoint(list), area.width / 4, 0);
   await expect(status(page)).toHaveText("List is at 25% across, 0% down of its cell.");
   // The arrow keys nudge by 0.5%, Shift+arrow by 5%, whatever the zoom.
   await list.focus();
