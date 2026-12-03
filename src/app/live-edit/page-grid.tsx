@@ -1,5 +1,6 @@
 import { LayoutBlockContext } from "./layout-deletion";
 import { screenHeight } from "./screen-height";
+import { screenScale } from "../../components/shared/screen-scale";
 import {
   Children,
   createContext,
@@ -303,7 +304,8 @@ function GridView({
   });
   function note(element: HTMLElement) {
     const id = element.dataset.blockId;
-    if (id && !element.dataset.folded) openHeights.current.set(id, element.getBoundingClientRect().height);
+    // In layout px: the live-edit zoom draws the page scaled (FLOW-490).
+    if (id && !element.dataset.folded) openHeights.current.set(id, element.getBoundingClientRect().height / screenScale(element));
   }
   const reservedHeight = (ref: LineRef) => collapsed(ref) ? 0 : Math.max(0, ...view.items
     .filter((block) => folds.folded.has(block.id) && sameLine(block, ref))

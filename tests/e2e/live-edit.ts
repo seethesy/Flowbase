@@ -12,6 +12,14 @@ export async function startEditing(page: Page) {
   await editPage(page).click();
   await expect(editorBar(page)).toBeVisible();
 }
+// Live edit folds the sidebar to its icons (FLOW-486); its edge opens it for
+// this edit session, to click a heading's words. A phone's drawer is separate.
+export async function unfoldSidebar(page: Page) {
+  if ((page.viewportSize()?.width ?? 1280) < 768) return;
+  const expand = page.getByRole("button", { name: "Expand sidebar" });
+  if (await page.locator(".sidebar.collapsed").isVisible() && (await expand.isVisible())) await expand.click();
+  await expect(page.locator(".app-shell")).not.toHaveClass(/shell-collapsed/);
+}
 // Save changes ▾ › Save and exit; back to the Edit page button.
 export async function saveAndExit(page: Page) {
   await saveChanges(page).click();
@@ -30,7 +38,10 @@ export async function cancelEditing(page: Page) {
 // Selects an element (a page block or a card's box) by clicking its frame's
 // edge, so its mini toolbar shows; returns the toolbar.
 export async function select(page: Page, frame: Locator, name: string) {
-  await frame.click({ position: { x: 3, y: 3 } });
+  // Focusing the frame selects it as a press on its edge does, wherever the
+  // editor's zoom draws that edge (FLOW-490).
+  await frame.evaluate((element) => (element as HTMLElement).blur());
+  await frame.focus();
   const tools = page.getByRole("toolbar", { name: `${name} tools` });
   await expect(tools).toBeVisible();
   return tools;
@@ -84,8 +95,9 @@ export type PanelName = "Add" | "Structure" | "Grid" | "Menu" | "Words" | "Delet
 // Opens a panel from the tool rail (once) and returns it.
 export async function openPanel(page: Page, name: PanelName) {
   const button = page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name, exact: true });
-  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
   const panel = page.getByRole("complementary", { name: `${name} panel` });
+  // Open, or brought forward from behind the dock's Inspector tab (FLOW-486).
+  if ((await button.getAttribute("aria-pressed")) !== "true" || !(await panel.isVisible())) await button.click();
   await expect(panel).toBeVisible();
   return panel;
 }

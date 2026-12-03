@@ -136,8 +136,9 @@ test("Admin hides Marketing › SEO from Admin: gone in normal view, dimmed with
   await edit(page);
   await page.getByRole("button", { name: "Who sees Marketing › SEO" }).click();
   await page.getByRole("dialog", { name: "Who sees Marketing › SEO" }).getByRole("checkbox", { name: /^Admin/ }).uncheck();
-  // Settings and live edit can't be hidden from Admin.
-  await expect(page.getByRole("button", { name: "Who sees Settings" })).toBeDisabled();
+  // Settings and live edit can't be hidden from Admin: the sidebar shows no
+  // eye buttons while editing (FLOW-486); the Menu panel says so.
+  await expect(page.getByRole("button", { name: "Who sees Settings" })).toHaveCount(0);
   await save(page);
   await expect(marketing.getByRole("link", { name: "SEO" })).toHaveCount(0);
   await page.goto("/#/marketing/seo");

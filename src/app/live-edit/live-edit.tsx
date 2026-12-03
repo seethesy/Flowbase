@@ -29,16 +29,16 @@ const CopyEditor = lazy(() => import("./copy-editor").then((module) => ({ defaul
 // wrapped in <T>: in edit mode a click on it would open the editor instead of
 // saving. The lint rule (FLOW-244) does not cover src/app.
 
-// Header: the labelled Edit page button for Admins (copy.edit; FLOW-455
-// replaces the pencil). In edit mode the editor shell's top bar takes over the
-// header, with Save changes ▾ and Cancel (editor-shell.tsx).
+// Header: the round pencil button for Admins, named and titled "Edit page"
+// (FLOW-482 brings the icon back after FLOW-455's label). In edit mode the
+// editor shell's top bar takes over the header, with Save changes ▾ and
+// Cancel (editor-shell.tsx).
 export function LiveEditControls() {
   const live = useLiveEdit();
   if (!live.canEdit || live.editing) return null;
   return (
-    <button type="button" className="live-edit-toggle" onClick={() => live.setEditing(true)}>
+    <button type="button" className="live-edit-toggle" aria-label="Edit page" title="Edit page" onClick={() => live.setEditing(true)}>
       <Pencil size={16} aria-hidden="true" />
-      <span>Edit page</span>
     </button>
   );
 }

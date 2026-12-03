@@ -8,7 +8,7 @@ import { choose } from "../dropdown";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, editBlock, namedBlock, openGridPanel, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { addCard, addMenuHeading, cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing } from "../live-edit";
+import { addCard, addMenuHeading, cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing, unfoldSidebar } from "../live-edit";
 
 // FLOW-455 on the real Worker and database: the Workspace Builder's editor
 // shell. A labelled Edit page button for Admins; the top bar (page and scope,
@@ -77,6 +77,7 @@ test("Undo and Redo step through a move, a wording change and a nav heading, and
   await startEditing(page);
   const bar = editorBar(page);
   await moveFilters(page);
+  await unfoldSidebar(page);
   await sidebar(page).getByText("Sales", { exact: true }).click();
   await editText(page).getByRole("textbox", { name: "Text" }).fill("Selling");
   await editText(page).getByRole("button", { name: "Done" }).click();
@@ -124,6 +125,7 @@ test("Save changes ▾ › Save and exit saves wording, layout and menu together
   });
   await startEditing(page);
   await moveFilters(page);
+  await unfoldSidebar(page);
   await sidebar(page).getByText("Sales", { exact: true }).click();
   await editText(page).getByRole("textbox", { name: "Text" }).fill("Selling");
   await editText(page).getByRole("button", { name: "Done" }).click();

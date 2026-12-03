@@ -1,4 +1,5 @@
 import { lazy, Suspense, useContext, useState, type DragEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { defaultNoteEditRoles } from "../../../shared/notes";
 import { AlignHorizontalJustifyStart, BringToFront, EyeOff, Info, Lock, Move, Pencil, SendToBack, Unlock } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -702,7 +703,8 @@ export default function PageGridEditor({
           const block = doc.blocks.find((b) => b.id === id);
           if (!block) return;
           editor?.select(blockSelection(block));
-          editor?.showInspector("content");
+          // Its Content tab, without taking the dock from the Structure panel (FLOW-486).
+          editor?.setInspectorTab("content");
           document.querySelector<HTMLElement>(`[data-grid-key="${CSS.escape(gridKey)}"][data-block-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
         },
         toggleBlock: (id) => {
@@ -768,24 +770,31 @@ export default function PageGridEditor({
     else add(what, { between: between ?? doc.grid.rows.length });
   };
 
+  const toolbar = (
+    <div className="layout-toolbar" role="toolbar" aria-label="Page layout">
+      {placing && (
+        <span className="layout-picker" role="group" aria-label="Where it goes">
+          <span>Pick an empty cell, or</span>
+          <Button variant="outline" onClick={() => place(placing, "bottom")}>
+            New row at bottom
+          </Button>
+          <Button variant="ghost" onClick={() => setPlacing(null)}>
+            Cancel
+          </Button>
+        </span>
+      )}
+      <p className={`layout-grid-message${message.refused ? " is-refused" : ""}`} role="status" aria-live="polite">
+        {message.text}
+      </p>
+    </div>
+  );
+  // The page's own toolbar is fixed under the page: it is drawn beside the
+  // page rather than in it, so the live-edit zoom (FLOW-490) neither scales it
+  // nor pins it to the zoomed page. A nested grid's toolbar stays in its cell.
+  const toolbarHost = nested || typeof document === "undefined" ? null : document.querySelector<HTMLElement>(".app-shell");
   return (
     <div className={`page-grid-editing${nested ? " page-grid-editing--nested" : ""}`} data-page-layout={layout.pageKey}>
-      <div className="layout-toolbar" role="toolbar" aria-label="Page layout">
-        {placing && (
-          <span className="layout-picker" role="group" aria-label="Where it goes">
-            <span>Pick an empty cell, or</span>
-            <Button variant="outline" onClick={() => place(placing, "bottom")}>
-              New row at bottom
-            </Button>
-            <Button variant="ghost" onClick={() => setPlacing(null)}>
-              Cancel
-            </Button>
-          </span>
-        )}
-        <p className={`layout-grid-message${message.refused ? " is-refused" : ""}`} role="status" aria-live="polite">
-          {message.text}
-        </p>
-      </div>
+      {toolbarHost ? createPortal(toolbar, toolbarHost) : toolbar}
       <GridCanvas<LayoutBlock>
         gridKey={gridKey}
         page={pageTools}
