@@ -131,8 +131,12 @@ test("an Admin gives a card row its own columns, sets one to 30%, merges two cel
   // Row 2 keeps its two columns.
   await expect(panel.getByRole("textbox", { name: "Row 2, column 3 width (%)" })).toHaveCount(0);
 
-  // Place Channel (not on the card yet) in row 1's new cell, by keyboard.
-  await choose(toolbar.getByRole("combobox", { name: "Add field" }), { label: "Channel" });
+  // Place Channel (not on the card yet) in row 1's new cell, by keyboard (the
+  // selected box's mini toolbar sits over the card's own toolbar).
+  const addField = toolbar.getByRole("combobox", { name: "Add field" });
+  await addField.focus();
+  await page.keyboard.press("Enter");
+  await choose(addField, { label: "Channel" });
   const cell = editor.getByRole("button", { name: "Place here: Empty cell, row 1, column 3" });
   await cell.focus();
   await page.keyboard.press("Enter");

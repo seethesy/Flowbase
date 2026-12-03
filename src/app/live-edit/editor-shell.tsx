@@ -105,7 +105,10 @@ export default function EditorShell({ pageName }: { pageName: string }) {
   // The page's padding follows the docked panel and inspector.
   const docked = Boolean(prefs?.panel && prefs.panelMode === "docked");
   const inspecting = Boolean(editor?.selection && (editor.selection.kind === "block" || editor.selection.kind === "box"));
-  const inspectorDocked = inspecting && prefs?.inspector === "docked";
+  // A docked inspector stays for the whole session (empty until something is
+  // selected), so selecting never narrows the page under the pointer.
+  const inspectorDocked = prefs?.inspector === "docked";
+  const inspectorShown = Boolean(prefs && (prefs.inspector === "docked" || (inspecting && prefs.inspector === "floating")));
   useEffect(() => {
     document.body.classList.add("workspace-editing");
     document.body.classList.toggle("workspace-panel-docked", docked);
@@ -167,7 +170,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
               {error}
             </span>
           )}
-          {inspecting && prefs?.inspector === "closed" && (
+          {prefs?.inspector === "closed" && (
             <button type="button" className="editor-icon-button" aria-label="Open inspector" title="Open inspector" onClick={() => editor?.setPrefs({ inspector: "docked" })}>
               <PanelRight size={16} aria-hidden="true" />
             </button>
@@ -243,18 +246,19 @@ export default function EditorShell({ pageName }: { pageName: string }) {
               {prefs.panel === "grid" ? <GridPanel /> : <p className="muted">{panels.find((panel) => panel.name === prefs.panel)!.interim}</p>}
             </Floating>
           )}
-          {inspecting && prefs && prefs.inspector !== "closed" && (
+          {inspectorShown && prefs && (
             <Floating
               className="editor-inspector"
               label="Inspector"
-              title={editor!.selection!.label}
-              mode={prefs.inspector}
+              title={inspecting ? editor!.selection!.label : "Inspector"}
+              mode={prefs.inspector === "floating" ? "floating" : "docked"}
               at={prefs.inspectorAt}
               side="right"
               onMode={(inspector) => editor?.setPrefs({ inspector })}
               onMove={(inspectorAt) => editor?.setPrefs({ inspectorAt })}
               onClose={() => editor?.setPrefs({ inspector: "closed" })}
             >
+              {!inspecting && <p className="muted editor-inspector-empty">Select a card or a box to see its settings.</p>}
               <div ref={inspectorHost} />
             </Floating>
           )}

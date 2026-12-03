@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { LayoutBlock, LayoutDoc, LayoutDocV4 } from "../../../shared/layout";
 import type { GridRow } from "../../../shared/page-grid";
-import { startEditing, saveAndExit, select } from "../live-edit";
+import { editorBar, startEditing, saveAndExit, select } from "../live-edit";
 
 // Page grid (FLOW-319 to 322, version 5 FLOW-454) helpers for the specs in
 // this folder: seeding a layout through the real API, entering and saving live
@@ -75,10 +75,12 @@ export async function halfWidthAndMove(page: Page, pageKey: string, name: string
   const rowNumber = Number(/, row (\d+)/.exec(label)?.[1] ?? "1");
   await item.click({ position: { x: 3, y: 3 } });
   await (await openGridPanel(page)).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
+  await expect(editGrid(page, pageKey).getByRole("button", { name: `Empty cell, row ${rowNumber}, column 2`, exact: true })).toBeVisible();
   await item.focus();
-  await item.press("Enter");
-  await item.press("ArrowRight");
-  await item.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(editorBar(page).getByRole("status")).toContainText(`Picked up ${name}`);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
   await expect(namedBlock(page, pageKey, name)).toHaveAttribute("aria-label", new RegExp(`row ${rowNumber}, column 2`));
 }
 export async function openGridPanel(page: Page) {

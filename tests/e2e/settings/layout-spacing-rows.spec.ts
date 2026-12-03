@@ -59,7 +59,7 @@ test("FLOW-431: the Event box deletes and restores, and the event still saves wi
   await expect(page.getByRole("textbox", { name: "Event", exact: true })).toHaveCount(0);
   await page.getByLabel("Dress code").first().fill("Cocktail attire");
   await page.getByRole("button", { name: "Save", exact: true }).first().click();
-  await expect(page.getByText("Cocktail attire")).toBeVisible();
+  await expect(page.getByText("Cocktail attire", { exact: true })).toBeVisible();
   // Restore puts it back.
   await edit(page);
   await page.getByRole("button", { name: /^Deleted items \(1\)$/ }).first().click();

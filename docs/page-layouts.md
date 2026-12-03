@@ -540,13 +540,15 @@ editor shell; every capability stays.
   (40% of screen) › Column 2 › Event details"; Esc selects the parent), a
   floating **mini toolbar** above it (Edit, Move, Lock, Hide, Delete; until the
   inspector's tabs land in FLOW-459 it also keeps Style and Hide on phone) and
-  the **inspector** (dockable on the right, floating or closed) with Content,
+  the **inspector** (dockable on the right, floating or closed; docked, it
+  stays for the whole session and says "Select a card or a box…" until
+  something is selected, so selecting never narrows the page) with Content,
   Layout, Style and Visibility tabs; Layout holds Fill the whole space and Lock.
   **Lock** saves `locked: true`: the element shows a "Locked" tag and can't be
   moved, resized (merged, stacked) or deleted until unlocked. Headings, buttons,
-  filter bars and tables keep their FLOW-282/432 controls for now; a click on
-  one of those controls (or any button inside an element) selects the element
-  on click, not on pointer down, so the mini toolbar never appears under the
+  filter bars and tables keep their FLOW-282/432 controls for now. A click on
+  one of those controls (or any button, field or link inside an element) acts
+  on its own and doesn't select the element, so nothing moves under the
   pointer. Each session starts with nothing selected.
 - **Room for the page**: the page fits between the rail, a docked panel and a
   docked inspector (its width follows their margins); the page grid's bottom

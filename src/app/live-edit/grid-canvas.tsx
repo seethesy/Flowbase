@@ -108,7 +108,6 @@ function inside(line: GridLine, ref: LineRef, index: number) {
 const INTERACTIVE = "input, textarea, select, button, a, [contenteditable='true'], [role='button'], [role='separator'], [role='menuitem'], label";
 // A native event already handled by an inner grid (a card grid inside a page block).
 const handled = new WeakSet<Event>();
-const clicked = new WeakSet<Event>();
 
 export function GridCanvas<I extends GridItem>({
   gridKey,
@@ -389,20 +388,14 @@ export function GridCanvas<I extends GridItem>({
           if (handled.has(event.nativeEvent)) return;
           handled.add(event.nativeEvent);
           if (event.shiftKey && pickCell(slot, true)) return;
-          // A control inside the element (a heading's Style, a button) selects
-          // the element on click instead: the mini toolbar showing up under
-          // the pointer would otherwise take the click.
+          // A control inside the element (a heading's Style, a fold arrow, a
+          // button) acts on its own and doesn't select the element: selecting
+          // shows the mini toolbar under the pointer and docks the inspector,
+          // which would move the page under the click.
           if ((event.target as HTMLElement).closest(INTERACTIVE)) return;
           if (!isSelected) selectItem(item, slot);
           editor?.setPick({ gridKey, slot });
           if (event.button === 0 && !item.locked) pending.current = { id: item.id, x: event.clientX, y: event.clientY };
-        },
-        onClick: (event) => {
-          if (clicked.has(event.nativeEvent)) return;
-          clicked.add(event.nativeEvent);
-          if (!(event.target as HTMLElement).closest(INTERACTIVE) || event.shiftKey) return;
-          if (!isSelected) selectItem(item, slot);
-          editor?.setPick({ gridKey, slot });
         },
         onFocus: (event) => {
           if (event.target === event.currentTarget && !isSelected) selectItem(item, slot);

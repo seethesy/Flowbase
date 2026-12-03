@@ -1021,7 +1021,7 @@ export function Section({
     </button>
   ) : null;
   return (
-    <section className={folded ? "panel panel--folded" : "panel"}>
+    <section className={folded && !keepSpace ? "panel panel--folded" : "panel"}>
       <LayoutHeader headerKey={headerKey} name={`${label} header`}>
         <div className="section-heading"><h2>{title}</h2>{collapsible ? <span className="section-heading-actions">{actions}{arrow}</span> : actions}</div>
       </LayoutHeader>
