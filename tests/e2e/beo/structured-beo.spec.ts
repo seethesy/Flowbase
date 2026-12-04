@@ -80,8 +80,11 @@ test("a newer proposal version shows Proposal changed; Review changes brings in 
   await expect(page.getByLabel("What happens in timeline row 2")).toHaveValue("Dinner service");
   await expect(page.getByLabel("Title of custom section 1")).toHaveValue("Synthetic parking note");
 
+  await expect(page.getByText("Unsaved changes", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Built from Proposal v2 (Gala proposal)").first()).toBeVisible({ timeout: 30_000 });
+  // Saved: the PDF is in Documents and the BEO is built from v2.
+  await expect(page.getByText("No unsaved changes", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Built from Proposal v2 (Gala proposal)").first()).toBeVisible();
   const [row] = await browserDb((db) => db.select({ sourceVersionId: s.beos.sourceVersionId }).from(s.beos).where(eq(s.beos.id, ids.beo)));
   expect(row.sourceVersionId).toBe(ids.v2);
 });
@@ -92,6 +95,7 @@ test("a timeline edit after approval is listed under Changed since approval (AC4
   await page.goto(`/#/events/${fallGala().id}/beo/${ids.beo}`);
   await page.getByLabel("Time for timeline row 1").fill("6:30pm");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("No unsaved changes", { exact: true })).toBeVisible({ timeout: 30_000 });
   const panel = page.getByRole("region", { name: "Changed since approval" });
   await expect(panel).toContainText("Timeline", { timeout: 30_000 });
 });

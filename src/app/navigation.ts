@@ -178,8 +178,10 @@ export const navigationGroups: NavGroup[] = [
       // Like Templates, hidden from a role the Documents tab is hidden from.
       { copyId: "notes", name: "Notes", to: "/documents/notes",
         visible: (actor) => !navHides(navHidden(), roleKeyOf(actor), "documents", "documents") },
-      // FLOW-521: the same BEOs list as Events › BEOs.
-      { copyId: "beos", name: "BEOs", to: "/documents/beos", visible: "beos.read" },
+      // FLOW-521: the same BEOs list as Events › BEOs; like Templates, hidden
+      // from a role the Documents tab is hidden from.
+      { copyId: "beos", name: "BEOs", to: "/documents/beos",
+        visible: (actor) => can(actor, "beos.read") && !navHides(navHidden(), roleKeyOf(actor), "documents", "documents") },
     ]),
   },
 ];

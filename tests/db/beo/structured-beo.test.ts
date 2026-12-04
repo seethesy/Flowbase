@@ -190,7 +190,7 @@ describe("FLOW-521 structured BEO", () => {
 
   it("keeps an imported BEO on today's screens (AC6)", async () => {
     const { event } = await setUp();
-    await send("POST", "/api/beos/import", { eventId: event.id, runOfShow: [], setupDetails: "Synthetic setup", additionalNotes: "", fileName: "synthetic-beo.docx" });
+    await send("POST", "/api/beos/import", { eventId: event.id, runOfShow: [], setupDetails: "Synthetic setup", additionalNotes: "", fileName: "synthetic-beo.docx" }, 201);
     const view = await send<BeoView>("GET", `/api/events/${event.id}/beo`);
     expect(view.structured).toBe(false);
     expect((await call("GET", `/api/events/${event.id}/beo/structured`)).status).toBe(409);
