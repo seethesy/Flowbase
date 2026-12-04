@@ -49,7 +49,7 @@ it("opens a heading's first tab and shows its sub-pages as tabs", async () => {
   await user.click(within(mainNav()).getByRole("link", { name: "Sales" }));
   expect(screen.getByText("Sales overview screen")).toBeInTheDocument();
   const tabs = screen.getByRole("navigation", { name: "Sales pages" });
-  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Past Events", "Network", "Analytics", "Pricing", "Time Tracking"]);
+  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]);
   expect(within(tabs).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   // FLOW-340: Clients and Venues are Sales › Network.
   await user.click(within(tabs).getByRole("link", { name: "Network" }));

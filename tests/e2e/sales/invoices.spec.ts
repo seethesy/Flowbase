@@ -1,9 +1,9 @@
-import { test, expect, mockBrowserAuth } from "../auth-fixture";
+import { test, expect, databaseTest, mockBrowserAuth } from "../auth-fixture";
 import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
 import { invoices } from "../../../worker/db/schema";
 import { baseInvoiceContent } from "../../../shared/document-template";
-import { startEditing, saveAndExit } from "../live-edit";
+import { startEditing, cancelEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 import { seedUsers } from "../../../worker/db/seed";
 const id = "e5400000-0000-4000-8000-000000000001";
@@ -22,12 +22,12 @@ test("pending invoices, disabled sending, full payment and review at 1280 with e
   await startEditing(page);
   await expectNoCrowding(page.locator(".invoice-filters"));
   await expectNoCrowding(page.locator(".invoice-actions").first());
-  await saveAndExit(page);
+  await cancelEditing(page);
   await page.getByRole("link", { name: "Review", exact: true }).click();
   await expect(page.getByLabel("Description", { exact: true })).toHaveValue("Garden salad");
   await startEditing(page);
   await expectNoCrowding(page.locator(".invoice-edit-line").first());
-  await saveAndExit(page);
+  await cancelEditing(page);
   await page.getByLabel("Description", { exact: true }).fill("Garden salad and soup");
   await page.getByRole("button", { name: "Save invoice", exact: true }).click();
   await expect.poll(async () => (await browserDb((db) => db.select().from(invoices)))[0].content.lines[0].description).toBe("Garden salad and soup");
@@ -39,7 +39,7 @@ test("pending invoices, disabled sending, full payment and review at 1280 with e
   await page.getByRole("button", { name: "Record payment" }).click();
   await expect(page.getByRole("row").filter({ hasText: "INV-1114" })).toContainText("Paid");
 });
-test("staff without Payments permission cannot see the tab or retrieve invoices", async ({ page }) => {
+databaseTest("staff without Payments permission cannot see the tab or invoice screen", async ({ page }) => {
   const user = seedUsers.find((user) => user.role === "part_time_staff")!;
   await mockBrowserAuth(page, { userId: user.id });
   await page.goto("/#/sales/invoices");
@@ -51,7 +51,7 @@ test("company invoice instructions fit with editor open", async ({ page }) => {
   await page.goto("/#/settings?view=company");
   await startEditing(page);
   await expect(page.getByLabel("Zelle", { exact: true })).toBeVisible();
-  await expectNoCrowding(page.locator("section").filter({ has: page.getByRole("heading", { name: "Invoices", exact: true }) }).last());
+  await expectNoCrowding(page.locator(".invoice-payment-settings"));
 });
 
 test("opens the generated PDF from Documents and shows invoice status", async ({ page }) => {

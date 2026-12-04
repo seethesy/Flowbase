@@ -1,3 +1,4 @@
+import { buildInvoiceModel } from "../../sales/invoices/invoice-model";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, GripVertical, Plus, Star, Trash2, Upload } from "lucide-react";
 import {
@@ -33,7 +34,7 @@ import { uploadAttachment } from "../../../services/attachments";
 import { documentTemplatesApi } from "../../../services/document-templates";
 import { DocumentPreview } from "../../documents/render/document-preview";
 import { buildProposalModel } from "../../documents/render/proposal-model";
-import { SAMPLE_EVENT_VALUES, SAMPLE_SALESPERSON, sampleDocument } from "../../documents/render/sample";
+import { SAMPLE_EVENT_VALUES, SAMPLE_SALESPERSON, sampleDocument, sampleInvoice } from "../../documents/render/sample";
 import { loadPictures } from "../../documents/render/structured-files";
 import type { DocImage } from "../../documents/export/doc-model";
 import { RichField } from "../../sales/structured-editor/rich-field";
@@ -503,6 +504,7 @@ function SamplePreview({ template, content, pictureUrls }: { template: DocumentT
   const model = useMemo(() => {
     if (!pictures) return null;
     const parsed = templateContentSchema.parse(content);
+    if (template.documentType === "invoice") return buildInvoiceModel(sampleInvoice(parsed));
     const document = sampleDocument({ id: "00000000-0000-4000-8000-000000000000", templateId: template.id, number: template.liveVersion?.number ?? 1 });
     const picture = (one: TemplateStyle["logo"]) => (one ? pictures.get(one.attachmentId) ?? null : null);
     return buildProposalModel({
@@ -514,6 +516,6 @@ function SamplePreview({ template, content, pictureUrls }: { template: DocumentT
       salesperson: SAMPLE_SALESPERSON,
       images: { logo: picture(parsed.style.logo), watermark: picture(parsed.style.watermark), photos: new Map() },
     });
-  }, [pictures, content, template.id, template.liveVersion?.number]);
+  }, [pictures, content, template.id, template.documentType, template.liveVersion?.number]);
   return <DocumentPreview model={model} />;
 }

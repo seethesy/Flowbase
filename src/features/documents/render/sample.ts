@@ -47,3 +47,16 @@ export function sampleDocument(template: Pick<PublishedTemplate, "id" | "templat
 }
 
 export const SAMPLE_SALESPERSON = { name: "Sam Sample", title: "Event Designer", email: "sam@example.com", phone: "(202) 555-0100" };
+
+// Invented invoice data for Settings › Templates; uses the invoice renderer.
+export function sampleInvoice(template: import("../../../../shared/document-template").TemplateContent): import("../../../../shared/invoices").Invoice {
+  const id = "00000000-0000-4000-8000-000000000000";
+  return {
+    id, eventId: id, documentId: id, number: "INV-1205", status: "pending",
+    eventTitle: "Juniper Winter Gala", eventDate: "2026-12-05", clientName: "Robin Example", recipient: "robin@example.com",
+    amountTotal: 110000, balanceDue: 60000, paidToDate: 50000, method: "zelle", sentAt: null, paidAt: null,
+    createdAt: "2026-12-05T12:00:00Z", updatedAt: "2026-12-05T12:00:00Z", needsLines: false, template,
+    company: { name: "Example Catering", address: "100 Example Way", logo: null },
+    content: { lines: [{ id: "food", section: "Catering quote", description: "Garden salad\nRoasted vegetables", amountCents: 100000 }], adjustments: [{ label: "Service charge", amountCents: 10000 }], paymentText: "Send payment to the business's Zelle account." },
+  };
+}

@@ -400,7 +400,7 @@ export function baseInvoiceContent(): TemplateContent {
     style: { bodyFont: "Helvetica", headingFont: "Helvetica" },
     blocks: [
       { id: "invoice-heading", kind: "locked", name: "Invoice heading", content: rich.doc(rich.h(1, "INVOICE")) },
-      { id: "invoice-details", kind: "fields", name: "Bill to", fields: ["clientName", "eventTitle", "date"], schedule: false },
+      { id: "invoice-details", kind: "fields", name: "Bill to", fields: ["clientName", "email", "eventTitle", "date"], schedule: false },
       ...pricedSections.map((section) => ({ id: section, kind: "priced", section, heading: pricedSectionLabels[section], optional: true })),
       { id: "invoice-custom", kind: "custom", name: "Other lines" },
       { id: "invoice-total", kind: "breakdown", heading: "Total", adjustments: [] },

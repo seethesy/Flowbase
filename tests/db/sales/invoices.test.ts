@@ -1,3 +1,4 @@
+import { purgeRows } from "../../../worker/records/settings/purge";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -75,4 +76,11 @@ it("partial/full payments and reversals update invoice status; pending edits que
   await archivePayment(db, actor, row.id, payment.id);
   expect(await getInvoice(db, actor, invoice.id)).toMatchObject({ status: "pending", balanceDue: payment.amountCents });
   await expect(listInvoices(db, actorFor(actor.userId, "part_time_staff"))).rejects.toMatchObject({ status: 403 });
+});
+
+it("permanently deleting an event also removes its invoice", async () => {
+  const row = await event();
+  await db.transaction((tx) => ensureEventInvoice(tx, actor, row.id));
+  await db.transaction((tx) => purgeRows(tx, "events", row.id));
+  expect(await db.select().from(schema.invoices)).toEqual([]);
 });

@@ -71,9 +71,9 @@ function CompanySettings() {
       <textarea rows={2} value={draft.salesContact} maxLength={500} onChange={(e) => set("salesContact", e.target.value)} />
     </FormField> },
     { id: "invoice-address", content: <FormField label={<T id="settings.company-settings.address">Company address</T>}><textarea value={draft.address} onChange={(e) => set("address", e.target.value)} /></FormField> },
-    { id: "invoice-payment-text", content: <Section title={<T id="settings.company-settings.invoices">Invoices</T>}>
+    { id: "invoice-payment-text", content: <div className="invoice-payment-settings"><h3><T id="settings.company-settings.invoices">Invoices</T></h3>
       {paymentMethods.map((method) => <FormField key={method} label={paymentMethodLabels[method]}><textarea value={draft.invoicePaymentText[method]} onChange={(e) => set("invoicePaymentText", { ...draft.invoicePaymentText, [method]: e.target.value })} maxLength={4000} /></FormField>)}
-    </Section> },
+    </div> },
     { id: "logo", content: <><FormField label={<T id="settings.company-settings.logo">Logo</T>} hint={<T id="settings.company-settings.png-jpeg-or-webp-resized">PNG, JPEG or WebP; resized before saving.</T>}>
       <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => {
         const file = e.target.files?.[0];

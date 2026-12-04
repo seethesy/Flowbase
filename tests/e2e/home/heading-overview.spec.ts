@@ -16,7 +16,7 @@ test("each heading opens on its Overview, and the old tabs keep their URLs (AC1,
   for (const [heading, url, rest] of [
     // FLOW-328/329: Leads and Proposals moved to the Leads heading; Pricing is new.
     // FLOW-340: Past Events, Network and Analytics; FLOW-341: Marketing's areas.
-    ["Sales", "/sales/overview", ["Past Events", "Network", "Analytics", "Pricing", "Time Tracking"]],
+    ["Sales", "/sales/overview", ["Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]],
     ["Marketing", "/marketing/overview", ["Socials", "Movies", "Other Events", "SEO", "Website", "Photos", "Analytics", "Notes"]],
     // FLOW-356: Notes last on Marketing and Documents.
     ["Documents", "/documents/overview", ["Documents", "Templates", "Notes", "BEOs"]],

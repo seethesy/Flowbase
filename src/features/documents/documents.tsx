@@ -145,8 +145,8 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     return { deleted, skipped };
   };
   const columns: ColumnDef<Document, unknown>[] = [
-    { accessorKey: "name", header: "Name", meta: { edit: "text", canEdit: () => can("attachments.write"), onEdit: (row, value) => edit(row.id, { name: value }) } },
-    { accessorKey: "docType", header: "Type", meta: { edit: "select", canEdit: (row) => can("attachments.write") && (!row.protected || actor?.role === "admin"),
+    { accessorKey: "name", header: "Name", meta: { edit: "text", canEdit: (row) => can("attachments.write") && row.group !== "invoice", onEdit: (row, value) => edit(row.id, { name: value }) } },
+    { accessorKey: "docType", header: "Type", meta: { edit: "select", canEdit: (row) => can("attachments.write") && row.group !== "invoice" && (!row.protected || actor?.role === "admin"),
       editOptions: documentTypes.map((entry) => ({ value: entry, label: documentTypeLabels[entry] })),
       onEdit: (row, value) => edit(row.id, { docType: value as DocumentType }) },
       cell: ({ row }) => <span className={`badge document-type-${row.original.docType}`}>{documentTypeLabels[row.original.docType]}{row.original.invoiceStatus && <> <InvoiceStatus status={row.original.invoiceStatus} /></>}</span> },
@@ -154,7 +154,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
       cell: ({ row }) => <span className="badge">{extension(latest(row.original)?.fileName ?? "")}</span> },
     { id: "linked", header: "Linked to", accessorFn: (row) => `${row.recordType}:${row.recordId}`,
       meta: { edit: "select" },
-      cell: ({ row }) => <LinkedCell row={row.original} writable={can("attachments.write")}
+      cell: ({ row }) => <LinkedCell row={row.original} writable={can("attachments.write") && row.original.group !== "invoice"}
         save={(change) => edit(row.original.id, change)} /> },
     { id: "uploaded", header: "Uploaded by", accessorFn: (row) => latest(row)?.uploaderName ?? "—" },
     { accessorKey: "updatedAt", header: "Updated", cell: ({ row }) => formatBusinessDate(row.original.updatedAt) },

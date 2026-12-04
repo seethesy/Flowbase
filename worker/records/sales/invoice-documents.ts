@@ -23,7 +23,7 @@ export function registerInvoiceDocuments(registry: JobRegistry) {
         };
         return new Uint8Array((await fonts[style]()).default);
       }, row.number);
-      const key = `invoices/${id}/${job.id}.pdf`;
+      const key = `invoices/${id}/invoice.pdf`;
       await env.FILES!.put!(key, Uint8Array.from(bytes).buffer, { httpMetadata: { contentType: "application/pdf" } });
       await tx.insert(attachments).values({
         id: row.documentId, documentId: row.documentId, recordType: "event", recordId: row.eventId,

@@ -1,5 +1,5 @@
 import type { Invoice } from "../../../../shared/invoices";
-import { fillTokens, pricedSectionLabels, type RichNode } from "../../../../shared/document-template";
+import { fieldLabels, fillTokens, pricedSectionLabels, type RichNode } from "../../../../shared/document-template";
 import { formatCents } from "../../../../shared/payments";
 import { paragraph, table, text, type DocModel } from "../../documents/export/doc-model";
 import { imageFromSrc, tiptapToModel } from "../proposal-editor/tiptap-doc";
@@ -11,7 +11,7 @@ export function buildInvoiceModel(invoice: Invoice): DocModel {
   const style = template.style;
   const model: DocModel = {
     header: [paragraph(company.name), ...company.address.split("\n").map((line) => paragraph(line))], footer: [], body: [],
-    page: { margins: { top: style.margins.top * 72, bottom: style.margins.bottom * 72, left: style.margins.side * 72, right: style.margins.side * 72 }, font: style.bodyFont, headingFont: style.headingFont, fontSize: 10, pageNumbers: true },
+    page: { margins: { top: style.margins.top * 72, bottom: style.margins.bottom * 72, left: style.margins.side * 72, right: style.margins.side * 72 }, font: style.bodyFont, headingFont: style.headingFont, fontSize: 10, color: style.accent.replace("#", ""), pageNumbers: true },
   };
   const logo = company.logo ? imageFromSrc(company.logo, 200, 80, company.name) : null;
   if (logo) model.header.unshift(paragraph([logo]));
@@ -35,7 +35,10 @@ export function buildInvoiceModel(invoice: Invoice): DocModel {
         break;
       }
       case "fields":
-        model.body.push(paragraph(`Bill to: ${invoice.clientName}`), paragraph(invoice.recipient), paragraph(`${invoice.eventTitle} · Event date: ${invoice.eventDate}`));
+        for (const field of block.fields) {
+          const value = values[field as keyof typeof values];
+          if (value) model.body.push(paragraph(`${field === "clientName" ? "Bill to" : field === "date" ? "Event date" : fieldLabels[field]}: ${value}`));
+        }
         break;
       case "priced": lines(pricedSectionLabels[block.section]); break;
       case "custom": lines(); break;
