@@ -74,15 +74,25 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+        id: install
+      # FLOW-551: every check runs even when an earlier one failed, so one run
+      # reports lint, link, drift and type errors together. The job still fails
+      # when any step fails.
       - run: npm run lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: npm run docs:check-links
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       # FLOW-507: the migration drift check needs no database, so it runs here
       # instead of lengthening a DB job.
       - run: npm run db:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       # `build` type-checks the app and the Worker before bundling, so CI no
       # longer runs `typecheck` / `typecheck:worker` separately.
       - run: npm run build
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - name: Enforce SPA chunk budget
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node scripts/check-bundle-size.mjs
 
   unit:
@@ -99,11 +109,14 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+        id: install
       - name: Frontend Vitest (${{ needs.changes.outputs.unit }})
         run: |
           if [ "${{ needs.changes.outputs.unit }}" = full ]; then npm test
           else npx vitest related --run --passWithNoTests $RELATED; fi
+      # FLOW-551: runs even when frontend Vitest failed, so both report at once.
       - name: Worker Vitest (${{ needs.changes.outputs.unit }})
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           if [ "${{ needs.changes.outputs.unit }}" = full ]; then npm run test:worker
           else npx vitest related --run --passWithNoTests --config vitest.worker.config.ts $RELATED; fi
@@ -161,6 +174,7 @@ jobs:
           done
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qAtc "select pg_reload_conf()"
       - run: npm ci
+        id: install
       - name: Choose this job's DB test files
         if: needs.changes.outputs.db == 'full'
         run: |
@@ -176,29 +190,71 @@ jobs:
         run: |
           if [ "$DB_MODE" = full ]; then npm run test:db -- $FILES
           else npx vitest related --run --passWithNoTests --config vitest.db.config.ts $RELATED; fi
+      # FLOW-551: the shuffled pass and the seed check run even when the first
+      # pass failed, so an order-only failure and a seed failure show in one run.
       - name: DB tests again, shuffled
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           if [ "$DB_MODE" = full ]; then npm run test:db -- --sequence.shuffle.files $FILES
           else npx vitest related --run --passWithNoTests --config vitest.db.config.ts --sequence.shuffle.files $RELATED; fi
       # One job is enough for the seed check; it runs on the database the tests
       # just migrated.
       - name: Verify development seed command
-        if: matrix.shard == 2
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.shard == 2 }}
         run: npm run db:seed
 
+  # FLOW-552: the SPA the test Worker serves (`dist/`) is built once per run,
+  # from this commit, and handed to every e2e shard as an artifact. It needs no
+  # `changes` output, so it builds while the tests are chosen. Type checks run
+  # in `static`.
+  spa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        id: node
+        with:
+          node-version-file: .node-version
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-host-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Build the SPA for the test Worker
+        run: npx vite build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spa-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
 
+  # FLOW-552: the shards run in the Playwright image that matches the locked
+  # @playwright/test (tests/core/playwright-image.test.ts fails when they
+  # drift), so Chromium, WebKit and their system packages need no install;
+  # node_modules comes from a cache keyed on the lockfile and Node version, and
+  # the SPA from the `spa` job.
   e2e:
-    needs: changes
+    needs: [changes, spa]
     if: needs.changes.outputs.mode != 'skip'
     name: e2e (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 18
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.shards) }}
     # Each shard has its own database and its own `wrangler dev`, so the
     # one-database / one-Worker assumption in playwright.config.ts holds per shard.
+    # A job in a container reaches its service by name (`postgres`), not localhost.
     services:
       postgres:
         image: postgres:17
@@ -206,39 +262,31 @@ jobs:
           POSTGRES_DB: flowbase_ci
           POSTGRES_USER: flowbase
           POSTGRES_PASSWORD: flowbase
-        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U flowbase -d flowbase_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://flowbase:flowbase@localhost:5432/flowbase_ci
+      DATABASE_URL: postgres://flowbase:flowbase@postgres:5432/flowbase_ci
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        id: node
         with:
           node-version-file: .node-version
-          cache: npm
-      - run: npm ci
-      # The test Worker serves `dist/`. Type checks already run in `static`.
-      - name: Build the SPA for the test Worker
-        run: npx vite build
-      - name: Cache Playwright browsers
-        id: browsers
+      - name: Restore node_modules
+        id: modules
         uses: actions/cache@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-webkit-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - name: Install Chromium, WebKit and system dependencies
-        if: steps.browsers.outputs.cache-hit != 'true'
-        run: |
-          # The runner's Azure mirror can stall long enough to exhaust this job.
-          echo 'https://archive.ubuntu.com/ubuntu' | sudo tee /etc/apt/apt-mirrors.txt > /dev/null
-          npx playwright install --with-deps chromium webkit
-      - name: Install system dependencies for cached browsers
-        if: steps.browsers.outputs.cache-hit == 'true'
-        run: |
-          echo 'https://archive.ubuntu.com/ubuntu' | sudo tee /etc/apt/apt-mirrors.txt > /dev/null
-          npx playwright install-deps chromium webkit
+          path: node_modules
+          key: node-modules-playwright-image-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Check the container's browsers match @playwright/test
+        run: node scripts/check-playwright-image.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: spa-dist
+          path: dist
       # FLOW-286: the `mobile` project is not run in CI for now. FLOW-496: each
       # shard runs its own spec files; --pass-with-no-tests covers a project
       # (webkit-offline) with no spec on this shard.
@@ -270,7 +318,7 @@ jobs:
           retention-days: 7
 
   ci-ok:
-    needs: [changes, static, unit, db, e2e]
+    needs: [changes, static, unit, db, spa, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 4
