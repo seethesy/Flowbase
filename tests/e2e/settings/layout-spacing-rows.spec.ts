@@ -100,6 +100,7 @@ test("FLOW-432: the Notes heading on an event page restyles and deletes (AC2)", 
   await selectElement(page, "Notes title");
   await page.getByRole("button", { name: "Style Notes title", exact: true }).click();
   const style = await inspectorTab(page, "Style");
+  await style.getByRole("button", { name: "Pick text color", exact: true }).click();
   await style.getByRole("button", { name: "Text color: Blue" }).dispatchEvent("click");
   await save(page);
   await expect(page.locator(".layout-header-styled.layout-styled-text").getByRole("heading", { name: "Notes" })).toBeVisible();

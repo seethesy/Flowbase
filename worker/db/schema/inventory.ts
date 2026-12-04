@@ -7,7 +7,7 @@ import { pullOwners, type includedItemSchema } from "../../../shared/inventory";
 import { vendorTypes } from "../../../shared/vendors";
 import { approvalStatuses, type ProposedChange } from "../../../shared/approvals";
 import { requirementBases } from "../../../shared/allocation";
-import type { DrinkPackageLines } from "../../../shared/drinks";
+import { drinkTypes, type DrinkPackageLines, type DrinkPricing } from "../../../shared/drinks";
 import { orderListStatuses, vendorOrderStatuses, type OrderLine, type VendorOrderLine, type VendorOrderReceipt } from "../../../shared/order-lists";
 import { conflictStates, holdStatuses, issueKinds, type ConflictResolution } from "../../../shared/reservations";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
@@ -570,9 +570,14 @@ export const drinkPackages = pgTable("drink_packages", {
   ...baseColumns(),
   name: text("name").notNull(),
   clientDescription: text("client_description").notNull().default(""),
-  pricePerGuestCents: integer("price_per_guest_cents"),
+  // FLOW-514: non-alcoholic or alcoholic, and how it is priced (replacing
+  // price_per_guest_cents, migrated to per-guest pricing).
+  type: text("type", { enum: drinkTypes }).notNull().default("non_alcoholic"),
+  pricing: jsonb("pricing").$type<DrinkPricing>().notNull().default({ mode: "per_guest", priceCents: null }),
   lines: jsonb("lines").$type<DrinkPackageLines>().notNull().default([]),
-}).enableRLS();
+  // FLOW-514: menu items labeled as a drink (recipe ids); no amount or backups.
+  menuItems: jsonb("menu_items").$type<string[]>().notNull().default([]),
+}, (table) => [oneOf("drink_packages_type_check", table.type, drinkTypes)]).enableRLS();
 // What an event needs of a consumable (FLOW-85). Menu, bar and supply planning
 // (FLOW-135, FLOW-170, FLOW-214) write their own `source`; people enter `manual` ones.
 export const eventRequirements = pgTable(

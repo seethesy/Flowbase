@@ -4,7 +4,8 @@ import { defaultDepartment } from "../../../shared/event-staff";
 import { diffProposalMappings, unmatchedLines, type ProposalMapping } from "../../../shared/proposal-mapping";
 import type { Db } from "../../db/client";
 import { writeAudit } from "../../audit/log";
-import { eventShifts, eventStaffSlots, events, allInventoryItems, proposalMappings, proposalVersions, proposalVersionMappings, proposalChangeLog, approvalRequests, recipes } from "../../db/schema";
+import { eventShifts, eventStaffSlots, events, allInventoryItems, proposalMappings, proposalVersions, proposalVersionMappings, proposalChangeLog, approvalRequests, proposals, recipes } from "../../db/schema";
+import { syncLinkedAssociatedItems } from "../events/linked-inventory";
 import { ApiError } from "../../hono";
 import { findVisibleProposal } from "./proposals";
 import { assertListLabels } from "../settings/settings";
@@ -134,6 +135,13 @@ export async function saveProposalMapping(db: Db, actor: Actor, proposalId: stri
     for (const old of previous)
       if (!keys.has(old.proposalSlotKey!) && !old.assigneeId)
         await tx.update(eventStaffSlots).set({ archivedAt: new Date(), updatedBy: actor.userId }).where(eq(eventStaffSlots.id, old.id));
+    // FLOW-512: the Active proposal's menu items and drinks bring their
+    // associated rentals into the event's linked inventory items.
+    const [proposal] = await tx.select({ active: proposals.active }).from(proposals).where(eq(proposals.id, proposalId));
+    if (proposal?.active)
+      await syncLinkedAssociatedItems(tx, actor, current.eventId, data.lines.flatMap((line) =>
+        !line.catalogId || line.notTracked || (line.kind !== "menu" && line.kind !== "drink") ? []
+          : [{ type: line.kind === "menu" ? "recipe" as const : "bar" as const, id: line.catalogId, name: line.name, units: line.quantity ?? 0 }]));
   });
   return data;
 }

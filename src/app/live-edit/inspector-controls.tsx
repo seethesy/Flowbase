@@ -1,0 +1,194 @@
+import { pct } from "./grid-canvas";
+import { useState } from "react";
+import { borderStyleOptions, paddingOptions, presetPx, SPACING_MAX, titleSizeOptions, type BlockStyle, type Sides } from "../../../shared/layout";
+import { Dropdown } from "../../components/ui/Dropdown";
+export { ColorField } from "./color-palette";
+
+// Shared editor controls. Preset labels and saved values stay compatible;
+// callers can supply the follow-up editor's wording without a local copy.
+export function Choice<V extends string>({
+  label,
+  value,
+  options,
+  names,
+  onChange,
+  selected = true,
+}: {
+  label: string;
+  value: V | undefined;
+  options: readonly V[];
+  names: Record<V, string>;
+  onChange: (value: V | undefined) => void;
+  // False while a custom value overrides the choice (FLOW-430).
+  selected?: boolean;
+}) {
+  return (
+    <fieldset className="layout-style-choice">
+      <legend>{label}</legend>
+      {options.map((option) => (
+        <button
+          type="button"
+          key={option}
+          aria-pressed={selected && value === option}
+          onClick={() => onChange(selected && value === option ? undefined : option)}
+        >
+          {names[option]}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
+// Spacing (FLOW-430, option D): the padding presets as chips plus "Custom…",
+// which opens px sliders for padding, margin, border and corners; "Edit sides"
+// sets each side on its own. Opening Custom starts from the current look's px
+// so nothing jumps; picking a preset chip again drops the custom values.
+export type SpacingDefaults = { padding: Sides; radius: number };
+export const blockSpacing: SpacingDefaults = { padding: { top: 20, right: 20, bottom: 20, left: 20 }, radius: 10 };
+// A heading, button or filter (FLOW-432): no spacing of its own.
+export const inlineSpacing: SpacingDefaults = { padding: { top: 0, right: 0, bottom: 0, left: 0 }, radius: 0 };
+export const boxSpacing: SpacingDefaults = { padding: { top: 4, right: 6, bottom: 4, left: 6 }, radius: 6 };
+const all = (px: number): Sides => ({ top: px, right: px, bottom: px, left: px });
+const sideNames = ["top", "right", "bottom", "left"] as const;
+const customKeys = ["paddingPx", "margin", "borderWidth", "borderStyle", "radiusPx"] as const;
+export const hasCustomSpacing = (style: BlockStyle | undefined) => customKeys.some((key) => style?.[key] !== undefined);
+
+function PxSlider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (px: number) => void }) {
+  const clamp = (px: number) => Math.min(max, Math.max(0, Math.round(Number.isFinite(px) ? px : 0)));
+  return (
+    <div className="layout-px-row">
+      <span>{label}</span>
+      <input type="range" min={0} max={max} value={value} aria-label={`${label} slider`} onChange={(event) => onChange(clamp(Number(event.target.value)))} />
+      <Stepper label={`${label} px`} value={value} min={0} max={max} onChange={onChange} />
+    </div>
+  );
+}
+
+function SidesControl({ label, value, max, perSide, onChange }: { label: string; value: Sides; max: number; perSide: boolean; onChange: (value: Sides) => void }) {
+  if (!perSide) return <PxSlider label={label} value={value.top} max={max} onChange={(px) => onChange(all(px))} />;
+  return (
+    <div className="layout-px-sides" role="group" aria-label={label}>
+      <span className="layout-px-sides-label">{label}</span>
+      {sideNames.map((side) => (
+        <PxSlider key={side} label={`${label} ${side}`} value={value[side]} max={max} onChange={(px) => onChange({ ...value, [side]: px })} />
+      ))}
+    </div>
+  );
+}
+
+export function SpacingField({
+  style,
+  set,
+  defaults = blockSpacing,
+}: {
+  style: BlockStyle | undefined;
+  set: (patch: Partial<BlockStyle>) => void;
+  defaults?: SpacingDefaults;
+}) {
+  const [open, setOpen] = useState(() => hasCustomSpacing(style));
+  const [perSide, setPerSide] = useState(false);
+  const padding = style?.paddingPx ?? (style?.padding ? all(presetPx.padding[style.padding]) : defaults.padding);
+  const radius = style?.radiusPx ?? (style?.radius ? presetPx.radius[style.radius] : defaults.radius);
+  const margin = style?.margin ?? all(0);
+  const borderWidth = style?.borderWidth ?? all(style?.border === "none" ? 0 : 1);
+  const openCustom = () => {
+    // Start from what the cell looks like now (AC3: nothing moves).
+    set({ paddingPx: padding, radiusPx: radius, padding: undefined, radius: undefined });
+    setOpen(true);
+  };
+  return (
+    <fieldset className="layout-style-choice layout-spacing">
+      <legend>Spacing</legend>
+      {paddingOptions.map((option) => (
+        <button
+          type="button"
+          key={option}
+          aria-pressed={!open && style?.padding === option}
+          onClick={() => {
+            const same = !open && style?.padding === option;
+            set({ padding: same ? undefined : option, paddingPx: undefined, margin: undefined, borderWidth: undefined, borderStyle: undefined, radiusPx: undefined });
+            setOpen(false);
+          }}
+        >
+          {{ compact: "Compact", normal: "Normal", roomy: "Roomy" }[option]}
+        </button>
+      ))}
+      <button type="button" aria-pressed={open} aria-expanded={open} onClick={() => (open ? setOpen(false) : openCustom())}>
+        Custom…
+      </button>
+      {open && (
+        <div className="layout-px-panel">
+          <SidesControl label="Padding" value={padding} max={SPACING_MAX.padding} perSide={perSide} onChange={(value) => set({ paddingPx: value, padding: undefined })} />
+          <SidesControl label="Margin" value={margin} max={SPACING_MAX.margin} perSide={perSide} onChange={(value) => set({ margin: value })} />
+          <SidesControl label="Border" value={borderWidth} max={SPACING_MAX.border} perSide={perSide} onChange={(value) => set({ borderWidth: value })} />
+          <div className="layout-px-row">
+            <span>Border style</span>
+            <Dropdown
+              aria-label="Border style"
+              value={style?.borderStyle ?? "solid"}
+              options={borderStyleOptions.map((option) => ({ value: option, label: { solid: "Solid", dashed: "Dashed", none: "None" }[option] }))}
+              onValueChange={(value) => set({ borderStyle: value as BlockStyle["borderStyle"], borderWidth: borderWidth })}
+            />
+          </div>
+          <PxSlider label="Radius" value={radius} max={SPACING_MAX.radius} onChange={(px) => set({ radiusPx: px, radius: undefined })} />
+          <button type="button" className="layout-px-sides-toggle" aria-expanded={perSide} onClick={() => setPerSide(!perSide)}>
+            {perSide ? "All sides together" : "Edit sides ›"}
+          </button>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+
+export function Stepper({ label, value, min = 0, max = 100, onChange, choices }: { label: string; value: number; min?: number; max?: number; onChange: (value: number) => void; choices?: { value: number; label: string }[] }) {
+  const set = (next: number) => onChange(Math.min(max, Math.max(min, Math.round(Number.isFinite(next) ? next : min))));
+  if (choices) return <Dropdown aria-label={label} value={String(value)} options={choices.map((choice) => ({ ...choice, value: String(choice.value) }))} onValueChange={(next) => onChange(Number(next))} />;
+  return <span className="layout-stepper">
+    <button type="button" aria-label={`Decrease ${label}`} disabled={value <= min} onClick={() => set(value - 1)}>−</button>
+    <input type="number" aria-label={label} min={min} max={max} value={value} onChange={(event) => set(Number(event.target.value))} />
+    <button type="button" aria-label={`Increase ${label}`} disabled={value >= max} onClick={() => set(value + 1)}>+</button>
+  </span>;
+}
+type PresetSizeProps<V extends string> = {
+  label: string; value: V | undefined; names?: Record<V, string>; options?: readonly V[]; selected?: boolean;
+  onChange: (value: V | undefined) => void;
+  exact?: { value: number; min?: number; max?: number; onChange: (value: number) => void };
+};
+// A % (basis points), or with `px` a row's height in whole px (FLOW-528).
+type PercentSizeProps = { percent: true; px?: boolean; label: string; value: number; onApply: (value: number) => void; suffix: string };
+export function SizePick<V extends string = NonNullable<BlockStyle["titleSize"]>>(props: PresetSizeProps<V> | PercentSizeProps) {
+  if ("percent" in props) return <PercentSize {...props} />;
+  const { label, value, names = { small: "S", normal: "M", large: "L" } as Record<V, string>, options = titleSizeOptions as unknown as readonly V[], selected, onChange, exact } = props;
+  return <><Choice label={label} value={value} options={options} names={names} selected={selected} onChange={onChange} />
+    {exact && <Stepper label={`${label} exact`} {...exact} />}</>;
+}
+
+function PercentSize({ label, value, onApply, suffix, px = false }: Omit<PercentSizeProps, "percent">) {
+  const apply = (text: string) => {
+    const number = Number(text.replace(/%|px/gi, "").trim());
+    if (!text.trim() || !Number.isFinite(number)) return;
+    const next = Math.round(px ? number : number * 100);
+    if (next !== value) onApply(next);
+  };
+  return (
+    <label className="layout-inspector-number">
+      <span>{label}</span>
+      <input
+        key={value}
+        aria-label={label}
+        defaultValue={px ? String(value) : pct(value)}
+        inputMode="decimal"
+        size={6}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            apply(event.currentTarget.value);
+          }
+        }}
+        onBlur={(event) => apply(event.currentTarget.value)}
+      />
+      <span>{suffix}</span>
+    </label>
+  );
+}

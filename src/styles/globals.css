@@ -2757,7 +2757,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
    A saved layout is a page grid (FLOW-319/320): its columns (inline
    grid-template-columns) keep their shares of the content width at every
    width, so phones keep the arrangement too; each row is an exact pixel height,
-   its percentage of the screen height (FLOW-357); content larger than its cell
+   its height in px (FLOW-528); content larger than its cell
    scrolls inside the cell. */
 .page-grid {
   display: flex;
@@ -3424,7 +3424,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   width: 56px;
   padding: 2px 4px;
 }
-.layout-px-row > :last-child:not(input) {
+.layout-px-row > :last-child:not(input):not(.layout-stepper) {
   grid-column: 2 / 4;
 }
 .layout-px-sides {
@@ -5336,3 +5336,14 @@ button.layout-delete.layout-delete--words {
   margin: 8px 0;
   width: 100%;
 }
+
+/* Shared inspector integer controls (FLOW-524). */
+.layout-stepper { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.layout-stepper input { min-width: 0; width: 64px; }
+.layout-stepper button { flex: none; min-width: 24px; min-height: 24px; }
+
+.layout-px-row:has(.layout-stepper) { grid-template-columns: minmax(64px, auto) minmax(0, 1fr) 120px; }
+.layout-color-field > [role="group"] { margin-top: 8px; }
+.layout-color-plane { position: relative; height: 130px; margin: 6px; touch-action: none; background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent); cursor: crosshair; }
+.layout-color-point { position: absolute; width: 10px; height: 10px; transform: translate(-50%, -50%); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
+.layout-color-hue { width: 100%; background: linear-gradient(to right, red, #ff0, #0f0, cyan, blue, #f0f, red); }

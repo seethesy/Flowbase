@@ -2,42 +2,13 @@ import { getLine, type GridDoc, type GridResult, type Slot } from "../../../shar
 import { setColumnShare, setLineHeight } from "../../../shared/page-grid-edit";
 import { InspectorCheck } from "./inspector-tabs";
 import { pct } from "./grid-canvas";
+import { SizePick } from "./inspector-controls";
 
 // The Layout tab of a card or a box (FLOW-459): placement (Snap to grid or
 // Free, with Bring forward and Send back for a free element, FLOW-462), its width in its
 // row and the row's height (exact px, FLOW-528), Fill the whole space
 // (FLOW-461), Show on phones (today's "Hide on phone", the other way round)
 // and Lock (FLOW-455). Edit chrome: its wording isn't wrapped in <T>.
-
-// A % (basis points), or with `px` a row's height in px (FLOW-528).
-function Percent({ label, value, onApply, suffix, px = false }: { label: string; value: number; onApply: (value: number) => void; suffix: string; px?: boolean }) {
-  const apply = (text: string) => {
-    const number = Number(text.replace(/%|px/gi, "").trim());
-    if (!text.trim() || !Number.isFinite(number)) return;
-    const next = Math.round(px ? number : number * 100);
-    if (next !== value) onApply(next);
-  };
-  return (
-    <label className="layout-inspector-number">
-      <span>{label}</span>
-      <input
-        key={value}
-        aria-label={label}
-        defaultValue={px ? String(value) : pct(value)}
-        inputMode="decimal"
-        size={6}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            apply(event.currentTarget.value);
-          }
-        }}
-        onBlur={(event) => apply(event.currentTarget.value)}
-      />
-      <span>{suffix}</span>
-    </label>
-  );
-}
 
 export function LayoutPanel<D extends GridDoc>({
   doc,
@@ -100,11 +71,11 @@ export function LayoutPanel<D extends GridDoc>({
       )}
       {line &&
         (slot.w === 1 ? (
-          <Percent label="Width in this row" value={width} suffix="%" onApply={(basis) => run(setColumnShare(doc, slot, slot.x, basis))} />
+          <SizePick percent label="Width in this row" value={width} suffix="%" onApply={(basis) => run(setColumnShare(doc, slot, slot.x, basis))} />
         ) : (
           <p className="muted layout-inspector-hint">{`Width in this row: ${pct(width)}% (merged across ${slot.w} columns; set each column in the Grid panel).`}</p>
         ))}
-      {line && <Percent label="Row height" value={line.height} suffix="px" px onApply={(height) => run(setLineHeight(doc, slot, height))} />}
+      {line && <SizePick percent px label="Row height" value={line.height} suffix="px" onApply={(height) => run(setLineHeight(doc, slot, height))} />}
       {!free && (
         <InspectorCheck
           label="Fill the whole space"

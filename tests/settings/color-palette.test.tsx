@@ -1,16 +1,18 @@
+import userEvent from "@testing-library/user-event";
+import { hsvHex, toHsv } from "../../src/app/live-edit/color-spectrum";
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { CopyProvider, useLiveEdit } from "../../src/app/copy";
-import { ColorPalette } from "../../src/app/live-edit/color-palette";
+import { ColorField, ColorPalette } from "../../src/app/live-edit/color-palette";
 import { flowbaseColors } from "../../shared/layout-palette";
 import { EditorControls, saveAndExit, saveButton, startEditing } from "./editor-controls";
 
 // FLOW-456: every live-edit color control shows the Flowbase colors, then the
 // Admin's saved colors; adding and removing one is saved with the live-edit Save.
 
-function Harness() {
+function Harness({ compact = false }: { compact?: boolean }) {
   const live = useLiveEdit();
   const [color, setColor] = useState<string | undefined>();
   return (
@@ -18,8 +20,10 @@ function Harness() {
       <EditorControls />
       {live.editing && (
         <>
-          <ColorPalette label="Background color" value={color} onChange={setColor} />
-          <ColorPalette label="Text color" value={undefined} onChange={() => {}} />
+          {compact ? <ColorField label="Background color" value={color} onChange={setColor} /> : <>
+            <ColorPalette label="Background color" value={color} onChange={setColor} />
+            <ColorPalette label="Text color" value={undefined} onChange={() => {}} />
+          </>}
         </>
       )}
       <output data-testid="picked">{color ?? ""}</output>
@@ -27,7 +31,7 @@ function Harness() {
   );
 }
 
-function mount(saved: string[] | null) {
+function mount(saved: string[] | null, compact = false) {
   const puts: unknown[] = [];
   let current = saved;
   vi.mocked(fetch).mockImplementation(async (input, init) => {
@@ -47,7 +51,7 @@ function mount(saved: string[] | null) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <CopyProvider canEdit canEditLayout>
-        <Harness />
+        <Harness compact={compact} />
       </CopyProvider>
     </QueryClientProvider>,
   );
@@ -96,4 +100,39 @@ it("removes a saved color with its ✕", async () => {
   expect(within(yours()).queryByRole("button", { name: /#0f766e/ })).toBeNull();
   saveAndExit();
   await waitFor(() => expect(puts).toEqual([{ version: 1, colors: ["#123456"] }]));
+});
+
+it("opens a shared ColorField by keyboard, edits spectrum/hue and hex, restores Default and closes with Escape", async () => {
+  mount([], true);
+  const user = userEvent.setup();
+  const swatch = screen.getByRole("button", { name: "Pick background color" });
+  expect(screen.queryByRole("textbox", { name: "Background color hex" })).toBeNull();
+  swatch.focus();
+  await user.keyboard("{Enter}");
+  expect(swatch).toHaveAttribute("aria-expanded", "true");
+  await user.tab();
+  expect(screen.getByRole("slider", { name: "Background color spectrum" })).toHaveFocus();
+  await user.keyboard("{ArrowRight}");
+  expect(screen.getByTestId("picked")).toHaveTextContent("#fffcfc");
+  fireEvent.change(screen.getByRole("slider", { name: "Background color hue" }), { target: { value: "180" } });
+  expect(screen.getByTestId("picked")).toHaveTextContent("#fcffff");
+  const hex = screen.getByRole("textbox", { name: "Background color hex" });
+  fireEvent.change(hex, { target: { value: "#0F766E" } });
+  expect(screen.getByTestId("picked")).toHaveTextContent("#0f766e");
+  fireEvent.change(hex, { target: { value: "#zzzzzz" } });
+  expect(hex).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByTestId("picked")).toHaveTextContent("#0f766e");
+  await user.click(screen.getByRole("button", { name: "Default" }));
+  expect(screen.getByTestId("picked")).toHaveTextContent("");
+  await user.keyboard("{Escape}");
+  expect(swatch).toHaveAttribute("aria-expanded", "false");
+  expect(swatch).toHaveFocus();
+  expect(screen.queryByRole("textbox", { name: "Background color hex" })).toBeNull();
+});
+
+it("converts the spectrum's HSV values without losing black, white, gray or hue boundaries", () => {
+  for (const hex of ["#ffffff", "#000000", "#888888", "#ff0000", "#00ff00", "#0000ff", "#0f766e"]) {
+    expect(hsvHex(...toHsv(hex))).toBe(hex);
+  }
+  expect(hsvHex(360, 1, 1)).toBe("#ff0000");
 });

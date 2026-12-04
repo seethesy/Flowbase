@@ -280,6 +280,7 @@ test("FLOW-480 AC2, FLOW-460 AC1: New proposal moves right, turns Indigo (a low-
   await tools.getByRole("button", { name: "Move New proposal right", exact: true }).click();
   const style = await inspectorTab(page, "Style");
   const colors = style.getByRole("group", { name: "Button colors" });
+  await colors.getByRole("button", { name: "Pick button text", exact: true }).click();
   await colors.getByRole("textbox", { name: "Button text hex" }).fill("#5a55e6");
   await expect(colors.getByRole("alert")).toContainText("hard to read");
   await expect(editorBar(page).getByRole("button", { name: "Save changes" })).toBeDisabled();

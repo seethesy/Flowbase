@@ -13,7 +13,7 @@ import { rateLabel } from "../../../shared/staff-pay";
 import { serializeFields } from "../../../shared/visibility";
 import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
-import { eventShifts, eventStaffSlots, events, staffPay, staffPayExceptions, users } from "../../db/schema";
+import { approvalRequests, eventShifts, eventStaffSlots, events, staffPay, staffPayExceptions, users } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { assertListLabels } from "../settings/settings";
 
@@ -46,6 +46,8 @@ export const toStaffMember = (row: typeof users.$inferSelect, employeeId = ""): 
     hasCar: row.hasCar,
     smsConsent: row.smsConsentAt !== null,
     smsConsentAt: row.smsConsentAt?.toISOString() ?? null,
+    proposalTitle: row.proposalTitle,
+    proposalBio: row.proposalBio,
   });
 
 const forActor = (actor: Actor, member: StaffMember) =>
@@ -93,7 +95,30 @@ export async function getStaffMember(db: DbLike, actor: Actor, id: string) {
     .where(and(eq(users.id, id), listed));
   if (!row) throw notFound("Staff member");
   const [member] = await withPay(db, actor, [await presented(db, actor, row)]);
-  return member;
+  // FLOW-513: the person's change waiting for Admin, for them and for Admin.
+  return id === actor.userId || can(actor, "users.manage")
+    ? { ...member, proposalRequest: await pendingProposalRequest(db, id) }
+    : member;
+}
+
+// FLOW-513: the subject type of a person's own proposal title and bio change.
+export const PROPOSAL_BIO_SUBJECT = "staff_proposal_bio";
+// Their pending request, if any: when it was sent and the requested values.
+export async function pendingProposalRequest(db: DbLike, userId: string) {
+  const [row] = await db
+    .select()
+    .from(approvalRequests)
+    .where(and(eq(approvalRequests.subjectType, PROPOSAL_BIO_SUBJECT), eq(approvalRequests.subjectId, userId), eq(approvalRequests.status, "pending")))
+    .orderBy(sql`${approvalRequests.createdAt} desc`)
+    .limit(1);
+  if (!row?.proposedChange) return null;
+  const change = row.proposedChange;
+  return {
+    id: row.id,
+    sentAt: row.createdAt.toISOString(),
+    proposalTitle: String(change.proposalTitle?.to ?? change.proposalTitle?.from ?? ""),
+    proposalBio: String(change.proposalBio?.to ?? change.proposalBio?.from ?? ""),
+  };
 }
 
 // Pay is linked by full name (A4), so two listed staff can't share one.

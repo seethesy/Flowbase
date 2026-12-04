@@ -1,3 +1,4 @@
+import { elementName } from "./element-kinds";
 import {
   useCallback,
   useEffect,
@@ -79,7 +80,7 @@ export const pct = (share: number) => (share / 100).toFixed(2).replace(/\.?0+$/,
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 // "Row 1 (360 px)", for the breadcrumb.
 export const lineCrumb = (ref: LineRef, line: GridLine) =>
-  `${capital(inStack(ref) ? `stack row ${ref.sub! + 1}` : `row ${ref.y + 1}`)} (${line.height} px)`;
+  `${capital(inStack(ref) ? `${elementName("stack")} ${elementName("row").toLowerCase()} ${ref.sub! + 1}` : `${elementName("row")} ${ref.y + 1}`)} (${line.height} px)`;
 
 // FLOW-528 Fit content: a row's content height, in layout px. The row is laid
 // out for a moment with no set height and nothing stretched, measured, and
@@ -118,7 +119,7 @@ export function slotCrumbs(doc: GridDoc, slot: Slot): string[] {
   const crumbs = [lineCrumb({ y: slot.y }, row)];
   if (inStack(slot)) {
     const line = getLine(doc.grid, slot);
-    crumbs.push("Stack");
+    crumbs.push(elementName("stack"));
     if (line) crumbs.push(lineCrumb(slot, line));
   }
   crumbs.push(cellCrumb(slot));

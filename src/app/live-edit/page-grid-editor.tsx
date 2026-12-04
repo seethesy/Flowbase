@@ -1,7 +1,9 @@
+import { gridActions } from "./grid-actions";
+import { blockElementKind, elementName } from "./element-kinds";
 import { lazy, Suspense, useContext, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { defaultNoteEditRoles } from "../../../shared/notes";
-import { AlignHorizontalJustifyStart, BringToFront, EyeOff, Info, Lock, Move, Pencil, SendToBack, Unlock } from "lucide-react";
+import { AlignHorizontalJustifyStart, EyeOff, Info, Lock, Pencil, Unlock } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, textVariants, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import { changeDeletedItem, layoutItems } from "../../../shared/layout-deletion";
@@ -257,8 +259,8 @@ export default function PageGridEditor({
   const selectionFor = (block: LayoutBlock, slot: Slot, crumbs: string[], on: LayoutDoc = doc): Selection => ({
     key: `block:${layout.pageKey}:${block.id}`,
     kind: "block",
-    label: blockName(block, builtins),
-    crumbs: [...crumbs, blockName(block, builtins)],
+    label: elementName(blockElementKind(block), blockName(block, builtins)),
+    crumbs: [...crumbs, elementName(blockElementKind(block), blockName(block, builtins))],
     gridKey,
     slot,
     parent: rowSelection(slot, on),
@@ -272,68 +274,16 @@ export default function PageGridEditor({
     const reason = blockFixedReason(layout.pageKey, block.id);
     return { ...base, disabled: reason ? fixedReasonText(reason) : "This card's content is set by the page." };
   };
-  const actionsFor = (block: LayoutBlock, name: string, frame: ItemFrame): MiniAction[] => {
-    const locked = Boolean(block.locked);
-    const lockedReason = `${name} is locked. Unlock it first.`;
-    return [
-      editAction(block, name),
-      {
-        id: "move",
-        label: "Move",
-        name: `Move ${name}`,
-        icon: <Move size={14} aria-hidden="true" />,
-        disabled: locked ? lockedReason : undefined,
-        onPointerDown: (event) => frame.startMove(event),
-        // A keyboard press picks it up; a pointer press already started a drag.
-        onClick: (event) => {
-          if (event.detail === 0) frame.pickUp();
-        },
-      },
-      {
-        id: "lock",
-        label: locked ? "Unlock" : "Lock",
-        name: `${locked ? "Unlock" : "Lock"} ${name}`,
-        icon: locked ? <Unlock size={14} aria-hidden="true" /> : <Lock size={14} aria-hidden="true" />,
-        pressed: locked,
-        onClick: () => {
-          patch(block.id, { locked: locked ? undefined : true });
-          say(locked ? `${name} is unlocked.` : `${name} is locked: it can't be moved, resized or deleted until you unlock it.`);
-        },
-      },
-      {
-        id: "hide",
-        label: "Hide",
-        name: `Hide ${name}`,
-        icon: <EyeOff size={14} aria-hidden="true" />,
-        disabled: locked ? lockedReason : block.kind !== "builtin" ? "Only the page's own cards can be hidden; delete this one instead." : undefined,
-        onClick: () => {
-          patch(block.id, { hidden: true });
-          editor?.select(null);
-        },
-      },
-      // FLOW-462: a free element's stacking order.
-      ...(block.free ? restackActions(block, name, locked ? lockedReason : undefined) : []),
-    ];
-  };
-  const restackActions = (block: LayoutBlock, name: string, disabled?: string): MiniAction[] => [
-    {
-      id: "forward",
-      label: "Forward",
-      name: `Bring ${name} forward`,
-      icon: <BringToFront size={14} aria-hidden="true" />,
-      disabled,
-      onClick: () => run(restack(doc, block.id, "forward", names)),
+  const actionsFor = (block: LayoutBlock, name: string, frame: ItemFrame): MiniAction[] => gridActions({
+    name, frame, locked: Boolean(block.locked), free: Boolean(block.free), edit: editAction(block, name),
+    hideDisabled: block.kind !== "builtin" ? "Only the page's own cards can be hidden; delete this one instead." : undefined,
+    hide: () => { patch(block.id, { hidden: true }); editor?.select(null); },
+    onLock: () => {
+      patch(block.id, { locked: block.locked ? undefined : true });
+      say(block.locked ? `${name} is unlocked.` : `${name} is locked: it can't be moved, resized or deleted until you unlock it.`);
     },
-    {
-      id: "back",
-      label: "Back",
-      name: `Send ${name} back`,
-      icon: <SendToBack size={14} aria-hidden="true" />,
-      disabled,
-      onClick: () => run(restack(doc, block.id, "back", names)),
-    },
-  ];
-
+    onRestack: (direction) => run(restack(doc, block.id, direction, names)),
+  });
 
   // ---- Several selected (FLOW-467) ---------------------------------------------
   // Blocks of this grid picked with Shift-click or Ctrl/Cmd+A, in the order
@@ -552,7 +502,7 @@ export default function PageGridEditor({
         <p className="muted layout-fixed-reason">{fixed ? fixedReasonText(fixed) : "This card's content is set by the page."}</p>
       );
     return (
-      <InspectorPortal
+      <InspectorPortal kind={blockElementKind(block)} context="page"
         name={name}
         tabs={{
           content,
@@ -621,7 +571,7 @@ export default function PageGridEditor({
 
   // ---- The page's tools for the rail's panels (FLOW-465, FLOW-466) -----------
   const kindOf = (block: LayoutBlock) =>
-    block.kind === "text" ? variantNames[block.variant] : block.kind === "card" ? (block.card.display.type === "boxes" ? "Fields" : "Card") : "Card";
+    elementName(blockElementKind(block));
   const blockSelection = (block: LayoutBlock) => selectionFor(block, slotOf(block), slotCrumbs(doc, slotOf(block)));
   const tree: TreeNode[] = doc.grid.rows.map((row, y) => {
     const slots = allSlots(doc.grid).filter((slot) => slot.y === y);
@@ -629,7 +579,7 @@ export default function PageGridEditor({
       const items = occupants(doc, slot);
       return {
         key: `cell:${slotKey(slot)}`,
-        kind: "Cell",
+        kind: elementName("cell"),
         label: `${slot.w > 1 ? "Cells" : "Cell"}: ${placeName(slot)}`,
         slot,
         children: items.map((block) => ({
@@ -647,14 +597,14 @@ export default function PageGridEditor({
     const stacks = row.stacks.map((stack): TreeNode & { x: number } => ({
       x: stack.x,
       key: `stack:${y}.${stack.x}`,
-      kind: "Stack",
+      kind: elementName("stack"),
       label: `Stack: row ${y + 1}, ${stack.w > 1 ? `columns ${stack.x + 1}–${stack.x + stack.w}` : `column ${stack.x + 1}`}`,
       children: slots.filter((slot) => slot.at === stack.x).map(cellNode),
     }));
     const cells = slots.filter((slot) => slot.at === undefined).map((slot) => ({ ...cellNode(slot), x: slot.x }));
     return {
       key: `row:${y}`,
-      kind: "Row",
+      kind: elementName("row"),
       label: `Row ${y + 1} (${row.height} px)`,
       children: [...cells, ...stacks].sort((a, b) => a.x - b.x),
     };
@@ -850,7 +800,7 @@ export default function PageGridEditor({
               )}
               {item.groupLead && grouped && <MiniToolbar name={groupName} actions={groupActions} extra={groupDeleteButton()} />}
               {item.selected && (
-                <MiniToolbar
+                <MiniToolbar kind={blockElementKind(block)} context="page"
                   name={name}
                   actions={actionsFor(block, name, item)}
                   extra={

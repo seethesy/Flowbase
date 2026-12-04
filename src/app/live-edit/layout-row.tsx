@@ -1,3 +1,4 @@
+import { elementName } from "./element-kinds";
 import { Children, Fragment, isValidElement, lazy, type ReactElement, type ReactNode } from "react";
 import { T } from "../copy";
 import { layoutItemGone, type LayoutRow as SavedRow } from "../../../shared/layout";
@@ -91,7 +92,7 @@ export function FilterRow({ rowKey, children }: { rowKey: string; children: Reac
   if (!layout.editing) return <div className={className} style={styleVars(look)}>{body}</div>;
   const key = `filters:${layout.pageKey}:${rowKey}`;
   return (
-    <Selectable as="div" kind="filters" selectionKey={key} label="Filter bar" press="background" className={className} style={styleVars(look)}
+    <Selectable as="div" kind="filters" selectionKey={key} label={elementName("filters")} press="background" className={className} style={styleVars(look)}
       chrome={<FilterBarChrome layout={layout} rowKey={rowKey} items={rowItemsOf(children)} selectionKey={key} />}>
       {body}
     </Selectable>

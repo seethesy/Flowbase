@@ -1,15 +1,16 @@
+import { elementName } from "./element-kinds";
+import { SizePick, Stepper } from "./inspector-controls";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Palette, Pencil, Type } from "lucide-react";
 import type { SourceKey } from "../../../shared/fields";
-import { layoutTables, TABLE_PAGE_SIZES, titleSizeOptions, type BlockStyle, type ColumnConfig, type LayoutDoc, type LayoutRow, type TableConfig } from "../../../shared/layout";
+import { layoutTables, TABLE_PAGE_SIZES, type BlockStyle, type ColumnConfig, type LayoutDoc, type LayoutRow, type TableConfig } from "../../../shared/layout";
 import { Button } from "../../components/ui/button";
-import { Dropdown } from "../../components/ui/Dropdown";
 import { tableFilterBuiltins } from "../../components/table-filters";
 import { DEFAULT_PAGE_SIZE } from "../../components/shared/page-size";
 import type { PageLayout } from "./layout-context";
 import { useEditor, type MiniAction } from "./editor-context";
 import { DeleteLayoutButton, headingLabel, useDeletion } from "./layout-deletion";
 import { arrangedRow } from "./layout-row";
-import { Choice, StylePanel } from "./layout-style";
+import { StylePanel } from "./layout-style";
 import { MiniToolbar } from "./mini-toolbar";
 import { InspectorCheck, InspectorPortal, VisibilityPanel, VisibleToChecks } from "./inspector-tabs";
 import { ColumnsSection } from "./table-columns-editor";
@@ -71,6 +72,7 @@ export function HeaderChrome({
   const words = () => {
     if (!editWords(selectionKey)) editor?.announce("These words are the card's heading: change them in the card's Content tab.", true);
   };
+  const kind = text ? "text" : "heading";
   const noun = text ? "text" : "heading";
   const actions: MiniAction[] = [
     { id: "words", label: "Edit words", name: `Edit words: ${label}`, icon: <Type {...icon} />, onClick: words },
@@ -79,8 +81,8 @@ export function HeaderChrome({
   const style = state?.style;
   return (
     <>
-      <MiniToolbar name={label} actions={actions} extra={<DeleteLayoutButton name={name} onDelete={remove} />} />
-      <InspectorPortal
+      <MiniToolbar kind={kind} name={label} actions={actions} extra={<DeleteLayoutButton name={name} onDelete={remove} />} />
+      <InspectorPortal kind={kind}
         name={label}
         tabs={{
           content: (
@@ -90,10 +92,9 @@ export function HeaderChrome({
               </Button>
               <p className="muted layout-inspector-hint">Live values show as chips; Insert value puts one back.</p>
               {!text && (
-                <Choice
+                <SizePick
                   label="Size"
                   value={style?.titleSize}
-                  options={titleSizeOptions}
                   names={{ small: "S", normal: "M", large: "L" }}
                   onChange={(titleSize) => change({ style: { ...style, titleSize } })}
                 />
@@ -168,8 +169,8 @@ export function RowItemChrome({
   ];
   return (
     <>
-      <MiniToolbar name={item.name} actions={actions} extra={<DeleteLayoutButton name={item.name} onDelete={remove} />} />
-      <InspectorPortal
+      <MiniToolbar kind="button" name={item.name} actions={actions} extra={<DeleteLayoutButton name={item.name} onDelete={remove} />} />
+      <InspectorPortal kind="button"
         name={item.name}
         tabs={{
           content: (
@@ -214,7 +215,7 @@ export function FilterBarChrome({
   const editor = useEditor();
   const removed = useAfterRemoval();
   const row = layout.doc?.rows?.[rowKey];
-  const name = "Filter bar";
+  const name = elementName("filters");
   const hide = () => {
     rowChange(layout, rowKey, (current) => ({ ...current, hidden: true }));
     removed();
@@ -235,8 +236,8 @@ export function FilterBarChrome({
     rowChange(layout, rowKey, (current) => ({ ...current, items: { ...current.items, [id]: { ...current.items?.[id], hidden: hidden || undefined } } }));
   return (
     <>
-      <MiniToolbar name={name} actions={actions} />
-      <InspectorPortal
+      <MiniToolbar kind="filters" name={name} actions={actions} />
+      <InspectorPortal kind="filters"
         name={name}
         tabs={{
           content: table ? (
@@ -320,8 +321,8 @@ export function TableChrome({
   ];
   return (
     <>
-      <MiniToolbar name={name} actions={actions} extra={<DeleteLayoutButton name={`${tableKey} table`} onDelete={remove} />} />
-      <InspectorPortal
+      <MiniToolbar kind="table" name={name} actions={actions} extra={<DeleteLayoutButton name={`${tableKey} table`} onDelete={remove} />} />
+      <InspectorPortal kind="table"
         name={name}
         tabs={{
           content: (
@@ -343,20 +344,9 @@ export function TableChrome({
                 {paged && (
                   <label className="form-field">
                     <span>Rows per page</span>
-                    <Dropdown
-                      aria-label="Rows per page default"
-                      value={String(config?.pageSize ?? "")}
-                      onChange={(event) =>
-                        onChange({ pageSize: event.target.value ? (Number(event.target.value) as TableConfig["pageSize"]) : undefined })
-                      }
-                    >
-                      <option value="">{`Default (${DEFAULT_PAGE_SIZE})`}</option>
-                      {TABLE_PAGE_SIZES.map((size) => (
-                        <option key={size} value={String(size)}>
-                          {String(size)}
-                        </option>
-                      ))}
-                    </Dropdown>
+                    <Stepper label="Rows per page default" value={config?.pageSize ?? 0}
+                      choices={[{ value: 0, label: `Default (${DEFAULT_PAGE_SIZE})` }, ...TABLE_PAGE_SIZES.map((size) => ({ value: size, label: String(size) }))]}
+                      onChange={(value) => onChange({ pageSize: value ? value as TableConfig["pageSize"] : undefined })} />
                     <small className="layout-field-help">What everyone starts with; a person's own choice on their device still wins.</small>
                   </label>
                 )}

@@ -15,7 +15,9 @@ import type { CardFoldConfig } from "../../../shared/layout";
 // and the inspector keeps the tab the Admin last chose when the next element
 // has it too. Edit chrome: its wording isn't wrapped in <T>.
 
-export type InspectorTabId = "content" | "layout" | "style" | "visibility";
+export type { InspectorTabId } from "./element-kinds";
+import { describeElement, elementName, type ElementKind, type ElementContext, type InspectorTabId } from "./element-kinds";
+type InspectorProps = { name: string; kind?: ElementKind; context?: ElementContext; tabs: Partial<Record<InspectorTabId, ReactNode>> };
 const order: { id: InspectorTabId; label: string }[] = [
   { id: "content", label: "Content" },
   { id: "layout", label: "Layout" },
@@ -23,9 +25,10 @@ const order: { id: InspectorTabId; label: string }[] = [
   { id: "visibility", label: "Visibility" },
 ];
 
-export function InspectorTabs({ name, tabs }: { name: string; tabs: Partial<Record<InspectorTabId, ReactNode>> }) {
+export function InspectorTabs({ name: label, kind = "block", context, tabs }: InspectorProps) {
+  const name = elementName(kind, label);
   const editor = useEditor();
-  const shown = order.filter((tab) => tabs[tab.id] !== undefined);
+  const shown = order.filter((tab) => describeElement(kind, context).tabs.includes(tab.id) && tabs[tab.id] !== undefined);
   const current = shown.find((tab) => tab.id === editor?.inspectorTab) ?? shown[0];
   if (!current) return null;
   return (
@@ -53,10 +56,10 @@ export function InspectorTabs({ name, tabs }: { name: string; tabs: Partial<Reco
 }
 
 // The tabs, drawn in the shell's inspector frame while their element is selected.
-export function InspectorPortal({ name, tabs }: { name: string; tabs: Partial<Record<InspectorTabId, ReactNode>> }) {
+export function InspectorPortal(props: InspectorProps) {
   const host = useEditor()?.inspectorHost;
   if (!host) return null;
-  return createPortal(<InspectorTabs name={name} tabs={tabs} />, host);
+  return createPortal(<InspectorTabs {...props} />, host);
 }
 
 // A checkbox line in a tab.

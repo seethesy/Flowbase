@@ -15,7 +15,6 @@ import {
   attachments,
   clientContacts,
   clients,
-  drinkPackages,
   eventDrinks,
   events,
   proposals,
@@ -24,6 +23,7 @@ import {
   venues,
 } from "../../db/schema";
 import { addPricingTable, fillDocxTemplate, isPricingPlaceholder } from "./proposal-draft-docx";
+import { eventDrinksFor } from "../events/drinks";
 import { drinkPackageLines, pricingOf, syncDrinkLines, type PricedLine, type ProposalPricing } from "../../../shared/proposal-pricing";
 
 // Generated proposal drafts (FLOW-376's generator, FLOW-377). A proposal with no
@@ -206,23 +206,15 @@ export async function ensureProposalDrafts(db: Db, env: Partial<Bindings>, propo
   }
 }
 
-// FLOW-491: each event's Drinks lines: one per package on its Drinks card.
+// FLOW-491: each event's Drinks lines: one per package on its Drinks card
+// (custom packages included, FLOW-514), priced as the card prices them.
 export async function drinkLinesFor(db: DbLike, eventIds: string[]): Promise<Map<string, PricedLine[]>> {
   const result = new Map<string, PricedLine[]>();
   if (!eventIds.length) return result;
-  const rows = await db
-    .select({ eventId: eventDrinks.eventId, value: eventDrinks.value, guestCount: events.guestCount })
-    .from(eventDrinks)
-    .innerJoin(events, eq(events.id, eventDrinks.eventId))
+  const rows = await db.select({ event: events }).from(eventDrinks).innerJoin(events, eq(events.id, eventDrinks.eventId))
     .where(inArray(eventDrinks.eventId, eventIds));
-  const packageIds = [...new Set(rows.flatMap((row) => row.value.packages.map((pack) => pack.packageId)))];
-  const packages = packageIds.length
-    ? await db.select({ id: drinkPackages.id, name: drinkPackages.name, clientDescription: drinkPackages.clientDescription,
-      pricePerGuestCents: drinkPackages.pricePerGuestCents }).from(drinkPackages).where(inArray(drinkPackages.id, packageIds))
-    : [];
-  const byId = new Map(packages.map((pack) => [pack.id, pack]));
-  for (const row of rows)
-    result.set(row.eventId, drinkPackageLines(row.value.packages.flatMap((pack) => byId.get(pack.packageId) ?? []), row.guestCount));
+  for (const { event } of rows)
+    result.set(event.id, drinkPackageLines((await eventDrinksFor(db, event)).packages, event.guestCount));
   return result;
 }
 

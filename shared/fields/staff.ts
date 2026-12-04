@@ -78,6 +78,9 @@ export const staffFields: SourceDef = {
     },
     { key: "drives", label: "Drives", type: "boolean", filterable: true },
     { key: "hasCar", label: "Has a car", type: "boolean", filterable: true },
+    // FLOW-513: shown on proposals; readable by everyone, not a column by default.
+    { key: "proposalTitle", label: "Proposal title", type: "text" },
+    { key: "proposalBio", label: "Proposal bio", type: "text" },
     // Notes about a staff member: FT+ only.
     { key: "notes", label: "Notes", type: "text", read: isFtPlus },
     // Staff pay (FLOW-270): unreadable to everyone without the Staff pay area

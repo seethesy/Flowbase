@@ -9,7 +9,8 @@ import { departments, shiftKinds } from "../../../shared/event-staff";
 import { timelineKinds, timelineWhoKinds } from "../../../shared/event-timeline";
 import { planningStepStatuses, planningSteps } from "../../../shared/planning";
 import { pullListKeys, pullStatuses } from "../../../shared/pull-list";
-import type { EventDrinksValue } from "../../../shared/drinks";
+import type { StoredEventDrinks } from "../../../shared/drinks";
+import { linkedInventorySources } from "../../../shared/linked-inventory";
 import { type RentalRequestSettings } from "../../../shared/rental-requests";
 import { truckStatuses } from "../../../shared/trucks";
 import { paymentMethods } from "../../../shared/payments";
@@ -414,6 +415,35 @@ export const eventCardChoices = pgTable(
 ).enableRLS();
 // FLOW-487: an event's Drinks card: the drink packages it picked (with this
 // event's own quantity changes and removed items) and items added just for it.
+// FLOW-512: the event's linked inventory items (a hidden event field): Master
+// Inventory rental items with a quantity, an own unit price (null: the item's
+// rental price) and a client note, in order. The proposal's Rentals come from
+// it. Associated lines (FLOW-488) record what the sync last set and the menu
+// items or drinks that brought them, so a hand change is kept.
+export const eventInventoryLinks = pgTable(
+  "event_inventory_links",
+  {
+    ...baseColumns(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => masterInventoryItems.id),
+    quantity: quantity("quantity").notNull(),
+    unitPriceCents: moneyCents("unit_price_cents"),
+    note: text("note").notNull().default(""),
+    sortOrder: integer("sort_order").notNull().default(0),
+    source: text("source", { enum: linkedInventorySources }).notNull().default("manual"),
+    generatedQuantity: quantity("generated_quantity"),
+    associatedFrom: jsonb("associated_from").$type<string[]>().notNull().default([]),
+  },
+  (table) => [
+    uniqueIndex("event_inventory_links_item_idx").on(table.eventId, table.itemId).where(sql`${table.archivedAt} is null`),
+    oneOf("event_inventory_links_source_check", table.source, linkedInventorySources),
+    check("event_inventory_links_quantity_positive", sql`${table.quantity} > 0`),
+  ],
+).enableRLS();
 export const eventDrinks = pgTable(
   "event_drinks",
   {
@@ -421,7 +451,7 @@ export const eventDrinks = pgTable(
     eventId: uuid("event_id")
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
-    value: jsonb("value").$type<EventDrinksValue>().notNull().default({ packages: [], extras: [] }),
+    value: jsonb("value").$type<StoredEventDrinks>().notNull().default({ packages: [], extras: [] }),
   },
   (table) => [uniqueIndex("event_drinks_event_idx").on(table.eventId)],
 ).enableRLS();

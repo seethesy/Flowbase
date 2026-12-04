@@ -55,6 +55,9 @@ export type ApprovalSubject = {
   onApproved?: (tx: DbLike, actor: Actor, request: ApprovalRow) => Promise<void>;
   onRejected?: (tx: DbLike, actor: Actor, request: ApprovalRow, comment: string) => Promise<void>;
   onWithdrawn?: (tx: DbLike, actor: Actor, request: ApprovalRow) => Promise<void>;
+  // FLOW-513: checks the approver's edited values ("Edit, then approve") and
+  // returns them parsed, or throws a 400. Subjects without it can't be edited.
+  validateEdits?: (edits: Record<string, unknown>) => Record<string, unknown>;
 };
 
 const subjects = new Map<string, ApprovalSubject>();
@@ -285,12 +288,26 @@ export async function decideApproval(
   id: string,
   decision: "approve" | "reject",
   comment: string,
+  // FLOW-513: "Edit, then approve": the approver's values for requested fields.
+  edits?: Record<string, unknown>,
 ) {
-  const row = await lockRequest(tx, actor, id);
+  let row = await lockRequest(tx, actor, id);
   requirePending(row);
   if (!mayDecide(actor, row)) throw forbidden();
   const subject = subjectOf(row.subjectType);
   if (decision === "approve") {
+    if (edits && Object.keys(edits).length) {
+      if (!row.proposedChange || Object.keys(edits).some((field) => !(field in row.proposedChange!)))
+        throw new ApiError(400, "INVALID_REQUEST", "Edit only the fields this request changes.");
+      if (!subject.validateEdits)
+        throw new ApiError(400, "INVALID_REQUEST", "This request can't be edited before approval.");
+      const values = subject.validateEdits(edits);
+      // The request records what was approved: the approver's values.
+      const proposedChange = Object.fromEntries(Object.entries(row.proposedChange).map(([field, change]) =>
+        [field, field in values ? { ...change, to: values[field] } : change]));
+      [row] = await tx.update(approvalRequests).set({ proposedChange, updatedBy: actor.userId })
+        .where(eq(approvalRequests.id, row.id)).returning();
+    }
     if (row.proposedChange)
       await applyProposedChange(tx, actor, subject, row, row.proposedChange);
     await subject.onApproved?.(tx, actor, row);

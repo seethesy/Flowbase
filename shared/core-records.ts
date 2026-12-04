@@ -1,3 +1,4 @@
+import { linkedInventoryLineSchema } from "./linked-inventory.ts";
 import { z } from "zod";
 import { paymentMethodSchema } from "./payments.ts";
 import { email, id, localDate, text, timestamp } from "./schema-primitives.ts";
@@ -258,6 +259,8 @@ export const eventSchema = z.object({
   receivedAt: timestamp.optional(),
   firstRespondedAt: timestamp.nullable().optional(),
   lostReason: z.string().optional(),
+  // FLOW-512: the linked inventory items (hidden field), on the event's own page only.
+  linkedInventory: z.array(linkedInventoryLineSchema).optional(),
   archivedAt: timestamp.nullable(),
   createdAt: timestamp,
   updatedAt: timestamp,

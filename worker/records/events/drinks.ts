@@ -2,7 +2,9 @@ import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { allocatedEventStatuses, requiredQuantity } from "../../../shared/allocation";
 import {
+  drinkPackagePriceCents,
   drinkQuantity,
+  eventPackagePricing,
   splitAcrossBackups,
   type EventDrinkRow,
   type EventDrinks,
@@ -11,10 +13,10 @@ import {
 import { can } from "../../../shared/policy";
 import { utcToBusinessTime } from "../../../shared/time";
 import type { Db, DbLike } from "../../db/client";
-import { eventDrinks, eventRequirements, events, inventoryStock } from "../../db/schema";
+import { eventDrinks, eventRequirements, events, inventoryStock, recipes } from "../../db/schema";
 import { ApiError, forbidden } from "../../hono";
 import { onOrderFor, replaceRequirements } from "../inventory/allocations";
-import { barItemsById, packageRows } from "../inventory/drink-packages";
+import { barItemsById, drinkMenuItems, packageRows } from "../inventory/drink-packages";
 import { findVisibleEvent, lockVisibleEvent } from "./events";
 import { hiddenCardsOf } from "./event-cards";
 import type { BeoContent } from "../../../shared/beo";
@@ -27,7 +29,7 @@ import type { BeoContent } from "../../../shared/beo";
 // replacing the old Bar plan (FLOW-170).
 
 type EventRow = typeof events.$inferSelect;
-const emptyValue: EventDrinksValue = { packages: [], extras: [] };
+const emptyValue: EventDrinksValue = { packages: [], extras: [], custom: [] };
 const round = (value: number) => Math.round(value * 10_000) / 10_000;
 
 const guestsOf = (event: { servingsCount: number | null; guestCount: number | null }) =>
@@ -35,7 +37,19 @@ const guestsOf = (event: { servingsCount: number | null; guestCount: number | nu
 
 async function savedValue(db: DbLike, eventId: string): Promise<EventDrinksValue> {
   const [row] = await db.select({ value: eventDrinks.value }).from(eventDrinks).where(eq(eventDrinks.eventId, eventId));
-  return row?.value ?? emptyValue;
+  return row ? { ...row.value, custom: row.value.custom ?? [] } : emptyValue;
+}
+
+// FLOW-514: the bar's hours by default: the event's duration, in quarter hours.
+const durationHours = (event: EventRow) =>
+  event.endsAt ? Math.max(0, Math.round((event.endsAt.getTime() - event.startsAt.getTime()) / 900_000) / 4) : 0;
+
+// Drink menu items (recipes) by id, archived ones included.
+async function recipeNames(db: DbLike, ids: string[]): Promise<Map<string, { name: string; archived: boolean }>> {
+  const wanted = [...new Set(ids)];
+  if (!wanted.length) return new Map();
+  const rows = await db.select({ id: recipes.id, name: recipes.name, archivedAt: recipes.archivedAt }).from(recipes).where(inArray(recipes.id, wanted));
+  return new Map(rows.map((row) => [row.id, { name: row.name, archived: row.archivedAt !== null }]));
 }
 
 // Each item's projected stock for the event: on hand, plus orders due by the
@@ -82,13 +96,39 @@ export async function projectedStock(db: DbLike, itemIds: string[], event: Event
 // The card as the event saved it, worked out for its guest count and stock.
 async function computeDrinks(db: DbLike, event: EventRow, value: EventDrinksValue) {
   const guests = guestsOf(event);
-  const packages = await packageRows(db, value.packages.map((each) => each.packageId));
-  const byId = new Map(packages.map((row) => [row.id, row]));
+  // FLOW-514: prices use the event's guest count; the bar's hours default to its duration.
+  const priceGuests = event.guestCount ?? 0;
+  const hours = durationHours(event);
+  const catalog = await packageRows(db, value.packages.map((each) => each.packageId));
+  const catalogById = new Map(catalog.map((row) => [row.id, row]));
+  // Each package as the card works it out: catalog packages with this event's
+  // changes, then custom packages (their Bar Inventory lines have no backups).
+  const packages = [
+    ...value.packages.flatMap((saved) => {
+      const row = catalogById.get(saved.packageId);
+      if (!row) return [];
+      const pricing = eventPackagePricing(row.pricing, saved);
+      const barHours = saved.barHours ?? hours;
+      return [{ id: row.id, custom: false, name: row.name, clientDescription: row.clientDescription, type: row.type, pricing, barHours,
+        archived: row.archivedAt !== null, lines: row.lines, menuItems: row.menuItems, customDrinks: [] as string[], saved }];
+    }),
+    ...value.custom.map((pack) => ({
+      id: pack.id, custom: true, name: pack.name, clientDescription: "", type: pack.type, pricing: pack.pricing, barHours: hours, archived: false,
+      lines: pack.lines.flatMap((line) => (line.kind === "bar" ? [{ itemId: line.itemId, backups: [] as string[], amount: line.amount }] : [])),
+      menuItems: pack.lines.flatMap((line) => (line.kind === "menu" ? [line.recipeId] : [])),
+      customDrinks: pack.lines.flatMap((line) => (line.kind === "custom" ? [line.name] : [])),
+      saved: { packageId: pack.id, quantities: {} as Record<string, number>, removed: [] as string[] },
+    })),
+  ];
   const itemIds = [
     ...packages.flatMap((row) => row.lines.flatMap((line) => [line.itemId, ...line.backups])),
     ...value.extras.map((extra) => extra.itemId),
   ];
-  const [items, stock] = await Promise.all([barItemsById(db, itemIds), projectedStock(db, itemIds, event)]);
+  const [items, stock, menu] = await Promise.all([
+    barItemsById(db, itemIds),
+    projectedStock(db, itemIds, event),
+    recipeNames(db, packages.flatMap((row) => row.menuItems)),
+  ]);
   const item = (id: string) => items.get(id) ?? { id, name: "Removed item", unit: "", archived: true };
   // Stock left for the event as each line takes its share, so two lines that
   // draw on one item don't both count its whole stock.
@@ -97,9 +137,8 @@ async function computeDrinks(db: DbLike, event: EventRow, value: EventDrinksValu
   const take = (id: string, quantity: number) => {
     if (left.has(id)) left.set(id, Math.max(0, round(left.get(id)! - quantity)));
   };
-  const shownPackages = value.packages.flatMap((saved) => {
-    const row = byId.get(saved.packageId);
-    if (!row) return [];
+  const shownPackages = packages.map((row) => {
+    const saved = row.saved;
     const rows: EventDrinkRow[] = [];
     for (const line of row.lines) {
       if (saved.removed.includes(line.itemId)) continue;
@@ -139,13 +178,21 @@ async function computeDrinks(db: DbLike, event: EventRow, value: EventDrinksValu
         });
       });
     }
-    return [{
+    return {
       packageId: row.id,
+      custom: row.custom,
       name: row.name,
-      archived: row.archivedAt !== null,
+      clientDescription: row.clientDescription,
+      type: row.type,
+      pricing: row.pricing,
+      barHours: row.barHours,
+      priceCents: drinkPackagePriceCents(row.pricing, { guests: priceGuests, barHours: row.barHours }),
+      archived: row.archived,
       rows,
       removed: saved.removed.map((id) => ({ itemId: id, itemName: item(id).name })),
-    }];
+      menuItems: row.menuItems.map((recipeId) => ({ recipeId, name: menu.get(recipeId)?.name ?? "Removed menu item" })),
+      customDrinks: row.customDrinks,
+    };
   });
   const extras = value.extras.map((extra) => ({
     itemId: extra.itemId,
@@ -154,7 +201,7 @@ async function computeDrinks(db: DbLike, event: EventRow, value: EventDrinksValu
     quantity: extra.quantity,
     stock: stock.get(extra.itemId) ?? null,
   }));
-  return { guests, packages: shownPackages, extras };
+  return { guests, eventHours: hours, packages: shownPackages, extras };
 }
 
 // FLOW-491/493: the card worked out as the event saved it, for the pull list
@@ -176,9 +223,13 @@ export async function beoDrinks(db: DbLike, eventId: string): Promise<BeoContent
     shown: !hidden,
     packages: computed.packages.map((pack) => ({
       name: pack.name,
-      items: pack.rows.filter((row) => row.quantity > 0).map((row) => ({
-        name: row.itemName, quantity: row.quantity, unit: row.unit, backupFor: row.backupNumber === null ? null : row.primaryName,
-      })),
+      items: [
+        ...pack.rows.filter((row) => row.quantity > 0).map((row) => ({
+          name: row.itemName, quantity: row.quantity, unit: row.unit, backupFor: row.backupNumber === null ? null : row.primaryName,
+        })),
+        // FLOW-514: drink menu items and custom drinks, by name.
+        ...[...pack.menuItems.map((each) => each.name), ...pack.customDrinks].map((name) => ({ name, quantity: null, unit: "", backupFor: null })),
+      ],
     })),
     others: computed.extras.filter((extra) => extra.quantity > 0)
       .map((extra) => ({ name: extra.itemName, quantity: extra.quantity, unit: extra.unit })),
@@ -196,7 +247,7 @@ export async function getEventDrinks(db: DbLike, actor: Actor, eventId: string):
 // item (primaries, backups and extras).
 export async function syncDrinkRequirements(tx: DbLike, actor: Actor | null, event: EventRow) {
   const value = await savedValue(tx, event.id);
-  if (!value.packages.length && !value.extras.length) {
+  if (!value.packages.length && !value.extras.length && !value.custom.length) {
     const [any] = await tx
       .select({ id: eventRequirements.id })
       .from(eventRequirements)
@@ -243,6 +294,22 @@ export async function setEventDrinks(db: Db, actor: Actor, eventId: string, inpu
       const found = items.get(extra.itemId);
       if (!found || (found.archived && !hadExtras.has(extra.itemId)))
         throw new ApiError(400, "INVALID_REQUEST", "Choose items from the current Bar Inventory.");
+    }
+    // FLOW-514: a custom package's new lines name live Bar Inventory items and
+    // drink menu items; lines it already had keep theirs.
+    const hadLines = new Set((before.custom ?? []).flatMap((pack) =>
+      pack.lines.flatMap((line) => (line.kind === "bar" ? [line.itemId] : line.kind === "menu" ? [line.recipeId] : []))));
+    const customLines = input.custom.flatMap((pack) => pack.lines);
+    const customItems = await barItemsById(tx, customLines.flatMap((line) => (line.kind === "bar" ? [line.itemId] : [])));
+    const drinkMenu = await drinkMenuItems(tx, customLines.flatMap((line) => (line.kind === "menu" ? [line.recipeId] : [])));
+    for (const line of customLines) {
+      if (line.kind === "bar") {
+        const found = customItems.get(line.itemId);
+        if (!found || (found.archived && !hadLines.has(line.itemId)))
+          throw new ApiError(400, "INVALID_REQUEST", "Choose items from the current Bar Inventory.");
+      }
+      if (line.kind === "menu" && !drinkMenu.has(line.recipeId) && !hadLines.has(line.recipeId))
+        throw new ApiError(400, "INVALID_REQUEST", "Choose a menu item labeled as a drink.");
     }
     await tx
       .insert(eventDrinks)

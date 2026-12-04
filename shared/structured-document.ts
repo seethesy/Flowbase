@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { adjustmentSchema, publishedTemplateSchema, richDocSchema, type PricedSection } from "./document-template";
+import { adjustmentSchema, pricedSectionLabels, publishedTemplateSchema, richDocSchema, type PricedSection } from "./document-template";
+import type { PricedLine, ProposalPricing } from "./proposal-pricing";
 import { id } from "./schema-primitives";
 
 // FLOW-517: a proposal (or BEO) version made in the structured editor stores
@@ -42,7 +43,9 @@ export type DocumentPhoto = z.infer<typeof documentPhotoSchema>;
 // custom items with a price and optional details.
 export const cateringSchema = z.object({
   perGuestCents: cents.nullable().default(null),
-  menuItems: z.array(z.object({ id: lineId, name: z.string().max(200), group: text(100) })).max(300).default([]),
+  // FLOW-518: a menu item is a Recipe Book recipe (recipeId), which brings its
+  // associated rentals (FLOW-488) into Rentals, never into the quote.
+  menuItems: z.array(z.object({ id: lineId, recipeId: id.nullable().default(null), name: z.string().max(200), group: text(100) })).max(300).default([]),
   customItems: z.array(z.object({ id: lineId, name: z.string().max(200), priceCents: cents, details: text(1000) })).max(100).default([]),
 });
 // Drinks (FLOW-519): packages, each non-alcoholic or alcohol.
@@ -60,14 +63,23 @@ export const staffingLineSchema = z.object({
   hours: z.number().nonnegative().max(1000),
   count: z.number().int().nonnegative().max(1000),
 });
+// FLOW-518: a Rentals line is one of the event's linked inventory items
+// (FLOW-512): the Master Inventory item, its source and, for an associated
+// line, what the sync last set and which menu items brought it. Saving the
+// version writes the event's linked inventory list from these lines.
 export const rentalLineSchema = z.object({
   id: lineId,
+  itemId: id.nullable().default(null),
   item: z.string().max(200),
   details: text(500),
   category: text(100),
   unitPriceCents: cents,
   quantity: z.number().nonnegative().max(1_000_000),
+  source: z.enum(["manual", "associated", "import"]).default("manual"),
+  generatedQuantity: z.number().nullable().default(null),
+  associatedFrom: z.array(z.string().max(200)).max(300).default([]),
 });
+export type RentalLine = z.infer<typeof rentalLineSchema>;
 export const feeLineSchema = z.object({ id: lineId, name: z.string().max(200), amountCents: cents });
 export const teamMemberSchema = z.object({ id: lineId, name: z.string().max(200), title: text(200), bio: text(4000) });
 export type TeamMember = z.infer<typeof teamMemberSchema>;
@@ -97,52 +109,129 @@ export type StructuredDocumentInput = z.input<typeof structuredDocumentSchema>;
 
 // --- Totals (the estimated breakdown) --------------------------------------------
 
-export function sectionTotals(doc: Pick<StructuredDocument, "catering" | "drinks" | "staffing" | "rentals" | "fees">, guestCount: number | null) {
-  const catering = (doc.catering.perGuestCents ?? 0) * (guestCount ?? 0)
-    + doc.catering.customItems.reduce((sum, item) => sum + item.priceCents, 0);
+type PricedParts = Pick<StructuredDocument, "catering" | "drinks" | "staffing" | "rentals" | "fees">;
+export const staffingLineCents = (line: { hourlyRateCents: number; hours: number; count: number }) =>
+  Math.round(line.hourlyRateCents * line.hours * line.count);
+export const rentalLineCents = (line: { unitPriceCents: number; quantity: number }) => Math.round(line.unitPriceCents * line.quantity);
+// Food = price per guest × guests + the custom items' prices (FLOW-518).
+export const cateringCents = (catering: StructuredDocument["catering"], guestCount: number | null) =>
+  (catering.perGuestCents ?? 0) * (guestCount ?? 0) + catering.customItems.reduce((sum, item) => sum + item.priceCents, 0);
+
+export function sectionTotals(doc: PricedParts, guestCount: number | null) {
   const totals: Record<PricedSection, number> = {
-    catering_quote: catering,
+    catering_quote: cateringCents(doc.catering, guestCount),
     drinks: doc.drinks.reduce((sum, pack) => sum + pack.priceCents, 0),
-    staffing: doc.staffing.reduce((sum, line) => sum + Math.round(line.hourlyRateCents * line.hours * line.count), 0),
-    rentals: doc.rentals.reduce((sum, line) => sum + Math.round(line.unitPriceCents * line.quantity), 0),
+    staffing: doc.staffing.reduce((sum, line) => sum + staffingLineCents(line), 0),
+    rentals: doc.rentals.reduce((sum, line) => sum + rentalLineCents(line), 0),
     fees: doc.fees.reduce((sum, line) => sum + line.amountCents, 0),
   };
   return totals;
 }
 
+export type Adjustment = z.infer<typeof adjustmentSchema>;
+export type EstimatedBreakdown = {
+  // One row per section with a total, then each custom section with priced lines.
+  sections: { key: string; section: PricedSection | null; label: string; cents: number }[];
+  beforeFeesCents: number;
+  // Fees, then discounts (negative), then taxes, each on the sections it applies to.
+  adjustments: { id: string; label: string; type: Adjustment["type"]; cents: number }[];
+  totalCents: number;
+};
+
+// FLOW-518: the automatic estimated breakdown. A percent row is worked out on
+// the sum of the sections it applies to ("all": every section and custom
+// section), rounded to the cent; a fixed row is its amount in cents.
+export function estimatedBreakdown(
+  doc: Pick<StructuredDocument, "catering" | "drinks" | "staffing" | "rentals" | "fees" | "customSections">,
+  adjustments: readonly Adjustment[],
+  sectionLabels: Record<PricedSection, string>,
+  guestCount: number | null,
+): EstimatedBreakdown {
+  const totals = sectionTotals(doc, guestCount);
+  const sections: EstimatedBreakdown["sections"] = [];
+  for (const [section, cents] of Object.entries(totals) as [PricedSection, number][])
+    if (cents) sections.push({ key: section, section, label: sectionLabels[section], cents });
+  for (const custom of doc.customSections)
+    if (custom.lines.length)
+      sections.push({ key: `custom:${custom.id}`, section: null, label: custom.title, cents: custom.lines.reduce((sum, line) => sum + line.amountCents, 0) });
+  const beforeFeesCents = sections.reduce((sum, row) => sum + row.cents, 0);
+  const base = (applies: Adjustment["appliesTo"]) =>
+    applies === "all" ? beforeFeesCents : applies.reduce((sum, section) => sum + totals[section], 0);
+  const order = { fee: 0, discount: 1, tax: 2 } as const;
+  const rows = [...adjustments].sort((a, b) => order[a.type] - order[b.type]).map((adjustment) => {
+    const amount = adjustment.mode === "percent" ? Math.round((base(adjustment.appliesTo) * adjustment.amount) / 100) : Math.round(adjustment.amount);
+    return { id: adjustment.id, label: adjustment.label, type: adjustment.type, cents: adjustment.type === "discount" ? -amount : amount };
+  });
+  return { sections, beforeFeesCents, adjustments: rows, totalCents: beforeFeesCents + rows.reduce((sum, row) => sum + row.cents, 0) };
+}
+
 export type BreakdownRow = { label: string; cents: number; kind: "section" | "custom" | "fee" | "discount" | "tax" | "total" };
 
-// Category rows (one per section with a total, then each custom section's
-// priced lines as its own row), then fees, discounts (negative) and taxes,
-// each worked out on the sections it applies to, then the Total Cost.
+// The printed breakdown (FLOW-516): category rows (one per section with a
+// total, then each custom section's priced lines as its own row), then fees,
+// discounts (negative) and taxes that come to something, then the Total Cost.
 export function breakdownRows(
   doc: StructuredDocument,
-  adjustments: z.infer<typeof adjustmentSchema>[],
+  adjustments: Adjustment[],
   sectionLabels: Record<PricedSection, string>,
   guestCount: number | null,
 ): BreakdownRow[] {
-  const totals = sectionTotals(doc, guestCount);
-  const rows: BreakdownRow[] = [];
-  for (const [section, cents] of Object.entries(totals) as [PricedSection, number][])
-    if (cents) rows.push({ label: sectionLabels[section], cents, kind: "section" });
-  for (const custom of doc.customSections) {
-    const cents = custom.lines.reduce((sum, line) => sum + line.amountCents, 0);
-    if (custom.lines.length) rows.push({ label: custom.title, cents, kind: "custom" });
-  }
-  const customCents = rows.filter((row) => row.kind === "custom").reduce((sum, row) => sum + row.cents, 0);
-  const base = (applies: "all" | PricedSection[]) =>
-    applies === "all"
-      ? Object.values(totals).reduce((sum, cents) => sum + cents, 0) + customCents
-      : applies.reduce((sum, section) => sum + totals[section], 0);
-  const order = { fee: 0, discount: 1, tax: 2 } as const;
-  for (const adjustment of [...adjustments].sort((a, b) => order[a.type] - order[b.type])) {
-    const amount = adjustment.mode === "percent" ? Math.round((base(adjustment.appliesTo) * adjustment.amount) / 100) : Math.round(adjustment.amount);
-    if (!amount) continue;
-    rows.push({ label: adjustment.label, cents: adjustment.type === "discount" ? -amount : amount, kind: adjustment.type });
-  }
-  rows.push({ label: "Total Cost", cents: rows.reduce((sum, row) => sum + row.cents, 0), kind: "total" });
-  return rows;
+  const breakdown = estimatedBreakdown(doc, adjustments, sectionLabels, guestCount);
+  return [
+    ...breakdown.sections.map((row): BreakdownRow => ({ label: row.label, cents: row.cents, kind: row.section ? "section" : "custom" })),
+    ...breakdown.adjustments.filter((row) => row.cents).map((row): BreakdownRow => ({ label: row.label, cents: row.cents, kind: row.type })),
+    { label: "Total Cost", cents: breakdown.totalCents, kind: "total" },
+  ];
 }
+
+// FLOW-518: the version keeps proposal_versions.pricing filled for its existing
+// readers: each priced line as a priced line (in its section), the totals as
+// worked out here (subtotal: total before fees; total: Total Cost). Fees,
+// discounts and taxes apply to sets of sections, so they live only in the
+// totals; a line with a negative amount is counted in the totals only.
+export function structuredPricing(doc: StructuredDocument, adjustments: readonly Adjustment[], guestCount: number | null): ProposalPricing {
+  const lines: PricedLine[] = [];
+  const add = (line: Omit<PricedLine, "notes"> & { notes?: string }) => {
+    if ((line.unitPriceCents ?? 0) >= 0 && line.name.trim()) lines.push({ notes: "", ...line, name: line.name.trim().slice(0, 200) });
+  };
+  if (doc.catering.perGuestCents !== null)
+    add({ id: "catering:per-guest", kind: "menu", section: "Catering quote", name: "Price per guest", quantity: guestCount ?? 0, unitPriceCents: doc.catering.perGuestCents });
+  for (const item of doc.catering.customItems)
+    add({ id: `catering:${item.id}`, kind: "menu", section: "Catering quote", name: item.name, notes: item.details, quantity: 1, unitPriceCents: item.priceCents });
+  for (const pack of doc.drinks)
+    add({ id: `drinks:${pack.id}`, kind: "drink", section: "Drinks", name: pack.name, quantity: 1, unitPriceCents: pack.priceCents });
+  for (const line of doc.staffing)
+    add({ id: `staffing:${line.id}`, kind: "service", section: "Staffing", name: line.position, quantity: line.hours * line.count, unitPriceCents: line.hourlyRateCents });
+  for (const line of doc.rentals)
+    add({ id: `rentals:${line.id}`, kind: "rental", section: "Rentals", name: line.item, notes: line.details, quantity: line.quantity, unitPriceCents: line.unitPriceCents });
+  for (const line of doc.fees)
+    add({ id: `fees:${line.id}`, kind: "service", section: "Fees", name: line.name, quantity: 1, unitPriceCents: line.amountCents });
+  for (const custom of doc.customSections)
+    for (const line of custom.lines)
+      add({ id: `custom:${custom.id}:${line.id}`, kind: "service", section: custom.title.slice(0, 100), name: line.name, quantity: 1, unitPriceCents: line.amountCents });
+  const breakdown = estimatedBreakdown(doc, adjustments, pricedSectionLabels, guestCount);
+  return { lines, percentRows: [], subtotalCents: Math.max(0, breakdown.beforeFeesCents), totalCents: Math.max(0, breakdown.totalCents) };
+}
+
+// --- The editor's catalog and associated rentals (FLOW-518) ------------------------
+
+// GET /api/proposals/:id/structured/catalog: what the Add item and Add rental
+// searches offer. Menu items are active Recipe Book recipes; rentals are live
+// rental Master Inventory items with their rental price.
+export const structuredCatalogSchema = z.object({
+  menuItems: z.array(z.object({ id, name: z.string(), category: z.string() })),
+  rentals: z.array(z.object({ id, name: z.string(), category: z.string(), rentalPriceCents: z.number().int().nullable() })),
+});
+export type StructuredCatalog = z.infer<typeof structuredCatalogSchema>;
+
+// POST /api/proposals/:id/structured/rentals: the Rentals lines brought in line
+// with the menu items' associated rentals (FLOW-488), as the event's linked
+// inventory sync does it (no buffer, rounded up, hand changes kept).
+export const structuredRentalsInputSchema = z.object({
+  rentals: z.array(rentalLineSchema).max(300),
+  recipeIds: z.array(id).max(300),
+}).strict();
+export const structuredRentalsSchema = z.object({ rentals: z.array(rentalLineSchema) });
 
 // GET /api/proposals/:id/structured and POST …/structured/new (FLOW-517): what
 // the editor and the renderer need: the template version, the document, the
