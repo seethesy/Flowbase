@@ -2789,6 +2789,13 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   min-width: 0;
   min-height: 0;
 }
+/* A free element keeps its stacking order inline (FLOW-462); while one is
+   selected its area sits above the row's guides and quick-action bar
+   (FLOW-528), as a selected element in a cell does, so its mini toolbar stays
+   on top. */
+.grid-free-area:has(> [data-selected="true"]) {
+  z-index: 20;
+}
 .grid-free-area > * {
   box-sizing: border-box;
   min-width: 0;

@@ -35,9 +35,10 @@ export const stacked = (id: string, y: number, at: number, sub: number, x = 0, w
   builtin(id, x, y, w, 1, { at, sub, ...extra });
 
 // PUT /api/layout/:pageKey as the signed-in browser user.
-export async function putLayout(page: Page, pageKey: string, doc: unknown) {
-  // PUT takes versions 5 and 6 (FLOW-528); a version 4 seed goes as version 5.
-  const layout = (doc as { version?: number } | null)?.version === 4 ? convertV4(doc as LayoutDocV4) : doc;
+export async function putLayout(page: Page, pageKey: string, doc: unknown, { asIs = false } = {}) {
+  // PUT takes versions 5 and 6 (FLOW-528); a version 4 seed goes as version 5
+  // unless sent as is.
+  const layout = !asIs && (doc as { version?: number } | null)?.version === 4 ? convertV4(doc as LayoutDocV4) : doc;
   return page.evaluate(
     async ({ pageKey, layout }) => {
       const token = JSON.parse(localStorage.getItem("sb-test-auth-token") ?? "{}").access_token as string;

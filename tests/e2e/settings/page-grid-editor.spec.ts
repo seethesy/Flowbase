@@ -253,7 +253,7 @@ test("a saved version 2 layout opens converted, the first Save writes version 6,
   await save(page);
   expect(await stored()).toMatchObject({ version: 6, grid: { rows: [{ height: 225, cols: [10000] }, { height: 630, cols: [10000] }] } });
   for (const version of [1, 2, 3, 4])
-    expect((await putLayout(page, KEY, { version, grid: { cols: [10000], rows: [10000], regions: [] }, blocks: [], tables: {}, fieldBoxes: {} })).status).toBe(400);
+    expect((await putLayout(page, KEY, { version, grid: { cols: [10000], rows: [10000], regions: [] }, blocks: [], tables: {}, fieldBoxes: {} }, { asIs: true })).status).toBe(400);
 });
 
 test("a version 5 row of 40% renders at least 360 px whatever the window's height (FLOW-528 AC1)", async ({ page }) => {
