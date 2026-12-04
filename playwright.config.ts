@@ -12,12 +12,16 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   globalSetup: "./tests/e2e/global-setup.ts",
-  retries: process.env.CI ? 2 : 0,
-  // Stop repeated systemic failures early instead of exhausting the CI budget.
-  maxFailures: process.env.CI ? 3 : undefined,
+  // FLOW-551: one retry in CI. A test that passes only on its retry is listed as
+  // flaky in the shard's job summary (timing-reporter.ts).
+  retries: process.env.CI ? 1 : 0,
+  // FLOW-551: report up to 10 failing tests per shard in one run, so a PR sees
+  // everything it broke at once; a systemic failure (every test failing) still
+  // stops well inside the job timeout. The same cap holds for the full run on main.
+  maxFailures: process.env.CI ? 10 : undefined,
   // FLOW-494: CI also records per-spec durations (e2e-timings/, uploaded per shard).
   reporter: process.env.CI
-    ? [["github"], ["./tests/e2e/timing-reporter.ts"]]
+    ? [["github"], ["./tests/e2e/timing-reporter.ts", { summaryFile: process.env.GITHUB_STEP_SUMMARY }]]
     : "list",
   use: {
     baseURL: "http://127.0.0.1:4173",
