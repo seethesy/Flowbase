@@ -269,6 +269,9 @@ test("task tables: done turns the row green, Pick up becomes Drop, Delete has Un
     { title: "Today task", assigneeIds: [admin.id], dueAt: businessTimeToUtc(today(), "23:30").toISOString() },
     { title: "Open task", assigneeIds: [fullTimeStaff.id], dueAt: inDays(3) },
   ]);
+  // The page's clock is noon today (business time), so "due today at 23:30" is
+  // still to come whenever the test runs (it read as overdue after 23:30).
+  await page.clock.setFixedTime(businessTimeToUtc(today(), "12:00"));
   await page.goto("/#/tasks");
   const all = page.getByRole("region", { name: "All Tasks" });
   await expect(all.getByRole("row", { name: /Today task/ })).toHaveClass(/task-row--today/);
