@@ -1,17 +1,10 @@
-/* FLOW-401: the proposal document editor: a toolbar and a Letter-width page. */
+/* FLOW-401: a Word version on a Letter-width page; read-only since FLOW-523. */
 .doc-editor { display: flex; flex-direction: column; gap: 10px; }
-.doc-editor-bar {
-  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, white);
-}
-.doc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
-.doc-toolbar select { max-width: 130px; }
-.doc-toolbar-color input { width: 32px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; }
-.doc-toolbar-table { display: inline-flex; flex-wrap: wrap; gap: 2px; padding-left: 6px; border-left: 1px solid var(--border); }
-.doc-editor-save { display: inline-flex; align-items: center; gap: 8px; }
 .doc-editor-lock, .doc-editor-draft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .doc-editor-draft { padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; }
-.doc-editor-warnings ul { margin: 4px 0 0; padding-left: 18px; }
+.doc-editor-readonly { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--soft); }
+.doc-editor-readonly p { margin: 0; }
 
 .doc-page {
   width: min(100%, 8.5in); margin: 0 auto; padding: 0.6in 0.8in; box-sizing: border-box;
