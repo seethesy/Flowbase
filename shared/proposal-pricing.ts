@@ -129,17 +129,26 @@ export const DRINKS_SECTION = "Drinks";
 export const drinkLineId = (packageId: string) => `drink:${packageId}`;
 export const isDrinkPackageLine = (line: { id: string }) => line.id.startsWith("drink:");
 export function drinkPackageLines(
-  packages: readonly { id: string; name: string; clientDescription: string; pricePerGuestCents: number | null }[],
+  packages: readonly {
+    packageId: string;
+    name: string;
+    clientDescription: string;
+    // FLOW-514: per guest prints guests × the per-guest price; any other mode one
+    // line at the package's price on the event.
+    pricing: { mode: string; priceCents: number | null };
+    priceCents: number | null;
+  }[],
   guestCount: number | null,
 ): PricedLine[] {
   return packages.map((pack) => ({
-    id: drinkLineId(pack.id),
+    id: drinkLineId(pack.packageId),
     kind: "drink",
     section: DRINKS_SECTION,
     name: pack.name,
     notes: pack.clientDescription,
-    quantity: guestCount,
-    unitPriceCents: pack.pricePerGuestCents,
+    ...(pack.pricing.mode === "per_guest"
+      ? { quantity: guestCount, unitPriceCents: pack.pricing.priceCents }
+      : { quantity: 1, unitPriceCents: pack.priceCents }),
   }));
 }
 // The lines with their Drinks lines brought in line with the card: a package's

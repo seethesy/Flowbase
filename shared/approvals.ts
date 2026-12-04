@@ -37,6 +37,10 @@ export type ProposedChange = z.infer<typeof proposedChangeSchema>;
 // POST /api/approvals/<id>/approve. The comment is optional.
 export const approveInputSchema = z.object({
   comment: text(2000).default(""),
+  // FLOW-513: "Edit, then approve": the approver's own value for some of the
+  // requested fields, applied in place of the request's `to`. Only fields the
+  // request changes; the subject still checks each value.
+  edits: z.record(z.string().min(1).max(100), z.unknown()).optional(),
 });
 // POST /api/approvals/<id>/reject. Rejecting needs a comment saying why (AC2).
 export const rejectInputSchema = z.object({

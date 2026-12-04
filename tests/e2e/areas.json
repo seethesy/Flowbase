@@ -108,6 +108,7 @@
         "shared/event-staff.ts",
         "shared/event-timeline.ts",
         "shared/google-calendar.ts",
+        "shared/linked-inventory.ts",
         "shared/planning.ts",
         "shared/production.ts",
         "shared/pull-list.ts",

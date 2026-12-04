@@ -117,7 +117,7 @@ describe("drink packages (FLOW-484)", () => {
   it("lets the Admin create, change and archive a package, audited; planners read; others get 403", async () => {
     const prosecco = await barItem("Synthetic prosecco", 0);
     const cava = await barItem("Synthetic cava", 0);
-    const input = { name: "Synthetic Bubbles", pricePerGuestCents: 1200,
+    const input = { name: "Synthetic Bubbles", type: "alcoholic", pricing: { mode: "per_guest", priceCents: 1200 },
       lines: [{ itemId: prosecco.id, backups: [cava.id], amount: { type: "per_guests", value: 6 } }] };
     const created = await admin.send<DrinkPackage>("POST", "/api/drink-packages", input, 201);
     expect(created.lines[0]).toMatchObject({ itemName: "Synthetic prosecco", backups: [{ itemName: "Synthetic cava", archived: false }] });
@@ -200,5 +200,64 @@ describe("the Drinks card (FLOW-487)", () => {
     const other = await admin.send<DrinkPackage>("POST", "/api/drink-packages", { name: "Synthetic Old", lines: [] }, 201);
     await admin.send("POST", `/api/drink-packages/${other.id}/archive`, {});
     expect((await sue.call("PUT", path, { packages: [{ packageId: pkg.id }, { packageId: other.id }] })).status).toBe(400);
+  });
+});
+
+// FLOW-514: package types and pricing on the event, this event's price changes,
+// custom packages, and drink menu items that are not stock.
+describe("drink package pricing and custom packages (FLOW-514)", () => {
+  const recipeIds: string[] = [];
+  afterAll(async () => {
+    if (recipeIds.length) await db.delete(schema.recipes).where(inArray(schema.recipes.id, recipeIds));
+  });
+  const price = (drinks: EventDrinks, name: string) => drinks.packages.find((each) => each.name === name)?.priceCents;
+
+  it("prices each package for the guest count, reprices when it changes, and keeps this event's price apart (AC1, AC2, AC5, AC6)", async () => {
+    const lager = await barItem("Synthetic lager", 500);
+    const duo = await admin.send<DrinkPackage>("POST", "/api/drink-packages", {
+      name: "Mocktail Duo", type: "non_alcoholic", pricing: { mode: "per_guest", priceCents: 1000 } }, 201);
+    const hourly = await admin.send<DrinkPackage>("POST", "/api/drink-packages", {
+      name: "Synthetic Beer Bar", type: "alcoholic", pricing: { mode: "per_serving_hourly", priceCents: 800, servingsPerGuestPerHour: 1.5 },
+      lines: [{ itemId: lager.id, amount: { type: "per_guest", value: 1 } }] }, 201);
+    expect((await admin.call("POST", "/api/drink-packages", { name: "Synthetic Mocktails", type: "non_alcoholic",
+      pricing: { mode: "per_serving_hourly", priceCents: 800, servingsPerGuestPerHour: 1.5 } })).status).toBe(400);
+    const event = await newEvent(45);
+    const path = `/api/events/${event.id}/drinks`;
+    let drinks = await admin.send<EventDrinks>("PUT", path, { packages: [{ packageId: duo.id }, { packageId: hourly.id, barHours: 4 }] });
+    expect([price(drinks, "Mocktail Duo"), price(drinks, "Synthetic Beer Bar")]).toEqual([45000, 216000]);
+    expect(drinks.packages.map((each) => each.type)).toEqual(["non_alcoholic", "alcoholic"]);
+    await setGuests(event.id, 50);
+    drinks = await admin.send<EventDrinks>("GET", path);
+    expect([price(drinks, "Mocktail Duo"), price(drinks, "Synthetic Beer Bar")]).toEqual([50000, 240000]);
+    drinks = await admin.send<EventDrinks>("PUT", path, { packages: [{ packageId: duo.id }, { packageId: hourly.id, barHours: 4, priceCents: 900 }] });
+    expect(price(drinks, "Synthetic Beer Bar")).toBe(270000);
+    const [stored] = await db.select().from(schema.drinkPackages).where(eq(schema.drinkPackages.id, hourly.id));
+    expect(stored.pricing).toEqual({ mode: "per_serving_hourly", priceCents: 800, servingsPerGuestPerHour: 1.5 });
+  });
+
+  it("prices a custom package with custom drink names and adds nothing to the bar quantities (AC3)", async () => {
+    const event = await newEvent(45);
+    const custom = { id: "c5140000-0000-4000-8000-000000000001", name: "Holiday Signature Cocktails", type: "alcoholic",
+      pricing: { mode: "single", priceCents: 30000 },
+      lines: ["Cranberry Mule", "Peppermint Martini", "Spiced Cider Punch"].map((name) => ({ kind: "custom", name })) };
+    const drinks = await admin.send<EventDrinks>("PUT", `/api/events/${event.id}/drinks`, { packages: [], custom: [custom] });
+    expect(drinks.packages[0]).toMatchObject({ custom: true, name: "Holiday Signature Cocktails", priceCents: 30000, rows: [],
+      customDrinks: ["Cranberry Mule", "Peppermint Martini", "Spiced Cider Punch"] });
+    expect(await barNeeds(event.id)).toEqual([]);
+  });
+
+  it("takes a drink menu item as a package line, shown on the Drinks card and not in the bar quantities (AC8)", async () => {
+    const [lemonade, cake] = await db.insert(schema.recipes).values([
+      { name: "Synthetic lavender lemonade", category: "Drinks" },
+      { name: "Synthetic cake", category: "Desserts" },
+    ]).returning();
+    recipeIds.push(lemonade.id, cake.id);
+    expect((await admin.call("POST", "/api/drink-packages", { name: "Synthetic Cake Bar", menuItems: [cake.id] })).status).toBe(400);
+    const pkg = await admin.send<DrinkPackage>("POST", "/api/drink-packages", { name: "Synthetic Lemonade Stand", menuItems: [lemonade.id] }, 201);
+    expect(pkg.menuItems).toEqual([{ recipeId: lemonade.id, name: "Synthetic lavender lemonade", archived: false }]);
+    const event = await newEvent(20);
+    const drinks = await admin.send<EventDrinks>("PUT", `/api/events/${event.id}/drinks`, { packages: [{ packageId: pkg.id }] });
+    expect(drinks.packages[0].menuItems).toEqual([{ recipeId: lemonade.id, name: "Synthetic lavender lemonade" }]);
+    expect(await barNeeds(event.id)).toEqual([]);
   });
 });

@@ -42,6 +42,18 @@ export const staffMemberSchema = z.object({
   // channel (FLOW-52).
   smsConsent: z.boolean(),
   smsConsentAt: z.iso.datetime().nullable(),
+  // FLOW-513: the live title and bio on proposals ("" when not set), readable
+  // by everyone who can see the directory.
+  proposalTitle: z.string().default(""),
+  proposalBio: z.string().default(""),
+  // The person's pending change waiting for Admin: only for them and for
+  // people who manage users; null when there is none.
+  proposalRequest: z.object({
+    id,
+    sentAt: z.iso.datetime(),
+    proposalTitle: z.string(),
+    proposalBio: z.string(),
+  }).nullable().optional(),
   // Staff pay (FLOW-270): present only for people who may read pay (Admin and
   // Technical by default, the Staff pay area of FLOW-269). Everyone else's
   // response has no pay keys at all.
@@ -51,6 +63,19 @@ export const staffMemberSchema = z.object({
 export type StaffMember = z.infer<typeof staffMemberSchema>;
 
 const mobile = text(40).min(1, "Mobile number is required.");
+// FLOW-513: both optional, always; the bio keeps its line breaks.
+export const MAX_PROPOSAL_TITLE = 100;
+export const MAX_PROPOSAL_BIO = 600;
+export const proposalTitleSchema = z.string().trim().max(MAX_PROPOSAL_TITLE, `Keep the title to ${MAX_PROPOSAL_TITLE} characters.`);
+export const proposalBioSchema = z.string()
+  .transform((value) => value.replace(/\r\n?/g, "\n").trim())
+  .pipe(z.string().max(MAX_PROPOSAL_BIO, `Keep the bio to ${MAX_PROPOSAL_BIO} characters.`));
+// POST /api/staff/<id>/proposal-request: the person's own title and bio, for approval.
+export const proposalRequestInputSchema = z.object({
+  proposalTitle: proposalTitleSchema.default(""),
+  proposalBio: proposalBioSchema.default(""),
+}).strict();
+export type ProposalRequestInput = z.input<typeof proposalRequestInputSchema>;
 export const staffUpdateSchema = z
   .object({
     name: text(200).min(1, "Name is required.").optional(),
@@ -71,6 +96,9 @@ export const staffUpdateSchema = z
     drives: z.boolean().nullable().optional(),
     hasCar: z.boolean().nullable().optional(),
     smsConsent: z.boolean().optional(),
+    // FLOW-513: Admin only; anyone else submits their own for approval.
+    proposalTitle: proposalTitleSchema.optional(),
+    proposalBio: proposalBioSchema.optional(),
     // Active or Inactive for staff without an account (FLOW-270 A3); people
     // with an account change status in Settings › Users.
     status: z.enum(["active", "deactivated"]).optional(),

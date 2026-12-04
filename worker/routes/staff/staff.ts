@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { staffCreateSchema, staffUpdateSchema } from "../../../shared/staff";
+import { proposalRequestInputSchema, staffCreateSchema, staffUpdateSchema } from "../../../shared/staff";
+import { requestProposalBio } from "../../records/staff/proposal-bio";
 import { requirePermission } from "../../auth";
 import {
   idParam,
@@ -31,6 +32,12 @@ export function staffRoutes(options: { withDb?: RunWithDb }) {
   routes.get("/:id", requirePermission("staff.read"), async (c) => {
     const id = idParam(c, "Staff member");
     return c.json(await record(c, (db, actor) => getStaffMember(db, actor, id)));
+  });
+  // FLOW-513: a person's own proposal title and bio, for Admin approval.
+  routes.post("/:id/proposal-request", requirePermission("staff.update_self"), async (c) => {
+    const id = idParam(c, "Staff member");
+    const input = await parseBody(c, proposalRequestInputSchema);
+    return c.json(await record(c, (db, actor) => requestProposalBio(db, actor, id, input)));
   });
   routes.patch("/:id", requirePermission("staff.update_self"), async (c) => {
     const id = idParam(c, "Staff member");

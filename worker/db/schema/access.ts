@@ -57,6 +57,10 @@ export const users = pgTable(
     address: text("address").notNull().default(""),
     drives: boolean("drives"),
     hasCar: boolean("has_car"),
+    // FLOW-513: shown on proposals' "The Team" section; optional, readable by the
+    // directory. Admin edits them; anyone else's own change goes to Admin approval.
+    proposalTitle: text("proposal_title").notNull().default(""),
+    proposalBio: text("proposal_bio").notNull().default(""),
   },
   (table) => [
     // Staff without accounts have no email, so only real addresses are unique.

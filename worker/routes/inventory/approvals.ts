@@ -51,7 +51,7 @@ export function approvalRoutes(options: { withDb?: RunWithDb }) {
     return c.json(
       await record(c, async (db, actor) => {
         await db.transaction((tx) =>
-          decideApproval(tx, actor, id, "approve", input.comment),
+          decideApproval(tx, actor, id, "approve", input.comment, input.edits),
         );
         return getApproval(db, actor, id);
       }),

@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Plus, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
-import type { EventDrinks, EventDrinksValue } from "../../../shared/drinks";
+import { drinkPricingLabels, drinkTypeLabels, isDrinkRecipe, type EventDrinks, type EventDrinksValue } from "../../../shared/drinks";
+import { formatCents } from "../../../shared/proposal-pricing";
+import { CustomDrinkPackageForm } from "./event-drinks-custom";
 import { useResource } from "../../app/useResource";
 import { Button, ErrorText, LoadingSkeleton, Section } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { allPages, inventoryApi } from "../../services/core";
+import { allPages, inventoryApi, recipesApi } from "../../services/core";
 import { planningApi } from "../../services/planning";
 import { Plural, T, useCopy } from "../../app/copy";
 import "./event-drinks.css";
@@ -29,6 +31,8 @@ export function EventDrinksSection({ event }: { event: FlowEvent }) {
     () => allPages((cursor) => inventoryApi.list({ list: "bar" }, cursor)),
     { reference: true, enabled: canEdit },
   );
+  // FLOW-514: drink menu items for custom packages.
+  const menu = useResource(["recipes", "drinks"], () => recipesApi.list(), { reference: true, enabled: canEdit });
   const qtyPlaceholder = useCopy("event-drinks.qty.placeholder", "Qty");
   const [error, setError] = useState("");
   const [extra, setExtra] = useState({ itemId: "", quantity: "" });
@@ -47,6 +51,19 @@ export function EventDrinksSection({ event }: { event: FlowEvent }) {
   };
   const withPackage = (packageId: string, change: (saved: Saved["packages"][number]) => Saved["packages"][number]) =>
     save({ ...value, packages: value.packages.map((each) => (each.packageId === packageId ? change(each) : each)) });
+  // FLOW-514: this event's price, servings and bar hours for a catalog package.
+  const override = (packageId: string, key: "priceCents" | "servingsPerGuestPerHour" | "barHours", raw: string, current: number | null) => {
+    const text = raw.trim();
+    const next = text === "" ? undefined : key === "priceCents" ? Math.round(Number(text) * 100) : Number(text);
+    if (next !== undefined && (!Number.isFinite(next) || next < 0)) return;
+    if (next === current) return;
+    void withPackage(packageId, (entry) => {
+      const copy = { ...entry };
+      if (next === undefined) delete copy[key];
+      else copy[key] = next;
+      return copy;
+    });
+  };
   const offered = (packages.data ?? []).filter(
     (each) => !each.archived && !value.packages.some((saved) => saved.packageId === each.id),
   );
@@ -76,7 +93,13 @@ export function EventDrinksSection({ event }: { event: FlowEvent }) {
           <details key={each.packageId} className="drinks-package" open data-package={each.name}>
             <summary>
               <strong>{each.name}</strong>
+              {/* FLOW-514: the type tag and the package's price on this event. */}
+              <span className="badge" data-drink-type={each.type}>{drinkTypeLabels[each.type]}</span>
+              {each.custom && <span className="badge"><T id="event-drinks.custom-tag">Custom</T></span>}
               <span className="muted"> · <Plural id="event-drinks.guests" count={data.guests} one="{count} guest" other="{count} guests" /></span>
+              <span className="drinks-price" aria-label={`Price of ${each.name}`}>
+                {each.priceCents === null ? <T id="event-drinks.unpriced">No price</T> : formatCents(each.priceCents)}
+              </span>
               {each.archived && <span className="badge"><T id="event-drinks.archived">Archived</T></span>}
               {canEdit && (
                 <Button
@@ -84,13 +107,54 @@ export function EventDrinksSection({ event }: { event: FlowEvent }) {
                   aria-label={`Remove ${each.name}`}
                   onClick={(e) => {
                     e.preventDefault();
-                    void save({ ...value, packages: value.packages.filter((entry) => entry.packageId !== each.packageId) });
+                    void save(each.custom
+                      ? { ...value, custom: value.custom.filter((entry) => entry.id !== each.packageId) }
+                      : { ...value, packages: value.packages.filter((entry) => entry.packageId !== each.packageId) });
                   }}
                 >
                   <Trash2 size={14} /> <T id="event-drinks.remove">Remove</T>
                 </Button>
               )}
             </summary>
+            <p className="drinks-pricing muted">
+              {drinkPricingLabels[each.pricing.mode]}
+              {canEdit && !each.custom && (
+                <>
+                  {" · "}
+                  <label>
+                    <T id="event-drinks.event-price">Price on this event</T>{" "}
+                    <input className="drinks-qty" aria-label={`Event price of ${each.name}`} inputMode="decimal"
+                      key={`${each.pricing.priceCents}`}
+                      defaultValue={each.pricing.priceCents === null ? "" : (each.pricing.priceCents / 100).toFixed(2)}
+                      onBlur={(e) => override(each.packageId, "priceCents", e.target.value, each.pricing.priceCents)} />
+                  </label>
+                  {each.pricing.mode === "per_serving_hourly" && (
+                    <>
+                      {" "}
+                      <label>
+                        <T id="event-drinks.servings-hour">Servings per guest per hour</T>{" "}
+                        <input className="drinks-qty" aria-label={`Servings per guest per hour of ${each.name}`} inputMode="decimal"
+                          key={`s${each.pricing.servingsPerGuestPerHour}`} defaultValue={each.pricing.servingsPerGuestPerHour}
+                          onBlur={(e) => override(each.packageId, "servingsPerGuestPerHour", e.target.value, each.pricing.mode === "per_serving_hourly" ? each.pricing.servingsPerGuestPerHour : null)} />
+                      </label>{" "}
+                      <label>
+                        <T id="event-drinks.bar-hours">Bar hours</T>{" "}
+                        <input className="drinks-qty" aria-label={`Bar hours of ${each.name}`} inputMode="decimal"
+                          key={`h${each.barHours}`} defaultValue={each.barHours}
+                          onBlur={(e) => override(each.packageId, "barHours", e.target.value, each.barHours)} />
+                      </label>
+                    </>
+                  )}
+                </>
+              )}
+            </p>
+            {(each.menuItems.length > 0 || each.customDrinks.length > 0) && (
+              <ul className="drinks-names" aria-label={`Other drinks in ${each.name}`}>
+                {each.menuItems.map((item) => <li key={item.recipeId}>{item.name} <small className="muted"><T id="event-drinks.menu-item">(menu item)</T></small></li>)}
+                {each.customDrinks.map((name, i) => <li key={`${name}${i}`}>{name} <small className="muted"><T id="event-drinks.custom-drink">(custom drink)</T></small></li>)}
+              </ul>
+            )}
+            {each.rows.length > 0 && (
             <table className="drinks-table">
               <thead>
                 <tr>
@@ -156,6 +220,7 @@ export function EventDrinksSection({ event }: { event: FlowEvent }) {
                 ))}
               </tbody>
             </table>
+            )}
             {each.removed.length > 0 && (
               <p className="muted drinks-removed">
                 <T id="event-drinks.removed-here">{"Removed on this event: "}</T>
@@ -177,6 +242,15 @@ export function EventDrinksSection({ event }: { event: FlowEvent }) {
             )}
           </details>
       ))}
+      {canEdit && (
+        <CustomDrinkPackageForm
+          barItems={(barItems.data ?? []).filter((item) => !item.archivedAt).map((item) => ({ id: item.id, name: item.name }))}
+          menuItems={(menu.data ?? []).filter(isDrinkRecipe).map((recipe) => ({ id: recipe.id, name: recipe.name }))}
+          onAdd={async (pack) => {
+            drinks.replace(await planningApi.setDrinks(event.id, { ...value, custom: [...value.custom, pack] }));
+          }}
+        />
+      )}
       {(data.extras.length > 0 || canEdit) && (
         <div className="drinks-extras">
           <h3><T id="event-drinks.just-for-this-event">Just for this event</T></h3>

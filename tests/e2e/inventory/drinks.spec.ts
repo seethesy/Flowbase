@@ -23,7 +23,7 @@ test("builds a drink package with lines, backups and amounts, and warns about an
   await page.getByRole("button", { name: "New package" }).click();
   const form = page.getByRole("form", { name: "Drink package" });
   await form.getByLabel("Package name").fill("Synthetic Open Bar");
-  await form.getByLabel("Price per guest").fill("18.50");
+  await form.getByLabel("Price", { exact: true }).fill("18.50");
 
   await form.getByRole("button", { name: "Add line" }).click();
   await choose(form.getByRole("combobox", { name: "Item of line 1" }), { label: "Synthetic prosecco" });
@@ -40,7 +40,7 @@ test("builds a drink package with lines, backups and amounts, and warns about an
   await expect(page.getByRole("list", { name: "Drink packages" })).toContainText("Synthetic Open Bar");
 
   const [saved] = await browserDb((db) => db.select().from(s.drinkPackages));
-  expect(saved).toMatchObject({ name: "Synthetic Open Bar", pricePerGuestCents: 1850 });
+  expect(saved).toMatchObject({ name: "Synthetic Open Bar", type: "non_alcoholic", pricing: { mode: "per_guest", priceCents: 1850 } });
   expect(saved.lines).toEqual([
     { itemId: prosecco.id, backups: [cava.id], amount: { type: "per_guests", value: 6 } },
     { itemId: lager.id, backups: [], amount: { type: "per_guest", value: 1.5 } },
@@ -106,4 +106,31 @@ test("adds a package to an event, works out quantities, takes a shortfall from t
   await expect.poll(() => browserDb(async (db) => (await db.select().from(s.eventRequirements))
     .filter((row) => row.source === "bar" && !row.archivedAt).map((row) => [row.itemId, row.quantity])))
     .toEqual([[lime.id, 12]]);
+});
+
+// FLOW-514: a custom package for one event, with a custom drink name; it is
+// priced as one cost and adds nothing to the bar quantities.
+test("adds a custom package with a custom drink name on the event's Drinks card (FLOW-514)", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), guestCount: 45 }] });
+  await browserDb((db) => db.insert(s.eventCardChoices).values({ eventId: fallGala().id, cardId: "drinks", shown: true }));
+  await page.goto(`/#/events/${fallGala().id}`);
+  await page.locator('[data-hub-section="drinks"]').scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Add a custom package" }).click();
+  const form = page.getByRole("form", { name: "Custom package" });
+  await form.getByLabel("Custom package name").fill("Holiday Signature Cocktails");
+  await form.getByLabel("Custom package price").fill("300");
+  const picker = form.getByRole("combobox", { name: "Add a drink to the custom package" });
+  await picker.click();
+  await page.getByRole("textbox", { name: "Add option" }).fill("Cranberry Mule");
+  await page.getByRole("textbox", { name: "Add option" }).press("Enter");
+  await expect(form.getByRole("list", { name: "Custom package lines" })).toContainText("Cranberry Mule");
+  await form.getByRole("button", { name: "Add package" }).click();
+
+  const pkg = page.locator('.drinks-package[data-package="Holiday Signature Cocktails"]');
+  await expect(pkg.locator("summary")).toContainText("Alcoholic");
+  await expect(pkg.getByLabel("Price of Holiday Signature Cocktails")).toHaveText("$300.00");
+  await expect(pkg.getByRole("list", { name: "Other drinks in Holiday Signature Cocktails" })).toContainText("Cranberry Mule");
+  const [stored] = await browserDb((db) => db.select().from(s.eventDrinks));
+  expect(stored.value.custom?.[0]).toMatchObject({ name: "Holiday Signature Cocktails", lines: [{ kind: "custom", name: "Cranberry Mule" }] });
+  expect((await browserDb((db) => db.select().from(s.eventRequirements))).filter((row) => row.source === "bar" && !row.archivedAt)).toEqual([]);
 });
