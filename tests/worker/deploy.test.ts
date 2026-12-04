@@ -55,9 +55,13 @@ describe("production deploy (FLOW-25)", () => {
     ]);
   });
 
-  it("is not triggered by GitHub Actions on merge", () => {
+  // FLOW-548: CI runs the full suite on a push to `main` and then moves the
+  // `production` branch, which Workers Builds deploys. Actions itself never
+  // deploys and holds no deploy credentials.
+  it("is never run by GitHub Actions", () => {
     const ci = read(".github/workflows/ci.yml");
-    expect(ci).not.toMatch(/^\s*push:/m);
+    expect(ci).not.toMatch(/wrangler (?:deploy|versions)|npm run deploy|deploy:migrate/);
+    expect(ci).not.toMatch(/secrets\./);
   });
 });
 
