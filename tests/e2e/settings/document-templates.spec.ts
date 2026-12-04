@@ -32,13 +32,13 @@ test("reorders a block and publishes the draft as version 2 (AC2, AC4)", async (
 test("previews the default invoice with its number and deposit", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/settings?view=templates");
+  await startEditing(page);
   await page.getByRole("button", { name: /Base default invoice/ }).click();
   await page.getByRole("button", { name: "Preview with a sample event" }).click();
   const preview = page.locator("svg.document-preview-page").first();
   await expect(preview).toBeVisible();
   await expect(preview).toContainText("INV-1205");
   await expect(preview).toContainText("Paid to date");
-  await startEditing(page);
   await expect(page.getByRole("button", { name: "Back to the builder" })).toBeVisible();
   await expectNoCrowding(page.getByRole("button", { name: "Back to the builder" }).locator(".."));
 });

@@ -24,11 +24,11 @@ test("pending invoices, disabled sending, full payment and review at 1280 with e
   await expectNoCrowding(page.locator(".invoice-actions").first());
   await cancelEditing(page);
   await page.getByRole("link", { name: "Review", exact: true }).click();
-  await expect(page.getByLabel("Description", { exact: true })).toHaveValue("Garden salad");
+  await expect(page.getByRole("textbox", { name: "Description", exact: true })).toHaveValue("Garden salad");
   await startEditing(page);
   await expectNoCrowding(page.locator(".invoice-edit-line").first());
   await cancelEditing(page);
-  await page.getByLabel("Description", { exact: true }).fill("Garden salad and soup");
+  await page.getByRole("textbox", { name: "Description", exact: true }).fill("Garden salad and soup");
   await page.getByRole("button", { name: "Save invoice", exact: true }).click();
   await expect.poll(async () => (await browserDb((db) => db.select().from(invoices)))[0].content.lines[0].description).toBe("Garden salad and soup");
   await page.goto("/#/sales/invoices");
