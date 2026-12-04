@@ -138,7 +138,7 @@ function ListSettings() {
             ) : (
               <>
                 <span>{value.label}</span>
-                <span className="settings-actions">
+                <span className="settings-actions"><LayoutRow rowKey="lists.value-actions">
                   <Button
                     variant="outline"
                     size="icon"
@@ -176,7 +176,7 @@ function ListSettings() {
                   >
                     <T id="settings.list-settings.archive">Archive</T>
                   </Button>
-                </span>
+                </LayoutRow></span>
               </>
             )}
           </li>
@@ -211,6 +211,8 @@ function ListSettings() {
           <ul className="settings-list">
             {archived.map((value) => (
               <li key={value.id}>
+                {/* FLOW-530: Restore is one item on every archived row. */}
+                <LayoutRow rowKey="lists.archived-row">
                 <span>{value.label}</span>
                 <Button
                   variant="outline"
@@ -224,6 +226,7 @@ function ListSettings() {
                 >
                   <T id="settings.list-settings.restore">Restore</T>
                 </Button>
+                </LayoutRow>
               </li>
             ))}
           </ul>

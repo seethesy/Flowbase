@@ -18,7 +18,8 @@ export function useDeletion() {
   return (name: string) => ({ at: new Date().toISOString(), by: (who || actor?.userId || "Admin").slice(0, 200), name: name.slice(0, 200) || "Item" });
 }
 // `label`: a button that reads as words (the inspector's "Delete heading").
-export function DeleteLayoutButton({ name, onDelete, permanent = false, label }: { name: string; onDelete: () => void; permanent?: boolean; label?: string }) {
+// `warning`: what stops working when it goes (a built-in card's button, FLOW-530 Q1 A).
+export function DeleteLayoutButton({ name, onDelete, permanent = false, label, warning }: { name: string; onDelete: () => void; permanent?: boolean; label?: string; warning?: string }) {
   const [open, setOpen] = useState(false);
   return <>
     <button type="button" className={permanent ? "layout-delete layout-delete--permanent" : label ? "layout-delete layout-delete--words" : "layout-delete"} aria-label={label ?? `${permanent ? "Delete forever" : "Delete"} ${name}`} onClick={() => setOpen(true)}>
@@ -26,7 +27,7 @@ export function DeleteLayoutButton({ name, onDelete, permanent = false, label }:
     </button>
     <ConfirmationDialog confirmLabel="Confirm" cancelLabel="Cancel" description="Changes apply when you save the layout." open={open} onClose={() => setOpen(false)} title={`${permanent ? "Delete forever" : "Delete"} ${name}?`}
       onConfirm={() => { onDelete(); setOpen(false); }}>
-      {permanent ? "This can't be undone. Built-in items return only through Reset this page to the original." : `Delete ${name} from this layout? You can restore it from the Deleted panel.`}
+      {permanent ? "This can't be undone. Built-in items return only through Reset this page to the original." : `${warning ? `${warning} ` : ""}Delete ${name} from this layout? You can restore it from the Deleted panel.`}
     </ConfirmationDialog>
   </>;
 }

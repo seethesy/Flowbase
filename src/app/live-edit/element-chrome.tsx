@@ -1,6 +1,6 @@
 import { elementName } from "./element-kinds";
 import { Stepper, TextStyleControls, textSizeActions } from "./inspector-controls";
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Palette, Pencil, Type } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Palette, Pencil, PanelTop, Type } from "lucide-react";
 import type { SourceKey } from "../../../shared/fields";
 import { layoutTables, TABLE_PAGE_SIZES, type BlockStyle, type ColumnConfig, type LayoutDoc, type LayoutRow, type TableConfig } from "../../../shared/layout";
 import { Button } from "../../components/ui/button";
@@ -9,7 +9,7 @@ import { DEFAULT_PAGE_SIZE } from "../../components/shared/page-size";
 import type { PageLayout } from "./layout-context";
 import { useEditor, type MiniAction } from "./editor-context";
 import { DeleteLayoutButton, headingLabel, useDeletion } from "./layout-deletion";
-import { arrangedRow } from "./layout-row";
+import { arrangedRow, useInPartsCard } from "./layout-row";
 import { StylePanel } from "./layout-style";
 import { MiniToolbar } from "./mini-toolbar";
 import { InspectorCheck, InspectorPortal, VisibilityPanel, VisibleToChecks } from "./inspector-tabs";
@@ -124,6 +124,7 @@ export function RowItemChrome({
   order,
   live,
   selectionKey,
+  part,
 }: {
   layout: PageLayout;
   rowKey: string;
@@ -132,6 +133,9 @@ export function RowItemChrome({
   order: string[];
   live: string[];
   selectionKey: string;
+  // A built-in card's part (FLOW-530 to 532): moved up or down within its
+  // card; `acts` when pressing it does something, which deleting it stops.
+  part?: { acts: boolean };
 }) {
   const editor = useEditor();
   const deletion = useDeletion();
@@ -148,7 +152,7 @@ export function RowItemChrome({
     const b = next.indexOf(other);
     [next[a], next[b]] = [next[b], next[a]];
     rowChange(layout, rowKey, (row) => ({ ...row, order: next }));
-    editor?.announce(`${item.name} moved ${step < 0 ? "left" : "right"}.`);
+    editor?.announce(`${item.name} moved ${part ? (step < 0 ? "up" : "down") : step < 0 ? "left" : "right"}.`);
   };
   const hide = () => {
     setItem({ hidden: true });
@@ -158,22 +162,59 @@ export function RowItemChrome({
     setItem({ deleted: deletion(item.name) });
     removed();
   };
+  // FLOW-531: a heading's button in a built-in card of parts moves into the
+  // card's body (its first part) and back; its look comes with it.
+  const inParts = useInPartsCard();
+  const headingKey = rowKey.endsWith(".actions") ? rowKey.slice(0, -".actions".length) : rowKey.endsWith(".parts") ? rowKey.slice(0, -".parts".length) : null;
+  const actionsKey = headingKey && `${headingKey}.actions`;
+  const fromHeading = Boolean(part && actionsKey && layout.doc?.rows?.[actionsKey]?.items?.[item.id]?.inCard);
+  const moveAcross = (intoCard: boolean) => {
+    if (!headingKey || !actionsKey) return;
+    const partsKey = `${headingKey}.parts`;
+    layout.update((doc: LayoutDoc) => {
+      const actionsRow = doc.rows?.[actionsKey] ?? {};
+      const partsRow = doc.rows?.[partsKey] ?? {};
+      const look = { ...(intoCard ? actionsRow : partsRow).items?.[item.id] };
+      delete look.inCard;
+      return {
+        ...doc,
+        rows: {
+          ...doc.rows,
+          [actionsKey]: { ...actionsRow, items: { ...actionsRow.items, [item.id]: intoCard ? { ...look, inCard: true } : look } },
+          [partsKey]: intoCard
+            ? { ...partsRow, order: [item.id, ...(partsRow.order ?? []).filter((id) => id !== item.id)], items: { ...partsRow.items, [item.id]: look } }
+            : { ...partsRow, order: partsRow.order?.filter((id) => id !== item.id), items: Object.fromEntries(Object.entries(partsRow.items ?? {}).filter(([id]) => id !== item.id)) },
+        },
+      };
+    });
+    editor?.select(null);
+    editor?.announce(intoCard ? `${item.name} moved into the card.` : `${item.name} moved back to the card's heading.`);
+  };
+  const across: MiniAction[] = inParts && !part && rowKey.endsWith(".actions")
+    ? [{ id: "into-card", label: "Move into card", name: `Move ${item.name} into the card`, icon: <ArrowDown {...icon} />, onClick: () => moveAcross(true) }]
+    : fromHeading ? [{ id: "to-heading", label: "Move to heading", name: `Move ${item.name} to the card's heading`, icon: <PanelTop {...icon} />, onClick: () => moveAcross(false) }]
+    : [];
+  const [back, forward] = part ? ["up", "down"] : ["left", "right"];
+  const where = part ? "card" : "row";
+  // FLOW-530 Q1 A: deleting a part that acts says what stops working.
+  const warning = part?.acts ? `This removes ${item.name} from this card: what it does stops working here until you restore it.` : undefined;
   const actions: MiniAction[] = [
     { id: "edit", label: "Edit", name: `Edit ${item.name}`, icon: <Pencil {...icon} />, onClick: () => editor?.showInspector("content") },
-    { id: "left", label: "Move left", name: `Move ${item.name} left`, icon: <ChevronLeft {...icon} />, disabled: position <= 0 ? "It is already first in its row." : undefined, onClick: () => move(-1) },
-    { id: "right", label: "Move right", name: `Move ${item.name} right`, icon: <ChevronRight {...icon} />, disabled: position < 0 || position >= live.length - 1 ? "It is already last in its row." : undefined, onClick: () => move(1) },
+    { id: "left", label: `Move ${back}`, name: `Move ${item.name} ${back}`, icon: part ? <ArrowUp {...icon} /> : <ChevronLeft {...icon} />, disabled: position <= 0 ? `It is already first in its ${where}.` : undefined, onClick: () => move(-1) },
+    { id: "right", label: `Move ${forward}`, name: `Move ${item.name} ${forward}`, icon: part ? <ArrowDown {...icon} /> : <ChevronRight {...icon} />, disabled: position < 0 || position >= live.length - 1 ? `It is already last in its ${where}.` : undefined, onClick: () => move(1) },
+    ...across,
     { id: "hide", label: "Hide", name: `Hide ${item.name}`, icon: <EyeOff {...icon} />, onClick: hide },
     ...textSizeActions("label", item.name, state?.style, (style) => setItem({ style })),
   ];
   return (
     <>
-      <MiniToolbar kind="button" name={item.name} actions={actions} extra={<DeleteLayoutButton name={item.name} onDelete={remove} />} />
+      <MiniToolbar kind="button" name={item.name} actions={actions} extra={<DeleteLayoutButton name={item.name} onDelete={remove} warning={warning} />} />
       <InspectorPortal kind="button"
         name={item.name}
         tabs={{
           content: (
             <>
-              <h4 className="layout-inspector-subhead">Button text</h4>
+              <h4 className="layout-inspector-subhead">{part ? "Words" : "Button text"}</h4>
               <Button variant="outline" onClick={() => {
                 if (!editWords(selectionKey)) editor?.announce(`${item.name}'s words are set by the page.`, true);
               }}>
@@ -181,12 +222,14 @@ export function RowItemChrome({
               </Button>
               <TextStyleControls kind="label" style={state?.style} onChange={(style) => setItem({ style })} />
               <h4 className="layout-inspector-subhead">What it does</h4>
-              <p className="muted">Set by Flowbase. Hiding or deleting it hides the button only: who may do this is set in Roles and permissions.</p>
+              <p className="muted">{part
+                ? `Set by Flowbase. ${warning ?? "Hiding or deleting it hides this part of the card only."} Who may do this is set in Roles and permissions.`
+                : "Set by Flowbase. Hiding or deleting it hides the button only: who may do this is set in Roles and permissions."}</p>
             </>
           ),
           style: <StylePanel kind="button" style={state?.style} onChange={(style) => setItem({ style })} />,
           visibility: (
-            <VisibilityPanel name={item.name} visibleTo={state?.visibleTo} onVisibleTo={(visibleTo) => setItem({ visibleTo })} onHide={hide} onDelete={remove} />
+            <VisibilityPanel name={item.name} visibleTo={state?.visibleTo} onVisibleTo={(visibleTo) => setItem({ visibleTo })} onHide={hide} onDelete={remove} deleteWarning={warning} />
           ),
         }}
       />

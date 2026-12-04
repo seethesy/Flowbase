@@ -43,7 +43,7 @@ export const elementKinds = {
   subheading: entry("Subheading", "inline", ["content", "visibility"], sized(["words", "delete"]), "subheading"),
   note: { ...entry("Note", "box", full, gridActions, "body"), page: { ...page, actions: sized(gridActions) }, box: { ...box, actions: sized(box.actions) } },
   divider: { ...entry("Divider", "box", full, gridActions), page },
-  button: { ...entry("Button", "button", inline, sized(["edit", "left", "right", "hide", "delete"]), "label"), page: { ...page, actions: sized(gridActions) }, box: { ...box, actions: sized(box.actions) } },
+  button: { ...entry("Button", "button", inline, sized(["edit", "left", "right", "into-card", "to-heading", "hide", "delete"]), "label"), page: { ...page, actions: sized(gridActions) }, box: { ...box, actions: sized(box.actions) } },
   filters: entry("Filter bar", "inline", inline, ["edit", "hide"]),
   table: entry("Table", "inline", ["content", "visibility"], ["edit", "hide", "delete"]),
   hint: entry("Hint text", "inline", ["content", "visibility"], sized(["words", "delete"]), "label"),

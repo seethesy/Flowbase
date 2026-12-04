@@ -28,7 +28,6 @@ export const EDIT_CHROME = [
   ".layout-grid-cell",
   ".layout-add-menu",
   ".layout-delete",
-  ".layout-fixed-note",
   ".layout-box-remove",
   ".layout-toolbar",
   ".layout-card-grid-toolbar",
