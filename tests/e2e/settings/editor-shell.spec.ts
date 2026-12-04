@@ -268,17 +268,21 @@ test("FLOW-480 AC2, FLOW-460 AC1: New proposal moves right, turns Indigo (a low-
   const tools = page.getByRole("toolbar", { name: "New proposal tools" });
   await tools.getByRole("button", { name: "Move New proposal right", exact: true }).click();
   const style = await inspectorTab(page, "Style");
-  const colors = style.getByRole("group", { name: "Button colors" });
-  await colors.getByRole("button", { name: "Pick button text", exact: true }).click();
-  await colors.getByRole("textbox", { name: "Button text hex" }).fill("#5a55e6");
+  // FLOW-547: the button's color comes from the color picker; its words get a
+  // readable color automatically unless set.
+  const colors = style.getByRole("group", { name: "Button look" });
+  await colors.getByRole("button", { name: "Pick button text color", exact: true }).click();
+  await colors.getByRole("textbox", { name: "Button text color hex" }).fill("#5a55e6");
   await expect(colors.getByRole("alert")).toContainText("hard to read");
   await expect(editorBar(page).getByRole("button", { name: "Save changes" })).toBeDisabled();
-  await colors.getByRole("button", { name: "Indigo", exact: true }).click();
+  await colors.getByRole("group", { name: "Button text color picker", exact: true }).getByRole("button", { name: "Default" }).click();
+  await colors.getByRole("button", { name: "Pick button color", exact: true }).click();
+  await colors.getByRole("textbox", { name: "Button color hex" }).fill("#4f46e5");
   await expect(colors.getByRole("alert")).toHaveCount(0);
   await saveAndExit(page);
   const saved = (await storedOf("proposals.library"))!;
   const row = Object.values(saved.rows ?? {}).find((r) => r.items?.["proposal-library.new-proposal"]);
-  expect(row?.items?.["proposal-library.new-proposal"]?.style).toMatchObject({ buttonFill: "#4f46e5", buttonText: "#ffffff" });
+  expect(row?.items?.["proposal-library.new-proposal"]?.style).toEqual({ buttonFill: "#4f46e5" });
   expect(row?.order?.indexOf("proposal-library.new-proposal")).toBeGreaterThan(row!.order!.indexOf("proposals.library.list-view"));
 
   const context = await browser.newContext();
@@ -372,10 +376,12 @@ test("FLOW-481 AC1: the proposal's Delete button starts red, turns Dark from its
   await startEditing(page);
   await selectElement(page, "Delete proposal");
   const style = await inspectorTab(page, "Style");
-  await style.getByRole("group", { name: "Button colors" }).getByRole("button", { name: "Dark", exact: true }).click();
+  const colors = style.getByRole("group", { name: "Button look" });
+  await colors.getByRole("button", { name: "Pick button color", exact: true }).click();
+  await colors.getByRole("textbox", { name: "Button color hex" }).fill("#202c27");
   await saveAndExit(page);
   const saved = (await storedOf("proposals.detail"))!;
-  expect(saved.rows?.["proposal-toolbar.end"]?.items?.["proposals.delete"]?.style).toMatchObject({ buttonFill: "#202c27", buttonText: "#ffffff" });
+  expect(saved.rows?.["proposal-toolbar.end"]?.items?.["proposals.delete"]?.style).toMatchObject({ buttonFill: "#202c27" });
   await expect(remove()).toHaveCSS("background-color", "rgb(32, 44, 39)");
   // Recolored, it still deletes.
   await remove().click();

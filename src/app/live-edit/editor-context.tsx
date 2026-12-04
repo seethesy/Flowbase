@@ -1,3 +1,4 @@
+import type { CardPreset } from "../../../shared/card-presets";
 import {
   createContext,
   useCallback,
@@ -82,7 +83,7 @@ export type GridHandle = {
 // What the Add panel puts on the page: a card (with a style preset), a table
 // or field card, a text block, a heading, a Note or a Divider.
 export type AddWhat =
-  | { kind: "card"; preset?: "Standard" | "Elevated" | "Minimal" }
+  | { kind: "card"; preset?: CardPreset }
   | { kind: "table" }
   | { kind: "fields" }
   | { kind: "text"; variant: (typeof pageTextVariants)[number] };

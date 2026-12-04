@@ -45,7 +45,8 @@ import { CanvasTextInput, ContentSettings } from "./content-settings";
 import { textSizeActions } from "./inspector-controls";
 import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
-import { cleanStyle, StylePanel, stylePresets } from "./layout-style";
+import { cleanStyle, StylePanel } from "./layout-style";
+import { presetStyle } from "../../../shared/card-presets";
 import { BlockContent, blockName, blockTextKind, GRID_GAP, GridNesting, HiddenHere, useGridFrame } from "./page-grid";
 import { GridCanvas, lineCrumb, MiniToolbar, slotCrumbs, type ItemFrame } from "./grid-canvas";
 import { ADD_MIME, EditorOwner, useEditor, type AddTarget, type AddWhat, type DeletedEntry, type HiddenEntry, type MiniAction, type PageTools, type Selection, type TreeNode } from "./editor-context";
@@ -197,8 +198,10 @@ export default function PageGridEditor({
         ...(what.variant === "note" && { noteTitle: "Note", editRoles: [...defaultNoteEditRoles] }),
       };
     const card = newCard(recordSource, what.kind === "fields" ? "boxes" : "table");
-    // FLOW-534: a new card starts at Fit spacing; a preset keeps its own look.
-    const style = what.kind === "card" && what.preset ? stylePresets.find((preset) => preset.name === what.preset)?.style : cleanStyle(spacingPresetStyle("fit"));
+    // FLOW-534: a new card starts at Fit spacing; FLOW-547: an organizer starts
+    // as Soft, or the tile's preset.
+    const fit = cleanStyle(spacingPresetStyle("fit"));
+    const style = presetStyle(what.kind === "card" && what.preset ? what.preset : "soft", fit);
     return { kind: "card", id: newBoxId("card", ids), card, x: 0, y: 0, w: 1, h: 1, ...(style && { style }) };
   };
   const add = (what: AddWhat, target: AddTarget, point?: { x: number; y: number }) => {
@@ -434,9 +437,15 @@ export default function PageGridEditor({
               kind="card"
               style={shared.style}
               mixed={shared.mixed as ReadonlySet<string>}
-              onChange={(next) => {
-                const replace = next === undefined || stylePresets.some((preset) => JSON.stringify(preset.style) === JSON.stringify(next));
-                patchMany(groupIds, (block) => ({ ...block, style: applyStyleChange(block.style, shared.style, next, replace) }) as LayoutBlock);
+              organizer={groupBlocks.every((block) => block.kind !== "text")}
+              onChange={(next, reset) => {
+                // A preset keeps each element's own spacing and accent (FLOW-547).
+                patchMany(groupIds, (block) => ({
+                  ...block,
+                  style: reset?.preset
+                    ? presetStyle(reset.preset, { ...block.style, ...(next?.accent && { accent: next.accent }) })
+                    : applyStyleChange(block.style, shared.style, next, Boolean(reset)),
+                }) as LayoutBlock);
               }}
             />
           ),
@@ -569,7 +578,16 @@ export default function PageGridEditor({
               {(block.kind !== "text" || block.variant === "note") && <FoldSettings fold={block.fold} onChange={(fold) => patch(block.id, { fold })} />}
             </>
           ),
-          style: <StylePanel kind="card" style={block.style} onChange={(style) => patch(block.id, { style })} spacing={block.kind === "text" && block.variant !== "note"} />,
+          style: (
+            <StylePanel
+              kind={block.kind === "text" && block.variant === "button" ? "button" : "card"}
+              organizer={block.kind !== "text"}
+              table={block.kind === "card" && block.card.display.type === "table"}
+              style={block.style}
+              onChange={(style) => patch(block.id, { style })}
+              spacing={block.kind === "text" && block.variant !== "note"}
+            />
+          ),
           visibility: (
             <VisibilityPanel
               name={name}

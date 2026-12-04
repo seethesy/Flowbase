@@ -124,8 +124,13 @@ export const boxGapPx: Record<BoxGap, { col: number; row: number }> = {
   spacious: { col: 20, row: 14 },
 };
 export const boxGapOf = (gap: BoxGap | undefined) => boxGapPx[gap ?? "fit"];
-// FLOW-459: a card's shadow in the inspector's Style tab.
+// FLOW-459: a card's shadow in the inspector's Style tab (FLOW-547 names
+// them None / Soft / Lifted).
 export const shadowOptions = ["none", "small", "large"] as const;
+// FLOW-547: an organizer's four presets, and a button's shape and style.
+export const cardPresetOptions = ["soft", "outline", "stripe", "oreo"] as const;
+export const buttonShapeOptions = ["rounded", "pill", "square"] as const;
+export const buttonVariantOptions = ["filled", "outlined", "text"] as const;
 const clampedPx = (max: number) => z.number().finite().transform((value) => Math.min(max, Math.max(0, Math.round(value))));
 const sidesSchema = (max: number) =>
   z.object({ top: clampedPx(max), right: clampedPx(max), bottom: clampedPx(max), left: clampedPx(max) }).strict();
@@ -179,6 +184,18 @@ export const styleSchema = z
     buttonBorder: hexColorSchema.optional(),
     // FLOW-525: the look of the element's text.
     font: fontSchema.optional(),
+    // FLOW-547: an organizer's preset (shared/card-presets.ts); `accent` is
+    // then the preset's accent color instead of a stripe.
+    preset: z.enum(cardPresetOptions).optional(),
+    // FLOW-547: the card title's color, and a table's header fill and stripes.
+    titleColor: hexColorSchema.optional(),
+    tableHeader: hexColorSchema.optional(),
+    tableStripes: z.boolean().optional(),
+    // FLOW-547: a button's shape, size (28 / 34 / 40 px) and style; on an
+    // organizer, the default for the buttons inside it.
+    buttonShape: z.enum(buttonShapeOptions).optional(),
+    buttonSize: z.enum(textSizeOptions).optional(),
+    buttonVariant: z.enum(buttonVariantOptions).optional(),
   })
   .strict();
 export type BlockStyle = z.infer<typeof styleSchema>;

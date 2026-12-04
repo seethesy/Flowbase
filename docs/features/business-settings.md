@@ -57,5 +57,5 @@ The Admin's default for which cards an event page shows (`src/features/settings/
 The live editor used across Settings and other page grids now reads element
 capabilities from one registry and shares its color, size, spacing and integer
 controls. Existing layout documents and Add choices stay compatible. See
-[Page layouts](../page-layouts.md#shared-element-descriptions-and-inspector-controls-flow-524)
-for the registry, picker interaction and verification notes.
+[Page layouts](../page-layouts.md#selecting-and-the-inspector)
+for the registry, and "Looks: the Style tab" there for the shared controls.

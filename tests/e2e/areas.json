@@ -251,6 +251,7 @@
         "shared/navigation-layout.ts",
         "shared/navigation-layout-schema.ts",
         "shared/layout-palette.ts",
+        "shared/card-presets.ts",
         "shared/table-filters.ts",
         "shared/layout.ts",
         "shared/live-edit-orphans.ts",

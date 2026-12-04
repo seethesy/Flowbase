@@ -31,16 +31,28 @@ export const DEFAULT_BUTTON_TEXT = "#ffffff";
 // checked too: its words against its fill (or, with only words set, against
 // the default fill).
 export function styleContrastOk(
-  style: { text?: string; background?: string; buttonFill?: string; buttonText?: string } | undefined,
+  style: { text?: string; background?: string; buttonFill?: string; buttonText?: string; buttonVariant?: string } | undefined,
 ): boolean {
   if (!style) return true;
   if ((style.text || style.background) && contrastRatio(style.text ?? DEFAULT_TEXT, style.background ?? DEFAULT_BACKGROUND) < MIN_CONTRAST)
     return false;
   return buttonContrastOk(style);
 }
-export function buttonContrastOk(style: { buttonFill?: string; buttonText?: string } | undefined): boolean {
+// FLOW-547: an Outlined or Text button shows its words (its color) on the
+// card's background; a Filled one with no words color set gets a readable one
+// (readableText), so only a fill neither white nor dark text reads on fails.
+export function buttonContrastOk(style: { buttonFill?: string; buttonText?: string; buttonVariant?: string } | undefined): boolean {
   if (!style || (!style.buttonFill && !style.buttonText)) return true;
-  return contrastRatio(style.buttonText ?? DEFAULT_BUTTON_TEXT, style.buttonFill ?? DEFAULT_BUTTON_FILL) >= MIN_CONTRAST;
+  if (style.buttonVariant === "outlined" || style.buttonVariant === "text")
+    return contrastRatio(style.buttonText ?? style.buttonFill ?? DEFAULT_BUTTON_FILL, DEFAULT_BACKGROUND) >= MIN_CONTRAST;
+  const fill = style.buttonFill ?? DEFAULT_BUTTON_FILL;
+  return contrastRatio(style.buttonText ?? readableText(fill), fill) >= MIN_CONTRAST;
+}
+// The words color that reads on a fill (FLOW-547): white (the default) when
+// it reads, else the app's dark text when that reads better.
+export function readableText(fill: string): string {
+  if (contrastRatio(DEFAULT_BUTTON_TEXT, fill) >= MIN_CONTRAST) return DEFAULT_BUTTON_TEXT;
+  return contrastRatio(DEFAULT_TEXT, fill) > contrastRatio(DEFAULT_BUTTON_TEXT, fill) ? DEFAULT_TEXT : DEFAULT_BUTTON_TEXT;
 }
 
 // A hover color derived from a fill (FLOW-460): about 10% darker.

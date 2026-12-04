@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { BlockStyle, Sides } from "../../../shared/layout";
 import { darker } from "../../../shared/contrast";
+import { buttonRadius, buttonSizePx, readableText } from "../../../shared/card-presets";
 import { textLook, type TextKind } from "../../../shared/text-style";
 
 // Four sides as a CSS shorthand. Padding and margin never outgrow a phone
@@ -24,13 +25,59 @@ export function styleVars(style: BlockStyle | undefined, text?: TextKind): CSSPr
     ...(style.borderWidth ? { "--layout-border-width": sides(style.borderWidth, false) } : {}),
     ...(style.borderStyle ? { "--layout-border-style": style.borderStyle } : {}),
     ...(style.radiusPx !== undefined ? { "--layout-radius": `${style.radiusPx}px` } : {}),
-    // FLOW-460: a button's colors; hover is the fill about 10% darker.
-    ...(style.buttonFill ? { "--button-fill": style.buttonFill, "--button-fill-hover": darker(style.buttonFill) } : {}),
-    ...(style.buttonText ? { "--button-text": style.buttonText } : {}),
-    ...(style.buttonBorder ? { "--button-border": style.buttonBorder } : {}),
+    // FLOW-547: the inner edges of a title band follow the card's padding.
+    ...(style.preset === "oreo" ? padEdges(style) : {}),
+    ...(style.titleColor ? { "--layout-title": style.titleColor } : {}),
+    ...(style.tableHeader ? { "--layout-table-header": style.tableHeader, "--layout-table-header-text": readableText(style.tableHeader) } : {}),
+    ...buttonVars(style),
   };
   return Object.keys(vars).length ? (vars as CSSProperties) : undefined;
 }
+// FLOW-547: the card's padding per edge, so an Oreo title band reaches the edges.
+function padEdges(style: BlockStyle) {
+  const px = style.paddingPx ?? (style.padding ? { compact: 8, normal: 16, roomy: 28 }[style.padding] : undefined);
+  if (px === undefined) return {};
+  const side = (value: number) => `min(${value}px, 8vw)`;
+  const edges = typeof px === "number" ? { top: px, right: px, left: px } : px;
+  return { "--layout-pad-top": side(edges.top), "--layout-pad-right": side(edges.right), "--layout-pad-left": side(edges.left) };
+}
+
+// A button's look (FLOW-460 colors; FLOW-547 shape, size and style). On an
+// organizer these are the defaults for the buttons inside it; a button's own
+// values win, since the nearest custom property does. Filled: the color is the
+// fill and the words get a readable color unless set; Outlined: the color is
+// the border and words; Text: the words only. Hover on a fill is about 10% darker.
+const ownColor = "var(--button-color, var(--primary))";
+function buttonVars(style: BlockStyle): Record<string, string> {
+  const fill = style.buttonFill;
+  const vars: Record<string, string> = {};
+  if (fill) vars["--button-color"] = fill;
+  const variant = style.buttonVariant ?? (fill ? "filled" : undefined);
+  if (variant === "filled" && fill) {
+    Object.assign(vars, { "--button-fill": fill, "--button-fill-hover": darker(fill), "--button-text": style.buttonText ?? readableText(fill) });
+    if (style.buttonBorder) vars["--button-border"] = style.buttonBorder;
+    else if (style.buttonVariant) vars["--button-border"] = fill;
+  } else if (variant === "outlined" || variant === "text") {
+    const color = fill ?? ownColor;
+    Object.assign(vars, {
+      "--button-fill": "transparent",
+      "--button-fill-hover": `color-mix(in srgb, ${color} 10%, transparent)`,
+      "--button-text": style.buttonText ?? color,
+      "--button-border": variant === "text" ? "transparent" : (style.buttonBorder ?? color),
+    });
+  } else {
+    if (style.buttonText) vars["--button-text"] = style.buttonText;
+    if (style.buttonBorder) vars["--button-border"] = style.buttonBorder;
+  }
+  if (style.buttonShape) vars["--button-radius"] = buttonRadius[style.buttonShape];
+  if (style.buttonSize) {
+    const size = buttonSizePx[style.buttonSize];
+    Object.assign(vars, { "--button-h": `${size.height}px`, "--button-pad-x": `${size.padX}px`, "--button-font": `${size.font}px` });
+  }
+  return vars;
+}
+const unfilled = (style: BlockStyle | undefined) => style?.buttonVariant === "outlined" || style?.buttonVariant === "text";
+
 // A custom border (FLOW-430) is drawn from its widths, style and color.
 const customBorder = (style: BlockStyle | undefined) => Boolean(style?.borderWidth || style?.borderStyle);
 export const styleClass = (style: BlockStyle | undefined, text?: TextKind) =>
@@ -47,12 +94,19 @@ export const styleClass = (style: BlockStyle | undefined, text?: TextKind) =>
     style?.titleHidden && "layout-title-hidden",
     // A text's S/M/L is its own size (FLOW-525); a card's is its title's.
     !text && style?.titleSize && `layout-title-${style.titleSize}`,
-    style?.accent && "layout-styled-accent",
+    // FLOW-547: with a preset, the accent is the preset's color, not a stripe.
+    style?.accent && !style.preset && "layout-styled-accent",
+    style?.preset && `layout-preset-${style.preset}`,
+    style?.titleColor && "layout-styled-title",
+    style?.tableHeader && "layout-table-header",
+    style?.tableStripes && "layout-table-stripes",
     // FLOW-526: a saved None also turns the card's default shadow off.
     style?.shadow && `layout-shadow-${style.shadow}`,
-    style?.buttonFill && "layout-button-fill",
-    style?.buttonText && "layout-button-text",
-    style?.buttonBorder && "layout-button-border",
+    (style?.buttonFill || unfilled(style)) && "layout-button-fill",
+    (style?.buttonText || style?.buttonFill || unfilled(style)) && "layout-button-text",
+    (style?.buttonBorder || (style?.buttonVariant && (style.buttonFill || unfilled(style)))) && "layout-button-border",
+    style?.buttonShape && "layout-button-shape",
+    style?.buttonSize && "layout-button-size",
   ]
     .filter(Boolean)
     .join(" ");

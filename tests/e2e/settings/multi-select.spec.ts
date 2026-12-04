@@ -40,13 +40,14 @@ test("a Style preset on Client and Notes changes both, and one Undo reverts both
   await expect(groupTools(page, 2).getByRole("button", { name: "Align 2 selected" })).toBeDisabled();
   await expect(groupTools(page, 2).getByRole("button", { name: "Align 2 selected" })).toHaveAttribute("title", /free elements only/);
   const style = await inspectorTab(page, "Style");
-  await style.getByRole("group", { name: "Presets" }).getByRole("button", { name: "Elevated", exact: true }).click();
-  await expect(block(page, "Client")).toHaveClass(/layout-shadow-large/);
-  await expect(block(page, "Notes")).toHaveClass(/layout-shadow-large/);
+  // FLOW-547: the four presets; Oreo gives both a title band.
+  await style.getByRole("group", { name: "Presets" }).getByRole("button", { name: "Oreo", exact: true }).click();
+  await expect(block(page, "Client")).toHaveClass(/layout-preset-oreo/);
+  await expect(block(page, "Notes")).toHaveClass(/layout-preset-oreo/);
   await page.keyboard.press("Escape");
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(block(page, "Client")).not.toHaveClass(/layout-shadow-large/);
-  await expect(block(page, "Notes")).not.toHaveClass(/layout-shadow-large/);
+  await expect(block(page, "Client")).not.toHaveClass(/layout-preset-oreo/);
+  await expect(block(page, "Notes")).not.toHaveClass(/layout-preset-oreo/);
 });
 
 test("three free cards aligned top line up exactly (AC2)", async ({ page }) => {

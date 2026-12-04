@@ -1,5 +1,5 @@
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
-import { addTile, blockTab, saveAndExit, saveChanges, startEditing } from "../live-edit";
+import { addTile, blockTab, saveAndExit, saveChanges, startEditing, styleSection } from "../live-edit";
 
 // FLOW-456: the live-edit color palette (Flowbase colors, then the Admin's
 // saved colors) and the app's red #a91e34, against the real Worker and database.
@@ -26,6 +26,7 @@ test("an Admin's saved color shows in every Style control after reload, and remo
   await yours.getByRole("button", { name: "+ Add color (hex)" }).click();
   await yours.getByRole("textbox", { name: "Background color: new color hex" }).fill("#0f766e");
   await yours.getByRole("button", { name: "Add", exact: true }).click();
+  await styleSection(style, "Text");
   await style.getByRole("button", { name: "Pick text color", exact: true }).click();
   await expect(style.getByRole("group", { name: "Text color: Your colors" }).getByRole("button", { name: "Text color: Your color #0f766e" })).toBeVisible();
   await saveAndExit(page);
@@ -50,12 +51,14 @@ test("an Admin's saved color shows in every Style control after reload, and remo
   await page.reload();
   await startEditing(page);
   const reloaded = await blockTab(page, "Heading", "Style");
+  await styleSection(reloaded, "Text");
   await reloaded.getByRole("button", { name: "Pick text color", exact: true }).click();
   await expect(reloaded.getByRole("button", { name: /Your color #0f766e/ })).toHaveCount(0);
 });
 
 test("a low-contrast pair is still refused, its reason in the app's red (AC1, AC4)", async ({ page }) => {
   const style = await openHeadingStyle(page);
+  await styleSection(style, "Text");
   await style.getByRole("button", { name: "Pick text color", exact: true }).click();
   await style.getByRole("textbox", { name: "Text color hex" }).fill("#e8e7e7");
   const reason = style.getByRole("alert");

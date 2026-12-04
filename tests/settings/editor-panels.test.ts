@@ -67,7 +67,9 @@ describe("the Add panel's tiles (FLOW-465)", () => {
   it("names each tile, presets included", () => {
     // FLOW-529: a custom card is "Rows".
     expect(addName({ kind: "card" })).toBe("Rows");
-    expect(addName({ kind: "card", preset: "Elevated" })).toBe("Rows · Elevated");
+    // FLOW-547: Soft is the plain Rows tile; the other presets have their own.
+    expect(addName({ kind: "card", preset: "oreo" })).toBe("Rows · Oreo");
+    expect(addName({ kind: "card", preset: "soft" })).toBe("Rows");
     expect(addName({ kind: "text", variant: "button" })).toBe("Button");
     expect(addName({ kind: "text", variant: "list" })).toBe("List");
     expect(addName({ kind: "table" })).toBe("Table");
