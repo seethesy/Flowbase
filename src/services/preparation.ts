@@ -52,6 +52,9 @@ export const preparationApi = {
     request(pullListSchema, pull(eventId, `/lines/${encodeURIComponent(lineId)}/status`), "POST", { status }),
   removePullLine: (eventId: string, lineId: string) =>
     request(pullListSchema, pull(eventId, `/lines/${encodeURIComponent(lineId)}/archive`), "POST", {}),
+  // FLOW-493: the Subitem for an "Each event picks" line.
+  setPullSubitem: (eventId: string, lineId: string, itemId: string) =>
+    request(pullListSchema, pull(eventId, `/lines/${encodeURIComponent(lineId)}/subitem`), "PUT", { itemId }),
   setPullers: (eventId: string, input: PullPullersInput) =>
     request(pullListSchema, pull(eventId, "/pullers"), "PUT", input),
   schedulePull: (eventId: string, input: PullScheduleInput) =>

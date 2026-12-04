@@ -44,6 +44,7 @@ import { getTimeline } from "../events/event-timeline";
 import { eventChangedEffects, eventSnapshot, findVisibleEvent, getEvent, lockVisibleEvent } from "../events/events";
 import { getKitchenMenu } from "../kitchen/kitchen-menu";
 import { getPullList } from "../events/pull-list";
+import { beoDrinks } from "../events/drinks";
 
 // The banquet event order (FLOW-143, 144, 148). The content is assembled live from
 // the event's records; the beos row keeps the approval state and a snapshot of the
@@ -84,11 +85,12 @@ export async function assembleBeo(
   const all = reader(actor);
   const db = asDb(tx);
   const event = await getEvent(db, all, eventId);
-  const [roster, timeline, menu, pull] = await Promise.all([
+  const [roster, timeline, menu, pull, drinks] = await Promise.all([
     getRoster(db, all, eventId),
     getTimeline(db, all, eventId),
     getKitchenMenu(db, all, eventId),
     getPullList(db, all, eventId),
+    beoDrinks(tx, eventId),
   ]);
   // FLOW-361: the Event summary's Transportation is the event's trucks.
   const truckNames = (await tx.select({ name: trucks.name }).from(truckAssignments)
@@ -249,6 +251,7 @@ export async function assembleBeo(
       cleanup: extra.cleanup,
     },
     notes: { additionalNotes: found?.additionalNotes ?? "" },
+    drinks,
     // FLOW-361: every pull line (supplies too), by storage location.
     pullLists: [...byLocation(shownGroups.flatMap((group) => group.lines)).entries()]
       .map(([location, lines]) => ({

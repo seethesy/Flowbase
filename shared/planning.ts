@@ -162,6 +162,8 @@ export const regeneratePreviewSchema = z.object({
   changes: z.array(regenerateChangeSchema),
   // Nothing would change.
   upToDate: z.boolean(),
+  // FLOW-493: what generation left out, e.g. an archived associated Item.
+  skipped: z.array(z.string()).default([]),
 });
 export type RegeneratePreview = z.infer<typeof regeneratePreviewSchema>;
 
@@ -186,5 +188,5 @@ export function describeRegeneration<V>(
       generated: line.generated === null ? null : summary(line.generated), reason: line.reason,
     })),
   ];
-  return { changes, upToDate: changes.length === 0 };
+  return { changes, upToDate: changes.length === 0, skipped: [] };
 }

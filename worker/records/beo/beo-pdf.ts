@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { isDrinkCourse, type BeoContent } from "../../../shared/beo";
+import { beoDrinkItemLine, isDrinkCourse, type BeoContent } from "../../../shared/beo";
 import { formatBusinessDate, formatBusinessTime } from "../../../shared/time";
 
 // A fixed, role-safe PDF is produced on the Worker at approval time. It uses
@@ -71,8 +71,24 @@ export async function renderBeoPdf(content: BeoContent): Promise<Uint8Array> {
   section("MENU");
   pair("Leaves kitchen", formatBusinessTime(content.foodSetup.leavesKitchenTime));
   courses(false);
-  section("DRINKS");
-  courses(true);
+  // FLOW-491: the Drinks card's packages once it is in use; left out when
+  // Drinks is hidden on the event.
+  if (content.drinks) {
+    if (content.drinks.shown) {
+      section("DRINKS");
+      for (const pack of content.drinks.packages) {
+        line(pack.name, true);
+        pack.items.forEach((item, i) => line(`${i + 1}. ${beoDrinkItemLine(item)}`));
+      }
+      if (content.drinks.others.length) {
+        line("Other drinks", true);
+        content.drinks.others.forEach((item, i) => line(`${i + 1}. ${beoDrinkItemLine(item)}`));
+      }
+    }
+  } else {
+    section("DRINKS");
+    courses(true);
+  }
 
   section("STAFF");
   pair("Captain", content.staff.productionLead);

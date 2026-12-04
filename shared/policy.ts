@@ -402,5 +402,7 @@ export function projectBeo(actor: Actor, content: BeoContent): BeoContent {
     setupCleanup: { ...content.setupCleanup },
     notes: { ...content.notes },
     pullLists: content.pullLists ?? [],
+    // FLOW-491: drink packages and their items (no prices).
+    drinks: content.drinks ?? null,
   };
 }

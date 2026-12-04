@@ -12,7 +12,9 @@ import {
   areaPhotoGroups,
   beoPartLabels,
   beoPartSections,
-  beoParts,
+  beoDrinkCourses,
+  beoDrinkItemLine,
+  shownBeoParts,
   beoStatusLabels,
   isDrinkCourse,
   displayTimeRange,
@@ -114,7 +116,7 @@ export function EventBeoSection({
     </div>
   );
   const courseList = (drinks: boolean) => {
-    const courses = content.foodSetup.courses.filter((course) => isDrinkCourse(course.course) === drinks);
+    const courses = drinks ? beoDrinkCourses(content) : content.foodSetup.courses.filter((course) => !isDrinkCourse(course.course));
     return (
       <>
         {courses.length === 0 && (
@@ -217,7 +219,23 @@ export function EventBeoSection({
         )}
       </>
     ),
-    drinks: courseList(true),
+    // FLOW-491: the Drinks card's packages and their items, once it is in use.
+    drinks: content.drinks ? (
+      <>
+        {content.drinks.packages.map((pack) => (
+          <div key={pack.name} data-drink-package={pack.name}>
+            <h4>{pack.name}</h4>
+            <ol className="beo-list">{pack.items.map((item, i) => <li key={`${item.name}${i}`}>{beoDrinkItemLine(item)}</li>)}</ol>
+          </div>
+        ))}
+        {content.drinks.others.length > 0 && (
+          <div data-drink-package="Other drinks">
+            <h4><T id="event-beo.event-beo-section.other-drinks">Other drinks</T></h4>
+            <ol className="beo-list">{content.drinks.others.map((item, i) => <li key={`${item.name}${i}`}>{beoDrinkItemLine(item)}</li>)}</ol>
+          </div>
+        )}
+      </>
+    ) : courseList(true),
     staff: (
       <>
         <p>
@@ -363,7 +381,7 @@ export function EventBeoSection({
         </p>
       )}
       </Block>
-      {beoParts.map((key) => <Block key={key} id={blockIds[key]} name={beoPartLabels[key]} h={12}>{part(key, bodies[key])}</Block>)}
+      {shownBeoParts(content).map((key) => <Block key={key} id={blockIds[key]} name={beoPartLabels[key]} h={12}>{part(key, bodies[key])}</Block>)}
       <Block id="edit-notes" name="Edit BEO notes" h={8}>
       {data.exists && data.canEdit && (
         <div className="beo-edit">

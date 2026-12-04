@@ -3,8 +3,8 @@ import { databaseTest, expect, mockBrowserAuth, test } from "../auth-fixture";
 import * as s from "../../../worker/db/schema";
 import { beoPartLabels, beoParts } from "../../../shared/beo";
 import { seedUsers } from "../../../worker/db/seed";
-import { fallGala, juniper } from "../fixtures";
-import { browserDb, seedRecords } from "../database";
+import { consumable, fallGala, juniper } from "../fixtures";
+import { browserDb, seedInventory, seedRecords } from "../database";
 
 // The printable BEO (FLOW-149): sections in order, role-limited contacts, and a
 // footer with the BEO status and the time it was printed. Printing is done by the
@@ -94,4 +94,30 @@ databaseTest("a part-time user's printout has no client or venue contact details
   const text = await page.locator(".print-document").innerText();
   expect(text).not.toContain("olivia@juniper.example");
   expect(text).not.toContain("202-555-0101");
+});
+
+// FLOW-491 AC5: the Drinks card's packages and items on the BEO, naming a
+// backup in use; hidden on the event, the BEO leaves Drinks out.
+test("lists each drink package with its items on the BEO, and leaves Drinks out when it is hidden (FLOW-491 AC5)", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), guestCount: 30 }] });
+  const prosecco = consumable("Synthetic prosecco", { subtype: "bar", unit: "each", onHand: 3 });
+  const cava = consumable("Synthetic cava", { subtype: "bar", unit: "each", onHand: 10 });
+  await seedInventory({ items: [prosecco, cava] });
+  await browserDb(async (db) => {
+    const [pack] = await db.insert(s.drinkPackages).values({ name: "Premium Open Bar", lines: [
+      { itemId: prosecco.id, backups: [cava.id], amount: { type: "per_guests", value: 6 } },
+    ] }).returning();
+    await db.insert(s.eventDrinks).values({ eventId: fallGala().id, value: { packages: [{ packageId: pack.id, quantities: {}, removed: [] }], extras: [] } });
+    await db.insert(s.eventCardChoices).values({ eventId: fallGala().id, cardId: "drinks", shown: true });
+  });
+  await page.goto(`/#/print/events/${fallGala().id}/beo`);
+  const drinks = page.locator('[data-section="drinks"]');
+  await expect(drinks.locator('[data-drink-package="Premium Open Bar"]')).toContainText("Synthetic prosecco × 3");
+  await expect(drinks).toContainText("Synthetic cava × 2 (backup for Synthetic prosecco)");
+
+  await browserDb((db) => db.update(s.eventCardChoices).set({ shown: false }).where(eq(s.eventCardChoices.eventId, fallGala().id)));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "BEO Fall gala", level: 1 })).toBeVisible();
+  await expect(page.locator('[data-section="drinks"]')).toHaveCount(0);
+  await expect(page.locator('[data-section="menu"]')).toBeVisible();
 });

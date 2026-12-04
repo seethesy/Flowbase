@@ -5,10 +5,12 @@ import {
   ANNOTATED_GROUP,
   areaPhotoGroups,
   beoPartLabels,
-  beoParts,
   beoStatusLabels,
+  beoDrinkCourses,
+  beoDrinkItemLine,
   isDrinkCourse,
   displayTimeRange,
+  shownBeoParts,
   staffLine,
   type BeoContact,
   type BeoPart,
@@ -54,7 +56,7 @@ export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; 
   const hidden = content.event.contactHidden;
   const summary = content.summary;
   const courses = content.foodSetup.courses.filter((course) => !isDrinkCourse(course.course));
-  const drinks = content.foodSetup.courses.filter((course) => isDrinkCourse(course.course));
+  const drinks = beoDrinkCourses(content);
   const transportation = (summary.transportation ?? []).join(" & ") || content.setupCleanup.transportationNotes;
   const courseList = (list: typeof courses, empty: string) => (
     <>
@@ -120,7 +122,23 @@ export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; 
         {courseList(courses, "No dishes yet.")}
       </>
     ),
-    drinks: courseList(drinks, "No drinks yet."),
+    // FLOW-491: the Drinks card's packages and their items, once it is in use.
+    drinks: content.drinks ? (
+      <>
+        {content.drinks.packages.map((pack) => (
+          <div key={pack.name} data-drink-package={pack.name}>
+            <h3>{pack.name}</h3>
+            <ol>{pack.items.map((item, i) => <li key={`${item.name}${i}`}>{beoDrinkItemLine(item)}</li>)}</ol>
+          </div>
+        ))}
+        {content.drinks.others.length > 0 && (
+          <div data-drink-package="Other drinks">
+            <h3>Other drinks</h3>
+            <ol>{content.drinks.others.map((item, i) => <li key={`${item.name}${i}`}>{beoDrinkItemLine(item)}</li>)}</ol>
+          </div>
+        )}
+      </>
+    ) : courseList(drinks, "No drinks yet."),
     staff: (
       <>
         <p>
@@ -281,7 +299,7 @@ export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; 
         </p>
       }
     >
-      {beoParts.filter((part) => part !== "header").map((part) => (
+      {shownBeoParts(content).filter((part) => part !== "header").map((part) => (
         <section className="print-section beo-print-section" key={part} data-section={part}>
           <h2>{beoPartLabels[part].toUpperCase()}</h2>
           {sections[part]}

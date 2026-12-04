@@ -1,6 +1,6 @@
 {
-  "id": "4e93423b-434a-4f66-867e-398adf1919bd",
-  "prevId": "25a1bcec-f132-492b-a52f-99014328e624",
+  "id": "b05e2bc8-5efe-449e-b377-4e1d3cbe51bd",
+  "prevId": "4e93423b-434a-4f66-867e-398adf1919bd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9294,6 +9294,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "subitem_picks": {
+          "name": "subitem_picks",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
         }
       },
       "indexes": {},

@@ -241,7 +241,10 @@ describe("FLOW-143: generating the BEO", () => {
       "notes",
       // FLOW-361: the pull list by storage location.
       "pullLists",
+      // FLOW-491: the Drinks card's packages and items (null while not in use).
+      "drinks",
     ]);
+    expect(beo.content.drinks).toBeNull();
     expect(beo.content.event).toMatchObject({ title: "Fall gala", client: "Juniper & Co.", venue: "The Atrium" });
     expect(beo.content.summary).toMatchObject({ guestCount: 80, dressCode: "Black tie" });
     // AC3: one server slot is still open; the dish defaults to the guest count.

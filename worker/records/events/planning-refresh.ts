@@ -17,7 +17,7 @@ const staleRow = (db: Db, eventId: string, kind: RefreshableOutput) => db.select
 export async function previewPlanningRefresh(db: Db, actor: Actor, eventId: string, kind: RefreshableOutput): Promise<RegeneratePreview> {
   await findVisibleEvent(db, actor, eventId);
   const [row] = await staleRow(db, eventId, kind);
-  if (!row) return { changes: [], upToDate: true };
+  if (!row) return { changes: [], upToDate: true, skipped: [] };
   const after = await planningOutputSnapshot(db, eventId, kind);
   const changes = [...new Set([...Object.keys(row.before), ...Object.keys(after)])].sort().flatMap((key) => {
     const current = row.before[key] ?? null;
@@ -26,7 +26,7 @@ export async function previewPlanningRefresh(db: Db, actor: Actor, eventId: stri
     return [{ kind: current === null ? "added" as const : generated === null ? "removed" as const : "changed" as const,
       label: key, current, generated, reason: null }];
   });
-  return { changes, upToDate: changes.length === 0 };
+  return { changes, upToDate: changes.length === 0, skipped: [] };
 }
 
 export async function regeneratePlanningOutput(db: Db, actor: Actor, eventId: string, kind: RefreshableOutput, expectedStaleAt: string) {
