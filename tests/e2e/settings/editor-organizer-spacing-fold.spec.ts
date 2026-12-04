@@ -26,9 +26,12 @@ test("FLOW-533: a Fields organizer's grid is set in its Layout tab and its Conte
   // AC1: Columns 3 and Rows 2 in the Layout tab.
   const layout = await inspectorTab(page, "Layout");
   const inside = layout.getByRole("region", { name: "Inside this organizer" });
-  await inside.getByRole("button", { name: "Increase Columns" }).click();
-  await inside.getByRole("button", { name: "Increase Columns" }).click();
-  await inside.getByRole("button", { name: "Increase Rows" }).click();
+  // Step each from where the new card starts to Columns 3 and Rows 2.
+  for (const [name, target] of [["Columns", 3], ["Rows", 2]] as const) {
+    const start = Number(await inside.getByRole("spinbutton", { name }).inputValue());
+    for (let i = start; i !== target; i += start < target ? 1 : -1)
+      await inside.getByRole("button", { name: `${start < target ? "Increase" : "Decrease"} ${name}` }).click();
+  }
   await expect(inside.getByRole("spinbutton", { name: "Columns" })).toHaveValue("3");
   await expect(inside.getByRole("spinbutton", { name: "Rows" })).toHaveValue("2");
   // The canvas draws the organizer's inner grid at the same time.

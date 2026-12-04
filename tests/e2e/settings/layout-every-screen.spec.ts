@@ -74,12 +74,14 @@ test("moves a card on an event tab without moving the tab (FLOW-278 AC1)", async
 test("saves the new style options and Default look restores the card (FLOW-278 AC3)", async ({ page, browser }) => {
   await page.goto("/#/recipes");
   await startEditing(page);
-  // Spacing lives in the Layout tab (FLOW-534); Compact saves exact px.
-  const layout = await blockTab(page, "List", "Layout");
-  await layout.getByRole("group", { name: "Spacing" }).getByRole("button", { name: "Compact" }).click();
-  const style = await inspectorTab(page, "Style");
+  const style = await blockTab(page, "List", "Style");
   await style.getByRole("button", { name: "Highlight" }).click();
   await style.getByRole("group", { name: "Corners" }).getByRole("button", { name: "Square" }).click();
+  // Spacing lives in the Layout tab (FLOW-534); Compact saves exact px, after
+  // the Highlight preset (which brings its own padding).
+  const layout = await inspectorTab(page, "Layout");
+  await layout.getByRole("group", { name: "Spacing" }).getByRole("button", { name: "Compact" }).click();
+  await inspectorTab(page, "Style");
   await style.getByRole("group", { name: "Title size" }).getByRole("button", { name: "Large" }).click();
   await style.getByRole("button", { name: "No border" }).click();
   // Low contrast is refused before saving.
