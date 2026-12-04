@@ -72,6 +72,7 @@ describe("red Delete buttons (FLOW-449)", () => {
 describe("recolored Delete buttons (FLOW-460)", () => {
   it("lets an Admin's button colors win over the default red, but never on edit chrome", () => {
     const css = readFileSync("src/styles/globals.css", "utf8");
-    expect(css).toMatch(/\.layout-button-fill :is\(\.btn, button\):not\(\.layout-mini-button, \.layout-delete\) \{ background: var\(--button-fill\); \}/);
+    // FLOW-547: real buttons (.btn) and a styled row item's own <button>.
+    expect(css).toContain(":is(.layout-button-fill .btn, .layout-row-item.layout-button-fill button):not(.layout-mini-button, .layout-delete) { background: var(--button-fill); }");
   });
 });
