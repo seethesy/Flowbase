@@ -1,3 +1,4 @@
+import { syncInvoicePayments } from "./invoices";
 import { and, asc, desc, eq, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Actor } from "../../../shared/access";
@@ -383,6 +384,7 @@ export async function recordPayment(
   await visibleEventForPayments(db, actor, eventId);
   requireRecord(actor);
   await db.transaction(async (tx) => {
+    await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for("update");
     const [row] = await tx
       .insert(payments)
       .values({
@@ -403,6 +405,7 @@ export async function recordPayment(
       before: null,
       after: paymentSnapshot(row),
     });
+    await syncInvoicePayments(tx, eventId, input.receivedOn);
     await emitDomainEvent(tx, {
       name: "payment.recorded",
       entityId: row.id,
@@ -429,6 +432,7 @@ export async function archivePayment(
   await visibleEventForPayments(db, actor, eventId);
   requireRecord(actor);
   await db.transaction(async (tx) => {
+    await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for("update");
     const [before] = await tx
       .select()
       .from(payments)
@@ -446,6 +450,7 @@ export async function archivePayment(
       .set({ archivedAt: new Date(), updatedBy: actor.userId })
       .where(eq(payments.id, paymentId))
       .returning();
+    await syncInvoicePayments(tx, eventId);
     await writeAudit(tx, actor, {
       entityType: "payment",
       entityId: paymentId,

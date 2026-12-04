@@ -1,3 +1,4 @@
+import { EventInvoiceStatus } from "../sales/invoices/invoice-status";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import { eventDocTypes, type EventDocLink, type EventDocType } from "../../../shared/event-hub";
@@ -50,6 +51,7 @@ export function EventDocsRow({ eventId }: { eventId: string }) {
   return (
     <div className="event-docs" aria-label="Event documents">
       <strong><T id="events.docs.title">Documents</T></strong>
+      <EventInvoiceStatus eventId={eventId} />
       <ErrorText message={docs.error} />
       <nav className="event-docs-links" aria-label="Event document links">
         {eventDocTypes.map((type) => {

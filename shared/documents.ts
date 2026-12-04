@@ -37,6 +37,7 @@ export const documentSchema = z.object({
   // FLOW-443: the proposal this file is, for a Proposal document; it opens on
   // the proposal's page and deleting it deletes the proposal.
   proposalId: id.nullable().default(null),
+  invoiceStatus: z.enum(["pending", "sent", "paid"]).nullable().default(null),
   versions: documentVersionSchema.array(),
 });
 export type Document = z.infer<typeof documentSchema>;

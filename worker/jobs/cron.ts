@@ -1,3 +1,4 @@
+import { registerInvoiceDocuments } from "../records/sales/invoice-documents";
 import type { Bindings } from "../bindings";
 import { withDb } from "../db/client";
 import type { RunWithDb } from "../hono";
@@ -27,6 +28,7 @@ export function createJobRegistry(options: NotificationOptions = {}) {
   registerIngestProcessing(registry);
   registerRecipeCostChanges(registry);
   registerBeoDocuments(registry);
+  registerInvoiceDocuments(registry);
   // Reservation conflicts and consumable allocations follow stock (FLOW-77, FLOW-85).
   registerInventoryPlanning(registry);
   // Start planning: one job per step (FLOW-133).

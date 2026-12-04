@@ -413,3 +413,27 @@ export const priceListItems = pgTable(
     check("price_list_items_amount_check", sql`${table.amount} >= 0`),
   ],
 ).enableRLS();
+
+// FLOW-540/541: one invoice per event, retained through re-finishing.
+export const invoices = pgTable("invoices", {
+  ...baseColumns(),
+  eventId: uuid("event_id").notNull().references(() => events.id).unique(),
+  number: text("number").notNull().unique(),
+  status: text("status", { enum: ["pending", "sent", "paid"] }).notNull().default("pending"),
+  amountTotal: moneyCents("amount_total").notNull(),
+  balanceDue: moneyCents("balance_due").notNull(),
+  method: text("method", { enum: paymentMethods }),
+  sentAt: timestamptz("sent_at"), paidAt: timestamptz("paid_at"),
+  squareInvoiceId: text("square_invoice_id"),
+  documentId: uuid("document_id").notNull(),
+  needsLines: boolean("needs_lines").notNull().default(false),
+  content: jsonb("content").$type<import("../../../shared/invoices").InvoiceContent>().notNull(),
+  template: jsonb("template").$type<TemplateContent>().notNull(),
+  company: jsonb("company").$type<{ name: string; address: string; logo: string | null }>().notNull(),
+  eventTitle: text("event_title").notNull(), eventDate: date("event_date").notNull(),
+  clientName: text("client_name").notNull(), recipient: text("recipient").notNull(),
+}, (table) => [
+  oneOf("invoices_status_check", table.status, ["pending", "sent", "paid"]),
+  oneOf("invoices_method_check", table.method, paymentMethods),
+  check("invoices_amount_nonnegative", sql`${table.amountTotal} >= 0 and ${table.balanceDue} >= 0`),
+]).enableRLS();

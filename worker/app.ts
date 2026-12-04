@@ -1,3 +1,4 @@
+import { invoiceRoutes } from "./routes/sales/invoices";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
@@ -380,6 +381,7 @@ export function createApp(options: Options = {}) {
   app.route("/api/offline-beos", offlineBeoRoutes(options));
   app.route("/api/beos", beoListRoutes(options));
   app.route("/api/events", paymentRoutes(options));
+  app.route("/api/invoices", invoiceRoutes(options));
   app.route("/api/tasks", taskRoutes(options));
   app.route("/api/sops", sopRoutes(options));
   app.route("/api/approvals", approvalRoutes(options));

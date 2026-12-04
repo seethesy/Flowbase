@@ -85,6 +85,7 @@ export const navigationGroups: NavGroup[] = [
       // pages sit under it), Analytics the Sales tracker and its reports. Who
       // had Clients, Venues or the tracker hidden moved with them (migration 0090).
       { copyId: "past-events", name: "Past Events", to: "/sales/past-events", visible: "events.read" },
+      { copyId: "invoices", name: "Invoices", to: "/sales/invoices", visible: "payments.record" },
       { copyId: "network", name: "Network", to: "/sales/network", also: ["/clients", "/venues"],
         visible: (actor) => can(actor, "clients.read") || can(actor, "venues.read") },
       { copyId: "analytics", name: "Analytics", to: "/sales/analytics", visible: "proposals.read" },

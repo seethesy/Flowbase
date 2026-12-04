@@ -515,6 +515,12 @@ export async function insertEvent(
     const { startProposalAtPCreation } = await import("../sales/proposals");
     await startProposalAtPCreation(tx, actor, row.id);
   }
+  if (input.status === "finished") {
+    const { ensureFinishedClient } = await import("../leads/client-link");
+    await ensureFinishedClient(tx, actor, row.id);
+    const { ensureEventInvoice } = await import("../sales/invoices");
+    await ensureEventInvoice(tx, actor, row.id);
+  }
   return row.id;
 }
 
@@ -679,6 +685,8 @@ async function changeStatus(
   if (to === "finished") {
     const { ensureFinishedClient } = await import("../leads/client-link");
     await ensureFinishedClient(tx, actor, current.id);
+    const { ensureEventInvoice } = await import("../sales/invoices");
+    await ensureEventInvoice(tx, actor, current.id);
   }
 }
 

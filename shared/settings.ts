@@ -130,6 +130,12 @@ export const companyProfileSchema = z.object({
   website: text(200).default(""),
   salesContact: text(500).default(""),
   logo: logoSchema.nullable().default(null),
+  address: text(500).default(""),
+  invoicePaymentText: z.object({
+    card: text(4000).default("Pay online through the Square link in your email"),
+    zelle: text(4000).default(""), ach: text(4000).default(""), wire: text(4000).default(""),
+    check: text(4000).default(""), cash: text(4000).default(""),
+  }).default({ card: "Pay online through the Square link in your email", zelle: "", ach: "", wire: "", check: "", cash: "" }),
 });
 export type CompanyProfile = z.infer<typeof companyProfileSchema>;
 
@@ -246,6 +252,8 @@ export const defaultCompanyProfile: CompanyProfile = {
   website: "www.example.com",
   salesContact: "Sales · sales@example.com · (555) 010-0100",
   logo: null,
+  address: "",
+  invoicePaymentText: { card: "Pay online through the Square link in your email", zelle: "", ach: "", wire: "", check: "", cash: "" },
 };
 export const defaultBusinessDefaults: BusinessDefaults =
   businessDefaultsSchema.parse({});

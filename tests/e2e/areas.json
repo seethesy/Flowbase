@@ -70,6 +70,8 @@
         "src/services/payments.ts",
         "src/services/proposals.ts",
         "src/services/sales.ts",
+        "src/services/invoices.ts",
+        "shared/invoices.ts",
         "src/services/pricing.ts",
         "shared/communications.ts",
         "shared/contracts.ts",

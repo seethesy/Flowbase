@@ -1,3 +1,4 @@
+import { InvoiceStatus } from "../sales/invoices/invoice-status";
 import { confirmDeleteDocument } from "./confirm-delete";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -148,7 +149,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     { accessorKey: "docType", header: "Type", meta: { edit: "select", canEdit: (row) => can("attachments.write") && (!row.protected || actor?.role === "admin"),
       editOptions: documentTypes.map((entry) => ({ value: entry, label: documentTypeLabels[entry] })),
       onEdit: (row, value) => edit(row.id, { docType: value as DocumentType }) },
-      cell: ({ row }) => <span className={`badge document-type-${row.original.docType}`}>{documentTypeLabels[row.original.docType]}</span> },
+      cell: ({ row }) => <span className={`badge document-type-${row.original.docType}`}>{documentTypeLabels[row.original.docType]}{row.original.invoiceStatus && <> <InvoiceStatus status={row.original.invoiceStatus} /></>}</span> },
     { id: "file", header: "File", accessorFn: (row) => extension(latest(row)?.fileName ?? ""),
       cell: ({ row }) => <span className="badge">{extension(latest(row.original)?.fileName ?? "")}</span> },
     { id: "linked", header: "Linked to", accessorFn: (row) => `${row.recordType}:${row.recordId}`,

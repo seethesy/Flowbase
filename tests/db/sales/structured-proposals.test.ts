@@ -73,7 +73,7 @@ const defaultProposal = async () => {
 describe("FLOW-515 document templates", () => {
   it("seeds the base default proposal and BEO, blocks in order (AC1)", async () => {
     const list = await templates();
-    expect(list.filter((one) => one.isDefault).map((one) => one.documentType).sort()).toEqual(["beo", "proposal"]);
+    expect(list.filter((one) => one.isDefault).map((one) => one.documentType).sort()).toEqual(["beo", "invoice", "proposal"]);
     const base = await defaultProposal();
     expect(base.name).toBe("Base default proposal");
     expect(base.liveVersion?.number).toBe(1);

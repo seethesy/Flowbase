@@ -1,3 +1,4 @@
+
 import { Block, PageGrid } from "./live-edit/page-grid";
 import { lazy, Suspense } from "react";
 import { LoadingIndicator } from "../components/shared/loading";
@@ -12,6 +13,8 @@ import { AppShell } from "../components/layout/AppShell";
 import { arrangedGroups, useNavigationVersion } from "./navigation";
 import { customTabPageKey } from "../../shared/navigation-layout";
 import { RouteError } from "../components/RouteError";
+const InvoicesPage = lazy(() => import("../features/sales/invoices/invoices").then((module) => ({ default: module.InvoicesPage })));
+const InvoicePage = lazy(() => import("../features/sales/invoices/invoices").then((module) => ({ default: module.InvoicePage })));
 const Dashboard = lazy(() =>
   import("../features/home/dashboard").then((module) => ({ default: module.Dashboard })),
 );
@@ -294,6 +297,8 @@ export const getRouter = () =>
         { path: "/sales", element: <LegacyRoute to="/sales/analytics" /> },
         { path: "/sales/reports", element: <LegacyRoute to="/sales/analytics" view="reports" /> },
         { path: "/sales/past-events", element: <PastEventsPage /> },
+        { path: "/sales/invoices", element: <InvoicesPage /> },
+        { path: "/sales/invoices/:id", element: <InvoicePage /> },
         { path: "/sales/network", element: <SalesNetworkPage /> },
         { path: "/sales/analytics", element: <SalesAnalyticsPage /> },
         { path: "/sales/pricing", element: <PricingPage /> },

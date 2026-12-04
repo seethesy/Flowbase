@@ -9,9 +9,9 @@ import { id } from "./schema-primitives";
 // changes a template (Q2 A); editing makes a draft, Publish makes it the live
 // version, and a proposal version keeps the template version it was made from.
 
-export const documentTypes = ["proposal", "beo"] as const;
+export const documentTypes = ["proposal", "beo", "invoice"] as const;
 export type DocumentType = (typeof documentTypes)[number];
-export const documentTypeLabels: Record<DocumentType, string> = { proposal: "Proposal", beo: "BEO" };
+export const documentTypeLabels: Record<DocumentType, string> = { proposal: "Proposal", beo: "BEO", invoice: "Invoice" };
 
 export const pricedSections = ["catering_quote", "drinks", "staffing", "rentals", "fees"] as const;
 export type PricedSection = (typeof pricedSections)[number];
@@ -395,7 +395,20 @@ export function baseBeoContent(): TemplateContent {
   });
 }
 
-export const baseContent = (type: DocumentType) => (type === "proposal" ? baseProposalContent() : baseBeoContent());
+export function baseInvoiceContent(): TemplateContent {
+  return templateContentSchema.parse({
+    style: { bodyFont: "Helvetica", headingFont: "Helvetica" },
+    blocks: [
+      { id: "invoice-heading", kind: "locked", name: "Invoice heading", content: rich.doc(rich.h(1, "INVOICE")) },
+      { id: "invoice-details", kind: "fields", name: "Bill to", fields: ["clientName", "eventTitle", "date"], schedule: false },
+      ...pricedSections.map((section) => ({ id: section, kind: "priced", section, heading: pricedSectionLabels[section], optional: true })),
+      { id: "invoice-custom", kind: "custom", name: "Other lines" },
+      { id: "invoice-total", kind: "breakdown", heading: "Total", adjustments: [] },
+    ],
+  });
+}
+
+export const baseContent = (type: DocumentType) => (type === "invoice" ? baseInvoiceContent() : type === "proposal" ? baseProposalContent() : baseBeoContent());
 
 // A fresh block of a kind, for the builder's Add block.
 export function newBlock(kind: BlockKind, blockIdValue: string): TemplateBlock {

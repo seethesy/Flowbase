@@ -32,7 +32,7 @@ import { ApiError, notFound } from "../../hono";
 // proposal and BEO are seeded the first time templates are read.
 
 type Row = typeof documentTemplates.$inferSelect;
-const baseNames: Record<DocumentType, string> = { proposal: BASE_PROPOSAL_NAME, beo: BASE_BEO_NAME };
+const baseNames: Record<DocumentType, string> = { proposal: BASE_PROPOSAL_NAME, beo: BASE_BEO_NAME, invoice: "Base default invoice" };
 
 // Seeds each document type's base default once (a type with no template).
 export async function ensureBaseTemplates(db: Db) {

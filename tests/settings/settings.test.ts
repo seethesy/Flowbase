@@ -22,6 +22,8 @@ it("validates the company profile, accepting only small inline raster logos", ()
     website: "acme.example",
     salesContact: "",
     logo: null,
+    address: "",
+    invoicePaymentText: { card: "Pay online through the Square link in your email", zelle: "", ach: "", wire: "", check: "", cash: "" },
   });
   expect(companyProfileSchema.safeParse({ name: "" }).success).toBe(false);
   for (const logo of [
