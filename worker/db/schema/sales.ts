@@ -6,6 +6,8 @@ import { proposalStages } from "../../../shared/proposals";
 import { type ProposalMapping } from "../../../shared/proposal-mapping";
 import { communicationKinds } from "../../../shared/communications";
 import { priceBases, priceCategories } from "../../../shared/pricing";
+import { documentTypes, type TemplateContent } from "../../../shared/document-template";
+import type { StructuredDocument } from "../../../shared/structured-document";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 import { trigram } from "./common";
 import { events } from "./events";
@@ -168,6 +170,35 @@ export const proposalStageHistory = pgTable(
     index("proposal_stage_history_proposal_idx").on(table.proposalId),
   ],
 ).enableRLS();
+// Structured document templates (FLOW-515): the Admin's proposal and BEO
+// templates. `draft` is what the builder edits; Publish copies it into a new
+// document_template_versions row, which never changes again. One template per
+// document type is the default (a partial unique index keeps it to one).
+export const documentTemplates = pgTable(
+  "document_templates",
+  {
+    ...baseColumns(),
+    name: text("name").notNull(),
+    documentType: text("document_type", { enum: documentTypes }).notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    draft: jsonb("draft").$type<TemplateContent>().notNull(),
+    liveVersionId: uuid("live_version_id"),
+  },
+  (table) => [
+    oneOf("document_templates_document_type_check", table.documentType, documentTypes),
+    uniqueIndex("document_templates_default_idx").on(table.documentType).where(sql`${table.isDefault} and ${table.archivedAt} is null`),
+  ],
+).enableRLS();
+export const documentTemplateVersions = pgTable(
+  "document_template_versions",
+  {
+    ...baseColumns(),
+    templateId: uuid("template_id").notNull().references(() => documentTemplates.id),
+    number: integer("number").notNull(),
+    content: jsonb("content").$type<TemplateContent>().notNull(),
+  },
+  (table) => [uniqueIndex("document_template_versions_number_idx").on(table.templateId, table.number)],
+).enableRLS();
 // Proposal versions (FLOW-123, ADR-16): each finalized upload, immutable once ready.
 // A version gets its number when its upload completes, so an abandoned upload
 // leaves no gap; created_by and completed_at are the uploader and upload time.
@@ -204,6 +235,10 @@ export const proposalVersions = pgTable(
     // FLOW-420: the priced line items and totals a generated version was made
     // with. Null for a version uploaded or saved from the document editor.
     pricing: jsonb("pricing").$type<ProposalPricing>(),
+    // FLOW-517: a version made in the structured editor: its document and the
+    // template version it was made from. Null for uploaded or Word-edited ones.
+    document: jsonb("document").$type<StructuredDocument>(),
+    templateVersionId: uuid("template_version_id").references((): AnyPgColumn => documentTemplateVersions.id),
   },
   (table) => [
     uniqueIndex("proposal_versions_number_idx").on(table.proposalId, table.number),

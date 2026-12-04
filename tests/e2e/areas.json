@@ -82,7 +82,8 @@
         "shared/proposals.ts",
         "shared/pdf-layout.ts",
         "shared/file-names.ts",
-        "shared/sales.ts"
+        "shared/sales.ts",
+        "shared/structured-document.ts"
       ],
       "specs": [
         "tests/e2e/sales/**/*.spec.ts"
@@ -264,7 +265,9 @@
         "shared/settings.ts",
         "shared/users.ts",
         "shared/field-availability.ts",
-        "src/services/field-availability.ts"
+        "src/services/field-availability.ts",
+        "src/services/document-templates.ts",
+        "shared/document-template.ts"
       ],
       "specs": [
         "tests/e2e/settings/**/*.spec.ts"

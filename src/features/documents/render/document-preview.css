@@ -1,0 +1,17 @@
+/* FLOW-516: the client preview's pages, Letter-sized sheets on a grey desk. */
+.document-preview-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.25rem 0;
+}
+.document-preview-page {
+  width: min(100%, 816px);
+  height: auto;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+}
+.document-preview-page text {
+  white-space: pre;
+}

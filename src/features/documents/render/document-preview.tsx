@@ -1,0 +1,83 @@
+import { useEffect, useMemo, useState } from "react";
+import type { DocModel } from "../export/doc-model";
+import { imageSrc } from "../../sales/proposal-editor/tiptap-doc";
+import { T } from "../../../app/copy";
+import { ErrorText, LoadingSkeleton } from "../../../components/shared";
+import { browserFonts, PREVIEW_FAMILY, previewFontFaces } from "./fonts";
+import { LETTER, type Layout, type LayoutItem } from "./layout";
+import { prepare } from "./pdf";
+import "./document-preview.css";
+
+// FLOW-516: the client preview: the document's pages exactly as the PDF draws
+// them (the same layout, measured with the same font files).
+
+const family = (font: Layout["fonts"]["body"]) =>
+  font === "Playfair Display" ? `"${PREVIEW_FAMILY}", Georgia, serif` : font === "Helvetica" ? "Helvetica, Arial, sans-serif" : '"Times New Roman", Times, serif';
+
+export function useDocumentLayout(model: DocModel | null) {
+  const [state, setState] = useState<{ layout: Layout | null; error: string }>({ layout: null, error: "" });
+  useEffect(() => {
+    if (!model) return;
+    let live = true;
+    prepare(model, browserFonts)
+      .then(({ layout }) => { if (live) setState({ layout, error: "" }); })
+      .catch((cause: Error) => { if (live) setState({ layout: null, error: cause.message }); });
+    return () => { live = false; };
+  }, [model]);
+  return state;
+}
+
+function Item({ item, fonts, sources }: { item: LayoutItem; fonts: Layout["fonts"]; sources: Map<unknown, string> }) {
+  switch (item.kind) {
+    case "text": {
+      const [face, style] = item.face.split("-") as ["body" | "heading", string];
+      return (
+        <text x={item.x} y={item.y} fontSize={item.size} fill={`#${item.color}`} fontFamily={family(fonts[face])}
+          fontWeight={style.startsWith("bold") ? 700 : 400} fontStyle={style.toLowerCase().includes("italic") ? "italic" : "normal"}
+          textLength={item.width > 0 ? item.width : undefined} lengthAdjust="spacingAndGlyphs" xmlSpace="preserve">{item.text}</text>
+      );
+    }
+    case "rect": return <rect x={item.x} y={item.y} width={item.w} height={item.h} fill={`#${item.fill}`} />;
+    case "line": return <line x1={item.x1} y1={item.y1} x2={item.x2} y2={item.y2} stroke={`#${item.color}`} strokeWidth={item.width} />;
+    case "dot": return <circle cx={item.x} cy={item.y} r={item.r} fill={`#${item.color}`} />;
+    case "arrow": {
+      const s = item.size;
+      return <path d={`M ${item.x} ${item.y - s / 2} L ${item.x + s} ${item.y} L ${item.x} ${item.y + s / 2} L ${item.x + s * 0.3} ${item.y} Z`} fill={`#${item.color}`} />;
+    }
+    case "image": return <image href={sources.get(item.image)} x={item.x} y={item.y} width={item.w} height={item.h} opacity={item.opacity} preserveAspectRatio="none" />;
+  }
+}
+
+export function LayoutPages({ layout }: { layout: Layout }) {
+  // One data URL per picture, however many pages show it.
+  const sources = useMemo(() => {
+    const made = new Map<unknown, string>();
+    for (const page of layout.pages)
+      for (const item of page.items) if (item.kind === "image" && !made.has(item.image)) made.set(item.image, imageSrc(item.image));
+    return made;
+  }, [layout]);
+  return (
+    <div className="document-preview-pages">
+      <style>{previewFontFaces}</style>
+      {layout.pages.map((page) => (
+        <svg key={page.number} className="document-preview-page" viewBox={`0 0 ${LETTER.width} ${LETTER.height}`} role="img"
+          aria-label={`Page ${page.number} of ${layout.pages.length}`} data-page={page.number}>
+          <rect width={LETTER.width} height={LETTER.height} fill="#ffffff" />
+          {page.items.map((item, index) => <Item key={index} item={item} fonts={layout.fonts} sources={sources} />)}
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+export function DocumentPreview({ model }: { model: DocModel | null }) {
+  const { layout, error } = useDocumentLayout(model);
+  if (error) return <ErrorText message={error} />;
+  if (!layout) return <LoadingSkeleton />;
+  return (
+    <>
+      <p className="sr-only"><T id="documents.preview.pages" values={{ count: layout.pages.length }}>{"{count} pages"}</T></p>
+      <LayoutPages layout={layout} />
+    </>
+  );
+}

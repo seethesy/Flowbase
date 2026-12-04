@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
+import { Link, useBlocker, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import type { JSONContent } from "@tiptap/core";
-import { DOCX_TYPE, EDIT_LOCK_RENEW_SECONDS, proposalPath, type ProposalDetail, type ProposalEditLock, type ProposalVersion } from "../../../../shared/proposals";
+import { DOCX_TYPE, EDIT_LOCK_RENEW_SECONDS, proposalPath, proposalUploadRefusal, uploadableProposalStages, type ProposalDetail, type ProposalEditLock, type ProposalVersion } from "../../../../shared/proposals";
 import { formatBusinessDateTime } from "../../../../shared/time";
 import { useResource } from "../../../app/useResource";
 import { usePermissions } from "../../../app/permissions";
@@ -19,6 +19,7 @@ import { documentExtensions, headerExtensions } from "./extensions";
 import { EditorToolbar } from "./editor-toolbar";
 import { clearDraft, draftKey, readDraft, writeDraft, type LocalDraft } from "./local-draft";
 import { modelToTiptap, tiptapToModel, tiptapToParagraphs } from "./tiptap-doc";
+import { StructuredEditor } from "../structured-editor/structured-editor";
 import "./proposal-editor.css";
 
 // FLOW-401: edit a proposal inside Flowbase. Its current .docx opens in a
@@ -29,9 +30,38 @@ import "./proposal-editor.css";
 
 export function ProposalEditorPage() {
   const { id = "" } = useParams();
+  const [params] = useSearchParams();
   const { actor, can } = usePermissions();
   const detail = useResource(["proposal", id], () => proposalsApi.get(id));
   const version = detail.data?.versions.find((one) => one.current);
+  // FLOW-517: New from template, or a version made in the structured editor,
+  // opens the structured editor; a Word version keeps the FLOW-401 editor.
+  const fresh = params.get("new") === "template";
+  if (fresh || version?.structured)
+    return (
+      <>
+        <PageHeader pageKey="proposals.editor"
+          title={detail.data ? <T id="proposal-editor.page.title" values={{ title: detail.data.title }}>{"Edit {title}"}</T> : <T id="proposal-editor.page.loading-title">Edit proposal</T>}
+          subtitle={fresh
+            ? <T id="structured-editor.page.subtitle-new">From the default proposal template. Saving makes a new version.</T>
+            : version ? <T id="proposal-editor.page.subtitle" values={{ number: version.number }}>{"From version {number}. Saving makes a new version."}</T> : undefined}>
+          {detail.data && (
+            <Button variant="outline" asChild>
+              <Link to={proposalPath(id)}><T id="proposal-editor.page.back">Back to the proposal</T></Link>
+            </Button>
+          )}
+        </PageHeader>
+        <PageGrid pageKey="proposals.editor">
+          <Block id="document" name="Document" h={30}>
+            {detail.error ? <ErrorText message={detail.error} />
+              : !detail.data ? <LoadingSkeleton />
+              : !can("proposals.write") ? <p role="alert"><T id="proposal-editor.page.no-access">You can't edit proposals.</T></p>
+              : !(uploadableProposalStages as readonly string[]).includes(detail.data.stage) ? <p role="alert">{proposalUploadRefusal(detail.data.stage)}</p>
+              : <StructuredEditor key={`${fresh}-${version?.id ?? "none"}`} proposalId={id} fresh={fresh} userId={actor?.userId ?? "anonymous"} />}
+          </Block>
+        </PageGrid>
+      </>
+    );
   return (
     <>
       <PageHeader pageKey="proposals.editor"

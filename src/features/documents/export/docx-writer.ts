@@ -5,19 +5,25 @@ import {
   Footer,
   Header,
   HeadingLevel,
+  HorizontalPositionAlign,
+  HorizontalPositionRelativeFrom,
   ImageRun,
   LevelFormat,
   Packer,
   PageBreak,
+  PageNumber,
   Paragraph,
+  ShadingType,
   Table,
   TableCell,
   TableRow,
   TextRun,
+  VerticalPositionAlign,
+  VerticalPositionRelativeFrom,
   WidthType,
   type ParagraphChild,
 } from "docx";
-import type { DocBlock, DocCell, DocInline, DocModel, DocParagraph, DocTable } from "./doc-model";
+import type { DocBlock, DocCell, DocInline, DocModel, DocPage, DocParagraph, DocTable } from "./doc-model";
 
 // FLOW-402: the .docx writer (the `docx` library, in the browser). US Letter with
 // one-inch margins; content width 6.5 in = 9360 twips. FLOW-401 saves edits
@@ -38,10 +44,22 @@ const alignments = {
   justify: AlignmentType.JUSTIFIED,
 } as const;
 
+// FLOW-516: the page's text width (twips and pixels) for a structured document.
+type Frame = { twips: number; px: number };
+const defaultFrame: Frame = { twips: CONTENT_TWIPS, px: CONTENT_PX };
+const frameOf = (page?: DocPage): Frame => {
+  if (!page) return defaultFrame;
+  const twips = Math.round(12240 - (page.margins.left + page.margins.right) * 20);
+  return { twips, px: Math.round((twips / 1440) * 96) };
+};
+let frame = defaultFrame;
+
+const shade = (fill: string) => ({ type: ShadingType.CLEAR, fill, color: "auto" });
+
 function inline(part: DocInline): ParagraphChild {
   if (part.kind === "lineBreak") return new TextRun({ text: "", break: 1 });
   if (part.kind === "image") {
-    const scale = part.width > CONTENT_PX ? CONTENT_PX / part.width : 1;
+    const scale = part.width > frame.px ? frame.px / part.width : 1;
     return new ImageRun({
       type: part.type,
       data: part.data,
@@ -56,6 +74,7 @@ function inline(part: DocInline): ParagraphChild {
     underline: part.underline ? {} : undefined,
     size: part.size ? Math.round(part.size * 2) : undefined,
     color: part.color || undefined,
+    shading: part.highlight ? shade(part.highlight) : undefined,
   });
 }
 
@@ -70,9 +89,10 @@ function writeParagraph(block: DocParagraph, numbering: Numbering) {
   return new Paragraph({
     heading: block.heading ? headings[block.heading - 1] : undefined,
     alignment: block.align ? alignments[block.align] : undefined,
+    spacing: block.spaceBefore ? { before: Math.round(block.spaceBefore * 20) } : undefined,
     numbering: block.list
       ? {
-          reference: block.list.type === "bullet" ? "flowbase-bullets" : "flowbase-numbers",
+          reference: block.list.type === "bullet" ? "flowbase-bullets" : block.list.type === "arrow" ? "flowbase-arrows" : "flowbase-numbers",
           level: Math.min(8, block.list.level),
           ...(block.list.type === "number" && { instance: numbering.instance }),
         }
@@ -82,6 +102,9 @@ function writeParagraph(block: DocParagraph, numbering: Numbering) {
 }
 
 const noBorder = { style: BorderStyle.NONE, size: 0, color: "auto" };
+// FLOW-516: black 1.5 pt borders (header and total rows) and light grey 1 pt ones.
+const strongSide = { style: BorderStyle.SINGLE, size: 12, color: "000000" };
+const lightSide = { style: BorderStyle.SINGLE, size: 8, color: "BFBFBF" };
 const line = { style: BorderStyle.SINGLE, size: 4, color: "999999" };
 const borders = (on: boolean) => {
   const side = on ? line : noBorder;
@@ -107,26 +130,41 @@ export function gridColumns(rows: DocTable["rows"]) {
 
 function writeTable(block: DocTable, numbering: Numbering) {
   const columns = gridColumns(block.rows);
-  const width = Math.floor(CONTENT_TWIPS / columns);
-  const writeCell = (one: DocCell) =>
-    new TableCell({
+  const shares = block.widths?.length === columns ? block.widths : Array.from({ length: columns }, () => 1);
+  const totalShare = shares.reduce((sum, share) => sum + share, 0);
+  const widths = shares.map((share) => Math.floor((frame.twips * share) / totalShare));
+  // A structured document's tables say their borders per cell.
+  const styled = block.rows.some((row) => row.cells.some((one) => one.strong || one.fill));
+  let column = 0;
+  const writeCell = (one: DocCell) => {
+    const span = one.colSpan ?? 1;
+    const width = widths.slice(column, column + span).reduce((sum, value) => sum + value, 0);
+    column += span;
+    const side = one.strong ? strongSide : lightSide;
+    return new TableCell({
       columnSpan: one.colSpan && one.colSpan > 1 ? one.colSpan : undefined,
       rowSpan: one.rowSpan && one.rowSpan > 1 ? one.rowSpan : undefined,
-      width: { size: width * (one.colSpan ?? 1), type: WidthType.DXA },
-      borders: block.borders ? undefined : { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+      width: { size: width, type: WidthType.DXA },
+      shading: one.fill ? shade(one.fill) : undefined,
+      borders: !block.borders ? { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }
+        : styled ? { top: side, bottom: side, left: side, right: side } : undefined,
       // A cell needs at least one paragraph.
       children: (one.blocks.length ? one.blocks : [{ kind: "paragraph", content: [] } as DocParagraph]).map((inner) =>
         writeParagraph(one.header ? { ...inner, content: inner.content.map((part) => (part.kind === "text" ? { ...part, bold: true } : part)) } : inner, numbering),
       ),
     });
+  };
   return new Table({
-    width: { size: CONTENT_TWIPS, type: WidthType.DXA },
-    columnWidths: Array.from({ length: columns }, () => width),
+    width: { size: frame.twips, type: WidthType.DXA },
+    columnWidths: widths,
     borders: borders(block.borders),
-    rows: block.rows.map((row) => new TableRow({
-      tableHeader: row.cells.every((one) => one.header) || undefined,
-      children: row.cells.map(writeCell),
-    })),
+    rows: block.rows.map((row) => {
+      column = 0;
+      return new TableRow({
+        tableHeader: row.cells.every((one) => one.header) || undefined,
+        children: row.cells.map(writeCell),
+      });
+    }),
   });
 }
 
@@ -141,32 +179,80 @@ function writeBlocks(blocks: DocBlock[]) {
   );
 }
 
-const listLevels = (format: "bullet" | "number") =>
+const listLevels = (format: "bullet" | "number" | "arrow") =>
   Array.from({ length: 9 }, (_, level) => ({
     level,
-    format: format === "bullet" ? LevelFormat.BULLET : [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN][level % 3],
-    text: format === "bullet" ? ["•", "◦", "▪"][level % 3] : `%${level + 1}.`,
+    format: format !== "number" ? LevelFormat.BULLET : [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN][level % 3],
+    text: format === "arrow" ? "➢" : format === "bullet" ? ["•", "◦", "▪"][level % 3] : `%${level + 1}.`,
     alignment: AlignmentType.LEFT,
     style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } },
   }));
 
+// FLOW-516: the watermark, behind the text and centered on every page (an
+// image in the header). Word has no picture transparency the writer can set,
+// so the caller passes a picture already faded to its opacity.
+function watermarkParagraph(page: DocPage) {
+  const mark = page.watermark;
+  if (!mark) return [];
+  const maxWidth = frame.px * 0.8;
+  const scale = Math.min(1, maxWidth / mark.image.width);
+  return [new Paragraph({
+    children: [new ImageRun({
+      type: mark.image.type,
+      data: mark.image.data,
+      transformation: { width: Math.max(1, Math.round(mark.image.width * scale)), height: Math.max(1, Math.round(mark.image.height * scale)) },
+      floating: {
+        horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, align: HorizontalPositionAlign.CENTER },
+        verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, align: VerticalPositionAlign.CENTER },
+        behindDocument: true,
+        allowOverlap: true,
+      },
+    } as ConstructorParameters<typeof ImageRun>[0])],
+  })];
+}
+
 export function buildDocx(model: DocModel) {
-  return new Document({
-    creator: "Flowbase",
-    numbering: {
-      config: [
-        { reference: "flowbase-bullets", levels: listLevels("bullet") },
-        { reference: "flowbase-numbers", levels: listLevels("number") },
-      ],
-    },
-    sections: [{
-      properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 } } },
-      headers: model.header.length ? { default: new Header({ children: writeBlocks(model.header) as Paragraph[] }) } : undefined,
-      footers: model.footer.length ? { default: new Footer({ children: writeBlocks(model.footer) as Paragraph[] }) } : undefined,
-      // Word needs at least one paragraph in the body.
-      children: model.body.length ? writeBlocks(model.body) : [new Paragraph({ children: [] })],
-    }],
-  });
+  const page = model.page;
+  frame = frameOf(page);
+  const margin = page
+    ? { top: Math.round(page.margins.top * 20), bottom: Math.round(page.margins.bottom * 20), left: Math.round(page.margins.left * 20), right: Math.round(page.margins.right * 20) }
+    : { top: 1440, bottom: 1440, left: 1440, right: 1440 };
+  const header = [...(page ? watermarkParagraph(page) : []), ...(model.header.length ? writeBlocks(model.header) as Paragraph[] : [])];
+  const footer = [
+    ...(model.footer.length ? writeBlocks(model.footer) as Paragraph[] : []),
+    ...(page?.pageNumbers ? [new Paragraph({ alignment: AlignmentType.LEFT, children: [new TextRun({ children: [PageNumber.CURRENT], size: 18 })] })] : []),
+  ];
+  try {
+    return new Document({
+      creator: "Flowbase",
+      // A structured document's font (Georgia where Playfair Display isn't installed).
+      ...(page && {
+        styles: {
+          default: {
+            document: {
+              run: { font: page.font === "Playfair Display" ? { ascii: "Playfair Display", hAnsi: "Playfair Display", cs: "Georgia", eastAsia: "Georgia" } : page.font, size: Math.round(page.fontSize * 2), color: page.color },
+            },
+          },
+        },
+      }),
+      numbering: {
+        config: [
+          { reference: "flowbase-bullets", levels: listLevels("bullet") },
+          { reference: "flowbase-numbers", levels: listLevels("number") },
+          { reference: "flowbase-arrows", levels: listLevels("arrow") },
+        ],
+      },
+      sections: [{
+        properties: { page: { size: { width: 12240, height: 15840 }, margin } },
+        headers: header.length ? { default: new Header({ children: header }) } : undefined,
+        footers: footer.length ? { default: new Footer({ children: footer }) } : undefined,
+        // Word needs at least one paragraph in the body.
+        children: model.body.length ? writeBlocks(model.body) : [new Paragraph({ children: [] })],
+      }],
+    });
+  } finally {
+    frame = defaultFrame;
+  }
 }
 
 export async function writeDocx(model: DocModel): Promise<Blob> {

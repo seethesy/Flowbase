@@ -1,0 +1,402 @@
+import {
+  fillTokens,
+  pricedSectionLabels,
+  type BlockOf,
+  type FieldKey,
+  type PricedSection,
+  type PublishedTemplate,
+  type TemplateBlock,
+  type TemplateStyle,
+} from "../../../../shared/document-template";
+import { breakdownRows, type StructuredDocument } from "../../../../shared/structured-document";
+import { formatCents } from "../../../../shared/proposal-pricing";
+import { tiptapToModel } from "../../sales/proposal-editor/tiptap-doc";
+import {
+  cell,
+  paragraph,
+  text,
+  type DocBlock,
+  type DocCell,
+  type DocImage,
+  type DocInline,
+  type DocModel,
+  type DocParagraph,
+  type DocRun,
+  type DocTable,
+} from "../export/doc-model";
+
+// FLOW-516: the client output of a structured proposal. One pure function turns
+// a template version and a filled document into the shared document model
+// (FLOW-402), and the preview, the PDF and the Word file are all made from that
+// model, so the three agree. Same input, same output: a sent version renders
+// again exactly as sent.
+
+export type RenderImages = {
+  logo?: DocImage | null;
+  watermark?: DocImage | null;
+  // By the document photo's id.
+  photos?: ReadonlyMap<string, DocImage>;
+};
+export type RenderInput = {
+  template: Pick<PublishedTemplate, "content">;
+  document: StructuredDocument;
+  // The event's values to print (the document's saved values for a saved version).
+  values: Partial<Record<string, string>>;
+  title: string;
+  guestCount: number | null;
+  salesperson?: { name: string; title: string; email: string; phone: string } | null;
+  images?: RenderImages;
+};
+
+// Category names in the breakdown (Food, Drinks, …).
+export const breakdownLabels: Record<PricedSection, string> = {
+  catering_quote: "Food",
+  drinks: "Drinks",
+  staffing: "Staffing",
+  rentals: "Rentals",
+  fees: "Fees",
+};
+
+const PT_PER_IN = 72;
+const hex = (color: string) => color.replace(/^#/, "").toLowerCase();
+// Images are measured in CSS pixels; a point is 4/3 of a pixel.
+const PX_PER_PT = 4 / 3;
+
+// "7:00 PM" → "7pm", "6:30 PM" → "6:30pm".
+export const compactTime = (time: string) => {
+  const match = /^(\d{1,2}):(\d{2})\s*([AP])M$/i.exec(time.trim());
+  if (!match) return time.trim();
+  return `${Number(match[1])}${match[2] === "00" ? "" : `:${match[2]}`}${match[3].toLowerCase()}m`;
+};
+// The Duration line: the time range when there is one (7pm-11pm), else the length.
+export const durationLine = (values: Partial<Record<string, string>>) =>
+  values.startTime && values.endTime ? `${compactTime(values.startTime)}-${compactTime(values.endTime)}` : (values.duration ?? "");
+
+const fieldLabel: Partial<Record<FieldKey, string>> = {
+  clientName: "Client",
+  phone: "Phone",
+  email: "Email",
+  location: "Location",
+  guestCount: "# of Guests",
+  date: "Date",
+  duration: "Duration",
+  eventTitle: "Event",
+  eventType: "Event type",
+  time: "Time",
+  budget: "Budget",
+};
+
+function fieldValue(key: FieldKey, values: Partial<Record<string, string>>) {
+  const value = (key === "duration" ? durationLine(values) : values[key] ?? "").trim();
+  if (!value) return "";
+  return key === "guestCount" ? `${value} guests` : value;
+}
+
+class Builder {
+  readonly body: DocBlock[] = [];
+  readonly header: DocParagraph[] = [];
+  constructor(private readonly input: RenderInput, private readonly style: TemplateStyle, private readonly values: Partial<Record<string, string>>) {}
+
+  // Section headings: centered, bold capitals.
+  section(title: string) {
+    if (!title.trim()) return;
+    this.body.push(paragraph([text(title.toUpperCase(), { bold: true })], { heading: 2, align: "center", spaceBefore: 10 }));
+  }
+  // Sub-headings: underlined with the template's highlight.
+  sub(title: string) {
+    this.body.push(paragraph([text(title, { underline: true, highlight: hex(this.style.highlight) })], { heading: 3, spaceBefore: 4 }));
+  }
+  para(content: DocInline[] | string, options: Omit<DocParagraph, "kind" | "content"> = {}) {
+    this.body.push(paragraph(content, options));
+  }
+
+  // Tables: header row with black borders, bold centered; body cells light grey
+  // borders, centered; category rows light yellow; total rows darker yellow, bold.
+  table(head: string[], rows: ({ cells: string[]; kind?: "category" | "total" })[], widths?: number[]) {
+    const center = (value: string, style: Omit<DocRun, "kind" | "text"> = {}) => [paragraph([text(value, style)], { align: "center" })];
+    const made: DocTable = {
+      kind: "table",
+      borders: true,
+      ...(widths && { widths }),
+      rows: [
+        { cells: head.map((value) => ({ blocks: center(value, { bold: true }), header: true, strong: true })) },
+        ...rows.map((row): { cells: DocCell[] } => {
+          if (row.kind === "category" && row.cells.length === 1)
+            return { cells: [{ blocks: center(row.cells[0], { bold: true }), colSpan: head.length, fill: hex(this.style.categoryFill) }] };
+          return {
+            cells: row.cells.map((value) => ({
+              blocks: center(value, row.kind === "total" ? { bold: true } : {}),
+              ...(row.kind === "category" && { fill: hex(this.style.categoryFill) }),
+              ...(row.kind === "total" && { fill: hex(this.style.totalFill), strong: true }),
+            })),
+          };
+        }),
+      ],
+    };
+    this.body.push(made);
+  }
+
+  // Locked text: the template's rich text with field tokens filled in.
+  locked(block: BlockOf<"locked">) {
+    const filled = fillRuns(tiptapToModel(block.content), this.values);
+    // A line whose tokens all came out empty prints nothing.
+    const kept = filled.filter((one) => one.kind !== "paragraph" || one.content.some((part) => part.kind !== "text" || part.text.trim()));
+    if (block.repeat) {
+      for (const one of kept)
+        if (one.kind === "paragraph")
+          this.header.push({ ...one, heading: undefined, align: one.align ?? "right", content: one.content.map((part) => (part.kind === "text" ? { ...part, size: 9 } : part)) });
+      return;
+    }
+    // Headings in locked text use the section style.
+    for (const one of kept)
+      this.body.push(one.kind === "paragraph" && one.heading && one.heading <= 2
+        ? { ...one, heading: 2, align: one.align ?? "center", spaceBefore: 10, content: one.content.map((part) => (part.kind === "text" ? { ...part, bold: true } : part)) }
+        : one);
+  }
+
+  fields(block: BlockOf<"fields">) {
+    const breaks = new Set(block.groupBreaks);
+    let gap = false;
+    for (const key of block.fields) {
+      const value = fieldValue(key, this.values);
+      if (value) {
+        this.para([text(`${fieldLabel[key] ?? key}: `, { bold: true }), text(value)], { list: { type: "arrow", level: 0 }, ...(gap && { spaceBefore: 8 }) });
+        gap = false;
+      }
+      if (breaks.has(key)) gap = true;
+    }
+    const rows = this.input.document.schedule.filter((row) => row.time.trim() || row.description.trim());
+    if (block.schedule && rows.length) {
+      this.para([text("SCHEDULE", { bold: true })], { spaceBefore: 10 });
+      for (const row of rows)
+        this.para([text(row.time.trim(), { bold: true }), ...(row.description.trim() ? [text(`${row.time.trim() ? " " : ""}${row.description.trim()}`)] : [])]);
+    }
+  }
+
+  team(block: BlockOf<"team">) {
+    const members = this.input.document.team.filter((member) => member.name.trim());
+    if (!members.length) return;
+    this.section(block.heading);
+    for (const member of members) {
+      const title = member.title.trim();
+      this.para([text(member.name.trim(), { bold: true }), ...(title ? [text(` · ${title}`)] : [])], { spaceBefore: 6 });
+      if (member.bio.trim()) this.para(member.bio.trim());
+    }
+  }
+
+  priced(block: BlockOf<"priced">) {
+    const doc = this.input.document;
+    const has: Record<PricedSection, boolean> = {
+      catering_quote: doc.catering.perGuestCents !== null || doc.catering.menuItems.length > 0 || doc.catering.customItems.length > 0,
+      drinks: doc.drinks.length > 0,
+      staffing: doc.staffing.length > 0,
+      rentals: doc.rentals.some((line) => line.quantity > 0),
+      fees: doc.fees.length > 0,
+    };
+    if (block.optional && !has[block.section]) return;
+    this.section(block.heading || pricedSectionLabels[block.section]);
+    switch (block.section) {
+      case "catering_quote": return this.catering();
+      case "drinks": return this.drinks();
+      case "staffing": return this.staffing();
+      case "rentals": return this.rentals();
+      case "fees": return this.fees();
+    }
+  }
+
+  catering() {
+    const { perGuestCents, menuItems, customItems } = this.input.document.catering;
+    if (perGuestCents !== null) this.para([text(`${formatCents(perGuestCents)} per guest`, { bold: true })], { align: "center" });
+    // Menu items as a list (no prices), under their group's sub-heading.
+    const groups = new Map<string, string[]>();
+    for (const item of menuItems) if (item.name.trim()) groups.set(item.group.trim(), [...(groups.get(item.group.trim()) ?? []), item.name.trim()]);
+    for (const [group, names] of groups) {
+      if (group) this.sub(group);
+      for (const name of names) this.para(name, { list: { type: "bullet", level: 0 } });
+    }
+    // Custom items: name and price, details as a sub-heading line under it.
+    for (const item of customItems) {
+      if (!item.name.trim()) continue;
+      this.para([text(item.name.trim(), { bold: true }), text(` ${formatCents(item.priceCents)}`)], { spaceBefore: 4 });
+      if (item.details.trim()) this.sub(item.details.trim());
+    }
+  }
+
+  drinks() {
+    const groups: [string, boolean][] = [["Non-alcoholic drinks", false], ["Alcohol package", true]];
+    for (const [label, alcoholic] of groups) {
+      const packages = this.input.document.drinks.filter((pack) => pack.alcoholic === alcoholic);
+      if (!packages.length) continue;
+      this.sub(label);
+      for (const pack of packages) {
+        this.para([text(pack.name.trim(), { bold: true }), text(` ${formatCents(pack.priceCents)}`)], { spaceBefore: 4 });
+        for (const line of pack.lines) if (line.trim()) this.para(line.trim(), { list: { type: "bullet", level: 0 } });
+      }
+    }
+  }
+
+  staffing() {
+    const lines = this.input.document.staffing;
+    if (!lines.length) return;
+    const totals = lines.map((line) => Math.round(line.hourlyRateCents * line.hours * line.count));
+    this.table(["Position", "Hourly rate", "Staff hours", "# of staff", "Total"], [
+      ...lines.map((line, index) => ({ cells: [line.position, formatCents(line.hourlyRateCents), String(line.hours), String(line.count), formatCents(totals[index])] })),
+      { cells: ["Total", "", "", "", formatCents(totals.reduce((sum, cents) => sum + cents, 0))], kind: "total" as const },
+    ]);
+  }
+
+  rentals() {
+    const lines = this.input.document.rentals.filter((line) => line.quantity > 0);
+    if (!lines.length) return;
+    const rows: { cells: string[]; kind?: "category" | "total" }[] = [];
+    const categories = [...new Set(lines.map((line) => line.category.trim()))];
+    let total = 0;
+    for (const category of categories) {
+      if (category) rows.push({ cells: [category], kind: "category" });
+      for (const line of lines.filter((one) => one.category.trim() === category)) {
+        const cents = Math.round(line.unitPriceCents * line.quantity);
+        total += cents;
+        rows.push({ cells: [line.item, line.details, formatCents(line.unitPriceCents), String(line.quantity), formatCents(cents)] });
+      }
+    }
+    rows.push({ cells: ["Total", "", "", "", formatCents(total)], kind: "total" });
+    this.table(["Rental item", "Details", "Unit price", "Qty", "Total"], rows, [3, 3, 2, 1, 2]);
+  }
+
+  fees() {
+    const lines = this.input.document.fees;
+    if (!lines.length) return;
+    this.table(["Fee", "Amount"], [
+      ...lines.map((line) => ({ cells: [line.name, formatCents(line.amountCents)] })),
+      { cells: ["Total", formatCents(lines.reduce((sum, line) => sum + line.amountCents, 0))], kind: "total" as const },
+    ]);
+  }
+
+  custom() {
+    for (const section of this.input.document.customSections) {
+      this.section(section.title);
+      this.body.push(...fillRuns(tiptapToModel(section.content), this.values));
+      if (section.lines.length)
+        this.table(["Item", "Amount"], [
+          ...section.lines.map((line) => ({ cells: [line.name, formatCents(line.amountCents)] })),
+          { cells: ["Total", formatCents(section.lines.reduce((sum, line) => sum + line.amountCents, 0))], kind: "total" as const },
+        ]);
+    }
+  }
+
+  photos(block: BlockOf<"photos">) {
+    const photos = this.input.document.photos.slice(0, block.maxPhotos)
+      .map((photo) => ({ photo, image: this.input.images?.photos?.get(photo.id) }))
+      .filter((entry): entry is { photo: (typeof entry)["photo"]; image: DocImage } => Boolean(entry.image));
+    if (!photos.length) return;
+    this.section(block.heading);
+    const perRow = block.perRow;
+    const cellPx = (contentWidthPt(this.style) / perRow - 8) * PX_PER_PT;
+    const rows: { cells: DocCell[] }[] = [];
+    for (let at = 0; at < photos.length; at += perRow) {
+      const cells: DocCell[] = photos.slice(at, at + perRow).map(({ photo, image }) => {
+        const scale = Math.min(1, cellPx / image.width);
+        return {
+          blocks: [
+            paragraph([{ ...image, width: Math.round(image.width * scale), height: Math.round(image.height * scale), alt: photo.caption || image.alt }], { align: "center" }),
+            ...(photo.caption.trim() ? [paragraph([text(photo.caption.trim(), { italic: true, size: 9 })], { align: "center" })] : []),
+          ],
+        };
+      });
+      while (cells.length < perRow) cells.push(cell(""));
+      rows.push({ cells });
+    }
+    this.body.push({ kind: "table", borders: false, rows });
+  }
+
+  breakdown(block: BlockOf<"breakdown">) {
+    const doc = this.input.document;
+    const rows = breakdownRows(doc, doc.adjustments ?? block.adjustments, breakdownLabels, this.input.guestCount);
+    if (rows.length <= 1) return;
+    this.section(block.heading);
+    this.table(["Category", "Total"], rows.map((row) => ({
+      cells: [row.label, formatCents(row.cents)],
+      ...(row.kind === "section" || row.kind === "custom" ? { kind: "category" as const } : row.kind === "total" ? { kind: "total" as const } : {}),
+    })), [3, 2]);
+  }
+}
+
+// Fills field tokens in every text run of a block list.
+function fillRuns(blocks: DocBlock[], values: Partial<Record<string, string>>): DocBlock[] {
+  const fill = (one: DocParagraph): DocParagraph => ({
+    ...one,
+    content: one.content.map((part) => (part.kind === "text" ? { ...part, text: fillTokens(part.text, values) } : part)),
+  });
+  return blocks.map((block) =>
+    block.kind === "paragraph" ? fill(block)
+      : block.kind === "table" ? { ...block, rows: block.rows.map((row) => ({ cells: row.cells.map((one) => ({ ...one, blocks: one.blocks.map(fill) })) })) }
+        : block,
+  );
+}
+
+export const contentWidthPt = (style: TemplateStyle) => 8.5 * PT_PER_IN - 2 * style.margins.side * PT_PER_IN;
+
+// The values a render prints: the event's, plus the salesperson's profile.
+export function renderValues(input: Pick<RenderInput, "values" | "salesperson">) {
+  return {
+    ...input.values,
+    ...(input.salesperson && {
+      salesperson: input.salesperson.name || input.values.salesperson || "",
+      salespersonTitle: input.salesperson.title,
+      salespersonEmail: input.salesperson.email,
+      salespersonPhone: input.salesperson.phone,
+    }),
+  };
+}
+
+export function buildProposalModel(input: RenderInput): DocModel {
+  const style = input.template.content.style;
+  const values = renderValues(input);
+  const builder = new Builder(input, style, values);
+  let opened = false;
+  // Page 1 opens with the logo banner and the event title, before the first
+  // block that prints in the body.
+  const open = () => {
+    if (opened) return;
+    opened = true;
+    const logo = input.images?.logo;
+    if (logo) {
+      const width = Math.round(contentWidthPt(style) * PX_PER_PT);
+      builder.para([{ ...logo, width, height: Math.round((logo.height * width) / logo.width), alt: logo.alt ?? "Logo" }], { align: "center" });
+    }
+    if (input.title.trim()) builder.para([text(input.title.trim(), { bold: true, size: 20 })], { heading: 1, align: "center", spaceBefore: 6 });
+  };
+  for (const block of input.template.content.blocks as TemplateBlock[]) {
+    if (block.kind === "locked" && block.repeat) {
+      builder.locked(block);
+      continue;
+    }
+    open();
+    switch (block.kind) {
+      case "locked": builder.locked(block); break;
+      case "fields": builder.fields(block); break;
+      case "team": builder.team(block); break;
+      case "priced": builder.priced(block); break;
+      case "custom": builder.custom(); break;
+      case "photos": builder.photos(block); break;
+      case "breakdown": builder.breakdown(block); break;
+      case "page_break": builder.body.push({ kind: "pageBreak" }); break;
+    }
+  }
+  open();
+  const inch = (value: number) => Math.round(value * PT_PER_IN * 10) / 10;
+  return {
+    header: builder.header,
+    footer: [],
+    body: builder.body,
+    page: {
+      margins: { top: inch(style.margins.top), bottom: inch(style.margins.bottom), left: inch(style.margins.side), right: inch(style.margins.side) },
+      font: style.bodyFont,
+      headingFont: style.headingFont,
+      fontSize: 11,
+      color: hex(style.accent),
+      watermark: input.images?.watermark ? { image: input.images.watermark, opacity: style.watermarkOpacity } : null,
+      pageNumbers: true,
+    },
+  };
+}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { structuredDocumentSchema } from "./structured-document";
 import { paymentMethodSchema } from "./payments";
 import { proposalPricingSchema } from "./proposal-pricing";
 import { id, text, timestamp } from "./schema-primitives";
@@ -123,8 +124,13 @@ export const proposalUploadSchema = z
   .object({
     docx: fileInput.optional(),
     pdf: fileInput.optional(),
+    // FLOW-517: a version saved from the structured editor carries its
+    // document, and both files the renderer made from it.
+    document: structuredDocumentSchema.optional(),
   })
   .superRefine((value, ctx) => {
+    if (value.document && (!value.docx || !value.pdf))
+      ctx.addIssue({ code: "custom", path: ["document"], message: "A structured version is saved with its Word file and its PDF." });
     if (!value.docx && !value.pdf)
       ctx.addIssue({ code: "custom", path: ["docx"], message: docxExportHint });
     if (value.docx && !isDocx(value.docx))
@@ -175,6 +181,9 @@ export const proposalVersionSchema = z.object({
   sentAt: timestamp.nullable(),
   sentMethod: z.string().nullable(),
   current: z.boolean(),
+  // FLOW-517: made in the structured editor, from this template version.
+  structured: z.boolean().default(false),
+  templateVersion: z.number().int().nullable().default(null),
 });
 export type ProposalVersion = z.infer<typeof proposalVersionSchema>;
 

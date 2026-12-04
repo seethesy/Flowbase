@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { publishedTemplateVersion } from "../settings/document-templates";
 import type { z } from "zod";
 import type { Actor } from "../../../shared/access";
 import { isForward, pipelineStatuses, type PipelineStatus } from "../../../shared/pipeline";
@@ -189,7 +190,7 @@ const file = async (
     storage.downloadUrl(stored.key, DOWNLOAD_URL_SECONDS, now, { fileName, contentType: stored.contentType, mode });
   return { fileName: stored.fileName, size: stored.size, url: await signed("view"), downloadUrl: await signed("download") };
 };
-const isGenerated = (version: { draft: unknown; pricing: unknown }) => Boolean(version.draft || version.pricing);
+const isGenerated = (version: { draft: unknown; pricing: unknown; document?: unknown }) => Boolean(version.draft || version.pricing || version.document);
 
 // One proposal with its versions and stage history, both newest first. Download
 // links are signed only when there is a version to download.
@@ -259,6 +260,8 @@ export async function getProposal(
               sentAt: version.sentAt?.toISOString() ?? null,
               sentMethod: version.sentMethod,
               current: version.id === row.currentVersionId,
+              structured: Boolean(version.document),
+              templateVersion: version.document?.templateVersion ?? null,
             };
             },
           ),
@@ -737,11 +740,20 @@ export async function startProposalUpload(
   });
   const docx = input.docx ? stored("docx", input.docx) : null;
   const pdf = input.pdf ? stored("pdf", input.pdf) : null;
+  // FLOW-517: a structured version names the published template version it
+  // was made from; that version must exist and match.
+  if (input.document) {
+    const template = await publishedTemplateVersion(db, input.document.templateVersionId).catch(() => null);
+    if (!template || template.number !== input.document.templateVersion || template.templateId !== input.document.templateId)
+      throw new ApiError(400, "VALIDATION_ERROR", "This document's template version wasn't found. Reload the editor and save again.");
+  }
   await db.insert(proposalVersions).values({
     id: versionId,
     proposalId: id,
     docx,
     pdf,
+    document: input.document ?? null,
+    templateVersionId: input.document?.templateVersionId ?? null,
     createdBy: actor.userId,
     updatedBy: actor.userId,
   });

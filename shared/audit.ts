@@ -60,6 +60,8 @@ export type AuditEntity =
   | "price_list_item"
   // Settings › Records › Drink packages (FLOW-484).
   | "drink_package"
+  // Settings › Templates (FLOW-515): created, draft saved, published, made default.
+  | "document_template"
   // Proposals and their stage changes and versions (FLOW-122/123).
   | "proposal"
   | "contract"
