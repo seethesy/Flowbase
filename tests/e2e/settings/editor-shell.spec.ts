@@ -8,7 +8,7 @@ import { choose } from "../dropdown";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, editBlock, namedBlock, openGridPanel, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { addCard, addMenuHeading, cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing, unfoldSidebar } from "../live-edit";
+import { addCard, cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing } from "../live-edit";
 
 // FLOW-455 on the real Worker and database: the Workspace Builder's editor
 // shell. A labelled Edit page button for Admins; the top bar (page and scope,
@@ -19,7 +19,8 @@ import { addCard, addMenuHeading, cancelEditing, editorBar, editPage, inspector,
 const KEY = "inventory.bar";
 const PATH = "/#/inventory/bar";
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
-const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main" });
+// FLOW-538: no sidebar while editing; these steps change the page's own words.
+const words = (page: Page, text: string) => page.locator(".page-zoom").getByText(text, { exact: true });
 const editText = (page: Page) => page.getByRole("dialog", { name: "Edit text" });
 const stored = async () =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, KEY)))[0]?.layout as LayoutDoc | undefined);
@@ -50,7 +51,7 @@ test("an Admin's Edit page opens the top bar, the rail and the breadcrumb; there
   for (const name of ["Undo", "Redo", "Cancel"]) await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Save changes" })).toBeDisabled();
   await expect(bar.getByRole("combobox", { name: "Preview as" })).toBeVisible();
-  for (const name of ["Add", "Structure", "Grid", "Menu", "Words", "Deleted"])
+  for (const name of ["Add", "Structure", "Grid", "Words", "Deleted"])
     await expect(page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name, exact: true })).toBeVisible();
   const crumbs = page.getByRole("navigation", { name: "Selection" });
   await expect(crumbs).toBeVisible();
@@ -72,25 +73,19 @@ test("an Admin's Edit page opens the top bar, the rail and the breadcrumb; there
   await context.close();
 });
 
-test("Undo and Redo step through a move, a wording change and a nav heading, and Cancel restores the saved state (AC2)", async ({ page }) => {
+test("Undo and Redo step through a move and a wording change, and Cancel restores the saved state (AC2)", async ({ page }) => {
   await seed(page);
   await startEditing(page);
   const bar = editorBar(page);
   await moveFilters(page);
-  await unfoldSidebar(page);
-  await sidebar(page).getByText("Sales", { exact: true }).click();
-  await editText(page).getByRole("textbox", { name: "Text" }).fill("Selling");
+  await words(page, "New Bar Item").dblclick();
+  await editText(page).getByRole("textbox", { name: "Text" }).fill("Add a bottle");
   await editText(page).getByRole("button", { name: "Done" }).click();
-  await addMenuHeading(page, "Partners");
-  await expect(sidebar(page).getByText("Partners", { exact: true })).toBeVisible();
-  await expect(sidebar(page).getByText("Selling", { exact: true })).toBeVisible();
+  await expect(words(page, "Add a bottle")).toBeVisible();
 
   // Undo, step by step, back to the start.
   await bar.getByRole("button", { name: "Undo" }).click();
-  await expect(sidebar(page).getByText("Partners", { exact: true })).toHaveCount(0);
-  await expect(sidebar(page).getByText("Selling", { exact: true })).toBeVisible();
-  await bar.getByRole("button", { name: "Undo" }).click();
-  await expect(sidebar(page).getByText("Sales", { exact: true })).toBeVisible();
+  await expect(words(page, "New Bar Item")).toBeVisible();
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
   // Ctrl+Z works too, outside text fields (focus is on the Undo button).
   await page.keyboard.press("Control+z");
@@ -102,22 +97,19 @@ test("Undo and Redo step through a move, a wording change and a nav heading, and
   await bar.getByRole("button", { name: "Redo" }).click();
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
   await page.keyboard.press("Control+Shift+z");
-  await expect(sidebar(page).getByText("Selling", { exact: true })).toBeVisible();
-  await bar.getByRole("button", { name: "Redo" }).click();
-  await expect(sidebar(page).getByText("Partners", { exact: true })).toBeVisible();
+  await expect(words(page, "Add a bottle")).toBeVisible();
   await expect(bar.getByRole("button", { name: "Redo" })).toBeDisabled();
 
-  // Cancel discards everything: the saved layout, wording and menu.
+  // Cancel discards everything: the saved layout and wording.
   await cancelEditing(page);
-  await expect(sidebar(page).getByText("Partners", { exact: true })).toHaveCount(0);
-  await expect(sidebar(page).getByText("Sales", { exact: true })).toBeVisible();
+  await expect(page.getByText("New Bar Item", { exact: true })).toBeVisible();
   const filters = await viewBlock(page, KEY, "filters").boundingBox();
   const list = await viewBlock(page, KEY, "list").boundingBox();
   expect(filters!.x).toBeLessThan(list!.x);
   expect((await stored())?.blocks.find((block) => block.id === "filters")).toMatchObject({ x: 0 });
 });
 
-test("Save changes ▾ › Save and exit saves wording, layout and menu together once and leaves edit mode (AC3)", async ({ page }) => {
+test("Save changes ▾ › Save and exit saves wording and layout together once and leaves edit mode (AC3)", async ({ page }) => {
   await seed(page);
   const puts: string[] = [];
   page.on("request", (request) => {
@@ -125,17 +117,14 @@ test("Save changes ▾ › Save and exit saves wording, layout and menu together
   });
   await startEditing(page);
   await moveFilters(page);
-  await unfoldSidebar(page);
-  await sidebar(page).getByText("Sales", { exact: true }).click();
-  await editText(page).getByRole("textbox", { name: "Text" }).fill("Selling");
+  await words(page, "New Bar Item").dblclick();
+  await editText(page).getByRole("textbox", { name: "Text" }).fill("Add a bottle");
   await editText(page).getByRole("button", { name: "Done" }).click();
-  await addMenuHeading(page, "Partners");
   await saveAndExit(page);
   expect(puts.filter((path) => path === "/api/copy")).toHaveLength(1);
   expect(puts.filter((path) => path === `/api/layout/${KEY}`)).toHaveLength(1);
-  expect(puts.filter((path) => !path.startsWith("/api/copy") && !path.startsWith("/api/layout/"))).toHaveLength(1);
-  await expect(sidebar(page).getByText("Partners", { exact: true })).toBeVisible();
-  await expect(sidebar(page).getByText("Selling", { exact: true })).toBeVisible();
+  expect(puts.filter((path) => !path.startsWith("/api/copy") && !path.startsWith("/api/layout/"))).toHaveLength(0);
+  await expect(page.getByText("Add a bottle", { exact: true })).toBeVisible();
   expect((await stored())?.blocks.find((block) => block.id === "filters")).toMatchObject({ x: 1 });
   // Save and keep editing stays in edit mode.
   await startEditing(page);

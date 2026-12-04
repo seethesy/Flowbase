@@ -1,6 +1,6 @@
 import { TimeInput } from "./time-input";
 import { LayoutHeader, PageSubtitle, useLayoutBlockId } from "../../app/live-edit/layout-deletion";
-import { FilterRow, LayoutRow } from "../../app/live-edit/layout-row";
+import { CardParts, FilterRow, LayoutRow, splitHeadingActions, useInPartsCard } from "../../app/live-edit/layout-row";
 import { usePageLayout } from "../../app/live-edit/layout-state";
 import type { PageLayout } from "../../app/live-edit/layout-context";
 import { isValidElement } from "react";
@@ -45,6 +45,8 @@ export { fromRowControl, rowOpenProps, ROW_CONTROLS } from "./row-open";
 import { ErrorText } from "./error-text";
 export { ErrorText };
 export { InfoItem, UnsavedLeaveGuard } from "./record-edit";
+import { Dialog as AppDialog } from "./dialog";
+export { Dialog as AppDialog, confirmDialog, discardChanges, type ConfirmOptions, type DialogSize, type DialogTone } from "./dialog";
 import { canSeeField, type FieldGroup } from "../../../shared/visibility";
 import type { Actor } from "../../../shared/access";
 import { usePermissions } from "../../app/permissions";
@@ -846,6 +848,7 @@ export function FormDrawer({
     </DetailDrawer>
   );
 }
+// A destructive confirm (FLOW-537): the centered Dialog, not a drawer.
 export function ConfirmationDialog({
   open,
   onClose,
@@ -867,10 +870,14 @@ export function ConfirmationDialog({
 }) {
   const [error, setError] = useState("");
   return (
-    <DetailDrawer open={open} onClose={onClose} title={title} description={description}>
-      <p>{children}</p>
-      {error && <p role="alert">{error}</p>}
-      <div className="form-actions">
+    <AppDialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      description={description}
+      tone="danger"
+      size="sm"
+      actions={<>
         <Button variant="outline" onClick={onClose}>
           {cancelLabel}
         </Button>
@@ -886,8 +893,11 @@ export function ConfirmationDialog({
         >
           {confirmLabel}
         </Button>
-      </div>
-    </DetailDrawer>
+      </>}
+    >
+      <p>{children}</p>
+      {error && <p role="alert">{error}</p>}
+    </AppDialog>
   );
 }
 export function FormField({
@@ -1000,17 +1010,27 @@ export function Section({
   const headerKey = titleProps?.id ?? `${blockId ?? "section"}.${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "title"}`;
   const fold = useCardFolding({ label, cardKey: headerKey, collapsible: collapsibleProp, defaultOpen: defaultOpenProp });
   const { collapsible, folded, keepSpace, arrow } = fold;
-  // FLOW-432: the heading's buttons are row items.
-  const actions = action ? <LayoutRow rowKey={`${headerKey}.actions`}>{action}</LayoutRow> : action;
+  // FLOW-432: the heading's buttons are row items. FLOW-531: in a built-in
+  // card of parts the Admin can move one into the card's body.
+  const pageLayout = usePageLayoutContext();
+  const inParts = useInPartsCard();
+  const [headingAction, cardAction] = splitHeadingActions(action, pageLayout?.doc?.rows?.[`${headerKey}.actions`]?.items, inParts);
+  const actions = headingAction ? <LayoutRow rowKey={`${headerKey}.actions`}>{headingAction}</LayoutRow> : null;
   return (
     <section className={folded && !keepSpace ? "panel panel--folded" : "panel"}>
       <LayoutHeader headerKey={headerKey} name={`${label} header`}>
         <div className="section-heading"><h2>{title}</h2>{collapsible ? <span className="section-heading-actions">{actions}{arrow}</span> : actions}</div>
       </LayoutHeader>
-      <FoldBody fold={fold}>{children}</FoldBody>
+      {/* FLOW-530 to 532: a built-in card's parts are layout items. */}
+      <FoldBody fold={fold}><CardParts rowKey={`${headerKey}.parts`} lead={cardAction}>{children}</CardParts></FoldBody>
     </section>
   );
 }
+
+// FLOW-530: a Section's body is its own parts row, so a block's parts row
+// leaves it whole.
+Object.assign(Section, { ownsParts: true });
+Object.assign(FoldableSections, { ownsParts: true });
 
 type CardFolding = { collapsible: boolean; folded: boolean; keepSpace: boolean; bodyId: string; arrow: ReactNode };
 

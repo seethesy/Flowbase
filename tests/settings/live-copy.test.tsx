@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CopyProvider, Plural, T, useCopy } from "../../src/app/copy";
 import { LiveEditLayer } from "../../src/app/live-edit/live-edit";
+import { allowEditorMove } from "../../src/app/live-edit/edit-navigation";
 import { EditorControls, saveAndExit, saveButton, startEditing } from "./editor-controls";
 import { queryClient } from "../../src/app/queryClient";
 import { comparePlaceholders, copySlug, placeholderError, placeholderLabel, placeholderNames } from "../../shared/copy";
@@ -279,34 +280,33 @@ describe("live edit mode", () => {
     expect(screen.getByRole("textbox", { name: "Search" })).toHaveAttribute("placeholder", "Find a lead…");
   });
 
-  it("asks Save, Discard or Stay before leaving with unsaved edits (AC4)", async () => {
+  // FLOW-538: no route change starts from the page while editing; the
+  // editor's Page menu moves (no prompt) and edits stay staged across pages.
+  it("stops a move the Page menu didn't make, with no prompt and the edits kept (FLOW-538)", async () => {
     const { router, writes } = mount();
     startEditing();
     fireEvent.click(screen.getByText("Inbox"));
     typeText("Lead inbox");
-    void router.navigate("/elsewhere");
-    expect(await screen.findByRole("dialog", { name: "Save your text changes?" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Save your text changes?" })).toBeNull());
+    await act(() => router.navigate("/elsewhere"));
     expect(router.state.location.pathname).toBe("/");
+    expect(screen.queryByRole("dialog", { name: "Save your text changes?" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Lead inbox" })).toBeInTheDocument();
-
-    void router.navigate("/elsewhere");
-    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
-    expect(await screen.findByText("Elsewhere")).toBeInTheDocument();
     expect(writes).toEqual([]);
   });
 
-  it("saves from the leave prompt and goes on (AC4)", async () => {
+  it("moves when the Page menu asks, keeps the edits staged and saves them later (FLOW-538)", async () => {
     const { router, writes } = mount();
     startEditing();
     fireEvent.click(screen.getByText("Inbox"));
     typeText("Lead inbox");
-    void router.navigate("/elsewhere");
-    const prompt = await screen.findByRole("dialog", { name: "Save your text changes?" });
-    fireEvent.click(within(prompt).getByRole("button", { name: "Save" }));
+    allowEditorMove();
+    await act(() => router.navigate("/elsewhere"));
     expect(await screen.findByText("Elsewhere")).toBeInTheDocument();
-    expect(writes[0].body).toEqual([{ key: "test.screen.title", text: "Lead inbox", placeholders: [] }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(writes).toEqual([]);
+    // Back goes to the previous page, still editing, the edit still there.
+    await act(() => router.navigate(-1));
+    expect(await screen.findByRole("heading", { name: "Lead inbox" })).toBeInTheDocument();
   });
 });
 

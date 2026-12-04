@@ -1293,6 +1293,59 @@ tbody tr.table-row-openable {
   z-index: var(--z-dialog);
   backdrop-filter: blur(2px);
 }
+/* FLOW-537: the app's one dialog, centered over a scrim on the dialog layer. */
+.app-dialog-scrim {
+  position: fixed;
+  inset: 0;
+  background: #14251c66;
+  z-index: var(--z-dialog);
+}
+.app-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: var(--z-dialog-panel);
+  display: flex;
+  flex-direction: column;
+  width: min(var(--dialog-width, 400px), calc(100vw - 32px));
+  max-height: 85vh;
+  background: var(--surface, #fff);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 64px #14251c33;
+  outline: none;
+}
+.app-dialog-sm { --dialog-width: 400px; }
+.app-dialog-md { --dialog-width: 560px; }
+.app-dialog-lg { --dialog-width: 720px; }
+.app-dialog-head {
+  padding: var(--space-5) var(--space-5) var(--space-2);
+}
+.app-dialog-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.app-dialog-description {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.app-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-2) var(--space-5);
+}
+.app-dialog-body > p:first-child { margin-top: 0; }
+.app-dialog-body > p:last-child { margin-bottom: 0; }
+.app-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5) var(--space-5);
+}
 .drawer {
   position: fixed;
   right: 0;
@@ -3868,6 +3921,10 @@ button.layout-delete.layout-delete--neutral { color: var(--muted); }
 button.layout-header-style { padding: 2px; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .layout-row-item { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .layout-row-item.is-editing { outline: 1px dashed var(--border); outline-offset: 2px; border-radius: 4px; }
+/* FLOW-530 to 532: a built-in card's part (its hint, a button row, a list) keeps its block flow. */
+.layout-row-item.layout-part { display: block; }
+.layout-parts-list { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.layout-parts-list button { width: 100%; justify-content: flex-start; }
 /* FLOW-459: a card's shadow. */
 .layout-shadow-small { box-shadow: 0 1px 3px #0000001f, 0 1px 2px #00000014; }
 .layout-shadow-large { box-shadow: 0 10px 24px #0000001f, 0 2px 6px #00000014; }
@@ -4044,36 +4101,6 @@ button.layout-box-remove { color: var(--info); }
   z-index: var(--z-lifted);
 }
 
-/* A card whose content can't be changed in live edit says why (FLOW-392): an
-   info mark in its bar, the reason on hover or focus. */
-.layout-fixed-note {
-  position: relative;
-  display: inline-flex;
-  color: var(--muted);
-  cursor: help;
-}
-.layout-fixed-note__text {
-  display: none;
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: var(--z-popover);
-  width: max-content;
-  max-width: 260px;
-  padding: 6px 8px;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border-dark);
-  border-radius: 6px;
-  box-shadow: 0 4px 12px #0002;
-  white-space: normal;
-}
-.layout-fixed-note:hover .layout-fixed-note__text,
-.layout-fixed-note:focus .layout-fixed-note__text,
-.layout-fixed-note:focus-visible .layout-fixed-note__text {
-  display: block;
-}
 
 /* Live edit shows everything (FLOW-406): a heading, tab or block hidden from
    any role, Admin included, is dimmed with a "Hidden" badge naming who. */
@@ -5144,9 +5171,6 @@ html:has(body.workspace-editing) {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.layout-mini-toolbar .layout-fixed-note {
-  color: #fff;
-}
 .layout-card-box-frame > .layout-box {
   flex: 1 0 auto;
 }
@@ -5675,3 +5699,179 @@ button.layout-delete.layout-delete--words {
 .layout-block-frame.layout-padding-normal > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: 16px; }
 .layout-block-frame.layout-padding-roomy > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: 28px; }
 .layout-block-frame.layout-custom-padding > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: var(--layout-pad); }
+.closing-confirm__method { display: grid; gap: 4px; }
+/* FLOW-538: no sidebar while editing; the canvas takes its width. */
+.app-shell.shell-editing {
+  --sidebar-width: 0px;
+}
+.section-tab-icon {
+  flex: none;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+/* FLOW-538: the editor top bar's Page menu. */
+.editor-page-menu {
+  position: relative;
+  flex: none;
+}
+.editor-page-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  color: var(--editor);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.editor-page-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-dock-menu);
+  width: 280px;
+  max-height: min(70vh, 520px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px #0002;
+}
+.editor-page-list {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.editor-page-heading {
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.editor-page-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+.editor-page-item:hover,
+.editor-page-item:focus-visible {
+  background: var(--soft);
+}
+.editor-page-item[aria-checked="true"] {
+  font-weight: 600;
+  color: var(--editor);
+}
+.editor-page-check {
+  display: inline-flex;
+  width: 14px;
+}
+/* FLOW-539: Settings › Navigation. */
+.nav-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: var(--space-5);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .nav-settings { grid-template-columns: minmax(0, 1fr); }
+}
+.nav-settings-tree,
+.nav-settings-tabs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nav-settings-tree {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.nav-settings-heading {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+  background: var(--surface, #fff);
+}
+.nav-settings-tabs {
+  margin: var(--space-1) 0 var(--space-1) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-settings-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.nav-settings-row.is-hidden .nav-settings-name { opacity: 0.55; text-decoration: line-through; }
+.nav-settings-grip { color: var(--muted); cursor: grab; }
+.nav-settings-icon,
+.nav-settings-step,
+.nav-settings-icon-choice,
+.nav-settings-default,
+.nav-settings-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface, #fff);
+  cursor: pointer;
+}
+.nav-settings-step:disabled { opacity: 0.4; cursor: default; }
+.nav-settings-name { flex: 1 1 160px; min-width: 120px; }
+.nav-settings-add { margin-left: var(--space-6); border-style: dashed; color: var(--muted); }
+.nav-settings-who { flex-basis: 100%; margin: var(--space-1) 0 0; }
+.nav-settings-who ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.nav-settings-picker {
+  position: absolute;
+  top: 34px;
+  left: 20px;
+  z-index: var(--z-popover);
+  width: 300px;
+  padding: var(--space-2);
+  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px #0002;
+}
+.nav-settings-icons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--space-2); max-height: 220px; overflow: auto; }
+.nav-settings-icon-choice[aria-pressed="true"],
+.nav-settings-default[aria-pressed="true"] { border-color: var(--editor, #4f46e5); background: var(--soft); }
+.nav-settings-fixed-name { font-weight: 600; }
+.nav-settings-new { display: flex; gap: var(--space-2); margin: var(--space-2) 0 0 var(--space-6); }
+.nav-settings-preview {
+  position: sticky;
+  top: var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--sidebar);
+  color: #fff;
+  font-size: 13px;
+}
+.nav-settings-preview ul { list-style: none; margin: 0; padding: 0; }
+.nav-settings-preview > ul > li { margin-bottom: var(--space-2); }
+.nav-settings-preview-heading { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.nav-settings-preview li li { padding-left: 22px; opacity: 0.85; display: flex; align-items: center; gap: 4px; }

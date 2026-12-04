@@ -6,6 +6,7 @@ import { browserDb, seedRecords } from "../database";
 import { proposals, proposalVersions } from "../../../worker/db/schema";
 import { DOCX_TYPE } from "../../../shared/proposals";
 import { syntheticProposalTemplate } from "../../fixtures/proposals/synthetic-proposal-template";
+import { answerDialog } from "../dialog";
 
 // FLOW-419: a proposal's own page with a PDF view and toolbar; FLOW-420: its
 // Edit fields with synced event details and priced lines that total
@@ -98,8 +99,8 @@ test("Edit shows synced event details and priced lines whose totals update as ty
   await expect(lines.getByLabel("Amount for Sales tax")).toHaveText("$17.50");
   await expect(lines.getByLabel("Total", { exact: true })).toHaveText("$192.50");
   // Cancel goes back to the PDF view without saving.
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("toolbar", { name: "Proposal actions" }).getByRole("button", { name: "Cancel" }).click();
+  await answerDialog(page, "Discard");
   await expect(main.getByRole("region", { name: "Line items" })).toHaveCount(0);
   await expect(main.getByLabel("Proposal PDF")).toBeVisible();
 });

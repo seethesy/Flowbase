@@ -28,14 +28,18 @@ layout a page renders exactly as its code does.
 | Canvas guides, dividers and row actions (page and card grids) | `src/app/live-edit/grid-canvas.tsx` |
 | Card grid editor (boxes in cards and field cards) | `src/app/live-edit/card-grid-editor.tsx` |
 | Editor shell: top bar, rail, dock, zoom, undo history | `src/app/live-edit/editor-shell.tsx`, `editor-context.tsx`, `edit-history.ts` |
-| The rail's Add, Structure and Deleted panels; Words and Menu panels | `src/app/live-edit/editor-panels.tsx`; `editor-words-menu.tsx` |
+| The rail's Add, Structure and Deleted panels; Words panel | `src/app/live-edit/editor-panels.tsx`; `editor-words-menu.tsx` |
+| The editor's Page menu and canvas navigation (FLOW-538) | `src/app/live-edit/page-menu.tsx`, `edit-navigation.ts`, `src/app/last-record.ts` |
+| Settings › Navigation and the icon library (FLOW-539) | `src/app/navigation-settings.tsx`, `src/app/nav-icons.ts`, `shared/nav-icon-names.ts` |
 | Element registry: names, tabs, toolbar actions, style options (FLOW-524) | `src/app/live-edit/element-kinds.ts` |
 | Shared inspector controls (`ColorField`, `SizePick`, `SpacingField`, `Stepper`, `Choice`) | `src/app/live-edit/inspector-controls.tsx`, `color-palette.tsx` |
 | Style tab (`StylePanel`) and how a style renders (`styleClass`, `styleVars`) | `src/app/live-edit/layout-style.tsx`, `layout-style-view.ts` |
 | Inspector tabs; Layout tab | `src/app/live-edit/inspector-tabs.tsx`; `layout-panel.tsx` |
 | Card Content tab, custom cards | `src/app/live-edit/card-builder.tsx`, `src/components/custom-card.tsx` |
 | Field boxes on record pages; record Edit mode in boxes | `src/app/live-edit/field-card.tsx`; `record-editing.tsx`, `src/components/layout-boxes.tsx` |
-| Which blocks and tables are editable, and why not (FLOW-392) | `shared/layout-editability.ts` |
+| Which blocks and tables are editable, and how (FLOW-392, FLOW-530 to 532) | `shared/layout-editability.ts` |
+| Parts of a built-in card (`CardParts`, FLOW-530 to 532) | `src/app/live-edit/layout-row.tsx`, `card-parts.tsx` |
+| Confirm dialogs (`confirmDialog`, FLOW-537) | `src/components/shared/dialog.tsx` |
 | Columns editor and layout-aware tables | `src/app/live-edit/column-picker.tsx`, `table-layout.tsx`, `DataTable` |
 | Row items (FLOW-432) | `src/app/live-edit/layout-row.tsx` |
 | Nothing acts while editing (FLOW-525) | `src/app/live-edit/edit-guard.ts` |
@@ -243,10 +247,33 @@ in cards.
   on the builtin block, the card then renders through the custom-card path with
   `fields=`, and **Reset card** drops `data`. Title and source are locked.
   Switching a custom card's source keeps the parts the new source has and names
-  the ones it dropped. A block whose content can't change shows an info mark
-  with its reason (`fixedBlocks`, `fixedReasons`;
-  `tests/settings/layout-editability.test.ts` fails for a block neither
-  editable nor listed).
+  the ones it dropped. Every other built-in card is a **card of parts**
+  (below). `shared/layout-editability.ts` lists, per `<pageKey>/<blockId>`,
+  the tables and field cards a block holds (`blockParts`), the cards of parts
+  with what each does (`partBlocks`, `partKinds`), and the blocks with nothing
+  to change (`fixedBlocks`: only `placeholder.page/content`).
+  `tests/settings/layout-editability.test.ts` fails for a page-grid block in
+  none of these, a stale entry, another block in `fixedBlocks`, or a DataTable
+  in neither `layoutTables` nor `fixedTables`.
+- **Cards of parts** (FLOW-530 to 532): what a built-in card does stays in
+  code; each part of it is a row item (FLOW-432) of its parts row
+  (`CardParts`): a `Section`'s body is `<heading key>.parts`, a block without
+  a Section `<block id>.parts`. A lone wrapper (a card's `<form>`) is looked
+  through so the form still submits; a child with parts of its own
+  (`LayoutRow`, `FilterRow`, `Section` / `FoldableSections` with `ownsParts`,
+  a nested `PageGrid`) stays where the code puts it. A part's id is its
+  `LayoutItem id`, else its first wording key; names over 40 characters are
+  cut at a word; a part repeated on every row of a list shares one item. A
+  part is renamed (its wording), restyled, moved up or down, hidden, limited
+  to roles, or deleted to the Deleted panel (as a "Part") and restored.
+  Deleting one that acts (a button, link or submit) warns "This removes
+  <name> from this card: what it does stops working here until you restore
+  it."; a Note's body can be deleted too. Hiding or deleting never changes
+  permissions. A heading's button has **Move into card**
+  (`rows["<heading key>.actions"].items[id].inCard`) and **Move to heading**.
+  The Content tab says what the card does and lists its parts
+  (`card-parts.tsx`). Saved in `LayoutDoc.rows`; tests
+  `tests/settings/card-parts.test.tsx`, `tests/e2e/settings/card-parts.spec.ts`.
 - **Card grids** (FLOW-390): a card's boxes (a field card's `fieldBoxes[key]`, a
   Boxes display) carry their own grid with the page grid's model, rows and
   operations, edited with the same Grid panel while one of its boxes is
@@ -431,8 +458,9 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   opens the word editor, and typing a key on a selected text opens it with the
   key added. Canvas texts stay read-only until then; a Note opens only on a
   double click.
-- **Room to work** (FLOW-486): the app sidebar folds to its icon strip while
-  editing (the Admin's own choice returns after). One **dock** on the right
+- **Room to work** (FLOW-486, FLOW-538): there is no app sidebar while
+  editing (`.shell-editing` sets `--sidebar-width: 0`); it comes back as the
+  Admin left it. One **dock** on the right
   holds the docked panel and the inspector as two tabs; selecting an element
   shows Inspector, Esc back to nothing shows the panel. Drag its edge (or ←/→)
   for 240–480 px, default 320. **Hide panels** (Ctrl/Cmd+\) hides the dock and
@@ -516,7 +544,6 @@ One panel at a time, docked or floating. Each page grid registers its
   selects; drag or Alt+Up/Down moves; hover offers Hide and Lock.
 - **Words**: search the page's wording; "Changed on this page" with "Was …"
   and Use original; saved edits that no longer match a screen.
-- **Menu** (FLOW-405, FLOW-466): see Navigation.
 - **Deleted**: Hidden items with Show, deleted items with Restore and Delete
   forever, and "Reset this page to the original…".
 
@@ -535,21 +562,49 @@ One panel at a time, docked or floating. Each page grid registers its
 - The sidebar's arrangement is one document, `NavLayoutDoc`
   (`shared/navigation-layout.ts`) under `app.navigation`, delivered with
   `GET /api/permissions` and saved with `PUT /api/permissions/navigation-layout`
-  (`layout.edit`, audit-logged) in the same Save changes. `mergeNav` puts its
-  order first and appends code headings and tabs it doesn't name.
-- The **Menu** panel arranges it: headings and their tabs dragged or moved with
-  arrow buttons (a tab stays under its own heading), rename (a built-in's name
-  is its wording `nav.<id>`), "Who sees this", remove (a built-in hides for
-  everyone; an Admin's own is deleted; both restorable from Removed), "+ Add
-  heading" and "+ Tab". An Admin's own tab is a blank grid page at
-  `/<heading>/p/<tab>` (`custom.<heading>.<tab>`).
+  (`layout.edit`, audit-logged, validated by `navLayoutProblem`). `mergeNav`
+  puts its order first and appends code headings and tabs it doesn't name.
+  Documents saved by the old Menu panel still load.
+- **Settings › Navigation** (FLOW-539, Admin, `layout.edit`) arranges it, out
+  of the editor: a tree of headings and tabs dragged or arrowed into order, a
+  name field per row (blank goes back to the default; a built-in's name is its
+  wording `nav.<id>`), Hide/Show, "Visible to" role checks, an icon picker
+  (about 45 lucide icons from `navIcons`, with search and Default) and a live
+  sidebar preview, with its own Save navigation / Discard changes. A built-in
+  tab may sit under another heading: stored there with `from: <home heading>`,
+  it keeps its address, wording key and "Who sees" key (`homeKey`), and the
+  breadcrumb follows. Headings fall back to their built-in icon; tabs show one
+  only when chosen. Removing a built-in hides it for everyone; removing an
+  Admin's own deletes it; both can be restored. An Admin's own tab is a blank
+  grid page at `/<heading>/p/<tab>` (`custom.<heading>.<tab>`). Tests:
+  `tests/settings/navigation-settings.test.ts`,
+  `tests/e2e/settings/navigation-settings.spec.ts`.
 - **Who sees this**: per role, hidden nav keys in `role_nav_hidden`
   (`GET /api/permissions/navigation`, `PUT` Admin only). Keys are `copyId`s
   (`sales`, `sales.venues`). It only narrows a tab's own rule; hiding a heading
   hides its tabs. Hiding from Admin affects Admin's normal view only; live
-  edit shows everything dimmed with a "Hidden" badge, and Settings and live
-  edit can't be hidden from Admin. A hidden page by URL shows "Not available
+  edit shows everything dimmed with a "Hidden" badge, and Settings and the
+  Dashboard can't be hidden from Admin. The section tabs keep their eye
+  buttons while editing. A hidden page by URL shows "Not available
   for your role" with a link to the role's first visible page.
+
+## Editing across pages: Page menu (FLOW-538)
+
+- While editing, the canvas doesn't navigate: links, buttons, tabs and rows
+  inside `.page-zoom` and `.section-tabs` are inert (`edit-guard.ts`), and a
+  router PUSH to another path is blocked (`blocksEditorMove`). Back/forward
+  and redirects still work and stay in the editor.
+- The top bar's **Page** menu lists the headings and tabs the Admin can open,
+  the other pages, and **Records** (Event, Client, Venue, Vendor, Staff
+  member, Inventory item, Proposal), with a search box; the current page is
+  checked. A record kind opens the last one viewed on this device
+  (`last-record.ts`), else the newest.
+- Changes stay staged across pages; the top bar reads "N pages changed" when
+  more than one page has changes, and Save / Cancel cover all of them. There
+  is no prompt when switching pages.
+- Confirmations use `confirmDialog` (FLOW-537), never `window.confirm`.
+- Tests: `tests/settings/edit-navigation.test.ts`,
+  `tests/e2e/settings/page-menu.spec.ts`.
 
 ## App-wide looks documented here
 

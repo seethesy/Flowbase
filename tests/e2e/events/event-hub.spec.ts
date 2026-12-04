@@ -3,6 +3,7 @@ import { test, expect } from "../auth-fixture";
 import { fallGala, juniper } from "../fixtures";
 import { seedRecords } from "../database";
 import { utcToBusinessTime } from "../../../shared/time";
+import { answerDialog } from "../dialog";
 
 // The event hub (FLOW-57), reached from the client page and the event list. The
 // calendar's way in is in calendar.spec.ts (FLOW-166).
@@ -102,8 +103,8 @@ test("Cancel on the event page discards the changes in every card (FLOW-335 AC3)
   await heading.getByRole("textbox", { name: "Title" }).fill("Renamed");
   await page.getByRole("textbox", { name: "Address" }).fill("Elsewhere");
   await page.getByRole("textbox", { name: "Transportation" }).fill("Truck");
-  page.once("dialog", (dialog) => dialog.accept());
   await heading.getByRole("button", { name: "Cancel", exact: true }).click();
+  await answerDialog(page, "Discard");
   await expect(page.getByRole("heading", { name: "Fall gala", level: 1 })).toBeVisible();
   const details = page.locator("section.panel", { has: page.getByRole("heading", { name: "Event details", exact: true }) });
   await expect(details.getByText("100 Garden Way, Arlington, VA", { exact: true })).toBeVisible();

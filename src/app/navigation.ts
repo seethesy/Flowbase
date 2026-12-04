@@ -1,7 +1,8 @@
 import { roleKeyOf, type Actor } from "../../shared/access";
 import { can, type Action } from "../../shared/policy";
 import { useSyncExternalStore } from "react";
-import { navHidden, navHides, navShowingAll, setNavShowingAll } from "../../shared/nav-visibility";
+import { navHidden, navHides, navShowingAll, navTabKey, setNavShowingAll } from "../../shared/nav-visibility";
+import type { NavIconName } from "../../shared/nav-icon-names";
 import { customTabPath, mergeNav, type NavLayoutDoc, type NavRemoval } from "../../shared/navigation-layout";
 import { canSeePayments } from "../../shared/visibility";
 
@@ -25,8 +26,12 @@ export type NavTab = {
   custom?: boolean;
   // Removed for everyone in live edit (FLOW-405): listed only to restore it.
   removed?: NavRemoval;
+  // FLOW-539: a built-in tab moved under another heading keeps its own
+  // heading's id here (its "Who sees this" key); and the icon chosen for it.
+  home?: string;
+  icon?: NavIconName;
 };
-export type NavGroup = { copyId: string; name: string; tabs: NavTab[]; custom?: boolean; removed?: NavRemoval };
+export type NavGroup = { copyId: string; name: string; tabs: NavTab[]; custom?: boolean; removed?: NavRemoval; icon?: NavIconName };
 
 // The wording key of a nav name (FLOW-240, FLOW-277).
 export const navKey = (copyId: string) => `nav.${copyId}`;
@@ -235,9 +240,16 @@ export function arrangedGroups(removed = false): NavGroup[] {
     const code = navigationGroups.find((each) => each.copyId === group.id);
     const tabs = group.tabs.flatMap((tab): NavTab[] => {
       if (tab.removed && !removed) return [];
-      const builtin = code?.tabs.find((each) => each.copyId === tab.id);
+      const home = tab.custom ? undefined : navigationGroups.find((each) => each.copyId === (tab.from ?? group.id));
+      const builtin = home?.tabs.find((each) => each.copyId === tab.id);
       const base: NavTab = builtin ?? { copyId: tab.id, name: tab.name ?? tab.id, to: customTabPath(group.id, tab.id) };
-      return [{ ...base, ...(tab.custom ? { custom: true, name: tab.name ?? base.name } : {}), ...(tab.removed ? { removed: tab.removed } : {}) }];
+      return [{
+        ...base,
+        ...(tab.custom ? { custom: true, name: tab.name ?? base.name } : {}),
+        ...(tab.removed ? { removed: tab.removed } : {}),
+        ...(tab.from ? { home: tab.from } : {}),
+        ...(tab.icon ? { icon: tab.icon } : {}),
+      }];
     });
     return [{
       copyId: group.id,
@@ -245,6 +257,7 @@ export function arrangedGroups(removed = false): NavGroup[] {
       tabs,
       ...(group.custom ? { custom: true } : {}),
       ...(group.removed ? { removed: group.removed } : {}),
+      ...(group.icon ? { icon: group.icon } : {}),
     }];
   });
 }
@@ -326,8 +339,13 @@ export function canSee(tab: NavTab, actor: Actor | null) {
 // Whether the Admin hid this tab, or its heading, from the actor's role in
 // Settings › Roles & permissions (FLOW-284). It only narrows: a tab that isn't
 // hidden still needs canSee.
-export const navHiddenFor = (group: NavGroup, tab: NavTab, actor: Actor | null) =>
-  !!actor && navHides(navHidden(), roleKeyOf(actor), group.copyId, tab.copyId);
+// A tab moved under another heading (FLOW-539) keeps its own key.
+export function navHiddenFor(group: NavGroup, tab: NavTab, actor: Actor | null) {
+  if (!actor) return false;
+  const role = roleKeyOf(actor);
+  if (!tab.home || tab.home === group.copyId) return navHides(navHidden(), role, group.copyId, tab.copyId);
+  return navHides(navHidden(), role, group.copyId) || navHides(navHidden(), role, navTabKey(tab.home, tab.copyId));
+}
 export const visibleTabs = (group: NavGroup, actor: Actor | null) =>
   group.tabs.filter((tab) => !tab.removed && canSee(tab, actor) && !navHiddenFor(group, tab, actor));
 // Headings with no tab the user may open are hidden (FLOW-246 AC4).

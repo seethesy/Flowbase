@@ -131,6 +131,7 @@ export function VisibilityPanel({
   onHide,
   hideDisabled,
   onDelete,
+  deleteWarning,
   deleteDisabled,
   note,
   extra,
@@ -142,6 +143,8 @@ export function VisibilityPanel({
   onHide?: () => void;
   hideDisabled?: string;
   onDelete?: () => void;
+  // What stops working when it goes (FLOW-530 Q1 A).
+  deleteWarning?: string;
   deleteDisabled?: string;
   note?: string;
   // More settings above Hide and Delete ("Show only when…", FLOW-469).
@@ -163,7 +166,7 @@ export function VisibilityPanel({
               <Trash2 size={14} /> Delete
             </button>
           ) : (
-            <DeleteLayoutButton name={name} onDelete={onDelete} label="Delete" />
+            <DeleteLayoutButton name={name} onDelete={onDelete} label="Delete" warning={deleteWarning} />
           ))}
       </div>
     </>

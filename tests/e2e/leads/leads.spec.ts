@@ -4,6 +4,7 @@ import { test, expect, signedInUser } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { chairs, lead } from "../fixtures";
 import { seedInventory, seedLeads } from "../database";
+import { answerDialog } from "../dialog";
 
 const maya = () => lead({ name: "Maya Ortiz", source: "Bark" });
 const noah = () => lead({ name: "Noah Kim", source: "Thumbtack", channel: "collector", eventDate: null, needsReview: true });
@@ -179,8 +180,8 @@ test("Cancel on the lead cards discards the changes (FLOW-334 AC3)", async ({ pa
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await card(page, "Lead contact").getByRole("textbox", { name: "Name", exact: true }).fill("Someone else");
   await choose(page.getByRole("combobox", { name: "Channel" }), { label: "Import" });
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await answerDialog(page, "Discard");
   await expect(card(page, "Lead contact")).toContainText("Maya Ortiz");
   await expect(page.getByText("Someone else")).toHaveCount(0);
   await page.reload();

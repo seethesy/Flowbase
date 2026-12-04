@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useBlocker } from "react-router-dom";
 import { clsx } from "clsx";
 import { Pencil } from "lucide-react";
@@ -7,6 +7,7 @@ import { T } from "../../app/copy";
 import { refreshCards } from "../custom-card";
 import { isStale } from "../stale-reload";
 import { Button } from "../ui/button";
+import { confirmDialog, discardChanges } from "./dialog";
 
 // In-place editing of a record page (FLOW-334, FLOW-335). The page's Edit
 // button turns every stored field it shows into an input where the value was,
@@ -49,17 +50,27 @@ export function InfoItem({
 // While a record page has unsaved edits: leaving it in the app asks first, and
 // so does closing or reloading the tab. Mount it only in Edit mode (useBlocker
 // needs the app's data router).
-export function UnsavedLeaveGuard({ dirty, message = "Discard your unsaved changes?" }: { dirty: boolean; message?: string }) {
+export function UnsavedLeaveGuard({ dirty, message }: { dirty: boolean; message?: ReactNode }) {
   // A new app version waits for these to be saved (FLOW-325).
   useUnsavedEdits(dirty);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       dirty && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
   );
+  // FLOW-537: asked in the app's dialog; one question per blocked move.
+  const asking = useRef(false);
   useEffect(() => {
-    if (blocker.state !== "blocked") return;
-    if (window.confirm(message)) blocker.proceed();
-    else blocker.reset();
+    if (blocker.state !== "blocked" || asking.current) return;
+    asking.current = true;
+    const question = message
+      ? confirmDialog({ title: message, confirmLabel: <T id="shared.discard-changes.leave">Leave</T>, cancelLabel: <T id="shared.discard-changes.stay">Stay</T>, tone: "danger" })
+      : discardChanges();
+    void question.then((ok) => {
+      asking.current = false;
+      if (blocker.state !== "blocked") return;
+      if (ok) blocker.proceed();
+      else blocker.reset();
+    });
   }, [blocker, message]);
   useEffect(() => {
     if (!dirty) return;
@@ -113,8 +124,8 @@ export function useRecordEdit<R extends { id: string }, D>({
     setError("");
     setDraft(draftOf(record));
   };
-  const cancel = () => {
-    if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+  const cancel = async () => {
+    if (dirty && !(await discardChanges())) return;
     setDraft(null);
     setError("");
   };

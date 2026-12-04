@@ -6,12 +6,18 @@
 //   its field boxes are edited on the card's grid;
 // - a block holding layout-aware tables (blockParts, layoutTables): their
 //   Columns editor;
-// - fixed (fixedBlocks): its content can't be changed here, for the reason
-//   given, which the block shows in live edit.
+// - a built-in card of parts (partBlocks, FLOW-530 to 532): what it does stays
+//   in code, and each part of it (heading, hint, button, list, table, field
+//   row) is a layout item the Admin renames, restyles, hides, deletes and
+//   moves within the card (src/app/live-edit/layout-row.tsx, CardParts);
+// - fixed (fixedBlocks): only the placeholder page, still to come.
 // tests/settings/layout-editability.test.ts fails for a block on a page in
-// none of these, or a DataTable in neither layoutTables nor fixedTables.
+// none of these, a block other than the placeholder in fixedBlocks, or a
+// DataTable in neither layoutTables nor fixedTables.
 
-export const fixedReasons = {
+// What a built-in card of parts does, set by Flowbase (FLOW-530 to 532): its
+// Content tab says so above the card's parts.
+export const partKinds = {
   notes: "It holds rich text, written on the record itself.",
   files: "It holds files, uploaded and managed on the record.",
   photos: "It shows photos, managed in their gallery.",
@@ -21,13 +27,18 @@ export const fixedReasons = {
   controls: "It holds filters, buttons or settings, not a list of records.",
   form: "It is a form or the page's own editor.",
   record: "It shows the record's own details, changed in the record's Edit mode.",
-  beo: "It is part of the BEO, changed in the BEO's own editor.",
-  mixed: "It mixes a list with its own controls, which a card can't hold.",
-  "no-source": "It lists things the card builder has no source for yet.",
-  placeholder: "It is a placeholder for a page still to come.",
+  beo: "It is part of the BEO: its printed and offline form follows the BEO's own editor, not these changes.",
+  mixed: "It mixes a list with its own controls.",
+  "no-source": "It lists things the card builder has no source for yet, so its rows come from the page.",
+} as const;
+export type PartKind = keyof typeof partKinds;
+
+// Why a block's content can't be changed: only a page still to come (FLOW-532).
+export const fixedReasons = {
+  placeholder: "This page is still to come, so it has nothing to change yet.",
 } as const;
 export type FixedReason = keyof typeof fixedReasons;
-export const fixedReasonText = (reason: FixedReason) => `This card's content can't be changed here. ${fixedReasons[reason]}`;
+export const fixedReasonText = (reason: FixedReason): string => fixedReasons[reason];
 
 // "<pageKey>/<blockId>": the layout-aware tables and field cards a block holds.
 export const blockParts: Record<string, { tables?: string[]; fieldCards?: string[] }> = {
@@ -86,159 +97,167 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "venues.list/list": { tables: ["venues.venue-list"] },
 };
 
-const fixed = (page: string, reason: FixedReason, blocks: string[]) =>
-  Object.fromEntries(blocks.map((block) => [`${page}/${block}`, reason])) as Record<string, FixedReason>;
+const parts = (page: string, kind: PartKind, blocks: string[]) =>
+  Object.fromEntries(blocks.map((block) => [`${page}/${block}`, kind])) as Record<string, PartKind>;
+
+// "<pageKey>/<blockId>": built-in cards whose parts are layout items, by what
+// they do (FLOW-530 Settings, lists, libraries and reports; FLOW-531 record
+// pages; FLOW-532 event planning, BEO, closeout and payments).
+export const partBlocks: Record<string, PartKind> = {
+  ...parts("approvals.queue", "no-source", ["queue"]),
+  ...parts("beos.list", "controls", ["filters"]),
+  // FLOW-521: the structured BEO editor and the BEOs tab on Events and Documents.
+  ...parts("beo.structured", "beo", ["head", "notices", "sections"]),
+  ...parts("beos.library", "files", ["files"]),
+  ...parts("beos.library", "controls", ["filters"]),
+  ...parts("calendar.page", "planning", ["calendar"]),
+  ...parts("calendar.page", "controls", ["layers", "next-week", "this-week"]),
+  ...parts("clients.detail", "no-source", ["communications", "contacts"]),
+  ...parts("clients.detail", "files", ["files"]),
+  ...parts("documents.library", "controls", ["filters", "types"]),
+  ...parts("documents.templates", "controls", ["filters"]),
+  ...parts("events.activity", "history", ["history", "status-history"]),
+  ...parts("events.beo", "beo", ["changes", "drinks", "edit-notes", "equipment", "food-setup", "header", "layout", "notes", "photos", "setup-cleanup", "staff", "status", "summary", "timeline"]),
+  ...parts("events.closeout", "form", ["finish"]),
+  ...parts("events.closeout", "planning", ["pull-list"]),
+  ...parts("events.closeout", "no-source", ["sub-rentals"]),
+  ...parts("events.detail", "beo", ["beo"]),
+  ...parts("events.detail", "record", ["booking", "client", "closeout", "lead-contact", "lead-source", "lead-payload"]),
+  // A lead is an Events record (FLOW-375): its cards on the Event page.
+  ...parts("events.detail", "form", ["lead-assignment"]),
+  ...parts("events.detail", "notes", ["lead-notes"]),
+  // FLOW-429: the Event page's Notes card (Transportation and Internal, edited
+  // in the page's Edit mode) and its Communication log.
+  ...parts("events.detail", "record", ["event-notes"]),
+  ...parts("events.detail", "history", ["communication-log"]),
+  ...parts("events.detail", "mixed", ["lead-duplicates"]),
+  ...parts("events.detail", "files", ["files"]),
+  ...parts("events.detail", "history", ["history"]),
+  // FLOW-452: the Inventory section's cards, each its own block; FLOW-487 Drinks
+  // and FLOW-489's three pull lists.
+  ...parts("events.detail", "planning", ["equipment-holds", "rental-requests", "consumable-needs", "drinks", "planning", "production", "rental-pull-list", "bar-pull-list", "misc-pull-list", "staff", "timeline", "trucks"]),
+  ...parts("events.detail", "no-source", ["kitchen-menu", "payments"]),
+  ...parts("events.payments", "no-source", ["received", "schedule", "suggestions"]),
+  ...parts("events.payments", "report", ["summary"]),
+  ...parts("events.preparation", "planning", ["progress", "review"]),
+  ...parts("events.staff", "report", ["breakdown"]),
+  ...parts("events.staff", "planning", ["leads", "shifts"]),
+  ...parts("events.timeline", "planning", ["suggestions", "timeline"]),
+  ...parts("events.trucks", "form", ["add-truck"]),
+  ...parts("events.trucks", "planning", ["assignments", "pull-lines"]),
+  ...parts("imports.detail", "form", ["columns"]),
+  ...parts("imports.detail", "files", ["file"]),
+  ...parts("imports.detail", "history", ["history"]),
+  ...parts("imports.detail", "report", ["results"]),
+  ...parts("imports.files", "files", ["files"]),
+  ...parts("imports.files", "form", ["review"]),
+  ...parts("imports.files", "report", ["summary"]),
+  ...parts("inventory.bar", "controls", ["filters"]),
+  ...parts("inventory.consumables", "controls", ["filters"]),
+  ...parts("inventory.count", "form", ["lines"]),
+  ...parts("inventory.count", "report", ["progress"]),
+  ...parts("inventory.detail", "history", ["cost-history", "movement-history"]),
+  ...parts("inventory.detail", "no-source", ["included-items", "purchasing", "task-templates"]),
+  ...parts("inventory.detail", "photos", ["photos"]),
+  ...parts("inventory.detail", "planning", ["planning"]),
+  ...parts("inventory.detail", "report", ["stock"]),
+  ...parts("inventory.detail", "form", ["associated-items"]),
+  ...parts("inventory.list", "controls", ["filters"]),
+  ...parts("inventory.order-detail", "no-source", ["vendors"]),
+  ...parts("inventory.order-lists", "form", ["builder"]),
+  ...parts("inventory.order-lists", "no-source", ["lists"]),
+  ...parts("inventory.photos", "controls", ["filters"]),
+  ...parts("inventory.photos", "photos", ["gallery"]),
+  ...parts("kitchen.menus", "controls", ["filters"]),
+  ...parts("kitchen.menus", "no-source", ["menus"]),
+  ...parts("kitchen.photos", "controls", ["filters"]),
+  ...parts("kitchen.photos", "photos", ["gallery"]),
+  ...parts("leads.contracts", "no-source", ["list"]),
+  ...parts("leads.dashboard", "controls", ["filters"]),
+  ...parts("leads.dashboard", "report", ["totals"]),
+  ...parts("leads.payment", "no-source", ["list"]),
+  ...parts("marketing.movies", "notes", ["notes"]),
+  ...parts("marketing.other-events", "notes", ["notes"]),
+  ...parts("marketing.overview", "notes", ["notes", "pinned-note"]),
+  // Notes docs (FLOW-355/356): rich text, and the Notes tab's list and controls.
+  ...parts("documents.overview", "notes", ["pinned-note"]),
+  ...parts("staffing.schedule", "notes", ["pinned-note"]),
+  ...parts("notes.doc", "notes", ["note"]),
+  ...parts("notes.list", "mixed", ["notes-list"]),
+  // Settings › Fields (FLOW-387): one Available toggle per field.
+  ...parts("marketing.photos", "controls", ["filters"]),
+  ...parts("marketing.photos", "photos", ["gallery"]),
+  ...parts("marketing.seo", "notes", ["notes"]),
+  ...parts("marketing.socials", "notes", ["notes"]),
+  ...parts("notifications.settings", "form", ["preferences"]),
+  ...parts("production.overview", "planning", ["days", "readiness"]),
+  ...parts("production.overview", "controls", ["filters"]),
+  // FLOW-419: the proposal page (its facts card is a field card).
+  ...parts("proposals.detail", "form", ["document", "workflow", "review"]),
+  ...parts("proposals.detail", "files", ["versions"]),
+  ...parts("proposals.detail", "history", ["history"]),
+  // FLOW-401: the proposal document editor.
+  ...parts("proposals.editor", "form", ["document"]),
+  // FLOW-515: Settings › Templates, the template list and the builder.
+  ...parts("settings.templates", "form", ["templates", "builder"]),
+  // FLOW-448: one document's page: its file and its earlier versions.
+  ...parts("documents.detail", "files", ["preview"]),
+  ...parts("documents.detail", "history", ["history"]),
+  ...parts("proposals.library", "files", ["files"]),
+  ...parts("proposals.library", "controls", ["filters"]),
+  ...parts("recipes.client-book", "mixed", ["dishes"]),
+  ...parts("recipes.client-book", "controls", ["filters"]),
+  ...parts("recipes.detail", "record", ["dish", "tags"]),
+  ...parts("recipes.detail", "no-source", ["ingredients"]),
+  ...parts("recipes.detail", "form", ["associated-items"]),
+  ...parts("recipes.detail", "notes", ["method"]),
+  ...parts("recipes.detail", "photos", ["photos"]),
+  ...parts("recipes.detail", "controls", ["scale"]),
+  ...parts("recipes.list", "controls", ["filters"]),
+  ...parts("reports.operations", "controls", ["dates"]),
+  ...parts("reports.operations", "report", ["leads", "orders", "rentals", "time", "workload"]),
+  ...parts("reports.time", "controls", ["filters"]),
+  ...parts("sales.pricing", "no-source", ["price-list"]),
+  ...parts("sales.reports", "controls", ["actions"]),
+  ...parts("sales.reports", "report", ["booked-by-month", "pipeline", "win-rates"]),
+  ...parts("sales.time-tracking", "report", ["operations", "time"]),
+  ...parts("sales.tracker", "controls", ["actions", "filters", "views"]),
+  ...parts("sales.tracker", "report", ["table"]),
+  ...parts("settings.collector", "form", ["monitoring", "sites", "sms"]),
+  ...parts("settings.operations", "history", ["jobs", "receipts"]),
+  ...parts("settings.company", "controls", ["email-settings"]),
+  ...parts("settings.staff", "controls", ["roles", "areas", "cards", "navigation", "time-tracking"]),
+  // FLOW-483 Event cards and FLOW-484 Drink packages: editors with their own controls.
+  ...parts("settings.records", "controls", ["lists", "fields", "event-cards", "drink-packages"]),
+  ...parts("settings.history", "controls", ["roles"]),
+  // FLOW-539: Settings › Navigation, an editor with its own Save.
+  ...parts("settings.navigation", "controls", ["navigation"]),
+  ...parts("settings.usage", "report", ["current-usage", "limits"]),
+  ...parts("sops.detail", "files", ["attachments"]),
+  ...parts("sops.detail", "history", ["edit-history"]),
+  ...parts("sops.detail", "notes", ["procedure"]),
+  ...parts("sops.detail", "record", ["sop-header-facts"]),
+  ...parts("sops.library", "controls", ["search"]),
+  ...parts("staff.detail", "record", ["staff-details"]),
+  ...parts("staff.detail", "notes", ["staff-notes"]),
+  ...parts("staff.detail", "no-source", ["staff-positions"]),
+  // FLOW-513: the proposal title and bio card, edited in Edit mode or sent for approval.
+  ...parts("staff.detail", "form", ["staff-proposal"]),
+  ...parts("staff.list", "controls", ["filters"]),
+  ...parts("tasks.all", "controls", ["filters"]),
+  ...parts("tasks.detail", "record", ["assignments", "checklist", "details"]),
+  ...parts("tasks.detail", "files", ["attachments"]),
+  ...parts("tasks.detail", "notes", ["comments", "notes"]),
+  ...parts("tasks.templates", "no-source", ["templates"]),
+  ...parts("vendors.detail", "no-source", ["vendor-contacts"]),
+  ...parts("venues.detail", "photos", ["aerial-images"]),
+  ...parts("venues.detail", "files", ["floor-plans"]),
+  ...parts("venues.detail", "no-source", ["venue-contacts"]),
+};
 
 // "<pageKey>/<blockId>": blocks whose content can't be changed in live edit.
 export const fixedBlocks: Record<string, FixedReason> = {
-  ...fixed("approvals.queue", "no-source", ["queue"]),
-  ...fixed("beos.list", "controls", ["filters"]),
-  // FLOW-521: the structured BEO editor and the BEOs tab on Events and Documents.
-  ...fixed("beo.structured", "beo", ["head", "notices", "sections"]),
-  ...fixed("beos.library", "files", ["files"]),
-  ...fixed("beos.library", "controls", ["filters"]),
-  ...fixed("calendar.page", "planning", ["calendar"]),
-  ...fixed("calendar.page", "controls", ["layers", "next-week", "this-week"]),
-  ...fixed("clients.detail", "no-source", ["communications", "contacts"]),
-  ...fixed("clients.detail", "files", ["files"]),
-  ...fixed("documents.library", "controls", ["filters", "types"]),
-  ...fixed("documents.templates", "controls", ["filters"]),
-  ...fixed("events.activity", "history", ["history", "status-history"]),
-  ...fixed("events.beo", "beo", ["changes", "drinks", "edit-notes", "equipment", "food-setup", "header", "layout", "notes", "photos", "setup-cleanup", "staff", "status", "summary", "timeline"]),
-  ...fixed("events.closeout", "form", ["finish"]),
-  ...fixed("events.closeout", "planning", ["pull-list"]),
-  ...fixed("events.closeout", "no-source", ["sub-rentals"]),
-  ...fixed("events.detail", "beo", ["beo"]),
-  ...fixed("events.detail", "record", ["booking", "client", "closeout", "lead-contact", "lead-source", "lead-payload"]),
-  // A lead is an Events record (FLOW-375): its cards on the Event page.
-  ...fixed("events.detail", "form", ["lead-assignment"]),
-  ...fixed("events.detail", "notes", ["lead-notes"]),
-  // FLOW-429: the Event page's Notes card (Transportation and Internal, edited
-  // in the page's Edit mode) and its Communication log.
-  ...fixed("events.detail", "record", ["event-notes"]),
-  ...fixed("events.detail", "history", ["communication-log"]),
-  ...fixed("events.detail", "mixed", ["lead-duplicates"]),
-  ...fixed("events.detail", "files", ["files"]),
-  ...fixed("events.detail", "history", ["history"]),
-  // FLOW-452: the Inventory section's cards, each its own block; FLOW-487 Drinks
-  // and FLOW-489's three pull lists.
-  ...fixed("events.detail", "planning", ["equipment-holds", "rental-requests", "consumable-needs", "drinks", "planning", "production", "rental-pull-list", "bar-pull-list", "misc-pull-list", "staff", "timeline", "trucks"]),
-  ...fixed("events.detail", "no-source", ["kitchen-menu", "payments"]),
-  ...fixed("events.payments", "no-source", ["received", "schedule", "suggestions"]),
-  ...fixed("events.payments", "report", ["summary"]),
-  ...fixed("events.preparation", "planning", ["progress", "review"]),
-  ...fixed("events.staff", "report", ["breakdown"]),
-  ...fixed("events.staff", "planning", ["leads", "shifts"]),
-  ...fixed("events.timeline", "planning", ["suggestions", "timeline"]),
-  ...fixed("events.trucks", "form", ["add-truck"]),
-  ...fixed("events.trucks", "planning", ["assignments", "pull-lines"]),
-  ...fixed("imports.detail", "form", ["columns"]),
-  ...fixed("imports.detail", "files", ["file"]),
-  ...fixed("imports.detail", "history", ["history"]),
-  ...fixed("imports.detail", "report", ["results"]),
-  ...fixed("imports.files", "files", ["files"]),
-  ...fixed("imports.files", "form", ["review"]),
-  ...fixed("imports.files", "report", ["summary"]),
-  ...fixed("inventory.bar", "controls", ["filters"]),
-  ...fixed("inventory.consumables", "controls", ["filters"]),
-  ...fixed("inventory.count", "form", ["lines"]),
-  ...fixed("inventory.count", "report", ["progress"]),
-  ...fixed("inventory.detail", "history", ["cost-history", "movement-history"]),
-  ...fixed("inventory.detail", "no-source", ["included-items", "purchasing", "task-templates"]),
-  ...fixed("inventory.detail", "photos", ["photos"]),
-  ...fixed("inventory.detail", "planning", ["planning"]),
-  ...fixed("inventory.detail", "report", ["stock"]),
-  ...fixed("inventory.detail", "form", ["associated-items"]),
-  ...fixed("inventory.list", "controls", ["filters"]),
-  ...fixed("inventory.order-detail", "no-source", ["vendors"]),
-  ...fixed("inventory.order-lists", "form", ["builder"]),
-  ...fixed("inventory.order-lists", "no-source", ["lists"]),
-  ...fixed("inventory.photos", "controls", ["filters"]),
-  ...fixed("inventory.photos", "photos", ["gallery"]),
-  ...fixed("kitchen.menus", "controls", ["filters"]),
-  ...fixed("kitchen.menus", "no-source", ["menus"]),
-  ...fixed("kitchen.photos", "controls", ["filters"]),
-  ...fixed("kitchen.photos", "photos", ["gallery"]),
-  ...fixed("leads.contracts", "no-source", ["list"]),
-  ...fixed("leads.dashboard", "controls", ["filters"]),
-  ...fixed("leads.dashboard", "report", ["totals"]),
-  ...fixed("leads.payment", "no-source", ["list"]),
-  ...fixed("marketing.movies", "notes", ["notes"]),
-  ...fixed("marketing.other-events", "notes", ["notes"]),
-  ...fixed("marketing.overview", "notes", ["notes", "pinned-note"]),
-  // Notes docs (FLOW-355/356): rich text, and the Notes tab's list and controls.
-  ...fixed("documents.overview", "notes", ["pinned-note"]),
-  ...fixed("staffing.schedule", "notes", ["pinned-note"]),
-  ...fixed("notes.doc", "notes", ["note"]),
-  ...fixed("notes.list", "mixed", ["notes-list"]),
-  // Settings › Fields (FLOW-387): one Available toggle per field.
-  ...fixed("marketing.photos", "controls", ["filters"]),
-  ...fixed("marketing.photos", "photos", ["gallery"]),
-  ...fixed("marketing.seo", "notes", ["notes"]),
-  ...fixed("marketing.socials", "notes", ["notes"]),
-  ...fixed("notifications.settings", "form", ["preferences"]),
-  ...fixed("placeholder.page", "placeholder", ["content"]),
-  ...fixed("production.overview", "planning", ["days", "readiness"]),
-  ...fixed("production.overview", "controls", ["filters"]),
-  // FLOW-419: the proposal page (its facts card is a field card).
-  ...fixed("proposals.detail", "form", ["document", "workflow", "review"]),
-  ...fixed("proposals.detail", "files", ["versions"]),
-  ...fixed("proposals.detail", "history", ["history"]),
-  // FLOW-401: the proposal document editor.
-  ...fixed("proposals.editor", "form", ["document"]),
-  // FLOW-515: Settings › Templates, the template list and the builder.
-  ...fixed("settings.templates", "form", ["templates", "builder"]),
-  // FLOW-448: one document's page: its file and its earlier versions.
-  ...fixed("documents.detail", "files", ["preview"]),
-  ...fixed("documents.detail", "history", ["history"]),
-  ...fixed("proposals.library", "files", ["files"]),
-  ...fixed("proposals.library", "controls", ["filters"]),
-  ...fixed("recipes.client-book", "mixed", ["dishes"]),
-  ...fixed("recipes.client-book", "controls", ["filters"]),
-  ...fixed("recipes.detail", "record", ["dish", "tags"]),
-  ...fixed("recipes.detail", "no-source", ["ingredients"]),
-  ...fixed("recipes.detail", "form", ["associated-items"]),
-  ...fixed("recipes.detail", "notes", ["method"]),
-  ...fixed("recipes.detail", "photos", ["photos"]),
-  ...fixed("recipes.detail", "controls", ["scale"]),
-  ...fixed("recipes.list", "controls", ["filters"]),
-  ...fixed("reports.operations", "controls", ["dates"]),
-  ...fixed("reports.operations", "report", ["leads", "orders", "rentals", "time", "workload"]),
-  ...fixed("reports.time", "controls", ["filters"]),
-  ...fixed("sales.pricing", "no-source", ["price-list"]),
-  ...fixed("sales.reports", "controls", ["actions"]),
-  ...fixed("sales.reports", "report", ["booked-by-month", "pipeline", "win-rates"]),
-  ...fixed("sales.time-tracking", "report", ["operations", "time"]),
-  ...fixed("sales.tracker", "controls", ["actions", "filters", "views"]),
-  ...fixed("sales.tracker", "report", ["table"]),
-  ...fixed("settings.collector", "form", ["monitoring", "sites", "sms"]),
-  ...fixed("settings.operations", "history", ["jobs", "receipts"]),
-  ...fixed("settings.company", "controls", ["email-settings"]),
-  ...fixed("settings.staff", "controls", ["roles", "areas", "cards", "navigation", "time-tracking"]),
-  // FLOW-483 Event cards and FLOW-484 Drink packages: editors with their own controls.
-  ...fixed("settings.records", "controls", ["lists", "fields", "event-cards", "drink-packages"]),
-  ...fixed("settings.history", "controls", ["roles"]),
-  ...fixed("settings.usage", "report", ["current-usage", "limits"]),
-  ...fixed("sops.detail", "files", ["attachments"]),
-  ...fixed("sops.detail", "history", ["edit-history"]),
-  ...fixed("sops.detail", "notes", ["procedure"]),
-  ...fixed("sops.detail", "record", ["sop-header-facts"]),
-  ...fixed("sops.library", "controls", ["search"]),
-  ...fixed("staff.detail", "record", ["staff-details"]),
-  ...fixed("staff.detail", "notes", ["staff-notes"]),
-  ...fixed("staff.detail", "no-source", ["staff-positions"]),
-  // FLOW-513: the proposal title and bio card, edited in Edit mode or sent for approval.
-  ...fixed("staff.detail", "form", ["staff-proposal"]),
-  ...fixed("staff.list", "controls", ["filters"]),
-  ...fixed("tasks.all", "controls", ["filters"]),
-  ...fixed("tasks.detail", "record", ["assignments", "checklist", "details"]),
-  ...fixed("tasks.detail", "files", ["attachments"]),
-  ...fixed("tasks.detail", "notes", ["comments", "notes"]),
-  ...fixed("tasks.templates", "no-source", ["templates"]),
-  ...fixed("vendors.detail", "no-source", ["vendor-contacts"]),
-  ...fixed("venues.detail", "photos", ["aerial-images"]),
-  ...fixed("venues.detail", "files", ["floor-plans"]),
-  ...fixed("venues.detail", "no-source", ["venue-contacts"]),
+  "placeholder.page/content": "placeholder",
 };
 
 // DataTables (copyKey or tableKey) that aren't layout-aware, with the reason.
@@ -250,4 +269,9 @@ export const fixedTables: Record<string, string> = {
 // Why a block's content can't be changed in live edit, or null when it can.
 export function blockFixedReason(pageKey: string, blockId: string): FixedReason | null {
   return fixedBlocks[`${pageKey}/${blockId}`] ?? null;
+}
+
+// What a built-in card of parts does, or null when the block is not one.
+export function blockPartKind(pageKey: string, blockId: string): PartKind | null {
+  return partBlocks[`${pageKey}/${blockId}`] ?? null;
 }

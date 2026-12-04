@@ -331,9 +331,10 @@ it("edits the event's own fields in place and keeps Status and calculated values
   // AC3: Cancel puts every card back as it was, without saving.
   await user.clear(screen.getByRole("textbox", { name: "Address" }));
   await user.type(screen.getByRole("textbox", { name: "Address" }), "1 Elm St");
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(screen.queryByRole("textbox", { name: "Address" })).not.toBeInTheDocument();
+  // FLOW-537: asked in the app's dialog.
+  await user.click(within(await screen.findByRole("alertdialog", { name: "Discard your unsaved changes?" })).getByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: "Address" })).not.toBeInTheDocument());
   expect(screen.getByText("100 Garden Way")).toBeInTheDocument();
   expect(saved).toEqual([]);
 

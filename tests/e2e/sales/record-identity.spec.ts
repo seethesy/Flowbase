@@ -76,8 +76,8 @@ test("navigating away closes an open draft without saving it (AC2)", async ({
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Alpha draft");
 
-  // Leaving asks first (UnsavedLeaveGuard); discarding leaves the draft behind.
-  page.once("dialog", (dialog) => void dialog.accept());
+  // A hash typed into the address bar is a browser move the router can't hold
+  // (no history index), so no question: the draft is left behind.
   await goTo(page, `#/clients/${beta.id}`);
   await expect(heading(page, beta.name)).toBeVisible();
   await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
@@ -97,8 +97,7 @@ test("a save that finishes after navigating away doesn't replace the record on s
   const releaseSave = await hold(page, exactly(alpha.id), "PUT");
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
-  // The save is still in flight, so leaving asks first.
-  page.once("dialog", (dialog) => void dialog.accept());
+  // The save is still in flight while the address changes.
   await goTo(page, `#/clients/${beta.id}`);
   await expect(heading(page, beta.name)).toBeVisible();
   releaseSave();

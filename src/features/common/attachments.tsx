@@ -136,7 +136,7 @@ export function Attachments({
       {files.error ? (
         <ErrorText message={files.error} />
       ) : shown.length ? (
-        <ul className="attachment-grid">
+        <LayoutItem id="attachments.files" name="File list"><ul className="attachment-grid">
           {shown.map((file) => (
             <li key={file.id}>
               {file.kind === "photo" ? (
@@ -172,11 +172,12 @@ export function Attachments({
               </Allowed>
             </li>
           ))}
-        </ul>
+        </ul></LayoutItem>
       ) : (
-        <p className="muted">
+        // FLOW-531: the card's hint, one part whether loading or empty.
+        <LayoutItem id="attachments.hint" name="Files hint"><p className="muted">
           {files.loading ? <T id="attachments.attachments.loading-files">Loading files…</T> : <T id="attachments.attachments.no-files-yet">No files yet.</T>}
-        </p>
+        </p></LayoutItem>
       )}
     </Section>
   );

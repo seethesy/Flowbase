@@ -1,6 +1,7 @@
 import { choose } from "../dropdown";
 import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
+import { answerDialog } from "../dialog";
 
 // Sales › Pricing (FLOW-329): the Admin keeps the price list on the tab; roles
 // that read proposals see it; others don't get the tab.
@@ -46,8 +47,8 @@ test("the Admin adds and edits prices that a salesperson then sees (AC1, AC2)", 
   await expect(other.getByRole("button", { name: "Edit Buffet package" })).toHaveCount(0);
   await context.close();
 
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Archive Service charge" }).click();
+  await answerDialog(page, "Archive");
   await expect(page.getByRole("row", { name: /Service charge/ })).toHaveCount(0);
 });
 

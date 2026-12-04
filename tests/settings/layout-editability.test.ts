@@ -2,12 +2,14 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { builtinCards, layoutTables, recordPages, settingsFieldCards } from "../../shared/layout";
-import { blockFixedReason, blockParts, fixedBlocks, fixedReasons, fixedReasonText, fixedTables } from "../../shared/layout-editability";
+import { blockFixedReason, blockPartKind, blockParts, fixedBlocks, fixedReasons, fixedReasonText, fixedTables, partBlocks, partKinds } from "../../shared/layout-editability";
 import manifest from "../../shared/generated/live-edit-keys.json";
 
 // FLOW-392: every block on a page grid is editable in live edit (a built-in
 // card, a field card, or layout-aware tables) or says why it isn't, and every
 // DataTable on a routed page offers Columns or is listed with a reason.
+// FLOW-530 to 532: every other built-in card is a card of parts; only the
+// placeholder page is fixed.
 
 type Manifest = Record<string, { blocks: string[]; fieldCards: string[] }>;
 const pages = manifest.layout as Manifest;
@@ -25,7 +27,7 @@ function unlistedBlocks(layout: Manifest): string[] {
           page.fieldCards.includes(block) ||
           Boolean(parts && (parts.tables ?? []).every((table) => table in layoutTables) &&
             (parts.fieldCards ?? []).every((card) => page.fieldCards.includes(card) || recordPages[pageKey]?.fieldCards.includes(card) || settingsFieldCards[pageKey]?.includes(card)));
-        return !editable && !(key in fixedBlocks);
+        return !editable && !(key in partBlocks) && !(key in fixedBlocks);
       }),
   );
 }
@@ -80,7 +82,7 @@ describe("live-edit editability coverage (FLOW-392)", () => {
     }
     for (const [pageKey, page] of Object.entries(pages).filter(([key]) => key.startsWith("settings.")))
       for (const block of page.blocks)
-        expect(Boolean(fixedBlocks[`${pageKey}/${block}`] || blockParts[`${pageKey}/${block}`]), `${pageKey}/${block}`).toBe(true);
+        expect(Boolean(partBlocks[`${pageKey}/${block}`] || blockParts[`${pageKey}/${block}`]), `${pageKey}/${block}`).toBe(true);
   });
   it("lists every block on a page grid as editable or fixed with a reason (AC1, AC3)", () => {
     expect(unlistedBlocks(pages)).toEqual([]);
@@ -93,11 +95,15 @@ describe("live-edit editability coverage (FLOW-392)", () => {
 
   it("keeps no stale or contradictory entries", () => {
     const known = new Set(Object.entries(pages).flatMap(([pageKey, page]) => page.blocks.map((block) => `${pageKey}/${block}`)));
-    for (const key of [...Object.keys(fixedBlocks), ...Object.keys(blockParts)]) expect(known.has(key), key).toBe(true);
-    for (const key of Object.keys(fixedBlocks)) {
+    for (const key of [...Object.keys(fixedBlocks), ...Object.keys(partBlocks), ...Object.keys(blockParts)]) expect(known.has(key), key).toBe(true);
+    for (const key of [...Object.keys(fixedBlocks), ...Object.keys(partBlocks)]) {
       expect(key in builtinCards, key).toBe(false);
       expect(key in blockParts, key).toBe(false);
-      expect(fixedReasons[fixedBlocks[key]], key).toBeTruthy();
+    }
+    for (const key of Object.keys(fixedBlocks)) expect(fixedReasons[fixedBlocks[key]], key).toBeTruthy();
+    for (const key of Object.keys(partBlocks)) {
+      expect(key in fixedBlocks, key).toBe(false);
+      expect(partKinds[partBlocks[key]], key).toBeTruthy();
     }
     for (const parts of Object.values(blockParts)) for (const table of parts.tables ?? []) expect(table in layoutTables, table).toBe(true);
   });
@@ -116,9 +122,48 @@ describe("live-edit editability coverage (FLOW-392)", () => {
     expect(blockParts["sales.overview/lead-table"].tables).toEqual(["leads.inbox.table"]);
   });
 
-  it("says why a fixed block can't be changed (AC3)", () => {
-    expect(blockFixedReason("clients.detail", "files")).toBe("files");
+  it("says why the placeholder page has nothing to change, and no card says its content can't be changed (FLOW-532 AC3)", () => {
+    expect(blockFixedReason("placeholder.page", "content")).toBe("placeholder");
+    expect(blockFixedReason("clients.detail", "files")).toBeNull();
     expect(blockFixedReason("dashboard.home", "my-leads")).toBeNull();
-    expect(fixedReasonText("files")).toBe("This card's content can't be changed here. It holds files, uploaded and managed on the record.");
+    expect(fixedReasonText("placeholder")).not.toMatch(/can't be changed here/);
+    for (const reason of Object.values(fixedReasons)) expect(reason).not.toMatch(/can't be changed here/);
+  });
+
+  it("holds only the placeholder page in fixedBlocks; any other block added there fails (FLOW-532 AC3)", () => {
+    expect(Object.keys(fixedBlocks)).toEqual(["placeholder.page/content"]);
+    expect(Object.keys(fixedReasons)).toEqual(["placeholder"]);
+  });
+
+  it("makes the Settings, list, library and report cards cards of parts (FLOW-530 AC3)", () => {
+    for (const key of ["settings.company/email-settings", "settings.staff/roles", "settings.records/event-cards", "settings.records/lists",
+      "settings.history/roles", "settings.usage/limits", "settings.collector/sites", "settings.operations/jobs", "notifications.settings/preferences",
+      "imports.detail/columns", "imports.files/files", "documents.library/filters", "documents.templates/filters", "documents.detail/preview",
+      "reports.operations/leads", "reports.time/filters", "sales.reports/pipeline", "sales.tracker/table", "sales.time-tracking/time",
+      "leads.dashboard/totals", "tasks.all/filters", "staff.list/filters", "recipes.list/filters", "recipes.client-book/dishes",
+      "sops.library/search", "proposals.library/files", "beos.list/filters", "calendar.page/layers", "production.overview/filters",
+      "kitchen.menus/menus", "inventory.list/filters", "inventory.bar/filters", "inventory.consumables/filters", "inventory.order-lists/builder",
+      "inventory.count/lines", "inventory.photos/gallery", "kitchen.photos/gallery", "marketing.photos/gallery"])
+      expect(partBlocks[key], key).toBeTruthy();
+  });
+
+  it("makes the record pages' cards cards of parts (FLOW-531 AC3)", () => {
+    for (const key of ["events.detail/event-notes", "events.detail/files", "events.detail/history", "events.detail/lead-assignment",
+      "events.activity/history", "clients.detail/files", "venues.detail/floor-plans", "staff.detail/staff-notes", "tasks.detail/notes",
+      "sops.detail/procedure", "recipes.detail/method", "inventory.detail/photos", "proposals.detail/document", "proposals.editor/document",
+      "notes.doc/note", "notes.list/notes-list", "documents.overview/pinned-note", "staffing.schedule/pinned-note", "marketing.overview/notes",
+      "marketing.movies/notes", "marketing.other-events/notes", "marketing.seo/notes", "marketing.socials/notes"])
+      expect(partBlocks[key], key).toBeTruthy();
+    expect(blockPartKind("events.detail", "event-notes")).toBe("record");
+    expect(blockPartKind("notes.doc", "note")).toBe("notes");
+  });
+
+  it("makes the event planning, BEO, closeout and payments cards cards of parts (FLOW-532 AC3)", () => {
+    for (const key of ["events.detail/rental-pull-list", "events.detail/bar-pull-list", "events.detail/planning", "events.detail/trucks",
+      "events.beo/summary", "events.beo/timeline", "events.closeout/finish", "events.closeout/pull-list", "events.preparation/progress",
+      "events.staff/shifts", "events.timeline/timeline", "events.trucks/assignments", "events.payments/summary", "events.payments/received",
+      "inventory.detail/planning", "inventory.detail/stock", "calendar.page/calendar", "production.overview/days"])
+      expect(partBlocks[key], key).toBeTruthy();
+    expect(blockPartKind("placeholder.page", "content")).toBeNull();
   });
 });

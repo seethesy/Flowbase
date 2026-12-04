@@ -32,6 +32,7 @@ import { eventsApi } from "../../services/core";
 import { BeoAreaList, BeoCleanup } from "./beo-areas";
 import { BeoSchedule } from "./beo-schedule";
 import { T, LabelT, useCopy } from "../../app/copy";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 import "./event-beo.css";
 import { ImportBeoButton } from "./import-beo";
 import { BeoDownloadMenu } from "./beo-download";
@@ -176,11 +177,15 @@ export function EventBeoSection({
     );
   const part = (key: BeoPart, body: ReactNode) => (
     <div className="beo-section" key={key} data-section={key}>
-      <h3>
-        <LabelT id="labels.beo-part" value={key}>{beoPartLabels[key]}</LabelT>
-      </h3>
+      {/* FLOW-532: on the BEO tab a section's heading and details are parts of
+          its card; the printed and offline BEO keep the BEO editor's layout (Q1 A). */}
+      <LayoutItem id={`event-beo.${blockIds[key]}.heading`} name={`${beoPartLabels[key]} heading`}>
+        <h3>
+          <LabelT id="labels.beo-part" value={key}>{beoPartLabels[key]}</LabelT>
+        </h3>
+      </LayoutItem>
       {marks(key)}
-      {body}
+      <LayoutItem id={`event-beo.${blockIds[key]}.details`} name={`${beoPartLabels[key]} details`}>{body}</LayoutItem>
     </div>
   );
   const courseList = (drinks: boolean) => {

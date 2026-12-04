@@ -1,3 +1,4 @@
+import { confirmDeleteDocument } from "./confirm-delete";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -219,7 +220,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
       <p>{documentTypeLabels[selected.docType]} · {sizeText(latest(selected)?.size ?? 0)}</p>
       <div className="document-panel-actions">
         <Button onClick={() => navigate(documentPath(selected))}><T id="documents.preview.open">Open</T></Button>
-        {can("attachments.write") && !selected.protected && <Button variant="destructive" onClick={() => { if (window.confirm("Delete this document?")) void remove([selected.id]).then((result) => { if (result.deleted.length) { setUndoId(selected.id); setSelectedId(""); } }); }}>
+        {can("attachments.write") && !selected.protected && <Button variant="destructive" onClick={() => { void confirmDeleteDocument().then((ok) => { if (ok) void remove([selected.id]).then((result) => { if (result.deleted.length) { setUndoId(selected.id); setSelectedId(""); } }); }); }}>
           <T id="documents.preview.delete">Delete</T>
         </Button>}
       </div>

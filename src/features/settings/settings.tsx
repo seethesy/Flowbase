@@ -1,17 +1,20 @@
 import { useSearchParams } from "react-router-dom";
 import { usePermissions } from "../../app/permissions";
-import { T } from "../../app/copy";
+import { T, useLiveEdit } from "../../app/copy";
 import { PageHeader, Tabs } from "../../components/shared";
 import { CompanyTab } from "./tabs/company";
 import { StaffTab } from "./tabs/staff";
 import { RecordsTab } from "./tabs/records";
 import { HistoryTab } from "./tabs/history";
 import { TemplatesTab } from "./tabs/templates";
+import { NavigationTab } from "./tabs/navigation";
 import "./settings.css";
 
 export function SettingsPage() {
   const permissions = usePermissions();
   const manage = permissions.can("settings.manage");
+  // FLOW-539: who may arrange the sidebar (the editor's Menu panel had the same rule).
+  const arrange = useLiveEdit().canEditLayout;
   const [params, setParams] = useSearchParams();
   const views = [
     { view: "company", name: "Company", page: <CompanyTab /> },
@@ -22,6 +25,7 @@ export function SettingsPage() {
       { view: "templates", name: "Templates", page: <TemplatesTab /> },
       { view: "history", name: "History", page: <HistoryTab /> },
     ] : []),
+    ...(arrange ? [{ view: "navigation", name: "Navigation", page: <NavigationTab /> }] : []),
   ];
   const current = views.find((entry) => entry.view === params.get("view")) ?? views[0];
   return <>

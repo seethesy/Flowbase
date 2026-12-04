@@ -1,3 +1,4 @@
+import { discardChanges } from "../../components/shared/dialog";
 import { TimeInput, focusInvalidTime } from "../../components/shared/time-input";
 import { formatPhone } from "../../../shared/phone";
 import { TrailBackLink } from "../../app/navigation-trail";
@@ -44,6 +45,7 @@ import { useUnsentCheck } from "./unsent-check";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import { refreshCards } from "../../components/custom-card";
 import { T, LabelT, useCopy } from "../../app/copy";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 import { copySlug } from "../../../shared/copy";
 import { legacyProposalRedirect } from "../../../shared/proposals";
 import { paymentMethodLabels, paymentMethods, type PaymentMethod } from "../../../shared/payments";
@@ -216,8 +218,8 @@ export function EventDetail() {
     setAreas(undefined);
     setDraft(draftOf(e));
   };
-  const cancelEditing = () => {
-    if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+  const cancelEditing = async () => {
+    if (dirty && !(await discardChanges())) return;
     setDraft(null);
     setEditError("");
   };
@@ -388,6 +390,8 @@ export function EventDetail() {
     ) },
     { id: "event-notes", name: "Notes", h: 10, open: true, render: () => (
           <Section title={<T id="events.event-detail.notes">Notes</T>}>
+            {/* FLOW-531: the notes are one part of the card, restyled or moved as one. */}
+            <LayoutItem id="events.event-detail.notes-body" name="Notes body"><div className="event-notes-body">
             {draft ? (
               <>
                 <FormField label={<T id="events.event-detail.transportation">Transportation</T>}>
@@ -405,6 +409,7 @@ export function EventDetail() {
                 <p>{e.internalNotes || "—"}</p>
               </>
             )}
+            </div></LayoutItem>
           </Section>
     ) },
     // Its clients.read gate stays: without it the block isn't rendered.
