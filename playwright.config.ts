@@ -1,6 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 import { assertTestDatabaseUrl } from "./tests/db/test-database";
 const browserDatabaseUrl = assertTestDatabaseUrl(process.env.DATABASE_URL);
+// FLOW-554: `npm run verify:e2e` sets this in a cloud container whose own
+// Chromium is not the build this Playwright version downloads (downloads are
+// blocked there). CI and a Mac leave it unset and use Playwright's Chromium.
+const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
+const chromiumLaunch = chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {};
 export default defineConfig({
   testDir: "./tests/e2e",
   // One disposable database, one Worker, deterministic per-test fixture resets.
@@ -34,14 +39,14 @@ export default defineConfig({
     {
       name: "desktop",
       testIgnore: /offline\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"] },
+      use: { ...devices["Desktop Chrome"], ...chromiumLaunch },
     },
     // Not run in CI since FLOW-286 (halves e2e time). Run it locally with
     // `npx playwright test --project=mobile`.
     {
       name: "mobile",
       testIgnore: /offline\.spec\.ts/,
-      use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" },
+      use: { ...devices["iPhone 13"], defaultBrowserType: "chromium", ...chromiumLaunch },
     },
     // Safari is the target for offline BEOs (ADR-18, FLOW-150).
     {
