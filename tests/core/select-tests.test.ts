@@ -54,6 +54,8 @@ describe("affected tier (AC1)", () => {
     expect(vitestPlan(["package-lock.json"])).toEqual({ unit: "full", db: "full" });
     expect(vitestPlan(["vitest.db.config.ts"])).toEqual({ unit: "full", db: "full" });
     expect(vitestPlan(["drizzle/0200_x.sql"])).toEqual({ unit: "related", db: "full" });
+    // shared/ reaches almost every DB file: two jobs, not one (PR #192).
+    expect(vitestPlan(["shared/layout.ts"])).toEqual({ unit: "related", db: "full" });
     expect(vitestPlan(["worker/db/schema.ts"]).db).toBe("full");
   });
   it("skips every test for docs-only changes (AC4)", () => {
