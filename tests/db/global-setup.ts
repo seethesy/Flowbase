@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { assertTestDatabaseUrl } from "./test-database";
+import { assertTestDatabaseUrl, workerDatabaseName } from "./test-database";
 import { seedDatabase } from "../../worker/db/seed";
 
 // Runs once per `npm run test:db` (FLOW-182): every run starts from an empty
@@ -20,4 +20,26 @@ export default async function setup() {
     await client.end();
   }
   await seedDatabase(url);
+  await copyPerWorker(url, Number(process.env.DB_TEST_WORKERS ?? 1));
+}
+
+// Parallel files (vitest.db.config.ts) each get a fresh copy of the migrated and
+// seeded database, so files on different workers never see each other's rows.
+// Copies from an earlier run are replaced, which keeps a re-run on the same
+// server starting from the same state.
+async function copyPerWorker(url: string, workers: number) {
+  if (workers <= 1) return;
+  const template = decodeURIComponent(new URL(url).pathname.slice(1));
+  const maintenance = new URL(url);
+  maintenance.pathname = "/postgres";
+  const admin = postgres(maintenance.toString(), { max: 1, onnotice: () => undefined });
+  try {
+    for (let poolId = 1; poolId <= workers; poolId += 1) {
+      const name = workerDatabaseName(url, poolId);
+      await admin`drop database if exists ${admin(name)} with (force)`;
+      await admin`create database ${admin(name)} template ${admin(template)}`;
+    }
+  } finally {
+    await admin.end();
+  }
 }
