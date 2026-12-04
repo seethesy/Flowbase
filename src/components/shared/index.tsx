@@ -79,6 +79,9 @@ declare module "@tanstack/react-table" {
     exportable?: boolean;
     // A saved column width in pixels (FLOW-254).
     width?: number;
+    // FLOW-526: numbers are right-aligned. A column is numeric when it says so,
+    // edits a number, or its first value is a number.
+    numeric?: boolean;
     // FLOW-261: only explicitly declared, persisted fields can be edited.
     // "datetime" (FLOW-296): a date and a time in one cell, edited together;
     // the value is "YYYY-MM-DDTHH:MM", or just the date when there's no time.
@@ -587,6 +590,12 @@ function DataTableView<Row>({
   if (pageIndex > pageCount - 1 && !paging?.hasMore) setPageIndex(pageCount - 1);
   const more = Boolean(paging?.hasMore);
   const pageRows = table.getRowModel().rows;
+  const numericColumns = new Set(table.getVisibleLeafColumns().filter((column) => {
+    const meta = column.columnDef.meta;
+    if (meta?.numeric !== undefined) return meta.numeric;
+    if (meta?.edit === "number") return true;
+    return typeof pageRows.find((row) => row.getValue(column.id) != null)?.getValue(column.id) === "number";
+  }).map((column) => column.id));
   const pageIds = selection ? pageRows.map((row) => selection.rowId(row.original)) : [];
   const selecting = useTableSelection(selection, pageIds);
   const exportCsv = async (name: string) => {
@@ -640,6 +649,7 @@ function DataTableView<Row>({
                   aria-labelledby={`${headerId}-${h.index}`}
                   style={h.column.columnDef.meta?.width ? { width: h.column.columnDef.meta.width, minWidth: h.column.columnDef.meta.width } : undefined}
                   className={onResize ? "column-resizable" : undefined}
+                  data-numeric={numericColumns.has(h.column.id) || undefined}
                 >
                   {h.column.getCanSort() ? (
                     <button onClick={h.column.getToggleSortingHandler()}>
@@ -675,7 +685,7 @@ function DataTableView<Row>({
                 className={[selecting.rowProps(index).className, onRow ? "table-row-openable" : "", rowClassName?.(row.original) ?? ""].filter(Boolean).join(" ") || undefined}
               >
                 {row.getVisibleCells().map((cell, i) => (
-                  <td key={cell.id}>
+                  <td key={cell.id} data-numeric={numericColumns.has(cell.column.id) || undefined}>
                     {cell.column.columnDef.meta?.edit && cell.column.columnDef.meta.edit !== "none" && cell.column.columnDef.meta.onEdit &&
                       (cell.column.columnDef.meta.canEdit?.(row.original) ?? true) ? (
                       <EditableCell

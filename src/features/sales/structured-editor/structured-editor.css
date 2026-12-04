@@ -54,7 +54,7 @@
 .structured-photo-picker img { display: block; width: 72px; height: 54px; object-fit: cover; border-radius: 6px; }
 .structured-page-break { border: 0; border-top: 2px dashed var(--border-dark); margin: 4px 0; }
 .structured-preview { display: flex; flex-direction: column; gap: 8px; background: var(--soft); border-radius: var(--radius); padding: 8px; }
-.structured-preview-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 2; background: var(--soft); padding: 4px 0; }
+.structured-preview-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; position: sticky; top: 0; z-index: var(--z-page-sticky); background: var(--soft); padding: 4px 0; }
 .rich-view p { margin: 0 0 6px; }
 .rich-view h4 { margin: 4px 0; }
 .rich-view-table td { border: 1px solid var(--border); padding: 2px 6px; }

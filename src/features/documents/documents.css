@@ -7,7 +7,7 @@
 .document-picker-results button { width: 100%; text-align: left; padding: 7px; border-radius: 6px; }
 .document-picker-results button:hover { background: #f1f6ef; }
 .document-linked-cell { position: relative; }
-.document-linked-editor { position: absolute; z-index: 30; min-width: 320px; padding: 12px;
+.document-linked-editor { position: absolute; z-index: var(--z-page-menu); min-width: 320px; padding: 12px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--surface, white);
   box-shadow: 0 8px 25px #0002; }
 .table-scroll:has(.document-linked-editor) { overflow: visible; }

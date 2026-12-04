@@ -103,7 +103,7 @@ export function EventTimelineSection({ event }: { event: FlowEvent }) {
       title={<T id="event-timeline.event-timeline-section.timeline">Timeline</T>}
       action={
         data.canEdit && (
-          <Button variant="outline" onClick={() => setForm({})}>
+          <Button onClick={() => setForm({})}>
             <Plus size={14} />
             <T id="event-timeline.event-timeline-section.add-entry">Add entry</T>
           </Button>

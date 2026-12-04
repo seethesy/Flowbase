@@ -50,4 +50,58 @@
   --progress-done-fg: #1f5130;
   /* The Drop button (FLOW-345/346), white text on it. */
   --task-drop-bg: #92400e;
+  /* FLOW-526: app-wide visual defaults. Saved Admin styles (live edit) still
+     win: they sit on the card's wrapper and switch these off (globals.css). */
+  --hairline: 1px solid var(--border);
+  --shadow-card: 0 1px 2px rgb(20 37 28 / 6%), 0 4px 14px rgb(20 37 28 / 6%);
+  --shadow-button: 0 1px 2px rgb(20 37 28 / 14%);
+  --title-rule: #cfe2d5;
+  --table-head-bg: #f2f7f3;
+  --table-row-hover: #f5faf6;
+  /* Spacing scale: 4, 8, 12, 16, 24, 32 px. --gap-control sits between an icon
+     or check and its label; --gap-items between items in a row. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --gap-control: var(--space-2);
+  --gap-items: var(--space-3);
+  /* Layer scale, lowest to highest. Every z-index in src/**/*.css uses one of
+     these (tests/core/z-index-tokens.test.ts).
+     In the page (inside a card, table or the layout grid): */
+  --z-page: 1;
+  --z-page-sticky: 2;
+  --z-page-tag: 3;
+  --z-page-highlight: 5;
+  --z-page-guide: 8;
+  --z-page-label: 9;
+  --z-page-selected: 20;
+  --z-page-menu: 30;
+  --z-page-handle: 31;
+  --z-page-handle-guide: 32;
+  /* The app's sticky chrome (sidebar, its scrim and edge, its menus): */
+  --z-sticky-scrim: 39;
+  --z-sticky: 40;
+  --z-sticky-edge: 41;
+  --z-sticky-menu: 45;
+  /* A card lifted while dragged or asking to confirm, a full-screen editor: */
+  --z-lifted: 50;
+  /* The live editor's dock: layout toolbar, rail, inspector, top bar, its menus: */
+  --z-dock-toolbar: 60;
+  --z-dock-rail: 65;
+  --z-dock: 66;
+  --z-dock-bar: 70;
+  --z-dock-menu: 80;
+  /* Popovers and floating panels, above the dock: */
+  --z-popover: 85;
+  /* Dialogs and drawers, above the dock and floating panels: */
+  --z-dialog: 90;
+  --z-dialog-panel: 91;
+  /* Portaled menus that open from inside a dialog (select lists, the wording
+     editor), so they sit above it: */
+  --z-menu: 95;
+  /* Toasts, alerts, the loading bar and the skip link: */
+  --z-toast: 100;
 }

@@ -45,6 +45,17 @@ npm run test:e2e:ci -- <spec files of shard N>   # from scripts/select-e2e.mjs
 
 Manual workflow verification: push two commits to a PR while the first run is active and confirm cancellation; check npm/Chromium cache hits on a subsequent run; open a Markdown-only PR and confirm the `e2e` shards are skipped and `ci-ok` passes. Review Actions billing minutes after runs: the account's 2,000 monthly free minutes are shared with ops schedules, so avoid redundant pushes. Cloud setup and production deploy verification remain developer tasks.
 
+## Design tokens
+
+App-wide visual defaults live as CSS custom properties in `src/styles/tokens.css` (FLOW-526); shared components and new or touched CSS use them instead of raw values.
+
+- **Cards** (`.panel` from `Section`, `.kpi-card`): `--surface` with `--hairline` (1 px `--border`), `--radius` (10 px) and `--shadow-card`. A card title has a thin `--title-rule` line under it.
+- **Buttons** (`src/components/ui/button.tsx`): the default variant is a card's main action, filled `--primary` green with `--shadow-button`; `outline` is secondary; `destructive`/`destructive-ghost` stay red #a91e34 for delete only (FLOW-449, FLOW-456). Button rows (`.page-actions`, `.form-actions`, `.panel-actions`, card heading actions) keep 8 px between buttons.
+- **Tables** (`DataTable`): `--table-head-bg` header row, `--table-row-hover`; numeric columns are right-aligned (`meta.numeric`, a number edit, or a number as the first value).
+- **Spacing**: `--space-1..6` = 4, 8, 12, 16, 24, 32 px; `--gap-control` (8 px, an icon or check and its label) and `--gap-items` (12 px, items in a row).
+- **Layers**: every `z-index` in `src/**/*.css` is a `--z-*` token (`tests/core/design-tokens.test.ts` fails on a raw number). Lowest to highest: in-page `--z-page*` (sticky cells, guides, tags, in-card menus), `--z-sticky*` (sidebar), `--z-lifted`, the live editor `--z-dock*`, `--z-popover`, `--z-dialog` / `--z-dialog-panel` (above the dock and floating panels), `--z-menu` (portaled select lists and the wording editor, which open from inside dialogs) and `--z-toast`. Add a token there rather than a number.
+- **Saved Admin styles win**: a block's saved fill, border, corners and shadow (live edit) sit on its wrapper and override these defaults; a saved shadow, None included, removes the default card shadow.
+
 ## Demo limitations
 
 The Proposals navigation opens the real sales tracker; proposal creation and stage changes remain on the event hub. The header has no demo quick-create control; real modules provide their own create forms. Purchasing and Help remain placeholders. Clients, venues, events, leads, inventory, global search, time tracking, attachments, jobs and ingestion use real APIs; records persist in Postgres and attachment content uses R2. Google-only, invite-only authentication is configured per environment (see [Sign-in setup](sign-in-setup.md)); R2 file storage is configured only in production. The deployable unit is the Worker and its static SPA assets. No secrets or real client data are stored in the repository. This prototype targets WCAG 2.2 AA, but does not claim an independent accessibility audit.

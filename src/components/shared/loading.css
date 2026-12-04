@@ -33,7 +33,7 @@
   height: 3px;
   overflow: hidden;
   background: rgba(50, 116, 89, 0.18);
-  z-index: 60;
+  z-index: var(--z-toast);
   pointer-events: none;
 }
 .top-loading-bar__runner {

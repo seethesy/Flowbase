@@ -491,7 +491,7 @@ export function EventTasksSection({ event }: { event: FlowEvent }) {
     <Section
       title={<T id="task-lists.event-tasks-section.tasks">Tasks</T>}
       action={
-        <Button variant="outline" onClick={() => setAdding(true)}>
+        <Button onClick={() => setAdding(true)}>
           <T id="task-lists.event-tasks-section.add-task">Add task</T>
         </Button>
       }

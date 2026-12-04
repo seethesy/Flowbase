@@ -30,7 +30,7 @@
 .fb-select--dark .fb-select__chevron { color: #c9d4cd; }
 .fb-select-pill { display: inline-flex; width: max-content; }
 .fb-select-pill.status-pill { min-height: 22px; padding: 2px 10px; }
-.fb-select-list { z-index: 1000; display: flex; flex-direction: column; overflow: hidden; padding: 5px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 28px #0002; font-size: 12px; }
+.fb-select-list { z-index: var(--z-menu); display: flex; flex-direction: column; overflow: hidden; padding: 5px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 28px #0002; font-size: 12px; }
 .fb-select-list [role="listbox"] { overflow-y: auto; outline: none; }
 .fb-select-search { width: 100%; min-height: 32px; margin-bottom: 5px; padding: 5px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); }
 .fb-select-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 9px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
@@ -181,7 +181,7 @@ strong {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--gap-control);
   border: 1px solid transparent;
   border-radius: 8px;
   min-height: 38px;
@@ -191,16 +191,20 @@ strong {
   white-space: nowrap;
   line-height: 1.4;
 }
+/* FLOW-526: a card's main action is filled Flowbase green; secondary actions
+   are outlined; red only deletes (FLOW-449). */
 .btn-primary {
   background: var(--primary);
   color: white;
+  box-shadow: var(--shadow-button);
 }
 .btn-primary:hover {
   background: var(--primary-hover);
 }
 .btn-outline {
-  background: #fff;
-  border-color: #dbe3dc;
+  background: var(--surface);
+  border-color: var(--border-dark);
+  color: var(--text);
 }
 .btn-outline:hover {
   background: var(--soft);
@@ -259,7 +263,7 @@ strong {
   color: #bfcac3;
   position: fixed;
   inset: 0 auto 0 0;
-  z-index: 40;
+  z-index: var(--z-sticky);
   display: flex;
   flex-direction: column;
   padding: 28px 16px 0;
@@ -347,7 +351,7 @@ strong {
   bottom: 0;
   left: calc(var(--sidebar-width) * 7 / 8);
   width: calc(var(--sidebar-width) / 8);
-  z-index: 41;
+  z-index: var(--z-sticky-edge);
   padding: 0;
   display: flex;
   justify-content: flex-end;
@@ -555,7 +559,7 @@ strong {
 }
 .page-actions {
   display: flex;
-  gap: 9px;
+  gap: var(--space-2);
   align-items: center;
 }
 .range-select select {
@@ -587,9 +591,10 @@ strong {
   margin-bottom: 25px;
 }
 .kpi-card {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
   padding: 19px 20px 15px;
   text-align: left;
 }
@@ -640,10 +645,13 @@ strong {
 .kpi-card:last-child .kpi-bottom {
   color: #956b29;
 }
+/* FLOW-526: every card is white with a hairline border, the one corner radius
+   and the soft card shadow. */
 .panel {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
   padding: 20px;
   margin-bottom: 22px;
   min-width: 0;
@@ -652,8 +660,11 @@ strong {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 19px;
+  gap: var(--gap-items);
+  margin-bottom: var(--space-4);
+  /* FLOW-526: a thin soft-green rule under the card title. */
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--title-rule);
 }
 .section-heading h2 {
   font-size: 13px;
@@ -668,7 +679,7 @@ strong {
 .section-heading-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin-left: auto;
 }
 .section-fold {
@@ -693,6 +704,8 @@ strong {
 }
 .panel--folded .section-heading {
   margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 .text-link {
   color: var(--primary);
@@ -964,7 +977,7 @@ table {
   font-size: 12px;
 }
 th {
-  background: #fafcf9;
+  background: var(--table-head-bg);
   color: #67756b;
   font-size: 10px;
   font-weight: 500;
@@ -988,7 +1001,12 @@ td {
   font-size: 11px;
 }
 tbody tr:hover {
-  background: #fbfdf9;
+  background: var(--table-row-hover);
+}
+/* FLOW-526: numbers line up on the right. */
+:is(th, td):is(.num, .numeric, [data-numeric="true"]) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 tbody tr:last-child td {
   border-bottom: 0;
@@ -1038,7 +1056,7 @@ tbody tr.table-row-openable {
   padding: 4px 9px;
   font: inherit;
 }
-.table-edit-error { position: fixed; right: 24px; bottom: 24px; z-index: 1000; display: block;
+.table-edit-error { position: fixed; right: 24px; bottom: 24px; z-index: var(--z-toast); display: block;
   max-width: 360px; padding: 12px 16px; border-radius: 10px; background: #8f2525; color: #fff;
   box-shadow: 0 8px 30px #0003; white-space: normal; }
 .table-edit-multiple { display: flex; align-items: center; gap: 6px; min-width: 220px; }
@@ -1244,7 +1262,7 @@ tbody tr.table-row-openable {
   box-shadow: 0 7px 25px #20362618;
   border-radius: 8px;
   padding: 6px;
-  z-index: 45;
+  z-index: var(--z-sticky-menu);
 }
 .dropdown > button,
 .dropdown > a {
@@ -1272,7 +1290,7 @@ tbody tr.table-row-openable {
   position: fixed;
   inset: 0;
   background: #14251c66;
-  z-index: 60;
+  z-index: var(--z-dialog);
   backdrop-filter: blur(2px);
 }
 .drawer {
@@ -1282,7 +1300,7 @@ tbody tr.table-row-openable {
   bottom: 0;
   width: min(460px, 100%);
   background: #fff;
-  z-index: 61;
+  z-index: var(--z-dialog-panel);
   box-shadow: -8px 0 40px #14251c1c;
   display: flex;
   flex-direction: column;
@@ -1358,7 +1376,7 @@ tbody tr.table-row-openable {
 .form-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 9px;
+  gap: var(--space-2);
   padding-top: 20px;
   margin-top: 20px;
   border-top: 1px solid var(--border);
@@ -1392,7 +1410,7 @@ tbody tr.table-row-openable {
   border: 1px solid #506457;
   border-radius: 9px;
   box-shadow: 0 8px 30px #1a2d2220;
-  z-index: 100;
+  z-index: var(--z-toast);
   max-width: 90vw;
 }
 .file-list > div {
@@ -1656,7 +1674,7 @@ tbody tr.table-row-openable {
   position: fixed;
   top: -100px;
   left: 260px;
-  z-index: 100;
+  z-index: var(--z-toast);
   background: white;
   padding: 12px;
 }
@@ -1816,7 +1834,7 @@ tbody tr.table-row-openable {
     position: fixed;
     inset: 0;
     background: #16251d70;
-    z-index: 39;
+    z-index: var(--z-sticky-scrim);
   }
   .drawer-mobile-close {
     display: grid;
@@ -1828,7 +1846,7 @@ tbody tr.table-row-openable {
     border-radius: 6px;
     width: 32px;
     height: 32px;
-    z-index: 41;
+    z-index: var(--z-sticky-edge);
   }
   .top-header {
     height: 62px;
@@ -2583,7 +2601,7 @@ input.round-check:disabled {
 }
 .live-copy-editor {
   position: fixed;
-  z-index: 1000;
+  z-index: var(--z-menu);
   width: min(360px, calc(100vw - 16px));
   padding: 10px;
   background: #fff;
@@ -2681,7 +2699,7 @@ input.round-check:disabled {
 }
 .live-copy-insert-menu {
   position: absolute;
-  z-index: 2;
+  z-index: var(--z-page-sticky);
   top: 100%;
   left: 0;
   display: grid;
@@ -2729,7 +2747,7 @@ input.round-check:disabled {
 }
 .live-edit-leave {
   position: fixed;
-  z-index: 1001;
+  z-index: var(--z-dialog-panel);
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
@@ -3055,7 +3073,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 .layout-toolbar {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-dock-toolbar);
   left: 50%;
   bottom: 12px;
   transform: translateX(-50%);
@@ -3145,7 +3163,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 .layout-grid-highlight {
   position: relative;
-  z-index: 5;
+  z-index: var(--z-page-highlight);
   pointer-events: none;
   border: 2px solid var(--layout-guide);
   border-radius: 4px;
@@ -3163,7 +3181,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 8;
+  z-index: var(--z-page-guide);
 }
 .layout-track-label {
   position: absolute;
@@ -3277,7 +3295,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .layout-style-popover {
   position: absolute;
   /* Above the page grid's fixed toolbar (FLOW-321). */
-  z-index: 70;
+  z-index: var(--z-popover);
   top: calc(100% + 4px);
   left: 0;
   min-width: 260px;
@@ -3323,7 +3341,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 /* A popover open inside a block sits above its neighbours. */
 .layout-grid-item:has(.layout-confirm) {
-  z-index: 50;
+  z-index: var(--z-lifted);
 }
 .layout-block-frame {
   position: relative;
@@ -3618,7 +3636,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 .layout-card-builder {
   position: fixed;
-  z-index: 900;
+  z-index: var(--z-popover);
   top: 0;
   right: 0;
   bottom: 0;
@@ -3675,7 +3693,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .panel-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 /* Live edit (FLOW-284): who sees each sidebar heading and tab. */
 .nav-who-sees {
@@ -3701,7 +3719,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 .nav-who-sees-popover {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-popover);
   width: 280px;
   padding: 12px;
   border: 1px solid var(--border);
@@ -3828,6 +3846,9 @@ button.layout-header-style { padding: 2px; border: 0; background: none; color: v
 /* FLOW-459: a card's shadow. */
 .layout-shadow-small { box-shadow: 0 1px 3px #0000001f, 0 1px 2px #00000014; }
 .layout-shadow-large { box-shadow: 0 10px 24px #0000001f, 0 2px 6px #00000014; }
+/* FLOW-526: a saved shadow (or None) replaces the card's default shadow. */
+.layout-shadow-none { box-shadow: none; }
+:is(.layout-shadow-small, .layout-shadow-large, .layout-shadow-none) > :is(.panel, .dashboard-card, section) { box-shadow: none; }
 /* FLOW-460: a recolored button, a Delete button too (the Admin's colors win
    over the default red); hover is the fill about 10% darker. Edit chrome
    inside the item keeps its own colors. */
@@ -3931,7 +3952,7 @@ button.layout-box-remove { color: var(--info); }
   flex: 1 0 auto;
 }
 .layout-card-box-frame:has(.layout-confirm) {
-  z-index: 50;
+  z-index: var(--z-lifted);
 }
 
 /* A card whose content can't be changed in live edit says why (FLOW-392): an
@@ -3947,7 +3968,7 @@ button.layout-box-remove { color: var(--info); }
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 60;
+  z-index: var(--z-popover);
   width: max-content;
   max-width: 260px;
   padding: 6px 8px;
@@ -4032,7 +4053,7 @@ button.layout-box-remove { color: var(--info); }
 }
 .nav-removed-list {
   position: absolute;
-  z-index: 70;
+  z-index: var(--z-popover);
   min-width: 240px;
   padding: 8px;
   background: var(--surface);
@@ -4085,7 +4106,7 @@ button.layout-box-remove { color: var(--info); }
 }
 .table-filters-popover {
   position: absolute;
-  z-index: 70;
+  z-index: var(--z-popover);
   min-width: 280px;
   padding: 10px;
   background: var(--surface);
@@ -4151,7 +4172,7 @@ button.layout-box-remove { color: var(--info); }
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 60;
+  z-index: var(--z-toast);
   max-width: min(360px, calc(100vw - 32px));
   display: grid;
   gap: 10px;
@@ -4178,7 +4199,7 @@ button.layout-box-remove { color: var(--info); }
 .editor-top-bar {
   position: sticky;
   top: 0;
-  z-index: 70;
+  z-index: var(--z-dock-bar);
   display: flex;
   flex-direction: column;
   min-height: 72px;
@@ -4258,7 +4279,7 @@ button.layout-box-remove { color: var(--info); }
   position: absolute;
   right: 0;
   top: calc(100% + 4px);
-  z-index: 80;
+  z-index: var(--z-dock-menu);
   display: flex;
   flex-direction: column;
   min-width: 200px;
@@ -4327,7 +4348,7 @@ button.layout-box-remove { color: var(--info); }
 }
 .editor-rail {
   position: fixed;
-  z-index: 65;
+  z-index: var(--z-dock-rail);
   left: var(--sidebar-width, 240px);
   top: 88px;
   bottom: 0;
@@ -4361,7 +4382,7 @@ button.layout-box-remove { color: var(--info); }
 .editor-panel,
 .editor-inspector {
   position: fixed;
-  z-index: 66;
+  z-index: var(--z-dock);
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 100px);
@@ -4409,7 +4430,7 @@ button.layout-box-remove { color: var(--info); }
    tabs; its inner edge resizes it. */
 .editor-dock {
   position: fixed;
-  z-index: 66;
+  z-index: var(--z-dock);
   right: 0;
   top: 88px;
   bottom: 0;
@@ -4426,7 +4447,7 @@ button.layout-box-remove { color: var(--info); }
   top: 0;
   bottom: 0;
   width: 8px;
-  z-index: 1;
+  z-index: var(--z-page);
   cursor: col-resize;
   touch-action: none;
 }
@@ -4679,7 +4700,7 @@ html:has(body.workspace-editing) {
 .layout-line-guides {
   position: absolute;
   inset: 0;
-  z-index: 8;
+  z-index: var(--z-page-guide);
   pointer-events: none;
 }
 .layout-col-labels {
@@ -4718,7 +4739,7 @@ html:has(body.workspace-editing) {
   left: -22px;
   top: 0;
   bottom: 0;
-  z-index: 9;
+  z-index: var(--z-page-label);
   display: flex;
   align-items: center;
 }
@@ -4765,7 +4786,7 @@ html:has(body.workspace-editing) {
 :is(.layout-block-frame, .layout-card-box-frame)[data-selected="true"] {
   outline: 2px solid var(--editor);
   outline-offset: 1px;
-  z-index: 20;
+  z-index: var(--z-page-selected);
 }
 .layout-add-here {
   position: absolute;
@@ -4793,7 +4814,7 @@ html:has(body.workspace-editing) {
   position: absolute;
   left: 50%;
   top: calc(100% + 4px);
-  z-index: 40;
+  z-index: var(--z-sticky);
   display: flex;
   flex-direction: column;
   min-width: 120px;
@@ -4816,7 +4837,7 @@ html:has(body.workspace-editing) {
   position: absolute;
   top: -1px;
   right: 6px;
-  z-index: 3;
+  z-index: var(--z-page-tag);
   display: inline-flex;
   gap: 4px;
   padding: 0 6px;
@@ -4833,7 +4854,7 @@ html:has(body.workspace-editing) {
   position: absolute;
   top: 2px;
   left: 6px;
-  z-index: 3;
+  z-index: var(--z-page-tag);
 }
 /* FLOW-483: hidden on this event (the Cards menu), shown bottom-left so it
    never covers the role "Hidden" badge. */
@@ -4846,7 +4867,7 @@ html:has(body.workspace-editing) {
   position: absolute;
   bottom: 2px;
   right: 6px;
-  z-index: 3;
+  z-index: var(--z-page-tag);
   padding: 0 6px;
   border-radius: 6px;
   background: var(--editor-soft);
@@ -4904,7 +4925,7 @@ html:has(body.workspace-editing) {
    alignment guides shown while it is dragged. */
 .layout-free-handle {
   position: absolute;
-  z-index: 31;
+  z-index: var(--z-page-handle);
   width: 10px;
   height: 10px;
   background: #fff;
@@ -4923,7 +4944,7 @@ html:has(body.workspace-editing) {
 .layout-free-handle.is-w { left: 0; top: calc(50% - 5px); cursor: ew-resize; }
 .layout-free-guide {
   position: absolute;
-  z-index: 32;
+  z-index: var(--z-page-handle-guide);
   pointer-events: none;
   background: #ec4899;
 }
@@ -4937,7 +4958,7 @@ html:has(body.workspace-editing) {
   position: absolute;
   left: 0;
   bottom: calc(100% + 4px);
-  z-index: 30;
+  z-index: var(--z-page-menu);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -4986,7 +5007,7 @@ html:has(body.workspace-editing) {
   outline: 2px solid var(--editor);
   outline-offset: 2px;
   border-radius: 4px;
-  z-index: 20;
+  z-index: var(--z-page-selected);
 }
 .layout-select-tag {
   display: inline-block;
