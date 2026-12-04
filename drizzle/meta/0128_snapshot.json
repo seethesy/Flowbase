@@ -1,6 +1,6 @@
 {
-  "id": "b05e2bc8-5efe-449e-b377-4e1d3cbe51bd",
-  "prevId": "4e93423b-434a-4f66-867e-398adf1919bd",
+  "id": "b9a99b22-d4ee-4c62-936f-ee968962b4cb",
+  "prevId": "1262d2db-b4db-4dcf-af07-48d4bef656ed",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11285,14 +11285,29 @@
           "notNull": true,
           "default": "''"
         },
-        "price_per_guest_cents": {
-          "name": "price_per_guest_cents",
-          "type": "integer",
+        "type": {
+          "name": "type",
+          "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'non_alcoholic'"
+        },
+        "pricing": {
+          "name": "pricing",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"mode\":\"per_guest\",\"priceCents\":null}'::jsonb"
         },
         "lines": {
           "name": "lines",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "menu_items": {
+          "name": "menu_items",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,

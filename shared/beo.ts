@@ -329,7 +329,8 @@ export const beoContentSchema = z.object({
     shown: z.boolean(),
     packages: z.array(z.object({
       name: z.string(),
-      items: z.array(z.object({ name: z.string(), quantity: z.number(), unit: z.string(), backupFor: z.string().nullable() })),
+      // FLOW-514: drink menu items and custom drink names have no quantity.
+      items: z.array(z.object({ name: z.string(), quantity: z.number().nullable(), unit: z.string(), backupFor: z.string().nullable() })),
     })),
     others: z.array(z.object({ name: z.string(), quantity: z.number(), unit: z.string() })),
   }).nullable().default(null),
@@ -405,8 +406,9 @@ export const shownBeoParts = (content: Pick<BeoContent, "drinks">) =>
 export const beoDrinkCourses = (content: Pick<BeoContent, "drinks" | "foodSetup">) =>
   content.drinks ? [] : content.foodSetup.courses.filter((course) => isDrinkCourse(course.course));
 // One line of the Drinks card on the BEO: "Synthetic cava × 7 bottle (backup for Synthetic prosecco)".
-export const beoDrinkItemLine = (item: { name: string; quantity: number; unit: string; backupFor?: string | null }) =>
-  `${item.name} × ${item.quantity}${item.unit && item.unit !== "each" ? ` ${item.unit}` : ""}${item.backupFor ? ` (backup for ${item.backupFor})` : ""}`;
+export const beoDrinkItemLine = (item: { name: string; quantity: number | null; unit: string; backupFor?: string | null }) =>
+  item.quantity === null ? item.name
+    : `${item.name} × ${item.quantity}${item.unit && item.unit !== "each" ? ` ${item.unit}` : ""}${item.backupFor ? ` (backup for ${item.backupFor})` : ""}`;
 // "2:00pm-3:00pm" style range; empty when either end is missing.
 export const timeRange = (start: string | null, end: string | null) => (start && end ? `${start}–${end}` : "");
 export const displayTimeRange = (start: string | null, end: string | null) =>

@@ -9,7 +9,7 @@ import { departments, shiftKinds } from "../../../shared/event-staff";
 import { timelineKinds, timelineWhoKinds } from "../../../shared/event-timeline";
 import { planningStepStatuses, planningSteps } from "../../../shared/planning";
 import { pullListKeys, pullStatuses } from "../../../shared/pull-list";
-import type { EventDrinksValue } from "../../../shared/drinks";
+import type { StoredEventDrinks } from "../../../shared/drinks";
 import { type RentalRequestSettings } from "../../../shared/rental-requests";
 import { truckStatuses } from "../../../shared/trucks";
 import { paymentMethods } from "../../../shared/payments";
@@ -421,7 +421,7 @@ export const eventDrinks = pgTable(
     eventId: uuid("event_id")
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
-    value: jsonb("value").$type<EventDrinksValue>().notNull().default({ packages: [], extras: [] }),
+    value: jsonb("value").$type<StoredEventDrinks>().notNull().default({ packages: [], extras: [] }),
   },
   (table) => [uniqueIndex("event_drinks_event_idx").on(table.eventId)],
 ).enableRLS();

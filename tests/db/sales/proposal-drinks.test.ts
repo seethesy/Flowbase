@@ -92,9 +92,9 @@ async function world() {
   const [red] = await insertItems(db, { kind: "consumable", subtype: "bar", name: "Synthetic house red", unit: "each" });
   await db.insert(schema.inventoryStock).values({ itemId: red.id, sectionId: (await shelf()).id, quantity: 40 });
   const [premium, soft] = await db.insert(schema.drinkPackages).values([
-    { name: "Premium Open Bar", clientDescription: "Wine, beer and cocktails", pricePerGuestCents: 4500,
+    { name: "Premium Open Bar", clientDescription: "Wine, beer and cocktails", type: "alcoholic", pricing: { mode: "per_guest", priceCents: 4500 },
       lines: [{ itemId: red.id, backups: [], amount: { type: "fixed", value: 18 } }] },
-    { name: "Soft Drinks", pricePerGuestCents: null, lines: [] },
+    { name: "Soft Drinks", pricing: { mode: "per_guest", priceCents: null }, lines: [] },
   ]).returning();
   return { event, proposal, red, premium, soft };
 }
