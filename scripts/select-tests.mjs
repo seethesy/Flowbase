@@ -41,7 +41,10 @@ export const VITEST_FULL = [
   "scripts/select-tests.mjs",
 ];
 // The schema, migrations and DB test harness: a change runs the DB suite in full.
-export const DB_FULL = ["drizzle/**", "worker/db/**", "tests/db/global-setup.ts", "tests/db/test-database.ts"];
+// So does shared/: the Worker imports it nearly everywhere, so `vitest related`
+// picks almost every DB file, and in one job, run twice, that passes the job's
+// 10 minutes (PR #192); the full mode splits them over two jobs.
+export const DB_FULL = ["drizzle/**", "worker/db/**", "shared/**", "tests/db/global-setup.ts", "tests/db/test-database.ts"];
 // Only these can affect a DB test; a screen-only change runs none.
 export const DB_IRRELEVANT = ["src/**", "public/**", "index.html", "tests/e2e/**"];
 
