@@ -6,6 +6,7 @@ import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutBlock, LayoutDoc } from "../../../shared/layout";
 import { builtin, editBlock, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
 import { cancelEditing, editorBar, inspectorTab, openPanel, saveAndExit, select, selectElement, startEditing } from "../live-edit";
+import { choose } from "../dropdown";
 import { crowdingIn, expectNoCrowding } from "../no-crowding";
 
 // On the real Worker and database:
@@ -83,7 +84,7 @@ test("FLOW-525 AC2: a double click on a heading edits its words; typing on a sel
   const editor = page.getByRole("dialog", { name: "Edit text" });
   await startEditing(page);
   const words = await selectElement(page, "Page heading");
-  await words.dblclick();
+  await words.locator("[data-copy-id]").first().dblclick();
   await expect(editor).toBeVisible();
   await editor.getByRole("button", { name: "Done" }).click();
   await selectElement(page, "Page heading");
@@ -185,6 +186,8 @@ test("FLOW-529 AC3: selecting an organizer adds content into it; Esc goes back t
   const add = await openPanel(page, "Add");
   await expect(add.getByText("Adding to:")).toContainText("Event page");
   await select(page, editBlock(page, "events.detail", "card-facts"), "Facts");
+  // Selecting brings the Inspector forward; the Add panel keeps the selection.
+  await openPanel(page, "Add");
   await expect(add.getByText("Adding to:")).toContainText("Facts");
   await add.getByRole("tab", { name: "Content" }).click();
   await add.getByRole("button", { name: "Heading", exact: true }).click();
@@ -194,8 +197,8 @@ test("FLOW-529 AC3: selecting an organizer adds content into it; Esc goes back t
   await expect(viewBlock(page, "events.detail", "card-facts").getByText("Heading", { exact: true })).toBeVisible();
 
   await startEditing(page);
-  const again = await openPanel(page, "Add");
   await select(page, editBlock(page, "events.detail", "card-facts"), "Facts");
+  const again = await openPanel(page, "Add");
   await expect(again.getByText("Adding to:")).toContainText("Facts");
   await page.keyboard.press("Escape");
   await expect(again.getByText("Adding to:")).toContainText("Event page");
@@ -207,9 +210,8 @@ test("FLOW-529 AC4: a Button set to a Flowbase page opens it in view mode", asyn
   await startEditing(page);
   await select(page, namedBlock(page, KEY, "Button"), "Button");
   const content = await inspectorTab(page, "Content");
-  await content.getByRole("radio", { name: "Flowbase page" }).check();
-  await content.getByRole("combobox", { name: "Flowbase page" }).click();
-  await page.getByRole("option", { name: "Sales › Overview" }).click();
+  // A Button goes to a Flowbase page unless set to a web link.
+  await choose(content.getByRole("combobox", { name: "Flowbase page" }), "/sales/overview");
   await saveAndExit(page);
   await viewBlock(page, KEY, "button-1").getByRole("link", { name: "Go to sales" }).click();
   await expect(page).toHaveURL(/#\/sales\/overview/);
@@ -227,7 +229,7 @@ test("FLOW-527: the word editor and each inspector tab have no crowded controls 
     if (panel) await expectNoCrowding(panel);
   }
   const words = await selectElement(page, "Page heading");
-  await words.dblclick();
+  await words.locator("[data-copy-id]").first().dblclick();
   const editor = page.getByRole("dialog", { name: "Edit text" });
   await expectNoCrowding(editor);
   // The check fails on crowded controls: two buttons pushed together.

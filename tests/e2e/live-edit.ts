@@ -106,7 +106,14 @@ export async function openPanel(page: Page, name: PanelName) {
 // or a nested grid is selected).
 export async function addTile(page: Page, tile: string) {
   const panel = await openPanel(page, "Add");
-  await panel.getByRole("button", { name: tile, exact: true }).click();
+  const button = panel.getByRole("button", { name: tile, exact: true });
+  // FLOW-529: with a Fields card's box selected, organizers are refused there;
+  // Esc sends them to the page.
+  if ((await button.getAttribute("aria-disabled")) === "true") {
+    await page.keyboard.press("Escape");
+    await expect(button).not.toHaveAttribute("aria-disabled", "true");
+  }
+  await button.click();
   // With an empty cell it asks where (then: a new row at the bottom); else it goes in at once.
   const bottom = page.getByRole("button", { name: "New row at bottom", exact: true });
   const said = page.locator(".layout-grid-message").filter({ hasText: /goes into|Pick an empty cell/ });
