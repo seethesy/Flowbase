@@ -13,30 +13,28 @@ Single source of truth for Claude Code and Codex when implementing Jira tickets 
 | Statuses | To Do, In Progress, Done |
 | Issue types | Epic, Story, Task, Bug (never Subtask) |
 | Repo visibility | **Public** (ADR-27). Everything you commit or write in a PR is public. |
-| Real business data | Private data repo `seethesy/Flowbase-Data`, cloned at `C:\Coding-Projects\Flowbase-Repo\Flowbase-Data`. Read-only for agents (ADR-27). |
+| Real business data | Private data repo `seethesy/Flowbase-Data`, cloned as `Flowbase-Data` beside the checkouts. Read-only for agents (ADR-27). |
 
 | Agent | Worktree | Base branch | Ticket branch prefix |
 |---|---|---|---|
 | Claude Code | `Flowbase-Claude` | `Flowbase-Claude` | `claude/` |
 | Codex | `Flowbase-Codex` | `Flowbase-Codex` | `codex/` |
 
-Worktrees sit beside the main checkout in `C:\Coding-Projects\Flowbase-Repo\`. Claude and Codex may run at the same time. Work only in your own worktree and branches. Never touch the other agent's worktree or branches, or the main checkout (`Flowbase`). You may read `Flowbase-Data` when a ticket needs a real source file; never write to it.
+Worktrees sit beside the main checkout (`Flowbase`) in the same parent folder, on Windows and macOS (`../Flowbase-Claude`). Claude and Codex may run at the same time: work only in your own worktree and branches, never in the other agent's or the main checkout. Read `Flowbase-Data` only when a ticket needs a real source file; never write to it.
 
 **Cloud sessions** (Claude Code on the web, Claude projects) have no worktree. Use the branch the session assigns, even when it carries no key; then the key goes in the PR title and in every commit message. Use `gh api` where `gh pr` and `gh issue` are unavailable.
 
-**Tokmizer** ([tokmizer.com](https://tokmizer.com/)) shortens command output (test runs, builds, `git log`) before it reaches you. Claude Code turns it on for this repo through `.claude/settings.json`; trust the folder and accept the plugin install once. Codex needs a one-time setup per machine: `npm install -g @tokmizer/plugin && tkr setup-codex && tkr telemetry off`, then approve the hook in `/hooks` and restart Codex. Usage stats are never sent from this repo. Tokmizer has no repo-level switch for stats alone, so the settings set `TOKMIZER_NETWORK=0` for Claude Code (no network at all, built-in rules only). On a machine where `tkr telemetry off` has been run, a developer may set `TOKMIZER_NETWORK` to `1` in `.claude/settings.local.json` to get rule updates. Savings stay on the machine; `tkr gain` shows them. Work with its shortened output; do not bypass it or re-run commands to get around it. When something you need was cut, run the `tkr restore <hash>` it names (`--grep <text>` or `--lines <a:b>` for a part).
+**Tokmizer** shortens command output before it reaches you (setup: `docs/development.md`, "Tokmizer"). Cloud sessions load it as `tokmizer@tokmizer-local` from the environment's setup script, because the repo's GitHub marketplace is unreachable there. Work with its output; don't re-run commands to get around it. When something you need was cut, run the `tkr restore <hash>` it names (`--grep <text>` or `--lines <a:b>` for a part).
+
+**Permissions** (`.claude/settings.json`, FLOW-556) refuse the §3 commands and merging, and let routine checks run without a prompt. Machine-only settings go in `.claude/settings.local.json` (not committed).
 
 ## 2. Definitions
 
 - **Done** = the ticket's PR has merged into `main`. A blocker in Done is satisfied: its code is in `main`.
 - **Automation** (GitHub–Jira) performs every status transition: to In Progress when linked development starts, to Done when the PR merges into `main`. If a status looks wrong, report it to the developer. Do not fix it.
 - **Issue key linking**: automation matches work to tickets by key, so every branch name, PR title, and commit message contains the key (`FLOW-123`).
-- **CI** (`.github/workflows/ci.yml`) is the only test authority. It runs lint, typecheck, Vitest, build, and Playwright on every PR, as parallel jobs `static`, `unit`, `db (1)` and `db (2)` (FLOW-507) and Playwright shards `e2e (N)` (FLOW-285). `ci-ok` is the one required check; read a failure from the job it names. Playwright in CI runs only the `desktop` and `webkit-offline` projects; `mobile` is off in CI for now (FLOW-286). Each shard runs its own list of spec files from the time-balanced splitter (FLOW-496). One shard locally: `npm run test:e2e:ci -- $(node scripts/e2e-shards.mjs --shards 8 --shard 1)`. Never hand-edit the timing manifest `tests/e2e/timings.json`; only `node scripts/e2e-timings.mjs refresh` writes it (FLOW-497).
-- **How much CI runs** (FLOW-548, `scripts/select-tests.mjs`; the `changes` job summary says what ran and why):
-  - **Every PR push, draft or ready — affected tests.** `static` (lint, docs links, migration drift, build with both typechecks, chunk budget) always. Vitest runs `vitest related` on the PR's changed files, plus changed test files, tests that name a changed file (fixtures, JSON, CSS, SQL) and tests that scan the source tree. DB tests run only when something outside the screens changed. Playwright runs the smoke specs plus the specs of each area the PR changes (FLOW-315, `tests/e2e/areas.json`), one shard per about three minutes of predicted time (1 to 8). A changed shared foundation (`src/app/`, `src/components/`, `worker/*.ts`, `worker/db/`, config) or a file in no area runs every spec; shared test config (`package.json`, lockfile, Vitest/Vite/TS config, workflow) runs every Vitest suite; `drizzle/` or `worker/db/` runs the whole DB suite. Markdown and `docs/` run no tests.
-  - **A push that only merges `main` into the branch — essentials.** When every new commit is a merge and the previous head passed `ci-ok`: `static`, the smoke specs on one shard, and Vitest related to the files changed by hand while resolving the merge. No DB tests.
-  - **Merge to `main` — full suite.** Every Vitest suite, both DB shards and every spec on eight time-balanced shards. Production deploys only after it passes (`promote` moves the `production` branch); a failure opens the issue "CI: the full suite is failing on main". Fix it first.
-  - A manual run (Actions → Platform quality → Run workflow on the branch) runs the full suite on a PR before merging; use it for risky cross-cutting changes.
+- **CI** (`.github/workflows/ci.yml`) is the only test authority. Read a failure from the job `ci-ok` names. Jobs, shards and tiers: `docs/development.md`, "CI and testing". Never hand-edit `tests/e2e/timings.json`; only `node scripts/e2e-timings.mjs refresh` writes it (FLOW-497).
+- **How much CI runs** (FLOW-548): a PR push runs the tests its changes affect (Markdown and `docs/` run none); a push that only merges `main` runs the essentials; a merge to `main` runs the full suite, and production deploys only after it passes. A red `main` opens the issue "CI: the full suite is failing on main": fix it first. For a risky cross-cutting change, run the full suite on the PR (Actions → Platform quality → Run workflow).
   - Put new screens, routes, record modules and specs in their area's folder (README → Folder map); a file added to a flat folder (`src/services/`, `shared/`) goes into its area's `paths` in `tests/e2e/areas.json`. `tests/core/select-e2e.test.ts` fails on a spec in no area or a path that no longer exists.
 - **Developer-only actions**: merging PRs (squash merge), closing rejected PRs, deciding what happens to their tickets.
 
@@ -87,6 +85,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 
 ### 4.3 Implement
 - Deliver the ticket's ACs and requirements. Nothing else: no unrelated refactors, renames, or reformatting.
+- Work the way §7 (Working efficiently) describes.
 - Follow the existing patterns in the files you touch. Read only `docs/features/<area>.md` for the feature area you change and update its notes there instead of in the README. Use `docs/development.md` for build, database and deploy details.
 - Feature notes (`docs/features/*.md`, `docs/page-layouts.md`, `docs/live-text-editing.md`) describe current behaviour. When a ticket changes or reverses a rule, **rewrite that rule in place** and delete the old wording; never append a "since FLOW-…" or "previously" note below it. Keep the ticket key beside the rule for context.
 - Make routine technical decisions yourself. Ask only about product decisions (behavior, scope, security, cost, architecture).
@@ -105,11 +104,12 @@ Start only when the developer prompts you with a ticket key (or several keys, se
   | `Choice`, `Stepper` | `src/app/live-edit/inspector-controls.tsx` | A row of exclusive options; a clamped integer. |
   | Design tokens (FLOW-526) | `src/styles/tokens.css` | Colors, radius, shadows, spacing and every `z-index` (`var(--z-…)`). A raw `z-index` number in a stylesheet is a lint error. |
   | `expectNoCrowding` (FLOW-527) | `tests/e2e/no-crowding.ts` | The Playwright check that controls don't overlap, touch or spill out of their container. |
-- Add a dependency only when the ticket requires it, with `npm install <pkg>` (the only npm command you may run), and justify it in the PR.
+- npm: run `npm ci` and the `npm run` scripts this document names. Use `npm install <pkg>` only to add a dependency the ticket requires, and justify it in the PR.
 - Screen wording is editable live by the Admin (FLOW-240): wrap new or changed screen text in `<T id="area.screen.element">`, `<Plural>` or `useCopy` (placeholders), never a bare string. `npm run lint` fails on unwrapped text (FLOW-244). Key convention and exceptions: `docs/live-text-editing.md`.
 - Every routed page must render a `PageGrid` with stable `Block` ids around its sections (FLOW-283). `tests/settings/page-layout-coverage.test.ts` follows routed components and fails for uncovered pages. Print views, sign-in and offline BEO screens are exempt; redirects render no page. Keep record data in its own editor.
 - The Admin's saved wording and layouts are matched by key (FLOW-277). Renaming or removing a wording key, a layout `Block` id or a field-card id needs an entry in `shared/live-edit-renames.ts` (rename or `removed`); never rename a nav `copyId`. Regenerate `shared/generated/live-edit-keys.json` with `npm run live-edit:keys` (a generator, not a check) and commit it. CI fails on a stale manifest or a key lost without an entry. Details: `docs/live-text-editing.md`.
 - Write or update tests for every delivered AC and for edge cases and regressions the change risks: Vitest in `tests/`, Playwright in `tests/e2e/`.
+- **Stale tests** (FLOW-557): before committing a behavior or wording change, grep `tests/` and `tests/e2e/` for the old label, role name, `<T id>`, route, `Block` id or error text, and update every hit in the same commit.
 - **UI changes**: for every screen the change touches, add a Playwright check at **1280×800 with the editor open** (`startEditing`, the inspector docked) that the changed controls are visible and `expectNoCrowding` passes on them. Narrow screens hide crowding that wide ones don't.
 - While coding you may run single checks (`npm run typecheck`, `npx eslint <files>`, `npx vitest run <test files>`). Before a push, run the pre-push checks in §4.5; CI remains the authority.
 - **Background work** (FLOW-555): independent jobs, such as running the next spec group or researching the next ticket of a batch, may run as background subagents (Claude Code) while you write code. The code for one batch is never split across subagents. Codex runs the same jobs itself, one after another.
@@ -167,10 +167,11 @@ Jira: [FLOW-123](https://sybertechlabs.atlassian.net/browse/FLOW-123)
 
 ## 5. Multiple tickets
 
-When asked to implement several tickets, or a batch (`batch-<slug>` label, §7.0), always use one Batch PR.
+When asked to implement several tickets, or a batch (`batch-<slug>` label, §8), always use one Batch PR.
 
 ### 5.1 Batch PR
-- A batch: fetch it with `project = FLOW AND labels = batch-<slug> ORDER BY key`, then implement in the order of each ticket's `Batch:` line (§7.3).
+- A batch: fetch it with `project = FLOW AND labels = batch-<slug> ORDER BY key`, then implement in the order of each ticket's `Batch:` line.
+- **Plan first** (FLOW-557): before coding, write the AC-to-test map: for each AC, the test file that proves it, and the existing tests the change will break. Keep it as the PR body's Tests section.
 - Branch: lowest key, e.g. `claude/FLOW-12-short-slug`.
 - PR title: every key, e.g. `FLOW-12, FLOW-13: <summary>`. Body: one AC checklist per ticket.
 - Commits: the key(s) each commit serves.
@@ -179,77 +180,19 @@ When asked to implement several tickets, or a batch (`batch-<slug>` label, §7.0
 ## 6. Partial delivery
 
 Allowed. Before opening the PR:
-1. Create one follow-up ticket holding all undelivered ACs (several only if they are separate deliverables per §7.2). Use the §7.3 template, the original's issue type and Epic, summary `<summary> (follow-up to FLOW-123)`, and a `Relates` link to FLOW-123. Copy the context it needs; do not just point back.
+1. Create one follow-up ticket holding all undelivered ACs (several only if they are separate deliverables). Write it with the authoring rules (§8): the description template, the original's issue type and Epic, summary `<summary> (follow-up to FLOW-123)`, and a `Relates` link to FLOW-123. Copy the context it needs; do not just point back.
 2. In FLOW-123's description, append ` → moved to FLOW-130` to each moved AC. Never delete or reword the original AC.
 3. For each ticket FLOW-123 blocks that needs moved functionality, add `FLOW-130 blocks <ticket>`. Keep the existing FLOW-123 link.
 4. List the follow-ups in the PR (§4.5).
 
-## 7. Creating and updating Jira items
+## 7. Working efficiently
 
-### 7.0 Authoring flow
-Applies whenever you create or update Jira items for new functionality. The `flow-tickets` skill runs these steps; the rules are here.
-1. **Research** per §7.1, including existing tickets whose scope matches (reuse or update them) and tickets the new work contradicts or supersedes.
-2. **Mockups**: for every new or changed screen, panel, dialog or UI state, make a mockup with invented data. Never commit mockups to the repo (ADR-27).
-3. **Plan, then stop.** Post one message with: tickets to create and to update (summary, type, Epic, scope), the proposed `Blocks`/`Relates` links, the batches (below), the mockups, the conflicting tickets with the change you propose for each, numbered clarifying questions (each with options and a recommendation), and the Developer Questions (§7.4) you would put on each ticket. Create or change nothing until the developer confirms.
-4. **Write** the confirmed items: §7.2–§7.5, with answered questions folded into Requirements and only open ones left as Qs. Attach each ticket's approved mockups as PNGs. Change conflicting tickets only as confirmed.
-5. **Report**: every key created or updated, its batch, the final link graph, and the open Qs.
+- Run independent commands and file reads together in one step, not one per step.
+- Grep first, then read only the line range you need. Never re-read a file you just edited.
+- Use quiet reporters that print only failures: `npx vitest run --reporter=dot <files>`, `npx playwright test --reporter=line <specs>`.
+- Read CI logs only through the `ci-triage` subagent (Codex: `node scripts/ci-failures.mjs`), or filtered to the error lines; never a whole job log.
+- Run `npm run verify` instead of separate typecheck, lint, link and test commands.
 
-**Batches.** Group the tickets into batches an agent can implement as one Batch PR (§5.1): usually 2–5 tickets that touch the same area or depend on each other, ordered so that blockers come first. Label every ticket in a batch `batch-<slug>` (2–4 lowercase words, e.g. `batch-editor-presets`) and add its `Batch:` line (§7.3). A ticket that fits no batch gets no label. When you later add a ticket to an existing batch, update the order on every ticket in it.
+## 8. Creating and updating Jira items
 
-### 7.1 Research first
-- Search for duplicates and overlap (`project = FLOW AND text ~ "<keyword>"`). Update an existing ticket instead of creating a near-duplicate.
-- Read the relevant code, tests, and docs. Verify every file, component, and API you cite exists.
-- Turn unverified assumptions into Qs or label them as assumptions.
-- Refer to real source files by their path in `Flowbase-Data`, never as files in the Flowbase repo, and never quote client or contact details from them (ADR-27).
-
-### 7.2 Scope and fields
-- One ticket = one coherent, independently verifiable deliverable that fits one PR. Split only when parts differ in dependencies, outcome, or verification.
-- Type: Story = user-visible behavior; Task = technical or internal work; Bug = defect in existing behavior; Epic = feature area, set as the ticket's parent.
-- Priority: set only when the developer gives one.
-- New tickets: To Do, unassigned.
-- Developer-only work (e.g. account setup, secrets, external configuration): a separate ticket assigned to the developer, with numbered steps and a completion check. Questions stay on the implementation ticket.
-
-### 7.3 Description template
-Use these headings in this order; omit empty ones.
-```markdown
-## Objective
-What and why, 1–3 sentences.
-
-## Requirements
-Required behavior, constraints, explicit exclusions.
-
-## Acceptance Criteria
-- AC1: <objective, testable outcome>
-- AC2: <edge case or regression outcome>
-
-## Technical Context
-Verified files, patterns, constraints. Reference code; do not paste it.
-
-## Developer Questions
-**Q1:** <question>. Context: <why it matters>. Options: A) … B) …. Recommendation: <option + reason>.
-
-## Verification
-Tests to add (Vitest, Playwright) and manual checks. Do not restate the CI pipeline. A UI ticket includes the 1280×800 editor-open Playwright check (§4.3).
-
-## Dependencies
-What this ticket needs from each blocker, only when the link alone does not make it clear.
-
-## Batch
-Batch: `batch-<slug>`, <n> of <total>.
-```
-- State what must be achieved; prescribe how only when technically required.
-- No pseudocode, speculation, or rules already in this document.
-- Use the project's existing terms (README, UI labels, type names).
-
-### 7.4 Developer questions
-- Ask only about decisions that materially change behavior, scope, security, cost, or architecture and are not already settled in code, docs, Jira, or prior answers. Routine implementation choices belong to the implementing agent.
-- Number them Q1, Q2, … The developer answers as `A1:` under each Q.
-- Add `needs-decision` while any Q is unanswered; remove it when all are answered.
-- Questions are never blockers: they change no status and no links.
-- Create a separate decision ticket only when one decision affects several tickets.
-
-### 7.5 Dependencies
-- `X blocks Y` means Y cannot be implemented until X is in `main`. Link only direct prerequisites; no transitive or circular links.
-- Use `Relates` for related, non-blocking tickets.
-- Never remove a link because its blocker is Done. Remove it only when the dependency is no longer needed.
-- When you create, split, or rescope a ticket, re-check the links of every ticket it touches. On splits, apply §6 step 3.
+Before you create or update any Jira item, including a §6 follow-up, read the authoring rules in `.claude/skills/flow-tickets/authoring.md` (the `flow-tickets` skill).
