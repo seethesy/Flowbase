@@ -4,7 +4,7 @@
 
 ## CI and testing
 
-GitHub Actions (`.github/workflows/ci.yml`) is the execution authority. Before every push, agents run `npm run verify` (CI's `static` and `unit` checks for the branch's diff) and `npm run verify:e2e` (the Playwright specs CI would select), as the [agent workflow](agents-workflow.md) §4.5 says; see [Local Playwright before a push](#local-playwright-before-a-push). The full suite and the DB tests stay in CI, except the mobile case described below. Every PR push runs lint, app and Worker typechecks, migration drift checks and build, plus the tests that cover its changes; the full suite (frontend Vitest, Node Worker tests, Postgres integration tests, and desktop Playwright against the actual Worker) runs on every push to `main`, and production deploys only after it passes. PRs changing only Markdown or docs run no tests.
+GitHub Actions (`.github/workflows/ci.yml`) is the execution authority. Before every push, agents run `npm run verify` (CI's `static` and `unit` checks for the branch's diff) and `npm run verify:e2e` (the Playwright specs CI would select), as the [agent workflow](agents-workflow.md) §4.5 says; see [Local Playwright before a push](#local-playwright-before-a-push). The full suite and the DB tests stay in CI. Every PR push runs lint, app and Worker typechecks, migration drift checks and build, plus the tests that cover its changes; the full suite (frontend Vitest, Node Worker tests, Postgres integration tests, and desktop Playwright against the actual Worker) runs on every push to `main`, and production deploys only after it passes. PRs changing only Markdown or docs run no tests.
 
 **How much runs (FLOW-548).** The `changes` job (`scripts/select-tests.mjs`) picks a tier and writes it, with the files and specs it chose, to its job summary:
 
@@ -56,7 +56,7 @@ npm run test:e2e:ci -- <spec files of shard N>   # from scripts/select-e2e.mjs
 
 `npm run typecheck` and `npm run typecheck:worker` remain for local use.
 
-Manual workflow verification: push two commits to a PR while the first run is active and confirm cancellation; check the `node_modules` cache hits in `spa` and `e2e` on a subsequent run; open a Markdown-only PR and confirm the `e2e` shards are skipped and `ci-ok` passes. Review Actions billing minutes after runs: the account's 2,000 monthly free minutes are shared with ops schedules, so avoid redundant pushes. Cloud setup and production deploy verification remain developer tasks.
+Manual workflow verification: push two commits to a PR while the first run is active and confirm cancellation; check the `node_modules` cache hits in `spa` and `e2e` on a subsequent run; open a Markdown-only PR and confirm the `e2e` shards are skipped and `ci-ok` passes. Flowbase is public, so its Actions runs on standard runners use no billed minutes; the account's 2,000 monthly free minutes apply to the private `flowbase-ops` repo and its schedules. Cloud setup and production deploy verification remain developer tasks.
 
 ## Local Playwright before a push
 
@@ -83,6 +83,15 @@ npm run verify:e2e
 ```
 
 After a restart, `brew services start postgresql@17` again if it is not set to start at login (`brew services list` shows it). The same database serves `npm run test:db` when you need it.
+
+## Tokmizer
+
+[Tokmizer](https://tokmizer.com/) shortens command output (test runs, builds, `git log`) before it reaches an agent; agents follow the rule in the [agent workflow](agents-workflow.md) §1.
+
+- **Claude Code, local:** `.claude/settings.json` turns it on for this repo from the `norwelltw/Tokmizer` GitHub marketplace; trust the folder and accept the plugin install once.
+- **Claude Code, cloud:** the cloud environment's setup script installs it as `tokmizer@tokmizer-local` from a local marketplace, because GitHub's marketplace is unreachable from cloud sessions.
+- **Codex:** one-time setup per machine: `npm install -g @tokmizer/plugin && tkr setup-codex && tkr telemetry off`, then approve the hook in `/hooks` and restart Codex.
+- **Usage stats** are never sent from this repo. Tokmizer has no repo-level switch for stats alone, so the settings set `TOKMIZER_NETWORK=0` for Claude Code (no network at all, built-in rules only). On a machine where `tkr telemetry off` has been run, a developer may set `TOKMIZER_NETWORK` to `1` in `.claude/settings.local.json` to get rule updates. Savings stay on the machine; `tkr gain` shows them.
 
 ## Design tokens
 
