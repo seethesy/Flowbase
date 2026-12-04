@@ -1,0 +1,426 @@
+import { z } from "zod";
+import { draftValueKeys, placeholderKey, type DraftValueKey } from "./proposal-drafts";
+import { id } from "./schema-primitives";
+
+// FLOW-515: structured document templates. Proposals and BEOs made in Flowbase
+// are built from an ordered list of typed blocks (locked client text, fields
+// bound to the event, priced sections, The Team, a custom-section slot, photos,
+// the estimated breakdown, page breaks) and style settings. Only the Admin
+// changes a template (Q2 A); editing makes a draft, Publish makes it the live
+// version, and a proposal version keeps the template version it was made from.
+
+export const documentTypes = ["proposal", "beo"] as const;
+export type DocumentType = (typeof documentTypes)[number];
+export const documentTypeLabels: Record<DocumentType, string> = { proposal: "Proposal", beo: "BEO" };
+
+export const pricedSections = ["catering_quote", "drinks", "staffing", "rentals", "fees"] as const;
+export type PricedSection = (typeof pricedSections)[number];
+export const pricedSectionLabels: Record<PricedSection, string> = {
+  catering_quote: "Catering quote",
+  drinks: "Drinks",
+  staffing: "Staffing",
+  rentals: "Rentals",
+  fees: "Fees",
+};
+
+export const blockKinds = ["locked", "fields", "priced", "team", "custom", "photos", "breakdown", "page_break"] as const;
+export type BlockKind = (typeof blockKinds)[number];
+export const blockKindLabels: Record<BlockKind, string> = {
+  locked: "Locked text",
+  fields: "Fields",
+  priced: "Priced section",
+  team: "The Team",
+  custom: "Custom slot",
+  photos: "Photos",
+  breakdown: "Estimated breakdown",
+  page_break: "Page break",
+};
+
+// --- Field tokens ---------------------------------------------------------------
+
+// The event values a template can show: the generator's keys (shared/proposal-drafts.ts),
+// so the old .docx generator and this model agree.
+// Plus the salesperson's profile details, for the page header (FLOW-516).
+export const profileKeys = ["salespersonTitle", "salespersonEmail", "salespersonPhone"] as const;
+export type FieldKey = DraftValueKey | (typeof profileKeys)[number];
+export const fieldKeys = [...draftValueKeys, ...profileKeys] as const;
+export const fieldLabels: Record<FieldKey, string> = {
+  eventTitle: "Event title",
+  clientName: "Client",
+  phone: "Phone",
+  email: "Email",
+  location: "Location",
+  guestCount: "# of Guests",
+  date: "Date",
+  duration: "Duration",
+  startTime: "Start time",
+  endTime: "End time",
+  time: "Time",
+  eventType: "Event type",
+  budget: "Budget",
+  salesperson: "Salesperson",
+  salespersonTitle: "Salesperson's title",
+  salespersonEmail: "Salesperson's email",
+  salespersonPhone: "Salesperson's phone",
+};
+
+// {guestCount}, {# of Guests}, {event date}: a key, or a wording the generator
+// knows (placeholderKey). Braces only; [square brackets] stay the Word
+// generator's placeholders.
+export const TOKEN = /\{([^{}\n]{1,80})\}/g;
+export const tokenKey = (label: string): FieldKey | undefined =>
+  (fieldKeys as readonly string[]).includes(label.trim()) ? (label.trim() as FieldKey) : placeholderKey(label);
+export const tokenOf = (key: FieldKey) => `{${key}}`;
+
+// The labels written inside braces in a text, as written.
+export const tokensIn = (text: string) => Array.from(text.matchAll(TOKEN), (match) => match[1]);
+
+// Fills each known token with its value; a token with no value prints nothing.
+export const fillTokens = (text: string, values: Partial<Record<FieldKey, string>>) =>
+  text.replace(TOKEN, (whole, label: string) => {
+    const key = tokenKey(label);
+    return key ? (values[key] ?? "").trim() : whole;
+  });
+
+// --- Rich text -------------------------------------------------------------------
+
+// TipTap JSON (the FLOW-401 editor's schema): headings, paragraphs, bold, italic,
+// underline, lists. Checked for shape only; the editor's schema is the rule.
+export type RichNode = { type: string; text?: string; attrs?: Record<string, unknown>; marks?: { type: string; attrs?: Record<string, unknown> }[]; content?: RichNode[] };
+const richNode: z.ZodType<RichNode> = z.lazy(() =>
+  z.object({
+    type: z.string().min(1).max(40),
+    text: z.string().max(20_000).optional(),
+    attrs: z.record(z.string(), z.unknown()).optional(),
+    marks: z.array(z.object({ type: z.string().min(1).max(40), attrs: z.record(z.string(), z.unknown()).optional() })).max(20).optional(),
+    content: z.array(richNode).max(2000).optional(),
+  }),
+);
+export const richDocSchema = z.object({ type: z.literal("doc"), content: z.array(richNode).max(2000).default([]) });
+export type RichDoc = z.infer<typeof richDocSchema>;
+
+export const richText = (node: { text?: string; content?: RichNode[] }): string =>
+  (node.text ?? "") + (node.content ?? []).map(richText).join(node.content?.some((child) => child.type !== "text" && child.type !== "hardBreak") ? "\n" : "");
+
+// Builders for seeded and test documents.
+type Run = string | { text: string; bold?: boolean; italic?: boolean; underline?: boolean };
+const runs = (parts: Run[]): RichNode[] =>
+  parts.filter((part) => (typeof part === "string" ? part : part.text)).map((part) => {
+    if (typeof part === "string") return { type: "text", text: part };
+    const marks = [part.bold && { type: "bold" }, part.italic && { type: "italic" }, part.underline && { type: "underline" }].filter(Boolean) as { type: string }[];
+    return { type: "text", text: part.text, ...(marks.length && { marks }) };
+  });
+export const rich = {
+  doc: (...content: RichNode[]): RichDoc => ({ type: "doc", content }),
+  p: (...parts: Run[]): RichNode => ({ type: "paragraph", content: runs(parts) }),
+  right: (...parts: Run[]): RichNode => ({ type: "paragraph", attrs: { textAlign: "right" }, content: runs(parts) }),
+  h: (level: 1 | 2 | 3, text: string, align?: "center"): RichNode => ({ type: "heading", attrs: { level, ...(align && { textAlign: align }) }, content: runs([text]) }),
+  bullets: (...items: Run[][]): RichNode => ({ type: "bulletList", content: items.map((item) => ({ type: "listItem", content: [{ type: "paragraph", content: runs(item) }] })) }),
+};
+
+// --- Blocks ------------------------------------------------------------------------
+
+const blockId = z.string().trim().min(1).max(100);
+const heading = z.string().trim().max(120);
+
+// The unknown tokens in a rich document, for the field messages (AC6).
+export function unknownTokens(doc: RichDoc) {
+  const found: string[] = [];
+  const walk = (node: RichNode) => {
+    if (node.text) for (const label of tokensIn(node.text)) if (!tokenKey(label)) found.push(label);
+    node.content?.forEach(walk);
+  };
+  doc.content.forEach(walk);
+  return found;
+}
+
+const lockedBlock = z.object({
+  id: blockId,
+  kind: z.literal("locked"),
+  // The name in the builder and the editor's Sections list.
+  name: heading.default(""),
+  content: richDocSchema,
+  // Printed at the top of every page (right aligned, small) instead of in the body.
+  repeat: z.boolean().default(false),
+}).superRefine((block, ctx) => {
+  for (const label of unknownTokens(block.content))
+    ctx.addIssue({ code: "custom", path: ["content"], message: `Unknown field {${label}}. Use Insert field to pick one.` });
+});
+
+export const fieldsBlockFields = ["clientName", "phone", "email", "location", "guestCount", "date", "duration", "eventTitle", "eventType", "time", "budget"] as const satisfies readonly FieldKey[];
+const fieldsBlock = z.object({
+  id: blockId,
+  kind: z.literal("fields"),
+  name: heading.default(""),
+  fields: z.array(z.enum(fieldsBlockFields)).max(fieldsBlockFields.length)
+    .refine((list) => new Set(list).size === list.length, "Each field can be listed once."),
+  // A gap is printed after these fields (Client, Phone, Email | Location, …).
+  groupBreaks: z.array(z.enum(fieldsBlockFields)).max(fieldsBlockFields.length).default([]),
+  schedule: z.boolean().default(false),
+});
+
+const pricedBlock = z.object({
+  id: blockId,
+  kind: z.literal("priced"),
+  section: z.enum(pricedSections, { message: `A priced section is one of ${pricedSections.join(", ")}.` }),
+  heading,
+  // Optional sections (off by default) print only when they have lines.
+  optional: z.boolean().default(false),
+  // Headings the import also recognises for it (FOOD, MENU…).
+  aliases: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+});
+
+const teamBlock = z.object({ id: blockId, kind: z.literal("team"), heading: heading.default("THE TEAM") });
+const customBlock = z.object({ id: blockId, kind: z.literal("custom"), name: heading.default("Custom sections") });
+const photosBlock = z.object({
+  id: blockId,
+  kind: z.literal("photos"),
+  heading: heading.default("PHOTOS"),
+  maxPhotos: z.number().int().min(1).max(60).default(12),
+  perRow: z.number().int().min(1).max(4).default(2),
+});
+
+export const adjustmentTypes = ["fee", "discount", "tax"] as const;
+export const adjustmentSchema = z.object({
+  id: blockId,
+  label: z.string().trim().min(1, "Every fee, discount or tax needs a name.").max(100),
+  type: z.enum(adjustmentTypes),
+  mode: z.enum(["percent", "fixed"]),
+  // Percent (0–100) or cents, by mode.
+  amount: z.number().nonnegative().max(100_000_000_00),
+  // "all", or the sections it is worked out on.
+  appliesTo: z.union([z.literal("all"), z.array(z.enum(pricedSections)).min(1).max(pricedSections.length)]),
+}).refine((row) => row.mode !== "percent" || row.amount <= 100, { message: "A percentage is 0 to 100.", path: ["amount"] });
+export type Adjustment = z.infer<typeof adjustmentSchema>;
+const breakdownBlock = z.object({
+  id: blockId,
+  kind: z.literal("breakdown"),
+  heading: heading.default("ESTIMATED BREAKDOWN"),
+  adjustments: z.array(adjustmentSchema).max(20).default([]),
+});
+const pageBreakBlock = z.object({ id: blockId, kind: z.literal("page_break") });
+
+export const templateBlockSchema = z.discriminatedUnion("kind", [
+  lockedBlock, fieldsBlock, pricedBlock, teamBlock, customBlock, photosBlock, breakdownBlock, pageBreakBlock,
+], { error: (issue) => (issue.code === "invalid_union" ? `A block is one of ${blockKinds.join(", ")}.` : undefined) });
+export type TemplateBlock = z.infer<typeof templateBlockSchema>;
+export type TemplateBlockInput = z.input<typeof templateBlockSchema>;
+export type BlockOf<K extends BlockKind> = Extract<TemplateBlock, { kind: K }>;
+
+// --- Style -------------------------------------------------------------------------
+
+export const templateFonts = ["Playfair Display", "Times New Roman", "Helvetica"] as const;
+export type TemplateFont = (typeof templateFonts)[number];
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "A colour is #rrggbb.");
+// Pictures are Documents attachments the Admin uploaded (ADR-27: none in the repo).
+const picture = z.object({ attachmentId: id, fileName: z.string().max(300).default("") });
+export const templateStyleSchema = z.object({
+  bodyFont: z.enum(templateFonts).default("Playfair Display"),
+  headingFont: z.enum(templateFonts).default("Playfair Display"),
+  // Body text and headings.
+  accent: hex.default("#000000"),
+  // Sub-heading highlight (pink in the base template).
+  highlight: hex.default("#f6d6d6"),
+  // Table category rows and total rows.
+  categoryFill: hex.default("#fdf1cf"),
+  totalFill: hex.default("#fbe39c"),
+  logo: picture.nullable().default(null),
+  watermark: picture.nullable().default(null),
+  watermarkOpacity: z.number().min(0.02).max(1).default(0.28),
+  // Page margins in inches.
+  margins: z.object({
+    top: z.number().min(0.2).max(2).default(0.5),
+    side: z.number().min(0.2).max(2).default(0.9),
+    bottom: z.number().min(0.2).max(2).default(0.55),
+  }).default({ top: 0.5, side: 0.9, bottom: 0.55 }),
+});
+export type TemplateStyle = z.infer<typeof templateStyleSchema>;
+export const defaultStyle = (): TemplateStyle => templateStyleSchema.parse({});
+
+// --- Template content ------------------------------------------------------------
+
+export const templateContentSchema = z.object({
+  blocks: z.array(templateBlockSchema).min(1, "A template needs at least one block.").max(100),
+  style: templateStyleSchema.default(defaultStyle),
+}).superRefine((content, ctx) => {
+  const seen = new Set<string>();
+  content.blocks.forEach((block, index) => {
+    if (seen.has(block.id)) ctx.addIssue({ code: "custom", path: ["blocks", index, "id"], message: "Each block needs its own id." });
+    seen.add(block.id);
+  });
+  if (content.blocks.filter((block) => block.kind === "custom").length > 1)
+    ctx.addIssue({ code: "custom", path: ["blocks"], message: "A template has at most one Custom slot." });
+});
+export type TemplateContent = z.infer<typeof templateContentSchema>;
+export type TemplateContentInput = z.input<typeof templateContentSchema>;
+
+export const templateNameSchema = z.string().trim().min(1, "Name the template.").max(120);
+
+// POST /api/document-templates
+export const templateCreateSchema = z.object({
+  name: templateNameSchema,
+  documentType: z.enum(documentTypes),
+  // Copy another template's draft; else the base default for the type.
+  copyFrom: id.optional(),
+}).strict();
+export type TemplateCreateInput = z.input<typeof templateCreateSchema>;
+
+// PUT /api/document-templates/:id (the draft)
+export const templateDraftSchema = z.object({
+  name: templateNameSchema,
+  content: templateContentSchema,
+  // The draft as last read, for a stale save.
+  updatedAt: z.string().datetime({ offset: true }).optional(),
+}).strict();
+export type TemplateDraftInput = z.input<typeof templateDraftSchema>;
+
+export const templateVersionSchema = z.object({
+  id,
+  number: z.number().int().positive(),
+  publishedAt: z.string(),
+  publishedBy: z.string().nullable(),
+  // How many proposal or BEO versions were made from it.
+  usedBy: z.number().int().nonnegative(),
+});
+export type TemplateVersion = z.infer<typeof templateVersionSchema>;
+
+export const documentTemplateSchema = z.object({
+  id,
+  name: z.string(),
+  documentType: z.enum(documentTypes),
+  isDefault: z.boolean(),
+  // The draft being edited (the live version's content until edited).
+  draft: templateContentSchema,
+  // The draft differs from the live version.
+  unpublished: z.boolean(),
+  liveVersion: templateVersionSchema.nullable(),
+  versions: z.array(templateVersionSchema),
+  updatedAt: z.string(),
+  // Short-lived links to the draft's logo and watermark, by attachment id.
+  pictures: z.record(z.string(), z.string()).default({}),
+});
+export type DocumentTemplate = z.infer<typeof documentTemplateSchema>;
+
+export const templateSummarySchema = z.object({
+  id,
+  name: z.string(),
+  documentType: z.enum(documentTypes),
+  isDefault: z.boolean(),
+  liveNumber: z.number().int().nullable(),
+  unpublished: z.boolean(),
+});
+export type TemplateSummary = z.infer<typeof templateSummarySchema>;
+
+// A published version's content, as a structured proposal reads it.
+export const publishedTemplateSchema = z.object({
+  id,
+  templateId: id,
+  name: z.string(),
+  documentType: z.enum(documentTypes),
+  number: z.number().int().positive(),
+  content: templateContentSchema,
+});
+export type PublishedTemplate = z.infer<typeof publishedTemplateSchema>;
+
+// --- Seeded base defaults ------------------------------------------------------
+// Invented placeholder wording the Admin replaces (ADR-27: no real wording,
+// names or images in the repository).
+
+export const BASE_PROPOSAL_NAME = "Base default proposal";
+export const BASE_BEO_NAME = "Base default BEO";
+
+export function baseProposalContent(): TemplateContent {
+  return templateContentSchema.parse({
+    blocks: [
+      {
+        id: "header", kind: "locked", name: "Header", repeat: true,
+        content: rich.doc(
+          rich.right({ text: "{salesperson} {salespersonTitle}", bold: true }),
+          rich.right({ text: "{salespersonEmail}", bold: true }),
+          rich.right({ text: "{salespersonPhone}", bold: true }),
+        ),
+      },
+      {
+        id: "fields", kind: "fields", name: "Event details",
+        fields: ["clientName", "phone", "email", "location", "guestCount", "date", "duration"],
+        groupBreaks: ["email"],
+        schedule: true,
+      },
+      {
+        id: "about", kind: "locked", name: "About Our Company",
+        content: rich.doc(
+          rich.h(2, "ABOUT OUR COMPANY", "center"),
+          rich.p("Replace this with a few sentences about the business: who you are, how long you have been catering, and what makes an event with you special."),
+        ),
+      },
+      { id: "team", kind: "team", heading: "THE TEAM" },
+      { id: "catering", kind: "priced", section: "catering_quote", heading: "CATERING QUOTE", aliases: ["FOOD", "MENU"] },
+      { id: "drinks", kind: "priced", section: "drinks", heading: "DRINKS" },
+      { id: "staffing", kind: "priced", section: "staffing", heading: "STAFFING" },
+      { id: "rentals", kind: "priced", section: "rentals", heading: "RENTALS", aliases: ["SET UP", "RENTALS"] },
+      { id: "custom", kind: "custom", name: "Custom sections" },
+      { id: "photos", kind: "photos", heading: "PHOTOS", maxPhotos: 12, perRow: 2 },
+      {
+        id: "breakdown", kind: "breakdown", heading: "ESTIMATED BREAKDOWN",
+        adjustments: [
+          { id: "service-fee", label: "Service fee", type: "fee", mode: "percent", amount: 20, appliesTo: "all" },
+          { id: "sales-tax", label: "Sales tax", type: "tax", mode: "percent", amount: 6, appliesTo: "all" },
+          { id: "meal-tax", label: "Meal tax", type: "tax", mode: "percent", amount: 4, appliesTo: ["catering_quote", "drinks", "staffing"] },
+        ],
+      },
+      {
+        id: "contract", kind: "locked", name: "Contract",
+        content: rich.doc(
+          rich.h(2, "CONTRACT", "center"),
+          rich.p("This agreement is between the caterer and {clientName} for {eventTitle} on {date} at {location} for {guestCount} guests."),
+          rich.p("Replace this with your terms: deposit, final guest count deadline, cancellation and payment schedule."),
+        ),
+      },
+    ],
+  });
+}
+
+export function baseBeoContent(): TemplateContent {
+  return templateContentSchema.parse({
+    blocks: [
+      { id: "summary", kind: "fields", name: "Event summary", fields: ["eventTitle", "clientName", "phone", "location", "guestCount", "date", "time"], schedule: false },
+      { id: "menu", kind: "priced", section: "catering_quote", heading: "MENU", aliases: ["FOOD"] },
+      { id: "drinks", kind: "priced", section: "drinks", heading: "DRINKS" },
+      { id: "staff", kind: "priced", section: "staffing", heading: "STAFF" },
+      { id: "timeline", kind: "fields", name: "Timeline", fields: [], schedule: true },
+      { id: "setup", kind: "priced", section: "rentals", heading: "SETUP / DECOR", aliases: ["SET UP", "DECOR"] },
+      { id: "custom", kind: "custom", name: "Custom sections" },
+      { id: "photos", kind: "photos", heading: "PHOTOS", maxPhotos: 12, perRow: 3 },
+    ],
+  });
+}
+
+export const baseContent = (type: DocumentType) => (type === "proposal" ? baseProposalContent() : baseBeoContent());
+
+// A fresh block of a kind, for the builder's Add block.
+export function newBlock(kind: BlockKind, blockIdValue: string): TemplateBlock {
+  const made: Record<BlockKind, TemplateBlockInput> = {
+    locked: { id: blockIdValue, kind: "locked", name: "Locked text", content: rich.doc(rich.p("New text")) },
+    fields: { id: blockIdValue, kind: "fields", name: "Fields", fields: ["clientName", "date"], schedule: false },
+    priced: { id: blockIdValue, kind: "priced", section: "fees", heading: "FEES", optional: true },
+    team: { id: blockIdValue, kind: "team" },
+    custom: { id: blockIdValue, kind: "custom" },
+    photos: { id: blockIdValue, kind: "photos" },
+    breakdown: { id: blockIdValue, kind: "breakdown" },
+    page_break: { id: blockIdValue, kind: "page_break" },
+  };
+  return templateBlockSchema.parse(made[kind]);
+}
+
+// The name a block shows in lists.
+export function blockTitle(block: TemplateBlock): string {
+  switch (block.kind) {
+    case "locked": case "fields": case "custom": return block.name || blockKindLabels[block.kind];
+    case "priced": return block.heading || pricedSectionLabels[block.section];
+    case "team": case "photos": case "breakdown": return block.heading || blockKindLabels[block.kind];
+    case "page_break": return blockKindLabels.page_break;
+  }
+}
+
+// Two contents are the same (the draft is published as is).
+export const sameContent = (a: TemplateContent, b: TemplateContent) => JSON.stringify(a) === JSON.stringify(b);

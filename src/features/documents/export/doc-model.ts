@@ -12,6 +12,8 @@ export type DocRun = {
   underline?: boolean;
   size?: number;
   color?: string;
+  // FLOW-516: a highlighted run (the template's sub-heading pink).
+  highlight?: string;
 };
 export type DocLineBreak = { kind: "lineBreak" };
 export type DocImageType = "png" | "jpg" | "gif" | "bmp";
@@ -31,20 +33,40 @@ export type DocParagraph = {
   heading?: 1 | 2 | 3 | 4 | 5 | 6;
   align?: DocAlign;
   // A list item: its kind and nesting level (0 = top).
-  list?: { type: "bullet" | "number"; level: number };
+  // FLOW-516: "arrow" is the ➢ bullet of the structured proposal's fields.
+  list?: { type: "bullet" | "number" | "arrow"; level: number };
+  // Extra space above, in points (a gap between groups).
+  spaceBefore?: number;
   content: DocInline[];
 };
 // Merged cells as in HTML: a cell spans columns and rows, and the cells it covers
 // are left out of the rows below and beside it.
-export type DocCell = { blocks: DocParagraph[]; colSpan?: number; rowSpan?: number; header?: boolean };
-export type DocTable = { kind: "table"; borders: boolean; rows: { cells: DocCell[] }[] };
+// FLOW-516: a cell's fill (hex) and black ("strong") borders.
+export type DocCell = { blocks: DocParagraph[]; colSpan?: number; rowSpan?: number; header?: boolean; fill?: string; strong?: boolean };
+// widths: each column's share of the table width (FLOW-516); equal otherwise.
+export type DocTable = { kind: "table"; borders: boolean; rows: { cells: DocCell[] }[]; widths?: number[] };
 export type DocPageBreak = { kind: "pageBreak" };
 export type DocBlock = DocParagraph | DocTable | DocPageBreak;
+
+// FLOW-516: page settings of a structured document (the template's style).
+// Sizes in points. Without it, the writer's defaults (US Letter, one inch).
+export type DocPage = {
+  margins: { top: number; right: number; bottom: number; left: number };
+  font: "Playfair Display" | "Times New Roman" | "Helvetica";
+  headingFont?: "Playfair Display" | "Times New Roman" | "Helvetica";
+  fontSize: number;
+  color?: string;
+  // Centered on every page, behind the content.
+  watermark?: { image: DocImage; opacity: number } | null;
+  // Page number at the bottom left.
+  pageNumbers?: boolean;
+};
 
 export type DocModel = {
   header: DocParagraph[];
   footer: DocParagraph[];
   body: DocBlock[];
+  page?: DocPage;
 };
 
 export const text = (value: string, style: Omit<DocRun, "kind" | "text"> = {}): DocRun => ({ kind: "text", text: value, ...style });

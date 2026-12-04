@@ -182,6 +182,8 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("proposals.detail", "history", ["history"]),
   // FLOW-401: the proposal document editor.
   ...fixed("proposals.editor", "form", ["document"]),
+  // FLOW-515: Settings › Templates, the template list and the builder.
+  ...fixed("settings.templates", "form", ["templates", "builder"]),
   // FLOW-448: one document's page: its file and its earlier versions.
   ...fixed("documents.detail", "files", ["preview"]),
   ...fixed("documents.detail", "history", ["history"]),

@@ -1,10 +1,10 @@
 import { formatBusinessDateTime } from "../../../shared/time";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FileText, Plus } from "lucide-react";
+import { FilePlus2, FileText, Plus } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import { StatusPill } from "../../components/ui/status-pill";
-import { proposalPath, type Proposal } from "../../../shared/proposals";
+import { proposalPath, uploadableProposalStages, type Proposal } from "../../../shared/proposals";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
 import {
@@ -146,6 +146,7 @@ function ProposalRow({
   onDeleted: () => void;
   onActivated: () => void;
 }) {
+  const canWrite = usePermissions().can("proposals.write");
   return (
     // FLOW-369: no Open button; the row (or its title) opens the proposal.
     <li className="proposal-row proposal-row--openable" aria-label={proposal.title}
@@ -167,6 +168,14 @@ function ProposalRow({
       {proposal.unfinished && <span className="badge proposal-file-unfinished"><T id="event-proposals.proposal-row.unfinished">Unfinished</T></span>}
       {proposal.approvalStatus && <span className="badge neutral">{proposal.approvalStatus === "pending" ? <T id="event-proposals.proposal-row.awaiting-approval">Awaiting approval</T> : proposal.approvalStatus === "approved" ? <T id="event-proposals.proposal-row.approved">Approved</T> : proposal.approvalStatus}</span>}
       <MakeActiveButton proposal={proposal} onChanged={onActivated} />
+      {/* FLOW-517: a new version from the default proposal template. */}
+      {canWrite && (uploadableProposalStages as readonly string[]).includes(proposal.stage) && (
+        <Button variant="ghost" asChild>
+          <Link to={`/proposals/${proposal.id}/edit?new=template`} aria-label={`New from template for ${proposal.title}`}>
+            <FilePlus2 size={14} aria-hidden /><T id="event-proposals.proposal-row.new-from-template">New from template</T>
+          </Link>
+        </Button>
+      )}
       {/* FLOW-400: the Admin and the record's salesperson. */}
       <DeleteProposalButton proposal={proposal} onDeleted={onDeleted} />
     </li>

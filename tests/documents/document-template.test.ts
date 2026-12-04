@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import {
+  baseBeoContent,
+  baseProposalContent,
+  blockKinds,
+  fillTokens,
+  newBlock,
+  rich,
+  templateContentSchema,
+} from "../../shared/document-template";
+
+// FLOW-515 AC6: the template model accepts only the typed blocks, the priced
+// sections and the field tokens it knows.
+
+const withBlocks = (blocks: unknown[]) => templateContentSchema.safeParse({ ...baseProposalContent(), blocks });
+
+describe("FLOW-515 template model", () => {
+  it("accepts the base templates and a new block of every kind", () => {
+    expect(templateContentSchema.safeParse(baseProposalContent()).success).toBe(true);
+    expect(templateContentSchema.safeParse(baseBeoContent()).success).toBe(true);
+    expect(withBlocks(blockKinds.filter((kind) => kind !== "custom").map((kind, index) => newBlock(kind, `b${index}`))).success).toBe(true);
+  });
+
+  it("rejects an unknown block kind", () => {
+    expect(withBlocks([{ id: "x", kind: "poster" }]).success).toBe(false);
+  });
+
+  it("rejects an unknown priced section", () => {
+    expect(withBlocks([{ id: "x", kind: "priced", section: "desserts", heading: "DESSERTS" }]).success).toBe(false);
+  });
+
+  it("rejects an unknown field token and names it", () => {
+    const parsed = withBlocks([{ id: "x", kind: "locked", name: "Bad", content: rich.doc(rich.p("For {shoeSize}")) }]);
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.message).join(" ")).toContain("Unknown field {shoeSize}");
+  });
+
+  it("rejects duplicate block ids and a second custom slot", () => {
+    expect(withBlocks([newBlock("photos", "a"), newBlock("team", "a")]).success).toBe(false);
+    expect(withBlocks([newBlock("custom", "a"), newBlock("custom", "b")]).success).toBe(false);
+  });
+
+  it("fills known tokens and leaves the rest", () => {
+    expect(fillTokens("For {guestCount} guests on {date}", { guestCount: "45" })).toContain("For 45 guests");
+  });
+});

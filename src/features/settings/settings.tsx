@@ -6,6 +6,7 @@ import { CompanyTab } from "./tabs/company";
 import { StaffTab } from "./tabs/staff";
 import { RecordsTab } from "./tabs/records";
 import { HistoryTab } from "./tabs/history";
+import { TemplatesTab } from "./tabs/templates";
 import "./settings.css";
 
 export function SettingsPage() {
@@ -17,6 +18,8 @@ export function SettingsPage() {
     { view: "staff", name: "Staff", page: <StaffTab /> },
     ...(manage ? [
       { view: "records", name: "Records", page: <RecordsTab /> },
+      // FLOW-515: structured proposal and BEO templates (Admin).
+      { view: "templates", name: "Templates", page: <TemplatesTab /> },
       { view: "history", name: "History", page: <HistoryTab /> },
     ] : []),
   ];

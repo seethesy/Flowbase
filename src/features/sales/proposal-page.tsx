@@ -1,7 +1,7 @@
 import { focusInvalidTime } from "../../components/shared/time-input";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Download, ExternalLink, FilePenLine, Pencil, Upload } from "lucide-react";
+import { Download, ExternalLink, FilePenLine, FilePlus2, Pencil, Upload } from "lucide-react";
 import { formatBusinessDateTime } from "../../../shared/time";
 import {
   manualProposalTargets,
@@ -291,10 +291,17 @@ export function ProposalPage() {
                 <Download size={14} aria-hidden /><T id="proposal-page.toolbar.download">Download</T>
               </Button>
             )}
-            {/* FLOW-420: the document editor (FLOW-401) for wording changes. */}
-            {canWrite && mayUpload && currentVersion?.docx && (
+            {/* FLOW-420: the document editor (FLOW-401) for wording changes;
+                FLOW-517: the structured editor for a version made from a template. */}
+            {canWrite && mayUpload && (currentVersion?.docx || currentVersion?.structured) && (
               <Button variant="ghost" asChild>
                 <Link to={`/proposals/${p.id}/edit`}><FilePenLine size={14} aria-hidden /><T id="event-proposals.proposal-drawer.edit-document">Edit document</T></Link>
+              </Button>
+            )}
+            {/* FLOW-517: a new structured version from the default template. */}
+            {canWrite && mayUpload && (
+              <Button variant="ghost" asChild>
+                <Link to={`/proposals/${p.id}/edit?new=template`}><FilePlus2 size={14} aria-hidden /><T id="proposal-page.toolbar.new-from-template">New from template</T></Link>
               </Button>
             )}
           </>
