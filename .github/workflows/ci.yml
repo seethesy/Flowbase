@@ -1,14 +1,18 @@
 name: Platform quality
 on:
+  # FLOW-548: a PR push runs the tests that cover its changes (or the essentials,
+  # when it only merges `main` in); the full suite runs when the PR merges.
   pull_request:
-    # ready_for_review: a draft PR marked ready runs the full Playwright suite (FLOW-315).
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Superseded PR runs are cancelled; every merge to `main` gets its full run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # FLOW-285: independent jobs run in parallel and Playwright is sharded, so a PR
 # takes about as long as its slowest job. `ci-ok` is the single required check.
 # FLOW-496: the full suite runs on eight shards balanced by recorded duration.
@@ -16,27 +20,49 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    permissions:
+      contents: read
+      checks: read
     outputs:
+      tier: ${{ steps.select.outputs.tier }}
       mode: ${{ steps.select.outputs.mode }}
       specs: ${{ steps.select.outputs.specs }}
       shards: ${{ steps.select.outputs.shards }}
+      unit: ${{ steps.select.outputs.unit }}
+      db: ${{ steps.select.outputs.db }}
+      db_shards: ${{ steps.select.outputs.db_shards }}
+      related: ${{ steps.select.outputs.related }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # FLOW-315: a draft PR runs the smoke specs plus the areas it changed; a PR
-      # that is ready for review (and a manual run) runs every spec; Markdown,
-      # docs and unit/DB-test-only changes run none (scripts/select-e2e.mjs).
-      # FLOW-496: `shards` is the e2e matrix, one entry per shard with its own
-      # spec list from the time-balanced splitter: eight for the full suite,
-      # about three minutes each (1 to 8) for a selection.
-      - name: Choose the Playwright specs
+      # FLOW-548: a push that only merges other branches in runs the essentials
+      # only when the head it replaces passed `ci-ok`.
+      - name: Did the previous head pass?
+        id: previous
+        if: github.event_name == 'pull_request' && github.event.action == 'synchronize'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          passed=$(gh api "repos/${{ github.repository }}/commits/$BEFORE_SHA/check-runs?check_name=ci-ok" \
+            --jq '[.check_runs[] | select(.conclusion == "success")] | length' || echo 0)
+          echo "ok=$([ "${passed:-0}" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      # FLOW-548 (scripts/select-tests.mjs): tier `full` on `main` and manual
+      # runs, `affected` on PR pushes, `merge-sync` for merge-only pushes. It
+      # picks Vitest's mode per suite (full, related, skip) and, through
+      # FLOW-315's area map, the Playwright specs; FLOW-496: `shards` is the
+      # e2e matrix from the time-balanced splitter. The job summary says what
+      # runs and why.
+      - name: Choose the tests
         id: select
         env:
+          EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          DRAFT: ${{ github.event.pull_request.draft }}
-        run: node scripts/select-e2e.mjs >> "$GITHUB_OUTPUT"
+          BEFORE_SHA: ${{ github.event.before }}
+          PREV_OK: ${{ steps.previous.outputs.ok }}
+        run: node scripts/select-tests.mjs >> "$GITHUB_OUTPUT"
 
   static:
     runs-on: ubuntu-latest
@@ -60,8 +86,12 @@ jobs:
         run: node scripts/check-bundle-size.mjs
 
   unit:
+    needs: changes
+    if: needs.changes.outputs.unit != 'skip'
     runs-on: ubuntu-latest
     timeout-minutes: 6
+    env:
+      RELATED: ${{ needs.changes.outputs.related }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,20 +99,30 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run test:worker
+      - name: Frontend Vitest (${{ needs.changes.outputs.unit }})
+        run: |
+          if [ "${{ needs.changes.outputs.unit }}" = full ]; then npm test
+          else npx vitest related --run --passWithNoTests $RELATED; fi
+      - name: Worker Vitest (${{ needs.changes.outputs.unit }})
+        run: |
+          if [ "${{ needs.changes.outputs.unit }}" = full ]; then npm run test:worker
+          else npx vitest related --run --passWithNoTests --config vitest.worker.config.ts $RELATED; fi
 
-  # FLOW-507: the DB tests run in two parallel jobs, each with its own Postgres.
-  # scripts/db-shards.mjs splits tests/db by recorded seconds (tests/db/timings.json):
-  # every file runs in exactly one job, and a new file needs no workflow edit.
+  # FLOW-507: the full DB suite runs in two parallel jobs, each with its own
+  # Postgres. scripts/db-shards.mjs splits tests/db by recorded seconds
+  # (tests/db/timings.json): every file runs in exactly one job, and a new file
+  # needs no workflow edit. FLOW-548: on a PR push only the DB tests related to
+  # the changed files run, in one job; none for a screen-only change.
   db:
+    needs: changes
+    if: needs.changes.outputs.db != 'skip'
     name: db (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        include: ${{ fromJSON(needs.changes.outputs.db_shards) }}
     services:
       postgres:
         image: postgres:17
@@ -96,6 +136,8 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgres://flowbase:flowbase@localhost:5432/flowbase_ci
+      RELATED: ${{ needs.changes.outputs.related }}
+      DB_MODE: ${{ needs.changes.outputs.db }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -104,22 +146,30 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Choose this job's DB test files
+        if: needs.changes.outputs.db == 'full'
         run: |
           {
             echo 'FILES<<EOF'
-            node scripts/db-shards.mjs --shards 2 --shard ${{ matrix.shard }}
+            node scripts/db-shards.mjs --shards ${{ matrix.total }} --shard ${{ matrix.shard }}
             echo 'EOF'
           } >> "$GITHUB_ENV"
-          node scripts/db-shards.mjs --shards 2
-      - run: npm run test:db -- $FILES
+          node scripts/db-shards.mjs --shards ${{ matrix.total }}
       # FLOW-182: a second run on the same database, in shuffled file order, keeps
       # the suite re-runnable and order-independent. It runs the same files.
-      - run: npm run test:db -- --sequence.shuffle.files $FILES
+      - name: DB tests (${{ needs.changes.outputs.db }})
+        run: |
+          if [ "$DB_MODE" = full ]; then npm run test:db -- $FILES
+          else npx vitest related --run --passWithNoTests --config vitest.db.config.ts $RELATED; fi
+      - name: DB tests again, shuffled
+        run: |
+          if [ "$DB_MODE" = full ]; then npm run test:db -- --sequence.shuffle.files $FILES
+          else npx vitest related --run --passWithNoTests --config vitest.db.config.ts --sequence.shuffle.files $RELATED; fi
       # One job is enough for the seed check; it runs on the database the tests
       # just migrated.
       - name: Verify development seed command
         if: matrix.shard == 2
         run: npm run db:seed
+
 
   e2e:
     needs: changes
@@ -238,3 +288,57 @@ jobs:
             process.exit(1);
           }
           JS
+
+  # FLOW-548: production deploys only code that passed the full suite. After a
+  # green full run on `main`, CI fast-forwards the `production` branch to that
+  # commit; Cloudflare Workers Builds deploys from `production`, not `main`
+  # (docs/development.md, Deploy). A red run leaves production where it was.
+  promote:
+    needs: ci-ok
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Fast-forward production to this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          if gh api "repos/$REPO/git/ref/heads/production" > /dev/null 2>&1; then
+            # force=false: refuses anything but a fast-forward.
+            gh api -X PATCH "repos/$REPO/git/refs/heads/production" -f sha="$SHA" -F force=false > /dev/null
+          else
+            gh api -X POST "repos/$REPO/git/refs" -f ref=refs/heads/production -f sha="$SHA" > /dev/null
+          fi
+          echo "production is now $SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  # FLOW-548: a red full run on `main` opens an issue (or comments on the open
+  # one) so the failure is not missed; production stays on the last green commit.
+  main-red:
+    needs: ci-ok
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the "main is failing" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TITLE: "CI: the full suite is failing on main"
+          BODY: |
+            The full suite failed on `main` at ${{ github.sha }} (merged by @${{ github.actor }}).
+            Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            Production stays on the last commit that passed until `main` is green again.
+        run: |
+          number=$(gh api "repos/$REPO/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.title == \"$TITLE\" and (.pull_request | not))][0].number // empty")
+          if [ -n "$number" ]; then
+            gh api -X POST "repos/$REPO/issues/$number/comments" -f body="$BODY" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues" -f title="$TITLE" -f body="$BODY" -f "assignees[]=${{ github.repository_owner }}" > /dev/null
+          fi
