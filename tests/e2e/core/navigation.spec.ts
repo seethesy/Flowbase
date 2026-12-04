@@ -45,7 +45,7 @@ databaseTest("a salesperson sees Leads and Sales but not operational reports", a
   await mockBrowserAuth(page, { userId: salesperson.id });
   // FLOW-328: the leads table is Leads › Overview; FLOW-329: Sales › Pricing.
   await page.goto("/#/leads");
-  await expect(tabs(page, "Leads")).toHaveText(["Overview", "Proposals", "Contracts", "Payment", "BEO"]);
+  await expect(tabs(page, "Leads")).toHaveText(["Overview", "Proposals", "Contracts", "Payment", "BEOs"]);
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveText(/Workspace\s*\/\s*Leads\s*\/\s*Overview/);
   await page.goto("/#/sales/overview");
   // FLOW-340: Past Events, Network and Analytics.

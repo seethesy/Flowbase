@@ -1,6 +1,6 @@
 import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
 import { documentTemplateSchema, templateSummarySchema } from "../../shared/document-template";
-import { structuredCatalogSchema, structuredContextSchema, structuredDrinksSchema, structuredRentalsSchema } from "../../shared/structured-document";
+import { structuredCatalogSchema, structuredContextSchema, structuredDocumentSchema, structuredDrinksSchema, structuredRentalsSchema } from "../../shared/structured-document";
 import { z } from "zod";
 import { operationalReportSchema } from "../../shared/operational-reports";
 import { homeDashboardSchema } from "../../shared/home-dashboard";
@@ -28,6 +28,7 @@ import { eventCardStateSchema } from "../../shared/event-cards";
 import { beoSceneSchema, beoViewSchema, offlineBeosSchema } from "../../shared/beo";
 import { beoListRowSchema } from "../../shared/beo-list";
 import { beoImportResultSchema } from "../../shared/beo-import";
+import { structuredBeoSaveTicketSchema, structuredBeoSchema } from "../../shared/structured-beo";
 import { closeoutSchema } from "../../shared/closeout";
 import { eventRosterSchema } from "../../shared/event-staff";
 import { eventTimelineSchema } from "../../shared/event-timeline";
@@ -306,6 +307,12 @@ export function responseSchema(
           ? pullListSchema
           : kitchenMenuSchema;
     // Banquet event order (FLOW-143/144/148): every call answers with the whole BEO.
+    // FLOW-521: a structured BEO's editor data, Review changes and Save.
+    if (action === "beo" && path.includes("/beo/structured")) {
+      if (path.endsWith("/structured/resync")) return z.object({ document: structuredDocumentSchema });
+      if (path.endsWith("/structured/save")) return structuredBeoSaveTicketSchema;
+      return structuredBeoSchema;
+    }
     if (action === "beo") return path.endsWith("/scene") && method === "GET" ? beoSceneSchema : beoViewSchema;
     // Holds, conflicts and consumable needs (FLOW-76/77/85).
     if (action === "reservations")

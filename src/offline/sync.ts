@@ -2,7 +2,7 @@ import { offlineBeosSchema, type BeoView } from "../../shared/beo";
 import type { Attachment } from "../../shared/attachments";
 import { request } from "../services/core";
 import { attachmentsApi } from "../services/attachments";
-import { attachmentsKey, clearOfflineData, imageKey, offlineDb, safely } from "./db";
+import { attachmentsKey, clearOfflineData, imageKey, offlineDb, safely, savedPdfKey } from "./db";
 
 // Each time Flowbase is opened online: keep the approved BEOs of the person's
 // assigned events in the next days, with their layout images and setup photos, in
@@ -53,6 +53,15 @@ export async function syncOfflineBeos(userId: string) {
             if (blob) await db.images.put({ key, blob });
           }
         }
+      }
+      // FLOW-521: a structured BEO is read from its saved PDF.
+      if (beo.structured && beo.savedPdf?.url) {
+        const key = savedPdfKey(event.id);
+        photoKeys.add(key);
+        try {
+          const response = await fetch(beo.savedPdf.url);
+          if (response.ok) await db.images.put({ key, blob: await response.blob() });
+        } catch { /* kept from the last sync, if any */ }
       }
       await db.beos.put({ eventId: event.id, event, beo, syncedAt: data.syncedAt });
     }

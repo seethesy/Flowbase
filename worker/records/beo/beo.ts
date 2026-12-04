@@ -45,6 +45,8 @@ import { eventChangedEffects, eventSnapshot, findVisibleEvent, getEvent, lockVis
 import { getKitchenMenu } from "../kitchen/kitchen-menu";
 import { getPullList } from "../events/pull-list";
 import { beoDrinks } from "../events/drinks";
+import type { Bindings } from "../../bindings";
+import { structuredBeoPdf } from "./beo-structured";
 
 // The banquet event order (FLOW-143, 144, 148). The content is assembled live from
 // the event's records; the beos row keeps the approval state and a snapshot of the
@@ -343,7 +345,7 @@ async function personNames(tx: DbLike, ids: (string | null)[]) {
 }
 
 // FLOW-148: the BEO as this reader may see it. 404 unless they can open the event.
-export async function getBeo(db: DbLike, actor: Actor, eventId: string): Promise<BeoView> {
+export async function getBeo(db: DbLike, actor: Actor, eventId: string, env: Partial<Bindings> = {}): Promise<BeoView> {
   await findVisibleEvent(db, actor, eventId);
   const beo = await findBeo(db, eventId);
   const content = projectBeo(actor, await assembleBeo(db, actor, eventId, beo ?? null));
@@ -391,6 +393,10 @@ export async function getBeo(db: DbLike, actor: Actor, eventId: string): Promise
     canRequestApproval: canEdit && beo?.status === "working_on",
     canCheckOff: Boolean(beo),
     source: await beoSource(db, actor, beo),
+    // FLOW-521: built from a structured proposal: it opens in the structured
+    // editor; Print and offline reading use its saved PDF.
+    structured: Boolean(beo?.document),
+    savedPdf: await structuredBeoPdf(db, env, eventId, beo),
   };
 }
 
@@ -628,6 +634,7 @@ export async function offlineBeos(
   actor: Actor,
   days = OFFLINE_BEO_DAYS,
   now = new Date(),
+  env: Partial<Bindings> = {},
 ): Promise<OfflineBeos> {
   const today = utcToBusinessTime(now).date;
   const rows = await db
@@ -649,7 +656,7 @@ export async function offlineBeos(
     .orderBy(asc(events.startsAt));
   const result: OfflineBeos["beos"] = [];
   for (const { id } of rows) {
-    result.push({ event: await getEvent(db, actor, id), beo: await getBeo(db, actor, id) });
+    result.push({ event: await getEvent(db, actor, id), beo: await getBeo(db, actor, id, env) });
   }
   return { days, syncedAt: now.toISOString(), beos: result };
 }

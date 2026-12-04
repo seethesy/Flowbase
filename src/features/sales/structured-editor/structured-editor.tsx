@@ -327,7 +327,7 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   );
 }
 
-function ColorKey() {
+export function ColorKey() {
   const entries: [string, ReactNode][] = [
     ["locked", <T key="l" id="structured-editor.key.locked">Locked client text</T>],
     ["fields", <T key="f" id="structured-editor.key.field">Field</T>],
@@ -342,7 +342,7 @@ function ColorKey() {
   );
 }
 
-type BlockProps = {
+export type BlockProps = {
   block: TemplateBlock;
   context: StructuredContext;
   document: StructuredDocument;
@@ -405,7 +405,7 @@ function BlockEditor(props: BlockProps) {
 
 // --- Fields (AC1, AC2) ------------------------------------------------------------
 
-function FieldsEditor({ block, context, document, editable, onChange, onError, onEventSaved }: BlockProps & { block: BlockOf<"fields"> }) {
+export function FieldsEditor({ block, context, document, editable, onChange, onError, onEventSaved }: BlockProps & { block: BlockOf<"fields"> }) {
   const event = useResource(["event", context.eventId], () => eventsApi.get(context.eventId));
   const venues = useResource(["venues", "all"], () => allPages((cursor) => venuesApi.list({}, cursor)), { reference: true });
   const [draft, setDraft] = useState<EventDraft | null>(null);
@@ -518,7 +518,7 @@ function FieldsEditor({ block, context, document, editable, onChange, onError, o
           {saving && <small className="muted" role="status"><T id="structured-editor.fields.saving">Saving to the event…</T></small>}
         </>
       )}
-      {block.schedule && <ScheduleEditor rows={document.schedule} editable={editable} onChange={(schedule) => onChange({ ...document, schedule })} />}
+      {block.schedule && !document.beo && <ScheduleEditor rows={document.schedule} editable={editable} onChange={(schedule) => onChange({ ...document, schedule })} />}
     </>
   );
 }
@@ -548,7 +548,8 @@ function ScheduleEditor({ rows, editable, onChange }: { rows: ScheduleRow[]; edi
 
 // --- Custom sections (AC4) -----------------------------------------------------------
 
-function CustomSections({ document, editable, onChange }: BlockProps) {
+// FLOW-521: a BEO's custom sections have no priced lines (`priced` false).
+export function CustomSections({ document, editable, onChange, priced = true }: Pick<BlockProps, "document" | "editable" | "onChange"> & { priced?: boolean }) {
   const sections = document.customSections;
   const update = (index: number, change: Partial<CustomSection>) =>
     onChange({ ...document, customSections: sections.map((section, at) => (at === index ? { ...section, ...change } : section)) });
@@ -564,7 +565,7 @@ function CustomSections({ document, editable, onChange }: BlockProps) {
           </div>
           <RichField label={`Text of ${section.title || `custom section ${index + 1}`}`} value={section.content} disabled={!editable}
             onChange={(content) => update(index, { content })} />
-          <CustomLines section={section} editable={editable} onChange={(lines) => update(index, { lines })} />
+          {priced && <CustomLines section={section} editable={editable} onChange={(lines) => update(index, { lines })} />}
         </article>
       ))}
       <Button variant="outline" disabled={!editable || sections.length >= 30}
@@ -607,7 +608,7 @@ function CustomLines({ section, editable, onChange }: { section: CustomSection; 
 
 // --- Photos (AC5) ----------------------------------------------------------------------
 
-function PhotosEditor({ block, context, document, editable, onChange, onError, pictureUrls, onPictures }: BlockProps & { block: BlockOf<"photos"> }) {
+export function PhotosEditor({ block, context, document, editable, onChange, onError, pictureUrls, onPictures }: BlockProps & { block: BlockOf<"photos"> }) {
   const eventPhotos = useResource(["attachments", "event", context.eventId], () => attachmentsApi.list("event", context.eventId));
   const [uploading, setUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);

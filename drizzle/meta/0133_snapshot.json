@@ -1,6 +1,6 @@
 {
-  "id": "92af4438-61a5-42e1-8f57-c1a1b3114502",
-  "prevId": "c4e51849-17d4-493d-baf1-eaac8fc8ec55",
+  "id": "94152916-ef98-44ac-80b1-a61ad5397240",
+  "prevId": "92af4438-61a5-42e1-8f57-c1a1b3114502",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -10928,6 +10928,12 @@
         "source_version_id": {
           "name": "source_version_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document": {
+          "name": "document",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }

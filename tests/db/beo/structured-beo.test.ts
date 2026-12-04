@@ -1,0 +1,198 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import * as schema from "../../../worker/db/schema";
+import { createApp } from "../../../worker/app";
+import type { RunWithDb } from "../../../worker/hono";
+import type { Actor } from "../../../shared/access";
+import type { BeoView } from "../../../shared/beo";
+import type { Client, FlowEvent } from "../../../shared/core-records";
+import { DOCX_TYPE, PDF_TYPE, type ProposalDetail, type ProposalUploadTicket } from "../../../shared/proposals";
+import type { StructuredBeo } from "../../../shared/structured-beo";
+import type { RentalLine, StructuredContext, StructuredDocument } from "../../../shared/structured-document";
+import { insertItems } from "../../fixtures/inventory-tables";
+
+// FLOW-521: a BEO built from a structured proposal version, through the real
+// API and Postgres: Generate BEO builds it (AC1), Save stores the document and
+// its PDF in Documents, Review changes applies a newer version keeping
+// overrides and the timeline (AC2, AC3), edits after approval are listed
+// (AC4), and an imported BEO stays classic (AC6). Invented names only.
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
+const client = postgres(url, { max: 1 });
+const db = drizzle(client, { schema });
+const withDb: RunWithDb = (_env, run) => run(db);
+const stored = new Map<string, number>();
+const env = {
+  ASSETS: { fetch },
+  R2_ACCOUNT_ID: "acct",
+  R2_BUCKET: "flowbase-files",
+  R2_ACCESS_KEY_ID: "key",
+  R2_SECRET_ACCESS_KEY: "secret",
+  FILES: { head: async (key: string) => (stored.has(key) ? { size: stored.get(key) ?? 0 } : null) },
+};
+const adminId = "f5210000-0000-4000-8000-000000000001";
+const actor: Actor = { userId: adminId, role: "admin", employmentType: "full_time" };
+const app = createApp({ withDb, resolveActor: async () => actor });
+const call = (method: string, path: string, body?: unknown) =>
+  app.request(path, { method, ...(body !== undefined && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }) }, env);
+const send = async <T>(method: string, path: string, body?: unknown, status = 200) => {
+  const response = await call(method, path, body);
+  expect(response.status, await response.clone().text()).toBe(status);
+  return (await response.json()) as T;
+};
+const keyOf = (uploadUrl: string) => decodeURIComponent(new URL(uploadUrl).pathname.replace("/flowbase-files/", ""));
+
+const tables = sql`truncate table beo_changes, beo_run_of_show, beo_areas, beo_checklist_items, beos, approval_requests, event_drinks, drink_packages, event_inventory_links, associated_items, recipes, consumable_allocations, event_requirements, event_bar_tiers, inventory_rental_details, inventory_stock, master_inventory_items, bar_inventory_items, kitchen_ingredients, proposal_mappings, proposal_edit_locks, proposal_versions, proposal_stage_history, proposals, document_template_versions, document_templates, audit_log, event_status_history, events, client_contacts, clients, attachments, jobs cascade`;
+beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
+beforeEach(async () => {
+  stored.clear();
+  await db.execute(tables);
+  await db.insert(schema.users).values({ id: adminId, email: "admin@flow-521.example", name: "Synthetic Admin", role: "admin", status: "active", mobile: "555-0521" })
+    .onConflictDoNothing({ target: schema.users.id });
+});
+afterAll(async () => {
+  await db.execute(tables);
+  await db.delete(schema.users).where(inArray(schema.users.id, [adminId]));
+  await client.end();
+});
+
+const files = { docx: { fileName: "Winter gala - Proposal.docx", contentType: DOCX_TYPE, size: 2048 }, pdf: { fileName: "Winter gala - Proposal.pdf", contentType: PDF_TYPE, size: 4096 } };
+async function saveVersion(proposalId: string, document: StructuredDocument) {
+  const ticket = await send<ProposalUploadTicket>("POST", `/api/proposals/${proposalId}/versions`, { ...files, document }, 201);
+  for (const upload of ticket.uploads) stored.set(keyOf(upload.url), files[upload.name].size);
+  return send<ProposalDetail>("POST", `/api/proposals/${proposalId}/versions/${ticket.versionId}/complete`);
+}
+const groups = ["Appetizers", "Appetizers", "Appetizers", "Entrées", "Entrées", "Entrées", "Desserts", "Desserts"];
+const customPackage = (index: number) => ({
+  id: `f5210000-0000-4000-8000-00000000d00${index}`, name: `Synthetic drink package ${index}`, type: "alcoholic" as const,
+  pricing: { mode: "single" as const, priceCents: 10_000 }, lines: [{ kind: "custom" as const, name: `Synthetic cocktail ${index}` }],
+});
+
+async function setUp() {
+  const juniper = await send<Client>("POST", "/api/clients", { name: "Juniper Example", kind: "organization", contacts: [] }, 201);
+  const event = await send<FlowEvent>("POST", "/api/events", { title: "Winter gala", date: "2026-12-05", startTime: "19:00", endTime: "23:00", guestCount: 45, clientId: juniper.id }, 201);
+  const proposal = await send<ProposalDetail>("POST", "/api/proposals", { eventId: event.id, title: "Gala dinner" }, 201);
+  const items = [];
+  for (let index = 1; index <= 5; index += 1) {
+    const [item] = await insertItems(db, { kind: "rental", subtype: "equipment", name: `Synthetic rental ${index}`, item: `Synthetic rental ${index}`, category: "Synthetic" });
+    await db.insert(schema.inventoryRentalDetails).values({ itemId: item.id, priceCents: 1_000 * index });
+    items.push(item);
+  }
+  const fresh = await send<StructuredContext>("POST", `/api/proposals/${proposal.id}/structured/new`, {});
+  const rentals: RentalLine[] = items.map((item, index) => ({
+    id: `r-${item.id}`, itemId: item.id, item: item.name, details: "", category: "Synthetic", unitPriceCents: 1_000 * (index + 1), quantity: index + 1,
+    source: "manual", generatedQuantity: null, associatedFrom: [],
+  }));
+  const document: StructuredDocument = {
+    ...fresh.document,
+    values: fresh.values,
+    catering: { perGuestCents: 4_500, menuItems: groups.map((group, index) => ({ id: `m${index}`, recipeId: null, name: `Synthetic dish ${index + 1}`, group })), customItems: [] },
+    staffing: ["Synthetic server", "Synthetic bartender", "Synthetic chef"].map((position, index) => ({ id: `s${index}`, position, hourlyRateCents: 5_000, hours: 4, count: index + 1 })),
+    rentals,
+    eventDrinks: { packages: [], extras: [], custom: [1, 2, 3].map(customPackage) },
+    schedule: [{ id: "row1", time: "7pm", description: "Doors open" }],
+  };
+  await saveVersion(proposal.id, document);
+  await db.update(schema.proposals).set({ stage: "closing" }).where(eq(schema.proposals.id, proposal.id));
+  return { event, proposal, document };
+}
+const structured = (eventId: string) => send<StructuredBeo>("GET", `/api/events/${eventId}/beo/structured`);
+async function saveBeo(eventId: string, document: StructuredDocument) {
+  const ticket = await send<{ attachmentId: string; url: string }>("POST", `/api/events/${eventId}/beo/structured/save`, { fileName: "Winter gala - BEO.pdf", size: 5000 }, 201);
+  stored.set(keyOf(ticket.url), 5000);
+  return send<StructuredBeo>("POST", `/api/events/${eventId}/beo/structured/save/complete`, { attachmentId: ticket.attachmentId, document });
+}
+
+describe("FLOW-521 structured BEO", () => {
+  it("Generate BEO on a structured proposal fills Menu, Drinks, Staff and Setup, guests from the event (AC1)", async () => {
+    const { event, proposal } = await setUp();
+    const view = await send<BeoView>("POST", `/api/proposals/${proposal.id}/beo`, {});
+    expect(view.structured).toBe(true);
+    const beo = await structured(event.id);
+    const doc = beo.context.document;
+    expect(doc.documentType).toBe("beo");
+    expect(doc.catering.menuItems).toHaveLength(8);
+    expect(doc.drinks.map((pack) => pack.name)).toEqual(["Synthetic drink package 1", "Synthetic drink package 2", "Synthetic drink package 3"]);
+    expect(doc.staffing.map((line) => line.position)).toEqual(["Synthetic server", "Synthetic bartender", "Synthetic chef"]);
+    expect(doc.rentals.map((line) => [line.item, line.quantity])).toEqual([1, 2, 3, 4, 5].map((n) => [`Synthetic rental ${n}`, n]));
+    expect(doc.values.guestCount).toBe("45");
+    expect(doc.beo?.builtFrom?.versionNumber).toBe(1);
+    expect(beo.context.template.documentType).toBe("beo");
+    // No price anywhere on the BEO (FLOW-143 AC2).
+    expect(doc.rentals.every((line) => line.unitPriceCents === 0) && doc.staffing.every((line) => line.hourlyRateCents === 0)).toBe(true);
+    expect(beo.proposalChanged).toBeNull();
+  });
+
+  it("saves the document with its PDF in Documents, which Print and offline reading use", async () => {
+    const { event, proposal } = await setUp();
+    await send<BeoView>("POST", `/api/proposals/${proposal.id}/beo`, {});
+    const before = await structured(event.id);
+    const saved = await saveBeo(event.id, { ...before.context.document, beo: { ...before.context.document.beo!, components: "food, drinks" } });
+    expect(saved.context.document.beo?.components).toBe("food, drinks");
+    expect(saved.savedPdf).toMatchObject({ fileName: "Winter gala - BEO.pdf", versionNumber: 1 });
+    const view = await send<BeoView>("GET", `/api/events/${event.id}/beo`);
+    expect(view.savedPdf?.attachmentId).toBe(saved.savedPdf?.attachmentId);
+    const [file] = await db.select().from(schema.attachments).where(and(eq(schema.attachments.documentId, event.id), eq(schema.attachments.docType, "beo")));
+    expect(file).toMatchObject({ status: "ready", recordType: "event" });
+  });
+
+  it("a newer proposal version shows Proposal changed; Review changes keeps the overridden Drinks edit, the timeline and custom sections (AC2, AC3)", async () => {
+    const { event, proposal, document } = await setUp();
+    await send<BeoView>("POST", `/api/proposals/${proposal.id}/beo`, {});
+    const built = (await structured(event.id)).context.document;
+    const edited: StructuredDocument = {
+      ...built,
+      drinks: built.drinks.map((pack, index) => (index === 0 ? { ...pack, lines: ["Synthetic edited cocktail"] } : pack)),
+      customSections: [{ id: "c1", title: "Synthetic parking note", content: { type: "doc", content: [] }, lines: [] }],
+      beo: { ...built.beo!, overridden: ["drinks"], timeline: [...built.beo!.timeline, { id: "row2", time: "8pm", what: "Dinner", who: "Synthetic captain" }] },
+    };
+    await saveBeo(event.id, edited);
+
+    // A new version adding 10 guests (the editor's fields save to the event) and a menu item.
+    const current = await send<FlowEvent>("GET", `/api/events/${event.id}`);
+    await send("PUT", `/api/events/${event.id}`, { title: current.title, date: current.date, startTime: current.startTime, endTime: current.endTime, clientId: current.client!.id, guestCount: 55, updatedAt: current.updatedAt });
+    const again = await send<StructuredContext>("GET", `/api/proposals/${proposal.id}/structured`);
+    await saveVersion(proposal.id, { ...again.document, values: again.values,
+      catering: { ...document.catering, menuItems: [...document.catering.menuItems, { id: "m9", recipeId: null, name: "Synthetic dish 9", group: "Desserts" }] } });
+
+    const beo = await structured(event.id);
+    expect(beo.proposalChanged?.versionNumber).toBe(2);
+    expect(beo.proposalChanged?.changes.map((one) => one.key)).toEqual(expect.arrayContaining(["guests", "menu"]));
+    const { document: next } = await send<{ document: StructuredDocument }>("POST", `/api/events/${event.id}/beo/structured/resync`, { document: beo.context.document });
+    expect(next.values.guestCount).toBe("55");
+    expect(next.catering.menuItems).toHaveLength(9);
+    expect(next.drinks[0].lines).toEqual(["Synthetic edited cocktail"]);
+    expect(next.beo?.timeline.map((row) => row.what)).toEqual(["Doors open", "Dinner"]);
+    expect(next.customSections.map((one) => one.title)).toEqual(["Synthetic parking note"]);
+    const after = await saveBeo(event.id, next);
+    expect(after.proposalChanged).toBeNull();
+    const [row] = await db.select().from(schema.beos).where(eq(schema.beos.eventId, event.id));
+    const [v2] = await db.select().from(schema.proposalVersions).where(and(eq(schema.proposalVersions.proposalId, proposal.id), eq(schema.proposalVersions.number, 2)));
+    expect(row.sourceVersionId).toBe(v2.id);
+  });
+
+  it("lists a timeline edit after approval under Changed since approval (AC4)", async () => {
+    const { event, proposal } = await setUp();
+    await send<BeoView>("POST", `/api/proposals/${proposal.id}/beo`, {});
+    await send<BeoView>("POST", `/api/events/${event.id}/beo/approve`, {});
+    const beo = await structured(event.id);
+    expect(beo.status).toBe("approved");
+    expect(beo.changedSinceApproval).toEqual([]);
+    const doc = beo.context.document;
+    const after = await saveBeo(event.id, { ...doc, beo: { ...doc.beo!, timeline: [{ id: "row1", time: "7:30pm", what: "Doors open", who: "" }] } });
+    expect(after.changedSinceApproval.map((one) => [one.key, one.label])).toEqual([["structured.timeline", "Timeline"]]);
+    const view = await send<BeoView>("GET", `/api/events/${event.id}/beo`);
+    expect(view.changes.map((one) => one.fieldLabel)).toContain("Timeline");
+  });
+
+  it("keeps an imported BEO on today's screens (AC6)", async () => {
+    const { event } = await setUp();
+    await send("POST", "/api/beos/import", { eventId: event.id, runOfShow: [], setupDetails: "Synthetic setup", additionalNotes: "", fileName: "synthetic-beo.docx" });
+    const view = await send<BeoView>("GET", `/api/events/${event.id}/beo`);
+    expect(view.structured).toBe(false);
+    expect((await call("GET", `/api/events/${event.id}/beo/structured`)).status).toBe(409);
+  });
+});

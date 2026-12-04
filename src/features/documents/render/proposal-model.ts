@@ -46,6 +46,9 @@ export type RenderInput = {
   guestCount: number | null;
   salesperson?: { name: string; title: string; email: string; phone: string } | null;
   images?: RenderImages;
+  // FLOW-521: a BEO's parts changed since its approval (structured.* change
+  // keys without the prefix), marked on their headings.
+  changedParts?: ReadonlySet<string>;
 };
 
 // Category names in the breakdown (Food, Drinks, …).
@@ -97,10 +100,18 @@ class Builder {
   readonly header: DocParagraph[] = [];
   constructor(private readonly input: RenderInput, private readonly style: TemplateStyle, private readonly values: Partial<Record<string, string>>) {}
 
-  // Section headings: centered, bold capitals.
-  section(title: string) {
+  // Section headings: centered, bold capitals. FLOW-521: a BEO part changed
+  // since approval is marked, highlighted.
+  section(title: string, ...parts: string[]) {
     if (!title.trim()) return;
-    this.body.push(paragraph([text(title.toUpperCase(), { bold: true })], { heading: 2, align: "center", spaceBefore: 10 }));
+    const changed = parts.some((part) => this.input.changedParts?.has(part));
+    this.body.push(paragraph([
+      text(title.toUpperCase(), { bold: true }),
+      ...(changed ? [text(" · CHANGED SINCE APPROVAL", { bold: true, highlight: hex(this.style.highlight) })] : []),
+    ], { heading: 2, align: "center", spaceBefore: 10 }));
+  }
+  get beo() {
+    return this.input.document.documentType === "beo" ? this.input.document.beo : null;
   }
   // Sub-headings: underlined with the template's highlight.
   sub(title: string) {
@@ -155,6 +166,7 @@ class Builder {
   }
 
   fields(block: BlockOf<"fields">) {
+    if (this.beo) return this.beoFields(block, this.beo);
     const breaks = new Set(block.groupBreaks);
     let gap = false;
     for (const key of block.fields) {
@@ -184,7 +196,78 @@ class Builder {
     }
   }
 
+  // --- FLOW-521: a BEO's parts, never with a price --------------------------------
+
+  beoFields(block: BlockOf<"fields">, beo: NonNullable<StructuredDocument["beo"]>) {
+    const summary = block.fields.length > 0;
+    const timeline = beo.timeline.filter((row) => row.time.trim() || row.what.trim() || row.who.trim());
+    if (!summary && !(block.schedule && timeline.length)) return;
+    this.section(block.name || (summary ? "Event summary" : "Timeline"), ...(summary ? ["components"] : []), ...(block.schedule ? ["timeline"] : []));
+    for (const key of block.fields) {
+      const value = fieldValue(key, this.values);
+      if (value) this.para([text(`${fieldLabel[key] ?? key}: `, { bold: true }), text(value)], { list: { type: "arrow", level: 0 } });
+    }
+    if (summary) {
+      for (const [label, value] of [["Transportation", beo.transportation], ["Components", beo.components]] as const)
+        if (value.trim()) this.para([text(`${label}: `, { bold: true }), text(value.trim())], { list: { type: "arrow", level: 0 } });
+    }
+    if (block.schedule && timeline.length)
+      this.table(["Time", "What happens", "Who / notes"], timeline.map((row) => ({ cells: [row.time.trim(), row.what.trim(), row.who.trim()] })), [1, 3, 2]);
+  }
+
+  beoPart(block: BlockOf<"priced">, beo: NonNullable<StructuredDocument["beo"]>) {
+    const doc = this.input.document;
+    const heading = block.heading || pricedSectionLabels[block.section];
+    switch (block.section) {
+      case "catering_quote": {
+        const { menuItems, customItems } = doc.catering;
+        if (block.optional && !menuItems.length && !customItems.length) return;
+        const guests = (this.values.guestCount ?? "").trim();
+        this.section(guests ? `${heading} for ${guests} guests` : heading, "menu", "kitchen-notes");
+        const groups = new Map<string, string[]>();
+        for (const item of menuItems) if (item.name.trim()) groups.set(item.group.trim(), [...(groups.get(item.group.trim()) ?? []), item.name.trim()]);
+        for (const [group, names] of groups) {
+          if (group) this.sub(group);
+          for (const name of names) this.para(name, { list: { type: "bullet", level: 0 } });
+          const note = (beo.kitchenNotes[group] ?? "").trim();
+          if (note) this.para([text("Kitchen notes: ", { bold: true }), text(note, { italic: true })]);
+        }
+        for (const item of customItems) {
+          if (!item.name.trim()) continue;
+          this.para([text(item.name.trim(), { bold: true })], { spaceBefore: 4 });
+          if (item.details.trim()) this.para(item.details.trim(), { list: { type: "bullet", level: 0 } });
+        }
+        return;
+      }
+      case "drinks":
+        if (block.optional && !doc.drinks.length) return;
+        this.section(heading, "drinks");
+        for (const pack of doc.drinks) {
+          this.para([text(pack.name.trim(), { bold: true })], { spaceBefore: 4 });
+          for (const line of pack.lines) if (line.trim()) this.para(line.trim(), { list: { type: "bullet", level: 0 } });
+        }
+        return;
+      case "staffing":
+        if (block.optional && !doc.staffing.length) return;
+        this.section(heading, "staff");
+        if (doc.staffing.length)
+          this.table(["Position", "# of staff", "Hours"], doc.staffing.map((line) => ({ cells: [line.position, String(line.count), String(line.hours)] })), [3, 1, 1]);
+        return;
+      case "rentals": {
+        const lines = doc.rentals.filter((line) => line.quantity > 0);
+        if (block.optional && !lines.length) return;
+        this.section(heading, "setup");
+        if (lines.length)
+          this.table(["Item", "Details", "Qty"], lines.map((line) => ({ cells: [line.item, line.details, String(line.quantity)] })), [3, 3, 1]);
+        return;
+      }
+      case "fees":
+        return;
+    }
+  }
+
   priced(block: BlockOf<"priced">) {
+    if (this.beo) return this.beoPart(block, this.beo);
     const doc = this.input.document;
     const has: Record<PricedSection, boolean> = {
       catering_quote: doc.catering.perGuestCents !== null || doc.catering.menuItems.length > 0 || doc.catering.customItems.length > 0,
@@ -272,9 +355,9 @@ class Builder {
 
   custom() {
     for (const section of this.input.document.customSections) {
-      this.section(section.title);
+      this.section(section.title, "custom");
       this.body.push(...fillRuns(tiptapToModel(section.content), this.values));
-      if (section.lines.length)
+      if (section.lines.length && !this.beo)
         this.table(["Item", "Amount"], [
           ...section.lines.map((line) => ({ cells: [line.name, formatCents(line.amountCents)] })),
           { cells: ["Total", formatCents(section.lines.reduce((sum, line) => sum + line.amountCents, 0))], kind: "total" as const },
@@ -287,7 +370,7 @@ class Builder {
       .map((photo) => ({ photo, image: this.input.images?.photos?.get(photo.id) }))
       .filter((entry): entry is { photo: (typeof entry)["photo"]; image: DocImage } => Boolean(entry.image));
     if (!photos.length) return;
-    this.section(block.heading);
+    this.section(block.heading, "photos");
     const perRow = block.perRow;
     const cellPx = (contentWidthPt(this.style) / perRow - 8) * PX_PER_PT;
     const rows: { cells: DocCell[] }[] = [];

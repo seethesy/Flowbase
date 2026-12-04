@@ -22,6 +22,8 @@ import { useResource } from "../../app/useResource";
 import { LoadingSkeleton, ErrorText } from "../../components/shared";
 import { PrintLayout } from "../../components/print/PrintLayout";
 import { beoApi } from "../../services/beo";
+import { T } from "../../app/copy";
+import "./structured-beo.css";
 import { AreaPhotos } from "./beo-photos";
 import "./beo-print.css";
 
@@ -46,6 +48,18 @@ export function BeoPrint() {
   const [printedAt] = useState(() => formatBusinessDateTime(new Date()));
   if (beo.error) return <ErrorText message={beo.error} />;
   if (!beo.data) return <LoadingSkeleton />;
+  // FLOW-521: a structured BEO prints from its saved PDF.
+  if (beo.data.structured)
+    return (
+      <main className="offline-page">
+        {beo.data.savedPdf?.url ? (
+          <>
+            <p><a href={beo.data.savedPdf.url}><T id="beo-print.structured.open-pdf">Open the saved PDF to print it</T></a></p>
+            <iframe title="Saved BEO PDF" src={beo.data.savedPdf.url} className="beo-print-pdf" />
+          </>
+        ) : <p><T id="beo-print.structured.no-pdf">This BEO hasn't been saved as a PDF yet. Open the BEO editor and save it.</T></p>}
+      </main>
+    );
   // FLOW-402: Download (PDF of this layout, or Word) beside Print.
   return <BeoPrintDocument view={beo.data} printedAt={printedAt} toolbar={<BeoDownloadMenu view={beo.data} />} />;
 }

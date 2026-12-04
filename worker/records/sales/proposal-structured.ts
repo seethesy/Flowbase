@@ -116,7 +116,7 @@ async function lastPerGuest(db: Db, proposalId: string): Promise<number | null> 
 }
 
 // The event's linked inventory items as Rentals lines (FLOW-518 AC3).
-async function rentalsFromLinked(db: Db, actor: Actor, eventId: string): Promise<RentalLine[]> {
+export async function rentalsFromLinked(db: Db, actor: Actor, eventId: string): Promise<RentalLine[]> {
   const lines = await linkedInventoryLines(db, actor, eventId);
   const items = await rentalItems(db, lines.map((line) => line.itemId));
   return lines.filter((line) => !line.archived).map((line) => ({
@@ -218,7 +218,7 @@ async function eventRow(db: DbLike, eventId: string) {
   return event;
 }
 
-async function liveDrinks(db: DbLike, eventId: string): Promise<Pick<StructuredDocument, "drinks" | "eventDrinks">> {
+export async function liveDrinks(db: DbLike, eventId: string): Promise<Pick<StructuredDocument, "drinks" | "eventDrinks">> {
   const event = await eventRow(db, eventId);
   const value = await savedValue(db, eventId);
   return { eventDrinks: value, drinks: drinksCopy(await computeDrinks(db, event, value), value) };

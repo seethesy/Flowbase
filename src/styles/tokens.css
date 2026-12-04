@@ -20,6 +20,8 @@
   --doc-priced: #1d4ed8;
   --doc-custom: #7e22ce;
   --doc-photos: #15803d;
+  /* A BEO's "From the proposal" parts (FLOW-521). */
+  --doc-proposal: #b45309;
   /* Drink package type tags (FLOW-519): light blue and light pink under dark text. */
   --drink-non-alcoholic-bg: #dbeafe;
   --drink-non-alcoholic-fg: #1e3a8a;

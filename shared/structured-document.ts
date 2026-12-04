@@ -99,6 +99,26 @@ export const feeLineSchema = z.object({ id: lineId, name: z.string().max(200), a
 export const teamMemberSchema = z.object({ id: lineId, userId: id.nullable().default(null), name: z.string().max(200), title: text(200), bio: text(4000) });
 export type TeamMember = z.infer<typeof teamMemberSchema>;
 
+// FLOW-521: a structured BEO's own parts. Menu, Drinks, Staff and Setup come
+// from the proposal (catering, drinks, staffing, rentals above, never with a
+// price) until overridden; the timeline, kitchen notes, components and
+// transportation are the BEO's.
+export const beoProposalParts = ["menu", "drinks", "staff", "setup"] as const;
+export type BeoProposalPart = (typeof beoProposalParts)[number];
+export const beoTimelineRowSchema = z.object({ id: lineId, time: text(60), what: text(500), who: text(300) });
+export type BeoTimelineRow = z.infer<typeof beoTimelineRowSchema>;
+export const beoPartsSchema = z.object({
+  // The proposal version it was built from (the banner's "Built from Proposal vN").
+  builtFrom: z.object({ proposalId: id, versionId: id, versionNumber: z.number().int().positive() }).nullable().default(null),
+  overridden: z.array(z.enum(beoProposalParts)).max(beoProposalParts.length).default([]),
+  timeline: z.array(beoTimelineRowSchema).max(100).default([]),
+  // Free text per menu section (the menu item's group), by group name.
+  kitchenNotes: z.record(z.string().max(100), z.string().max(2000)).default({}),
+  components: text(500),
+  transportation: text(500),
+});
+export type BeoParts = z.infer<typeof beoPartsSchema>;
+
 export const structuredDocumentSchema = z.object({
   documentType: z.enum(["proposal", "beo"]).default("proposal"),
   templateId: id,
@@ -121,6 +141,8 @@ export const structuredDocumentSchema = z.object({
   // The breakdown's fees, discounts and taxes as edited for this proposal;
   // null: the template's defaults.
   adjustments: z.array(adjustmentSchema).max(20).nullable().default(null),
+  // FLOW-521: a BEO's own parts; null on a proposal.
+  beo: beoPartsSchema.nullable().default(null),
 });
 export type StructuredDocument = z.infer<typeof structuredDocumentSchema>;
 export type StructuredDocumentInput = z.input<typeof structuredDocumentSchema>;

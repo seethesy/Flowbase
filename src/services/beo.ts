@@ -11,6 +11,10 @@ import {
 import { beoListRowSchema, type BeoListQuery } from "../../shared/beo-list";
 import { beoImportResultSchema, type BeoImportInput } from "../../shared/beo-import";
 import { cachedBeo, isNetworkError } from "../offline/db";
+import { structuredBeoSaveTicketSchema, structuredBeoSchema } from "../../shared/structured-beo";
+import type { StructuredDocument } from "../../shared/structured-document";
+import { z } from "zod";
+import { structuredDocumentSchema } from "../../shared/structured-document";
 import { at, query, request } from "./core";
 
 // The banquet event order (FLOW-143, 144, 148). Every call answers with the whole
@@ -35,6 +39,15 @@ export const beoApi = {
     }
   },
   generate: (eventId: string) => view(beo(eventId), "POST"),
+  // FLOW-521: a BEO built from a structured proposal: the editor's data,
+  // Review changes (nothing written), and Save (the PDF's upload, then the document).
+  structured: (eventId: string) => request(structuredBeoSchema, beo(eventId, "/structured")),
+  resync: (eventId: string, document: StructuredDocument) =>
+    request(z.object({ document: structuredDocumentSchema }), beo(eventId, "/structured/resync"), "POST", { document }),
+  saveStart: (eventId: string, file: { fileName: string; size: number }) =>
+    request(structuredBeoSaveTicketSchema, beo(eventId, "/structured/save"), "POST", file),
+  saveComplete: (eventId: string, attachmentId: string, document: StructuredDocument) =>
+    request(structuredBeoSchema, beo(eventId, "/structured/save/complete"), "POST", { attachmentId, document }),
   // Import BEO (FLOW-338): the reviewed values of a Word or PDF BEO.
   importFile: (input: BeoImportInput) => request(beoImportResultSchema, "/api/beos/import", "POST", input),
   saveNotes: (eventId: string, input: BeoNotesInput) => view(beo(eventId), "PATCH", input),

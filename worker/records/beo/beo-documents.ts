@@ -1,6 +1,6 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { beoContentSchema } from "../../../shared/beo";
-import { attachments } from "../../db/schema";
+import { attachments, beos } from "../../db/schema";
 import type { JobRegistry } from "../../jobs/queue";
 import { renderBeoPdf } from "./beo-pdf";
 
@@ -13,6 +13,10 @@ export function registerBeoDocuments(registry: JobRegistry) {
     const existing = await db.select({ id: attachments.id }).from(attachments)
       .where(eq(attachments.id, approvalId)).limit(1);
     if (existing.length) return;
+    // FLOW-521: a structured BEO's PDF is the one its editor saved in Documents.
+    const [structured] = await db.select({ id: beos.id }).from(beos)
+      .where(and(eq(beos.eventId, eventId), isNull(beos.archivedAt), isNotNull(beos.document))).limit(1);
+    if (structured) return;
     if (!env?.FILES?.put) throw new Error("R2 binding is required to store approved BEO PDFs.");
     const bytes = await renderBeoPdf(content);
     const key = `beo/${eventId}/${approvalId}/beo.pdf`;

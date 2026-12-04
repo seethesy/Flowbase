@@ -54,7 +54,7 @@ export function OfflineBeoPage() {
           <div className="record-heading">
             <h1>{saved.data.event.title}</h1>
           </div>
-          <EventBeoSection event={saved.data.event} standalone />
+          <EventBeoSection event={saved.data.event} standalone offline />
         </>
       ) : (
         <p role="alert">This BEO isn't saved on this device.</p>
