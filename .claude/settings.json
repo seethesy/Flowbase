@@ -1,4 +1,7 @@
 {
+  "env": {
+    "TOKMIZER_NETWORK": "0"
+  },
   "extraKnownMarketplaces": {
     "tokmizer": {
       "source": {
