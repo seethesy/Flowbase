@@ -3921,6 +3921,10 @@ button.layout-delete.layout-delete--neutral { color: var(--muted); }
 button.layout-header-style { padding: 2px; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .layout-row-item { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .layout-row-item.is-editing { outline: 1px dashed var(--border); outline-offset: 2px; border-radius: 4px; }
+/* FLOW-530 to 532: a built-in card's part (its hint, a button row, a list) keeps its block flow. */
+.layout-row-item.layout-part { display: block; }
+.layout-parts-list { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.layout-parts-list button { width: 100%; justify-content: flex-start; }
 /* FLOW-459: a card's shadow. */
 .layout-shadow-small { box-shadow: 0 1px 3px #0000001f, 0 1px 2px #00000014; }
 .layout-shadow-large { box-shadow: 0 10px 24px #0000001f, 0 2px 6px #00000014; }
@@ -4033,36 +4037,6 @@ button.layout-box-remove { color: var(--info); }
   z-index: var(--z-lifted);
 }
 
-/* A card whose content can't be changed in live edit says why (FLOW-392): an
-   info mark in its bar, the reason on hover or focus. */
-.layout-fixed-note {
-  position: relative;
-  display: inline-flex;
-  color: var(--muted);
-  cursor: help;
-}
-.layout-fixed-note__text {
-  display: none;
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: var(--z-popover);
-  width: max-content;
-  max-width: 260px;
-  padding: 6px 8px;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border-dark);
-  border-radius: 6px;
-  box-shadow: 0 4px 12px #0002;
-  white-space: normal;
-}
-.layout-fixed-note:hover .layout-fixed-note__text,
-.layout-fixed-note:focus .layout-fixed-note__text,
-.layout-fixed-note:focus-visible .layout-fixed-note__text {
-  display: block;
-}
 
 /* Live edit shows everything (FLOW-406): a heading, tab or block hidden from
    any role, Admin included, is dimmed with a "Hidden" badge naming who. */
@@ -5132,9 +5106,6 @@ html:has(body.workspace-editing) {
 .layout-mini-toolbar .layout-delete:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-.layout-mini-toolbar .layout-fixed-note {
-  color: #fff;
 }
 .layout-card-box-frame > .layout-box {
   flex: 1 0 auto;

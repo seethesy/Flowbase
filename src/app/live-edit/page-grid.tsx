@@ -1,4 +1,5 @@
 import { LayoutBlockContext } from "./layout-deletion";
+import { CardParts } from "./layout-row";
 import { screenScale } from "../../components/shared/screen-scale";
 import {
   Children,
@@ -51,7 +52,7 @@ const PageGridEditor = lazy(() => import("./page-grid-editor"));
 import { LazyPageNote } from "../../features/notes/lazy-page-note";
 import { ContentButton, ContentList, contentTextKind } from "../../components/content-view";
 import { NotesFold, noteLabel } from "./notes-fold";
-import { blockFixedReason } from "../../../shared/layout-editability";
+import { blockPartKind } from "../../../shared/layout-editability";
 
 // A page's arrangeable layout (FLOW-253). Each <Block> is one of the page's
 // built-in sections. With no saved layout and outside edit mode the page renders
@@ -112,7 +113,7 @@ type BlockProps = {
 
 // A marker: PageGrid reads its props and places its children.
 export function Block({ id, children }: BlockProps) {
-  return <LayoutBlockContext.Provider value={id}><BlockHeading blockId={id}>{children}</BlockHeading></LayoutBlockContext.Provider>;
+  return <LayoutBlockContext.Provider value={id}><BlockHeading blockId={id}><CardParts rowKey={`${id}.parts`}>{children}</CardParts></BlockHeading></LayoutBlockContext.Provider>;
 }
 
 export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
@@ -505,10 +506,11 @@ export function BlockContent({
     // the custom-card path, which asks only for fields the viewer may read.
     const edited = block.data ? builtinCard(pageKey, block.id, block.data) : null;
     if (!edited) {
-      const body = <LayoutBlockContext.Provider value={block.id}><BlockHeading blockId={block.id}>{content.get(block.id)}</BlockHeading></LayoutBlockContext.Provider>;
+      // FLOW-530 to 532: what the page puts straight in a built-in card is its parts.
+      const body = <LayoutBlockContext.Provider value={block.id}><BlockHeading blockId={block.id}><CardParts rowKey={`${block.id}.parts`}>{content.get(block.id)}</CardParts></BlockHeading></LayoutBlockContext.Provider>;
       // FLOW-535: a Notes block folds like other cards, even when its content
       // has no card of its own that folds.
-      return blockFixedReason(pageKey, block.id) === "notes" ? <NotesFold label={builtinName ?? "Notes"} foldKey={`${block.id}.notes`}>{body}</NotesFold> : body;
+      return blockPartKind(pageKey, block.id) === "notes" ? <NotesFold label={builtinName ?? "Notes"} foldKey={`${block.id}.notes`}>{body}</NotesFold> : body;
     }
     return <CustomCard card={edited} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
   }

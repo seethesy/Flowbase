@@ -396,8 +396,10 @@ export const rowKeySchema = z
   .regex(/^[a-z0-9]+(?:[-_.][a-z0-9]+)*$/, "Use a key such as page-actions.");
 // FLOW-480/460: an item can be hidden (Hidden items brings it back) and shown
 // only to some roles; a whole row (a filter bar) can be hidden.
+// FLOW-531: `inCard` moves a card heading's button into the card's parts
+// (a built-in card of parts, shared/layout-editability.ts).
 export const rowItemSchema = z
-  .object({ style: styleSchema.optional(), hidden: z.boolean().optional(), visibleTo: visibleToSchema.optional(), ...lifecycleShape })
+  .object({ style: styleSchema.optional(), hidden: z.boolean().optional(), visibleTo: visibleToSchema.optional(), inCard: z.boolean().optional(), ...lifecycleShape })
   .strict();
 export const layoutRowSchema = z
   .object({

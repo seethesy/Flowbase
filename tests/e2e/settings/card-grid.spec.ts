@@ -17,7 +17,8 @@ import { answerDialog } from "../dialog";
 //   keyboard), older boxes converting, phones keeping columns;
 // - FLOW-388: record Edit mode turns each shown field box into its input where
 //   it shows, and saves edits from two cards in one request;
-// - FLOW-392: record-list cards have a pencil; a fixed card says why.
+// - FLOW-392: record-list cards have a pencil; FLOW-531: a built-in card
+//   lists its parts.
 
 // Sees every lead, without layout.edit.
 const manager = seedUsers.find((user) => user.role === "sales_manager")!;
@@ -246,7 +247,7 @@ test("event Edit mode: a field moved into a This record card is edited there, a 
 // (FLOW-386): the event Edit mode test above covers the Event page.
 
 
-test("record-list cards have a pencil and save their setup; a fixed card says why (FLOW-392 AC1, AC3)", async ({ page }) => {
+test("record-list cards have a pencil and save their setup; a built-in card lists its parts (FLOW-392 AC1, FLOW-531 AC3)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/");
   await edit(page);
@@ -262,9 +263,9 @@ test("record-list cards have a pencil and save their setup; a fixed card says wh
   await page.goto(`/#/clients/${juniper().id}`);
   await edit(page);
   await expect((await selectBlock(page, "clients.detail", "Events")).getByRole("button", { name: "Edit Events", exact: true })).toBeEnabled();
-  await selectBlock(page, "clients.detail", "Files");
-  const note = page.locator('[data-block-id="files"] .layout-fixed-note');
-  await note.focus();
-  await expect(note.locator(".layout-fixed-note__text")).toBeVisible();
-  await expect(note).toContainText("This card's content can't be changed here. It holds files");
+  // FLOW-530 to 532: a built-in card lists its parts instead of saying it can't be changed.
+  await (await selectBlock(page, "clients.detail", "Files")).getByRole("button", { name: "Edit Files", exact: true }).click();
+  const parts = inspector(page).getByRole("list", { name: "Files parts" });
+  await expect(parts.getByRole("button", { name: "Upload", exact: true })).toBeVisible();
+  await expect(inspector(page)).not.toContainText("can't be changed here");
 });

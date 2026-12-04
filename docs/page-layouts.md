@@ -24,7 +24,7 @@ wording. With no saved layout a page renders exactly as its code does.
 | Settings › Navigation and the icon library (FLOW-539) | `src/app/navigation-settings.tsx`, `src/app/nav-icons.ts`, `shared/nav-icon-names.ts` |
 | Card grid editor for boxes inside cards and field cards (FLOW-390) | `src/app/live-edit/card-grid-editor.tsx`; shared canvas, guides and dividers in `grid-canvas.tsx` (no divider inside a merged area or a stack) |
 | Record Edit mode in field boxes (FLOW-388) | `src/app/live-edit/record-editing.tsx`, `FieldEditorContext` in `src/components/layout-boxes.tsx` |
-| Which blocks and tables are editable, and why not (FLOW-392) | `shared/layout-editability.ts` |
+| Which blocks and tables are editable, and how (FLOW-392, FLOW-530 to 532) | `shared/layout-editability.ts` |
 | Style tab (`StylePanel`: colors, presets, button colors, 4.5:1 guard; was the Style popover until FLOW-459) | `src/app/live-edit/layout-style.tsx` |
 | Columns editor and layout-aware tables | `src/app/live-edit/column-picker.tsx`, `src/app/live-edit/table-layout.tsx`, `DataTable` |
 | Field boxes on record pages | `src/app/live-edit/field-card.tsx` |
@@ -622,8 +622,8 @@ editor shell; every capability stays.
     (`CardContent` in `card-builder.tsx`: Heading with Delete heading, or
     "+ Add heading"; Shows; Display as; Fields with drag handles and, for
     boxes, "Label of X"; "+ Add field or text"; filters, sort, Row limit;
-    the preview; Reset card for an edited built-in card; a built-in card
-    whose content can't change shows its FLOW-392 reason; a text block its
+    the preview; Reset card for an edited built-in card; a built-in card of
+    parts what it does and its parts (FLOW-530 to 532); a text block its
     words and, for a Note, its doc title and edit roles). Every change applies
     at once; incomplete settings say "Not applied yet: …" and apply once
     complete. **Layout** (`layout-panel.tsx`: Placement Snap to grid / Free,
@@ -971,20 +971,65 @@ inside cards.
   `tests/e2e/settings/record-edit-pages.spec.ts` and
   `tests/e2e/settings/record-edit-more-pages.spec.ts`.
 
-## Every card and table editable, or says why (FLOW-392)
+## Every card and table editable (FLOW-392, FLOW-530 to 532)
 
 - `builtinCards` adds the dashboard's My Tasks and All Tasks and an event's
   Tasks and Proposals; `layoutTables` adds All tasks, the kitchen overview and
   Payroll's two tables, so every DataTable on a routed page offers Columns
   (the legacy unrouted Proposals table is listed in `fixedTables`).
 - `shared/layout-editability.ts` lists, per `<pageKey>/<blockId>`, the tables
-  and field cards a block holds (`blockParts`) and every block whose content
-  can't be changed, with its reason (`fixedBlocks`, `fixedReasons`). In live
-  edit such a built-in block shows an info mark whose hover or focus reads
-  "This card's content can't be changed here." and the reason.
+  and field cards a block holds (`blockParts`), every other built-in card as a
+  card of parts with what it does (`partBlocks`, `partKinds`), and the blocks
+  with nothing to change (`fixedBlocks`): only `placeholder.page/content`.
+  FLOW-392's info mark and "This card's content can't be changed here" are
+  gone from the editor.
 - `tests/settings/layout-editability.test.ts` fails for a block on a page grid
-  (from the key manifest) that is neither editable nor listed, a stale entry,
-  or a DataTable in neither `layoutTables` nor `fixedTables`.
+  (from the key manifest) that is in none of these, a stale entry, a block
+  other than the placeholder in `fixedBlocks`, or a DataTable in neither
+  `layoutTables` nor `fixedTables`.
+
+## Every part of a built-in card (FLOW-530 to 532)
+
+- Q2 A: what a built-in card does stays in code; each **part** of it is a
+  FLOW-432 row item of the card's parts row. A part is renamed through its
+  wording (FLOW-240), restyled (Style tab, S/M/L), moved up or down within the
+  card, hidden, limited to some roles, or deleted to the Deleted panel
+  (listed as a "Part") and restored.
+- `CardParts` (`src/app/live-edit/layout-row.tsx`) makes the row, only in a
+  block listed in `partBlocks`:
+  - a `Section`'s body is the row `<heading key>.parts`;
+  - what a page puts straight in a built-in block (no Section) is the row
+    `<block id>.parts` (`page-grid.tsx`);
+  - a lone wrapper (a card's `<form>`) is looked through, so its children are
+    the parts and the form still submits;
+  - a child that keeps parts of its own stays where the code puts it: a
+    `LayoutRow`, `FilterRow`, `Section` / `FoldableSections` (marked
+    `ownsParts`) or a nested `PageGrid`.
+- A part's id follows the row item rules (its `LayoutItem id`, else its first
+  wording key); a child with neither stays put. Names longer than 40
+  characters are cut at a word. Repeated parts on every row of a list (the
+  Lists card's Restore, row `lists.archived-row`) share one item.
+- Q1 A: deleting a part that acts (a button, link or submit) warns "This
+  removes <name> from this card: what it does stops working here until you
+  restore it." FLOW-531 Q1 B: a Note's body can be deleted the same way.
+  Hiding or deleting never changes permissions.
+- FLOW-531: in a card of parts a heading's button has **Move into card**
+  (`rows["<heading key>.actions"].items[id].inCard`, its look copied to the
+  parts row, where it becomes the first part) and back, **Move to heading**.
+- The Content tab of a card of parts says what the card does (`partKinds`)
+  and lists its selectable parts (`card-parts.tsx`); choosing one selects it.
+- Instrumented with `LayoutItem` where the generic row can't name a part:
+  Files cards (`attachments.hint`, `attachments.files`), the Event's Notes
+  body (`events.event-detail.notes-body`), the BEO tab's section headings and
+  details (`event-beo.<block>.heading` / `.details`; Q1 A: the printed and
+  offline BEO keep the BEO editor's layout), and Settings › Records' Lists
+  value buttons (`lists.value-actions`, `lists.archived-row`).
+- Saved in `LayoutDoc.rows` (no SQL migration); `rowItemSchema` gains
+  `inCard`.
+- Tests: `tests/settings/card-parts.test.tsx`,
+  `tests/settings/layout-editability.test.ts`; Playwright
+  `tests/e2e/settings/card-parts.spec.ts` and
+  `tests/e2e/settings/card-grid.spec.ts`.
 
 ## Arranging the sidebar (FLOW-405)
 
