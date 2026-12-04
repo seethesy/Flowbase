@@ -105,7 +105,7 @@ jobs:
     if: needs.changes.outputs.mode != 'skip'
     name: e2e (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:

@@ -92,6 +92,23 @@ export async function linkClientFromMatch(tx: DbLike, actor: Actor, eventId: str
   await setClient(tx, actor, eventId, clientId, match?.contactId ?? null);
 }
 
+// FLOW-511: a record a bulk file import created, with the client read from the
+// file as its lead contact: linked to the one matching client, else a new
+// Person client from that contact (as at Finished). Nothing when the file named
+// no client.
+export async function linkImportedClient(
+  tx: DbLike, actor: Actor, eventId: string, client: { name?: string; phone?: string; email?: string },
+): Promise<{ clientId: string | null; linked: boolean }> {
+  const name = (client.name ?? "").trim(), email = (client.email ?? "").trim(), phone = (client.phone ?? "").trim();
+  if (!name && !email && !phone) return { clientId: null, linked: false };
+  await tx.update(events).set({ contactName: name, contactEmail: email, contactPhone: phone, contactPhoneDigits: phoneDigits(phone), updatedBy: actor.userId })
+    .where(eq(events.id, eventId));
+  const link = await linkMatchingClient(tx, actor, eventId);
+  if (link.outcome !== "linked") await ensureFinishedClient(tx, actor, eventId);
+  const [row] = await tx.select({ clientId: events.clientId }).from(events).where(eq(events.id, eventId));
+  return { clientId: row?.clientId ?? null, linked: link.outcome === "linked" };
+}
+
 // The record reached Finished (any path). With no client yet it is linked to its
 // one matching client (the match runs again: a client may have been added since)
 // or else gets a new Person client from its lead contact, as Primary POC, with

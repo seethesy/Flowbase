@@ -84,6 +84,7 @@ const content: BeoContent = {
   setupCleanup: { transportationNotes: "", setupDetails: "", areas: [], cleanup: [] },
   notes: { additionalNotes: "" },
   pullLists: [],
+  drinks: null,
 };
 const actor = (role: Actor["role"], employmentType: EmploymentType): Actor => ({
   userId: "a0000000-0000-4000-8000-000000000001",

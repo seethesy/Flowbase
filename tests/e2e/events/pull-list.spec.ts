@@ -20,7 +20,9 @@ const card = (page: Page, list: "Rental" | "Bar" | "Misc") =>
 
 // FLOW-489: lines sit on the Rental list unless they say otherwise; `show`
 // shows the (by default hidden) Bar or Misc card on the event.
-async function seedList(lines: Partial<typeof s.pullListLines.$inferInsert>[], show: ("bar-pull-list" | "misc-pull-list")[] = []) {
+// FLOW-492: `pullers` puts users on a list's pullers.
+async function seedList(lines: Partial<typeof s.pullListLines.$inferInsert>[], show: ("bar-pull-list" | "misc-pull-list")[] = [],
+  pullers: { list: "rental" | "bar" | "misc"; userId: string }[] = []) {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await seedInventory({ items: [chairs(), chafingDish()] });
   await browserDb(async (db) => {
@@ -29,6 +31,8 @@ async function seedList(lines: Partial<typeof s.pullListLines.$inferInsert>[], s
       await db.insert(s.pullListLines).values(lines.map((line) => ({ pullListId: list.id, list: "rental", name: "", ...line })));
     if (show.length)
       await db.insert(s.eventCardChoices).values(show.map((cardId) => ({ eventId: fallGala().id, cardId, shown: true })));
+    if (pullers.length)
+      await db.insert(s.pullListPullers).values(pullers.map((puller) => ({ pullListId: list.id, ...puller })));
   });
 }
 
@@ -196,12 +200,13 @@ test("gives the Admin the pullers, schedule, Regenerate and ⋯ details", async 
 
 // FLOW-479 AC1, AC2 and AC4: a Sales Manager with Events write gets the Staff
 // view: search, check and add lines, and remove only their own unchecked lines.
+// FLOW-492: only on a list they pull.
 databaseTest("gives other staff the simple view: search, check, add and remove their own unchecked lines", async ({ page }) => {
   const manager = seedUsers.find((u) => u.role === "sales_manager")!;
   await seedList([
     { itemId: chairs().id, name: "Chiavari Chair", quantity: 40, sourceKey: "line:chairs" },
     { name: "Synthetic vases", quantity: 2, createdBy: signedInUser.id },
-  ]);
+  ], [], [{ list: "rental", userId: manager.id }]);
   await mockBrowserAuth(page, { userId: manager.id });
   await openPullList(page);
 
@@ -236,4 +241,41 @@ databaseTest("gives other staff the simple view: search, check, add and remove t
   await expect(page.getByRole("button", { name: "Remove Synthetic vases" })).toHaveCount(0);
   await page.getByRole("button", { name: "Remove Balloon arch kit" }).click();
   await expect(row(page, "Balloon arch kit")).toHaveCount(0);
+});
+
+// FLOW-492 AC1, AC2 and AC4: a non-Admin sees only the lists they pull; the Admin sees every list.
+const barPuller = () => seedUsers.find((u) => u.role === "sales_manager")!;
+const seedThreeLists = () => seedList([
+  { itemId: chairs().id, name: "Chiavari Chair", quantity: 40 },
+  { list: "bar", name: "Synthetic ice bins", quantity: 2 },
+  { list: "misc", name: "Synthetic vases", quantity: 3 },
+], ["bar-pull-list", "misc-pull-list"], [{ list: "bar", userId: barPuller().id }]);
+
+test("shows the Admin all three pull lists whether or not they pull them (FLOW-492 AC4)", async ({ page }) => {
+  await seedThreeLists();
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(card(page, "Rental")).toBeVisible();
+  await expect(card(page, "Bar")).toBeVisible();
+  await expect(card(page, "Misc")).toBeVisible();
+});
+
+databaseTest("shows a puller only the list they pull, where they check lines off (FLOW-492 AC1)", async ({ page }) => {
+  await seedThreeLists();
+  await mockBrowserAuth(page, { userId: barPuller().id });
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(card(page, "Bar")).toBeVisible();
+  await expect(card(page, "Rental")).toHaveCount(0);
+  await expect(card(page, "Misc")).toHaveCount(0);
+  await page.getByRole("button", { name: "Cross off Synthetic ice bins" }).click();
+  await expect(page.getByRole("button", { name: "Cross off Synthetic ice bins" })).toHaveAttribute("aria-pressed", "true");
+});
+
+databaseTest("shows no pull list to a non-Admin who pulls none (FLOW-492 AC2)", async ({ page }) => {
+  await seedThreeLists();
+  // Another Sales Manager, who pulls no list.
+  await mockBrowserAuth(page, { userId: seedUsers.filter((u) => u.role === "sales_manager")[1].id });
+  const loaded = page.waitForResponse((response) => response.url().endsWith(`/api/events/${fallGala().id}/pull-list`));
+  await page.goto(`/#/events/${fallGala().id}`);
+  expect((await (await loaded).json()).lists).toEqual([]);
+  await expect(page.locator("[data-pull-list]")).toHaveCount(0);
 });

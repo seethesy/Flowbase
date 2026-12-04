@@ -89,6 +89,9 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-511: the file import subtitles, reworded for PDF-only files and new leads.
+      "imports.files.proposals-subtitle",
+      "imports.files.beos-subtitle",
       // FLOW-487: the Bar plan card, replaced by the Drinks card.
       "event-planning.add-tier-line.add-bar-tier",
       "event-planning.bar-plan-section.bar-plan",

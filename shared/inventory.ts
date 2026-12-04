@@ -320,6 +320,8 @@ export const itemInputSchema = z
     subtype: z.string().nullable().default(null),
     code: text(60).default(""),
     name: z.string().trim().min(1, "Name is required.").max(200),
+    item: text(200).optional(),
+    subitem: text(200).optional(),
     category: text(100).default(""),
     categoryId: id.nullable().optional(),
     typeId: id.nullable().optional(),
@@ -344,6 +346,10 @@ export const itemInputSchema = z
     bar: barDetailsSchema.optional(),
   })
   .superRefine((item, ctx) => {
+    if (item.item !== undefined && !item.item.trim())
+      ctx.addIssue({ code: "custom", path: ["item"], message: "Item is required." });
+    if (item.item !== undefined && [item.item, item.subitem].filter(Boolean).join(" – ").length > 200)
+      ctx.addIssue({ code: "custom", path: ["item"], message: "Item and Subitem together must be 200 characters or fewer." });
     const subtypes: readonly string[] = subtypesByKind[item.kind];
     const valid =
       item.kind === "service"
@@ -452,6 +458,8 @@ export const itemSchema = z.object({
   subtype: z.string().nullable(),
   code: z.string(),
   name: z.string(),
+  item: z.string().default(""),
+  subitem: z.string().default(""),
   category: z.string(),
   categoryId: id.nullable().default(null),
   typeId: id.nullable().default(null),

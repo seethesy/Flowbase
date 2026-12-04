@@ -90,7 +90,9 @@ test("Inventory, Ingredient and Bar tables save inline item names", async ({ pag
   ]) {
     await page.goto(`/#${path}`);
     const row = page.getByRole("row", { name: new RegExp(before) });
-    await row.getByRole("button", { name: before }).click();
+    // Master Inventory now also offers the base Item as a column (FLOW-485).
+    // Edit the first, display-name column when both carry the same text.
+    await row.getByRole("button", { name: before }).first().click();
     await page.locator("tbody tr input.table-edit-input").fill(after);
     await saveInline(page, "/api/inventory/items/", "PATCH");
     await page.reload();

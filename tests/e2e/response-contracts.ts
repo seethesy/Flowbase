@@ -54,6 +54,7 @@ import {
   proposalDeleteResultSchema,
 } from "../../shared/proposals";
 import { proposalCatalogSchema, proposalMappingSchema } from "../../shared/proposal-mapping";
+import { importLeadResultSchema } from "../../shared/import-file-match";
 import { addendumSchema, contractListSchema, contractSchema, openAddendumSchema } from "../../shared/contracts";
 import {
   itemSchema,
@@ -86,6 +87,7 @@ import { communicationSchema } from "../../shared/communications";
 import { sopSchema, sopSummarySchema } from "../../shared/sops";
 import { historyEntrySchema } from "../../shared/audit";
 import { clientRecipeSchema, recipeSchema, scaledRecipeSchema } from "../../shared/recipes";
+import { associatedItemViewSchema, masterItemLookupSchema } from "../../shared/associated-items";
 import {
   businessDefaultsSchema,
   businessSettingsSchema,
@@ -236,6 +238,8 @@ export function responseSchema(
   }
   if (resource === "inventory") {
     const tail = path.split("/")[5];
+    if (id === "master-items") return masterItemLookupSchema;
+    if (tail === "associated-items") return associatedItemViewSchema.array();
     if (id === "categories") return !action && method === "GET"
       ? z.object({ categories: inventoryCategorySchema.array(), types: inventoryTypeSchema.array() })
       : inventoryCategorySchema;
@@ -261,6 +265,7 @@ export function responseSchema(
     return !action && method === "GET" ? itemSchema.array() : itemSchema;
   }
   if (resource === "recipes") {
+    if (action === "associated-items") return associatedItemViewSchema.array();
     if (id === "client") return clientRecipeSchema.array();
     // The stored client recipe book (FLOW-301).
     if (id === "client-book") return documentSchema;
@@ -329,6 +334,8 @@ export function responseSchema(
     if (id === "files" && !action) return proposalLibraryFileSchema.array();
     // FLOW-376 AC4: whether a proposal template exists.
     if (id === "template" && !action) return proposalTemplateStatusSchema;
+    // FLOW-511: the whole catalog, for the bulk import's reviews.
+    if (id === "catalog" && !action) return proposalCatalogSchema;
     if (id === "event") {
       const tail = path.split("/");
       if (tail.includes("contracts")) return contractSchema.array();
@@ -366,6 +373,8 @@ export function responseSchema(
     if (id === "modules")
       return action ? importModuleSchema : importModuleSchema.array();
     if (id === "dry-run") return importRowPlanSchema.array();
+    // FLOW-511: a bulk-imported file's new lead.
+    if (id === "leads") return importLeadResultSchema;
     if (action === "rows") return importBatchResultSchema;
     return !id && method === "GET" ? importLogSchema.array() : importLogSchema;
   }

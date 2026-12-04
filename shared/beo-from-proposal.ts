@@ -8,19 +8,26 @@ export const mayGenerateBeoFrom = (stage: ProposalStage) => beoFromProposalStage
 
 const months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const pad = (value: number) => String(value).padStart(2, "0");
+// "December", "Dec" or "Sept" as 1–12; 0 for anything else.
+export function monthNumber(name: string): number {
+  const word = name.toLowerCase().replace(/\.$/, "");
+  if (word.length < 3) return 0;
+  return months.findIndex((month) => month === word || (word.length <= 4 && month.startsWith(word))) + 1;
+}
 
 // "5/8/2027", "May 8th, 2027" or "2027-05-08" as a date; anything else is null.
 export function proposalDate(value: string): string | null {
   const text = value.trim();
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   const slash = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
-  const words = /^([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/i.exec(text);
+  // Long or short month names: "December 5, 2026", "Dec 5, 2026", "Dec. 5th, 2026" (FLOW-509).
+  const words = /^([a-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/i.exec(text);
   const [year, month, day] = iso
     ? [Number(iso[1]), Number(iso[2]), Number(iso[3])]
     : slash
       ? [Number(slash[3]), Number(slash[1]), Number(slash[2])]
       : words
-        ? [Number(words[3]), months.indexOf(words[1].toLowerCase()) + 1, Number(words[2])]
+        ? [Number(words[3]), monthNumber(words[1]), Number(words[2])]
         : [0, 0, 0];
   if (!year || month < 1 || month > 12 || day < 1) return null;
   const check = new Date(Date.UTC(year, month - 1, day));

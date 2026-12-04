@@ -67,18 +67,21 @@ test("ten proposal files land on their events, after one match is changed (AC1, 
   ]);
   const review = page.getByRole("table", { name: "Proposal files" });
   const row = (label: string) => review.getByRole("row", { name: label, exact: true });
-  await expect(review.getByRole("row")).toHaveCount(8);
+  // Seven file rows, the header, and Mystery.pdf's new-lead fields.
+  await expect(review.getByRole("row")).toHaveCount(9);
   // The name points at the event; the day tells the two Acme galas apart.
   await expect(row("Luana_ Holiday Party 12.5.docx + Luana_ Holiday Party 12.5.pdf").getByRole("combobox", { name: /^Event for/ })).toContainText("Luana: Holiday Party");
   await expect(row("Acme Gala 11.13.docx + Acme Gala 11.13.pdf").getByRole("combobox", { name: /^Event for/ })).toContainText("Nov 13, 2027");
   await expect(row("Acme Gala 11.14.docx").getByRole("combobox", { name: /^Event for/ })).toContainText("Nov 14, 2026");
   await expect(row("Sample Garden Lunch 6.12.docx").getByRole("combobox", { name: /^Stage for/ })).toContainText("From the event: Closed");
   const mystery = row("Mystery.pdf");
-  await expect(mystery).toContainText("No match: choose the event or skip");
+  // FLOW-511: an unmatched file defaults to Create new lead, and can't be read for a date.
+  await expect(mystery.getByRole("combobox", { name: "Event for Mystery.pdf" })).toContainText("Create new lead");
+  await expect(review.getByRole("group", { name: "New lead for Mystery.pdf" }).getByRole("alert")).toHaveText("The new lead needs a date.");
 
-  // AC3: the unmatched file stops Confirm until it is matched or skipped.
+  // AC3: the unmatched file stops Confirm until it is given a lead or skipped.
   await page.getByRole("button", { name: "Import proposals" }).click();
-  await expect(page.getByText("Choose the event for every file, or skip it, before importing.")).toBeVisible();
+  await expect(page.getByText("Give every new lead a title and a date before importing.")).toBeVisible();
   await choose(mystery.getByRole("combobox", { name: "Event for Mystery.pdf" }), "skip");
   // Change one match: this year's Acme file belongs to the Testwood reunion.
   await choose(row("Acme Gala 11.14.docx").getByRole("combobox", { name: "Event for Acme Gala 11.14.docx" }), testwood.id);

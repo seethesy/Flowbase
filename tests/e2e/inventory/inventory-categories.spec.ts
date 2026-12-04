@@ -4,7 +4,7 @@ test("Admin creates a category and type inside the New Item form and saves both"
   await page.goto("/#/inventory");
   await page.getByRole("button", { name: "New Item", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Name *").fill("Synthetic rental item");
+  await dialog.getByLabel("Item *").fill("Synthetic rental item");
   const category = dialog.getByRole("combobox", { name: "Category", exact: true });
   await category.click();
   await dialog.getByRole("textbox", { name: "Add option" }).fill("Synthetic equipment");

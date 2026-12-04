@@ -7,6 +7,7 @@ import {
   pullLineStatusInputSchema,
   pullLineUpdateSchema,
   pullScheduleInputSchema,
+  pullSubitemInputSchema,
 } from "../../../shared/pull-list";
 import { rentalRequestUpdateSchema } from "../../../shared/rental-requests";
 import { truckAssignmentInputSchema, truckInputSchema, truckLineInputSchema, truckStatusSchema } from "../../../shared/trucks";
@@ -36,6 +37,7 @@ import {
   setPullPullers,
   setPullLineStatus,
   setPullSchedule,
+  setPullSubitem,
   updatePullLine,
 } from "../../records/events/pull-list";
 
@@ -139,6 +141,13 @@ export function preparationRoutes(options: { withDb?: RunWithDb }) {
     const lineId = idParam(c, "Pull list line", "lineId");
     const input = await parseBody(c, pullLineUpdateSchema);
     return c.json(await record(c, (db, actor) => updatePullLine(db, actor, id, lineId, input)));
+  });
+  // FLOW-493: the Subitem for an "Each event picks" line (Admin).
+  routes.put("/:id/pull-list/lines/:lineId/subitem", read, async (c) => {
+    const id = idParam(c, "Event");
+    const lineId = idParam(c, "Pull list line", "lineId");
+    const input = await parseBody(c, pullSubitemInputSchema);
+    return c.json(await record(c, (db, actor) => setPullSubitem(db, actor, id, lineId, input)));
   });
   routes.post("/:id/pull-list/lines/:lineId/status", read, async (c) => {
     const id = idParam(c, "Event");

@@ -65,6 +65,10 @@ const sue = as(people.sue, "salesperson");
 
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
+  // FLOW-492: pullers are active team members.
+  await db.insert(schema.users).values(Object.entries(people).map(([name, id]) => ({
+    id, email: `${name}.${id}@example.test`, name: `Synthetic ${name}`, role: "staff" as const, mobile: "", status: "active" as const,
+  }))).onConflictDoUpdate({ target: schema.users.id, set: { status: "active", archivedAt: null } });
 });
 // Catalog rows this file creates. They are removed by id, so seeded defaults (list
 // values, sections) that other test files rely on stay in place.
@@ -186,6 +190,9 @@ const planned = async () => {
 };
 const pullList = (eventId: string) => admin.send<PullList>("GET", `/api/events/${eventId}/pull-list`);
 const kitchen = (eventId: string) => admin.send<KitchenMenu>("GET", `/api/events/${eventId}/kitchen-menu`);
+// FLOW-492: a non-Admin works only on the lists they pull.
+const setPullers = (eventId: string, list: "rental" | "bar" | "misc", userIds: string[]) =>
+  admin.send<PullList>("PUT", `/api/events/${eventId}/pull-list/pullers`, { list, userIds });
 const names = (list: PullList) => list.lists.flatMap((each) => each.lines.map((line) => `${each.list}:${line.name}:${line.quantity}`)).sort();
 
 describe("FLOW-142 truck scheduling", () => {
@@ -375,6 +382,7 @@ describe("pull list (FLOW-134)", () => {
   it("records who moved a line along and when, for anyone on the event", async () => {
     const { event } = await planned();
     const line = (await pullList(event.id)).lists.flatMap((g) => g.lines)[0];
+    await setPullers(event.id, line.list, [people.sam]);
     const updated = await sam.send<PullList>("POST", `/api/events/${event.id}/pull-list/lines/${line.id}/status`, { status: "pulled" });
     const moved = updated.lists.flatMap((g) => g.lines).find((l) => l.id === line.id)!;
     expect(moved.status).toBe("pulled");
@@ -441,6 +449,7 @@ describe("pull list access (FLOW-479)", () => {
 
   it("gives the Admin every tool and a Sales Manager with Events write the staff view", async () => {
     const { event } = await planned();
+    await setPullers(event.id, "rental", [people.manager]);
     const own = await pullList(event.id);
     expect(own.can).toEqual({ manage: true, add: true, check: true });
     expect(own.lists.flatMap((g) => g.lines).every((l) => l.canRemove)).toBe(true);
@@ -452,6 +461,7 @@ describe("pull list access (FLOW-479)", () => {
 
   it("lets staff add lines, check them off and remove their own line until it is checked", async () => {
     const { event } = await planned();
+    await setPullers(event.id, "misc", [people.manager, people.sam]);
     const path = `/api/events/${event.id}/pull-list`;
     const candles = await rental("Candles", "decor");
     await manager.send("POST", `${path}/lines`, { list: "misc", itemId: candles.id, quantity: 24 }, 201);
@@ -481,6 +491,8 @@ describe("pull list access (FLOW-479)", () => {
 
   it("refuses staff the Admin's actions (403) and changes nothing", async () => {
     const { event } = await planned();
+    await setPullers(event.id, "rental", [people.manager]);
+    await setPullers(event.id, "misc", [people.manager]);
     const path = `/api/events/${event.id}/pull-list`;
     const before = await pullList(event.id);
     const chair = lineNamed(before, "Gold chair");
@@ -506,6 +518,64 @@ describe("pull list access (FLOW-479)", () => {
     expect(after.scheduledAt).toBeNull();
     expect(names(after).some((name) => name.includes("Rug"))).toBe(false);
     expect(names(after)).toContain("misc:Synthetic urn:null");
+  });
+});
+
+// FLOW-492: a non-Admin sees and works on only the lists they pull; the Admin on every list.
+describe("pull list pullers' access (FLOW-492)", () => {
+  const manager = as(people.manager, "sales_manager");
+  const lists = (list: PullList) => list.lists.map((each) => each.list);
+
+  it("sends a non-Admin only the lists they pull, and the Admin all three", async () => {
+    const { event } = await planned();
+    const path = `/api/events/${event.id}/pull-list`;
+    expect(lists(await manager.send<PullList>("GET", path))).toEqual([]);
+    await setPullers(event.id, "bar", [people.manager]);
+    const view = await manager.send<PullList>("GET", path);
+    expect(lists(view)).toEqual(["bar"]);
+    expect(view.tbdCount).toBe(0);
+    expect(lists(await sam.send<PullList>("GET", path))).toEqual([]);
+    expect(lists(await pullList(event.id))).toEqual(["rental", "bar", "misc"]);
+  });
+
+  it("refuses a non-puller's line changes (403) and lets the puller work on their own list", async () => {
+    const { event } = await planned();
+    const path = `/api/events/${event.id}/pull-list`;
+    const chair = (await pullList(event.id)).lists.flatMap((g) => g.lines).find((l) => l.name === "Gold chair")!;
+    expect(chair.list).toBe("rental");
+    await setPullers(event.id, "bar", [people.manager]);
+    const refused: [string, string, unknown][] = [
+      ["POST", `${path}/lines/${chair.id}/status`, { status: "pulled" }],
+      ["POST", `${path}/lines/${chair.id}/archive`, {}],
+      ["POST", `${path}/lines`, { list: "rental", name: "Synthetic rug" }],
+    ];
+    for (const [method, url, body] of refused) {
+      expect((await manager.call(method, url, body)).status, `${method} ${url}`).toBe(403);
+      expect((await sam.call(method, url, body)).status, `${method} ${url}`).toBe(403);
+    }
+    const [row] = await db.select().from(schema.pullListLines).where(eq(schema.pullListLines.id, chair.id));
+    expect(row.status).toBe("to_pull");
+    const added = await manager.send<PullList>("POST", `${path}/lines`, { list: "bar", name: "Synthetic ice bins", quantity: 2 }, 201);
+    const bins = added.lists.flatMap((g) => g.lines).find((l) => l.name === "Synthetic ice bins")!;
+    const checked = await manager.send<PullList>("POST", `${path}/lines/${bins.id}/status`, { status: "pulled" });
+    expect(checked.lists.flatMap((g) => g.lines).find((l) => l.id === bins.id)?.status).toBe("pulled");
+    // The Admin works on every list without being a puller.
+    await admin.send("POST", `${path}/lines/${chair.id}/status`, { status: "pulled" });
+  });
+
+  it("shows pull entries in Production only to the Admin and that list's pullers", async () => {
+    const { event } = await planned();
+    await admin.send("PUT", `/api/events/${event.id}/pull-list/schedule`, { date: "2026-12-10", time: "09:30" });
+    await setPullers(event.id, "rental", [people.manager]);
+    const pulls = async (who: ReturnType<typeof as>) => {
+      const response = await who.call("GET", `/api/production/events/${event.id}`);
+      if (response.status !== 200) return [];
+      return ((await response.json()) as { items: { type: string }[] }).items.filter((item) => item.type === "pull");
+    };
+    expect((await pulls(admin)).length).toBeGreaterThan(0);
+    expect((await pulls(manager)).length).toBeGreaterThan(0);
+    await setPullers(event.id, "rental", []);
+    expect(await pulls(manager)).toEqual([]);
   });
 });
 

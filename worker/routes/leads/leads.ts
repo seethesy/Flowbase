@@ -160,7 +160,12 @@ export function leadRoutes(options: {
   routes.put("/:id", requirePermission("leads.update"), async (c) => {
     const id = idParam(c, "Lead");
     const input = await parseBody(c, leadUpdateSchema);
-    return c.json(await record(c, (db, actor) => updateLead(db, actor, id, input)));
+    return c.json(await record(c, async (db, actor) => {
+      const lead = await updateLead(db, actor, id, input);
+      // FLOW-491: a guest-count change reaches the Active proposal's Drinks lines.
+      await draftEventProposals(db, c.env ?? {}, id);
+      return lead;
+    }));
   });
   // FLOW-436: dismiss one of the record's warnings for everyone; whoever may
   // update the lead may dismiss.

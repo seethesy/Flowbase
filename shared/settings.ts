@@ -157,6 +157,7 @@ export const SUPABASE_PRO_STORAGE_BYTES = 100 * 1024 ** 3;
 export const SUPABASE_PRO_DISK_BYTES = 8 * 1024 ** 3;
 
 export const businessDefaultsSchema = z.object({
+  pullListBufferPercent: z.number().finite().min(0).max(1000).default(0),
   defaultTaskManagers: z.discriminatedUnion("mode", [
     z.object({ mode: z.literal("all_admins"), userIds: z.array(id).default([]) }),
     z.object({ mode: z.literal("people"), userIds: z.array(id).max(20).refine((ids) => new Set(ids).size === ids.length, "List each manager once.") }),

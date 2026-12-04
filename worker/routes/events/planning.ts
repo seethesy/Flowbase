@@ -25,6 +25,7 @@ import {
   setManualRequirements,
 } from "../../records/inventory/allocations";
 import { getEventDrinks, setEventDrinks } from "../../records/events/drinks";
+import { draftEventProposals } from "../../records/sales/proposals";
 import {
   eventConflicts,
   eventReservations,
@@ -146,7 +147,12 @@ export function planningRoutes(options: { withDb?: RunWithDb }) {
   routes.put("/events/:id/drinks", requirePermission("events.write"), async (c) => {
     const id = idParam(c, "Event");
     const input = await parseBody(c, eventDrinksInputSchema);
-    return c.json(await record(c, (db, actor) => setEventDrinks(db, actor, id, input)));
+    return c.json(await record(c, async (db, actor) => {
+      const drinks = await setEventDrinks(db, actor, id, input);
+      // FLOW-491: the Active proposal's Drinks lines follow the card.
+      await draftEventProposals(db, c.env ?? {}, id);
+      return drinks;
+    }));
   });
   routes.get(
     "/inventory/items/:id/allocations",

@@ -46,6 +46,8 @@ export const proposalsApi = {
   mapping: (id: string) => request(proposalMappingSchema.nullable(), at("proposals", id, "mapping")),
   previousMapping: (id: string) => request(proposalMappingSchema.nullable(), at("proposals", id, "previous-mapping")),
   catalog: (id: string) => request(proposalCatalogSchema, at("proposals", id, "catalog")),
+  // FLOW-511: the same before a proposal exists (the bulk import's review).
+  catalogAll: () => request(proposalCatalogSchema, "/api/proposals/catalog"),
   saveMapping: (id: string, input: ProposalMapping) => request(proposalMappingSchema, at("proposals", id, "mapping"), "PUT", input),
   // FLOW-337: the event's BEO from this proposal (Closing or Closed).
   generateBeo: (id: string) => request(beoViewSchema, at("proposals", id, "beo"), "POST", {}),

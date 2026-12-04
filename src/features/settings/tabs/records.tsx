@@ -16,15 +16,16 @@ import { CategoriesCard } from "../../inventory/inventory-categories";
 import { LocationsCard } from "../../inventory/inventory-sections";
 import { ImportsCard } from "../imports";
 import { LayoutRow } from "../../../app/live-edit/layout-row";
+import { SettingsFieldBox, SettingsFields } from "../settings-fields";
 import { EventCardsSettingsCard } from "../event-cards-settings";
 import { DrinkPackagesCard } from "../drink-packages";
 import "../event-records-settings.css";
 
-// Lists, per-guest ratios and event cards on the left; fields, categories and
+// Lists, per-guest ratios, pull-list buffer and event cards on the left; fields, categories and
 // locations on the right; drink packages and imports full width below
 // (FLOW-472, FLOW-483, FLOW-484).
 const columns: CodeColumns = {
-  columns: [["lists", "ratio-defaults", "event-cards"], ["fields", "categories", "locations"]],
+  columns: [["lists", "ratio-defaults", "pull-list-buffer", "event-cards"], ["fields", "categories", "locations"]],
   below: ["drink-packages", "imports"],
 };
 
@@ -34,6 +35,7 @@ export function RecordsTab() {
   return <PageGrid pageKey="settings.records" columns={columns}>
     <Block id="lists" name="Lists" h={20}><ListSettings /></Block>
     {manage && <Block id="ratio-defaults" name="Per-guest ratio defaults" h={10}><RatioDefaultsCard /></Block>}
+    {manage && <Block id="pull-list-buffer" name="Pull list buffer" h={5}><PullListBufferCard /></Block>}
     {manage && <Block id="event-cards" name="Event cards" h={14}><EventCardsSettingsCard /></Block>}
     <Block id="fields" name="Fields" h={14}><FieldsCard /></Block>
     <Block id="categories" name="Categories and types" h={12}><CategoriesCard /></Block>
@@ -41,6 +43,27 @@ export function RecordsTab() {
     {manage && <Block id="drink-packages" name="Drink packages" h={16}><DrinkPackagesCard /></Block>}
     {permissions.can("imports.run") && <Block id="imports" name="Imports" h={14}><ImportsCard /></Block>}
   </PageGrid>;
+}
+
+function PullListBufferCard() {
+  const settings = useBusinessSettings();
+  const [value, setValue] = useState(String(settings.defaults.pullListBufferPercent));
+  const save = useSaveState();
+  return <Section title={<T id="settings.records.pull-list-buffer">Pull list buffer</T>} collapsible>
+    <form onSubmit={(event) => {
+      event.preventDefault();
+      void save.run(async () => {
+        const latest = (await settingsApi.load()).defaults;
+        await settingsApi.saveDefaults({ ...latest, pullListBufferPercent: Number(value) });
+      }, "Pull list buffer saved.");
+    }}>
+      <SettingsFields cardKey="pull-list-buffer"><SettingsFieldBox id="pull-list-buffer-percent"><FormField label={<T id="settings.records.pull-list-buffer-percent">Default buffer (%)</T>}>
+        <input type="number" min="0" max="1000" step="any" value={value} onChange={(event) => setValue(event.target.value)} />
+      </FormField></SettingsFieldBox></SettingsFields>
+      <SaveMessages error={save.error} notice={save.notice} />
+      <Button type="submit" disabled={save.busy}><T id="settings.records.save-pull-list-buffer">Save buffer</T></Button>
+    </form>
+  </Section>;
 }
 
 function ListSettings() {

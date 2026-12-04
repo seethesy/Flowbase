@@ -35,6 +35,30 @@
     "archived.roles.empty": [],
     "archived.roles.restore": [],
     "archived.roles.title": [],
+    "associated-items.actions": [],
+    "associated-items.add": [],
+    "associated-items.archived-warning": [],
+    "associated-items.buffer": [],
+    "associated-items.count-once": [],
+    "associated-items.default-percent": [
+      "percent"
+    ],
+    "associated-items.each-event-picks": [],
+    "associated-items.how-many": [],
+    "associated-items.item": [],
+    "associated-items.none": [],
+    "associated-items.per-event": [],
+    "associated-items.per-guest": [],
+    "associated-items.per-guests": [
+      "count"
+    ],
+    "associated-items.per-serving": [],
+    "associated-items.per-stock-unit": [],
+    "associated-items.pick-item": [],
+    "associated-items.remove": [],
+    "associated-items.save": [],
+    "associated-items.subitem": [],
+    "associated-items.title": [],
     "attachments.attachments.add-files": [],
     "attachments.attachments.loading-files": [],
     "attachments.attachments.no-files-yet": [],
@@ -138,6 +162,7 @@
     "beo.import.cancel": [],
     "beo.import.close": [],
     "beo.import.confirm": [],
+    "beo.import.contacts": [],
     "beo.import.create-event": [],
     "beo.import.description": [],
     "beo.import.drinks": [],
@@ -157,6 +182,7 @@
     "beo.import.no-schedule": [],
     "beo.import.open-beo": [],
     "beo.import.other": [],
+    "beo.import.prep": [],
     "beo.import.read": [],
     "beo.import.review-description": [
       "file"
@@ -164,6 +190,7 @@
     "beo.import.review-title": [],
     "beo.import.saved": [],
     "beo.import.schedule": [],
+    "beo.import.schedule-notes": [],
     "beo.import.setup": [],
     "beo.import.staff": [],
     "beo.import.summary": [],
@@ -454,6 +481,7 @@
       "openSlots"
     ],
     "event-beo.event-beo-section.open-beo-page": [],
+    "event-beo.event-beo-section.other-drinks": [],
     "event-beo.event-beo-section.parking": [
       "parkingNotes"
     ],
@@ -712,6 +740,14 @@
     "event-preparation.event-planning-progress-section.will-move-to-preparation-and": [
       "title"
     ],
+    "event-preparation.event-pull-list-section.lines-added-hidden.one": [
+      "count",
+      "list"
+    ],
+    "event-preparation.event-pull-list-section.lines-added-hidden.other": [
+      "count",
+      "list"
+    ],
     "event-preparation.event-pull-list-section.lines-need-a-quantity.one": [
       "count"
     ],
@@ -740,6 +776,7 @@
     "event-preparation.event-pull-list-section.short": [
       "shortfall"
     ],
+    "event-preparation.event-pull-list-section.show-hidden-list": [],
     "event-preparation.event-pull-list-section.start-pulling-date": [],
     "event-preparation.event-pull-list-section.start-pulling-time": [],
     "event-preparation.event-pull-list-section.status-by": [
@@ -758,6 +795,7 @@
     "event-preparation.pull-line-row.no-quantity-yet-tbd": [],
     "event-preparation.pull-line-row.not-linked-to-an-inventory": [],
     "event-preparation.pull-line-row.notes.placeholder": [],
+    "event-preparation.pull-line-row.pick-a-subitem": [],
     "event-preparation.pull-print-sheet.pulling-starts": [
       "date",
       "scheduledTime"
@@ -781,6 +819,9 @@
     ],
     "event-preparation.regenerate-button.regenerate": [],
     "event-preparation.regenerate-button.removed-by-hand-kept": [],
+    "event-preparation.regenerate-button.skipped": [
+      "items"
+    ],
     "event-proposals.event-proposal-plan.menu": [],
     "event-proposals.event-proposal-plan.payment-schedule": [],
     "event-proposals.event-proposal-plan.plan": [
@@ -1164,7 +1205,7 @@
     ],
     "imports.files.admin-only": [],
     "imports.files.all-imports": [],
-    "imports.files.beos-subtitle": [],
+    "imports.files.beos-subtitle-2": [],
     "imports.files.beos-title": [],
     "imports.files.choose-event": [],
     "imports.files.choose-files": [],
@@ -1180,6 +1221,7 @@
     "imports.files.column-title": [],
     "imports.files.confirm-beos": [],
     "imports.files.confirm-proposals": [],
+    "imports.files.create-new-lead": [],
     "imports.files.download-csv": [],
     "imports.files.existing-replace": [],
     "imports.files.existing-skip": [],
@@ -1189,7 +1231,7 @@
     "imports.files.mode-add": [],
     "imports.files.mode-new": [],
     "imports.files.no-match": [],
-    "imports.files.proposals-subtitle": [],
+    "imports.files.proposals-subtitle-2": [],
     "imports.files.proposals-title": [],
     "imports.files.reading": [],
     "imports.files.review": [],
@@ -1197,10 +1239,17 @@
     "imports.files.review-description": [],
     "imports.files.review-done": [],
     "imports.files.review-file": [],
+    "imports.files.review-proposal-description": [],
     "imports.files.review-title": [
       "file"
     ],
     "imports.files.skip": [],
+    "imports.files.status-read": [
+      "expected",
+      "found"
+    ],
+    "imports.files.status-reading": [],
+    "imports.files.status-unreadable": [],
     "imports.files.summary": [],
     "imports.files.summary-counts": [
       "created",
@@ -1208,6 +1257,9 @@
       "replaced",
       "skipped",
       "versions"
+    ],
+    "imports.files.summary-leads": [
+      "leads"
     ],
     "imports.import-flow.check-rows": [],
     "imports.import-flow.choose-a-column-for": [],
@@ -1441,6 +1493,7 @@
     "inventory-item-form.item-form-fields.group": [],
     "inventory-item-form.item-form-fields.house-pick": [],
     "inventory-item-form.item-form-fields.internal-cost": [],
+    "inventory-item-form.item-form-fields.item": [],
     "inventory-item-form.item-form-fields.items-per-case": [],
     "inventory-item-form.item-form-fields.kind": [],
     "inventory-item-form.item-form-fields.lead-time-days": [],
@@ -1486,6 +1539,7 @@
     "inventory-item-form.item-form-fields.stock-unit": [],
     "inventory-item-form.item-form-fields.storage-area": [],
     "inventory-item-form.item-form-fields.subcategory": [],
+    "inventory-item-form.item-form-fields.subitem": [],
     "inventory-item-form.item-form-fields.submit-for-approval": [],
     "inventory-item-form.item-form-fields.subtype": [],
     "inventory-item-form.item-form-fields.tier": [],
@@ -2868,6 +2922,9 @@
     "settings.list-settings.the-choices-offered-in-forms": [],
     "settings.ratio-defaults.per-guest-ratio-defaults": [],
     "settings.ratio-defaults.save": [],
+    "settings.records.pull-list-buffer": [],
+    "settings.records.pull-list-buffer-percent": [],
+    "settings.records.save-pull-list-buffer": [],
     "settings.settings-history.changes-to-settings-and-lists": [],
     "settings.settings-history.label": [],
     "settings.settings-history.no-changes-yet": [],
@@ -3585,6 +3642,7 @@
     "labels.department.",
     "labels.document-type.",
     "labels.hold-status.",
+    "labels.import-new-lead.",
     "labels.import-outcome.",
     "labels.item-kind.",
     "labels.item-subtype.",
@@ -3887,6 +3945,7 @@
     },
     "inventory.detail": {
       "blocks": [
+        "associated-items",
         "cost-history",
         "included-items",
         "item-facts",
@@ -4090,6 +4149,7 @@
     },
     "recipes.detail": {
       "blocks": [
+        "associated-items",
         "dish",
         "ingredients",
         "method",
@@ -4217,6 +4277,7 @@
         "imports",
         "lists",
         "locations",
+        "pull-list-buffer",
         "ratio-defaults"
       ],
       "fieldCards": []

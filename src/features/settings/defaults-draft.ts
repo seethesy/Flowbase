@@ -9,7 +9,7 @@ import type { BusinessDefaults } from "../../../shared/settings";
 export type DefaultsCard = "defaults" | "sms" | "ratios";
 const smsFields = ["urgentNotificationTypes", "monthlySmsCap"] as const satisfies readonly (keyof BusinessDefaults)[];
 const ratioFields = ["ratioDefaults"] as const satisfies readonly (keyof BusinessDefaults)[];
-const others = new Set<keyof BusinessDefaults>([...smsFields, ...ratioFields]);
+const others = new Set<keyof BusinessDefaults>([...smsFields, ...ratioFields, "pullListBufferPercent"]);
 
 // The fields a card owns; Defaults owns every field the other two don't.
 export function cardFields(card: DefaultsCard, defaults: BusinessDefaults): (keyof BusinessDefaults)[] {

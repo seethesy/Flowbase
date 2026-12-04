@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { associatedItemsInputSchema } from "../../../shared/associated-items";
+import { getAssociatedItems, masterItemLookup, putAssociatedItems } from "../../records/inventory/associated-items";
 import { z } from "zod";
 import { fullView } from "../../audit/log";
 import { inventoryChangesSchema } from "../../../shared/inventory-changes";
@@ -75,7 +77,7 @@ const categoryCreateSchema = classificationInputSchema.extend({ kind: z.enum(["r
 const classificationChangeSchema = classificationInputSchema.partial().extend({ archived: z.boolean().optional() });
 const typeCreateSchema = classificationInputSchema.extend({ categoryId: uuid });
 const inlineSchema = z.object({
-  field: z.enum(["name", "code", "description", "group", "color", "tier", "categoryId", "typeId", "legacyCategory", "bar.brand", "bar.subcategory", "consumable.preferredVendor", "consumable.parLevel",
+  field: z.enum(["name", "item", "subitem", "code", "description", "group", "color", "tier", "categoryId", "typeId", "legacyCategory", "bar.brand", "bar.subcategory", "consumable.preferredVendor", "consumable.parLevel",
     "consumable.purchaseUnit", "consumable.packCount", "consumable.eachSize.quantity", "consumable.eachSize.unit", "consumable.recipeUnit", "consumable.storageSectionId", "bar.container"]),
   value: z.string().max(5000),
   updatedAt: z.string().datetime(),
@@ -106,6 +108,18 @@ export function inventoryRoutes(options: {
   const record = recordRunner(options.withDb);
   routes.use("*", requireActor(options.resolveActor));
   const flag = (c: AppContext, key: string) => c.req.query(key) === "true";
+
+  routes.get("/master-items", requireAnyPermission("inventory.read", "recipes.read"), async (c) =>
+    c.json(await record(c, (db) => masterItemLookup(db))),
+  );
+  routes.get("/items/:id/associated-items", requirePermission("inventory.read"), async (c) =>
+    c.json(await record(c, (db) => getAssociatedItems(db, "bar", idParam(c, "Bar item")))),
+  );
+  routes.put("/items/:id/associated-items", requirePermission("inventory.write"), async (c) => {
+    const id = idParam(c, "Bar item");
+    const input = await parseBody(c, associatedItemsInputSchema);
+    return c.json(await record(c, (db, actor) => putAssociatedItems(db, actor, "bar", id, input)));
+  });
 
   routes.get("/categories", requirePermission("inventory.read"), async (c) =>
     c.json(await record(c, (db) => listInventoryCategories(db))));
@@ -261,7 +275,14 @@ export function inventoryRoutes(options: {
           if (value && !uuid.safeParse(value).success) throw new ApiError(400, "INVALID_REQUEST", "Invalid location id.");
           input.consumable.storageSectionId = value || null;
         }
-      } else input[field as "name" | "code" | "description" | "group" | "color" | "tier"] = value;
+      } else if (field === "item" || field === "subitem") {
+        if (stored.list !== "master") throw new ApiError(400, "INVALID_FIELD", "Item and Subitem belong to Master inventory.");
+        input[field] = value;
+      } else if (field === "name") {
+        input.name = value;
+        input.item = value;
+        input.subitem = "";
+      } else input[field as "code" | "description" | "group" | "color" | "tier"] = value;
       // FLOW-275: the changed item is checked like a full save (a Bar tier must be
       // rail, mid, high or premium; a name can't be blank).
       const checked = itemInputSchema.safeParse(input);

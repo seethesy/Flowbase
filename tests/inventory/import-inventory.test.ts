@@ -94,6 +94,12 @@ describe("Master Inventory importer (FLOW-78)", () => {
     expect(new Set([5, 6, 7].map((n) => masterExternalKey(at(n)))).size).toBe(3);
     // Unique items keep their plain name.
     expect(at(2).name).toBe("Sample Wire Chafer");
+    expect([5, 6, 7].map((n) => [at(n).item, at(n).subitem])).toEqual([
+      ["Sample Microphone", "wireless"],
+      ["Sample Microphone", "wired"],
+      ["Sample Microphone", "clip-on"],
+    ]);
+    expect(at(2)).toMatchObject({ item: "Sample Wire Chafer", subitem: "" });
   });
 
   it("imports Sternos as a supply and follows Q6 for every other row (AC3)", () => {

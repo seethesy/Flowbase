@@ -21,6 +21,8 @@ Recipes (FLOW-93), costing (FLOW-94), allergens and dietary tags (FLOW-95) and s
 
 ## Recipes importer (FLOW-99)
 
+Recipe pages also show Associated items (FLOW-488), selected from live Master Inventory Items. Recipe editors may save these rows; other recipe viewers see them read-only. The rows are recorded in recipe History and do not yet change pull lists (FLOW-493). See [Inventory](inventory.md#inventory).
+
 Settings › Imports › **Recipes** (Admin, `imports.run`), also opened by **Import recipes** on Kitchen › Recipes, which only Admin sees. It takes one tab's CSV, the recipe book's Menu tab (`Master_Recipe_book - Menu.csv`): Category, Subcategory, a dots-only column C (ignored), Item Name, Ingredients, Allergens and an unheaded column G holding a numbered method. Parsing in `shared/import-recipes.ts`, the importer in `worker/records/kitchen/import-recipes.ts`; synthetic fixture `tests/fixtures/recipe-book.ts`.
 
 - **Row rules** (`recipe_rows` transform, in the browser): values trimmed; Category and Subcategory filled down (Subcategory resets with a new Category); column G read as the method when nothing is mapped to Method; a row with no Item Name skipped and listed; repeated names marked.

@@ -25,6 +25,8 @@ const item: InventoryItem = {
   subtype: "equipment",
   code: "",
   name: "Chafing dish",
+  item: "Chafing dish",
+  subitem: "",
   category: "",
   categoryId: null,
   typeId: null,

@@ -1,14 +1,16 @@
-import { beoImportKind, pdfTextLines, type BeoImportBlock } from "../../../shared/beo-import";
+import { beoImportKind, type BeoImportBlock } from "../../../shared/beo-import";
 import { parseProposalDocx } from "../sales/proposal-docx";
+import { parseProposalPdf } from "../sales/proposal-pdf";
 
 // Reads a BEO file in the browser into blocks for extractBeo (FLOW-338): a Word
-// file as proposal intake reads it (paragraphs and table rows), a PDF line by
-// line from its text (Q3: text PDFs only; a scan has no text to read).
+// file as proposal intake reads it (paragraphs and table rows), a PDF through
+// the shared PDF layout reader (FLOW-508: lines, table rows and two-column
+// pages in reading order; Q3: text PDFs only, a scan has no text to read).
 export async function readBeoFile(file: File): Promise<BeoImportBlock[]> {
   const kind = beoImportKind(file);
   if (!kind) throw new Error("Choose a Word (.docx) or PDF file.");
   try {
-    const blocks = kind === "docx" ? await parseProposalDocx(file) : await pdfLines(file);
+    const blocks = kind === "docx" ? await parseProposalDocx(file) : await parseProposalPdf(file);
     if (!blocks.length) throw new Error("empty");
     return blocks;
   } catch {
@@ -16,24 +18,4 @@ export async function readBeoFile(file: File): Promise<BeoImportBlock[]> {
       ? "This PDF couldn't be read. Only PDFs with text (not scans) can be imported."
       : "This Word file couldn't be read. Check that it's a .docx file and try again.");
   }
-}
-
-async function pdfLines(file: File): Promise<BeoImportBlock[]> {
-  const pdfjs = await import("pdfjs-dist");
-  if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    const { default: workerUrl } = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
-    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  }
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-  const blocks: BeoImportBlock[] = [];
-  try {
-    for (let number = 1; number <= pdf.numPages; number += 1) {
-      const page = await pdf.getPage(number);
-      const content = await page.getTextContent();
-      for (const text of pdfTextLines(content.items)) blocks.push({ id: `block-${blocks.length}`, kind: "paragraph", text });
-    }
-  } finally {
-    await pdf.destroy();
-  }
-  return blocks;
 }

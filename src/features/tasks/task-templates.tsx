@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   offsetLabel,
+  taskTemplateLineKinds,
   taskTypeLabels,
   taskTypes,
   type TaskTemplate,
@@ -183,7 +184,7 @@ function TemplateEditor({
       <FormField label={<T id="task-templates.template-editor.proposal-line-type">Proposal line type</T>} hint={<T id="task-templates.template-editor.automatically-apply-when-a-mapped-2">Automatically apply when a mapped proposal contains this line type.</T>}>
         <Dropdown value={matchLineKind} onChange={(e) => setMatchLineKind(e.target.value)}>
           <option value="">Any type</option>
-          {["menu", "rental", "decor", "service", "supply"].map((kind) => <option key={kind} value={kind}>{kind}</option>)}
+          {taskTemplateLineKinds.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
         </Dropdown>
       </FormField>
       <FormField label={<T id="task-templates.template-editor.event-type">Event type</T>} hint={<T id="task-templates.template-editor.automatically-apply-to-events-of">Automatically apply to events of this type. Leave all three matches blank for a manual template.</T>}>

@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { associatedItemsInputSchema } from "../../../shared/associated-items";
+import { getAssociatedItems, putAssociatedItems } from "../../records/inventory/associated-items";
 import {
   clientRecipeBookInputSchema,
   recipeInputSchema,
@@ -67,6 +69,14 @@ export function recipeRoutes(options: {
   routes.get("/:id", requirePermission("recipes.read"), async (c) => {
     const id = idParam(c, "Recipe");
     return c.json(await record(c, (db, actor) => getRecipe(db, actor, id)));
+  });
+  routes.get("/:id/associated-items", requirePermission("recipes.read"), async (c) =>
+    c.json(await record(c, (db) => getAssociatedItems(db, "recipe", idParam(c, "Recipe")))),
+  );
+  routes.put("/:id/associated-items", requirePermission("recipes.write"), async (c) => {
+    const id = idParam(c, "Recipe");
+    const input = await parseBody(c, associatedItemsInputSchema);
+    return c.json(await record(c, (db, actor) => putAssociatedItems(db, actor, "recipe", id, input)));
   });
   // Record history (FLOW-41): read-only, like the core records'.
   routes.get("/:id/history", requirePermission("recipes.read"), async (c) => {

@@ -13,6 +13,7 @@ import {
 import {
   isPullLineChecked,
   pullItemSuggestions,
+  pullListCards,
   pullListKeys,
   pullListLabels,
   pullStatuses,
@@ -31,7 +32,8 @@ import type { KitchenMenu } from "../../../shared/kitchen-menu";
 import { useResource } from "../../app/useResource";
 import { Button, ConfirmationDialog, FormField, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
 import { preparationApi } from "../../services/preparation";
-import { allPages, inventoryApi, recipesApi, sectionsApi } from "../../services/core";
+import { allPages, eventsApi, inventoryApi, recipesApi, sectionsApi } from "../../services/core";
+import { queryClient } from "../../app/queryClient";
 import { staffApi } from "../../services/staff";
 import { tasksApi } from "../../services/tasks";
 import { utcToBusinessTime } from "../../../shared/time";
@@ -164,6 +166,11 @@ function RegenerateButton({
               ))}
             </ul>
           )}
+          {result && result.skipped.length > 0 && (
+            <p className="muted" data-kind="skipped">
+              <T id="event-preparation.regenerate-button.skipped" values={{ items: result.skipped.join(", ") }}>{"Skipped (archived): {items}"}</T>
+            </p>
+          )}
           <span className="page-actions">
             <Button
               disabled={!result || result.upToDate}
@@ -280,7 +287,7 @@ export function EventPlanningProgressSection({
 
 // FLOW-478: every line or card warning is a yellow icon. Its reason shows on
 // hover or keyboard focus and names the icon for screen readers.
-export function PullWarning({ kind, children }: { kind?: "tbd" | "unlinked" | "short"; children: ReactNode }) {
+export function PullWarning({ kind, children }: { kind?: "tbd" | "unlinked" | "short" | "subitem"; children: ReactNode }) {
   const id = useId();
   return (
     <span className="pull-warn" data-warning={kind}>
@@ -508,7 +515,11 @@ function PullLineRow({
         {line.tbd && (
           <PullWarning kind="tbd"><T id="event-preparation.pull-line-row.no-quantity-yet-tbd">No quantity yet (TBD).</T></PullWarning>
         )}
-        {line.itemId === null && (
+        {/* FLOW-493: an associated Item set to "Each event picks". */}
+        {line.itemId === null && line.subitemChoices && (
+          <PullWarning kind="subitem"><T id="event-preparation.pull-line-row.pick-a-subitem">Pick a subitem</T></PullWarning>
+        )}
+        {line.itemId === null && !line.subitemChoices && (
           <PullWarning kind="unlinked"><T id="event-preparation.pull-line-row.not-linked-to-an-inventory">{"Not linked to an Inventory item, so its stock isn't checked or held."}</T></PullWarning>
         )}
         {line.shortfall !== null && (
@@ -595,6 +606,17 @@ function PullLineRow({
               </option>
             ))}
           </Dropdown>
+          {/* FLOW-493: the Subitem of an "Each event picks" line; kept on Regenerate. */}
+          {line.subitemChoices && (
+            <Dropdown
+              aria-label={`Subitem of ${line.name}`}
+              value={line.itemId ?? ""}
+              onChange={(e) => e.target.value && void change(() => preparationApi.setPullSubitem(eventId, line.id, e.target.value))}
+            >
+              <option value="">Pick a subitem</option>
+              {line.subitemChoices.map((choice) => <option key={choice.id} value={choice.id}>{choice.name}</option>)}
+            </Dropdown>
+          )}
           {/* FLOW-489: move the line to another list. */}
           <Dropdown
             aria-label={`Move ${line.name} to list`}
@@ -650,6 +672,8 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
     .filter((item) => item.kind !== "service");
   const { error, run } = useAction();
   const [search, setSearch] = useState("");
+  // FLOW-493: lines Regenerate added to lists hidden on this event.
+  const [hiddenAdded, setHiddenAdded] = useState<{ list: PullListKey; count: number }[]>([]);
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
     if (!printing) return;
@@ -670,7 +694,10 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
   const data: PullList = list.data;
   const manage = data.can.manage;
   const change = (action: () => Promise<PullList>) => run(async () => list.replace(await action()));
-  const own = data.lists.find((each) => each.list === key)!;
+  const found = data.lists.find((each) => each.list === key);
+  // FLOW-492: a list the viewer doesn't pull isn't sent; its card isn't shown.
+  if (!found) return null;
+  const own = found;
   const lines = own.lines;
   const shownLines = searchPullLines(lines, search);
   const searching = search.trim() !== "";
@@ -700,13 +727,34 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
             <RegenerateButton
               label={<T id="event-preparation.event-pull-list-section.regenerate-pull-list">Regenerate pull list</T>}
               preview={(discard) => preparationApi.previewPull(event.id, discard)}
-              apply={(discard) => change(() => preparationApi.regeneratePull(event.id, discard))}
+              apply={(discard) => change(async () => {
+                const before = new Set(data.lists.flatMap((each) => each.lines.map((line) => line.id)));
+                const after = await preparationApi.regeneratePull(event.id, discard);
+                setHiddenAdded(after.lists.filter((each) => each.hidden)
+                  .map((each) => ({ list: each.list, count: each.lines.filter((line) => !before.has(line.id)).length }))
+                  .filter((each) => each.count > 0));
+                return after;
+              })}
             />
           )}
         </span>
       }
     >
       <ErrorText message={error} />
+      {hiddenAdded.map((added) => (
+        <p role="status" className="pull-hidden-added" key={added.list}>
+          <Plural id="event-preparation.event-pull-list-section.lines-added-hidden" count={added.count}
+            values={{ list: pullListLabels[added.list] }}
+            one="{count} line added to {list} (hidden on this event)"
+            other="{count} lines added to {list} (hidden on this event)" />{" "}
+          <Button variant="outline" onClick={() => void run(async () => {
+            const state = await eventsApi.setCards(event.id, { [pullListCards[added.list]]: true });
+            queryClient.setQueryData(["event-cards", event.id], state);
+            await list.refresh();
+            setHiddenAdded((current) => current.filter((each) => each.list !== added.list));
+          })}><T id="event-preparation.event-pull-list-section.show-hidden-list">Show</T></Button>
+        </p>
+      ))}
       {!data.exists && <p className="muted"><T id="event-preparation.event-pull-list-section.no-pull-list-yet-start">No pull list yet. Start planning or add a line.</T></p>}
       {data.missingSchedule && (
         <PullCardWarning>

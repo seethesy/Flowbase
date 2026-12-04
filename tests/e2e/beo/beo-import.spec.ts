@@ -50,8 +50,8 @@ test("import → review → confirm: the BEO page shows the values and the file 
   await expect(review.getByLabel("drinks")).toHaveValue(/Sample spritz/);
   await expect(review.getByLabel("staff")).toHaveValue(/Captain- Pat Example/);
   await expect(review.getByLabel("Cue 3")).toHaveValue("Guests Arrive");
-  // AC3: the unplaced line is listed.
-  await expect(review.getByLabel("unrecognized")).toHaveValue("Post event: team unloads the truck");
+  // AC3: a line with no time is kept, now as a schedule note (FLOW-510).
+  await expect(review.getByLabel("scheduleNotes")).toHaveValue("Post event: team unloads the truck");
   // Fix one value and skip one schedule line.
   await review.getByLabel("Cue 4").fill("Toasts and speeches");
   await review.getByRole("checkbox", { name: "Include Leave Warehouse" }).uncheck();

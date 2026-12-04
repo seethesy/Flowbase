@@ -3,7 +3,9 @@ import {
   ANNOTATED_GROUP,
   areaPhotoGroups,
   beoPartLabels,
-  beoParts,
+  beoDrinkCourses,
+  beoDrinkItemLine,
+  shownBeoParts,
   beoStatusLabels,
   displayTimeRange,
   isDrinkCourse,
@@ -36,7 +38,7 @@ export function beoDocModel(view: BeoView, options: { printedAt: string; company
   const hidden = content.event.contactHidden;
   const summary = content.summary;
   const courses = content.foodSetup.courses.filter((course) => !isDrinkCourse(course.course));
-  const drinks = content.foodSetup.courses.filter((course) => isDrinkCourse(course.course));
+  const drinks = beoDrinkCourses(content);
   const transportation = (summary.transportation ?? []).join(" & ") || content.setupCleanup.transportationNotes;
   const courseBlocks = (found: typeof courses, empty: string): DocBlock[] =>
     found.length
@@ -82,7 +84,13 @@ export function beoDocModel(view: BeoView, options: { printedAt: string; company
       ...(content.foodSetup.leavesKitchenTime ? [paragraph(`Food leaves the kitchen at ${t(content.foodSetup.leavesKitchenTime)}.`)] : []),
       ...courseBlocks(courses, "No dishes yet."),
     ],
-    drinks: courseBlocks(drinks, "No drinks yet."),
+    // FLOW-491: the Drinks card's packages and their items, once it is in use.
+    drinks: content.drinks
+      ? [
+          ...content.drinks.packages.flatMap((pack) => [heading(pack.name, 3), ...numbered(pack.items.map(beoDrinkItemLine))]),
+          ...(content.drinks.others.length ? [heading("Other drinks", 3), ...numbered(content.drinks.others.map(beoDrinkItemLine))] : []),
+        ]
+      : courseBlocks(drinks, "No drinks yet."),
     staff: [
       paragraph(`Captain: ${content.staff.productionLead ?? "OPEN"}${content.staff.assistantLeads.length ? ` · Assistants: ${content.staff.assistantLeads.join(", ")}` : ""}`),
       ...content.staff.shifts.flatMap((shift) => [
@@ -157,7 +165,7 @@ export function beoDocModel(view: BeoView, options: { printedAt: string; company
     body: [
       heading(`BEO ${content.event.title}`, 1),
       ...(content.header.eventDate ? [paragraph(formatBusinessDate(content.header.eventDate))] : []),
-      ...beoParts.filter((part): part is Exclude<BeoPart, "header"> => part !== "header").flatMap((part) => [
+      ...shownBeoParts(content).filter((part): part is Exclude<BeoPart, "header"> => part !== "header").flatMap((part) => [
         heading(beoPartLabels[part].toUpperCase(), 2),
         ...sections[part],
       ]),

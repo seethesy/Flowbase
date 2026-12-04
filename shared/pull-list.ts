@@ -91,6 +91,9 @@ export const pullLineUpdateSchema = z
 export type PullLineUpdate = z.infer<typeof pullLineUpdateSchema>;
 
 export const pullLineStatusInputSchema = z.object({ status: pullStatusSchema });
+// FLOW-493: the Subitem picked for an "Each event picks" line.
+export const pullSubitemInputSchema = z.object({ itemId: id }).strict();
+export type PullSubitemInput = z.infer<typeof pullSubitemInputSchema>;
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a time.");
 export const pullScheduleInputSchema = z
@@ -142,6 +145,9 @@ export const pullLineSchema = z.object({
   // FLOW-479: the viewer may remove it (the Admin any line; anyone else a line
   // they added by hand that is still To pull).
   canRemove: z.boolean(),
+  // FLOW-493: an associated Item set to "Each event picks": its Subitems to
+  // pick from (the Admin, in the line's ⋯ menu). Unpicked while itemId is null.
+  subitemChoices: z.array(z.object({ id, name: z.string() })).nullable().default(null),
   // The event can't get this much of the item (an open conflict), with the ways out.
   shortfall: z.number().nullable(),
   suggestions: z.array(z.enum(pullSuggestions)),
@@ -182,6 +188,8 @@ export type PullList = z.infer<typeof pullListSchema>;
 export type PullLineValue = {
   list: PullListKey;
   itemId: string | null;
+  // FLOW-493: a drink from Bar Inventory on the Bar Pull List.
+  barItemId: string | null;
   name: string;
   sectionId: string | null;
   quantity: number | null;
@@ -191,6 +199,7 @@ export type PullLineValue = {
 export const samePullValue = (a: PullLineValue, b: PullLineValue) =>
   a.list === b.list &&
   a.itemId === b.itemId &&
+  a.barItemId === b.barItemId &&
   a.sectionId === b.sectionId &&
   a.quantity === b.quantity &&
   a.notes === b.notes &&

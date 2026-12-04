@@ -218,7 +218,12 @@ export function recordRoutes(options: {
     const id = idParam(c, "Event");
     const input = await parseBody(c, withVersion(eventInputSchema));
     return c.json(
-      await record(c, (db, actor) => updateEvent(db, actor, id, input)),
+      await record(c, async (db, actor) => {
+        const event = await updateEvent(db, actor, id, input);
+        // FLOW-491: a guest-count change reaches the Active proposal's Drinks lines.
+        await draftEventProposals(db, c.env ?? {}, id);
+        return event;
+      }),
     );
   });
   // Manual status changes (FLOW-56): Admin or the event's salesperson, checked per

@@ -1,6 +1,6 @@
 {
-  "id": "9b554b23-86fa-489d-a295-e2c5a6a0afb8",
-  "prevId": "25a1bcec-f132-492b-a52f-99014328e624",
+  "id": "3a1d5fc6-de1e-45ca-b09f-ddadc2b5379e",
+  "prevId": "b05e2bc8-5efe-449e-b377-4e1d3cbe51bd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9530,6 +9530,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "subitem_picks": {
+          "name": "subitem_picks",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
         }
       },
       "indexes": {},
@@ -11092,6 +11099,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "subitem": {
+          "name": "subitem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         },
         "category": {
           "name": "category",
@@ -13067,6 +13088,20 @@
           "primaryKey": false,
           "notNull": true
         },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "subitem": {
+          "name": "subitem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "category": {
           "name": "category",
           "type": "text",
@@ -13334,6 +13369,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "subitem": {
+          "name": "subitem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         },
         "category": {
           "name": "category",
@@ -15726,6 +15775,104 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
+    "public.associated_items": {
+      "name": "associated_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_type": {
+          "name": "source_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "items": {
+          "name": "items",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        }
+      },
+      "indexes": {
+        "associated_items_source_idx": {
+          "name": "associated_items_source_idx",
+          "columns": [
+            {
+              "expression": "source_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "associated_items_source_type_check": {
+          "name": "associated_items_source_type_check",
+          "value": "\"associated_items\".\"source_type\" in ('recipe', 'bar')"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.sop_versions": {
       "name": "sop_versions",
       "schema": "",
@@ -17445,6 +17592,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "subitem": {
+          "name": "subitem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         },
         "category": {
           "name": "category",
