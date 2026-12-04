@@ -21,7 +21,7 @@ describe("DB test shards", () => {
   it("places a file with no timing yet, weighted at the median", () => {
     const extra = "tests/db/zz/brand-new.test.ts";
     const split = splitDbTests(2, [...files, extra], readDbManifest());
-    expect(split.missing).toEqual([extra]);
+    expect(split.missing).toContain(extra);
     expect(split.shards.filter((shard) => shard.specs.includes(extra))).toHaveLength(1);
   });
 

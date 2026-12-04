@@ -68,7 +68,9 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
 
   // A single field box.
   const boxStyle = await blockTab(page, "Name", "Style");
+  await boxStyle.getByRole("button", { name: "Pick background color", exact: true }).click();
   await boxStyle.getByRole("button", { name: "Background color: Soft green" }).dispatchEvent("click");
+  await boxStyle.getByRole("button", { name: "Pick text color", exact: true }).click();
   await boxStyle.getByRole("button", { name: "Text color: Flowbase green" }).dispatchEvent("click");
 
   // A custom card, with its own background.
@@ -79,6 +81,7 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
   // One Fields picker for Table and Boxes (FLOW-327).
   await builder.getByRole("checkbox", { name: "Show Name", exact: true }).check();
   const cardStyle = await blockTab(page, "Client snapshot", "Style");
+  await cardStyle.getByRole("button", { name: "Pick background color", exact: true }).click();
   await cardStyle.getByRole("button", { name: "Background color: Soft green" }).click();
   await save(page);
 
@@ -93,8 +96,10 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
   // Default on the box restores its look.
   await edit(page);
   const again = await blockTab(page, "Name", "Style");
-  await again.getByRole("group", { name: "Background color" }).getByRole("button", { name: "Default" }).dispatchEvent("click");
-  await again.getByRole("group", { name: "Text color" }).getByRole("button", { name: "Default" }).dispatchEvent("click");
+  await again.getByRole("button", { name: "Pick background color", exact: true }).click();
+  await again.getByRole("group", { name: "Background color picker", exact: true }).getByRole("button", { name: "Default" }).dispatchEvent("click");
+  await again.getByRole("button", { name: "Pick text color", exact: true }).click();
+  await again.getByRole("group", { name: "Text color picker", exact: true }).getByRole("button", { name: "Default" }).dispatchEvent("click");
   await save(page);
   await expect(colored(page)).toHaveCount(0);
 });

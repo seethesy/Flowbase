@@ -51,3 +51,11 @@ Settings link cards (FLOW-442) were retired with the cards they styled (FLOW-471
 ## Settings › Records › Event cards (FLOW-483)
 
 The Admin's default for which cards an event page shows (`src/features/settings/event-cards-settings.tsx`), by section: Lead, Event, Sales, Food & drinks, Inventory, Pull lists, Operations, Files & history (`eventCards` in `shared/event-cards.ts`; Event details is always shown and isn't listed). It is the `hiddenEventCards` field of the `defaults` settings document (default: Drinks, Bar Pull List and Misc Pull List hidden); Save merges onto the latest saved defaults. An event's own choice, made in the event's Cards menu, wins over it.
+
+## Shared Workspace Builder controls (FLOW-524)
+
+The live editor used across Settings and other page grids now reads element
+capabilities from one registry and shares its color, size, spacing and integer
+controls. Existing layout documents and Add choices stay compatible. See
+[Page layouts](../page-layouts.md#shared-element-descriptions-and-inspector-controls-flow-524)
+for the registry, picker interaction and verification notes.

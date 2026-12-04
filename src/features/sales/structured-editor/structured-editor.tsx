@@ -35,6 +35,7 @@ import { buildProposalModel } from "../../documents/render/proposal-model";
 import { loadPictures, renderInputOf, structuredFiles } from "../../documents/render/structured-files";
 import type { DocImage } from "../../documents/export/doc-model";
 import { DOCX_TYPE } from "../../../../shared/proposals";
+import { BreakdownEditor, CateringEditor, FeesEditor, RentalsEditor, StaffingEditor } from "./priced-sections";
 import { RichField } from "./rich-field";
 import { RichView } from "./rich-view";
 import { clearStructuredDraft, readStructuredDraft, structuredDraftKey, writeStructuredDraft, type StructuredDraft } from "./structured-draft";
@@ -374,8 +375,13 @@ function BlockEditor(props: BlockProps) {
     case "priced":
       return frame(
         <>
-          <p className="muted"><T id="structured-editor.priced.hint" values={{ section: pricedSectionLabels[block.section] }}>{"{section}: its lines and prices are added in this section's editor (coming next). They print in the client preview."}</T></p>
           {block.optional && <p className="muted"><T id="structured-editor.priced.optional">Optional: printed only when it has lines.</T></p>}
+          {/* FLOW-518: each priced section's own editor; Drinks arrives with FLOW-519. */}
+          {block.section === "catering_quote" ? <CateringEditor {...props} />
+            : block.section === "staffing" ? <StaffingEditor {...props} />
+              : block.section === "rentals" ? <RentalsEditor {...props} />
+                : block.section === "fees" ? <FeesEditor {...props} />
+                  : <p className="muted"><T id="structured-editor.priced.hint" values={{ section: pricedSectionLabels[block.section] }}>{"{section}: its lines and prices are added in this section's editor (coming next). They print in the client preview."}</T></p>}
         </>,
       );
     case "team":
@@ -385,7 +391,12 @@ function BlockEditor(props: BlockProps) {
           : <p className="muted"><T id="structured-editor.team.none">No team members yet. They are added in The Team's editor (coming next).</T></p>,
       );
     case "breakdown":
-      return frame(<p className="muted"><T id="structured-editor.breakdown.hint">Worked out from the priced sections, custom sections' priced lines, and the template's fees, discounts and taxes.</T></p>);
+      return frame(
+        <>
+          <p className="muted"><T id="structured-editor.breakdown.hint">Worked out from the priced sections, custom sections' priced lines, and the template's fees, discounts and taxes.</T></p>
+          <BreakdownEditor {...props} block={block} />
+        </>,
+      );
     case "custom":
       return frame(<CustomSections {...props} />);
     case "photos":

@@ -65,6 +65,8 @@ export const eventFields: SourceDef = {
     { key: "dressCode", label: "Dress code", type: "text" },
     { key: "arrivalTime", label: "Arrival at venue", type: "text", sortable: true },
     { key: "documents", label: "Documents", type: "link" },
+    // FLOW-512: hidden by default (no card lists it); an Admin can add it to a layout.
+    { key: "linkedInventory", label: "Linked inventory items", type: "text" },
     { key: "transportationNotes", label: "Transportation notes", type: "text" },
     { key: "internalNotes", label: "Internal notes", type: "text" },
     // FLOW-418: picked when the record moves to Closing, or in Edit mode.

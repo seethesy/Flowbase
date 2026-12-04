@@ -1,3 +1,4 @@
+import { elementName, type ElementKind } from "./element-kinds";
 import { useEffect, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Eye, EyeOff, Lock, Search, Unlock } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -122,7 +123,6 @@ export function AddPanel() {
 // The elements drawn inside a block (its headings, buttons, filter bars,
 // tables and card boxes), from the page itself: each selects like a press.
 type DomNode = { key: string; label: string; kind: string; element: HTMLElement };
-const kindNames: Record<string, string> = { heading: "Heading", text: "Text", button: "Button", filters: "Filter bar", table: "Table" };
 function domNodes(scope: Element | null, own: (element: HTMLElement) => boolean): DomNode[] {
   if (!scope) return [];
   return [...scope.querySelectorAll<HTMLElement>("[data-selectable], .layout-card-box-frame[aria-label]")]
@@ -130,7 +130,7 @@ function domNodes(scope: Element | null, own: (element: HTMLElement) => boolean)
     .map((element) => ({
       key: element.dataset.selectable ?? `box:${element.dataset.itemId ?? element.getAttribute("aria-label")}`,
       label: (element.getAttribute("aria-label") ?? "").split(",")[0],
-      kind: element.dataset.selectableKind ? (kindNames[element.dataset.selectableKind] ?? "Element") : "Box",
+      kind: element.dataset.selectableKind ? elementName(element.dataset.selectableKind as ElementKind) : elementName("box"),
       element,
     }));
 }

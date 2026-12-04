@@ -1,6 +1,7 @@
 import {
   staffMemberSchema,
   type StaffCreate,
+  type ProposalRequestInput,
   type StaffUpdate,
 } from "../../shared/staff";
 import { request } from "./core";
@@ -14,4 +15,7 @@ export const staffApi = {
   create: (input: StaffCreate) => request(staffMemberSchema, "/api/staff", "POST", input),
   update: (id: string, input: StaffUpdate) =>
     request(staffMemberSchema, path(id), "PATCH", input),
+  // FLOW-513: the person's own proposal title and bio, for Admin approval.
+  requestProposalBio: (id: string, input: ProposalRequestInput) =>
+    request(staffMemberSchema, `${path(id)}/proposal-request`, "POST", input),
 };

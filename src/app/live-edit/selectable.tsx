@@ -1,3 +1,4 @@
+import { elementName } from "./element-kinds";
 import { Suspense, useId, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useEditor, useEditorOwner, type Selection, type SelectionKind } from "./editor-context";
 
@@ -40,7 +41,8 @@ export function useSelectionOf(selectionKey: string, kind: SelectableProps["kind
   const editor = useEditor();
   const owner = useEditorOwner();
   const instance = useId();
-  const selection: Selection = { key: selectionKey, kind, label, crumbs: [...owner.crumbs, label], parent: owner.selection, instance };
+  const name = elementName(kind, label);
+  const selection: Selection = { key: selectionKey, kind, label: name, crumbs: [...owner.crumbs, name], parent: owner.selection, instance };
   const current = editor?.selection;
   return { editor, selection, selected: current?.key === selectionKey && (!current.instance || current.instance === instance) };
 }

@@ -17,6 +17,7 @@ import { activeRoleKeys, roleKeySchema } from "../../../shared/access";
 type Role = string;
 import type { StaffMember, StaffUpdate } from "../../../shared/staff";
 import { staffApi } from "../../services/staff";
+import { approvalsApi } from "../../services/approvals";
 import {
   Button,
   DataTable,
@@ -357,7 +358,7 @@ export function StaffProfile({
         >{actions}</PageHeader>
       ) : actions && <div className="page-actions">{actions}</div>}
       <ErrorText message={edit.error} />
-      <StaffSummary member={data} manage={manage} own={own} draft={edit.draft} set={edit.set} />
+      <StaffSummary member={data} manage={manage} own={own} draft={edit.draft} set={edit.set} onChanged={member.replace} />
     </>
   );
 }
@@ -375,6 +376,9 @@ type Draft = {
   notes: string;
   // Active or Inactive, for staff without an account (FLOW-270 A3).
   status: "active" | "deactivated";
+  // FLOW-513: the Admin edits them directly.
+  proposalTitle: string;
+  proposalBio: string;
 };
 const staffDraftOf = (member: StaffMember): Draft => ({
   name: member.name,
@@ -388,6 +392,8 @@ const staffDraftOf = (member: StaffMember): Draft => ({
   hasCar: member.hasCar,
   notes: member.notes ?? "",
   status: member.status === "deactivated" ? "deactivated" : "active",
+  proposalTitle: member.proposalTitle,
+  proposalBio: member.proposalBio,
 });
 const staffDraftProblem = (member: StaffMember, draft: Draft, manage: boolean) =>
   // Staff without an account may have no phone number yet (FLOW-270 A3).
@@ -415,6 +421,8 @@ function staffInputOf(member: StaffMember, draft: Draft, manage: boolean, own: b
     hasCar: draft.hasCar,
     ...(member.address !== null ? { address: draft.address } : {}),
     ...(member.notes !== null ? { notes: draft.notes } : {}),
+    proposalTitle: draft.proposalTitle,
+    proposalBio: draft.proposalBio,
     ...(draft.role && member.hasAccount && !own && draft.role !== member.role ? { role: roleKeySchema.parse(draft.role) } : {}),
     ...(!member.hasAccount && draft.status !== staffDraftOf(member).status ? { status: draft.status } : {}),
   };
@@ -493,9 +501,10 @@ function StaffEmailChange({ member }: { member: StaffMember }) {
   );
 }
 
-function StaffSummary({ member, manage, own, draft, set }: {
+function StaffSummary({ member, manage, own, draft, set, onChanged }: {
   member: StaffMember; manage: boolean; own: boolean; draft: Draft | null;
   set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+  onChanged: (member: StaffMember) => void;
 }) {
   const positions = useListLabels("staff_position");
   const inputs = draft ? staffInputs(member, draft, set, manage, own) : {};
@@ -570,6 +579,9 @@ function StaffSummary({ member, manage, own, draft, set }: {
         )}
       </Section>
       </Block>
+      <Block id="staff-proposal" name="Shown on proposals" w={6} h={12}>
+        <ProposalBioCard member={member} manage={manage} own={own} draft={draft} set={set} onChanged={onChanged} />
+      </Block>
       {member.notes !== null && (
         <Block id="staff-notes" name="Notes" w={6} h={10}>
         <Section title={<T id="staff.staff-notes.notes">Notes</T>}>
@@ -579,5 +591,69 @@ function StaffSummary({ member, manage, own, draft, set }: {
       )}
     </PageGrid>
     </RecordEditing>
+  );
+}
+
+// FLOW-513: the title and bio shown on proposals' "The Team" section. The Admin
+// edits them in the page's Edit mode; the person edits their own here and
+// submits them for Admin approval. Proposals use the live values until then.
+function ProposalBioCard({ member, manage, own, draft, set, onChanged }: {
+  member: StaffMember; manage: boolean; own: boolean; draft: Draft | null;
+  set: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+  onChanged: (member: StaffMember) => void;
+}) {
+  const pending = member.proposalRequest ?? null;
+  const [title, setTitle] = useState(pending?.proposalTitle ?? member.proposalTitle);
+  const [bio, setBio] = useState(pending?.proposalBio ?? member.proposalBio);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const titlePlaceholder = useCopy("staff.proposal-bio.title.placeholder", "e.g. Event Captain");
+  const run = async (work: () => Promise<StaffMember>) => {
+    setBusy(true); setError("");
+    try { onChanged(await work()); } catch (cause) { setError((cause as Error).message); } finally { setBusy(false); }
+  };
+  const fields = (titleValue: string, bioValue: string, onTitle: (v: string) => void, onBio: (v: string) => void) => (
+    <>
+      <FormField label={<T id="staff.proposal-bio.title">Proposal title</T>}>
+        <input aria-label="Proposal title" maxLength={100} placeholder={titlePlaceholder} data-copy-id="staff.proposal-bio.title.placeholder"
+          value={titleValue} onChange={(event) => onTitle(event.target.value)} />
+      </FormField>
+      <FormField label={<T id="staff.proposal-bio.bio">Proposal bio</T>}>
+        <textarea aria-label="Proposal bio" rows={5} maxLength={600} value={bioValue} onChange={(event) => onBio(event.target.value)} />
+      </FormField>
+    </>
+  );
+  return (
+    <Section title={<T id="staff.proposal-bio.shown-on-proposals">Shown on proposals</T>}>
+      <p className="settings-hint"><T id="staff.proposal-bio.hint">Both are optional. With neither, proposals show only the name.</T></p>
+      {manage && draft ? fields(draft.proposalTitle, draft.proposalBio, (v) => set("proposalTitle", v), (v) => set("proposalBio", v)) : null}
+      {own && !manage && (
+        <form aria-label="Proposal title and bio" noValidate onSubmit={(event) => {
+          event.preventDefault();
+          void run(() => staffApi.requestProposalBio(member.id, { proposalTitle: title, proposalBio: bio }));
+        }}>
+          <ErrorText message={error} />
+          {pending && (
+            <p className="proposal-bio-pending" role="status">
+              <span className="badge"><T id="staff.proposal-bio.waiting">Change waiting for Admin</T></span>{" "}
+              <T id="staff.proposal-bio.sent" values={{ when: dateTimeLabel(pending.sentAt) }}>{"Sent {when}"}</T>{" "}
+              <Button variant="outline" disabled={busy} onClick={() => void run(async () => {
+                await approvalsApi.withdraw(pending.id);
+                return staffApi.get(member.id);
+              })}><T id="staff.proposal-bio.withdraw">Withdraw request</T></Button>
+            </p>
+          )}
+          {fields(title, bio, setTitle, setBio)}
+          <div className="form-actions">
+            <Button type="submit" disabled={busy}><T id="staff.proposal-bio.submit">Submit for approval</T></Button>
+          </div>
+        </form>
+      )}
+      <div className="proposal-bio-live" aria-label="Live on proposals now">
+        <h3><T id="staff.proposal-bio.live">Live on proposals now</T></h3>
+        <p><strong>{member.name}</strong>{member.proposalTitle ? <> · {member.proposalTitle}</> : null}</p>
+        {member.proposalBio && <p className="proposal-bio-text">{member.proposalBio}</p>}
+      </div>
+    </Section>
   );
 }

@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { requirementsInputSchema } from "../../../shared/allocation";
 import { eventDrinksInputSchema } from "../../../shared/drinks";
+import { linkedInventoryInputSchema } from "../../../shared/linked-inventory";
+import { getLinkedInventory, setLinkedInventory } from "../../records/events/linked-inventory";
 import {
   conflictStateSchema,
   reservationInputSchema,
@@ -153,6 +155,16 @@ export function planningRoutes(options: { withDb?: RunWithDb }) {
       await draftEventProposals(db, c.env ?? {}, id);
       return drinks;
     }));
+  });
+  // FLOW-512: the event's linked inventory items (a hidden event field).
+  routes.get("/events/:id/linked-inventory", requirePermission("events.read"), async (c) => {
+    const id = idParam(c, "Event");
+    return c.json(await record(c, (db, actor) => getLinkedInventory(db, actor, id)));
+  });
+  routes.put("/events/:id/linked-inventory", requirePermission("events.read"), async (c) => {
+    const id = idParam(c, "Event");
+    const input = await parseBody(c, linkedInventoryInputSchema);
+    return c.json(await record(c, (db, actor) => setLinkedInventory(db, actor, id, input)));
   });
   routes.get(
     "/inventory/items/:id/allocations",

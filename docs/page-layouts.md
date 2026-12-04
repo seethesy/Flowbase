@@ -1202,3 +1202,27 @@ that remain (`FloatingPopover`).
   shows it until the browser has loaded the file.
 - Tests: `tests/core/loading-indicator.test.tsx`, and the FLOW-450 test in
   `tests/e2e/sales/proposal-page.spec.ts` (held PDF request).
+
+## Shared element descriptions and inspector controls (FLOW-524)
+
+`src/app/live-edit/element-kinds.ts` describes the selectable elements and
+organizers: display names, tabs, toolbar actions, applicable style options and
+text-size defaults. Page and box profiles preserve their existing capabilities
+(for example, page text has Layout and Style while inline subtitle text does
+not). Record titles remain the element's label; generic names come from the
+registry in Add, Structure, breadcrumbs and the inspector. New entries alone do
+not make anything addable, and the saved layout document is unchanged.
+
+`inspector-controls.tsx` provides `ColorField`, `SizePick`, `SpacingField` and
+`Stepper`. ColorField opens a spectrum and hue picker with the Flowbase palette,
+shared Your colors, hex input and Default. Escape closes it and returns focus to
+the swatch. SizePick keeps the existing size labels and exact percentage
+commit behavior; SpacingField keeps Compact / Normal / Roomy and Custom with
+per-side values; Stepper clamps integer values and retains a discrete-choice
+mode for the table's existing rows-per-page options. `grid-actions.tsx` shares
+the page and box movement, lock, hide and stacking controls.
+
+Tests: `tests/settings/element-kinds.test.tsx`, `inspector-controls.test.tsx`,
+`color-palette.test.tsx`, and the existing editor Playwright specs. Color tests
+open the swatch before using the picker; their save, contrast and palette
+assertions remain in place.

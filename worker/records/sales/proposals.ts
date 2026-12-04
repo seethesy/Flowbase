@@ -1,5 +1,8 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { publishedTemplateVersion } from "../settings/document-templates";
+import { rentalItems, writeLinkedFromProposal } from "../events/linked-inventory";
+import { structuredDocumentSchema, structuredPricing } from "../../../shared/structured-document";
+import type { ProposalPricing } from "../../../shared/proposal-pricing";
 import type { z } from "zod";
 import type { Actor } from "../../../shared/access";
 import { isForward, pipelineStatuses, type PipelineStatus } from "../../../shared/pipeline";
@@ -742,10 +745,22 @@ export async function startProposalUpload(
   const pdf = input.pdf ? stored("pdf", input.pdf) : null;
   // FLOW-517: a structured version names the published template version it
   // was made from; that version must exist and match.
+  let pricing: ProposalPricing | null = null;
   if (input.document) {
     const template = await publishedTemplateVersion(db, input.document.templateVersionId).catch(() => null);
     if (!template || template.number !== input.document.templateVersion || template.templateId !== input.document.templateId)
       throw new ApiError(400, "VALIDATION_ERROR", "This document's template version wasn't found. Reload the editor and save again.");
+    // FLOW-518: its Rentals become the event's linked inventory items when the
+    // version is saved, so each must be a live rental item, once.
+    const rentalIds = input.document.rentals.flatMap((line) => (line.itemId && line.quantity > 0 ? [line.itemId] : []));
+    if (new Set(rentalIds).size !== rentalIds.length)
+      throw new ApiError(400, "VALIDATION_ERROR", "List each rental item once.");
+    const items = await rentalItems(db, rentalIds);
+    if (rentalIds.some((itemId) => !items.get(itemId)?.live))
+      throw new ApiError(400, "VALIDATION_ERROR", "Choose current rental items from the Master Inventory.");
+    const breakdown = template.content.blocks.find((block) => block.kind === "breakdown");
+    const [event] = await db.select({ guestCount: events.guestCount }).from(events).where(eq(events.id, proposal.eventId));
+    pricing = structuredPricing(input.document, input.document.adjustments ?? (breakdown?.kind === "breakdown" ? breakdown.adjustments : []), event?.guestCount ?? null);
   }
   await db.insert(proposalVersions).values({
     id: versionId,
@@ -754,6 +769,7 @@ export async function startProposalUpload(
     pdf,
     document: input.document ?? null,
     templateVersionId: input.document?.templateVersionId ?? null,
+    pricing,
     createdBy: actor.userId,
     updatedBy: actor.userId,
   });
@@ -832,6 +848,15 @@ export async function completeProposalUpload(
       .returning({ id: proposalVersions.id });
     if (!ready.length)
       throw new ApiError(409, "ALREADY_UPLOADED", "This version was already uploaded.");
+    // FLOW-518: a structured version's Rentals are the event's linked
+    // inventory items from now on (one source).
+    if (version.document) {
+      const document = structuredDocumentSchema.parse(version.document);
+      await writeLinkedFromProposal(tx, actor, current.eventId, document.rentals.flatMap((line) =>
+        line.itemId && line.quantity > 0
+          ? [{ itemId: line.itemId, quantity: line.quantity, unitPriceCents: line.unitPriceCents, note: line.details, source: line.source, generatedQuantity: line.generatedQuantity, associatedFrom: line.associatedFrom }]
+          : []));
+    }
     const before = await proposalSnapshot(tx, id);
     await tx
       .update(proposals)

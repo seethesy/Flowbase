@@ -5,14 +5,21 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { T, useCopy } from "../../app/copy";
 import { useResource } from "../../app/useResource";
 import {
+  catalogPricingModes,
   drinkAmountLabels,
   drinkAmountTypes,
   drinkPackageInputSchema,
+  drinkPricingLabels,
+  drinkTypeLabels,
+  drinkTypes,
+  isDrinkRecipe,
   MAX_BACKUPS,
   type DrinkAmountType,
   type DrinkPackage,
+  type DrinkPricingMode,
+  type DrinkType,
 } from "../../../shared/drinks";
-import { allPages, inventoryApi } from "../../services/core";
+import { allPages, inventoryApi, recipesApi } from "../../services/core";
 import { planningApi } from "../../services/planning";
 import { SaveMessages, useSaveState } from "./tabs/common";
 
@@ -21,13 +28,22 @@ import { SaveMessages, useSaveState } from "./tabs/common";
 // client description and price per guest, and lines: a Bar Inventory item, its
 // backups in order and an amount rule. Every change is audited by the API.
 type DraftLine = { itemId: string; backups: string[]; type: DrinkAmountType; value: string };
-type Draft = { name: string; clientDescription: string; price: string; lines: DraftLine[] };
+// FLOW-514: a type, a pricing mode (per guest, per serving hourly with the
+// servings per guest per hour, or one package cost) and drink menu items.
+type Draft = {
+  name: string; clientDescription: string; type: DrinkType; mode: DrinkPricingMode; price: string; servings: string;
+  lines: DraftLine[]; menuItems: string[];
+};
 
-const blank: Draft = { name: "", clientDescription: "", price: "", lines: [] };
+const blank: Draft = { name: "", clientDescription: "", type: "non_alcoholic", mode: "per_guest", price: "", servings: "1.5", lines: [], menuItems: [] };
 const draftOf = (pkg: DrinkPackage): Draft => ({
   name: pkg.name,
   clientDescription: pkg.clientDescription,
-  price: pkg.pricePerGuestCents === null ? "" : (pkg.pricePerGuestCents / 100).toFixed(2),
+  type: pkg.type,
+  mode: pkg.pricing.mode,
+  price: pkg.pricing.priceCents === null ? "" : (pkg.pricing.priceCents / 100).toFixed(2),
+  servings: pkg.pricing.mode === "per_serving_hourly" ? String(pkg.pricing.servingsPerGuestPerHour) : "1.5",
+  menuItems: pkg.menuItems.map((each) => each.recipeId),
   lines: pkg.lines.map((line) => ({ itemId: line.itemId, backups: line.backups.map((b) => b.itemId), type: line.amount.type, value: String(line.amount.value) })),
 });
 const move = <V,>(list: V[], from: number, by: -1 | 1) => {
@@ -45,6 +61,10 @@ export function DrinkPackagesCard() {
     () => allPages((cursor) => inventoryApi.list({ list: "bar" }, cursor)),
     { reference: true },
   );
+  const menu = useResource(["recipes", "drinks"], () => recipesApi.list(), { reference: true });
+  const drinkMenu = (menu.data ?? []).filter(isDrinkRecipe);
+  const menuName = (id: string) => drinkMenu.find((recipe) => recipe.id === id)?.name
+    ?? current?.menuItems.find((each) => each.recipeId === id)?.name ?? "Unknown menu item";
   const namePlaceholder = useCopy("settings.drink-packages.name.placeholder", "e.g. Premium Open Bar");
   const [selected, setSelected] = useState<string | "new" | null>(null);
   const [draft, setDraft] = useState<Draft>(blank);
@@ -70,7 +90,13 @@ export function DrinkPackagesCard() {
       const parsed = drinkPackageInputSchema.safeParse({
         name: draft.name,
         clientDescription: draft.clientDescription,
-        pricePerGuestCents: draft.price.trim() === "" ? null : Math.round(Number(draft.price) * 100),
+        type: draft.type,
+        pricing: {
+          mode: draft.mode,
+          priceCents: draft.price.trim() === "" ? null : Math.round(Number(draft.price) * 100),
+          ...(draft.mode === "per_serving_hourly" && { servingsPerGuestPerHour: Number(draft.servings) }),
+        },
+        menuItems: draft.menuItems,
         lines: draft.lines.map((line) => ({ itemId: line.itemId, backups: line.backups, amount: { type: line.type, value: Number(line.value) } })),
       });
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Check the package.");
@@ -117,9 +143,31 @@ export function DrinkPackagesCard() {
               <textarea aria-label="Client description" rows={2} maxLength={2000} value={draft.clientDescription}
                 onChange={(e) => setDraft({ ...draft, clientDescription: e.target.value })} />
             </FormField>
-            <FormField label={<T id="settings.drink-packages.price">Price per guest (optional)</T>}>
-              <input aria-label="Price per guest" inputMode="decimal" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
+            <FormField label={<T id="settings.drink-packages.type">Type</T>}>
+              <Dropdown aria-label="Package type" value={draft.type}
+                onValueChange={(type) => setDraft((d) => ({
+                  ...d, type: type as DrinkType,
+                  mode: catalogPricingModes[type as DrinkType].includes(d.mode) ? d.mode : "per_guest",
+                }))}>
+                {drinkTypes.map((type) => <option key={type} value={type}>{drinkTypeLabels[type]}</option>)}
+              </Dropdown>
             </FormField>
+            <FormField label={<T id="settings.drink-packages.pricing">Pricing</T>}>
+              <Dropdown aria-label="Pricing" value={draft.mode} onValueChange={(mode) => setDraft({ ...draft, mode: mode as DrinkPricingMode })}>
+                {catalogPricingModes[draft.type].map((mode) => <option key={mode} value={mode}>{drinkPricingLabels[mode]}</option>)}
+              </Dropdown>
+            </FormField>
+            <FormField label={draft.mode === "per_guest" ? <T id="settings.drink-packages.price">Price per guest (optional)</T>
+              : draft.mode === "single" ? <T id="settings.drink-packages.price-single">Package price (optional)</T>
+                : <T id="settings.drink-packages.price-serving">Price per serving (optional)</T>}>
+              <input aria-label="Price" inputMode="decimal" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
+            </FormField>
+            {draft.mode === "per_serving_hourly" && (
+              <FormField label={<T id="settings.drink-packages.servings">Servings per guest per hour</T>}>
+                <input aria-label="Servings per guest per hour" inputMode="decimal" value={draft.servings}
+                  onChange={(e) => setDraft({ ...draft, servings: e.target.value })} />
+              </FormField>
+            )}
             <ol className="drink-package-lines" aria-label="Package lines">
               {draft.lines.map((line, index) => (
                 <li key={`${index}:${line.itemId}`} className="drink-package-line">
@@ -174,6 +222,20 @@ export function DrinkPackagesCard() {
             <Button variant="outline" onClick={() => setDraft((d) => ({ ...d, lines: [...d.lines, { itemId: "", backups: [], type: "per_guest", value: "1" }] }))}>
               <Plus size={14} /> <T id="settings.drink-packages.add-line">Add line</T>
             </Button>
+            {/* FLOW-514: menu items labeled as a drink; no amount or backups. */}
+            <ul className="drink-package-menu" aria-label="Drink menu items">
+              {draft.menuItems.map((recipeId) => (
+                <li key={recipeId}>
+                  <span>{menuName(recipeId)}</span>
+                  <Button variant="destructive-ghost" aria-label={`Remove ${menuName(recipeId)}`}
+                    onClick={() => setDraft((d) => ({ ...d, menuItems: d.menuItems.filter((id) => id !== recipeId) }))}><Trash2 size={14} /></Button>
+                </li>
+              ))}
+            </ul>
+            <Dropdown searchable aria-label="Add a drink menu item" value=""
+              placeholder={<T id="settings.drink-packages.add-menu-item">+ Add drink menu item</T>}
+              options={drinkMenu.filter((recipe) => !draft.menuItems.includes(recipe.id)).map((recipe) => ({ value: recipe.id, label: recipe.name }))}
+              onValueChange={(recipeId) => recipeId && setDraft((d) => ({ ...d, menuItems: [...d.menuItems, recipeId] }))} />
             <div className="form-actions">
               <Button type="submit" disabled={save.busy}><T id="settings.drink-packages.save">Save package</T></Button>
               {current && (
