@@ -44,7 +44,7 @@ Worktrees sit beside the main checkout in `C:\Coding-Projects\Flowbase-Repo\`. C
 
 Never:
 - merge a PR, or commit to `main` or your base branch;
-- run the full suite, DB tests or build locally;
+- run the DB tests, the full Playwright suite or `npm run build` locally (`npm run verify` runs everything else you need, §4.3);
 - run `git reset --hard`, `git clean`, `git stash`, `git checkout -- <path>`, `git rebase`, or `git push --force*`;
 - discard, overwrite, or commit changes you did not make;
 - invent product decisions, file paths, APIs, or issue keys;
@@ -105,13 +105,16 @@ Start only when the developer prompts you with a ticket key (or several keys, se
   | `Choice`, `Stepper` | `src/app/live-edit/inspector-controls.tsx` | A row of exclusive options; a clamped integer. |
   | Design tokens (FLOW-526) | `src/styles/tokens.css` | Colors, radius, shadows, spacing and every `z-index` (`var(--z-…)`). A raw `z-index` number in a stylesheet is a lint error. |
   | `expectNoCrowding` (FLOW-527) | `tests/e2e/no-crowding.ts` | The Playwright check that controls don't overlap, touch or spill out of their container. |
-- Add a dependency only when the ticket requires it, with `npm install <pkg>` (the only npm command you may run), and justify it in the PR.
+- Add a dependency only when the ticket requires it, with `npm install <pkg>` (besides `npm run verify` and `npm run verify:e2e`, the only npm commands you may run), and justify it in the PR.
 - Screen wording is editable live by the Admin (FLOW-240): wrap new or changed screen text in `<T id="area.screen.element">`, `<Plural>` or `useCopy` (placeholders), never a bare string. `npm run lint` fails on unwrapped text (FLOW-244). Key convention and exceptions: `docs/live-text-editing.md`.
 - Every routed page must render a `PageGrid` with stable `Block` ids around its sections (FLOW-283). `tests/settings/page-layout-coverage.test.ts` follows routed components and fails for uncovered pages. Print views, sign-in and offline BEO screens are exempt; redirects render no page. Keep record data in its own editor.
 - The Admin's saved wording and layouts are matched by key (FLOW-277). Renaming or removing a wording key, a layout `Block` id or a field-card id needs an entry in `shared/live-edit-renames.ts` (rename or `removed`); never rename a nav `copyId`. Regenerate `shared/generated/live-edit-keys.json` with `npm run live-edit:keys` (a generator, not a check) and commit it. CI fails on a stale manifest or a key lost without an entry. Details: `docs/live-text-editing.md`.
 - Write or update tests for every delivered AC and for edge cases and regressions the change risks: Vitest in `tests/`, Playwright in `tests/e2e/`.
 - **UI changes**: for every screen the change touches, add a Playwright check at **1280×800 with the editor open** (`startEditing`, the inspector docked) that the changed controls are visible and `expectNoCrowding` passes on them. Narrow screens hide crowding that wide ones don't.
-- Before pushing, agents may run `npm run typecheck`, `npm run typecheck:worker`, `npx eslint <changed files>`, and `npx vitest run <changed or related unit/worker test files>`. DB tests and Playwright stay CI-only. CI remains the authority.
+- **Before every push, run `npm run verify`** (FLOW-553, FLOW-554), including a push that only merges `main`. It runs what CI's `static` and `unit` jobs would run for your branch (typechecks, ESLint on changed files, docs links, migration drift, the live-edit keys manifest, and the Vitest selection CI would make), then the Playwright specs CI would select: the smoke specs plus your changed areas, on `desktop`. Do not pick your own subset of checks. A failing check prints its tail and keeps its full log in `.verify/`; fix it and run verify again. Details and first-time Postgres setup: `docs/development.md` → Checks before a push. CI remains the authority.
+  - Claude Code: a pre-push hook runs verify before every `git push` and blocks the push when it fails. Run the Playwright part through the **`e2e-runner`** subagent (`npm run verify:e2e`), which returns only the failures, so its output stays out of your conversation; then `npm run verify -- --no-e2e` covers the rest. A part that passed is not repeated on the same tree, so the hook's run at `git push` then finishes at once.
+  - Codex (no hook, no subagents): run `npm run verify` yourself before every push and do not push until it passes. When Playwright fails, read only the failing tests from `.verify/playwright-*.log` (`grep -nE "^ +[0-9]+\) |Error:" <log>`), not the whole log.
+- **Background work** (FLOW-555). Independent jobs may run as background subagents while you write code: `e2e-runner` on a spec group that is already done, or researching the next ticket of a batch (its files, tests, and patterns). Read their short reports, not their logs. The code of one batch is written by you, never split across subagents.
 - Exclude generated files when reading diffs: `git diff origin/main... -- . ':!drizzle/meta' ':!package-lock.json' ':!shared/generated'`. Filter `gh pr diff` the same way; never read a snapshot diff.
 - Commit message: `FLOW-123: <imperative summary>`. Stage only files you changed for this ticket.
 
@@ -121,7 +124,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 3. List manual checks the developer must do for anything automated tests cannot cover.
 
 ### 4.5 Open the PR
-Push once, when all commits are ready. Every push to an open PR re-runs CI. Open it **ready for review**, not as a draft: since FLOW-548 draft and ready PRs run the same CI, the tests your change affects; the full suite runs after merge.
+Push once, when all commits are ready and `npm run verify` passes (§4.3). Every push to an open PR re-runs CI. Open it **ready for review**, not as a draft: since FLOW-548 draft and ready PRs run the same CI, the tests your change affects; the full suite runs after merge.
 ```sh
 git push -u origin <branch>
 gh pr create --base main --title "FLOW-123: <summary>" --body-file <file>
@@ -149,7 +152,7 @@ Jira: [FLOW-123](https://sybertechlabs.atlassian.net/browse/FLOW-123)
 
 ### 4.6 CI and hand-off
 1. `gh pr checks <pr> --watch`
-2. On failure: `gh run view <run-id> --log-failed`, fix, commit, push once. After 5 failed fix attempts, stop and report. When the developer has turned on CI auto-fix for the PR, the same limit applies to fixes you push on its events.
+2. On failure, including CI auto-fix events: Claude Code hands the PR number or run id to the **`ci-triage`** subagent, which reads the failed jobs' logs and returns only each failure (job, test, `file:line`, message, first stack frame); never read `--log-failed` or a job log in the main conversation. Codex reads the log of each failed job (`gh api repos/seethesy/Flowbase/actions/jobs/<job-id>/logs`) through `grep` for the failing tests only. Fix, run `npm run verify`, commit, push once. After 5 failed fix attempts, stop and report. When the developer has turned on CI auto-fix for the PR, the same limit applies to fixes you push on its events.
 3. To bring the branch up to date with `main`, `git merge origin/main` and push that merge on its own, with no other changes, so CI runs only the essentials (§2). Never rebase.
 4. When CI passes, report to the developer: PR link, CI result (affected tests), follow-up tickets, manual checks. Then stop.
 
