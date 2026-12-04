@@ -3,7 +3,6 @@ import { test, expect } from "../auth-fixture";
 import { juniper } from "../fixtures";
 import { seedRecords } from "../database";
 import type { Client } from "../../../shared/core-records";
-import { answerDialog } from "../dialog";
 
 // FLOW-197: a draft, a late response or a finished save for one record must never
 // land on another. Runs on the real stack with both clients seeded; responses are
@@ -77,9 +76,9 @@ test("navigating away closes an open draft without saving it (AC2)", async ({
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Alpha draft");
 
-  // Leaving asks first (UnsavedLeaveGuard); discarding leaves the draft behind.
+  // A hash typed into the address bar is a browser move the router can't hold
+  // (no history index), so no question: the draft is left behind.
   await goTo(page, `#/clients/${beta.id}`);
-  await answerDialog(page, "Discard");
   await expect(heading(page, beta.name)).toBeVisible();
   await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -98,9 +97,8 @@ test("a save that finishes after navigating away doesn't replace the record on s
   const releaseSave = await hold(page, exactly(alpha.id), "PUT");
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
-  // The save is still in flight, so leaving asks first.
+  // The save is still in flight while the address changes.
   await goTo(page, `#/clients/${beta.id}`);
-  await answerDialog(page, "Discard");
   await expect(heading(page, beta.name)).toBeVisible();
   releaseSave();
   await expect.poll(() => puts.length).toBe(1);
