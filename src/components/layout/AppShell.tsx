@@ -13,13 +13,6 @@ import {
   useNavigate,
 } from "react-router-dom";
 import {
-  LayoutDashboard,
-  Inbox,
-  FileText,
-  Package,
-  ChefHat,
-  CalendarDays,
-  ChartNoAxesCombined,
   Settings,
   CircleHelp,
   ChevronDown,
@@ -28,10 +21,9 @@ import {
   Search,
   Menu,
   X,
-  Contact,
-  Image as ImageIcon,
-  type LucideIcon,
 } from "lucide-react";
+import { groupIcon, tabIcon } from "../../app/nav-icons";
+import { rememberRecord } from "../../app/last-record";
 import { DetailDrawer, LoadingIndicator, RoleText, TopLoadingBar } from "../shared";
 import { FOLD_ALL_RANK, FoldAllProvider, FoldAllSlot } from "../shared/card-fold";
 import { collapseTrail, NavigationTrail, TrailBackLink, useNavigationTrail } from "../../app/navigation-trail";
@@ -64,17 +56,6 @@ import {
 } from "../../app/navigation";
 import { navHidden, navHiddenBy } from "../../../shared/nav-visibility";
 import { roles } from "../../../shared/access";
-const groupIcons: Record<string, LucideIcon> = {
-  Dashboard: LayoutDashboard,
-  Sales: Inbox,
-  Events: CalendarDays,
-  Staffing: Contact,
-  Inventory: Package,
-  Kitchen: ChefHat,
-  Marketing: ImageIcon,
-  Documents: FileText,
-  Reports: ChartNoAxesCombined,
-};
 // Headings, tabs and crumbs share one key per name (nav.<name>, FLOW-240), so an
 // edited name reads the same in the sidebar, the tabs and the breadcrumb.
 // Navigation links say which heading they came from,
@@ -282,7 +263,8 @@ function Sidebar({
 function SidebarHeading({ shown, active, close }: { shown: NavGroup; active: boolean; close: () => void }) {
   const group = arrangedGroups(true).find((each) => each.copyId === shown.copyId) ?? shown;
   const hidden = useHiddenClass(group);
-  const Icon = groupIcons[shown.name] ?? LayoutDashboard;
+  // FLOW-539: the icon chosen in Settings › Navigation, else the built-in one.
+  const Icon = groupIcon(group);
   return (
     <>
       <Link
@@ -299,13 +281,14 @@ function SidebarHeading({ shown, active, close }: { shown: NavGroup; active: boo
         </span>
         {hidden && <NavEdit kind="hidden" group={group} />}
       </Link>
-      {/* Which roles see a heading is set in the editor's Menu panel (FLOW-466): the
-          sidebar shows no eye buttons while editing (FLOW-486). */}
+      {/* Which roles see a heading is set in Settings › Navigation (FLOW-539). */}
     </>
   );
 }
 function SectionTab({ group, tab, active }: { group: NavGroup; tab: NavTab; active: boolean }) {
   const hidden = useHiddenClass(group, tab);
+  // FLOW-539: a tab shows an icon only when one was chosen for it.
+  const Icon = tabIcon(tab);
   return (
     <>
       <Link
@@ -314,6 +297,7 @@ function SectionTab({ group, tab, active }: { group: NavGroup; tab: NavTab; acti
         className={`${active ? "active" : ""}${hidden}` || undefined}
         aria-current={active ? "page" : undefined}
       >
+        {Icon && <Icon size={14} aria-hidden="true" className="section-tab-icon" />}
         <NavName item={tab} />
         {hidden && <NavEdit kind="hidden" group={group} tab={tab} />}
       </Link>
@@ -343,7 +327,7 @@ function SectionTabs() {
   );
 }
 // The navigation's live-edit "Hidden" badge (FLOW-406), loaded only in edit
-// mode. Headings and tabs are arranged in the editor's Menu panel (FLOW-466).
+// mode. Headings and tabs are arranged in Settings › Navigation (FLOW-539).
 const NavEditPieces = lazy(() => import("../../app/live-edit/nav-editor").then((module) => ({
   default: ({ group, tab }: { kind: "hidden"; group?: NavGroup; tab?: NavTab }) => <module.HiddenBadge group={group!} tab={tab} />,
 })));
@@ -491,29 +475,22 @@ export function AppShell() {
   const [mobile, setMobile] = useState(false);
   useActivityTracking();
   const live = useLiveEdit();
-  // FLOW-486: live edit folds the sidebar to its icons for room; the edge can
-  // still open it for this session. Ending the edit brings back the Admin's own
-  // choice, which editing never changes.
-  const [editFolded, setEditFolded] = useState(true);
-  useEffect(() => {
-    if (live.editing) setEditFolded(true);
-  }, [live.editing]);
-  const shownCollapsed = live.editing ? editFolded : collapsed;
+  // FLOW-538: while editing there is no sidebar at all (the canvas takes its
+  // width); the editor's Page menu moves between pages. Ending the edit brings
+  // the sidebar back as the person left it.
   const setCollapsed = (value: boolean) => {
-    if (live.editing) {
-      setEditFolded(value);
-      return;
-    }
     setCollapsedState(value);
     storeCollapsed(value);
   };
+  // The editor's Page menu opens a record page on the last one viewed (FLOW-538 Q1).
+  useEffect(() => rememberRecord(location.pathname), [location.pathname]);
   const pageName = usePageName();
   return (
-    <EditorProvider><NavigationTrail><div className={`app-shell ${shownCollapsed ? "shell-collapsed" : ""}`} data-sidebar={collapsed ? "collapsed" : "open"}>
+    <EditorProvider><NavigationTrail><div className={`app-shell ${collapsed ? "shell-collapsed" : ""}${live.editing ? " shell-editing" : ""}`} data-sidebar={collapsed ? "collapsed" : "open"}>
       <a className="skip-link" href="#main-content">
         <T id="app-shell.app-shell.skip-to-content">Skip to content</T>
       </a>
-      <Sidebar {...{ collapsed: shownCollapsed, setCollapsed, mobile, setMobile }} />
+      {!live.editing && <Sidebar {...{ collapsed, setCollapsed, mobile, setMobile }} />}
       <div className="app-main">
         {/* FLOW-450: runs while the page or anything on it is loading. */}
         <TopLoadingBar />

@@ -45,6 +45,8 @@ export { fromRowControl, rowOpenProps, ROW_CONTROLS } from "./row-open";
 import { ErrorText } from "./error-text";
 export { ErrorText };
 export { InfoItem, UnsavedLeaveGuard } from "./record-edit";
+import { Dialog as AppDialog } from "./dialog";
+export { Dialog as AppDialog, confirmDialog, discardChanges, type ConfirmOptions, type DialogSize, type DialogTone } from "./dialog";
 import { canSeeField, type FieldGroup } from "../../../shared/visibility";
 import type { Actor } from "../../../shared/access";
 import { usePermissions } from "../../app/permissions";
@@ -846,6 +848,7 @@ export function FormDrawer({
     </DetailDrawer>
   );
 }
+// A destructive confirm (FLOW-537): the centered Dialog, not a drawer.
 export function ConfirmationDialog({
   open,
   onClose,
@@ -867,10 +870,14 @@ export function ConfirmationDialog({
 }) {
   const [error, setError] = useState("");
   return (
-    <DetailDrawer open={open} onClose={onClose} title={title} description={description}>
-      <p>{children}</p>
-      {error && <p role="alert">{error}</p>}
-      <div className="form-actions">
+    <AppDialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      description={description}
+      tone="danger"
+      size="sm"
+      actions={<>
         <Button variant="outline" onClick={onClose}>
           {cancelLabel}
         </Button>
@@ -886,8 +893,11 @@ export function ConfirmationDialog({
         >
           {confirmLabel}
         </Button>
-      </div>
-    </DetailDrawer>
+      </>}
+    >
+      <p>{children}</p>
+      {error && <p role="alert">{error}</p>}
+    </AppDialog>
   );
 }
 export function FormField({

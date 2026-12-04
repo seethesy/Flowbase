@@ -382,6 +382,8 @@
     "dashboard.home.view-all-staff": [],
     "dashboard.home.view-all-tasks": [],
     "dashboard.home.working-staff": [],
+    "documents.delete-confirm.delete": [],
+    "documents.delete-confirm.title": [],
     "documents.download-menu.download": [],
     "documents.download-menu.pdf": [],
     "documents.download-menu.preparing": [],
@@ -1001,6 +1003,11 @@
     "event-staff.leads-form.production-leads": [],
     "event-staff.leads-form.save-leads": [],
     "event-staff.leads-form.the-primary-receives-the-event": [],
+    "event-staff.notify-removal.send": [],
+    "event-staff.notify-removal.skip": [],
+    "event-staff.notify-removal.title": [
+      "names"
+    ],
     "event-staff.shift-block.double-booked-also-working": [
       "join"
     ],
@@ -2739,6 +2746,10 @@
     "sales.past-events.subtitle": [],
     "sales.past-events.title": [],
     "sales.pricing.archive": [],
+    "sales.pricing.archive-confirm": [
+      "name"
+    ],
+    "sales.pricing.archive-confirm-button": [],
     "sales.pricing.category.fees": [],
     "sales.pricing.category.minimums": [],
     "sales.pricing.category.packages": [],
@@ -3018,6 +3029,11 @@
     "shared.data-table.rows-per-page": [],
     "shared.data-table.save": [],
     "shared.detail-drawer.description": [],
+    "shared.discard-changes.discard": [],
+    "shared.discard-changes.keep-editing": [],
+    "shared.discard-changes.leave": [],
+    "shared.discard-changes.stay": [],
+    "shared.discard-changes.title": [],
     "shared.dropdown.add": [],
     "shared.dropdown.add.placeholder": [],
     "shared.dropdown.search": [],
@@ -4449,6 +4465,12 @@
         "deleted-records",
         "history",
         "roles"
+      ],
+      "fieldCards": []
+    },
+    "settings.navigation": {
+      "blocks": [
+        "navigation"
       ],
       "fieldCards": []
     },

@@ -1,5 +1,6 @@
 import { test, expect } from "../auth-fixture";
 import { randomUUID } from "node:crypto";
+import { answerDialog } from "../dialog";
 
 // A valid one-page PDF (FLOW-448: the document page draws every page).
 const onePagePdf = (() => {
@@ -104,8 +105,8 @@ test("uploads, previews, deletes and restores a document", async ({ page }) => {
   // FLOW-449: Delete is red (white on #a91e34).
   await expect(panel.getByRole("button", { name: "Delete" })).toHaveCSS("background-color", "rgb(169, 30, 52)");
   await expect(panel.getByRole("button", { name: "Delete" })).toHaveCSS("color", "rgb(255, 255, 255)");
-  page.once("dialog", (dialog) => dialog.accept());
   await panel.getByRole("button", { name: "Delete" }).click();
+  await answerDialog(page, "Delete");
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("row", { name: /Synthetic contract/ })).toBeVisible();
@@ -133,8 +134,8 @@ test("uploads, previews, deletes and restores a document", async ({ page }) => {
   await expect(page).toHaveURL(/#\/documents$/);
   // Delete from the page returns to Documents with its Undo.
   await page.goto(`/#/documents/${id}`);
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete" }).click();
+  await answerDialog(page, "Delete");
   await expect(page).toHaveURL(/#\/documents\?deleted=/);
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
   // AC4: opening the document page never downloaded anything.

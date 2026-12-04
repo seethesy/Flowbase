@@ -5,6 +5,7 @@ import { browserDb, seedInventory, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
 import { builtin, gridDoc, putLayout } from "./page-grid-helpers";
+import { answerDialog } from "../dialog";
 
 // FLOW-415: the inventory item page, the staff page and the proposal drawer's
 // facts edit in place and follow the page layout, as the client, venue and
@@ -65,8 +66,8 @@ async function checkEditMode(
   await scope.getByRole("button", { name: "Edit", exact: true }).click();
   await card.getByLabel(moved, { exact: true }).fill("Discarded");
   await factsLocator.getByLabel(facts, { exact: true }).fill("Discarded too");
-  page.once("dialog", (dialog) => void dialog.accept());
   await scope.getByRole("button", { name: "Cancel", exact: true }).click();
+  await answerDialog(page, "Discard");
   await expect(card.getByText(movedShown, { exact: true })).toBeVisible();
   await expect(factsLocator.getByText(factsValue, { exact: true })).toBeVisible();
   expect(writes).toHaveLength(1);

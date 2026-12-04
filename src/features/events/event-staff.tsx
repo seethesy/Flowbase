@@ -1,3 +1,4 @@
+import { confirmDialog } from "../../components/shared/dialog";
 import { baseRole } from "../../../shared/access";
 import { TimeInput } from "../../components/shared/time-input";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
@@ -91,9 +92,14 @@ export function EventStaffSection({
   if (!roster.data) return <LoadingSkeleton />;
   const data = roster.data;
   const active = (staff.data ?? []).filter((member) => member.active);
-  const notifyRemoval = (names: string[]) =>
+  // FLOW-537: asked in the app's dialog; Esc or Don't notify carries on without one.
+  const notifyRemoval = async (names: string[]) =>
     names.length > 0 && data.canNameLeads &&
-    window.confirm(`Notify ${names.join(", ")} that they were removed from the shift?\n\nOK: send notification. Cancel: continue without notification.`);
+    confirmDialog({
+      title: <T id="event-staff.notify-removal.title" values={{ names: names.join(", ") }}>{"Notify {names} that they were removed from the shift?"}</T>,
+      confirmLabel: <T id="event-staff.notify-removal.send">Send notification</T>,
+      cancelLabel: <T id="event-staff.notify-removal.skip">Continue without notification</T>,
+    });
   // Applies a roster change and reports what went wrong, if anything.
   const change = async (
     run: () => Promise<EventRoster>,
@@ -111,10 +117,10 @@ export function EventStaffSection({
   };
   const assign = (slot: StaffSlot, assigneeId: string | null) =>
     change(
-      () => eventStaffApi.updateSlot(event.id, slot.id, {
+      async () => eventStaffApi.updateSlot(event.id, slot.id, {
         assigneeId,
         notifyRemovedStaff: slot.assignee && slot.assignee.id !== assigneeId
-          ? notifyRemoval([slot.assignee.name]) : false,
+          ? await notifyRemoval([slot.assignee.name]) : false,
       }),
       (next) => {
         const saved = next.shifts
@@ -190,12 +196,12 @@ export function EventStaffSection({
           onAssign={assign}
           onEdit={() => setShiftForm(shift)}
           onRemove={() =>
-            change(() => eventStaffApi.archiveShift(event.id, shift.id,
-              notifyRemoval(shift.slots.flatMap((slot) => slot.assignee ? [slot.assignee.name] : []))))
+            change(async () => eventStaffApi.archiveShift(event.id, shift.id,
+              await notifyRemoval(shift.slots.flatMap((slot) => slot.assignee ? [slot.assignee.name] : []))))
           }
           onRemoveSlot={(slot) =>
-            change(() => eventStaffApi.archiveSlot(event.id, slot.id,
-              slot.assignee ? notifyRemoval([slot.assignee.name]) : false))
+            change(async () => eventStaffApi.archiveSlot(event.id, slot.id,
+              slot.assignee ? await notifyRemoval([slot.assignee.name]) : false))
           }
           onChangeSlot={(slot, input) =>
             change(() => eventStaffApi.updateSlot(event.id, slot.id, input))

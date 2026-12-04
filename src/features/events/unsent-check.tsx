@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { T } from "../../app/copy";
 import { Button } from "../../components/shared";
+import { Dialog } from "../../components/shared/dialog";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { paymentMethodLabels, paymentMethods, type PaymentMethod } from "../../../shared/payments";
 import { proposalPath } from "../../../shared/proposals";
@@ -44,12 +45,23 @@ export async function unsentFor(eventId: string, to: string): Promise<{ kind: Un
   }
 }
 
-// FLOW-418: "Move to Closing?" with an optional payment method.
+// FLOW-418: "Move to Closing?" with an optional payment method. FLOW-537: a
+// centered md dialog (was a popover under the status); Esc or the scrim cancels.
 export function ClosingConfirm({ onConfirm, onCancel }: { onConfirm: (paymentMethod: PaymentMethod | null) => void; onCancel: () => void }) {
   const [method, setMethod] = useState<PaymentMethod | "">("");
   return (
-    <div className="unsent-alert closing-confirm" role="alertdialog" aria-labelledby="closing-confirm-text">
-      <p id="closing-confirm-text"><T id="events.closing-confirm.title">Move to Closing?</T></p>
+    <Dialog
+      open
+      onClose={onCancel}
+      role="alertdialog"
+      size="md"
+      className="closing-confirm"
+      title={<T id="events.closing-confirm.title">Move to Closing?</T>}
+      actions={<>
+        <Button variant="outline" onClick={onCancel}><T id="events.closing-confirm.cancel">Cancel</T></Button>
+        <Button onClick={() => onConfirm(method || null)}><T id="events.closing-confirm.confirm">Confirm</T></Button>
+      </>}
+    >
       <label className="closing-confirm__method">
         <span><T id="events.closing-confirm.payment-method">Payment method</T></span>
         <Dropdown aria-label="Payment method" value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod | "")}>
@@ -57,11 +69,7 @@ export function ClosingConfirm({ onConfirm, onCancel }: { onConfirm: (paymentMet
           {paymentMethods.map((value) => <option key={value} value={value}>{paymentMethodLabels[value]}</option>)}
         </Dropdown>
       </label>
-      <div className="unsent-alert__actions">
-        <Button onClick={() => onConfirm(method || null)}><T id="events.closing-confirm.confirm">Confirm</T></Button>
-        <Button variant="outline" onClick={onCancel}><T id="events.closing-confirm.cancel">Cancel</T></Button>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -87,24 +95,21 @@ export function useUnsentCheck(): { check: (eventId: string, to: string, proceed
       }}
     />
   );
+  // FLOW-537: the not-sent question is a centered dialog too.
   const alert = confirmClosing || pending && (
-    <div className="unsent-alert" role="alertdialog" aria-labelledby="unsent-alert-text">
-      <p id="unsent-alert-text">
-        {pending.kind === "proposal" ? (
-          <T id="events.unsent-alert.proposal">The proposal for this event has not been sent. Proceed?</T>
-        ) : (
-          <T id="events.unsent-alert.payment">The payment for this event has not been sent. Proceed?</T>
-        )}
-      </p>
-      <div className="unsent-alert__actions">
-        <Button
-          onClick={() => {
-            const { eventId, proposalId, kind } = pending;
-            setPending(null);
-            navigate(kind === "proposal" && proposalId ? proposalPath(proposalId) : `/events/${eventId}`);
-          }}
-        >
-          <T id="events.unsent-alert.send">Yes, send</T>
+    <Dialog
+      open
+      onClose={() => setPending(null)}
+      role="alertdialog"
+      size="sm"
+      title={pending.kind === "proposal" ? (
+        <T id="events.unsent-alert.proposal">The proposal for this event has not been sent. Proceed?</T>
+      ) : (
+        <T id="events.unsent-alert.payment">The payment for this event has not been sent. Proceed?</T>
+      )}
+      actions={<>
+        <Button variant="ghost" onClick={() => setPending(null)}>
+          <T id="events.unsent-alert.dismiss">Dismiss</T>
         </Button>
         <Button
           variant="outline"
@@ -116,11 +121,17 @@ export function useUnsentCheck(): { check: (eventId: string, to: string, proceed
         >
           <T id="events.unsent-alert.already-sent">Already Sent</T>
         </Button>
-        <Button variant="ghost" onClick={() => setPending(null)}>
-          <T id="events.unsent-alert.dismiss">Dismiss</T>
+        <Button
+          onClick={() => {
+            const { eventId, proposalId, kind } = pending;
+            setPending(null);
+            navigate(kind === "proposal" && proposalId ? proposalPath(proposalId) : `/events/${eventId}`);
+          }}
+        >
+          <T id="events.unsent-alert.send">Yes, send</T>
         </Button>
-      </div>
-    </div>
+      </>}
+    />
   );
   return { check, alert };
 }

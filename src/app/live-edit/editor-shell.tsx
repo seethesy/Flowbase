@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useInRouterContext } from "react-router-dom";
 import {
   ChevronDown,
   Grid3x3,
   LayoutList,
-  Menu as MenuIcon,
   Minus,
   PanelRight,
   PanelRightClose,
@@ -62,7 +62,9 @@ import {
 import { setPageZoom } from "../../components/shared/screen-scale";
 import { AddPanel, DeletedPanel, StructurePanel, useAddToPage } from "./editor-panels";
 import { printable } from "./content-settings";
-import { MenuPanel, WordsPanel } from "./editor-words-menu";
+import { WordsPanel } from "./editor-words-menu";
+import { changedPageCount, trackChangedPages, type ChangedPages } from "./edit-navigation";
+import { PageMenu } from "./page-menu";
 import { cellCrumb, contentHeight, pct, rowActions, rowElement } from "./grid-canvas";
 
 // The Workspace Builder's editor shell (FLOW-455): while an Admin edits, the
@@ -86,7 +88,6 @@ const panels: { name: PanelName; label: string; icon: ReactNode }[] = [
   { name: "add", label: "Add", icon: <Plus size={18} aria-hidden="true" /> },
   { name: "structure", label: "Structure", icon: <LayoutList size={18} aria-hidden="true" /> },
   { name: "grid", label: "Grid", icon: <Grid3x3 size={18} aria-hidden="true" /> },
-  { name: "menu", label: "Menu", icon: <MenuIcon size={18} aria-hidden="true" /> },
   { name: "words", label: "Words", icon: <Type size={18} aria-hidden="true" /> },
   { name: "deleted", label: "Deleted", icon: <Trash2 size={18} aria-hidden="true" /> },
 ];
@@ -121,6 +122,9 @@ export default function EditorShell({ pageName }: { pageName: string }) {
   const pageKey = main?.key.replace(/^page:/, "");
   const record = pageKey ? recordPages[pageKey] : undefined;
   const count = pendingCount(live);
+  // FLOW-538: changes stay staged while the Admin moves between pages.
+  const pages = useChangedPages(live.staged, pageKey ?? pageName);
+  const inRouter = useInRouterContext();
   const invalid = pendingProblems(live.pending).length > 0 || layoutStyleProblems(live.layoutPending).length > 0;
   const prefs = editor?.prefs;
   // The inspector frame's body is where the selected element's tabs draw.
@@ -265,6 +269,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
       <header className="editor-top-bar" role="toolbar" aria-label="Page editor">
         <div className="editor-top-row">
           <div className="editor-page">
+            {inRouter && <PageMenu onRefused={(text) => editor?.announce(text, true)} />}
             <strong className="editor-page-name">{pageName}</strong>
             {record && <span className="editor-scope">{`Applies to every ${recordNouns[record.source] ?? "record"}`}</span>}
           </div>
@@ -295,7 +300,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
           <p className={`editor-status${editor?.message.refused ? " is-refused" : ""}`} role="status" aria-live="polite">
             {editor?.message.text}
           </p>
-          {count > 0 && <span className="editor-unsaved">{changesText(count)}</span>}
+          {count > 0 && <span className="editor-unsaved">{pages > 1 ? `${pages} pages changed` : changesText(count)}</span>}
           {error && (
             <span role="alert" className="error-message">
               {error}
@@ -464,10 +469,8 @@ export default function EditorShell({ pageName }: { pageName: string }) {
           <StructurePanel />
         ) : prefs.panel === "deleted" ? (
           <DeletedPanel />
-        ) : prefs.panel === "words" ? (
-          <WordsPanel />
         ) : (
-          <MenuPanel />
+          <WordsPanel />
         )}
       </Floating>
     );
@@ -495,6 +498,13 @@ export default function EditorShell({ pageName }: { pageName: string }) {
       </Floating>
     );
   }
+}
+
+// FLOW-538: how many pages the staged changes were made on.
+function useChangedPages(staged: Parameters<typeof trackChangedPages>[1], page: string) {
+  const [pages, setPages] = useState<ChangedPages>({});
+  useEffect(() => setPages((previous) => trackChangedPages(previous, staged, page)), [staged, page]);
+  return changedPageCount(pages);
 }
 
 // The dock's inner edge (FLOW-486): drag it, or focus it and press the arrow

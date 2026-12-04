@@ -230,6 +230,8 @@ export const partBlocks: Record<string, PartKind> = {
   // FLOW-483 Event cards and FLOW-484 Drink packages: editors with their own controls.
   ...parts("settings.records", "controls", ["lists", "fields", "event-cards", "drink-packages"]),
   ...parts("settings.history", "controls", ["roles"]),
+  // FLOW-539: Settings › Navigation, an editor with its own Save.
+  ...parts("settings.navigation", "controls", ["navigation"]),
   ...parts("settings.usage", "report", ["current-usage", "limits"]),
   ...parts("sops.detail", "files", ["attachments"]),
   ...parts("sops.detail", "history", ["edit-history"]),

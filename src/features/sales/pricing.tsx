@@ -1,3 +1,4 @@
+import { confirmDialog } from "../../components/shared/dialog";
 import { useState, type ReactNode } from "react";
 import { T, useCopy } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
@@ -57,7 +58,12 @@ export function PricingPage() {
     (!picked || item.category === picked) &&
     (!term || item.name.toLowerCase().includes(term) || item.description.toLowerCase().includes(term)));
   const archive = async (item: PriceItem) => {
-    if (!window.confirm(`Archive ${item.name}?`)) return;
+    const ok = await confirmDialog({
+      title: <T id="sales.pricing.archive-confirm" values={{ name: item.name }}>{"Archive {name}?"}</T>,
+      confirmLabel: <T id="sales.pricing.archive-confirm-button">Archive</T>,
+      tone: "danger",
+    });
+    if (!ok) return;
     try { await pricingApi.setArchived(item.id, true); prices.reload(); }
     catch (cause) { setError((cause as Error).message); }
   };

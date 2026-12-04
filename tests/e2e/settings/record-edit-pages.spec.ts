@@ -3,6 +3,7 @@ import { juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
 import { builtin, gridDoc, putLayout } from "./page-grid-helpers";
+import { answerDialog } from "../dialog";
 
 // FLOW-413: the client, venue and vendor pages edit in place, following the
 // page layout as the event and lead pages do (FLOW-388): a field moved into a
@@ -59,8 +60,8 @@ async function checkEditMode(
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await card.getByLabel(moved, { exact: true }).fill("Discarded");
   await factsLocator.getByLabel(facts, { exact: true }).fill("Discarded too");
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await answerDialog(page, "Discard");
   await expect(card.getByText(movedValue, { exact: true })).toBeVisible();
   await expect(factsLocator.getByText(factsValue, { exact: true })).toBeVisible();
   expect(writes).toHaveLength(1);

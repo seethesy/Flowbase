@@ -151,7 +151,8 @@ export type PageTools = {
   reset: () => void;
 };
 
-export type PanelName = "add" | "structure" | "grid" | "menu" | "words" | "deleted";
+// FLOW-539: the sidebar is arranged in Settings › Navigation (no Menu panel).
+export type PanelName = "add" | "structure" | "grid" | "words" | "deleted";
 export type Placement = "docked" | "floating" | "closed";
 export type EditorPrefs = {
   panel: PanelName | null;

@@ -15,7 +15,6 @@ import { blockTab, cancelEditing, editorBar, inspector, openPanel, resetPage, sa
 
 const KEY = "inventory.bar";
 const PATH = "/#/inventory/bar";
-const staff = seedUsers.find((user) => user.role === "staff")!;
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
 const stored = async (pageKey: string) =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, pageKey)))[0]?.layout as LayoutDoc | undefined);
@@ -214,52 +213,7 @@ test("FLOW-466 AC2: the Words panel lists Upcoming tasks (was Tasks), and Use or
   await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
 });
 
-// ---- FLOW-466: the Menu panel ---------------------------------------------------------------
-
-const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main" });
-const headingOrder = async (page: Page) => (await sidebar(page).getByRole("link").allTextContents()).map((text) => text.replace(/Hidden$/, "").trim());
-
-test("FLOW-466 AC3: dragging Kitchen above Inventory reorders the sidebar for everyone after Save", async ({ page, browser }) => {
-  await page.goto("/#/");
-  await startEditing(page);
-  const menu = await openPanel(page, "Menu");
-  const heading = (name: string) => menu.getByRole("listitem").filter({ has: page.getByRole("button", { name, exact: true }) }).first();
-  await heading("Kitchen").dragTo(heading("Inventory"), { sourcePosition: { x: 6, y: 10 }, targetPosition: { x: 6, y: 10 } });
-  await expect(menu.getByRole("status")).toHaveText("Kitchen is now above Inventory.");
-  await saveAndExit(page);
-  let order = await headingOrder(page);
-  expect(order.indexOf("Kitchen")).toBeLessThan(order.indexOf("Inventory"));
-
-  const context = await browser.newContext();
-  const other = await context.newPage();
-  await mockBrowserAuth(other, { userId: salesperson.id });
-  await other.goto("/#/");
-  await expect(sidebar(other).getByRole("link").first()).toBeVisible();
-  order = await headingOrder(other);
-  if (order.includes("Kitchen") && order.includes("Inventory")) expect(order.indexOf("Kitchen")).toBeLessThan(order.indexOf("Inventory"));
-  await context.close();
-});
-
-test("FLOW-466 AC4: a tab's Who sees this, set to hide it from Staff, hides it for Staff", async ({ page, browser }) => {
-  const context = await browser.newContext();
-  const other = await context.newPage();
-  await mockBrowserAuth(other, { userId: staff.id });
-  await other.goto("/#/tasks");
-  const dashboardTabs = (p: Page) => p.getByRole("navigation", { name: "Dashboard pages" });
-  await expect(dashboardTabs(other).getByRole("link", { name: "Tasks", exact: true })).toBeVisible();
-
-  await page.goto("/#/");
-  await startEditing(page);
-  const menu = await openPanel(page, "Menu");
-  await menu.getByRole("button", { name: "Dashboard › Tasks", exact: true }).click();
-  const who = menu.getByRole("group", { name: "Who sees Dashboard › Tasks" });
-  await who.getByRole("checkbox", { name: "Staff", exact: true }).uncheck();
-  await saveAndExit(page);
-
-  await other.reload();
-  await expect(dashboardTabs(other).getByRole("link", { name: "Tasks", exact: true })).toHaveCount(0);
-  await context.close();
-});
+// FLOW-466's Menu panel moved to Settings › Navigation (FLOW-539): settings/navigation-settings.spec.ts.
 
 // ---- FLOW-464: deleting headings and text ----------------------------------------------------
 

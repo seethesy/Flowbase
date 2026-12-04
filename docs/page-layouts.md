@@ -19,7 +19,9 @@ wording. With no saved layout a page renders exactly as its code does.
 | Page grid in view mode and its sizing frame (`useGridFrame`) | `src/app/live-edit/page-grid.tsx` |
 | Page grid editor: guides, dividers, tracks, merge, placement, and its `PageTools` for the rail's panels (adding, the page tree, Hidden, Deleted, Reset) | `src/app/live-edit/page-grid-editor.tsx` |
 | The rail's Add, Structure and Deleted panels (FLOW-465, FLOW-466) | `src/app/live-edit/editor-panels.tsx` |
-| The rail's Words and Menu panels (FLOW-466) | `src/app/live-edit/editor-words-menu.tsx` |
+| The rail's Words panel (FLOW-466) | `src/app/live-edit/editor-words-menu.tsx` |
+| The editor's Page menu and canvas navigation (FLOW-538) | `src/app/live-edit/page-menu.tsx`, `src/app/live-edit/edit-navigation.ts`, `src/app/last-record.ts` |
+| Settings › Navigation and the icon library (FLOW-539) | `src/app/navigation-settings.tsx`, `src/app/nav-icons.ts`, `shared/nav-icon-names.ts` |
 | Card grid editor for boxes inside cards and field cards (FLOW-390) | `src/app/live-edit/card-grid-editor.tsx`; shared canvas, guides and dividers in `grid-canvas.tsx` (no divider inside a merged area or a stack) |
 | Record Edit mode in field boxes (FLOW-388) | `src/app/live-edit/record-editing.tsx`, `FieldEditorContext` in `src/components/layout-boxes.tsx` |
 | Which blocks and tables are editable, and how (FLOW-392, FLOW-530 to 532) | `shared/layout-editability.ts` |
@@ -697,13 +699,10 @@ editor shell; every capability stays.
 
 ## Room to work: one dock, folded sidebar, Hide panels (FLOW-486)
 
-- While editing, the app sidebar folds to its 68 px icon strip; its edge can
-  open it for that session (e.g. to click a heading's words). Ending the edit
-  (Cancel or Save and exit) brings back the Admin's own sidebar choice, which
-  editing never changes (`AppShell.tsx`).
-- The sidebar shows no eye ("Who sees this") buttons while editing: who sees a
-  heading or tab is set in the Menu panel, which also notes that Settings and
-  live edit always show for Admin. The section tabs' eye buttons stay.
+- While editing there is no app sidebar at all (FLOW-538, `.shell-editing`
+  sets `--sidebar-width: 0`); ending the edit brings it back as the Admin left
+  it. Who sees a heading or tab is set on Settings › Navigation (FLOW-539).
+  The section tabs' eye buttons stay.
 - **One dock** on the right (`.editor-dock`): a docked panel and the docked
   inspector are its two tabs ("<Panel name>" | "Inspector"). Selecting an
   element that has settings shows Inspector; Esc to a row or nothing, or
@@ -799,7 +798,7 @@ like an event's Timeline) register theirs too and follow the page's own.
   on this page" with the current words, "Was “<default>”" and Use original;
   saved edits that no longer match a screen (moved here from their notice).
   Editable words show a faint underline on hover instead of a dashed outline.
-- **Menu**: see Arranging the sidebar.
+- The Menu panel is gone (FLOW-539): see Arranging the sidebar.
 
 ## Free placement inside a cell (FLOW-462)
 
@@ -1064,11 +1063,41 @@ inside cards.
   sidebar's own arrow, rename, add and Removed controls are gone; its "Who
   sees this" popover stays. Role visibility applies to custom headings and
   tabs too.
-- Code: `src/app/live-edit/editor-words-menu.tsx` (Menu panel),
+- FLOW-539 moved it again, out of the editor to **Settings › Navigation**
+  (Admin, `layout.edit`): a tree of headings and tabs dragged or arrowed into
+  order, a name field per row (blank goes back to the default), Hide/Show,
+  "Visible to" role checks, an icon picker (about 45 lucide icons from
+  `navIcons`, with search and Default) and a live sidebar preview, with its
+  own Save navigation / Discard changes. A built-in tab can now sit under
+  another heading: the doc stores it there with `from: <home heading>`; it
+  keeps its address, wording key and "Who sees" key (`homeKey`), and the
+  breadcrumb follows the new heading. Headings and tabs carry an optional
+  `icon` name; headings fall back to their built-in icon, tabs show one only
+  when chosen (section tabs and the preview). Settings and the Dashboard can't
+  be hidden from Admin. Documents saved by the old Menu panel still load.
+- Code: `src/app/navigation-settings.tsx`, `src/app/nav-icons.ts`,
   `src/app/live-edit/nav-editor.tsx` (`useArrangement`, save), `src/app/navigation.ts`
   (`arrangedGroups`, `setNavLayoutPreview`), `src/components/layout/AppShell.tsx`.
   Tests: `tests/settings/navigation-layout.test.ts`,
-  `tests/e2e/settings/nav-layout.spec.ts`.
+  `tests/settings/navigation-settings.test.ts`,
+  `tests/e2e/settings/navigation-settings.spec.ts`.
+
+## Editing across pages: Page menu (FLOW-538)
+
+- While editing, the canvas doesn't navigate: links, buttons, tabs and rows
+  inside `.page-zoom` and `.section-tabs` are inert (`edit-guard.ts`), and a
+  router PUSH to another path is blocked (`blocksEditorMove`). Back/forward
+  and redirects still work, and stay in the editor.
+- The top bar's **Page** menu lists the headings and tabs the Admin can open,
+  the other pages, and **Records** (Event, Client, Venue, Vendor, Staff
+  member, Inventory item, Proposal), with a search box; the current page is
+  checked. A record kind opens the last one viewed on this device
+  (`last-record.ts`), else the newest.
+- Changes stay staged across pages; the top bar reads "N pages changed" when
+  more than one page has changes, and Save / Cancel cover all of them. There
+  is no prompt when switching pages.
+- Tests: `tests/settings/edit-navigation.test.ts`,
+  `tests/settings/live-copy.test.tsx`, `tests/e2e/settings/page-menu.spec.ts`.
 
 ## Hidden from Admin (FLOW-406)
 
