@@ -26,8 +26,14 @@
     "app-update.route-error.unable-to-display": [],
     "approval-queue.approval-queue.approvals": [],
     "approval-queue.approval-queue.approve": [],
+    "approval-queue.approval-queue.approve-edited": [],
+    "approval-queue.approval-queue.edit-then-approve": [],
+    "approval-queue.approval-queue.now": [],
+    "approval-queue.approval-queue.proposal-bio": [],
+    "approval-queue.approval-queue.proposal-title": [],
     "approval-queue.approval-queue.reason-for-rejection.placeholder": [],
     "approval-queue.approval-queue.reject": [],
+    "approval-queue.approval-queue.requested": [],
     "approval-queue.approval-queue.requests-waiting-for-your-decision": [],
     "approval-queue.approval-queue.unknown-proposer": [],
     "approval-queue.approval-queue.view-record": [],
@@ -3095,6 +3101,18 @@
     "staff.add-staff-form.add-staff-without-account": [],
     "staff.add-staff-form.cancel": [],
     "staff.add-staff-form.no-invite-no-sign-in": [],
+    "staff.proposal-bio.bio": [],
+    "staff.proposal-bio.hint": [],
+    "staff.proposal-bio.live": [],
+    "staff.proposal-bio.sent": [
+      "when"
+    ],
+    "staff.proposal-bio.shown-on-proposals": [],
+    "staff.proposal-bio.submit": [],
+    "staff.proposal-bio.title": [],
+    "staff.proposal-bio.title.placeholder": [],
+    "staff.proposal-bio.waiting": [],
+    "staff.proposal-bio.withdraw": [],
     "staff.staff-detail.all-staff": [],
     "staff.staff-directory.add-staff-without-account": [],
     "staff.staff-directory.change-role": [],
@@ -4226,7 +4244,8 @@
         "staff-details",
         "staff-facts",
         "staff-notes",
-        "staff-positions"
+        "staff-positions",
+        "staff-proposal"
       ],
       "fieldCards": [
         "staff-facts"

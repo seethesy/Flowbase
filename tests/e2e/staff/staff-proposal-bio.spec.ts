@@ -1,0 +1,42 @@
+import { and, eq } from "drizzle-orm";
+import { test, expect, mockBrowserAuth } from "../auth-fixture";
+import { browserDb } from "../database";
+import * as s from "../../../worker/db/schema";
+import { seedUsers } from "../../../worker/db/seed";
+
+// FLOW-513: Staff submits their own proposal title and bio on /profile; the
+// Admin (the default sign-in) approves it on /approvals and it goes live.
+const staff = seedUsers.find((user) => user.role === "staff")!;
+
+test("Staff submits a proposal title and bio and the Admin approves it (AC2, AC3)", async ({ page, browser }) => {
+  await browserDb(async (db) => {
+    await db.delete(s.approvalRequests).where(and(eq(s.approvalRequests.subjectType, "staff_proposal_bio"), eq(s.approvalRequests.subjectId, staff.id)));
+    await db.update(s.users).set({ proposalTitle: "", proposalBio: "" }).where(eq(s.users.id, staff.id));
+  });
+
+  const context = await browser.newContext();
+  const own = await context.newPage();
+  await mockBrowserAuth(own, { userId: staff.id });
+  await own.goto("/#/profile");
+  const form = own.getByRole("form", { name: "Proposal title and bio" });
+  await form.getByLabel("Proposal title").fill("Lead Server");
+  await form.getByLabel("Proposal bio").fill("Synthetic bio line one.\nLine two.");
+  await form.getByRole("button", { name: "Submit for approval" }).click();
+  await expect(own.getByText("Change waiting for Admin")).toBeVisible();
+  // Not live until approved.
+  await expect(own.getByLabel("Live on proposals now")).not.toContainText("Lead Server");
+  await context.close();
+
+  await page.goto("/#/approvals");
+  const request = page.locator("section").filter({ has: page.getByRole("table", { name: /Changes in Proposal title and bio for/ }) })
+    .filter({ hasText: "Lead Server" });
+  await expect(request.getByRole("table")).toContainText("Synthetic bio line one.");
+  const decided = page.waitForResponse((r) => r.url().includes("/api/approvals/") && r.url().endsWith("/approve"));
+  await request.getByRole("button", { name: "Approve", exact: true }).click();
+  expect((await decided).ok()).toBeTruthy();
+
+  await page.goto(`/#/staff/${staff.id}`);
+  const live = page.getByLabel("Live on proposals now");
+  await expect(live).toContainText("Lead Server");
+  await expect(live).toContainText("Line two.");
+});

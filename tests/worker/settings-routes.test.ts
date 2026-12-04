@@ -183,6 +183,8 @@ const member: StaffMember = {
   hasCar: null,
   smsConsent: false,
   smsConsentAt: null,
+  proposalTitle: "",
+  proposalBio: "",
 };
 
 it("serves the staff directory to every role and passes profile edits to the record module", async () => {
