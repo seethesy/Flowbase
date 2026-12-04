@@ -4,7 +4,7 @@
 
 ## CI and testing
 
-GitHub Actions (`.github/workflows/ci.yml`) is the execution authority. Before pushing, agents may run the focused typechecks, ESLint and unit or Worker Vitest files listed in [the agent workflow](agents-workflow.md); DB tests and Playwright stay in CI except the mobile case described there. Every PR push runs lint, app and Worker typechecks, migration drift checks and build, plus the tests that cover its changes; the full suite (frontend Vitest, Node Worker tests, Postgres integration tests, and desktop Playwright against the actual Worker) runs on every push to `main`, and production deploys only after it passes. PRs changing only Markdown or docs run no tests.
+GitHub Actions (`.github/workflows/ci.yml`) is the execution authority. Before every push, agents run `npm run verify` ([below](#checks-before-a-push), [the agent workflow](agents-workflow.md)): the static checks, Vitest and Playwright specs CI's affected tier would run for the branch. DB tests and the full Playwright suite stay in CI. Every PR push runs lint, app and Worker typechecks, migration drift checks and build, plus the tests that cover its changes; the full suite (frontend Vitest, Node Worker tests, Postgres integration tests, and desktop Playwright against the actual Worker) runs on every push to `main`, and production deploys only after it passes. PRs changing only Markdown or docs run no tests.
 
 **How much runs (FLOW-548).** The `changes` job (`scripts/select-tests.mjs`) picks a tier and writes it, with the files and specs it chose, to its job summary:
 
@@ -55,6 +55,36 @@ npm run test:e2e:ci -- <spec files of shard N>   # from scripts/select-e2e.mjs
 ```
 
 `npm run typecheck` and `npm run typecheck:worker` remain for local use.
+
+### Checks before a push
+
+`npm run verify` (FLOW-553, `scripts/verify.mjs`) runs locally what CI's `static` and `unit` jobs would run for the branch, then the Playwright specs CI would choose (FLOW-554). It takes the files the branch changes since its merge base with `origin/main`, plus uncommitted and untracked files, and asks `scripts/select-tests.mjs` for the affected-tier plan, so the selection cannot drift from CI's:
+
+- always the docs link check; when anything besides Markdown and `docs/` changed, both typechecks, the migration drift check, ESLint on the changed code files and the live-edit keys manifest (regenerated; the check fails, leaving the new file to commit, when it changed);
+- Vitest (frontend and Worker) on the `vitest related` selection, including the tests `select-tests.mjs` adds (changed tests, tests naming a changed file, tests that scan the source tree), or every suite when shared test config changed;
+- Playwright `desktop` on the smoke specs plus the changed areas' specs (`scripts/select-e2e.mjs`), with `webkit-offline` too when `offline.spec.ts` is selected and WebKit is installed. Where CI would run every spec (a shared foundation changed), it runs the smoke specs and leaves the full suite to CI. It builds the SPA (`npx vite build`) first. It is skipped when a static or Vitest check already failed.
+
+It prints one line per check; a failing check also prints the end of its output, and its whole log is in `.verify/<check>.log`. `npm run verify -- --list` prints the plan without running it, `-- --no-e2e` leaves out Playwright, and `npm run verify:e2e` runs only the Playwright part (`-- --specs <files>` for chosen spec files). A docs-only branch runs only the link check. A part that passed (static and unit checks, or Playwright) is not run again while the base, `HEAD`, uncommitted changes and untracked files stay the same (`-- --force` runs it anyway), so a push right after a passing run costs nothing. In Claude Code a `PreToolUse` hook (`.claude/settings.json`, `scripts/pre-push-hook.mjs`) runs `npm run verify` before every Bash `git push` in this repo and blocks the push when it fails.
+
+### Running Playwright locally
+
+The Playwright step needs Postgres at `DATABASE_URL`; when it is unset, verify uses CI's `postgres://flowbase:flowbase@localhost:5432/flowbase_ci`. The e2e setup migrates and re-seeds that database on every run, so never point it at a database you care about (the URL guard allows only localhost and the CI service). When Postgres is not reachable, verify stops with the commands to start it.
+
+**Cloud threads** (Claude Code on the web, Claude projects): the Default environment's setup script installs dependencies and creates the `flowbase_ci` database on Postgres 16. A container resumed from a snapshot can come back with Postgres stopped; verify then starts it (`pg_ctlcluster 16 main start`). The image ships Chromium under `/opt/pw-browsers` and cannot download Playwright's own build, so when the locked `@playwright/test` wants another Chromium revision verify passes the installed one to `playwright.config.ts` as `E2E_CHROMIUM_PATH`. WebKit is not installed there, so `webkit-offline` stays CI-only in cloud threads.
+
+**Mac** (Homebrew `postgresql@17`, the same major version as CI), once:
+
+```sh
+brew install postgresql@17
+brew services start postgresql@17      # starts now and at every login
+export PATH="$(brew --prefix postgresql@17)/bin:$PATH"   # keg-only; add this line to ~/.zshrc too
+psql postgres -c "create role flowbase login superuser password 'flowbase'"
+createdb -O flowbase flowbase_ci
+npx playwright install chromium webkit
+npm run verify:e2e
+```
+
+A superuser role matches CI. To use another database, set `DATABASE_URL` in your shell and, for Claude Code, under `env` in `.claude/settings.local.json`. After a Playwright upgrade, run `npx playwright install chromium webkit` again. If Postgres stops (`brew services list` shows it), `brew services restart postgresql@17`.
 
 Manual workflow verification: push two commits to a PR while the first run is active and confirm cancellation; check the `node_modules` cache hits in `spa` and `e2e` on a subsequent run; open a Markdown-only PR and confirm the `e2e` shards are skipped and `ci-ok` passes. Review Actions billing minutes after runs: the account's 2,000 monthly free minutes are shared with ops schedules, so avoid redundant pushes. Cloud setup and production deploy verification remain developer tasks.
 

@@ -19,3 +19,6 @@ collector-artifacts/
 # never in this public repo (ADR-27).
 docs/source-data/
 Flowbase-Data/
+
+# npm run verify logs (FLOW-553)
+.verify/

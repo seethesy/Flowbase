@@ -12,5 +12,19 @@
   },
   "enabledPlugins": {
     "tokmizer@tokmizer": true
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/pre-push-hook.mjs\"",
+            "timeout": 1800
+          }
+        ]
+      }
+    ]
   }
 }

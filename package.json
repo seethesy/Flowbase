@@ -7,6 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && tsc --project tsconfig.worker.json --noEmit && vite build",
     "lint": "eslint .",
+    "verify": "node scripts/verify.mjs",
+    "verify:e2e": "node scripts/verify.mjs --e2e-only",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
