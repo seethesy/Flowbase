@@ -24,10 +24,14 @@ const db = drizzle(client, { schema });
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
+// FLOW-550: cleared before each test and again when the file ends, so no
+// rows it wrote reach the next file on this database (FLOW-182).
+const clearTables = sql`truncate table contracts, attachments`;
 beforeEach(async () => {
-  await db.execute(sql`truncate table contracts, attachments`);
+  await db.execute(clearTables);
 });
 afterAll(async () => {
+  await db.execute(clearTables);
   await client.end();
 });
 
