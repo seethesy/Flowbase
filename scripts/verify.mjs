@@ -149,7 +149,9 @@ function report(name, result) {
     console.log(`✓ ${name} (${result.seconds}s)`);
     return;
   }
-  const tail = result.output.trimEnd().split("\n").slice(-TAIL_LINES).join("\n");
+  // Playwright's per-test progress lines ("[3/24] ...") and blank lines would
+  // push the failures out of the tail.
+  const tail = result.output.split("\n").filter((line) => line.trim() && !/^\s*\[\d+\/\d+\] /.test(line)).slice(-TAIL_LINES).join("\n");
   console.log(`✗ ${name} (${result.seconds}s), full log: ${LOG_DIR}/${slug}.log`);
   console.log(tail.replace(/^/gm, "    "));
 }
