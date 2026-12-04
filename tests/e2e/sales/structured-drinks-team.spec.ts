@@ -40,17 +40,23 @@ async function storage(page: Page) {
 
 async function addPackage(page: Page, name: string) {
   const drinks = page.getByRole("region", { name: "DRINKS" });
+  // Keyboard driven: the typed match is the active option; Enter adds it.
   await drinks.getByRole("combobox", { name: "Add drink package" }).fill(name.split(" ")[0]);
-  await page.getByRole("listbox", { name: "Add drink package" }).getByRole("option", { name: new RegExp(name) }).click();
+  await expect(page.getByRole("listbox", { name: "Add drink package" }).getByRole("option", { name: new RegExp(name) })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
   await expect(drinks.getByRole("listitem", { name })).toBeVisible();
 }
 
 async function addHolidayPackage(page: Page) {
   const drinks = page.getByRole("region", { name: "DRINKS" });
-  await drinks.getByRole("combobox", { name: "Add drink package" }).focus();
+  const search = drinks.getByRole("combobox", { name: "Add drink package" });
   const list = page.getByRole("listbox", { name: "Add drink package" });
+  // Before anything is typed the list offers every package, the create option last.
+  await search.focus();
   await expect(list.getByRole("option").last()).toHaveText("+ Create a custom package");
-  await list.getByRole("option", { name: "+ Create a custom package" }).click();
+  await search.fill("Holiday");
+  await expect(list.getByRole("option")).toHaveText(["+ Create a custom package"]);
+  await page.keyboard.press("Enter");
   const form = page.getByRole("form", { name: "Custom package" });
   await form.getByLabel("Custom package name").fill("Holiday Signature Cocktails");
   // A new custom package starts Alcoholic, single package cost.

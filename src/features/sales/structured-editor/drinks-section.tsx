@@ -133,7 +133,7 @@ export function DrinksEditor({ context, document, editable, onChange, onError }:
   ];
   const pick = (id: string) => {
     if (id === CREATE) return setCreating("");
-    if (onEvent.has(id)) return;
+    if (onEvent.has(id) || syncing) return;
     void sync({ ...value, packages: [...value.packages, { packageId: id, quantities: {}, removed: [] }] });
   };
   const addCustom = async (pack: CustomDrinkPackage) => {
@@ -185,7 +185,7 @@ export function DrinksEditor({ context, document, editable, onChange, onError }:
         ))}
       </ol>
       {creating === null ? (
-        <SearchAdd label="Add drink package" placeholder={placeholder} options={options} disabled={!editable || syncing} browse
+        <SearchAdd label="Add drink package" placeholder={placeholder} options={options} disabled={!editable} browse
           onPick={pick}
           createLabel={() => <T id="structured-editor.drinks.create-custom">+ Create a custom package</T>}
           onCreate={(typed) => setCreating(typed)} />
