@@ -1,0 +1,36 @@
+import type { TimingManifest } from "./e2e-shards.mjs";
+import type { AreaMap, Selection } from "./select-e2e.mjs";
+export type Tier = "full" | "affected" | "merge-sync";
+export type SuiteMode = "full" | "related" | "skip";
+export type TestSource = { path: string; source: string; scans?: boolean };
+export type DbShard = { shard: number; total: number };
+export type Plan = {
+  tier: Tier;
+  changed: string[];
+  e2e: Selection;
+  unit: SuiteMode;
+  db: SuiteMode;
+  dbShards: DbShard[];
+  related: string[];
+};
+export const DB_SHARDS: number;
+export const NO_TESTS: string[];
+export const VITEST_FULL: string[];
+export const DB_FULL: string[];
+export const DB_IRRELEVANT: string[];
+export function readTests(root?: string): TestSource[];
+export function relatedTests(changed: string[], tests: TestSource[]): string[];
+export function vitestPlan(changed: string[], options?: { db?: boolean }): { unit: SuiteMode; db: SuiteMode };
+export function dbShards(mode: SuiteMode): DbShard[];
+export function chooseTier(options: { event: string | undefined; mergeSync: string[] | null; prevOk: boolean }): Tier;
+export function mergeOnlyPush(options: { base: string; before: string | undefined; head: string; cwd?: string }): string[] | null;
+export function plan(options: {
+  tier: Tier;
+  changed: string[];
+  map: AreaMap;
+  specs: string[];
+  manifest: TimingManifest;
+  tests: TestSource[];
+  exists?: (path: string) => boolean;
+}): Plan;
+export function summary(result: Plan): string;
