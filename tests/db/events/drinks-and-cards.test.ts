@@ -49,7 +49,9 @@ const admin = as("admin");
 const sue = as("sue");
 const cook = as("cook");
 const sectionName = "FLOW-487 synthetic bar shelf";
-const tables = sql`truncate table event_card_choices, event_drinks, drink_packages, jobs, audit_log, consumable_allocations, event_requirements, event_bar_tiers, events, clients, inventory_stock, inventory_consumable_details, master_inventory_items, bar_inventory_items, kitchen_ingredients cascade`;
+// FLOW-550: the stock ledger goes with the stock cache; a ledger left behind
+// stops `seedDatabase` from re-creating opening stock in a later file.
+const tables = sql`truncate table event_card_choices, event_drinks, drink_packages, jobs, audit_log, consumable_allocations, event_requirements, event_bar_tiers, events, clients, inventory_stock, stock_movements, inventory_consumable_details, master_inventory_items, bar_inventory_items, kitchen_ingredients cascade`;
 
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 let clientId = "";
