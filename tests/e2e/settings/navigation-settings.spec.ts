@@ -110,10 +110,10 @@ test("Admin adds and renames a heading of their own, and moves it up (FLOW-405 A
   await page.getByRole("button", { name: "Add heading" }).click();
   await page.getByRole("textbox", { name: "New heading" }).fill("Partners");
   await page.getByRole("textbox", { name: "New heading" }).press("Enter");
-  await page.getByRole("textbox", { name: "Name of Partners" }).fill("Vendor partners");
-  await page.getByRole("textbox", { name: "Name of Partners" }).press("Enter");
+  await page.getByRole("textbox", { name: "Name of Partners", exact: true }).fill("Vendor partners");
+  await page.getByRole("textbox", { name: "Name of Partners", exact: true }).press("Enter");
   await expect(page.getByRole("complementary", { name: "Sidebar preview" })).toContainText("Vendor partners");
-  await page.getByRole("button", { name: "Move Vendor partners up" }).click();
+  await page.getByRole("button", { name: "Move Vendor partners up", exact: true }).click();
   await saveNavigation(page);
   await page.goto("/#/calendar");
   await sidebar(page).getByRole("link", { name: "Vendor partners" }).click();
@@ -142,8 +142,8 @@ test("Pricing moves under Events with a receipt icon; its page and wording stay 
 
 test("Visible to hides a tab from a role; Settings can't be hidden (FLOW-539 AC2, AC4)", async ({ page }) => {
   await openNavigation(page);
-  await expect(page.getByRole("button", { name: "Hide Settings" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Hide Dashboard" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Hide Settings", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hide Dashboard", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Visible to: Sales › Pricing" }).click();
   await page.getByRole("group", { name: "Visible to Sales › Pricing" }).getByRole("checkbox", { name: /^Salesperson/ }).uncheck();
   await saveNavigation(page);

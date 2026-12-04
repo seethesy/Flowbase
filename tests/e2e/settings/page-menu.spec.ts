@@ -45,13 +45,13 @@ test("the Page menu opens Sales › Pricing in the editor with the current page 
   await page.goto("/#/sales/overview");
   await startEditing(page);
   await editorBar(page).getByRole("button", { name: "Page", exact: true }).click();
-  await expect(pageMenu(page).getByRole("menuitemradio", { name: "Sales › Overview" })).toHaveAttribute("aria-checked", "true");
+  await expect(pageMenu(page).getByRole("menuitemradio", { name: "Sales › Overview", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await openPage(page, "Sales › Pricing", "pric");
   await expect(page).toHaveURL(/#\/sales\/pricing$/);
   await expect(editorBar(page)).toBeVisible();
   await editorBar(page).getByRole("button", { name: "Page", exact: true }).click();
-  await expect(pageMenu(page).getByRole("menuitemradio", { name: "Sales › Pricing" })).toHaveAttribute("aria-checked", "true");
+  await expect(pageMenu(page).getByRole("menuitemradio", { name: "Sales › Pricing", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await page.goBack();
   await expect(page).toHaveURL(/#\/sales\/overview$/);

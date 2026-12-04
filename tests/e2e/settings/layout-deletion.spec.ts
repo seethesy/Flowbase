@@ -93,8 +93,10 @@ for (const entry of [
   const thisPage = (await openPanel(page, "Deleted")).getByRole("region", { name: "This page" });
   await expect(thisPage.getByRole("heading", { name: "Deleted (0)", exact: true })).toBeVisible();
   await thisPage.getByRole("button", { name: "Reset this page to the original…", exact: true }).click();
-  await expect(thisPage.getByRole("alertdialog").getByText(/Permanently removed built-in items return/)).toBeVisible();
-  await thisPage.getByRole("button", { name: "Reset", exact: true }).click(); await save(page);
+  // FLOW-537: the question is the app's centered dialog.
+  const reset = page.getByRole("alertdialog", { name: "Reset page layout?" });
+  await expect(reset.getByText(/Permanently removed built-in items return/)).toBeVisible();
+  await reset.getByRole("button", { name: "Reset", exact: true }).click(); await save(page);
   expect(await saved(entry.key)).toBeUndefined();
   const audits = await browserDb((db) => db.select().from(auditLog).where(eq(auditLog.entityType, "ui_layout")));
   const changes = JSON.stringify(audits);
