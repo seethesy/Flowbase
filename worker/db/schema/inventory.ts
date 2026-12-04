@@ -577,7 +577,7 @@ export const drinkPackages = pgTable("drink_packages", {
   lines: jsonb("lines").$type<DrinkPackageLines>().notNull().default([]),
   // FLOW-514: menu items labeled as a drink (recipe ids); no amount or backups.
   menuItems: jsonb("menu_items").$type<string[]>().notNull().default([]),
-}).enableRLS();
+}, (table) => [oneOf("drink_packages_type_check", table.type, drinkTypes)]).enableRLS();
 // What an event needs of a consumable (FLOW-85). Menu, bar and supply planning
 // (FLOW-135, FLOW-170, FLOW-214) write their own `source`; people enter `manual` ones.
 export const eventRequirements = pgTable(
