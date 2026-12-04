@@ -73,12 +73,14 @@ const markPassed = (part, print) => {
 };
 
 // The Playwright specs to run locally. CI's selection, except that a change
-// CI answers with every spec (a shared foundation) runs the smoke specs here:
-// the full suite stays in CI.
-export function localSpecs(selection, specs, map) {
+// CI answers with every spec (a shared foundation) runs the smoke specs and the
+// changed spec files here: the full suite stays in CI.
+export function localSpecs(selection, specs, map, changed = []) {
   if (selection.mode === "skip") return { specs: [], note: "no browser-visible change" };
-  if (selection.mode === "full")
-    return { specs: specs.filter((spec) => matches(spec, map.smoke)), note: "CI runs every spec for this change; locally the smoke specs (the full suite stays in CI)" };
+  if (selection.mode === "full") {
+    const chosen = specs.filter((spec) => matches(spec, map.smoke) || changed.includes(spec));
+    return { specs: chosen, note: "CI runs every spec for this change; locally the smoke specs and changed specs (the full suite stays in CI)" };
+  }
   return { specs: selection.specs, note: "" };
 }
 
@@ -109,7 +111,7 @@ export function verifyPlan(changed, { tests, map, specs, manifest, exists = exis
       { name: "vitest worker (related)", group: "unit", cmd: ["npx", "vitest", "related", "--run", "--passWithNoTests", "--config", "vitest.worker.config.ts", ...result.related] },
     );
   }
-  const e2e = localSpecs(result.e2e, specs, map);
+  const e2e = localSpecs(result.e2e, specs, map, changed);
   return { plan: result, checks, e2e };
 }
 

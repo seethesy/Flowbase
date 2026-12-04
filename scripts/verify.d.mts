@@ -5,7 +5,7 @@ export type Check = { name: string; group: "static" | "unit"; cmd?: string[]; ki
 export type LocalSpecs = { specs: string[]; note: string };
 export const START_POSTGRES: string;
 export function localChanges(base?: string): string[];
-export function localSpecs(selection: Selection, specs: string[], map: AreaMap): LocalSpecs;
+export function localSpecs(selection: Selection, specs: string[], map: AreaMap, changed?: string[]): LocalSpecs;
 export function verifyPlan(
   changed: string[],
   options: { tests: TestSource[]; map: AreaMap; specs: string[]; manifest: TimingManifest; exists?: (file: string) => boolean },

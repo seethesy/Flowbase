@@ -60,11 +60,16 @@ describe("local Playwright selection (FLOW-554)", () => {
     expect(e2e.specs).toEqual([...new Set([...smoke, ...tasks])].sort());
   });
 
-  it("runs the smoke specs locally when CI would run every spec", () => {
+  it("runs only the smoke specs locally when CI would run every spec", () => {
     const { e2e, plan } = verify(["src/components/shared/dialog.tsx"]);
     expect(plan.e2e.mode).toBe("full");
     expect(e2e.specs).toEqual(smoke);
     expect(e2e.note).toMatch(/full suite stays in CI/);
+  });
+
+  it("adds changed spec files to the smoke specs when CI would run every spec", () => {
+    const { e2e } = verify(["playwright.config.ts", "tests/e2e/tasks/sops.spec.ts"]);
+    expect(e2e.specs).toEqual([...smoke, "tests/e2e/tasks/sops.spec.ts"].sort());
   });
 });
 
