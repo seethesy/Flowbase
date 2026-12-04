@@ -192,6 +192,9 @@ test("FLOW-529 AC3: selecting an organizer adds content into it; Esc goes back t
   await expect(add.getByText("Adding to:")).toContainText("Facts");
   await add.getByRole("tab", { name: "Content" }).click();
   await add.getByRole("button", { name: "Heading", exact: true }).click();
+  // The organizer's grid asks where: one of its empty cells, or a new row.
+  await page.locator(".layout-organizer-canvas").getByRole("button", { name: "New row at bottom" }).click();
+  await expect(page.locator(".layout-organizer-canvas").getByRole("textbox", { name: /Heading text$/ })).toBeVisible();
   await saveAndExit(page);
   const saved = (await stored("events.detail"))!.blocks.find((block) => block.id === "card-facts") as unknown as { card: { display: { boxes: { kind: string }[] } } };
   expect(saved.card.display.boxes.map((box) => box.kind)).toContain("heading");
