@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { eventCardChoiceInputSchema } from "../../../shared/event-cards";
 import { getEventCards, setEventCards } from "../../records/events/event-cards";
 import { getEventDocs } from "../../records/events/event-docs";
+import { linkedInventoryLines } from "../../records/events/linked-inventory";
 import { draftEventProposals } from "../../records/sales/proposals";
 import {
   clientCreateSchema,
@@ -179,7 +180,11 @@ export function recordRoutes(options: {
   });
   routes.get("/events/:id", requirePermission("events.read"), async (c) => {
     const id = idParam(c, "Event");
-    return c.json(await record(c, (db, actor) => getEvent(db, actor, id)));
+    // FLOW-512: the event with its linked inventory items.
+    return c.json(await record(c, async (db, actor) => ({
+      ...(await getEvent(db, actor, id)),
+      linkedInventory: await linkedInventoryLines(db, actor, id),
+    })));
   });
   // The event hub (FLOW-57): the event, its client and the sections the user may see.
   routes.get("/events/:id/hub", requirePermission("events.read"), async (c) => {
