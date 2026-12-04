@@ -35,11 +35,14 @@ const textOf = (node: ReactNode): string =>
   : isValidElement<{ children?: ReactNode }>(node) ? textOf(node.props.children) : "";
 
 // The id and name of a row's child, or null when it has none.
-export function rowItemOf(node: ReactNode, depth = 0): Item | null {
+// `stop`: a child not searched (a card's parts row doesn't look inside a
+// Section or row that keeps its own parts).
+export function rowItemOf(node: ReactNode, depth = 0, stop?: (node: ReactNode) => boolean): Item | null {
   if (depth > 8 || !isValidElement(node)) {
-    if (Array.isArray(node) && depth <= 8) for (const each of node) { const found = rowItemOf(each, depth + 1); if (found) return found; }
+    if (Array.isArray(node) && depth <= 8) for (const each of node) { const found = rowItemOf(each, depth + 1, stop); if (found) return found; }
     return null;
   }
+  if (stop?.(node)) return null;
   const element = node as ReactElement<{ id?: unknown; name?: unknown; copyId?: unknown; children?: ReactNode }>;
   const { props } = element;
   if (element.type === LayoutItem && typeof props.id === "string")
@@ -48,12 +51,12 @@ export function rowItemOf(node: ReactNode, depth = 0): Item | null {
   if (typeof props.copyId === "string") return { id: props.copyId, name: props.copyId };
   const children = Children.toArray(props.children);
   for (const child of children) {
-    const found = rowItemOf(child, depth + 1);
+    const found = rowItemOf(child, depth + 1, stop);
     if (found) return found;
   }
   // A label, placeholder, summary or title given as JSX (a FormField's label).
   for (const name of LABEL_PROPS) {
-    const found = rowItemOf((props as Record<string, ReactNode>)[name], depth + 1);
+    const found = rowItemOf((props as Record<string, ReactNode>)[name], depth + 1, stop);
     if (found) return found;
   }
   return null;
@@ -199,7 +202,7 @@ export function LayoutRow({ rowKey, layout: given, part = false, children }: { r
   const all = flatten(children);
   const seen = new Set<string>();
   const entries = all.map((child) => {
-    const found = part && ownRow(child) ? null : rowItemOf(child);
+    const found = rowItemOf(child, 0, part ? ownRow : undefined);
     const item = found && part ? { ...found, name: partName(found.name) } : found;
     // A repeated id is left where it is.
     if (!item || seen.has(item.id) || !/^[a-z0-9]+(?:[-_.][a-z0-9]+)*$/.test(item.id)) return { child, item: null };

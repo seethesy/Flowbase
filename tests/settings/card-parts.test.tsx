@@ -128,4 +128,20 @@ describe("a built-in card's parts (FLOW-530 to 532)", () => {
     const items = [...document.querySelectorAll("[data-row-item]")].map((element) => element.getAttribute("data-row-item"));
     expect(items).toEqual(["test.closeout.final-notes", "test.closeout.close-out"]);
   });
+
+  it("never makes a wrapper around a Section a part, so the block still drags by its frame (Event page's hub sections)", () => {
+    mount(layoutOf(null, true, vi.fn(), "events.detail"), "event-notes", (
+      <CardParts rowKey="event-notes.parts">
+        <div className="event-hub-section">
+          <Section title={<T id="test.notes">Notes</T>}>
+            <LayoutItem id="test.notes-body" name="Notes body"><p>Body</p></LayoutItem>
+          </Section>
+        </div>
+      </CardParts>
+    ));
+    // Only the Section's own part; nothing wraps the whole card.
+    const items = [...document.querySelectorAll("[data-row-item]")];
+    expect(items.map((element) => element.getAttribute("data-row-item"))).toEqual(["test.notes-body"]);
+    expect(items[0].closest("section")).toBeTruthy();
+  });
 });
