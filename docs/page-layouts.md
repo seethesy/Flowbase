@@ -1,8 +1,8 @@
 # Page layouts (FLOW-253 to 256)
 
 The Admin's live edit (FLOW-240) also changes page **layout**: blocks on the
-page grid (columns sized as shares, each row a percentage of the screen height,
-with merged areas; FLOW-319 to 322, FLOW-357), table columns, field boxes and custom cards. There is one layout
+page grid (columns sized as shares, each row a minimum height in px since
+FLOW-528, with merged areas; FLOW-319 to 322, FLOW-357), table columns, field boxes and custom cards. There is one layout
 per page, shared by everyone, saved by the same pencil → Save/Cancel session as
 wording. With no saved layout a page renders exactly as its code does.
 
@@ -177,8 +177,8 @@ a `Block`: with a saved layout only blocks render.
 - `pageKey` names the saved layout (`area.screen`). `record` makes "This record"
   and related-list cards available.
 - `h` sets the block's row height in the code default grid (one column, a row
-  per block, 2.5% of the screen height per unit of `h`, so the default 8 is a
-  20% row; FLOW-357); `w` no longer matters.
+  per block, 22.5 px per unit of `h`, so the default 8 is a 180 px row;
+  FLOW-357, FLOW-528); `w` no longer matters.
 - A block that is sometimes absent (`{cond && <Block …>}`, another tab, a role
   that can't see it) keeps its saved cell; while it's absent, a row or column
   holding only absent blocks collapses (FLOW-320 A3).
@@ -289,6 +289,34 @@ optional fields to show.
 
 Integration with main preserves FLOW-296 aggregate column resizing (no registry field chooser), FLOW-266 inventory filters and shortcuts, and the Documents `documents-table` id.
 
+## Row heights in px, version 6 (FLOW-528)
+
+Since FLOW-528 a saved layout is `LayoutDoc` version 6: the version 5 grid
+below, but every row's and stack row's `height` is a **minimum in px** (40 to
+2000, whole px) instead of a percentage of the screen, so a row looks the same
+on every screen height. Rows still grow to fit their content. Column widths are
+unchanged (basis points, shown as %).
+
+- **Conversion** (`asLatest`, `shared/page-grid.ts`): versions 1 to 4 become
+  version 5 as before, then `convertV5` turns each height into
+  `round(bp × 900 / 10000)` px (`rowPx`, a 900 px reference screen): 40% is
+  360 px. Card grids (`boxGridOf`) convert the same way. `PUT /api/layout`
+  accepts versions 5 and 6 and stores 6; versions 1 to 4 are refused ("Layouts
+  are saved as version 5 or 6 page grids."). No SQL migration.
+- A new row is 180 px (`NEW_ROW`), a new card row 54 px (`NEW_BOX_ROW`); the
+  empty grid's one row is 900 px. Screen height is no longer read anywhere.
+- **Editor**: the gutter shows "Row N · 360", the breadcrumb "Row 1 (360 px)",
+  the Grid panel and inspector take exact px ("Row N height (px)"). Dragging a
+  lower edge resizes in px at any zoom; its arrow keys step 10 px (Shift 50).
+- **Active row**: the row under the pointer, or holding the selection or the
+  picked cell, is tinted and outlined in the editor's indigo and the other
+  rows' guides fade (`.layout-line-guides.is-active`, CSS `:hover` and `:has`).
+  A bar above its right end ("Row N actions") has **quick actions**: + Row above, + Row
+  below, + Column, Equal columns, Fit content (the row's content height,
+  measured with `.grid-row.is-measuring`), Duplicate row and Delete row, each
+  one undo step (`rowActions`, `grid-canvas.tsx`). The Grid panel repeats them
+  for each row ("Row N quick actions").
+
 ## Page grid, version 5 (FLOW-454)
 
 Since FLOW-454 ("Workspace Builder") a saved layout is a `LayoutDoc` version 5:
@@ -325,8 +353,8 @@ sub-rows and can't be split again.
   covered by one full-height region is one cell holding that region's element,
   any other run becomes a stack with one sub-row per old row (their heights,
   columns and merges kept). Every element keeps its place and reading order.
-  `PUT` accepts versions 4 and 5 and stores version 5; versions 1 to 3 are
-  refused. No SQL migration.
+  Until FLOW-528 `PUT` accepted versions 4 and 5 and stored version 5 (now:
+  versions 5 and 6, stored as 6). No SQL migration.
 - **Rendering** (`src/app/live-edit/grid-layout.tsx`, view and edit mode
   alike): the rows one under another, each its own CSS grid with its own
   `grid-template-columns`; a stack is a column of sub-rows sharing the row's
@@ -552,16 +580,16 @@ editor shell; every capability stays.
   or Cancel; typing into one field within a second is one step.
 - **Tool rail** (left): Add, Structure, Grid, Menu, Words, Deleted. One panel at
   a time, docked (default; in the dock, see "Room to work" below), floating
-  (drag its header) or closed; the choice and the floating place are remembered per Admin on the
-  device (`localStorage`, `editor-context.tsx`). Grid is below; Add,
+  (drag its header) or closed; the choice and the floating place last for the
+  edit session only (FLOW-536, see "Opens fresh" below). Grid is below; Add,
   Structure, Deleted, Words and Menu are FLOW-465 and FLOW-466 (next section).
   The bar at the bottom of the page keeps only the "pick a cell" prompt and
   the status line.
 - **Selection**: a click (or focus and Enter) on a page block, a card's box,
   a heading or static text, a button or other row item, a filter bar or a
   layout-aware table selects it (FLOW-480, `selectable.tsx`): an indigo
-  outline, the **breadcrumb** under the top bar ("Event page › Row 1 (40% of
-  screen) › Column 2 › Event details › Notes title"; Esc selects the parent:
+  outline, the **breadcrumb** under the top bar ("Event page › Row 1 (360
+  px) › Column 2 › Event details › Notes title"; Esc selects the parent:
   a heading's card, then the card's row), a floating **mini toolbar** above it
   and the **inspector** (dockable on the right, floating or closed; docked, it
   stays for the whole session and says "Select a card, a box, a heading…"
@@ -638,14 +666,14 @@ editor shell; every capability stays.
 - **Canvas** (`grid-canvas.tsx`, page and card grids alike, FLOW-458): over each
   row its own columns' percentages with draggable dividers (only that row
   changes; arrow keys 1%, Shift 5%); in the gutter at its left its height as
-  "40% of screen", resized by dragging its lower edge (5%–200%, 0.1% steps).
+  "Row 1 · 360" (px since FLOW-528), resized by dragging its lower edge (40–2000 px).
   Each percentage is one click from an exact value. Rows never show as shares
   of 100%. Empty cells are outlined with "+" to put a card or text there. A
   stack's rows show their dividers and lower edge; their exact sizes are in the
   Grid panel. Guides show only in edit mode.
-- **Grid panel**: each row's height (exact % of screen) and columns (exact %),
+- **Grid panel**: each row's height (exact px, FLOW-528) and columns (exact %),
   "+ Column", remove a column, "Split a cell ▾" (into a stack of two), Remove
-  row; each stack's rows the same, "+ Stack row" and Unstack; "+ Add row" (20%).
+  row; each stack's rows the same, "+ Stack row" and Unstack; "+ Add row" (180 px).
   Merge and "Split merged cell" act on the cells picked on the canvas (click a
   cell, then Shift and click another in the same row). **Show grid lines** off
   hides the guides but keeps the selection outline; **Snap to grid** (and Alt
@@ -680,13 +708,26 @@ editor shell; every capability stays.
   also brings its tab forward (a second press closes it). Either can still
   float. There is never a second docked column.
 - **Resize**: drag the dock's inner edge (or focus it and use ←/→, Shift for
-  bigger steps), 240–480 px, default 320; kept as `dockWidth` with the other
-  editor preferences (`flowbase.editor-prefs.<user>`).
+  bigger steps), 240–480 px, default 320; `dockWidth` in the editor's
+  session state (not kept, FLOW-536).
 - **Hide panels**: Ctrl+\ (Cmd+\ on Mac) or the top bar's Hide panels button
   hides or shows the dock and any floating panel at once; the rail, the
   selection and the mini toolbar keep working. Not remembered across sessions.
 - At 1280×800 with a docked panel the page area is at least 780 px wide
   (68 sidebar + 64 rail + 320 dock).
+
+## Opens fresh (FLOW-536)
+
+- Every edit session opens in the **default view**: inspector docked on the
+  right at 320 px, nothing selected, zoom Fit, no panel open or floating, grid
+  lines and snap on. The editor's layout (`EditorPrefs` in
+  `editor-context.tsx`) is plain React state reset to `defaultPrefs` when
+  editing ends, so dock width, floating places and zoom work within a session
+  and are never stored.
+- Earlier versions stored it in `localStorage` as `flowbase.editor-prefs.<user>`;
+  `forgetOldPrefs` deletes any such key when the app shell mounts.
+- Recovery of unsaved layout changes after a reload (FLOW-468, `edit-draft.ts`)
+  is the Admin's work, not editor layout, and stays.
 
 ## Fit-to-screen zoom (FLOW-490)
 
@@ -701,7 +742,8 @@ editor shell; every capability stays.
 - **Zoom control** in the top bar: Fit (default: scales the page to the space
   beside the rail and dock, never above 100%), 100%, − and + in 10% steps
   between 50% and 150%, and the current %. Ctrl/Cmd+scroll zooms; Ctrl/Cmd+0
-  returns to Fit. Kept as `zoom` ("fit" or a %) in the editor preferences.
+  returns to Fit. Held as `zoom` ("fit" or a %) for the edit session only
+  (FLOW-536).
   Preview as uses the same zoom.
 - **Pointer math**: screen px are turned into layout px with `screenScale()`
   (`src/components/shared/screen-scale.ts`): row edges, column dividers and

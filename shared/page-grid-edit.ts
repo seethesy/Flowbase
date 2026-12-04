@@ -33,6 +33,8 @@ import {
   type GridItem,
   type GridResult,
   type GridStack,
+  type GridRow,
+  apportion,
   type LineRef,
   type Move,
   type Names,
@@ -42,7 +44,7 @@ import {
   type Target,
   type GridLine,
   sum,
-  BOX_ROW,
+  NEW_BOX_ROW,
   type Refusal,
 } from "./page-grid";
 import type { BoxGrid, LayoutBlock, LayoutBox } from "./layout";
@@ -163,10 +165,7 @@ export const boxGridDoc = (boxes: BoxGrid): GridDoc<LayoutBox> => ({ grid: boxes
 
 export const fromBoxGridDoc = (doc: GridDoc<LayoutBox>): BoxGrid => ({ grid: doc.grid, boxes: doc.blocks });
 
-export const emptyBoxGrid = (): BoxGrid => ({ grid: { rows: [newRow([SHARE_TOTAL], BOX_ROW)] }, boxes: [] });
-
-// A line's pixel height (FLOW-357): exactly its share of the screen height.
-export const rowPixels = (rows: number[], screen: number): number[] => rows.map((row) => (row * screen) / SHARE_TOTAL);
+export const emptyBoxGrid = (): BoxGrid => ({ grid: { rows: [newRow([SHARE_TOTAL], NEW_BOX_ROW)] }, boxes: [] });
 
 // Each column's pixel size: (usable width − gaps) × share.
 export function trackPixels(size: number, shares: number[], gap: number): number[] {
@@ -475,14 +474,14 @@ export type RowScope = { y?: undefined } | { y: number; at: number };
 const scopeStack = (grid: PageGridSpec, scope: RowScope) => (scope.y === undefined ? undefined : stackAt(grid, scope.y, scope.at));
 const scopeLine = (scope: RowScope, index: number): LineRef => (scope.y === undefined ? { y: index } : { y: scope.y, at: scope.at, sub: index });
 
-// Add a row at position `at`: 20% of the screen height (a stack's sub-row: its
-// neighbour's height), with its neighbour's columns. The other rows keep their
-// heights and columns.
-export function addRow<D extends GridDoc>(doc: D, scope: RowScope, at: number): GridResult<D> {
+// Add a row at position `at`: 180 px tall (a stack's sub-row: its
+// neighbour's height), with its neighbour's columns, or row `like`'s (+ Row
+// above, FLOW-528). The other rows keep their heights and columns.
+export function addRow<D extends GridDoc>(doc: D, scope: RowScope, at: number, like?: number): GridResult<D> {
   if (scope.y === undefined) {
     const count = doc.grid.rows.length;
     if (count >= MAX_GRID_ROWS) return refuse(`A grid holds at most ${MAX_GRID_ROWS} rows.`);
-    const neighbour = doc.grid.rows[Math.max(0, Math.min(at - 1, count - 1))];
+    const neighbour = doc.grid.rows[like ?? Math.max(0, Math.min(at - 1, count - 1))];
     const rows = [...doc.grid.rows];
     rows.splice(at, 0, newRow(neighbour?.cols ?? [SHARE_TOTAL]));
     const blocks = doc.blocks.map((block) => (!block.removed && block.y >= at ? { ...block, y: block.y + 1 } : block));
@@ -490,7 +489,7 @@ export function addRow<D extends GridDoc>(doc: D, scope: RowScope, at: number): 
     return {
       ok: true,
       doc: withBlocks(doc, blocks, { rows }),
-      outcome: { message: `Add row ${at + 1} at ${NEW_ROW / 100}% of the screen height; the other rows keep theirs.`, moves: [], highlight: [slot] },
+      outcome: { message: `Add row ${at + 1}, ${NEW_ROW} px tall; the other rows keep theirs.`, moves: [], highlight: [slot] },
     };
   }
   const stack = scopeStack(doc.grid, scope);
@@ -552,18 +551,62 @@ export function removeRow<D extends GridDoc>(doc: D, scope: RowScope, index: num
   return { ok: true, doc: withBlocks(doc, blocks, grid), outcome: { message: `Remove ${lineName(ref)}.`, moves: [], highlight: [whole] } };
 }
 
-// A line's height, exactly (refused outside 5%–200% of the screen height), or
-// clamped to the range and the 0.1% step (dragging an edge).
+// A line's height in px (FLOW-528), exactly (refused outside 40–2000 px), or
+// clamped to the range (dragging an edge).
 export function setLineHeight<D extends GridDoc>(doc: D, ref: LineRef, value: number): GridResult<D> {
   const line = getLine(doc.grid, ref);
   if (!line) return refuse("That row isn't on the grid.");
   const target = Math.round(value);
-  if (target < MIN_ROW) return refuse(`${capital(lineName(ref))} can't be under ${MIN_ROW / 100}% of the screen height.`);
-  if (target > MAX_ROW) return refuse(`${capital(lineName(ref))} can't be over ${MAX_ROW / 100}% of the screen height.`);
+  if (target < MIN_ROW) return refuse(`${capital(lineName(ref))} can't be under ${MIN_ROW} px.`);
+  if (target > MAX_ROW) return refuse(`${capital(lineName(ref))} can't be over ${MAX_ROW} px.`);
   return {
     ok: true,
     doc: withBlocks(doc, doc.blocks, withLine(doc.grid, ref, (l) => ({ ...l, height: target }))),
-    outcome: { message: `${capital(lineName(ref))} is ${target / 100}% of the screen height; the other rows keep theirs.`, moves: [], highlight: [] },
+    outcome: { message: `${capital(lineName(ref))} is ${target} px tall; the other rows keep theirs.`, moves: [], highlight: [] },
+  };
+}
+// FLOW-528 quick actions on a row.
+// Equal columns: each of the line's columns 100/n %.
+export function equalColumns<D extends GridDoc>(doc: D, ref: LineRef): GridResult<D> {
+  const line = getLine(doc.grid, ref);
+  if (!line) return refuse("That row isn't on the grid.");
+  const cols = apportion(line.cols.map(() => 1), SHARE_TOTAL);
+  const message = cols.length === 1
+    ? `${capital(lineName(ref))} has one column, already 100%.`
+    : `${capital(lineName(ref))}'s ${cols.length} columns are each ${cols[cols.length - 1] / 100}%.`;
+  return { ok: true, doc: withBlocks(doc, doc.blocks, withLine(doc.grid, ref, (l) => ({ ...l, cols }))), outcome: { message, moves: [], highlight: [] } };
+}
+// Fit content: the line as tall as its content (measured on screen), within
+// 40–2000 px.
+export function fitLineHeight<D extends GridDoc>(doc: D, ref: LineRef, content: number): GridResult<D> {
+  const line = getLine(doc.grid, ref);
+  if (!line) return refuse("That row isn't on the grid.");
+  const height = clampRow(content);
+  return {
+    ok: true,
+    doc: withBlocks(doc, doc.blocks, withLine(doc.grid, ref, (l) => ({ ...l, height }))),
+    outcome: { message: `${capital(lineName(ref))} fits its content: ${height} px tall.`, moves: [], highlight: [] },
+  };
+}
+// Duplicate row: a copy of row y's height, columns, merges and stacks, with
+// empty cells, directly below it.
+export function duplicateRow<D extends GridDoc>(doc: D, y: number): GridResult<D> {
+  const row = doc.grid.rows[y];
+  if (!row) return refuse("That row isn't on the grid.");
+  if (doc.grid.rows.length >= MAX_GRID_ROWS) return refuse(`A grid holds at most ${MAX_GRID_ROWS} rows.`);
+  const copy: GridRow = {
+    height: row.height,
+    cols: [...row.cols],
+    merges: row.merges.map((m) => ({ ...m })),
+    stacks: row.stacks.map((stack) => ({ ...stack, rows: stack.rows.map((line) => ({ ...line, cols: [...line.cols], merges: line.merges.map((m) => ({ ...m })) })) })),
+  };
+  const rows = [...doc.grid.rows];
+  rows.splice(y + 1, 0, copy);
+  const blocks = doc.blocks.map((block) => (!block.removed && block.y > y ? { ...block, y: block.y + 1 } : block));
+  return {
+    ok: true,
+    doc: withBlocks(doc, blocks, { rows }),
+    outcome: { message: `Row ${y + 2} copies row ${y + 1}'s height and columns, with empty cells.`, moves: [], highlight: [{ y: y + 1, x: 0, w: copy.cols.length }] },
   };
 }
 export const resizeLine = <D extends GridDoc>(doc: D, ref: LineRef, value: number): D =>
@@ -689,7 +732,7 @@ export function addBlockInNewRow<D extends GridDoc>(doc: D, block: D["blocks"][n
   return {
     ok: true,
     doc: withBlocks(doc, blocks, { rows }),
-    outcome: { message: `${capital(names(block.id))} goes into ${where}, ${NEW_ROW / 100}% of the screen height.`, moves: [{ id: block.id, from: null, to: slot }], highlight: [slot] },
+    outcome: { message: `${capital(names(block.id))} goes into ${where}, ${NEW_ROW} px tall.`, moves: [{ id: block.id, from: null, to: slot }], highlight: [slot] },
   };
 }
 

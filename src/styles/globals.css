@@ -2775,7 +2775,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
    A saved layout is a page grid (FLOW-319/320): its columns (inline
    grid-template-columns) keep their shares of the content width at every
    width, so phones keep the arrangement too; each row is an exact pixel height,
-   its percentage of the screen height (FLOW-357); content larger than its cell
+   its height in px (FLOW-528); content larger than its cell
    scrolls inside the cell. */
 .page-grid {
   display: flex;
@@ -2806,6 +2806,13 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   position: relative;
   min-width: 0;
   min-height: 0;
+}
+/* A free element keeps its stacking order inline (FLOW-462); while one is
+   selected its area sits above the row's guides and quick-action bar
+   (FLOW-528), as a selected element in a cell does, so its mini toolbar stays
+   on top. */
+.grid-free-area:has(> [data-selected="true"]) {
+  z-index: 20;
 }
 .grid-free-area > * {
   box-sizing: border-box;
@@ -4635,6 +4642,7 @@ html:has(body.workspace-editing) {
   gap: 6px;
 }
 .editor-grid-row-actions,
+.editor-grid-row-quick,
 .editor-grid-subrow {
   display: flex;
   flex-wrap: wrap;
@@ -4706,6 +4714,68 @@ html:has(body.workspace-editing) {
 .layout-col-labels {
   position: absolute;
   inset: 0;
+}
+/* FLOW-528: the active row (under the pointer, or holding the selection) is
+   tinted and outlined in the editor's indigo; the other rows' guides fade. */
+.is-guided > .grid-row > .layout-line-guides {
+  transition: opacity 120ms ease;
+}
+.is-guided > .grid-row:hover > .layout-line-guides,
+.layout-line-guides.is-active {
+  outline: 2px solid var(--editor);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--editor) 6%, transparent);
+  opacity: 1;
+}
+.is-guided:has(> .grid-row:hover, > .grid-row > .layout-line-guides.is-active) > .grid-row:not(:hover) > .layout-line-guides:not(.is-active) {
+  opacity: 0.55;
+}
+/* Its quick actions, on a bar just above its right end, clear of a selected
+   element's mini toolbar (above the element's left edge). */
+.layout-row-actions {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  z-index: 10;
+  display: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  /* Above the column labels, which sit in the gap over the row. */
+  margin-bottom: calc(var(--guide-gap, 12px) + 2px);
+  padding: 3px 4px;
+  border-radius: 6px;
+  background: var(--editor);
+  pointer-events: auto;
+}
+.is-guided > .grid-row:hover > .layout-line-guides > .layout-row-actions,
+.layout-line-guides.is-active > .layout-row-actions,
+.layout-row-actions:focus-within {
+  display: flex;
+}
+.layout-row-actions button {
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+}
+.layout-row-actions button:hover,
+.layout-row-actions button:focus-visible {
+  background: color-mix(in srgb, #fff 20%, transparent);
+}
+/* Fit content: for a moment, the row with no set height and nothing stretched. */
+.grid-row.is-measuring {
+  min-height: 0 !important;
+}
+.grid-row.is-measuring > *,
+.grid-row.is-measuring .grid-subrow > * {
+  align-self: start !important;
+}
+.grid-row.is-measuring .grid-stack {
+  grid-template-rows: none !important;
+  align-self: start !important;
 }
 /* Each column's % sits in the gap above its row; each row's height runs down
    the gutter at its left, so no label covers a card. */

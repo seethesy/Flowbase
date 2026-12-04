@@ -43,8 +43,8 @@ it("selects and clears a text size with the keyboard and supports exact values",
 
 it("commits exact percentage sizes on Enter or blur, ignoring invalid and unchanged input", () => {
   const apply = vi.fn();
-  render(<SizePick percent label="Row height" value={2500} suffix="% of screen" onApply={apply} />);
-  const input = screen.getByRole("textbox", { name: "Row height" });
+  render(<SizePick percent label="Width in this row" value={2500} suffix="%" onApply={apply} />);
+  const input = screen.getByRole("textbox", { name: "Width in this row" });
   fireEvent.change(input, { target: { value: "12.34%" } });
   fireEvent.keyDown(input, { key: "Enter" });
   expect(apply).toHaveBeenLastCalledWith(1234);
@@ -54,6 +54,16 @@ it("commits exact percentage sizes on Enter or blur, ignoring invalid and unchan
     fireEvent.blur(input);
   }
   expect(apply).not.toHaveBeenCalled();
+});
+
+it("commits a row height in whole px (FLOW-528)", () => {
+  const apply = vi.fn();
+  render(<SizePick percent px label="Row height" value={360} suffix="px" onApply={apply} />);
+  const input = screen.getByRole("textbox", { name: "Row height" });
+  expect(input).toHaveValue("360");
+  fireEvent.change(input, { target: { value: "480 px" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(apply).toHaveBeenLastCalledWith(480);
 });
 
 it("starts custom spacing at the current look and restores presets without custom overrides", async () => {

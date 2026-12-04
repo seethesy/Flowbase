@@ -1,13 +1,16 @@
-import type { BoxGrid, BoxGridV4, LayoutBlock, LayoutBox, LayoutDoc, LayoutDocV4, StoredLayoutDoc } from "./layout";
+import type { BoxGrid, BoxGridV4, LayoutBlock, LayoutBox, LayoutDoc, LayoutDocV4, LayoutDocV5, StoredLayoutDoc } from "./layout";
 import {
   apportion,
   clampRow,
+  clampRowV5,
   MAX_GRID_COLUMNS,
   MAX_GRID_ROWS,
   MAX_ROW,
   MIN_ROW,
   MIN_SHARE,
   NEW_ROW,
+  REFERENCE_SCREEN_PX,
+  rowPx,
   SHARE_TOTAL,
   sum,
   withMinimum,
@@ -18,10 +21,10 @@ export * from "./grid-tracks";
 export { BOX_ROW, BOX_GAP_PX, BOX_ROW_PX, boxRowsToPx, CONVERT_SCREEN_PX, convertBoxes, convertV1, convertV2 } from "./page-grid-v4";
 export type { PageGridSpecV4, Rect } from "./page-grid-v4";
 
-// The page grid, version 5 (FLOW-454, "Workspace Builder"). A page is a stack
-// of rows. Each row is its own height, a percentage of the screen height
-// (FLOW-357: 5% to 200%, no total, so changing one row never resizes another),
-// and has its own columns: shares of the content width in basis points
+// The page grid, version 5 (FLOW-454, "Workspace Builder"; version 6 changes
+// only row heights, FLOW-528). A page is a stack of rows. Each row is its own
+// minimum height in px (40 to 2000, no total, so changing one row never
+// resizes another; it still grows to fit its content), and has its own columns: shares of the content width in basis points
 // (1% = 100) totalling exactly 10000. Cells next to each other in a row can be
 // merged; a cell (or merged area) can instead be split into a stack of
 // sub-rows, each with its own height and its own columns like a row, which
@@ -136,9 +139,9 @@ export type GridProblem = { path: string; message: string };
 
 function lineProblems(line: GridLine, path: string, name: string, problems: GridProblem[]) {
   if (!Number.isInteger(line.height) || line.height < MIN_ROW)
-    problems.push({ path: `${path}.height`, message: `${capital(name)} is under ${MIN_ROW / 100}% of the screen height.` });
+    problems.push({ path: `${path}.height`, message: `${capital(name)} is under ${MIN_ROW} px tall.` });
   else if (line.height > MAX_ROW)
-    problems.push({ path: `${path}.height`, message: `${capital(name)} is over ${MAX_ROW / 100}% of the screen height.` });
+    problems.push({ path: `${path}.height`, message: `${capital(name)} is over ${MAX_ROW} px tall.` });
   if (line.cols.length < 1 || line.cols.length > MAX_GRID_COLUMNS)
     problems.push({ path: `${path}.cols`, message: `A row has 1 to ${MAX_GRID_COLUMNS} columns.` });
   line.cols.forEach((share, index) => {
@@ -236,15 +239,15 @@ export const place = <B extends GridItem>(block: B, slot: Slot): B => {
 export type CodeBlock = { id: string; h: number };
 
 // A built-in's code height (a <Block>'s h, 8 by default) as a row height:
-// 2.5% of the screen height per unit, so the default is a 20% row.
-export const codeRow = (h: number) => clampRow(h * 250);
+// 22.5 px per unit (2.5% of the reference screen), so the default is 180 px.
+export const codeRow = (h: number) => clampRow((h * REFERENCE_SCREEN_PX) / 40);
 
 // A page with no saved layout, in edit mode: one row per built-in block in
 // code order, each one column wide and as tall as the block's code height.
 export function codeDefaultGrid(builtins: CodeBlock[]): Pick<LayoutDoc, "grid" | "blocks"> {
   const rows = builtins.slice(0, MAX_GRID_ROWS);
   return {
-    grid: { rows: rows.length ? rows.map((b) => newRow([SHARE_TOTAL], codeRow(b.h))) : [newRow([SHARE_TOTAL], SHARE_TOTAL)] },
+    grid: { rows: rows.length ? rows.map((b) => newRow([SHARE_TOTAL], codeRow(b.h))) : [newRow([SHARE_TOTAL], REFERENCE_SCREEN_PX)] },
     blocks: builtins.map((block, index): LayoutBlock =>
       index < MAX_GRID_ROWS
         ? { kind: "builtin", id: block.id, x: 0, y: index, w: 1, h: 1 }
@@ -326,7 +329,8 @@ export function withCodeBlocks(doc: LayoutDoc, builtins: CodeBlock[], codeIds?: 
 const lineCols = (cols: number[]) => withMinimum(apportion(cols, SHARE_TOTAL));
 
 // A version 4 grid (one set of columns for every row, merged regions that may
-// span rows) and what sits on it, as version 5, keeping every element in its
+// span rows) and what sits on it, as version 5 (rows still basis points of the
+// screen; convertV5 makes them px), keeping every element in its
 // place and reading order (FLOW-454 AC4):
 // - rows no region crosses keep their heights; each takes the version 4
 //   columns and its one-row merged areas;
@@ -374,7 +378,7 @@ export function convertGridV4<I extends GridItem>(grid: PageGridSpecV4, items: I
     edges.push(grid.cols.length);
     const runs = edges.slice(1).map((end, k) => ({ x: edges[k], w: end - edges[k] }));
     const row: GridRow = {
-      height: clampRow(sum(grid.rows.slice(a, b))),
+      height: clampRowV5(sum(grid.rows.slice(a, b))),
       cols: lineCols(runs.map((run) => sum(grid.cols.slice(run.x, run.x + run.w)))),
       merges: [],
       stacks: [],
@@ -422,12 +426,15 @@ export function convertGridV4<I extends GridItem>(grid: PageGridSpecV4, items: I
 
 // ---- Card grids (FLOW-390) -----------------------------------------------------------
 
+// A new card grid row: version 4's 6% of the screen, as px (54).
+export const NEW_BOX_ROW = rowPx(BOX_ROW);
+
 // The code's default field card (FLOW-390): two equal columns, the fields two
 // to a row in order.
 export function defaultBoxGrid(fields: string[]): BoxGrid {
   const count = Math.max(1, Math.min(Math.ceil(fields.length / 2), MAX_GRID_ROWS));
   return {
-    grid: { rows: Array.from({ length: count }, () => newRow([SHARE_TOTAL / 2, SHARE_TOTAL / 2], BOX_ROW)) },
+    grid: { rows: Array.from({ length: count }, () => newRow([SHARE_TOTAL / 2, SHARE_TOTAL / 2], NEW_BOX_ROW)) },
     boxes: fields.slice(0, MAX_GRID_ROWS * 2).map((field, index): LayoutBox => ({
       id: `field-${index + 1}`, kind: "field", field, x: index % 2, y: Math.floor(index / 2), w: 1, h: 1,
     })),
@@ -435,53 +442,86 @@ export function defaultBoxGrid(fields: string[]): BoxGrid {
 }
 
 const isV4Grid = (grid: unknown): grid is PageGridSpecV4 => Boolean(grid && typeof grid === "object" && "cols" in grid);
-// A card's boxes on their version 5 grid: as saved, or converted from a
-// version 4 grid or version 3 pixel boxes.
-export function boxGridOf(container: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[] }): BoxGrid {
+// A card's boxes on a version 5 grid (rows in basis points of the screen): as
+// saved, or converted from a version 4 grid or version 3 pixel boxes.
+function boxGridOfV5(container: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[] }): BoxGrid {
   if (container.grid && !isV4Grid(container.grid)) return { grid: container.grid, boxes: container.boxes };
   const v4: BoxGridV4 = boxGridOfV4(container as BoxGridV4);
   const { grid, items } = convertGridV4(v4.grid, v4.boxes);
   return { grid, boxes: items };
 }
 
+// ---- Version 5 to version 6 (FLOW-528) -------------------------------------------------------
+
+// Every line of a version 5 grid with its height as px: round(% × 900 / 100).
+export function gridToPx(grid: PageGridSpec): PageGridSpec {
+  const line = <L extends GridLine>(l: L): L => ({ ...l, height: rowPx(l.height) });
+  return { rows: grid.rows.map((row) => ({ ...line(row), stacks: row.stacks.map((stack) => ({ ...stack, rows: stack.rows.map(line) })) })) };
+}
+
+// A card's boxes on their current grid: as saved (version 6), or converted
+// from an older one (version 4 grid, version 3 pixel boxes), rows in px.
+export function boxGridOf(container: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[] }): BoxGrid {
+  if (container.grid && !isV4Grid(container.grid)) return { grid: container.grid, boxes: container.boxes };
+  const v5 = boxGridOfV5(container);
+  return { grid: gridToPx(v5.grid), boxes: v5.boxes };
+}
+
 type V4Block = LayoutDocV4["blocks"][number];
-const blockToV5 = (block: V4Block): LayoutBlock => {
+type Grids = (container: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[] }) => BoxGrid;
+const blockGrids = (block: V4Block | LayoutBlock, grids: Grids): LayoutBlock => {
   if (block.kind === "card" && block.card.display.type === "boxes")
-    return { ...block, card: { ...block.card, display: { type: "boxes", ...boxGridOf(block.card.display) } } } as LayoutBlock;
+    return { ...block, card: { ...block.card, display: { type: "boxes", ...grids(block.card.display) } } } as LayoutBlock;
   if (block.kind === "builtin" && block.data?.display.type === "boxes")
-    return { ...block, data: { ...block.data, display: { type: "boxes", ...boxGridOf(block.data.display) } } } as LayoutBlock;
+    return { ...block, data: { ...block.data, display: { type: "boxes", ...grids(block.data.display) } } } as LayoutBlock;
   return block as LayoutBlock;
 };
 
 // A version 4 document as version 5: the page grid and every card grid.
-export function convertV4(doc: LayoutDocV4): LayoutDoc {
+export function convertV4(doc: LayoutDocV4): LayoutDocV5 {
   const { grid, items } = convertGridV4(doc.grid, doc.blocks);
   return {
     ...doc,
     version: 5,
     grid,
-    blocks: items.map(blockToV5),
-    fieldBoxes: Object.fromEntries(Object.entries(doc.fieldBoxes).map(([key, value]) => [key, boxGridOf(value)])),
-  } as LayoutDoc;
+    blocks: items.map((block) => blockGrids(block, boxGridOfV5)),
+    fieldBoxes: Object.fromEntries(Object.entries(doc.fieldBoxes).map(([key, value]) => [key, boxGridOfV5(value)])),
+  } as LayoutDocV5;
 }
 
-// A version 5 document whose cards all have a version 5 grid is returned as it
-// is; a card without one (or with an older one) gets it.
-function withBoxGrids(doc: LayoutDoc): LayoutDoc {
+// A version 5 or 6 document whose cards all have a grid of that version is
+// returned as it is; a card without one (or with a version 4 one) gets it.
+function withBoxGrids<D extends LayoutDoc | LayoutDocV5>(doc: D, grids: Grids): D {
   const gridded = (container: { grid?: unknown }) => Boolean(container.grid && !isV4Grid(container.grid));
   const displays = doc.blocks.flatMap((block) =>
     block.kind === "card" ? [block.card.display] : block.kind === "builtin" && block.data ? [block.data.display] : []);
   if ([...displays, ...Object.values(doc.fieldBoxes)].every((container) => !("boxes" in container) || gridded(container))) return doc;
   return {
     ...doc,
-    blocks: doc.blocks.map((block) => blockToV5(block as V4Block)),
-    fieldBoxes: Object.fromEntries(Object.entries(doc.fieldBoxes).map(([key, value]) => [key, gridded(value) ? value : boxGridOf(value)])),
+    blocks: doc.blocks.map((block) => blockGrids(block, grids)),
+    fieldBoxes: Object.fromEntries(Object.entries(doc.fieldBoxes).map(([key, value]) => [key, gridded(value) ? value : grids(value)])),
   };
 }
 
-// Any saved version as the current one. Idempotent: a version 5 document with
+// A version 5 document (every card on a version 5 grid) as version 6: every
+// row and stack row of the page grid and of every card grid in px (FLOW-528).
+export function convertV5(doc: LayoutDocV5): LayoutDoc {
+  const cardPx = (boxes: BoxGrid): BoxGrid => ({ ...boxes, grid: gridToPx(boxes.grid) });
+  const grids = withBoxGrids(doc, boxGridOfV5);
+  return {
+    ...grids,
+    version: 6,
+    grid: gridToPx(grids.grid),
+    blocks: grids.blocks.map((block) => blockGrids(block, (container) => cardPx(container as BoxGrid))),
+    fieldBoxes: Object.fromEntries(Object.entries(grids.fieldBoxes).map(([key, value]) => [key, cardPx(value as BoxGrid)])),
+  } as LayoutDoc;
+}
+
+// Any saved version as the current one. Idempotent: a version 6 document with
 // every card on a grid is returned as it is.
-export const asLatest = (doc: StoredLayoutDoc): LayoutDoc => (doc.version === 5 ? withBoxGrids(doc) : convertV4(asV4(doc)));
+export const asLatest = (doc: StoredLayoutDoc): LayoutDoc =>
+  doc.version === 6 ? withBoxGrids(doc, boxGridOf)
+  : convertV5(doc.version === 5 ? doc : convertV4(asV4(doc)));
 
 // ---- Rendering --------------------------------------------------------------------
 
@@ -555,7 +595,8 @@ export function viewGrid<I extends GridItem>(grid: PageGridSpec, shown: I[], pre
   return { grid: { rows }, items: placed.sort((a, b) => slotOrder(slotOf(a), slotOf(b))) };
 }
 
-export const linePixels = (line: GridLine, screen: number) => (line.height * screen) / SHARE_TOTAL;
+// A line's minimum height on screen: its px (FLOW-528).
+export const linePixels = (line: GridLine) => line.height;
 // View mode (FLOW-422): a line collapses when every element in it, and every
 // element of its stacks, is folded. A line with nothing in it keeps its space.
 export function lineFolded(items: (GridItem & { id: string })[], ref: LineRef, folded: ReadonlySet<string>): boolean {

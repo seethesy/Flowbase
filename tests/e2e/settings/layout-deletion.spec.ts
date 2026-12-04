@@ -79,6 +79,8 @@ for (const entry of [
   expect((await saved(entry.key)).blocks.find((b) => b.id === entry.id)).toEqual(original);
   await edit(page);
   for (const name of [entry.name, "Note", "Lifecycle custom"]) await remove(page, name);
+  // The editor reopens in its default view (FLOW-536): open the Deleted panel again.
+  await openPanel(page, "Deleted");
   await expect(panel.getByRole("heading", { name: "Deleted (3)", exact: true }).first()).toBeVisible();
   for (const name of [entry.name, "Note", "Lifecycle custom"]) await remove(page, name, true);
   await save(page);

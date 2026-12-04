@@ -48,14 +48,13 @@ export function layoutRoutes(options: { withDb?: RunWithDb }) {
   routes.put("/:pageKey", requirePermission("layout.edit"), async (c) => {
     const key = pageKey(c);
     const body: unknown = await c.req.json().catch(() => undefined);
-    // Saves are page grids, version 5 (FLOW-454): each row its own columns,
-    // stacks instead of merging across rows. Versions 1 to 3 are read and
-    // converted, never saved; a version 4 save (an open tab from before
-    // FLOW-454) is stored as version 5.
+    // Saves are page grids, version 6 (FLOW-528): rows in px. Versions 1 to 4
+    // are read and converted, never saved; a version 5 save (an open tab from
+    // before FLOW-528, rows as % of the screen) is stored as version 6.
     const version = body && typeof body === "object" ? (body as { version?: unknown }).version : undefined;
-    if (version === 1 || version === 2 || version === 3)
-      throw new ApiError(400, "INVALID_LAYOUT", "Layouts are saved as version 4 or 5 page grids.", {
-        problems: [{ path: "version", message: "Layouts are saved as version 4 or 5 page grids." }],
+    if (version === 1 || version === 2 || version === 3 || version === 4)
+      throw new ApiError(400, "INVALID_LAYOUT", "Layouts are saved as version 5 or 6 page grids.", {
+        problems: [{ path: "version", message: "Layouts are saved as version 5 or 6 page grids." }],
       });
     const layout = await parseBody(c, layoutDocSaveSchema);
     // The grid's invariants, unknown fields, sources, operators or tables, a

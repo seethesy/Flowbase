@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CopyProvider } from "../../src/app/copy";
-import { defaultPrefs, readPrefs } from "../../src/app/live-edit/editor-context";
 import { Selectable } from "../../src/app/live-edit/selectable";
 import { screenScale, setPageZoom } from "../../src/components/shared/screen-scale";
 import { EditorControls, startEditing } from "./editor-controls";
@@ -10,13 +9,14 @@ import { TestAuth } from "../auth-provider";
 
 // FLOW-482: the header's Edit page button is a round pencil with no label.
 // FLOW-486: the docked panel and the inspector share one dock as tabs; the
-// dock is resizable and remembered; Ctrl+\ and Hide panels hide it.
-// FLOW-490: the top bar's zoom control (Fit, 100%, − and +, Ctrl+0), kept per
-// Admin on this device; pointer math reads the zoom only inside the page.
+// dock is resizable; Ctrl+\ and Hide panels hide it.
+// FLOW-490: the top bar's zoom control (Fit, 100%, − and +, Ctrl+0); pointer
+// math reads the zoom only inside the page.
+// FLOW-536: none of it is kept: each edit session opens in the default view.
 
 const USER = "38000000-0000-4000-8000-000000000002";
-// EditorControls mounts the editor for no user: its prefs are "anonymous".
-const PREFS = "flowbase.editor-prefs.anonymous";
+// The key earlier versions kept the editor's layout under (FLOW-536 removes it).
+const OLD_PREFS = "flowbase.editor-prefs.anonymous";
 
 function mount() {
   vi.mocked(fetch).mockImplementation(async (input) => {
@@ -40,7 +40,7 @@ function mount() {
 const rail = (name: string) => within(screen.getByRole("navigation", { name: "Editor tools" })).getByRole("button", { name });
 const dock = () => screen.queryByRole("region", { name: "Editor dock" });
 const level = () => screen.getByLabelText("Zoom level");
-const stored = () => JSON.parse(localStorage.getItem(PREFS) ?? "{}") as Record<string, unknown>;
+const cancel = () => fireEvent.click(within(screen.getByRole("toolbar", { name: "Page editor" })).getByRole("button", { name: "Cancel" }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -89,17 +89,16 @@ describe("FLOW-486: one dock", () => {
     expect(document.body).toHaveClass("workspace-dock");
   });
 
-  it("resizes from its inner edge within 240–480 px and remembers the width (AC4)", () => {
+  it("resizes from its inner edge within 240–480 px (AC4)", () => {
     mount();
     startEditing();
-    const edge = screen.getByRole("separator", { name: "Resize dock" });
-    expect(edge).toHaveAttribute("aria-valuenow", "320");
-    fireEvent.keyDown(edge, { key: "ArrowLeft", shiftKey: true });
-    expect(stored().dockWidth).toBe(368);
-    for (let i = 0; i < 10; i += 1) fireEvent.keyDown(screen.getByRole("separator", { name: "Resize dock" }), { key: "ArrowLeft", shiftKey: true });
-    expect(stored().dockWidth).toBe(480);
+    const edge = () => screen.getByRole("separator", { name: "Resize dock" });
+    expect(edge()).toHaveAttribute("aria-valuenow", "320");
+    fireEvent.keyDown(edge(), { key: "ArrowLeft", shiftKey: true });
+    expect(edge()).toHaveAttribute("aria-valuenow", "368");
+    for (let i = 0; i < 10; i += 1) fireEvent.keyDown(edge(), { key: "ArrowLeft", shiftKey: true });
+    expect(edge()).toHaveAttribute("aria-valuenow", "480");
     expect(document.documentElement.style.getPropertyValue("--editor-dock")).toBe("480px");
-    expect(readPrefs(null).dockWidth).toBe(480);
   });
 
   it("Ctrl+\\ and Hide panels hide the dock and floating panels, and show them again (AC5)", () => {
@@ -123,7 +122,7 @@ describe("FLOW-486: one dock", () => {
 });
 
 describe("FLOW-490: the zoom control", () => {
-  it("Fit by default; 100%, − and + step by 10% between 50% and 150%; Ctrl+0 returns to Fit; the choice is kept (AC2)", () => {
+  it("Fit by default; 100%, − and + step by 10% between 50% and 150%; Ctrl+0 returns to Fit (AC2)", () => {
     mount();
     startEditing();
     const zoom = screen.getByRole("group", { name: "Zoom" });
@@ -132,14 +131,12 @@ describe("FLOW-490: the zoom control", () => {
     expect(level()).toHaveTextContent("100%");
     fireEvent.click(within(zoom).getByRole("button", { name: "Zoom out" }));
     expect(level()).toHaveTextContent("90%");
-    expect(stored().zoom).toBe(90);
     for (let i = 0; i < 8; i += 1) fireEvent.click(within(zoom).getByRole("button", { name: "Zoom in" }));
     expect(level()).toHaveTextContent("150%");
     expect(within(zoom).getByRole("button", { name: "Zoom in" })).toBeDisabled();
     expect(document.documentElement.style.getPropertyValue("--page-zoom")).toBe("1.5");
     fireEvent.keyDown(document, { key: "0", code: "Digit0", ctrlKey: true });
     expect(within(zoom).getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
-    expect(stored().zoom).toBe("fit");
   });
 
   it("Ctrl+scroll zooms in and out", () => {
@@ -162,14 +159,48 @@ describe("FLOW-490: the zoom control", () => {
   });
 });
 
-describe("stored preferences and the page scale", () => {
-  it("brings a stored dock width and zoom into range", () => {
-    localStorage.setItem(PREFS, JSON.stringify({ dockWidth: 900, zoom: 20 }));
-    expect(readPrefs(null)).toMatchObject({ dockWidth: 480, zoom: 50 });
-    localStorage.setItem(PREFS, JSON.stringify({ dockWidth: "wide", zoom: "big" }));
-    expect(readPrefs(null)).toMatchObject({ dockWidth: defaultPrefs.dockWidth, zoom: "fit" });
+describe("FLOW-536: the editor opens in its default view", () => {
+  it("forgets a floated inspector, zoom and dock width when the editor closes (AC1, AC3)", () => {
+    mount();
+    startEditing();
+    // Within the session these all work (AC3).
+    fireEvent.keyDown(screen.getByRole("separator", { name: "Resize dock" }), { key: "ArrowLeft", shiftKey: true });
+    expect(screen.getByRole("separator", { name: "Resize dock" })).toHaveAttribute("aria-valuenow", "368");
+    const zoom = () => screen.getByRole("group", { name: "Zoom" });
+    fireEvent.click(within(zoom()).getByRole("button", { name: "100%" }));
+    fireEvent.click(within(zoom()).getByRole("button", { name: "Zoom out" }));
+    fireEvent.click(within(zoom()).getByRole("button", { name: "Zoom out" }));
+    fireEvent.click(within(zoom()).getByRole("button", { name: "Zoom out" }));
+    expect(level()).toHaveTextContent("70%");
+    fireEvent.click(rail("Words"));
+    fireEvent.pointerDown(screen.getByRole("group", { name: "Test heading" }));
+    fireEvent.click(screen.getByRole("button", { name: "Float Inspector" }));
+    expect(screen.getByRole("complementary", { name: "Inspector" })).toHaveAttribute("data-mode", "floating");
+
+    cancel();
+    startEditing();
+    expect(screen.getByRole("separator", { name: "Resize dock" })).toHaveAttribute("aria-valuenow", "320");
+    expect(within(zoom()).getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("complementary", { name: "Words panel" })).toBeNull();
+    expect(within(dock()!).queryByRole("tablist")).toBeNull();
+    expect(document.querySelector('[data-selected="true"]')).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Inspector" })).toHaveAttribute("data-mode", "docked");
+    expect(localStorage.getItem(OLD_PREFS)).toBeNull();
   });
 
+  it("ignores and removes the layout an earlier version stored (AC2)", () => {
+    localStorage.setItem(OLD_PREFS, JSON.stringify({ dockWidth: 480, zoom: 50, inspector: "floating", panel: "words" }));
+    localStorage.setItem("flowbase.editor-prefs.38000000-0000-4000-8000-000000000002", JSON.stringify({ zoom: 75 }));
+    mount();
+    expect(Object.keys(localStorage).filter((key) => key.startsWith("flowbase.editor-prefs."))).toEqual([]);
+    startEditing();
+    expect(screen.getByRole("separator", { name: "Resize dock" })).toHaveAttribute("aria-valuenow", "320");
+    expect(within(screen.getByRole("group", { name: "Zoom" })).getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("complementary", { name: "Words panel" })).toBeNull();
+  });
+});
+
+describe("the page scale", () => {
   it("scales only what is inside the zoomed page while editing", () => {
     const page = document.createElement("div");
     page.className = "page-zoom";

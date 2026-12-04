@@ -36,7 +36,7 @@ const named = (id: string) => ({ "event-details": "Event details", "event-notes"
 const find = (d: LayoutDoc, id: string) => d.blocks.find((block) => block.id === id)!;
 
 // Row 1: Event details | Client. Row 2: Notes.
-const twoRows = () => doc([row([5000, 5000], 4000), row([10000], 3000)], [builtin("event-details", 0, 0), builtin("client", 1, 0), builtin("event-notes", 0, 1)]);
+const twoRows = () => doc([row([5000, 5000], 400), row([10000], 300)], [builtin("event-details", 0, 0), builtin("client", 1, 0), builtin("event-notes", 0, 1)]);
 
 describe("placement: Snap to grid or Free (FLOW-462)", () => {
   it("Free starts as the whole cell; back to Snap fills the cell again", () => {
@@ -74,7 +74,7 @@ describe("placement: Snap to grid or Free (FLOW-462)", () => {
     expect(refusedFree.ok).toBe(false);
     if (!refusedFree.ok) expect(refusedFree.reason).toContain("Client fills row 1, column 2");
     // The server refuses a document mixing them.
-    const mixed = doc([row([10000], 3000)], [builtin("a", 0, 0, { free: { x: 0, y: 0, w: 5000, h: 5000, z: 0 } }), builtin("b", 0, 0)]);
+    const mixed = doc([row([10000], 300)], [builtin("a", 0, 0, { free: { x: 0, y: 0, w: 5000, h: 5000, z: 0 } }), builtin("b", 0, 0)]);
     expect(gridProblems(mixed).map((p) => p.message)).toEqual(['"b" and "a" share a cell: a cell holds one snapped element or free ones.']);
   });
 
@@ -103,9 +103,9 @@ describe("free places stay inside the cell (FLOW-462)", () => {
   });
 
   it("the schema refuses a place outside the cell or under 5%, naming the path", () => {
-    const outside = doc([row([10000], 3000)], [builtin("a", 0, 0, { free: { x: 8000, y: 0, w: 3000, h: 5000, z: 0 } })]);
+    const outside = doc([row([10000], 300)], [builtin("a", 0, 0, { free: { x: 8000, y: 0, w: 3000, h: 5000, z: 0 } })]);
     expect(gridProblems(outside)).toEqual([{ path: "blocks.0.free", message: '"a" must stay inside its cell.' }]);
-    const tiny = doc([row([10000], 3000)], [builtin("a", 0, 0, { free: { x: 0, y: 0, w: 400, h: 5000, z: 0 } })]);
+    const tiny = doc([row([10000], 300)], [builtin("a", 0, 0, { free: { x: 0, y: 0, w: 400, h: 5000, z: 0 } })]);
     expect(gridProblems(tiny)).toEqual([{ path: "blocks.0.free", message: '"a" is at least 5% of its cell each way.' }]);
   });
 
@@ -155,7 +155,7 @@ describe("grid edits with several free elements in a cell", () => {
     // A merged area holds one snapped element or free ones: two free ones are refused.
     const moved = ok(moveBlock(d, "client", { y: 1, x: 0 }, named)).doc;
     expect(mergeCells(moved, { y: 0, x: 0, w: 2 }, named).ok).toBe(false);
-    const single = doc([row([5000, 5000], 3000)], [builtin("a", 0, 0, { free: { x: 0, y: 0, w: 5000, h: 5000, z: 0 } })]);
+    const single = doc([row([5000, 5000], 300)], [builtin("a", 0, 0, { free: { x: 0, y: 0, w: 5000, h: 5000, z: 0 } })]);
     const merged = ok(mergeCells(single, { y: 0, x: 0, w: 2 }, named)).doc;
     const unmerged = ok(unmergeRegion(merged, { y: 0, x: 0 }, named)).doc;
     expect(unmerged.blocks[0]).toMatchObject({ x: 0, w: 1, free: { x: 0, y: 0, w: 5000, h: 5000, z: 0 } });
@@ -168,7 +168,7 @@ describe("boxes inside cards are placed freely too (FLOW-462)", () => {
       { id: "field-1", kind: "field", field: "title", x: 0, y: 0, w: 1, h: 1 },
       { id: "field-2", kind: "field", field: "date", x: 1, y: 0, w: 1, h: 1 },
     ];
-    const card = boxGridDoc({ grid: { rows: [row([5000, 5000], 1000)] }, boxes });
+    const card = boxGridDoc({ grid: { rows: [row([5000, 5000], 100)] }, boxes });
     const free = ok(setPlacement(card, "field-2", true)).doc;
     const together = ok(moveBlock(free, "field-1", { y: 0, x: 1 }, undefined, { free: { x: 0, y: 0, w: 5000, h: 5000 } })).doc;
     expect(gridProblems(together)).toEqual([]);

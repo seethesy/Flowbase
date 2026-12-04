@@ -14,7 +14,7 @@ describe("required field boxes (FLOW-431)", () => {
     const layout: PageLayout = { pageKey: "events.detail", record: null, saved: null, doc: emptyLayout(), editing: true, update: vi.fn(), reset: vi.fn(), dirty: false };
     render(
       <TestAuth>
-        <EditorProvider userId={null}>
+        <EditorProvider>
         <PageLayoutProvider value={layout}>
           <FieldCardEditor cardKey="event-facts" source="events" row={{ title: "Synthetic Gala", guestCount: 80 }} title="Event details"
             container={defaultFieldBoxes(["title", "guestCount"])} custom={false} />

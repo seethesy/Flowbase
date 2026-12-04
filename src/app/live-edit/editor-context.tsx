@@ -216,37 +216,25 @@ type Editor = {
   setPanelsHidden: (hidden: boolean) => void;
 };
 
-const prefsKey = (userId: string | null) => `flowbase.editor-prefs.${userId ?? "anonymous"}`;
-export function readPrefs(userId: string | null): EditorPrefs {
+// FLOW-536: the editor keeps nothing about its own layout between sessions.
+// Earlier versions stored it per Admin under this prefix; it is removed once.
+const OLD_PREFS = "flowbase.editor-prefs.";
+export function forgetOldPrefs() {
   try {
-    const saved = JSON.parse(localStorage.getItem(prefsKey(userId)) ?? "null") as Partial<EditorPrefs> | null;
-    const prefs = { ...defaultPrefs, ...(saved && typeof saved === "object" ? saved : {}) };
-    // A stored width or zoom from elsewhere is brought into range.
-    return {
-      ...prefs,
-      dockWidth: typeof prefs.dockWidth === "number" && Number.isFinite(prefs.dockWidth) ? clampDock(prefs.dockWidth) : defaultPrefs.dockWidth,
-      zoom: typeof prefs.zoom === "number" && Number.isFinite(prefs.zoom) ? clampZoom(prefs.zoom) : "fit",
-    };
+    for (const key of Object.keys(localStorage)) if (key.startsWith(OLD_PREFS)) localStorage.removeItem(key);
   } catch {
-    return defaultPrefs;
-  }
-}
-function writePrefs(userId: string | null, prefs: EditorPrefs) {
-  try {
-    localStorage.setItem(prefsKey(userId), JSON.stringify(prefs));
-  } catch {
-    // Private mode or full storage: the choice lasts for this visit.
+    // Storage blocked: nothing was stored either.
   }
 }
 
 const EditorContext = createContext<Editor | null>(null);
 export const useEditor = () => useContext(EditorContext);
 
-export function EditorProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
+export function EditorProvider({ children }: { children: ReactNode }) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [group, setGroup] = useState<Selection[]>([]);
   const [pick, setPick] = useState<CellPick | null>(null);
-  const [prefs, setPrefsState] = useState(() => readPrefs(userId));
+  const [prefs, setPrefsState] = useState(defaultPrefs);
   const [message, setMessage] = useState({ text: "", refused: false });
   const [inspectorHost, setInspectorHost] = useState<HTMLElement | null>(null);
   const [inspectorTab, setInspectorTab] = useState("content");
@@ -254,9 +242,10 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
   const [panelsHidden, setPanelsHidden] = useState(false);
   const handles = useRef(new Map<string, GridHandle>());
   const [version, setVersion] = useState(0);
-  useEffect(() => setPrefsState(readPrefs(userId)), [userId]);
-  // Each edit session starts with nothing selected: a selection left from the
-  // last one would show its mini toolbar over the page.
+  useEffect(forgetOldPrefs, []);
+  // Each edit session starts with nothing selected (a selection left from the
+  // last one would show its mini toolbar over the page) and, FLOW-536, in the
+  // default view: dock, zoom and panels changed in a session end with it.
   const { editing } = useLiveEdit();
   useEffect(() => {
     if (editing) return;
@@ -264,6 +253,9 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
     setGroup([]);
     setPick(null);
     setPanelsHidden(false);
+    setPrefsState(defaultPrefs);
+    setInspectorTab("content");
+    setDockTab("panel");
   }, [editing]);
   // FLOW-486: selecting an element shows the dock's Inspector tab; with
   // nothing (or a row or cell) selected the panel's tab comes back.
@@ -277,12 +269,8 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
   }, [inspecting, selectedKey]);
   const setPrefs = useCallback(
     (change: Partial<EditorPrefs>) =>
-      setPrefsState((current) => {
-        const next = { ...current, ...change };
-        writePrefs(userId, next);
-        return next;
-      }),
-    [userId],
+      setPrefsState((current) => ({ ...current, ...change })),
+    [],
   );
   const registerGrid = useCallback((handle: GridHandle) => {
     handles.current.set(handle.key, handle);
@@ -329,14 +317,9 @@ export function EditorProvider({ userId, children }: { userId: string | null; ch
       setInspectorTab(tab);
       setDockTab("inspector");
       setPanelsHidden(false);
-      setPrefsState((current) => {
-        if (current.inspector !== "closed") return current;
-        const next = { ...current, inspector: "docked" as const };
-        writePrefs(userId, next);
-        return next;
-      });
+      setPrefsState((current) => (current.inspector !== "closed" ? current : { ...current, inspector: "docked" as const }));
     },
-    [userId],
+    [],
   );
   const value = useMemo<Editor>(() => {
     const grids = [...handles.current.values()];

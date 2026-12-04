@@ -36,8 +36,8 @@ const data = {
   display: { type: "table", columns: [{ key: "name" }, { key: "budget" }] },
 };
 const withData = (id: string, override: unknown) => ({
-  version: 4,
-  grid: { cols: [10000], rows: [10000], regions: [] },
+  version: 6,
+  grid: { rows: [{ height: 900, cols: [10000], merges: [], stacks: [] }] },
   blocks: [{ kind: "builtin", id, x: 0, y: 0, w: 1, h: 1, data: override }],
   tables: {},
   fieldBoxes: {},
@@ -115,7 +115,7 @@ it("FLOW-281: related client proposals retain the client endpoint instead of que
 });
 
 it("FLOW-282: validates lifecycle metadata and refuses layout deletion by non-Admins", async () => {
-  const doc = { version: 4, grid: { cols: [10000], rows: [10000], regions: [] }, blocks: [{ kind: "builtin", id: "my-leads", x: 0, y: 0, w: 1, h: 1,
+  const doc = { version: 6, grid: { rows: [{ height: 900, cols: [10000], merges: [], stacks: [] }] }, blocks: [{ kind: "builtin", id: "my-leads", x: 0, y: 0, w: 1, h: 1,
     deleted: { at: "2026-11-23T20:00:00.000Z", by: userId, name: "My Leads" } }] };
   expect((await put("dashboard.home", doc)).status).toBe(200);
   expect((await put("dashboard.home", { ...doc, blocks: [{ ...doc.blocks[0], removed: true }] })).status).toBe(400);
