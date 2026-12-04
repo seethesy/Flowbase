@@ -461,10 +461,12 @@ export function gridToPx(grid: PageGridSpec): PageGridSpec {
 
 // A card's boxes on their current grid: as saved (version 6), or converted
 // from an older one (version 4 grid, version 3 pixel boxes), rows in px.
-export function boxGridOf(container: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[] }): BoxGrid {
-  if (container.grid && !isV4Grid(container.grid)) return { grid: container.grid, boxes: container.boxes };
+export function boxGridOf(container: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[]; gap?: BoxGrid["gap"] }): BoxGrid {
+  // FLOW-533: the organizer's gap travels with its grid.
+  const gap = container.gap ? { gap: container.gap } : {};
+  if (container.grid && !isV4Grid(container.grid)) return { grid: container.grid, boxes: container.boxes, ...gap };
   const v5 = boxGridOfV5(container);
-  return { grid: gridToPx(v5.grid), boxes: v5.boxes };
+  return { grid: gridToPx(v5.grid), boxes: v5.boxes, ...gap };
 }
 
 type V4Block = LayoutDocV4["blocks"][number];

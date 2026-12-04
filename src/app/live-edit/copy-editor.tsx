@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { COPY_MAX_LENGTH, placeholderError, placeholderNames, placeholdersMatch } from "../../../shared/copy";
@@ -18,17 +18,28 @@ function WordingField({
   defaultText,
   label,
   autoFocus,
+  append,
 }: {
   id: string;
   defaultText: string;
   label: string;
   autoFocus?: boolean;
+  // FLOW-525: a key typed on the selected text, added at the end.
+  append?: string;
 }) {
   const live = useLiveEdit();
   const placeholders = placeholderNames(defaultText);
   const pending = live.pending[id];
   const saved = live.overrides[id];
-  const [draft, setDraft] = useState(() => (pending ? (pending.text ?? defaultText) : (saved ?? defaultText)));
+  const [draft, setDraft] = useState(() => (pending ? (pending.text ?? defaultText) : (saved ?? defaultText)) + (append ?? ""));
+  // The typed key is a change like any other: staged once, as the editor opens.
+  const appended = useRef(false);
+  useEffect(() => {
+    if (!append || appended.current) return;
+    appended.current = true;
+    live.stage(id, draft, defaultText, placeholders);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const errorId = `live-copy-error-${id.replace(/[^a-z0-9-]/gi, "-")}`;
   const error = placeholderError(placeholders, draft) ?? (draft.length > COPY_MAX_LENGTH ? `Keep the text under ${COPY_MAX_LENGTH} characters` : null);
   const resettable = saved !== undefined || (pending?.text ?? null) !== null;
@@ -134,7 +145,7 @@ export function CopyEditor({ target }: { target: EditorTarget }) {
     >
       <div className="live-copy-fields">
         {forms.map((form) => (
-          <WordingField key={form.id} id={form.id} defaultText={form.defaultText} label={form.label} autoFocus={form.id === target.id} />
+          <WordingField key={form.id} id={form.id} defaultText={form.defaultText} label={form.label} autoFocus={form.id === target.id} append={form.id === target.id ? target.append : undefined} />
         ))}
       </div>
       <div className="live-copy-editor-actions">

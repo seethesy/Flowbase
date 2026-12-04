@@ -1,6 +1,6 @@
 import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { canReadField, type SourceKey } from "../../shared/fields";
-import { layoutItemGone, type LayoutBox } from "../../shared/layout";
+import { boxGapOf, layoutItemGone, type BoxGap, type LayoutBox } from "../../shared/layout";
 import { boxGridOf, viewGrid, type PageGridSpec, type PageGridSpecV4 } from "../../shared/page-grid";
 import { usePermissions } from "../app/permissions";
 import { fillStyle, GridLayout } from "../app/live-edit/grid-layout";
@@ -10,6 +10,7 @@ import { EventDocsRow } from "../features/events/event-docs";
 import { usePageLayoutContext } from "../app/live-edit/layout-context";
 import { LazyPageNote } from "../features/notes/lazy-page-note";
 import { conditionsMet } from "../../shared/show-when";
+import { ContentButton, ContentList, contentTextKind } from "./content-view";
 
 // Field boxes (label + value) and free-text boxes on a card's own grid
 // (FLOW-255/256, FLOW-390, version 5 FLOW-454), as everyone sees them: each
@@ -45,6 +46,10 @@ export function BoxContent({ box, source, row }: { box: LayoutBox; source: Sourc
       ? <LazyPageNote pageKey={page.pageKey} itemId={box.id} fallback={box.text ?? ""} className="layout-box-note" />
       : <p className="layout-box-note">{box.text}</p>;
   if (box.kind === "text") return <p className="layout-box-text">{box.text}</p>;
+  // FLOW-529: content added into an organizer.
+  if (box.kind === "button") return <ContentButton text={box.text ?? ""} link={box.link} />;
+  if (box.kind === "list") return <ContentList text={box.text ?? ""} listStyle={box.listStyle} />;
+  if (box.kind === "divider") return <hr className="layout-text-divider" />;
   if (source === "events" && box.field === "documents") return <EventDocsRow eventId={String(row?.id ?? "")} />;
   const input = editing && editing.source === source ? editing.editor(box.field!) : null;
   if (input)
@@ -79,12 +84,12 @@ export function BoxesView({
   renderField,
 }: {
   // A card's boxes with their grid; older cards' boxes convert.
-  boxes: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[] };
+  boxes: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[]; gap?: BoxGap };
   source: SourceKey;
   row: Record<string, unknown> | null;
   renderField?: (field: string) => ReactNode;
 }) {
-  const { grid, boxes: all } = boxGridOf(container);
+  const { grid, boxes: all, gap } = boxGridOf(container);
   // FLOW-469: a box whose conditions the page's record doesn't meet is left
   // out and its cell stays empty.
   const record = usePageLayoutContext()?.record ?? null;
@@ -96,14 +101,14 @@ export function BoxesView({
     <GridLayout
       grid={view.grid}
       items={view.items}
-      colGap={BOX_COL_GAP}
-      rowGap={BOX_ROW_GAP}
+      colGap={boxGapOf(gap).col}
+      rowGap={boxGapOf(gap).row}
       className="layout-boxes"
       renderItem={(box, place) => (
         <div
           key={box.id}
-          className={`layout-box layout-box--${box.kind} ${styleClass(box.style)}`}
-          style={{ ...place.style, ...fillStyle(box, view.grid, place.slot, false), ...styleVars(box.style) }}
+          className={`layout-box layout-box--${box.kind} ${styleClass(box.style, contentTextKind(box.kind))}`}
+          style={{ ...place.style, ...fillStyle(box, view.grid, place.slot, false), ...styleVars(box.style, contentTextKind(box.kind)) }}
           data-box-id={box.id}
         >
           {box.kind === "field" && renderField ? renderField(box.field!) : <BoxContent box={box} source={source} row={row} />}

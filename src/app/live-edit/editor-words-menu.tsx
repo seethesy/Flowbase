@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, GripVertical, Plus, RotateCcw, Search, Trash2 } fro
 import { placeholderNames } from "../../../shared/copy";
 import { moved, navSlug, type MergedGroup, type MergedTab } from "../../../shared/navigation-layout";
 import { Button } from "../../components/ui/button";
-import { copyDefaults, useLiveEdit } from "../copy";
+import { copyDefaults, EDIT_PAGE_SCOPE, useLiveEdit } from "../copy";
 import { navigationGroups, navKey, type NavGroup, type NavTab } from "../navigation";
 import { usePermissions } from "../permissions";
 import { OrphanList } from "./live-edit";
@@ -32,7 +32,9 @@ function pageWords(): Words[] {
 }
 const openWords = (element: HTMLElement) => {
   element.scrollIntoView({ block: "nearest" });
-  element.click();
+  // FLOW-525: words on the page open on a double click; a click selects.
+  if (element.closest(EDIT_PAGE_SCOPE)) element.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  else element.click();
 };
 
 export function WordsPanel() {

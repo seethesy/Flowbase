@@ -38,8 +38,10 @@ test("FLOW-465 AC1: dragging Table into an empty cell makes a table card with no
   await seedBar(page);
   await startEditing(page);
   const add = await openPanel(page, "Add");
-  await add.getByRole("tab", { name: "Tables" }).click();
-  await expect(add.getByRole("button", { name: "Card", exact: true })).toHaveCount(0);
+  await add.getByRole("tab", { name: "Organizers" }).click();
+  // FLOW-529: organizers only; no tile reads "Card".
+  await expect(add.getByRole("button", { name: "Text", exact: true })).toHaveCount(0);
+  await expect(add.getByRole("button", { name: /^Card/ })).toHaveCount(0);
   await add.getByRole("button", { name: "Table", exact: true }).dragTo(emptyCell(page, "row 2, column 1"));
   const card = editGrid(page, KEY).locator("[data-block-id^=card-]");
   await expect(card).toHaveAttribute("aria-label", /row 2, column 1/);
@@ -267,7 +269,7 @@ test("FLOW-464 AC1: a renamed card heading and the page heading both delete, sta
   await expect(viewBlock(page, KEY, "filters").getByRole("heading", { name: "Bar filters" })).toBeVisible();
   await startEditing(page);
   // The heading's words: the wording editor's Delete text.
-  await editBlock(page, KEY, "filters").getByText("Bar filters", { exact: true }).click();
+  await editBlock(page, KEY, "filters").getByText("Bar filters", { exact: true }).dblclick();
   await page.getByRole("dialog", { name: "Edit text" }).getByRole("button", { name: "Delete text" }).click();
   await expect(editBlock(page, KEY, "filters").getByRole("heading", { name: "Bar filters" })).toHaveCount(0);
   // A heading with its own chrome: Delete heading.
@@ -302,7 +304,7 @@ test("FLOW-464 AC2: a new card, table and note start with no heading", async ({ 
   await startEditing(page);
   // Each new element is selected with its inspector in front (FLOW-459); the
   // rail brings the Add panel's tab back (FLOW-486).
-  for (const [tile, where] of [["Card", "row 2, column 1"], ["Note", "row 2, column 2"]] as const) {
+  for (const [tile, where] of [["Rows", "row 2, column 1"], ["Note", "row 2, column 2"]] as const) {
     await (await openPanel(page, "Add")).getByRole("button", { name: tile, exact: true }).click();
     await emptyCell(page, where).click();
   }
@@ -317,7 +319,7 @@ test("FLOW-464 AC2: a new card, table and note start with no heading", async ({ 
   const cards = (await stored(KEY))!.blocks.filter((block) => block.kind === "card");
   expect(cards.map((block) => block.kind === "card" && block.card.title)).toEqual(["", ""]);
   // A card without a heading still has a name for screen readers.
-  await expect(page.locator(`[data-card-id="${cards[0].id}"]`)).toHaveAttribute("aria-label", "Card");
+  await expect(page.locator(`[data-card-id="${cards[0].id}"]`)).toHaveAttribute("aria-label", "Rows");
 });
 
 test("FLOW-464 AC3: unrenamed Heading placeholders and Heading-titled cards show nothing; a renamed one stays", async ({ page }) => {
@@ -329,7 +331,7 @@ test("FLOW-464 AC3: unrenamed Heading placeholders and Heading-titled cards show
   await page.reload();
   await expect(viewBlock(page, KEY, "filters").getByRole("heading", { name: "Notes - proposal contract payment beo" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Heading", exact: true })).toHaveCount(0);
-  await expect(page.locator('[data-card-id="card-1"]')).toHaveAttribute("aria-label", "Card");
+  await expect(page.locator('[data-card-id="card-1"]')).toHaveAttribute("aria-label", "Rows");
 });
 
 test("FLOW-464 AC4, AC5: a field box's label hides while its value stays, a table's header row hides, and record values offer no Delete", async ({ page }) => {

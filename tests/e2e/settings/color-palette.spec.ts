@@ -8,6 +8,8 @@ const openHeadingStyle = async (page: Page) => {
   await page.goto("/#/venues");
   await startEditing(page);
   await addTile(page, "Heading");
+  // FLOW-525: a canvas text opens for typing on a double click.
+  await page.getByRole("textbox", { name: "Heading text" }).dblclick();
   await page.getByRole("textbox", { name: "Heading text" }).fill("Palette check");
   return blockTab(page, "Heading", "Style");
 };

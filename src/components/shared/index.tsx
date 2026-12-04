@@ -65,7 +65,7 @@ import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
 import { fieldAvailable } from "../../../shared/field-availability";
 import { useTableWidths } from "./table-widths";
 import type { SourceKey } from "../../../shared/fields/types";
-import { BlockFoldConfigContext, BlockFoldContext, FOLD_ALL_RANK, FoldAllContext, FoldAllSlot, SectionFoldContext, useCardFold } from "./card-fold";
+import { BlockFoldClaimContext, BlockFoldConfigContext, BlockFoldContext, FOLD_ALL_RANK, FoldAllContext, FoldAllSlot, SectionFoldContext, useCardFold } from "./card-fold";
 export { Button };
 
 // List export (FLOW-48). A column's CSV value is its accessor's value unless meta.csv
@@ -1061,6 +1061,12 @@ export function useCardFolding({
   // effect, so the block is marked folded before the browser lays out the
   // hidden body: otherwise the grid notes the shrunken card as its open height
   // and the row loses the space it keeps for its open neighbours.
+  // FLOW-535: this card takes its block's fold setting, so the block's own
+  // fold (a Notes block's) stays out of the way.
+  const claimFold = useContext(BlockFoldClaimContext);
+  useLayoutEffect(() => {
+    if (config) claimFold?.();
+  }, [config, claimFold]);
   const reportFold = useContext(BlockFoldContext);
   useLayoutEffect(() => {
     if (!collapsible || !reportFold) return;
@@ -1091,6 +1097,7 @@ export function FoldBody({ fold, children }: { fold: CardFolding; children: Reac
   return (
     <SectionFoldContext.Provider value={null}>
       <BlockFoldConfigContext.Provider value={null}>
+        <BlockFoldClaimContext.Provider value={null}>
         <BlockFoldContext.Provider value={null}>
           {collapsible ? (
             <div id={bodyId} hidden={folded && !keepSpace} className={folded && keepSpace ? "section-body--folded" : undefined} aria-hidden={folded && keepSpace ? true : undefined}>
@@ -1098,6 +1105,7 @@ export function FoldBody({ fold, children }: { fold: CardFolding; children: Reac
             </div>
           ) : children}
         </BlockFoldContext.Provider>
+        </BlockFoldClaimContext.Provider>
       </BlockFoldConfigContext.Provider>
     </SectionFoldContext.Provider>
   );

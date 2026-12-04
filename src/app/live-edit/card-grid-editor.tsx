@@ -1,33 +1,38 @@
 import { gridActions, editWordsAction } from "./grid-actions";
 import { boxElementKind, elementName } from "./element-kinds";
-import { useState, type ReactNode } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import { fieldDef, type SourceKey } from "../../../shared/fields";
-import { layoutItemGone, recordPages, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
-import { NoteSettings } from "./note-settings";
+import { boxGapOf, contentBoxKinds, layoutItemGone, recordPages, type BoxGrid, type LayoutBox } from "../../../shared/layout";
+import { CanvasTextInput, ContentSettings } from "./content-settings";
+import { textSizeActions } from "./inspector-controls";
+import { contentTextKind } from "../../components/content-view";
 import {
+  slotKey,
   slotOf,
-  type GridDoc,
   type GridResult,
   type Slot,
   type Target,
 } from "../../../shared/page-grid";
 import {
   addBlock,
+  allSlots,
   boxGridDoc,
+  type BoxGridDoc,
   emptySlots,
   fromBoxGridDoc,
   restack,
   setPlacement,
 } from "../../../shared/page-grid-edit";
 import { Button } from "../../components/ui/button";
-import { BoxContent, BOX_COL_GAP, BOX_ROW_GAP } from "../../components/layout-boxes";
+import { BoxContent } from "../../components/layout-boxes";
 import { AddFieldMenu, AddTextMenu, fieldBox, textBox, variantNames } from "./box-editor";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { styleClass, styleVars } from "./layout-style-view";
 import { StylePanel } from "./layout-style";
+import { boxSpacing } from "./inspector-controls";
 import { usePageLayoutContext } from "./layout-context";
 import { GridCanvas, MiniToolbar, type ItemFrame } from "./grid-canvas";
-import { useEditor, useEditorOwner, type MiniAction, type Selection } from "./editor-context";
+import { ADD_MIME, useEditor, useEditorOwner, type AddWhat, type MiniAction, type OrganizerTools, type Selection } from "./editor-context";
 import { InspectorCheck, InspectorPortal, VisibilityPanel } from "./inspector-tabs";
 import { LayoutPanel } from "./layout-panel";
 import { ConditionalTag, ShowWhenEditor } from "./show-when-editor";
@@ -44,8 +49,8 @@ import { ConditionalTag, ShowWhenEditor } from "./show-when-editor";
 // settings), Layout, Style and Visibility. Edit chrome wording isn't wrapped
 // in <T>.
 
-type Placing = { kind: "field"; field: string } | { kind: "text"; variant: (typeof textVariants)[number] };
-type Doc = GridDoc<LayoutBox>;
+type Placing = { kind: "field"; field: string } | { kind: "text"; variant: (typeof contentBoxKinds)[number] };
+type Doc = BoxGridDoc;
 
 export default function CardGridEditor({
   label,
@@ -57,7 +62,14 @@ export default function CardGridEditor({
   actions,
   renderField,
   allowedFields,
+  adds = true,
+  title,
 }: {
+  // FLOW-533: false on an organizer drawn on the page canvas, whose Content
+  // tab has the one "+ Add" (empty cells keep their own "+").
+  adds?: boolean;
+  // The organizer's heading above its grid on the canvas.
+  title?: string;
   // The card's name for keyboard users ("Fields of Event details").
   label: string;
   source: SourceKey;
@@ -74,6 +86,8 @@ export default function CardGridEditor({
   allowedFields?: readonly string[];
 }) {
   const doc: Doc = boxGridDoc(container);
+  // FLOW-533: the organizer's gap (Compact / Fit / Spacious).
+  const gap = boxGapOf(container.gap);
   const deletion = useDeletion();
   const editor = useEditor();
   const owner = useEditorOwner();
@@ -136,13 +150,20 @@ export default function CardGridEditor({
     editor?.select(owner.selection);
   };
   const remove = (box: LayoutBox) => patch(box.id, { deleted: deletion(name(box.id)) });
-  const actionsFor = (box: LayoutBox, boxName: string, frame: ItemFrame): MiniAction[] => gridActions({
-    name: boxName, frame, locked: Boolean(box.locked), free: Boolean(box.free),
-    edit: box.kind === "field" ? undefined : editWordsAction(boxName, () => document.querySelector<HTMLTextAreaElement>(`[data-grid-key="${CSS.escape(gridKey)}"] [data-box-id="${box.id}"] textarea`)?.focus()),
-    hide: box.kind === "field" ? () => hide(box) : undefined,
-    onLock: () => patch(box.id, { locked: box.locked ? undefined : true }),
-    onRestack: (direction) => run(restack(doc, box.id, direction, name)),
-  });
+  const actionsFor = (box: LayoutBox, boxName: string, frame: ItemFrame): MiniAction[] => {
+    const text = contentTextKind(box.kind);
+    return [
+      ...gridActions({
+        name: boxName, frame, locked: Boolean(box.locked), free: Boolean(box.free),
+        edit: box.kind === "field" || box.kind === "divider" ? undefined : editWordsAction(boxName, () => document.querySelector<HTMLTextAreaElement>(`[data-grid-key="${CSS.escape(gridKey)}"] [data-box-id="${box.id}"] textarea`)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))),
+        hide: box.kind === "field" ? () => hide(box) : undefined,
+        onLock: () => patch(box.id, { locked: box.locked ? undefined : true }),
+        onRestack: (direction) => run(restack(doc, box.id, direction, name)),
+      }),
+      // FLOW-525: S, M and L on a text's toolbar.
+      ...(text ? textSizeActions(text, boxName, box.style, (style) => patch(box.id, { style })) : []),
+    ];
+  };
   const selected = editor?.selection?.gridKey === gridKey && editor.selection.kind === "box"
     ? doc.blocks.find((box) => editor.selection!.key === `box:${gridKey}:${box.id}`)
     : undefined;
@@ -162,15 +183,8 @@ export default function CardGridEditor({
                 onChange={(shown) => patch(box.id, { labelHidden: shown ? undefined : true })}
               />
             ) : (
-              <>
-                <label className="form-field">
-                  <span>Words</span>
-                  <textarea aria-label={`${boxName} words`} value={box.text ?? ""} maxLength={2000} rows={3} onChange={(event) => patch(box.id, { text: event.target.value })} />
-                </label>
-                {box.kind === "note" && (
-                  <NoteSettings name={boxName} title={box.noteTitle} editRoles={box.editRoles} onChange={(change) => patch(box.id, change)} />
-                )}
-              </>
+              // FLOW-529/525: words, a Button's link, a List's markers, the text's size.
+              <ContentSettings name={boxName} values={{ ...box, text: box.text ?? "" }} onChange={(change) => patch(box.id, change)} />
             ),
           layout: (
             <LayoutPanel
@@ -184,9 +198,15 @@ export default function CardGridEditor({
               free={Boolean(box.free)}
               onFree={(free) => run(setPlacement(doc, box.id, free, name))}
               onRestack={(direction) => run(restack(doc, box.id, direction, name))}
+              spacing={{
+                style: box.style,
+                onChange: (style) => patch(box.id, { style }),
+                defaults: boxSpacing,
+                target: () => document.querySelector<HTMLElement>(`[data-grid-key="${CSS.escape(gridKey)}"] [data-box-id="${CSS.escape(box.id)}"] .layout-box`),
+              }}
             />
           ),
-          style: <StylePanel kind="box" style={box.style} onChange={(style) => patch(box.id, { style })} />,
+          style: <StylePanel kind="box" style={box.style} onChange={(style) => patch(box.id, { style })} spacing={false} />,
           visibility: (
             <VisibilityPanel
               name={boxName}
@@ -203,11 +223,51 @@ export default function CardGridEditor({
     );
   };
 
+  // ---- FLOW-529: the Add panel's content goes into this organizer's grid --------
+  const contentKind = (what: AddWhat) => (what.kind === "text" ? what.variant : null);
+  const organizer: OrganizerTools | undefined = editor
+    ? {
+        label,
+        ownerKey: owner.selection?.key,
+        refusal: (what) => (contentKind(what) ? undefined : "An organizer can't go inside another organizer. Press Esc to add to the page."),
+        startAdd: (what) => {
+          const kind = contentKind(what);
+          if (kind) startPlacing({ kind: "text", variant: kind });
+        },
+        placing: Boolean(placing),
+      }
+    : undefined;
+  // A Content tile dropped on one of this grid's empty cells goes there;
+  // anything else (an organizer tile, a drop beside the cells) is the page's.
+  const dropAdd = (event: DragEvent<HTMLDivElement>, drop: boolean) => {
+    if (!event.dataTransfer.types.includes(ADD_MIME)) return;
+    const cell = document
+      .elementsFromPoint(event.clientX, event.clientY)
+      .map((element) => (element as HTMLElement).closest?.<HTMLElement>("[data-empty-cell]"))
+      .find((element) => element?.dataset.gridKey === gridKey);
+    const slot = cell ? allSlots(doc.grid).find((candidate) => slotKey(candidate) === cell.dataset.slotKey) : undefined;
+    if (!slot) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "copy";
+    if (!drop) return;
+    let what: AddWhat;
+    try {
+      what = JSON.parse(event.dataTransfer.getData(ADD_MIME)) as AddWhat;
+    } catch {
+      return;
+    }
+    const kind = contentKind(what);
+    if (!kind) return say("An organizer can't go inside another organizer.", true);
+    place({ kind: "text", variant: kind }, slot);
+  };
+
   return (
     <div className="layout-card-grid" role="group" aria-label={label}>
       <div className="layout-card-grid-toolbar" role="toolbar" aria-label={`${label}: layout`}>
-        {addFields && <AddFieldMenu source={source} boxes={doc.blocks.filter((box) => !layoutItemGone(box))} allowedKeys={allowedFields} onAdd={(field) => startPlacing({ kind: "field", field })} />}
-        <AddTextMenu onAdd={(variant) => startPlacing({ kind: "text", variant })} />
+        {title && <h2 className="layout-card-grid-title">{title}</h2>}
+        {adds && addFields && <AddFieldMenu source={source} boxes={doc.blocks.filter((box) => !layoutItemGone(box))} allowedKeys={allowedFields} onAdd={(field) => startPlacing({ kind: "field", field })} />}
+        {adds && <AddTextMenu onAdd={(variant) => startPlacing({ kind: "text", variant })} />}
         {actions}
         {placing && (
           <span className="layout-picker" role="group" aria-label="Where it goes">
@@ -232,16 +292,18 @@ export default function CardGridEditor({
           doc={doc}
           commit={commit}
           names={name}
-          colGap={BOX_COL_GAP}
-          rowGap={BOX_ROW_GAP}
+          colGap={gap.col}
+          rowGap={gap.row}
           className="layout-boxes layout-card-grid-frame"
           crumbs={owner.crumbs}
           parentSelection={owner.selection}
           placing={Boolean(placing)}
           onPick={(slot) => placing && place(placing, slot)}
+          organizer={organizer}
+          rootProps={{ onDragOver: (event) => dropAdd(event, false), onDrop: (event) => dropAdd(event, true) }}
           renderAdd={(slot, close) => (
             <>
-              {textVariants.map((variant) => (
+              {contentBoxKinds.map((variant) => (
                 <button key={variant} type="button" role="menuitem" onClick={() => { close(); place({ kind: "text", variant }, slot); }}>
                   {variantNames[variant]}
                 </button>
@@ -279,17 +341,20 @@ export default function CardGridEditor({
                     }
                   />
                 )}
-                <div className={`layout-box layout-box--${box.kind} ${styleClass(box.style)}`} style={styleVars(box.style)}>
+                <div className={`layout-box layout-box--${box.kind} ${styleClass(box.style, contentTextKind(box.kind))}`} style={styleVars(box.style, contentTextKind(box.kind))}>
                   {box.kind === "field" ? (
                     renderField ? renderField(box.field!) : <BoxContent box={box} source={source} row={row} />
+                  ) : box.kind === "divider" ? (
+                    <hr className="layout-text-divider" />
                   ) : (
-                    <textarea
+                    // FLOW-525: a click selects; a double click or typing edits the words.
+                    <CanvasTextInput
                       className={`layout-text-input layout-text-input--${box.kind}`}
-                      aria-label={`${boxName} text`}
+                      label={`${boxName} text`}
                       value={box.text ?? ""}
-                      maxLength={2000}
-                      rows={box.kind === "heading" ? 1 : 2}
-                      onChange={(event) => patch(box.id, { text: event.target.value })}
+                      single={box.kind === "button"}
+                      typeToEdit={box.kind !== "note"}
+                      onChange={(text) => patch(box.id, { text })}
                     />
                   )}
                 </div>

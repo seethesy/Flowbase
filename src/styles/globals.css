@@ -2609,7 +2609,10 @@ input.round-check:disabled {
   border-radius: var(--radius);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
   display: grid;
-  gap: 8px;
+  /* FLOW-527: one column the popover's width; nothing inside can widen it. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-control);
+  box-sizing: border-box;
   text-align: left;
   font-size: 14px;
   font-weight: 400;
@@ -2631,8 +2634,14 @@ input.round-check:disabled {
 }
 .live-copy-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   align-content: start;
+  min-width: 0;
+}
+.live-copy-fields,
+.live-copy-wording {
+  min-width: 0;
 }
 .live-copy-field-label {
   font-size: 12px;
@@ -2640,6 +2649,8 @@ input.round-check:disabled {
   color: var(--muted);
 }
 .live-copy-input {
+  box-sizing: border-box;
+  max-width: 100%;
   min-height: 2.6em;
   max-height: 10em;
   overflow-y: auto;
@@ -2726,6 +2737,7 @@ input.round-check:disabled {
 }
 .live-copy-original {
   justify-self: start;
+  max-width: 100%;
 }
 .live-copy-error {
   color: var(--error);
@@ -2734,11 +2746,17 @@ input.round-check:disabled {
 }
 .live-copy-editor-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--gap-control);
   justify-content: flex-end;
+  min-width: 0;
 }
+/* FLOW-527: the key line takes its own line and ends in an ellipsis; Use
+   original, Delete text and Done wrap below it when there is no room. */
 .live-copy-editor-actions small {
+  flex: 1 1 100%;
+  min-width: 0;
   margin-right: auto;
   color: var(--muted);
   overflow: hidden;
@@ -5089,6 +5107,41 @@ html:has(body.workspace-editing) {
 /* FLOW-460: a heading's size. */
 .layout-header.layout-title-small :is(h1, h2, h3) { font-size: 0.95rem; }
 .layout-header.layout-title-large :is(h1, h2, h3) { font-size: 1.5rem; }
+/* FLOW-525: a text's own look, set from S/M/L and the Advanced section. Each
+   class applies one property, to the element and the text inside it; the
+   doubled class outranks a screen's own heading sizes. */
+.layout-font-size.layout-font-size,
+.layout-font-size.layout-font-size :is(h1, h2, h3, h4, p, li, a, button, strong, small, span, textarea) {
+  font-size: var(--font-size);
+}
+.layout-font-bold.layout-font-bold,
+.layout-font-bold.layout-font-bold :is(h1, h2, h3, h4, p, li, a, button, span, textarea) {
+  font-weight: 700;
+}
+.layout-font-italic,
+.layout-font-italic :is(h1, h2, h3, h4, p, li, a, button, span, textarea) {
+  font-style: italic;
+}
+.layout-font-decor,
+.layout-font-decor :is(h1, h2, h3, h4, p, li, a, button, span) {
+  text-decoration-line: var(--font-decor);
+}
+.layout-font-highlight :is(h1, h2, h3, h4, p, li, a, button, textarea),
+.layout-font-highlight:is(span, button, a) {
+  background-color: var(--font-highlight);
+}
+.layout-font-align,
+.layout-font-align :is(h1, h2, h3, h4, p, li, textarea) {
+  text-align: var(--font-align);
+}
+.layout-font-line,
+.layout-font-line :is(h1, h2, h3, h4, p, li, textarea) {
+  line-height: var(--font-line);
+}
+.layout-font-upper,
+.layout-font-upper :is(h1, h2, h3, h4, p, li, a, button, span, textarea) {
+  text-transform: uppercase;
+}
 /* FLOW-459/460: the inspector's lines. */
 .layout-inspector-actions {
   display: flex;
@@ -5368,3 +5421,151 @@ button.layout-delete.layout-delete--words {
 .layout-color-plane { position: relative; height: 130px; margin: 6px; touch-action: none; background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent); cursor: crosshair; }
 .layout-color-point { position: absolute; width: 10px; height: 10px; transform: translate(-50%, -50%); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
 .layout-color-hue { width: 100%; background: linear-gradient(to right, red, #ff0, #0f0, cyan, blue, #f0f, red); }
+
+/* FLOW-527: "Visible to" (and any list of round checks): each check sits before
+   its own name, --gap-control apart, and the roles are --gap-items apart,
+   wrapping as whole items. */
+.layout-visible-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--gap-items);
+  row-gap: var(--gap-control);
+}
+.layout-visible-roles > .layout-inspector-hint {
+  flex-basis: 100%;
+}
+.layout-visible-to {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-control);
+  white-space: nowrap;
+}
+/* FLOW-525: the text size control and its Advanced section. */
+.layout-text-style {
+  display: grid;
+  gap: var(--gap-control);
+  min-width: 0;
+}
+.layout-text-checks {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--gap-items);
+  row-gap: var(--gap-control);
+}
+.layout-text-advanced {
+  display: grid;
+  gap: var(--gap-control);
+}
+/* FLOW-529: content added to a page or an organizer. */
+.layout-content-button {
+  display: inline-flex;
+  max-width: 100%;
+  text-decoration: none;
+}
+.layout-content-button.is-unlinked {
+  opacity: 0.7;
+}
+.layout-content-list {
+  margin: 0;
+  padding-left: 1.4em;
+}
+.editor-add-to {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.editor-tile-group > h4 {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.layout-button-link {
+  display: grid;
+  gap: var(--gap-control);
+  min-width: 0;
+}
+/* FLOW-534: spacing you can see. While a spacing control is in use the
+   selected element's margin (orange), border (indigo line) and padding
+   (green) are outlined on the canvas, each band with its px values. */
+.layout-spacing-overlay { position: fixed; inset: 0; pointer-events: none; z-index: var(--z-lifted); }
+.layout-spacing-band { position: fixed; box-sizing: border-box; border-style: solid; }
+.layout-spacing-band.is-margin { border-color: rgb(251 146 60 / 0.35); }
+.layout-spacing-band.is-border { border-color: var(--editor); }
+.layout-spacing-band.is-padding { border-color: rgb(34 197 94 / 0.3); }
+.layout-spacing-value {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 14px;
+  border-radius: 3px;
+  white-space: nowrap;
+  color: #fff;
+  transform: translateY(-100%);
+}
+.layout-spacing-band.is-margin .layout-spacing-value { background: #c2410c; }
+.layout-spacing-band.is-border .layout-spacing-value { background: var(--editor); left: auto; right: 0; }
+.layout-spacing-band.is-padding .layout-spacing-value { background: #15803d; transform: none; }
+.layout-px-link { display: inline-flex; align-items: center; gap: var(--gap-control); font-size: 12px; }
+/* FLOW-534: the empty space a row stretched a card by, labelled in edit mode. */
+.layout-stretch-note {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: calc(100% - 16px);
+  border: 1px dashed var(--editor);
+  border-radius: 6px;
+  background: var(--editor-soft);
+  color: var(--editor);
+  font-size: 11px;
+  pointer-events: none;
+  z-index: var(--z-page-tag);
+}
+.layout-stretch-note[hidden] { display: none; }
+
+/* FLOW-533: the Content tab's one "+ Add" and an organizer's own grid. */
+.layout-add-menu { position: relative; }
+.layout-add-menu__list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: var(--z-page-menu);
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 4px;
+  border: var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.layout-add-menu__list button { text-align: left; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; cursor: pointer; }
+.layout-add-menu__list button:hover, .layout-add-menu__list button:focus-visible { background: var(--editor-soft); }
+.layout-add-menu__group { padding: 6px 8px 2px; font-size: 11px; color: var(--muted); }
+.layout-organizer-grid { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.layout-organizer-widths { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.layout-organizer-widths > span { flex-basis: 100%; font-size: 12px; }
+.layout-organizer-widths input { width: 56px; }
+.layout-card-grid-title { font-size: 13px; margin: 0 auto 0 0; }
+
+/* FLOW-535: a Notes organizer folds like other cards. */
+.layout-notes-fold__head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-items); margin-bottom: var(--space-2); }
+.layout-notes-fold__label { font-weight: 600; font-size: 13px; }
+.layout-notes-fold.is-folded .layout-notes-fold__head { margin-bottom: 0; }
+/* FLOW-534: live edit draws a card's spacing as view mode does, so each step
+   of the Spacing control shows on the canvas (the card sits in the frame's
+   body there, not directly in its wrapper). */
+.layout-block-frame.layout-padding-compact > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: 8px; }
+.layout-block-frame.layout-padding-normal > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: 16px; }
+.layout-block-frame.layout-padding-roomy > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: 28px; }
+.layout-block-frame.layout-custom-padding > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: var(--layout-pad); }

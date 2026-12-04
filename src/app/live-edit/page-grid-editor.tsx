@@ -5,9 +5,10 @@ import { createPortal } from "react-dom";
 import { defaultNoteEditRoles } from "../../../shared/notes";
 import { AlignHorizontalJustifyStart, EyeOff, Info, Lock, Pencil, Unlock } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, textVariants, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
+import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, spacingPresetStyle, textVariants, type BoxGrid, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import { changeDeletedItem, layoutItems } from "../../../shared/layout-deletion";
 import {
+  boxGridOf,
   defaultBoxGrid,
   FREE_TOTAL,
   getLine,
@@ -38,13 +39,14 @@ import { fieldRegistry, type SourceKey } from "../../../shared/fields";
 import { roleLabel } from "../../services/users";
 import { blockFixedReason, fixedReasonText } from "../../../shared/layout-editability";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
-import { newBoxId, variantNames } from "./box-editor";
+import { defaultContentText, newBoxId, variantNames } from "./box-editor";
 import { addName } from "./text-variants";
-import { NoteSettings } from "./note-settings";
+import { CanvasTextInput, ContentSettings } from "./content-settings";
+import { textSizeActions } from "./inspector-controls";
 import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
-import { StylePanel, stylePresets } from "./layout-style";
-import { BlockContent, blockName, GRID_GAP, GridNesting, HiddenHere, useGridFrame } from "./page-grid";
+import { cleanStyle, StylePanel, stylePresets } from "./layout-style";
+import { BlockContent, blockName, blockTextKind, GRID_GAP, GridNesting, HiddenHere, useGridFrame } from "./page-grid";
 import { GridCanvas, lineCrumb, MiniToolbar, slotCrumbs, type ItemFrame } from "./grid-canvas";
 import { ADD_MIME, EditorOwner, useEditor, type AddTarget, type AddWhat, type DeletedEntry, type HiddenEntry, type MiniAction, type PageTools, type Selection, type TreeNode } from "./editor-context";
 import { FoldSettings, InspectorCheck, InspectorPortal, VisibilityPanel, VisibleToChecks } from "./inspector-tabs";
@@ -52,6 +54,11 @@ import { alignFree, alignProblem, applyStyleChange, distributeFree, lockedText, 
 import { ConditionalTag, ShowWhenEditor } from "./show-when-editor";
 import { BlockFoldConfigContext } from "../../components/shared/card-fold";
 import { LayoutPanel } from "./layout-panel";
+import { blockSpacing } from "./inspector-controls";
+import { pageFillDefault } from "./grid-layout";
+import { StretchNote } from "./stretch-note";
+import { OrganizerCanvas, OrganizerGridPanel, organizerGridLabel } from "./organizer-grid-panel";
+import { cardSourceKey } from "../../../shared/card-source";
 import { tableName } from "./table-layout";
 const CardContent = lazy(() => import("./card-builder").then((module) => ({ default: module.CardContent })));
 
@@ -184,12 +191,13 @@ export default function PageGridEditor({
     const ids = doc.blocks.map((block) => block.id);
     if (what.kind === "text")
       return {
-        kind: "text", id: newBoxId(what.variant, ids), variant: what.variant, text: what.variant === "divider" ? "" : variantNames[what.variant], x: 0, y: 0, w: 1, h: 1,
+        kind: "text", id: newBoxId(what.variant, ids), variant: what.variant, text: defaultContentText(what.variant), x: 0, y: 0, w: 1, h: 1,
         // FLOW-355: a new Note's doc is titled "Note" and every role may edit it.
         ...(what.variant === "note" && { noteTitle: "Note", editRoles: [...defaultNoteEditRoles] }),
       };
     const card = newCard(recordSource, what.kind === "fields" ? "boxes" : "table");
-    const style = what.kind === "card" && what.preset ? stylePresets.find((preset) => preset.name === what.preset)?.style : undefined;
+    // FLOW-534: a new card starts at Fit spacing; a preset keeps its own look.
+    const style = what.kind === "card" && what.preset ? stylePresets.find((preset) => preset.name === what.preset)?.style : cleanStyle(spacingPresetStyle("fit"));
     return { kind: "card", id: newBoxId("card", ids), card, x: 0, y: 0, w: 1, h: 1, ...(style && { style }) };
   };
   const add = (what: AddWhat, target: AddTarget, point?: { x: number; y: number }) => {
@@ -269,12 +277,12 @@ export default function PageGridEditor({
     const base = { id: "edit", label: "Edit", name: `Edit ${name}`, icon: <Pencil size={14} aria-hidden="true" /> };
     if (block.kind === "text" && block.variant === "divider") return { ...base, disabled: "A divider has no words." };
     if (block.kind === "text")
-      return { ...base, label: "Edit words", onClick: () => document.querySelector<HTMLTextAreaElement>(`[data-block-id="${block.id}"] textarea`)?.focus() };
+      return { ...base, label: "Edit words", onClick: () => document.querySelector<HTMLTextAreaElement>(`[data-block-id="${block.id}"] textarea`)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })) };
     if (block.kind === "card" || builtinCard(layout.pageKey, block.id, block.data)) return { ...base, onClick: () => editor?.showInspector("content") };
     const reason = blockFixedReason(layout.pageKey, block.id);
     return { ...base, disabled: reason ? fixedReasonText(reason) : "This card's content is set by the page." };
   };
-  const actionsFor = (block: LayoutBlock, name: string, frame: ItemFrame): MiniAction[] => gridActions({
+  const actionsFor = (block: LayoutBlock, name: string, frame: ItemFrame): MiniAction[] => [...gridActions({
     name, frame, locked: Boolean(block.locked), free: Boolean(block.free), edit: editAction(block, name),
     hideDisabled: block.kind !== "builtin" ? "Only the page's own cards can be hidden; delete this one instead." : undefined,
     hide: () => { patch(block.id, { hidden: true }); editor?.select(null); },
@@ -283,7 +291,9 @@ export default function PageGridEditor({
       say(block.locked ? `${name} is unlocked.` : `${name} is locked: it can't be moved, resized or deleted until you unlock it.`);
     },
     onRestack: (direction) => run(restack(doc, block.id, direction, names)),
-  });
+  }),
+  // FLOW-525: S, M and L on a text's toolbar.
+  ...(blockTextKind(block) ? textSizeActions(blockTextKind(block)!, name, block.style, (style) => patch(block.id, { style })) : [])];
 
   // ---- Several selected (FLOW-467) ---------------------------------------------
   // Blocks of this grid picked with Shift-click or Ctrl/Cmd+A, in the order
@@ -453,6 +463,34 @@ export default function PageGridEditor({
     );
   };
 
+  // FLOW-534 Q2: Settings pages' cards don't fill their cell unless set to.
+  const fillDefault = pageFillDefault(layout.pageKey);
+  // FLOW-533: a block's organizer (its boxes and their source), and saving them.
+  const organizerFor = (block: LayoutBlock) => {
+    const card = block.kind === "card" ? block.card : block.kind === "builtin" ? builtinCard(layout.pageKey, block.id, block.data) : null;
+    if (!card || card.display.type !== "boxes") return null;
+    return { card, container: boxGridOf(card.display), source: cardSourceKey(card, recordSource) };
+  };
+  const saveBoxes = (block: LayoutBlock, next: BoxGrid) => {
+    const display = { type: "boxes" as const, ...next };
+    if (block.kind === "card") patch(block.id, { card: { ...block.card, display } });
+    else if (block.kind === "builtin") {
+      const card = builtinCard(layout.pageKey, block.id, block.data);
+      if (card) patch(block.id, { data: { filters: card.filters, sort: card.sort, limit: card.limit, display } });
+    }
+  };
+  // The organizer drawn as its inner grid: selected, or one of its boxes is.
+  const organizerShown = (block: LayoutBlock, selectedNow: boolean, name: string) => {
+    const organizer = organizerFor(block);
+    if (!organizer?.source) return null;
+    const inner = `card:${layout.pageKey}:${organizerGridLabel(name)}`;
+    return selectedNow || editor?.selection?.gridKey === inner ? organizer : null;
+  };
+  // FLOW-534: the selected block's frame, for the spacing overlay.
+  const spacingTarget = (id: string) => () =>
+    document.querySelector<HTMLElement>(`[data-grid-key="${CSS.escape(gridKey)}"] .layout-block-frame[data-block-id="${CSS.escape(id)}"]`) ??
+    document.querySelector<HTMLElement>(`.layout-block-frame[data-block-id="${CSS.escape(id)}"]`);
+
   const selected = editor?.selection?.gridKey === gridKey && editor.selection.kind === "block"
     ? doc.blocks.find((block) => editor.selection!.key === `block:${layout.pageKey}:${block.id}`)
     : undefined;
@@ -467,6 +505,8 @@ export default function PageGridEditor({
     const builtinConfig = block.kind === "builtin" ? builtinCard(layout.pageKey, block.id, block.data) : null;
     const fixed = block.kind === "builtin" && !builtinConfig ? blockFixedReason(layout.pageKey, block.id) : null;
     const record = layout.record ? { source: layout.record.source, id: layout.record.id } : null;
+    // FLOW-533: a Fields card or a built-in card showing boxes edits its own grid in its Layout tab.
+    const organizer = organizerFor(block);
     const content =
       block.kind === "card" ? (
         <Suspense fallback={null}>
@@ -484,19 +524,9 @@ export default function PageGridEditor({
             onChange={(card) => patch(block.id, { data: { filters: card.filters, sort: card.sort, limit: card.limit, display: card.display } })}
           />
         </Suspense>
-      ) : block.kind === "text" && block.variant === "divider" ? (
-        <p className="muted layout-fixed-reason">A divider is a line across its cell. Style sets its color and spacing.</p>
       ) : block.kind === "text" ? (
-        <>
-          <label className="form-field">
-            <span>Words</span>
-            <textarea aria-label={`${name} words`} value={block.text} maxLength={2000} rows={3} onChange={(event) => patch(block.id, { text: event.target.value })} />
-          </label>
-          {/* FLOW-355: a Note is a notes doc; its text is the doc's first text. */}
-          {block.variant === "note" && (
-            <NoteSettings name={name} title={block.noteTitle} editRoles={block.editRoles} onChange={(change) => patch(block.id, change)} />
-          )}
-        </>
+        // FLOW-529/525: words, a Button's link, a List's markers, the text's size.
+        <ContentSettings name={name} values={{ ...block, kind: block.variant }} onChange={(change) => patch(block.id, change)} />
       ) : (
         // FLOW-392 AC3: a card whose content can't change here says why.
         <p className="muted layout-fixed-reason">{fixed ? fixedReasonText(fixed) : "This card's content is set by the page."}</p>
@@ -512,8 +542,15 @@ export default function PageGridEditor({
                 doc={doc}
                 slot={slotOf(block)}
                 run={run}
-                fill={block.fill !== false}
-                onFill={(fill) => patch(block.id, { fill: fill ? undefined : false })}
+                inside={organizer && <OrganizerGridPanel key={block.id} container={organizer.container} source={organizer.source} onChange={(next) => saveBoxes(block, next)} />}
+                spacing={block.kind === "text" && block.variant !== "note" ? undefined : {
+                  style: block.style,
+                  onChange: (style) => patch(block.id, { style }),
+                  defaults: blockSpacing,
+                  target: spacingTarget(block.id),
+                }}
+                fill={block.fill ?? fillDefault}
+                onFill={(fill) => patch(block.id, { fill: fill === fillDefault ? undefined : fill })}
                 locked={locked}
                 onLock={(on) => patch(block.id, { locked: on ? true : undefined })}
                 free={Boolean(block.free)}
@@ -522,11 +559,11 @@ export default function PageGridEditor({
                 phone={!block.hidePhone}
                 onPhone={(shown) => patch(block.id, { hidePhone: shown ? undefined : true })}
               />
-              {/* FLOW-463: can people collapse the card, and how it starts (not text). */}
-              {block.kind !== "text" && <FoldSettings fold={block.fold} onChange={(fold) => patch(block.id, { fold })} />}
+              {/* FLOW-463: can people collapse the card, and how it starts (not text; a Note can, FLOW-535). */}
+              {(block.kind !== "text" || block.variant === "note") && <FoldSettings fold={block.fold} onChange={(fold) => patch(block.id, { fold })} />}
             </>
           ),
-          style: <StylePanel kind="card" style={block.style} onChange={(style) => patch(block.id, { style })} />,
+          style: <StylePanel kind="card" style={block.style} onChange={(style) => patch(block.id, { style })} spacing={block.kind === "text" && block.variant !== "note"} />,
           visibility: (
             <VisibilityPanel
               name={name}
@@ -746,6 +783,7 @@ export default function PageGridEditor({
     <div className={`page-grid-editing${nested ? " page-grid-editing--nested" : ""}`} data-page-layout={layout.pageKey}>
       {toolbarHost ? createPortal(toolbar, toolbarHost) : toolbar}
       <GridCanvas<LayoutBlock>
+        fillDefault={fillDefault}
         gridKey={gridKey}
         page={pageTools}
         rootProps={{ onDragOver: (event) => dropAdd(event, false), onDrop: (event) => dropAdd(event, true) }}
@@ -775,13 +813,15 @@ export default function PageGridEditor({
             <div
               key={block.id}
               {...item.frameProps}
-              className={`layout-block-frame ${styleClass(block.style)}${item.carried ? " is-carried" : ""}${hiddenFrom.length ? " is-hidden-from" : ""}`}
+              className={`layout-block-frame ${styleClass(block.style, blockTextKind(block))}${item.carried ? " is-carried" : ""}${hiddenFrom.length ? " is-hidden-from" : ""}`}
               data-hide-phone={block.hidePhone ? "true" : undefined}
               data-locked={block.locked ? "true" : undefined}
-              data-fill={block.fill === false ? "false" : undefined}
-              style={{ ...item.style, ...styleVars(block.style) }}
+              data-fill={(block.fill ?? fillDefault) ? undefined : "false"}
+              style={{ ...item.style, ...styleVars(block.style, blockTextKind(block)) }}
               data-block-id={block.id}
             >
+              {/* FLOW-534: the empty space a row stretched this card by. */}
+              {!block.free && <StretchNote filling={block.fill ?? fillDefault} />}
               <span className="layout-block-tag" aria-hidden="true">
                 {name}
                 {block.locked && <span className="layout-locked-tag">Locked</span>}
@@ -829,18 +869,28 @@ export default function PageGridEditor({
                   {block.kind === "text" && block.variant === "divider" ? (
                     <hr className="layout-text-divider" />
                   ) : block.kind === "text" ? (
-                    <textarea
+                    <CanvasTextInput
                       className={`layout-text-input layout-text-input--${block.variant}`}
-                      aria-label={`${variantNames[block.variant]} text`}
+                      label={`${variantNames[block.variant]} text`}
                       value={block.text}
-                      maxLength={2000}
-                      onChange={(event) => patch(block.id, { text: event.target.value })}
+                      single={block.variant === "button"}
+                      typeToEdit={block.variant !== "note"}
+                      onChange={(text) => patch(block.id, { text })}
                     />
                   ) : block.kind === "builtin" && !content.has(block.id) && !block.data ? (
                     <p className="muted layout-absent-note">Not shown on this view.</p>
+                  ) : organizerShown(block, item.selected, name) ? (
+                    // FLOW-533: the selected organizer's inner grid, with the page grid's guides.
+                    <OrganizerCanvas
+                      name={name}
+                      title={organizerShown(block, item.selected, name)!.card.title}
+                      container={organizerShown(block, item.selected, name)!.container}
+                      source={organizerShown(block, item.selected, name)!.source!}
+                      onChange={(next) => saveBoxes(block, next)}
+                    />
                   ) : (
                     <BlockFoldConfigContext.Provider value={block.fold ?? null}>
-                      <BlockContent pageKey={layout.pageKey} block={block} content={content} record={layout.record} />
+                      <BlockContent pageKey={layout.pageKey} block={block} content={content} record={layout.record} builtinName={name} />
                     </BlockFoldConfigContext.Provider>
                   )}
                 </GridNesting.Provider>

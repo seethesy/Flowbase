@@ -6,6 +6,7 @@ import { uiLayout } from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
 import {
   boxOf,
+  marginBoxOf,
   cellBox,
   edit,
   editBlock,
@@ -101,7 +102,7 @@ test("Inventory Bar: a card added in a new row below List starts at its boundary
   const panel = await openGridPanel(page);
   await panel.getByRole("button", { name: "+ Add row" }).click();
   // FLOW-465: the Add panel's Card tile, then a cell.
-  await (await openPanel(page, "Add")).getByRole("button", { name: "Card", exact: true }).click();
+  await (await openPanel(page, "Add")).getByRole("button", { name: "Rows", exact: true }).click();
   const cell = editGrid(page, KEY).getByRole("button", { name: "Place here: Empty cell, row 3, column 1" });
   const previewed = await boxOf(cell);
   await cell.click();
@@ -109,7 +110,7 @@ test("Inventory Bar: a card added in a new row below List starts at its boundary
   const builder = inspector(page).getByRole("group", { name: "Card content" });
   await setCardHeading(builder, "Below the list");
   await builder.getByRole("checkbox", { name: /^Show / }).first().check();
-  expect(Math.abs((await boxOf(editGrid(page, KEY).locator("[data-block-id^=card-]"))).y - previewed.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await marginBoxOf(editGrid(page, KEY).locator("[data-block-id^=card-]"))).y - previewed.y)).toBeLessThanOrEqual(1);
   await save(page);
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
@@ -119,9 +120,10 @@ test("Inventory Bar: a card added in a new row below List starts at its boundary
     await expect(card).toBeVisible();
     const m = await measure(grid);
     const label = `${viewport.width}×${viewport.height}`;
-    expectSameBox(await boxOf(card), cellBox(m, { x: 0, y: 2, w: 1 }), `${label} card`);
+    // The card's margin box (a new card starts at Fit spacing, FLOW-534) fills the cell.
+    expectSameBox(await marginBoxOf(card), cellBox(m, { x: 0, y: 2, w: 1 }), `${label} card`);
     const list = await boxOf(viewBlock(page, KEY, "list"));
-    expect(Math.abs((await boxOf(card)).y - (list.y + list.height + GAP)), label).toBeLessThanOrEqual(1);
+    expect(Math.abs((await marginBoxOf(card)).y - (list.y + list.height + GAP)), label).toBeLessThanOrEqual(1);
     expectRowsAtLeast(m.rows, [7.5, 60, 20], await screenHeight(page), label);
   }
 });

@@ -46,7 +46,8 @@ export function LayoutHeader({ headerKey, name, children, layout: given }: { hea
   const state = layout?.doc?.headers?.[headerKey];
   if (state && layoutItemGone(state)) return null;
   const look = state?.style;
-  const styled = look ? { className: styleClass(look), style: styleVars(look) } : null;
+  // FLOW-525: a heading's S/M/L and Advanced look.
+  const styled = look ? { className: styleClass(look, "heading"), style: styleVars(look, "heading") } : null;
   if (!layout?.editing) {
     if (!shownTo(state?.visibleTo, role)) return null;
     return styled ? <div {...styled} className={`layout-header-styled ${styled.className}`}>{children}</div> : <>{children}</>;
@@ -71,10 +72,12 @@ export function LayoutHeader({ headerKey, name, children, layout: given }: { hea
 export function PageSubtitle({ pageKey, children }: { pageKey: string; children: ReactNode }) {
   const layout = usePageLayout(pageKey, [], null);
   if (layout.doc?.headers?.["page-subtitle"] && layoutItemGone(layout.doc.headers["page-subtitle"])) return null;
-  if (!layout.editing) return <p>{children}</p>;
+  // FLOW-525: its S/M/L and Advanced look, as a subheading.
+  const look = layout.doc?.headers?.["page-subtitle"]?.style;
+  if (!layout.editing) return <p className={styleClass(look, "subheading") || undefined} style={styleVars(look, "subheading")}>{children}</p>;
   const key = `text:${pageKey}:page-subtitle`;
   return (
-    <Selectable as="div" kind="text" selectionKey={key} label="Page subtitle" className="layout-subtitle"
+    <Selectable as="div" kind="text" selectionKey={key} label="Page subtitle" className={`layout-subtitle ${styleClass(look, "subheading")}`} style={styleVars(look, "subheading")}
       chrome={<ElementChrome layout={layout} headerKey="page-subtitle" name="Page subtitle" selectionKey={key} text />}>
       <p>{children}</p>
     </Selectable>

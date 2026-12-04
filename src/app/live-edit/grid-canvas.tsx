@@ -58,8 +58,9 @@ import {
   setLineHeight,
   trackPixels,
 } from "../../../shared/page-grid-edit";
-import { useEditor, useRegisterGrid, type GridHandle, type PageTools, type Selection } from "./editor-context";
+import { useEditor, useRegisterGrid, type GridHandle, type OrganizerTools, type PageTools, type Selection } from "./editor-context";
 import { fillStyle, GridLayout } from "./grid-layout";
+import { actingTarget } from "./edit-guard";
 
 // The Workspace Builder canvas (FLOW-458): one grid being edited, page or
 // card, drawn exactly as view mode draws it (FLOW-461) with the editing guides
@@ -255,6 +256,7 @@ const INTERACTIVE = "input, textarea, select, button, a, [contenteditable='true'
 const handled = new WeakSet<Event>();
 
 export function GridCanvas<I extends GridItem>({
+  fillDefault = true,
   gridKey,
   label,
   main,
@@ -275,8 +277,11 @@ export function GridCanvas<I extends GridItem>({
   renderItem,
   onMessage,
   page,
+  organizer,
   multiSelect = false,
 }: {
+  // FLOW-534: what an element without its own Fill setting does.
+  fillDefault?: boolean;
   gridKey: string;
   label: string;
   main: boolean;
@@ -301,6 +306,8 @@ export function GridCanvas<I extends GridItem>({
   onMessage?: (text: string, refused: boolean) => void;
   // A page's own grid: its tools for the rail's panels (FLOW-465, FLOW-466).
   page?: PageTools;
+  // FLOW-529: an organizer's grid, where the Add panel's content can go.
+  organizer?: OrganizerTools;
   // FLOW-467: Shift-click adds or removes an element, Ctrl/Cmd+A selects all.
   multiSelect?: boolean;
 }) {
@@ -349,13 +356,14 @@ export function GridCanvas<I extends GridItem>({
       run: run as GridHandle["run"],
       commit: commit as GridHandle["commit"],
       page,
+      organizer,
       selectAll: multiSelect
         ? () => editor?.selectGroup(doc.blocks.filter(blockShown).map((item) => selectionFor(item, slotOf(item), [...crumbs, ...slotCrumbs(doc, slotOf(item))])))
         : undefined,
     }),
     // selectionFor and crumbs are rebuilt each render; doc stands for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [gridKey, label, main, doc, names, run, commit, page, multiSelect, editor?.selectGroup],
+    [gridKey, label, main, doc, names, run, commit, page, organizer, multiSelect, editor?.selectGroup],
   );
   useRegisterGrid(editor ? handle : null);
 
@@ -631,7 +639,7 @@ export function GridCanvas<I extends GridItem>({
     const picked = Boolean(pick && sameLine(pick, slot) && slot.x >= pick.x && slot.x + slot.w <= pick.x + pick.w);
     return {
       slot,
-      style: { ...style, ...fillStyle(item, view.grid, slot, false) },
+      style: { ...style, ...fillStyle(item, view.grid, slot, false, fillDefault) },
       selected: isSelected,
       carried: carry?.id === item.id,
       target: Boolean(target && sameSlot(target, slot) && carry?.id !== item.id),
@@ -680,7 +688,11 @@ export function GridCanvas<I extends GridItem>({
           // button) acts on its own and doesn't select the element: selecting
           // shows the mini toolbar under the pointer and docks the inspector,
           // which would move the page under the click.
-          if ((event.target as HTMLElement).closest(INTERACTIVE)) return;
+          // FLOW-525: a control of the page itself is inert while editing, so
+          // a press on it selects the element like any other press; only the
+          // editor's own controls (and a canvas text being typed in) act.
+          const control = (event.target as HTMLElement).closest(INTERACTIVE);
+          if (control && !actingTarget(event.target) && !control.matches("[data-edit-input]:not([data-editing])")) return;
           if (!isSelected && !grouped) selectItem(item, slot);
           if (!grouped) editor?.setPick({ gridKey, slot });
           // A free element drags inside its cell (FLOW-462); Move takes it to another.

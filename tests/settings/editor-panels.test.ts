@@ -65,8 +65,11 @@ describe("dropping a tile on a cell of free elements (FLOW-465 with FLOW-462)", 
 
 describe("the Add panel's tiles (FLOW-465)", () => {
   it("names each tile, presets included", () => {
-    expect(addName({ kind: "card" })).toBe("Card");
-    expect(addName({ kind: "card", preset: "Elevated" })).toBe("Card · Elevated");
+    // FLOW-529: a custom card is "Rows".
+    expect(addName({ kind: "card" })).toBe("Rows");
+    expect(addName({ kind: "card", preset: "Elevated" })).toBe("Rows · Elevated");
+    expect(addName({ kind: "text", variant: "button" })).toBe("Button");
+    expect(addName({ kind: "text", variant: "list" })).toBe("List");
     expect(addName({ kind: "table" })).toBe("Table");
     expect(addName({ kind: "fields" })).toBe("Fields");
     expect(addName({ kind: "text", variant: "divider" })).toBe("Divider");

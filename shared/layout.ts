@@ -86,12 +86,72 @@ export const presetPx = {
   radius: { none: 0, small: 4, large: 16 },
 } as const;
 export const borderStyleOptions = ["solid", "dashed", "none"] as const;
+// FLOW-534: the Layout tab's spacing quick actions, margin and padding in px on
+// every side. Saved as custom px (`margin`, `paddingPx`), so FLOW-430's older
+// presets (`padding: compact | normal | roomy`) keep rendering as they did.
+export const spacingPresetOptions = ["compact", "fit", "spacious"] as const;
+export type SpacingPreset = (typeof spacingPresetOptions)[number];
+export const spacingPresets: Record<SpacingPreset, { margin: number; padding: number }> = {
+  compact: { margin: 4, padding: 8 },
+  fit: { margin: 8, padding: 14 },
+  spacious: { margin: 16, padding: 24 },
+};
+const evenSides = (px: number) => ({ top: px, right: px, bottom: px, left: px });
+// A quick action's style values; it drops a FLOW-430 preset and any custom border.
+export const spacingPresetStyle = (preset: SpacingPreset) => ({
+  paddingPx: evenSides(spacingPresets[preset].padding),
+  margin: evenSides(spacingPresets[preset].margin),
+  padding: undefined,
+  borderWidth: undefined,
+  borderStyle: undefined,
+});
+// Which quick action a style matches, "custom" for other px values, or null
+// when the element has no px spacing of its own (its default or a FLOW-430 preset).
+export function spacingPresetOf(style: { paddingPx?: Sides; margin?: Sides; borderWidth?: Sides; borderStyle?: string } | undefined): SpacingPreset | "custom" | null {
+  if (!style?.paddingPx && !style?.margin && !style?.borderWidth && !style?.borderStyle) return null;
+  const even = (sides: Sides | undefined) => (sides && sides.top === sides.right && sides.top === sides.bottom && sides.top === sides.left ? sides.top : null);
+  if (style.borderWidth || style.borderStyle) return "custom";
+  const pad = even(style.paddingPx);
+  const margin = even(style.margin);
+  return spacingPresetOptions.find((preset) => spacingPresets[preset].padding === pad && spacingPresets[preset].margin === margin) ?? "custom";
+}
+// FLOW-533: the gap between an organizer's inner rows and columns, in px.
+export const boxGapOptions = ["compact", "fit", "spacious"] as const;
+export type BoxGap = (typeof boxGapOptions)[number];
+export const boxGapPx: Record<BoxGap, { col: number; row: number }> = {
+  compact: { col: 6, row: 4 },
+  fit: { col: 12, row: 8 },
+  spacious: { col: 20, row: 14 },
+};
+export const boxGapOf = (gap: BoxGap | undefined) => boxGapPx[gap ?? "fit"];
 // FLOW-459: a card's shadow in the inspector's Style tab.
 export const shadowOptions = ["none", "small", "large"] as const;
 const clampedPx = (max: number) => z.number().finite().transform((value) => Math.min(max, Math.max(0, Math.round(value))));
 const sidesSchema = (max: number) =>
   z.object({ top: clampedPx(max), right: clampedPx(max), bottom: clampedPx(max), left: clampedPx(max) }).strict();
 export type Sides = { top: number; right: number; bottom: number; left: number };
+// FLOW-525: a text's own look. `size` is S/M/L (px per kind of text in
+// shared/text-style.ts); the rest is the inspector's Advanced section. `px`
+// wins over S/M/L. Absent: the text's default look.
+export const textSizeOptions = ["small", "normal", "large"] as const;
+export const textAlignOptions = ["left", "center", "right"] as const;
+export const TEXT_PX = { min: 8, max: 96 } as const;
+export const LINE_HEIGHT = { min: 0.8, max: 3 } as const;
+export const fontSchema = z
+  .object({
+    size: z.enum(textSizeOptions).optional(),
+    px: z.number().int().min(TEXT_PX.min).max(TEXT_PX.max).optional(),
+    bold: z.boolean().optional(),
+    italic: z.boolean().optional(),
+    underline: z.boolean().optional(),
+    strike: z.boolean().optional(),
+    highlight: hexColorSchema.optional(),
+    align: z.enum(textAlignOptions).optional(),
+    lineHeight: z.number().finite().min(LINE_HEIGHT.min).max(LINE_HEIGHT.max).optional(),
+    upper: z.boolean().optional(),
+  })
+  .strict();
+export type FontStyle = z.infer<typeof fontSchema>;
 export const styleSchema = z
   .object({
     text: hexColorSchema.optional(),
@@ -117,6 +177,8 @@ export const styleSchema = z
     buttonFill: hexColorSchema.optional(),
     buttonText: hexColorSchema.optional(),
     buttonBorder: hexColorSchema.optional(),
+    // FLOW-525: the look of the element's text.
+    font: fontSchema.optional(),
   })
   .strict();
 export type BlockStyle = z.infer<typeof styleSchema>;
@@ -180,20 +242,40 @@ export const gridSchema = z
 // coordinates, like a page block's; in version 3 it spanned columns of 12 with
 // a pixel top (y) and height (h) (FLOW-357), 28px rows before that.
 export const textVariants = ["heading", "text", "note"] as const;
-// A page's text blocks, plus a Divider (FLOW-465): a plain line across its cell.
-export const pageTextVariants = ["heading", "text", "note", "divider"] as const;
+// A page's text blocks, plus a Divider (FLOW-465): a plain line across its cell;
+// FLOW-529: a Button (a label that opens a Flowbase page or a web link) and a
+// List (one item per line, bulleted or numbered).
+export const pageTextVariants = ["heading", "text", "note", "divider", "button", "list"] as const;
+// The content that can go into an organizer's own grid (FLOW-529): every page
+// text kind. A box of these kinds is plain content, never a field.
+export const contentBoxKinds = pageTextVariants;
+// Where an added Button goes (FLOW-529 Q1 A): a Flowbase page (an app path)
+// or a web link. Built-in actions stay on built-in buttons.
+export const LINK_MAX = 2000;
+export const buttonLinkSchema = z.union([
+  z.object({ page: z.string().max(LINK_MAX).regex(/^\/(?!\/)[^\s]*$/, "Pick a Flowbase page.") }).strict(),
+  z.object({ url: z.string().max(LINK_MAX).regex(/^https?:\/\/[^\s]+$/i, "Use a web link starting with https://.") }).strict(),
+]);
+export type ButtonLink = z.infer<typeof buttonLinkSchema>;
+export const listStyleOptions = ["bullet", "number"] as const;
+// Shared by text blocks and content boxes: a Button's link and a List's markers.
+const contentShape = {
+  link: buttonLinkSchema.optional(),
+  listStyle: z.enum(listStyleOptions).optional(),
+};
 export const MAX_BOX_TOP = 20000;
 export const MAX_BOX_HEIGHT = 4000;
 export const boxSchema = z
   .object({
     id: blockId,
-    kind: z.enum(["field", "heading", "text", "note"]),
+    kind: z.enum(["field", ...contentBoxKinds]),
     field: z.string().max(60).optional(),
     text: plainText(2000).optional(),
     // A note box's notes doc settings (FLOW-355): its title and who may edit
     // (role keys; absent on a note made before FLOW-355: Admin only).
     noteTitle: plainText(200).optional(),
     editRoles: z.array(roleKeySchema).max(60).nullable().optional(),
+    ...contentShape,
     x: z.number().int().min(0).max(100),
     y: z.number().int().min(0).max(MAX_BOX_TOP),
     w: z.number().int().min(1).max(100),
@@ -241,11 +323,12 @@ export type TableConfig = z.infer<typeof tableConfigSchema>;
 // grid (FLOW-390). The grid is absent only in version 3 documents (pixel
 // boxes); version 4 requires it (layoutProblems).
 // Version 5 requires it (layoutProblems).
-const fieldBoxesFor = <G extends z.ZodTypeAny>(grid: G) => z.object({ grid: grid.optional(), boxes: boxSchema.array().max(60) }).strict();
+const fieldBoxesFor = <G extends z.ZodTypeAny>(grid: G) => z.object({ grid: grid.optional(), boxes: boxSchema.array().max(60), gap: z.enum(boxGapOptions).optional() }).strict();
 export const fieldBoxesSchema = fieldBoxesFor(gridSchema);
 export type FieldBoxesConfig = z.infer<typeof fieldBoxesSchema>;
 // A card's boxes with their grid (FLOW-390): a field card, or a Boxes display.
-export type BoxGrid = { grid: z.infer<typeof gridSchema>; boxes: LayoutBox[] };
+// FLOW-533: `gap` is the space between its rows and columns (absent: Fit).
+export type BoxGrid = { grid: z.infer<typeof gridSchema>; boxes: LayoutBox[]; gap?: BoxGap };
 export type BoxGridV4 = { grid: z.infer<typeof gridSchemaV4>; boxes: LayoutBox[] };
 
 // Custom cards (FLOW-256).
@@ -332,7 +415,7 @@ export type LayoutRow = z.infer<typeof layoutRowSchema>;
 function schemasFor<G extends z.ZodType>(grid: G) {
   const display = z.discriminatedUnion("type", [
     z.object({ type: z.literal("table"), columns: columnSchema.array().min(1).max(30) }).strict(),
-    z.object({ type: z.literal("boxes"), grid: grid.optional(), boxes: boxSchema.array().max(30) }).strict(),
+    z.object({ type: z.literal("boxes"), grid: grid.optional(), boxes: boxSchema.array().max(30), gap: z.enum(boxGapOptions).optional() }).strict(),
   ]);
   const card = z
     .object({
@@ -383,6 +466,7 @@ function schemasFor<G extends z.ZodType>(grid: G) {
           // A Note's notes doc settings (FLOW-355), as on a note box.
           noteTitle: plainText(200).optional(),
           editRoles: z.array(roleKeySchema).max(60).nullable().optional(),
+          ...contentShape,
         })
         .strict(),
     ])

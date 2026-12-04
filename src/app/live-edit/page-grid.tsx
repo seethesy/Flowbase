@@ -16,8 +16,9 @@ import {
   type ReactNode,
 } from "react";
 import { builtinCard, cardTitle, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
-import { blockShown, hideHere, lineFolded, sameLine, viewGrid, type LineRef } from "../../../shared/page-grid";
-import { fillStyle, GridLayout } from "./grid-layout";
+import { blockShown, hideHere, lineFolded, sameLine, viewGrid, type LineRef, type PageGridSpec } from "../../../shared/page-grid";
+import { liftOffsets, lineKey, type LineBox, type PlacedBox } from "../../../shared/fold-placement";
+import { fillStyle, GridLayout, pageFillDefault } from "./grid-layout";
 import { BlockFoldConfigContext, BlockFoldContext } from "../../components/shared/card-fold";
 import { CustomCard } from "../../components/custom-card";
 import { BlockHeading, blockHeadingKey } from "./block-heading";
@@ -48,6 +49,9 @@ import { conditionsMet, type Condition } from "../../../shared/show-when";
 // The entire layout toolbar and editor are loaded only when an Admin edits.
 const PageGridEditor = lazy(() => import("./page-grid-editor"));
 import { LazyPageNote } from "../../features/notes/lazy-page-note";
+import { ContentButton, ContentList, contentTextKind } from "../../components/content-view";
+import { NotesFold, noteLabel } from "./notes-fold";
+import { blockFixedReason } from "../../../shared/layout-editability";
 
 // A page's arrangeable layout (FLOW-253). Each <Block> is one of the page's
 // built-in sections. With no saved layout and outside edit mode the page renders
@@ -115,7 +119,7 @@ export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
   block.kind === "builtin"
     ? (builtins.find((b) => b.id === block.id)?.name ?? block.id)
     : block.kind === "card"
-      ? cardTitle(block.card) || "Card"
+      ? cardTitle(block.card) || (block.card.display.type === "boxes" ? "Fields" : "Rows")
       : variantNames[block.variant];
 
 // Whether a block shows to this role (FLOW-269): the card's visibleTo roles, and
@@ -140,15 +144,26 @@ export function blockVisible(pageKey: string, block: LayoutBlock, role: string |
 // A block's wrapper classes as everyone sees it (FLOW-278): "Hide on phone"
 // hides it below 900px and its cell stays empty (FLOW-319 A4).
 export function blockClass(block: LayoutBlock) {
-  return [styleClass(block.style), block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
+  return [styleClass(block.style, blockTextKind(block)), block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
 }
+// A text block's kind of text (FLOW-525), for its S/M/L sizes.
+export const blockTextKind = (block: LayoutBlock) => (block.kind === "text" ? contentTextKind(block.variant) : undefined);
 
 function TextBlock({ pageKey, block }: { pageKey: string; block: Extract<LayoutBlock, { kind: "text" }> }) {
   if (block.variant === "heading") return <h2 className="layout-text-heading">{block.text}</h2>;
+  // FLOW-529: a Button opens a Flowbase page or a web link; a List shows its lines.
+  if (block.variant === "button") return <ContentButton text={block.text} link={block.link} />;
+  if (block.variant === "list") return <ContentList text={block.text} listStyle={block.listStyle} />;
   // FLOW-465: a Divider is a line across its cell.
   if (block.variant === "divider") return <hr className="layout-text-divider" />;
   // FLOW-355: a Note is a notes doc, read and edited here in normal mode.
-  if (block.variant === "note") return <LazyPageNote pageKey={pageKey} itemId={block.id} fallback={block.text} className="layout-text-note" />;
+  // FLOW-535: it folds like a card when the Admin lets people collapse it.
+  if (block.variant === "note")
+    return (
+      <NotesFold label={noteLabel(block.noteTitle, block.text, "Note")} foldKey={`${block.id}.note`}>
+        <LazyPageNote pageKey={pageKey} itemId={block.id} fallback={block.text} className="layout-text-note" />
+      </NotesFold>
+    );
   return <p className="layout-text-body">{block.text}</p>;
 }
 
@@ -280,15 +295,41 @@ function GridView({
   // observer lives in an effect (StrictMode-safe); every render it watches the
   // grid's blocks and notes the open ones' heights.
   const openHeights = useRef(new Map<string, number>());
+  // FLOW-535: how far each block moves up into space folded cards free above
+  // it (column-based collapse). Recomputed on fold, unfold or resize only, at
+  // most once a frame; the grid's one ResizeObserver reports resizes.
+  const [lifts, setLifts] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const liftsRef = useRef(lifts);
+  liftsRef.current = lifts;
+  const placeRef = useRef<() => void>(() => {});
+  placeRef.current = () => {
+    const next = folds.folded.size ? measureLifts(frame.ref.current, view.grid, view.items, folds.folded, liftsRef.current) : new Map<string, number>();
+    if (!sameLifts(next, liftsRef.current)) setLifts(next);
+  };
+  const frameRequest = useRef(0);
   const [observer, setObserver] = useState<ResizeObserver | null>(null);
   useEffect(() => {
     if (typeof ResizeObserver === "undefined") return;
     const watcher = new ResizeObserver((entries) => {
       for (const entry of entries) note(entry.target as HTMLElement);
+      // One placement per resize burst (AC5), on the next frame.
+      if (!frameRequest.current)
+        frameRequest.current = requestAnimationFrame(() => {
+          frameRequest.current = 0;
+          placeRef.current();
+        });
     });
     setObserver(watcher);
-    return () => watcher.disconnect();
+    return () => {
+      watcher.disconnect();
+      cancelAnimationFrame(frameRequest.current);
+      frameRequest.current = 0;
+    };
   }, []);
+  const foldKey = [...folds.folded].sort().join(",");
+  useLayoutEffect(() => {
+    placeRef.current();
+  }, [foldKey]);
   useLayoutEffect(() => {
     const blocks = document.querySelectorAll<HTMLElement>(
       `.page-grid[data-page-layout="${CSS.escape(pageKey)}"] :is(.grid-line, .grid-subrow) > [data-block-id]`,
@@ -328,16 +369,17 @@ function GridView({
           // FLOW-461: the card fills its cell; "Fill the whole space" off keeps
           // FLOW-389's rule (its row's set height at least, then its own
           // content). Folded (FLOW-422): just its header.
-          style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, folded), ...styleVars(block.style) }}
+          style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, folded, pageFillDefault(pageKey)), ...styleVars(block.style, blockTextKind(block)), ...(lifts.get(block.id) ? { marginTop: -lifts.get(block.id)! } : {}) }}
           data-block-id={block.id}
           {...(headingDeleted(pageKey, doc, block) && { role: "region", "aria-label": blockName(block, builtins) })}
-          data-fill={block.fill === false ? "false" : undefined}
+          data-fill={(block.fill ?? pageFillDefault(pageKey)) ? undefined : "false"}
           data-folded={folds.folded.has(block.id) ? "true" : undefined}
+          data-lifted={lifts.get(block.id) ? "true" : undefined}
         >
           <GridNesting.Provider value={true}>
             <BlockFoldContext.Provider value={folds.reporter(block.id)}>
               <BlockFoldConfigContext.Provider value={block.fold ?? null}>
-                <BlockContent pageKey={pageKey} block={block} content={content} record={record} />
+                <BlockContent pageKey={pageKey} block={block} content={content} record={record} builtinName={blockName(block, builtins)} />
               </BlockFoldConfigContext.Provider>
             </BlockFoldContext.Provider>
           </GridNesting.Provider>
@@ -347,6 +389,55 @@ function GridView({
     />
   );
 }
+
+// FLOW-535: measures the grid's rows, stack rows and blocks (screen px back
+// to layout px for the live-edit zoom, and as if no block had moved yet) and
+// works out each block's move up (liftOffsets).
+function measureLifts(
+  root: HTMLElement | null,
+  grid: PageGridSpec,
+  items: LayoutBlock[],
+  folded: ReadonlySet<string>,
+  current: ReadonlyMap<string, number>,
+): Map<string, number> {
+  if (!root) return new Map();
+  const scale = screenScale(root) || 1;
+  const lines = new Map<string, LineBox>();
+  for (const row of root.querySelectorAll<HTMLElement>(":scope > .grid-row")) {
+    const rect = row.getBoundingClientRect();
+    lines.set(lineKey({ y: Number(row.dataset.row) }), { top: rect.top / scale, bottom: rect.bottom / scale });
+  }
+  for (const sub of root.querySelectorAll<HTMLElement>(":scope > .grid-row > .grid-stack > .grid-subrow")) {
+    const rect = sub.getBoundingClientRect();
+    const at = Number(sub.dataset.stack?.split(".")[1]);
+    lines.set(lineKey({ y: Number(sub.dataset.row), at, sub: Number(sub.dataset.sub) }), { top: rect.top / scale, bottom: rect.bottom / scale });
+  }
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const boxes: PlacedBox[] = [];
+  for (const element of root.querySelectorAll<HTMLElement>(":scope > .grid-row > [data-block-id], :scope > .grid-row > .grid-stack > .grid-subrow > [data-block-id]")) {
+    const item = byId.get(element.dataset.blockId ?? "");
+    if (!item || item.free) continue;
+    const rect = element.getBoundingClientRect();
+    const lift = current.get(item.id) ?? 0;
+    const isFolded = folded.has(item.id);
+    boxes.push({
+      id: item.id,
+      y: item.y,
+      at: item.at,
+      sub: item.sub,
+      left: rect.left / scale,
+      right: rect.right / scale,
+      top: rect.top / scale + lift,
+      // A moved folded card is start-aligned, so its bottom moved with it.
+      bottom: rect.bottom / scale + (isFolded ? lift : 0),
+      folded: isFolded,
+    });
+  }
+  return liftOffsets(grid, boxes, lines);
+}
+
+const sameLifts = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>) =>
+  a.size === b.size && [...a].every(([id, lift]) => b.get(id) === lift);
 
 // FLOW-464: a card whose heading the Admin deleted (its renamed block
 // heading, or a title bar hidden before FLOW-464) is a region named after its
@@ -400,9 +491,12 @@ export function BlockContent({
   block,
   content,
   record,
+  builtinName,
 }: {
   pageKey: string;
   block: LayoutBlock;
+  // A built-in block's name, the folded label of a Notes block (FLOW-535).
+  builtinName?: string;
   content: Map<string, ReactNode>;
   record: PageLayout["record"];
 }) {
@@ -410,7 +504,12 @@ export function BlockContent({
     // A built-in card whose values the Admin edited (FLOW-279) renders through
     // the custom-card path, which asks only for fields the viewer may read.
     const edited = block.data ? builtinCard(pageKey, block.id, block.data) : null;
-    if (!edited) return <LayoutBlockContext.Provider value={block.id}><BlockHeading blockId={block.id}>{content.get(block.id)}</BlockHeading></LayoutBlockContext.Provider>;
+    if (!edited) {
+      const body = <LayoutBlockContext.Provider value={block.id}><BlockHeading blockId={block.id}>{content.get(block.id)}</BlockHeading></LayoutBlockContext.Provider>;
+      // FLOW-535: a Notes block folds like other cards, even when its content
+      // has no card of its own that folds.
+      return blockFixedReason(pageKey, block.id) === "notes" ? <NotesFold label={builtinName ?? "Notes"} foldKey={`${block.id}.notes`}>{body}</NotesFold> : body;
+    }
     return <CustomCard card={edited} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
   }
   if (block.kind === "card")
