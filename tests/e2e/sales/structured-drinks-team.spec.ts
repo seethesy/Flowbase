@@ -51,8 +51,9 @@ async function addHolidayPackage(page: Page) {
   const drinks = page.getByRole("region", { name: "DRINKS" });
   const search = drinks.getByRole("combobox", { name: "Add drink package" });
   const list = page.getByRole("listbox", { name: "Add drink package" });
-  // Before anything is typed the list offers every package, the create option last.
+  // Before anything is typed, Down lists every package, the create option last.
   await search.focus();
+  await page.keyboard.press("ArrowDown");
   await expect(list.getByRole("option").last()).toHaveText("+ Create a custom package");
   await search.fill("Holiday");
   await expect(list.getByRole("option")).toHaveText(["+ Create a custom package"]);
