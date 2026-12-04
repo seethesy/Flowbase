@@ -1,0 +1,189 @@
+// FLOW-553: `npm run verify` runs what CI's `static` and `unit` jobs would run
+// for this branch, so a push does not wait seven minutes to learn about a test
+// CI adds on its own (a source-scanning test, the live-edit key manifest).
+//
+// The changed files are the branch's diff from `origin/main` (its merge base),
+// including uncommitted and untracked files. The Vitest selection is CI's
+// affected tier, from scripts/select-tests.mjs: `vitest related` on the changed
+// files plus the tests `relatedTests` adds, every suite in full when shared
+// test config changed, nothing for a docs-only branch.
+//
+// Output is one line per check; a failing check also prints its output (long
+// output is cut, and the whole log is kept under .git/flowbase-verify/).
+// A pass is recorded for HEAD, so the Claude Code pre-push hook
+// (scripts/verify-hook.mjs) does not run it again for the same commit.
+//
+// CLI: node scripts/verify.mjs [--base <ref>] [--force]
+//   --base   compare with another ref (default origin/main)
+//   --force  run even when HEAD already passed
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { readManifest } from "./e2e-shards.mjs";
+import { globToRegExp, listSpecs, readMap } from "./select-e2e.mjs";
+import { NO_TESTS, plan, readTests } from "./select-tests.mjs";
+
+const matches = (file, globs) => globs.some((glob) => globToRegExp(glob).test(file));
+const LINTED = /\.(?:[cm]?[jt]sx?|css)$/;
+
+const git = (args, cwd = ".") =>
+  execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+const lines = (text) => text.split("\n").map((line) => line.trim()).filter(Boolean);
+
+// The branch's changed files: merge base with `base` → working tree, plus
+// untracked files. Paths use forward slashes, like CI's.
+export function changedFiles({ base = "origin/main", cwd = "." } = {}) {
+  let mergeBase;
+  try {
+    mergeBase = git(["merge-base", base, "HEAD"], cwd);
+  } catch {
+    throw new Error(`Cannot find the merge base with ${base}. Run \`git fetch origin main\` first.`);
+  }
+  const files = new Set([
+    ...lines(git(["diff", "--name-only", mergeBase], cwd)),
+    ...lines(git(["ls-files", "--others", "--exclude-standard"], cwd)),
+  ]);
+  return { mergeBase, files: [...files].map((file) => file.replace(/\\/g, "/")).sort() };
+}
+
+// The checks for these changed files, in run order. `phase` 1 checks run in
+// parallel; phase 2 (Vitest) runs after them, one suite at a time.
+export function verifyChecks(changed, { tests, map, specs, manifest, exists = existsSync }) {
+  const checks = [];
+  const skipped = [];
+  if (!changed.length) return { checks, skipped: ["everything: no changes from the base"], plan: null };
+  const relevant = changed.filter((file) => !matches(file, NO_TESTS));
+  const result = plan({ tier: "affected", changed, map, specs, manifest, tests, exists });
+  if (relevant.length) {
+    checks.push({ name: "typecheck", phase: 1, command: "npx", args: ["tsc", "--noEmit"] });
+    checks.push({ name: "typecheck:worker", phase: 1, command: "npx", args: ["tsc", "--project", "tsconfig.worker.json", "--noEmit"] });
+    const linted = changed.filter((file) => LINTED.test(file) && exists(file));
+    if (linted.length) checks.push({ name: `eslint (${linted.length} file${linted.length === 1 ? "" : "s"})`, phase: 1, command: "npx", args: ["eslint", "--no-warn-ignored", ...linted] });
+    else skipped.push("eslint: no changed code or stylesheets");
+  } else {
+    skipped.push("typechecks and eslint: docs only");
+  }
+  checks.push({ name: "docs links", phase: 1, command: "node", args: ["scripts/check-doc-links.mjs"] });
+  if (relevant.length) checks.push({ name: "live-edit keys manifest", phase: 1, command: "node", args: ["scripts/live-edit-keys.mjs", "--check"] });
+  if (result.unit === "skip") skipped.push("Vitest: docs only, as in CI");
+  else if (result.unit === "full") {
+    checks.push({ name: "Vitest frontend (full: shared test config changed)", phase: 2, command: "npx", args: ["vitest", "run"] });
+    checks.push({ name: "Vitest Worker (full)", phase: 2, command: "npx", args: ["vitest", "run", "--config", "vitest.worker.config.ts"] });
+  } else {
+    const related = ["related", "--run", "--passWithNoTests", ...result.related];
+    checks.push({ name: `Vitest frontend (related to ${result.related.length} files)`, phase: 2, command: "npx", args: ["vitest", ...related] });
+    checks.push({ name: "Vitest Worker (related)", phase: 2, command: "npx", args: ["vitest", ...related, "--config", "vitest.worker.config.ts"] });
+  }
+  return { checks, skipped, plan: result };
+}
+
+// Where verify keeps logs and the record of passing commits: inside .git, so
+// nothing shows in `git status`.
+export function stateDir(cwd = ".") {
+  const dir = resolve(cwd, git(["rev-parse", "--git-path", "flowbase-verify"], cwd));
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+// The key a pass is recorded under: HEAD and the merge base, only when the
+// working tree is clean (uncommitted edits are not what a push sends).
+export function passKey(cwd = ".") {
+  if (git(["status", "--porcelain"], cwd)) return null;
+  try {
+    return `${git(["rev-parse", "HEAD"], cwd)}:${git(["merge-base", "origin/main", "HEAD"], cwd)}`;
+  } catch {
+    return null;
+  }
+}
+export function hasPassed(kind, cwd = ".") {
+  const key = passKey(cwd);
+  if (!key) return false;
+  try {
+    return JSON.parse(readFileSync(join(stateDir(cwd), "passed.json"), "utf8"))[kind] === key;
+  } catch {
+    return false;
+  }
+}
+export function recordPass(kind, cwd = ".") {
+  const key = passKey(cwd);
+  if (!key) return;
+  const path = join(stateDir(cwd), "passed.json");
+  let record = {};
+  try {
+    record = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    // first pass
+  }
+  writeFileSync(path, JSON.stringify({ ...record, [kind]: key }, null, 2));
+}
+
+// Output without terminal colors.
+// eslint-disable-next-line no-control-regex
+export const plain = (text) => text.replace(/\x1b\[[0-9;]*m/g, "");
+
+// Long output keeps its start and end.
+export function clip(text, max = 80) {
+  const all = plain(text).split("\n");
+  while (all.length && !all[all.length - 1].trim()) all.pop();
+  if (all.length <= max) return all.join("\n");
+  const head = Math.floor(max * 0.6);
+  return [...all.slice(0, head), `… ${all.length - max} lines cut …`, ...all.slice(all.length - (max - head))].join("\n");
+}
+
+export function run(check, { cwd = ".", logDir, env = process.env } = {}) {
+  const started = Date.now();
+  return new Promise((done) => {
+    const child = spawn(check.command, check.args, { cwd, env: { ...env, FORCE_COLOR: "0" }, shell: process.platform === "win32" });
+    let output = "";
+    child.stdout.on("data", (chunk) => (output += chunk));
+    child.stderr.on("data", (chunk) => (output += chunk));
+    child.on("error", (error) => (output += String(error)));
+    child.on("close", (code) => {
+      const log = logDir ? join(logDir, `${check.name.replace(/[^\w.-]+/g, "-").replace(/-+$/, "")}.log`) : null;
+      if (log) writeFileSync(log, output);
+      done({ ...check, ok: code === 0, seconds: Math.round((Date.now() - started) / 1000), output, log });
+    });
+  });
+}
+
+export const line = (result) => `${result.ok ? "✓" : "✗"} ${result.name} (${result.seconds}s)`;
+
+export async function verify({ base = "origin/main", cwd = ".", out = console.log } = {}) {
+  const { files } = changedFiles({ base, cwd });
+  const { checks, skipped } = verifyChecks(files, {
+    tests: readTests(cwd), map: readMap(cwd), specs: listSpecs(cwd), manifest: readManifest(),
+  });
+  out(`verify: ${files.length} changed file${files.length === 1 ? "" : "s"} from ${base}`);
+  for (const reason of skipped) out(`- skipped ${reason}`);
+  const logDir = stateDir(cwd);
+  const results = [];
+  const report = (result) => {
+    results.push(result);
+    out(line(result));
+    if (!result.ok) out(`${clip(result.output)}\n  (full log: ${result.log})`);
+  };
+  await Promise.all(checks.filter((check) => check.phase === 1).map((check) => run(check, { cwd, logDir }).then(report)));
+  for (const check of checks.filter((check) => check.phase === 2)) report(await run(check, { cwd, logDir }));
+  const failed = results.filter((result) => !result.ok).map((result) => result.name);
+  out(failed.length ? `verify failed: ${failed.join(", ")}` : "verify passed");
+  return { ok: !failed.length, failed };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const args = process.argv.slice(2);
+  const at = args.indexOf("--base");
+  const base = at >= 0 ? args[at + 1] : "origin/main";
+  if (!args.includes("--force") && hasPassed("verify")) {
+    console.log("verify: already passed for this commit (--force to run again)");
+    process.exit(0);
+  }
+  try {
+    const { ok } = await verify({ base });
+    if (ok) recordPass("verify");
+    process.exit(ok ? 0 : 1);
+  } catch (error) {
+    console.error(`verify: ${error.message}`);
+    process.exit(1);
+  }
+}
