@@ -105,14 +105,15 @@ export async function openPanel(page: Page, name: PanelName) {
 // It goes where the panel's "Adding to:" says (the page, unless an organizer
 // or a nested grid is selected).
 export async function addTile(page: Page, tile: string) {
-  const panel = await openPanel(page, "Add");
-  const button = panel.getByRole("button", { name: tile, exact: true });
+  let panel = await openPanel(page, "Add");
   // FLOW-529: with a Fields card's box selected, organizers are refused there;
-  // Esc sends them to the page.
-  if ((await button.getAttribute("aria-disabled")) === "true") {
+  // Esc (which may also close the panel) sends them to the page.
+  if ((await panel.getByRole("button", { name: tile, exact: true }).getAttribute("aria-disabled")) === "true") {
     await page.keyboard.press("Escape");
-    await expect(button).not.toHaveAttribute("aria-disabled", "true");
+    panel = await openPanel(page, "Add");
   }
+  const button = panel.getByRole("button", { name: tile, exact: true });
+  await expect(button).not.toHaveAttribute("aria-disabled", "true");
   await button.click();
   // With an empty cell it asks where (then: a new row at the bottom); else it goes in at once.
   const bottom = page.getByRole("button", { name: "New row at bottom", exact: true });

@@ -84,15 +84,14 @@ export function addDestination(grids: readonly GridHandle[], selection: { key: s
 // The page's own name in "Adding to:" ("Event page").
 export const pageLabel = (pageName: string) => (/page$/i.test(pageName.trim()) ? pageName.trim() : `${pageName.trim()} page`);
 
-export function AddPanel({ pageName = "This page" }: { pageName?: string }) {
+// Esc resets the Add destination to the page until something else is
+// selected (FLOW-529). Kept by the editor shell, so it lasts while the Add
+// panel is behind the Inspector: the selection key Esc left, or null.
+export function useAddToPage() {
   const editor = useEditor();
-  const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<(typeof addTabs)[number]>("All");
-  // Esc resets the destination to the page until something else is selected.
   const [toPage, setToPage] = useState<string | null>(null);
-  const selection = editor?.selection;
-  const latest = useRef(selection?.key ?? "");
-  latest.current = selection?.key ?? "";
+  const latest = useRef(editor?.selection?.key ?? "");
+  latest.current = editor?.selection?.key ?? "";
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -102,6 +101,14 @@ export function AddPanel({ pageName = "This page" }: { pageName?: string }) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
+  return toPage;
+}
+
+export function AddPanel({ pageName = "This page", toPage = null }: { pageName?: string; toPage?: string | null }) {
+  const editor = useEditor();
+  const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<(typeof addTabs)[number]>("All");
+  const selection = editor?.selection;
   const reset = toPage !== null && toPage === (selection?.key ?? "");
   const destination = addDestination(editor?.grids ?? [], reset ? null : selection, pageLabel(pageName));
   if (!destination) return <p className="muted">This page has no grid to add to.</p>;

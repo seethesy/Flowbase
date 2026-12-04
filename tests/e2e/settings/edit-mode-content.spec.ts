@@ -202,7 +202,8 @@ test("FLOW-529 AC3: selecting an organizer adds content into it; Esc goes back t
   const again = await openPanel(page, "Add");
   await expect(again.getByText("Adding to:")).toContainText("Facts");
   await page.keyboard.press("Escape");
-  await expect(again.getByText("Adding to:")).toContainText("Event page");
+  // Esc selects the card's parent, which brings the Inspector forward.
+  await expect((await openPanel(page, "Add")).getByText("Adding to:")).toContainText("Event page");
   await cancelEditing(page);
 });
 

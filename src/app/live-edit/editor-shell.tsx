@@ -60,7 +60,7 @@ import {
   type PanelName,
 } from "./editor-context";
 import { setPageZoom } from "../../components/shared/screen-scale";
-import { AddPanel, DeletedPanel, StructurePanel } from "./editor-panels";
+import { AddPanel, DeletedPanel, StructurePanel, useAddToPage } from "./editor-panels";
 import { printable } from "./content-settings";
 import { MenuPanel, WordsPanel } from "./editor-words-menu";
 import { cellCrumb, contentHeight, pct, rowActions, rowElement } from "./grid-canvas";
@@ -113,6 +113,7 @@ function selectedWords(): HTMLElement | null {
 export default function EditorShell({ pageName }: { pageName: string }) {
   const live = useLiveEdit();
   const editor = useEditor();
+  const addToPage = useAddToPage();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveMenu, setSaveMenu] = useState(false);
@@ -458,7 +459,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
         {prefs.panel === "grid" ? (
           <GridPanel />
         ) : prefs.panel === "add" ? (
-          <AddPanel pageName={pageName} />
+          <AddPanel pageName={pageName} toPage={addToPage} />
         ) : prefs.panel === "structure" ? (
           <StructurePanel />
         ) : prefs.panel === "deleted" ? (
