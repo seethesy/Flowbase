@@ -164,17 +164,10 @@ export async function setLinkedInventory(db: Db, actor: Actor, eventId: string, 
   return getLinkedInventory(db, actor, eventId);
 }
 
-// FLOW-512: the associated rentals of the menu items and drinks on the event's
-// proposal. Each source is a recipe or a Bar Inventory item with the units it
-// brings its items for (a menu line's quantity, a drink's).
-export async function syncLinkedAssociatedItems(
-  tx: DbLike,
-  actor: Actor | null,
-  eventId: string,
-  sources: { type: "recipe" | "bar"; id: string; name: string; units: number }[],
-) {
-  const [event] = await tx.select({ guestCount: events.guestCount }).from(events).where(eq(events.id, eventId));
-  if (!event) return;
+// The associated rows of these sources and the live rental Master Inventory row
+// each Item (and Subitem) names; an Item with several Subitems and none named
+// is each event's pick, so it isn't linked.
+async function associatedFor(tx: DbLike, sources: { type: "recipe" | "bar"; id: string; name: string; units: number }[]) {
   const ids = (type: "recipe" | "bar") => [...new Set(sources.filter((s) => s.type === type).map((s) => s.id))];
   const filters = (["recipe", "bar"] as const).flatMap((type) =>
     ids(type).length ? [and(eq(associatedItems.sourceType, type), inArray(associatedItems.sourceId, ids(type)))] : []);
@@ -187,8 +180,6 @@ export async function syncLinkedAssociatedItems(
   const associated: AssociatedSource[] = sources.map((source) => ({
     key: `${source.type}:${source.id}`, name: source.name, units: source.units, items: itemsOf(source.type, source.id),
   }));
-  // Live rental Master Inventory rows by Item and Subitem; an Item with several
-  // Subitems and none named is each event's pick, so it isn't linked.
   const names = [...new Set(associated.flatMap((source) => source.items.map((row) => row.item.toLocaleLowerCase())))];
   const master = names.length
     ? await tx.select({ id: masterInventoryItems.id, item: masterInventoryItems.item, subitem: masterInventoryItems.subitem })
@@ -200,9 +191,76 @@ export async function syncLinkedAssociatedItems(
     if (subitem !== null) return live.find((row) => row.subitem.toLocaleLowerCase() === subitem.toLocaleLowerCase())?.id ?? null;
     return live.length === 1 ? live[0].id : null;
   };
+  return { associated, resolve };
+}
+
+// FLOW-512: the associated rentals of the menu items and drinks on the event's
+// proposal. Each source is a recipe or a Bar Inventory item with the units it
+// brings its items for (a menu line's quantity, a drink's).
+export async function syncLinkedAssociatedItems(
+  tx: DbLike,
+  actor: Actor | null,
+  eventId: string,
+  sources: { type: "recipe" | "bar"; id: string; name: string; units: number }[],
+) {
+  const [event] = await tx.select({ guestCount: events.guestCount }).from(events).where(eq(events.id, eventId));
+  if (!event) return;
+  const { associated, resolve } = await associatedFor(tx, sources);
   const before = await storedLines(tx, eventId);
   const next = syncAssociatedLines(before.map(stored), associated, event.guestCount ?? 0, resolve);
   const snapshot = await snapshotOf(tx, eventId);
   await writeLines(tx, actor, eventId, next);
+  await audit(tx, actor, eventId, snapshot);
+}
+
+// FLOW-518: the structured editor's Rentals lines brought in line with its
+// menu items' associated rentals, without writing anything: the same sync as
+// above on the editor's own lines. A menu item is one serving per guest.
+export async function previewAssociatedRentals(
+  tx: DbLike,
+  guests: number,
+  lines: readonly StoredLinkedLine[],
+  recipes: { id: string; name: string }[],
+) {
+  const { associated, resolve } = await associatedFor(tx, recipes.map((recipe) => ({ type: "recipe" as const, id: recipe.id, name: recipe.name, units: guests })));
+  return syncAssociatedLines(lines, associated, guests, resolve);
+}
+
+// Live rental Master Inventory items by id, with their rental price and
+// category (for the editor's Rentals lines).
+export async function rentalItems(db: DbLike, ids: string[]) {
+  if (!ids.length) return new Map<string, { name: string; category: string; rentalPriceCents: number | null; live: boolean }>();
+  const rows = await db
+    .select({ id: masterInventoryItems.id, name: masterInventoryItems.name, category: masterInventoryItems.category, kind: masterInventoryItems.kind,
+      archivedAt: masterInventoryItems.archivedAt, priceCents: inventoryRentalDetails.priceCents })
+    .from(masterInventoryItems)
+    .leftJoin(inventoryRentalDetails, eq(inventoryRentalDetails.itemId, masterInventoryItems.id))
+    .where(inArray(masterInventoryItems.id, [...new Set(ids)]));
+  return new Map(rows.map((row) => [row.id, {
+    name: row.name, category: row.category, rentalPriceCents: row.priceCents ?? null, live: row.archivedAt === null && row.kind === "rental",
+  }]));
+}
+
+// FLOW-518: saving a structured version writes the event's linked inventory
+// list from its Rentals lines (one source): every line with an item and a
+// quantity, in order. A price equal to the item's rental price is stored as
+// "use the rental price". Audited on the event's History.
+export async function writeLinkedFromProposal(
+  tx: DbLike,
+  actor: Actor,
+  eventId: string,
+  lines: readonly { itemId: string; quantity: number; unitPriceCents: number; note: string; source: StoredLinkedLine["source"]; generatedQuantity: number | null; associatedFrom: string[] }[],
+) {
+  const items = await rentalItems(tx, lines.map((line) => line.itemId));
+  const snapshot = await snapshotOf(tx, eventId);
+  await writeLines(tx, actor, eventId, lines.map((line) => ({
+    itemId: line.itemId,
+    quantity: line.quantity,
+    unitPriceCents: line.unitPriceCents === items.get(line.itemId)?.rentalPriceCents ? null : line.unitPriceCents,
+    note: line.note,
+    source: line.source,
+    generatedQuantity: line.generatedQuantity,
+    associatedFrom: line.associatedFrom,
+  })));
   await audit(tx, actor, eventId, snapshot);
 }

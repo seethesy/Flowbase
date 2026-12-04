@@ -13,7 +13,8 @@ import { id as uuid } from "../../../shared/schema-primitives";
 import { proposalMappingSchema } from "../../../shared/proposal-mapping";
 import { proposalGenerateSchema } from "../../../shared/proposal-pricing";
 import { generateProposalVersion } from "../../records/sales/proposal-generate";
-import { getStructuredProposal, newStructuredProposal } from "../../records/sales/proposal-structured";
+import { getStructuredProposal, newStructuredProposal, structuredCatalog, structuredRentals } from "../../records/sales/proposal-structured";
+import { structuredRentalsInputSchema } from "../../../shared/structured-document";
 import { recordContractSchema, recordAddendumSchema, signAddendumSchema } from "../../../shared/contracts";
 import { requirePermission } from "../../auth";
 import { salesProposals } from "../../fields";
@@ -162,6 +163,16 @@ export function proposalRoutes(options: { withDb?: RunWithDb }) {
   routes.post("/:id/structured/new", requirePermission("proposals.write"), async (c) =>
     c.json(await record(c, (db, actor) => newStructuredProposal(db, actor, env(c), proposalId(c)))),
   );
+  // FLOW-518: the priced sections' search options, and Rentals with the menu
+  // items' associated rentals brought in (nothing written).
+  routes.get("/:id/structured/catalog", requirePermission("proposals.write"), async (c) =>
+    c.json(await record(c, (db, actor) => structuredCatalog(db, actor, proposalId(c)))),
+  );
+  routes.post("/:id/structured/rentals", requirePermission("proposals.write"), async (c) => {
+    const id = proposalId(c);
+    const input = await parseBody(c, structuredRentalsInputSchema);
+    return c.json(await record(c, (db, actor) => structuredRentals(db, actor, id, input)));
+  });
   // FLOW-401: the document editor's lock (whoever may upload a version may edit).
   routes.post("/:id/edit-lock", requirePermission("proposals.write"), async (c) => {
     const id = proposalId(c);

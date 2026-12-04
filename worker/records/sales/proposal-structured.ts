@@ -1,14 +1,23 @@
-import { eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
-import { structuredDocumentSchema, type StructuredContext, type StructuredDocument } from "../../../shared/structured-document";
+import {
+  structuredDocumentSchema,
+  type RentalLine,
+  type StructuredCatalog,
+  type StructuredContext,
+  type StructuredDocument,
+  type structuredRentalsInputSchema,
+} from "../../../shared/structured-document";
+import type { z } from "zod";
 import type { PublishedTemplate } from "../../../shared/document-template";
 import { pictureUrls } from "../../attachments/records";
 import type { Bindings } from "../../bindings";
 import type { Db } from "../../db/client";
-import { events, proposalVersions, users } from "../../db/schema";
+import { events, inventoryRentalDetails, masterInventoryItems, proposalVersions, recipes, users } from "../../db/schema";
 import { ApiError } from "../../hono";
 import { defaultPublishedTemplate, publishedTemplateVersion } from "../settings/document-templates";
 import { draftValuesFor } from "./proposal-drafts";
+import { linkedInventoryLines, previewAssociatedRentals, rentalItems } from "../events/linked-inventory";
 import { findVisibleProposal, mayUpload, uploadRefusal } from "./proposals";
 
 // FLOW-517: the structured editor's data. A proposal whose current version was
@@ -24,7 +33,7 @@ async function context(db: Db, actor: Actor, id: string) {
     .from(events).where(eq(events.id, proposal.eventId));
   const values = (await draftValuesFor(db, [proposal.eventId])).get(proposal.eventId) ?? {};
   const [person] = event?.salespersonId
-    ? await db.select({ name: users.name, email: users.email, phone: users.mobile }).from(users).where(eq(users.id, event.salespersonId))
+    ? await db.select({ name: users.name, email: users.email, phone: users.mobile, title: users.proposalTitle }).from(users).where(eq(users.id, event.salespersonId))
     : [];
   return {
     proposal,
@@ -35,8 +44,8 @@ async function context(db: Db, actor: Actor, id: string) {
       eventTitle: event?.title ?? proposal.title,
       values: values as Record<string, string>,
       guestCount: event?.guestCount ?? null,
-      // FLOW-516: the staff profile's proposal title arrives with the profile ticket.
-      salesperson: person ? { name: person.name, title: "", email: person.email, phone: person.phone } : null,
+      // FLOW-513: the salesperson's proposal title from their staff profile.
+      salesperson: person ? { name: person.name, title: person.title, email: person.email, phone: person.phone } : null,
     },
   };
 }
@@ -73,6 +82,81 @@ export async function newStructuredProposal(db: Db, actor: Actor, env: Partial<B
     templateVersion: template.number,
     values: base.values,
     adjustments: breakdown?.kind === "breakdown" ? breakdown.adjustments : null,
+    // FLOW-518: the price per guest from the proposal's last structured
+    // version; Rentals from the event's linked inventory items.
+    catering: { perGuestCents: await lastPerGuest(db, id), menuItems: [], customItems: [] },
+    rentals: await rentalsFromLinked(db, actor, proposal.eventId),
   });
   return { ...base, versionId: null, versionNumber: null, template, document, pictures: await pictures(db, env, template, document) };
+}
+
+async function lastPerGuest(db: Db, proposalId: string): Promise<number | null> {
+  const [last] = await db.select({ document: proposalVersions.document }).from(proposalVersions)
+    .where(and(eq(proposalVersions.proposalId, proposalId), eq(proposalVersions.status, "ready"), isNotNull(proposalVersions.document)))
+    .orderBy(desc(proposalVersions.number)).limit(1);
+  return last?.document ? structuredDocumentSchema.parse(last.document).catering.perGuestCents : null;
+}
+
+// The event's linked inventory items as Rentals lines (FLOW-518 AC3).
+async function rentalsFromLinked(db: Db, actor: Actor, eventId: string): Promise<RentalLine[]> {
+  const lines = await linkedInventoryLines(db, actor, eventId);
+  const items = await rentalItems(db, lines.map((line) => line.itemId));
+  return lines.filter((line) => !line.archived).map((line) => ({
+    id: `rental-${line.itemId}`,
+    itemId: line.itemId,
+    item: line.name,
+    details: line.note,
+    category: items.get(line.itemId)?.category ?? "",
+    unitPriceCents: line.effectivePriceCents ?? 0,
+    quantity: line.quantity,
+    source: line.source,
+    generatedQuantity: line.source === "associated" && !line.handChanged ? line.quantity : null,
+    associatedFrom: [],
+  }));
+}
+
+// FLOW-518: the Add item and Add rental searches' options.
+export async function structuredCatalog(db: Db, actor: Actor, id: string): Promise<StructuredCatalog> {
+  await findVisibleProposal(db, actor, id);
+  const menuItems = await db.select({ id: recipes.id, name: recipes.name, category: recipes.category }).from(recipes)
+    .where(isNull(recipes.archivedAt)).orderBy(asc(recipes.name));
+  const rentals = await db
+    .select({ id: masterInventoryItems.id, name: masterInventoryItems.name, category: masterInventoryItems.category, rentalPriceCents: inventoryRentalDetails.priceCents })
+    .from(masterInventoryItems)
+    .leftJoin(inventoryRentalDetails, eq(inventoryRentalDetails.itemId, masterInventoryItems.id))
+    .where(and(isNull(masterInventoryItems.archivedAt), eq(masterInventoryItems.kind, "rental")))
+    .orderBy(asc(masterInventoryItems.name));
+  return { menuItems, rentals: rentals.map((row) => ({ ...row, rentalPriceCents: row.rentalPriceCents ?? null })) };
+}
+
+// FLOW-518 AC9: the editor's Rentals with its menu items' associated rentals
+// brought in (nothing is written until the version is saved).
+export async function structuredRentals(db: Db, actor: Actor, id: string, input: z.output<typeof structuredRentalsInputSchema>): Promise<{ rentals: RentalLine[] }> {
+  const proposal = await findVisibleProposal(db, actor, id);
+  const [event] = await db.select({ guestCount: events.guestCount }).from(events).where(eq(events.id, proposal.eventId));
+  const guests = event?.guestCount ?? 0;
+  const wanted = input.recipeIds.length
+    ? await db.select({ id: recipes.id, name: recipes.name }).from(recipes).where(and(isNull(recipes.archivedAt), inArray(recipes.id, [...new Set(input.recipeIds)])))
+    : [];
+  // Lines without an item (from before FLOW-518) stay as they are, first.
+  const loose = input.rentals.filter((line) => !line.itemId);
+  const byItem = new Map(input.rentals.filter((line) => line.itemId).map((line) => [line.itemId!, line]));
+  const synced = await previewAssociatedRentals(db, guests, [...byItem.values()].map((line) => ({
+    itemId: line.itemId!, quantity: line.quantity, unitPriceCents: line.unitPriceCents, note: line.details,
+    source: line.source, generatedQuantity: line.generatedQuantity, associatedFrom: line.associatedFrom,
+  })), wanted);
+  const items = await rentalItems(db, synced.filter((line) => !byItem.has(line.itemId)).map((line) => line.itemId));
+  return {
+    rentals: [...loose, ...synced.map((line): RentalLine => {
+      const had = byItem.get(line.itemId);
+      const item = items.get(line.itemId);
+      return had
+        ? { ...had, quantity: line.quantity, generatedQuantity: line.generatedQuantity, associatedFrom: line.associatedFrom }
+        : {
+          id: `rental-${line.itemId}`, itemId: line.itemId, item: item?.name ?? "", details: "", category: item?.category ?? "",
+          unitPriceCents: item?.rentalPriceCents ?? 0, quantity: line.quantity, source: line.source,
+          generatedQuantity: line.generatedQuantity, associatedFrom: line.associatedFrom,
+        };
+    })],
+  };
 }

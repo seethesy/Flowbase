@@ -1,6 +1,6 @@
 import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
 import { documentTemplateSchema, templateSummarySchema } from "../../shared/document-template";
-import { structuredContextSchema } from "../../shared/structured-document";
+import { structuredCatalogSchema, structuredContextSchema, structuredRentalsSchema } from "../../shared/structured-document";
 import { z } from "zod";
 import { operationalReportSchema } from "../../shared/operational-reports";
 import { homeDashboardSchema } from "../../shared/home-dashboard";
@@ -345,6 +345,9 @@ export function responseSchema(
     // FLOW-401: the document editor's lock.
     if (action === "edit-lock") return proposalEditLockSchema;
     // FLOW-517: the structured editor's data (current version or New from template).
+    // FLOW-518: the priced sections' search options and the associated rentals.
+    if (action === "structured" && path.split("/")[5] === "catalog") return structuredCatalogSchema;
+    if (action === "structured" && path.split("/")[5] === "rentals") return structuredRentalsSchema;
     if (action === "structured") return structuredContextSchema;
     // FLOW-400: Delete.
     if (method === "DELETE" && !action) return proposalDeleteResultSchema;
