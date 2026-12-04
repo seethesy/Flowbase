@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useLiveEdit } from "../copy";
 import type { CellRef, GridDoc, GridResult, Names, Slot } from "../../../shared/page-grid";
+import type { pageTextVariants } from "../../../shared/layout";
 
 // The Workspace Builder's editor state (FLOW-455), shared by the editor shell
 // (top bar, tool rail, panels, breadcrumb, inspector) and the grids being
@@ -72,6 +73,8 @@ export type GridHandle = {
   commit: (doc: GridDoc) => void;
   // A page's own grid: its tools for the Add, Structure and Deleted panels.
   page?: PageTools;
+  // FLOW-529: an organizer's own grid (a card's boxes): content goes into it.
+  organizer?: OrganizerTools;
   // FLOW-467: Ctrl/Cmd+A selects every element on it (grids that allow several).
   selectAll?: () => void;
 };
@@ -82,7 +85,19 @@ export type AddWhat =
   | { kind: "card"; preset?: "Standard" | "Elevated" | "Minimal" }
   | { kind: "table" }
   | { kind: "fields" }
-  | { kind: "text"; variant: "heading" | "text" | "note" | "divider" };
+  | { kind: "text"; variant: (typeof pageTextVariants)[number] };
+// FLOW-529: an organizer's grid as the Add panel's destination.
+export type OrganizerTools = {
+  // "Fields of Event details"
+  label: string;
+  // The organizer's own selection key (its page block), so selecting the
+  // organizer itself also makes it the destination.
+  ownerKey?: string;
+  refusal: (what: AddWhat) => string | undefined;
+  // Click a tile: then pick one of its empty cells, or New row at bottom.
+  startAdd: (what: AddWhat) => void;
+  placing: boolean;
+};
 // Where: an empty cell (or one of free elements, at a point), a new row
 // between rows (`between` is the new row's index), or a new row at the bottom.
 export type AddTarget = CellRef | { between: number } | "bottom";
@@ -358,6 +373,7 @@ export function useRegisterGrid(handle: GridHandle | null) {
       run: (result) => read().run(result),
       commit: (doc) => read().commit(doc),
       get page() { return read().page; },
+      get organizer() { return read().organizer; },
       get selectAll() { return read().selectAll; },
     };
     return register(entry);
@@ -367,6 +383,8 @@ export function useRegisterGrid(handle: GridHandle | null) {
   const content = handle
     ? handle.page
       ? JSON.stringify(handle.doc) + String(handle.page.placing)
+      : handle.organizer
+      ? JSON.stringify(handle.doc.grid) + JSON.stringify(handle.doc.blocks.map((b) => [b.id, b.x, b.y, b.w, b.at, b.sub, b.hidden, b.deleted ? 1 : 0, b.removed])) + String(handle.organizer.placing)
       : JSON.stringify(handle.doc.grid) + JSON.stringify(handle.doc.blocks.map((b) => [b.id, b.x, b.y, b.w, b.at, b.sub, b.hidden, b.deleted ? 1 : 0, b.removed]))
     : "";
   useEffect(() => {

@@ -35,7 +35,7 @@ test("saves a sidebar label and an empty state for everyone (AC2, AC8)", async (
   await editor(page).getByRole("button", { name: "Done" }).click();
   await expect(sidebar(page).getByText("Selling", { exact: true })).toBeVisible();
   await closeNav(page, isMobile);
-  await page.getByText("No records found").click();
+  await page.getByText("No records found").dblclick();
   await editor(page).getByRole("textbox", { name: "Text" }).fill("<b>Nothing here yet</b>");
   await saveAndExit(page);
 
@@ -71,7 +71,7 @@ test("asks Save, Discard or Stay before leaving with unsaved edits (AC4)", async
     (await openNav(page, isMobile)).getByRole("link", { name: heading }).locator("svg").click();
   await page.goto("/#/venues");
   await startEditing(page);
-  await page.getByText("No records found").click();
+  await page.getByText("No records found").dblclick();
   await editor(page).getByRole("textbox", { name: "Text" }).fill("Nothing yet");
   await editor(page).getByRole("button", { name: "Done" }).click();
   const prompt = page.getByRole("dialog", { name: "Save your text changes?" });
@@ -107,7 +107,7 @@ test("live values are chips that can be removed and put back (FLOW-457 AC1-AC3)"
   await page.goto("/#/venues");
   await startEditing(page);
   // The left edge: the list label ("venues") is its own string at the end.
-  await page.getByText(/^0–0 of 0/).click({ position: { x: 2, y: 4 } });
+  await page.getByText(/^0–0 of 0/).dblclick({ position: { x: 2, y: 4 } });
   const box = editor(page).getByRole("textbox", { name: "Text" });
   await expect(box).toHaveAttribute("data-text", "{first}–{last} of {total} {label}");
   await expect(box.locator("[data-placeholder]")).toHaveCount(4);
@@ -124,7 +124,7 @@ test("live values are chips that can be removed and put back (FLOW-457 AC1-AC3)"
 
   // AC2: Insert value puts one back.
   await startEditing(page);
-  await page.getByText(/^– of 0/).click({ position: { x: 2, y: 4 } });
+  await page.getByText(/^– of 0/).dblclick({ position: { x: 2, y: 4 } });
   await editor(page).getByRole("button", { name: /Insert value/ }).click();
   await editor(page).getByRole("menuitem", { name: "first" }).click();
   await expect(box).toHaveAttribute("data-text", /\{first\}/);

@@ -102,7 +102,7 @@ test("Inventory Bar: a card added in a new row below List starts at its boundary
   const panel = await openGridPanel(page);
   await panel.getByRole("button", { name: "+ Add row" }).click();
   // FLOW-465: the Add panel's Card tile, then a cell.
-  await (await openPanel(page, "Add")).getByRole("button", { name: "Card", exact: true }).click();
+  await (await openPanel(page, "Add")).getByRole("button", { name: "Rows", exact: true }).click();
   const cell = editGrid(page, KEY).getByRole("button", { name: "Place here: Empty cell, row 3, column 1" });
   const previewed = await boxOf(cell);
   await cell.click();

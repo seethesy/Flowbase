@@ -39,13 +39,14 @@ import { fieldRegistry, type SourceKey } from "../../../shared/fields";
 import { roleLabel } from "../../services/users";
 import { blockFixedReason, fixedReasonText } from "../../../shared/layout-editability";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
-import { newBoxId, variantNames } from "./box-editor";
+import { defaultContentText, newBoxId, variantNames } from "./box-editor";
 import { addName } from "./text-variants";
-import { NoteSettings } from "./note-settings";
+import { CanvasTextInput, ContentSettings } from "./content-settings";
+import { textSizeActions } from "./inspector-controls";
 import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
 import { cleanStyle, StylePanel, stylePresets } from "./layout-style";
-import { BlockContent, blockName, GRID_GAP, GridNesting, HiddenHere, useGridFrame } from "./page-grid";
+import { BlockContent, blockName, blockTextKind, GRID_GAP, GridNesting, HiddenHere, useGridFrame } from "./page-grid";
 import { GridCanvas, lineCrumb, MiniToolbar, slotCrumbs, type ItemFrame } from "./grid-canvas";
 import { ADD_MIME, EditorOwner, useEditor, type AddTarget, type AddWhat, type DeletedEntry, type HiddenEntry, type MiniAction, type PageTools, type Selection, type TreeNode } from "./editor-context";
 import { FoldSettings, InspectorCheck, InspectorPortal, VisibilityPanel, VisibleToChecks } from "./inspector-tabs";
@@ -190,7 +191,7 @@ export default function PageGridEditor({
     const ids = doc.blocks.map((block) => block.id);
     if (what.kind === "text")
       return {
-        kind: "text", id: newBoxId(what.variant, ids), variant: what.variant, text: what.variant === "divider" ? "" : variantNames[what.variant], x: 0, y: 0, w: 1, h: 1,
+        kind: "text", id: newBoxId(what.variant, ids), variant: what.variant, text: defaultContentText(what.variant), x: 0, y: 0, w: 1, h: 1,
         // FLOW-355: a new Note's doc is titled "Note" and every role may edit it.
         ...(what.variant === "note" && { noteTitle: "Note", editRoles: [...defaultNoteEditRoles] }),
       };
@@ -276,12 +277,12 @@ export default function PageGridEditor({
     const base = { id: "edit", label: "Edit", name: `Edit ${name}`, icon: <Pencil size={14} aria-hidden="true" /> };
     if (block.kind === "text" && block.variant === "divider") return { ...base, disabled: "A divider has no words." };
     if (block.kind === "text")
-      return { ...base, label: "Edit words", onClick: () => document.querySelector<HTMLTextAreaElement>(`[data-block-id="${block.id}"] textarea`)?.focus() };
+      return { ...base, label: "Edit words", onClick: () => document.querySelector<HTMLTextAreaElement>(`[data-block-id="${block.id}"] textarea`)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })) };
     if (block.kind === "card" || builtinCard(layout.pageKey, block.id, block.data)) return { ...base, onClick: () => editor?.showInspector("content") };
     const reason = blockFixedReason(layout.pageKey, block.id);
     return { ...base, disabled: reason ? fixedReasonText(reason) : "This card's content is set by the page." };
   };
-  const actionsFor = (block: LayoutBlock, name: string, frame: ItemFrame): MiniAction[] => gridActions({
+  const actionsFor = (block: LayoutBlock, name: string, frame: ItemFrame): MiniAction[] => [...gridActions({
     name, frame, locked: Boolean(block.locked), free: Boolean(block.free), edit: editAction(block, name),
     hideDisabled: block.kind !== "builtin" ? "Only the page's own cards can be hidden; delete this one instead." : undefined,
     hide: () => { patch(block.id, { hidden: true }); editor?.select(null); },
@@ -290,7 +291,9 @@ export default function PageGridEditor({
       say(block.locked ? `${name} is unlocked.` : `${name} is locked: it can't be moved, resized or deleted until you unlock it.`);
     },
     onRestack: (direction) => run(restack(doc, block.id, direction, names)),
-  });
+  }),
+  // FLOW-525: S, M and L on a text's toolbar.
+  ...(blockTextKind(block) ? textSizeActions(blockTextKind(block)!, name, block.style, (style) => patch(block.id, { style })) : [])];
 
   // ---- Several selected (FLOW-467) ---------------------------------------------
   // Blocks of this grid picked with Shift-click or Ctrl/Cmd+A, in the order
@@ -521,19 +524,9 @@ export default function PageGridEditor({
             onChange={(card) => patch(block.id, { data: { filters: card.filters, sort: card.sort, limit: card.limit, display: card.display } })}
           />
         </Suspense>
-      ) : block.kind === "text" && block.variant === "divider" ? (
-        <p className="muted layout-fixed-reason">A divider is a line across its cell. Style sets its color and spacing.</p>
       ) : block.kind === "text" ? (
-        <>
-          <label className="form-field">
-            <span>Words</span>
-            <textarea aria-label={`${name} words`} value={block.text} maxLength={2000} rows={3} onChange={(event) => patch(block.id, { text: event.target.value })} />
-          </label>
-          {/* FLOW-355: a Note is a notes doc; its text is the doc's first text. */}
-          {block.variant === "note" && (
-            <NoteSettings name={name} title={block.noteTitle} editRoles={block.editRoles} onChange={(change) => patch(block.id, change)} />
-          )}
-        </>
+        // FLOW-529/525: words, a Button's link, a List's markers, the text's size.
+        <ContentSettings name={name} values={{ ...block, kind: block.variant }} onChange={(change) => patch(block.id, change)} />
       ) : (
         // FLOW-392 AC3: a card whose content can't change here says why.
         <p className="muted layout-fixed-reason">{fixed ? fixedReasonText(fixed) : "This card's content is set by the page."}</p>
@@ -820,11 +813,11 @@ export default function PageGridEditor({
             <div
               key={block.id}
               {...item.frameProps}
-              className={`layout-block-frame ${styleClass(block.style)}${item.carried ? " is-carried" : ""}${hiddenFrom.length ? " is-hidden-from" : ""}`}
+              className={`layout-block-frame ${styleClass(block.style, blockTextKind(block))}${item.carried ? " is-carried" : ""}${hiddenFrom.length ? " is-hidden-from" : ""}`}
               data-hide-phone={block.hidePhone ? "true" : undefined}
               data-locked={block.locked ? "true" : undefined}
               data-fill={(block.fill ?? fillDefault) ? undefined : "false"}
-              style={{ ...item.style, ...styleVars(block.style) }}
+              style={{ ...item.style, ...styleVars(block.style, blockTextKind(block)) }}
               data-block-id={block.id}
             >
               {/* FLOW-534: the empty space a row stretched this card by. */}
@@ -876,12 +869,13 @@ export default function PageGridEditor({
                   {block.kind === "text" && block.variant === "divider" ? (
                     <hr className="layout-text-divider" />
                   ) : block.kind === "text" ? (
-                    <textarea
+                    <CanvasTextInput
                       className={`layout-text-input layout-text-input--${block.variant}`}
-                      aria-label={`${variantNames[block.variant]} text`}
+                      label={`${variantNames[block.variant]} text`}
                       value={block.text}
-                      maxLength={2000}
-                      onChange={(event) => patch(block.id, { text: event.target.value })}
+                      single={block.variant === "button"}
+                      typeToEdit={block.variant !== "note"}
+                      onChange={(text) => patch(block.id, { text })}
                     />
                   ) : block.kind === "builtin" && !content.has(block.id) && !block.data ? (
                     <p className="muted layout-absent-note">Not shown on this view.</p>

@@ -10,8 +10,11 @@ export const variantNames: Record<(typeof pageTextVariants)[number], string> = {
   text: elementKinds.text.name,
   note: elementKinds.note.name,
   divider: elementKinds.divider.name,
+  button: elementKinds.button.name,
+  list: elementKinds.list.name,
 };
 
-// An Add panel tile's name (FLOW-465), in its tile and in messages.
+// An Add panel tile's name (FLOW-465), in its tile and in messages. A custom
+// card is "Rows" (FLOW-529).
 export const addName = (what: AddWhat) =>
   what.kind === "card" ? (what.preset ? `${elementName("card")} · ${what.preset}` : elementName("card")) : elementName(what.kind === "text" ? what.variant : what.kind);

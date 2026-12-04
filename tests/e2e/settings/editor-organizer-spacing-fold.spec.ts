@@ -48,7 +48,7 @@ test("FLOW-533: a Fields organizer's grid is set in its Layout tab and its Conte
 test("FLOW-534: hovering a card's Spacing shows its margin, border and padding, updated on each press (AC1)", async ({ page }) => {
   await page.goto("/#/venues");
   await startEditing(page);
-  await addTile(page, "Card");
+  await addTile(page, "Rows");
   const layout = await inspectorTab(page, "Layout");
   const spacing = layout.getByRole("group", { name: "Spacing" });
   // A new card starts at Fit: margin 8, padding 14.

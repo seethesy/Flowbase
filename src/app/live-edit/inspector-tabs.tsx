@@ -111,8 +111,8 @@ export function VisibleToChecks({
                 const next = event.target.checked ? all.filter((r) => r === role || current.includes(r)) : current.filter((r) => r !== role);
                 onChange(next.length === all.length ? undefined : next);
               }}
-            />{" "}
-            {roleLabel(role)}
+            />
+            <span>{roleLabel(role)}</span>
           </label>
         );
       })}

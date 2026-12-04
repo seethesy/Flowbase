@@ -12,6 +12,7 @@ import {
   COPY_QUERY_KEY,
   copyApi,
   copyDefaults,
+  EDIT_PAGE_SCOPE,
   layoutQueryKey,
   layoutStyleProblems,
   pendingCount,
@@ -19,6 +20,7 @@ import {
   useLiveEdit,
 } from "../copy";
 import { ErrorText } from "../../components/shared";
+import { guardPage } from "./edit-guard";
 
 // The wording editor loads with the first text the Admin opens (FLOW-457), so
 // the app's first load stays under the chunk budget.
@@ -53,11 +55,14 @@ export function LiveEditLayer() {
   useEffect(() => {
     if (!editing || previewing) return;
     document.body.classList.add("live-editing");
-    const click = (event: globalThis.MouseEvent) => {
+    // FLOW-525: on the page a double click opens it (a click selects).
+    const opener = (double: boolean) => (event: globalThis.MouseEvent) => {
       const element = (event.target as HTMLElement | null)?.closest?.(
         "input[data-copy-id], textarea[data-copy-id]",
       ) as HTMLElement | null;
       if (!element) return;
+      const page = Boolean(element.closest(EDIT_PAGE_SCOPE)) && !element.closest("[role='dialog']");
+      if (page !== double) return;
       const id = element.dataset.copyId ?? "";
       const defaultText = copyDefaults.get(id);
       if (defaultText === undefined) return;
@@ -65,10 +70,17 @@ export function LiveEditLayer() {
       event.stopPropagation();
       open({ id, defaultText, placeholders: placeholderNames(defaultText), anchor: element });
     };
+    const click = opener(false);
+    const dblclick = opener(true);
     document.addEventListener("click", click, true);
+    document.addEventListener("dblclick", dblclick, true);
+    // Nothing on the page acts while editing (FLOW-525).
+    const unguard = guardPage();
     return () => {
       document.body.classList.remove("live-editing");
       document.removeEventListener("click", click, true);
+      document.removeEventListener("dblclick", dblclick, true);
+      unguard();
     };
   }, [editing, previewing, open]);
   return (

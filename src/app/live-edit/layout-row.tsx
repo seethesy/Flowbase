@@ -144,8 +144,8 @@ export function LayoutRow({ rowKey, layout: given, children }: { rowKey: string;
               selectionKey={key}
               label={item.name}
               press="select-first"
-              className={`layout-row-item is-editing ${styleClass(look)}${state?.visibleTo ? " is-hidden-from" : ""}`}
-              style={styleVars(look)}
+              className={`layout-row-item is-editing ${styleClass(look, "label")}${state?.visibleTo ? " is-hidden-from" : ""}`}
+              style={styleVars(look, "label")}
               data={{ "data-row-item": item.id }}
               chrome={<RowItemChrome layout={layout} rowKey={rowKey} item={item} order={order} live={live} selectionKey={key} />}
             >
@@ -156,7 +156,7 @@ export function LayoutRow({ rowKey, layout: given, children }: { rowKey: string;
         if (!shownTo(state?.visibleTo, role)) return null;
         if (!look) return <Fragment key={item.id}>{child}</Fragment>;
         return (
-          <span key={item.id} className={`layout-row-item ${styleClass(look)}`} style={styleVars(look)} data-row-item={item.id}>
+          <span key={item.id} className={`layout-row-item ${styleClass(look, "label")}`} style={styleVars(look, "label")} data-row-item={item.id}>
             {child}
           </span>
         );

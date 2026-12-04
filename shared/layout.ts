@@ -130,6 +130,28 @@ const clampedPx = (max: number) => z.number().finite().transform((value) => Math
 const sidesSchema = (max: number) =>
   z.object({ top: clampedPx(max), right: clampedPx(max), bottom: clampedPx(max), left: clampedPx(max) }).strict();
 export type Sides = { top: number; right: number; bottom: number; left: number };
+// FLOW-525: a text's own look. `size` is S/M/L (px per kind of text in
+// shared/text-style.ts); the rest is the inspector's Advanced section. `px`
+// wins over S/M/L. Absent: the text's default look.
+export const textSizeOptions = ["small", "normal", "large"] as const;
+export const textAlignOptions = ["left", "center", "right"] as const;
+export const TEXT_PX = { min: 8, max: 96 } as const;
+export const LINE_HEIGHT = { min: 0.8, max: 3 } as const;
+export const fontSchema = z
+  .object({
+    size: z.enum(textSizeOptions).optional(),
+    px: z.number().int().min(TEXT_PX.min).max(TEXT_PX.max).optional(),
+    bold: z.boolean().optional(),
+    italic: z.boolean().optional(),
+    underline: z.boolean().optional(),
+    strike: z.boolean().optional(),
+    highlight: hexColorSchema.optional(),
+    align: z.enum(textAlignOptions).optional(),
+    lineHeight: z.number().finite().min(LINE_HEIGHT.min).max(LINE_HEIGHT.max).optional(),
+    upper: z.boolean().optional(),
+  })
+  .strict();
+export type FontStyle = z.infer<typeof fontSchema>;
 export const styleSchema = z
   .object({
     text: hexColorSchema.optional(),
@@ -155,6 +177,8 @@ export const styleSchema = z
     buttonFill: hexColorSchema.optional(),
     buttonText: hexColorSchema.optional(),
     buttonBorder: hexColorSchema.optional(),
+    // FLOW-525: the look of the element's text.
+    font: fontSchema.optional(),
   })
   .strict();
 export type BlockStyle = z.infer<typeof styleSchema>;
@@ -218,20 +242,40 @@ export const gridSchema = z
 // coordinates, like a page block's; in version 3 it spanned columns of 12 with
 // a pixel top (y) and height (h) (FLOW-357), 28px rows before that.
 export const textVariants = ["heading", "text", "note"] as const;
-// A page's text blocks, plus a Divider (FLOW-465): a plain line across its cell.
-export const pageTextVariants = ["heading", "text", "note", "divider"] as const;
+// A page's text blocks, plus a Divider (FLOW-465): a plain line across its cell;
+// FLOW-529: a Button (a label that opens a Flowbase page or a web link) and a
+// List (one item per line, bulleted or numbered).
+export const pageTextVariants = ["heading", "text", "note", "divider", "button", "list"] as const;
+// The content that can go into an organizer's own grid (FLOW-529): every page
+// text kind. A box of these kinds is plain content, never a field.
+export const contentBoxKinds = pageTextVariants;
+// Where an added Button goes (FLOW-529 Q1 A): a Flowbase page (an app path)
+// or a web link. Built-in actions stay on built-in buttons.
+export const LINK_MAX = 2000;
+export const buttonLinkSchema = z.union([
+  z.object({ page: z.string().max(LINK_MAX).regex(/^\/(?!\/)[^\s]*$/, "Pick a Flowbase page.") }).strict(),
+  z.object({ url: z.string().max(LINK_MAX).regex(/^https?:\/\/[^\s]+$/i, "Use a web link starting with https://.") }).strict(),
+]);
+export type ButtonLink = z.infer<typeof buttonLinkSchema>;
+export const listStyleOptions = ["bullet", "number"] as const;
+// Shared by text blocks and content boxes: a Button's link and a List's markers.
+const contentShape = {
+  link: buttonLinkSchema.optional(),
+  listStyle: z.enum(listStyleOptions).optional(),
+};
 export const MAX_BOX_TOP = 20000;
 export const MAX_BOX_HEIGHT = 4000;
 export const boxSchema = z
   .object({
     id: blockId,
-    kind: z.enum(["field", "heading", "text", "note"]),
+    kind: z.enum(["field", ...contentBoxKinds]),
     field: z.string().max(60).optional(),
     text: plainText(2000).optional(),
     // A note box's notes doc settings (FLOW-355): its title and who may edit
     // (role keys; absent on a note made before FLOW-355: Admin only).
     noteTitle: plainText(200).optional(),
     editRoles: z.array(roleKeySchema).max(60).nullable().optional(),
+    ...contentShape,
     x: z.number().int().min(0).max(100),
     y: z.number().int().min(0).max(MAX_BOX_TOP),
     w: z.number().int().min(1).max(100),
@@ -422,6 +466,7 @@ function schemasFor<G extends z.ZodType>(grid: G) {
           // A Note's notes doc settings (FLOW-355), as on a note box.
           noteTitle: plainText(200).optional(),
           editRoles: z.array(roleKeySchema).max(60).nullable().optional(),
+          ...contentShape,
         })
         .strict(),
     ])

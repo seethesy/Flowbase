@@ -1275,6 +1275,48 @@ Tests: `tests/settings/element-kinds.test.tsx`, `inspector-controls.test.tsx`,
 open the swatch before using the picker; their save, contrast and palette
 assertions remain in place.
 
+## Nothing acts while editing; text sizes everywhere (FLOW-525)
+
+- While live edit is on (not Preview), `guardPage()` (`src/app/live-edit/edit-guard.ts`)
+  listens in the capture phase on the page content (`.page-zoom`): clicks, Enter or
+  Space, typing, `submit`, `change` and `beforeinput` on buttons, links, row items,
+  notes and form controls never reach them. The editor's own chrome (mini toolbars,
+  guides, canvas inputs, tabs, dialogs, the word editor) is left alone. The sidebar
+  and section tabs keep their old single-click wording until FLOW-538.
+- One click (or focus + Enter) selects the innermost element (Q1 A). A double click on
+  words opens the word editor; typing a printable key on a selected text opens it with
+  the key added at the end (Q2 A, `appendOnOpen` in `src/app/copy.tsx`).
+- Canvas text blocks and boxes (`CanvasTextInput`) stay read-only until a double click
+  or a typed key. A Note opens only on a double click, never a key.
+- Every text kind has S/M/L (`shared/text-style.ts`): heading 16/20/26, subheading
+  14/16/19, body 13/15/17, label 12/13/14 px. The mini toolbar and Content tab show
+  them; **Advanced ›** adds exact px (8–96), bold, italic, underline, strikethrough,
+  highlight, align, line height and letter case, saved as `style.font`
+  (`fontSchema`). Exact px wins over S/M/L; **Default text** clears `font`. Headings'
+  older `titleSize` still reads as their size until changed.
+- Button text is a label; the page subtitle is a subheading.
+
+## Uncrowded editor controls (FLOW-527)
+
+- The word editor's grid is `minmax(0, 1fr)` with `--gap-control` between fields and
+  buttons; its key line takes its own row with an ellipsis. Visible-to checks wrap
+  with `--gap-items` between items.
+- `tests/e2e/no-crowding.ts` (`expectNoCrowding`) fails on a control overlapping a
+  sibling, closer than 4 px to one on the same line, or past its container. Steppers
+  and `[data-joined]` groups count as one control.
+
+## Organizers and Content (FLOW-529)
+
+- The Add panel has All / Organizers / Content tabs. Organizers: Rows (Standard,
+  Elevated, Minimal), Fields, Table. Content: Text, Heading, Button, List, Note,
+  Divider. Untitled cards are named "Rows" or "Fields"; nothing is called "Card".
+- No "Add to" menu: the panel says **Adding to: …**. It is the selected organizer (a
+  Fields card's own grid, an event tab's grid), else the page ("Event page"). Esc
+  goes back to the page.
+- A Fields card is edited in place on the canvas; content dropped into one of its
+  empty cells goes there. Organizers can't go inside a Fields card.
+- A Button links to a Flowbase page (`link: { page }`) or a web link (`link: { url }`,
+  https only); a List has one item per line, bullets or numbers.
 ## An organizer's own grid (FLOW-533)
 
 - A Fields card (a custom card showing boxes) or a built-in card whose

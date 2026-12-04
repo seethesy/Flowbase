@@ -36,6 +36,8 @@ test("Admin adds a Vendors notes tab under Sales with a note; everyone who sees 
   await (await openPanel(page, "Add")).getByRole("button", { name: "Note", exact: true }).click();
   // The blank page has an empty cell: the note goes there.
   await page.getByRole("button", { name: /^Place here: Empty/ }).first().click();
+  // FLOW-525: a canvas text opens for typing on a double click.
+  await page.getByRole("textbox", { name: "Note text" }).last().dblclick();
   await page.getByRole("textbox", { name: "Note text" }).last().fill("Call the linen vendor by Friday");
   await save(page);
   await expect(salesTabs(page).getByRole("link", { name: "Vendors notes" })).toBeVisible();

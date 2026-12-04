@@ -1,5 +1,5 @@
 import { elementName } from "./element-kinds";
-import { Suspense, useId, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { Suspense, useId, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useEditor, useEditorOwner, type Selection, type SelectionKind } from "./editor-context";
 
 // An element inside a page block that live edit can select (FLOW-480): a
@@ -10,13 +10,11 @@ import { useEditor, useEditorOwner, type Selection, type SelectionKind } from ".
 // and inspector tabs, loaded only then) shows while it is selected. Tab
 // reaches it; Enter selects it.
 //
-// A press on a control inside still acts on the control (FLOW-455), with two
-// exceptions per kind (`press`):
-// - "select-first" (a button): the first press on a button that isn't
-//   selected yet only selects it, unless it lands on its words (which open the
-//   wording editor, as before); once selected it acts again.
-// - "background" (a filter bar, a table): a press on a control inside (a
-//   filter, a sort header, a row's button) acts on it without selecting.
+// FLOW-525: nothing inside acts while editing (src/app/live-edit/edit-guard.ts
+// intercepts the page's controls once, for the whole page): a press anywhere
+// in it selects the innermost selectable element (Q1 A), and a double click
+// on its words opens the wording editor. `press` is kept for callers; every
+// kind now selects the same way.
 // Small and always loaded: the chrome comes from the caller's lazy module.
 
 export type SelectableProps = {
@@ -34,8 +32,6 @@ export type SelectableProps = {
   children: ReactNode;
 };
 
-const CONTROLS = "input, textarea, select, button, a, [contenteditable='true'], [role='button'], [role='separator'], [role='combobox'], label";
-
 // The selection of an element inside the block that owns it.
 export function useSelectionOf(selectionKey: string, kind: SelectableProps["kind"], label: string) {
   const editor = useEditor();
@@ -47,7 +43,7 @@ export function useSelectionOf(selectionKey: string, kind: SelectableProps["kind
   return { editor, selection, selected: current?.key === selectionKey && (!current.instance || current.instance === instance) };
 }
 
-export function Selectable({ selectionKey, kind, label, as = "span", className, style, press = "pass", chrome, data, children }: SelectableProps) {
+export function Selectable({ selectionKey, kind, label, as = "span", className, style, chrome, data, children }: SelectableProps) {
   const { editor, selection, selected } = useSelectionOf(selectionKey, kind, label);
   const Element = as;
   if (!editor) return <Element className={className} style={style} {...data}>{children}</Element>;
@@ -55,16 +51,7 @@ export function Selectable({ selectionKey, kind, label, as = "span", className, 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     // The innermost element takes the press; the mini toolbar stops its own.
     if (mine(event.target) !== event.currentTarget) return;
-    if (press === "background" && (event.target as HTMLElement).closest(CONTROLS)) return;
     if (!selected) editor.select(selection);
-  };
-  const onClickCapture = (event: MouseEvent<HTMLElement>) => {
-    if (press !== "select-first" || selected || mine(event.target) !== event.currentTarget) return;
-    // The words open the wording editor as before; the rest only selects.
-    if ((event.target as HTMLElement).closest("[data-copy-id]")) return;
-    if (!(event.target as HTMLElement).closest(CONTROLS)) return;
-    event.preventDefault();
-    event.stopPropagation();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
@@ -83,7 +70,6 @@ export function Selectable({ selectionKey, kind, label, as = "span", className, 
       role="group"
       aria-label={label}
       onPointerDown={onPointerDown}
-      onClickCapture={onClickCapture}
       onKeyDown={onKeyDown}
     >
       {children}

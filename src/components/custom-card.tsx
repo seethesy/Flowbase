@@ -79,7 +79,7 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
     </div>
   );
   return (
-    <section className={`panel layout-card${fold.folded && !fold.keepSpace ? " panel--folded" : ""}`} data-card-id={cardId} aria-label={titled ? undefined : "Card"}>
+    <section className={`panel layout-card${fold.folded && !fold.keepSpace ? " panel--folded" : ""}`} data-card-id={cardId} aria-label={titled ? undefined : card.display.type === "boxes" ? "Fields" : "Rows"}>
       {/* FLOW-459: a card whose heading was deleted shows none. */}
       {!titled ? null : preview ? (
         heading

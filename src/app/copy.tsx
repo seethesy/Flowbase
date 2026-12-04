@@ -68,7 +68,18 @@ export type EditorTarget = {
   // FLOW-464: deletes this wording from the current page (static text on a
   // page grid, not a control's words); the editor offers "Delete text".
   remove?: (deleted: { at: string; by: string; name: string }) => void;
+  // FLOW-525: a key typed on the selected text, added at the end (Q2 A).
+  append?: string;
 };
+
+// FLOW-525: inside the page, a double click on words opens the wording editor
+// (a single click selects); outside it (the sidebar, section tabs, a drawer)
+// a single click still does. The page is the live-edit zoom's content.
+export const EDIT_PAGE_SCOPE = ".page-zoom";
+const inPage = (element: Element) => Boolean(element.closest(EDIT_PAGE_SCOPE)) && !element.closest("[role='dialog']");
+// A double click sent by the editor (Edit words, typing on a selected text)
+// may carry a key to add at the end of the words.
+export const appendOnOpen = new WeakMap<Event, string>();
 
 type LiveEdit = {
   overrides: CopyOverrides;
@@ -423,7 +434,7 @@ export function T({
   const edited = text !== children;
   const stale = !live.pending[id] && staleOverride(live.overrides, id, children);
   const names = placeholderNames(children);
-  const onClick = (event: MouseEvent<HTMLSpanElement>) => {
+  const open = (event: MouseEvent<HTMLSpanElement>) => {
     // Text inside a button or link is edited; the button or link does nothing.
     event.preventDefault();
     event.stopPropagation();
@@ -434,10 +445,19 @@ export function T({
       placeholders: placeholderNames(children),
       anchor,
       plural,
+      append: appendOnOpen.get(event.nativeEvent),
       remove: layout?.editing && !plural && !anchor.closest(NOT_DELETABLE)
         ? (deleted) => layout.update((doc) => ({ ...doc, texts: { ...doc.texts, [id]: { ...doc.texts?.[id], deleted } } }))
         : undefined,
     });
+  };
+  const onClick = (event: MouseEvent<HTMLSpanElement>) => {
+    // On the page a click selects (FLOW-525); the editor opens on a double click.
+    if (inPage(event.currentTarget)) return;
+    open(event);
+  };
+  const onDoubleClick = (event: MouseEvent<HTMLSpanElement>) => {
+    if (inPage(event.currentTarget)) open(event);
   };
   return (
     <span
@@ -445,6 +465,7 @@ export function T({
       data-copy-id={id}
       title={stale ? `Update for new ${names.length ? names.map((name) => `{${name}}`).join(", ") : "plain text"}` : undefined}
       onClick={onClick}
+      onDoubleClick={onDoubleClick}
     >
       {content}
     </span>
