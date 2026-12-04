@@ -89,6 +89,9 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-519/520: the structured editor's "coming next" notes for Drinks and The Team.
+      "structured-editor.priced.hint",
+      "structured-editor.team.none",
       // FLOW-511: the file import subtitles, reworded for PDF-only files and new leads.
       "imports.files.proposals-subtitle",
       "imports.files.beos-subtitle",

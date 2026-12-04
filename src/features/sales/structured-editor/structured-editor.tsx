@@ -3,7 +3,6 @@ import { Link, useBlocker, useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowLeft, ArrowUp, GripVertical, ImagePlus, Lock, Plus, Trash2 } from "lucide-react";
 import {
   blockTitle,
-  pricedSectionLabels,
   rich,
   type BlockOf,
   type TemplateBlock,
@@ -36,6 +35,8 @@ import { loadPictures, renderInputOf, structuredFiles } from "../../documents/re
 import type { DocImage } from "../../documents/export/doc-model";
 import { DOCX_TYPE } from "../../../../shared/proposals";
 import { BreakdownEditor, CateringEditor, FeesEditor, RentalsEditor, StaffingEditor } from "./priced-sections";
+import { DrinksEditor } from "./drinks-section";
+import { TeamEditor } from "./team-section";
 import { RichField } from "./rich-field";
 import { RichView } from "./rich-view";
 import { clearStructuredDraft, readStructuredDraft, structuredDraftKey, writeStructuredDraft, type StructuredDraft } from "./structured-draft";
@@ -355,7 +356,7 @@ type BlockProps = {
 };
 
 function BlockEditor(props: BlockProps) {
-  const { block, context, document } = props;
+  const { block, context } = props;
   const frame = (children: ReactNode, title: ReactNode = blockTitle(block)) => (
     <section id={`block-${block.id}`} className={`structured-block structured-kind-${block.kind}`} aria-label={blockTitle(block)}>
       <h3>{title}</h3>
@@ -376,20 +377,16 @@ function BlockEditor(props: BlockProps) {
       return frame(
         <>
           {block.optional && <p className="muted"><T id="structured-editor.priced.optional">Optional: printed only when it has lines.</T></p>}
-          {/* FLOW-518: each priced section's own editor; Drinks arrives with FLOW-519. */}
+          {/* FLOW-518/519: each priced section's own editor. */}
           {block.section === "catering_quote" ? <CateringEditor {...props} />
             : block.section === "staffing" ? <StaffingEditor {...props} />
               : block.section === "rentals" ? <RentalsEditor {...props} />
                 : block.section === "fees" ? <FeesEditor {...props} />
-                  : <p className="muted"><T id="structured-editor.priced.hint" values={{ section: pricedSectionLabels[block.section] }}>{"{section}: its lines and prices are added in this section's editor (coming next). They print in the client preview."}</T></p>}
+                  : <DrinksEditor {...props} />}
         </>,
       );
     case "team":
-      return frame(
-        document.team.length
-          ? <ul>{document.team.map((member) => <li key={member.id}>{member.name}</li>)}</ul>
-          : <p className="muted"><T id="structured-editor.team.none">No team members yet. They are added in The Team's editor (coming next).</T></p>,
-      );
+      return frame(<TeamEditor {...props} />);
     case "breakdown":
       return frame(
         <>

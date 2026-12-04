@@ -1,6 +1,6 @@
 import { noteDocSchema, noteDocSummarySchema } from "../../shared/notes";
 import { documentTemplateSchema, templateSummarySchema } from "../../shared/document-template";
-import { structuredCatalogSchema, structuredContextSchema, structuredRentalsSchema } from "../../shared/structured-document";
+import { structuredCatalogSchema, structuredContextSchema, structuredDrinksSchema, structuredRentalsSchema } from "../../shared/structured-document";
 import { z } from "zod";
 import { operationalReportSchema } from "../../shared/operational-reports";
 import { homeDashboardSchema } from "../../shared/home-dashboard";
@@ -348,6 +348,8 @@ export function responseSchema(
     // FLOW-518: the priced sections' search options and the associated rentals.
     if (action === "structured" && path.split("/")[5] === "catalog") return structuredCatalogSchema;
     if (action === "structured" && path.split("/")[5] === "rentals") return structuredRentalsSchema;
+    // FLOW-519: the Drinks section for drinks not saved yet.
+    if (action === "structured" && path.split("/")[5] === "drinks") return structuredDrinksSchema;
     if (action === "structured") return structuredContextSchema;
     // FLOW-400: Delete.
     if (method === "DELETE" && !action) return proposalDeleteResultSchema;

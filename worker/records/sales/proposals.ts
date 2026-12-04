@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { publishedTemplateVersion } from "../settings/document-templates";
 import { rentalItems, writeLinkedFromProposal } from "../events/linked-inventory";
+import { checkEventDrinks, savedValue as savedEventDrinks, writeEventDrinks } from "../events/drinks";
 import { structuredDocumentSchema, structuredPricing } from "../../../shared/structured-document";
 import type { ProposalPricing } from "../../../shared/proposal-pricing";
 import type { z } from "zod";
@@ -758,6 +759,9 @@ export async function startProposalUpload(
     const items = await rentalItems(db, rentalIds);
     if (rentalIds.some((itemId) => !items.get(itemId)?.live))
       throw new ApiError(400, "VALIDATION_ERROR", "Choose current rental items from the Master Inventory.");
+    // FLOW-519: its Drinks become the event's drinks when the version is saved.
+    if (input.document.eventDrinks)
+      await checkEventDrinks(db, await savedEventDrinks(db, proposal.eventId), input.document.eventDrinks);
     const breakdown = template.content.blocks.find((block) => block.kind === "breakdown");
     const [event] = await db.select({ guestCount: events.guestCount }).from(events).where(eq(events.id, proposal.eventId));
     pricing = structuredPricing(input.document, input.document.adjustments ?? (breakdown?.kind === "breakdown" ? breakdown.adjustments : []), event?.guestCount ?? null);
@@ -856,6 +860,11 @@ export async function completeProposalUpload(
         line.itemId && line.quantity > 0
           ? [{ itemId: line.itemId, quantity: line.quantity, unitPriceCents: line.unitPriceCents, note: line.details, source: line.source, generatedQuantity: line.generatedQuantity, associatedFrom: line.associatedFrom }]
           : []));
+      // FLOW-519: and its Drinks are the event's drinks (the Drinks card).
+      if (document.eventDrinks) {
+        const [event] = await tx.select().from(events).where(eq(events.id, current.eventId)).for("update");
+        await writeEventDrinks(tx, actor, event, document.eventDrinks);
+      }
     }
     const before = await proposalSnapshot(tx, id);
     await tx

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { adjustmentSchema, pricedSectionLabels, publishedTemplateSchema, richDocSchema, type PricedSection } from "./document-template";
+import { drinkPricingSchema, drinkTypeSchema, eventDrinksInputSchema } from "./drinks";
 import type { PricedLine, ProposalPricing } from "./proposal-pricing";
 import { id } from "./schema-primitives";
 
@@ -48,14 +49,26 @@ export const cateringSchema = z.object({
   menuItems: z.array(z.object({ id: lineId, recipeId: id.nullable().default(null), name: z.string().max(200), group: text(100) })).max(300).default([]),
   customItems: z.array(z.object({ id: lineId, name: z.string().max(200), priceCents: cents, details: text(1000) })).max(100).default([]),
 });
-// Drinks (FLOW-519): packages, each non-alcoholic or alcohol.
+// Drinks (FLOW-519): the version's own copy of the event's drink packages as
+// the editor showed them, each non-alcoholic or alcohol. The editor reads and
+// writes the event's drinks (`eventDrinks` below); this copy is what prints.
 export const drinkPackageLineSchema = z.object({
   id: lineId,
   name: z.string().max(200),
   alcoholic: z.boolean().default(false),
   lines: z.array(z.string().max(200)).max(100).default([]),
   priceCents: cents,
+  // FLOW-519: the catalog package (or the custom package's own id), its
+  // pricing on this event and the bar hours, for the editor's formula.
+  packageId: id.nullable().default(null),
+  custom: z.boolean().default(false),
+  pricing: drinkPricingSchema.nullable().default(null),
+  barHours: z.number().nonnegative().max(48).default(0),
+  // What each line is, in order with `lines`: "bar:<item id>",
+  // "menu:<recipe id>" or "custom:<index>", so a line can be removed.
+  lineRefs: z.array(z.string().max(200)).max(100).default([]),
 });
+export type DrinkPackageCopy = z.infer<typeof drinkPackageLineSchema>;
 export const staffingLineSchema = z.object({
   id: lineId,
   position: z.string().max(200),
@@ -81,7 +94,9 @@ export const rentalLineSchema = z.object({
 });
 export type RentalLine = z.infer<typeof rentalLineSchema>;
 export const feeLineSchema = z.object({ id: lineId, name: z.string().max(200), amountCents: cents });
-export const teamMemberSchema = z.object({ id: lineId, name: z.string().max(200), title: text(200), bio: text(4000) });
+// The Team (FLOW-520): a staff member (userId) with the proposal title and
+// bio from their profile as shown when the version was saved.
+export const teamMemberSchema = z.object({ id: lineId, userId: id.nullable().default(null), name: z.string().max(200), title: text(200), bio: text(4000) });
 export type TeamMember = z.infer<typeof teamMemberSchema>;
 
 export const structuredDocumentSchema = z.object({
@@ -97,6 +112,9 @@ export const structuredDocumentSchema = z.object({
   team: z.array(teamMemberSchema).max(30).default([]),
   catering: cateringSchema.default({ perGuestCents: null, menuItems: [], customItems: [] }),
   drinks: z.array(drinkPackageLineSchema).max(50).default([]),
+  // FLOW-519: the event's drinks as edited here; saving the version writes them
+  // to the event. Null: the version leaves the event's drinks alone.
+  eventDrinks: eventDrinksInputSchema.nullable().default(null),
   staffing: z.array(staffingLineSchema).max(100).default([]),
   rentals: z.array(rentalLineSchema).max(300).default([]),
   fees: z.array(feeLineSchema).max(50).default([]),
@@ -120,7 +138,7 @@ export const cateringCents = (catering: StructuredDocument["catering"], guestCou
 export function sectionTotals(doc: PricedParts, guestCount: number | null) {
   const totals: Record<PricedSection, number> = {
     catering_quote: cateringCents(doc.catering, guestCount),
-    drinks: doc.drinks.reduce((sum, pack) => sum + pack.priceCents, 0),
+    drinks: drinksTotalCents(doc.drinks),
     staffing: doc.staffing.reduce((sum, line) => sum + staffingLineCents(line), 0),
     rentals: doc.rentals.reduce((sum, line) => sum + rentalLineCents(line), 0),
     fees: doc.fees.reduce((sum, line) => sum + line.amountCents, 0),
@@ -221,6 +239,12 @@ export function structuredPricing(doc: StructuredDocument, adjustments: readonly
 export const structuredCatalogSchema = z.object({
   menuItems: z.array(z.object({ id, name: z.string(), category: z.string() })),
   rentals: z.array(z.object({ id, name: z.string(), category: z.string(), rentalPriceCents: z.number().int().nullable() })),
+  // FLOW-519: live drink packages (Settings), Bar Inventory items and drink menu items.
+  drinkPackages: z.array(z.object({ id, name: z.string(), type: drinkTypeSchema, pricing: drinkPricingSchema })).default([]),
+  barItems: z.array(z.object({ id, name: z.string() })).default([]),
+  drinkMenuItems: z.array(z.object({ id, name: z.string() })).default([]),
+  // FLOW-520: active staff with their live (approved) proposal title and bio.
+  staff: z.array(z.object({ id, name: z.string(), positions: z.array(z.string()), title: z.string(), bio: z.string() })).default([]),
 });
 export type StructuredCatalog = z.infer<typeof structuredCatalogSchema>;
 
@@ -232,6 +256,22 @@ export const structuredRentalsInputSchema = z.object({
   recipeIds: z.array(id).max(300),
 }).strict();
 export const structuredRentalsSchema = z.object({ rentals: z.array(rentalLineSchema) });
+
+// POST /api/proposals/:id/structured/drinks (FLOW-519): the Drinks section as
+// the event's Drinks card works it out for these drinks (nothing is written
+// until the version is saved).
+export const structuredDrinksInputSchema = z.object({ eventDrinks: eventDrinksInputSchema }).strict();
+export const structuredDrinksSchema = z.object({ drinks: z.array(drinkPackageLineSchema) });
+
+// FLOW-519: the Drinks section total (the breakdown's Drinks row) and the
+// client grouping: Non-alcoholic drinks, then Alcohol package; empty groups
+// are left out.
+export const drinksTotalCents = (drinks: readonly { priceCents: number }[]) => drinks.reduce((sum, pack) => sum + pack.priceCents, 0);
+export function drinkGroups<Pack extends { alcoholic: boolean }>(drinks: readonly Pack[]): { label: string; packages: Pack[] }[] {
+  return ([["Non-alcoholic drinks", false], ["Alcohol package", true]] as const)
+    .map(([label, alcoholic]) => ({ label, packages: drinks.filter((pack) => pack.alcoholic === alcoholic) }))
+    .filter((group) => group.packages.length > 0);
+}
 
 // GET /api/proposals/:id/structured and POST …/structured/new (FLOW-517): what
 // the editor and the renderer need: the template version, the document, the

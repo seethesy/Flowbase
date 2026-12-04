@@ -3209,6 +3209,26 @@
     "structured-editor.catering.total": [],
     "structured-editor.custom.add": [],
     "structured-editor.custom.add-line": [],
+    "structured-editor.drinks.create-custom": [],
+    "structured-editor.drinks.custom-label": [],
+    "structured-editor.drinks.custom-title": [],
+    "structured-editor.drinks.formula.hourly": [
+      "guests",
+      "hours"
+    ],
+    "structured-editor.drinks.formula.per-guest": [
+      "guests"
+    ],
+    "structured-editor.drinks.formula.per-serving": [],
+    "structured-editor.drinks.formula.servings": [
+      "guests"
+    ],
+    "structured-editor.drinks.formula.single": [],
+    "structured-editor.drinks.hint": [],
+    "structured-editor.drinks.none": [],
+    "structured-editor.drinks.search.placeholder": [],
+    "structured-editor.drinks.type.alcoholic": [],
+    "structured-editor.drinks.type.non-alcoholic": [],
     "structured-editor.fees.add": [],
     "structured-editor.fields.budget": [],
     "structured-editor.fields.client": [],
@@ -3249,9 +3269,6 @@
     "structured-editor.photos.uploading": [],
     "structured-editor.preview.back": [],
     "structured-editor.preview.note": [],
-    "structured-editor.priced.hint": [
-      "section"
-    ],
     "structured-editor.priced.locked": [],
     "structured-editor.priced.optional": [],
     "structured-editor.priced.unlocked": [],
@@ -3279,7 +3296,13 @@
     "structured-editor.staffing.rate": [],
     "structured-editor.staffing.section-total": [],
     "structured-editor.staffing.total": [],
-    "structured-editor.team.none": [],
+    "structured-editor.team.empty": [],
+    "structured-editor.team.hint": [],
+    "structured-editor.team.missing": [
+      "name"
+    ],
+    "structured-editor.team.open-profile": [],
+    "structured-editor.team.search.placeholder": [],
     "task-lists.approval-actions.approve": [],
     "task-lists.approval-actions.send-back": [],
     "task-lists.dashboard-group.view-all": [],

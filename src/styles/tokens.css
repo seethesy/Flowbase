@@ -20,6 +20,11 @@
   --doc-priced: #1d4ed8;
   --doc-custom: #7e22ce;
   --doc-photos: #15803d;
+  /* Drink package type tags (FLOW-519): light blue and light pink under dark text. */
+  --drink-non-alcoholic-bg: #dbeafe;
+  --drink-non-alcoholic-fg: #1e3a8a;
+  --drink-alcoholic-bg: #fce7f3;
+  --drink-alcoholic-fg: #831843;
   --status-inquiry-bg: #e8e7e7;
   --status-inquiry-fg: #242424;
   --status-pitching-bg: #f8d5cc;

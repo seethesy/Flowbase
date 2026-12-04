@@ -49,7 +49,7 @@ const move = <Item,>(list: Item[], index: number, by: number) => {
 
 // --- Building blocks ------------------------------------------------------------------
 
-function PriceLock({ locked, onToggle, section }: { locked: boolean; onToggle: () => void; section: string }) {
+export function PriceLock({ locked, onToggle, section }: { locked: boolean; onToggle: () => void; section: string }) {
   return (
     <button type="button" className={`price-lock${locked ? "" : " price-lock-open"}`} aria-pressed={!locked}
       aria-label={locked ? `Unlock prices in ${section}` : `Lock prices in ${section}`} onClick={onToggle}>
@@ -60,7 +60,7 @@ function PriceLock({ locked, onToggle, section }: { locked: boolean; onToggle: (
 }
 
 // A price: text while locked (not focusable), a dollar input once unlocked.
-function Price({ label, cents, locked, disabled, onChange, allowEmpty = false }: {
+export function Price({ label, cents, locked, disabled, onChange, allowEmpty = false }: {
   label: string;
   cents: number | null;
   locked: boolean;
@@ -84,7 +84,7 @@ function Price({ label, cents, locked, disabled, onChange, allowEmpty = false }:
   );
 }
 
-function NumberInput({ label, value, disabled, onChange, step }: { label: string; value: number; disabled: boolean; onChange: (value: number) => void; step?: string }) {
+export function NumberInput({ label, value, disabled, onChange, step }: { label: string; value: number; disabled: boolean; onChange: (value: number) => void; step?: string }) {
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <input className="qty-input" aria-label={label} inputMode="decimal" step={step} disabled={disabled} value={typed ?? String(value)}
@@ -97,7 +97,7 @@ function NumberInput({ label, value, disabled, onChange, step }: { label: string
   );
 }
 
-function RowTools({ label, index, count, editable, onMove, onRemove }: {
+export function RowTools({ label, index, count, editable, onMove, onRemove }: {
   label: string; index: number; count: number; editable: boolean; onMove: (by: number) => void; onRemove: () => void;
 }) {
   return (
@@ -110,8 +110,10 @@ function RowTools({ label, index, count, editable, onMove, onRemove }: {
 }
 
 // Keyboard-driven search: arrows move, Enter picks, Escape closes (AC7).
-type SearchOption = { id: string; label: string; hint?: string; added?: boolean };
-function SearchAdd({ label, placeholder, options, disabled, onPick, createLabel, onCreate }: {
+export type SearchOption = { id: string; label: string; hint?: string; added?: boolean };
+// FLOW-519: `browse` lists the options before anything is typed (opened by
+// focus or Down), with the create entry always last.
+export function SearchAdd({ label, placeholder, options, disabled, onPick, createLabel, onCreate, browse = false }: {
   label: string;
   placeholder: string;
   options: SearchOption[];
@@ -119,6 +121,7 @@ function SearchAdd({ label, placeholder, options, disabled, onPick, createLabel,
   onPick: (id: string) => void;
   createLabel?: (typed: string) => ReactNode;
   onCreate?: (typed: string) => void;
+  browse?: boolean;
 }) {
   const listId = useId();
   const [query, setQuery] = useState("");
@@ -127,10 +130,10 @@ function SearchAdd({ label, placeholder, options, disabled, onPick, createLabel,
   const typed = query.trim().toLocaleLowerCase();
   const matches = typed
     ? options.filter((option) => option.label.toLocaleLowerCase().includes(typed) || (option.hint ?? "").toLocaleLowerCase().includes(typed)).slice(0, 12)
-    : [];
+    : browse ? options.slice(0, 50) : [];
   const entries: { key: string; text: ReactNode; hint?: string; added?: boolean; run: () => void }[] = [
     ...matches.map((option) => ({ key: option.id, text: option.label, hint: option.hint, added: option.added, run: () => { onPick(option.id); close(); } })),
-    ...(onCreate && createLabel && query.trim() ? [{ key: "create", text: createLabel(query.trim()), run: () => { onCreate(query.trim()); close(); } }] : []),
+    ...(onCreate && createLabel && (query.trim() || browse) ? [{ key: "create", text: createLabel(query.trim()), run: () => { onCreate(query.trim()); close(); } }] : []),
   ];
   function close() { setOpen(false); setQuery(""); setActive(0); }
   const keys = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -146,7 +149,7 @@ function SearchAdd({ label, placeholder, options, disabled, onPick, createLabel,
         aria-activedescendant={shown && entries[active] ? `${listId}-${entries[active].key}` : undefined}
         placeholder={placeholder} value={query} disabled={disabled}
         onChange={(event) => { setQuery(event.target.value); setOpen(true); setActive(0); }}
-        onKeyDown={keys} onBlur={() => setTimeout(() => setOpen(false), 150)} />
+        onKeyDown={keys} onFocus={() => { if (browse) setOpen(true); }} onBlur={() => setTimeout(() => setOpen(false), 150)} />
       {shown && (
         <ul id={listId} role="listbox" aria-label={label} className="search-add-list">
           {entries.map((entry, index) => (
@@ -164,7 +167,7 @@ function SearchAdd({ label, placeholder, options, disabled, onPick, createLabel,
   );
 }
 
-const useCatalog = (proposalId: string) =>
+export const useCatalog = (proposalId: string) =>
   useResource(["structured-catalog", proposalId], () => proposalsApi.structuredCatalog(proposalId), { reference: true });
 
 // --- Catering quote (AC1, AC7, AC9) ----------------------------------------------------

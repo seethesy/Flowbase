@@ -19,7 +19,8 @@ import {
 import { at, query, request } from "./core";
 import { putToStorage } from "./attachments";
 import { beoViewSchema } from "../../shared/beo";
-import { structuredCatalogSchema, structuredContextSchema, structuredRentalsSchema, type RentalLine, type StructuredDocument } from "../../shared/structured-document";
+import type { EventDrinksInput } from "../../shared/drinks";
+import { structuredCatalogSchema, structuredContextSchema, structuredDrinksSchema, structuredRentalsSchema, type RentalLine, type StructuredDocument } from "../../shared/structured-document";
 import type { ProposalGenerateInput } from "../../shared/proposal-pricing";
 import { proposalCatalogSchema, proposalMappingSchema, type ProposalMapping } from "../../shared/proposal-mapping";
 import { contractSchema, addendumSchema, openAddendumSchema, type RecordContractInput } from "../../shared/contracts";
@@ -37,6 +38,9 @@ export const proposalsApi = {
   structuredCatalog: (id: string) => request(structuredCatalogSchema, at("proposals", id, "structured/catalog")),
   structuredRentals: (id: string, rentals: RentalLine[], recipeIds: string[]) =>
     request(structuredRentalsSchema, at("proposals", id, "structured/rentals"), "POST", { rentals, recipeIds }),
+  // FLOW-519: the Drinks section worked out for drinks not saved yet.
+  structuredDrinks: (id: string, eventDrinks: EventDrinksInput) =>
+    request(structuredDrinksSchema, at("proposals", id, "structured/drinks"), "POST", { eventDrinks }),
   // FLOW-401: the document editor's lock.
   editLock: (id: string, takeOver = false) =>
     request(proposalEditLockSchema, at("proposals", id, "edit-lock"), "POST", { takeOver }),

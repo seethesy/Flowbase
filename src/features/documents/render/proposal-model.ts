@@ -8,7 +8,7 @@ import {
   type TemplateBlock,
   type TemplateStyle,
 } from "../../../../shared/document-template";
-import { breakdownRows, type StructuredDocument } from "../../../../shared/structured-document";
+import { breakdownRows, drinkGroups, type StructuredDocument } from "../../../../shared/structured-document";
 import { formatCents } from "../../../../shared/proposal-pricing";
 import { tiptapToModel } from "../../sales/proposal-editor/tiptap-doc";
 import {
@@ -223,12 +223,10 @@ class Builder {
   }
 
   drinks() {
-    const groups: [string, boolean][] = [["Non-alcoholic drinks", false], ["Alcohol package", true]];
-    for (const [label, alcoholic] of groups) {
-      const packages = this.input.document.drinks.filter((pack) => pack.alcoholic === alcoholic);
-      if (!packages.length) continue;
-      this.sub(label);
-      for (const pack of packages) {
+    // FLOW-519: grouped by each package's type.
+    for (const group of drinkGroups(this.input.document.drinks)) {
+      this.sub(group.label);
+      for (const pack of group.packages) {
         this.para([text(pack.name.trim(), { bold: true }), text(` ${formatCents(pack.priceCents)}`)], { spaceBefore: 4 });
         for (const line of pack.lines) if (line.trim()) this.para(line.trim(), { list: { type: "bullet", level: 0 } });
       }
