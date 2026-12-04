@@ -1,4 +1,4 @@
-import { linkedInventoryLineSchema } from "./linked-inventory";
+import { linkedInventoryLineSchema } from "./linked-inventory.ts";
 import { z } from "zod";
 import { paymentMethodSchema } from "./payments.ts";
 import { email, id, localDate, text, timestamp } from "./schema-primitives.ts";

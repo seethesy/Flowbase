@@ -3,8 +3,8 @@ import {
   associatedRawQuantity,
   combineAssociatedNeeds,
   type AssociatedItem,
-} from "./associated-items";
-import { id, text } from "./schema-primitives";
+} from "./associated-items.ts";
+import { id, text } from "./schema-primitives.ts";
 
 // FLOW-512: an event's linked inventory items. Every event (leads included)
 // keeps a list of Master Inventory rental items with a quantity, an optional
