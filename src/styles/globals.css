@@ -2812,7 +2812,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
    (FLOW-528), as a selected element in a cell does, so its mini toolbar stays
    on top. */
 .grid-free-area:has(> [data-selected="true"]) {
-  z-index: 20;
+  z-index: var(--z-page-selected);
 }
 .grid-free-area > * {
   box-sizing: border-box;
@@ -4736,7 +4736,7 @@ html:has(body.workspace-editing) {
   position: absolute;
   bottom: 100%;
   right: 0;
-  z-index: 10;
+  z-index: var(--z-page-row-actions);
   display: none;
   flex-wrap: wrap;
   gap: 4px;
