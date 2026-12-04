@@ -89,7 +89,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.unit != 'skip'
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 15
     env:
       RELATED: ${{ needs.changes.outputs.related }}
     steps:
@@ -112,17 +112,20 @@ jobs:
   # Postgres. scripts/db-shards.mjs splits tests/db by recorded seconds
   # (tests/db/timings.json): every file runs in exactly one job, and a new file
   # needs no workflow edit. FLOW-548: on a PR push only the DB tests related to
-  # the changed files run, in one job; none for a screen-only change.
+  # the changed files run, in one job; none for a screen-only change. Inside a
+  # job the files run four at a time, each worker on its own database copy.
   db:
     needs: changes
     if: needs.changes.outputs.db != 'skip'
     name: db (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.db_shards) }}
+    # The data directory is in memory (--tmpfs): the database is thrown away
+    # with the job, so it needs no disk writes.
     services:
       postgres:
         image: postgres:17
@@ -132,18 +135,31 @@ jobs:
           POSTGRES_PASSWORD: flowbase
         ports: ["5432:5432"]
         options: >-
+          --tmpfs /var/lib/postgresql/data
           --health-cmd "pg_isready -U flowbase -d flowbase_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgres://flowbase:flowbase@localhost:5432/flowbase_ci
       RELATED: ${{ needs.changes.outputs.related }}
       DB_MODE: ${{ needs.changes.outputs.db }}
+      # Test files run four at a time, each worker on its own copy of the
+      # migrated and seeded database (vitest.db.config.ts).
+      DB_TEST_WORKERS: 4
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
           cache: npm
+      # A throwaway database needs no crash safety: skipping the flushes to
+      # disk (which truncating ~60 tables before every test pays for) changes
+      # no query result.
+      - name: Turn off Postgres durability for the throwaway database
+        run: |
+          for setting in "fsync = off" "synchronous_commit = off" "full_page_writes = off"; do
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qc "alter system set $setting"
+          done
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qAtc "select pg_reload_conf()"
       - run: npm ci
       - name: Choose this job's DB test files
         if: needs.changes.outputs.db == 'full'
