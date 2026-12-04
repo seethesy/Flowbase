@@ -48,6 +48,7 @@ import { conditionsMet, type Condition } from "../../../shared/show-when";
 // The entire layout toolbar and editor are loaded only when an Admin edits.
 const PageGridEditor = lazy(() => import("./page-grid-editor"));
 import { LazyPageNote } from "../../features/notes/lazy-page-note";
+import { ContentButton, ContentList, contentTextKind } from "../../components/content-view";
 
 // A page's arrangeable layout (FLOW-253). Each <Block> is one of the page's
 // built-in sections. With no saved layout and outside edit mode the page renders
@@ -115,7 +116,7 @@ export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
   block.kind === "builtin"
     ? (builtins.find((b) => b.id === block.id)?.name ?? block.id)
     : block.kind === "card"
-      ? cardTitle(block.card) || "Card"
+      ? cardTitle(block.card) || (block.card.display.type === "boxes" ? "Fields" : "Rows")
       : variantNames[block.variant];
 
 // Whether a block shows to this role (FLOW-269): the card's visibleTo roles, and
@@ -140,11 +141,16 @@ export function blockVisible(pageKey: string, block: LayoutBlock, role: string |
 // A block's wrapper classes as everyone sees it (FLOW-278): "Hide on phone"
 // hides it below 900px and its cell stays empty (FLOW-319 A4).
 export function blockClass(block: LayoutBlock) {
-  return [styleClass(block.style), block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
+  return [styleClass(block.style, blockTextKind(block)), block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
 }
+// A text block's kind of text (FLOW-525), for its S/M/L sizes.
+export const blockTextKind = (block: LayoutBlock) => (block.kind === "text" ? contentTextKind(block.variant) : undefined);
 
 function TextBlock({ pageKey, block }: { pageKey: string; block: Extract<LayoutBlock, { kind: "text" }> }) {
   if (block.variant === "heading") return <h2 className="layout-text-heading">{block.text}</h2>;
+  // FLOW-529: a Button opens a Flowbase page or a web link; a List shows its lines.
+  if (block.variant === "button") return <ContentButton text={block.text} link={block.link} />;
+  if (block.variant === "list") return <ContentList text={block.text} listStyle={block.listStyle} />;
   // FLOW-465: a Divider is a line across its cell.
   if (block.variant === "divider") return <hr className="layout-text-divider" />;
   // FLOW-355: a Note is a notes doc, read and edited here in normal mode.
@@ -328,7 +334,7 @@ function GridView({
           // FLOW-461: the card fills its cell; "Fill the whole space" off keeps
           // FLOW-389's rule (its row's set height at least, then its own
           // content). Folded (FLOW-422): just its header.
-          style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, folded), ...styleVars(block.style) }}
+          style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, folded), ...styleVars(block.style, blockTextKind(block)) }}
           data-block-id={block.id}
           {...(headingDeleted(pageKey, doc, block) && { role: "region", "aria-label": blockName(block, builtins) })}
           data-fill={block.fill === false ? "false" : undefined}

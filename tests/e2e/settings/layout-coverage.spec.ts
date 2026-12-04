@@ -146,8 +146,12 @@ test("event page: hide a field with Edit mode matching, required fields can go t
   await choose(card.locator("xpath=ancestor::section[1]").getByRole("combobox", { name: "Add text" }), "heading");
   // The card's grid asks where it goes (FLOW-390): a new row at the bottom.
   await card.getByRole("button", { name: "New row at bottom" }).click();
+  // FLOW-525: a canvas text opens for typing on a double click.
+  await page.getByRole("textbox", { name: "Heading text" }).first().dblclick();
   await page.getByRole("textbox", { name: "Heading text" }).first().fill("Gala facts");
   await addTile(page, "Note");
+  // FLOW-525: a canvas text opens for typing on a double click.
+  await page.getByRole("textbox", { name: "Note text" }).last().dblclick();
   await page.getByRole("textbox", { name: "Note text" }).last().fill("Confirm the load-in window");
   await save(page);
   await expect(page.getByRole("heading", { name: "Gala facts" })).toBeVisible();

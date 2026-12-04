@@ -1,5 +1,4 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { choose } from "./dropdown";
 
 // The Workspace Builder's editor shell (FLOW-455) for every spec: the Edit page
 // button, the top bar's Save changes ▾ and Cancel, and selecting an element on
@@ -101,12 +100,12 @@ export async function openPanel(page: Page, name: PanelName) {
   await expect(panel).toBeVisible();
   return panel;
 }
-// The Add panel's tile (FLOW-465): "Card", "Card · Elevated", "Table",
-// "Fields", "Text", "Heading", "Note" or "Divider". `to` is a nested page
-// grid's name ("Detail") when the page has more than one.
-export async function addTile(page: Page, tile: string, to?: string) {
+// The Add panel's tile (FLOW-465, FLOW-529): "Rows", "Rows · Elevated",
+// "Fields", "Table", "Text", "Heading", "Button", "List", "Note" or "Divider".
+// It goes where the panel's "Adding to:" says (the page, unless an organizer
+// or a nested grid is selected).
+export async function addTile(page: Page, tile: string) {
   const panel = await openPanel(page, "Add");
-  if (to) await choose(panel.getByRole("combobox", { name: "Add to" }), { label: to });
   await panel.getByRole("button", { name: tile, exact: true }).click();
   // With an empty cell it asks where (then: a new row at the bottom); else it goes in at once.
   const bottom = page.getByRole("button", { name: "New row at bottom", exact: true });
@@ -116,8 +115,8 @@ export async function addTile(page: Page, tile: string, to?: string) {
 }
 // Add a card (FLOW-459, FLOW-465): it goes on the page, selected, with its
 // Content tab open; returns that tab's "Card content" group.
-export async function addCard(page: Page, to?: string) {
-  await addTile(page, "Card", to);
+export async function addCard(page: Page) {
+  await addTile(page, "Rows");
   const content = inspector(page).getByRole("group", { name: "Card content" });
   await expect(content).toBeVisible();
   return content;

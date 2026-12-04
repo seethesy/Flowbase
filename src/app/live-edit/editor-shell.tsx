@@ -42,7 +42,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { SavedLayout } from "../../../shared/layout";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { roleLabel } from "../../services/users";
-import { draftKey, layoutQueryKey, layoutStyleProblems, pendingCount, pendingProblems, useLiveEdit } from "../copy";
+import { appendOnOpen, draftKey, layoutQueryKey, layoutStyleProblems, pendingCount, pendingProblems, useLiveEdit } from "../copy";
 import { usePermissions } from "../permissions";
 import { changesText, draftChanges, navBase, readDraft, writeDraft, type DraftBases, type LiveEditDraft } from "./edit-draft";
 import {
@@ -61,6 +61,7 @@ import {
 } from "./editor-context";
 import { setPageZoom } from "../../components/shared/screen-scale";
 import { AddPanel, DeletedPanel, StructurePanel } from "./editor-panels";
+import { printable } from "./content-settings";
 import { MenuPanel, WordsPanel } from "./editor-words-menu";
 import { cellCrumb, contentHeight, pct, rowActions, rowElement } from "./grid-canvas";
 
@@ -96,7 +97,18 @@ const recordNouns: Record<string, string> = {
 };
 
 const editable = (target: EventTarget | null) =>
-  target instanceof HTMLElement && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+  target instanceof HTMLElement && Boolean(target.closest("input, textarea, select, [contenteditable='true'], [contenteditable='plaintext-only']"));
+// The words of the selected element (FLOW-525): its own wording, or its
+// canvas text (a text block or box), not those of an element inside it.
+function selectedWords(): HTMLElement | null {
+  for (const element of document.querySelectorAll<HTMLElement>(".page-zoom [data-selected='true']")) {
+    const words = [...element.querySelectorAll<HTMLElement>("[data-copy-id], textarea[data-edit-input]")].find(
+      (candidate) => candidate.closest("[data-selected='true']") === element,
+    );
+    if (words) return words;
+  }
+  return null;
+}
 
 export default function EditorShell({ pageName }: { pageName: string }) {
   const live = useLiveEdit();
@@ -145,6 +157,18 @@ export default function EditorShell({ pageName }: { pageName: string }) {
           grid.selectAll();
         }
         return;
+      }
+      // FLOW-525: typing on a selected text opens its words with the key
+      // added at the end (Q2 A); a stray key never replaces them.
+      if (printable(event) && editor?.selection && !editable(event.target) && !document.querySelector("[role='dialog'][data-state='open'], .live-copy-editor")) {
+        const words = selectedWords();
+        if (words) {
+          event.preventDefault();
+          const open = new MouseEvent("dblclick", { bubbles: true });
+          appendOnOpen.set(open, event.key);
+          words.dispatchEvent(open);
+          return;
+        }
       }
       if (event.key === "Escape" && editor?.selection && !editable(event.target) && !document.querySelector("[role='dialog'][data-state='open'], .live-copy-editor")) {
         // Esc clears a multi-selection (FLOW-467); otherwise it selects the parent.
@@ -434,7 +458,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
         {prefs.panel === "grid" ? (
           <GridPanel />
         ) : prefs.panel === "add" ? (
-          <AddPanel />
+          <AddPanel pageName={pageName} />
         ) : prefs.panel === "structure" ? (
           <StructurePanel />
         ) : prefs.panel === "deleted" ? (

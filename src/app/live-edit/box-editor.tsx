@@ -3,7 +3,7 @@ import { defaultNoteEditRoles } from "../../../shared/notes";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { X } from "lucide-react";
 import { fieldDef, readableFields, type SourceKey } from "../../../shared/fields";
-import { layoutItemGone, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
+import { contentBoxKinds, layoutItemGone, type BoxGrid, type LayoutBox } from "../../../shared/layout";
 import { usePermissions } from "../permissions";
 import { variantNames } from "./text-variants";
 import {
@@ -47,16 +47,19 @@ export function addBox(container: BoxGrid, box: LayoutBox, target?: Target): Box
 export const fieldBox = (boxes: LayoutBox[], field: string): LayoutBox => ({
   id: newBoxId("field", boxes.map((box) => box.id)), kind: "field", field, x: 0, y: 0, w: 1, h: 1,
 });
+// New content's words (FLOW-529): its kind's name; a List starts with two items.
+export const defaultContentText = (kind: (typeof contentBoxKinds)[number]) =>
+  kind === "divider" ? "" : kind === "list" ? "First item\nSecond item" : variantNames[kind];
 // A note box's id is unique on the page too (FLOW-355: it names its notes doc),
 // so it carries a time stamp; a new Note's doc is titled "Note" and every role
 // may edit it.
-export const textBox = (boxes: LayoutBox[], kind: (typeof textVariants)[number]): LayoutBox => ({
-  id: newBoxId(kind === "note" ? `note-${Date.now().toString(36)}` : kind, boxes.map((box) => box.id)), kind, text: variantNames[kind], x: 0, y: 0, w: 1, h: 1,
+export const textBox = (boxes: LayoutBox[], kind: (typeof contentBoxKinds)[number]): LayoutBox => ({
+  id: newBoxId(kind === "note" ? `note-${Date.now().toString(36)}` : kind, boxes.map((box) => box.id)), kind, text: defaultContentText(kind), x: 0, y: 0, w: 1, h: 1,
   ...(kind === "note" && { noteTitle: "Note", editRoles: [...defaultNoteEditRoles] }),
 });
 export const addFieldBox = (container: BoxGrid, field: string, target?: Target) =>
   addBox(container, fieldBox(container.boxes, field), target);
-export const addTextBox = (container: BoxGrid, kind: (typeof textVariants)[number], target?: Target) =>
+export const addTextBox = (container: BoxGrid, kind: (typeof contentBoxKinds)[number], target?: Target) =>
   addBox(container, textBox(container.boxes, kind), target);
 
 // The Add field menu: readable fields not yet on the card.
@@ -94,18 +97,18 @@ export function AddFieldMenu({
   );
 }
 
-export function AddTextMenu({ onAdd }: { onAdd: (kind: (typeof textVariants)[number]) => void }) {
+export function AddTextMenu({ onAdd }: { onAdd: (kind: (typeof contentBoxKinds)[number]) => void }) {
   return (
     <Dropdown
       className="layout-add-text"
       aria-label="Add text"
       value=""
       onChange={(event) => {
-        if (event.target.value) onAdd(event.target.value as (typeof textVariants)[number]);
+        if (event.target.value) onAdd(event.target.value as (typeof contentBoxKinds)[number]);
       }}
     >
       <option value="">Add text…</option>
-      {textVariants.map((kind) => (
+      {contentBoxKinds.map((kind) => (
         <option key={kind} value={kind}>
           {variantNames[kind]}
         </option>

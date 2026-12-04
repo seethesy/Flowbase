@@ -22,6 +22,8 @@ test("saves columns and a text block for everyone, then resets the page", async 
 
   // A heading block, colored; a low-contrast pair blocks Save (FLOW-253 AC).
   await addTile(page, "Heading");
+  // FLOW-525: a canvas text opens for typing on a double click.
+  await page.getByRole("textbox", { name: "Heading text" }).dblclick();
   await page.getByRole("textbox", { name: "Heading text" }).fill("Partner venues");
   const style = await blockTab(page, "Heading", "Style");
   await style.getByRole("button", { name: "Pick text color", exact: true }).click();

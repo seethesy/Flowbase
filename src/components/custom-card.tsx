@@ -1,5 +1,6 @@
 import { LayoutHeader } from "../app/live-edit/layout-deletion";
 import { Link, useNavigate } from "react-router-dom";
+import { createContext, useContext, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../app/queryClient";
@@ -53,7 +54,12 @@ export const refreshCards = () => queryClient.invalidateQueries({ queryKey: ["la
 
 // preview (FLOW-327): the card builder's live preview, without the header's
 // layout controls.
+// FLOW-529: set by the page grid editor around a custom card with boxes, so
+// the card's own grid is edited in place (content can be added into it).
+export const CardBoxesEditor = createContext<((source: SourceKey, row: Record<string, unknown> | null) => ReactNode) | null>(null);
+
 export function CustomCard({ card, cardId, record, preview = false }: { card: CardConfig; cardId: string; record: Record_; preview?: boolean }) {
+  const boxesEditor = useContext(CardBoxesEditor);
   const { actor } = usePermissions();
   const navigate = useNavigate();
   const target = cardTarget(card, record);
@@ -79,7 +85,7 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
     </div>
   );
   return (
-    <section className={`panel layout-card${fold.folded && !fold.keepSpace ? " panel--folded" : ""}`} data-card-id={cardId} aria-label={titled ? undefined : "Card"}>
+    <section className={`panel layout-card${fold.folded && !fold.keepSpace ? " panel--folded" : ""}`} data-card-id={cardId} aria-label={titled ? undefined : card.display.type === "boxes" ? "Fields" : "Rows"}>
       {/* FLOW-459: a card whose heading was deleted shows none. */}
       {!titled ? null : preview ? (
         heading
@@ -101,7 +107,7 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
         <ErrorText message={(rows.error as Error).message} />
       ) : !rows.data ? (
         <LoadingIndicator />
-      ) : !rows.data.length ? (
+      ) : !rows.data.length && !(boxesEditor && card.display.type === "boxes") ? (
         <p className="muted">
           <T id="layout.custom-card.no-data">No data</T>
         </p>
@@ -152,7 +158,8 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
         </div>
       ) : (
         <div className="layout-card-scroll">
-          {rows.data.map((row, index) => {
+          {/* FLOW-529: live edit draws the card's box grid as an organizer that content can go into. */}
+          {boxesEditor && card.display.type === "boxes" ? boxesEditor(source, rows.data[0] ?? null) : rows.data.map((row, index) => {
             const href = card.source.type === "record" ? null : fieldRegistry[source].recordRoute(row);
             return (
               // FLOW-369: no Open link; the row itself opens the record.

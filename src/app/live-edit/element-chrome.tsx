@@ -1,5 +1,5 @@
 import { elementName } from "./element-kinds";
-import { SizePick, Stepper } from "./inspector-controls";
+import { Stepper, TextStyleControls, textSizeActions } from "./inspector-controls";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, EyeOff, Palette, Pencil, Type } from "lucide-react";
 import type { SourceKey } from "../../../shared/fields";
 import { layoutTables, TABLE_PAGE_SIZES, type BlockStyle, type ColumnConfig, type LayoutDoc, type LayoutRow, type TableConfig } from "../../../shared/layout";
@@ -31,7 +31,8 @@ const icon = { size: 14, "aria-hidden": true } as const;
 // editor); false when it has none of its own (a custom card's title).
 function editWords(selectionKey: string) {
   const words = document.querySelector<HTMLElement>(`[data-selectable="${CSS.escape(selectionKey)}"] [data-copy-id]`);
-  words?.click();
+  // FLOW-525: on the page, words open on a double click.
+  words?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
   return Boolean(words);
 }
 
@@ -74,11 +75,14 @@ export function HeaderChrome({
   };
   const kind = text ? "text" : "heading";
   const noun = text ? "text" : "heading";
+  const style = state?.style;
+  // FLOW-525: the page subtitle is a subheading; S/M/L on the toolbar.
+  const textKind = text ? "subheading" : "heading";
   const actions: MiniAction[] = [
     { id: "words", label: "Edit words", name: `Edit words: ${label}`, icon: <Type {...icon} />, onClick: words },
     ...(text ? [] : [{ id: "style", label: "Style", name: `Style ${label}`, icon: <Palette {...icon} />, onClick: () => editor?.showInspector("style") }]),
+    ...textSizeActions(textKind, label, style, (next) => change({ style: next })),
   ];
-  const style = state?.style;
   return (
     <>
       <MiniToolbar kind={kind} name={label} actions={actions} extra={<DeleteLayoutButton name={name} onDelete={remove} />} />
@@ -91,14 +95,7 @@ export function HeaderChrome({
                 Edit words
               </Button>
               <p className="muted layout-inspector-hint">Live values show as chips; Insert value puts one back.</p>
-              {!text && (
-                <SizePick
-                  label="Size"
-                  value={style?.titleSize}
-                  names={{ small: "S", normal: "M", large: "L" }}
-                  onChange={(titleSize) => change({ style: { ...style, titleSize } })}
-                />
-              )}
+              <TextStyleControls kind={textKind} style={style} onChange={(next) => change({ style: next })} />
               <DeleteLayoutButton name={name} onDelete={remove} label={`Delete this ${noun}`} />
             </>
           ),
@@ -166,6 +163,7 @@ export function RowItemChrome({
     { id: "left", label: "Move left", name: `Move ${item.name} left`, icon: <ChevronLeft {...icon} />, disabled: position <= 0 ? "It is already first in its row." : undefined, onClick: () => move(-1) },
     { id: "right", label: "Move right", name: `Move ${item.name} right`, icon: <ChevronRight {...icon} />, disabled: position < 0 || position >= live.length - 1 ? "It is already last in its row." : undefined, onClick: () => move(1) },
     { id: "hide", label: "Hide", name: `Hide ${item.name}`, icon: <EyeOff {...icon} />, onClick: hide },
+    ...textSizeActions("label", item.name, state?.style, (style) => setItem({ style })),
   ];
   return (
     <>
@@ -181,6 +179,7 @@ export function RowItemChrome({
               }}>
                 Edit words
               </Button>
+              <TextStyleControls kind="label" style={state?.style} onChange={(style) => setItem({ style })} />
               <h4 className="layout-inspector-subhead">What it does</h4>
               <p className="muted">Set by Flowbase. Hiding or deleting it hides the button only: who may do this is set in Roles and permissions.</p>
             </>

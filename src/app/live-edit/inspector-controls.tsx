@@ -1,8 +1,11 @@
 import { pct } from "./grid-canvas";
 import { useState } from "react";
-import { borderStyleOptions, paddingOptions, presetPx, SPACING_MAX, titleSizeOptions, type BlockStyle, type Sides } from "../../../shared/layout";
+import { borderStyleOptions, paddingOptions, presetPx, SPACING_MAX, textAlignOptions, textSizeOptions, TEXT_PX, titleSizeOptions, type BlockStyle, type FontStyle, type Sides } from "../../../shared/layout";
+import { TEXT_SIZES, textSizePx, withFont, type TextKind } from "../../../shared/text-style";
 import { Dropdown } from "../../components/ui/Dropdown";
-export { ColorField } from "./color-palette";
+import { RoundCheck } from "../../components/ui/round-check";
+import { ColorField } from "./color-palette";
+export { ColorField };
 
 // Shared editor controls. Preset labels and saved values stay compatible;
 // callers can supply the follow-up editor's wording without a local copy.
@@ -191,4 +194,100 @@ function PercentSize({ label, value, onApply, suffix, px = false }: Omit<Percent
       <span>{suffix}</span>
     </label>
   );
+}
+
+// ---- Text sizes (FLOW-525) ----------------------------------------------------------
+// S/M/L for any text, with the kind's px in each button's title, and an
+// Advanced section (collapsed) for an exact size, bold, italic, underline,
+// strikethrough, highlight, align, line height and letter case. Saved in the
+// text's style (`font`); Default clears all of it.
+export function TextStyleControls({ kind, style, onChange }: { kind: TextKind; style: BlockStyle | undefined; onChange: (style: BlockStyle | undefined) => void }) {
+  const font: FontStyle = style?.font ?? {};
+  const size = font.size ?? (kind === "heading" ? style?.titleSize : undefined);
+  const [open, setOpen] = useState(() => Object.keys(font).some((key) => key !== "size"));
+  const set = (patch: Partial<FontStyle>) => onChange(withFont(style, { ...font, ...(kind === "heading" && style?.titleSize && !font.size ? { size: style.titleSize } : {}), ...patch }));
+  const sizes = TEXT_SIZES[kind];
+  const check = (key: "bold" | "italic" | "underline" | "strike" | "upper", label: string) => (
+    <label key={key} className="layout-inspector-check">
+      <RoundCheck checked={Boolean(font[key])} onChange={(event) => set({ [key]: event.target.checked || undefined })} />
+      <span>{label}</span>
+    </label>
+  );
+  return (
+    <div className="layout-text-style" role="group" aria-label="Text size">
+      <fieldset className="layout-style-choice">
+        <legend>Size</legend>
+        {textSizeOptions.map((option) => (
+          <button
+            type="button"
+            key={option}
+            title={`${sizes[option]} px`}
+            aria-label={`Size ${{ small: "S", normal: "M", large: "L" }[option]} (${sizes[option]} px)`}
+            aria-pressed={!font.px && size === option}
+            onClick={() => set({ size: !font.px && size === option ? undefined : option, px: undefined })}
+          >
+            {{ small: "S", normal: "M", large: "L" }[option]}
+          </button>
+        ))}
+      </fieldset>
+      <button type="button" className="layout-px-sides-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Advanced ▾" : "Advanced ›"}
+      </button>
+      {open && (
+        <div className="layout-px-panel layout-text-advanced" role="group" aria-label="Advanced text">
+          <div className="layout-px-row">
+            <span>Exact size</span>
+            <Stepper label="Exact size px" value={font.px ?? textSizePx(kind, style) ?? sizes.normal} min={TEXT_PX.min} max={TEXT_PX.max} onChange={(px) => set({ px })} />
+          </div>
+          <div className="layout-text-checks">
+            {check("bold", "Bold")}
+            {check("italic", "Italic")}
+            {check("underline", "Underline")}
+            {check("strike", "Strikethrough")}
+          </div>
+          <ColorField label="Highlight" value={font.highlight} onChange={(highlight) => set({ highlight })} />
+          <Choice label="Align" value={font.align} options={textAlignOptions} names={{ left: "Left", center: "Center", right: "Right" }} onChange={(align) => set({ align })} />
+          <div className="layout-px-row">
+            <span>Line height</span>
+            <Dropdown
+              aria-label="Line height"
+              value={font.lineHeight ? String(font.lineHeight) : ""}
+              options={[{ value: "", label: "Default" }, ...lineHeights.map((value) => ({ value: String(value), label: String(value) }))]}
+              onValueChange={(value) => set({ lineHeight: value ? Number(value) : undefined })}
+            />
+          </div>
+          <div className="layout-px-row">
+            <span>Letter case</span>
+            <Dropdown
+              aria-label="Letter case"
+              value={font.upper ? "upper" : "typed"}
+              options={[{ value: "typed", label: "As typed" }, { value: "upper", label: "UPPER" }]}
+              onValueChange={(value) => set({ upper: value === "upper" || undefined })}
+            />
+          </div>
+        </div>
+      )}
+      <button type="button" className="layout-px-sides-toggle" disabled={!style?.font && !(kind === "heading" && style?.titleSize)} onClick={() => onChange(withFont(style, undefined))}>
+        Default text
+      </button>
+    </div>
+  );
+}
+const lineHeights = [1, 1.2, 1.4, 1.6, 1.8, 2] as const;
+
+// S, M and L on a text's mini toolbar (FLOW-525): three actions whose ids
+// the registry lists (`small`, `normal`, `large`) for every kind of text.
+export function textSizeActions(kind: TextKind, name: string, style: BlockStyle | undefined, onChange: (style: BlockStyle | undefined) => void) {
+  const font = style?.font ?? {};
+  const size = font.px ? undefined : (font.size ?? (kind === "heading" ? style?.titleSize : undefined));
+  return textSizeOptions.map((option) => {
+    const letter = { small: "S", normal: "M", large: "L" }[option];
+    return {
+      id: option,
+      label: letter,
+      name: `Size ${letter}: ${name}`,
+      pressed: size === option,
+      onClick: () => onChange(withFont(style, { ...font, size: size === option ? undefined : option, px: undefined })),
+    };
+  });
 }

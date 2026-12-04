@@ -1,12 +1,11 @@
 import { elementName, type ElementKind } from "./element-kinds";
-import { useEffect, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Eye, EyeOff, Lock, Search, Unlock } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { Dropdown } from "../../components/ui/Dropdown";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { DeleteLayoutButton } from "./layout-deletion";
 import { addName } from "./text-variants";
-import { ADD_MIME, useEditor, type AddWhat, type PageTools, type TreeNode } from "./editor-context";
+import { ADD_MIME, useEditor, type AddWhat, type GridHandle, type PageTools, type TreeNode } from "./editor-context";
 
 // The rail's Add, Structure and Deleted panels (FLOW-465, FLOW-466), working
 // through the page grid editor's PageTools. Loaded with the editor shell, only
@@ -20,30 +19,92 @@ function usePages(): PageTools[] {
   return [...pages.filter((page) => page.main), ...pages.filter((page) => !page.main)];
 }
 
-// ---- Add (FLOW-465) ---------------------------------------------------------------
+// ---- Add (FLOW-465, FLOW-529) ------------------------------------------------------
 
-type Tile = { what: AddWhat; group: "Cards" | "Tables" | "Content"; hint: string };
+// Organizers hold other things (rows of a list, a record's fields, a table);
+// content goes on the page or into an organizer's own grid.
+type Tile = { what: AddWhat; group: "Organizers" | "Content"; hint: string };
 const tiles: Tile[] = [
-  { what: { kind: "card" }, group: "Cards", hint: "Rows from a list you choose in its Content tab" },
-  { what: { kind: "card", preset: "Standard" }, group: "Cards", hint: "A card with a border" },
-  { what: { kind: "card", preset: "Elevated" }, group: "Cards", hint: "A card with a shadow" },
-  { what: { kind: "card", preset: "Minimal" }, group: "Cards", hint: "A light, compact card" },
-  { what: { kind: "fields" }, group: "Cards", hint: "One record's fields as boxes" },
-  { what: { kind: "table" }, group: "Tables", hint: "A table of rows, columns set in its Content tab" },
+  { what: { kind: "card" }, group: "Organizers", hint: "Rows from a list you choose in its Content tab" },
+  { what: { kind: "card", preset: "Standard" }, group: "Organizers", hint: "Rows with a border" },
+  { what: { kind: "card", preset: "Elevated" }, group: "Organizers", hint: "Rows with a shadow" },
+  { what: { kind: "card", preset: "Minimal" }, group: "Organizers", hint: "Light, compact rows" },
+  { what: { kind: "fields" }, group: "Organizers", hint: "One record's fields as boxes" },
+  { what: { kind: "table" }, group: "Organizers", hint: "A table of rows, columns set in its Content tab" },
   { what: { kind: "text", variant: "text" }, group: "Content", hint: "A paragraph of words" },
   { what: { kind: "text", variant: "heading" }, group: "Content", hint: "A heading line" },
+  { what: { kind: "text", variant: "button" }, group: "Content", hint: "A label that opens a Flowbase page or a web link" },
+  { what: { kind: "text", variant: "list" }, group: "Content", hint: "Bulleted or numbered lines" },
   { what: { kind: "text", variant: "note" }, group: "Content", hint: "A notes doc people can edit" },
   { what: { kind: "text", variant: "divider" }, group: "Content", hint: "A line across its cell" },
 ];
-const addTabs = ["All", "Cards", "Tables", "Content"] as const;
+const addTabs = ["All", "Organizers", "Content"] as const;
+export const isContent = (what: AddWhat) => what.kind === "text";
 
-export function AddPanel() {
-  const pages = usePages();
-  const [to, setTo] = useState<string | null>(null);
+// Where a clicked tile goes (FLOW-529): the selected organizer (an element in
+// its grid, or the organizer itself), else the selected nested page grid (an
+// Event tab's grid), else the page. Dragging places where dropped.
+export type AddDestination = {
+  key: string;
+  label: string;
+  organizer: boolean;
+  refusal: (what: AddWhat) => string | undefined;
+  startAdd: (what: AddWhat) => void;
+  placing: boolean;
+};
+export function addDestination(grids: readonly GridHandle[], selection: { key: string; gridKey?: string } | null | undefined, mainLabel: string): AddDestination | undefined {
+  const pages = grids.flatMap((grid) => (grid.page ? [{ grid, page: grid.page }] : []));
+  const main = pages.find((each) => each.page.main) ?? pages[0];
+  const organizer = selection
+    ? grids.find((grid) => grid.organizer && (grid.key === selection.gridKey || grid.organizer.ownerKey === selection.key))
+    : undefined;
+  if (organizer?.organizer) {
+    const tools = organizer.organizer;
+    return {
+      key: organizer.key,
+      label: tools.label,
+      organizer: true,
+      refusal: (what) => (isContent(what) ? tools.refusal(what) : "An organizer can't go inside another organizer. Press Esc to add to the page."),
+      startAdd: tools.startAdd,
+      placing: tools.placing,
+    };
+  }
+  const nested = selection ? pages.find((each) => !each.page.main && each.grid.key === selection.gridKey) : undefined;
+  const page = nested ?? main;
+  if (!page) return undefined;
+  return {
+    key: page.grid.key,
+    label: page.page.main ? mainLabel : page.page.label,
+    organizer: false,
+    refusal: page.page.refusal,
+    startAdd: page.page.startAdd,
+    placing: page.page.placing,
+  };
+}
+// The page's own name in "Adding to:" ("Event page").
+export const pageLabel = (pageName: string) => (/page$/i.test(pageName.trim()) ? pageName.trim() : `${pageName.trim()} page`);
+
+export function AddPanel({ pageName = "This page" }: { pageName?: string }) {
+  const editor = useEditor();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<(typeof addTabs)[number]>("All");
-  const page = pages.find((each) => each.pageKey === to) ?? pages[0];
-  if (!page) return <p className="muted">This page has no grid to add to.</p>;
+  // Esc resets the destination to the page until something else is selected.
+  const [toPage, setToPage] = useState<string | null>(null);
+  const selection = editor?.selection;
+  const latest = useRef(selection?.key ?? "");
+  latest.current = selection?.key ?? "";
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      // After the canvas has handled Esc (it selects the parent).
+      window.setTimeout(() => setToPage(latest.current), 0);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  const reset = toPage !== null && toPage === (selection?.key ?? "");
+  const destination = addDestination(editor?.grids ?? [], reset ? null : selection, pageLabel(pageName));
+  if (!destination) return <p className="muted">This page has no grid to add to.</p>;
   const words = query.trim().toLowerCase();
   const shown = tiles.filter(
     (tile) => (tab === "All" || tile.group === tab) && (!words || `${addName(tile.what)} ${tile.hint}`.toLowerCase().includes(words)),
@@ -54,18 +115,9 @@ export function AddPanel() {
         <Search size={14} aria-hidden="true" />
         <input type="search" aria-label="Search elements" placeholder="Search elements" value={query} onChange={(event) => setQuery(event.target.value)} />
       </label>
-      {pages.length > 1 && (
-        <label className="form-field">
-          <span>Add to</span>
-          <Dropdown aria-label="Add to" value={page.pageKey} onChange={(event) => setTo(event.target.value)}>
-            {pages.map((each) => (
-              <option key={each.pageKey} value={each.pageKey}>
-                {each.label}
-              </option>
-            ))}
-          </Dropdown>
-        </label>
-      )}
+      <p className="editor-add-to" role="status" aria-live="polite">
+        Adding to: <strong>{destination.label}</strong>
+      </p>
       <div className="editor-tabs" role="tablist" aria-label="Element kinds">
         {addTabs.map((name) => (
           <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => setTab(name)}>
@@ -74,44 +126,55 @@ export function AddPanel() {
         ))}
       </div>
       <p className="muted editor-hint">
-        {page.placing ? "Pick an empty cell on the page, or New row at bottom in the bar below." : "Drag onto an empty cell or between rows, or click and then pick a cell."}
+        {destination.placing
+          ? "Pick an empty cell, or New row at bottom in the bar below."
+          : "Drag onto an empty cell (an organizer's too) or between rows, or click and then pick a cell. Esc adds to the page."}
       </p>
       {shown.length === 0 ? (
         <p className="muted">Nothing matches.</p>
       ) : (
-        <ul className="editor-tiles" role="list">
-          {shown.map((tile) => {
-            const name = addName(tile.what);
-            const why = page.refusal(tile.what);
-            const id = `add-why-${name.replace(/\W+/g, "-").toLowerCase()}`;
-            return (
-              <li key={name}>
-                <button
-                  type="button"
-                  className="editor-tile"
-                  aria-label={name}
-                  draggable={!why}
-                  aria-disabled={why ? true : undefined}
-                  aria-describedby={why ? id : undefined}
-                  title={why ?? tile.hint}
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData(ADD_MIME, JSON.stringify(tile.what));
-                    event.dataTransfer.effectAllowed = "copy";
-                  }}
-                  onClick={() => (why ? undefined : page.startAdd(tile.what))}
-                >
-                  <strong>{name}</strong>
-                  <small>{tile.hint}</small>
-                </button>
-                {why && (
-                  <small id={id} className="editor-tile-why">
-                    {why}
-                  </small>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        (["Organizers", "Content"] as const).map((group) => {
+          const list = shown.filter((tile) => tile.group === group);
+          if (!list.length) return null;
+          return (
+            <section key={group} aria-label={group} className="editor-tile-group">
+              <h4>{group}</h4>
+              <ul className="editor-tiles" role="list">
+                {list.map((tile) => {
+                  const name = addName(tile.what);
+                  const why = destination.refusal(tile.what);
+                  const id = `add-why-${name.replace(/\W+/g, "-").toLowerCase()}`;
+                  return (
+                    <li key={name}>
+                      <button
+                        type="button"
+                        className="editor-tile"
+                        aria-label={name}
+                        draggable
+                        aria-disabled={why ? true : undefined}
+                        aria-describedby={why ? id : undefined}
+                        title={why ?? tile.hint}
+                        onDragStart={(event) => {
+                          event.dataTransfer.setData(ADD_MIME, JSON.stringify(tile.what));
+                          event.dataTransfer.effectAllowed = "copy";
+                        }}
+                        onClick={() => (why ? editor?.announce(why, true) : destination.startAdd(tile.what))}
+                      >
+                        <strong>{name}</strong>
+                        <small>{tile.hint}</small>
+                      </button>
+                      {why && (
+                        <small id={id} className="editor-tile-why">
+                          {why}
+                        </small>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })
       )}
       <p className="muted editor-hint">Buttons and filters belong to their page or table: select one on the page to change it.</p>
     </div>

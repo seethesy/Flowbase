@@ -1,5 +1,6 @@
 import type { LayoutBlock, LayoutBox } from "../../../shared/layout";
 import type { SelectionKind } from "./editor-context";
+import type { TextKind } from "../../../shared/text-style";
 
 // One description per element, independent of the saved layout format. The
 // page/box profiles preserve today's capabilities; future tickets can change
@@ -11,7 +12,8 @@ type ElementDescription = Profile & {
   name: string;
   style: StyleKind;
   styles: readonly string[];
-  textSizes?: { small: string; normal: string; large: string };
+  // FLOW-525: the kind of text it is, for its S/M/L sizes (shared/text-style.ts).
+  text?: TextKind;
   page?: Profile;
   box?: Profile;
 };
@@ -23,26 +25,29 @@ const cardStyles = [...surface, "shadow", "presets", "titleSize"];
 const boxStyles = [...surface, "shadow", "presets"];
 const page = { tabs: full, actions: gridActions, style: "card" as const, styles: cardStyles };
 const box = { tabs: full, actions: ["edit", "move", "lock", "forward", "back", "delete"], style: "box" as const, styles: boxStyles };
-// Existing title-size CSS presets; M leaves the element's own size intact.
-const sizes = { small: "0.95rem", normal: "inherit", large: "1.5rem" };
-const entry = (name: string, style: StyleKind, tabs: readonly InspectorTabId[], actions: readonly string[], textSizes?: ElementDescription["textSizes"]): ElementDescription =>
-  ({ name, style, tabs, actions, styles: style === "card" ? cardStyles : style === "box" ? boxStyles : style === "button" ? [...surface.filter((option) => option !== "accent"), "buttonShape", "buttonSize", "buttonColors"] : surface, textSizes });
+const entry = (name: string, style: StyleKind, tabs: readonly InspectorTabId[], actions: readonly string[], text?: TextKind): ElementDescription =>
+  ({ name, style, tabs, actions, styles: style === "card" ? cardStyles : style === "box" ? boxStyles : style === "button" ? [...surface.filter((option) => option !== "accent"), "buttonShape", "buttonSize", "buttonColors"] : surface, text });
+// FLOW-525: S, M and L on the mini toolbar of every text.
+const sized = (actions: readonly string[]) => [...actions.slice(0, -1), "small", "normal", "large", ...actions.slice(-1)];
 export const elementKinds = {
-  block: entry("Card", "card", full, gridActions, sizes),
-  card: entry("Card", "card", full, gridActions, sizes),
-  fields: entry("Fields", "card", full, gridActions, sizes),
-  "table-card": entry("Table", "card", full, gridActions, sizes),
-  box: entry("Box", "box", full, gridActions, sizes),
-  field: entry("Field box", "box", full, ["move", "lock", "hide", "forward", "back", "delete"], sizes),
-  heading: { ...entry("Heading", "inline", inline, ["words", "style", "delete"], sizes), page, box },
-  text: { ...entry("Text", "inline", ["content", "visibility"], ["words", "delete"], sizes), page, box },
-  note: { ...entry("Note", "box", full, gridActions, sizes), page, box },
+  block: entry("Card", "card", full, gridActions),
+  // FLOW-529: custom cards are organizers: "Rows" (a list) and "Fields" (one
+  // record's fields as boxes); content can be added into their grids.
+  card: entry("Rows", "card", full, gridActions),
+  fields: entry("Fields", "card", full, gridActions),
+  "table-card": entry("Table", "card", full, gridActions),
+  box: entry("Box", "box", full, gridActions),
+  field: entry("Field box", "box", full, ["move", "lock", "hide", "forward", "back", "delete"]),
+  heading: { ...entry("Heading", "inline", inline, sized(["words", "style", "delete"]), "heading"), page: { ...page, actions: sized(gridActions) }, box: { ...box, actions: sized(box.actions) } },
+  text: { ...entry("Text", "inline", ["content", "visibility"], sized(["words", "delete"]), "body"), page: { ...page, actions: sized(gridActions) }, box: { ...box, actions: sized(box.actions) } },
+  subheading: entry("Subheading", "inline", ["content", "visibility"], sized(["words", "delete"]), "subheading"),
+  note: { ...entry("Note", "box", full, gridActions, "body"), page: { ...page, actions: sized(gridActions) }, box: { ...box, actions: sized(box.actions) } },
   divider: { ...entry("Divider", "box", full, gridActions), page },
-  button: entry("Button", "button", inline, ["edit", "left", "right", "hide", "delete"], sizes),
+  button: { ...entry("Button", "button", inline, sized(["edit", "left", "right", "hide", "delete"]), "label"), page: { ...page, actions: sized(gridActions) }, box: { ...box, actions: sized(box.actions) } },
   filters: entry("Filter bar", "inline", inline, ["edit", "hide"]),
-  table: entry("Table", "inline", ["content", "visibility"], ["edit", "hide", "delete"], sizes),
-  hint: entry("Hint text", "inline", ["content", "visibility"], ["words", "delete"], sizes),
-  list: entry("List", "inline", inline, ["edit", "hide"], sizes),
+  table: entry("Table", "inline", ["content", "visibility"], ["edit", "hide", "delete"]),
+  hint: entry("Hint text", "inline", ["content", "visibility"], sized(["words", "delete"]), "label"),
+  list: { ...entry("List", "inline", inline, ["edit", "hide"], "body"), page: { ...page, actions: sized(gridActions) }, box: { ...box, actions: sized(box.actions) } },
   row: entry("Row", "inline", [], []),
   cell: entry("Cell", "inline", [], []),
   stack: entry("Stack", "inline", [], []),
@@ -55,4 +60,6 @@ export function describeElement(kind: ElementKind, context?: ElementContext): El
 }
 export const elementName = (kind: ElementKind, label?: string) => label || elementKinds[kind].name;
 export const blockElementKind = (block: LayoutBlock): ElementKind => block.kind === "text" ? block.variant : block.kind === "card" ? (block.card.display.type === "boxes" ? "fields" : "card") : "block";
+// The kind of text an element is (FLOW-525), or undefined when it has none.
+export const textKindOf = (kind: ElementKind) => describeElement(kind).text;
 export const boxElementKind = (box: LayoutBox): ElementKind => box.kind;

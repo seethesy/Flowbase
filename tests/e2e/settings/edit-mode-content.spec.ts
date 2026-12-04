@@ -1,0 +1,242 @@
+import { eq } from "drizzle-orm";
+import { test, expect, type Page } from "../auth-fixture";
+import { browserDb, seedRecords } from "../database";
+import { fallGala, juniper } from "../fixtures";
+import { uiLayout } from "../../../worker/db/schema";
+import type { LayoutBlock, LayoutDoc } from "../../../shared/layout";
+import { builtin, editBlock, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
+import { cancelEditing, editorBar, inspectorTab, openPanel, saveAndExit, select, selectElement, startEditing } from "../live-edit";
+import { crowdingIn, expectNoCrowding } from "../no-crowding";
+
+// On the real Worker and database:
+// - FLOW-525: nothing on the page acts while editing (a click selects, a
+//   double click or typing edits words); every text has S/M/L and Advanced.
+// - FLOW-527: the word editor and inspector tabs have no crowded controls.
+// - FLOW-529: the Add panel's Organizers and Content; content goes into the
+//   selected organizer; a Button opens a Flowbase page.
+
+const KEY = "inventory.bar";
+const PATH = "/#/inventory/bar";
+const stored = async (pageKey: string) =>
+  browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, pageKey)))[0]?.layout as LayoutDoc | undefined);
+const text = (id: string, variant: string, words: string, x: number, y: number, extra: Record<string, unknown> = {}) =>
+  ({ kind: "text", id, variant, text: words, x, y, w: 1, h: 1, ...extra }) as unknown as LayoutBlock;
+
+// The bar's list, then a heading, words and a note, then an empty row.
+async function seedBar(page: Page, blocks: LayoutBlock[] = []) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(PATH);
+  const doc = rowsDoc(
+    [row([10000], 3000), row([3400, 3300, 3300], 2000), row([5000, 5000], 2000)],
+    [builtin("list", 0, 0), text("heading-1", "heading", "Bar heading", 0, 1), text("text-1", "text", "Bar words", 1, 1), text("note-1", "note", "Bar note", 2, 1), ...blocks],
+  );
+  const result = await putLayout(page, KEY, doc);
+  expect(result.status, JSON.stringify(result.body)).toBe(200);
+  await page.reload();
+  await expect(viewBlock(page, KEY, "list")).toBeVisible();
+}
+const fontPx = (page: Page, id: string, selector: string) =>
+  viewBlock(page, KEY, id).locator(selector).first().evaluate((element) => getComputedStyle(element).fontSize);
+
+// ---- FLOW-525 ------------------------------------------------------------------
+
+test("FLOW-525 AC1: in edit mode a button and a link select and don't act; outside edit mode they do", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/proposals");
+  const newProposal = page.getByRole("button", { name: "New proposal", exact: true });
+  await startEditing(page);
+  await newProposal.click();
+  await expect(page.getByRole("toolbar", { name: "New proposal tools" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "New proposal" })).toHaveCount(0);
+  await cancelEditing(page);
+  await newProposal.click();
+  await expect(page.getByRole("dialog", { name: "New proposal" })).toBeVisible();
+
+  await page.goto("/#/recipes/client");
+  const print = page.getByRole("link", { name: "Print all dishes" });
+  await startEditing(page);
+  await print.click();
+  await expect(page).toHaveURL(/#\/recipes\/client$/);
+  await expect(page.getByRole("toolbar", { name: "Print tools" })).toBeVisible();
+  await cancelEditing(page);
+  await print.click();
+  await expect(page).toHaveURL(/#\/print\/recipes\/client/);
+});
+
+test("FLOW-525 AC2: a double click on a heading edits its words; typing on a selected heading adds the key", async ({ page }) => {
+  await seedBar(page);
+  await startEditing(page);
+  const heading = editBlock(page, KEY, "heading-1").getByRole("textbox", { name: "Heading text" });
+  // One click selects; the words stay read-only.
+  await heading.click();
+  await expect(heading).toHaveAttribute("readonly", "");
+  await heading.dblclick();
+  await expect(heading).not.toHaveAttribute("readonly", "");
+  await page.keyboard.press("Escape");
+  await expect(heading).toHaveAttribute("readonly", "");
+  await select(page, namedBlock(page, KEY, "Heading"), "Heading");
+  await page.keyboard.press("x");
+  await expect(heading).toHaveValue("Bar headingx");
+  await cancelEditing(page);
+
+  // App wording: a double click opens the word editor, as does typing on it.
+  const editor = page.getByRole("dialog", { name: "Edit text" });
+  await startEditing(page);
+  const words = await selectElement(page, "Page heading");
+  await words.dblclick();
+  await expect(editor).toBeVisible();
+  await editor.getByRole("button", { name: "Done" }).click();
+  await selectElement(page, "Page heading");
+  await page.keyboard.press("x");
+  await expect(editor.getByRole("textbox", { name: "Text" })).toHaveValue(/x$/);
+  await cancelEditing(page);
+});
+
+test("FLOW-525 AC3: a heading set to L is 26 px and words set to L 17 px after save and reload", async ({ page }) => {
+  await seedBar(page);
+  await startEditing(page);
+  const headingTools = await select(page, namedBlock(page, KEY, "Heading"), "Heading");
+  await headingTools.getByRole("button", { name: "Size L: Heading" }).click();
+  const textTools = await select(page, namedBlock(page, KEY, "Text"), "Text");
+  await textTools.getByRole("button", { name: "Size L: Text" }).click();
+  await saveAndExit(page);
+  await page.reload();
+  expect(await fontPx(page, "heading-1", "h2")).toBe("26px");
+  expect(await fontPx(page, "text-1", "p")).toBe("17px");
+  const doc = (await stored(KEY))!;
+  expect(doc.blocks.find((block) => block.id === "heading-1")).toMatchObject({ style: { font: { size: "large" } } });
+});
+
+test("FLOW-525 AC4: Advanced exact size, italic, highlight and center persist; Default removes them", async ({ page }) => {
+  await seedBar(page);
+  await startEditing(page);
+  await select(page, namedBlock(page, KEY, "Text"), "Text");
+  const content = await inspectorTab(page, "Content");
+  await content.getByRole("button", { name: "Advanced ›" }).click();
+  const exact = content.getByRole("spinbutton", { name: "Exact size px" });
+  await exact.fill("22");
+  await content.getByRole("checkbox", { name: "Italic" }).check();
+  await content.getByRole("button", { name: "Pick highlight" }).click();
+  await content.getByRole("button", { name: "Highlight: Soft green" }).click();
+  await content.getByRole("button", { name: "Center" }).click();
+  await saveAndExit(page);
+  await page.reload();
+  const words = viewBlock(page, KEY, "text-1").locator("p");
+  await expect(words).toHaveCSS("font-size", "22px");
+  await expect(words).toHaveCSS("font-style", "italic");
+  await expect(words).toHaveCSS("text-align", "center");
+  expect((await stored(KEY))!.blocks.find((block) => block.id === "text-1")).toMatchObject({
+    style: { font: { px: 22, italic: true, highlight: "#edf3ee", align: "center" } },
+  });
+
+  await startEditing(page);
+  await select(page, namedBlock(page, KEY, "Text"), "Text");
+  await (await inspectorTab(page, "Content")).getByRole("button", { name: "Default text" }).click();
+  await saveAndExit(page);
+  await page.reload();
+  await expect(viewBlock(page, KEY, "text-1").locator("p")).toHaveCSS("font-style", "normal");
+  const block = (await stored(KEY))!.blocks.find((b) => b.id === "text-1") as { style?: { font?: unknown } };
+  expect(block.style?.font).toBeUndefined();
+});
+
+test("FLOW-525 AC5: a note can't be typed into after one click or a key; a double click opens it", async ({ page }) => {
+  await seedBar(page);
+  await startEditing(page);
+  const note = editBlock(page, KEY, "note-1").getByRole("textbox", { name: "Note text" });
+  await note.click();
+  await page.keyboard.type("zz");
+  await expect(note).toHaveValue("Bar note");
+  await expect(note).toHaveAttribute("readonly", "");
+  await note.dblclick();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  await expect(note).toHaveValue("Bar note!");
+  await cancelEditing(page);
+});
+
+// ---- FLOW-529 ------------------------------------------------------------------
+
+test("FLOW-529 AC1/AC5: the Add panel groups Organizers and Content, with no Add to menu", async ({ page }) => {
+  await seedBar(page);
+  await startEditing(page);
+  const add = await openPanel(page, "Add");
+  await expect(add.getByRole("combobox", { name: "Add to" })).toHaveCount(0);
+  await expect(add.getByText("Adding to:")).toContainText("Inventory");
+  await add.getByRole("tab", { name: "Organizers" }).click();
+  for (const name of ["Rows", "Rows · Elevated", "Fields", "Table"]) await expect(add.getByRole("button", { name, exact: true })).toBeVisible();
+  await add.getByRole("tab", { name: "Content" }).click();
+  for (const name of ["Text", "Heading", "Button", "List", "Note", "Divider"]) await expect(add.getByRole("button", { name, exact: true })).toBeVisible();
+  await expect(add.getByRole("button", { name: "Rows", exact: true })).toHaveCount(0);
+  await cancelEditing(page);
+});
+
+test("FLOW-529 AC3: selecting an organizer adds content into it; Esc goes back to the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const event = fallGala();
+  await seedRecords({ clients: [juniper()], events: [event] });
+  await page.goto(`/#/events/${event.id}`);
+  const card = {
+    kind: "card", id: "card-facts", x: 0, y: 0, w: 1, h: 1,
+    card: { title: "Facts", source: { type: "record" }, display: { type: "boxes", boxes: [], grid: { rows: [{ height: 120, cols: [5000, 5000], merges: [], stacks: [] }] } } },
+  } as unknown as LayoutBlock;
+  expect((await putLayout(page, "events.detail", rowsDoc([row([10000], 4000)], [card]))).status).toBe(200);
+  await page.reload();
+  await startEditing(page);
+  const add = await openPanel(page, "Add");
+  await expect(add.getByText("Adding to:")).toContainText("Event page");
+  await select(page, editBlock(page, "events.detail", "card-facts"), "Facts");
+  await expect(add.getByText("Adding to:")).toContainText("Facts");
+  await add.getByRole("tab", { name: "Content" }).click();
+  await add.getByRole("button", { name: "Heading", exact: true }).click();
+  await saveAndExit(page);
+  const saved = (await stored("events.detail"))!.blocks.find((block) => block.id === "card-facts") as unknown as { card: { display: { boxes: { kind: string }[] } } };
+  expect(saved.card.display.boxes.map((box) => box.kind)).toContain("heading");
+  await expect(viewBlock(page, "events.detail", "card-facts").getByText("Heading", { exact: true })).toBeVisible();
+
+  await startEditing(page);
+  const again = await openPanel(page, "Add");
+  await select(page, editBlock(page, "events.detail", "card-facts"), "Facts");
+  await expect(again.getByText("Adding to:")).toContainText("Facts");
+  await page.keyboard.press("Escape");
+  await expect(again.getByText("Adding to:")).toContainText("Event page");
+  await cancelEditing(page);
+});
+
+test("FLOW-529 AC4: a Button set to a Flowbase page opens it in view mode", async ({ page }) => {
+  await seedBar(page, [text("button-1", "button", "Go to sales", 0, 2)]);
+  await startEditing(page);
+  await select(page, namedBlock(page, KEY, "Button"), "Button");
+  const content = await inspectorTab(page, "Content");
+  await content.getByRole("radio", { name: "Flowbase page" }).check();
+  await content.getByRole("combobox", { name: "Flowbase page" }).click();
+  await page.getByRole("option", { name: "Sales › Overview" }).click();
+  await saveAndExit(page);
+  await viewBlock(page, KEY, "button-1").getByRole("link", { name: "Go to sales" }).click();
+  await expect(page).toHaveURL(/#\/sales\/overview/);
+});
+
+// ---- FLOW-527 ------------------------------------------------------------------
+
+test("FLOW-527: the word editor and each inspector tab have no crowded controls at 1280 x 800", async ({ page }) => {
+  await seedBar(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await startEditing(page);
+  await select(page, namedBlock(page, KEY, "Text"), "Text");
+  for (const tab of ["Content", "Layout", "Style", "Visibility"] as const) {
+    const panel = await inspectorTab(page, tab).catch(() => null);
+    if (panel) await expectNoCrowding(panel);
+  }
+  const words = await selectElement(page, "Page heading");
+  await words.dblclick();
+  const editor = page.getByRole("dialog", { name: "Edit text" });
+  await expectNoCrowding(editor);
+  // The check fails on crowded controls: two buttons pushed together.
+  await editor.evaluate((element) => {
+    const actions = element.querySelector(".live-copy-editor-actions") as HTMLElement | null;
+    if (actions) actions.style.gap = "0px";
+    for (const button of element.querySelectorAll<HTMLElement>(".live-copy-editor-actions button")) button.style.margin = "0";
+  });
+  expect((await crowdingIn(editor)).length).toBeGreaterThan(0);
+  await expect(editorBar(page)).toBeVisible();
+  await cancelEditing(page);
+});
