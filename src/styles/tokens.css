@@ -68,8 +68,8 @@
   --space-6: 32px;
   --gap-control: var(--space-2);
   --gap-items: var(--space-3);
-  /* Layer scale, lowest to highest. Every z-index in src/**/*.css uses one of
-     these (tests/core/z-index-tokens.test.ts).
+  /* Layer scale, lowest to highest. Every z-index in the app's CSS uses one of
+     these (tests/core/design-tokens.test.ts).
      In the page (inside a card, table or the layout grid): */
   --z-page: 1;
   --z-page-sticky: 2;

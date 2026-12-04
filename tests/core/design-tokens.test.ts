@@ -42,6 +42,14 @@ describe("layer scale (AC3)", () => {
 });
 
 describe("design tokens", () => {
+  it("tokens.css is only declarations once comments are removed (a stray */ drops the whole block)", () => {
+    const body = tokens.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    expect(body.startsWith(":root {") && body.endsWith("}")).toBe(true);
+    const leftovers = body.slice(":root {".length, -1).split(";").map((part) => part.trim()).filter(Boolean)
+      .filter((part) => !/^--[a-z0-9_-]+:\s*\S/.test(part));
+    expect(leftovers).toEqual([]);
+  });
+
   it("defines the card, spacing and gap tokens", () => {
     for (const name of ["--shadow-card", "--hairline", "--radius", "--gap-control", "--gap-items"]) expect(defined.has(name)).toBe(true);
     expect([1, 2, 3, 4, 5, 6].map((n) => tokens.match(new RegExp(`--space-${n}:\\s*(\\d+)px`))?.[1])).toEqual(["4", "8", "12", "16", "24", "32"]);
