@@ -321,13 +321,18 @@ test.describe("cards fill their whole cell (FLOW-461)", () => {
   test("with Fill the whole space off, Client keeps its own height (AC4)", async ({ page }) => {
     await seed(page, sideBySide({ fill: false }), `/#/events/${fallGala().id}`, PAGE);
     await expect(card(page, "client")).toBeVisible();
+    await settled(viewBlock(page, PAGE, "event-details"));
     const screen = await screenHeight(page);
-    const m = await measure(viewGrid(page, PAGE));
     const y = await rowOf(page, PAGE, "client");
-    const client = await boxOf(viewBlock(page, PAGE, "client"));
-    const details = await boxOf(viewBlock(page, PAGE, "event-details"));
-    expect(client.height).toBeLessThan(details.height - 20);
-    expectInCell(client, cellBox(m, { x: 1, y, w: 1 }), "client", screen * 0.2);
+    // The event's cards finish loading after the Client card shows and the
+    // page above can still move; measure the grid and Client together.
+    await expect(async () => {
+      const m = await measure(viewGrid(page, PAGE));
+      const client = await boxOf(viewBlock(page, PAGE, "client"));
+      const details = await boxOf(viewBlock(page, PAGE, "event-details"));
+      expect(client.height).toBeLessThan(details.height - 20);
+      expectInCell(client, cellBox(m, { x: 1, y, w: 1 }), "client", screen * 0.2);
+    }).toPass({ timeout: 10_000 });
   });
 
   test("folding one card leaves its neighbour full height and shows only the folded header (AC5)", async ({ page }) => {
