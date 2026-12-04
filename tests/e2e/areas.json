@@ -42,7 +42,8 @@
     "tests/e2e/*.ts",
     "tests/e2e/wrangler.jsonc",
     "tests/e2e/areas.json",
-    "scripts/select-e2e.mjs"
+    "scripts/select-e2e.mjs",
+    "scripts/select-tests.mjs"
   ],
   "areas": {
     "leads": {

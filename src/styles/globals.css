@@ -4736,7 +4736,7 @@ html:has(body.workspace-editing) {
   position: absolute;
   bottom: 100%;
   right: 0;
-  z-index: var(--z-page-actions);
+  z-index: var(--z-page-row-actions);
   display: none;
   flex-wrap: wrap;
   gap: 4px;
