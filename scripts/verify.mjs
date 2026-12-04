@@ -42,7 +42,8 @@ export function changedFiles({ base = "origin/main", cwd = "." } = {}) {
   }
   const files = new Set([
     ...lines(git(["diff", "--name-only", mergeBase], cwd)),
-    ...lines(git(["ls-files", "--others", "--exclude-standard"], cwd)),
+    // A node_modules symlink in a second worktree is not a change.
+    ...lines(git(["ls-files", "--others", "--exclude-standard"], cwd)).filter((file) => !/^node_modules\/?$/.test(file)),
   ]);
   return { mergeBase, files: [...files].map((file) => file.replace(/\\/g, "/")).sort() };
 }
