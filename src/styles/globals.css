@@ -4702,11 +4702,12 @@ html:has(body.workspace-editing) {
 .is-guided:has(> .grid-row:hover, > .grid-row > .layout-line-guides.is-active) > .grid-row:not(:hover) > .layout-line-guides:not(.is-active) {
   opacity: 0.55;
 }
-/* Its quick actions, on a bar just above it. */
+/* Its quick actions, on a bar just above its right end, clear of a selected
+   element's mini toolbar (above the element's left edge). */
 .layout-row-actions {
   position: absolute;
   bottom: 100%;
-  left: 0;
+  right: 0;
   z-index: 10;
   display: none;
   flex-wrap: wrap;

@@ -180,7 +180,7 @@ test("a locked card can't be moved or deleted; unlocking restores both (AC4)", a
   await cancelEditing(page);
 });
 
-test("panels dock, float and close, and the choice is restored after reload (AC5)", async ({ page }) => {
+test("panels dock, float and close; after a reload the editor opens in its default view (AC5, FLOW-536 AC1)", async ({ page }) => {
   await seed(page);
   await startEditing(page);
   let panel = await openGridPanel(page);
@@ -195,18 +195,15 @@ test("panels dock, float and close, and the choice is restored after reload (AC5
   await page.mouse.move(start.x + 210, start.y + 105, { steps: 6 });
   await page.mouse.up();
   const moved = (await panel.boundingBox())!;
-  await page.reload();
-  await startEditing(page);
-  panel = page.getByRole("complementary", { name: "Grid panel" });
-  await expect(panel).toHaveAttribute("data-mode", "floating");
-  const restored = (await panel.boundingBox())!;
-  expect(Math.abs(restored.x - moved.x)).toBeLessThanOrEqual(2);
-  expect(Math.abs(restored.y - moved.y)).toBeLessThanOrEqual(2);
+  expect(moved.x).toBeGreaterThan(start.x + 100);
   await panel.getByRole("button", { name: "Close Grid panel" }).click();
   await expect(panel).toHaveCount(0);
+  // FLOW-536: nothing about the panels is kept; the editor reopens docked.
   await page.reload();
   await startEditing(page);
-  await expect(page.getByRole("complementary", { name: "Grid panel" })).toHaveCount(0);
+  await expect(page.locator('[data-mode="floating"]')).toHaveCount(0);
+  panel = await openGridPanel(page);
+  await expect(panel).toHaveAttribute("data-mode", "docked");
   // The inspector docks, floats and closes the same way, for a selected card.
   await select(page, namedBlock(page, KEY, "List"), "List");
   const inspector = page.getByRole("complementary", { name: "Inspector" });

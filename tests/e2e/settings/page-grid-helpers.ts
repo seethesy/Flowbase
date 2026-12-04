@@ -9,16 +9,17 @@ import { editorBar, startEditing, saveAndExit, select } from "../live-edit";
 
 export const GAP = 12;
 
-// A version 4 grid (FLOW-357, FLOW-390): one set of columns for every row and
-// merged regions, rows as % of the screen. Sent as version 5 (FLOW-454: every
-// row gets these columns, a region across rows becomes a stack beside it),
-// which PUT /api/layout accepts and stores as version 6 (FLOW-528).
+// A version 4 document (FLOW-357, FLOW-390): one set of columns for every row
+// and merged regions, rows as % of the screen; card grids likewise. putLayout
+// sends it as version 5 (convertV4, FLOW-454: every row gets these columns, a
+// region across rows becomes a stack beside it), which PUT /api/layout accepts
+// and stores as version 6 (FLOW-528).
 export const gridDoc = (
   cols: number[],
   rows: number[],
   blocks: LayoutBlock[],
   regions: LayoutDocV4["grid"]["regions"] = [],
-): LayoutDocV5 => convertV4({ version: 4, grid: { cols, rows, regions }, blocks, tables: {}, fieldBoxes: {} } as LayoutDocV4);
+): LayoutDocV4 => ({ version: 4, grid: { cols, rows, regions }, blocks, tables: {}, fieldBoxes: {} }) as LayoutDocV4;
 // A version 5 row: its height (% of the screen, basis points) and its own
 // columns. PUT stores it as version 6, the height in px at a 900 px screen
 // (FLOW-528), so 30% is 270 px.
@@ -34,7 +35,9 @@ export const stacked = (id: string, y: number, at: number, sub: number, x = 0, w
   builtin(id, x, y, w, 1, { at, sub, ...extra });
 
 // PUT /api/layout/:pageKey as the signed-in browser user.
-export async function putLayout(page: Page, pageKey: string, layout: unknown) {
+export async function putLayout(page: Page, pageKey: string, doc: unknown) {
+  // PUT takes versions 5 and 6 (FLOW-528); a version 4 seed goes as version 5.
+  const layout = (doc as { version?: number } | null)?.version === 4 ? convertV4(doc as LayoutDocV4) : doc;
   return page.evaluate(
     async ({ pageKey, layout }) => {
       const token = JSON.parse(localStorage.getItem("sb-test-auth-token") ?? "{}").access_token as string;

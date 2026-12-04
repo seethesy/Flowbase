@@ -311,7 +311,7 @@ unchanged (basis points, shown as %).
 - **Active row**: the row under the pointer, or holding the selection or the
   picked cell, is tinted and outlined in the editor's indigo and the other
   rows' guides fade (`.layout-line-guides.is-active`, CSS `:hover` and `:has`).
-  A bar above it ("Row N actions") has **quick actions**: + Row above, + Row
+  A bar above its right end ("Row N actions") has **quick actions**: + Row above, + Row
   below, + Column, Equal columns, Fit content (the row's content height,
   measured with `.grid-row.is-measuring`), Duplicate row and Delete row, each
   one undo step (`rowActions`, `grid-canvas.tsx`). The Grid panel repeats them

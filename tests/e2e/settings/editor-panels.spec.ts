@@ -169,6 +169,8 @@ test("FLOW-466 AC1: a hidden card and a deleted one land in their sections; Show
   await expect(deleted.getByRole("listitem")).toHaveText([/^List.*Deleted by/]);
   await saveAndExit(page);
   await startEditing(page);
+  // The editor reopens in its default view (FLOW-536): open the Deleted panel again.
+  await openPanel(page, "Deleted");
   await hidden.getByRole("button", { name: "Show Filters" }).click();
   await deleted.getByRole("button", { name: "Restore List" }).click();
   await expect(namedBlock(page, KEY, "Filters")).toHaveAttribute("aria-label", /row 1, column 1/);
