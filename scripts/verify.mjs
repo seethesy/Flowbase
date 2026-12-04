@@ -115,10 +115,13 @@ export function verifyPlan(changed, { tests, map, specs, manifest, exists = exis
 
 // --- running checks ---------------------------------------------------------
 
+// Plain text in the logs and the agent's output: no ANSI colours.
+const withoutColor = (env) => Object.fromEntries(Object.entries(env).filter(([key]) => key !== "FORCE_COLOR"));
+
 function run(cmd, { env } = {}) {
   return new Promise((resolve) => {
     const started = Date.now();
-    const child = spawn(cmd[0], cmd.slice(1), { env: { ...process.env, ...env, FORCE_COLOR: "0" }, shell: platform() === "win32" });
+    const child = spawn(cmd[0], cmd.slice(1), { env: { ...withoutColor(process.env), ...env, NO_COLOR: "1" }, shell: platform() === "win32" });
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
