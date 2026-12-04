@@ -77,6 +77,9 @@ test("searches menu items, adds a custom item and the menu item's associated ren
   const catering = page.getByRole("region", { name: "CATERING QUOTE" });
   const search = catering.getByRole("combobox", { name: "Add item" });
   await search.fill("cocoa");
+  // The catalog loads with the editor: Enter only once the match is offered,
+  // else it adds "cocoa" as a custom item.
+  await expect(page.getByRole("listbox", { name: "Add item" }).getByRole("option", { name: /Synthetic cocoa cake/ })).toHaveAttribute("aria-selected", "true", { timeout: 15_000 });
   await page.keyboard.press("Enter");
   await expect(catering.getByRole("listitem").filter({ hasText: "Synthetic cocoa cake" })).toBeVisible();
   // AC9: its associated rental goes to Rentals (120 guests ÷ 20), not to the quote.
