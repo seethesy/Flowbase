@@ -98,7 +98,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
   | Building block | Import from | Use for |
   |---|---|---|
   | Element registry `elementKinds`, `describeElement` (FLOW-524) | `src/app/live-edit/element-kinds.ts` | An editor element's name, inspector tabs, mini-toolbar actions and style options. Add or change an entry; never branch per kind in an inspector or toolbar. |
-  | `Dialog`, `confirmDialog` (FLOW-537) | DIALOG_IMPORT_PATH | Every confirmation and modal. The browser's `confirm()` is a lint error. |
+  | `Dialog`, `confirmDialog` (FLOW-537) | `src/components/shared/dialog.tsx` (also re-exported from `src/components/shared`) | Every confirmation and modal. The browser's `confirm()` is a lint error. |
   | `ColorField` | `src/app/live-edit/inspector-controls.tsx` | Every color setting: swatch, picker, Your colors, Default. No hex text box outside it. |
   | `SizePick` (S / M / L) | `src/app/live-edit/inspector-controls.tsx` | Every small / medium / large choice, with an optional exact value. |
   | `SpacingField` | `src/app/live-edit/inspector-controls.tsx` | Margin, padding and border spacing (Compact / Fit / Spacious / Custom). |
