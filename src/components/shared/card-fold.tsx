@@ -138,3 +138,8 @@ export const SectionFoldContext = createContext<{ defaultOpen: boolean } | null>
 // the saved block). The block's outermost card takes it and its nested cards
 // don't; a nested page grid's blocks give their own. Null: the code decides.
 export const BlockFoldConfigContext = createContext<CardFoldConfig | null>(null);
+
+// FLOW-535: a block that can fold its own content when nothing inside does
+// (a Notes block) offers this; a card that takes the block's fold setting
+// claims it, so the block adds no second fold arrow.
+export const BlockFoldClaimContext = createContext<(() => void) | null>(null);

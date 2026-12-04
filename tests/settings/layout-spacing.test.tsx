@@ -46,22 +46,22 @@ describe("cell spacing (FLOW-430)", () => {
     expect(styleVars(style)).toMatchObject({ "--layout-border-width": "0px 0px 2px 0px", "--layout-border-style": "dashed", "--layout-border": "#327459" });
   });
 
-  it("opens Custom… at the current preset's px, sets all sides or each side, and a preset drops the custom values", () => {
+  it("opens Custom at the current look, sets all sides or each side, and a quick action replaces the custom values", () => {
     const seen: (BlockStyle | undefined)[] = [];
     function Harness() {
       const [style, setStyle] = useState<BlockStyle | undefined>({ padding: "roomy" });
       return <SpacingControl style={style} set={(patch) => { const next = cleanStyle({ ...style, ...patch }); seen.push(next); setStyle(next); }} />;
     }
     render(<Harness />);
-    fireEvent.click(screen.getByRole("button", { name: "Custom…" }));
-    expect(seen.at(-1)).toEqual({ paddingPx: { top: 28, right: 28, bottom: 28, left: 28 }, radiusPx: 10 });
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    expect(seen.at(-1)).toEqual({ paddingPx: { top: 28, right: 28, bottom: 28, left: 28 }, margin: { top: 0, right: 0, bottom: 0, left: 0 } });
     fireEvent.change(screen.getByRole("spinbutton", { name: "Padding px" }), { target: { value: "24" } });
     fireEvent.change(screen.getByRole("spinbutton", { name: "Margin px" }), { target: { value: "500" } });
     expect(seen.at(-1)).toMatchObject({ paddingPx: { top: 24, right: 24, bottom: 24, left: 24 }, margin: { top: 64, right: 64, bottom: 64, left: 64 } });
-    fireEvent.click(screen.getByRole("button", { name: "Edit sides ›" }));
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Border bottom px" }), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Link sides" }));
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Border width bottom px" }), { target: { value: "2" } });
     expect(seen.at(-1)?.borderWidth).toEqual({ top: 1, right: 1, bottom: 2, left: 1 });
     fireEvent.click(screen.getByRole("button", { name: "Compact" }));
-    expect(seen.at(-1)).toEqual({ padding: "compact" });
+    expect(seen.at(-1)).toEqual({ paddingPx: { top: 8, right: 8, bottom: 8, left: 8 }, margin: { top: 4, right: 4, bottom: 4, left: 4 } });
   });
 });

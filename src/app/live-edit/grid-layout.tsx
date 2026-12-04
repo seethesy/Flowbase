@@ -149,11 +149,13 @@ export function GridLayout<I extends GridItem>({
 // How a placed element sizes in its cell (FLOW-461): it stretches to fill it,
 // unless "Fill the whole space" is off (then its line's set height at least,
 // FLOW-389) or it is folded (just its header; the rest of the cell stays empty).
-export function fillStyle(item: { fill?: boolean; free?: FreeRect }, grid: PageGridSpec, slot: LineRef, folded: boolean) {
+// `fillDefault` is what an element without its own setting does: Settings
+// pages' cards don't fill (FLOW-534 Q2), every other page's do.
+export function fillStyle(item: { fill?: boolean; free?: FreeRect }, grid: PageGridSpec, slot: LineRef, folded: boolean, fillDefault = true) {
   // A free element (FLOW-462) keeps its own place and size.
   if (item.free) return {};
   if (folded) return { alignSelf: "start" } as const;
-  if (item.fill !== false) return { alignSelf: "stretch" } as const;
+  if (item.fill ?? fillDefault) return { alignSelf: "stretch" } as const;
   const row = grid.rows[slot.y];
   const line = slot.at !== undefined && slot.sub !== undefined ? row?.stacks.find((s) => s.x === slot.at)?.rows[slot.sub] : row;
   return { alignSelf: "start", minHeight: line ? linePixels(line) : undefined } as const;
@@ -170,3 +172,7 @@ export const freeStyle = (rect: FreeRect): CSSProperties => ({
   height: `${rect.h / 100}%`,
   zIndex: rect.z + 1,
 });
+
+// FLOW-534 Q2: a Settings page's cards default to "Fill the whole space" off,
+// so a short card is only as tall as its content; elsewhere they fill (FLOW-461).
+export const pageFillDefault = (pageKey: string) => !pageKey.startsWith("settings.");

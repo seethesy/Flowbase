@@ -77,6 +77,8 @@
   --z-page-highlight: 5;
   --z-page-guide: 8;
   --z-page-label: 9;
+  /* A row's quick-action bar (FLOW-528), under a selected element: */
+  --z-page-actions: 10;
   --z-page-selected: 20;
   --z-page-menu: 30;
   --z-page-handle: 31;

@@ -86,6 +86,44 @@ export const presetPx = {
   radius: { none: 0, small: 4, large: 16 },
 } as const;
 export const borderStyleOptions = ["solid", "dashed", "none"] as const;
+// FLOW-534: the Layout tab's spacing quick actions, margin and padding in px on
+// every side. Saved as custom px (`margin`, `paddingPx`), so FLOW-430's older
+// presets (`padding: compact | normal | roomy`) keep rendering as they did.
+export const spacingPresetOptions = ["compact", "fit", "spacious"] as const;
+export type SpacingPreset = (typeof spacingPresetOptions)[number];
+export const spacingPresets: Record<SpacingPreset, { margin: number; padding: number }> = {
+  compact: { margin: 4, padding: 8 },
+  fit: { margin: 8, padding: 14 },
+  spacious: { margin: 16, padding: 24 },
+};
+const evenSides = (px: number) => ({ top: px, right: px, bottom: px, left: px });
+// A quick action's style values; it drops a FLOW-430 preset and any custom border.
+export const spacingPresetStyle = (preset: SpacingPreset) => ({
+  paddingPx: evenSides(spacingPresets[preset].padding),
+  margin: evenSides(spacingPresets[preset].margin),
+  padding: undefined,
+  borderWidth: undefined,
+  borderStyle: undefined,
+});
+// Which quick action a style matches, "custom" for other px values, or null
+// when the element has no px spacing of its own (its default or a FLOW-430 preset).
+export function spacingPresetOf(style: { paddingPx?: Sides; margin?: Sides; borderWidth?: Sides; borderStyle?: string } | undefined): SpacingPreset | "custom" | null {
+  if (!style?.paddingPx && !style?.margin && !style?.borderWidth && !style?.borderStyle) return null;
+  const even = (sides: Sides | undefined) => (sides && sides.top === sides.right && sides.top === sides.bottom && sides.top === sides.left ? sides.top : null);
+  if (style.borderWidth || style.borderStyle) return "custom";
+  const pad = even(style.paddingPx);
+  const margin = even(style.margin);
+  return spacingPresetOptions.find((preset) => spacingPresets[preset].padding === pad && spacingPresets[preset].margin === margin) ?? "custom";
+}
+// FLOW-533: the gap between an organizer's inner rows and columns, in px.
+export const boxGapOptions = ["compact", "fit", "spacious"] as const;
+export type BoxGap = (typeof boxGapOptions)[number];
+export const boxGapPx: Record<BoxGap, { col: number; row: number }> = {
+  compact: { col: 6, row: 4 },
+  fit: { col: 12, row: 8 },
+  spacious: { col: 20, row: 14 },
+};
+export const boxGapOf = (gap: BoxGap | undefined) => boxGapPx[gap ?? "fit"];
 // FLOW-459: a card's shadow in the inspector's Style tab.
 export const shadowOptions = ["none", "small", "large"] as const;
 const clampedPx = (max: number) => z.number().finite().transform((value) => Math.min(max, Math.max(0, Math.round(value))));
@@ -241,11 +279,12 @@ export type TableConfig = z.infer<typeof tableConfigSchema>;
 // grid (FLOW-390). The grid is absent only in version 3 documents (pixel
 // boxes); version 4 requires it (layoutProblems).
 // Version 5 requires it (layoutProblems).
-const fieldBoxesFor = <G extends z.ZodTypeAny>(grid: G) => z.object({ grid: grid.optional(), boxes: boxSchema.array().max(60) }).strict();
+const fieldBoxesFor = <G extends z.ZodTypeAny>(grid: G) => z.object({ grid: grid.optional(), boxes: boxSchema.array().max(60), gap: z.enum(boxGapOptions).optional() }).strict();
 export const fieldBoxesSchema = fieldBoxesFor(gridSchema);
 export type FieldBoxesConfig = z.infer<typeof fieldBoxesSchema>;
 // A card's boxes with their grid (FLOW-390): a field card, or a Boxes display.
-export type BoxGrid = { grid: z.infer<typeof gridSchema>; boxes: LayoutBox[] };
+// FLOW-533: `gap` is the space between its rows and columns (absent: Fit).
+export type BoxGrid = { grid: z.infer<typeof gridSchema>; boxes: LayoutBox[]; gap?: BoxGap };
 export type BoxGridV4 = { grid: z.infer<typeof gridSchemaV4>; boxes: LayoutBox[] };
 
 // Custom cards (FLOW-256).
@@ -332,7 +371,7 @@ export type LayoutRow = z.infer<typeof layoutRowSchema>;
 function schemasFor<G extends z.ZodType>(grid: G) {
   const display = z.discriminatedUnion("type", [
     z.object({ type: z.literal("table"), columns: columnSchema.array().min(1).max(30) }).strict(),
-    z.object({ type: z.literal("boxes"), grid: grid.optional(), boxes: boxSchema.array().max(30) }).strict(),
+    z.object({ type: z.literal("boxes"), grid: grid.optional(), boxes: boxSchema.array().max(30), gap: z.enum(boxGapOptions).optional() }).strict(),
   ]);
   const card = z
     .object({

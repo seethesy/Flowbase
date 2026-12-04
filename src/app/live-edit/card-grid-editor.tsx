@@ -2,11 +2,10 @@ import { gridActions, editWordsAction } from "./grid-actions";
 import { boxElementKind, elementName } from "./element-kinds";
 import { useState, type ReactNode } from "react";
 import { fieldDef, type SourceKey } from "../../../shared/fields";
-import { layoutItemGone, recordPages, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
+import { boxGapOf, layoutItemGone, recordPages, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
 import { NoteSettings } from "./note-settings";
 import {
   slotOf,
-  type GridDoc,
   type GridResult,
   type Slot,
   type Target,
@@ -14,17 +13,19 @@ import {
 import {
   addBlock,
   boxGridDoc,
+  type BoxGridDoc,
   emptySlots,
   fromBoxGridDoc,
   restack,
   setPlacement,
 } from "../../../shared/page-grid-edit";
 import { Button } from "../../components/ui/button";
-import { BoxContent, BOX_COL_GAP, BOX_ROW_GAP } from "../../components/layout-boxes";
+import { BoxContent } from "../../components/layout-boxes";
 import { AddFieldMenu, AddTextMenu, fieldBox, textBox, variantNames } from "./box-editor";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { styleClass, styleVars } from "./layout-style-view";
 import { StylePanel } from "./layout-style";
+import { boxSpacing } from "./inspector-controls";
 import { usePageLayoutContext } from "./layout-context";
 import { GridCanvas, MiniToolbar, type ItemFrame } from "./grid-canvas";
 import { useEditor, useEditorOwner, type MiniAction, type Selection } from "./editor-context";
@@ -45,7 +46,7 @@ import { ConditionalTag, ShowWhenEditor } from "./show-when-editor";
 // in <T>.
 
 type Placing = { kind: "field"; field: string } | { kind: "text"; variant: (typeof textVariants)[number] };
-type Doc = GridDoc<LayoutBox>;
+type Doc = BoxGridDoc;
 
 export default function CardGridEditor({
   label,
@@ -57,7 +58,14 @@ export default function CardGridEditor({
   actions,
   renderField,
   allowedFields,
+  adds = true,
+  title,
 }: {
+  // FLOW-533: false on an organizer drawn on the page canvas, whose Content
+  // tab has the one "+ Add" (empty cells keep their own "+").
+  adds?: boolean;
+  // The organizer's heading above its grid on the canvas.
+  title?: string;
   // The card's name for keyboard users ("Fields of Event details").
   label: string;
   source: SourceKey;
@@ -74,6 +82,8 @@ export default function CardGridEditor({
   allowedFields?: readonly string[];
 }) {
   const doc: Doc = boxGridDoc(container);
+  // FLOW-533: the organizer's gap (Compact / Fit / Spacious).
+  const gap = boxGapOf(container.gap);
   const deletion = useDeletion();
   const editor = useEditor();
   const owner = useEditorOwner();
@@ -184,9 +194,15 @@ export default function CardGridEditor({
               free={Boolean(box.free)}
               onFree={(free) => run(setPlacement(doc, box.id, free, name))}
               onRestack={(direction) => run(restack(doc, box.id, direction, name))}
+              spacing={{
+                style: box.style,
+                onChange: (style) => patch(box.id, { style }),
+                defaults: boxSpacing,
+                target: () => document.querySelector<HTMLElement>(`[data-grid-key="${CSS.escape(gridKey)}"] [data-box-id="${CSS.escape(box.id)}"] .layout-box`),
+              }}
             />
           ),
-          style: <StylePanel kind="box" style={box.style} onChange={(style) => patch(box.id, { style })} />,
+          style: <StylePanel kind="box" style={box.style} onChange={(style) => patch(box.id, { style })} spacing={false} />,
           visibility: (
             <VisibilityPanel
               name={boxName}
@@ -206,8 +222,9 @@ export default function CardGridEditor({
   return (
     <div className="layout-card-grid" role="group" aria-label={label}>
       <div className="layout-card-grid-toolbar" role="toolbar" aria-label={`${label}: layout`}>
-        {addFields && <AddFieldMenu source={source} boxes={doc.blocks.filter((box) => !layoutItemGone(box))} allowedKeys={allowedFields} onAdd={(field) => startPlacing({ kind: "field", field })} />}
-        <AddTextMenu onAdd={(variant) => startPlacing({ kind: "text", variant })} />
+        {title && <h2 className="layout-card-grid-title">{title}</h2>}
+        {adds && addFields && <AddFieldMenu source={source} boxes={doc.blocks.filter((box) => !layoutItemGone(box))} allowedKeys={allowedFields} onAdd={(field) => startPlacing({ kind: "field", field })} />}
+        {adds && <AddTextMenu onAdd={(variant) => startPlacing({ kind: "text", variant })} />}
         {actions}
         {placing && (
           <span className="layout-picker" role="group" aria-label="Where it goes">
@@ -232,8 +249,8 @@ export default function CardGridEditor({
           doc={doc}
           commit={commit}
           names={name}
-          colGap={BOX_COL_GAP}
-          rowGap={BOX_ROW_GAP}
+          colGap={gap.col}
+          rowGap={gap.row}
           className="layout-boxes layout-card-grid-frame"
           crumbs={owner.crumbs}
           parentSelection={owner.selection}
