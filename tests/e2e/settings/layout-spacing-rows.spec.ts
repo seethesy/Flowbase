@@ -35,10 +35,11 @@ async function asUser(browser: import("@playwright/test").Browser, userId: strin
 test("FLOW-430: 24px padding and a 16px left margin on a card, seen by everyone after reload (AC1)", async ({ page, browser }) => {
   await page.goto("/#/venues");
   await edit(page);
-  const style = await blockTab(page, "List", "Style");
-  await style.getByRole("button", { name: "Custom…" }).click();
+  // FLOW-534: spacing is in the Layout tab, with Custom and "Link sides".
+  const style = await blockTab(page, "List", "Layout");
+  await style.getByRole("button", { name: "Custom", exact: true }).click();
   await style.getByRole("spinbutton", { name: "Padding px" }).fill("24");
-  await style.getByRole("button", { name: "Edit sides ›" }).click();
+  await style.getByRole("checkbox", { name: "Link sides" }).uncheck();
   await style.getByRole("spinbutton", { name: "Margin left px" }).fill("16");
   await save(page);
   const other = await asUser(browser, salesperson.id);

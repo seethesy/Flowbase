@@ -135,6 +135,18 @@ export async function boxOf(locator: Locator): Promise<Box> {
     return { x: box.x + window.scrollX, y: box.y + window.scrollY, width: box.width, height: box.height };
   });
 }
+// An element's box with its margin (FLOW-534: a new card starts at Fit
+// spacing, an 8 px margin inside its cell), in screen px at any editor zoom.
+export async function marginBoxOf(locator: Locator): Promise<Box> {
+  await locator.scrollIntoViewIfNeeded();
+  return locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const scale = (element as HTMLElement).offsetWidth ? box.width / (element as HTMLElement).offsetWidth : 1;
+    const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) => (Number.parseFloat(style.getPropertyValue(`margin-${side.toLowerCase()}`)) || 0) * scale);
+    return { x: box.x + window.scrollX - left, y: box.y + window.scrollY - top, width: box.width + left + right, height: box.height + top + bottom };
+  });
+}
 // A page-coordinate box's centre in the viewport, for the mouse.
 // Waits until a block's height holds still across two reads: a card's
 // fields arrive after it shows, and its row grows to fit them.

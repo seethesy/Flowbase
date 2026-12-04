@@ -6,7 +6,7 @@ import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import { halfWidthAndMove, openGridPanel } from "./page-grid-helpers";
 import * as s from "../../../worker/db/schema";
-import { startEditing, saveAndExit, saveChanges, blockTab, phoneToggle } from "../live-edit";
+import { startEditing, saveAndExit, saveChanges, blockTab, inspectorTab, phoneToggle } from "../live-edit";
 
 // FLOW-278 against the real Worker and database, on the page grid (FLOW-321,
 // version 5 FLOW-454): a block's row gets a second column (the block half
@@ -77,7 +77,11 @@ test("saves the new style options and Default look restores the card (FLOW-278 A
   const style = await blockTab(page, "List", "Style");
   await style.getByRole("button", { name: "Highlight" }).click();
   await style.getByRole("group", { name: "Corners" }).getByRole("button", { name: "Square" }).click();
-  await style.getByRole("group", { name: "Spacing" }).getByRole("button", { name: "Compact" }).click();
+  // Spacing lives in the Layout tab (FLOW-534); Compact saves exact px, after
+  // the Highlight preset (which brings its own padding).
+  const layout = await inspectorTab(page, "Layout");
+  await layout.getByRole("group", { name: "Spacing" }).getByRole("button", { name: "Compact" }).click();
+  await inspectorTab(page, "Style");
   await style.getByRole("group", { name: "Title size" }).getByRole("button", { name: "Large" }).click();
   await style.getByRole("button", { name: "No border" }).click();
   // Low contrast is refused before saving.
@@ -94,7 +98,7 @@ test("saves the new style options and Default look restores the card (FLOW-278 A
   await mockBrowserAuth(other, { userId: salesperson.id });
   await other.goto("/#/recipes");
   const list = block(other, "recipes.list", "list");
-  for (const name of ["layout-radius-none", "layout-padding-compact", "layout-title-large", "layout-border-none", "layout-styled-accent"])
+  for (const name of ["layout-radius-none", "layout-custom-padding", "layout-title-large", "layout-border-none", "layout-styled-accent"])
     await expect(list).toHaveClass(new RegExp(name));
   await context.close();
 

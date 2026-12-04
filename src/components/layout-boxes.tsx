@@ -1,6 +1,6 @@
 import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { canReadField, type SourceKey } from "../../shared/fields";
-import { layoutItemGone, type LayoutBox } from "../../shared/layout";
+import { boxGapOf, layoutItemGone, type BoxGap, type LayoutBox } from "../../shared/layout";
 import { boxGridOf, viewGrid, type PageGridSpec, type PageGridSpecV4 } from "../../shared/page-grid";
 import { usePermissions } from "../app/permissions";
 import { fillStyle, GridLayout } from "../app/live-edit/grid-layout";
@@ -84,12 +84,12 @@ export function BoxesView({
   renderField,
 }: {
   // A card's boxes with their grid; older cards' boxes convert.
-  boxes: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[] };
+  boxes: { grid?: PageGridSpec | PageGridSpecV4; boxes: LayoutBox[]; gap?: BoxGap };
   source: SourceKey;
   row: Record<string, unknown> | null;
   renderField?: (field: string) => ReactNode;
 }) {
-  const { grid, boxes: all } = boxGridOf(container);
+  const { grid, boxes: all, gap } = boxGridOf(container);
   // FLOW-469: a box whose conditions the page's record doesn't meet is left
   // out and its cell stays empty.
   const record = usePageLayoutContext()?.record ?? null;
@@ -101,8 +101,8 @@ export function BoxesView({
     <GridLayout
       grid={view.grid}
       items={view.items}
-      colGap={BOX_COL_GAP}
-      rowGap={BOX_ROW_GAP}
+      colGap={boxGapOf(gap).col}
+      rowGap={boxGapOf(gap).row}
       className="layout-boxes"
       renderItem={(box, place) => (
         <div
