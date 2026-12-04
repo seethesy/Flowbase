@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "tokmizer": {
+      "source": {
+        "source": "github",
+        "repo": "norwelltw/Tokmizer"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "tokmizer@tokmizer": true
+  }
+}
