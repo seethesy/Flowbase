@@ -204,6 +204,8 @@ test("panels dock, float and close; after a reload the editor opens in its defau
   await expect(page.locator('[data-mode="floating"]')).toHaveCount(0);
   panel = await openGridPanel(page);
   await expect(panel).toHaveAttribute("data-mode", "docked");
+  await panel.getByRole("button", { name: "Close Grid panel" }).click();
+  await expect(panel).toHaveCount(0);
   // The inspector docks, floats and closes the same way, for a selected card.
   await select(page, namedBlock(page, KEY, "List"), "List");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
