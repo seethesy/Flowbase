@@ -200,7 +200,7 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   return (
     <div className="structured-editor">
       <div className="structured-editor-head">
-        <nav aria-label="Breadcrumb" className="muted structured-editor-crumbs">
+        <nav aria-label="Proposal and version" className="muted structured-editor-crumbs">
           <Link to={proposalPath(proposalId)}>{context.proposalTitle}</Link>{" › "}
           {context.versionNumber && !fresh
             ? <T id="structured-editor.head.version" values={{ number: context.versionNumber }}>{"Version {number}"}</T>

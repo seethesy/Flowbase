@@ -35,7 +35,7 @@ test("New from template fills the event's details and saves a structured version
   await seedProposal();
   const uploads = await storage(page);
   await page.goto(`/#/proposals/${gala.proposal}/edit?new=template`);
-  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("New from template");
+  await expect(page.getByRole("navigation", { name: "Proposal and version" })).toContainText("New from template");
   await expect(page.getByRole("spinbutton", { name: "# of Guests" })).toHaveValue("120");
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-11-14");
 
