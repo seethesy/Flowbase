@@ -1,3 +1,4 @@
+import { Stepper } from "./inspector-controls";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { lazy, Suspense, useState } from "react";
 import { ArrowDown, ArrowUp, GripVertical, LayoutGrid, Table2, Trash2 } from "lucide-react";
@@ -530,14 +531,7 @@ export function CardContent({
             )}
             <label className="form-field">
               <span>Rows</span>
-              <input
-                type="number"
-                aria-label="Row limit"
-                min={1}
-                max={MAX_CARD_ROWS}
-                value={card.limit}
-                onChange={(event) => set({ limit: Math.max(1, Math.min(MAX_CARD_ROWS, Number(event.target.value) || 1)) })}
-              />
+              <Stepper label="Row limit" min={1} max={MAX_CARD_ROWS} value={card.limit} onChange={(limit) => set({ limit })} />
             </label>
           </div>
         </fieldset>

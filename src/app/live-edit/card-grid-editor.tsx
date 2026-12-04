@@ -1,5 +1,6 @@
+import { gridActions, editWordsAction } from "./grid-actions";
+import { boxElementKind, elementName } from "./element-kinds";
 import { useState, type ReactNode } from "react";
-import { BringToFront, EyeOff, Lock, Move, Pencil, SendToBack, Unlock } from "lucide-react";
 import { fieldDef, type SourceKey } from "../../../shared/fields";
 import { layoutItemGone, recordPages, textVariants, type BoxGrid, type LayoutBox } from "../../../shared/layout";
 import { NoteSettings } from "./note-settings";
@@ -125,8 +126,8 @@ export default function CardGridEditor({
   const selectionFor = (box: LayoutBox, slot: Slot, crumbs: string[]): Selection => ({
     key: `box:${gridKey}:${box.id}`,
     kind: "box",
-    label: name(box.id),
-    crumbs: [...crumbs, name(box.id)],
+    label: elementName(boxElementKind(box), name(box.id)),
+    crumbs: [...crumbs, elementName(boxElementKind(box), name(box.id))],
     gridKey,
     slot,
     parent: owner.selection,
@@ -137,71 +138,13 @@ export default function CardGridEditor({
     editor?.select(owner.selection);
   };
   const remove = (box: LayoutBox) => patch(box.id, { deleted: deletion(name(box.id)) });
-  const actionsFor = (box: LayoutBox, boxName: string, frame: ItemFrame): MiniAction[] => {
-    const locked = Boolean(box.locked);
-    const lockedReason = `${boxName} is locked. Unlock it first.`;
-    return [
-      ...(box.kind !== "field"
-        ? [{
-            id: "edit",
-            label: "Edit words",
-            name: `Edit ${boxName}`,
-            icon: <Pencil size={14} aria-hidden="true" />,
-            onClick: () => document.querySelector<HTMLTextAreaElement>(`[data-grid-key="${CSS.escape(gridKey)}"] [data-box-id="${box.id}"] textarea`)?.focus(),
-          }]
-        : []),
-      {
-        id: "move",
-        label: "Move",
-        name: `Move ${boxName}`,
-        icon: <Move size={14} aria-hidden="true" />,
-        disabled: locked ? lockedReason : undefined,
-        onPointerDown: (event) => frame.startMove(event),
-        onClick: (event) => {
-          if (event.detail === 0) frame.pickUp();
-        },
-      },
-      {
-        id: "lock",
-        label: locked ? "Unlock" : "Lock",
-        name: `${locked ? "Unlock" : "Lock"} ${boxName}`,
-        icon: locked ? <Unlock size={14} aria-hidden="true" /> : <Lock size={14} aria-hidden="true" />,
-        pressed: locked,
-        onClick: () => patch(box.id, { locked: locked ? undefined : true }),
-      },
-      ...(box.kind === "field"
-        ? [{
-            id: "hide",
-            label: "Hide",
-            name: `Hide ${boxName}`,
-            icon: <EyeOff size={14} aria-hidden="true" />,
-            disabled: locked ? lockedReason : undefined,
-            onClick: () => hide(box),
-          }]
-        : []),
-      // FLOW-462: a free box's stacking order.
-      ...(box.free
-        ? [
-            {
-              id: "forward",
-              label: "Forward",
-              name: `Bring ${boxName} forward`,
-              icon: <BringToFront size={14} aria-hidden="true" />,
-              disabled: locked ? lockedReason : undefined,
-              onClick: () => run(restack(doc, box.id, "forward", name)),
-            },
-            {
-              id: "back",
-              label: "Back",
-              name: `Send ${boxName} back`,
-              icon: <SendToBack size={14} aria-hidden="true" />,
-              disabled: locked ? lockedReason : undefined,
-              onClick: () => run(restack(doc, box.id, "back", name)),
-            },
-          ]
-        : []),
-    ];
-  };
+  const actionsFor = (box: LayoutBox, boxName: string, frame: ItemFrame): MiniAction[] => gridActions({
+    name: boxName, frame, locked: Boolean(box.locked), free: Boolean(box.free),
+    edit: box.kind === "field" ? undefined : editWordsAction(boxName, () => document.querySelector<HTMLTextAreaElement>(`[data-grid-key="${CSS.escape(gridKey)}"] [data-box-id="${box.id}"] textarea`)?.focus()),
+    hide: box.kind === "field" ? () => hide(box) : undefined,
+    onLock: () => patch(box.id, { locked: box.locked ? undefined : true }),
+    onRestack: (direction) => run(restack(doc, box.id, direction, name)),
+  });
   const selected = editor?.selection?.gridKey === gridKey && editor.selection.kind === "box"
     ? doc.blocks.find((box) => editor.selection!.key === `box:${gridKey}:${box.id}`)
     : undefined;
@@ -210,7 +153,7 @@ export default function CardGridEditor({
     const boxName = name(box.id);
     const lockedReason = box.locked ? `${boxName} is locked. Unlock it first.` : undefined;
     return (
-      <InspectorPortal
+      <InspectorPortal kind={boxElementKind(box)} context="box"
         name={boxName}
         tabs={{
           content:
@@ -325,7 +268,7 @@ export default function CardGridEditor({
                 {item.freeChrome}
                 <ConditionalTag source={conditionSource} conditions={box.showWhen} />
                 {item.selected && (
-                  <MiniToolbar
+                  <MiniToolbar kind={boxElementKind(box)} context="box"
                     name={boxName}
                     actions={actionsFor(box, boxName, item)}
                     extra={
