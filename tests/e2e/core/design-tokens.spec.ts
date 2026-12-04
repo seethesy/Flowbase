@@ -9,13 +9,13 @@ import { seedRecords } from "../database";
 // attached for review.
 
 const cardLook = (page: Page) =>
-  page.locator("section.panel").first().evaluate((card) => {
+  page.locator("section.panel, .dashboard-card").first().evaluate((card) => {
     const style = getComputedStyle(card);
     return { border: style.borderTopWidth, radius: style.borderTopLeftRadius, shadow: style.boxShadow };
   });
 
 const expectCard = async (page: Page, name: string) => {
-  await expect(page.locator("section.panel").first()).toBeVisible();
+  await expect(page.locator("section.panel, .dashboard-card").first()).toBeVisible();
   const look = await cardLook(page);
   expect(look.border).toBe("1px");
   expect(look.radius).toBe("10px");
