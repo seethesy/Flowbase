@@ -108,7 +108,7 @@ test("searches menu items, adds a custom item and the menu item's associated ren
   await expect(catering.getByLabel("Food total")).toHaveText("$5,650.00");
 });
 
-test("removing a line updates its total and the breakdown, and saving writes the linked inventory (AC8, AC3)", async ({ page }) => {
+test("lines reorder by drag and keyboard; removing a line updates its total and the breakdown; saving writes the linked inventory (AC8, AC3)", async ({ page }) => {
   await seed();
   await storage(page);
   await page.goto(`/#/proposals/${gala.proposal}/edit?new=template`);
@@ -117,6 +117,14 @@ test("removing a line updates its total and the breakdown, and saving writes the
     await rentals.getByRole("combobox", { name: "Add rental" }).fill(name.split(" ").at(-1)!);
     await page.getByRole("listbox", { name: "Add rental" }).getByRole("option", { name: new RegExp(name) }).click();
   }
+  // Lines reorder by dragging the grip onto another line, or Alt+Up/Down on it.
+  const order = () => rentals.getByRole("table", { name: "Rental lines" }).locator("tbody tr td:first-child").allTextContents();
+  await rentals.getByRole("button", { name: /^Drag Synthetic heat lamp/ }).dragTo(rentals.getByRole("row", { name: /Synthetic chafing dish/ }));
+  await expect.poll(order).toEqual(["Synthetic heat lamp", "Synthetic chafing dish"]);
+  await rentals.getByRole("button", { name: /^Drag Synthetic heat lamp/ }).focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect.poll(order).toEqual(["Synthetic chafing dish", "Synthetic heat lamp"]);
+  await expect(rentals.getByRole("button", { name: /^Drag Synthetic heat lamp/ })).toBeFocused();
   await rentals.getByLabel("Quantity of Synthetic heat lamp").fill("2");
   await expect(rentals.getByLabel("Rentals total")).toHaveText("$90.00");
   const breakdown = page.getByRole("table", { name: "Estimated breakdown" });

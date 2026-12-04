@@ -1,5 +1,5 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
+import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type MutableRefObject, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, GripVertical, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import {
   adjustmentTypes,
   pricedSections,
@@ -40,12 +40,6 @@ export type PricedProps = {
   onError: (message: string) => void;
 };
 const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
-const move = <Item,>(list: Item[], index: number, by: number) => {
-  const next = [...list];
-  const [item] = next.splice(index, 1);
-  next.splice(index + by, 0, item);
-  return next;
-};
 
 // --- Building blocks ------------------------------------------------------------------
 
@@ -97,13 +91,68 @@ function NumberInput({ label, value, disabled, onChange, step }: { label: string
   );
 }
 
-function RowTools({ label, index, count, editable, onMove, onRemove }: {
-  label: string; index: number; count: number; editable: boolean; onMove: (by: number) => void; onRemove: () => void;
+const moveTo = <Item,>(list: Item[], from: number, to: number) => {
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+};
+
+// Drag a line by its grip onto another line, or focus the grip and press
+// Alt+Up or Alt+Down; the up/down buttons stay for pointer users who don't drag.
+type RowDrag = {
+  editable: boolean;
+  moveTo: (from: number, to: number) => void;
+  from: MutableRefObject<number | null>;
+  over: number | null;
+  setOver: (index: number | null) => void;
+};
+function useRowDrag(editable: boolean, onMoveTo: (from: number, to: number) => void): RowDrag {
+  const from = useRef<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  return { editable, moveTo: onMoveTo, from, over, setOver };
+}
+const dropTarget = (drag: RowDrag, index: number, base = "") => ({
+  className: [base, drag.over === index ? "priced-drop-target" : ""].filter(Boolean).join(" ") || undefined,
+  onDragOver: (event: DragEvent) => {
+    if (drag.from.current === null) return;
+    event.preventDefault();
+    if (drag.over !== index) drag.setOver(index);
+  },
+  onDragLeave: () => { if (drag.over === index) drag.setOver(null); },
+  onDrop: (event: DragEvent) => {
+    event.preventDefault();
+    const from = drag.from.current;
+    drag.from.current = null;
+    drag.setOver(null);
+    if (from !== null && from !== index) drag.moveTo(from, index);
+  },
+});
+
+function RowTools({ label, index, count, drag, onRemove }: {
+  label: string; index: number; count: number; drag: RowDrag; onRemove: () => void;
 }) {
+  const { editable } = drag;
   return (
     <span className="priced-row-tools">
-      <Button variant="ghost" size="icon" aria-label={`Move ${label} up`} disabled={!editable || index === 0} onClick={() => onMove(-1)}><ArrowUp size={12} aria-hidden /></Button>
-      <Button variant="ghost" size="icon" aria-label={`Move ${label} down`} disabled={!editable || index === count - 1} onClick={() => onMove(1)}><ArrowDown size={12} aria-hidden /></Button>
+      <button type="button" className="priced-grip" draggable={editable} disabled={!editable}
+        aria-label={`Drag ${label}, or press Alt+Up or Alt+Down to move it`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+        onDragStart={(event) => { drag.from.current = index; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", label); }}
+        onDragEnd={() => { drag.from.current = null; drag.setOver(null); }}
+        onKeyDown={(event) => {
+          if (!event.altKey) return;
+          const to = event.key === "ArrowUp" ? index - 1 : event.key === "ArrowDown" ? index + 1 : null;
+          if (to === null || to < 0 || to >= count) return;
+          event.preventDefault();
+          drag.moveTo(index, to);
+          // Keep the grip focused on its line at its new place.
+          const grips = event.currentTarget.closest("ol, tbody")?.querySelectorAll<HTMLButtonElement>(".priced-grip");
+          requestAnimationFrame(() => grips?.[to]?.focus());
+        }}>
+        <GripVertical size={14} aria-hidden />
+      </button>
+      <Button variant="ghost" size="icon" aria-label={`Move ${label} up`} disabled={!editable || index === 0} onClick={() => drag.moveTo(index, index - 1)}><ArrowUp size={12} aria-hidden /></Button>
+      <Button variant="ghost" size="icon" aria-label={`Move ${label} down`} disabled={!editable || index === count - 1} onClick={() => drag.moveTo(index, index + 1)}><ArrowDown size={12} aria-hidden /></Button>
       <Button variant="destructive-ghost" size="icon" aria-label={`Remove ${label}`} disabled={!editable} onClick={onRemove}><Trash2 size={14} aria-hidden /></Button>
     </span>
   );
@@ -181,6 +230,8 @@ export function CateringEditor({ context, document, editable, onChange, onError 
   const customTotal = catering.customItems.reduce((sum, item) => sum + item.priceCents, 0);
   const setCatering = (change: Partial<StructuredDocument["catering"]>, next: StructuredDocument = document) =>
     onChange({ ...next, catering: { ...next.catering, ...change } });
+  const menuDrag = useRowDrag(editable, (from, to) => setCatering({ menuItems: moveTo(catering.menuItems, from, to) }));
+  const customDrag = useRowDrag(editable, (from, to) => setCatering({ customItems: moveTo(catering.customItems, from, to) }));
 
   // A menu item's associated rentals go to Rentals, never to the quote (AC9).
   const syncRentals = async (menuItems: StructuredDocument["catering"]["menuItems"]) => {
@@ -227,11 +278,10 @@ export function CateringEditor({ context, document, editable, onChange, onError 
       {catering.menuItems.length === 0 && <p className="muted"><T id="structured-editor.catering.no-menu">No menu items yet.</T></p>}
       <ol className="priced-list">
         {catering.menuItems.map((item, index) => (
-          <li key={item.id} className="priced-row">
+          <li key={item.id} {...dropTarget(menuDrag, index, "priced-row")}>
             <span className="priced-name">{item.name}</span>
             {item.group && <small className="muted">{item.group}</small>}
-            <RowTools label={item.name} index={index} count={catering.menuItems.length} editable={editable}
-              onMove={(by) => setCatering({ menuItems: move(catering.menuItems, index, by) })}
+            <RowTools label={item.name} index={index} count={catering.menuItems.length} drag={menuDrag}
               onRemove={() => void syncRentals(catering.menuItems.filter((_, at) => at !== index))} />
           </li>
         ))}
@@ -263,12 +313,11 @@ export function CateringEditor({ context, document, editable, onChange, onError 
         {catering.customItems.map((item, index) => {
           const update = (change: Partial<typeof item>) => setCatering({ customItems: catering.customItems.map((one, at) => (at === index ? { ...one, ...change } : one)) });
           return (
-            <li key={item.id} className="priced-row priced-row-custom">
+            <li key={item.id} {...dropTarget(customDrag, index, "priced-row priced-row-custom")}>
               <input aria-label={`Custom item ${index + 1} name`} value={item.name} maxLength={200} disabled={!editable} onChange={(event) => update({ name: event.target.value })} />
               <input aria-label={`Custom item ${index + 1} details`} value={item.details} maxLength={1000} disabled={!editable} onChange={(event) => update({ details: event.target.value })} />
               <Price label={`Price of ${item.name || `custom item ${index + 1}`}`} cents={item.priceCents} locked={locked} disabled={!editable} onChange={(cents) => update({ priceCents: cents ?? 0 })} />
-              <RowTools label={item.name || `custom item ${index + 1}`} index={index} count={catering.customItems.length} editable={editable}
-                onMove={(by) => setCatering({ customItems: move(catering.customItems, index, by) })}
+              <RowTools label={item.name || `custom item ${index + 1}`} index={index} count={catering.customItems.length} drag={customDrag}
                 onRemove={() => setCatering({ customItems: catering.customItems.filter((_, at) => at !== index) })} />
             </li>
           );
@@ -286,6 +335,7 @@ export function StaffingEditor({ document, editable, onChange }: PricedProps) {
   const positionsId = useId();
   const lines = document.staffing;
   const set = (staffing: StructuredDocument["staffing"]) => onChange({ ...document, staffing });
+  const drag = useRowDrag(editable, (from, to) => set(moveTo(lines, from, to)));
   return (
     <div className="priced-section">
       <div className="priced-section-head"><PriceLock locked={locked} onToggle={() => setLocked(!locked)} section="Staffing" /></div>
@@ -304,13 +354,13 @@ export function StaffingEditor({ document, editable, onChange }: PricedProps) {
             const update = (change: Partial<typeof line>) => set(lines.map((one, at) => (at === index ? { ...one, ...change } : one)));
             const name = line.position || `staffing line ${index + 1}`;
             return (
-              <tr key={line.id}>
+              <tr key={line.id} {...dropTarget(drag, index)}>
                 <td><input aria-label={`Position ${index + 1}`} list={positionsId} value={line.position} maxLength={200} disabled={!editable} onChange={(event) => update({ position: event.target.value })} /></td>
                 <td><Price label={`Hourly rate for ${name}`} cents={line.hourlyRateCents} locked={locked} disabled={!editable} onChange={(cents) => update({ hourlyRateCents: cents ?? 0 })} /></td>
                 <td><NumberInput label={`Staff hours for ${name}`} value={line.hours} disabled={!editable} onChange={(hours) => update({ hours })} /></td>
                 <td><NumberInput label={`Number of staff for ${name}`} value={line.count} disabled={!editable} onChange={(count) => update({ count: Math.round(count) })} /></td>
                 <td>{formatCents(staffingLineCents(line))}</td>
-                <td><RowTools label={name} index={index} count={lines.length} editable={editable} onMove={(by) => set(move(lines, index, by))} onRemove={() => set(lines.filter((_, at) => at !== index))} /></td>
+                <td><RowTools label={name} index={index} count={lines.length} drag={drag} onRemove={() => set(lines.filter((_, at) => at !== index))} /></td>
               </tr>
             );
           })}
@@ -333,6 +383,7 @@ export function RentalsEditor({ context, document, editable, onChange }: PricedP
   const searchPlaceholder = useCopy("structured-editor.rentals.search.placeholder", "Search the Master Inventory");
   const lines = document.rentals;
   const set = (rentals: RentalLine[]) => onChange({ ...document, rentals });
+  const drag = useRowDrag(editable, (from, to) => set(moveTo(lines, from, to)));
   const onList = new Set(lines.map((line) => line.itemId));
   const options: SearchOption[] = (catalog.data?.rentals ?? []).map((item) => ({ id: item.id, label: item.name, hint: item.category, added: onList.has(item.id) }));
   const pick = (id: string) => {
@@ -362,13 +413,13 @@ export function RentalsEditor({ context, document, editable, onChange }: PricedP
           {lines.map((line, index) => {
             const update = (change: Partial<RentalLine>) => set(lines.map((one, at) => (at === index ? { ...one, ...change } : one)));
             return (
-              <tr key={line.id}>
+              <tr key={line.id} {...dropTarget(drag, index)}>
                 <td>{line.item}{line.source === "associated" && <small className="muted"> · <T id="structured-editor.rentals.associated">from the menu</T></small>}</td>
                 <td><input aria-label={`Details for ${line.item}`} value={line.details} maxLength={500} disabled={!editable} onChange={(event) => update({ details: event.target.value })} /></td>
                 <td><Price label={`Unit price of ${line.item}`} cents={line.unitPriceCents} locked={locked} disabled={!editable} onChange={(cents) => update({ unitPriceCents: cents ?? 0 })} /></td>
                 <td><NumberInput label={`Quantity of ${line.item}`} value={line.quantity} disabled={!editable} onChange={(quantity) => update({ quantity })} /></td>
                 <td>{formatCents(rentalLineCents(line))}</td>
-                <td><RowTools label={line.item} index={index} count={lines.length} editable={editable} onMove={(by) => set(move(lines, index, by))} onRemove={() => set(lines.filter((_, at) => at !== index))} /></td>
+                <td><RowTools label={line.item} index={index} count={lines.length} drag={drag} onRemove={() => set(lines.filter((_, at) => at !== index))} /></td>
               </tr>
             );
           })}
@@ -386,6 +437,7 @@ export function FeesEditor({ document, editable, onChange }: PricedProps) {
   const [locked, setLocked] = useState(true);
   const lines = document.fees;
   const set = (fees: StructuredDocument["fees"]) => onChange({ ...document, fees });
+  const drag = useRowDrag(editable, (from, to) => set(moveTo(lines, from, to)));
   return (
     <div className="priced-section">
       <div className="priced-section-head"><PriceLock locked={locked} onToggle={() => setLocked(!locked)} section="Fees" /></div>
@@ -394,10 +446,10 @@ export function FeesEditor({ document, editable, onChange }: PricedProps) {
           const update = (change: Partial<typeof line>) => set(lines.map((one, at) => (at === index ? { ...one, ...change } : one)));
           const name = line.name || `fee ${index + 1}`;
           return (
-            <li key={line.id} className="priced-row">
+            <li key={line.id} {...dropTarget(drag, index, "priced-row")}>
               <input aria-label={`Fee ${index + 1} name`} value={line.name} maxLength={200} disabled={!editable} onChange={(event) => update({ name: event.target.value })} />
               <Price label={`Amount of ${name}`} cents={line.amountCents} locked={locked} disabled={!editable} onChange={(cents) => update({ amountCents: cents ?? 0 })} />
-              <RowTools label={name} index={index} count={lines.length} editable={editable} onMove={(by) => set(move(lines, index, by))} onRemove={() => set(lines.filter((_, at) => at !== index))} />
+              <RowTools label={name} index={index} count={lines.length} drag={drag} onRemove={() => set(lines.filter((_, at) => at !== index))} />
             </li>
           );
         })}
