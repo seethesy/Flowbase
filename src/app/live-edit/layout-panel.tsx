@@ -2,7 +2,11 @@ import { getLine, type GridDoc, type GridResult, type Slot } from "../../../shar
 import { setColumnShare, setLineHeight } from "../../../shared/page-grid-edit";
 import { InspectorCheck } from "./inspector-tabs";
 import { pct } from "./grid-canvas";
-import { SizePick } from "./inspector-controls";
+import { SizePick, SpacingField, type SpacingDefaults } from "./inspector-controls";
+import { cleanStyle } from "./layout-style";
+import { SpacingOverlay } from "./spacing-overlay";
+import { useState, type ReactNode } from "react";
+import type { BlockStyle } from "../../../shared/layout";
 
 // The Layout tab of a card or a box (FLOW-459): placement (Snap to grid or
 // Free, with Bring forward and Send back for a free element, FLOW-462), its width in its
@@ -23,7 +27,13 @@ export function LayoutPanel<D extends GridDoc>({
   free,
   onFree,
   onRestack,
+  spacing,
+  inside,
 }: {
+  // FLOW-534: the element's spacing, with the canvas overlay while it's in use.
+  spacing?: { style: BlockStyle | undefined; onChange: (style: BlockStyle | undefined) => void; defaults: SpacingDefaults; target: () => HTMLElement | null };
+  // FLOW-533: an organizer's own grid ("Inside this organizer"), above its place on the page.
+  inside?: ReactNode;
   // The grid the element sits on and its cell there.
   doc: D;
   slot: Slot;
@@ -45,6 +55,8 @@ export function LayoutPanel<D extends GridDoc>({
   const width = line ? line.cols.slice(slot.x, slot.x + slot.w).reduce((a, b) => a + b, 0) : 0;
   return (
     <>
+      {inside}
+      {inside && <h4 className="layout-inspector-subhead">This organizer on the page</h4>}
       <fieldset className="layout-style-choice">
         <legend>Placement</legend>
         <button type="button" aria-pressed={!free} disabled={locked || !onFree} onClick={() => free && onFree?.(false)}>
@@ -84,8 +96,21 @@ export function LayoutPanel<D extends GridDoc>({
           hint={fill ? "Fills its cell, as tall as the tallest card in its row." : "Keeps its own height: its row's set height at least."}
         />
       )}
+      {spacing && <SpacingWithOverlay {...spacing} />}
       {onPhone && <InspectorCheck label="Show on phones" checked={Boolean(phone)} onChange={onPhone} />}
       <InspectorCheck label="Locked" checked={locked} onChange={onLock} hint={locked ? "Can't be moved, resized or deleted until unlocked." : undefined} />
+    </>
+  );
+}
+
+// FLOW-534: the spacing control and, while the pointer or focus is in it, the
+// selected element's margin, border and padding outlined on the canvas.
+function SpacingWithOverlay({ style, onChange, defaults, target }: NonNullable<Parameters<typeof LayoutPanel>[0]["spacing"]>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <>
+      <SpacingField style={style} defaults={defaults} set={(patch) => onChange(cleanStyle({ ...style, ...patch }))} onReveal={setShown} />
+      {shown && <SpacingOverlay target={target} />}
     </>
   );
 }

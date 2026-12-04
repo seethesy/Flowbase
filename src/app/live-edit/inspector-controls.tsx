@@ -1,7 +1,20 @@
 import { pct } from "./grid-canvas";
 import { useState } from "react";
-import { borderStyleOptions, paddingOptions, presetPx, SPACING_MAX, titleSizeOptions, type BlockStyle, type Sides } from "../../../shared/layout";
+import {
+  borderStyleOptions,
+  presetPx,
+  SPACING_MAX,
+  spacingPresetOf,
+  spacingPresetOptions,
+  spacingPresets,
+  spacingPresetStyle,
+  titleSizeOptions,
+  type BlockStyle,
+  type Sides,
+  type SpacingPreset,
+} from "../../../shared/layout";
 import { Dropdown } from "../../components/ui/Dropdown";
+import { RoundCheck } from "../../components/ui/round-check";
 export { ColorField } from "./color-palette";
 
 // Shared editor controls. Preset labels and saved values stay compatible;
@@ -39,10 +52,13 @@ export function Choice<V extends string>({
   );
 }
 
-// Spacing (FLOW-430, option D): the padding presets as chips plus "Custom…",
-// which opens px sliders for padding, margin, border and corners; "Edit sides"
-// sets each side on its own. Opening Custom starts from the current look's px
-// so nothing jumps; picking a preset chip again drops the custom values.
+// Spacing (FLOW-430; FLOW-534 moves it to the Layout tab): quick actions
+// Compact / Fit / Spacious (margin and padding in px, saved as custom px so
+// FLOW-430's saved presets keep rendering as they did) and Custom, with − / +
+// steppers for Padding, Margin and Border width and a "Link sides" toggle that
+// opens top, right, bottom and left. While the pointer is over it, focus is in
+// it or a value changes, `onReveal` asks the canvas to outline the element's
+// margin, border and padding (SpacingOverlay).
 export type SpacingDefaults = { padding: Sides; radius: number };
 export const blockSpacing: SpacingDefaults = { padding: { top: 20, right: 20, bottom: 20, left: 20 }, radius: 10 };
 // A heading, button or filter (FLOW-432): no spacing of its own.
@@ -52,25 +68,25 @@ const all = (px: number): Sides => ({ top: px, right: px, bottom: px, left: px }
 const sideNames = ["top", "right", "bottom", "left"] as const;
 const customKeys = ["paddingPx", "margin", "borderWidth", "borderStyle", "radiusPx"] as const;
 export const hasCustomSpacing = (style: BlockStyle | undefined) => customKeys.some((key) => style?.[key] !== undefined);
-
-function PxSlider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (px: number) => void }) {
-  const clamp = (px: number) => Math.min(max, Math.max(0, Math.round(Number.isFinite(px) ? px : 0)));
-  return (
-    <div className="layout-px-row">
-      <span>{label}</span>
-      <input type="range" min={0} max={max} value={value} aria-label={`${label} slider`} onChange={(event) => onChange(clamp(Number(event.target.value)))} />
-      <Stepper label={`${label} px`} value={value} min={0} max={max} onChange={onChange} />
-    </div>
-  );
-}
+const presetNames: Record<SpacingPreset, string> = { compact: "Compact", fit: "Fit", spacious: "Spacious" };
+const linked = (value: Sides) => value.top === value.right && value.top === value.bottom && value.top === value.left;
 
 function SidesControl({ label, value, max, perSide, onChange }: { label: string; value: Sides; max: number; perSide: boolean; onChange: (value: Sides) => void }) {
-  if (!perSide) return <PxSlider label={label} value={value.top} max={max} onChange={(px) => onChange(all(px))} />;
+  if (!perSide)
+    return (
+      <div className="layout-px-row">
+        <span>{label}</span>
+        <Stepper label={`${label} px`} value={value.top} min={0} max={max} onChange={(px) => onChange(all(px))} />
+      </div>
+    );
   return (
     <div className="layout-px-sides" role="group" aria-label={label}>
       <span className="layout-px-sides-label">{label}</span>
       {sideNames.map((side) => (
-        <PxSlider key={side} label={`${label} ${side}`} value={value[side]} max={max} onChange={(px) => onChange({ ...value, [side]: px })} />
+        <div key={side} className="layout-px-row">
+          <span>{side}</span>
+          <Stepper label={`${label} ${side} px`} value={value[side]} min={0} max={max} onChange={(px) => onChange({ ...value, [side]: px })} />
+        </div>
       ))}
     </div>
   );
@@ -80,66 +96,93 @@ export function SpacingField({
   style,
   set,
   defaults = blockSpacing,
+  onReveal,
 }: {
   style: BlockStyle | undefined;
   set: (patch: Partial<BlockStyle>) => void;
   defaults?: SpacingDefaults;
+  // FLOW-534: show (true) or hide (false) the canvas's spacing overlay.
+  onReveal?: (shown: boolean) => void;
 }) {
-  const [open, setOpen] = useState(() => hasCustomSpacing(style));
-  const [perSide, setPerSide] = useState(false);
+  const preset = spacingPresetOf(style);
+  const [open, setOpen] = useState(() => preset === "custom");
   const padding = style?.paddingPx ?? (style?.padding ? all(presetPx.padding[style.padding]) : defaults.padding);
-  const radius = style?.radiusPx ?? (style?.radius ? presetPx.radius[style.radius] : defaults.radius);
   const margin = style?.margin ?? all(0);
   const borderWidth = style?.borderWidth ?? all(style?.border === "none" ? 0 : 1);
+  const [perSide, setPerSide] = useState(() => !linked(padding) || !linked(margin) || !linked(borderWidth));
+  // A value change keeps the overlay up until the pointer and focus leave.
+  const change = (patch: Partial<BlockStyle>) => {
+    onReveal?.(true);
+    set(patch);
+  };
   const openCustom = () => {
-    // Start from what the cell looks like now (AC3: nothing moves).
-    set({ paddingPx: padding, radiusPx: radius, padding: undefined, radius: undefined });
+    // Start from what the element looks like now: nothing moves.
+    change({ paddingPx: padding, margin, padding: undefined });
     setOpen(true);
   };
   return (
-    <fieldset className="layout-style-choice layout-spacing">
+    <fieldset
+      className="layout-style-choice layout-spacing"
+      onPointerEnter={() => onReveal?.(true)}
+      onPointerLeave={(event) => {
+        if (!event.currentTarget.contains(document.activeElement)) onReveal?.(false);
+      }}
+      onFocus={() => onReveal?.(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null) && !event.currentTarget.matches(":hover")) onReveal?.(false);
+      }}
+    >
       <legend>Spacing</legend>
-      {paddingOptions.map((option) => (
+      {spacingPresetOptions.map((option) => (
         <button
           type="button"
           key={option}
-          aria-pressed={!open && style?.padding === option}
+          aria-pressed={!open && preset === option}
+          title={`Margin ${spacingPresets[option].margin} px, padding ${spacingPresets[option].padding} px`}
           onClick={() => {
-            const same = !open && style?.padding === option;
-            set({ padding: same ? undefined : option, paddingPx: undefined, margin: undefined, borderWidth: undefined, borderStyle: undefined, radiusPx: undefined });
+            change(spacingPresetStyle(option));
             setOpen(false);
           }}
         >
-          {{ compact: "Compact", normal: "Normal", roomy: "Roomy" }[option]}
+          {presetNames[option]}
         </button>
       ))}
       <button type="button" aria-pressed={open} aria-expanded={open} onClick={() => (open ? setOpen(false) : openCustom())}>
-        Custom…
+        Custom
       </button>
+      {!open && preset === null && style?.padding && (
+        <p className="muted layout-inspector-hint">{`Saved earlier as ${{ compact: "Compact", normal: "Normal", roomy: "Roomy" }[style.padding]} (padding ${presetPx.padding[style.padding]} px).`}</p>
+      )}
       {open && (
         <div className="layout-px-panel">
-          <SidesControl label="Padding" value={padding} max={SPACING_MAX.padding} perSide={perSide} onChange={(value) => set({ paddingPx: value, padding: undefined })} />
-          <SidesControl label="Margin" value={margin} max={SPACING_MAX.margin} perSide={perSide} onChange={(value) => set({ margin: value })} />
-          <SidesControl label="Border" value={borderWidth} max={SPACING_MAX.border} perSide={perSide} onChange={(value) => set({ borderWidth: value })} />
+          <SidesControl label="Padding" value={padding} max={SPACING_MAX.padding} perSide={perSide} onChange={(value) => change({ paddingPx: value, padding: undefined })} />
+          <SidesControl label="Margin" value={margin} max={SPACING_MAX.margin} perSide={perSide} onChange={(value) => change({ margin: value })} />
+          <SidesControl label="Border width" value={borderWidth} max={SPACING_MAX.border} perSide={perSide} onChange={(value) => change({ borderWidth: value })} />
           <div className="layout-px-row">
             <span>Border style</span>
             <Dropdown
               aria-label="Border style"
               value={style?.borderStyle ?? "solid"}
               options={borderStyleOptions.map((option) => ({ value: option, label: { solid: "Solid", dashed: "Dashed", none: "None" }[option] }))}
-              onValueChange={(value) => set({ borderStyle: value as BlockStyle["borderStyle"], borderWidth: borderWidth })}
+              onValueChange={(value) => change({ borderStyle: value as BlockStyle["borderStyle"], borderWidth: borderWidth })}
             />
           </div>
-          <PxSlider label="Radius" value={radius} max={SPACING_MAX.radius} onChange={(px) => set({ radiusPx: px, radius: undefined })} />
-          <button type="button" className="layout-px-sides-toggle" aria-expanded={perSide} onClick={() => setPerSide(!perSide)}>
-            {perSide ? "All sides together" : "Edit sides ›"}
-          </button>
+          <label className="layout-px-link">
+            <RoundCheck
+              checked={!perSide}
+              onChange={(event) => {
+                setPerSide(!event.target.checked);
+                // Linking again sets every side to the top's value.
+                if (event.target.checked) change({ paddingPx: all(padding.top), margin: all(margin.top), ...(style?.borderWidth && { borderWidth: all(borderWidth.top) }) });
+              }}
+            />
+            Link sides
+          </label>
         </div>
       )}
     </fieldset>
   );
 }
-
 
 export function Stepper({ label, value, min = 0, max = 100, onChange, choices }: { label: string; value: number; min?: number; max?: number; onChange: (value: number) => void; choices?: { value: number; label: string }[] }) {
   const set = (next: number) => onChange(Math.min(max, Math.max(min, Math.round(Number.isFinite(next) ? next : min))));

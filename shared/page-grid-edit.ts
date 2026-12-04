@@ -161,9 +161,12 @@ export const itemsInStack = <I extends GridItem>(items: I[], y: number, at: numb
 
 export const withBlocks = <D extends GridDoc>(doc: D, blocks: D["blocks"][number][], grid = doc.grid): D => ({ ...doc, grid, blocks });
 
-export const boxGridDoc = (boxes: BoxGrid): GridDoc<LayoutBox> => ({ grid: boxes.grid, blocks: boxes.boxes });
+// A card's boxes as a grid document; the organizer's gap (FLOW-533) rides
+// along, and every operation keeps it (withBlocks spreads the document).
+export type BoxGridDoc = GridDoc<LayoutBox> & { gap?: BoxGrid["gap"] };
+export const boxGridDoc = (boxes: BoxGrid): BoxGridDoc => ({ grid: boxes.grid, blocks: boxes.boxes, ...(boxes.gap && { gap: boxes.gap }) });
 
-export const fromBoxGridDoc = (doc: GridDoc<LayoutBox>): BoxGrid => ({ grid: doc.grid, boxes: doc.blocks });
+export const fromBoxGridDoc = (doc: BoxGridDoc): BoxGrid => ({ grid: doc.grid, boxes: doc.blocks, ...(doc.gap && { gap: doc.gap }) });
 
 export const emptyBoxGrid = (): BoxGrid => ({ grid: { rows: [newRow([SHARE_TOTAL], NEW_BOX_ROW)] }, boxes: [] });
 

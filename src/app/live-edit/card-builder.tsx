@@ -1,6 +1,6 @@
 import { Stepper } from "./inspector-controls";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { ArrowDown, ArrowUp, GripVertical, LayoutGrid, Table2, Trash2 } from "lucide-react";
 import { fieldDef, fieldRegistry, readableFields, sourceKeys, type FieldDef, type SourceKey } from "../../../shared/fields";
 import {
@@ -19,10 +19,10 @@ import { Button } from "../../components/ui/button";
 import { RoundCheck } from "../../components/ui/round-check";
 import { SegmentedControl } from "../../components/ui/segmented-control";
 import { CustomCard } from "../../components/custom-card";
-import { addFieldBox, addTextBox, BoxEditorList, emptyBoxGrid, variantNames } from "./box-editor";
+import { addFieldBox, addTextBox, emptyBoxGrid, variantNames } from "./box-editor";
 import { usePermissions } from "../permissions";
+import { cardSourceKey } from "../../../shared/card-source";
 
-const CardGridEditor = lazy(() => import("./card-grid-editor"));
 
 // A card's settings (FLOW-256/327), shown in the inspector's Content tab
 // since FLOW-459 (the card builder drawer is gone): Heading, Shows (the
@@ -48,13 +48,7 @@ const operatorNames: Record<string, string> = {
   is_empty: "is empty",
 };
 
-export function cardSourceKey(card: CardConfig, recordSource: SourceKey | null): SourceKey | null {
-  if (card.source.type === "list") return card.source.list;
-  if (!recordSource) return null;
-  if (card.source.type === "record") return recordSource;
-  const relation = card.source.relation;
-  return fieldRegistry[recordSource].relations?.find((r) => r.key === relation)?.source ?? null;
-}
+export { cardSourceKey };
 
 // Switching a card's source (FLOW-279): columns, boxes, filters and sort whose
 // field the new source also has stay; the rest are dropped and named.
@@ -83,7 +77,7 @@ export function switchCardSource(
       ? { type: "table", columns: card.display.columns.filter((column) => keeps(column.key)) }
       : (() => {
           const container = boxGridOf(card.display);
-          return { type: "boxes", grid: container.grid, boxes: container.boxes.filter((box) => box.kind !== "field" || keeps(box.field!)) };
+          return { type: "boxes", ...container, boxes: container.boxes.filter((box) => box.kind !== "field" || keeps(box.field!)) };
         })();
   return { card: { ...card, source: next, filters, sort, display }, dropped };
 }
@@ -222,6 +216,52 @@ function FieldPicker({
         ))}
         {!rest.length && <li className="muted">{term ? "No field matches." : "Every field is shown."}</li>}
       </ul>
+    </div>
+  );
+}
+
+// FLOW-533: the Content tab's one "+ Add": the source's fields not shown
+// yet and, on a boxes card, Heading, Text and Note. The card's grid itself is
+// edited in its Layout tab and on the canvas.
+function AddMenu({
+  fields,
+  texts,
+  onField,
+  onText,
+}: {
+  fields: FieldDef[];
+  texts: boolean;
+  onField: (key: string) => void;
+  onText: (variant: (typeof textVariants)[number]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!fields.length && !texts) return null;
+  const pick = (action: () => void) => {
+    setOpen(false);
+    action();
+  };
+  return (
+    <div className="layout-add-menu">
+      <Button variant="outline" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
+        + Add
+      </Button>
+      {open && (
+        <div className="layout-add-menu__list" role="menu" aria-label="Add to this card" onKeyDown={(event) => event.key === "Escape" && setOpen(false)}>
+          {fields.length > 0 && <span className="layout-add-menu__group">Fields</span>}
+          {fields.map((field) => (
+            <button key={field.key} type="button" role="menuitem" onClick={() => pick(() => onField(field.key))}>
+              {field.label}
+            </button>
+          ))}
+          {texts && <span className="layout-add-menu__group">Text</span>}
+          {texts &&
+            textVariants.map((variant) => (
+              <button key={variant} type="button" role="menuitem" onClick={() => pick(() => onText(variant))}>
+                {variantNames[variant]}
+              </button>
+            ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -373,39 +413,13 @@ export function CardContent({
             onChange={(keys) => update(withPickedFields(card, keys))}
             labels={labels}
           />
-          <Dropdown
-            aria-label={card.display.type === "boxes" ? "Add field or text" : "Add field"}
-            value=""
-            onChange={(event) => {
-              const value = event.target.value;
-              if (!value) return;
-              if (value.startsWith("text:")) setBoxes(addTextBox(container, value.slice(5) as (typeof textVariants)[number]));
-              else update(withPickedFields(card, [...picked, value]));
-            }}
-          >
-            <option value="">{card.display.type === "boxes" ? "+ Add field or text" : "+ Add field"}</option>
-            {addable.map((field) => (
-              <option key={field.key} value={field.key}>
-                {field.label}
-              </option>
-            ))}
-            {card.display.type === "boxes" &&
-              textVariants.map((variant) => (
-                <option key={variant} value={`text:${variant}`}>
-                  {variantNames[variant]}
-                </option>
-              ))}
-          </Dropdown>
-          {card.display.type === "boxes" && (
-            <>
-              <BoxEditorList source={source} container={container} onChange={setBoxes} textOnly />
-              {container.boxes.some((box) => !layoutItemGone(box)) && (
-                <Suspense fallback={null}>
-                  <CardGridEditor label="Box layout" source={source} container={container} onChange={setBoxes} addFields={false} />
-                </Suspense>
-              )}
-            </>
-          )}
+          {/* FLOW-533: one "+ Add" for a field, text or other content; it goes into the first empty cell, or a new row. */}
+          <AddMenu
+            fields={addable}
+            texts={card.display.type === "boxes"}
+            onField={(key) => update(withPickedFields(card, [...picked, key]))}
+            onText={(variant) => setBoxes(addTextBox(container, variant))}
+          />
         </fieldset>
       )}
       {isList && source && (

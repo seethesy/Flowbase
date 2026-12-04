@@ -32,7 +32,12 @@ Worktrees sit beside the main checkout in `C:\Coding-Projects\Flowbase-Repo\`. C
 - **Automation** (GitHub–Jira) performs every status transition: to In Progress when linked development starts, to Done when the PR merges into `main`. If a status looks wrong, report it to the developer. Do not fix it.
 - **Issue key linking**: automation matches work to tickets by key, so every branch name, PR title, and commit message contains the key (`FLOW-123`).
 - **CI** (`.github/workflows/ci.yml`) is the only test authority. It runs lint, typecheck, Vitest, build, and Playwright on every PR, as parallel jobs `static`, `unit`, `db (1)` and `db (2)` (FLOW-507) and Playwright shards `e2e (N)` (FLOW-285). `ci-ok` is the one required check; read a failure from the job it names. Playwright in CI runs only the `desktop` and `webkit-offline` projects; `mobile` is off in CI for now (FLOW-286). Each shard runs its own list of spec files from the time-balanced splitter (FLOW-496). One shard locally: `npm run test:e2e:ci -- $(node scripts/e2e-shards.mjs --shards 8 --shard 1)`. Never hand-edit the timing manifest `tests/e2e/timings.json`; only `node scripts/e2e-timings.mjs refresh` writes it (FLOW-497).
-- **Which Playwright specs run** (FLOW-315, `scripts/select-e2e.mjs`): on a **draft** PR, the smoke specs plus the specs of each area the PR changes (`tests/e2e/areas.json`), usually on one shard; a changed shared foundation (`src/app/`, `src/components/`, `worker/*.ts`, `worker/db/`, config) or a file in no area runs everything. A PR **ready for review**, and every push to it, runs the full suite on eight time-balanced shards; a draft's selection gets one shard per about three minutes of predicted Playwright time (1 to 8). Markdown, `docs/`, and unit- or DB-test-only changes run no Playwright. Put new screens, routes, record modules and specs in their area's folder (README → Folder map); a file added to a flat folder (`src/services/`, `shared/`) goes into its area's `paths` in `tests/e2e/areas.json`. `tests/core/select-e2e.test.ts` fails on a spec in no area or a path that no longer exists.
+- **How much CI runs** (FLOW-548, `scripts/select-tests.mjs`; the `changes` job summary says what ran and why):
+  - **Every PR push, draft or ready — affected tests.** `static` (lint, docs links, migration drift, build with both typechecks, chunk budget) always. Vitest runs `vitest related` on the PR's changed files, plus changed test files, tests that name a changed file (fixtures, JSON, CSS, SQL) and tests that scan the source tree. DB tests run only when something outside the screens changed. Playwright runs the smoke specs plus the specs of each area the PR changes (FLOW-315, `tests/e2e/areas.json`), one shard per about three minutes of predicted time (1 to 8). A changed shared foundation (`src/app/`, `src/components/`, `worker/*.ts`, `worker/db/`, config) or a file in no area runs every spec; shared test config (`package.json`, lockfile, Vitest/Vite/TS config, workflow) runs every Vitest suite; `drizzle/` or `worker/db/` runs the whole DB suite. Markdown and `docs/` run no tests.
+  - **A push that only merges `main` into the branch — essentials.** When every new commit is a merge and the previous head passed `ci-ok`: `static`, the smoke specs on one shard, and Vitest related to the files changed by hand while resolving the merge. No DB tests.
+  - **Merge to `main` — full suite.** Every Vitest suite, both DB shards and every spec on eight time-balanced shards. Production deploys only after it passes (`promote` moves the `production` branch); a failure opens the issue "CI: the full suite is failing on main". Fix it first.
+  - A manual run (Actions → Platform quality → Run workflow on the branch) runs the full suite on a PR before merging; use it for risky cross-cutting changes.
+  - Put new screens, routes, record modules and specs in their area's folder (README → Folder map); a file added to a flat folder (`src/services/`, `shared/`) goes into its area's `paths` in `tests/e2e/areas.json`. `tests/core/select-e2e.test.ts` fails on a spec in no area or a path that no longer exists.
 - **Developer-only actions**: merging PRs (squash merge), closing rejected PRs, deciding what happens to their tickets.
 
 ## 3. Hard rules
@@ -102,10 +107,10 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 3. List manual checks the developer must do for anything automated tests cannot cover.
 
 ### 4.5 Open the PR
-Push once, when all commits are ready. Every push to an open PR re-runs CI. Open it as a **draft**, so CI runs only the Playwright specs your change affects while you fix failures (FLOW-315).
+Push once, when all commits are ready. Every push to an open PR re-runs CI. Open it **ready for review**, not as a draft: since FLOW-548 draft and ready PRs run the same CI, the tests your change affects; the full suite runs after merge.
 ```sh
 git push -u origin <branch>
-gh pr create --draft --base main --title "FLOW-123: <summary>" --body-file <file>
+gh pr create --base main --title "FLOW-123: <summary>" --body-file <file>
 ```
 Body (omit empty sections):
 ```markdown
@@ -131,8 +136,8 @@ Jira: [FLOW-123](https://sybertechlabs.atlassian.net/browse/FLOW-123)
 ### 4.6 CI and hand-off
 1. `gh pr checks <pr> --watch`
 2. On failure: `gh run view <run-id> --log-failed`, fix, commit, push once. After 5 failed fix attempts, stop and report. When the developer has turned on CI auto-fix for the PR, the same limit applies to fixes you push on its events.
-3. When the draft's CI passes and every AC is delivered, mark the PR ready: `gh pr ready <pr>`. That runs the full Playwright suite; watch it as in steps 1–2. A fix pushed after this runs the full suite again.
-4. Report to the developer: PR link, CI result (full suite), follow-up tickets, manual checks. Then stop.
+3. To bring the branch up to date with `main`, `git merge origin/main` and push that merge on its own, with no other changes, so CI runs only the essentials (§2). Never rebase.
+4. When CI passes, report to the developer: PR link, CI result (affected tests), follow-up tickets, manual checks. Then stop.
 
 ### 4.7 After hand-off
 - Changes requested: same branch, same PR, then §4.6.

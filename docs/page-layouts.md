@@ -504,6 +504,9 @@ neighbours"). Art reversed that on 2026-12-02: rows are equal-height.
 
 ## Folded cards shrink to their header (FLOW-422)
 
+Since FLOW-535 a block below folded cards also moves up when its whole width
+above is folded (column-based collapse, below).
+
 - View mode only: each foldable card (`Section`) reports its fold state to its
   page-grid block (`BlockFoldContext`, `src/components/shared/card-fold.tsx`).
   A block whose foldable cards are all folded drops its `min-height` and is
@@ -1153,6 +1156,9 @@ that remain (`FloatingPopover`).
 
 ## Spacing and borders per cell (FLOW-430)
 
+FLOW-534 moved Spacing to the Layout tab with Compact / Fit / Spacious /
+Custom (below); saved FLOW-430 values render as before.
+
 - Ash picked option D: the Style popover's **Spacing** keeps the Compact /
   Normal / Roomy chips and adds **Custom…**, which opens sliders with px boxes
   for Padding, Margin, Border width and Radius, a Border style (solid, dashed,
@@ -1268,3 +1274,88 @@ Tests: `tests/settings/element-kinds.test.tsx`, `inspector-controls.test.tsx`,
 `color-palette.test.tsx`, and the existing editor Playwright specs. Color tests
 open the swatch before using the picker; their save, contrast and palette
 assertions remain in place.
+
+## An organizer's own grid (FLOW-533)
+
+- A Fields card (a custom card showing boxes) or a built-in card whose
+  values show as boxes keeps its own grid in its **Layout** tab, "Inside this
+  organizer" (`organizer-grid-panel.tsx`): Rows and Columns (`Stepper`), each
+  column's width in exact % (Apply widths; refused unless they total 100%,
+  each at least 1%) and the Gap, Compact / Fit / Spacious (6×4, 12×8 and
+  20×14 px between columns × rows; Fit is the old fixed gap). Below it, "This
+  organizer on the page": placement, width, height, Fill, spacing, phones,
+  lock and collapse, as before.
+- Operations (`shared/organizer-grid.ts`) run on the boxes as a grid
+  document (`boxGridDoc`) with the page grid's own: Rows adds or removes at
+  the bottom (`addRow` / `removeRow`), Columns at the right of every row
+  (`addColumn` / `removeColumn`; a changed row gets equal columns). Nothing
+  removes a box: taking away a row or column that holds one is refused and
+  names it ("Move Guests out of column 3 of row 1 first.").
+- The gap is saved as `gap` on the boxes display and on `fieldBoxes`
+  (`boxGapOptions`, absent = Fit); `boxGridOf`, `boxGridDoc` and
+  `fromBoxGridDoc` carry it. No SQL migration.
+- While the organizer or one of its boxes is selected the canvas draws its
+  inner grid with the page grid's guides (`OrganizerCanvas`, the card grid
+  editor without its add menus), so the Grid panel and the boxes' own
+  inspectors work as for field cards.
+- The **Content** tab keeps Heading, Shows, Display as, Fields, Which rows,
+  the preview and **one "+ Add"** (a menu of the fields not shown yet and, on
+  a boxes card, Heading, Text and Note), which puts it in the first empty cell
+  or a new row. The "Box layout" grid editor and the Add text menus are gone
+  from it. Field cards keep their grid editor on the canvas, unchanged.
+- Tests: `tests/settings/organizer-grid.test.tsx`; Playwright
+  `tests/e2e/settings/editor-organizer-spacing-fold.spec.ts`.
+
+## Spacing you can see (FLOW-534)
+
+- Spacing moved from the Style tab to the **Layout** tab of cards, Notes and
+  boxes (headings, buttons and filter bars keep it in Style):
+  **Compact / Fit / Spacious / Custom** (`SpacingField`). The quick actions
+  are margin / padding 4/8, 8/14 and 16/24 px (Q1), saved as custom px
+  (`margin`, `paddingPx`; `spacingPresets`, `spacingPresetOf` in
+  `shared/layout.ts`), so FLOW-430's saved `padding: compact | normal | roomy`
+  renders exactly as before (AC5) and the control notes "Saved earlier as …".
+  A new card starts at Fit. Custom has − / + steppers for Padding, Margin and
+  Border width plus Border style, and "Link sides" (off: top, right, bottom,
+  left each). Corners got an exact px stepper in the Style tab instead of the
+  old Radius slider.
+- **Overlay** (`spacing-overlay.tsx`): while the pointer is over the control,
+  focus is in it, or a value changes, the selected element's margin (orange),
+  border (indigo line) and padding (green) are drawn over the canvas with
+  their px values, re-measured every frame so each press shows at once.
+- **Settings cards** (Q2): on `settings.*` pages a card without its own Fill
+  setting doesn't fill its cell (`pageFillDefault`, `fillStyle`'s
+  `fillDefault`), so a short card next to a tall one is only as tall as its
+  content. Turning Fill on there saves `fill: true`.
+- In edit mode a card stretched by its row labels the extra space
+  **"Stretched to match row"** (`stretch-note.tsx`), on every page.
+- Tests: `tests/settings/spacing-presets.test.tsx`,
+  `layout-spacing.test.tsx`, `inspector-controls.test.tsx`; Playwright
+  `editor-organizer-spacing-fold.spec.ts`, `layout-spacing-rows.spec.ts`.
+
+## Column-based collapse and collapsible Notes (FLOW-535)
+
+- View mode only: a block moves up into the space folded cards free above it
+  when, across its whole width, everything directly above it is folded (or
+  empty beside a folded card). Any open card above it keeps it in place, and
+  authored empty space alone never moves anything (Q1). It replaces
+  FLOW-422's "whole row folded" rule for moving things up (a fully folded row
+  still collapses as before).
+- `liftOffsets` (`shared/fold-placement.ts`) works on measured boxes: a
+  block looks at the row above (a stack there counts by its bottom sub-row);
+  a stack's lower sub-row looks at the sub-row above it; a block under a moved
+  folded block follows it. Phones keep each row's arrangement, so on one
+  column it is "move up when the card above is folded" (Q2).
+- `GridView` (`page-grid.tsx`) measures with the grid's one ResizeObserver
+  and recomputes on fold, unfold or a resize burst (once a frame), applying a
+  negative top margin (`data-lifted`). The saved layout never changes;
+  unfolding puts everything back. Live edit shows the saved layout.
+- **Notes collapsible**: a Note (text block) gets "People can collapse this
+  card" and Starts in its Layout tab, like cards, and built-in Notes blocks
+  fold even when their content has no foldable card of its own
+  (`NotesFold`, `notes-fold.tsx`; a card inside that takes the block's
+  setting claims it through `BlockFoldClaimContext`, so there is one
+  chevron). The folded label is the note's title, else its first line; the
+  fold is remembered per person (FLOW-347/422).
+- Tests: `tests/settings/fold-placement.test.tsx`; Playwright
+  `editor-organizer-spacing-fold.spec.ts`.
