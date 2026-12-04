@@ -2,7 +2,9 @@ import js from "@eslint/js";
 import ts from "typescript-eslint";
 import hooks from "eslint-plugin-react-hooks";
 import globals from "globals";
+import css from "@eslint/css";
 import liveCopy from "./scripts/eslint-live-copy.mjs";
+import zIndex from "./scripts/eslint-z-index.mjs";
 export default ts.config(
   {
     ignores: [
@@ -12,8 +14,8 @@ export default ts.config(
       "test-results/**",
     ],
   },
-  js.configs.recommended,
-  ...ts.configs.recommended,
+  // The JS and TS rules apply to code only; stylesheets get the CSS block below.
+  ...[js.configs.recommended, ...ts.configs.recommended].map((config) => ({ files: ["**/*.{js,mjs,cjs,ts,tsx,mts,cts}"], ...config })),
   {
     files: ["scripts/*.mjs"],
     languageOptions: { globals: globals.node },
@@ -23,6 +25,28 @@ export default ts.config(
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     plugins: { "react-hooks": hooks },
     rules: { "react-hooks/rules-of-hooks": "error", "react-hooks/exhaustive-deps": "warn" },
+  },
+  {
+    // FLOW-546: confirmations use the shared Dialog (confirmDialog, FLOW-537),
+    // never the browser's confirm(), which can't be styled, layered or tested.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-globals": ["error", { name: "confirm", message: "Use confirmDialog (FLOW-537) instead of the browser's confirm()." }],
+      "no-restricted-properties": [
+        "error",
+        { object: "window", property: "confirm", message: "Use confirmDialog (FLOW-537) instead of the browser's confirm()." },
+        { object: "globalThis", property: "confirm", message: "Use confirmDialog (FLOW-537) instead of the browser's confirm()." },
+      ],
+    },
+  },
+  {
+    // FLOW-546: every z-index in a stylesheet is a layer token (FLOW-526).
+    files: ["src/**/*.css"],
+    ignores: ["src/styles/tokens.css"],
+    language: "css/css",
+    languageOptions: { tolerant: true },
+    plugins: { css, flowbase: zIndex },
+    rules: { "flowbase/no-raw-z-index": "error" },
   },
   {
     // Every checkbox is a RoundCheck (FLOW-245) and every dropdown a Dropdown (FLOW-259).

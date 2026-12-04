@@ -18,7 +18,7 @@ for anyone adding or changing screen text.
   it), a dot marks strings that differ from their default, and the editor's top
   bar replaces the header with **Undo** / **Redo**, **Cancel** and **Save
   changes ▾** (Save and keep editing, Save and exit), saving wording, layouts and
-  the sidebar together (docs/page-layouts.md, "Workspace Builder editor").
+  the sidebar together (docs/page-layouts.md, "The editor (Workspace Builder)").
   Leaving a page with unsaved edits asks Save, Discard or Stay. Saved wording
   shows for everyone at once.
 

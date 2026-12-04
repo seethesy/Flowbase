@@ -270,17 +270,12 @@ export function StylePanel({
           <Section
             id="title"
             title="Title"
-            preview={style?.titleHidden ? "Hidden" : `Size ${titleSizeLetter}`}
+            preview={`Size ${titleSizeLetter}`}
             colors={[style?.titleColor]}
             open={open === "title"}
             onToggle={toggle}
           >
-            <fieldset className="layout-style-choice">
-              <legend>{label("Title bar", "titleHidden")}</legend>
-              <button type="button" aria-pressed={Boolean(style?.titleHidden)} onClick={() => set("titleHidden", style?.titleHidden ? undefined : true)}>
-                Hide title
-              </button>
-            </fieldset>
+            {/* Hiding the title is deleting its heading (FLOW-464), not a style. */}
             <SizePick
               label={label("Title size", "titleSize")}
               value={style?.titleSize}

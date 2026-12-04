@@ -88,15 +88,29 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 ### 4.3 Implement
 - Deliver the ticket's ACs and requirements. Nothing else: no unrelated refactors, renames, or reformatting.
 - Follow the existing patterns in the files you touch. Read only `docs/features/<area>.md` for the feature area you change and update its notes there instead of in the README. Use `docs/development.md` for build, database and deploy details.
+- Feature notes (`docs/features/*.md`, `docs/page-layouts.md`, `docs/live-text-editing.md`) describe current behaviour. When a ticket changes or reverses a rule, **rewrite that rule in place** and delete the old wording; never append a "since FLOW-…" or "previously" note below it. Keep the ticket key beside the rule for context.
 - Make routine technical decisions yourself. Ask only about product decisions (behavior, scope, security, cost, architecture).
 - Reuse the shared building blocks (FLOW-313) instead of writing local copies:
   - Routes (`worker/hono.ts`): `idParam(c, what, name = "id")` for a uuid path parameter (404 for `what` otherwise), `queryParam(c, key)` for an optional query value, `archiveRoutes(routes, record, { path, what, guard, set, check? })` for POST `<path>/archive` and `/restore`, and `historyRoute(routes, record, { path, what, guard, read })` for GET `<path>/history`. Each takes the router's policy middleware as `guard`; audit logging stays in the record function.
   - Screens (`src/components/shared`): `ErrorText` for an error line (`<p role="alert" className="error-message">`, nothing when empty), and `FormDrawer` for a create/edit drawer (title, fields, `error`, `saving`, Save/Cancel labels; `before` for a stale-save conflict above the error).
+- **Shared UI building blocks** (FLOW-546). Use these instead of writing a one-off; extend one when it lacks something, in the same PR:
+
+  | Building block | Import from | Use for |
+  |---|---|---|
+  | Element registry `elementKinds`, `describeElement` (FLOW-524) | `src/app/live-edit/element-kinds.ts` | An editor element's name, inspector tabs, mini-toolbar actions and style options. Add or change an entry; never branch per kind in an inspector or toolbar. |
+  | `Dialog`, `confirmDialog` (FLOW-537) | DIALOG_IMPORT_PATH | Every confirmation and modal. The browser's `confirm()` is a lint error. |
+  | `ColorField` | `src/app/live-edit/inspector-controls.tsx` | Every color setting: swatch, picker, Your colors, Default. No hex text box outside it. |
+  | `SizePick` (S / M / L) | `src/app/live-edit/inspector-controls.tsx` | Every small / medium / large choice, with an optional exact value. |
+  | `SpacingField` | `src/app/live-edit/inspector-controls.tsx` | Margin, padding and border spacing (Compact / Fit / Spacious / Custom). |
+  | `Choice`, `Stepper` | `src/app/live-edit/inspector-controls.tsx` | A row of exclusive options; a clamped integer. |
+  | Design tokens (FLOW-526) | `src/styles/tokens.css` | Colors, radius, shadows, spacing and every `z-index` (`var(--z-…)`). A raw `z-index` number in a stylesheet is a lint error. |
+  | `expectNoCrowding` (FLOW-527) | `tests/e2e/no-crowding.ts` | The Playwright check that controls don't overlap, touch or spill out of their container. |
 - Add a dependency only when the ticket requires it, with `npm install <pkg>` (the only npm command you may run), and justify it in the PR.
 - Screen wording is editable live by the Admin (FLOW-240): wrap new or changed screen text in `<T id="area.screen.element">`, `<Plural>` or `useCopy` (placeholders), never a bare string. `npm run lint` fails on unwrapped text (FLOW-244). Key convention and exceptions: `docs/live-text-editing.md`.
 - Every routed page must render a `PageGrid` with stable `Block` ids around its sections (FLOW-283). `tests/settings/page-layout-coverage.test.ts` follows routed components and fails for uncovered pages. Print views, sign-in and offline BEO screens are exempt; redirects render no page. Keep record data in its own editor.
 - The Admin's saved wording and layouts are matched by key (FLOW-277). Renaming or removing a wording key, a layout `Block` id or a field-card id needs an entry in `shared/live-edit-renames.ts` (rename or `removed`); never rename a nav `copyId`. Regenerate `shared/generated/live-edit-keys.json` with `npm run live-edit:keys` (a generator, not a check) and commit it. CI fails on a stale manifest or a key lost without an entry. Details: `docs/live-text-editing.md`.
 - Write or update tests for every delivered AC and for edge cases and regressions the change risks: Vitest in `tests/`, Playwright in `tests/e2e/`.
+- **UI changes**: for every screen the change touches, add a Playwright check at **1280×800 with the editor open** (`startEditing`, the inspector docked) that the changed controls are visible and `expectNoCrowding` passes on them. Narrow screens hide crowding that wide ones don't.
 - Before pushing, agents may run `npm run typecheck`, `npm run typecheck:worker`, `npx eslint <changed files>`, and `npx vitest run <changed or related unit/worker test files>`. DB tests and Playwright stay CI-only. CI remains the authority.
 - Exclude generated files when reading diffs: `git diff origin/main... -- . ':!drizzle/meta' ':!package-lock.json' ':!shared/generated'`. Filter `gh pr diff` the same way; never read a snapshot diff.
 - Commit message: `FLOW-123: <imperative summary>`. Stage only files you changed for this ticket.
@@ -208,7 +222,7 @@ Verified files, patterns, constraints. Reference code; do not paste it.
 **Q1:** <question>. Context: <why it matters>. Options: A) … B) …. Recommendation: <option + reason>.
 
 ## Verification
-Tests to add (Vitest, Playwright) and manual checks. Do not restate the CI pipeline.
+Tests to add (Vitest, Playwright) and manual checks. Do not restate the CI pipeline. A UI ticket includes the 1280×800 editor-open Playwright check (§4.3).
 
 ## Dependencies
 What this ticket needs from each blocker, only when the link alone does not make it clear.
