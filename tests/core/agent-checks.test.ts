@@ -1,0 +1,183 @@
+import { describe, expect, it } from "vitest";
+import { describeAnnotation, failuresFrom, format, logErrors } from "../../scripts/ci-failures.mjs";
+import { readManifest } from "../../scripts/e2e-shards.mjs";
+import { globToRegExp, listSpecs, readMap } from "../../scripts/select-e2e.mjs";
+import { readTests } from "../../scripts/select-tests.mjs";
+import { clip, verifyChecks } from "../../scripts/verify.mjs";
+import { database, failures, localSelection } from "../../scripts/verify-e2e.mjs";
+import { isPush } from "../../scripts/verify-hook.mjs";
+
+// FLOW-553/554/555 (batch-agent-checks): the pre-push checks agents run, and
+// the CI triage summary.
+const map = readMap();
+const specs = listSpecs();
+const manifest = readManifest();
+const tests = readTests();
+const smoke = specs.filter((spec) => map.smoke.some((glob) => globToRegExp(glob).test(spec)));
+const checksFor = (changed: string[]) => verifyChecks(changed, { tests, map, specs, manifest, exists: () => true });
+const names = (changed: string[]) => checksFor(changed).checks.map((check) => check.name);
+const vitestArgs = (changed: string[]) =>
+  checksFor(changed).checks.filter((check) => check.phase === 2).flatMap((check) => check.args);
+
+describe("npm run verify (FLOW-553)", () => {
+  it("runs both typechecks, ESLint on the changed files, docs links and the manifest check", () => {
+    const { checks } = checksFor(["src/features/tasks/task-form.tsx", "README.md"]);
+    expect(checks.map((check) => check.name)).toEqual([
+      "typecheck",
+      "typecheck:worker",
+      "eslint (1 file)",
+      "docs links",
+      "live-edit keys manifest",
+      expect.stringMatching(/^Vitest frontend \(related to \d+ files\)$/),
+      "Vitest Worker (related)",
+    ]);
+    expect(checks.find((check) => check.name.startsWith("eslint"))?.args).toContain("src/features/tasks/task-form.tsx");
+    expect(checks.find((check) => check.name === "live-edit keys manifest")?.args).toEqual(["scripts/live-edit-keys.mjs", "--check"]);
+  });
+
+  it("a stylesheet change runs the source-scanning design-token test without naming it (AC1)", () => {
+    const args = vitestArgs(["src/features/beo/beo-list.css"]);
+    expect(args).toContain("tests/core/design-tokens.test.ts");
+    expect(names(["src/features/beo/beo-list.css"])).toContain("eslint (1 file)");
+  });
+
+  it("a wording change checks the live-edit manifest and runs its tests (AC2)", () => {
+    expect(names(["src/features/tasks/task-form.tsx"])).toContain("live-edit keys manifest");
+    expect(vitestArgs(["src/features/tasks/task-form.tsx"])).toContain("tests/settings/live-edit-keys.test.ts");
+  });
+
+  it("uses CI's selection: related files, full suites for shared test config", () => {
+    expect(vitestArgs(["src/features/tasks/task-form.tsx"]).slice(0, 4)).toEqual(["vitest", "related", "--run", "--passWithNoTests"]);
+    expect(names(["package.json"])).toEqual(expect.arrayContaining(["Vitest frontend (full: shared test config changed)", "Vitest Worker (full)"]));
+    expect(vitestArgs(["package.json"])).toEqual(["vitest", "run", "vitest", "run", "--config", "vitest.worker.config.ts"]);
+  });
+
+  it("a docs-only branch skips Vitest, the typechecks and ESLint, as CI skips its tests (AC4)", () => {
+    const { checks, skipped } = checksFor(["docs/development.md", "README.md"]);
+    expect(checks.map((check) => check.name)).toEqual(["docs links"]);
+    expect(skipped).toEqual(["typechecks and eslint: docs only", "Vitest: docs only, as in CI"]);
+  });
+
+  it("no changes run nothing", () => {
+    expect(checksFor([]).checks).toEqual([]);
+  });
+
+  it("clips long output to its start and end", () => {
+    const text = Array.from({ length: 200 }, (_, i) => `row ${i}`).join("\n");
+    const clipped = clip(text, 10).split("\n");
+    expect(clipped).toHaveLength(11);
+    expect(clipped[0]).toBe("row 0");
+    expect(clipped[6]).toBe("… 190 lines cut …");
+    expect(clipped.at(-1)).toBe("row 199");
+  });
+});
+
+describe("pre-push hook (FLOW-553 AC3)", () => {
+  it("catches git push in its usual forms", () => {
+    for (const command of [
+      "git push -u origin claude/FLOW-1-x",
+      "cd /repo && git push",
+      "git -C /home/user/flowbase -c push.negotiate=true push -u origin b",
+      "git merge origin/main && git push origin b",
+      "GIT_TRACE=1 git push",
+    ])
+      expect(isPush(command), command).toBe(true);
+  });
+
+  it("leaves other commands and branch deletes alone", () => {
+    for (const command of ["git status", "git pushd", "echo git push", "npm run verify", "git push origin --delete old", "git push origin :old", undefined])
+      expect(isPush(command), String(command)).toBe(false);
+  });
+});
+
+describe("npm run verify:e2e (FLOW-554)", () => {
+  it("a tasks screen change runs the smoke specs plus the tasks specs, nothing else (AC1)", () => {
+    const tasks = specs.filter((spec) => spec.startsWith("tests/e2e/tasks/"));
+    expect(tasks.length).toBeGreaterThan(0);
+    const result = localSelection(["src/features/tasks/task-form.tsx"], map, specs);
+    expect(result.specs).toEqual([...new Set([...smoke, ...tasks])].sort());
+    expect(result.broad).toEqual([]);
+  });
+
+  it("runs nothing for docs and unit tests", () => {
+    expect(localSelection(["docs/development.md", "tests/core/units.test.ts"], map, specs)).toEqual({ specs: [], broad: [] });
+  });
+
+  it("a shared foundation change keeps to smoke locally and says CI runs everything", () => {
+    const result = localSelection(["src/app/app-shell.tsx", "src/features/tasks/task-form.tsx"], map, specs);
+    expect(result.broad).toEqual(["src/app/app-shell.tsx"]);
+    expect(result.specs).toEqual(expect.arrayContaining(smoke));
+    expect(result.specs.length).toBeLessThan(specs.length);
+  });
+
+  it("a changed spec runs itself", () => {
+    const spec = specs.find((path) => path.startsWith("tests/e2e/tasks/"))!;
+    expect(localSelection([spec], map, specs).specs).toContain(spec);
+  });
+
+  it("stops with the start-Postgres message when there is no database (AC3)", async () => {
+    const none = await database({});
+    expect(none.ok).toBe(false);
+    if (!none.ok) expect(none.message).toMatch(/DATABASE_URL is not set[\s\S]*brew services start postgresql@17/);
+    const closed = await database({ DATABASE_URL: "postgres://flowbase:flowbase@127.0.0.1:1/flowbase_ci" });
+    expect(closed.ok).toBe(false);
+    if (!closed.ok) expect(closed.message).toMatch(/not reachable at DATABASE_URL \(127\.0\.0\.1:1\)/);
+  });
+
+  it("keeps only the failure part of Playwright's output", () => {
+    const output = ["Running 3 tests", "  ✓ ok", "  ✘ broken", "", "  1) [desktop] › tests/e2e/a.spec.ts:3:1 › broken", "    Error: nope", "", "  1 failed", "  2 passed"].join("\n");
+    expect(failures(output).split("\n")[0]).toBe("  1) [desktop] › tests/e2e/a.spec.ts:3:1 › broken");
+  });
+});
+
+describe("ci-triage summary (FLOW-555)", () => {
+  const playwright = (retry: string) => ({
+    path: "tests/e2e/tasks/board.spec.ts",
+    start_line: 11,
+    annotation_level: "failure",
+    title: "[desktop] › tests/e2e/tasks/board.spec.ts:10:3 › moves a ca",
+    message: `  2) [desktop] › tests/e2e/tasks/board.spec.ts:10:3 › moves a card between lanes\n\n${retry}    Error: expect(received).toBe(expected) // Object.is equality\n\n    Expected: 0\n    Received: 5\n\n       9 | for (const n of [1])\n`,
+  });
+
+  it("gives one entry per test with file:line, the full name and the error", () => {
+    const list = failuresFrom([
+      playwright(""),
+      playwright("    Retry #1 ──────────\n"),
+      { path: ".github", start_line: 2, annotation_level: "failure", title: "", message: "Process completed with exit code 1." },
+      { path: ".github", start_line: 2, annotation_level: "warning", title: "", message: "Node.js 20 is deprecated." },
+      { path: "src/a.ts", start_line: 6, annotation_level: "failure", title: "", message: "Type 'string' is not assignable to type 'number'." },
+    ]);
+    expect(list).toEqual([
+      {
+        where: "tests/e2e/tasks/board.spec.ts:11",
+        test: "[desktop] › tests/e2e/tasks/board.spec.ts:10:3 › moves a card between lanes",
+        error: "Error: expect(received).toBe(expected) // Object.is equality — Expected: 0 — Received: 5",
+      },
+      { where: "src/a.ts:6", test: "", error: "Type 'string' is not assignable to type 'number'." },
+    ]);
+  });
+
+  it("reads a Vitest failure", () => {
+    expect(
+      describeAnnotation({
+        path: "tests/db/core/seed.test.ts",
+        start_line: 70,
+        annotation_level: "failure",
+        title: "tests/db/core/seed.test.ts > seeds counts",
+        message: "AssertionError: expected [] to deeply equal [ 'A' ]\n\n ❯ tests/db/core/seed.test.ts:70:48\n",
+      }),
+    ).toEqual({ where: "tests/db/core/seed.test.ts:70", test: "tests/db/core/seed.test.ts > seeds counts", error: "AssertionError: expected [] to deeply equal [ 'A' ]" });
+  });
+
+  it("falls back to a log's error lines, without timestamps", () => {
+    const log = ["2026-12-04T17:30:01.1Z Run npm ci", "2026-12-04T17:30:02.2Z ##[error]Cannot find module 'x'", "2026-12-04T17:30:03.3Z ##[error]Process completed with exit code 1."].join("\n");
+    expect(logErrors(log)).toEqual(["Cannot find module 'x'"]);
+  });
+
+  it("formats jobs as a short list", () => {
+    expect(format([])).toBe("No failed jobs.");
+    expect(format([{ name: "e2e (2)", step: "Playwright", failures: [{ where: "a.spec.ts:3", test: "t", error: "Error: x" }] }])).toBe(
+      "e2e (2) (step: Playwright)\n- a.spec.ts:3 t\n    Error: x",
+    );
+  });
+});

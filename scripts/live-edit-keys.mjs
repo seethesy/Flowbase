@@ -7,7 +7,9 @@
 // in shared/live-edit-renames.ts.
 //
 // Regenerate: node scripts/live-edit-keys.mjs   (npm run live-edit:keys)
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+// Check only (FLOW-553, npm run verify): node scripts/live-edit-keys.mjs --check
+// fails when the committed manifest differs from a fresh one, and writes nothing.
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
@@ -301,6 +303,15 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (problems.length) {
     console.error(problems.join("\n"));
     process.exit(1);
+  }
+  if (process.argv.includes("--check")) {
+    const committed = existsSync(MANIFEST_PATH) ? readFileSync(MANIFEST_PATH, "utf8") : "";
+    if (committed.replace(/\r\n/g, "\n") !== manifestText(manifest)) {
+      console.error(`${MANIFEST_PATH} is stale: run \`npm run live-edit:keys\` and commit it.`);
+      process.exit(1);
+    }
+    console.log(`${MANIFEST_PATH} is current.`);
+    process.exit(0);
   }
   writeFileSync(MANIFEST_PATH, manifestText(manifest));
   console.log(

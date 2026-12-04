@@ -19,7 +19,13 @@
     "tests/**/*.test.ts",
     "tests/**/*.test.tsx",
     ".ignore",
-    ".gitattributes"
+    ".gitattributes",
+    ".claude/**",
+    ".agents/**",
+    "scripts/verify.mjs",
+    "scripts/verify-e2e.mjs",
+    "scripts/verify-hook.mjs",
+    "scripts/ci-failures.mjs"
   ],
   "full": [
     ".github/workflows/**",

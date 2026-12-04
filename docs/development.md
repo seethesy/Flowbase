@@ -4,7 +4,7 @@
 
 ## CI and testing
 
-GitHub Actions (`.github/workflows/ci.yml`) is the execution authority. Before pushing, agents may run the focused typechecks, ESLint and unit or Worker Vitest files listed in [the agent workflow](agents-workflow.md); DB tests and Playwright stay in CI except the mobile case described there. Every PR push runs lint, app and Worker typechecks, migration drift checks and build, plus the tests that cover its changes; the full suite (frontend Vitest, Node Worker tests, Postgres integration tests, and desktop Playwright against the actual Worker) runs on every push to `main`, and production deploys only after it passes. PRs changing only Markdown or docs run no tests.
+GitHub Actions (`.github/workflows/ci.yml`) is the execution authority. Before every push, agents run `npm run verify` (CI's `static` and `unit` checks for the branch's diff) and `npm run verify:e2e` (the Playwright specs CI would select), as the [agent workflow](agents-workflow.md) §4.5 says; see [Local Playwright before a push](#local-playwright-before-a-push). The full suite and the DB tests stay in CI, except the mobile case described below. Every PR push runs lint, app and Worker typechecks, migration drift checks and build, plus the tests that cover its changes; the full suite (frontend Vitest, Node Worker tests, Postgres integration tests, and desktop Playwright against the actual Worker) runs on every push to `main`, and production deploys only after it passes. PRs changing only Markdown or docs run no tests.
 
 **How much runs (FLOW-548).** The `changes` job (`scripts/select-tests.mjs`) picks a tier and writes it, with the files and specs it chose, to its job summary:
 
@@ -57,6 +57,32 @@ npm run test:e2e:ci -- <spec files of shard N>   # from scripts/select-e2e.mjs
 `npm run typecheck` and `npm run typecheck:worker` remain for local use.
 
 Manual workflow verification: push two commits to a PR while the first run is active and confirm cancellation; check the `node_modules` cache hits in `spa` and `e2e` on a subsequent run; open a Markdown-only PR and confirm the `e2e` shards are skipped and `ci-ok` passes. Review Actions billing minutes after runs: the account's 2,000 monthly free minutes are shared with ops schedules, so avoid redundant pushes. Cloud setup and production deploy verification remain developer tasks.
+
+## Local Playwright before a push
+
+`npm run verify:e2e` (FLOW-554, `scripts/verify-e2e.mjs`) runs Playwright's `desktop` project on the specs CI's affected tier would select for the branch: the smoke specs plus the specs of each area the branch changes (`scripts/select-e2e.mjs`, `tests/e2e/areas.json`). It prints the list first; `-- --list` prints only the list. When CI would run every spec (a shared foundation or a file in no area changed), it runs the smoke specs and the areas it can map and says that CI covers the rest. `offline.spec.ts` (`webkit-offline`) stays CI-only. It runs `vite build` only when `dist/` is older than the source. It records a pass for the commit under `.git/flowbase-verify/`, so the Claude Code pre-push hook does not run it twice; `-- --force` runs it again.
+
+It needs a Postgres it may wipe at `DATABASE_URL` (localhost only, like the DB tests). Without one it stops and says how to start it.
+
+**Claude Code cloud threads.** No setup: when `DATABASE_URL` is unset, the command starts the container's Postgres and creates the CI role and database (`postgres://flowbase:flowbase@localhost:5432/flowbase_ci`). The container's Chromium is an older build than the one Playwright downloads, and downloads are blocked there, so the command passes it to `playwright.config.ts` as `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
+
+**Mac (Homebrew `postgresql@17`, matching CI).** Once:
+
+```sh
+brew install postgresql@17
+brew services start postgresql@17
+# postgresql@17 is keg-only: put its commands on PATH
+echo 'export PATH="$(brew --prefix postgresql@17)/bin:$PATH"' >> ~/.zshrc
+echo 'export DATABASE_URL=postgres://flowbase:flowbase@localhost:5432/flowbase_ci' >> ~/.zshrc
+source ~/.zshrc
+createuser --superuser flowbase
+psql -d postgres -c "alter role flowbase with password 'flowbase'"
+createdb -O flowbase flowbase_ci
+npx playwright install chromium
+npm run verify:e2e
+```
+
+After a restart, `brew services start postgresql@17` again if it is not set to start at login (`brew services list` shows it). The same database serves `npm run test:db` when you need it.
 
 ## Design tokens
 
