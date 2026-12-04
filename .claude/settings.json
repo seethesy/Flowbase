@@ -1,0 +1,16 @@
+{
+  "env": {
+    "TOKMIZER_NETWORK": "0"
+  },
+  "extraKnownMarketplaces": {
+    "tokmizer": {
+      "source": {
+        "source": "github",
+        "repo": "norwelltw/Tokmizer"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "tokmizer@tokmizer": true
+  }
+}

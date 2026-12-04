@@ -24,7 +24,7 @@ Worktrees sit beside the main checkout in `C:\Coding-Projects\Flowbase-Repo\`. C
 
 **Cloud sessions** (Claude Code on the web, Claude projects) have no worktree. Use the branch the session assigns, even when it carries no key; then the key goes in the PR title and in every commit message. Use `gh api` where `gh pr` and `gh issue` are unavailable.
 
-**Tokemizer** (optional MCP connector) reads only sources the developer has picked in Tokemizer's own source picker; each call needs the developer's approval and spends their Tokemizer balance. Use it only when the ticket's `Context:` line (§7.3) or the developer names a Tokemizer source, and only to find the part you need; read exact lines before quoting or editing. Never use it for repo files or this document.
+**Tokmizer** ([tokmizer.com](https://tokmizer.com/)) shortens command output (test runs, builds, `git log`) before it reaches you. Claude Code turns it on for this repo through `.claude/settings.json`; trust the folder and accept the plugin install once. Codex needs a one-time setup per machine: `npm install -g @tokmizer/plugin && tkr setup-codex && tkr telemetry off`, then approve the hook in `/hooks` and restart Codex. Usage stats are never sent from this repo. Tokmizer has no repo-level switch for stats alone, so the settings set `TOKMIZER_NETWORK=0` for Claude Code (no network at all, built-in rules only). On a machine where `tkr telemetry off` has been run, a developer may set `TOKMIZER_NETWORK` to `1` in `.claude/settings.local.json` to get rule updates. Savings stay on the machine; `tkr gain` shows them. Work with its shortened output; do not bypass it or re-run commands to get around it. When something you need was cut, run the `tkr restore <hash>` it names (`--grep <text>` or `--lines <a:b>` for a part).
 
 ## 2. Definitions
 
@@ -169,13 +169,11 @@ Allowed. Before opening the PR:
 Applies whenever you create or update Jira items for new functionality. The `flow-tickets` skill runs these steps; the rules are here.
 1. **Research** per §7.1, including existing tickets whose scope matches (reuse or update them) and tickets the new work contradicts or supersedes.
 2. **Mockups**: for every new or changed screen, panel, dialog or UI state, make a mockup with invented data. Never commit mockups to the repo (ADR-27).
-3. **Plan, then stop.** Post one message with: tickets to create and to update (summary, type, Epic, scope), the proposed `Blocks`/`Relates` links, the batches (below), each batch's Tokemizer decision, the mockups, the conflicting tickets with the change you propose for each, numbered clarifying questions (each with options and a recommendation), and the Developer Questions (§7.4) you would put on each ticket. Create or change nothing until the developer confirms.
+3. **Plan, then stop.** Post one message with: tickets to create and to update (summary, type, Epic, scope), the proposed `Blocks`/`Relates` links, the batches (below), the mockups, the conflicting tickets with the change you propose for each, numbered clarifying questions (each with options and a recommendation), and the Developer Questions (§7.4) you would put on each ticket. Create or change nothing until the developer confirms.
 4. **Write** the confirmed items: §7.2–§7.5, with answered questions folded into Requirements and only open ones left as Qs. Attach each ticket's approved mockups as PNGs. Change conflicting tickets only as confirmed.
 5. **Report**: every key created or updated, its batch, the final link graph, and the open Qs.
 
 **Batches.** Group the tickets into batches an agent can implement as one Batch PR (§5.1): usually 2–5 tickets that touch the same area or depend on each other, ordered so that blockers come first. Label every ticket in a batch `batch-<slug>` (2–4 lowercase words, e.g. `batch-editor-presets`) and add its `Batch:` line (§7.3). A ticket that fits no batch gets no label. When you later add a ticket to an existing batch, update the order on every ticket in it.
-
-**Tokemizer decision** (one per batch). Recommend Tokemizer only when implementing the batch needs a small part of a large source outside the repo that the developer can pick in Tokemizer (for example a long sample PDF); name that source. Otherwise write `not needed`. Repo code never needs it.
 
 ### 7.1 Research first
 - Search for duplicates and overlap (`project = FLOW AND text ~ "<keyword>"`). Update an existing ticket instead of creating a near-duplicate.
@@ -216,7 +214,7 @@ Tests to add (Vitest, Playwright) and manual checks. Do not restate the CI pipel
 What this ticket needs from each blocker, only when the link alone does not make it clear.
 
 ## Batch
-Batch: `batch-<slug>`, <n> of <total>. Context: Tokemizer not needed | Tokemizer: pick <source> before implementing.
+Batch: `batch-<slug>`, <n> of <total>.
 ```
 - State what must be achieved; prescribe how only when technically required.
 - No pseudocode, speculation, or rules already in this document.
