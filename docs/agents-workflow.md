@@ -22,6 +22,10 @@ Single source of truth for Claude Code and Codex when implementing Jira tickets 
 
 Worktrees sit beside the main checkout in `C:\Coding-Projects\Flowbase-Repo\`. Claude and Codex may run at the same time. Work only in your own worktree and branches. Never touch the other agent's worktree or branches, or the main checkout (`Flowbase`). You may read `Flowbase-Data` when a ticket needs a real source file; never write to it.
 
+**Cloud sessions** (Claude Code on the web, Claude projects) have no worktree. Use the branch the session assigns, even when it carries no key; then the key goes in the PR title and in every commit message. Use `gh api` where `gh pr` and `gh issue` are unavailable.
+
+**Tokemizer** (optional MCP connector) reads only sources the developer has picked in Tokemizer's own source picker; each call needs the developer's approval and spends their Tokemizer balance. Use it only when the ticket's `Context:` line (§7.3) or the developer names a Tokemizer source, and only to find the part you need; read exact lines before quoting or editing. Never use it for repo files or this document.
+
 ## 2. Definitions
 
 - **Done** = the ticket's PR has merged into `main`. A blocker in Done is satisfied: its code is in `main`.
@@ -39,10 +43,9 @@ Worktrees sit beside the main checkout in `C:\Coding-Projects\Flowbase-Repo\`. C
 ## 3. Hard rules
 
 Never:
-- change a Jira status or create statuses or issue types;
 - merge a PR, or commit to `main` or your base branch;
-- run the full suite, DB tests or build locally. One exception (FLOW-286): when a change touches the mobile nav drawer, the `AppShell` responsive layout or phone-only screens, run `npx playwright test --project=mobile` locally, because CI no longer runs that project;
-- run `git reset --hard`, `git clean`, `git stash`, `git checkout -- <path>`, `git rebase`, or `git push --force*` (only exception: §5.3);
+- run the full suite, DB tests or build locally;
+- run `git reset --hard`, `git clean`, `git stash`, `git checkout -- <path>`, `git rebase`, or `git push --force*`;
 - discard, overwrite, or commit changes you did not make;
 - invent product decisions, file paths, APIs, or issue keys;
 - explore the repo beyond what the current task needs;
@@ -94,7 +97,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 - Every routed page must render a `PageGrid` with stable `Block` ids around its sections (FLOW-283). `tests/settings/page-layout-coverage.test.ts` follows routed components and fails for uncovered pages. Print views, sign-in and offline BEO screens are exempt; redirects render no page. Keep record data in its own editor.
 - The Admin's saved wording and layouts are matched by key (FLOW-277). Renaming or removing a wording key, a layout `Block` id or a field-card id needs an entry in `shared/live-edit-renames.ts` (rename or `removed`); never rename a nav `copyId`. Regenerate `shared/generated/live-edit-keys.json` with `npm run live-edit:keys` (a generator, not a check) and commit it. CI fails on a stale manifest or a key lost without an entry. Details: `docs/live-text-editing.md`.
 - Write or update tests for every delivered AC and for edge cases and regressions the change risks: Vitest in `tests/`, Playwright in `tests/e2e/`.
-- Before pushing, agents may run `npm run typecheck`, `npm run typecheck:worker`, `npx eslint <changed files>`, and `npx vitest run <changed or related unit/worker test files>`. DB tests and Playwright stay CI-only, except the mobile case above. CI remains the authority.
+- Before pushing, agents may run `npm run typecheck`, `npm run typecheck:worker`, `npx eslint <changed files>`, and `npx vitest run <changed or related unit/worker test files>`. DB tests and Playwright stay CI-only. CI remains the authority.
 - Exclude generated files when reading diffs: `git diff origin/main... -- . ':!drizzle/meta' ':!package-lock.json' ':!shared/generated'`. Filter `gh pr diff` the same way; never read a snapshot diff.
 - Commit message: `FLOW-123: <imperative summary>`. Stage only files you changed for this ticket.
 
@@ -104,10 +107,10 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 3. List manual checks the developer must do for anything automated tests cannot cover.
 
 ### 4.5 Open the PR
-Push once, when all commits are ready. Every push to an open PR re-runs CI. Open it as a **draft**. CI runs only the tests your change affects (FLOW-548); the full suite runs after merge.
+Push once, when all commits are ready. Every push to an open PR re-runs CI. Open it **ready for review**, not as a draft: since FLOW-548 draft and ready PRs run the same CI, the tests your change affects; the full suite runs after merge.
 ```sh
 git push -u origin <branch>
-gh pr create --draft --base main --title "FLOW-123: <summary>" --body-file <file>
+gh pr create --base main --title "FLOW-123: <summary>" --body-file <file>
 ```
 Body (omit empty sections):
 ```markdown
@@ -132,9 +135,9 @@ Jira: [FLOW-123](https://sybertechlabs.atlassian.net/browse/FLOW-123)
 
 ### 4.6 CI and hand-off
 1. `gh pr checks <pr> --watch`
-2. On failure: `gh run view <run-id> --log-failed`, fix, commit, push once. After 5 failed fix attempts, stop and report.
-3. When the draft's CI passes and every AC is delivered, mark the PR ready: `gh pr ready <pr>`. That starts no new CI run.
-4. Report to the developer: PR link, CI result (affected tests), follow-up tickets, manual checks. Then stop.
+2. On failure: `gh run view <run-id> --log-failed`, fix, commit, push once. After 5 failed fix attempts, stop and report. When the developer has turned on CI auto-fix for the PR, the same limit applies to fixes you push on its events.
+3. To bring the branch up to date with `main`, `git merge origin/main` and push that merge on its own, with no other changes, so CI runs only the essentials (§2). Never rebase.
+4. When CI passes, report to the developer: PR link, CI result (affected tests), follow-up tickets, manual checks. Then stop.
 
 ### 4.7 After hand-off
 - Changes requested: same branch, same PR, then §4.6.
@@ -143,29 +146,14 @@ Jira: [FLOW-123](https://sybertechlabs.atlassian.net/browse/FLOW-123)
 
 ## 5. Multiple tickets
 
-Pick the strategy before starting and state it to the developer in one line.
+When asked to implement several tickets, or a batch (`batch-<slug>` label, §7.0), always use one Batch PR.
 
-### 5.1 Batch PR (default for related or dependent tickets)
-Use when tickets touch the same files or systems, or one depends on another, and the combined change reviews as one unit. Never batch unrelated tickets to reduce PR count.
+### 5.1 Batch PR
+- A batch: fetch it with `project = FLOW AND labels = batch-<slug> ORDER BY key`, then implement in the order of each ticket's `Batch:` line (§7.3).
 - Branch: lowest key, e.g. `claude/FLOW-12-short-slug`.
 - PR title: every key, e.g. `FLOW-12, FLOW-13: <summary>`. Body: one AC checklist per ticket.
 - Commits: the key(s) each commit serves.
 - Apply §4.4 to every ticket in the batch.
-
-### 5.2 Separate PRs (independent tickets)
-One after another, each through §4 from a freshly synced base.
-
-### 5.3 Stacked PRs (only when the developer asks)
-- First branch from the synced base; each next branch from its predecessor. Each PR's base is its predecessor's branch and contains only its own ticket.
-- After a lower PR merges, retarget the next one to `main` so it merges into `main`:
-  ```sh
-  git fetch origin
-  git rebase --onto origin/main <merged-branch> <next-branch>
-  git push --force-with-lease
-  gh pr edit <next-pr> --base main
-  ```
-  This is the only permitted rebase and force-push, and only on your own unmerged ticket branches.
-- Never stack on the other agent's branches.
 
 ## 6. Partial delivery
 
@@ -176,6 +164,18 @@ Allowed. Before opening the PR:
 4. List the follow-ups in the PR (§4.5).
 
 ## 7. Creating and updating Jira items
+
+### 7.0 Authoring flow
+Applies whenever you create or update Jira items for new functionality. The `flow-tickets` skill runs these steps; the rules are here.
+1. **Research** per §7.1, including existing tickets whose scope matches (reuse or update them) and tickets the new work contradicts or supersedes.
+2. **Mockups**: for every new or changed screen, panel, dialog or UI state, make a mockup with invented data. Never commit mockups to the repo (ADR-27).
+3. **Plan, then stop.** Post one message with: tickets to create and to update (summary, type, Epic, scope), the proposed `Blocks`/`Relates` links, the batches (below), each batch's Tokemizer decision, the mockups, the conflicting tickets with the change you propose for each, numbered clarifying questions (each with options and a recommendation), and the Developer Questions (§7.4) you would put on each ticket. Create or change nothing until the developer confirms.
+4. **Write** the confirmed items: §7.2–§7.5, with answered questions folded into Requirements and only open ones left as Qs. Attach each ticket's approved mockups as PNGs. Change conflicting tickets only as confirmed.
+5. **Report**: every key created or updated, its batch, the final link graph, and the open Qs.
+
+**Batches.** Group the tickets into batches an agent can implement as one Batch PR (§5.1): usually 2–5 tickets that touch the same area or depend on each other, ordered so that blockers come first. Label every ticket in a batch `batch-<slug>` (2–4 lowercase words, e.g. `batch-editor-presets`) and add its `Batch:` line (§7.3). A ticket that fits no batch gets no label. When you later add a ticket to an existing batch, update the order on every ticket in it.
+
+**Tokemizer decision** (one per batch). Recommend Tokemizer only when implementing the batch needs a small part of a large source outside the repo that the developer can pick in Tokemizer (for example a long sample PDF); name that source. Otherwise write `not needed`. Repo code never needs it.
 
 ### 7.1 Research first
 - Search for duplicates and overlap (`project = FLOW AND text ~ "<keyword>"`). Update an existing ticket instead of creating a near-duplicate.
@@ -214,6 +214,9 @@ Tests to add (Vitest, Playwright) and manual checks. Do not restate the CI pipel
 
 ## Dependencies
 What this ticket needs from each blocker, only when the link alone does not make it clear.
+
+## Batch
+Batch: `batch-<slug>`, <n> of <total>. Context: Tokemizer not needed | Tokemizer: pick <source> before implementing.
 ```
 - State what must be achieved; prescribe how only when technically required.
 - No pseudocode, speculation, or rules already in this document.
