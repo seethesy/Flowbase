@@ -223,6 +223,8 @@ export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("staff.detail", "record", ["staff-details"]),
   ...fixed("staff.detail", "notes", ["staff-notes"]),
   ...fixed("staff.detail", "no-source", ["staff-positions"]),
+  // FLOW-513: the proposal title and bio card, edited in Edit mode or sent for approval.
+  ...fixed("staff.detail", "form", ["staff-proposal"]),
   ...fixed("staff.list", "controls", ["filters"]),
   ...fixed("tasks.all", "controls", ["filters"]),
   ...fixed("tasks.detail", "record", ["assignments", "checklist", "details"]),
