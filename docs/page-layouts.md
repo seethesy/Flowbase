@@ -552,8 +552,8 @@ editor shell; every capability stays.
   or Cancel; typing into one field within a second is one step.
 - **Tool rail** (left): Add, Structure, Grid, Menu, Words, Deleted. One panel at
   a time, docked (default; in the dock, see "Room to work" below), floating
-  (drag its header) or closed; the choice and the floating place are remembered per Admin on the
-  device (`localStorage`, `editor-context.tsx`). Grid is below; Add,
+  (drag its header) or closed; the choice and the floating place last for the
+  edit session only (FLOW-536, see "Opens fresh" below). Grid is below; Add,
   Structure, Deleted, Words and Menu are FLOW-465 and FLOW-466 (next section).
   The bar at the bottom of the page keeps only the "pick a cell" prompt and
   the status line.
@@ -680,13 +680,26 @@ editor shell; every capability stays.
   also brings its tab forward (a second press closes it). Either can still
   float. There is never a second docked column.
 - **Resize**: drag the dock's inner edge (or focus it and use ←/→, Shift for
-  bigger steps), 240–480 px, default 320; kept as `dockWidth` with the other
-  editor preferences (`flowbase.editor-prefs.<user>`).
+  bigger steps), 240–480 px, default 320; `dockWidth` in the editor's
+  session state (not kept, FLOW-536).
 - **Hide panels**: Ctrl+\ (Cmd+\ on Mac) or the top bar's Hide panels button
   hides or shows the dock and any floating panel at once; the rail, the
   selection and the mini toolbar keep working. Not remembered across sessions.
 - At 1280×800 with a docked panel the page area is at least 780 px wide
   (68 sidebar + 64 rail + 320 dock).
+
+## Opens fresh (FLOW-536)
+
+- Every edit session opens in the **default view**: inspector docked on the
+  right at 320 px, nothing selected, zoom Fit, no panel open or floating, grid
+  lines and snap on. The editor's layout (`EditorPrefs` in
+  `editor-context.tsx`) is plain React state reset to `defaultPrefs` when
+  editing ends, so dock width, floating places and zoom work within a session
+  and are never stored.
+- Earlier versions stored it in `localStorage` as `flowbase.editor-prefs.<user>`;
+  `forgetOldPrefs` deletes any such key when the app shell mounts.
+- Recovery of unsaved layout changes after a reload (FLOW-468, `edit-draft.ts`)
+  is the Admin's work, not editor layout, and stays.
 
 ## Fit-to-screen zoom (FLOW-490)
 
@@ -701,7 +714,8 @@ editor shell; every capability stays.
 - **Zoom control** in the top bar: Fit (default: scales the page to the space
   beside the rail and dock, never above 100%), 100%, − and + in 10% steps
   between 50% and 150%, and the current %. Ctrl/Cmd+scroll zooms; Ctrl/Cmd+0
-  returns to Fit. Kept as `zoom` ("fit" or a %) in the editor preferences.
+  returns to Fit. Held as `zoom` ("fit" or a %) for the edit session only
+  (FLOW-536).
   Preview as uses the same zoom.
 - **Pointer math**: screen px are turned into layout px with `screenScale()`
   (`src/components/shared/screen-scale.ts`): row edges, column dividers and
