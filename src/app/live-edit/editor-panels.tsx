@@ -4,6 +4,7 @@ import { Eye, EyeOff, Lock, Search, Unlock } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { DeleteLayoutButton } from "./layout-deletion";
+import { confirmDialog } from "../../components/shared/dialog";
 import { addName } from "./text-variants";
 import { ADD_MIME, useEditor, type AddWhat, type GridHandle, type PageTools, type TreeNode } from "./editor-context";
 
@@ -370,7 +371,6 @@ function TreeBranch({
 
 export function DeletedPanel() {
   const pages = usePages();
-  const [resetting, setResetting] = useState<string | null>(null);
   if (!pages.length) return <p className="muted">This page has no layout to restore.</p>;
   return (
     <div className="editor-deleted-panel">
@@ -414,27 +414,24 @@ export function DeletedPanel() {
               ))}
             </ul>
           )}
-          {resetting === page.pageKey ? (
-            <span className="layout-confirm" role="alertdialog" aria-label="Reset page layout?">
-              <span>Reset this page to its default layout? Custom cards, text and colors go too. Permanently removed built-in items return.</span>
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  page.reset();
-                  setResetting(null);
-                }}
-              >
-                Reset
-              </Button>
-              <Button variant="ghost" onClick={() => setResetting(null)}>
-                Keep
-              </Button>
-            </span>
-          ) : (
-            <Button variant="outline" className="editor-reset" disabled={!page.canReset} onClick={() => setResetting(page.pageKey)}>
-              {page.main ? "Reset this page to the original…" : `Reset ${page.label} to the original…`}
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            className="editor-reset"
+            disabled={!page.canReset}
+            onClick={async () => {
+              // FLOW-537: the app's one centered dialog.
+              const ok = await confirmDialog({
+                title: "Reset page layout?",
+                body: "Reset this page to its default layout? Custom cards, text and colors go too. Permanently removed built-in items return.",
+                confirmLabel: "Reset",
+                cancelLabel: "Keep",
+                tone: "danger",
+              });
+              if (ok) page.reset();
+            }}
+          >
+            {page.main ? "Reset this page to the original…" : `Reset ${page.label} to the original…`}
+          </Button>
         </section>
       ))}
     </div>

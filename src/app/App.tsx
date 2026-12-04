@@ -6,6 +6,7 @@ import { getRouter } from "./router";
 import { AuthGate } from "./auth";
 import { CopyProvider } from "./copy";
 import { usePermissions } from "./permissions";
+import { ConfirmHost } from "../components/shared/dialog";
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -22,6 +23,8 @@ function Workspace() {
   return (
     <CopyProvider canEdit={permissions.can("copy.edit")} canEditLayout={permissions.can("layout.edit")} userId={permissions.actor?.userId ?? null}>
       <DemoProvider><RouterProvider router={getRouter()} /></DemoProvider>
+      {/* FLOW-537: confirmDialog() questions. */}
+      <ConfirmHost />
     </CopyProvider>
   );
 }

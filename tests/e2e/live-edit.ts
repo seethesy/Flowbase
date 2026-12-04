@@ -11,14 +11,6 @@ export async function startEditing(page: Page) {
   await editPage(page).click();
   await expect(editorBar(page)).toBeVisible();
 }
-// Live edit folds the sidebar to its icons (FLOW-486); its edge opens it for
-// this edit session, to click a heading's words. A phone's drawer is separate.
-export async function unfoldSidebar(page: Page) {
-  if ((page.viewportSize()?.width ?? 1280) < 768) return;
-  const expand = page.getByRole("button", { name: "Expand sidebar" });
-  if (await page.locator(".sidebar.collapsed").isVisible() && (await expand.isVisible())) await expand.click();
-  await expect(page.locator(".app-shell")).not.toHaveClass(/shell-collapsed/);
-}
 // Save changes ▾ › Save and exit; back to the Edit page button.
 export async function saveAndExit(page: Page) {
   await saveChanges(page).click();
@@ -90,7 +82,7 @@ export async function blockTab(page: Page, element: string, name: "Content" | "L
 }
 // ---- The rail's panels (FLOW-465, FLOW-466) ------------------------------------
 
-export type PanelName = "Add" | "Structure" | "Grid" | "Menu" | "Words" | "Deleted";
+export type PanelName = "Add" | "Structure" | "Grid" | "Words" | "Deleted";
 // Opens a panel from the tool rail (once) and returns it.
 export async function openPanel(page: Page, name: PanelName) {
   const button = page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name, exact: true });
@@ -138,13 +130,6 @@ export async function setCardHeading(content: Locator, text: string) {
   if (await add.isVisible()) await add.click();
   await field.fill(text);
 }
-// A sidebar heading of the Admin's own, from the Menu panel (FLOW-466).
-export async function addMenuHeading(page: Page, name: string) {
-  const menu = await openPanel(page, "Menu");
-  await menu.getByRole("button", { name: "Add heading" }).click();
-  await menu.getByRole("textbox", { name: "New heading" }).fill(name);
-  await menu.getByRole("textbox", { name: "New heading" }).press("Enter");
-}
 // The Deleted panel's lists (FLOW-466).
 export async function deletedPanel(page: Page) {
   return openPanel(page, "Deleted");
@@ -153,7 +138,7 @@ export async function deletedPanel(page: Page) {
 export async function resetPage(page: Page, label = "Reset this page to the original…") {
   const panel = await deletedPanel(page);
   await panel.getByRole("button", { name: label, exact: true }).click();
-  await panel.getByRole("alertdialog", { name: "Reset page layout?" }).getByRole("button", { name: "Reset", exact: true }).click();
+  await page.getByRole("alertdialog", { name: "Reset page layout?" }).getByRole("button", { name: "Reset", exact: true }).click();
 }
 // A card's Content tab, from its mini toolbar's Edit.
 export async function cardContent(page: Page, name: string) {

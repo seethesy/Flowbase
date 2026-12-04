@@ -218,6 +218,8 @@ export const fixedBlocks: Record<string, FixedReason> = {
   // FLOW-483 Event cards and FLOW-484 Drink packages: editors with their own controls.
   ...fixed("settings.records", "controls", ["lists", "fields", "event-cards", "drink-packages"]),
   ...fixed("settings.history", "controls", ["roles"]),
+  // FLOW-539: Settings › Navigation, an editor with its own Save.
+  ...fixed("settings.navigation", "controls", ["navigation"]),
   ...fixed("settings.usage", "report", ["current-usage", "limits"]),
   ...fixed("sops.detail", "files", ["attachments"]),
   ...fixed("sops.detail", "history", ["edit-history"]),

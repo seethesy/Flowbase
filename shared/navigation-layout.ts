@@ -6,6 +6,8 @@
 // No schemas here, so the browser's first load stays small (the schema is in
 // navigation-layout-schema.ts).
 
+import type { NavIconName } from "./nav-icon-names";
+
 export const NAV_LAYOUT_KEY = "app.navigation";
 export const NAV_LAYOUT_VERSION = 1;
 
@@ -17,6 +19,11 @@ export type NavLayoutTab = {
   custom?: true;
   // A built-in removed for everyone (restorable); a custom one deleted (restorable).
   removed?: NavRemoval;
+  // FLOW-539: the icon chosen in Settings › Navigation (none: the built-in one).
+  icon?: NavIconName;
+  // FLOW-539: a built-in tab moved under another heading names its own heading
+  // here. Its page, wording and "Who sees this" key stay its home heading's.
+  from?: string;
 };
 export type NavLayoutGroup = NavLayoutTab & { tabs: NavLayoutTab[] };
 export type NavLayoutDoc = { version: typeof NAV_LAYOUT_VERSION; groups: NavLayoutGroup[] };
@@ -43,28 +50,53 @@ export function navSlug(name: string, taken: Iterable<string>): string {
 // then any heading or tab the code has that the document doesn't name, at the
 // end of its place (code added later). Ids the code no longer has are dropped,
 // unless custom. Each entry says whether it is custom or removed.
-export type MergedTab = { id: string; name?: string; custom: boolean; removed: NavRemoval | null };
+export type MergedTab = { id: string; name?: string; custom: boolean; removed: NavRemoval | null; icon?: NavIconName; from?: string };
 export type MergedGroup = MergedTab & { tabs: MergedTab[] };
+// A built-in tab's own key, wherever it sits: "<home heading>.<tab>".
+export const homeKey = (groupId: string, tab: { id: string; from?: string }) => `${tab.from ?? groupId}.${tab.id}`;
 export function mergeNav(code: CodeNav, doc: NavLayoutDoc | null): MergedGroup[] {
-  const tab = (entry: NavLayoutTab): MergedTab => ({ id: entry.id, name: entry.name, custom: Boolean(entry.custom), removed: entry.removed ?? null });
+  const tab = (entry: NavLayoutTab, groupId: string): MergedTab => ({
+    id: entry.id,
+    name: entry.name,
+    custom: Boolean(entry.custom),
+    removed: entry.removed ?? null,
+    ...(entry.icon ? { icon: entry.icon } : {}),
+    ...(!entry.custom && entry.from && entry.from !== groupId ? { from: entry.from } : {}),
+  });
+  const builtinTab = (key: string) => {
+    const dot = key.indexOf(".");
+    return code.find((group) => group.copyId === key.slice(0, dot))?.tabs.some((t) => t.copyId === key.slice(dot + 1)) ?? false;
+  };
   const groups: MergedGroup[] = [];
+  // Built-in tabs already placed (FLOW-539: under any heading), by home key.
+  const placed = new Set<string>();
   for (const entry of doc?.groups ?? []) {
     const builtin = code.find((group) => group.copyId === entry.id);
     if (!entry.custom && !builtin) continue;
     if (groups.some((group) => group.id === entry.id)) continue;
     const tabs: MergedTab[] = [];
     for (const each of entry.tabs) {
-      if (!each.custom && !builtin?.tabs.some((t) => t.copyId === each.id)) continue;
-      if (tabs.some((t) => t.id === each.id)) continue;
-      tabs.push(tab(each));
+      const merged = tab(each, entry.id);
+      if (merged.custom) {
+        if (tabs.some((t) => t.custom && t.id === each.id)) continue;
+      } else {
+        const key = homeKey(entry.id, merged);
+        if (!builtinTab(key) || placed.has(key)) continue;
+        placed.add(key);
+      }
+      tabs.push(merged);
     }
-    for (const codeTab of builtin?.tabs ?? [])
-      if (!tabs.some((t) => t.id === codeTab.copyId)) tabs.push({ id: codeTab.copyId, custom: false, removed: null });
-    groups.push({ ...tab(entry), tabs });
+    groups.push({ ...tab(entry, entry.id), tabs });
   }
   for (const group of code)
     if (!groups.some((g) => g.id === group.copyId))
-      groups.push({ id: group.copyId, custom: false, removed: null, tabs: group.tabs.map((t) => ({ id: t.copyId, custom: false, removed: null })) });
+      groups.push({ id: group.copyId, custom: false, removed: null, tabs: [] });
+  // Built-in tabs no heading names go home, at the end (code added later).
+  for (const group of code) {
+    const home = groups.find((g) => g.id === group.copyId)!;
+    for (const codeTab of group.tabs)
+      if (!placed.has(`${group.copyId}.${codeTab.copyId}`)) home.tabs.push({ id: codeTab.copyId, custom: false, removed: null });
+  }
   return groups;
 }
 
@@ -74,6 +106,8 @@ export function navDocOf(groups: MergedGroup[]): NavLayoutDoc {
     id: each.id,
     ...(each.custom ? { custom: true as const, name: each.name ?? each.id } : {}),
     ...(each.removed ? { removed: each.removed } : {}),
+    ...(each.icon ? { icon: each.icon } : {}),
+    ...(each.from && !each.custom ? { from: each.from } : {}),
   });
   return { version: NAV_LAYOUT_VERSION, groups: groups.map((group) => ({ ...entry(group), tabs: group.tabs.map(entry) })) };
 }

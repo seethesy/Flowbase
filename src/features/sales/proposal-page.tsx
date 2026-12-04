@@ -1,3 +1,4 @@
+import { discardChanges } from "../../components/shared/dialog";
 import { focusInvalidTime } from "../../components/shared/time-input";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -175,8 +176,8 @@ export function ProposalPage() {
   };
   const changed = (key: keyof EditDraft) => Boolean(draft && base && JSON.stringify(draft[key]) !== JSON.stringify(base[key]));
   const dirty = editing && (changed("facts") || changed("event") || changed("lines") || changed("percentRows"));
-  const cancelEditing = () => {
-    if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+  const cancelEditing = async () => {
+    if (dirty && !(await discardChanges())) return;
     setDraft(null);
     setBase(null);
     setEditError("");

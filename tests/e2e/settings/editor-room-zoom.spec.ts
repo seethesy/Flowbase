@@ -61,40 +61,41 @@ test("FLOW-482 AC1–AC4: a round pencil named Edit page opens the editor, at de
   }
 });
 
-test("FLOW-486 AC1, AC2: editing folds the sidebar and leaves at least 780 px for the page; Cancel and Save restore it", async ({ page }) => {
+// FLOW-538 replaces FLOW-486's folded sidebar: no sidebar at all while editing.
+test("FLOW-538 AC1 (was FLOW-486 AC1, AC2): editing hides the sidebar and leaves at least 780 px for the page; Cancel and Save bring it back", async ({ page }) => {
   await seed(page);
-  const shell = page.locator(".app-shell");
-  await expect(shell).not.toHaveClass(/shell-collapsed/);
+  const sidebar = page.getByRole("navigation", { name: "Main" });
+  await expect(sidebar).toBeVisible();
   await startEditing(page);
-  await expect(shell).toHaveClass(/shell-collapsed/);
-  await openPanel(page, "Menu");
+  await expect(sidebar).toHaveCount(0);
+  await openPanel(page, "Words");
   expect((await box(page, "main#main-content")).width).toBeGreaterThanOrEqual(780);
   await cancelEditing(page);
-  await expect(shell).not.toHaveClass(/shell-collapsed/);
+  await expect(sidebar).toBeVisible();
   await startEditing(page);
-  await expect(shell).toHaveClass(/shell-collapsed/);
+  await expect(sidebar).toHaveCount(0);
   await namedBlock(page, KEY, "Filters").focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await saveAndExit(page);
-  await expect(shell).not.toHaveClass(/shell-collapsed/);
+  await expect(sidebar).toBeVisible();
 });
 
-test("FLOW-486 AC3: the Menu panel and the inspector are tabs of one dock; selecting shows Inspector, Esc goes back", async ({ page }) => {
+test("FLOW-486 AC3: a panel and the inspector are tabs of one dock; selecting shows Inspector, Esc goes back", async ({ page }) => {
   await seed(page);
   await startEditing(page);
-  const menu = await openPanel(page, "Menu");
-  await expect(dockTabs(page).getByRole("tab", { name: "Menu" })).toHaveAttribute("aria-selected", "true");
+  const words = await openPanel(page, "Words");
+  await expect(dockTabs(page).getByRole("tab", { name: "Words" })).toHaveAttribute("aria-selected", "true");
   await select(page, namedBlock(page, KEY, "List"), "List");
   await expect(dockTabs(page).getByRole("tab", { name: "Inspector" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("tab", { name: "Layout" })).toBeVisible();
-  await expect(menu).toBeHidden();
+  await expect(words).toBeHidden();
   await expect(page.locator(".editor-dock")).toHaveCount(1);
-  // Esc selects the card's row: nothing to inspect, so the Menu tab is back.
+  // Esc selects the card's row: nothing to inspect, so the Words tab is back.
   await page.keyboard.press("Escape");
-  await expect(dockTabs(page).getByRole("tab", { name: "Menu" })).toHaveAttribute("aria-selected", "true");
-  await expect(menu).toBeVisible();
+  await expect(dockTabs(page).getByRole("tab", { name: "Words" })).toHaveAttribute("aria-selected", "true");
+  await expect(words).toBeVisible();
   await expect(page.locator(".editor-dock")).toHaveCount(1);
 });
 
@@ -149,15 +150,15 @@ test("FLOW-486 AC5: Ctrl+\\ and Hide panels hide the dock and floating panels; t
   await expect(dock(page)).toBeVisible();
 });
 
-test("FLOW-486 AC6: no eye buttons in the sidebar while editing; the Menu panel sets who sees each heading", async ({ page }) => {
+test("FLOW-539 AC4 (was FLOW-486 AC6): the editor has no Menu panel; who sees each heading is set in Settings › Navigation", async ({ page }) => {
   await seed(page);
   await startEditing(page);
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^Who sees/ })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Settings and help" }).getByRole("button", { name: /^Who sees/ })).toHaveCount(0);
-  const menu = await openPanel(page, "Menu");
-  await expect(menu.getByText("Settings and live edit are always shown to Admin")).toBeVisible();
-  await menu.getByRole("button", { name: "Sales", exact: true }).click();
-  await expect(menu.getByRole("group", { name: "Who sees Sales" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Menu", exact: true })).toHaveCount(0);
+  await cancelEditing(page);
+  await page.goto("/#/settings?view=navigation");
+  const tree = page.getByRole("list", { name: "Sidebar headings" });
+  await tree.getByRole("button", { name: "Visible to: Sales", exact: true }).click();
+  await expect(tree.getByRole("group", { name: "Visible to Sales" })).toBeVisible();
 });
 
 test("FLOW-490 AC1: at Fit, cards side by side outside live edit stay side by side, at the width staff see", async ({ page }) => {

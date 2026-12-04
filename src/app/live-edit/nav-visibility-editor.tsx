@@ -44,7 +44,8 @@ export function tabBlocked(group: NavGroup, tab: NavTab, role: Role): string | n
 export const headingBlocked = (group: NavGroup, role: Role): string | null =>
   group.tabs.some((tab) => !tabBlocked(group, tab, role)) ? null : `No access to anything under ${group.name}`;
 
-export const keyOf = (group: NavGroup, tab?: NavTab) => (tab ? navTabKey(group.copyId, tab.copyId) : group.copyId);
+// A tab moved under another heading (FLOW-539) keeps its own heading's key.
+export const keyOf = (group: NavGroup, tab?: NavTab) => (tab ? navTabKey(tab.home ?? group.copyId, tab.copyId) : group.copyId);
 
 // The setting with one cell changed: shown (true) takes the key off the role's
 // hidden list.

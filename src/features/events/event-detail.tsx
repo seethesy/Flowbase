@@ -1,3 +1,4 @@
+import { discardChanges } from "../../components/shared/dialog";
 import { TimeInput, focusInvalidTime } from "../../components/shared/time-input";
 import { formatPhone } from "../../../shared/phone";
 import { TrailBackLink } from "../../app/navigation-trail";
@@ -216,8 +217,8 @@ export function EventDetail() {
     setAreas(undefined);
     setDraft(draftOf(e));
   };
-  const cancelEditing = () => {
-    if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+  const cancelEditing = async () => {
+    if (dirty && !(await discardChanges())) return;
     setDraft(null);
     setEditError("");
   };

@@ -6,6 +6,7 @@ import { choose } from "../dropdown";
 import type { Locator } from "@playwright/test";
 import { boxOf, builtin, edit, gridDoc, openGridPanel, putLayout, save, screenHeight, selectBlock, viewBlock, type Box } from "./page-grid-helpers";
 import { editorBar, select, inspector } from "../live-edit";
+import { answerDialog } from "../dialog";
 
 // On the real Worker and database:
 // - FLOW-461 (replacing FLOW-389's own-height rule): a card fills its cell, as
@@ -235,8 +236,8 @@ test("event Edit mode: a field moved into a This record card is edited there, a 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await clientCard.getByRole("spinbutton", { name: "Guests" }).fill("9");
   await facts.getByRole("textbox", { name: "Address" }).fill("Nowhere");
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Cancel", exact: true }).first().click();
+  await answerDialog(page, "Discard");
   await expect(clientCard.getByText("140", { exact: true })).toBeVisible();
   await expect(facts.getByText("200 Synthetic Ave, Arlington, VA")).toBeVisible();
 });

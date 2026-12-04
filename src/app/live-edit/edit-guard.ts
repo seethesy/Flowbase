@@ -5,13 +5,16 @@
 // does nothing, and typing never reaches a control. A double click on words
 // opens the wording editor (see <T> and the input placeholder handler). The
 // editor's own chrome (toolbars, grid guides, the wording editor, the
-// canvas text inputs) is left alone, and so are the sidebar and the section
-// tabs, which still move between pages (FLOW-538 replaces them later).
+// canvas text inputs) is left alone. FLOW-538: the section tabs above the
+// page are inert too (the sidebar isn't shown while editing); the editor's
+// Page menu moves between pages.
 
 import { EDIT_PAGE_SCOPE } from "../copy";
 
-// The page's content while editing (the zoomed page).
+// The page's content while editing (the zoomed page), and the heading's tabs
+// above it (FLOW-538).
 export const PAGE_SCOPE = EDIT_PAGE_SCOPE;
+export const INERT_SCOPE = `${EDIT_PAGE_SCOPE}, .section-tabs`;
 // Things that act when pressed or typed into.
 export const ACTING =
   "a, button, input, select, textarea, label, summary, [contenteditable='true'], [contenteditable='plaintext-only'], [role='button'], [role='link'], [role='switch'], [role='checkbox'], [role='menuitem'], [role='option'], [role='combobox'], [role='textbox'], [role='radio']";
@@ -39,12 +42,14 @@ export const EDIT_CHROME = [
   ".live-copy-editor",
   "[role='tab']",
   "[role='dialog']",
+  // The tabs' live-edit "Who sees this" button (FLOW-284).
+  ".nav-who-sees",
 ].join(", ");
 
 // The control a page event would act on, or null when the event may go on.
 export function actingTarget(target: EventTarget | null): HTMLElement | null {
   const element = target instanceof Element ? target : (target as Node | null)?.parentElement ?? null;
-  if (!element || !element.closest(PAGE_SCOPE)) return null;
+  if (!element || !element.closest(INERT_SCOPE)) return null;
   if (element.closest(EDIT_CHROME)) return null;
   return element.closest<HTMLElement>(ACTING);
 }

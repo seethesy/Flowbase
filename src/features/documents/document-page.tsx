@@ -1,3 +1,4 @@
+import { confirmDeleteDocument } from "./confirm-delete";
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Download, Upload } from "lucide-react";
@@ -58,7 +59,7 @@ export function DocumentPage() {
     }
   };
   const remove = async () => {
-    if (!window.confirm("Delete this document?")) return;
+    if (!(await confirmDeleteDocument())) return;
     setBusy(true);
     setError("");
     try {

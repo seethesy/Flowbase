@@ -67,25 +67,25 @@ describe("FLOW-486: one dock", () => {
     // The inspector is docked by default: one dock, no tabs yet.
     expect(dock()).not.toBeNull();
     expect(within(dock()!).queryByRole("tablist")).toBeNull();
-    fireEvent.click(rail("Menu"));
+    fireEvent.click(rail("Words"));
     const tabs = within(dock()!).getByRole("tablist", { name: "Dock tabs" });
-    expect(within(tabs).getByRole("tab", { name: "Menu" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("complementary", { name: "Menu panel" })).toBeVisible();
+    expect(within(tabs).getByRole("tab", { name: "Words" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("complementary", { name: "Words panel" })).toBeVisible();
     expect(screen.getAllByRole("region", { name: "Editor dock" })).toHaveLength(1);
 
     fireEvent.pointerDown(screen.getByRole("group", { name: "Test heading" }));
     expect(within(tabs).getByRole("tab", { name: "Inspector" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("complementary", { name: "Inspector" })).toBeVisible();
     // The panel stays mounted behind its tab.
-    expect(document.querySelector('aside[aria-label="Menu panel"]')).toHaveAttribute("hidden");
+    expect(document.querySelector('aside[aria-label="Words panel"]')).toHaveAttribute("hidden");
 
-    // The rail's Menu brings its tab forward instead of closing it.
-    fireEvent.click(rail("Menu"));
-    expect(within(tabs).getByRole("tab", { name: "Menu" })).toHaveAttribute("aria-selected", "true");
+    // The rail's Words brings its tab forward instead of closing it.
+    fireEvent.click(rail("Words"));
+    expect(within(tabs).getByRole("tab", { name: "Words" })).toHaveAttribute("aria-selected", "true");
     fireEvent.click(within(tabs).getByRole("tab", { name: "Inspector" }));
-    // Esc selects the heading's parent (none here): back to the Menu tab.
+    // Esc selects the heading's parent (none here): back to the Words tab.
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(within(tabs).getByRole("tab", { name: "Menu" })).toHaveAttribute("aria-selected", "true");
+    expect(within(tabs).getByRole("tab", { name: "Words" })).toHaveAttribute("aria-selected", "true");
     expect(document.body).toHaveClass("workspace-dock");
   });
 

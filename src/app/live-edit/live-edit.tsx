@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useUnsavedEdits } from "../unsavedEdits";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "react-router-dom";
-import * as Dialog from "@radix-ui/react-dialog";
 import { Pencil } from "lucide-react";
 import { placeholderNames } from "../../../shared/copy";
 import type { OrphanAction, Orphans } from "../../../shared/live-edit-orphans";
@@ -14,13 +13,13 @@ import {
   copyDefaults,
   EDIT_PAGE_SCOPE,
   layoutQueryKey,
-  layoutStyleProblems,
   pendingCount,
-  pendingProblems,
   useLiveEdit,
 } from "../copy";
 import { ErrorText } from "../../components/shared";
 import { guardPage } from "./edit-guard";
+import { blocksEditorMove } from "./edit-navigation";
+import { useEditor } from "./editor-context";
 
 // The wording editor loads with the first text the Admin opens (FLOW-457), so
 // the app's first load stays under the chunk budget.
@@ -91,23 +90,29 @@ export function LiveEditLayer() {
         </Suspense>
       )}
       {/* Mounted only in edit mode: useBlocker needs the app's data router. */}
-      {live.editing && <LeaveGuard />}
+      {live.editing && <EditMoveGuard />}
     </>
   );
 }
 
-// Leaving a page (or the app) with unsaved edits: Save, Discard or Stay.
-function LeaveGuard() {
+// FLOW-538: while editing, the page can't navigate. A move to another page
+// that the editor's Page menu didn't make is stopped (and the top bar says
+// how to move); Back and Forward and redirects go on, inside the editor.
+// Changes stay staged across pages, so there is no "Save your text changes?"
+// prompt; leaving the app with unsaved edits still asks (the browser's own).
+function EditMoveGuard() {
   const live = useLiveEdit();
+  const editor = useEditor();
   const dirty = pendingCount(live) > 0;
   // A new app version waits for these to be saved (FLOW-325).
   useUnsavedEdits(dirty);
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      dirty &&
-      (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
-  );
-  const [error, setError] = useState("");
+  const blocker = useBlocker((move) => blocksEditorMove(move));
+  const announce = editor?.announce;
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    blocker.reset();
+    announce?.("While editing, use the Page menu to open another page.", true);
+  }, [blocker, announce]);
   useEffect(() => {
     if (!dirty) return;
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -117,53 +122,7 @@ function LeaveGuard() {
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [dirty]);
-  const blocked = blocker.state === "blocked";
-  const invalid = pendingProblems(live.pending).length > 0 || layoutStyleProblems(live.layoutPending).length > 0;
-  return (
-    <Dialog.Root open={blocked} onOpenChange={(open) => !open && blocked && blocker.reset()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="dialog-overlay" />
-        <Dialog.Content className="live-edit-leave" aria-describedby="live-edit-leave-text">
-          <Dialog.Title>Save your text changes?</Dialog.Title>
-          <p id="live-edit-leave-text">
-            You have unsaved text changes on this page. Save them before you leave, or discard them.
-          </p>
-          {invalid && <p className="live-copy-error">Fix the highlighted value or color before saving.</p>}
-          <ErrorText message={error} />
-          <div className="form-actions">
-            <Button
-              disabled={invalid}
-              onClick={async () => {
-                setError("");
-                try {
-                  await live.save();
-                  if (blocker.state === "blocked") blocker.proceed();
-                } catch (e) {
-                  setError((e as Error).message);
-                }
-              }}
-            >
-              Save
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                // Discard drops the edits; edit mode stays on for the next page.
-                live.cancel();
-                live.setEditing(true);
-                if (blocker.state === "blocked") blocker.proceed();
-              }}
-            >
-              Discard
-            </Button>
-            <Button variant="ghost" onClick={() => blocker.state === "blocked" && blocker.reset()}>
-              Stay
-            </Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
+  return null;
 }
 
 // Saved edits that no longer match a screen (FLOW-277): wording under a key no
