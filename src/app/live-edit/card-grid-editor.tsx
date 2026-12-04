@@ -206,7 +206,7 @@ export default function CardGridEditor({
               }}
             />
           ),
-          style: <StylePanel kind="box" style={box.style} onChange={(style) => patch(box.id, { style })} spacing={false} />,
+          style: <StylePanel kind={box.kind === "button" ? "button" : "box"} style={box.style} onChange={(style) => patch(box.id, { style })} spacing={false} />,
           visibility: (
             <VisibilityPanel
               name={boxName}

@@ -165,7 +165,7 @@ test("FLOW-529 AC1/AC5: the Add panel groups Organizers and Content, with no Add
   await expect(add.getByRole("combobox", { name: "Add to" })).toHaveCount(0);
   await expect(add.getByText("Adding to:")).toContainText("Inventory");
   await add.getByRole("tab", { name: "Organizers" }).click();
-  for (const name of ["Rows", "Rows · Elevated", "Fields", "Table"]) await expect(add.getByRole("button", { name, exact: true })).toBeVisible();
+  for (const name of ["Rows", "Rows · Oreo", "Fields", "Table"]) await expect(add.getByRole("button", { name, exact: true })).toBeVisible();
   await add.getByRole("tab", { name: "Content" }).click();
   for (const name of ["Text", "Heading", "Button", "List", "Note", "Divider"]) await expect(add.getByRole("button", { name, exact: true })).toBeVisible();
   await expect(add.getByRole("button", { name: "Rows", exact: true })).toHaveCount(0);

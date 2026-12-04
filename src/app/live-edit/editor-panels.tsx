@@ -25,10 +25,11 @@ function usePages(): PageTools[] {
 // content goes on the page or into an organizer's own grid.
 type Tile = { what: AddWhat; group: "Organizers" | "Content"; hint: string };
 const tiles: Tile[] = [
+  // FLOW-547: a new Rows card starts as Soft; the other presets as tiles.
   { what: { kind: "card" }, group: "Organizers", hint: "Rows from a list you choose in its Content tab" },
-  { what: { kind: "card", preset: "Standard" }, group: "Organizers", hint: "Rows with a border" },
-  { what: { kind: "card", preset: "Elevated" }, group: "Organizers", hint: "Rows with a shadow" },
-  { what: { kind: "card", preset: "Minimal" }, group: "Organizers", hint: "Light, compact rows" },
+  { what: { kind: "card", preset: "outline" }, group: "Organizers", hint: "Rows with a border in the accent color" },
+  { what: { kind: "card", preset: "stripe" }, group: "Organizers", hint: "Rows with an accent stripe on the left" },
+  { what: { kind: "card", preset: "oreo" }, group: "Organizers", hint: "Rows under a title band in the accent color" },
   { what: { kind: "fields" }, group: "Organizers", hint: "One record's fields as boxes" },
   { what: { kind: "table" }, group: "Organizers", hint: "A table of rows, columns set in its Content tab" },
   { what: { kind: "text", variant: "text" }, group: "Content", hint: "A paragraph of words" },

@@ -1,6 +1,6 @@
 import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
-import { startEditing, saveAndExit, saveChanges, tableSettings, blockTab, addTile, resetPage } from "../live-edit";
+import { startEditing, saveAndExit, saveChanges, tableSettings, blockTab, addTile, resetPage, styleSection } from "../live-edit";
 
 // Page layouts (FLOW-253/254), against the real Worker and database: an Admin
 // hides a column, adds a text block and colors it, saves for everyone, and
@@ -26,6 +26,7 @@ test("saves columns and a text block for everyone, then resets the page", async 
   await page.getByRole("textbox", { name: "Heading text" }).dblclick();
   await page.getByRole("textbox", { name: "Heading text" }).fill("Partner venues");
   const style = await blockTab(page, "Heading", "Style");
+  await styleSection(style, "Text");
   await style.getByRole("button", { name: "Pick text color", exact: true }).click();
   await style.getByRole("textbox", { name: "Text color hex" }).fill("#e8e7e7");
   await expect(style.getByRole("alert")).toContainText("hard to read");

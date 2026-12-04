@@ -2,7 +2,7 @@ import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper } from "../fixtures";
 import { seedRecords } from "../database";
-import { editPage, saveAndExit, tool, blockTab, inspectorTab, selectElement, openPanel } from "../live-edit";
+import { editPage, saveAndExit, tool, blockTab, inspectorTab, selectElement, openPanel, styleSection } from "../live-edit";
 // The one deleted item, restored from the Deleted panel (FLOW-466).
 async function restoreOnly(page: Page) {
   const panel = await openPanel(page, "Deleted");
@@ -101,6 +101,7 @@ test("FLOW-432: the Notes heading on an event page restyles and deletes (AC2)", 
   await selectElement(page, "Notes title");
   await page.getByRole("button", { name: "Style Notes title", exact: true }).click();
   const style = await inspectorTab(page, "Style");
+  await styleSection(style, "Text");
   await style.getByRole("button", { name: "Pick text color", exact: true }).click();
   await style.getByRole("button", { name: "Text color: Blue" }).dispatchEvent("click");
   await save(page);

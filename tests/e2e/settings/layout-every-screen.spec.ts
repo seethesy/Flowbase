@@ -6,7 +6,7 @@ import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import { halfWidthAndMove, openGridPanel } from "./page-grid-helpers";
 import * as s from "../../../worker/db/schema";
-import { startEditing, saveAndExit, saveChanges, blockTab, inspectorTab, phoneToggle } from "../live-edit";
+import { startEditing, saveAndExit, saveChanges, blockTab, inspectorTab, phoneToggle, styleSection } from "../live-edit";
 
 // FLOW-278 against the real Worker and database, on the page grid (FLOW-321,
 // version 5 FLOW-454): a block's row gets a second column (the block half
@@ -71,20 +71,24 @@ test("moves a card on an event tab without moving the tab (FLOW-278 AC1)", async
   await expect(page.getByLabel("Final notes")).toBeVisible();
 });
 
-test("saves the new style options and Default look restores the card (FLOW-278 AC3)", async ({ page, browser }) => {
+test("saves the new style options and Default look restores the card (FLOW-278 AC3, FLOW-547)", async ({ page, browser }) => {
   await page.goto("/#/recipes");
   await startEditing(page);
   const style = await blockTab(page, "List", "Style");
-  await style.getByRole("button", { name: "Highlight" }).click();
-  await style.getByRole("group", { name: "Corners" }).getByRole("button", { name: "Square" }).click();
-  // Spacing lives in the Layout tab (FLOW-534); Compact saves exact px, after
-  // the Highlight preset (which brings its own padding).
+  await style.getByRole("group", { name: "Presets" }).getByRole("button", { name: "Stripe", exact: true }).click();
+  const card = await styleSection(style, "Card");
+  await card.getByRole("group", { name: "Corners" }).getByRole("button", { name: "0 px" }).click();
+  // Changing an option below the preset shows it as Custom.
+  await expect(style.getByRole("group", { name: "Presets" }).getByRole("status")).toHaveText("Custom");
+  // Spacing lives in the Layout tab (FLOW-534); Compact saves exact px.
   const layout = await inspectorTab(page, "Layout");
   await layout.getByRole("group", { name: "Spacing" }).getByRole("button", { name: "Compact" }).click();
   await inspectorTab(page, "Style");
-  await style.getByRole("group", { name: "Title size" }).getByRole("button", { name: "Large" }).click();
-  await style.getByRole("button", { name: "No border" }).click();
+  const title = await styleSection(style, "Title");
+  await title.getByRole("group", { name: "Title size" }).getByRole("button", { name: "L", exact: true }).click();
+  await (await styleSection(style, "Card")).getByRole("button", { name: "No border" }).click();
   // Low contrast is refused before saving.
+  await styleSection(style, "Text");
   await style.getByRole("button", { name: "Pick text color", exact: true }).click();
   await style.getByRole("textbox", { name: "Text color hex" }).fill("#eef3ee");
   await expect(style.getByRole("alert")).toContainText("hard to read");
@@ -98,14 +102,14 @@ test("saves the new style options and Default look restores the card (FLOW-278 A
   await mockBrowserAuth(other, { userId: salesperson.id });
   await other.goto("/#/recipes");
   const list = block(other, "recipes.list", "list");
-  for (const name of ["layout-radius-none", "layout-custom-padding", "layout-title-large", "layout-border-none", "layout-styled-accent"])
+  for (const name of ["layout-custom-radius", "layout-custom-padding", "layout-title-large", "layout-border-none", "layout-preset-stripe"])
     await expect(list).toHaveClass(new RegExp(name));
   await context.close();
 
   await startEditing(page);
   await (await blockTab(page, "List", "Style")).getByRole("button", { name: "Default look" }).click();
   await save(page);
-  await expect(block(page, "recipes.list", "list")).not.toHaveClass(/layout-radius|layout-styled/);
+  await expect(block(page, "recipes.list", "list")).not.toHaveClass(/layout-radius|layout-styled|layout-preset/);
 });
 
 test.describe("on a phone (FLOW-278 AC5, FLOW-320 AC4)", () => {

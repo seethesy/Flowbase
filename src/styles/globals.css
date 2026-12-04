@@ -3877,10 +3877,22 @@ button.layout-header-style { padding: 2px; border: 0; background: none; color: v
 /* FLOW-460: a recolored button, a Delete button too (the Admin's colors win
    over the default red); hover is the fill about 10% darker. Edit chrome
    inside the item keeps its own colors. */
-.layout-button-fill :is(.btn, button):not(.layout-mini-button, .layout-delete) { background: var(--button-fill); }
-.layout-button-fill :is(.btn, button):not(.layout-mini-button, .layout-delete):is(:hover, :active):not(:disabled) { background: var(--button-fill-hover); }
-.layout-button-text :is(.btn, button):not(.layout-mini-button, .layout-delete) { color: var(--button-text); }
-.layout-button-border :is(.btn, button):not(.layout-mini-button, .layout-delete) { border-color: var(--button-border); }
+/* FLOW-547: an organizer's button defaults reach only real buttons (.btn), not
+   its fold arrow; a styled row item still reaches its plain <button>. Values
+   are custom properties, so a button's own look wins over its organizer's. */
+:is(.layout-button-fill .btn, .layout-row-item.layout-button-fill button):not(.layout-mini-button, .layout-delete) { background: var(--button-fill); }
+:is(.layout-button-fill .btn, .layout-row-item.layout-button-fill button):not(.layout-mini-button, .layout-delete):is(:hover, :active):not(:disabled) { background: var(--button-fill-hover); }
+:is(.layout-button-text .btn, .layout-row-item.layout-button-text button):not(.layout-mini-button, .layout-delete) { color: var(--button-text); }
+:is(.layout-button-border .btn, .layout-row-item.layout-button-border button):not(.layout-mini-button, .layout-delete) { border-color: var(--button-border); }
+:is(.layout-button-fill .btn, .layout-row-item.layout-button-fill button):not(.layout-mini-button, .layout-delete) { box-shadow: none; }
+:is(.layout-button-shape .btn, .layout-row-item.layout-button-shape button):not(.layout-mini-button, .layout-delete) { border-radius: var(--button-radius); }
+:is(.layout-button-size .btn, .layout-row-item.layout-button-size button):not(.layout-mini-button, .layout-delete) {
+  min-height: var(--button-h);
+  height: var(--button-h);
+  padding-block: 0;
+  padding-inline: var(--button-pad-x);
+  font-size: var(--button-font);
+}
 button.layout-delete--permanent { padding: 2px 8px; border: 1px solid var(--error); border-radius: 6px; background: var(--surface); font-size: 12px; cursor: pointer; }
 button.layout-delete--permanent:hover { background: var(--error); color: #fff; }
 button.layout-action-hide,
@@ -3889,6 +3901,58 @@ button.layout-box-remove { color: var(--info); }
 .btn-outline.layout-btn-accent:hover { background: #eef3fd; }
 .btn-ghost.layout-btn-muted { color: var(--muted); }
 .btn-ghost.layout-btn-muted:hover { background: var(--soft); color: var(--text); }
+
+/* FLOW-547: an organizer's preset, drawn in its accent color (brand green by
+   default). The look sits on the block's wrapper and reaches the card inside
+   (in edit mode, inside .layout-block-body). Soft is the card's default look.
+   Options set below the preset (border, corners, shadow) win, so the base
+   and Outline rules carry no more weight than .panel (:where). */
+:where(.layout-preset-soft, .layout-preset-outline, .layout-preset-stripe, .layout-preset-oreo) > :is(.panel, .dashboard-card, section),
+:where(.layout-preset-soft, .layout-preset-outline, .layout-preset-stripe, .layout-preset-oreo) > :where(.layout-block-body) > :is(.panel, .dashboard-card, section) {
+  height: 100%;
+  background: var(--layout-bg, var(--surface));
+  border-radius: var(--layout-radius, var(--radius));
+}
+:where(.layout-preset-outline) > :is(.panel, .dashboard-card, section),
+:where(.layout-preset-outline) > :where(.layout-block-body) > :is(.panel, .dashboard-card, section) {
+  border: 1.5px solid var(--layout-accent, var(--primary));
+  box-shadow: none;
+}
+.layout-preset-stripe > :is(.panel, .dashboard-card, section),
+.layout-preset-stripe > .layout-block-body > :is(.panel, .dashboard-card, section) {
+  border-left: 4px solid var(--layout-accent, var(--primary));
+}
+.layout-preset-oreo > :is(.panel, .dashboard-card, section),
+.layout-preset-oreo > .layout-block-body > :is(.panel, .dashboard-card, section) {
+  overflow: hidden;
+}
+.layout-preset-oreo :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading),
+.layout-preset-oreo :is(.panel, .dashboard-card, section) > :is(.layout-header, .layout-header-styled) > :is(.section-heading, .panel-heading),
+.layout-preset-oreo :is(.panel, .dashboard-card, section) > .block-heading-wrap > .block-heading {
+  margin: calc(-1 * var(--layout-pad-top, 20px)) calc(-1 * var(--layout-pad-right, 20px)) var(--space-4) calc(-1 * var(--layout-pad-left, 20px));
+  padding: var(--space-3) var(--layout-pad-right, 20px) var(--space-3) var(--layout-pad-left, 20px);
+  border-bottom: 0;
+  background: var(--layout-accent, var(--primary));
+}
+.layout-preset-oreo :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, .layout-header, .layout-header-styled) :is(h2, h3, a, span, .section-fold),
+.layout-preset-oreo :is(.panel, .dashboard-card, section) > .block-heading-wrap > .block-heading {
+  color: #fff;
+}
+/* The title's own color (FLOW-547 Title section) wins over the preset's. */
+.layout-styled-title :is(.section-heading, .panel-heading) :is(h2, h3),
+.layout-styled-title > :is(.panel, .dashboard-card, section) > :is(h2, h3):first-child,
+.layout-styled-title .block-heading,
+.layout-preset-oreo.layout-styled-title :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, .layout-header, .layout-header-styled) :is(h2, h3) {
+  color: var(--layout-title);
+}
+/* A Rows table's header fill and striped rows (FLOW-547 Table section). */
+.layout-table-header thead th {
+  background: var(--layout-table-header);
+  color: var(--layout-table-header-text);
+}
+.layout-table-stripes tbody tr:nth-child(even) > td {
+  background: var(--soft);
+}
 
 /* FLOW-363: the heading line of a card that has none of its own. The wrapper
    adds no box, so pages without a saved layout keep their own flow. */
@@ -5162,14 +5226,56 @@ html:has(body.workspace-editing) {
 }
 .layout-inspector-number input { width: 5.5em; padding: 2px 4px; }
 .layout-style-panel { display: flex; flex-direction: column; gap: 8px; }
-.layout-button-swatch {
+/* FLOW-547: the four preset chips, each a small card in its look and the
+   accent color, and the card's parts as an accordion (one part open). */
+.layout-style-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+button.layout-preset-chip { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 56px; }
+.layout-preset-swatch {
+  display: block;
+  width: 40px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.layout-preset-chip--outline .layout-preset-swatch { border: 1.5px solid var(--layout-accent); box-shadow: none; }
+.layout-preset-chip--stripe .layout-preset-swatch { border-left: 4px solid var(--layout-accent); }
+.layout-preset-chip--oreo .layout-preset-swatch { background: linear-gradient(var(--layout-accent) 0 9px, var(--surface) 9px); }
+.layout-preset-custom { align-self: center; padding: 2px 8px; border: 1px dashed var(--border-dark); border-radius: 999px; color: var(--muted); font-size: 12px; }
+.layout-style-accordion { display: flex; flex-direction: column; border: var(--hairline); border-radius: 8px; }
+.layout-style-section + .layout-style-section { border-top: var(--hairline); }
+button.layout-style-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.layout-style-section-title { font-weight: 600; }
+.layout-style-section-preview {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
   font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  justify-content: flex-end;
 }
+.layout-style-dot { flex: none; width: 10px; height: 10px; border: 1px solid var(--border-dark); border-radius: 50%; }
+.layout-style-section-body { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 10px; min-width: 0; }
+.layout-button-controls { display: flex; flex-direction: column; gap: 8px; }
 button.layout-delete.layout-delete--words {
   display: inline-flex;
   align-items: center;

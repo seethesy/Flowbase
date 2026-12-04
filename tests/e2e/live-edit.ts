@@ -88,6 +88,15 @@ export async function blockTab(page: Page, element: string, name: "Content" | "L
   await tool(page, element, `Edit ${element}`);
   return inspectorTab(page, name);
 }
+// Opens one part of the Style tab's accordion (FLOW-547): "Card", "Title",
+// "Text", "Buttons", "Table" (a box's is "Box", a button's "Button" and
+// "Around the button"). The other parts close.
+export async function styleSection(style: Locator, name: string) {
+  const head = style.locator("button.layout-style-section-head").filter({ has: style.page().locator(".layout-style-section-title", { hasText: new RegExp(`^${name}$`) }) });
+  if ((await head.getAttribute("aria-expanded")) !== "true") await head.click();
+  await expect(head).toHaveAttribute("aria-expanded", "true");
+  return style.getByRole("group", { name, exact: true });
+}
 // ---- The rail's panels (FLOW-465, FLOW-466) ------------------------------------
 
 export type PanelName = "Add" | "Structure" | "Grid" | "Menu" | "Words" | "Deleted";
@@ -100,7 +109,7 @@ export async function openPanel(page: Page, name: PanelName) {
   await expect(panel).toBeVisible();
   return panel;
 }
-// The Add panel's tile (FLOW-465, FLOW-529): "Rows", "Rows · Elevated",
+// The Add panel's tile (FLOW-465, FLOW-529, FLOW-547): "Rows", "Rows · Oreo",
 // "Fields", "Table", "Text", "Heading", "Button", "List", "Note" or "Divider".
 // It goes where the panel's "Adding to:" says (the page, unless an organizer
 // or a nested grid is selected).

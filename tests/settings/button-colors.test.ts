@@ -1,27 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { buttonContrastOk, contrastRatio, darker, DEFAULT_BUTTON_FILL, MIN_CONTRAST, styleContrastOk } from "../../shared/contrast";
 import { emptyLayout, layoutDocSchema, layoutProblems, styleSchema, TABLE_PAGE_SIZES, type LayoutDoc } from "../../shared/layout";
-import { buttonPresets } from "../../src/app/live-edit/layout-style";
 import { styleClass, styleVars } from "../../src/app/live-edit/layout-style-view";
 
-// FLOW-460: a button's own colors (fill, text, border), presets that pass the
-// contrast guard, hover a little darker, and a table's settings.
+// FLOW-460: a button's own colors (fill, text, border), the contrast guard,
+// hover a little darker, and a table's settings. FLOW-547 replaced the color
+// presets with the color picker and picks readable words automatically.
 
 describe("button colors (FLOW-460)", () => {
-  it("ships presets that pass the contrast guard and the schema, the brand red included", () => {
-    expect(buttonPresets.map((preset) => preset.name)).toContain("Red");
-    expect(buttonPresets.find((preset) => preset.name === "Red")?.fill).toBe("#a91e34");
-    for (const preset of buttonPresets) {
-      const style = { buttonFill: preset.fill, buttonText: preset.text, buttonBorder: preset.border };
-      expect(styleSchema.safeParse(style).success).toBe(true);
-      expect(contrastRatio(preset.text, preset.fill)).toBeGreaterThanOrEqual(MIN_CONTRAST);
-      expect(styleContrastOk(style)).toBe(true);
-    }
+  it("keeps saved colors valid, the brand red included", () => {
+    const style = { buttonFill: "#a91e34", buttonText: "#ffffff", buttonBorder: "#a91e34" };
+    expect(styleSchema.safeParse(style).success).toBe(true);
+    expect(contrastRatio(style.buttonText, style.buttonFill)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    expect(styleContrastOk(style)).toBe(true);
   });
 
   it("refuses button text too close to its fill, with white text on the default green as the baseline", () => {
     expect(buttonContrastOk(undefined)).toBe(true);
-    expect(buttonContrastOk({ buttonFill: "#fef3c7" })).toBe(false);
+    // FLOW-547: a light fill with no words color gets dark words automatically.
+    expect(buttonContrastOk({ buttonFill: "#fef3c7" })).toBe(true);
+    expect(buttonContrastOk({ buttonFill: "#fef3c7", buttonText: "#ffffff" })).toBe(false);
     expect(buttonContrastOk({ buttonFill: "#fef3c7", buttonText: "#92400e" })).toBe(true);
     expect(buttonContrastOk({ buttonText: "#4a8a6f" })).toBe(false);
     expect(styleSchema.safeParse({ buttonFill: "red" }).success).toBe(false);

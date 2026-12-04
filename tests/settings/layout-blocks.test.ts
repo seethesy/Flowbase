@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyLayout, layoutDocSchema, layoutProblems, MAX_BLOCKS, styleContrastOk, styleSchema } from "../../shared/layout";
-import { cleanStyle, styleClass, stylePresets, styleVars } from "../../src/app/live-edit/layout-style";
+import { cleanStyle, styleClass, styleVars } from "../../src/app/live-edit/layout-style";
 import { blockClass } from "../../src/app/live-edit/page-grid";
 
 // FLOW-278: more appearance options and hide on phone (size controls moved to
@@ -63,11 +63,16 @@ describe("appearance options (AC3)", () => {
     expect(styleClass({ border: "none" })).toContain("layout-border-none");
   });
 
-  it("ships presets that pass the contrast guard and the schema", () => {
-    expect(stylePresets.map((preset) => preset.name)).toEqual(["Standard", "Elevated", "Minimal", "Plain", "Highlight", "Warning"]);
-    for (const preset of stylePresets) {
-      expect(styleSchema.safeParse(preset.style).success, preset.name).toBe(true);
-      expect(styleContrastOk(preset.style), preset.name).toBe(true);
+  it("still accepts the looks saved from the old preset list (FLOW-547 AC6)", () => {
+    const saved = [
+      { border: "#d6ddd8", radius: "large", padding: "normal" },
+      { border: "none", radius: "large", padding: "normal", shadow: "large" },
+      { border: "#e8ede9", radius: "small", padding: "compact", shadow: "none" },
+      { background: "#edf3ee", accent: "#327459", radius: "large", padding: "roomy" },
+    ];
+    for (const style of saved) {
+      expect(styleSchema.safeParse(style).success).toBe(true);
+      expect(styleContrastOk(styleSchema.parse(style))).toBe(true);
     }
   });
 

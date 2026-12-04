@@ -5,7 +5,7 @@ import { choose } from "../dropdown";
 import { fallGala, juniper, lead } from "../fixtures";
 import { seedLeads, seedRecords } from "../database";
 import { dragPoint } from "./page-grid-helpers";
-import { editPage, editorBar, saveAndExit, tool, tableSettings, blockTab, addCard, addTile, cardContent, setCardHeading } from "../live-edit";
+import { editPage, editorBar, saveAndExit, tool, tableSettings, blockTab, addCard, addTile, cardContent, setCardHeading, styleSection } from "../live-edit";
 
 // FLOW-274: the layout features FLOW-273 left without Playwright coverage, on the
 // real Worker and database: drag and resize, colors, restricted roles, the event
@@ -70,6 +70,7 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
   const boxStyle = await blockTab(page, "Name", "Style");
   await boxStyle.getByRole("button", { name: "Pick background color", exact: true }).click();
   await boxStyle.getByRole("button", { name: "Background color: Soft green" }).dispatchEvent("click");
+  await styleSection(boxStyle, "Text");
   await boxStyle.getByRole("button", { name: "Pick text color", exact: true }).click();
   await boxStyle.getByRole("button", { name: "Text color: Flowbase green" }).dispatchEvent("click");
 
@@ -98,6 +99,7 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
   const again = await blockTab(page, "Name", "Style");
   await again.getByRole("button", { name: "Pick background color", exact: true }).click();
   await again.getByRole("group", { name: "Background color picker", exact: true }).getByRole("button", { name: "Default" }).dispatchEvent("click");
+  await styleSection(again, "Text");
   await again.getByRole("button", { name: "Pick text color", exact: true }).click();
   await again.getByRole("group", { name: "Text color picker", exact: true }).getByRole("button", { name: "Default" }).dispatchEvent("click");
   await save(page);
