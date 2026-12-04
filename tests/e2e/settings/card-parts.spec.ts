@@ -79,7 +79,8 @@ test("FLOW-531 AC1: an Event's Upload moves into the Files card, the Notes body 
   await page.reload();
   const files = page.locator('[data-block-id="files"]').first();
   // In the card's body now, not its heading; it still opens the file picker's input.
-  await expect(files.locator('.layout-part[data-row-item="attachments.upload"]').getByRole("button", { name: "Add files" })).toBeVisible();
+  // Unstyled, a part draws no wrapper of its own in view mode.
+  await expect(files.getByRole("button", { name: "Add files" })).toBeVisible();
   await expect(files.locator(".section-heading").getByRole("button", { name: "Add files" })).toHaveCount(0);
   await expect(files.getByLabel("Add to Event files")).toHaveCount(1);
   await expect(page.locator('[data-row-item="events.event-detail.notes-body"]')).toHaveCount(1);
