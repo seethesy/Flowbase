@@ -23,6 +23,7 @@ import {
   MAX_ROW,
   MIN_ROW,
   sameLine,
+  type GridDoc as AnyGridDoc,
   sameSlot,
   slotKey,
   slotOf,
@@ -37,9 +38,15 @@ import {
   type Slot,
 } from "../../../shared/page-grid";
 import {
+  addColumn,
+  addRow,
   allSlots,
   columnEdge,
   dragLineDivider,
+  duplicateRow,
+  equalColumns,
+  fitLineHeight,
+  removeRow,
   lineName,
   moveBlock,
   nudgeFree,
@@ -57,9 +64,11 @@ import { fillStyle, GridLayout } from "./grid-layout";
 // The Workspace Builder canvas (FLOW-458): one grid being edited, page or
 // card, drawn exactly as view mode draws it (FLOW-461) with the editing guides
 // on top. Over each row: its own columns' percentages with draggable dividers
-// between them (only that row changes); at its left, its height as "40% of
-// screen", resized by dragging its lower edge (FLOW-357: 5%–200%, 0.1% steps);
-// each percentage is one click from an exact value. Empty cells are outlined
+// between them (only that row changes); at its left, "Row 2 · 480": its
+// height in px, resized by dragging its lower edge (FLOW-528: 40–2000 px);
+// each number is one click from an exact value. The row under the pointer, or
+// holding the selection, is tinted and outlined, the others' guides fade, and
+// a bar above it has its quick actions (FLOW-528). Empty cells are outlined
 // with "+" to put something there. Elements move by dragging them (or their
 // Move handle) onto another cell, which swaps when it is taken, or with the
 // keyboard: Enter picks up, the arrow keys move, Enter drops, Esc cancels.
@@ -69,9 +78,39 @@ import { fillStyle, GridLayout } from "./grid-layout";
 
 export const pct = (share: number) => (share / 100).toFixed(2).replace(/\.?0+$/, "");
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-// "Row 1 (40% of screen)", for the breadcrumb.
+// "Row 1 (360 px)", for the breadcrumb.
 export const lineCrumb = (ref: LineRef, line: GridLine) =>
-  `${capital(inStack(ref) ? `${elementName("stack")} ${elementName("row").toLowerCase()} ${ref.sub! + 1}` : `${elementName("row")} ${ref.y + 1}`)} (${pct(line.height)}% of screen)`;
+  `${capital(inStack(ref) ? `${elementName("stack")} ${elementName("row").toLowerCase()} ${ref.sub! + 1}` : `${elementName("row")} ${ref.y + 1}`)} (${line.height} px)`;
+
+// FLOW-528 Fit content: a row's content height, in layout px. The row is laid
+// out for a moment with no set height and nothing stretched, measured, and
+// put back, all before the browser paints.
+export function contentHeight(row: HTMLElement | null): number {
+  if (!row) return 0;
+  row.classList.add("is-measuring");
+  const height = row.getBoundingClientRect().height / screenScale(row);
+  row.classList.remove("is-measuring");
+  return Math.round(height);
+}
+
+// A grid's row on screen, by the grid's key.
+export const rowElement = (gridKey: string, y: number) =>
+  document.querySelector<HTMLElement>(`[role="group"][data-grid-key="${CSS.escape(gridKey)}"] > .grid-row[data-row="${y}"]`);
+
+// FLOW-528: a row's quick actions, on the canvas's bar over the active row
+// and in the Grid panel. Each is one edit, so one undo step.
+export function rowActions<D extends AnyGridDoc>(doc: D, y: number, names: Names, measure: () => number) {
+  const row = doc.grid.rows[y];
+  return [
+    { label: "+ Row above", run: () => addRow(doc, {}, y, y) },
+    { label: "+ Row below", run: () => addRow(doc, {}, y + 1, y) },
+    { label: "+ Column", run: () => addColumn(doc, { y }, row?.cols.length ?? 0) },
+    { label: "Equal columns", run: () => equalColumns(doc, { y }) },
+    { label: "Fit content", run: () => fitLineHeight(doc, { y }, measure()) },
+    { label: "Duplicate row", run: () => duplicateRow(doc, y) },
+    { label: "Delete row", run: () => removeRow(doc, {}, y, names) },
+  ];
+}
 export const cellCrumb = (slot: Slot) => (slot.w > 1 ? `Columns ${slot.x + 1}–${slot.x + slot.w}` : `Column ${slot.x + 1}`);
 // The breadcrumb from a grid's owner down to a cell.
 export function slotCrumbs(doc: GridDoc, slot: Slot): string[] {
@@ -222,7 +261,6 @@ export function GridCanvas<I extends GridItem>({
   doc,
   commit,
   names,
-  screen,
   colGap,
   rowGap,
   className,
@@ -245,7 +283,6 @@ export function GridCanvas<I extends GridItem>({
   doc: GridDoc<I>;
   commit: (doc: GridDoc<I>) => void;
   names: Names;
-  screen: number;
   colGap: number;
   rowGap: number;
   className: string;
@@ -503,6 +540,10 @@ export function GridCanvas<I extends GridItem>({
 
   // ---- Selection -----------------------------------------------------------------
   const selectedKey = editor?.selection?.key;
+  // FLOW-528: the row holding the selection (or the picked cell) stays the
+  // active row; the pointer makes another one active too (CSS :hover).
+  const held = editor?.selection?.gridKey === gridKey ? editor.selection.slot : editor?.pick?.gridKey === gridKey ? editor.pick.slot : undefined;
+  const activeRow = held?.y;
   // FLOW-467: several elements of this grid selected at once.
   const group = editor?.group.length && editor.group[0].gridKey === gridKey ? editor.group : [];
   // A Shift-press adds or removes; the focus that follows it mustn't reselect.
@@ -590,7 +631,7 @@ export function GridCanvas<I extends GridItem>({
     const picked = Boolean(pick && sameLine(pick, slot) && slot.x >= pick.x && slot.x + slot.w <= pick.x + pick.w);
     return {
       slot,
-      style: { ...style, ...fillStyle(item, view.grid, slot, screen, false) },
+      style: { ...style, ...fillStyle(item, view.grid, slot, false) },
       selected: isSelected,
       carried: carry?.id === item.id,
       target: Boolean(target && sameSlot(target, slot) && carry?.id !== item.id),
@@ -733,7 +774,7 @@ export function GridCanvas<I extends GridItem>({
     const cols = getLine(next.grid, ref)!.cols;
     say(`${capital(lineNoun(ref))}: column ${index + 1} ${pct(cols[index])}%, column ${index + 2} ${pct(cols[index + 1])}%.`);
   };
-  const heightMessage = (ref: LineRef, height: number) => `${capital(lineNoun(ref))} is ${pct(height)}% of the screen height; the other rows keep theirs.`;
+  const heightMessage = (ref: LineRef, height: number) => `${capital(lineNoun(ref))} is ${height} px tall; the other rows keep theirs.`;
   const onEdgeDown = (event: ReactPointerEvent<HTMLElement>, ref: LineRef) => {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -745,8 +786,8 @@ export function GridCanvas<I extends GridItem>({
   };
   const onEdgeMove = (event: ReactPointerEvent<HTMLElement>) => {
     if (!edgeDrag) return;
-    // Rows are a % of the real screen height, so the drag counts layout px (FLOW-490).
-    const height = edgeDrag.start + (screen ? ((event.clientY - edgeDrag.startY) / edgeDrag.scale * 10000) / screen : 0);
+    // Rows are layout px (FLOW-528), so the drag counts layout px at any zoom (FLOW-490).
+    const height = edgeDrag.start + (event.clientY - edgeDrag.startY) / edgeDrag.scale;
     const next = getLine(resizeLine(doc, edgeDrag.ref, height).grid, edgeDrag.ref)!.height;
     if (next !== edgeDrag.height) {
       setEdgeDrag({ ...edgeDrag, height: next });
@@ -759,7 +800,7 @@ export function GridCanvas<I extends GridItem>({
     setEdgeDrag(null);
   };
   const onEdgeKey = (event: KeyboardEvent<HTMLElement>, ref: LineRef) => {
-    const step = event.shiftKey ? 500 : 100;
+    const step = event.shiftKey ? 50 : 10;
     const delta = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
     if (!delta) return;
     event.preventDefault();
@@ -769,20 +810,23 @@ export function GridCanvas<I extends GridItem>({
   };
   const applyExact = (target: Exact, value: string) => {
     setExact(null);
-    const number = Number(value.replace("%", "").trim());
+    const number = Number(value.replace(/%|px/gi, "").trim());
     if (!value.trim() || !Number.isFinite(number)) return;
-    const basis = Math.round(number * 100);
     const line = getLine(doc.grid, target.ref);
     if (!line) return;
     if (target.index === "height") {
-      if (basis !== line.height) run(setLineHeight(doc, target.ref, basis));
-    } else if (basis !== line.cols[target.index]) run(setColumnShare(doc, target.ref, target.index, basis));
+      // A row's height is px (FLOW-528).
+      if (Math.round(number) !== line.height) run(setLineHeight(doc, target.ref, number));
+      return;
+    }
+    const basis = Math.round(number * 100);
+    if (basis !== line.cols[target.index]) run(setColumnShare(doc, target.ref, target.index, basis));
   };
   const exactInput = (at: Exact, value: number, name: string) => (
     <input
       className="layout-exact-input"
       aria-label={name}
-      defaultValue={pct(value)}
+      defaultValue={at.index === "height" ? String(value) : pct(value)}
       inputMode="decimal"
       size={5}
       autoFocus
@@ -808,8 +852,22 @@ export function GridCanvas<I extends GridItem>({
     // A stack's rows show their dividers and lower edge; their exact sizes are
     // in the Grid panel, so no label sits over the stack's cells.
     const sub = inStack(ref);
+    const active = !sub && activeRow === ref.y;
     return (
-      <div className={`layout-line-guides${inStack(ref) ? " is-sub" : ""}`} data-guides={inStack(ref) ? `${ref.y}.${ref.at}.${ref.sub}` : `${ref.y}`}>
+      <div
+        className={`layout-line-guides${sub ? " is-sub" : ""}${active ? " is-active" : ""}`}
+        data-guides={sub ? `${ref.y}.${ref.at}.${ref.sub}` : `${ref.y}`}
+        data-active-row={active ? "true" : undefined}
+      >
+        {!sub && (
+          <div className="layout-row-actions" role="toolbar" aria-label={`Row ${ref.y + 1} actions`}>
+            {rowActions(doc, ref.y, names, () => contentHeight(rowElement(gridKey, ref.y))).map((action) => (
+              <button key={action.label} type="button" onClick={() => run(action.run())}>
+                {action.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="layout-col-labels">
           {!sub && line.cols.map((share, index) => (
             <span
@@ -848,10 +906,10 @@ export function GridCanvas<I extends GridItem>({
         </div>
         {!sub && <span className="layout-row-label">
           {sameExact(exact, ref, "height") ? (
-            exactInput({ ref, index: "height" }, line.height, `${noun} height (% of screen)`)
+            exactInput({ ref, index: "height" }, line.height, `${noun} height (px)`)
           ) : (
-            <button type="button" aria-label={`${noun} height: ${pct(line.height)}% of screen. Exact %…`} title="Exact %…" onClick={() => setExact({ ref, index: "height" })}>
-              {`${pct(line.height)}% of screen`}
+            <button type="button" aria-label={`${noun} height: ${line.height} px. Exact px…`} title="Exact px…" onClick={() => setExact({ ref, index: "height" })}>
+              {`${noun} · ${line.height}`}
             </button>
           )}
         </span>}
@@ -862,10 +920,10 @@ export function GridCanvas<I extends GridItem>({
           tabIndex={0}
           aria-orientation="horizontal"
           aria-label={`Lower edge of ${lineNoun(ref)}`}
-          aria-valuenow={Number(pct(line.height))}
-          aria-valuemin={MIN_ROW / 100}
-          aria-valuemax={MAX_ROW / 100}
-          aria-valuetext={`${noun} ${pct(line.height)}% of the screen height`}
+          aria-valuenow={line.height}
+          aria-valuemin={MIN_ROW}
+          aria-valuemax={MAX_ROW}
+          aria-valuetext={`${noun} ${line.height} px`}
           onPointerDown={(event) => onEdgeDown(event, ref)}
           onPointerMove={onEdgeMove}
           onPointerUp={onEdgeUp}
@@ -957,7 +1015,6 @@ export function GridCanvas<I extends GridItem>({
       grid={view.grid}
       items={view.blocks.filter((item) => blockShown(item) && (item.free ? true : occupant(view, slotOf(item)) === item))}
       gridKey={gridKey}
-      screen={screen}
       colGap={colGap}
       rowGap={rowGap}
       className={`${className}${gridLines ? " is-guided" : " is-unguided"}${carry ? " is-moving" : ""}`}

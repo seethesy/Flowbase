@@ -10,7 +10,7 @@ import {
   newRow,
   slotKey,
   slotOf,
-  BOX_ROW,
+  NEW_BOX_ROW,
   SHARE_TOTAL,
   type GridResult,
 } from "../../shared/page-grid";
@@ -42,7 +42,7 @@ const ok = (result: GridResult<ReturnType<typeof boxGridDoc>>) => {
 const shown = (grid: BoxGrid) => grid.boxes.filter((box) => !box.deleted && !box.removed);
 const noSharedCells = (grid: BoxGrid) => new Set(shown(grid).map((box) => slotKey(slotOf(box)))).size === shown(grid).length;
 
-describe("version 3 boxes convert to a version 5 card grid", () => {
+describe("version 3 boxes convert to a version 6 card grid", () => {
   // The old default: two to a row, 64px tall with 8px between rows.
   const v3 = [
     field("field-1", "title", 0, 0, 6, 64), field("field-2", "eventType", 6, 0, 6, 64),
@@ -54,10 +54,11 @@ describe("version 3 boxes convert to a version 5 card grid", () => {
     // Version 3 to version 4 is unchanged (FLOW-390 AC2) ...
     const v4 = convertBoxes(v3);
     expect(v4.grid.rows).toEqual([800, 900, 900]);
-    // ... and version 4 to 5 gives each row the card's columns.
+    // ... version 4 to 5 gives each row the card's columns, and 5 to 6 makes
+    // its height px (FLOW-528: 8% of a 900 px screen is 72 px).
     const grid = boxGridOf({ boxes: v3 });
     expect(grid.grid.rows.map((row) => [row.height, row.cols, row.merges])).toEqual([
-      [800, [5000, 5000], []], [900, [5000, 5000], []], [900, [5000, 5000], [{ x: 0, w: 2 }]],
+      [72, [5000, 5000], []], [81, [5000, 5000], []], [81, [5000, 5000], [{ x: 0, w: 2 }]],
     ]);
     expect(grid.boxes.map(({ id, x, y, w }) => ({ id, x, y, w }))).toEqual([
       { id: "field-1", x: 0, y: 0, w: 1 }, { id: "field-2", x: 1, y: 0, w: 1 },
@@ -74,12 +75,12 @@ describe("version 3 boxes convert to a version 5 card grid", () => {
     expect(gridProblems(boxGridDoc(grid))).toEqual([]);
   });
 
-  it("converts every card when a version 3 or 4 layout is read, saves version 4 as 5, and is idempotent", () => {
+  it("converts every card when a version 3 to 5 layout is read, saves version 5 as 6, and is idempotent", () => {
     const v3doc = { version: 3, grid: { cols: [SHARE_TOTAL], rows: [2000] }, fieldBoxes: { "event-facts": { boxes: v3 } },
       blocks: [{ kind: "card", id: "card-1", x: 0, y: 0, w: 1, h: 1,
         card: { title: "Facts", source: { type: "record" }, display: { type: "boxes", boxes: v3.slice(0, 2) } } }] };
     const read = layoutDocSchema.parse(v3doc);
-    expect(read.version).toBe(5);
+    expect(read.version).toBe(6);
     expect(read.fieldBoxes["event-facts"].grid?.rows[0].cols).toEqual([5000, 5000]);
     const card = read.blocks[0];
     expect(card.kind === "card" && card.card.display.type === "boxes" && card.card.display.grid?.rows[0].cols).toEqual([5000, 5000]);
@@ -88,11 +89,13 @@ describe("version 3 boxes convert to a version 5 card grid", () => {
     const v4doc = { version: 4, grid: { cols: [SHARE_TOTAL], rows: [2000], regions: [] }, blocks: [], tables: {},
       fieldBoxes: { "event-facts": { grid: { cols: [5000, 5000], rows: [600, 600], regions: [{ x: 1, y: 0, w: 1, h: 2 }] },
         boxes: [field("a", "title", 0, 0, 1, 1), field("b", "date", 1, 0, 1, 2), field("c", "eventType", 0, 1, 1, 1)] } } };
-    const saved = layoutDocSaveSchema.parse(v4doc);
-    expect(saved.version).toBe(5);
+    // Version 4 is read, no longer saved; read, it is version 6.
+    expect(layoutDocSaveSchema.safeParse(v4doc).success).toBe(false);
+    const saved = layoutDocSchema.parse(v4doc);
+    expect(saved.version).toBe(6);
     // The box merged across two rows sits beside a stack holding the other two.
     expect(saved.fieldBoxes["event-facts"].grid?.rows[0].stacks).toEqual([{ x: 0, w: 1, rows: [
-      { height: 600, cols: [10000], merges: [] }, { height: 600, cols: [10000], merges: [] }] }]);
+      { height: 54, cols: [10000], merges: [] }, { height: 54, cols: [10000], merges: [] }] }]);
     expect(saved.fieldBoxes["event-facts"].boxes.map((b) => [b.id, b.at, b.sub, b.x])).toEqual([["a", 0, 0, 0], ["b", undefined, undefined, 1], ["c", 0, 1, 0]]);
     expect(layoutProblems("events.detail", saved)).toEqual([]);
   });
@@ -102,7 +105,7 @@ describe("card grids take per-row columns and stacks (FLOW-454 AC5)", () => {
   const grid = defaultBoxGrid(["title", "eventType", "guestCount"]);
 
   it("the code default is two equal columns per row, the fields two to a row", () => {
-    expect(grid.grid).toEqual({ rows: [newRow([5000, 5000], BOX_ROW), newRow([5000, 5000], BOX_ROW)] });
+    expect(grid.grid).toEqual({ rows: [newRow([5000, 5000], NEW_BOX_ROW), newRow([5000, 5000], NEW_BOX_ROW)] });
     expect(grid.boxes.map(({ x, y }) => [x, y])).toEqual([[0, 0], [1, 0], [0, 1]]);
     expect(layoutProblems("events.detail", doc({ "event-facts": grid }))).toEqual([]);
   });

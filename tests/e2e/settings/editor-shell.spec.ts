@@ -58,7 +58,7 @@ test("an Admin's Edit page opens the top bar, the rail and the breadcrumb; there
   for (const name of [/^Desktop$/, /^Tablet$/, /^Phone$/]) await expect(bar.getByRole("button", { name })).toHaveCount(0);
   // The breadcrumb follows the selection; Esc selects its parent.
   await select(page, namedBlock(page, KEY, "List"), "List");
-  await expect(crumbs).toHaveText(/Row 1 \(30% of screen\)\s*›\s*Column 2\s*›\s*List$/);
+  await expect(crumbs).toHaveText(/Row 1 \(270 px\)\s*›\s*Column 2\s*›\s*List$/);
   await page.keyboard.press("Escape");
   await expect(crumbs).not.toContainText("List");
   await cancelEditing(page);
@@ -180,7 +180,7 @@ test("a locked card can't be moved or deleted; unlocking restores both (AC4)", a
   await cancelEditing(page);
 });
 
-test("panels dock, float and close, and the choice is restored after reload (AC5)", async ({ page }) => {
+test("panels dock, float and close; after a reload the editor opens in its default view (AC5, FLOW-536 AC1)", async ({ page }) => {
   await seed(page);
   await startEditing(page);
   let panel = await openGridPanel(page);
@@ -195,18 +195,17 @@ test("panels dock, float and close, and the choice is restored after reload (AC5
   await page.mouse.move(start.x + 210, start.y + 105, { steps: 6 });
   await page.mouse.up();
   const moved = (await panel.boundingBox())!;
-  await page.reload();
-  await startEditing(page);
-  panel = page.getByRole("complementary", { name: "Grid panel" });
-  await expect(panel).toHaveAttribute("data-mode", "floating");
-  const restored = (await panel.boundingBox())!;
-  expect(Math.abs(restored.x - moved.x)).toBeLessThanOrEqual(2);
-  expect(Math.abs(restored.y - moved.y)).toBeLessThanOrEqual(2);
+  expect(moved.x).toBeGreaterThan(start.x + 100);
   await panel.getByRole("button", { name: "Close Grid panel" }).click();
   await expect(panel).toHaveCount(0);
+  // FLOW-536: nothing about the panels is kept; the editor reopens docked.
   await page.reload();
   await startEditing(page);
-  await expect(page.getByRole("complementary", { name: "Grid panel" })).toHaveCount(0);
+  await expect(page.locator('[data-mode="floating"]')).toHaveCount(0);
+  panel = await openGridPanel(page);
+  await expect(panel).toHaveAttribute("data-mode", "docked");
+  await panel.getByRole("button", { name: "Close Grid panel" }).click();
+  await expect(panel).toHaveCount(0);
   // The inspector docks, floats and closes the same way, for a selected card.
   await select(page, namedBlock(page, KEY, "List"), "List");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
@@ -335,7 +334,7 @@ test("FLOW-480 AC4: Esc from a card's heading selects the card, then its row", a
   await expect(page.getByRole("toolbar", { name: /tools$/ })).toHaveCount(1);
   await page.keyboard.press("Escape");
   // The breadcrumb starts with the page's scope ("Event").
-  await expect(crumbsOf(page)).toHaveText(/›\s*Row \d+ \([\d.]+% of screen\)\s*$/);
+  await expect(crumbsOf(page)).toHaveText(/›\s*Row \d+ \(\d+ px\)\s*$/);
   await cancelEditing(page);
 });
 

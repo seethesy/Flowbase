@@ -13,6 +13,7 @@ import { cancelEditing, editorBar, editPage, inspectorTab, openPanel, saveAndExi
 // share one resizable dock as tabs, and Ctrl+\ (or Hide panels) hides them.
 // FLOW-490: the page keeps the width staff see and is scaled to fit (Fit,
 // 100%, − and +, Ctrl+scroll, Ctrl+0); edits land the same at any zoom.
+// FLOW-536: each edit session opens in the default view; nothing is kept.
 
 const KEY = "inventory.bar";
 const PATH = "/#/inventory/bar";
@@ -25,7 +26,7 @@ const level = (page: Page) => zoom(page).getByLabel("Zoom level");
 const status = (page: Page) => editorBar(page).getByRole("status");
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
 
-// Filters and List side by side in one row (30% of the screen).
+// Filters and List side by side in one row (270 px, FLOW-528).
 async function seed(page: Page, doc = rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0)])) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(PATH);
@@ -33,18 +34,12 @@ async function seed(page: Page, doc = rowsDoc([row([5000, 5000], 3000)], [builti
   await page.reload();
   await expect(viewBlock(page, KEY, "list")).toBeVisible();
 }
-// The zoom kept for this Admin on this device, then a fresh edit session at it.
+// An edit session at this zoom (FLOW-536: it lasts only for the session).
 async function editAtZoom(page: Page, percent: number) {
   await startEditing(page);
   await zoom(page).getByRole("button", { name: "100%" }).click();
-  await page.evaluate((percent) => {
-    for (const key of Object.keys(localStorage))
-      if (key.startsWith("flowbase.editor-prefs.")) localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), zoom: percent }));
-  }, percent);
-  await cancelEditing(page);
-  await page.reload();
-  await expect(viewBlock(page, KEY, "list")).toBeVisible();
-  await startEditing(page);
+  const step = percent < 100 ? "Zoom out" : "Zoom in";
+  for (let at = 100; at !== percent; at += percent < 100 ? -10 : 10) await zoom(page).getByRole("button", { name: step }).click();
   await expect(level(page)).toHaveText(`${percent}%`);
 }
 
@@ -103,7 +98,7 @@ test("FLOW-486 AC3: the Menu panel and the inspector are tabs of one dock; selec
   await expect(page.locator(".editor-dock")).toHaveCount(1);
 });
 
-test("FLOW-486 AC4: dragging the dock's edge resizes it within 240–480 px and a reload keeps the width", async ({ page }) => {
+test("FLOW-486 AC4: dragging the dock's edge resizes it within 240–480 px for the session", async ({ page }) => {
   await seed(page);
   await startEditing(page);
   const edge = page.getByRole("separator", { name: "Resize dock" });
@@ -126,11 +121,10 @@ test("FLOW-486 AC4: dragging the dock's edge resizes it within 240–480 px and 
   await page.mouse.up();
   await expect(edge).toHaveAttribute("aria-valuenow", "480");
   expect(Math.abs((await dock(page).boundingBox())!.width - 480)).toBeLessThanOrEqual(1);
+  // FLOW-536: the next session opens at the default width.
   await cancelEditing(page);
-  await page.reload();
   await startEditing(page);
-  expect(Math.abs((await dock(page).boundingBox())!.width - 480)).toBeLessThanOrEqual(1);
-  await expect(edge).toHaveAttribute("aria-valuenow", "480");
+  await expect(edge).toHaveAttribute("aria-valuenow", "320");
 });
 
 test("FLOW-486 AC5: Ctrl+\\ and Hide panels hide the dock and floating panels; the selection still works", async ({ page }) => {
@@ -184,7 +178,7 @@ test("FLOW-490 AC1: at Fit, cards side by side outside live edit stay side by si
   expect(Number((await level(page).textContent())?.replace("%", ""))).toBeLessThan(100);
 });
 
-test("FLOW-490 AC2: Fit, 100%, − and +, Ctrl+scroll and Ctrl+0 change the zoom; a reload keeps it", async ({ page }) => {
+test("FLOW-490 AC2: Fit, 100%, − and +, Ctrl+scroll and Ctrl+0 change the zoom for the session", async ({ page }) => {
   await seed(page);
   await startEditing(page);
   await zoom(page).getByRole("button", { name: "100%" }).click();
@@ -206,13 +200,36 @@ test("FLOW-490 AC2: Fit, 100%, − and +, Ctrl+scroll and Ctrl+0 change the zoom
   await zoom(page).getByRole("button", { name: "Zoom out" }).click();
   await zoom(page).getByRole("button", { name: "Zoom out" }).click();
   await expect(level(page)).toHaveText("80%");
-  await cancelEditing(page);
-  await page.reload();
-  await startEditing(page);
-  await expect(level(page)).toHaveText("80%");
   // At 80% the page is drawn at 80% of its layout width.
   const zoomed = await page.locator(".page-zoom").evaluate((element) => element.getBoundingClientRect().width / (element as HTMLElement).offsetWidth);
   expect(Math.abs(zoomed - 0.8)).toBeLessThan(0.01);
+});
+
+test("FLOW-536 AC1, AC3: the editor reopens in its default view, after a cancel or a reload", async ({ page }) => {
+  await seed(page);
+  for (const reopen of ["cancel", "reload"] as const) {
+    await editAtZoom(page, 70);
+    // Within the session the dock widens and the inspector floats (AC3).
+    const edge = dock(page).getByRole("separator", { name: "Resize dock" });
+    await edge.focus();
+    await page.keyboard.press("Shift+ArrowLeft");
+    await expect(edge).toHaveAttribute("aria-valuenow", "368");
+    await select(page, namedBlock(page, KEY, "List"), "List");
+    await page.getByRole("button", { name: "Float Inspector" }).click();
+    await expect(page.getByRole("complementary", { name: "Inspector" })).toHaveAttribute("data-mode", "floating");
+    if (reopen === "cancel") await cancelEditing(page);
+    else {
+      await page.reload();
+      await expect(viewBlock(page, KEY, "list")).toBeVisible();
+    }
+    await startEditing(page);
+    await expect(zoom(page).getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
+    await expect(dock(page).getByRole("separator", { name: "Resize dock" })).toHaveAttribute("aria-valuenow", "320");
+    await expect(page.getByRole("complementary", { name: "Inspector" })).toHaveAttribute("data-mode", "docked");
+    await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("flowbase.editor-prefs.")))).toEqual([]);
+    await cancelEditing(page);
+  }
 });
 
 // Drags row 1's lower edge down by `dy` screen px; returns the saved height.
@@ -227,26 +244,28 @@ async function dragRowEdge(page: Page, dy: number) {
   await page.mouse.move(x, y + dy / 2, { steps: 5 });
   await page.mouse.move(x, y + dy, { steps: 5 });
   await page.mouse.up();
-  await expect(status(page)).toContainText("of the screen height");
+  await expect(status(page)).toContainText("px tall");
   await saveAndExit(page);
   return (await stored())!.grid.rows[0].height;
 }
 
-test("FLOW-490 AC3: at 75%, a 100 px drag of a row's edge changes its height as a 133 px drag does at 100%", async ({ page }) => {
+test("FLOW-490 AC3: at 70%, a 100 px drag of a row's edge changes its height as a 143 px drag does at 100%", async ({ page }) => {
   const doc = rowsDoc([row([10000], 3000), row([10000], 3000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]);
   await seed(page, doc);
   await editAtZoom(page, 100);
-  const at100 = await dragRowEdge(page, 133);
+  const at100 = await dragRowEdge(page, 143);
   await seed(page, doc);
-  await editAtZoom(page, 75);
-  const at75 = await dragRowEdge(page, 100);
-  expect(at100).toBeGreaterThan(3000);
-  expect(Math.abs(at75 - at100), `${at75} vs ${at100}`).toBeLessThanOrEqual(10);
+  // The zoom buttons step by 10% (FLOW-490), so 70% is the nearest to 75%.
+  await editAtZoom(page, 70);
+  const at70 = await dragRowEdge(page, 100);
+  // Seeded at 30% of the reference screen: 270 px (FLOW-528).
+  expect(at100).toBeGreaterThan(270);
+  expect(Math.abs(at70 - at100), `${at70} vs ${at100}`).toBeLessThanOrEqual(2);
 });
 
-test("FLOW-490 AC4: at 75%, free placement and arrow-key nudges store the same position as at 100%", async ({ page }) => {
+test("FLOW-490 AC4: at 70%, free placement and arrow-key nudges store the same position as at 100%", async ({ page }) => {
   await seed(page, rowsDoc([row([10000], 4000), row([10000], 3000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
-  await editAtZoom(page, 75);
+  await editAtZoom(page, 70);
   await select(page, namedBlock(page, KEY, "List"), "List");
   const layout = await inspectorTab(page, "Layout");
   await layout.getByRole("group", { name: "Placement" }).getByRole("button", { name: "Free", exact: true }).click();
@@ -254,7 +273,7 @@ test("FLOW-490 AC4: at 75%, free placement and arrow-key nudges store the same p
   const list = page.locator(`[data-grid-key="page:${KEY}"][data-item-id="list"]`);
   await select(page, list, "List");
   // The same drags as FLOW-462's at 100% (free-placement.spec.ts), in screen px
-  // at 75%: half the cell each way from the lower right handle, then a quarter
+  // at 70%: half the cell each way from the lower right handle, then a quarter
   // of the cell to the right by the name tag.
   const area = (await page.locator(`[data-grid-key="page:${KEY}"][data-free-area="1:0"]`).boundingBox())!;
   const drag = async (from: { x: number; y: number }, dx: number, dy: number) => {

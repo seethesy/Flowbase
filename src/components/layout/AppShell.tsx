@@ -508,9 +508,8 @@ export function AppShell() {
     storeCollapsed(value);
   };
   const pageName = usePageName();
-  const userId = usePermissions().actor?.userId ?? null;
   return (
-    <EditorProvider userId={userId}><NavigationTrail><div className={`app-shell ${shownCollapsed ? "shell-collapsed" : ""}`} data-sidebar={collapsed ? "collapsed" : "open"}>
+    <EditorProvider><NavigationTrail><div className={`app-shell ${shownCollapsed ? "shell-collapsed" : ""}`} data-sidebar={collapsed ? "collapsed" : "open"}>
       <a className="skip-link" href="#main-content">
         <T id="app-shell.app-shell.skip-to-content">Skip to content</T>
       </a>

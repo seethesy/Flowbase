@@ -5,7 +5,7 @@ import { addBlockInNewRow, addFreeBlock } from "../../shared/page-grid-edit";
 import { addName } from "../../src/app/live-edit/text-variants";
 
 // The Add panel's placements (FLOW-465): a tile dropped between two rows makes
-// a new 20%-of-screen row there; one dropped on a cell of free elements is
+// a new 180 px row there; one dropped on a cell of free elements is
 // placed freely among them. And the Divider, a new text block.
 
 const builtin = (id: string, x: number, y: number, extra: Partial<LayoutBlock> = {}): LayoutBlock =>
@@ -27,15 +27,15 @@ const card: LayoutBlock = {
 };
 
 describe("dropping a tile between rows (FLOW-465 AC2)", () => {
-  const start = doc([row([5000, 5000], 3000), row([10000], 4000)], [builtin("client", 0, 0), builtin("event", 1, 0), builtin("notes", 0, 1)]);
+  const start = doc([row([5000, 5000], 300), row([10000], 400)], [builtin("client", 0, 0), builtin("event", 1, 0), builtin("notes", 0, 1)]);
 
-  it("adds a one-column row of 20% of the screen there and moves the rows below down", () => {
+  it("adds a one-column row of 180 px there and moves the rows below down", () => {
     const result = ok(addBlockInNewRow(start, card, 1, (id) => (id === "card-1" ? "Table" : id)));
-    expect(result.doc.grid.rows.map((r) => [r.height, r.cols])).toEqual([[3000, [5000, 5000]], [2000, [10000]], [4000, [10000]]]);
+    expect(result.doc.grid.rows.map((r) => [r.height, r.cols])).toEqual([[300, [5000, 5000]], [180, [10000]], [400, [10000]]]);
     expect(result.doc.blocks.find((b) => b.id === "card-1")).toMatchObject({ y: 1, x: 0, w: 1 });
     expect(result.doc.blocks.find((b) => b.id === "notes")).toMatchObject({ y: 2 });
     expect(result.doc.blocks.find((b) => b.id === "client")).toMatchObject({ y: 0 });
-    expect(result.outcome.message).toBe("Table goes into a new row between rows 1 and 2, 20% of the screen height.");
+    expect(result.outcome.message).toBe("Table goes into a new row between rows 1 and 2, 180 px tall.");
     expect(gridProblems(result.doc)).toEqual([]);
     expect(layoutDocSaveSchema.safeParse(result.doc).success).toBe(true);
   });
@@ -47,7 +47,7 @@ describe("dropping a tile between rows (FLOW-465 AC2)", () => {
 });
 
 describe("dropping a tile on a cell of free elements (FLOW-465 with FLOW-462)", () => {
-  const free = doc([row([10000], 4000)], [builtin("list", 0, 0, { free: { x: 0, y: 0, w: 5000, h: 5000, z: 0 } })]);
+  const free = doc([row([10000], 400)], [builtin("list", 0, 0, { free: { x: 0, y: 0, w: 5000, h: 5000, z: 0 } })]);
 
   it("places it freely, in front of the others, where it was dropped", () => {
     const result = ok(addFreeBlock(free, card, { y: 0, x: 0 }, { x: 4000, y: 4000, w: 5000, h: 5000 }, () => "Card"));
@@ -56,7 +56,7 @@ describe("dropping a tile on a cell of free elements (FLOW-465 with FLOW-462)", 
   });
 
   it("is refused on a cell holding a snapped element", () => {
-    const snapped = doc([row([10000], 4000)], [builtin("list", 0, 0)]);
+    const snapped = doc([row([10000], 400)], [builtin("list", 0, 0)]);
     const result = addFreeBlock(snapped, card, { y: 0, x: 0 }, { x: 0, y: 0, w: 5000, h: 5000 }, (id) => (id === "list" ? "List" : id));
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe("List fills row 1, column 1: a cell holds one snapped element or free ones.");

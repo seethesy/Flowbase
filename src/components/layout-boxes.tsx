@@ -5,7 +5,6 @@ import { boxGridOf, viewGrid, type PageGridSpec, type PageGridSpecV4 } from "../
 import { usePermissions } from "../app/permissions";
 import { fillStyle, GridLayout } from "../app/live-edit/grid-layout";
 import { styleClass, styleVars } from "../app/live-edit/layout-style-view";
-import { useScreenHeight } from "../app/live-edit/screen-height";
 import { FieldLabel, FieldValue } from "./layout-fields";
 import { EventDocsRow } from "../features/events/event-docs";
 import { usePageLayoutContext } from "../app/live-edit/layout-context";
@@ -14,8 +13,8 @@ import { conditionsMet } from "../../shared/show-when";
 
 // Field boxes (label + value) and free-text boxes on a card's own grid
 // (FLOW-255/256, FLOW-390, version 5 FLOW-454), as everyone sees them: each
-// row with its own columns as shares of the card's width, each its percentage
-// of the screen height at least and growing to fit its boxes, so a value is
+// row with its own columns as shares of the card's width, each its height in
+// px at least (FLOW-528) and growing to fit its boxes, so a value is
 // never cut off (FLOW-389); a long value wraps. Every box fills its cell, so
 // there are no gaps under short values (FLOW-461). Phones keep the card's
 // columns (FLOW-390 AC5). A viewer who can't read a field doesn't get its box;
@@ -92,13 +91,11 @@ export function BoxesView({
   const { actor } = usePermissions();
   const boxes = all.filter((box) => !box.showWhen?.length || !record || conditionsMet(record.source, record.row ?? null, box.showWhen, { actor }));
   const visible = useVisibleBoxes(boxes, source);
-  const screen = useScreenHeight();
   const view = viewGrid(grid, boxes.filter((box) => !layoutItemGone(box)), visible);
   return (
     <GridLayout
       grid={view.grid}
       items={view.items}
-      screen={screen}
       colGap={BOX_COL_GAP}
       rowGap={BOX_ROW_GAP}
       className="layout-boxes"
@@ -106,7 +103,7 @@ export function BoxesView({
         <div
           key={box.id}
           className={`layout-box layout-box--${box.kind} ${styleClass(box.style)}`}
-          style={{ ...place.style, ...fillStyle(box, view.grid, place.slot, screen, false), ...styleVars(box.style) }}
+          style={{ ...place.style, ...fillStyle(box, view.grid, place.slot, false), ...styleVars(box.style) }}
           data-box-id={box.id}
         >
           {box.kind === "field" && renderField ? renderField(box.field!) : <BoxContent box={box} source={source} row={row} />}

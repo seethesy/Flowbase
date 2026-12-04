@@ -6,7 +6,7 @@ import { SizePick } from "./inspector-controls";
 
 // The Layout tab of a card or a box (FLOW-459): placement (Snap to grid or
 // Free, with Bring forward and Send back for a free element, FLOW-462), its width in its
-// row and the row's height (exact %, FLOW-357/458), Fill the whole space
+// row and the row's height (exact px, FLOW-528), Fill the whole space
 // (FLOW-461), Show on phones (today's "Hide on phone", the other way round)
 // and Lock (FLOW-455). Edit chrome: its wording isn't wrapped in <T>.
 
@@ -75,7 +75,7 @@ export function LayoutPanel<D extends GridDoc>({
         ) : (
           <p className="muted layout-inspector-hint">{`Width in this row: ${pct(width)}% (merged across ${slot.w} columns; set each column in the Grid panel).`}</p>
         ))}
-      {line && <SizePick percent label="Row height" value={line.height} suffix="% of screen" onApply={(basis) => run(setLineHeight(doc, slot, basis))} />}
+      {line && <SizePick percent px label="Row height" value={line.height} suffix="px" onApply={(height) => run(setLineHeight(doc, slot, height))} />}
       {!free && (
         <InspectorCheck
           label="Fill the whole space"

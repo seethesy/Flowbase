@@ -21,7 +21,7 @@ const LAYOUT_STALE_MS = 30 * 60_000;
 export type BuiltinBlock = { id: string; name: string; w: number; h: number };
 
 // The code default (FLOW-319 20): one column, one row per built-in block in
-// code order, each row 2.5% of the screen height per unit of its height.
+// code order, each row 22.5 px per unit of its height (FLOW-528).
 // A page may lay its default out in columns instead (CodeColumns, FLOW-472).
 export type CodeColumns = { columns: string[][]; below?: string[] };
 export const codeDefault = (builtins: BuiltinBlock[], columns?: CodeColumns): LayoutDoc =>

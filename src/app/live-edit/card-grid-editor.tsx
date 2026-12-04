@@ -25,7 +25,6 @@ import { AddFieldMenu, AddTextMenu, fieldBox, textBox, variantNames } from "./bo
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { styleClass, styleVars } from "./layout-style-view";
 import { StylePanel } from "./layout-style";
-import { useScreenHeight } from "./screen-height";
 import { usePageLayoutContext } from "./layout-context";
 import { GridCanvas, MiniToolbar, type ItemFrame } from "./grid-canvas";
 import { useEditor, useEditorOwner, type MiniAction, type Selection } from "./editor-context";
@@ -76,7 +75,6 @@ export default function CardGridEditor({
 }) {
   const doc: Doc = boxGridDoc(container);
   const deletion = useDeletion();
-  const screen = useScreenHeight();
   const editor = useEditor();
   const owner = useEditorOwner();
   const pageKey = usePageLayoutContext()?.pageKey ?? "builder";
@@ -234,7 +232,6 @@ export default function CardGridEditor({
           doc={doc}
           commit={commit}
           names={name}
-          screen={screen}
           colGap={BOX_COL_GAP}
           rowGap={BOX_ROW_GAP}
           className="layout-boxes layout-card-grid-frame"

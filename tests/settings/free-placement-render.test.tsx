@@ -17,7 +17,6 @@ it("draws a cell's free elements in one area at their % places, back to front", 
     <GridLayout
       grid={{ rows: [newRow([5000, 5000], 4000)] }}
       items={items}
-      screen={1000}
       colGap={12}
       rowGap={12}
       className="page-grid"
@@ -37,6 +36,8 @@ it("draws a cell's free elements in one area at their % places, back to front", 
 
 it("Fill the whole space doesn't apply to a free element", () => {
   const grid = { rows: [newRow([10000], 4000)] };
-  expect(fillStyle(items[0], grid, { y: 0 }, 1000, false)).toEqual({});
-  expect(fillStyle(items[2], grid, { y: 0 }, 1000, false)).toEqual({ alignSelf: "stretch" });
+  expect(fillStyle(items[0], grid, { y: 0 }, false)).toEqual({});
+  expect(fillStyle(items[2], grid, { y: 0 }, false)).toEqual({ alignSelf: "stretch" });
+  // FLOW-528: off, it keeps its row's set height in px at least.
+  expect(fillStyle({ ...items[2], fill: false }, { rows: [newRow([10000], 480)] }, { y: 0 }, false)).toEqual({ alignSelf: "start", minHeight: 480 });
 });

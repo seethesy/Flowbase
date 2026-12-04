@@ -1,5 +1,5 @@
 import type { BoxGridV4, LayoutBlockV4 as LayoutBlock, LayoutBox, LayoutDocV1, LayoutDocV2, LayoutDocV3, LayoutDocV4 } from "./layout";
-import { apportion, clampRow, MAX_GRID_ROWS, SHARE_TOTAL, MIN_ROW, MAX_ROW, withMinimum } from "./grid-tracks";
+import { apportion, clampRowV5 as clampRow, MAX_GRID_ROWS, SHARE_TOTAL, MIN_ROW_V5 as MIN_ROW, MAX_ROW_V5 as MAX_ROW, withMinimum } from "./grid-tracks";
 
 // Saved layouts before version 5 (FLOW-454), read only: the version 1 to 4
 // page grid (one set of columns for every row, merged rectangular regions that

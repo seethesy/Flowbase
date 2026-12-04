@@ -28,7 +28,7 @@ import { cancelEditing, editorBar, inspector, inspectorTab, openPanel, resetPage
 // FLOW-322 on the version 5 grid (FLOW-454): end-to-end proof, on the real
 // Worker and database, that a grid authored in the editor keeps its
 // proportions at two viewports (each row its own column shares of the width
-// and its percentage of the screen height, FLOW-357), survives a reload, looks
+// and its height in px, FLOW-528), survives a reload, looks
 // the same in edit and view, and that layouts saved before carry over.
 // Synthetic fixtures only (ADR-27).
 
@@ -46,7 +46,7 @@ const exact = async (page: Page, name: string, value: string) => {
 };
 const emptyCell = (page: Page, y: number, x: number) => editGrid(page, KEY).getByRole("button", { name: `Empty cell, row ${y + 1}, column ${x + 1}` });
 
-// Row 1: Filters (40%) | empty cell (60%), 30% of the screen. Row 2: List
+// Row 1: Filters (40%) | empty cell (60%), 270 px. Row 2: List
 // across both columns of its own. Row 3: an empty row.
 async function author(page: Page) {
   await page.goto(PATH);
@@ -62,7 +62,7 @@ async function author(page: Page) {
   await openGridPanel(page);
   await panel.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(editorBar(page).getByRole("status")).toHaveText("Merge row 2, columns 1–2; List fills it.");
-  await exact(page, "Row 1 height (% of screen)", "30");
+  await exact(page, "Row 1 height (px)", "270");
   await exact(page, "Row 1, column 1 width (%)", "40");
   await save(page);
 }
@@ -183,16 +183,16 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
     browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, pageKey)))[0]?.layout);
   await page.setViewportSize(viewports[0]);
 
-  // Inventory Bar: rows 11.11% and 88.89% of the screen height.
+  // Inventory Bar: rows 11.11% and 88.89% of the screen height, read as 100 and 800 px (FLOW-528).
   await page.goto(PATH);
   let m = await measure(viewGrid(page, KEY));
   expectRowsAtLeast(m.rows, [11.11, 88.89], await screenHeight(page));
   await edit(page);
-  await expect((await openGridPanel(page)).getByRole("textbox", { name: "Row 1 height (% of screen)" })).toHaveValue("11.11");
+  await expect((await openGridPanel(page)).getByRole("textbox", { name: "Row 1 height (px)" })).toHaveValue("100");
   await selectBlock(page, KEY, "Filters");
   await (await inspectorTab(page, "Layout")).getByRole("checkbox", { name: "Show on phones" }).click();
   await save(page);
-  expect((await stored(KEY))?.version).toBe(5);
+  expect((await stored(KEY))?.version).toBe(6);
 
   // Dashboard: same arrangement, hidden and deleted items in their trays and
   // back in their places on restore; saves as version 4; Reset goes native.
@@ -214,7 +214,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   m = await measure(dash);
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "my-tasks")), cellBox(m, { x: 1, y: 0, w: 1 }), "my tasks restored");
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "working-staff")), cellBox(m, { x: 1, y: 1, w: 1 }), "working staff restored");
-  expect((await stored("dashboard.home"))?.version).toBe(5);
+  expect((await stored("dashboard.home"))?.version).toBe(6);
   await edit(page);
   await resetPage(page);
   await save(page);
@@ -237,6 +237,6 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   await (await inspectorTab(page, "Layout")).getByRole("checkbox", { name: "Show on phones" }).click();
   await save(page);
   const client2 = await stored("clients.detail");
-  expect(client2?.version).toBe(5);
+  expect(client2?.version).toBe(6);
   expect(client2?.blocks.map((block) => block.id)).toEqual(expect.arrayContaining(["client-facts", "contacts", "files", "events"]));
 });

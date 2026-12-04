@@ -1,6 +1,6 @@
-// Track math for page and card grids (FLOW-319, rows FLOW-357): column shares
-// in basis points of the width (1% = 100, exactly 10000 in all), row heights
-// in basis points of the screen height (5% to 200%, no total). Pure functions
+// Track math for page and card grids (FLOW-319, rows FLOW-357, FLOW-528):
+// column shares in basis points of the width (1% = 100, exactly 10000 in
+// all), row heights a minimum in px (40 to 2000, no total). Pure functions
 // on arrays of numbers; shared/page-grid.ts applies them to a grid's lines
 // (FLOW-454) and shared/page-grid-v4.ts to saved version 1 to 4 grids.
 
@@ -8,13 +8,19 @@ export const SHARE_TOTAL = 10000;
 export const MIN_SHARE = 100;
 export const MAX_GRID_COLUMNS = 12;
 export const MAX_GRID_ROWS = 40;
-// A row's height in basis points of the screen height (FLOW-357).
-export const MIN_ROW = 500;
-export const MAX_ROW = 20000;
-// A new row: 20% of the screen height.
-export const NEW_ROW = 2000;
-// Rows move in steps of 0.1%.
-export const ROW_STEP = 10;
+// A row's height (FLOW-528): a minimum height in px. Rows still grow to fit
+// their content (FLOW-368).
+export const MIN_ROW = 40;
+export const MAX_ROW = 2000;
+// A new row: 180 px (20% of the reference screen).
+export const NEW_ROW = 180;
+// Saved versions 2 to 5 stored a row as basis points of the screen height
+// (FLOW-357: 5% to 200%, in 0.1% steps). Read only: they convert to px at a
+// 900 px reference screen (rowPx).
+export const MIN_ROW_V5 = 500;
+export const MAX_ROW_V5 = 20000;
+const ROW_STEP_V5 = 10;
+export const REFERENCE_SCREEN_PX = 900;
 
 export type Axis = "cols" | "rows";
 export type TrackRefusal = { ok: false; reason: string };
@@ -56,6 +62,11 @@ export function withMinimum(shares: number[]): number[] {
   }
 }
 
-// A row's height within its limits, to the 0.1% step (FLOW-357); resizing a
-// row changes only that row.
-export const clampRow = (value: number) => Math.min(MAX_ROW, Math.max(MIN_ROW, Math.round(value / ROW_STEP) * ROW_STEP));
+// A row's height within its limits, in whole px (FLOW-528); resizing a row
+// changes only that row.
+export const clampRow = (value: number) => Math.min(MAX_ROW, Math.max(MIN_ROW, Math.round(value)));
+// A version 2 to 5 row height (basis points of the screen) within its limits,
+// to the 0.1% step: what those versions' conversions produce.
+export const clampRowV5 = (value: number) => Math.min(MAX_ROW_V5, Math.max(MIN_ROW_V5, Math.round(value / ROW_STEP_V5) * ROW_STEP_V5));
+// A version 5 row height as px (FLOW-528): round(% × 900 / 100).
+export const rowPx = (basis: number) => clampRow(Math.round((basis * REFERENCE_SCREEN_PX) / SHARE_TOTAL));

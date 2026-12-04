@@ -34,8 +34,8 @@ import {
 
 // The page grid in view mode against the real Worker and database, version 5
 // (FLOW-454): each row has its own columns, shares of the content width at
-// every viewport; each row is its percentage of the screen height at least
-// (FLOW-357, FLOW-368); a stack holds short cards beside a tall one; empty
+// every viewport; each row is its height in px at least (FLOW-528: a saved
+// version 5 row converts at a 900 px reference screen, FLOW-368); a stack holds short cards beside a tall one; empty
 // cells and rows keep their space; phones keep the arrangement; absent blocks
 // collapse their tracks; view mode has no editor chrome. Every card fills its
 // whole cell, so a row that grows stretches every card in it (FLOW-461).
@@ -43,7 +43,8 @@ import {
 
 const KEY = "inventory.bar";
 const PATH = "/#/inventory/bar";
-// Row 1 is 25% of the screen with columns 25/75; row 2 is 70% with one column.
+// Row 1 is 25% of the reference screen (225 px) with columns 25/75; row 2 is
+// 70% (630 px) with one column.
 const twoRows = rowsDoc([row([2500, 7500], 2500), row([10000], 7000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]);
 
 async function seed(page: import("@playwright/test").Page, doc: unknown, path = PATH, key = KEY) {
@@ -63,7 +64,7 @@ for (const viewport of [
   { width: 1920, height: 1080 },
   { width: 1024, height: 700 },
 ])
-  test(`each row is its % of the screen height and has its own column shares at ${viewport.width}×${viewport.height} (FLOW-454 AC1)`, async ({ page }) => {
+  test(`each row is its px height whatever the screen height and has its own column shares at ${viewport.width}×${viewport.height} (FLOW-454 AC1, FLOW-528 AC1)`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await seed(page, twoRows);
     const screen = await screenHeight(page);
@@ -117,7 +118,7 @@ test("a v4 block merged across two rows renders beside a stack of the two others
     [{ x: 0, y: 0, w: 1, h: 2 }]);
   await seed(page, v4, `/#/events/${fallGala().id}`, "events.detail");
   const [saved] = await browserDb((db) => db.select().from(uiLayout).where(eq(uiLayout.pageKey, "events.detail")));
-  expect(saved.layout.version).toBe(5);
+  expect(saved.layout.version).toBe(6);
   await expect(viewBlock(page, "events.detail", "event-notes")).toBeVisible();
   const [details, client, notes] = await Promise.all(["event-details", "client", "event-notes"].map((id) => boxOf(viewBlock(page, "events.detail", id))));
   // Client above Notes on the right; Event details as tall as both together.
@@ -163,7 +164,7 @@ test("a track whose only blocks are absent collapses; the other rows keep their 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/#/clients/${juniper().id}`);
   // Row 1: Account info. Row 2: Files, shown to Kitchen Leads only (absent for
-  // Admins). Row 3: Contacts, for Admins only. Rows 40/20/40% of the screen.
+  // Admins). Row 3: Contacts, for Admins only. Rows 360/180/360 px.
   const doc = rowsDoc([row([10000], 4000), row([10000], 2000), row([10000], 4000)], [
     builtin("client-facts", 0, 0),
     builtin("files", 0, 1, 1, 1, { visibleTo: ["kitchen_lead"] }),

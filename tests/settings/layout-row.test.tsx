@@ -23,7 +23,7 @@ const header = (
   </PageHeader>
 );
 const mount = (layout: PageLayout, node = header) =>
-  render(<TestAuth><EditorProvider userId={null}><PageLayoutProvider value={layout}>{node}</PageLayoutProvider></EditorProvider></TestAuth>);
+  render(<TestAuth><EditorProvider><PageLayoutProvider value={layout}>{node}</PageLayoutProvider></EditorProvider></TestAuth>);
 // FLOW-480: a heading or a button is selected first; its mini toolbar follows.
 const select = async (name: string) => fireEvent.pointerDown(await screen.findByRole("group", { name }));
 const buttons = () => within(document.querySelector(".page-actions") as HTMLElement).getAllByRole("button").map((b) => b.textContent);

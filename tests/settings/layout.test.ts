@@ -129,7 +129,7 @@ describe("layout document (FLOW-253)", () => {
   it("rejects raw CSS, other versions, and blocks outside the 12 columns", () => {
     const builtin = { kind: "builtin", id: "notes", x: 0, y: 0, w: 6, h: 4 };
     expect(layoutDocSchema.safeParse({ version: 2 }).success).toBe(false);
-    expect(layoutDocSchema.safeParse({ ...emptyLayout(), version: 6 }).success).toBe(false);
+    expect(layoutDocSchema.safeParse({ ...emptyLayout(), version: 7 }).success).toBe(false);
     expect(layoutDocSchema.safeParse({ version: 1, blocks: [{ ...builtin, style: { text: "red" } }] }).success).toBe(false);
     expect(layoutDocSchema.safeParse({ version: 1, blocks: [{ ...builtin, style: { text: "#fff; x" } }] }).success).toBe(false);
     expect(layoutDocSchema.safeParse({ version: 1, blocks: [{ ...builtin, x: 8, w: 6 }] }).success).toBe(false);
@@ -199,9 +199,9 @@ describe("block placement (FLOW-253)", () => {
 
   it("stacks built-ins in code order by default: one column, a row each, heights from their code heights (FLOW-319 20, FLOW-357)", () => {
     expect(codeDefault(builtins)).toMatchObject({
-      version: 5,
-      // 2.5% of the screen height per unit: h 4 is 10%, h 3 is 7.5%.
-      grid: { rows: [newRow([10000], 1000), newRow([10000], 750)] },
+      version: 6,
+      // 22.5 px per unit (FLOW-528): h 4 is 90 px, h 3 is 68 px.
+      grid: { rows: [newRow([10000], 90), newRow([10000], 68)] },
       blocks: [
         { kind: "builtin", id: "a", x: 0, y: 0, w: 1, h: 1 },
         { kind: "builtin", id: "b", x: 0, y: 1, w: 1, h: 1 },
@@ -210,13 +210,13 @@ describe("block placement (FLOW-253)", () => {
   });
 
   it("adds a built-in new in code as a row above the next built-in in code order, or at the bottom (FLOW-319 21)", () => {
-    const saved = { ...emptyLayout(), grid: { rows: [newRow([10000], 5000), newRow([10000], 5000)] }, blocks: [
+    const saved = { ...emptyLayout(), grid: { rows: [newRow([10000], 450), newRow([10000], 450)] }, blocks: [
       { kind: "builtin" as const, id: "old", x: 0, y: 0, w: 1, h: 1 },
       { kind: "builtin" as const, id: "b", x: 0, y: 1, w: 1, h: 1 },
     ] };
     const merged = withBuiltins(saved, builtins);
-    // A new row of A's code height (h 4: 10%); the others keep theirs (FLOW-357).
-    expect(merged.grid.rows.map((row) => row.height)).toEqual([5000, 1000, 5000]);
+    // A new row of A's code height (h 4: 90 px); the others keep theirs (FLOW-357).
+    expect(merged.grid.rows.map((row) => row.height)).toEqual([450, 90, 450]);
     expect(merged.blocks).toEqual([
       { kind: "builtin", id: "old", x: 0, y: 0, w: 1, h: 1 },
       { kind: "builtin", id: "b", x: 0, y: 2, w: 1, h: 1 },
@@ -234,7 +234,7 @@ describe("block placement (FLOW-253)", () => {
     const merged = withBuiltins(saved, [{ id: "closeout", name: "Closeout", w: 12, h: 8 }]);
     expect(merged.blocks.map((block) => block.id)).toEqual(["day-of", "closeout"]);
     // The space it took is an empty row; its tombstone has no place.
-    expect(merged.grid.rows.map((row) => row.height)).toEqual([5000, 5000]);
+    expect(merged.grid.rows.map((row) => row.height)).toEqual([450, 450]);
     expect(merged.blocks[0]).toMatchObject({ removed: true, x: 0, y: 0, w: 1, h: 1 });
     expect(merged.blocks[1]).toMatchObject({ x: 0, y: 1, w: 1, h: 1 });
   });

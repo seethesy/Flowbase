@@ -93,7 +93,9 @@ test("removing a tab hides it for everyone and Restore brings it back; Cancel di
   await expect(other.getByRole("heading", { name: "Not available for your role" })).toBeVisible();
   await context.close();
 
+  // The editor reopens in its default view (FLOW-536): open the Menu panel again.
   await edit(page);
+  await openPanel(page, "Menu");
   await expect(menu.getByRole("heading", { name: "Removed (1)" })).toBeVisible();
   await menu.getByRole("region", { name: "Removed headings and tabs" }).getByRole("button", { name: "Restore Sales › Pricing" }).click();
   await save(page);
@@ -101,6 +103,7 @@ test("removing a tab hides it for everyone and Restore brings it back; Cancel di
 
   // Cancel discards the session's tab changes.
   await edit(page);
+  await openPanel(page, "Menu");
   await menu.getByRole("button", { name: "Sales › Analytics", exact: true }).click();
   await menu.getByRole("button", { name: "Remove Sales › Analytics" }).click();
   await cancelEditing(page);

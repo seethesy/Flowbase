@@ -155,7 +155,8 @@ type PresetSizeProps<V extends string> = {
   onChange: (value: V | undefined) => void;
   exact?: { value: number; min?: number; max?: number; onChange: (value: number) => void };
 };
-type PercentSizeProps = { percent: true; label: string; value: number; onApply: (basis: number) => void; suffix: string };
+// A % (basis points), or with `px` a row's height in whole px (FLOW-528).
+type PercentSizeProps = { percent: true; px?: boolean; label: string; value: number; onApply: (value: number) => void; suffix: string };
 export function SizePick<V extends string = NonNullable<BlockStyle["titleSize"]>>(props: PresetSizeProps<V> | PercentSizeProps) {
   if ("percent" in props) return <PercentSize {...props} />;
   const { label, value, names = { small: "S", normal: "M", large: "L" } as Record<V, string>, options = titleSizeOptions as unknown as readonly V[], selected, onChange, exact } = props;
@@ -163,12 +164,12 @@ export function SizePick<V extends string = NonNullable<BlockStyle["titleSize"]>
     {exact && <Stepper label={`${label} exact`} {...exact} />}</>;
 }
 
-function PercentSize({ label, value, onApply, suffix }: { label: string; value: number; onApply: (basis: number) => void; suffix: string }) {
+function PercentSize({ label, value, onApply, suffix, px = false }: Omit<PercentSizeProps, "percent">) {
   const apply = (text: string) => {
-    const number = Number(text.replace("%", "").trim());
+    const number = Number(text.replace(/%|px/gi, "").trim());
     if (!text.trim() || !Number.isFinite(number)) return;
-    const basis = Math.round(number * 100);
-    if (basis !== value) onApply(basis);
+    const next = Math.round(px ? number : number * 100);
+    if (next !== value) onApply(next);
   };
   return (
     <label className="layout-inspector-number">
@@ -176,7 +177,7 @@ function PercentSize({ label, value, onApply, suffix }: { label: string; value: 
       <input
         key={value}
         aria-label={label}
-        defaultValue={pct(value)}
+        defaultValue={px ? String(value) : pct(value)}
         inputMode="decimal"
         size={6}
         onKeyDown={(event) => {

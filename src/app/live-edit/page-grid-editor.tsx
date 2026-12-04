@@ -605,7 +605,7 @@ export default function PageGridEditor({
     return {
       key: `row:${y}`,
       kind: elementName("row"),
-      label: `Row ${y + 1} (${row.height / 100}% of screen)`,
+      label: `Row ${y + 1} (${row.height} px)`,
       children: [...cells, ...stacks].sort((a, b) => a.x - b.x),
     };
   });
@@ -754,7 +754,6 @@ export default function PageGridEditor({
         doc={doc}
         commit={(next: GridDoc<LayoutBlock>) => commit(next as LayoutDoc)}
         names={names}
-        screen={frame.screen}
         colGap={GRID_GAP}
         rowGap={GRID_GAP}
         className="page-grid page-grid-frame"

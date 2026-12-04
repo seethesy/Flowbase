@@ -15,7 +15,7 @@ function Shell() {
 // its inspector tabs reach the shell (FLOW-459/460/480).
 export function EditorControls({ children }: { children?: ReactNode }) {
   return (
-    <EditorProvider userId={null}>
+    <EditorProvider>
       <LiveEditControls />
       <Shell />
       {children}
