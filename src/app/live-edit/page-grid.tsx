@@ -1,5 +1,4 @@
 import { LayoutBlockContext } from "./layout-deletion";
-import { screenHeight } from "./screen-height";
 import { screenScale } from "../../components/shared/screen-scale";
 import {
   Children,
@@ -54,9 +53,9 @@ import { LazyPageNote } from "../../features/notes/lazy-page-note";
 // built-in sections. With no saved layout and outside edit mode the page renders
 // its children exactly as before, with no wrapper. With a saved layout the
 // blocks sit on the page grid (FLOW-319/320, version 5 FLOW-454): each row has
-// its own columns, shares of the content width, and is its own percentage of
-// the screen height (FLOW-357), so rows adding up to more than the screen make
-// the page scroll. Each block fills its whole cell, merged area or stack row
+// its own columns, shares of the content width, and its own minimum height in
+// px (FLOW-528), so rows adding up to more than the screen make the page
+// scroll. Each block fills its whole cell, merged area or stack row
 // (FLOW-461), empty cells keeping their space. In edit mode an Admin edits that
 // grid (FLOW-321, FLOW-458). The edit chrome's wording isn't wrapped in <T>.
 
@@ -71,21 +70,18 @@ const noneHidden: ReadonlySet<string> = new Set();
 // Gap between tracks, px (matches .page-grid).
 export const GRID_GAP = 12;
 
-// The screen height rows are a percentage of (FLOW-357).
-export { screenHeight };
-
-// The grid's frame: its width is the content width (columns' shares of it) and
-// `screen` the screen height (rows' percentages of it). Recomputed on resize.
-// The editor draws in the same frame, so edit and view agree to the pixel.
+// The grid's frame: its width is the content width (columns' shares of it).
+// Recomputed on resize. The editor draws in the same frame, so edit and view
+// agree to the pixel.
 export function useGridFrame() {
   const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState(() => ({ width: 0, screen: screenHeight() }));
+  const [size, setSize] = useState(() => ({ width: 0 }));
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
     const measure = () => {
-      const next = { width: element.clientWidth, screen: screenHeight() };
-      setSize((current) => (current.width === next.width && current.screen === next.screen ? current : next));
+      const next = { width: element.clientWidth };
+      setSize((current) => (current.width === next.width ? current : next));
     };
     measure();
     window.addEventListener("resize", measure);
@@ -96,7 +92,7 @@ export function useGridFrame() {
       observer?.disconnect();
     };
   }, []);
-  return { ref, width: size.width, screen: size.screen };
+  return { ref, width: size.width };
 }
 
 type BlockProps = {
@@ -243,7 +239,7 @@ export function PageGrid({
 // render this time (another tab, a permission) or that this role can't see is
 // absent: a column, row or stack row holding only absent blocks collapses, the
 // others keep their shares and heights; tracks authored empty keep their space
-// (FLOW-320 A3). Each row is its percentage of the screen height at least and
+// (FLOW-320 A3). Each row is its height in px at least (FLOW-528) and
 // grows to fit its cards (FLOW-368); every card fills its cell, so a row that
 // grows stretches each card in it (FLOW-461).
 function GridView({
@@ -314,7 +310,6 @@ function GridView({
     <GridLayout
       grid={view.grid}
       items={view.items}
-      screen={frame.screen}
       colGap={GRID_GAP}
       rowGap={GRID_GAP}
       className="page-grid"
@@ -333,7 +328,7 @@ function GridView({
           // FLOW-461: the card fills its cell; "Fill the whole space" off keeps
           // FLOW-389's rule (its row's set height at least, then its own
           // content). Folded (FLOW-422): just its header.
-          style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, frame.screen, folded), ...styleVars(block.style) }}
+          style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, folded), ...styleVars(block.style) }}
           data-block-id={block.id}
           {...(headingDeleted(pageKey, doc, block) && { role: "region", "aria-label": blockName(block, builtins) })}
           data-fill={block.fill === false ? "false" : undefined}

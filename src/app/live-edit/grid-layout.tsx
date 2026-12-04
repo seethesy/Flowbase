@@ -16,7 +16,7 @@ import {
 // Draws a version 5 grid (FLOW-454) the same way in view and edit mode
 // (FLOW-461): the rows one under another, each its own CSS grid with its own
 // columns; a stack is a column of sub-rows, each again its own grid. A row is
-// its percentage of the screen height at least and grows to fit; every cell's
+// its height in px at least (FLOW-528) and grows to fit; every cell's
 // element stretches to the row's height (FLOW-461), so a row that grows
 // stretches every element in it, and a stack's sub-rows share the extra
 // space. The caller renders each element (and, in edit mode, each empty cell
@@ -29,7 +29,6 @@ type Props<I extends GridItem> = {
   grid: PageGridSpec;
   // The elements placed on the grid, each in its slot.
   items: I[];
-  screen: number;
   colGap: number;
   rowGap: number;
   className: string;
@@ -53,7 +52,6 @@ const column = (slot: Slot): CSSProperties => ({ gridColumn: `${slot.x + 1} / sp
 export function GridLayout<I extends GridItem>({
   grid,
   items,
-  screen,
   colGap,
   rowGap,
   className,
@@ -105,7 +103,7 @@ export function GridLayout<I extends GridItem>({
   const lineStyle = (line: GridLine, ref: LineRef): CSSProperties => ({
     gridTemplateColumns: gridTemplate(line.cols),
     columnGap: colGap,
-    minHeight: collapsed?.(ref) ? undefined : Math.max(linePixels(line, screen), reservedHeight?.(ref) ?? 0),
+    minHeight: collapsed?.(ref) ? undefined : Math.max(linePixels(line), reservedHeight?.(ref) ?? 0),
   });
   return (
     <div ref={rootRef} className={className} style={{ rowGap }} {...rootProps}>
@@ -124,7 +122,7 @@ export function GridLayout<I extends GridItem>({
                   gridTemplateRows: stack.rows
                     .map((line, sub) => {
                       const subRef = { y, at: stack.x, sub };
-                      return collapsed?.(subRef) ? "auto" : `minmax(${Math.max(linePixels(line, screen), reservedHeight?.(subRef) ?? 0)}px, auto)`;
+                      return collapsed?.(subRef) ? "auto" : `minmax(${Math.max(linePixels(line), reservedHeight?.(subRef) ?? 0)}px, auto)`;
                     })
                     .join(" "),
                 }}
@@ -151,14 +149,14 @@ export function GridLayout<I extends GridItem>({
 // How a placed element sizes in its cell (FLOW-461): it stretches to fill it,
 // unless "Fill the whole space" is off (then its line's set height at least,
 // FLOW-389) or it is folded (just its header; the rest of the cell stays empty).
-export function fillStyle(item: { fill?: boolean; free?: FreeRect }, grid: PageGridSpec, slot: LineRef, screen: number, folded: boolean) {
+export function fillStyle(item: { fill?: boolean; free?: FreeRect }, grid: PageGridSpec, slot: LineRef, folded: boolean) {
   // A free element (FLOW-462) keeps its own place and size.
   if (item.free) return {};
   if (folded) return { alignSelf: "start" } as const;
   if (item.fill !== false) return { alignSelf: "stretch" } as const;
   const row = grid.rows[slot.y];
   const line = slot.at !== undefined && slot.sub !== undefined ? row?.stacks.find((s) => s.x === slot.at)?.rows[slot.sub] : row;
-  return { alignSelf: "start", minHeight: line ? linePixels(line, screen) : undefined } as const;
+  return { alignSelf: "start", minHeight: line ? linePixels(line) : undefined } as const;
 }
 
 // A free element's place in its cell (FLOW-462): percentages of the cell's

@@ -62,7 +62,7 @@ import {
 import { setPageZoom } from "../../components/shared/screen-scale";
 import { AddPanel, DeletedPanel, StructurePanel } from "./editor-panels";
 import { MenuPanel, WordsPanel } from "./editor-words-menu";
-import { cellCrumb, pct } from "./grid-canvas";
+import { cellCrumb, contentHeight, pct, rowActions, rowElement } from "./grid-canvas";
 
 // The Workspace Builder's editor shell (FLOW-455): while an Admin edits, the
 // app's header becomes the editor's top bar (page name and scope, Undo, Redo,
@@ -522,8 +522,8 @@ function DockResize({ width, onDraft, onDone }: { width: number; onDraft: (width
 // FLOW-490: while editing, the page's content (`.page-zoom`, AppShell.tsx) is
 // laid out at its reference width, the width it has outside live edit on this
 // screen (the viewport less the Admin's normal sidebar), and scaled to the
-// chosen zoom; Fit scales it to the space beside the rail and dock. Rows stay
-// a % of the real screen height (screen-height.ts). The page's flow height and
+// chosen zoom; Fit scales it to the space beside the rail and dock. Rows are
+// layout px (FLOW-528), scaled with the rest. The page's flow height and
 // the sideways scroll at a zoom wider than the space follow the scale.
 const SIDEBAR_OPEN = 240;
 const SIDEBAR_FOLDED = 68;
@@ -700,6 +700,14 @@ function GridPanel() {
                 {`Remove row ${y + 1}`}
               </Button>
             </div>
+            {/* FLOW-528: the canvas bar's quick actions, for this row. */}
+            <div className="editor-grid-row-quick" role="group" aria-label={`Row ${y + 1} quick actions`}>
+              {rowActions(grid.doc, y, grid.names, () => contentHeight(rowElement(grid.key, y))).map((action) => (
+                <Button key={action.label} variant="ghost" onClick={() => grid.run(action.run())}>
+                  {action.label}
+                </Button>
+              ))}
+            </div>
             {row.stacks.map((stack) => (
               <div key={`stack-${stack.x}`} className="editor-grid-stack" role="group" aria-label={`Stack in row ${y + 1}, ${cellCrumb({ y, x: stack.x, w: stack.w }).toLowerCase()}`}>
                 <strong>{`Stack in ${cellCrumb({ y, x: stack.x, w: stack.w }).toLowerCase()}`}</strong>
@@ -732,34 +740,35 @@ function GridPanel() {
 // A row's (or a stack row's) height and columns, exactly; + Column.
 function LineControls({ grid, refAt, line, title }: { grid: GridHandle; refAt: LineRef; line: GridLine; title: string }) {
   const name = refAt.sub !== undefined ? `Stack row ${refAt.sub + 1} in row ${refAt.y + 1}` : `Row ${refAt.y + 1}`;
-  const apply = (value: string, current: number, change: (basis: number) => void) => {
-    const number = Number(value.replace("%", "").trim());
+  // A column is a % (basis points); a row's height is px (FLOW-528).
+  const apply = (value: string, current: number, change: (value: number) => void, px: boolean) => {
+    const number = Number(value.replace(/%|px/gi, "").trim());
     if (!value.trim() || !Number.isFinite(number)) return;
-    const basis = Math.round(number * 100);
-    if (basis !== current) change(basis);
+    const next = Math.round(px ? number : number * 100);
+    if (next !== current) change(next);
   };
-  const field = (label: string, current: number, change: (basis: number) => void) => (
+  const field = (label: string, current: number, change: (value: number) => void, px = false) => (
     <input
       key={`${label}-${current}`}
       aria-label={label}
-      defaultValue={pct(current)}
+      defaultValue={px ? String(current) : pct(current)}
       inputMode="decimal"
       size={5}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          apply(event.currentTarget.value, current, change);
+          apply(event.currentTarget.value, current, change, px);
         }
       }}
-      onBlur={(event) => apply(event.currentTarget.value, current, change)}
+      onBlur={(event) => apply(event.currentTarget.value, current, change, px)}
     />
   );
   return (
     <div className="editor-line" role="group" aria-label={name}>
       <span className="editor-line-title">{title}</span>
       <label className="editor-line-height">
-        {field(`${name} height (% of screen)`, line.height, (basis) => grid.run(setLineHeight(grid.doc as GridDoc, refAt, basis)))}
-        <span>% of screen</span>
+        {field(`${name} height (px)`, line.height, (px) => grid.run(setLineHeight(grid.doc as GridDoc, refAt, px)), true)}
+        <span>px</span>
       </label>
       <span className="editor-line-cols">
         {line.cols.map((share, index) => (

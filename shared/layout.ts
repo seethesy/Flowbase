@@ -4,7 +4,7 @@ import { roleKeySchema } from "./access";
 import { fieldDef, fieldRegistry, isSourceKey, sourceKeys, type SourceKey } from "./fields";
 import { styleContrastOk } from "./contrast";
 import type { DeletableEntity } from "./deletions";
-import { asLatest, gridProblems, SHARE_TOTAL } from "./page-grid";
+import { asLatest, gridProblems, REFERENCE_SCREEN_PX, SHARE_TOTAL } from "./page-grid";
 import { MAX_TABLE_FILTERS, tableFilterItemSchema } from "./table-filters";
 import { conditionProblem, showWhenSchema, type Condition } from "./show-when";
 
@@ -34,10 +34,15 @@ import { conditionProblem, showWhenSchema, type Condition } from "./show-when";
 // Version 5 (FLOW-454) gives each row its own columns, and replaces merging
 // across rows with stacks: a cell split into sub-rows with their own heights
 // and columns (shared/page-grid.ts). Card grids follow the same model. Saved
-// version 1 to 4 documents convert on read (convertV4); PUT accepts versions
-// 4 and 5 and stores version 5. No SQL migration.
+// version 1 to 4 documents convert on read (convertV4). No SQL migration.
+//
+// Version 6 (FLOW-528) stores every row height (page and card grids, rows and
+// stack rows) as a minimum height in px, 40 to 2000, instead of a % of the
+// screen height. Saved version 1 to 5 documents convert on read (convertV5:
+// px = round(% × 900 / 100)); PUT accepts versions 5 and 6 and stores
+// version 6. No SQL migration.
 
-export const LAYOUT_VERSION = 5;
+export const LAYOUT_VERSION = 6;
 export const GRID_COLUMNS = 12;
 // Raised from 20 for pages with many sections (FLOW-278).
 export const MAX_BLOCKS = 40;
@@ -154,8 +159,8 @@ const rectSchema = z
 export const gridSchemaV4 = z
   .object({ cols: z.number().int().array().max(100), rows: z.number().int().array().max(100), regions: rectSchema.array().max(400).default([]) })
   .strict();
-// Version 5 (FLOW-454): rows, each with its own height (% of the screen
-// height) and its own columns (shares of the width), merged cells within a
+// Version 5 (FLOW-454) and 6: rows, each with its own height (version 5: % of
+// the screen height in basis points; version 6: px, FLOW-528) and its own columns (shares of the width), merged cells within a
 // row, and stacks: a cell split into sub-rows with their own heights and
 // columns. Limits and totals are checked by gridProblems, so a 400 names the
 // offending path.
@@ -430,27 +435,31 @@ export type LayoutDocV3 = z.infer<typeof layoutDocV3Schema>;
 // Version 4 (FLOW-390): every card's boxes on a grid like the page's.
 export const layoutDocV4Schema = z.object({ version: z.literal(4), grid: gridSchemaV4, ...v4.docShape }).strict();
 export type LayoutDocV4 = z.infer<typeof layoutDocV4Schema>;
-// Version 5 (FLOW-454): what PUT /api/layout stores; layoutProblems checks the
+// Version 5 (FLOW-454): rows as % of the screen height. Read, and accepted on
+// PUT; converted to version 6 (FLOW-528).
+export const layoutDocV5Schema = z.object({ version: z.literal(5), grid: gridSchema, ...v5.docShape }).strict();
+export type LayoutDocV5 = z.infer<typeof layoutDocV5Schema>;
+// Version 6 (FLOW-528): what PUT /api/layout stores; layoutProblems checks the
 // page grid and every card grid.
-export const layoutDocV5Schema = z.object({ version: z.literal(LAYOUT_VERSION), grid: gridSchema, ...v5.docShape }).strict();
-export type LayoutDoc = z.infer<typeof layoutDocV5Schema>;
-export type LayoutDocInput = z.input<typeof layoutDocV5Schema>;
-// What PUT /api/layout reads: version 4 or 5, as version 5.
+export const layoutDocV6Schema = z.object({ version: z.literal(LAYOUT_VERSION), grid: gridSchema, ...v5.docShape }).strict();
+export type LayoutDoc = z.infer<typeof layoutDocV6Schema>;
+export type LayoutDocInput = z.input<typeof layoutDocV6Schema>;
+// What PUT /api/layout reads: version 5 or 6, as version 6.
 export const layoutDocSaveSchema = z
-  .union([layoutDocV4Schema, layoutDocV5Schema])
+  .union([layoutDocV5Schema, layoutDocV6Schema])
   .transform((doc): LayoutDoc => asLatest(doc));
 // A saved row: any version.
-export type StoredLayoutDoc = LayoutDoc | LayoutDocV4 | LayoutDocV3 | LayoutDocV2 | LayoutDocV1;
-// Any version, as version 5, with the grid's invariants checked: what the
+export type StoredLayoutDoc = LayoutDoc | LayoutDocV5 | LayoutDocV4 | LayoutDocV3 | LayoutDocV2 | LayoutDocV1;
+// Any version, as version 6, with the grid's invariants checked: what the
 // client reads.
 export const layoutDocSchema = z
-  .union([layoutDocV1Schema, layoutDocV2Schema, layoutDocV3Schema, layoutDocV4Schema, layoutDocV5Schema])
+  .union([layoutDocV1Schema, layoutDocV2Schema, layoutDocV3Schema, layoutDocV4Schema, layoutDocV5Schema, layoutDocV6Schema])
   .transform((doc): LayoutDoc => asLatest(doc))
   .superRefine((doc, ctx) => {
     for (const problem of gridProblems(doc))
       ctx.addIssue({ code: "custom", path: problem.path.split("."), message: problem.message });
   });
-export const emptyGrid = (): LayoutDoc["grid"] => ({ rows: [{ height: SHARE_TOTAL, cols: [SHARE_TOTAL], merges: [], stacks: [] }] });
+export const emptyGrid = (): LayoutDoc["grid"] => ({ rows: [{ height: REFERENCE_SCREEN_PX, cols: [SHARE_TOTAL], merges: [], stacks: [] }] });
 export const emptyLayout = (): LayoutDoc => ({ version: LAYOUT_VERSION, grid: emptyGrid(), blocks: [], tables: {}, fieldBoxes: {} });
 
 // GET /api/layout/:pageKey: the saved document, or null for the code default.

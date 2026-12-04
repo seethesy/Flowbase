@@ -47,8 +47,8 @@ export function setShare(shares: number[], index: number, value: number, axis: A
   const target = Math.round(value);
   const name = trackName(axis, index);
   if (axis === "rows") {
-    if (target < MIN_ROW) return refuse(`${name} can't be under ${MIN_ROW / 100}% of the screen height.`);
-    if (target > MAX_ROW) return refuse(`${name} can't be over ${MAX_ROW / 100}% of the screen height.`);
+    if (target < MIN_ROW) return refuse(`${name} can't be under ${MIN_ROW} px.`);
+    if (target > MAX_ROW) return refuse(`${name} can't be over ${MAX_ROW} px.`);
     const next = [...shares];
     next[index] = target;
     return { ok: true, shares: next };

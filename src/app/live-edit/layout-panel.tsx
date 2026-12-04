@@ -5,16 +5,17 @@ import { pct } from "./grid-canvas";
 
 // The Layout tab of a card or a box (FLOW-459): placement (Snap to grid or
 // Free, with Bring forward and Send back for a free element, FLOW-462), its width in its
-// row and the row's height (exact %, FLOW-357/458), Fill the whole space
+// row and the row's height (exact px, FLOW-528), Fill the whole space
 // (FLOW-461), Show on phones (today's "Hide on phone", the other way round)
 // and Lock (FLOW-455). Edit chrome: its wording isn't wrapped in <T>.
 
-function Percent({ label, value, onApply, suffix }: { label: string; value: number; onApply: (basis: number) => void; suffix: string }) {
+// A % (basis points), or with `px` a row's height in px (FLOW-528).
+function Percent({ label, value, onApply, suffix, px = false }: { label: string; value: number; onApply: (value: number) => void; suffix: string; px?: boolean }) {
   const apply = (text: string) => {
-    const number = Number(text.replace("%", "").trim());
+    const number = Number(text.replace(/%|px/gi, "").trim());
     if (!text.trim() || !Number.isFinite(number)) return;
-    const basis = Math.round(number * 100);
-    if (basis !== value) onApply(basis);
+    const next = Math.round(px ? number : number * 100);
+    if (next !== value) onApply(next);
   };
   return (
     <label className="layout-inspector-number">
@@ -22,7 +23,7 @@ function Percent({ label, value, onApply, suffix }: { label: string; value: numb
       <input
         key={value}
         aria-label={label}
-        defaultValue={pct(value)}
+        defaultValue={px ? String(value) : pct(value)}
         inputMode="decimal"
         size={6}
         onKeyDown={(event) => {
@@ -103,7 +104,7 @@ export function LayoutPanel<D extends GridDoc>({
         ) : (
           <p className="muted layout-inspector-hint">{`Width in this row: ${pct(width)}% (merged across ${slot.w} columns; set each column in the Grid panel).`}</p>
         ))}
-      {line && <Percent label="Row height" value={line.height} suffix="% of screen" onApply={(basis) => run(setLineHeight(doc, slot, basis))} />}
+      {line && <Percent label="Row height" value={line.height} suffix="px" px onApply={(height) => run(setLineHeight(doc, slot, height))} />}
       {!free && (
         <InspectorCheck
           label="Fill the whole space"
