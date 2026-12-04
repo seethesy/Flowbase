@@ -1,11 +1,13 @@
 import { elementName } from "./element-kinds";
-import { Children, Fragment, isValidElement, lazy, type ReactElement, type ReactNode } from "react";
+import { Children, cloneElement, Fragment, isValidElement, lazy, type ReactElement, type ReactNode } from "react";
 import { T } from "../copy";
 import { layoutItemGone, type LayoutRow as SavedRow } from "../../../shared/layout";
 import { Selectable } from "./selectable";
 import { shownTo, useViewerRole } from "./viewer-role";
 import { usePageLayoutContext, type PageLayout } from "./layout-context";
 import { styleClass, styleVars } from "./layout-style-view";
+import { useLayoutBlockId } from "./layout-deletion";
+import { blockPartKind } from "../../../shared/layout-editability";
 
 // Buttons, toggles and filters in a row as layout items (FLOW-432): a page's
 // action row, a card heading's actions, a filter bar, a calendar toolbar. In
@@ -99,6 +101,84 @@ export function FilterRow({ rowKey, children }: { rowKey: string; children: Reac
   );
 }
 
+// ---- A built-in card's parts (FLOW-530 to 532) -------------------------------
+// What a built-in card does stays in code; each part of it (its hint, a
+// button row, a list, a table, a field row) is a row item of the card's parts
+// row, `<card heading key>.parts`, moved up or down within the card (Q2 A).
+// A Section in a block listed in partBlocks wraps its body in CardParts, and
+// so does the block itself for what the page puts straight in it (page-grid);
+// a card whose parts sit inside a component of its own wraps them itself. A lone wrapper (the card's <form>) is looked through, so its
+// children are the parts. Rows of their own (a LayoutRow or FilterRow inside)
+// keep their items and stay where the code puts them.
+
+const PART_NAME_LENGTH = 40;
+// A part's name is its words, cut at a word when they run long.
+const partName = (name: string) => {
+  if (name.length <= PART_NAME_LENGTH) return name;
+  const cut = name.slice(0, PART_NAME_LENGTH - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 10 ? cut.slice(0, space) : cut).replace(/[\s,.;:—-]+$/, "")}…`;
+};
+// A child that keeps parts of its own: a row (LayoutRow, FilterRow), a card
+// (a Section, marked ownsParts) or a nested page grid (its pageKey).
+const ownRow = (node: ReactNode): boolean => {
+  if (!isValidElement<{ pageKey?: unknown }>(node)) return false;
+  const { type, props } = node;
+  return type === LayoutRow || type === FilterRow || type === CardParts || typeof props.pageKey === "string" ||
+    (typeof type === "function" && Boolean((type as { ownsParts?: boolean }).ownsParts));
+};
+
+// Whether a part does something when pressed (a button, a link or a submit),
+// so deleting it warns that its function goes too (FLOW-530 Q1 A).
+export function actsOnPress(node: ReactNode, depth = 0): boolean {
+  if (depth > 8) return false;
+  if (Array.isArray(node)) return node.some((each) => actsOnPress(each, depth + 1));
+  if (!isValidElement<{ onClick?: unknown; type?: unknown; to?: unknown; href?: unknown; children?: ReactNode }>(node)) return false;
+  const { props, type } = node;
+  if (type === "button" || type === "a" || props.type === "submit" || typeof props.onClick === "function" || props.to !== undefined || props.href !== undefined) return true;
+  return Children.toArray(props.children).some((child) => actsOnPress(child, depth + 1));
+}
+
+// A lone host wrapper (<form>, <div>) with several children is looked through.
+function throughWrapper(children: ReactNode, wrap: (inner: ReactNode) => ReactNode): ReactNode {
+  const all = flatten(children).filter((child) => child !== null && child !== undefined && child !== false);
+  if (all.length !== 1) return wrap(children);
+  const only = all[0];
+  if (!isValidElement<{ children?: ReactNode }>(only) || typeof only.type !== "string" || flatten(only.props.children).length < 2) return wrap(children);
+  return cloneElement(only, undefined, throughWrapper(only.props.children, wrap));
+}
+
+// Whether the surrounding block is a built-in card of parts.
+export function useInPartsCard(): boolean {
+  const layout = usePageLayoutContext();
+  const blockId = useLayoutBlockId();
+  return Boolean(layout && blockId && blockPartKind(layout.pageKey, blockId));
+}
+
+// The parts row of a built-in card listed in partBlocks; elsewhere its
+// children as they are. `lead`: heading buttons moved into the card (inCard),
+// its first parts until the Admin moves them.
+export function CardParts({ rowKey, lead, children }: { rowKey: string; lead?: ReactNode; children: ReactNode }) {
+  const inParts = useInPartsCard();
+  if (!inParts) return <>{children}</>;
+  if (lead) return <LayoutRow rowKey={rowKey} part>{lead}{children}</LayoutRow>;
+  return <>{throughWrapper(children, (inner) => <LayoutRow rowKey={rowKey} part>{inner}</LayoutRow>)}</>;
+}
+
+// A card heading's buttons split into the ones that stay in the heading and
+// the ones the Admin moved into the card (FLOW-531), by the heading row's
+// saved items. Outside a card of parts every button stays.
+export function splitHeadingActions(action: ReactNode, items: SavedRow["items"] | undefined, inParts: boolean): [ReactNode, ReactNode] {
+  if (!inParts || !action || !items || !Object.values(items).some((item) => item.inCard)) return [action, null];
+  const heading: ReactNode[] = [];
+  const card: ReactNode[] = [];
+  for (const child of flatten(action)) {
+    const id = rowItemOf(child)?.id;
+    (id && items[id]?.inCard ? card : heading).push(child);
+  }
+  return [heading.length ? heading : null, card.length ? card : null];
+}
+
 // Gone from the row: deleted, removed, or hidden (FLOW-480; Hidden items brings it back).
 export const rowItemOut = (state: RowItemState | undefined) => Boolean(state && (layoutItemGone(state) || state.hidden));
 
@@ -106,7 +186,9 @@ export const rowItemOut = (state: RowItemState | undefined) => Boolean(state && 
 // else the surrounding grid's. In live edit each item is selected like a
 // block (FLOW-480): its mini toolbar moves it left or right, hides or deletes
 // it, and the inspector sets its words, colors (FLOW-460) and who sees it.
-export function LayoutRow({ rowKey, layout: given, children }: { rowKey: string; layout?: PageLayout | null; children: ReactNode }) {
+// `part`: a built-in card's parts row (CardParts): items are blocks, moved up
+// or down, with short names, and deleting one that acts warns.
+export function LayoutRow({ rowKey, layout: given, part = false, children }: { rowKey: string; layout?: PageLayout | null; part?: boolean; children: ReactNode }): ReactElement | null {
   const context = usePageLayoutContext();
   const layout = given === undefined ? context : given;
   const role = useViewerRole();
@@ -117,7 +199,8 @@ export function LayoutRow({ rowKey, layout: given, children }: { rowKey: string;
   const all = flatten(children);
   const seen = new Set<string>();
   const entries = all.map((child) => {
-    const item = rowItemOf(child);
+    const found = part && ownRow(child) ? null : rowItemOf(child);
+    const item = found && part ? { ...found, name: partName(found.name) } : found;
     // A repeated id is left where it is.
     if (!item || seen.has(item.id) || !/^[a-z0-9]+(?:[-_.][a-z0-9]+)*$/.test(item.id)) return { child, item: null };
     seen.add(item.id);
@@ -135,19 +218,21 @@ export function LayoutRow({ rowKey, layout: given, children }: { rowKey: string;
         const state = row?.items?.[item.id];
         if (rowItemOut(state)) return null;
         const look = state?.style;
+        const partClass = part ? " layout-part" : "";
         if (layout.editing) {
           const key = `item:${layout.pageKey}:${rowKey}:${item.id}`;
           return (
             <Selectable
               key={item.id}
               kind="button"
+              as={part ? "div" : "span"}
               selectionKey={key}
               label={item.name}
               press="select-first"
-              className={`layout-row-item is-editing ${styleClass(look, "label")}${state?.visibleTo ? " is-hidden-from" : ""}`}
+              className={`layout-row-item${partClass} is-editing ${styleClass(look, "label")}${state?.visibleTo ? " is-hidden-from" : ""}`}
               style={styleVars(look, "label")}
               data={{ "data-row-item": item.id }}
-              chrome={<RowItemChrome layout={layout} rowKey={rowKey} item={item} order={order} live={live} selectionKey={key} />}
+              chrome={<RowItemChrome layout={layout} rowKey={rowKey} item={item} order={order} live={live} selectionKey={key} part={part ? { acts: actsOnPress(child) } : undefined} />}
             >
               {child}
             </Selectable>
@@ -155,10 +240,11 @@ export function LayoutRow({ rowKey, layout: given, children }: { rowKey: string;
         }
         if (!shownTo(state?.visibleTo, role)) return null;
         if (!look) return <Fragment key={item.id}>{child}</Fragment>;
+        const Wrapper = part ? "div" : "span";
         return (
-          <span key={item.id} className={`layout-row-item ${styleClass(look, "label")}`} style={styleVars(look, "label")} data-row-item={item.id}>
+          <Wrapper key={item.id} className={`layout-row-item${partClass} ${styleClass(look, "label")}`} style={styleVars(look, "label")} data-row-item={item.id}>
             {child}
-          </span>
+          </Wrapper>
         );
       })}
     </>

@@ -3,7 +3,7 @@ import { blockElementKind, elementName } from "./element-kinds";
 import { lazy, Suspense, useContext, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { defaultNoteEditRoles } from "../../../shared/notes";
-import { AlignHorizontalJustifyStart, EyeOff, Info, Lock, Pencil, Unlock } from "lucide-react";
+import { AlignHorizontalJustifyStart, EyeOff, Lock, Pencil, Unlock } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { builtinCard, layoutItemGone, MAX_BLOCKS, MAX_CARDS, recordPages, spacingPresetStyle, textVariants, type BoxGrid, type CardConfig, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import { changeDeletedItem, layoutItems } from "../../../shared/layout-deletion";
@@ -37,7 +37,7 @@ import {
 import { roles } from "../../../shared/access";
 import { fieldRegistry, type SourceKey } from "../../../shared/fields";
 import { roleLabel } from "../../services/users";
-import { blockFixedReason, fixedReasonText } from "../../../shared/layout-editability";
+import { blockFixedReason, blockPartKind, fixedReasonText } from "../../../shared/layout-editability";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { defaultContentText, newBoxId, variantNames } from "./box-editor";
 import { addName } from "./text-variants";
@@ -60,6 +60,7 @@ import { StretchNote } from "./stretch-note";
 import { OrganizerCanvas, OrganizerGridPanel, organizerGridLabel } from "./organizer-grid-panel";
 import { cardSourceKey } from "../../../shared/card-source";
 import { tableName } from "./table-layout";
+const CardPartsList = lazy(() => import("./card-parts").then((module) => ({ default: module.CardPartsList })));
 const CardContent = lazy(() => import("./card-builder").then((module) => ({ default: module.CardContent })));
 
 // The page grid editor (FLOW-321; Workspace Builder FLOW-455/458). The page's
@@ -278,7 +279,8 @@ export default function PageGridEditor({
     if (block.kind === "text" && block.variant === "divider") return { ...base, disabled: "A divider has no words." };
     if (block.kind === "text")
       return { ...base, label: "Edit words", onClick: () => document.querySelector<HTMLTextAreaElement>(`[data-block-id="${block.id}"] textarea`)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })) };
-    if (block.kind === "card" || builtinCard(layout.pageKey, block.id, block.data)) return { ...base, onClick: () => editor?.showInspector("content") };
+    if (block.kind === "card" || builtinCard(layout.pageKey, block.id, block.data) || blockPartKind(layout.pageKey, block.id))
+      return { ...base, onClick: () => editor?.showInspector("content") };
     const reason = blockFixedReason(layout.pageKey, block.id);
     return { ...base, disabled: reason ? fixedReasonText(reason) : "This card's content is set by the page." };
   };
@@ -496,7 +498,8 @@ export default function PageGridEditor({
     : undefined;
 
   // A block's tabs (FLOW-459): Content (the card's settings, a text's words and
-  // a Note's doc settings, or why a built-in card's content is fixed), Layout,
+  // a Note's doc settings, a built-in card's parts (FLOW-530 to 532), or why
+  // the placeholder page has nothing to change), Layout,
   // Style and Visibility.
   const inspectorFor = (block: LayoutBlock) => {
     const name = blockName(block, builtins);
@@ -504,6 +507,7 @@ export default function PageGridEditor({
     const lockedReason = locked ? `${name} is locked. Unlock it first.` : undefined;
     const builtinConfig = block.kind === "builtin" ? builtinCard(layout.pageKey, block.id, block.data) : null;
     const fixed = block.kind === "builtin" && !builtinConfig ? blockFixedReason(layout.pageKey, block.id) : null;
+    const partKind = block.kind === "builtin" && !builtinConfig ? blockPartKind(layout.pageKey, block.id) : null;
     const record = layout.record ? { source: layout.record.source, id: layout.record.id } : null;
     // FLOW-533: a Fields card or a built-in card showing boxes edits its own grid in its Layout tab.
     const organizer = organizerFor(block);
@@ -527,8 +531,10 @@ export default function PageGridEditor({
       ) : block.kind === "text" ? (
         // FLOW-529/525: words, a Button's link, a List's markers, the text's size.
         <ContentSettings name={name} values={{ ...block, kind: block.variant }} onChange={(change) => patch(block.id, change)} />
+      ) : partKind ? (
+        // FLOW-530 to 532: what the card does stays in code; its parts are listed.
+        <Suspense fallback={null}><CardPartsList key={block.id} blockId={block.id} name={name} kind={partKind} /></Suspense>
       ) : (
-        // FLOW-392 AC3: a card whose content can't change here says why.
         <p className="muted layout-fixed-reason">{fixed ? fixedReasonText(fixed) : "This card's content is set by the page."}</p>
       );
     return (
@@ -808,7 +814,6 @@ export default function PageGridEditor({
           // FLOW-406: a block hidden from any role, Admin included, shows dimmed
           // with who it's hidden from; normal mode leaves it out for them.
           const hiddenFrom = block.kind !== "text" && block.visibleTo ? roles.filter((role) => !block.visibleTo!.includes(role)) : [];
-          const fixed = block.kind === "builtin" ? blockFixedReason(layout.pageKey, block.id) : null;
           return (
             <div
               key={block.id}
@@ -845,13 +850,6 @@ export default function PageGridEditor({
                   actions={actionsFor(block, name, item)}
                   extra={
                     <>
-                      {/* FLOW-392 AC3: a card whose content can't change here says why. */}
-                      {fixed && (
-                        <span className="layout-fixed-note" role="note" tabIndex={0} aria-label={`${name}: ${fixedReasonText(fixed)}`}>
-                          <Info size={14} aria-hidden="true" />
-                          <span className="layout-fixed-note__text">{fixedReasonText(fixed)}</span>
-                        </span>
-                      )}
                       {block.locked ? (
                         <button type="button" className="layout-delete" aria-label={`Delete ${name}`} title={`${name} is locked. Unlock it first.`} disabled>
                           Delete
