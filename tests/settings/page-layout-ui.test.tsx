@@ -217,7 +217,7 @@ describe("Columns (FLOW-254)", () => {
     expect(writes[0]).toMatchObject({
       method: "PUT",
       path: "/api/layout/venues.list",
-      body: { version: 5, tables: { "venues.venue-list": { columns: [{ key: "name" }] } } },
+      body: { version: 6, tables: { "venues.venue-list": { columns: [{ key: "name" }] } } },
     });
   });
 

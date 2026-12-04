@@ -58,7 +58,7 @@ test("an Admin's Edit page opens the top bar, the rail and the breadcrumb; there
   for (const name of [/^Desktop$/, /^Tablet$/, /^Phone$/]) await expect(bar.getByRole("button", { name })).toHaveCount(0);
   // The breadcrumb follows the selection; Esc selects its parent.
   await select(page, namedBlock(page, KEY, "List"), "List");
-  await expect(crumbs).toHaveText(/Row 1 \(30% of screen\)\s*›\s*Column 2\s*›\s*List$/);
+  await expect(crumbs).toHaveText(/Row 1 \(270 px\)\s*›\s*Column 2\s*›\s*List$/);
   await page.keyboard.press("Escape");
   await expect(crumbs).not.toContainText("List");
   await cancelEditing(page);
@@ -334,7 +334,7 @@ test("FLOW-480 AC4: Esc from a card's heading selects the card, then its row", a
   await expect(page.getByRole("toolbar", { name: /tools$/ })).toHaveCount(1);
   await page.keyboard.press("Escape");
   // The breadcrumb starts with the page's scope ("Event").
-  await expect(crumbsOf(page)).toHaveText(/›\s*Row \d+ \([\d.]+% of screen\)\s*$/);
+  await expect(crumbsOf(page)).toHaveText(/›\s*Row \d+ \(\d+ px\)\s*$/);
   await cancelEditing(page);
 });
 

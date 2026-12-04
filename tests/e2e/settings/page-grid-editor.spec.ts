@@ -31,12 +31,15 @@ import {
 import { editorBar, select } from "../live-edit";
 
 // FLOW-458 against the real Worker and database: canvas editing and the Grid
-// panel on the version 5 grid (FLOW-454). Over each row its own columns'
-// percentages with dividers that change only that row; at its left its height
-// as "% of screen"; the Grid panel sets exact heights and columns, adds rows
+// panel on the version 6 grid (FLOW-454, rows in px FLOW-528). Over each row
+// its own columns' percentages with dividers that change only that row; at its
+// left "Row N · <px>"; the Grid panel sets exact heights and columns, adds rows
 // and columns, splits a cell into a stack and merges within a row; Show grid
-// lines and Snap to grid are remembered; elements move by drag or keyboard.
-// Every edit applies at once (Undo takes it back, FLOW-455).
+// lines and Snap to grid last for the edit session (FLOW-536); elements move by
+// drag or keyboard. Every edit applies at once (Undo takes it back, FLOW-455).
+// FLOW-528: the active row is highlighted and has quick actions.
+// The seeds are version 5 (rows as % of the screen); PUT stores them as px at
+// a 900 px screen, so 25% is 225 px.
 
 const KEY = "inventory.bar";
 const PATH = "/#/inventory/bar";
@@ -74,14 +77,17 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-test("each row's guides show its own columns and its height as % of screen, in live edit only", async ({ page }) => {
+test("each row's guides show its own columns and its height in px, in live edit only (FLOW-528 AC2)", async ({ page }) => {
   await seed(page, rowsDoc([row([4000, 3000, 3000], 2500), row([4500, 5500], 7000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
   await expect(page.locator(".layout-line-guides")).toHaveCount(0);
   await edit(page);
   await expect(colLabels(page, 1)).toHaveText(["40%", "30%", "30%"]);
   await expect(colLabels(page, 2)).toHaveText(["45%", "55%"]);
-  await expect(rowLabel(page, 1)).toHaveText("25% of screen");
-  await expect(rowLabel(page, 2)).toHaveText("70% of screen");
+  await expect(rowLabel(page, 1)).toHaveText("Row 1 · 225");
+  await expect(rowLabel(page, 2)).toHaveText("Row 2 · 630");
+  // No "% of screen" anywhere in the editor; columns stay %.
+  await openGridPanel(page);
+  await expect(page.getByText(/% of (the )?screen/)).toHaveCount(0);
   // Empty cells are outlined with "+" to place an element.
   await expect(editGrid(page, KEY).getByRole("button", { name: "Add to row 1, column 2" })).toBeAttached();
   await expect(editGrid(page, KEY).getByRole("separator", { name: "Divider between column 1 and column 2 of row 1" })).toBeVisible();
@@ -107,28 +113,28 @@ test("dragging the divider between row 2's columns changes row 2 only (AC1)", as
   await expect(colLabels(page, 2).first()).toHaveText(`${before + 1}%`);
   await save(page);
   const layout = await stored();
-  expect(layout.version).toBe(5);
+  expect(layout.version).toBe(6);
   expect(layout.grid.rows[0].cols).toEqual([5000, 5000]);
   expect(layout.grid.rows[1].cols[0]).toBe((before + 1) * 100);
 });
 
-test("row 1 set to 40% and row 2 to 55% of the screen in the Grid panel; both labels say of screen (AC2)", async ({ page }) => {
+test("row 1 set to 360 px and row 2 to 495 px in the Grid panel; the gutter shows the numbers (AC2)", async ({ page }) => {
   await seed(page, rowsDoc([row([10000], 2000), row([10000], 2000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
   await edit(page);
   const panel = await openGridPanel(page);
-  for (const [n, value] of [[1, "40"], [2, "55"]] as const) {
-    const field = panel.getByRole("textbox", { name: `Row ${n} height (% of screen)` });
+  for (const [n, value] of [[1, "360"], [2, "495"]] as const) {
+    const field = panel.getByRole("textbox", { name: `Row ${n} height (px)` });
     await field.fill(value);
     await field.press("Enter");
   }
-  await expect(rowLabel(page, 1)).toHaveText("40% of screen");
-  await expect(rowLabel(page, 2)).toHaveText("55% of screen");
-  // Exact % is one click from the canvas too.
+  await expect(rowLabel(page, 1)).toHaveText("Row 1 · 360");
+  await expect(rowLabel(page, 2)).toHaveText("Row 2 · 495");
+  // The exact px is one click from the canvas too.
   await rowLabel(page, 1).click();
-  await expect(page.getByRole("textbox", { name: "Row 1 height (% of screen)" }).first()).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Row 1 height (px)" }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await save(page);
-  expect((await stored()).grid).toMatchObject({ rows: [{ height: 4000 }, { height: 5500 }] });
+  expect((await stored()).grid).toMatchObject({ rows: [{ height: 360 }, { height: 495 }] });
   expectRowsAtLeast((await measure(viewGrid(page, KEY))).rows, [40, 55], await screenHeight(page));
 });
 
@@ -162,7 +168,7 @@ test("a cell split into a stack of two holds two cards beside one tall card (AC3
   expect(Math.abs(details.y + details.height - (notes.y + notes.height))).toBeLessThanOrEqual(1);
 });
 
-test("Show grid lines off hides the guides but keeps the selection outline; both toggles are remembered (AC4)", async ({ page }) => {
+test("Show grid lines off hides the guides but keeps the selection outline; both toggles last for the session (AC4, FLOW-536)", async ({ page }) => {
   await seed(page, rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0)]));
   await edit(page);
   const panel = await openGridPanel(page);
@@ -173,13 +179,12 @@ test("Show grid lines off hides the guides but keeps the selection outline; both
   const list = editBlock(page, KEY, "list");
   await expect(list).toHaveAttribute("data-selected", "true");
   expect(await list.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
-  // Remembered for this Admin on this device.
+  // FLOW-536: the next edit session opens in the default view, guides on.
   await page.reload();
   await edit(page);
   const again = await openGridPanel(page);
-  await expect(again.getByRole("switch", { name: "Show grid lines" })).not.toBeChecked();
-  await expect(again.getByRole("switch", { name: "Snap to grid" })).not.toBeChecked();
-  await again.getByRole("switch", { name: "Show grid lines" }).check();
+  await expect(again.getByRole("switch", { name: "Show grid lines" })).toBeChecked();
+  await expect(again.getByRole("switch", { name: "Snap to grid" })).toBeChecked();
   await expect(page.locator(".layout-line-guides").first()).toBeAttached();
 });
 
@@ -219,7 +224,7 @@ test("a cell's + adds text there; a refused edit says why without a preview step
   await expect(page.getByRole("button", { name: "Apply", exact: true })).toHaveCount(0);
 });
 
-test("a saved version 2 layout opens converted, the first Save writes version 5, and older PUTs are refused (FLOW-454)", async ({ page }) => {
+test("a saved version 2 layout opens converted, the first Save writes version 6, and older PUTs are refused (FLOW-454, FLOW-528)", async ({ page }) => {
   await browserDb((db) =>
     db.insert(uiLayout).values({
       pageKey: KEY,
@@ -240,13 +245,65 @@ test("a saved version 2 layout opens converted, the first Save writes version 5,
   await expect(viewBlock(page, KEY, "list")).toBeVisible();
   expectRowsAtLeast((await measure(viewGrid(page, KEY))).rows, [30, 70], await screenHeight(page), "converted");
   await edit(page);
-  await expect(rowLabel(page, 1)).toHaveText("30% of screen");
+  await expect(rowLabel(page, 1)).toHaveText("Row 1 · 270");
   const panel = await openGridPanel(page);
-  const field = panel.getByRole("textbox", { name: "Row 1 height (% of screen)" });
-  await field.fill("25");
+  const field = panel.getByRole("textbox", { name: "Row 1 height (px)" });
+  await field.fill("225");
   await field.press("Enter");
   await save(page);
-  expect(await stored()).toMatchObject({ version: 5, grid: { rows: [{ height: 2500, cols: [10000] }, { height: 7000, cols: [10000] }] } });
-  for (const version of [1, 2, 3])
+  expect(await stored()).toMatchObject({ version: 6, grid: { rows: [{ height: 225, cols: [10000] }, { height: 630, cols: [10000] }] } });
+  for (const version of [1, 2, 3, 4])
     expect((await putLayout(page, KEY, { version, grid: { cols: [10000], rows: [10000], regions: [] }, blocks: [], tables: {}, fieldBoxes: {} })).status).toBe(400);
+});
+
+test("a version 5 row of 40% renders at least 360 px whatever the window's height (FLOW-528 AC1)", async ({ page }) => {
+  await seed(page, rowsDoc([row([10000], 4000), row([10000], 2000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
+  for (const height of [700, 1200]) {
+    await page.setViewportSize({ width: 1440, height });
+    await page.reload();
+    await expect(viewBlock(page, KEY, "list")).toBeVisible();
+    const { rows } = await measure(viewGrid(page, KEY));
+    expect(rows[0], `${height}px window`).toBeGreaterThanOrEqual(359);
+    expect(rows[1], `${height}px window`).toBeGreaterThanOrEqual(179);
+  }
+  expect((await stored()).grid.rows.map((r) => r.height)).toEqual([360, 180]);
+});
+
+test("the row under the pointer or holding the selection is outlined and the others fade (FLOW-528 AC3)", async ({ page }) => {
+  await seed(page, rowsDoc([row([10000], 2500), row([10000], 2500)], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
+  await edit(page);
+  const opacity = (n: number) => lineGuides(page, n).evaluate((element) => Number(getComputedStyle(element).opacity));
+  const outline = (n: number) => lineGuides(page, n).evaluate((element) => getComputedStyle(element).outlineStyle);
+  await namedBlock(page, KEY, "Filters").hover();
+  await expect.poll(() => outline(1)).toBe("solid");
+  await expect.poll(() => opacity(2)).toBeLessThan(0.6);
+  await expect(page.getByRole("toolbar", { name: "Row 1 actions" })).toBeVisible();
+  // Selecting List makes row 2 the active row, with the pointer away from the grid.
+  await select(page, namedBlock(page, KEY, "List"), "List");
+  await page.mouse.move(2, 2);
+  await expect(lineGuides(page, 2)).toHaveAttribute("data-active-row", "true");
+  await expect.poll(() => outline(2)).toBe("solid");
+  await expect.poll(() => opacity(1)).toBeLessThan(0.6);
+  await expect(page.getByRole("toolbar", { name: "Row 2 actions" })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "Row 1 actions" })).toBeHidden();
+});
+
+test("the active row's quick actions add a row, even its columns and refuse to delete a row with elements (FLOW-528 AC4)", async ({ page }) => {
+  await seed(page, rowsDoc([row([7000, 3000], 2500), row([10000], 2500)], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
+  await edit(page);
+  await select(page, namedBlock(page, KEY, "Filters"), "Filters");
+  const bar = page.getByRole("toolbar", { name: "Row 1 actions" });
+  await bar.getByRole("button", { name: "Equal columns" }).click();
+  await expect(colLabels(page, 1)).toHaveText(["50%", "50%"]);
+  await bar.getByRole("button", { name: "+ Row below" }).click();
+  await expect(editorBar(page).getByRole("status")).toContainText("180 px tall");
+  await expect(editGrid(page, KEY).locator(".layout-line-guides:not(.is-sub)")).toHaveCount(3);
+  await bar.getByRole("button", { name: "Delete row" }).click();
+  await expect(editorBar(page).getByRole("status")).toContainText("Move Filters out of row 1 first.");
+  // The same actions are in the Grid panel.
+  const panel = await openGridPanel(page);
+  await expect(panel.getByRole("group", { name: "Row 2 quick actions" }).getByRole("button", { name: "Fit content" })).toBeVisible();
+  await save(page);
+  const layout = await stored();
+  expect(layout.grid.rows.map((r) => [r.height, r.cols])).toEqual([[225, [5000, 5000]], [180, [10000]], [225, [10000]]]);
 });

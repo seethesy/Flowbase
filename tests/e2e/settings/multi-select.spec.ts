@@ -3,7 +3,7 @@ import { test, expect, type Page } from "../auth-fixture";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
-import type { LayoutDoc } from "../../../shared/layout";
+import type { LayoutDoc, LayoutDocV5 } from "../../../shared/layout";
 import { builtin, namedBlock, pressFrame, putLayout, row, rowsDoc } from "./page-grid-helpers";
 import { editorBar, inspectorTab, openPanel, saveAndExit, select, startEditing, tool } from "../live-edit";
 
@@ -18,7 +18,7 @@ const block = (page: Page, name: string) => namedBlock(page, KEY, name);
 const shiftSelect = (page: Page, name: string) => pressFrame(block(page, name), true);
 const groupTools = (page: Page, count: number) => page.getByRole("toolbar", { name: `${count} selected tools` });
 
-async function open(page: Page, layout?: LayoutDoc) {
+async function open(page: Page, layout?: LayoutDocV5) {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   if (layout) {

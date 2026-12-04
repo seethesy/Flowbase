@@ -21,7 +21,7 @@ const status = (page: Page) => editorBar(page).getByRole("status");
 const frame = (page: Page, id: string) => page.locator(`[data-grid-key="page:${KEY}"][data-item-id="${id}"]`);
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
-// Filters alone on row 1 (40% of the screen), List alone on row 2.
+// Filters alone on row 1 (360 px), List alone on row 2.
 async function seed(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH);

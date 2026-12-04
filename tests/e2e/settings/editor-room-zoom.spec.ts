@@ -26,7 +26,7 @@ const level = (page: Page) => zoom(page).getByLabel("Zoom level");
 const status = (page: Page) => editorBar(page).getByRole("status");
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
 
-// Filters and List side by side in one row (30% of the screen).
+// Filters and List side by side in one row (270 px, FLOW-528).
 async function seed(page: Page, doc = rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0)])) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(PATH);
@@ -244,7 +244,7 @@ async function dragRowEdge(page: Page, dy: number) {
   await page.mouse.move(x, y + dy / 2, { steps: 5 });
   await page.mouse.move(x, y + dy, { steps: 5 });
   await page.mouse.up();
-  await expect(status(page)).toContainText("of the screen height");
+  await expect(status(page)).toContainText("px tall");
   await saveAndExit(page);
   return (await stored())!.grid.rows[0].height;
 }
@@ -257,8 +257,9 @@ test("FLOW-490 AC3: at 75%, a 100 px drag of a row's edge changes its height as 
   await seed(page, doc);
   await editAtZoom(page, 75);
   const at75 = await dragRowEdge(page, 100);
-  expect(at100).toBeGreaterThan(3000);
-  expect(Math.abs(at75 - at100), `${at75} vs ${at100}`).toBeLessThanOrEqual(10);
+  // Seeded at 30% of the reference screen: 270 px (FLOW-528).
+  expect(at100).toBeGreaterThan(270);
+  expect(Math.abs(at75 - at100), `${at75} vs ${at100}`).toBeLessThanOrEqual(2);
 });
 
 test("FLOW-490 AC4: at 75%, free placement and arrow-key nudges store the same position as at 100%", async ({ page }) => {

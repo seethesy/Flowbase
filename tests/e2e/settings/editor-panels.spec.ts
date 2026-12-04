@@ -20,7 +20,7 @@ const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
 const stored = async (pageKey: string) =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, pageKey)))[0]?.layout as LayoutDoc | undefined);
 
-// Filters and List side by side in row 1 (30% of the screen), row 2 empty.
+// Filters and List side by side in row 1 (30% of the screen: 270 px), row 2 empty.
 async function seedBar(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH);
@@ -53,7 +53,7 @@ test("FLOW-465 AC1: dragging Table into an empty cell makes a table card with no
   expect(card1).toMatchObject({ y: 1, x: 0, kind: "card", card: { title: "", display: { type: "table" } } });
 });
 
-test("FLOW-465 AC2: a tile dropped between two rows makes a new row of 20% of the screen", async ({ page }) => {
+test("FLOW-465 AC2: a tile dropped between two rows makes a new 180 px row", async ({ page }) => {
   await seedBar(page);
   await startEditing(page);
   const add = await openPanel(page, "Add");
@@ -65,10 +65,11 @@ test("FLOW-465 AC2: a tile dropped between two rows makes a new row of 20% of th
   await add.getByRole("button", { name: "Text", exact: true }).dragTo(grid, {
     targetPosition: { x: box.width / 2, y: (first.y + first.height + second.y) / 2 - box.y },
   });
-  await expect(page.locator(".layout-grid-message").first()).toHaveText("Text goes into a new row between rows 1 and 2, 20% of the screen height.");
+  await expect(page.locator(".layout-grid-message").first()).toHaveText("Text goes into a new row between rows 1 and 2, 180 px tall.");
   await saveAndExit(page);
   const doc = (await stored(KEY))!;
-  expect(doc.grid.rows.map((line) => line.height)).toEqual([3000, 2000, 3000]);
+  // FLOW-528: the seeded 30% rows are 270 px.
+  expect(doc.grid.rows.map((line) => line.height)).toEqual([270, 180, 270]);
   expect(doc.blocks.find((block) => block.kind === "text")).toMatchObject({ y: 1, x: 0, variant: "text" });
 });
 

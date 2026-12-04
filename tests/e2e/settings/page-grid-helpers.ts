@@ -1,28 +1,32 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import type { LayoutBlock, LayoutDoc, LayoutDocV4 } from "../../../shared/layout";
-import type { GridRow } from "../../../shared/page-grid";
+import type { LayoutBlock, LayoutDocV4, LayoutDocV5 } from "../../../shared/layout";
+import { convertV4, REFERENCE_SCREEN_PX, type GridRow } from "../../../shared/page-grid";
 import { editorBar, startEditing, saveAndExit, select } from "../live-edit";
 
-// Page grid (FLOW-319 to 322, version 5 FLOW-454) helpers for the specs in
-// this folder: seeding a layout through the real API, entering and saving live
+// Page grid (FLOW-319 to 322, version 5 FLOW-454, version 6 FLOW-528) helpers
+// for the specs in this folder: seeding a layout through the real API, entering and saving live
 // edit, selecting elements, and measuring a grid's rows and boxes.
 
 export const GAP = 12;
 
-// A version 4 document (FLOW-357, FLOW-390): one set of columns for every row
-// and merged regions. PUT /api/layout still accepts it and stores version 5
-// (FLOW-454): every row gets these columns, a region across rows becomes a
-// stack beside it.
+// A version 4 grid (FLOW-357, FLOW-390): one set of columns for every row and
+// merged regions, rows as % of the screen. Sent as version 5 (FLOW-454: every
+// row gets these columns, a region across rows becomes a stack beside it),
+// which PUT /api/layout accepts and stores as version 6 (FLOW-528).
 export const gridDoc = (
   cols: number[],
   rows: number[],
   blocks: LayoutBlock[],
   regions: LayoutDocV4["grid"]["regions"] = [],
-): LayoutDocV4 => ({ version: 4, grid: { cols, rows, regions }, blocks, tables: {}, fieldBoxes: {} }) as LayoutDocV4;
-// A version 5 row: its height (% of the screen, basis points) and its own columns.
+): LayoutDocV5 => convertV4({ version: 4, grid: { cols, rows, regions }, blocks, tables: {}, fieldBoxes: {} } as LayoutDocV4);
+// A version 5 row: its height (% of the screen, basis points) and its own
+// columns. PUT stores it as version 6, the height in px at a 900 px screen
+// (FLOW-528), so 30% is 270 px.
 export const row = (cols: number[], height: number, extra: Partial<GridRow> = {}): GridRow => ({ height, cols, merges: [], stacks: [], ...extra });
 export const stackRow = (cols: number[], height: number) => ({ height, cols, merges: [] });
-export const rowsDoc = (rows: GridRow[], blocks: LayoutBlock[]): LayoutDoc => ({ version: 5, grid: { rows }, blocks, tables: {}, fieldBoxes: {} });
+export const rowsDoc = (rows: GridRow[], blocks: LayoutBlock[]): LayoutDocV5 => ({ version: 5, grid: { rows }, blocks, tables: {}, fieldBoxes: {} });
+// A version 5 height (basis points of the screen) as the px it is stored as.
+export const px = (basis: number) => Math.round((basis * REFERENCE_SCREEN_PX) / 10000);
 export const builtin = (id: string, x: number, y: number, w = 1, h = 1, extra: Partial<LayoutBlock> = {}) =>
   ({ kind: "builtin", id, x, y, w, h, ...extra }) as LayoutBlock;
 // A built-in in sub-row `sub` of the stack at column `at` of row y.
@@ -161,26 +165,26 @@ export function expectInCell(actual: Box, cell: Box, label: string, setHeight = 
   expect(actual.height, `${label} height ${actual.height} within ${cell.height}`).toBeLessThanOrEqual(cell.height + 1);
   expect(actual.height, `${label} height ${actual.height} at least ${setHeight}`).toBeGreaterThanOrEqual(setHeight - 1);
 }
-// The screen height rows are a percentage of (FLOW-357): the window's height
-// less the app header. In live edit it is as drawn at the editor's zoom
-// (FLOW-490), so rows measured on screen compare with it.
+// The screen the specs' % rows are converted at (FLOW-528): rows are px, a
+// version 5 row's % of a 900 px screen, the same on every device. In live
+// edit it is as drawn at the editor's zoom (FLOW-490), so rows measured on
+// screen compare with it.
 export async function screenHeight(page: Page) {
   // The app shell (and its header, or the editor's top bar) must be on screen first.
   await expect(page.locator(".top-header, .editor-top-bar").first()).toBeVisible();
-  return page.evaluate(() => {
-    const zoom = document.body.classList.contains("workspace-editing")
+  const zoom = await page.evaluate(() =>
+    document.body.classList.contains("workspace-editing")
       ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--page-zoom")) || 1
-      : 1;
-    return (window.innerHeight - (document.querySelector<HTMLElement>(".top-header, .editor-top-bar")?.offsetHeight ?? 0)) * zoom;
-  });
+      : 1);
+  return REFERENCE_SCREEN_PX * zoom;
 }
-// Each row within 1px of its percentage of the screen height.
+// Each row within 1px of its percentage of the reference screen.
 export function expectRowHeights(rows: number[], percents: number[], screen: number, label = "") {
   expect(rows, label).toHaveLength(percents.length);
   percents.forEach((percent, index) =>
     expect(Math.abs(rows[index] - (screen * percent) / 100), `${label} row ${index + 1}: ${rows[index]}px`).toBeLessThanOrEqual(1));
 }
-// View mode (FLOW-368): each row is at least its percentage of the screen height;
+// View mode (FLOW-368): each row is at least its height (FLOW-528: % × 900 px);
 // it grows to fit a card that doesn't fit.
 export function expectRowsAtLeast(rows: number[], percents: number[], screen: number, label = "") {
   expect(rows, label).toHaveLength(percents.length);
