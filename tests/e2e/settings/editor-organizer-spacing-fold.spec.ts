@@ -20,7 +20,7 @@ test("FLOW-533: a Fields organizer's grid is set in its Layout tab and its Conte
   const content = inspector(page).getByRole("group", { name: "Card content" });
   await expect(content).toBeVisible();
   // AC3: one "+ Add", no mini grid editor, no "Add text…" menus.
-  await expect(content.getByRole("button", { name: "+ Add" })).toHaveCount(1);
+  await expect(content.getByRole("button", { name: "+ Add", exact: true })).toHaveCount(1);
   await expect(content.getByRole("group", { name: "Box layout" })).toHaveCount(0);
   await expect(content.getByRole("combobox", { name: /Add text|Add field or text/ })).toHaveCount(0);
   // AC1: Columns 3 and Rows 2 in the Layout tab.

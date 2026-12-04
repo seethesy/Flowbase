@@ -5444,3 +5444,10 @@ button.layout-delete.layout-delete--words {
 .layout-notes-fold__head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-items); margin-bottom: var(--space-2); }
 .layout-notes-fold__label { font-weight: 600; font-size: 13px; }
 .layout-notes-fold.is-folded .layout-notes-fold__head { margin-bottom: 0; }
+/* FLOW-534: live edit draws a card's spacing as view mode does, so each step
+   of the Spacing control shows on the canvas (the card sits in the frame's
+   body there, not directly in its wrapper). */
+.layout-block-frame.layout-padding-compact > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: 8px; }
+.layout-block-frame.layout-padding-normal > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: 16px; }
+.layout-block-frame.layout-padding-roomy > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: 28px; }
+.layout-block-frame.layout-custom-padding > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: var(--layout-pad); }
