@@ -9,6 +9,7 @@ import { taskAssignees, tasks as taskRows, users } from "../../../worker/db/sche
 import { createTask } from "../../../worker/records/tasks/tasks";
 import { taskInputSchema, type TaskInput } from "../../../shared/tasks";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
+import { businessDay } from "../business-day";
 
 // Task lists, delegation, the dashboard and templates (FLOW-59/60/61/62) on the
 // real Worker and database. seedUsers: each role full-time then part-time.
@@ -265,13 +266,16 @@ test("builds a task template and applies it to an event once (FLOW-62)", async (
 // FLOW-345 on the Tasks subtab's tables: the check circle, row colors, Pick up /
 // Drop, Delete with Undo, and the searchable assignee multi-select.
 test("task tables: done turns the row green, Pick up becomes Drop, Delete has Undo (FLOW-345 AC2–AC5)", async ({ page }) => {
+  // One business day for the seed and the clock (FLOW-549): reading "today"
+  // twice could seed one day and pin the page to the next around midnight.
+  const day = businessDay();
   await seedTasks([
-    { title: "Today task", assigneeIds: [admin.id], dueAt: businessTimeToUtc(today(), "23:30").toISOString() },
-    { title: "Open task", assigneeIds: [fullTimeStaff.id], dueAt: inDays(3) },
+    { title: "Today task", assigneeIds: [admin.id], dueAt: day.at("23:30").toISOString() },
+    { title: "Open task", assigneeIds: [fullTimeStaff.id], dueAt: day.at("12:00", 3).toISOString() },
   ]);
-  // The page's clock is noon today (business time), so "due today at 23:30" is
-  // still to come whenever the test runs (it read as overdue after 23:30).
-  await page.clock.setFixedTime(businessTimeToUtc(today(), "12:00"));
+  // The page's clock is noon that day (business time), so "due today at 23:30"
+  // is still to come whenever the test runs (it read as overdue after 23:30).
+  await page.clock.setFixedTime(day.at("12:00"));
   await page.goto("/#/tasks");
   const all = page.getByRole("region", { name: "All Tasks" });
   await expect(all.getByRole("row", { name: /Today task/ })).toHaveClass(/task-row--today/);
