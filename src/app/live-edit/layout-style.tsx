@@ -1,27 +1,23 @@
+import { elementKinds, type StyleKind } from "./element-kinds";
 import { useState } from "react";
 import {
-  borderStyleOptions,
   contrastRatio,
   DEFAULT_BACKGROUND,
   DEFAULT_TEXT,
   MIN_CONTRAST,
-  paddingOptions,
-  presetPx,
   radiusOptions,
   shadowOptions,
-  SPACING_MAX,
   styleContrastOk,
-  titleSizeOptions,
   type BlockStyle,
-  type Sides,
 } from "../../../shared/layout";
-import { Dropdown } from "../../components/ui/Dropdown";
 import { buttonContrastOk, DEFAULT_BUTTON_FILL, DEFAULT_BUTTON_TEXT } from "../../../shared/contrast";
-import { ColorPalette } from "./color-palette";
+import { ColorField, SizePick, SpacingField, blockSpacing, boxSpacing, inlineSpacing } from "./inspector-controls";
+export { Choice, SpacingField as SpacingControl, blockSpacing, boxSpacing, inlineSpacing, hasCustomSpacing } from "./inspector-controls";
+export type { SpacingDefaults } from "./inspector-controls";
 
 // The look of a block, box, heading or button: text and background colors (FLOW-253), border,
 // corners, padding, title bar, accent stripe and presets (FLOW-278). Colors:
-// the shared ColorPalette (FLOW-456: Flowbase colors, Your colors, a hex input
+// the shared ColorField (FLOW-456: Flowbase colors, Your colors, a hex input
 // and Default). Text color reaches headings, labels, values and free text; links,
 // status pills and buttons keep their own colors (see .layout-styled in
 // globals.css). Edit chrome, so its wording isn't wrapped in <T>.
@@ -43,140 +39,6 @@ export function cleanStyle(style: BlockStyle): BlockStyle | undefined {
   return Object.keys(next).length ? next : undefined;
 }
 
-export function Choice<V extends string>({
-  label,
-  value,
-  options,
-  names,
-  onChange,
-  selected = true,
-}: {
-  label: string;
-  value: V | undefined;
-  options: readonly V[];
-  names: Record<V, string>;
-  onChange: (value: V | undefined) => void;
-  // False while a custom value overrides the choice (FLOW-430).
-  selected?: boolean;
-}) {
-  return (
-    <fieldset className="layout-style-choice">
-      <legend>{label}</legend>
-      {options.map((option) => (
-        <button
-          type="button"
-          key={option}
-          aria-pressed={selected && value === option}
-          onClick={() => onChange(selected && value === option ? undefined : option)}
-        >
-          {names[option]}
-        </button>
-      ))}
-    </fieldset>
-  );
-}
-
-// Spacing (FLOW-430, option D): the padding presets as chips plus "Custom…",
-// which opens px sliders for padding, margin, border and corners; "Edit sides"
-// sets each side on its own. Opening Custom starts from the current look's px
-// so nothing jumps; picking a preset chip again drops the custom values.
-export type SpacingDefaults = { padding: Sides; radius: number };
-export const blockSpacing: SpacingDefaults = { padding: { top: 20, right: 20, bottom: 20, left: 20 }, radius: 10 };
-// A heading, button or filter (FLOW-432): no spacing of its own.
-export const inlineSpacing: SpacingDefaults = { padding: { top: 0, right: 0, bottom: 0, left: 0 }, radius: 0 };
-export const boxSpacing: SpacingDefaults = { padding: { top: 4, right: 6, bottom: 4, left: 6 }, radius: 6 };
-const all = (px: number): Sides => ({ top: px, right: px, bottom: px, left: px });
-const sideNames = ["top", "right", "bottom", "left"] as const;
-const customKeys = ["paddingPx", "margin", "borderWidth", "borderStyle", "radiusPx"] as const;
-export const hasCustomSpacing = (style: BlockStyle | undefined) => customKeys.some((key) => style?.[key] !== undefined);
-
-function PxSlider({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (px: number) => void }) {
-  const clamp = (px: number) => Math.min(max, Math.max(0, Math.round(Number.isFinite(px) ? px : 0)));
-  return (
-    <div className="layout-px-row">
-      <span>{label}</span>
-      <input type="range" min={0} max={max} value={value} aria-label={`${label} slider`} onChange={(event) => onChange(clamp(Number(event.target.value)))} />
-      <input type="number" min={0} max={max} value={value} aria-label={`${label} px`} onChange={(event) => onChange(clamp(Number(event.target.value)))} />
-    </div>
-  );
-}
-
-function SidesControl({ label, value, max, perSide, onChange }: { label: string; value: Sides; max: number; perSide: boolean; onChange: (value: Sides) => void }) {
-  if (!perSide) return <PxSlider label={label} value={value.top} max={max} onChange={(px) => onChange(all(px))} />;
-  return (
-    <div className="layout-px-sides" role="group" aria-label={label}>
-      <span className="layout-px-sides-label">{label}</span>
-      {sideNames.map((side) => (
-        <PxSlider key={side} label={`${label} ${side}`} value={value[side]} max={max} onChange={(px) => onChange({ ...value, [side]: px })} />
-      ))}
-    </div>
-  );
-}
-
-export function SpacingControl({
-  style,
-  set,
-  defaults = blockSpacing,
-}: {
-  style: BlockStyle | undefined;
-  set: (patch: Partial<BlockStyle>) => void;
-  defaults?: SpacingDefaults;
-}) {
-  const [open, setOpen] = useState(() => hasCustomSpacing(style));
-  const [perSide, setPerSide] = useState(false);
-  const padding = style?.paddingPx ?? (style?.padding ? all(presetPx.padding[style.padding]) : defaults.padding);
-  const radius = style?.radiusPx ?? (style?.radius ? presetPx.radius[style.radius] : defaults.radius);
-  const margin = style?.margin ?? all(0);
-  const borderWidth = style?.borderWidth ?? all(style?.border === "none" ? 0 : 1);
-  const openCustom = () => {
-    // Start from what the cell looks like now (AC3: nothing moves).
-    set({ paddingPx: padding, radiusPx: radius, padding: undefined, radius: undefined });
-    setOpen(true);
-  };
-  return (
-    <fieldset className="layout-style-choice layout-spacing">
-      <legend>Spacing</legend>
-      {paddingOptions.map((option) => (
-        <button
-          type="button"
-          key={option}
-          aria-pressed={!open && style?.padding === option}
-          onClick={() => {
-            const same = !open && style?.padding === option;
-            set({ padding: same ? undefined : option, paddingPx: undefined, margin: undefined, borderWidth: undefined, borderStyle: undefined, radiusPx: undefined });
-            setOpen(false);
-          }}
-        >
-          {{ compact: "Compact", normal: "Normal", roomy: "Roomy" }[option]}
-        </button>
-      ))}
-      <button type="button" aria-pressed={open} aria-expanded={open} onClick={() => (open ? setOpen(false) : openCustom())}>
-        Custom…
-      </button>
-      {open && (
-        <div className="layout-px-panel">
-          <SidesControl label="Padding" value={padding} max={SPACING_MAX.padding} perSide={perSide} onChange={(value) => set({ paddingPx: value, padding: undefined })} />
-          <SidesControl label="Margin" value={margin} max={SPACING_MAX.margin} perSide={perSide} onChange={(value) => set({ margin: value })} />
-          <SidesControl label="Border" value={borderWidth} max={SPACING_MAX.border} perSide={perSide} onChange={(value) => set({ borderWidth: value })} />
-          <div className="layout-px-row">
-            <span>Border style</span>
-            <Dropdown
-              aria-label="Border style"
-              value={style?.borderStyle ?? "solid"}
-              options={borderStyleOptions.map((option) => ({ value: option, label: { solid: "Solid", dashed: "Dashed", none: "None" }[option] }))}
-              onValueChange={(value) => set({ borderStyle: value as BlockStyle["borderStyle"], borderWidth: borderWidth })}
-            />
-          </div>
-          <PxSlider label="Radius" value={radius} max={SPACING_MAX.radius} onChange={(px) => set({ radiusPx: px, radius: undefined })} />
-          <button type="button" className="layout-px-sides-toggle" aria-expanded={perSide} onClick={() => setPerSide(!perSide)}>
-            {perSide ? "All sides together" : "Edit sides ›"}
-          </button>
-        </div>
-      )}
-    </fieldset>
-  );
-}
-
 // Button presets (FLOW-460): each sets the fill, words and border; Default
 // clears them. Hover is derived from the fill (about 10% darker).
 export const buttonPresets: { name: string; fill: string; text: string; border: string }[] = [
@@ -192,7 +54,7 @@ export const buttonPresets: { name: string; fill: string; text: string; border: 
 // What the Style tab offers (FLOW-459/460): a card (presets, title bar,
 // shadow), a box in a card, an inline item (a heading or a filter bar), or a
 // button (its colors, then the look around it).
-export type StyleKind = "card" | "box" | "inline" | "button";
+export type { StyleKind } from "./element-kinds";
 
 const contrastMessage = (ratio: number) =>
   `These colors are hard to read (${ratio.toFixed(1)}:1; needs ${MIN_CONTRAST}:1). Pick colors further apart to save.`;
@@ -233,9 +95,9 @@ export function ButtonColors({ style, onChange }: { style: BlockStyle | undefine
           Default colors
         </button>
       </fieldset>
-      <ColorPalette key={`fill-${version}`} label="Button fill" value={style?.buttonFill} onChange={(value) => set({ buttonFill: value })} />
-      <ColorPalette key={`words-${version}`} label="Button text" value={style?.buttonText} onChange={(value) => set({ buttonText: value })} />
-      <ColorPalette key={`border-${version}`} label="Button border" value={style?.buttonBorder} onChange={(value) => set({ buttonBorder: value })} />
+      <ColorField key={`fill-${version}`} label="Button fill" value={style?.buttonFill} onChange={(value) => set({ buttonFill: value })} />
+      <ColorField key={`words-${version}`} label="Button text" value={style?.buttonText} onChange={(value) => set({ buttonText: value })} />
+      <ColorField key={`border-${version}`} label="Button border" value={style?.buttonBorder} onChange={(value) => set({ buttonBorder: value })} />
       <p className="muted layout-inspector-hint">Hover is the fill, about 10% darker.</p>
       {!ok && (
         <p role="alert" className="live-copy-error">
@@ -277,6 +139,7 @@ export function StylePanel({
   const patch = (values: Partial<BlockStyle>) => onChange(cleanStyle({ ...style, ...values }));
   const ok = styleContrastOk({ text: style?.text, background: style?.background });
   const ratio = contrastRatio(style?.text ?? DEFAULT_TEXT, style?.background ?? DEFAULT_BACKGROUND);
+  const options = elementKinds[kind === "inline" ? "heading" : kind === "card" ? "block" : kind].styles;
   const spacing = kind === "box" ? boxSpacing : kind === "card" ? blockSpacing : inlineSpacing;
   const buttonValues = (from: BlockStyle | undefined) =>
     from ? { buttonFill: from.buttonFill, buttonText: from.buttonText, buttonBorder: from.buttonBorder } : {};
@@ -285,9 +148,9 @@ export function StylePanel({
       {mixed && mixed.size > 0 && (
         <p className="muted layout-inspector-hint layout-mixed">{`Mixed: ${[...new Set([...mixed].map((key) => styleOptionNames[key] ?? key))].join(", ")} differ between the selected elements. A change you make here applies to all of them.`}</p>
       )}
-      {kind === "button" && <ButtonColors style={style} onChange={onChange} />}
-      {kind === "button" && <h4 className="layout-inspector-subhead">Around the button</h4>}
-      {(kind === "card" || kind === "box") && (
+      {options.includes("buttonColors") && <ButtonColors style={style} onChange={onChange} />}
+      {options.includes("buttonColors") && <h4 className="layout-inspector-subhead">Around the button</h4>}
+      {options.includes("presets") && (
         <fieldset className="layout-style-choice">
           <legend>Presets</legend>
           {stylePresets.map((preset) => (
@@ -313,7 +176,7 @@ export function StylePanel({
           </button>
         </fieldset>
       )}
-      {(kind === "inline" || kind === "button") && (
+      {!options.includes("presets") && (
         <button
           type="button"
           className="layout-inspector-action"
@@ -325,8 +188,8 @@ export function StylePanel({
           Default look
         </button>
       )}
-      <ColorPalette key={`text-${version}`} label={label("Text color", "text")} value={style?.text} onChange={(value) => set("text", value)} />
-      <ColorPalette key={`background-${version}`} label={label("Background color", "background")} value={style?.background} onChange={(value) => set("background", value)} />
+      <ColorField key={`text-${version}`} label={label("Text color", "text")} value={style?.text} onChange={(value) => set("text", value)} />
+      <ColorField key={`background-${version}`} label={label("Background color", "background")} value={style?.background} onChange={(value) => set("background", value)} />
       <fieldset className="layout-style-choice">
         <legend>{label("Border", "border")}</legend>
         <button type="button" aria-pressed={style?.border === "none"} onClick={() => set("border", style?.border === "none" ? undefined : "none")}>
@@ -334,12 +197,12 @@ export function StylePanel({
         </button>
       </fieldset>
       {style?.border !== "none" && (
-        <ColorPalette key={`border-${version}`} label={label("Border color", "border")} value={style?.border} onChange={(value) => set("border", value)} />
+        <ColorField key={`border-${version}`} label={label("Border color", "border")} value={style?.border} onChange={(value) => set("border", value)} />
       )}
-      {kind !== "button" && (
-        <ColorPalette key={`accent-${version}`} label={label("Accent stripe", "accent")} value={style?.accent} onChange={(value) => set("accent", value)} />
+      {options.includes("accent") && (
+        <ColorField key={`accent-${version}`} label={label("Accent stripe", "accent")} value={style?.accent} onChange={(value) => set("accent", value)} />
       )}
-      <Choice
+      <SizePick
         label={label("Corners", "radius", "radiusPx")}
         value={style?.radius}
         options={radiusOptions}
@@ -347,16 +210,15 @@ export function StylePanel({
         selected={style?.radiusPx === undefined}
         onChange={(value) => patch({ radius: value, radiusPx: undefined })}
       />
-      {(kind === "card" || kind === "box") && (
-        <Choice label={label("Shadow", "shadow")} value={style?.shadow} options={shadowOptions} names={{ none: "None", small: "Small", large: "Large" }} onChange={(value) => set("shadow", value)} />
+      {options.includes("shadow") && (
+        <SizePick label={label("Shadow", "shadow")} value={style?.shadow} options={shadowOptions} names={{ none: "None", small: "Small", large: "Large" }} onChange={(value) => set("shadow", value)} />
       )}
-      <SpacingControl key={`spacing-${version}`} style={style} set={patch} defaults={spacing} />
-      {kind === "card" && (
+      <SpacingField key={`spacing-${version}`} style={style} set={patch} defaults={spacing} />
+      {options.includes("titleSize") && (
         <>
-          <Choice
+          <SizePick
             label={label("Title size", "titleSize")}
             value={style?.titleSize}
-            options={titleSizeOptions}
             names={{ small: "Small", normal: "Normal", large: "Large" }}
             onChange={(value) => set("titleSize", value)}
           />

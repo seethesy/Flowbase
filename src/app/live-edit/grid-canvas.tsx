@@ -1,3 +1,4 @@
+import { elementName } from "./element-kinds";
 import {
   useCallback,
   useEffect,
@@ -70,7 +71,7 @@ export const pct = (share: number) => (share / 100).toFixed(2).replace(/\.?0+$/,
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 // "Row 1 (40% of screen)", for the breadcrumb.
 export const lineCrumb = (ref: LineRef, line: GridLine) =>
-  `${capital(inStack(ref) ? `stack row ${ref.sub! + 1}` : `row ${ref.y + 1}`)} (${pct(line.height)}% of screen)`;
+  `${capital(inStack(ref) ? `${elementName("stack")} ${elementName("row").toLowerCase()} ${ref.sub! + 1}` : `${elementName("row")} ${ref.y + 1}`)} (${pct(line.height)}% of screen)`;
 export const cellCrumb = (slot: Slot) => (slot.w > 1 ? `Columns ${slot.x + 1}–${slot.x + slot.w}` : `Column ${slot.x + 1}`);
 // The breadcrumb from a grid's owner down to a cell.
 export function slotCrumbs(doc: GridDoc, slot: Slot): string[] {
@@ -79,7 +80,7 @@ export function slotCrumbs(doc: GridDoc, slot: Slot): string[] {
   const crumbs = [lineCrumb({ y: slot.y }, row)];
   if (inStack(slot)) {
     const line = getLine(doc.grid, slot);
-    crumbs.push("Stack");
+    crumbs.push(elementName("stack"));
     if (line) crumbs.push(lineCrumb(slot, line));
   }
   crumbs.push(cellCrumb(slot));

@@ -81,6 +81,7 @@ test("saves the new style options and Default look restores the card (FLOW-278 A
   await style.getByRole("group", { name: "Title size" }).getByRole("button", { name: "Large" }).click();
   await style.getByRole("button", { name: "No border" }).click();
   // Low contrast is refused before saving.
+  await style.getByRole("button", { name: "Pick text color", exact: true }).click();
   await style.getByRole("textbox", { name: "Text color hex" }).fill("#eef3ee");
   await expect(style.getByRole("alert")).toContainText("hard to read");
   await expect(saveChanges(page)).toBeDisabled();
