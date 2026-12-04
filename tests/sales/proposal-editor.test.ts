@@ -5,11 +5,11 @@ import { writeDocxBytes } from "../../src/features/documents/export/docx-writer"
 import { plainText, type DocBlock, type DocModel } from "../../src/features/documents/export/doc-model";
 import { documentExtensions, headerExtensions } from "../../src/features/sales/proposal-editor/extensions";
 import { modelToTiptap, tiptapToModel, tiptapToParagraphs } from "../../src/features/sales/proposal-editor/tiptap-doc";
-import { clearDraft, draftKey, readDraft, writeDraft } from "../../src/features/sales/proposal-editor/local-draft";
 import { syntheticProposalTemplate, TEMPLATE_MENU_LINE } from "../fixtures/proposals/synthetic-proposal-template";
 
 // FLOW-401: the document opens in the editor and comes back out unchanged in
-// structure; edits made in the editor reach the saved .docx; the local draft.
+// structure; edits made in the editor reach the saved .docx (the structured
+// editor's rich text uses the same schema).
 
 const editors: Editor[] = [];
 afterEach(() => {
@@ -78,18 +78,5 @@ describe("FLOW-401 editor document", () => {
     expect(shape(reopened.body)).toEqual(shape(saved.body));
     expect(reopened.header[0].content[0]).toMatchObject({ kind: "image" });
     expect(plainText(reopened.footer)).toBe("sample-catering.example · 555-0100");
-  });
-
-  it("keeps a local draft per user, proposal and version (AC3)", () => {
-    const key = draftKey("u1", "p1", "v1");
-    expect(readDraft(key)).toBeNull();
-    const doc = { type: "doc", content: [{ type: "paragraph" }] };
-    expect(writeDraft(key, { body: doc, header: doc, footer: doc }, new Date("2026-12-01T15:00:00Z"))).toBe(true);
-    expect(readDraft(key)).toEqual({ body: doc, header: doc, footer: doc, savedAt: "2026-12-01T15:00:00.000Z" });
-    expect(readDraft(draftKey("u1", "p1", "v2"))).toBeNull();
-    clearDraft(key);
-    expect(readDraft(key)).toBeNull();
-    localStorage.setItem(key, "{not json");
-    expect(readDraft(key)).toBeNull();
   });
 });

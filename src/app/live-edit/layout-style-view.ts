@@ -43,7 +43,8 @@ export const styleClass = (style: BlockStyle | undefined) =>
     style?.titleHidden && "layout-title-hidden",
     style?.titleSize && `layout-title-${style.titleSize}`,
     style?.accent && "layout-styled-accent",
-    style?.shadow && style.shadow !== "none" && `layout-shadow-${style.shadow}`,
+    // FLOW-526: a saved None also turns the card's default shadow off.
+    style?.shadow && `layout-shadow-${style.shadow}`,
     style?.buttonFill && "layout-button-fill",
     style?.buttonText && "layout-button-text",
     style?.buttonBorder && "layout-button-border",

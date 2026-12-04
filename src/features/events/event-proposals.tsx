@@ -61,7 +61,7 @@ export function EventProposalsSection({
       title={<T id="event-proposals.event-proposals-section.proposals">Proposals</T>}
       action={
         canWrite && (
-          <Button variant="outline" onClick={() => setCreating(true)}>
+          <Button onClick={() => setCreating(true)}>
             <Plus size={14} />
             <T id="event-proposals.event-proposals-section.new-proposal">New proposal</T>
           </Button>

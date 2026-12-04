@@ -50,6 +50,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run docs:check-links
+      # FLOW-507: the migration drift check needs no database, so it runs here
+      # instead of lengthening a DB job.
+      - run: npm run db:check
       # `build` type-checks the app and the Worker before bundling, so CI no
       # longer runs `typecheck` / `typecheck:worker` separately.
       - run: npm run build
@@ -69,9 +72,17 @@ jobs:
       - run: npm test
       - run: npm run test:worker
 
+  # FLOW-507: the DB tests run in two parallel jobs, each with its own Postgres.
+  # scripts/db-shards.mjs splits tests/db by recorded seconds (tests/db/timings.json):
+  # every file runs in exactly one job, and a new file needs no workflow edit.
   db:
+    name: db (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     services:
       postgres:
         image: postgres:17
@@ -92,12 +103,22 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: npm run db:check
-      - run: npm run test:db
+      - name: Choose this job's DB test files
+        run: |
+          {
+            echo 'FILES<<EOF'
+            node scripts/db-shards.mjs --shards 2 --shard ${{ matrix.shard }}
+            echo 'EOF'
+          } >> "$GITHUB_ENV"
+          node scripts/db-shards.mjs --shards 2
+      - run: npm run test:db -- $FILES
       # FLOW-182: a second run on the same database, in shuffled file order, keeps
-      # the suite re-runnable and order-independent.
-      - run: npm run test:db -- --sequence.shuffle.files
+      # the suite re-runnable and order-independent. It runs the same files.
+      - run: npm run test:db -- --sequence.shuffle.files $FILES
+      # One job is enough for the seed check; it runs on the database the tests
+      # just migrated.
       - name: Verify development seed command
+        if: matrix.shard == 2
         run: npm run db:seed
 
   e2e:

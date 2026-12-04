@@ -202,7 +202,7 @@
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  z-index: 20;
+  z-index: var(--z-page-selected);
   width: max-content;
   max-width: 260px;
   padding: 6px 8px;
@@ -246,7 +246,7 @@
   top: calc(100% + 2px);
   left: 0;
   right: 0;
-  z-index: 30;
+  z-index: var(--z-page-menu);
   max-height: 260px;
   overflow-y: auto;
   margin: 0;

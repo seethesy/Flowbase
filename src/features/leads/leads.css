@@ -16,7 +16,7 @@
 .lead-pipeline-table th { white-space: nowrap; }
 .lead-pipeline-table .lead-sort { border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; padding: 0 10px 0 0; }
 .lead-pipeline-table td { white-space: nowrap; }
-.lead-pipeline-table th:first-child, .lead-pipeline-table td:first-child { position: sticky; left: 0; z-index: 2; background: var(--surface); }
+.lead-pipeline-table th:first-child, .lead-pipeline-table td:first-child { position: sticky; left: 0; z-index: var(--z-page-sticky); background: var(--surface); }
 .lead-pipeline-table tr.lead-needs-review td { background-color: var(--warning-soft, #fff8e6); }
 
 .communication-log {
@@ -45,7 +45,7 @@
 .record-title-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .record-warnings-badge { display: inline-flex; align-items: center; gap: 4px; border: 0; cursor: pointer; font: inherit; }
 .record-warnings-popover {
-  z-index: 70;
+  z-index: var(--z-popover);
   min-width: 260px;
   max-width: 360px;
   overflow-y: auto;

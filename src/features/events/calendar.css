@@ -131,7 +131,7 @@
 .calendar-events-table thead th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: var(--z-page);
   background: var(--surface);
 }
 .calendar-list-hint {
@@ -238,7 +238,7 @@
    so a day cell never clips it. */
 .calendar-tooltip {
   position: fixed;
-  z-index: 1000;
+  z-index: var(--z-popover);
   max-width: 280px;
   transform: translate(-50%, -100%);
   padding: 6px 8px;

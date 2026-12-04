@@ -2360,19 +2360,10 @@
     "proposal-editor.page.title": [
       "title"
     ],
-    "proposal-editor.save.save": [],
-    "proposal-editor.save.saving": [],
-    "proposal-editor.save.unsaved": [],
-    "proposal-editor.toolbar.add-column": [],
-    "proposal-editor.toolbar.add-row": [],
-    "proposal-editor.toolbar.borders": [],
-    "proposal-editor.toolbar.delete-column": [],
-    "proposal-editor.toolbar.delete-row": [],
-    "proposal-editor.toolbar.delete-table": [],
-    "proposal-editor.toolbar.merge": [],
-    "proposal-editor.toolbar.split": [],
-    "proposal-editor.toolbar.text-color": [],
-    "proposal-editor.warnings.intro": [],
+    "proposal-editor.page.word-subtitle": [
+      "number"
+    ],
+    "proposal-editor.word.read-only": [],
     "proposal-page.back": [],
     "proposal-page.event.client": [],
     "proposal-page.event.date-and-times": [],
@@ -3264,6 +3255,7 @@
     "structured-editor.priced.locked": [],
     "structured-editor.priced.optional": [],
     "structured-editor.priced.unlocked": [],
+    "structured-editor.rail.reorder-hint": [],
     "structured-editor.rail.title": [],
     "structured-editor.rail.untitled": [],
     "structured-editor.rentals.associated": [],

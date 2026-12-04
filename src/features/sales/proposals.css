@@ -88,7 +88,7 @@
   border-color: #a8bda0;
 }
 .proposal-card.dragging {
-  z-index: 50;
+  z-index: var(--z-lifted);
   box-shadow: 0 6px 20px #223c2b20;
   opacity: 0.85;
 }

@@ -209,7 +209,7 @@ function PayExceptions({ exceptions, names, from, to, edit, onChanged }: {
   ];
   return (
     <Section title={<T id="payroll.pay-exceptions.pay-exceptions">Pay exceptions</T>}
-      action={edit && !adding ? <Button variant="outline" onClick={() => setAdding(true)}><T id="payroll.pay-exceptions.add-exception">Add exception</T></Button> : undefined}>
+      action={edit && !adding ? <Button onClick={() => setAdding(true)}><T id="payroll.pay-exceptions.add-exception">Add exception</T></Button> : undefined}>
       <ErrorText message={error} />
       {adding && <ExceptionForm names={names} from={from} to={to} onCancel={() => setAdding(false)}
         onSaved={() => { setAdding(false); onChanged(); }} />}

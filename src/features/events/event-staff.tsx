@@ -131,7 +131,7 @@ export function EventStaffSection({
       title={<T id="event-staff.event-staff-section.staff">Staff</T>}
       action={
         data.canEdit && (
-          <Button variant="outline" onClick={() => setShiftForm("new")}>
+          <Button onClick={() => setShiftForm("new")}>
             <Plus size={14} />
             <T id="event-staff.event-staff-section.add-shift">Add shift</T>
           </Button>

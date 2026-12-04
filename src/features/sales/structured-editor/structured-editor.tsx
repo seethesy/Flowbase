@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useBlocker, useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, ImagePlus, Lock, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, GripVertical, ImagePlus, Lock, Plus, Trash2 } from "lucide-react";
 import {
   blockTitle,
   pricedSectionLabels,
@@ -76,6 +76,10 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   const [pictureUrls, setPictureUrls] = useState<Record<string, string>>({});
   const [pictures, setPictures] = useState<Map<string, DocImage>>(new Map());
   const dirtyRef = useRef(false);
+  // FLOW-522: custom sections are dragged, or moved with Alt+Up/Down, in the rail.
+  const dragFrom = useRef<number | null>(null);
+  const railRows = useRef<(HTMLLIElement | null)[]>([]);
+  const [dragOver, setDragOver] = useState<number | null>(null);
   const key = structuredDraftKey(userId, proposalId, fresh ? null : context?.versionId ?? null);
 
   // The document: the current structured version's, or a fresh one.
@@ -141,6 +145,13 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
     dirtyRef.current = true;
     setDirty(true);
     writeStructuredDraft(key, next);
+  };
+  // Template blocks keep their order; only the custom sections move (FLOW-522).
+  const moveCustom = (from: number, to: number) => {
+    if (!document || !editable || from === to || to < 0 || to >= document.customSections.length) return;
+    change({ ...document, customSections: move(document.customSections, from, to - from) });
+    // Keep the moved section focused, so the keys can keep moving it (AC2).
+    requestAnimationFrame(() => railRows.current[to]?.focus());
   };
 
   // The event's values after a field was saved to the event (AC2).
@@ -246,6 +257,9 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
       <div className="structured-editor-body">
         <nav className="structured-editor-rail" aria-label="Sections">
           <h3><T id="structured-editor.rail.title">Sections</T></h3>
+          {editable && document.customSections.length > 1 && (
+            <p className="muted structured-rail-hint"><T id="structured-editor.rail.reorder-hint">Drag a custom section, or focus it and press Alt+Up or Alt+Down, to move it.</T></p>
+          )}
           <ol>
             {context.template.content.blocks.map((block) => (
               <li key={block.id} className={`structured-rail-item structured-kind-${block.kind}`}>
@@ -253,8 +267,26 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
                 {block.kind === "custom" && document.customSections.length > 0 && (
                   <ol className="structured-rail-custom">
                     {document.customSections.map((section, index) => (
-                      <li key={section.id}>
-                        <a href={`#custom-${section.id}`}>{section.title || <T id="structured-editor.rail.untitled">Untitled section</T>}</a>
+                      <li key={section.id} ref={(element) => { railRows.current[index] = element; }} tabIndex={editable ? 0 : undefined}
+                        draggable={editable} className={dragOver === index ? "structured-rail-drop" : undefined}
+                        onKeyDown={(event) => {
+                          if (event.target !== event.currentTarget || !event.altKey) return;
+                          if (event.key === "ArrowUp") { event.preventDefault(); moveCustom(index, index - 1); }
+                          else if (event.key === "ArrowDown") { event.preventDefault(); moveCustom(index, index + 1); }
+                        }}
+                        onDragStart={(event) => { dragFrom.current = index; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", section.id); }}
+                        onDragOver={(event) => { if (dragFrom.current === null) return; event.preventDefault(); setDragOver(index); }}
+                        onDragLeave={() => setDragOver((current) => (current === index ? null : current))}
+                        onDragEnd={() => { dragFrom.current = null; setDragOver(null); }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          const from = dragFrom.current;
+                          dragFrom.current = null;
+                          setDragOver(null);
+                          if (from !== null) moveCustom(from, index);
+                        }}>
+                        <GripVertical size={12} aria-hidden className="structured-rail-grip" />
+                        <a href={`#custom-${section.id}`} draggable={false}>{section.title || <T id="structured-editor.rail.untitled">Untitled section</T>}</a>
                         <Button variant="ghost" size="icon" aria-label={`Move ${section.title || "section"} up`} disabled={!editable || index === 0}
                           onClick={() => change({ ...document, customSections: move(document.customSections, index, -1) })}><ArrowUp size={12} aria-hidden /></Button>
                         <Button variant="ghost" size="icon" aria-label={`Move ${section.title || "section"} down`} disabled={!editable || index === document.customSections.length - 1}

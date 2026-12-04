@@ -569,6 +569,21 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.lead-facts.title",
       // FLOW-503: the usage sources line no longer describes an R2 figure.
       "usage.usage-page.worker-and-query-counts-are",
+      // FLOW-523: the Word editor is read-only, so its Save, toolbar and
+      // simplification warning are gone.
+      "proposal-editor.save.save",
+      "proposal-editor.save.saving",
+      "proposal-editor.save.unsaved",
+      "proposal-editor.toolbar.add-column",
+      "proposal-editor.toolbar.add-row",
+      "proposal-editor.toolbar.borders",
+      "proposal-editor.toolbar.delete-column",
+      "proposal-editor.toolbar.delete-row",
+      "proposal-editor.toolbar.delete-table",
+      "proposal-editor.toolbar.merge",
+      "proposal-editor.toolbar.split",
+      "proposal-editor.toolbar.text-color",
+      "proposal-editor.warnings.intro",
     ],
     blocks: [
       // FLOW-487: the Bar plan card, replaced by the Drinks card.
