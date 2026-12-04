@@ -255,6 +255,7 @@ const INTERACTIVE = "input, textarea, select, button, a, [contenteditable='true'
 const handled = new WeakSet<Event>();
 
 export function GridCanvas<I extends GridItem>({
+  fillDefault = true,
   gridKey,
   label,
   main,
@@ -277,6 +278,8 @@ export function GridCanvas<I extends GridItem>({
   page,
   multiSelect = false,
 }: {
+  // FLOW-534: what an element without its own Fill setting does.
+  fillDefault?: boolean;
   gridKey: string;
   label: string;
   main: boolean;
@@ -631,7 +634,7 @@ export function GridCanvas<I extends GridItem>({
     const picked = Boolean(pick && sameLine(pick, slot) && slot.x >= pick.x && slot.x + slot.w <= pick.x + pick.w);
     return {
       slot,
-      style: { ...style, ...fillStyle(item, view.grid, slot, false) },
+      style: { ...style, ...fillStyle(item, view.grid, slot, false, fillDefault) },
       selected: isSelected,
       carried: carry?.id === item.id,
       target: Boolean(target && sameSlot(target, slot) && carry?.id !== item.id),

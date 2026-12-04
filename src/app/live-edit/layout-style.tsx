@@ -5,7 +5,9 @@ import {
   DEFAULT_BACKGROUND,
   DEFAULT_TEXT,
   MIN_CONTRAST,
+  presetPx,
   radiusOptions,
+  SPACING_MAX,
   shadowOptions,
   styleContrastOk,
   type BlockStyle,
@@ -123,10 +125,13 @@ export function StylePanel({
   onChange,
   kind = "card",
   mixed,
+  spacing: showSpacing = true,
 }: {
   style: BlockStyle | undefined;
   onChange: (style: BlockStyle | undefined) => void;
   kind?: StyleKind;
+  // FLOW-534: false where the element's Layout tab has its spacing instead.
+  spacing?: boolean;
   // FLOW-467: with several elements selected, the options that differ show
   // "Mixed"; changing one sets it for all.
   mixed?: ReadonlySet<string>;
@@ -209,11 +214,16 @@ export function StylePanel({
         names={{ none: "Square", small: "Small", large: "Large" }}
         selected={style?.radiusPx === undefined}
         onChange={(value) => patch({ radius: value, radiusPx: undefined })}
+        exact={{
+          value: style?.radiusPx ?? (style?.radius ? presetPx.radius[style.radius] : spacing.radius),
+          max: SPACING_MAX.radius,
+          onChange: (px) => patch({ radiusPx: px, radius: undefined }),
+        }}
       />
       {options.includes("shadow") && (
         <SizePick label={label("Shadow", "shadow")} value={style?.shadow} options={shadowOptions} names={{ none: "None", small: "Small", large: "Large" }} onChange={(value) => set("shadow", value)} />
       )}
-      <SpacingField key={`spacing-${version}`} style={style} set={patch} defaults={spacing} />
+      {showSpacing && <SpacingField key={`spacing-${version}`} style={style} set={patch} defaults={spacing} />}
       {options.includes("titleSize") && (
         <>
           <SizePick

@@ -66,16 +66,16 @@ it("commits a row height in whole px (FLOW-528)", () => {
   expect(apply).toHaveBeenLastCalledWith(480);
 });
 
-it("starts custom spacing at the current look and restores presets without custom overrides", async () => {
+it("starts custom spacing at the current look and restores quick actions without custom overrides (FLOW-534)", async () => {
   function Harness() {
     const [style, setStyle] = useState<BlockStyle>({ padding: "roomy" });
     return <SpacingField style={style} set={(patch) => setStyle({ ...style, ...patch })} />;
   }
   render(<Harness />);
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Custom…" }));
+  await user.click(screen.getByRole("button", { name: "Custom" }));
   expect(screen.getByRole("spinbutton", { name: "Padding px" })).toHaveValue(28);
-  await user.click(screen.getByRole("button", { name: "Edit sides ›" }));
+  await user.click(screen.getByRole("checkbox", { name: "Link sides" }));
   fireEvent.change(screen.getByRole("spinbutton", { name: "Padding left px" }), { target: { value: "12" } });
   expect(screen.getByRole("spinbutton", { name: "Padding top px" })).toHaveValue(28);
   await user.click(screen.getByRole("button", { name: "Compact" }));

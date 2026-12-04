@@ -5368,3 +5368,86 @@ button.layout-delete.layout-delete--words {
 .layout-color-plane { position: relative; height: 130px; margin: 6px; touch-action: none; background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent); cursor: crosshair; }
 .layout-color-point { position: absolute; width: 10px; height: 10px; transform: translate(-50%, -50%); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
 .layout-color-hue { width: 100%; background: linear-gradient(to right, red, #ff0, #0f0, cyan, blue, #f0f, red); }
+
+/* FLOW-534: spacing you can see. While a spacing control is in use the
+   selected element's margin (orange), border (indigo line) and padding
+   (green) are outlined on the canvas, each band with its px values. */
+.layout-spacing-overlay { position: fixed; inset: 0; pointer-events: none; z-index: var(--z-lifted); }
+.layout-spacing-band { position: fixed; box-sizing: border-box; border-style: solid; }
+.layout-spacing-band.is-margin { border-color: rgb(251 146 60 / 0.35); }
+.layout-spacing-band.is-border { border-color: var(--editor); }
+.layout-spacing-band.is-padding { border-color: rgb(34 197 94 / 0.3); }
+.layout-spacing-value {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 14px;
+  border-radius: 3px;
+  white-space: nowrap;
+  color: #fff;
+  transform: translateY(-100%);
+}
+.layout-spacing-band.is-margin .layout-spacing-value { background: #c2410c; }
+.layout-spacing-band.is-border .layout-spacing-value { background: var(--editor); left: auto; right: 0; }
+.layout-spacing-band.is-padding .layout-spacing-value { background: #15803d; transform: none; }
+.layout-px-link { display: inline-flex; align-items: center; gap: var(--gap-control); font-size: 12px; }
+/* FLOW-534: the empty space a row stretched a card by, labelled in edit mode. */
+.layout-stretch-note {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: calc(100% - 16px);
+  border: 1px dashed var(--editor);
+  border-radius: 6px;
+  background: var(--editor-soft);
+  color: var(--editor);
+  font-size: 11px;
+  pointer-events: none;
+  z-index: var(--z-page-tag);
+}
+.layout-stretch-note[hidden] { display: none; }
+
+/* FLOW-533: the Content tab's one "+ Add" and an organizer's own grid. */
+.layout-add-menu { position: relative; }
+.layout-add-menu__list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: var(--z-page-menu);
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 4px;
+  border: var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.layout-add-menu__list button { text-align: left; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; cursor: pointer; }
+.layout-add-menu__list button:hover, .layout-add-menu__list button:focus-visible { background: var(--editor-soft); }
+.layout-add-menu__group { padding: 6px 8px 2px; font-size: 11px; color: var(--muted); }
+.layout-organizer-grid { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.layout-organizer-widths { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.layout-organizer-widths > span { flex-basis: 100%; font-size: 12px; }
+.layout-organizer-widths input { width: 56px; }
+.layout-card-grid-title { font-size: 13px; margin: 0 auto 0 0; }
+
+/* FLOW-535: a Notes organizer folds like other cards. */
+.layout-notes-fold__head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-items); margin-bottom: var(--space-2); }
+.layout-notes-fold__label { font-weight: 600; font-size: 13px; }
+.layout-notes-fold.is-folded .layout-notes-fold__head { margin-bottom: 0; }
+/* FLOW-534: live edit draws a card's spacing as view mode does, so each step
+   of the Spacing control shows on the canvas (the card sits in the frame's
+   body there, not directly in its wrapper). */
+.layout-block-frame.layout-padding-compact > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: 8px; }
+.layout-block-frame.layout-padding-normal > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: 16px; }
+.layout-block-frame.layout-padding-roomy > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: 28px; }
+.layout-block-frame.layout-custom-padding > .layout-block-body > :is(.panel, .dashboard-card, section) { padding: var(--layout-pad); }
