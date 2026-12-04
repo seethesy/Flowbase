@@ -1,3 +1,4 @@
+import { paymentMethods, paymentMethodLabels } from "../../../../shared/payments";
 import { useEffect, useState, type FormEvent } from "react";
 import { companyProfileSchema, MAX_LOGO_LENGTH, type CompanyProfile } from "../../../../shared/settings";
 import { settingsApi, useBusinessSettings } from "../../../services/settings";
@@ -69,6 +70,10 @@ function CompanySettings() {
     { id: "sales-contact", content: <FormField label={<T id="settings.company-settings.sales-contact">Sales contact</T>} hint={<T id="settings.company-settings.e-g-sales-sales-phone">e.g. Sales · sales@… · phone</T>}>
       <textarea rows={2} value={draft.salesContact} maxLength={500} onChange={(e) => set("salesContact", e.target.value)} />
     </FormField> },
+    { id: "invoice-address", content: <FormField label={<T id="settings.company-settings.address">Company address</T>}><textarea value={draft.address} onChange={(e) => set("address", e.target.value)} /></FormField> },
+    { id: "invoice-payment-text", content: <div className="invoice-payment-settings"><h3><T id="settings.company-settings.invoices">Invoices</T></h3>
+      {paymentMethods.map((method) => <FormField key={method} label={paymentMethodLabels[method]}><textarea value={draft.invoicePaymentText[method]} onChange={(e) => set("invoicePaymentText", { ...draft.invoicePaymentText, [method]: e.target.value })} maxLength={4000} /></FormField>)}
+    </div> },
     { id: "logo", content: <><FormField label={<T id="settings.company-settings.logo">Logo</T>} hint={<T id="settings.company-settings.png-jpeg-or-webp-resized">PNG, JPEG or WebP; resized before saving.</T>}>
       <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => {
         const file = e.target.files?.[0];
@@ -90,7 +95,7 @@ function CompanySettings() {
         <SaveMessages error={save.error} notice={save.notice} />
         <SettingsFields cardKey="company" fields={fields}>
           <div className="form-grid">{fields[0].content}{fields[1].content}</div>
-          {fields[2].content}{fields[3].content}
+          {fields.slice(2).map((field) => <div key={field.id}>{field.content}</div>)}
         </SettingsFields>
         <div className="form-actions">
           <LayoutRow rowKey="company.actions"><Button type="submit" disabled={save.busy}>

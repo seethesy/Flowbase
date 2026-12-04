@@ -217,6 +217,8 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("reports.operations", "controls", ["dates"]),
   ...parts("reports.operations", "report", ["leads", "orders", "rentals", "time", "workload"]),
   ...parts("reports.time", "controls", ["filters"]),
+  ...parts("sales.invoices", "mixed", ["invoices"]),
+  ...parts("sales.invoice", "form", ["document"]),
   ...parts("sales.pricing", "no-source", ["price-list"]),
   ...parts("sales.reports", "controls", ["actions"]),
   ...parts("sales.reports", "report", ["booked-by-month", "pipeline", "win-rates"]),

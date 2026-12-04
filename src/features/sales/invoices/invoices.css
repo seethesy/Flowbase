@@ -1,0 +1,14 @@
+.invoice-filters, .invoice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.invoice-filters { margin-block: 16px; }
+.invoice-table-scroll { overflow-x: auto; max-width: 100%; }
+.invoice-table { width: 100%; border-collapse: collapse; }
+.invoice-table th, .invoice-table td { padding: 12px; text-align: left; vertical-align: top; }
+.invoice-table th { white-space: nowrap; }
+.invoice-table td:last-child { min-width: 180px; }
+.invoice-status { display: inline-block; padding: 3px 8px; border-radius: var(--radius-sm); background: var(--color-bg-muted, #eee); color: var(--color-text, #333); }
+.invoice-status-sent { background: #e1efff; color: #174a7e; }
+.invoice-status-paid { background: #dff4e6; color: #185c31; }
+.invoice-editor { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 24px; }
+.invoice-editor fieldset { min-width: 0; border: 0; padding: 0; display: grid; gap: 16px; }
+.invoice-edit-line { display: grid; gap: 12px; padding-block: 12px; }
+@media (max-width: 900px) { .invoice-editor { grid-template-columns: minmax(0, 1fr); } }

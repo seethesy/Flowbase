@@ -1,0 +1,20 @@
+import { formatCents } from "../../../../shared/payments";
+import { Link } from "react-router-dom";
+import type { Invoice } from "../../../../shared/invoices";
+import { T } from "../../../app/copy";
+import { usePermissions } from "../../../app/permissions";
+import { useResource } from "../../../app/useResource";
+import { invoicesApi } from "../../../services/invoices";
+import "./invoices.css";
+
+export function InvoiceStatus({ status }: { status: Invoice["status"] }) {
+  return <span className={`invoice-status invoice-status-${status}`}>
+    {status === "paid" ? <T id="invoices.status.paid">Paid</T> : status === "sent" ? <T id="invoices.status.sent">Sent</T> : <T id="invoices.status.pending">Pending</T>}
+  </span>;
+}
+export function EventInvoiceStatus({ eventId }: { eventId: string }) {
+  const allowed = usePermissions().can("payments.record");
+  const resource = useResource(["invoices", eventId], () => invoicesApi.list(eventId), { enabled: allowed });
+  if (!allowed || !resource.data?.length) return null;
+  return <div className="invoice-actions">{resource.data.map((invoice) => <Link key={invoice.id} to={`/sales/invoices/${invoice.id}`}>{invoice.number} <InvoiceStatus status={invoice.status} />{invoice.balanceDue > 0 && <span> · <T id="invoices.outstanding">Balance due</T> {formatCents(invoice.balanceDue)}</span>}</Link>)}</div>;
+}

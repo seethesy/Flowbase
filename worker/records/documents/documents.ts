@@ -5,7 +5,7 @@ import type { Document, documentChangeSchema, documentUploadSchema } from "../..
 import type { z } from "zod";
 import type { Bindings } from "../../bindings";
 import type { Db, DbLike } from "../../db/client";
-import { attachments, proposals, users, type AttachmentVariant } from "../../db/schema";
+import { attachments, invoices, proposals, users, type AttachmentVariant } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { can, canChangeProtectedDocumentType } from "../../policy";
 import { requireParent } from "../../attachments/records";
@@ -62,6 +62,7 @@ async function toDocument(db: DbLike, env: Partial<Bindings>, rows: Row[], isPro
     protected: latest.protected,
     updatedAt: latest.updatedAt.toISOString(),
     proposalId: proposal ? id : null,
+    invoiceStatus: latest.docType === "invoice" ? (await db.select({ status: invoices.status }).from(invoices).where(eq(invoices.documentId, id)))[0]?.status ?? null : null,
     versions: await Promise.all(rows.map(async (row) => {
       const variant = row.variants.find((item) => item.name === "original") ?? row.variants.find((item) => item.name === "display") ?? row.variants[0];
       // FLOW-451: opened inline, downloaded under the stored file name.

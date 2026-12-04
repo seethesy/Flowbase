@@ -25,7 +25,7 @@ const owns: Record<string, Link[]> = {
       "event_areas", "event_shifts", "event_status_history", "event_planning", "event_planning_steps",
       "event_planning_outputs", "event_timeline_entries", "truck_assignments", "pull_lists", "event_closeouts",
       "reservations", "reservation_conflicts", "event_requirements", "event_bar_tiers", "consumable_allocations",
-      "kitchen_menus", "proposals", "contracts", "addendums", "payment_schedule_items", "payments", "beos",
+      "kitchen_menus", "proposals", "contracts", "addendums", "payment_schedule_items", "payments", "invoices", "beos",
       "beo_areas", "beo_changes", "beo_checklist_items", "beo_run_of_show", "communications",
       "lead_warning_dismissals", "readiness_responses", "google_calendar_event_links", "tasks",
     ].map((table) => ({ table, column: "event_id" })),

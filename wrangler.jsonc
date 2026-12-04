@@ -1,4 +1,5 @@
 {
+  "rules": [{ "type": "Data", "globs": ["**/*.woff"], "fallthrough": true }],
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "flowbase",
   "main": "worker/index.ts",

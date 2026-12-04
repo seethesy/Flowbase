@@ -1,3 +1,5 @@
+import { startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 import { test, expect } from "../auth-fixture";
 
 // FLOW-515 as the seeded Admin: the base default proposal is listed, a block
@@ -25,4 +27,23 @@ test("reorders a block and publishes the draft as version 2 (AC2, AC4)", async (
   await page.getByRole("button", { name: "Preview with a sample event" }).click();
   await expect(page.getByRole("button", { name: "Back to the builder" })).toBeVisible();
   await expect(page.locator("svg.document-preview-page").first()).toBeVisible();
+});
+
+test("previews the default invoice with its number and deposit", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings?view=templates");
+  await page.getByRole("button", { name: /Base default invoice/ }).click();
+  await page.getByRole("button", { name: "Preview with a sample event" }).click();
+  const preview = page.locator("svg.document-preview-page").first();
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText("INV-1205");
+  await expect(preview).toContainText("Paid to date");
+  await page.getByRole("button", { name: "Back to the builder" }).click();
+  // Editor open (FLOW-525: a click selects, so the page acts before it opens).
+  // The builder's card remounts in edit mode; the picked template stays.
+  await startEditing(page);
+  await expect(page.getByRole("textbox", { name: "Template name" })).toHaveValue(/Base default invoice/);
+  const actions = page.locator(".template-builder-actions");
+  await expect(actions.getByRole("button", { name: "Preview with a sample event" })).toBeVisible();
+  await expectNoCrowding(page.locator(".template-builder-head"));
 });

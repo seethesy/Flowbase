@@ -1,3 +1,4 @@
+import { canSeePayments } from "../../shared/visibility";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import type { Actor } from "../../shared/access";
@@ -84,6 +85,11 @@ export async function requireParent(
     if (!can(actor, area.read)) throw notFound("Document");
     if (write && !can(actor, area.write)) throw forbidden();
     return;
+  }
+  if (recordType === "event" && group === "invoice") {
+    const event = await findVisibleEvent(db, actor, recordId);
+    if (!can(actor, "payments.record") || !canSeePayments(actor, event)) throw notFound("Document");
+    if (write) throw forbidden(); // Edit the Pending invoice, never its generated file.
   }
   const parent = parents[recordType];
   await parent.find(db, actor, recordId);
@@ -270,7 +276,15 @@ export async function listAttachments(
       ),
     )
     .orderBy(asc(attachments.sortOrder), asc(attachments.createdAt));
-  return Promise.all(rows.map((row) => toAttachment(row, env, now)));
+  const visible = [];
+  for (const row of rows) {
+    if (row.group === "invoice") {
+      try { await requireParent(db, actor, recordType, recordId, false, row.group); }
+      catch (error) { if (error instanceof ApiError && error.status === 404) continue; throw error; }
+    }
+    visible.push(row);
+  }
+  return Promise.all(visible.map((row) => toAttachment(row, env, now)));
 }
 
 export async function updateAttachment(

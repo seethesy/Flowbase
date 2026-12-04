@@ -12,6 +12,7 @@ export const settingsFields: SourceDef = {
   titleField: "company-name",
   fields: [
     ["company-name", "Company name"], ["website", "Website"], ["sales-contact", "Sales contact"], ["logo", "Logo"],
+    ["invoice-address", "Company address"], ["invoice-payment-text", "Invoice payment instructions"],
     ["default-task-managers", "Default task managers"], ["choose-task-managers", "Choose task managers"],
     ["rental-buffer-before", "Rental buffer days before"], ["rental-buffer-after", "Rental buffer days after"],
     ["hide-completed-tasks", "Hide completed tasks after N days"], ["idle-cutoff", "Time tracking idle cutoff"],

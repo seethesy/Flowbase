@@ -71,9 +71,9 @@ const defaultProposal = async () => {
 };
 
 describe("FLOW-515 document templates", () => {
-  it("seeds the base default proposal and BEO, blocks in order (AC1)", async () => {
+  it("seeds the base default proposal, BEO and invoice, blocks in order (AC1)", async () => {
     const list = await templates();
-    expect(list.filter((one) => one.isDefault).map((one) => one.documentType).sort()).toEqual(["beo", "proposal"]);
+    expect(list.filter((one) => one.isDefault).map((one) => one.documentType).sort()).toEqual(["beo", "invoice", "proposal"]);
     const base = await defaultProposal();
     expect(base.name).toBe("Base default proposal");
     expect(base.liveVersion?.number).toBe(1);
@@ -83,7 +83,7 @@ describe("FLOW-515 document templates", () => {
       "custom", "photos", "breakdown", "locked:Contract",
     ]);
     // Reading again seeds nothing more.
-    expect((await templates()).length).toBe(2);
+    expect((await templates()).length).toBe(list.length);
   });
 
   it("publishes an edited draft as the next live version and keeps the previous one (AC2)", async () => {
