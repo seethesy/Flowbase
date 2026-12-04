@@ -124,6 +124,30 @@ describe("timing reporter", () => {
       ] },
     ]);
   });
+
+  // FLOW-551: a test that passed only on retry shows in the job summary.
+  it("lists tests that passed only on retry in the summary file, and nothing when none did", () => {
+    const dir = tempDir();
+    const summaryFile = join(dir, "summary.md");
+    const reporter = new TimingReporter({ outputFile: join(dir, "shard.json"), summaryFile });
+    reporter.onBegin({}, { allTests: () => [
+      fakeTest("tests/e2e/b.spec.ts", "retried", [4000, 2500], "flaky"),
+      fakeTest("tests/e2e/a.spec.ts", "plain", [1234], "expected"),
+      fakeTest("tests/e2e/c.spec.ts", "broken", [1000, 1000], "unexpected"),
+    ] } as never);
+    reporter.onEnd({ status: "failed", startTime: new Date(), duration: 9000 });
+    const summary = readFileSync(summaryFile, "utf8");
+    expect(summary).toContain("1 flaky test");
+    expect(summary).toContain("- `tests/e2e/b.spec.ts` › retried (1 retry)");
+    expect(summary).not.toContain("plain");
+    expect(summary).not.toContain("broken");
+
+    const quiet = join(dir, "quiet.md");
+    const passing = new TimingReporter({ outputFile: join(dir, "quiet.json"), summaryFile: quiet });
+    passing.onBegin({}, { allTests: () => [fakeTest("tests/e2e/a.spec.ts", "plain", [1234], "expected")] } as never);
+    passing.onEnd({ status: "passed", startTime: new Date(), duration: 1000 });
+    expect(() => readFileSync(quiet, "utf8")).toThrow();
+  });
 });
 
 // FLOW-497: the CI shard report and the refresh command (synthetic data).
