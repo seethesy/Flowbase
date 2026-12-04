@@ -73,8 +73,8 @@ jobs:
       - run: npm run test:worker
 
   # FLOW-507: the DB tests run in two parallel jobs, each with its own Postgres.
-  # Vitest's --shard=k/2 splits the test files by a stable hash of their path, so
-  # every file runs in exactly one job and new files need no workflow edit.
+  # scripts/db-shards.mjs splits tests/db by recorded seconds (tests/db/timings.json):
+  # every file runs in exactly one job, and a new file needs no workflow edit.
   db:
     name: db (${{ matrix.shard }})
     runs-on: ubuntu-latest
@@ -103,10 +103,18 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: npm run test:db -- --shard=${{ matrix.shard }}/2
+      - name: Choose this job's DB test files
+        run: |
+          {
+            echo 'FILES<<EOF'
+            node scripts/db-shards.mjs --shards 2 --shard ${{ matrix.shard }}
+            echo 'EOF'
+          } >> "$GITHUB_ENV"
+          node scripts/db-shards.mjs --shards 2
+      - run: npm run test:db -- $FILES
       # FLOW-182: a second run on the same database, in shuffled file order, keeps
-      # the suite re-runnable and order-independent. The shard holds the same files.
-      - run: npm run test:db -- --shard=${{ matrix.shard }}/2 --sequence.shuffle.files
+      # the suite re-runnable and order-independent. It runs the same files.
+      - run: npm run test:db -- --sequence.shuffle.files $FILES
       # One job is enough for the seed check; it runs on the database the tests
       # just migrated.
       - name: Verify development seed command
