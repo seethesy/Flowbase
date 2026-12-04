@@ -597,6 +597,10 @@ export const beoViewSchema = z.object({
   // The proposal and version it was generated from (FLOW-337), for readers who
   // may see proposals. Older cached copies have none.
   source: z.object({ proposalId: id, title: z.string(), version: z.number().int().nullable() }).nullable().default(null),
+  // FLOW-521: built from a structured proposal (the structured BEO editor), and
+  // its last saved PDF (Print and offline reading open it).
+  structured: z.boolean().default(false),
+  savedPdf: z.object({ attachmentId: id, fileName: z.string(), url: z.string().nullable(), versionNumber: z.number().int() }).nullable().default(null),
 });
 export type BeoView = z.infer<typeof beoViewSchema>;
 

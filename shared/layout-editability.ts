@@ -93,6 +93,10 @@ const fixed = (page: string, reason: FixedReason, blocks: string[]) =>
 export const fixedBlocks: Record<string, FixedReason> = {
   ...fixed("approvals.queue", "no-source", ["queue"]),
   ...fixed("beos.list", "controls", ["filters"]),
+  // FLOW-521: the structured BEO editor and the BEOs tab on Events and Documents.
+  ...fixed("beo.structured", "beo", ["head", "notices", "sections"]),
+  ...fixed("beos.library", "files", ["files"]),
+  ...fixed("beos.library", "controls", ["filters"]),
   ...fixed("calendar.page", "planning", ["calendar"]),
   ...fixed("calendar.page", "controls", ["layers", "next-week", "this-week"]),
   ...fixed("clients.detail", "no-source", ["communications", "contacts"]),

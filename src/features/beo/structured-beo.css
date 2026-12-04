@@ -1,0 +1,17 @@
+/* FLOW-521: the BEO in the structured editor. */
+.structured-kind-proposal { --kind-color: var(--doc-proposal); }
+.structured-beo-banner { margin: 0; flex: 1 1 auto; font-weight: 600; }
+.structured-beo-changed ul, .structured-beo-approval ul { margin: 4px 0; padding-left: 18px; }
+.structured-beo-approval { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; background: var(--surface); }
+.structured-beo-approval h3 { margin: 0 0 4px; font-size: 0.9rem; }
+.structured-beo-part { display: flex; flex-direction: column; gap: 8px; }
+.structured-beo-part-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.structured-beo-tag { padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; border: 1px solid var(--doc-proposal); color: var(--doc-proposal); }
+.structured-beo-tag-overridden { background: var(--doc-proposal); color: var(--surface); }
+.structured-beo-group h4 { margin: 4px 0; }
+.structured-beo-kitchen { display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; }
+.structured-beo-kitchen textarea { min-height: 48px; }
+.structured-beo-timeline-head, .structured-beo-timeline-row { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(140px, 3fr) minmax(120px, 2fr) repeat(3, auto); gap: 6px; align-items: center; }
+.structured-beo-timeline-head { grid-template-columns: minmax(80px, 1fr) minmax(140px, 3fr) minmax(120px, 2fr) 0 0 0; font-size: 0.75rem; }
+.structured-beo-summary { display: flex; flex-direction: column; gap: 6px; }
+.beo-print-pdf { width: 100%; height: 80vh; border: 1px solid var(--border); }

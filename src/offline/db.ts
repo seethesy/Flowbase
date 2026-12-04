@@ -56,6 +56,9 @@ export const isNetworkError = (error: unknown) =>
 
 export const attachmentsKey = (recordType: string, recordId: string) => `${recordType}:${recordId}`;
 export const imageKey = (attachmentId: string, variant: string) => `${attachmentId}:${variant}`;
+// FLOW-521: a structured BEO's saved PDF, kept with the images.
+export const savedPdfKey = (eventId: string) => `beo-pdf:${eventId}`;
+export const cachedFile = (key: string) => safely(() => offlineDb().images.get(key), undefined);
 
 export const cachedBeo = (eventId: string) => safely(() => offlineDb().beos.get(eventId), undefined);
 export const cachedBeos = () => safely(() => offlineDb().beos.orderBy("eventId").toArray(), []);

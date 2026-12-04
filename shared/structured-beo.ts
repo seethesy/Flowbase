@@ -1,0 +1,181 @@
+import { z } from "zod";
+import type { PublishedTemplate } from "./document-template";
+import { beoSections, type BeoSection } from "./beo";
+import {
+  beoPartsSchema,
+  beoProposalParts,
+  structuredContextSchema,
+  structuredDocumentSchema,
+  type BeoProposalPart,
+  type DrinkPackageCopy,
+  type RentalLine,
+  type StructuredDocument,
+} from "./structured-document";
+import { id } from "./schema-primitives";
+
+// FLOW-521: a BEO on the structured model. It is built from the event and the
+// proposal's current structured version with the default BEO template: Menu
+// from the Catering quote's menu items and custom items, Drinks from the
+// event's drinks, Staff from Staffing, Setup from the event's linked inventory
+// items, Photos and the timeline from the proposal. A BEO carries no price
+// (FLOW-143 AC2), so every price is dropped here. Each of those four parts
+// stays "from the proposal" until it is overridden; a re-sync from a newer
+// version replaces only the parts not overridden and keeps the timeline,
+// kitchen notes, custom sections and photos.
+
+export const beoPartLabels: Record<BeoProposalPart, string> = { menu: "Menu", drinks: "Drinks", staff: "Staff", setup: "Setup / decor" };
+
+type ProposalVersion = { proposalId: string; versionId: string; versionNumber: number; document: StructuredDocument };
+export type BeoBuildInput = {
+  template: PublishedTemplate;
+  version: ProposalVersion;
+  // The event's values now (guests, date, address…).
+  values: Record<string, string>;
+  // The event's drinks and linked inventory items.
+  drinks: DrinkPackageCopy[];
+  rentals: RentalLine[];
+  transportation: string;
+  components: string;
+};
+
+// The parts that come from the proposal, without prices.
+function proposalParts(input: Pick<BeoBuildInput, "version" | "drinks" | "rentals">): Pick<StructuredDocument, "catering" | "drinks" | "staffing" | "rentals"> {
+  const doc = input.version.document;
+  return {
+    catering: {
+      perGuestCents: null,
+      menuItems: doc.catering.menuItems,
+      customItems: doc.catering.customItems.map((item) => ({ ...item, priceCents: 0 })),
+    },
+    drinks: input.drinks.map((pack) => ({ ...pack, priceCents: 0, pricing: null })),
+    staffing: doc.staffing.map((line) => ({ ...line, hourlyRateCents: 0 })),
+    rentals: input.rentals.map((line) => ({ ...line, unitPriceCents: 0 })),
+  };
+}
+
+// AC1: a new structured BEO.
+export function buildBeoDocument(input: BeoBuildInput): StructuredDocument {
+  const doc = input.version.document;
+  return structuredDocumentSchema.parse({
+    documentType: "beo",
+    templateId: input.template.templateId,
+    templateVersionId: input.template.id,
+    templateVersion: input.template.number,
+    values: input.values,
+    photos: doc.photos,
+    ...proposalParts(input),
+    beo: beoPartsSchema.parse({
+      builtFrom: { proposalId: input.version.proposalId, versionId: input.version.versionId, versionNumber: input.version.versionNumber },
+      // The proposal's schedule starts the timeline.
+      timeline: doc.schedule.map((row) => ({ id: row.id, time: row.time, what: row.description, who: "" })),
+      components: input.components,
+      transportation: input.transportation,
+    }),
+  });
+}
+
+const partKeys: Record<BeoProposalPart, keyof Pick<StructuredDocument, "catering" | "drinks" | "staffing" | "rentals">> = {
+  menu: "catering",
+  drinks: "drinks",
+  staff: "staffing",
+  setup: "rentals",
+};
+
+// AC2, AC3: the BEO brought up to the proposal's newer version. Parts not
+// overridden take the new values; overridden parts, the timeline, kitchen
+// notes, custom sections, photos and components stay as they are.
+export function resyncBeoDocument(current: StructuredDocument, input: Omit<BeoBuildInput, "template" | "components">): StructuredDocument {
+  const fresh = proposalParts(input);
+  const parts = current.beo ?? beoPartsSchema.parse({});
+  const next: StructuredDocument = { ...current, values: input.values };
+  for (const part of beoProposalParts)
+    if (!parts.overridden.includes(part)) Object.assign(next, { [partKeys[part]]: fresh[partKeys[part]] });
+  next.beo = {
+    ...parts,
+    builtFrom: { proposalId: input.version.proposalId, versionId: input.version.versionId, versionNumber: input.version.versionNumber },
+    transportation: input.transportation,
+  };
+  return next;
+}
+
+// --- What changed --------------------------------------------------------------------
+
+const join = (values: readonly string[]) => values.filter(Boolean).join(", ");
+const menuText = (doc: StructuredDocument) => join([...doc.catering.menuItems.map((item) => item.name), ...doc.catering.customItems.map((item) => item.name)]);
+const drinksText = (doc: StructuredDocument) => doc.drinks.map((pack) => `${pack.name}${pack.lines.length ? ` (${join(pack.lines)})` : ""}`).join("; ");
+const staffText = (doc: StructuredDocument) => doc.staffing.map((line) => `${line.count} × ${line.position} · ${line.hours} h`).join("; ");
+const setupText = (doc: StructuredDocument) => doc.rentals.filter((line) => line.quantity > 0).map((line) => `${line.quantity} × ${line.item}`).join("; ");
+
+export type BeoProposalChange = { key: "guests" | BeoProposalPart; label: string; from: string; to: string };
+
+// The "Proposal changed" note: what differs between the version the BEO was
+// built from and the proposal's newer one (guests, menu, drinks, staff,
+// rentals).
+export function proposalChanges(built: StructuredDocument, latest: StructuredDocument): BeoProposalChange[] {
+  const compare: [BeoProposalChange["key"], string, (doc: StructuredDocument) => string][] = [
+    ["guests", "Guests", (doc) => doc.values.guestCount ?? ""],
+    ["menu", "Menu", menuText],
+    ["drinks", "Drinks", drinksText],
+    ["staff", "Staff", staffText],
+    ["setup", "Rentals", setupText],
+  ];
+  return compare.flatMap(([key, label, text]) => {
+    const from = text(built);
+    const to = text(latest);
+    return from === to ? [] : [{ key, label, from, to }];
+  });
+}
+
+export type BeoSectionChange = { key: string; label: string; section: BeoSection; from: string; to: string };
+const clip = (value: string) => (value.length > 1000 ? `${value.slice(0, 999)}…` : value);
+
+// AC4: the parts of a saved BEO that differ from what it was before, as the
+// change log's rows (FLOW-144's beo_changes): one row per part.
+export function beoSectionChanges(before: StructuredDocument, after: StructuredDocument): BeoSectionChange[] {
+  const parts = (doc: StructuredDocument) => doc.beo ?? beoPartsSchema.parse({});
+  const kitchen = (doc: StructuredDocument) => Object.entries(parts(doc).kitchenNotes).filter(([, note]) => note.trim()).map(([group, note]) => `${group}: ${note.trim()}`).join("; ");
+  const compare: [string, string, BeoSection, (doc: StructuredDocument) => string][] = [
+    ["structured.menu", "Menu", "food_setup", menuText],
+    ["structured.kitchen-notes", "Kitchen notes", "food_setup", kitchen],
+    ["structured.drinks", "Drinks", "food_setup", drinksText],
+    ["structured.staff", "Staff", "staff", staffText],
+    ["structured.setup", "Setup / decor", "equipment", setupText],
+    ["structured.timeline", "Timeline", "timeline", (doc) => parts(doc).timeline.map((row) => join([row.time, row.what, row.who])).join("; ")],
+    ["structured.components", "Components", "summary", (doc) => parts(doc).components],
+    ["structured.custom", "Custom sections", "notes", (doc) => doc.customSections.map((section) => section.title).join("; ")],
+    ["structured.photos", "Photos", "layout", (doc) => doc.photos.map((photo) => photo.caption || "Photo").join("; ")],
+  ];
+  return compare.flatMap(([key, label, section, text]) => {
+    const from = text(before);
+    const to = text(after);
+    return from === to ? [] : [{ key, label, section, from: clip(from), to: clip(to) }];
+  });
+}
+
+// The renderer's printout marks these headings as changed since approval.
+export const changedBeoParts = (fieldKeys: readonly string[]) => new Set(fieldKeys.filter((key) => key.startsWith("structured.")).map((key) => key.slice("structured.".length)));
+
+// --- API shapes --------------------------------------------------------------------
+
+// GET /api/events/:id/beo/structured: the editor's data, as the proposal editor's
+// context, with the BEO's state.
+export const structuredBeoSchema = z.object({
+  beoId: id,
+  context: structuredContextSchema,
+  status: z.enum(["working_on", "pending_approval", "approved"]),
+  approvedAt: z.string().nullable(),
+  // A newer structured version of the proposal than the one it was built from.
+  proposalChanged: z.object({ versionNumber: z.number().int(), changes: z.array(z.object({ key: z.string(), label: z.string(), from: z.string(), to: z.string() })) }).nullable(),
+  // Changes since the last approval, marked (FLOW-144).
+  changedSinceApproval: z.array(z.object({ key: z.string(), label: z.string(), section: z.enum(beoSections), from: z.string(), to: z.string(), changedAt: z.string(), changedBy: z.string() })),
+  // The last saved PDF (Documents), a short-lived link.
+  savedPdf: z.object({ attachmentId: id, fileName: z.string(), url: z.string().nullable(), versionNumber: z.number().int() }).nullable(),
+  canEdit: z.boolean(),
+});
+export type StructuredBeo = z.infer<typeof structuredBeoSchema>;
+
+// POST …/beo/structured/save: start (signed upload URL for the PDF), then
+// complete with the document once the PDF is stored.
+export const structuredBeoSaveStartSchema = z.object({ fileName: z.string().trim().min(1).max(200), size: z.number().int().positive().max(50_000_000) }).strict();
+export const structuredBeoSaveTicketSchema = z.object({ attachmentId: id, url: z.string(), headers: z.record(z.string(), z.string()) });
+export const structuredBeoSaveCompleteSchema = z.object({ attachmentId: id, document: structuredDocumentSchema }).strict();

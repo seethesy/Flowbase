@@ -43,7 +43,7 @@ describe("navigation by role", () => {
 
   it("only narrows: showing a tab a role can't open does nothing (AC3)", () => {
     setNavHidden(emptyNavHidden());
-    expect(tabs(partTime, "Leads")).toEqual(["BEO"]);
+    expect(tabs(partTime, "Leads")).toEqual(["BEOs"]);
     expect(tabBlocked(group("leads"), tab("leads", "overview"), "part_time_staff")).toBe("No access to Leads");
     expect(tabBlocked(group("sales"), tab("sales", "network"), "part_time_staff")).toBeNull();
     expect(tabBlocked(group("leads"), tab("leads", "overview"), "admin")).toBeNull();
@@ -60,21 +60,21 @@ describe("navigation by role", () => {
 
   it("hides the moved Leads tabs by their new keys (FLOW-328 AC4)", () => {
     const salesperson = actor("salesperson");
-    expect(tabs(salesperson, "Leads")).toEqual(["Overview", "Proposals", "Contracts", "Payment", "BEO"]);
+    expect(tabs(salesperson, "Leads")).toEqual(["Overview", "Proposals", "Contracts", "Payment", "BEOs"]);
     setNavHidden({ ...emptyNavHidden(), salesperson: ["leads.proposals"] });
-    expect(tabs(salesperson, "Leads")).toEqual(["Overview", "Contracts", "Payment", "BEO"]);
+    expect(tabs(salesperson, "Leads")).toEqual(["Overview", "Contracts", "Payment", "BEOs"]);
     setNavHidden({ ...emptyNavHidden(), salesperson: ["leads"] });
     expect(headings(salesperson)).not.toContain("Leads");
     expect(headings(salesperson)).toContain("Sales");
   });
 
   it("hides Documents › Templates from a role the Documents tab is hidden from (FLOW-330 AC3)", () => {
-    expect(tabs(partTime, "Documents")).toEqual(["Overview", "Documents", "Templates", "Notes"]);
+    expect(tabs(partTime, "Documents")).toEqual(["Overview", "Documents", "Templates", "Notes", "BEOs"]);
     setNavHidden(hiding(["documents.documents"]));
     expect(headings(partTime)).not.toContain("Documents");
     setNavHidden(hiding(["documents.templates"]));
-    expect(tabs(partTime, "Documents")).toEqual(["Overview", "Documents", "Notes"]);
-    expect(tabs(admin, "Documents")).toEqual(["Overview", "Documents", "Templates", "Notes"]);
+    expect(tabs(partTime, "Documents")).toEqual(["Overview", "Documents", "Notes", "BEOs"]);
+    expect(tabs(admin, "Documents")).toEqual(["Overview", "Documents", "Templates", "Notes", "BEOs"]);
   });
 
   it("lands a role on its first visible page when the Dashboard is hidden", () => {

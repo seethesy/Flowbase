@@ -145,6 +145,8 @@ const NotificationSettings = lazy(() =>
 const CalendarPage = lazy(() =>
   import("../features/events/calendar").then((module) => ({ default: module.CalendarPage })),
 );
+// FLOW-521 A1: the BEOs tab on Events and on Documents.
+const BeoLibrary = lazy(() => import("../features/beo/beo-library").then((module) => ({ default: module.BeoLibrary })));
 const BeoListPage = lazy(() =>
   import("../features/beo/beo-list").then((module) => ({ default: module.BeoListPage })),
 );
@@ -332,6 +334,7 @@ export const getRouter = () =>
         { path: "/events/:id/beo/:beoId", element: <EventBeoPage /> },
         { path: "/calendar", element: <LegacyRoute to="/events/overview" /> },
         { path: "/beos", element: <BeoListPage /> },
+        { path: "/events/beos", element: <BeoLibrary /> },
         { path: "/day-of", element: <LegacyRoute to="/events/overview" /> },
         { path: "/production", element: <ProductionOverviewPage /> },
         { path: "/venues", element: <LegacyRoute to="/sales/network" view="venues" /> },
@@ -354,6 +357,7 @@ export const getRouter = () =>
         { path: "/inventory/photos", element: <InventoryPhotosPage /> },
         { path: "/documents", element: <DocumentsPage /> },
         { path: "/documents/templates", element: <TemplatesPage /> },
+        { path: "/documents/beos", element: <BeoLibrary /> },
         { path: "/documents/:id", element: <DocumentPage /> },
         { path: "/profile", element: <Profile /> },
         { path: "/tasks", element: <TaskDashboardPage /> },

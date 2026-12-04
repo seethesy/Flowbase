@@ -5,6 +5,7 @@ import { beoAreaKinds, beoStatuses, runOfShowModes } from "../../../shared/beo";
 import { baseColumns, oneOf, timestamptz } from "../conventions";
 import { events } from "./events";
 import { proposals, proposalVersions } from "./sales";
+import type { StructuredDocument } from "../../../shared/structured-document";
 
 // The banquet event order (FLOW-143/144): one per event. Its content is assembled
 // live from the event's records; the row keeps the approval state, the free-text
@@ -40,6 +41,10 @@ export const beos = pgTable(
     // the BEO page. Null for a BEO generated from the event alone.
     sourceProposalId: uuid("source_proposal_id").references(() => proposals.id),
     sourceVersionId: uuid("source_version_id").references(() => proposalVersions.id),
+    // FLOW-521: a BEO built from a structured proposal version keeps its
+    // structured document here (shared/structured-document.ts, documentType
+    // "beo"); null for classic and imported BEOs, which keep today's screens.
+    document: jsonb("document").$type<StructuredDocument>(),
   },
   (table) => [
     uniqueIndex("beos_event_live_idx").on(table.eventId).where(sql`${table.archivedAt} is null`),

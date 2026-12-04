@@ -24,12 +24,21 @@ type Option = { id: string; name: string };
 type Draft = { name: string; type: DrinkType; mode: DrinkPricingMode; price: string; servings: string; lines: CustomDrinkLine[] };
 const blank: Draft = { name: "", type: "alcoholic", mode: "single", price: "", servings: "1", lines: [] };
 
-export function CustomDrinkPackageForm({ barItems, menuItems, onAdd }: {
+// FLOW-519: the proposal editor opens it from its Add drink package search
+// (`startOpen`, with what was typed as the name) and hears when it closes.
+export function CustomDrinkPackageForm({ barItems, menuItems, onAdd, startOpen = false, initialName = "", onClose }: {
   barItems: Option[];
   menuItems: Option[];
   onAdd: (pack: CustomDrinkPackage) => Promise<void>;
+  startOpen?: boolean;
+  initialName?: string;
+  onClose?: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraftState] = useState<Draft | null>(startOpen ? { ...blank, name: initialName } : null);
+  const setDraft: typeof setDraftState = (next) => {
+    setDraftState(next);
+    if (next === null) onClose?.();
+  };
   const [error, setError] = useState("");
   const namePlaceholder = useCopy("event-drinks.custom.name.placeholder", "e.g. Holiday Signature Cocktails");
   if (!draft)

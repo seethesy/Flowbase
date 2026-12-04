@@ -35,6 +35,8 @@ import { T, LabelT, useCopy } from "../../app/copy";
 import "./event-beo.css";
 import { ImportBeoButton } from "./import-beo";
 import { BeoDownloadMenu } from "./beo-download";
+import { StructuredBeoEditor } from "./structured-beo-editor";
+import { cachedFile, savedPdfKey } from "../../offline/db";
 
 // The banquet event order (FLOW-143, 144, 148): its parts in the team's sample BEO
 // order (FLOW-361, beoParts), what is still open or TBD marked, and what changed
@@ -44,6 +46,22 @@ import { BeoDownloadMenu } from "./beo-download";
 const Tbd = () => <span className="beo-tbd"><T id="event-beo.tbd.tbd">TBD</T></span>;
 const Open = () => <span className="beo-open"><T id="event-beo.open.open">OPEN</T></span>;
 const when = formatBusinessDateTime;
+
+// FLOW-521: a structured BEO's saved PDF, to print or read: the stored link
+// online, the copy saved on this device offline.
+function SavedPdfLink({ eventId, url }: { eventId: string; url: string | null }) {
+  const saved = useResource(["offline-pdf", eventId], async () => {
+    const file = await cachedFile(savedPdfKey(eventId));
+    return file ? URL.createObjectURL(file.blob) : null;
+  });
+  const href = url ?? saved.data ?? null;
+  if (!href) return null;
+  return (
+    <Button variant="outline" asChild>
+      <a href={href} target="_blank" rel="noreferrer"><Printer size={14} /><T id="event-beo.structured.saved-pdf">Saved PDF</T></a>
+    </Button>
+  );
+}
 
 // Says the BEO is saved on this device for reading offline, and when it was last
 // saved (FLOW-150).
@@ -73,9 +91,12 @@ function Contact({ contact, hidden }: { contact: BeoContact; hidden: boolean }) 
 export function EventBeoSection({
   event,
   standalone = false,
+  offline = false,
 }: {
   event: FlowEvent;
   standalone?: boolean;
+  // FLOW-521: on the offline page (no editor, the saved PDF only).
+  offline?: boolean;
 }) {
   const componentsPlaceholder = useCopy("event-beo.event-beo-section.components.placeholder", "food, drinks, staffing, rentals");
   const beo = useResource(["event-beo", event.id], () => beoApi.get(event.id));
@@ -99,6 +120,53 @@ export function EventBeoSection({
       setError((e as Error).message);
     }
   };
+  // FLOW-521: a BEO built from a structured proposal: its editor on the BEO's
+  // page (online), its saved PDF everywhere else; approval as before.
+  if (data.structured)
+    return (
+      <Section
+        title={<T id="event-beo.event-beo-section.banquet-event-order">Banquet event order</T>}
+        action={
+          <span className="page-actions">
+            {data.status && <span className={`badge ${data.status === "approved" ? "success" : "neutral"}`}><LabelT id="labels.beo-status" value={data.status}>{beoStatusLabels[data.status]}</LabelT></span>}
+            {!standalone && data.id && (
+              <Button variant="outline" asChild>
+                <Link to={`/events/${event.id}/beo/${data.id}`}><T id="event-beo.structured.open-editor">Open BEO editor</T></Link>
+              </Button>
+            )}
+            <SavedPdfLink eventId={event.id} url={data.savedPdf?.url ?? null} />
+            {data.canRequestApproval && !data.canApprove && (
+              <Button variant="outline" onClick={() => void run(() => beoApi.requestApproval(event.id))}>
+                <Send size={14} />
+                <T id="event-beo.event-beo-section.request-approval">Request approval</T>
+              </Button>
+            )}
+            {data.exists && data.status !== "approved" && data.canApprove && (
+              <Button onClick={() => void run(() => beoApi.approve(event.id))}>
+                <Check size={14} />
+                <T id="event-beo.event-beo-section.approve">Approve</T>
+              </Button>
+            )}
+          </span>
+        }
+      >
+        <ErrorText message={error} />
+        <OfflineStatus eventId={event.id} />
+        {data.approvedAt && (
+          <p className="muted">
+            <T id="event-beo.event-beo-section.approved" values={{ when: when(data.approvedAt) }}>{"Approved {when}"}</T>
+            {data.approvedBy && <T id="event-beo.event-beo-section.by" values={{ name: data.approvedBy.name }}>{" by {name}"}</T>}.
+          </p>
+        )}
+        {data.source && (
+          <p className="muted">
+            <T id="event-beo.structured.built-from" values={{ title: data.source.title, version: data.source.version ?? "–" }}>{"Built from Proposal v{version} ({title})"}</T>
+          </p>
+        )}
+        {standalone && !offline ? <StructuredBeoEditor eventId={event.id} />
+          : !data.savedPdf && <p className="muted"><T id="event-beo.structured.no-pdf">Not saved as a PDF yet. Open the BEO editor and save it.</T></p>}
+      </Section>
+    );
   const changed = (part: BeoPart) => data.changedFields.filter((field) => beoPartSections[part].includes(field.section));
   const marks = (part: BeoPart) =>
     changed(part).length > 0 && (

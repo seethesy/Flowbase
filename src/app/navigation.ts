@@ -67,7 +67,8 @@ export const navigationGroups: NavGroup[] = [
       { copyId: "proposals", name: "Proposals", to: "/proposals", visible: "proposals.read" },
       { copyId: "contracts", name: "Contracts", to: "/leads/contracts", visible: "proposals.read" },
       { copyId: "payment", name: "Payment", to: "/leads/payment", visible: (actor) => can(actor, "events.read") && canSeePayments(actor, { assignedSalespersonId: actor.userId }) },
-      { copyId: "beos", name: "BEO", to: "/beos", visible: "beos.read" },
+      // FLOW-521: one name for the key on all three headings (it read "BEO").
+      { copyId: "beos", name: "BEOs", to: "/beos", visible: "beos.read" },
     ],
   },
   {
@@ -96,6 +97,8 @@ export const navigationGroups: NavGroup[] = [
       { copyId: "overview", name: "Overview", to: "/events/overview", also: ["/events"], visible: "events.read" },
       // Every event's BEO (FLOW-265).
       { copyId: "production", name: "Production", to: "/production", visible: "production.read" },
+      // FLOW-521: every BEO with its saved PDF, like Leads › Proposals.
+      { copyId: "beos", name: "BEOs", to: "/events/beos", visible: "beos.read" },
     ],
   },
   {
@@ -175,6 +178,10 @@ export const navigationGroups: NavGroup[] = [
       // Like Templates, hidden from a role the Documents tab is hidden from.
       { copyId: "notes", name: "Notes", to: "/documents/notes",
         visible: (actor) => !navHides(navHidden(), roleKeyOf(actor), "documents", "documents") },
+      // FLOW-521: the same BEOs list as Events › BEOs; like Templates, hidden
+      // from a role the Documents tab is hidden from.
+      { copyId: "beos", name: "BEOs", to: "/documents/beos",
+        visible: (actor) => can(actor, "beos.read") && !navHides(navHidden(), roleKeyOf(actor), "documents", "documents") },
     ]),
   },
 ];

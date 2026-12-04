@@ -1,0 +1,1 @@
+ALTER TABLE "beos" ADD COLUMN "document" jsonb;

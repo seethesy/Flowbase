@@ -33,6 +33,7 @@ export async function listBeos(
       startsAt: events.startsAt,
       guestCount: events.guestCount,
       ownerId: events.assignedSalespersonId,
+      structured: sql<boolean>`${beos.document} is not null`,
     })
     .from(beos)
     .innerJoin(events, eq(events.id, beos.eventId))
@@ -115,6 +116,7 @@ export async function listBeos(
       lastEditedBy: person(row.updatedBy),
       updatedAt: row.updatedAt.toISOString(),
       pdf: pdfByEvent.get(row.eventId) ?? null,
+      structured: Boolean(row.structured),
     };
   });
 }

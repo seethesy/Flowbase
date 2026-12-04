@@ -19,7 +19,7 @@ test("each heading opens on its Overview, and the old tabs keep their URLs (AC1,
     ["Sales", "/sales/overview", ["Past Events", "Network", "Analytics", "Pricing", "Time Tracking"]],
     ["Marketing", "/marketing/overview", ["Socials", "Movies", "Other Events", "SEO", "Website", "Photos", "Analytics", "Notes"]],
     // FLOW-356: Notes last on Marketing and Documents.
-    ["Documents", "/documents/overview", ["Documents", "Templates", "Notes"]],
+    ["Documents", "/documents/overview", ["Documents", "Templates", "Notes", "BEOs"]],
   ] as const) {
     await page.goto("/");
     if (isMobile) await page.getByRole("button", { name: "Open navigation" }).click();

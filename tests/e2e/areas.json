@@ -128,7 +128,8 @@
         "worker/routes/beo/**",
         "src/services/beo.ts",
         "shared/beo-list.ts",
-        "shared/beo.ts"
+        "shared/beo.ts",
+        "shared/structured-beo.ts"
       ],
       "specs": [
         "tests/e2e/beo/**/*.spec.ts"

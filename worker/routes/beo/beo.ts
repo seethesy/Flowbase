@@ -16,6 +16,10 @@ import { requirePermission } from "../../auth";
 import { ApiError, idParam, parseBody, recordRunner, type AppContext, type AppEnv, type RunWithDb } from "../../hono";
 import { listBeos } from "../../records/beo/beo-list";
 import { approveBeo, createBeo, getBeo, offlineBeos, requestBeoApproval, updateBeoNotes } from "../../records/beo/beo";
+import { completeStructuredBeoSave, getStructuredBeo, resyncStructuredBeo, startStructuredBeoSave } from "../../records/beo/beo-structured";
+import { structuredBeoSaveCompleteSchema, structuredBeoSaveStartSchema } from "../../../shared/structured-beo";
+import { structuredDocumentSchema } from "../../../shared/structured-document";
+import { z } from "zod";
 import {
   archiveArea,
   checkCleanupItem,
@@ -41,7 +45,28 @@ export function beoRoutes(options: { withDb?: RunWithDb }) {
 
   routes.get("/:id/beo", read, async (c) => {
     const id = eventId(c);
-    return c.json(await record(c, (db, actor) => getBeo(db, actor, id)));
+    return c.json(await record(c, (db, actor) => getBeo(db, actor, id, c.env ?? {})));
+  });
+  // FLOW-521: a BEO built from a structured proposal: its editor's data, Review
+  // changes (nothing written) and Save (the PDF's upload, then the document).
+  routes.get("/:id/beo/structured", read, async (c) => {
+    const id = eventId(c);
+    return c.json(await record(c, (db, actor) => getStructuredBeo(db, actor, c.env ?? {}, id)));
+  });
+  routes.post("/:id/beo/structured/resync", read, async (c) => {
+    const id = eventId(c);
+    const input = await parseBody(c, z.object({ document: structuredDocumentSchema }).strict());
+    return c.json(await record(c, (db, actor) => resyncStructuredBeo(db, actor, id, input.document)));
+  });
+  routes.post("/:id/beo/structured/save", read, async (c) => {
+    const id = eventId(c);
+    const input = await parseBody(c, structuredBeoSaveStartSchema);
+    return c.json(await record(c, (db, actor) => startStructuredBeoSave(db, actor, c.env ?? {}, id, input)), 201);
+  });
+  routes.post("/:id/beo/structured/save/complete", read, async (c) => {
+    const id = eventId(c);
+    const input = await parseBody(c, structuredBeoSaveCompleteSchema);
+    return c.json(await record(c, (db, actor) => completeStructuredBeoSave(db, actor, c.env ?? {}, id, input)));
   });
   routes.post("/:id/beo", read, async (c) => {
     const id = eventId(c);
@@ -123,7 +148,7 @@ export function offlineBeoRoutes(options: { withDb?: RunWithDb }) {
   const routes = new Hono<AppEnv>();
   const record = recordRunner(options.withDb);
   routes.get("/", requirePermission("beos.read"), async (c) =>
-    c.json(await record(c, (db, actor) => offlineBeos(db, actor))),
+    c.json(await record(c, (db, actor) => offlineBeos(db, actor, undefined, undefined, c.env ?? {}))),
   );
   return routes;
 }

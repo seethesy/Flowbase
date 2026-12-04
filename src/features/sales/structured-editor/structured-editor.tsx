@@ -3,7 +3,6 @@ import { Link, useBlocker, useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowLeft, ArrowUp, GripVertical, ImagePlus, Lock, Plus, Trash2 } from "lucide-react";
 import {
   blockTitle,
-  pricedSectionLabels,
   rich,
   type BlockOf,
   type TemplateBlock,
@@ -36,6 +35,8 @@ import { loadPictures, renderInputOf, structuredFiles } from "../../documents/re
 import type { DocImage } from "../../documents/export/doc-model";
 import { DOCX_TYPE } from "../../../../shared/proposals";
 import { BreakdownEditor, CateringEditor, FeesEditor, RentalsEditor, StaffingEditor } from "./priced-sections";
+import { DrinksEditor } from "./drinks-section";
+import { TeamEditor } from "./team-section";
 import { RichField } from "./rich-field";
 import { RichView } from "./rich-view";
 import { clearStructuredDraft, readStructuredDraft, structuredDraftKey, writeStructuredDraft, type StructuredDraft } from "./structured-draft";
@@ -326,7 +327,7 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   );
 }
 
-function ColorKey() {
+export function ColorKey() {
   const entries: [string, ReactNode][] = [
     ["locked", <T key="l" id="structured-editor.key.locked">Locked client text</T>],
     ["fields", <T key="f" id="structured-editor.key.field">Field</T>],
@@ -341,7 +342,7 @@ function ColorKey() {
   );
 }
 
-type BlockProps = {
+export type BlockProps = {
   block: TemplateBlock;
   context: StructuredContext;
   document: StructuredDocument;
@@ -355,7 +356,7 @@ type BlockProps = {
 };
 
 function BlockEditor(props: BlockProps) {
-  const { block, context, document } = props;
+  const { block, context } = props;
   const frame = (children: ReactNode, title: ReactNode = blockTitle(block)) => (
     <section id={`block-${block.id}`} className={`structured-block structured-kind-${block.kind}`} aria-label={blockTitle(block)}>
       <h3>{title}</h3>
@@ -376,20 +377,16 @@ function BlockEditor(props: BlockProps) {
       return frame(
         <>
           {block.optional && <p className="muted"><T id="structured-editor.priced.optional">Optional: printed only when it has lines.</T></p>}
-          {/* FLOW-518: each priced section's own editor; Drinks arrives with FLOW-519. */}
+          {/* FLOW-518/519: each priced section's own editor. */}
           {block.section === "catering_quote" ? <CateringEditor {...props} />
             : block.section === "staffing" ? <StaffingEditor {...props} />
               : block.section === "rentals" ? <RentalsEditor {...props} />
                 : block.section === "fees" ? <FeesEditor {...props} />
-                  : <p className="muted"><T id="structured-editor.priced.hint" values={{ section: pricedSectionLabels[block.section] }}>{"{section}: its lines and prices are added in this section's editor (coming next). They print in the client preview."}</T></p>}
+                  : <DrinksEditor {...props} />}
         </>,
       );
     case "team":
-      return frame(
-        document.team.length
-          ? <ul>{document.team.map((member) => <li key={member.id}>{member.name}</li>)}</ul>
-          : <p className="muted"><T id="structured-editor.team.none">No team members yet. They are added in The Team's editor (coming next).</T></p>,
-      );
+      return frame(<TeamEditor {...props} />);
     case "breakdown":
       return frame(
         <>
@@ -408,7 +405,7 @@ function BlockEditor(props: BlockProps) {
 
 // --- Fields (AC1, AC2) ------------------------------------------------------------
 
-function FieldsEditor({ block, context, document, editable, onChange, onError, onEventSaved }: BlockProps & { block: BlockOf<"fields"> }) {
+export function FieldsEditor({ block, context, document, editable, onChange, onError, onEventSaved }: BlockProps & { block: BlockOf<"fields"> }) {
   const event = useResource(["event", context.eventId], () => eventsApi.get(context.eventId));
   const venues = useResource(["venues", "all"], () => allPages((cursor) => venuesApi.list({}, cursor)), { reference: true });
   const [draft, setDraft] = useState<EventDraft | null>(null);
@@ -521,7 +518,7 @@ function FieldsEditor({ block, context, document, editable, onChange, onError, o
           {saving && <small className="muted" role="status"><T id="structured-editor.fields.saving">Saving to the event…</T></small>}
         </>
       )}
-      {block.schedule && <ScheduleEditor rows={document.schedule} editable={editable} onChange={(schedule) => onChange({ ...document, schedule })} />}
+      {block.schedule && !document.beo && <ScheduleEditor rows={document.schedule} editable={editable} onChange={(schedule) => onChange({ ...document, schedule })} />}
     </>
   );
 }
@@ -551,7 +548,8 @@ function ScheduleEditor({ rows, editable, onChange }: { rows: ScheduleRow[]; edi
 
 // --- Custom sections (AC4) -----------------------------------------------------------
 
-function CustomSections({ document, editable, onChange }: BlockProps) {
+// FLOW-521: a BEO's custom sections have no priced lines (`priced` false).
+export function CustomSections({ document, editable, onChange, priced = true }: Pick<BlockProps, "document" | "editable" | "onChange"> & { priced?: boolean }) {
   const sections = document.customSections;
   const update = (index: number, change: Partial<CustomSection>) =>
     onChange({ ...document, customSections: sections.map((section, at) => (at === index ? { ...section, ...change } : section)) });
@@ -567,7 +565,7 @@ function CustomSections({ document, editable, onChange }: BlockProps) {
           </div>
           <RichField label={`Text of ${section.title || `custom section ${index + 1}`}`} value={section.content} disabled={!editable}
             onChange={(content) => update(index, { content })} />
-          <CustomLines section={section} editable={editable} onChange={(lines) => update(index, { lines })} />
+          {priced && <CustomLines section={section} editable={editable} onChange={(lines) => update(index, { lines })} />}
         </article>
       ))}
       <Button variant="outline" disabled={!editable || sections.length >= 30}
@@ -610,7 +608,7 @@ function CustomLines({ section, editable, onChange }: { section: CustomSection; 
 
 // --- Photos (AC5) ----------------------------------------------------------------------
 
-function PhotosEditor({ block, context, document, editable, onChange, onError, pictureUrls, onPictures }: BlockProps & { block: BlockOf<"photos"> }) {
+export function PhotosEditor({ block, context, document, editable, onChange, onError, pictureUrls, onPictures }: BlockProps & { block: BlockOf<"photos"> }) {
   const eventPhotos = useResource(["attachments", "event", context.eventId], () => attachmentsApi.list("event", context.eventId));
   const [uploading, setUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);

@@ -19,6 +19,7 @@ import { requestEventRecompute } from "../inventory/allocations";
 import { generateKitchenMenu } from "../kitchen/kitchen-menu";
 import { findVisibleProposal } from "../sales/proposals";
 import { ensureBeoDraft, findBeo, getBeo, syncBeo } from "./beo";
+import { currentStructuredVersion, generateStructuredBeo } from "./beo-structured";
 
 // Generate BEO from a proposal at Closing or Closed (FLOW-337). The proposal's
 // confirmed mapping for its current version (A1: reviewed first) is applied to
@@ -34,6 +35,13 @@ export async function generateBeoFromProposal(db: Db, actor: Actor, proposalId: 
   const proposal = await findVisibleProposal(db, actor, proposalId);
   if (!mayGenerateBeoFrom(proposal.stage))
     throw new ApiError(409, "INVALID_TRANSITION", "A BEO is generated from a proposal at Closing or Closed.");
+  // FLOW-521: a current version made in the structured editor builds a
+  // structured BEO (no mapping to review).
+  const structured = await currentStructuredVersion(db, proposalId);
+  if (structured) {
+    await db.transaction((tx) => generateStructuredBeo(tx, actor, proposal.eventId, structured));
+    return getBeo(db, actor, proposal.eventId);
+  }
   const [mapped] = await db.select().from(proposalMappings)
     .where(and(eq(proposalMappings.proposalId, proposalId), isNull(proposalMappings.archivedAt)));
   if (!proposal.currentVersionId || mapped?.versionId !== proposal.currentVersionId)

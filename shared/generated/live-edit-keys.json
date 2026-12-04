@@ -112,6 +112,20 @@
     "beo-layout-editor.layout-editor.loading-the-plan": [],
     "beo-layout-editor.layout-editor.save-annotation": [],
     "beo-layout-editor.layout-editor.saving": [],
+    "beo-library.event-date": [],
+    "beo-library.file": [],
+    "beo-library.file.pdf": [],
+    "beo-library.grid-view": [],
+    "beo-library.labels.structured": [],
+    "beo-library.list-view": [],
+    "beo-library.name": [],
+    "beo-library.no-file": [],
+    "beo-library.none": [],
+    "beo-library.none-description": [],
+    "beo-library.search.placeholder": [],
+    "beo-library.subtitle": [],
+    "beo-library.title": [],
+    "beo-library.updated": [],
     "beo-list.filters.all-owners": [],
     "beo-list.filters.all-statuses": [],
     "beo-list.new-beo.button": [],
@@ -136,6 +150,8 @@
     "beo-list.table.version": [
       "version"
     ],
+    "beo-print.structured.no-pdf": [],
+    "beo-print.structured.open-pdf": [],
     "beo-schedule.beo-schedule.activity": [],
     "beo-schedule.beo-schedule.add-cue": [],
     "beo-schedule.beo-schedule.automatic-turns-it-on-at": [
@@ -511,6 +527,13 @@
       "when"
     ],
     "event-beo.open.open": [],
+    "event-beo.structured.built-from": [
+      "title",
+      "version"
+    ],
+    "event-beo.structured.no-pdf": [],
+    "event-beo.structured.open-editor": [],
+    "event-beo.structured.saved-pdf": [],
     "event-beo.tbd.tbd": [],
     "event-closeout.event-closeout-section.an-event-can-be-closed": [],
     "event-closeout.event-closeout-section.by": [
@@ -3184,6 +3207,58 @@
     ],
     "stock-counts.count-mode.type-what-s-on-the": [],
     "stock-counts.start-count.start-stock-count": [],
+    "structured-beo.approval.title": [],
+    "structured-beo.drinks.add-line": [],
+    "structured-beo.drinks.none": [],
+    "structured-beo.head.built-from": [
+      "title",
+      "version"
+    ],
+    "structured-beo.head.preview": [],
+    "structured-beo.head.save": [],
+    "structured-beo.head.saved": [],
+    "structured-beo.head.saving": [],
+    "structured-beo.head.unsaved": [],
+    "structured-beo.key.custom": [],
+    "structured-beo.key.field": [],
+    "structured-beo.key.photos": [],
+    "structured-beo.key.proposal": [],
+    "structured-beo.menu.add": [],
+    "structured-beo.menu.for-guests": [
+      "guests"
+    ],
+    "structured-beo.menu.kitchen-notes": [],
+    "structured-beo.menu.none": [],
+    "structured-beo.menu.other": [],
+    "structured-beo.part.from-proposal": [],
+    "structured-beo.part.overridden": [],
+    "structured-beo.part.override": [],
+    "structured-beo.part.use-proposal": [],
+    "structured-beo.preview.back": [],
+    "structured-beo.preview.note": [],
+    "structured-beo.proposal-changed.keeps": [],
+    "structured-beo.proposal-changed.review": [],
+    "structured-beo.proposal-changed.title": [
+      "version"
+    ],
+    "structured-beo.setup.add": [],
+    "structured-beo.setup.details": [],
+    "structured-beo.setup.item": [],
+    "structured-beo.setup.qty": [],
+    "structured-beo.staff.add": [],
+    "structured-beo.staff.count": [],
+    "structured-beo.staff.hours": [],
+    "structured-beo.staff.position": [],
+    "structured-beo.summary.components": [],
+    "structured-beo.summary.from-event": [],
+    "structured-beo.summary.transportation": [],
+    "structured-beo.timeline.add": [],
+    "structured-beo.timeline.none": [],
+    "structured-beo.timeline.time": [],
+    "structured-beo.timeline.time.placeholder": [],
+    "structured-beo.timeline.title": [],
+    "structured-beo.timeline.what": [],
+    "structured-beo.timeline.who": [],
     "structured-editor.breakdown.add-discount": [],
     "structured-editor.breakdown.add-fee": [],
     "structured-editor.breakdown.applies-all": [],
@@ -3209,6 +3284,26 @@
     "structured-editor.catering.total": [],
     "structured-editor.custom.add": [],
     "structured-editor.custom.add-line": [],
+    "structured-editor.drinks.create-custom": [],
+    "structured-editor.drinks.custom-label": [],
+    "structured-editor.drinks.custom-title": [],
+    "structured-editor.drinks.formula.hourly": [
+      "guests",
+      "hours"
+    ],
+    "structured-editor.drinks.formula.per-guest": [
+      "guests"
+    ],
+    "structured-editor.drinks.formula.per-serving": [],
+    "structured-editor.drinks.formula.servings": [
+      "guests"
+    ],
+    "structured-editor.drinks.formula.single": [],
+    "structured-editor.drinks.hint": [],
+    "structured-editor.drinks.none": [],
+    "structured-editor.drinks.search.placeholder": [],
+    "structured-editor.drinks.type.alcoholic": [],
+    "structured-editor.drinks.type.non-alcoholic": [],
     "structured-editor.fees.add": [],
     "structured-editor.fields.budget": [],
     "structured-editor.fields.client": [],
@@ -3249,9 +3344,6 @@
     "structured-editor.photos.uploading": [],
     "structured-editor.preview.back": [],
     "structured-editor.preview.note": [],
-    "structured-editor.priced.hint": [
-      "section"
-    ],
     "structured-editor.priced.locked": [],
     "structured-editor.priced.optional": [],
     "structured-editor.priced.unlocked": [],
@@ -3279,7 +3371,13 @@
     "structured-editor.staffing.rate": [],
     "structured-editor.staffing.section-total": [],
     "structured-editor.staffing.total": [],
-    "structured-editor.team.none": [],
+    "structured-editor.team.empty": [],
+    "structured-editor.team.hint": [],
+    "structured-editor.team.missing": [
+      "name"
+    ],
+    "structured-editor.team.open-profile": [],
+    "structured-editor.team.search.placeholder": [],
     "task-lists.approval-actions.approve": [],
     "task-lists.approval-actions.send-back": [],
     "task-lists.dashboard-group.view-all": [],
@@ -3796,6 +3894,21 @@
     "approvals.queue": {
       "blocks": [
         "queue"
+      ],
+      "fieldCards": []
+    },
+    "beo.structured": {
+      "blocks": [
+        "head",
+        "notices",
+        "sections"
+      ],
+      "fieldCards": []
+    },
+    "beos.library": {
+      "blocks": [
+        "files",
+        "filters"
       ],
       "fieldCards": []
     },
@@ -4549,11 +4662,13 @@
     "dashboard.overview",
     "dashboard.tasks",
     "documents",
+    "documents.beos",
     "documents.documents",
     "documents.notes",
     "documents.overview",
     "documents.templates",
     "events",
+    "events.beos",
     "events.overview",
     "events.production",
     "inventory",

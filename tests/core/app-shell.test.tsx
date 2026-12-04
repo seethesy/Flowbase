@@ -64,9 +64,9 @@ it("opens Events on its Overview and BEO under Leads (FLOW-339)", async () => {
   await user.click(within(mainNav()).getByRole("link", { name: "Events" }));
   expect(screen.getByText("Events overview screen")).toBeInTheDocument();
   const tabs = screen.getByRole("navigation", { name: "Events pages" });
-  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Production"]);
+  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Production", "BEOs"]);
   await user.click(within(mainNav()).getByRole("link", { name: "Leads" }));
-  await user.click(within(screen.getByRole("navigation", { name: "Leads pages" })).getByRole("link", { name: "BEO" }));
+  await user.click(within(screen.getByRole("navigation", { name: "Leads pages" })).getByRole("link", { name: "BEOs" }));
   expect(screen.getByText("BEOs screen")).toBeInTheDocument();
   expect(within(mainNav()).getByRole("link", { name: "Leads" })).toHaveClass("active");
   expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Leads" })).toBeInTheDocument();

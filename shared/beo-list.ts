@@ -50,6 +50,8 @@ export const beoListRowSchema = z.object({
   updatedAt: timestamp,
   // The latest approved PDF saved in Documents (FLOW-263), if there is one.
   pdf: z.object({ documentId: id, name: z.string() }).nullable(),
+  // FLOW-521: built from a structured proposal (the structured BEO editor).
+  structured: z.boolean().default(false),
 });
 export type BeoListRow = z.infer<typeof beoListRowSchema>;
 
