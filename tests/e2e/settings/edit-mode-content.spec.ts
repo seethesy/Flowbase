@@ -89,7 +89,8 @@ test("FLOW-525 AC2: a double click on a heading edits its words; typing on a sel
   await editor.getByRole("button", { name: "Done" }).click();
   await selectElement(page, "Page heading");
   await page.keyboard.press("x");
-  await expect(editor.getByRole("textbox", { name: "Text" })).toHaveValue(/x$/);
+  // The wording field is editable text, not an input.
+  await expect(editor.getByRole("textbox", { name: "Text" })).toHaveText(/x$/);
   await cancelEditing(page);
 });
 
@@ -232,11 +233,14 @@ test("FLOW-527: the word editor and each inspector tab have no crowded controls 
   await words.locator("[data-copy-id]").first().dblclick();
   const editor = page.getByRole("dialog", { name: "Edit text" });
   await expectNoCrowding(editor);
-  // The check fails on crowded controls: two buttons pushed together.
+  // The check fails on crowded controls: a second button pulled over Done.
   await editor.evaluate((element) => {
-    const actions = element.querySelector(".live-copy-editor-actions") as HTMLElement | null;
-    if (actions) actions.style.gap = "0px";
-    for (const button of element.querySelectorAll<HTMLElement>(".live-copy-editor-actions button")) button.style.margin = "0";
+    const actions = element.querySelector<HTMLElement>(".live-copy-editor-actions")!;
+    const done = [...actions.querySelectorAll<HTMLElement>("button")].pop()!;
+    const crowded = done.cloneNode(true) as HTMLElement;
+    crowded.style.marginLeft = "-24px";
+    actions.style.flexWrap = "nowrap";
+    actions.append(crowded);
   });
   expect((await crowdingIn(editor)).length).toBeGreaterThan(0);
   await expect(editorBar(page)).toBeVisible();

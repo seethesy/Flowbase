@@ -84,6 +84,7 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
       {fold.arrow && <span className="section-heading-actions">{fold.arrow}</span>}
     </div>
   );
+  // FLOW-529: in live edit an empty Fields card still draws its grid, so content can go in.
   return (
     <section className={`panel layout-card${fold.folded && !fold.keepSpace ? " panel--folded" : ""}`} data-card-id={cardId} aria-label={titled ? undefined : card.display.type === "boxes" ? "Fields" : "Rows"}>
       {/* FLOW-459: a card whose heading was deleted shows none. */}
@@ -111,7 +112,7 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
         <p className="muted">
           <T id="layout.custom-card.no-data">No data</T>
         </p>
-      ) : problem === "no-fields" ? (
+      ) : problem === "no-fields" && !(boxesEditor && card.display.type === "boxes") ? (
         <p role="alert" className="error-message">
           <T id="layout.custom-card.no-fields">None of this card's fields can be shown. Edit the card and choose its fields again.</T>
         </p>
