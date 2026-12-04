@@ -249,22 +249,23 @@ async function dragRowEdge(page: Page, dy: number) {
   return (await stored())!.grid.rows[0].height;
 }
 
-test("FLOW-490 AC3: at 75%, a 100 px drag of a row's edge changes its height as a 133 px drag does at 100%", async ({ page }) => {
+test("FLOW-490 AC3: at 70%, a 100 px drag of a row's edge changes its height as a 143 px drag does at 100%", async ({ page }) => {
   const doc = rowsDoc([row([10000], 3000), row([10000], 3000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]);
   await seed(page, doc);
   await editAtZoom(page, 100);
-  const at100 = await dragRowEdge(page, 133);
+  const at100 = await dragRowEdge(page, 143);
   await seed(page, doc);
-  await editAtZoom(page, 75);
-  const at75 = await dragRowEdge(page, 100);
+  // The zoom buttons step by 10% (FLOW-490), so 70% is the nearest to 75%.
+  await editAtZoom(page, 70);
+  const at70 = await dragRowEdge(page, 100);
   // Seeded at 30% of the reference screen: 270 px (FLOW-528).
   expect(at100).toBeGreaterThan(270);
-  expect(Math.abs(at75 - at100), `${at75} vs ${at100}`).toBeLessThanOrEqual(2);
+  expect(Math.abs(at70 - at100), `${at70} vs ${at100}`).toBeLessThanOrEqual(2);
 });
 
-test("FLOW-490 AC4: at 75%, free placement and arrow-key nudges store the same position as at 100%", async ({ page }) => {
+test("FLOW-490 AC4: at 70%, free placement and arrow-key nudges store the same position as at 100%", async ({ page }) => {
   await seed(page, rowsDoc([row([10000], 4000), row([10000], 3000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
-  await editAtZoom(page, 75);
+  await editAtZoom(page, 70);
   await select(page, namedBlock(page, KEY, "List"), "List");
   const layout = await inspectorTab(page, "Layout");
   await layout.getByRole("group", { name: "Placement" }).getByRole("button", { name: "Free", exact: true }).click();
@@ -272,7 +273,7 @@ test("FLOW-490 AC4: at 75%, free placement and arrow-key nudges store the same p
   const list = page.locator(`[data-grid-key="page:${KEY}"][data-item-id="list"]`);
   await select(page, list, "List");
   // The same drags as FLOW-462's at 100% (free-placement.spec.ts), in screen px
-  // at 75%: half the cell each way from the lower right handle, then a quarter
+  // at 70%: half the cell each way from the lower right handle, then a quarter
   // of the cell to the right by the name tag.
   const area = (await page.locator(`[data-grid-key="page:${KEY}"][data-free-area="1:0"]`).boundingBox())!;
   const drag = async (from: { x: number; y: number }, dx: number, dy: number) => {
