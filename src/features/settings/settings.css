@@ -20,8 +20,6 @@
   flex: 1 1 140px;
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }
 .settings-list {
   list-style: none;

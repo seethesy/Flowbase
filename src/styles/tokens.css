@@ -55,8 +55,6 @@
   --progress-in_progress-fg: #5c4813;
   --progress-done-bg: #e0f2e4;
   --progress-done-fg: #1f5130;
-  /* The Drop button (FLOW-345/346), white text on it. */
-  --task-drop-bg: #92400e;
   /* FLOW-526: app-wide visual defaults. Saved Admin styles (live edit) still
      win: they sit on the card's wrapper and switch these off (globals.css). */
   --hairline: 1px solid var(--border);

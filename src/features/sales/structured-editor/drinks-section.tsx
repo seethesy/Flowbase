@@ -155,7 +155,7 @@ export function DrinksEditor({ context, document, editable, onChange, onError }:
           <li key={pack.id} className="drink-card" aria-label={pack.name}>
             <div className="drink-card-head">
               <strong>{pack.name}</strong>
-              <span className={`drink-type-tag ${pack.alcoholic ? "drink-type-alcoholic" : "drink-type-non-alcoholic"}`}>
+              <span className={`pill drink-type-tag ${pack.alcoholic ? "drink-type-alcoholic" : "drink-type-non-alcoholic"}`}>
                 {pack.alcoholic ? <T id="structured-editor.drinks.type.alcoholic">Alcoholic</T> : <T id="structured-editor.drinks.type.non-alcoholic">Non-alcoholic</T>}
               </span>
               {pack.custom && <small className="muted"><T id="structured-editor.drinks.custom-label">Custom · this event</T></small>}

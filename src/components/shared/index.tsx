@@ -255,12 +255,8 @@ export function StatusBadge({ status }: { status: string }) {
         : status === "Sent"
           ? "info"
           : "neutral";
-  return (
-    <span className={`badge ${tone}`}>
-      <span className="status-dot" />
-      {status}
-    </span>
-  );
+  // FLOW-597: a status is the shared colored bubble.
+  return <span className={`status-pill status-pill--${tone}`}>{status}</span>;
 }
 export function SearchInput({
   value,

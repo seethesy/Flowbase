@@ -25,7 +25,6 @@ describe("FLOW-345 task row colors", () => {
     const text = token("text")!;
     for (const name of ["task-overdue-bg", "task-today-bg", "task-done-bg"])
       expect(contrastRatio(text, token(name)!)).toBeGreaterThanOrEqual(MIN_CONTRAST);
-    expect(contrastRatio("#ffffff", token("task-drop-bg")!)).toBeGreaterThanOrEqual(MIN_CONTRAST);
   });
 });
 

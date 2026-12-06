@@ -123,3 +123,66 @@ export async function reportTables(page: Page): Promise<TableLook[]> {
       }),
   );
 }
+
+// FLOW-597: the look of each element kind on the page, keyed by kind and its
+// shared variant (a Button's variant and size, a Dropdown's variant), so a
+// sweep can find any element drawn its own way. Looks the Admin set on a
+// block (layout-* classes) and the live editor's own controls aren't counted.
+export type ElementLook = { kind: string; look: string; where: string };
+export async function reportElements(page: Page): Promise<ElementLook[]> {
+  return page.evaluate(() => {
+    const kinds: Record<string, { selector: string; variant: (element: Element) => string; props: string[] }> = {
+      button: {
+        selector: "button.btn, a.btn",
+        variant: (element) => [...element.classList].filter((name) => /^btn-/.test(name)).sort().join(".") || "default",
+        props: ["border-radius", "font-size", "font-weight", "border-top-width", "background-color", "border-top-color", "color"],
+      },
+      dropdown: {
+        selector: "button.fb-select",
+        variant: (element) => [...element.classList].filter((name) => /^fb-select--/.test(name)).sort().join(".") || "default",
+        props: ["border-radius", "font-size", "border-top-width", "border-top-color", "background-color"],
+      },
+      input: {
+        selector: "input:not([type]), input[type=text], input[type=search], input[type=number], input[type=date], input[type=email], input[type=tel], textarea",
+        variant: (element) => (element.closest(".search-input") ? "search" : element.tagName.toLowerCase() === "textarea" ? "textarea" : "field"),
+        props: ["border-radius", "font-size", "border-top-width", "border-top-color", "background-color"],
+      },
+      status: {
+        selector: ".status-pill",
+        variant: () => "bubble",
+        props: ["border-radius", "font-size", "font-weight", "padding-left", "display"],
+      },
+      badge: {
+        selector: ".badge",
+        variant: () => "badge",
+        props: ["border-radius", "font-size", "font-weight", "padding-left"],
+      },
+      filterBar: {
+        selector: ".filter-row",
+        variant: () => "filter-row",
+        props: ["column-gap", "background-color", "border-top-width", "margin-bottom"],
+      },
+      card: {
+        selector: ".panel, .dashboard-card",
+        variant: () => "card",
+        props: ["background-color", "border-top-width", "border-top-color", "border-top-left-radius", "box-shadow"],
+      },
+    };
+    const out: { kind: string; look: string; where: string }[] = [];
+    for (const [kind, spec] of Object.entries(kinds))
+      for (const element of document.querySelectorAll(spec.selector)) {
+        if (element.closest("[class*='layout-styled'], [class*='layout-preset'], [class*='layout-button-'], [class*='layout-custom'], [class*='layout-radius'], [class*='layout-border'], .page-editor-shell, .layout-inspector, .editor-panel, [role='dialog'], .fb-select-list, .fixed-page-header [data-variant]")) continue;
+        if (!(element as HTMLElement).offsetParent && getComputedStyle(element).position !== "fixed") continue;
+        // The danger button and the segmented control are the two variants.
+        if (kind === "button" && /btn-destructive/.test((element as HTMLElement).className)) continue;
+        if (element.closest("[role='radiogroup'], .segmented")) continue;
+        const style = getComputedStyle(element);
+        out.push({
+          kind: `${kind}:${spec.variant(element)}`,
+          look: spec.props.map((prop) => `${prop}=${style.getPropertyValue(prop)}`).join(" ") + (kind === "status" ? ` dot=${getComputedStyle(element, "::before").content !== "none"}` : ""),
+          where: `${element.tagName.toLowerCase()}.${[...element.classList].join(".")} in ${element.parentElement?.className ?? ""}`.slice(0, 160),
+        });
+      }
+    return out;
+  });
+}

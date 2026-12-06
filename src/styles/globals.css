@@ -1,8 +1,13 @@
 @import "tailwindcss";
 @import "./tokens.css";
+/* FLOW-597: Status is one colored bubble everywhere it shows (page header,
+   fields, tables, lists, the calendar): a dot and the label on the status's
+   tint. Each status keeps one color across the app (its --status-bg/-fg);
+   features set only those, never the bubble's own look. */
 .status-pill {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   width: max-content;
   min-height: 24px;
   border: 0;
@@ -11,9 +16,51 @@
   font-size: 12px;
   font-weight: 500;
   line-height: 18px;
-  background: var(--status-bg);
-  color: var(--status-fg);
+  background: var(--status-bg, #f1f5f9);
+  color: var(--status-fg, #475569);
+  white-space: nowrap;
 }
+.status-pill::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status-pill--success { --status-bg: #dcfce7; --status-fg: #166534; }
+.status-pill--warning { --status-bg: #fef3c7; --status-fg: #92400e; }
+.status-pill--error { --status-bg: #fee2e2; --status-fg: #a91e34; }
+.status-pill--info { --status-bg: #dbeafe; --status-fg: #1d4ed8; }
+.status-pill--neutral { --status-bg: #f1f5f9; --status-fg: #475569; }
+.status-pill--purchasing-submitted { --status-bg: #ede9fe; --status-fg: #6d28d9; }
+.status-pill--purchasing-received { --status-bg: #20543f; --status-fg: #fff; }
+.status-pill--purchasing-cancelled { --status-bg: #3f3f46; --status-fg: #fff; }
+/* FLOW-597: a pill (a permission level, a type, a tag) has one look; what
+   it says sets only its colors (--pill-bg/-fg, or a tone). A pill that is a
+   toggle (a photo tag) is filled while on. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: nowrap;
+  background: var(--pill-bg, #eef1f4);
+  color: var(--pill-fg, #344054);
+}
+.pill--success { --pill-bg: #dcfce7; --pill-fg: #166534; }
+.pill--warning { --pill-bg: #fef3c7; --pill-fg: #92400e; }
+.pill--error { --pill-bg: #fee2e2; --pill-fg: #a91e34; }
+.pill--info { --pill-bg: #dbeafe; --pill-fg: #1d4ed8; }
+.pill--neutral { --pill-bg: #e8e7e7; --pill-fg: #3f3f3f; }
+.pill--outline { --pill-bg: var(--surface); border-color: currentColor; }
+button.pill { cursor: pointer; }
+button.pill[aria-pressed="true"], .pill.is-on { --pill-bg: var(--sidebar); --pill-fg: #fff; border-color: var(--sidebar); }
 /* Shared dropdown (FLOW-259): trigger variants and the floating option list. */
 .fb-select { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; background: white; color: var(--text); text-align: left; font-size: 12px; line-height: 1.3; }
 .fb-select:hover:not(:disabled) { border-color: var(--border-dark); }
@@ -23,7 +70,7 @@
 .fb-select--filter { font-size: 11px; min-height: 39px; }
 .fb-select--field { justify-content: space-between; border-radius: 10px; }
 .form-field .fb-select--field, .form-grid .fb-select--field, label > .fb-select--field:only-child { display: flex; width: 100%; }
-.filter-bar .fb-select { font-size: 11px; min-height: 39px; }
+.filter-bar .fb-select--filter { font-size: 11px; min-height: 39px; }
 .fb-select--pill { min-height: 0; padding: 0; gap: 4px; border: 0; background: transparent; border-radius: 999px; }
 .fb-select--pill .fb-select__value { overflow: visible; }
 .fb-select--dark { background: #2e3b35; border-color: #46564e; color: white; }
@@ -119,6 +166,7 @@ textarea:focus-visible {
   outline: 3px solid #80ac92;
   outline-offset: 3px;
 }
+/* FLOW-597: one input look: 12 px text, 7 px corners, a hairline border. */
 input,
 textarea,
 select {
@@ -128,6 +176,7 @@ select {
   color: var(--text);
   min-height: 38px;
   padding: 8px 11px;
+  font-size: 12px;
 }
 input,
 textarea {
@@ -685,6 +734,17 @@ strong {
   padding: 20px;
   margin-bottom: 22px;
   min-width: 0;
+}
+/* FLOW-597: one card look; the dashboard's cards are cards too, with the
+   card title rule under their header. */
+.dashboard-card {
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+.dashboard-card > header {
+  border-bottom: 1px solid var(--title-rule);
 }
 .section-heading {
   display: flex;

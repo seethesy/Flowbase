@@ -297,8 +297,8 @@ function ProposalPart({ part, props, parts, setParts }: {
   const head = (
     <div className="structured-beo-part-head">
       {overridden
-        ? <span className="structured-beo-tag structured-beo-tag-overridden"><T id="structured-beo.part.overridden">Overridden</T></span>
-        : <span className="structured-beo-tag"><T id="structured-beo.part.from-proposal">From the proposal</T></span>}
+        ? <span className="pill structured-beo-tag structured-beo-tag-overridden"><T id="structured-beo.part.overridden">Overridden</T></span>
+        : <span className="pill pill--outline structured-beo-tag"><T id="structured-beo.part.from-proposal">From the proposal</T></span>}
       {editable && !overridden && (
         <Button variant="outline" aria-label={`Override ${label}`} onClick={() => setParts({ overridden: [...parts.overridden, part] })}>
           <T id="structured-beo.part.override">Override</T>

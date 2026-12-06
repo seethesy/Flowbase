@@ -212,7 +212,7 @@ export function ProductionOverviewPage() {
             ? <span className="production-check-spacer" />
             : <RoundCheck checked={isChecked(item)} disabled={!taskIdOf(item)}
               aria-label={`Complete ${item.title}`} onChange={() => toggle(item)} />}
-          <span className={`production-type production-type--${item.type}`}>
+          <span className={`pill production-type production-type--${item.type}`}>
             {item.type !== "readiness" && <LabelT id="labels.production-type" value={item.type}>{typeLabels[item.type]}</LabelT>}
           </span>
           <span className="production-title">{item.title}</span>

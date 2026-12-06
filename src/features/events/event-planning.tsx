@@ -302,7 +302,7 @@ function HoldRow({
         <LabelT id="labels.hold-status" value={hold.status}>{holdStatusLabels[hold.status]}</LabelT> · {date(hold.windowStart)}–{date(hold.windowEnd)}
       </span>
       {hold.issue && (
-        <span className={`planning-badge ${hold.issue}`}>
+        <span className={`status-pill status-pill--${hold.issue === "conflict" ? "error" : "warning"} planning-badge ${hold.issue}`}>
           {hold.issue === "conflict" ? <T id="event-planning.hold-row.conflict-short" values={{ number: number(hold.shortfall) }}>{"Conflict: {number} short"}</T> : <T id="event-planning.hold-row.warning-short" values={{ number: number(hold.shortfall) }}>{"Warning: {number} short"}</T>}
         </span>
       )}
@@ -349,12 +349,12 @@ function NeedRow({
         {need.basis === "per_guest" ? <T id="event-planning.need-row.per-guest-needs" values={{ number: number(need.quantity), unit: need.unit, number2: number(need.required) }}>{"{number} {unit} per guest → needs {number2} {unit}"}</T> : <T id="event-planning.need-row.needs" values={{ number: number(need.quantity), unit: need.unit, number2: number(need.required) }}>{"{number} {unit} → needs {number2} {unit}"}</T>}
       </span>
       {need.shortage !== null && need.shortage > 0 && (
-        <span className="planning-badge conflict">
+        <span className="status-pill status-pill--error planning-badge conflict">
           <T id="event-planning.need-row.short" values={{ number: number(need.shortage), unit: need.unit }}>{"Short {number} {unit}"}</T>
           {need.orderBy ? <T id="event-planning.need-row.order-by" values={{ orderBy: date(need.orderBy) }}>{" · order by {orderBy}"}</T> : ""}
         </span>
       )}
-      {need.shortage === 0 && <span className="planning-badge ok"><T id="event-planning.need-row.covered">Covered</T></span>}
+      {need.shortage === 0 && <span className="status-pill status-pill--success planning-badge ok"><T id="event-planning.need-row.covered">Covered</T></span>}
       {need.shortage === null && <span className="muted"><T id="event-planning.need-row.allocated-once-the-event-is">Allocated once the event is Closed</T></span>}
       {canEdit && (
         <Button variant="destructive-ghost" aria-label={`Remove ${need.itemName}`} onClick={onRemove}>

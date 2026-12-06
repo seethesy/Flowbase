@@ -47,21 +47,11 @@
   gap: 8px;
   align-items: center;
 }
-.planning-badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.85em;
-}
-.planning-badge.conflict,
 .planning-conflict.conflict {
   background: var(--danger-bg, #fde8e8);
 }
-.planning-badge.warning,
 .planning-conflict.warning {
   background: var(--warning-bg, #fff4d6);
-}
-.planning-badge.ok {
-  background: var(--success-bg, #e3f5e8);
 }
 .planning-conflict {
   padding: 8px 12px;

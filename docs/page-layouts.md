@@ -816,6 +816,21 @@ Each page grid registers its `PageTools` (nested grids too).
   `variant="destructive"`, an icon or row Delete `destructive-ghost`; disabled
   red buttons don't fade. Removing a filter in live edit is neutral.
   `tests/core/red-delete-buttons.test.ts` guards it.
+- **One look per element** (FLOW-597): buttons, dropdowns, inputs, pills,
+  badges, filter bars and cards each have one look, set only by the shared
+  styles (`globals.css`, `tokens.css`, `src/components`); the two variants
+  are the danger button and the segmented control (a Button keeps its shared
+  `variant` and `size`). A feature may set only what a pill or status says,
+  its colors (`--pill-bg`/`-fg` or a `pill--<tone>`, `--status-bg`/`-fg` or a
+  `status-pill--<tone>`); `tests/core/one-look.test.ts` fails on a stylesheet
+  outside the shared ones that sets a background or border on `.btn`, a pill,
+  `.badge` or a card. Inputs are 12 px with 7 px corners.
+- **Status is a colored bubble** (FLOW-597): every status (an event's, an
+  invoice's, an order list's, a planning hold's, `StatusBadge`, the active
+  proposal) is `.status-pill`: a dot and the label on the status's tint, one
+  color per status across the app, in the page header's Status control, fields,
+  tables, lists and the calendar alike. Pick up and Drop on task rows are
+  ordinary buttons.
 - **Loading** (FLOW-450): one `LoadingIndicator` (spinner and "Loading …" line,
   `role="status"`) where something loads and the `TopLoadingBar` while a page's
   first data or an indicator is on screen; neither shows for loads under

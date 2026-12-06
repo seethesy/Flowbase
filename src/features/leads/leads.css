@@ -44,7 +44,7 @@
 .lead-notes-cell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 /* FLOW-436: the record's warnings, in line with the page title. */
 .record-title-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.record-warnings-badge { display: inline-flex; align-items: center; gap: 4px; border: 0; cursor: pointer; font: inherit; }
+.record-warnings-badge { display: inline-flex; align-items: center; gap: 4px; border: 0; cursor: pointer; font-family: inherit; }
 .record-warnings-popover {
   z-index: var(--z-popover);
   min-width: 260px;

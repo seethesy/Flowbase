@@ -44,7 +44,9 @@ import { RoleManager } from "./role-manager";
 // Admin configuration chrome, so its wording isn't wrapped in <T> (like the
 // live-edit chrome in src/app); the card titles are (FLOW-471).
 
-const pillClass = (level: string) => `perm-pill perm-pill--${level}`;
+// FLOW-597: the shared pill, a tone per level.
+const levelTone: Record<string, string> = { none: "neutral", read: "info", own: "warning", write: "success" };
+const pillClass = (level: string) => `pill pill--${levelTone[level] ?? "neutral"} perm-pill perm-pill--${level}`;
 const dashboardBuiltins: BuiltinBlock[] = dashboardCards.map((card) => ({
   id: card.key,
   name: card.label,

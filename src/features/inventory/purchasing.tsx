@@ -43,7 +43,7 @@ const flow: OrderListStatus[] = ["draft", "submitted", "approved", "ordered", "p
 
 function OrderListStatusPill({ status }: { status: OrderListStatus }) {
   return (
-    <span className={`badge ${statusTone[status]}`}>
+    <span className={`status-pill status-pill--${statusTone[status]}`}>
       <LabelT id="labels.order-list-status" value={status}>{statusLabels[status]}</LabelT>
     </span>
   );

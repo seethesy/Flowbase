@@ -6,8 +6,8 @@
 .structured-beo-approval h3 { margin: 0 0 4px; font-size: 0.9rem; }
 .structured-beo-part { display: flex; flex-direction: column; gap: 8px; }
 .structured-beo-part-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.structured-beo-tag { padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; border: 1px solid var(--doc-proposal); color: var(--doc-proposal); }
-.structured-beo-tag-overridden { background: var(--doc-proposal); color: var(--surface); }
+.structured-beo-tag { --pill-fg: var(--doc-proposal); }
+.structured-beo-tag-overridden { --pill-bg: var(--doc-proposal); --pill-fg: var(--surface); }
 .structured-beo-group h4 { margin: 4px 0; }
 .structured-beo-kitchen { display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; }
 .structured-beo-kitchen textarea { min-height: 48px; }

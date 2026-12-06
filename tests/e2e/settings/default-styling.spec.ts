@@ -7,7 +7,7 @@ import { fallGala, juniper, lead } from "../fixtures";
 import { expectNoCrowding } from "../no-crowding";
 import { inspectorTab, saveAndExit, select, startEditing } from "../live-edit";
 import { builtin, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { reportBlocks, reportTables, saveCodeLayout, sweepScreens } from "./default-styling-helpers";
+import { reportBlocks, reportElements, reportTables, saveCodeLayout, sweepScreens } from "./default-styling-helpers";
 
 // batch-default-styling (FLOW-594 to FLOW-599) on the real Worker and
 // database: one default look across every page grid.
@@ -23,14 +23,21 @@ async function blockAndCard(_page: Page, block: ReturnType<Page["locator"]>, car
 const tableLook = { headerFill: "rgb(242, 247, 243)", headerPx: "11px", cellPx: "12px", divider: "1px solid rgb(238, 242, 236)" };
 
 test.describe("every routed page (sweep)", () => {
-  test("organizers fill their cells (FLOW-594 AC3), every organizer folds (FLOW-595 AC1) and every table has one look (FLOW-596 AC1)", async ({ page }) => {
+  test("organizers fill their cells (FLOW-594 AC3), every organizer folds (FLOW-595 AC1), every table has one look (FLOW-596 AC1) and every element kind one look (FLOW-597 AC1)", async ({ page }) => {
     test.setTimeout(15 * 60_000);
     await page.setViewportSize(desktop);
     const record = lead({ name: "Sweep lead" });
     await seedLeads([record]);
     await seedRecords({ clients: [juniper()], events: [fallGala()] });
+    // FLOW-597: every look seen per element kind (and its shared variant).
+    const looks = new Map<string, Map<string, string>>();
     for (const path of [...sweepScreens, `/leads/${record.id}`, `/clients/${juniper().id}`, `/events/${fallGala().id}`]) {
       await saveCodeLayout(page, path);
+      for (const element of await reportElements(page)) {
+        const seen = looks.get(element.kind) ?? new Map<string, string>();
+        if (!seen.has(element.look)) seen.set(element.look, `${path} ${element.where}`);
+        looks.set(element.kind, seen);
+      }
       for (const block of await reportBlocks(page)) {
         expect.soft(block.shortBy, `${path} ${block.id}: its card stops short of the cell`).toBeLessThanOrEqual(1);
         expect.soft(block.folds, `${path} ${block.id}: no fold control`).toBe(true);
@@ -42,6 +49,10 @@ test.describe("every routed page (sweep)", () => {
         if (table.divider) expect.soft(table.divider, `${path} ${table.table}: row divider`).toBe(tableLook.divider);
       }
     }
+    for (const [kind, seen] of looks)
+      expect.soft([...seen].map(([look, where]) => `${look} (first at ${where})`), `${kind}: more than one look`).toHaveLength(1);
+    // The status bubble has its dot.
+    for (const look of looks.get("status:bubble")?.keys() ?? []) expect.soft(look).toContain("dot=true");
   });
 });
 
@@ -205,5 +216,43 @@ test.describe("FLOW-596: one table look", () => {
     expect(await grid.locator("tbody tr").first().locator(":is(th, td)").first().evaluate((cell) => getComputedStyle(cell).position)).toBe("sticky");
     await expect(grid.locator("thead th").first()).toHaveCSS("background-color", tableLook.headerFill);
     await expect(grid.locator("thead th").first()).toHaveCSS("font-size", tableLook.headerPx);
+  });
+});
+
+test.describe("FLOW-597: one look per element", () => {
+  test("an event's status is the same bubble in its header, the Events table and the calendar (AC2), uncrowded with the editor open", async ({ page }) => {
+    await page.setViewportSize(desktop);
+    const event = { ...fallGala(), status: "negotiation" as const };
+    await seedRecords({ clients: [juniper()], events: [event] });
+    // The bubble's shape (corners, text, the dot) and its status's colors.
+    const bubbleShape = (locator: ReturnType<Page["locator"]>) =>
+      locator.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const dot = getComputedStyle(element, "::before");
+        return [style.borderRadius, style.fontSize, style.fontWeight, style.paddingLeft, dot.content !== "none" && dot.width].join(" ");
+      });
+    const bubbleLook = async (locator: ReturnType<Page["locator"]>) =>
+      `${await bubbleShape(locator)} ${await locator.evaluate((element) => `${getComputedStyle(element).backgroundColor} ${getComputedStyle(element).color}`)}`;
+    await page.goto(`/#/events/${event.id}`);
+    const header = page.locator(".record-heading-meta .status-pill").first();
+    await expect(header).toContainText("Negotiation");
+    const inHeader = await bubbleLook(header);
+    const headerShape = await bubbleShape(header);
+    expect(headerShape).toMatch(/ 6px$/);
+    await startEditing(page);
+    await expectNoCrowding(page.locator(".record-heading-meta"));
+    // The Events table under the calendar, on the event's month.
+    await page.goto(`/#/events/overview?date=${event.date}`);
+    // It lists the calendar's status (FLOW-373), in the same bubble.
+    const row = page.locator(".calendar-events-table").getByRole("row").filter({ hasText: event.title }).first();
+    const inTable = row.locator(".status-pill").first();
+    await expect(inTable).toBeVisible();
+    expect(await bubbleShape(inTable)).toBe(headerShape);
+    // The calendar's event panel (a row of its table opens it, FLOW-373).
+    await expect(page.locator(".calendar-event").filter({ hasText: event.title }).first()).toBeVisible();
+    await row.click();
+    const inCalendar = page.getByRole("dialog").locator(".status-pill").first();
+    await expect(inCalendar).toContainText("Negotiation");
+    expect(await bubbleLook(inCalendar)).toBe(inHeader);
   });
 });

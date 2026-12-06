@@ -151,17 +151,10 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.photo-tag {
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 12px;
-  background: #fff;
-}
-.photo-tag.is-on {
-  background: var(--sidebar);
-  border-color: var(--sidebar);
-  color: #fff;
+/* FLOW-597: the shared pill; off it is outlined. */
+.photo-tag:not(.is-on) {
+  --pill-bg: var(--surface);
+  border-color: var(--border);
 }
 .photo-details {
   display: flex;
