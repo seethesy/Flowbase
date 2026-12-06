@@ -7,7 +7,7 @@ import type { TextKind } from "../../../shared/text-style";
 // One description per element, independent of the saved layout format. The
 // page/box profiles preserve today's capabilities; future tickets can change
 // an entry without adding another inspector or toolbar branch.
-export type InspectorTabId = "content" | "layout" | "style" | "visibility";
+export type InspectorTabId = "content" | "layout" | "grid" | "style" | "visibility";
 export type StyleKind = "card" | "box" | "inline" | "button";
 type Profile = { tabs: readonly InspectorTabId[]; actions: readonly string[]; style?: StyleKind; styles?: readonly string[] };
 type ElementDescription = Profile & {
@@ -20,6 +20,8 @@ type ElementDescription = Profile & {
   box?: Profile;
 };
 const full: InspectorTabId[] = ["content", "layout", "style", "visibility"];
+// FLOW-589: an organizer with an inner grid edits it in its own Grid tab.
+const organizer: InspectorTabId[] = ["content", "layout", "grid", "style", "visibility"];
 const inline: InspectorTabId[] = ["content", "style", "visibility"];
 const gridActions = ["edit", "move", "lock", "hide", "forward", "back", "delete"];
 const surface = ["fill", "text", "border", "corners", "spacing", "accent"];
@@ -32,14 +34,14 @@ const entry = (name: string, style: StyleKind, tabs: readonly InspectorTabId[], 
 // FLOW-525: S, M and L on the mini toolbar of every text.
 const sized = (actions: readonly string[]) => [...actions.slice(0, -1), "small", "normal", "large", ...actions.slice(-1)];
 export const elementKinds = {
-  block: entry("Card", "card", full, gridActions),
+  block: entry("Card", "card", organizer, gridActions),
   // FLOW-580: custom cards are the four organizers: Card (content), Note (a
   // notes doc), Fields (one record's fields as boxes) and Table (a list's
   // rows, the `card` kind); content can be added into Card, Note and Fields.
   card: entry("Table", "card", full, gridActions),
-  "card-organizer": entry("Card", "card", full, gridActions),
-  "note-organizer": entry("Note", "card", full, gridActions),
-  fields: entry("Fields", "card", full, gridActions),
+  "card-organizer": entry("Card", "card", organizer, gridActions),
+  "note-organizer": entry("Note", "card", organizer, gridActions),
+  fields: entry("Fields", "card", organizer, gridActions),
   "table-card": entry("Table", "card", full, gridActions),
   box: entry("Box", "box", full, gridActions),
   field: entry("Field box", "box", full, ["move", "lock", "hide", "forward", "back", "delete"]),

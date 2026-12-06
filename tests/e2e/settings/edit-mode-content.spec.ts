@@ -26,12 +26,12 @@ const text = (id: string, variant: string, words: string, x: number, y: number, 
 // The bar's list, then a heading, words and a note, then an empty row. Saved
 // loose, they open in organizers (FLOW-580/581): Cards "Card" and "Card 2",
 // and a Note organizer "Notes", each keeping the element's id.
-async function seedBar(page: Page, blocks: LayoutBlock[] = []) {
+async function seedBar(page: Page, blocks: LayoutBlock[] = [], wordsExtra: Record<string, unknown> = {}) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH);
   const doc = rowsDoc(
     [row([10000], 3000), row([3400, 3300, 3300], 2000), row([5000, 5000], 2000)],
-    [builtin("list", 0, 0), text("heading-1", "heading", "Bar heading", 0, 1), text("text-1", "text", "Bar words", 1, 1), text("note-1", "note", "Bar note", 2, 1), ...blocks],
+    [builtin("list", 0, 0), text("heading-1", "heading", "Bar heading", 0, 1), text("text-1", "text", "Bar words", 1, 1, wordsExtra), text("note-1", "note", "Bar note", 2, 1), ...blocks],
   );
   const result = await putLayout(page, KEY, doc);
   expect(result.status, JSON.stringify(result.body)).toBe(200);
@@ -117,31 +117,20 @@ test("FLOW-525 AC3: a heading set to L is 26 px and words set to L 17 px after s
   expect(boxOf(doc, "heading-1")).toMatchObject({ style: { font: { size: "large" } } });
 });
 
-test("FLOW-525 AC4: Advanced exact size, italic, highlight and center persist; Default removes them", async ({ page }) => {
-  await seedBar(page);
-  await startEditing(page);
-  await selectInside(page, editBlock(page, KEY, "text-1"), "Card 2", "Text");
-  const content = await inspectorTab(page, "Content");
-  await content.getByRole("button", { name: "Advanced ›" }).click();
-  const exact = content.getByRole("spinbutton", { name: "Exact size px" });
-  await exact.fill("22");
-  await content.getByRole("checkbox", { name: "Italic" }).check();
-  await content.getByRole("button", { name: "Pick highlight" }).click();
-  await content.getByRole("button", { name: "Highlight: Soft green" }).click();
-  await content.getByRole("button", { name: "Center" }).click();
-  await saveAndExit(page);
-  await page.reload();
+test("FLOW-593 AC3, AC6: an element's Content tab has S/M/L only; words saved with an exact size, italic, highlight and center still render them; Default removes them", async ({ page }) => {
+  await seedBar(page, [], { style: { font: { px: 22, italic: true, highlight: "#edf3ee", align: "center" } } });
   const words = viewBlock(page, KEY, "text-1").locator(".layout-box-text");
   await expect(words).toHaveCSS("font-size", "22px");
   await expect(words).toHaveCSS("font-style", "italic");
   await expect(words).toHaveCSS("text-align", "center");
-  expect(boxOf((await stored(KEY))!, "text-1")).toMatchObject({
-    style: { font: { px: 22, italic: true, highlight: "#edf3ee", align: "center" } },
-  });
 
   await startEditing(page);
   await selectInside(page, editBlock(page, KEY, "text-1"), "Card 2", "Text");
-  await (await inspectorTab(page, "Content")).getByRole("button", { name: "Default text" }).click();
+  const content = await inspectorTab(page, "Content");
+  await expect(content.getByRole("button", { name: /^Advanced/ })).toHaveCount(0);
+  await expect(content.getByRole("spinbutton", { name: /Exact size/ })).toHaveCount(0);
+  await expect(content.getByRole("checkbox", { name: "Italic" })).toHaveCount(0);
+  await content.getByRole("button", { name: "Default text" }).click();
   await saveAndExit(page);
   await page.reload();
   await expect(viewBlock(page, KEY, "text-1").locator(".layout-box-text")).toHaveCSS("font-style", "normal");

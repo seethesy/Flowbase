@@ -24,6 +24,7 @@ import {
   MIN_ROW,
   sameLine,
   type GridDoc as AnyGridDoc,
+  downAt,
   sameSlot,
   lineFolded,
   slotKey,
@@ -49,7 +50,10 @@ import {
   fitLineHeight,
   removeRow,
   lineName,
-  moveBlock,
+  dropBlock,
+  mergeDown,
+  mergeDownProblem,
+  unmergeDown,
   nudgeFree,
   occupant,
   placeName,
@@ -73,8 +77,11 @@ import { notePress, pointerPressing, pressTarget, selectByKeyboard, stepChildren
 // holding the selection, is tinted and outlined, the others' guides fade, and
 // a bar above it has its quick actions (FLOW-528). Empty cells are outlined
 // with "+" to put something there. Elements move by dragging them (or their
-// Move handle) onto another cell, which swaps when it is taken, or with the
-// keyboard: Enter picks up, the arrow keys move, Enter drops, Esc cancels.
+// Move handle) by the drop rules (FLOW-591, dropBlock): onto an empty cell it
+// goes in; onto a filled cell the occupant moves down into a new row below;
+// onto the space between rows or under the last a new row holds it, its
+// insertion line drawn while dragging. With the keyboard: Enter picks up, the
+// arrow keys move, Enter drops, Esc cancels.
 // Every edit applies at once; Undo takes it back (FLOW-455), and a refused
 // edit says why. "Show grid lines" off hides the guides, not the selection.
 // Edit chrome: its wording isn't wrapped in <T>.
@@ -96,15 +103,55 @@ export function contentHeight(row: HTMLElement | null): number {
   return Math.round(height);
 }
 
+// FLOW-592 Fit content for the whole grid: each row's and stack row's content
+// height, measured the same way, and each merged-down cell's (FLOW-590)
+// element's own height, laid out for a moment at its content's height.
+export function measureGrid(gridKey: string) {
+  const rows = new Map<string, number>();
+  const spans = new Map<string, number>();
+  const root = document.querySelector<HTMLElement>(`[role="group"][data-grid-key="${CSS.escape(gridKey)}"]`);
+  for (const row of root?.querySelectorAll<HTMLElement>(":scope > .grid-row") ?? []) {
+    const y = row.dataset.row!;
+    const scale = screenScale(row);
+    row.classList.add("is-measuring");
+    rows.set(y, Math.round(row.getBoundingClientRect().height / scale));
+    for (const sub of row.querySelectorAll<HTMLElement>(":scope > .grid-stack > .grid-subrow"))
+      rows.set(`${y}.${sub.dataset.stack!.split(".")[1]}.${sub.dataset.sub}`, Math.round(sub.getBoundingClientRect().height / scale));
+    row.classList.remove("is-measuring");
+    for (const cell of row.querySelectorAll<HTMLElement>(":scope > *")) {
+      if (cell.style.position !== "absolute") continue;
+      const x = Number.parseInt(cell.style.gridColumn, 10) - 1;
+      const height = cell.style.height;
+      cell.style.height = "auto";
+      spans.set(`${y}:${x}`, Math.round(cell.getBoundingClientRect().height / scale));
+      cell.style.height = height;
+    }
+  }
+  return {
+    content: (ref: LineRef) => rows.get(ref.at !== undefined ? `${ref.y}.${ref.at}.${ref.sub}` : `${ref.y}`) ?? 0,
+    spanning: (slot: Slot) => spans.get(`${slot.y}:${slot.x}`) ?? 0,
+  };
+}
+
 // A grid's row on screen, by the grid's key.
 export const rowElement = (gridKey: string, y: number) =>
   document.querySelector<HTMLElement>(`[role="group"][data-grid-key="${CSS.escape(gridKey)}"] > .grid-row[data-row="${y}"]`);
 
 // FLOW-528: a row's quick actions, on the canvas's bar over the active row
 // and in the Grid panel. Each is one edit, so one undo step.
-export function rowActions<D extends AnyGridDoc>(doc: D, y: number, names: Names, measure: () => number) {
+// FLOW-590: with a cell of the row picked or selected, Merge down (or
+// Unmerge) for it; disabled, with the reason, where it can't merge down.
+export type RowAction = { label: string; run: () => GridResult<AnyGridDoc>; disabled?: string };
+export function rowActions<D extends AnyGridDoc>(doc: D, y: number, names: Names, measure: () => number, cell?: Slot): RowAction[] {
   const row = doc.grid.rows[y];
+  const mine = cell && cell.y === y && !inStack(cell) ? cell : undefined;
+  const merge: RowAction[] = !mine
+    ? []
+    : downAt(doc.grid, mine)
+      ? [{ label: "Unmerge down", run: () => unmergeDown(doc, mine, names) }]
+      : [{ label: "Merge down", run: () => mergeDown(doc, mine, names), disabled: mergeDownProblem(doc, mine, names) }];
   return [
+    ...merge,
     { label: "+ Row above", run: () => addRow(doc, {}, y, y) },
     { label: "+ Row below", run: () => addRow(doc, {}, y + 1, y) },
     { label: "+ Column", run: () => addColumn(doc, { y }, row?.cols.length ?? 0) },
@@ -149,7 +196,8 @@ export type ItemFrame = {
   groupLead: boolean;
 };
 
-type Carry = { id: string; to: Slot | null; pointer: boolean };
+// `between`: over the space between rows (or under the last), the new row's index (FLOW-591).
+type Carry = { id: string; to: Slot | null; pointer: boolean; between?: number };
 // `scale` is the live-edit zoom's screen px per layout px when the drag began
 // (FLOW-490), so a drag at 75% moves a divider as far as the pointer went.
 type ColumnDrag = { ref: LineRef; index: number; startX: number; pairPx: number; start: number[]; first: number; scale: number };
@@ -365,6 +413,17 @@ export function GridCanvas<I extends GridItem>({
       selectAll: multiSelect
         ? () => editor?.selectGroup(doc.blocks.filter(blockShown).map((item) => selectionFor(item, slotOf(item), [...crumbs, ...slotCrumbs(doc, slotOf(item))])))
         : undefined,
+      select: (id, additive) => {
+        const item = doc.blocks.find((each) => each.id === id && blockShown(each));
+        if (!item) return;
+        const selection = selectionFor(item, slotOf(item), [...crumbs, ...slotCrumbs(doc, slotOf(item))]);
+        if (additive && multiSelect) editor?.toggleSelect(selection);
+        else editor?.select(selection);
+      },
+      itemKey: (id) => {
+        const item = doc.blocks.find((each) => each.id === id);
+        return item ? selectionFor(item, slotOf(item), []).key : id;
+      },
     }),
     // selectionFor and crumbs are rebuilt each render; doc stands for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -382,6 +441,7 @@ export function GridCanvas<I extends GridItem>({
 
   // ---- Moving ------------------------------------------------------------------
   const target = carry?.to ?? null;
+  const dropAt = (c: Carry) => (c.to ? c.to : c.between !== undefined ? { between: c.between } : null);
   // A cell's box on screen: its free area, its empty cell or its element.
   const cellBox = (slot: Slot) => {
     const key = `[data-grid-key="${CSS.escape(gridKey)}"][data-slot-key="${slotKey(slot)}"]`;
@@ -401,7 +461,17 @@ export function GridCanvas<I extends GridItem>({
     const cy = ((pointer.y - box.top) / box.height) * FREE_TOTAL;
     return { x: clamp(Math.round(cx - w / 2), 0, FREE_TOTAL - w), y: clamp(Math.round(cy - h / 2), 0, FREE_TOTAL - h), w, h };
   };
-  const preview = carry && target ? moveBlock(doc, carry.id, target, names, { free: freeDrop(carry.id, target) }) : null;
+  const preview = carry && dropAt(carry) ? dropBlock(doc, carry.id, dropAt(carry)!, names, { free: target ? freeDrop(carry.id, target) : undefined }) : null;
+  // FLOW-591: the space between rows (or under the last) under the pointer: the new row's index.
+  const betweenUnder = (clientY: number): number | undefined => {
+    const root = own.current;
+    if (!root) return undefined;
+    const rows = [...root.querySelectorAll<HTMLElement>(":scope > .grid-row")].map((row) => row.getBoundingClientRect());
+    const box = root.getBoundingClientRect();
+    if (!rows.length || clientY < box.top - 24 || clientY > box.bottom + 64) return undefined;
+    if (rows.some((rect) => clientY >= rect.top && clientY <= rect.bottom)) return undefined;
+    return rows.filter((rect) => rect.bottom < clientY).length;
+  };
   const slotUnder = (clientX: number, clientY: number): Slot | null => {
     for (const element of document.elementsFromPoint(clientX, clientY)) {
       const cell = (element as HTMLElement).closest?.<HTMLElement>("[data-slot-key]");
@@ -417,7 +487,9 @@ export function GridCanvas<I extends GridItem>({
       return false;
     }
     setCarry({ id, to: pointer ? null : slotOf(item), pointer });
-    say(pointer ? `Moving ${names(id)}. Drop it on a cell; a taken cell swaps.` : `Picked up ${names(id)}. Arrow keys choose where it goes, Enter drops it, Esc cancels.`);
+    say(pointer
+      ? `Moving ${names(id)}. Drop it on an empty cell, on a filled one (its occupant moves down a row), or between rows for a new row.`
+      : `Picked up ${names(id)}. Arrow keys choose where it goes, Enter drops it, Esc cancels.`);
     return true;
   };
   const drop = () => {
@@ -425,9 +497,9 @@ export function GridCanvas<I extends GridItem>({
     if (carry.to) {
       const item = doc.blocks.find((b) => b.id === carry.id);
       const free = freeDrop(carry.id, carry.to);
-      if (item && (free || !sameSlot(slotOf(item), carry.to))) run(moveBlock(doc, carry.id, carry.to, names, { free }));
+      if (item && (free || !sameSlot(slotOf(item), carry.to))) run(dropBlock(doc, carry.id, carry.to, names, { free }));
       else say("Dropped where it was. Nothing changed.");
-    }
+    } else if (carry.between !== undefined) run(dropBlock(doc, carry.id, { between: carry.between }, names));
     setCarry(null);
   };
   // Pointer moves while carrying, and the drag-to-move threshold.
@@ -467,7 +539,12 @@ export function GridCanvas<I extends GridItem>({
       }
       if (!carry?.pointer) return;
       const slot = slotUnder(event.clientX, event.clientY);
-      if (slot && !(carry.to && sameSlot(carry.to, slot))) setCarry({ ...carry, to: slot });
+      if (slot) {
+        if (!(carry.to && sameSlot(carry.to, slot))) setCarry({ ...carry, to: slot, between: undefined });
+        return;
+      }
+      const between = betweenUnder(event.clientY);
+      if (between !== undefined && (carry.to || carry.between !== between)) setCarry({ ...carry, to: null, between });
     };
     const up = () => {
       pending.current = null;
@@ -511,14 +588,14 @@ export function GridCanvas<I extends GridItem>({
     return () => document.removeEventListener("keydown", onKey, true);
   }, [carry, columnDrag, edgeDrag, freeDrag, say]);
   useEffect(() => {
-    if (!carry || !preview || !carry.to) return;
+    if (!carry || !preview || (!carry.to && carry.between === undefined)) return;
     // Still over its own cell: "Picked up …" stays.
     const from = doc.blocks.find((block) => block.id === carry.id);
-    if (from && sameSlot(slotOf(from), carry.to)) return;
+    if (from && carry.to && sameSlot(slotOf(from), carry.to)) return;
     say(preview.ok ? preview.outcome.message : preview.reason, !preview.ok);
-    // preview follows carry.to.
+    // preview follows carry.to and carry.between.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [carry?.to && slotKey(carry.to)]);
+  }, [carry?.to && slotKey(carry.to), carry?.between]);
 
   // The cell next to `from` in an arrow key's direction, on screen.
   const neighbour = (from: Slot, key: string): Slot | null => {
@@ -882,7 +959,21 @@ export function GridCanvas<I extends GridItem>({
   );
   const sameExact = (a: Exact | null, ref: LineRef, index: number | "height") => Boolean(a && sameLine(a.ref, ref) && a.index === index);
 
-  const lineChrome = (ref: LineRef, line: GridLine) => {
+  // FLOW-591: where a dragged element would go as a new row, on the row below
+  // that line (or under the last row).
+  const insertRow = (ref: LineRef) => {
+    if (!carry || carry.between === undefined || inStack(ref)) return null;
+    const last = ref.y === view.grid.rows.length - 1 && carry.between === view.grid.rows.length;
+    if (carry.between !== ref.y && !last) return null;
+    return <div className={`layout-insert-row${last ? " is-below" : ""}`} data-insert-row={carry.between} aria-hidden="true" />;
+  };
+  const lineChrome = (ref: LineRef, line: GridLine) => (
+    <>
+      {insertRow(ref)}
+      {lineGuides(ref, line)}
+    </>
+  );
+  const lineGuides = (ref: LineRef, line: GridLine) => {
     if (!gridLines) return null;
     const noun = capital(lineNoun(ref));
     const total = line.cols.reduce((a, b) => a + b, 0) || 1;
@@ -899,8 +990,8 @@ export function GridCanvas<I extends GridItem>({
       >
         {!sub && (
           <div className="layout-row-actions" role="toolbar" aria-label={`Row ${ref.y + 1} actions`}>
-            {rowActions(doc, ref.y, names, () => contentHeight(rowElement(gridKey, ref.y))).map((action) => (
-              <button key={action.label} type="button" onClick={() => run(action.run())}>
+            {rowActions(doc, ref.y, names, () => contentHeight(rowElement(gridKey, ref.y)), held).map((action) => (
+              <button key={action.label} type="button" disabled={Boolean(action.disabled)} title={action.disabled} onClick={() => run(action.run() as GridResult<GridDoc<I>>)}>
                 {action.label}
               </button>
             ))}

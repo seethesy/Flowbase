@@ -5,14 +5,14 @@ import { addTile, cancelEditing, inspector, inspectorTab, saveAndExit, startEdit
 import { boxOf, builtin, editBlock, GAP, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
 import type { LayoutBlock } from "../../../shared/layout";
 
-// FLOW-533 (an organizer's own grid in its Layout tab; one "+ Add"), FLOW-534
+// FLOW-533 (an organizer's own grid, in its Grid tab since FLOW-589; one "+ Add"), FLOW-534
 // (spacing you can see; Settings cards stop padding out) and FLOW-535
 // (column-based collapse; Notes collapsible) on the real Worker and database.
 test.use({ openCards: false });
 
 const open = { allowed: true, start: "open" as const, stamp: "s1" };
 
-test("FLOW-533: a Fields organizer's grid is set in its Layout tab and its Content tab has one + Add (AC1, AC3)", async ({ page }) => {
+test("FLOW-533, FLOW-589 AC4: a Fields organizer's grid is set in its Grid tab and its Content tab has one + Add (AC1, AC3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto("/#/venues");
   await startEditing(page);
@@ -23,9 +23,9 @@ test("FLOW-533: a Fields organizer's grid is set in its Layout tab and its Conte
   await expect(content.getByRole("button", { name: "+ Add", exact: true })).toHaveCount(1);
   await expect(content.getByRole("group", { name: "Box layout" })).toHaveCount(0);
   await expect(content.getByRole("combobox", { name: /Add text|Add field or text/ })).toHaveCount(0);
-  // AC1: Columns 3 and Rows 2 in the Layout tab.
-  const layout = await inspectorTab(page, "Layout");
-  const inside = layout.getByRole("region", { name: "Inside this organizer" });
+  // AC1: Columns 3 and Rows 2 in the Grid tab (FLOW-589 moved them from Layout).
+  const grid = await inspectorTab(page, "Grid");
+  const inside = grid.getByRole("region", { name: "Inside this organizer" });
   // Step each from where the new card starts to Columns 3 and Rows 2.
   for (const [name, target] of [["Columns", 3], ["Rows", 2]] as const) {
     const start = Number(await inside.getByRole("spinbutton", { name }).inputValue());

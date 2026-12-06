@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pageDefaultsSchema, type PageDefaults } from "./page-defaults";
 
 // The live-edit color palette (FLOW-456): the Flowbase colors every color
 // control offers, in this order, then the Admin's saved colors ("Your colors"),
@@ -47,7 +48,9 @@ export const flowbaseColors: readonly PaletteColor[] = [
 const hexPattern = /^#[0-9a-fA-F]{6}$/;
 export const isHexColor = (value: string) => hexPattern.test(value);
 
-export type PaletteDoc = { version: typeof PALETTE_VERSION; colors: string[] };
+// FLOW-593: the app defaults every page's Page defaults start from, kept
+// beside the saved colors (Art, 2026-12-05).
+export type PaletteDoc = { version: typeof PALETTE_VERSION; colors: string[]; pageDefaults?: PageDefaults };
 export const emptyPalette = (): PaletteDoc => ({ version: PALETTE_VERSION, colors: [] });
 
 // What GET/PUT /api/layout-palette carry. Colors are lowercase 6-digit hex,
@@ -59,6 +62,7 @@ export const paletteSchema: z.ZodType<PaletteDoc> = z
       .array(z.string().regex(hexPattern, "Use a color such as #327459.").transform((value) => value.toLowerCase()))
       .max(MAX_CUSTOM_COLORS, `Keep at most ${MAX_CUSTOM_COLORS} of your colors.`)
       .refine((colors) => new Set(colors).size === colors.length, "Each color is saved once."),
+    pageDefaults: pageDefaultsSchema.optional(),
   })
   .strict() as unknown as z.ZodType<PaletteDoc>;
 

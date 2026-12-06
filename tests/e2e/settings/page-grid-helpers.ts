@@ -84,7 +84,7 @@ export async function halfWidthAndMove(page: Page, pageKey: string, name: string
   const label = (await item.getAttribute("aria-label")) ?? "";
   const rowNumber = Number(/, row (\d+)/.exec(label)?.[1] ?? "1");
   await pressFrame(item);
-  await (await openGridPanel(page)).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
+  await (await gridRow(page, rowNumber)).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
   await expect(editGrid(page, pageKey).getByRole("button", { name: `Empty cell, row ${rowNumber}, column 2`, exact: true })).toBeVisible();
   await item.focus();
   // FLOW-578: Space picks an organizer up (Enter steps inside it).
@@ -96,6 +96,13 @@ export async function halfWidthAndMove(page: Page, pageKey: string, name: string
 }
 // The editor panel's Grid tab (FLOW-576).
 export const openGridPanel = (page: Page) => openPanel(page, "Grid");
+// The Grid tab with row n active (FLOW-589: its actions are the active row's;
+// clicking the row in the layout map makes it active).
+export async function gridRow(page: Page, n: number | string) {
+  const panel = await openGridPanel(page);
+  await panel.getByRole("button", { name: `Row ${n} in the map`, exact: true }).click();
+  return panel;
+}
 
 // Boxes are in page coordinates, so a grid taller than the viewport measures
 // the same however far the page has scrolled.

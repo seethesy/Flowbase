@@ -60,16 +60,16 @@ async function editAndSave(page: Page, path: string) {
     await expect(page.getByRole("alert").filter({ hasText: /layout|grid|cell|row|column/i }), path).toHaveCount(0);
   } else await cancelEditing(page);
   const saved = await browserDb((db) => db.select().from(uiLayout).where(inArray(uiLayout.pageKey, keys)));
-  for (const row of saved) expect(row.layout.version, `${path} ${row.pageKey}`).toBe(7);
+  for (const row of saved) expect(row.layout.version, `${path} ${row.pageKey}`).toBe(8);
 }
 
-test("every main screen's page grids show guides and save as version 7 (AC5)", async ({ page, isMobile }) => {
+test("every main screen's page grids show guides and save as version 8 (AC5)", async ({ page, isMobile }) => {
   test.skip(isMobile, "One viewport is enough for this sweep.");
   test.setTimeout(10 * 60_000);
   for (const path of screens) await editAndSave(page, path);
 });
 
-test("record pages' page grids, nested event tab grids included, show guides and save as version 7 (AC5)", async ({ page, isMobile }) => {
+test("record pages' page grids, nested event tab grids included, show guides and save as version 8 (AC5)", async ({ page, isMobile }) => {
   test.skip(isMobile, "One viewport is enough for this sweep.");
   test.setTimeout(5 * 60_000);
   const record = lead({ name: "Grid sweep lead" });
