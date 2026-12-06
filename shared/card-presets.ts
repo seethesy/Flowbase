@@ -1,4 +1,5 @@
 import type { BlockStyle } from "./layout";
+import type { OrganizerKind } from "./organizers";
 export { readableText } from "./contrast";
 
 // An organizer's look (FLOW-547): four presets, each drawn in the organizer's
@@ -42,11 +43,9 @@ export function presetOf(style: BlockStyle | undefined): CardPreset | "custom" {
   return same(rest, legacyStandard) ? "soft" : "custom";
 }
 
-// FLOW-584: the organizer kinds. Each draws the four presets in its own way,
-// because each has different parts; the presets keep their names everywhere.
-export const organizerKinds = ["card", "note", "fields", "table"] as const;
-export type OrganizerKind = (typeof organizerKinds)[number];
-export const organizerKindNames: Record<OrganizerKind, string> = { card: "Card", note: "Note", fields: "Fields", table: "Table" };
+// FLOW-584: each organizer kind (FLOW-580, shared/organizers.ts) draws the
+// four presets in its own way, because each has different parts; the presets
+// keep their names everywhere.
 
 // How a preset draws one organizer kind, all in the organizer's accent color.
 // - frame: the organizer's border (a hairline, or the accent); Outline drops

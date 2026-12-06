@@ -25,12 +25,13 @@ export const recordPickerNouns: Partial<Record<SourceKey, string>> = {
   documents: "a document",
 };
 
-type PickerCard = Pick<CardConfig, "source" | "display"> & { picker?: boolean };
+type PickerCard = Pick<CardConfig, "source" | "display"> & { picker?: boolean; organizer?: CardConfig["organizer"] };
 
 // The source a Fields organizer could pick a record from: a main list shown as
 // boxes, of a source with records. Null for anything else.
 export function pickerSource(card: PickerCard): SourceKey | null {
-  if (card.source.type !== "list" || card.display.type !== "boxes") return null;
+  // A Card or Note organizer (FLOW-580) shows content, not a record.
+  if (card.organizer || card.source.type !== "list" || card.display.type !== "boxes") return null;
   return recordPickerNouns[card.source.list] ? card.source.list : null;
 }
 

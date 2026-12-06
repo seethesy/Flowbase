@@ -15,7 +15,8 @@ import {
   type BlockStyle,
 } from "../../../shared/layout";
 import { buttonContrastOk, DEFAULT_BUTTON_FILL, readableText } from "../../../shared/contrast";
-import { cardPresetNames, DEFAULT_ACCENT, presetLook, presetOf, presetStyle, type CardPreset, type OrganizerKind } from "../../../shared/card-presets";
+import { cardPresetNames, DEFAULT_ACCENT, presetLook, presetOf, presetStyle, type CardPreset } from "../../../shared/card-presets";
+import type { OrganizerKind } from "../../../shared/organizers";
 import { Choice, ColorField, SizePick, SpacingField, blockSpacing, boxSpacing, inlineSpacing } from "./inspector-controls";
 export { Choice, SpacingField as SpacingControl, blockSpacing, boxSpacing, inlineSpacing, hasCustomSpacing } from "./inspector-controls";
 export type { SpacingDefaults } from "./inspector-controls";

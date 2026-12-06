@@ -3,8 +3,8 @@ import { test, expect, type Page } from "../auth-fixture";
 import { browserDb } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutBlock, LayoutDoc } from "../../../shared/layout";
-import { builtin, editBlock, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { addCard, inspectorTab, saveAndExit, select, startEditing, styleSection } from "../live-edit";
+import { builtin, editBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
+import { addCard, inspectorTab, saveAndExit, select, selectInside, startEditing, styleSection } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 
 // FLOW-547 on the real Worker and database: the Style tab's four presets in
@@ -32,7 +32,7 @@ async function seed(page: Page, blocks: LayoutBlock[] = [], width = 1440, height
 }
 const presets = (style: ReturnType<Page["locator"]>) => style.getByRole("group", { name: "Presets" });
 
-test("AC1, AC3, AC5: a new Rows card starts as Soft among four presets; one part open at a time; no hex box outside the picker", async ({ page }) => {
+test("AC1, AC3, AC5: a new Table starts as Soft among four presets; one part open at a time; no hex box outside the picker", async ({ page }) => {
   // FLOW-546: UI checks run at 1280 x 800 with the editor open.
   await seed(page, [], 1280, 800);
   await startEditing(page);
@@ -83,7 +83,8 @@ test("AC2: Oreo with a red accent gives a red title band; Outline then a red bor
 test("AC4: a button set to Pill, L, Outlined and indigo shows so in view mode and after reload", async ({ page }) => {
   await seed(page, [button]);
   await startEditing(page);
-  await select(page, namedBlock(page, KEY, "Button"), "Button");
+  // FLOW-581: a saved loose button opens inside a Card.
+  await selectInside(page, editBlock(page, KEY, "button-1"), "Card", "Button");
   const style = await inspectorTab(page, "Style");
   const look = (await styleSection(style, "Button")).getByRole("group", { name: "Button look" });
   await look.getByRole("group", { name: "Shape" }).getByRole("button", { name: "Pill" }).click();
@@ -92,7 +93,9 @@ test("AC4: a button set to Pill, L, Outlined and indigo shows so in view mode an
   await look.getByRole("button", { name: "Pick button color", exact: true }).click();
   await look.getByRole("textbox", { name: "Button color hex" }).fill("#4f46e5");
   await saveAndExit(page);
-  expect((await stored())!.blocks.find((block) => block.id === "button-1")?.style).toMatchObject({
+  const card = (await stored())!.blocks.find((block) => block.id === "button-1");
+  const box = card?.kind === "card" && card.card.display.type === "boxes" ? card.card.display.boxes[0] : undefined;
+  expect(box?.style).toMatchObject({
     buttonShape: "pill", buttonSize: "large", buttonVariant: "outlined", buttonFill: "#4f46e5",
   });
   await page.reload();

@@ -4055,31 +4055,8 @@ button.layout-box-remove { color: var(--info); }
    Stripe's edge, Oreo's band) apply to every kind. Options set below a preset
    (a table's header fill, the Table part's stripes) still win, so these rules
    sit inside :where(). */
-/* A Note is a card: its title and its notes doc (the note itself, or the fold
-   section around it when people can collapse it, FLOW-535). */
-.layout-organizer-note > :is(.layout-text-note, .layout-notes-fold),
-.layout-organizer-note > .layout-block-body > :is(.layout-text-note, .layout-notes-fold) {
-  background: var(--layout-bg, var(--surface));
-  border: var(--hairline);
-  border-radius: var(--layout-radius, var(--radius));
-  box-shadow: var(--shadow-card);
-  padding: 16px 20px;
-}
-.layout-organizer-note .layout-notes-fold .layout-text-note { padding: 0; border: 0; background: none; }
-.layout-organizer-note.layout-preset-outline :is(.layout-text-note, .layout-notes-fold):not(.layout-notes-fold .layout-text-note) {
-  border: 1.5px solid var(--layout-accent, var(--primary));
-  box-shadow: none;
-}
-.layout-organizer-note.layout-preset-stripe :is(.layout-text-note, .layout-notes-fold):not(.layout-notes-fold .layout-text-note) {
-  border-left: 4px solid var(--layout-accent, var(--primary));
-}
-.layout-organizer-note.layout-preset-oreo :is(.layout-text-note, .layout-notes-fold) { overflow: hidden; }
-.layout-organizer-note.layout-preset-oreo :is(.layout-notes-fold > .layout-notes-fold__head, .layout-text-note:not(.layout-notes-fold .layout-text-note) .note-doc-heading) {
-  margin: -16px -20px var(--space-3);
-  padding: var(--space-3) 20px;
-  background: var(--layout-accent, var(--primary));
-}
-.layout-organizer-note.layout-preset-oreo :is(.layout-notes-fold__head, .note-doc-heading) :is(h3, a, span, button, svg) { color: #fff; }
+/* A Note (FLOW-580) is a card: the frame rules above draw it, and its notes
+   doc sits inside. */
 /* Stripe edges the notes doc in the accent; Oreo leaves it open (white). */
 :where(.layout-organizer-note.layout-preset-stripe) .note-doc-editor {
   padding-left: var(--space-2);
@@ -6004,3 +5981,14 @@ button.layout-delete.layout-delete--words {
 .nav-settings-preview > ul > li { margin-bottom: var(--space-2); }
 .nav-settings-preview-heading { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .nav-settings-preview li li { padding-left: 22px; opacity: 0.85; display: flex; align-items: center; gap: 4px; }
+
+/* FLOW-581: where dragged content goes inside a Card, Note or Fields organizer. */
+.layout-insert-line {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 0;
+  border-top: 2px solid var(--primary);
+  pointer-events: none;
+  z-index: var(--z-page-guide);
+}

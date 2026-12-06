@@ -118,7 +118,7 @@ test("a v4 block merged across two rows renders beside a stack of the two others
     [{ x: 0, y: 0, w: 1, h: 2 }]);
   await seed(page, v4, `/#/events/${fallGala().id}`, "events.detail");
   const [saved] = await browserDb((db) => db.select().from(uiLayout).where(eq(uiLayout.pageKey, "events.detail")));
-  expect(saved.layout.version).toBe(6);
+  expect(saved.layout.version).toBe(7);
   await expect(viewBlock(page, "events.detail", "event-notes")).toBeVisible();
   const [details, client, notes] = await Promise.all(["event-details", "client", "event-notes"].map((id) => boxOf(viewBlock(page, "events.detail", id))));
   // Client above Notes on the right; Event details as tall as both together.

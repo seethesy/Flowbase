@@ -1,7 +1,8 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { cardPresetOptions, type LayoutBlock } from "../../shared/layout";
-import { organizerKinds, presetLook, presetOf, type OrganizerKind } from "../../shared/card-presets";
+import { presetLook, presetOf } from "../../shared/card-presets";
+import { organizerKinds, type OrganizerKind } from "../../shared/organizers";
 import { blockOrganizerKind } from "../../src/app/live-edit/element-kinds";
 import { StylePanel } from "../../src/app/live-edit/layout-style";
 import { blockClass } from "../../src/app/live-edit/page-grid";
@@ -25,7 +26,15 @@ const card = (display: "table" | "boxes") =>
       display: display === "table" ? { type: "table", columns: [{ key: "title" }] } : { type: "boxes", boxes: [] },
     },
   }) as unknown as LayoutBlock;
-const text = (variant: "note" | "heading") => ({ kind: "text", id: variant, ...at, variant, text: "Kitchen notes" }) as LayoutBlock;
+const text = (variant: "divider" | "heading") => ({ kind: "text", id: variant, ...at, variant, text: "Kitchen notes" }) as LayoutBlock;
+// A Card or Note organizer (FLOW-580): content, no rows.
+const content = (organizer: "card" | "note") =>
+  ({
+    kind: "card",
+    id: `${organizer}-1`,
+    ...at,
+    card: { title: "Kitchen notes", organizer, source: { type: "list", list: "events" }, filters: [], limit: 1, display: { type: "boxes", boxes: [] } },
+  }) as unknown as LayoutBlock;
 
 describe("preset to look, per organizer kind", () => {
   it("draws the frame the same way on every kind", () => {
@@ -55,12 +64,13 @@ describe("preset to look, per organizer kind", () => {
 });
 
 describe("which organizer a block is", () => {
-  it("reads Table and Fields from a custom card's display, Note from a note", () => {
+  it("reads Table and Fields from a custom card's display, Card and Note from its organizer kind", () => {
     expect(blockOrganizerKind("dashboard.home", card("table"))).toBe("table");
     expect(blockOrganizerKind("dashboard.home", card("boxes"))).toBe("fields");
-    expect(blockOrganizerKind("dashboard.home", text("note"))).toBe("note");
-    // Other text is content, not an organizer.
-    expect(blockOrganizerKind("dashboard.home", text("heading"))).toBeNull();
+    expect(blockOrganizerKind("dashboard.home", content("note"))).toBe("note");
+    expect(blockOrganizerKind("dashboard.home", content("card"))).toBe("card");
+    // A Divider (the only loose content, FLOW-581) is not an organizer.
+    expect(blockOrganizerKind("dashboard.home", text("divider"))).toBeNull();
   });
 
   it("takes a built-in's kind from its card config or from the tables and field cards it holds", () => {

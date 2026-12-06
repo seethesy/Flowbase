@@ -230,9 +230,13 @@ export default function CardGridEditor({
         label,
         ownerKey: owner.selection?.key,
         refusal: (what) => (contentKind(what) ? undefined : "An organizer can't go inside another organizer. Press Esc to add to the page."),
+        // FLOW-581: a clicked content tile goes at the end of the organizer:
+        // its only empty cell when it holds nothing yet, else a new row at the bottom.
         startAdd: (what) => {
           const kind = contentKind(what);
-          if (kind) startPlacing({ kind: "text", variant: kind });
+          if (!kind) return;
+          const empty = doc.blocks.some((box) => !layoutItemGone(box)) ? undefined : emptySlots(doc)[0];
+          place({ kind: "text", variant: kind }, empty ?? "bottom");
         },
         placing: Boolean(placing),
       }

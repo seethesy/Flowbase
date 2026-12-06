@@ -24,9 +24,11 @@ export function NotesFold({ label, foldKey, children }: { label: string; foldKey
 }
 
 function OwnFold({ label, foldKey, children }: { label: string; foldKey: string; children: ReactNode }) {
-  const fold = useCardFolding({ label, cardKey: foldKey, collapsible: false });
+  // FLOW-583: a Note is as tall in the editor as on the page, folded too, so
+  // it doesn't keep its folded body's space while editing (FLOW-422 AC4).
+  const fold = { ...useCardFolding({ label, cardKey: foldKey, collapsible: false }), keepSpace: false };
   return (
-    <section className={fold.folded && !fold.keepSpace ? "layout-notes-fold is-folded" : "layout-notes-fold"} aria-label={label}>
+    <section className={fold.folded ? "layout-notes-fold is-folded" : "layout-notes-fold"} aria-label={label}>
       <div className="layout-notes-fold__head">
         <span className="layout-notes-fold__label">{label}</span>
         {fold.arrow}

@@ -1,3 +1,6 @@
+import { cardOrganizerKind, type OrganizerKind } from "./organizers";
+// FLOW-580: the four organizers by name.
+const organizerNames: Record<OrganizerKind, string> = { card: "Card", note: "Note", fields: "Fields", table: "Table" };
 import { layoutItemGone, type BoxGrid, type LayoutBox, type LayoutLifecycle, type StoredLayoutDoc } from "./layout";
 import { placeRestoredBox } from "./page-grid-edit";
 
@@ -6,7 +9,7 @@ export type DeletedItem = { key: string; kind: string; builtin: boolean; state: 
 export function layoutItems(doc: StoredLayoutDoc): DeletedItem[] {
   const items: DeletedItem[] = [];
   for (const block of doc.blocks) {
-    items.push({ key: `block/${block.id}`, kind: block.kind === "text" ? "Text" : block.kind === "card" ? (block.card.display.type === "boxes" ? "Fields" : "Rows") : "Card", builtin: block.kind === "builtin", state: block });
+    items.push({ key: `block/${block.id}`, kind: block.kind === "text" ? "Text" : block.kind === "card" ? organizerNames[cardOrganizerKind(block.card)] : "Card", builtin: block.kind === "builtin", state: block });
     const display = block.kind === "card" ? block.card.display : block.kind === "builtin" ? block.data?.display : undefined;
     if (display?.type === "boxes") for (const box of display.boxes)
       items.push({ key: `card-box/${block.id}/${box.id}`, kind: box.kind === "field" ? "Field box" : "Text box", builtin: false, state: box });

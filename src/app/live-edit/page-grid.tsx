@@ -16,7 +16,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { builtinCard, cardTitle, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
+import { cardOrganizerKind, organizerTitleBase } from "../../../shared/organizers";
+import { builtinCard, cardTitle, GRID_COLUMNS, layoutItemGone, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import { blockShown, hideHere, lineFolded, sameLine, viewGrid, type LineRef, type PageGridSpec } from "../../../shared/page-grid";
 import { liftOffsets, lineKey, type LineBox, type PlacedBox } from "../../../shared/fold-placement";
 import { fillStyle, GridLayout, pageFillDefault } from "./grid-layout";
@@ -54,7 +55,7 @@ import { ContentButton, ContentList, contentTextKind } from "../../components/co
 import { NotesFold, noteLabel } from "./notes-fold";
 import { blockPartKind } from "../../../shared/layout-editability";
 import { blockOrganizerKind } from "./element-kinds";
-import type { OrganizerKind } from "../../../shared/card-presets";
+import type { OrganizerKind } from "../../../shared/organizers";
 
 // A page's arrangeable layout (FLOW-253). Each <Block> is one of the page's
 // built-in sections. With no saved layout and outside edit mode the page renders
@@ -122,7 +123,7 @@ export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
   block.kind === "builtin"
     ? (builtins.find((b) => b.id === block.id)?.name ?? block.id)
     : block.kind === "card"
-      ? cardTitle(block.card) || (block.card.display.type === "boxes" ? "Fields" : "Rows")
+      ? cardTitle(block.card) || organizerTitleBase[cardOrganizerKind(block.card)]
       : variantNames[block.variant];
 
 // Whether a block shows to this role (FLOW-269): the card's visibleTo roles, and
@@ -137,7 +138,8 @@ export function blockVisible(pageKey: string, block: LayoutBlock, role: string |
     const card = dashboardCards.find((c) => c.key === block.id);
     return !card || levelOf(matrix, role, card.area) !== "none";
   }
-  if (block.kind === "card" && block.card.source.type === "list") {
+  // FLOW-580: a Card or Note organizer reads no list.
+  if (block.kind === "card" && !block.card.organizer && block.card.source.type === "list") {
     const area = sourceArea[block.card.source.list];
     return !area || levelOf(matrix, role, area) !== "none";
   }
@@ -455,7 +457,7 @@ function headingDeleted(pageKey: string, doc: LayoutDoc, block: LayoutBlock) {
 
 // Each block's foldable cards report whether they are folded (FLOW-422); a
 // block is folded when it has some and all of them are.
-function useBlockFolds() {
+export function useBlockFolds() {
   const [reports, setReports] = useState(() => new Map<string, Map<string, boolean>>());
   const reporters = useRef(new Map<string, (id: string, folded: boolean | null) => void>());
   const reporter = useCallback((blockId: string) => {
@@ -517,8 +519,19 @@ export function BlockContent({
     }
     return <CustomCard card={edited} cardId={block.id} pageKey={pageKey} record={record ? { source: record.source, id: record.id } : null} />;
   }
-  if (block.kind === "card")
-    return <CustomCard card={block.card} cardId={block.id} pageKey={pageKey} record={record ? { source: record.source, id: record.id } : null} />;
+  if (block.kind === "card") {
+    const titleHidden = Boolean(block.style?.titleHidden);
+    const card = <CustomCard card={block.card} cardId={block.id} pageKey={pageKey} organizer titleHidden={titleHidden} record={record ? { source: record.source, id: record.id } : null} />;
+    if (!titleHidden) return card;
+    // A hidden title has nowhere for the fold arrow (FLOW-582). A Note then
+    // folds by its doc, as before FLOW-580 (FLOW-535); other organizers don't fold.
+    const note = block.card.organizer === "note" && block.card.display.type === "boxes"
+      ? block.card.display.boxes.find((box) => box.kind === "note" && !layoutItemGone(box)) : undefined;
+    const unfolding = <BlockFoldConfigContext.Provider value={null}>{card}</BlockFoldConfigContext.Provider>;
+    return note
+      ? <NotesFold label={noteLabel(note.noteTitle, note.text ?? "", block.card.title || "Note")} foldKey={`${block.id}.note`}>{unfolding}</NotesFold>
+      : unfolding;
+  }
   return <TextBlock pageKey={pageKey} block={block} />;
 }
 

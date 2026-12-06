@@ -127,20 +127,20 @@ describe("the card's Content tab", () => {
     const onChange = vi.fn();
     mount(eventsTable, onChange);
     const content = screen.getByRole("group", { name: "Card content" });
-    expect(within(content).getByLabelText("Heading")).toHaveProperty("value", "Upcoming events");
-    expect(within(content).getByRole("radio", { name: "Table" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(content).getByLabelText("Title")).toHaveProperty("value", "Upcoming events");
+    // FLOW-580: no "Display as": a Table's fields are its columns.
+    expect(within(content).queryByRole("radio", { name: "Table" })).toBeNull();
+    expect(within(content).queryByText("Display as")).toBeNull();
     expect(within(content).getByRole("checkbox", { name: "Show Event" })).toHaveProperty("checked", true);
     expect(within(content).getByRole("spinbutton", { name: "Row limit" })).toHaveProperty("value", "5");
     expect(within(content).getAllByRole("combobox", { name: "Filter field" })).toHaveLength(1);
     expect(onChange).not.toHaveBeenCalled();
-    fireEvent.change(within(content).getByLabelText("Heading"), { target: { value: "Next events" } });
+    fireEvent.change(within(content).getByLabelText("Title"), { target: { value: "Next events" } });
     expect(onChange).toHaveBeenLastCalledWith({ ...eventsTable, title: "Next events" });
-    // Delete heading leaves the card without one; + Add heading brings "Heading" back.
-    fireEvent.click(within(content).getByRole("button", { name: "Delete heading" }));
-    expect(onChange.mock.lastCall?.[0].title).toBe("");
-    fireEvent.click(within(content).getByRole("button", { name: "+ Add heading" }));
-    // FLOW-464: not the retired placeholder "Heading".
-    expect(onChange.mock.lastCall?.[0].title).toBe("New heading");
+    // FLOW-582: the title can't be deleted; cleared, it says Save changes is refused.
+    expect(within(content).queryByRole("button", { name: "Delete heading" })).toBeNull();
+    fireEvent.change(within(content).getByLabelText("Title"), { target: { value: " " } });
+    expect(within(content).getByRole("alert").textContent).toBe("Enter a title. Save changes is refused until this organizer has one.");
   });
 
   it("previews picked fields and holds a change back with a reason when none is picked (AC2, AC4)", async () => {
@@ -156,8 +156,5 @@ describe("the card's Content tab", () => {
     fireEvent.change(within(content).getByRole("searchbox", { name: "Search fields" }), { target: { value: "dat" } });
     fireEvent.click(within(content).getByRole("checkbox", { name: "Show Date" }));
     expect(pickedFields(onChange.mock.lastCall?.[0])).toEqual(["date"]);
-    fireEvent.click(within(content).getByRole("radio", { name: "Boxes" }));
-    expect(pickedFields(onChange.mock.lastCall?.[0])).toEqual(["date"]);
-    expect(onChange.mock.lastCall?.[0].display.type).toBe("boxes");
   });
 });

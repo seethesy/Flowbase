@@ -11,7 +11,7 @@ const openHeadingStyle = async (page: Page) => {
   // FLOW-525: a canvas text opens for typing on a double click.
   await page.getByRole("textbox", { name: "Heading text" }).dblclick();
   await page.getByRole("textbox", { name: "Heading text" }).fill("Palette check");
-  return blockTab(page, "Heading", "Style");
+  return blockTab(page, "Card", "Style");
 };
 
 test("an Admin's saved color shows in every Style control after reload, and removes (AC2, AC3)", async ({ page, browser }) => {
@@ -37,10 +37,10 @@ test("an Admin's saved color shows in every Style control after reload, and remo
   await mockBrowserAuth(other);
   await other.goto("/#/venues");
   await startEditing(other);
-  const otherStyle = await blockTab(other, "Heading", "Style");
-  await otherStyle.getByRole("button", { name: "Pick accent stripe", exact: true }).click();
-  const otherYours = otherStyle.getByRole("group", { name: "Accent stripe: Your colors" });
-  await expect(otherYours.getByRole("button", { name: "Accent stripe: Your color #0f766e" })).toBeVisible();
+  const otherStyle = await blockTab(other, "Card", "Style");
+  await otherStyle.getByRole("button", { name: "Pick border color", exact: true }).click();
+  const otherYours = otherStyle.getByRole("group", { name: "Border color: Your colors" });
+  await expect(otherYours.getByRole("button", { name: "Border color: Your color #0f766e" })).toBeVisible();
 
   // Removing works.
   await otherYours.getByRole("button", { name: "Remove #0f766e from Your colors" }).click();
@@ -50,7 +50,7 @@ test("an Admin's saved color shows in every Style control after reload, and remo
 
   await page.reload();
   await startEditing(page);
-  const reloaded = await blockTab(page, "Heading", "Style");
+  const reloaded = await blockTab(page, "Card", "Style");
   await styleSection(reloaded, "Text");
   await reloaded.getByRole("button", { name: "Pick text color", exact: true }).click();
   await expect(reloaded.getByRole("button", { name: /Your color #0f766e/ })).toHaveCount(0);

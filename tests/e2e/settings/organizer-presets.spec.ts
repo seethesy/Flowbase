@@ -88,7 +88,7 @@ test("AC1: a Table's Style tab shows four table previews; Oreo makes the header 
 
   // A Note's Style tab shows notes, and a Fields organizer's shows boxes.
   await startEditing(page);
-  await select(page, editBlock(page, KEY, "kitchen-notes"), "Note");
+  await select(page, editBlock(page, KEY, "kitchen-notes"), "Kitchen notes");
   const noteStyle = await inspectorTab(page, "Style");
   await expect(noteStyle.locator(".layout-preset-preview[data-preview-kind='note']")).toHaveCount(4);
   await select(page, editBlock(page, KEY, "card-fields"), "Event details");

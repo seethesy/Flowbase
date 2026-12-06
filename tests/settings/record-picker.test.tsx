@@ -41,6 +41,8 @@ describe("where the picker is offered", () => {
     expect(recordPickerOffered(fields({ type: "record" }), null)).toBe(false);
     const table = cardConfigSchema.parse({ title: "Upcoming", source: events, display: { type: "table", columns: [{ key: "title" }] } });
     expect(recordPickerOffered(table, null)).toBe(false);
+    // A Card or Note organizer (FLOW-580) keeps an unused Events source.
+    for (const organizer of ["card", "note"] as const) expect(recordPickerOffered({ ...fields(events), organizer }, null)).toBe(false);
   });
 
   it("hides sources with no record list", () => {

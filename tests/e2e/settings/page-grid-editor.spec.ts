@@ -113,7 +113,7 @@ test("dragging the divider between row 2's columns changes row 2 only (AC1)", as
   await expect(colLabels(page, 2).first()).toHaveText(`${before + 1}%`);
   await save(page);
   const layout = await stored();
-  expect(layout.version).toBe(6);
+  expect(layout.version).toBe(7);
   expect(layout.grid.rows[0].cols).toEqual([5000, 5000]);
   expect(layout.grid.rows[1].cols[0]).toBe((before + 1) * 100);
 });
@@ -211,12 +211,13 @@ test("a card moves with the keyboard only: Enter picks up, an arrow key moves, E
   expect(Math.abs(filtersBox.x - cellBox(m, { x: 1, y: 0, w: 1 }).x)).toBeLessThanOrEqual(1);
 });
 
-test("a cell's + adds text there; a refused edit says why without a preview step", async ({ page }) => {
+test("a cell's + adds a Card there; a refused edit says why without a preview step", async ({ page }) => {
   await seed(page, rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 0, 0, 1, 1, { hidden: true })]));
   await edit(page);
   await editGrid(page, KEY).getByRole("button", { name: "Add to row 1, column 2" }).click();
-  await page.getByRole("menu", { name: "Add to row 1, column 2" }).getByRole("menuitem", { name: "Heading" }).click();
-  await expect(editGrid(page, KEY).locator('[data-block-id^="heading"]')).toHaveAttribute("aria-label", /row 1, column 2/);
+  await page.getByRole("menu", { name: "Add to row 1, column 2" }).getByRole("menuitem", { name: "Card" }).click();
+  // FLOW-580, FLOW-581: content sits in a Card, so the cell's + offers organizers.
+  await expect(editGrid(page, KEY).locator('[data-block-id^="card"]')).toHaveAttribute("aria-label", /row 1, column 2/);
   // No Apply step anywhere; a refused removal says why.
   const panel = await openGridPanel(page);
   await panel.getByRole("button", { name: "Remove row 1" }).click();
@@ -224,7 +225,7 @@ test("a cell's + adds text there; a refused edit says why without a preview step
   await expect(page.getByRole("button", { name: "Apply", exact: true })).toHaveCount(0);
 });
 
-test("a saved version 2 layout opens converted, the first Save writes version 6, and older PUTs are refused (FLOW-454, FLOW-528)", async ({ page }) => {
+test("a saved version 2 layout opens converted, the first Save writes version 7, and older PUTs are refused (FLOW-454, FLOW-528)", async ({ page }) => {
   await browserDb((db) =>
     db.insert(uiLayout).values({
       pageKey: KEY,
@@ -251,7 +252,7 @@ test("a saved version 2 layout opens converted, the first Save writes version 6,
   await field.fill("225");
   await field.press("Enter");
   await save(page);
-  expect(await stored()).toMatchObject({ version: 6, grid: { rows: [{ height: 225, cols: [10000] }, { height: 630, cols: [10000] }] } });
+  expect(await stored()).toMatchObject({ version: 7, grid: { rows: [{ height: 225, cols: [10000] }, { height: 630, cols: [10000] }] } });
   for (const version of [1, 2, 3, 4])
     expect((await putLayout(page, KEY, { version, grid: { cols: [10000], rows: [10000], regions: [] }, blocks: [], tables: {}, fieldBoxes: {} }, { asIs: true })).status).toBe(400);
 });

@@ -1,7 +1,7 @@
 import { Stepper } from "./inspector-controls";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, GripVertical, LayoutGrid, Table2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Trash2 } from "lucide-react";
 import { fieldDef, fieldRegistry, readableFields, sourceKeys, type FieldDef, type SourceKey } from "../../../shared/fields";
 import {
   cardConfigSchema,
@@ -10,27 +10,30 @@ import {
   type CardConfig,
   type BoxGrid,
   type CardFilter,
-  cardTitle,
+  contentBoxKinds,
   layoutItemGone,
   textVariants,
 } from "../../../shared/layout";
+import { InspectorCheck } from "./inspector-tabs";
 import { boxGridOf } from "../../../shared/page-grid";
 import { Button } from "../../components/ui/button";
 import { RoundCheck } from "../../components/ui/round-check";
-import { SegmentedControl } from "../../components/ui/segmented-control";
 import { CustomCard } from "../../components/custom-card";
 import { addFieldBox, addTextBox, emptyBoxGrid, variantNames } from "./box-editor";
 import { usePermissions } from "../permissions";
 import { cardSourceKey } from "../../../shared/card-source";
 import { pickerSource, recordPickerNouns, recordPickerOffered } from "../../../shared/record-picker";
-import { InspectorCheck } from "./inspector-tabs";
 
 
-// A card's settings (FLOW-256/327), shown in the inspector's Content tab
-// since FLOW-459 (the card builder drawer is gone): Heading, Shows (the
-// source), Display as (Table | Boxes), Fields (one list for both displays),
-// Which rows (filters, sort, rows) and a live preview. The card config format
-// is unchanged. Edit chrome: its wording isn't wrapped in <T>.
+// An organizer's settings (FLOW-256/327), shown in the inspector's Content tab
+// since FLOW-459 (the card builder drawer is gone): its Title and Show title
+// (FLOW-582), Shows (the source), Fields, Which rows (filters, sort, rows) and
+// a live preview. A Table's fields are its columns, a Fields organizer's its
+// boxes; FLOW-580 retired "Display as". A Card or Note organizer has only its
+// title and "+ Add" for content. Edit chrome: its wording isn't wrapped in <T>.
+
+// The content a Card or Note organizer holds (FLOW-581).
+export const organizerContentKinds = ["heading", "text", "button", "list"] as const satisfies readonly (typeof contentBoxKinds)[number][];
 
 // "+ Add heading" on a card that has none.
 // "+ Add heading" starts from this (not the retired placeholder "Heading", FLOW-464).
@@ -120,6 +123,8 @@ export function switchDisplay(card: CardConfig, type: CardConfig["display"]["typ
 // Why a card's settings aren't applied yet (FLOW-327 AC4), or null when they
 // are complete. A card may have no heading (FLOW-459).
 export function cardSaveProblem(card: CardConfig, source: SourceKey | null): string | null {
+  // FLOW-580: a Card or Note organizer holds content; it has no fields or source to pick.
+  if (card.organizer) return cardConfigSchema.safeParse(card).success ? null : "Finish the organizer's settings.";
   if (!source) return "Choose a source for this card.";
   if (!pickedFields(card).length) return "Pick at least one field to show.";
   if (!cardConfigSchema.safeParse(card).success) return "Finish the card's settings: a filter may be missing its value.";
@@ -230,11 +235,14 @@ function AddMenu({
   texts,
   onField,
   onText,
+  kinds = textVariants,
 }: {
   fields: FieldDef[];
   texts: boolean;
   onField: (key: string) => void;
-  onText: (variant: (typeof textVariants)[number]) => void;
+  onText: (variant: (typeof contentBoxKinds)[number]) => void;
+  // The content kinds offered (FLOW-581: a Card's Heading, Text, Button, List).
+  kinds?: readonly (typeof contentBoxKinds)[number][];
 }) {
   const [open, setOpen] = useState(false);
   if (!fields.length && !texts) return null;
@@ -257,7 +265,7 @@ function AddMenu({
           ))}
           {texts && <span className="layout-add-menu__group">Text</span>}
           {texts &&
-            textVariants.map((variant) => (
+            kinds.map((variant) => (
               <button key={variant} type="button" role="menuitem" onClick={() => pick(() => onText(variant))}>
                 {variantNames[variant]}
               </button>
@@ -280,6 +288,7 @@ export function CardContent({
   lockSource = false,
   onReset,
   onChange,
+  titleOptions,
 }: {
   card: CardConfig;
   // The record page's source, for "This record" and related lists.
@@ -291,6 +300,9 @@ export function CardContent({
   // "Reset card": back to the built-in card's code default.
   onReset?: () => void;
   onChange: (card: CardConfig) => void;
+  // FLOW-582: an organizer's required title, shown or hidden on the page, and
+  // why a title can't be used (another organizer has it).
+  titleOptions?: { shown: boolean; onShown: (shown: boolean) => void; taken: (title: string) => boolean };
 }) {
   const { actor } = usePermissions();
   const [card, setCard] = useState<CardConfig>(applied);
@@ -343,27 +355,48 @@ export function CardContent({
       }
     : undefined;
   const addable = fields.filter((field) => !picked.includes(field.key));
+  const contentOnly = Boolean(card.organizer);
+  const titleError = !card.title.trim()
+    ? "Enter a title. Save changes is refused until this organizer has one."
+    : titleOptions?.taken(card.title)
+      ? `Another organizer is named “${card.title.trim()}”. Give this one its own name.`
+      : "";
   return (
     <div className="layout-card-content" role="group" aria-label="Card content">
       {lockSource ? (
         <p className="layout-scope-note">
           A built-in card: its heading and what it shows stay as they are. Choose its fields, filters, sort and rows.
         </p>
-      ) : cardTitle(card) ? (
+      ) : (
+        // FLOW-582: every organizer has a title: required, and it can be hidden.
         <div className="layout-card-heading">
           <label className="form-field">
-            <span>Heading</span>
-            <input value={card.title} maxLength={120} onChange={(event) => set({ title: event.target.value })} />
+            <span>Title</span>
+            <input
+              value={card.title}
+              maxLength={120}
+              required
+              aria-invalid={titleError ? true : undefined}
+              aria-describedby={titleError ? "organizer-title-error" : undefined}
+              onChange={(event) => set({ title: event.target.value })}
+            />
           </label>
-          <Button variant="destructive-ghost" onClick={() => set({ title: "" })}>
-            <Trash2 size={14} /> Delete heading
-          </Button>
+          {titleError && (
+            <p className="live-copy-error" id="organizer-title-error" role="alert">
+              {titleError}
+            </p>
+          )}
+          {titleOptions && <InspectorCheck label="Show title" checked={titleOptions.shown} onChange={titleOptions.onShown} />}
         </div>
-      ) : (
-        <Button variant="outline" onClick={() => set({ title: NEW_HEADING })}>
-          + Add heading
-        </Button>
       )}
+      {contentOnly ? (
+        <fieldset className="layout-card-fields">
+          <legend>Content</legend>
+          {/* FLOW-581: content goes at the end of the organizer. */}
+          <AddMenu fields={[]} texts kinds={organizerContentKinds} onField={() => undefined} onText={(variant) => setBoxes(addTextBox(container, variant, "bottom"))} />
+        </fieldset>
+      ) : (
+      <>
       <label className="form-field">
         <span>Shows</span>
         <Dropdown value={sourceValue} disabled={lockSource} onChange={(event) => changeSource(event.target.value)} aria-label="Shows">
@@ -393,20 +426,6 @@ export function CardContent({
       <small className="layout-field-help layout-field-help--below">Where the card's rows come from.</small>
       {dropped.length > 0 && (
         <p role="status" className="layout-scope-note">{`Not in this source, so dropped: ${dropped.join(", ")}.`}</p>
-      )}
-      {source && (
-        <div className="form-field">
-          <span id="card-display-label">Display as</span>
-          <SegmentedControl
-            label="Display as"
-            value={card.display.type}
-            options={[
-              { value: "table", label: "Table", icon: <Table2 size={14} /> },
-              { value: "boxes", label: "Boxes", icon: <LayoutGrid size={14} /> },
-            ]}
-            onChange={(type) => update(switchDisplay(card, type))}
-          />
-        </div>
       )}
       {!lockSource && recordPickerOffered(card, recordSource) && (
         <InspectorCheck
@@ -563,12 +582,14 @@ export function CardContent({
           </div>
         </fieldset>
       )}
+      </>
+      )}
       {problem && (
         <p className="live-copy-error" id="card-save-problem" role="status">
           {`Not applied yet: ${problem}`}
         </p>
       )}
-      {source && picked.length > 0 && (
+      {!contentOnly && source && picked.length > 0 && (
         <section className="layout-card-preview" aria-label="Preview">
           <h3>Preview</h3>
           <small className="layout-field-help">The first rows, as you see them.</small>

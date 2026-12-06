@@ -129,7 +129,7 @@ describe("layout document (FLOW-253)", () => {
   it("rejects raw CSS, other versions, and blocks outside the 12 columns", () => {
     const builtin = { kind: "builtin", id: "notes", x: 0, y: 0, w: 6, h: 4 };
     expect(layoutDocSchema.safeParse({ version: 2 }).success).toBe(false);
-    expect(layoutDocSchema.safeParse({ ...emptyLayout(), version: 7 }).success).toBe(false);
+    expect(layoutDocSchema.safeParse({ ...emptyLayout(), version: 8 }).success).toBe(false);
     expect(layoutDocSchema.safeParse({ version: 1, blocks: [{ ...builtin, style: { text: "red" } }] }).success).toBe(false);
     expect(layoutDocSchema.safeParse({ version: 1, blocks: [{ ...builtin, style: { text: "#fff; x" } }] }).success).toBe(false);
     expect(layoutDocSchema.safeParse({ version: 1, blocks: [{ ...builtin, x: 8, w: 6 }] }).success).toBe(false);
@@ -199,7 +199,7 @@ describe("block placement (FLOW-253)", () => {
 
   it("stacks built-ins in code order by default: one column, a row each, heights from their code heights (FLOW-319 20, FLOW-357)", () => {
     expect(codeDefault(builtins)).toMatchObject({
-      version: 6,
+      version: 7,
       // 22.5 px per unit (FLOW-528): h 4 is 90 px, h 3 is 68 px.
       grid: { rows: [newRow([10000], 90), newRow([10000], 68)] },
       blocks: [
