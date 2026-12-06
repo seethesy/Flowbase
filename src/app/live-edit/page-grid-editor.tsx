@@ -23,6 +23,8 @@ import {
 import {
   addBlock,
   addBlockInNewRow,
+  dropBlock,
+  removeRow,
   addFreeBlock,
   allSlots,
   emptySlots,
@@ -47,7 +49,8 @@ import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
 import { cleanStyle, StylePanel } from "./layout-style";
 import { presetStyle } from "../../../shared/card-presets";
-import { BlockContent, blockName, blockTextKind, GRID_GAP, GridNesting, HiddenHere, useBlockFolds, useGridFrame } from "./page-grid";
+import { BlockContent, blockLook, blockName, blockTextKind, GridNesting, HiddenHere, pageGap, PageDefaultsStyle, useBlockFolds, useGridFrame } from "./page-grid";
+import { usePageDefaults } from "./app-defaults";
 import { GridCanvas, lineCrumb, MiniToolbar, slotCrumbs, type ItemFrame } from "./grid-canvas";
 import { ADD_MIME, EditorOwner, useEditor, type AddTarget, type AddWhat, type DeletedEntry, type HiddenEntry, type MiniAction, type PageTools, type Selection, type TreeNode } from "./editor-context";
 import { FoldSettings, InspectorCheck, InspectorPortal, VisibilityPanel, VisibleToChecks } from "./inspector-tabs";
@@ -58,7 +61,7 @@ import { LayoutPanel } from "./layout-panel";
 import { blockSpacing } from "./inspector-controls";
 import { pageFillDefault } from "./grid-layout";
 import { StretchNote } from "./stretch-note";
-import { OrganizerCanvas, OrganizerGridPanel, organizerGridLabel } from "./organizer-grid-panel";
+import { OrganizerCanvas, OrganizerGridTab, organizerGridLabel } from "./organizer-grid-panel";
 import { cardSourceKey } from "../../../shared/card-source";
 import { tableName } from "./table-layout";
 const CardPartsList = lazy(() => import("./card-parts").then((module) => ({ default: module.CardPartsList })));
@@ -137,6 +140,8 @@ export default function PageGridEditor({
 }) {
   const nested = useContext(GridNesting);
   const frame = useGridFrame();
+  // FLOW-593: the page's own defaults over the app's, drawn live as they change.
+  const pageDefaults = usePageDefaults(doc.defaults);
   const editor = useEditor();
   const deletion = useDeletion();
   const [placing, setPlacing] = useState<Placing | null>(null);
@@ -213,8 +218,9 @@ export default function PageGridEditor({
     setPlacing(next);
     say("Pick an empty cell, or a new row at the bottom. Esc cancels.");
   };
-  // The new block for a tile (FLOW-465). FLOW-580: an organizer starts as
-  // Soft at Fit spacing, titled with the next free name of its kind
+  // The new block for a tile (FLOW-465). FLOW-580/593: an organizer starts
+  // with no look of its own, so it follows the page defaults (Fit spacing
+  // unless the page sets the space inside organizers), titled with the next free name of its kind
   // (FLOW-582); content other than a Divider comes in a new Card (FLOW-581).
   // The page's own cards' names count as taken too, so names stay apart in the editor.
   const folds = useBlockFolds();
@@ -224,7 +230,7 @@ export default function PageGridEditor({
     const ids = doc.blocks.map((block) => block.id);
     if (what.kind === "text" && what.variant === "divider")
       return { kind: "text", id: newBoxId("divider", ids), variant: "divider", text: defaultContentText("divider"), x: 0, y: 0, w: 1, h: 1 };
-    const style = presetStyle("soft", cleanStyle(spacingPresetStyle("fit")));
+    const style = pageDefaults.inside ? undefined : cleanStyle(spacingPresetStyle("fit"));
     const place = { x: 0, y: 0, w: 1, h: 1, ...(style && { style }) };
     if (what.kind === "fields" || what.kind === "table") {
       const card = newCard(recordSource, what.kind === "fields" ? "boxes" : "table");
@@ -255,8 +261,8 @@ export default function PageGridEditor({
     const label = (id: string) => (id === block.id ? addName(what) : names(id));
     let result: GridResult<LayoutDoc>;
     if (target === "bottom") result = addBlock(doc, block, "bottom", label);
-    // FLOW-581: content dropped on empty page space gets its Card in a new bottom row.
-    else if ("between" in target) result = wrapsContent(what) ? addBlock(doc, block, "bottom", label) : addBlockInNewRow(doc, block, target.between, label);
+    // FLOW-591: dropped on the space between rows (or under the last): a new row there holds it.
+    else if ("between" in target) result = addBlockInNewRow(doc, block, target.between, label);
     else {
       const cell = slotAt(doc.grid, target);
       const others = cell ? occupants(doc, cell) : [];
@@ -268,6 +274,12 @@ export default function PageGridEditor({
         const cx = box && point && box.width ? ((point.x - box.left) / box.width) * FREE_TOTAL : FREE_TOTAL / 2;
         const cy = box && point && box.height ? ((point.y - box.top) / box.height) * FREE_TOTAL : FREE_TOTAL / 2;
         result = addFreeBlock(doc, block, target, { x: cx - w / 2, y: cy - h / 2, w, h }, label);
+      } else if (cell && others.length) {
+        // FLOW-591: onto a filled cell it takes the cell and the occupant moves down into a new row below.
+        const added = addBlock(doc, block, "bottom", label);
+        const dropped = added.ok ? dropBlock(added.doc, block.id, target, label) : added;
+        const tidy = dropped.ok ? removeRow(dropped.doc, {}, dropped.doc.grid.rows.length - 1, label) : dropped;
+        result = dropped.ok && tidy.ok ? { ...tidy, outcome: { ...dropped.outcome, message: dropped.outcome.message.replace(/^Move /, "") } } : dropped;
       } else result = addBlock(doc, block, target, label);
     }
     if (run(result) && result.ok) {
@@ -570,7 +582,7 @@ export default function PageGridEditor({
     const fixed = block.kind === "builtin" && !builtinConfig ? blockFixedReason(layout.pageKey, block.id) : null;
     const partKind = block.kind === "builtin" && !builtinConfig ? blockPartKind(layout.pageKey, block.id) : null;
     const record = layout.record ? { source: layout.record.source, id: layout.record.id } : null;
-    // FLOW-533: a Fields card or a built-in card showing boxes edits its own grid in its Layout tab.
+    // FLOW-589: a Card, Note or Fields organizer, or a built-in card showing boxes, edits its own grid in its Grid tab.
     const organizer = organizerFor(block);
     const content =
       block.kind === "card" ? (
@@ -620,7 +632,6 @@ export default function PageGridEditor({
                 doc={doc}
                 slot={slotOf(block)}
                 run={run}
-                inside={organizer && <OrganizerGridPanel key={block.id} container={organizer.container} source={organizer.source} onChange={(next) => saveBoxes(block, next)} />}
                 spacing={block.kind === "text" && block.variant !== "note" ? undefined : {
                   style: block.style,
                   onChange: (style) => patch(block.id, { style }),
@@ -641,6 +652,16 @@ export default function PageGridEditor({
               {(block.kind !== "text" || block.variant === "note") && <FoldSettings fold={block.fold} onChange={(fold) => patch(block.id, { fold })} />}
             </>
           ),
+          // FLOW-589: the organizer's inner grid has its own Grid tab.
+          grid: organizer ? (
+            <OrganizerGridTab
+              key={block.id}
+              gridKey={`card:${layout.pageKey}:${organizerGridLabel(name)}`}
+              container={organizer.container}
+              source={organizer.source}
+              onChange={(next) => saveBoxes(block, next)}
+            />
+          ) : undefined,
           style: (
             <StylePanel
               kind={block.kind === "text" && block.variant === "button" ? "button" : "card"}
@@ -867,9 +888,8 @@ export default function PageGridEditor({
     } catch {
       return;
     }
-    // FLOW-581 AC3: content dropped on page space, an empty cell included, comes in a new Card in a new bottom row.
-    if (wrapsContent(what)) add(what, "bottom");
-    else if (slot) add(what, slot, at);
+    // FLOW-591: content comes in a new Card (FLOW-581), placed by the drop rules like an organizer.
+    if (slot) add(what, slot, at);
     else add(what, { between: between ?? doc.grid.rows.length });
   };
 
@@ -898,19 +918,20 @@ export default function PageGridEditor({
   return (
     <div className={`page-grid-editing${nested ? " page-grid-editing--nested" : ""}`} data-page-layout={layout.pageKey}>
       {toolbarHost ? createPortal(toolbar, toolbarHost) : toolbar}
+      <PageDefaultsStyle pageKey={layout.pageKey} defaults={pageDefaults} />
       <GridCanvas<LayoutBlock>
         fillDefault={fillDefault}
         folded={folds.folded}
         gridKey={gridKey}
         page={pageTools}
-        rootProps={{ onDragOver: (event) => dropAdd(event, false), onDrop: (event) => dropAdd(event, true), onDragLeave: (event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInsertLine(null); } }}
+        rootProps={{ "data-page-defaults": layout.pageKey, onDragOver: (event) => dropAdd(event, false), onDrop: (event) => dropAdd(event, true), onDragLeave: (event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInsertLine(null); } }}
         label="Page grid"
         main={!nested}
         doc={doc}
         commit={(next: GridDoc<LayoutBlock>) => commit(next as LayoutDoc)}
         names={names}
-        colGap={GRID_GAP}
-        rowGap={GRID_GAP}
+        colGap={pageGap(pageDefaults)}
+        rowGap={pageGap(pageDefaults)}
         className="page-grid page-grid-frame"
         rootRef={frame.ref}
         crumbs={[]}
@@ -929,11 +950,11 @@ export default function PageGridEditor({
             <div
               key={block.id}
               {...item.frameProps}
-              className={`layout-block-frame ${styleClass(block.style, blockTextKind(block))}${item.carried ? " is-carried" : ""}${hiddenFrom.length ? " is-hidden-from" : ""}`}
+              className={`layout-block-frame ${styleClass(blockLook(block, pageDefaults), blockTextKind(block))}${item.carried ? " is-carried" : ""}${hiddenFrom.length ? " is-hidden-from" : ""}`}
               data-hide-phone={block.hidePhone ? "true" : undefined}
               data-locked={block.locked ? "true" : undefined}
               data-fill={(block.fill ?? fillDefault) ? undefined : "false"}
-              style={{ ...item.style, ...styleVars(block.style, blockTextKind(block)) }}
+              style={{ ...item.style, ...styleVars(blockLook(block, pageDefaults), blockTextKind(block)) }}
               data-block-id={block.id}
             >
               {insertLine?.id === block.id && <div className="layout-insert-line" style={{ top: insertLine.top }} aria-hidden="true" />}

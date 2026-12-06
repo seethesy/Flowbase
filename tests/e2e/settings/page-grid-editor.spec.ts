@@ -113,7 +113,7 @@ test("dragging the divider between row 2's columns changes row 2 only (AC1)", as
   await expect(colLabels(page, 2).first()).toHaveText(`${before + 1}%`);
   await save(page);
   const layout = await stored();
-  expect(layout.version).toBe(7);
+  expect(layout.version).toBe(8);
   expect(layout.grid.rows[0].cols).toEqual([5000, 5000]);
   expect(layout.grid.rows[1].cols[0]).toBe((before + 1) * 100);
 });
@@ -252,7 +252,7 @@ test("a saved version 2 layout opens converted, the first Save writes version 7,
   await field.fill("225");
   await field.press("Enter");
   await save(page);
-  expect(await stored()).toMatchObject({ version: 7, grid: { rows: [{ height: 225, cols: [10000] }, { height: 630, cols: [10000] }] } });
+  expect(await stored()).toMatchObject({ version: 8, grid: { rows: [{ height: 225, cols: [10000] }, { height: 630, cols: [10000] }] } });
   for (const version of [1, 2, 3, 4])
     expect((await putLayout(page, KEY, { version, grid: { cols: [10000], rows: [10000], regions: [] }, blocks: [], tables: {}, fieldBoxes: {} }, { asIs: true })).status).toBe(400);
 });

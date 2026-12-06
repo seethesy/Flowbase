@@ -1,30 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useInRouterContext } from "react-router-dom";
-import { ChevronDown, Minus, PanelLeftClose, Plus, Redo2, Undo2, X } from "lucide-react";
+import { ChevronDown, Minus, PanelLeftClose, Plus, Redo2, Undo2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Dropdown } from "../../components/ui/Dropdown";
-import { RoundCheck } from "../../components/ui/round-check";
 import { roles } from "../../../shared/access";
 import { recordPages } from "../../../shared/layout";
-import {
-  getLine,
-  type GridDoc,
-  type GridLine,
-  type LineRef,
-  type Slot,
-} from "../../../shared/page-grid";
-import {
-  addColumn,
-  addRow,
-  mergeCells,
-  removeColumn,
-  removeRow,
-  setColumnShare,
-  setLineHeight,
-  splitIntoStack,
-  unmergeRegion,
-  unstack,
-} from "../../../shared/page-grid-edit";
 import { useQueryClient } from "@tanstack/react-query";
 import type { SavedLayout } from "../../../shared/layout";
 import { formatBusinessDateTime } from "../../../shared/time";
@@ -45,7 +25,6 @@ import {
   ZOOM_MAX,
   ZOOM_MIN,
   ZOOM_STEP,
-  type GridHandle,
   type PanelName,
 } from "./editor-context";
 import { setPageZoom } from "../../components/shared/screen-scale";
@@ -53,7 +32,11 @@ import { AddPanel, DeletedPanel, useAddToPage } from "./editor-panels";
 import { printable } from "./content-settings";
 import { changedPageCount, trackChangedPages, type ChangedPages } from "./edit-navigation";
 import { PageMenu } from "./page-menu";
-import { cellCrumb, contentHeight, pct, rowActions, rowElement } from "./grid-canvas";
+import { GridTab } from "./grid-map";
+import { PageDefaultsMenu } from "./page-defaults-panel";
+import { measureGrid } from "./grid-canvas";
+import { GRID_GAP } from "./page-grid";
+import { equalAllColumns, fitAllRows } from "../../../shared/page-grid-edit";
 
 // The Workspace Builder's editor shell (FLOW-455): while an Admin edits, the
 // app's header becomes the editor's top bar. FLOW-577: its left group reads
@@ -319,8 +302,8 @@ export default function EditorShell({ pageName }: { pageName: string }) {
             )}
             {record && <span className="editor-scope">{`Applies to every ${recordNouns[record.source] ?? "record"}`}</span>}
           </div>
-          {/* FLOW-577: the center is kept for the page's quick buttons (FLOW-592, FLOW-593). */}
-          <div className="editor-top-center" />
+          {/* FLOW-592, FLOW-593: the page's quick buttons. */}
+          <PageQuickButtons />
           <div className="editor-top-right">
             {count > 0 && <span className="editor-unsaved">{pages > 1 ? `${pages} pages changed` : changesText(count)}</span>}
             {error && (
@@ -671,166 +654,48 @@ function EditorPanel({
   );
 }
 
-// ---- The Grid panel (FLOW-458) -----------------------------------------------------------
+// ---- The top bar's center (FLOW-592, FLOW-593) -------------------------------------------
 
+// Fit content and Equal columns for the whole page being edited (its own grid,
+// not an organizer's or an Event tab's), each one edit, so one undo step; and
+// the Page defaults menu.
+function PageQuickButtons() {
+  const editor = useEditor();
+  const grid = editor?.grids.find((each) => each.main && each.page);
+  return (
+    <div className="editor-top-center" role="group" aria-label="Whole page">
+      <Button
+        variant="ghost"
+        disabled={!grid}
+        title="Every row as tall as its tallest organizer"
+        onClick={() => {
+          if (!grid) return;
+          const measured = measureGrid(grid.key);
+          grid.run(fitAllRows(grid.doc, measured.content, measured.spanning, GRID_GAP));
+        }}
+      >
+        Fit content
+      </Button>
+      <Button variant="ghost" disabled={!grid} title="Every row splits its width evenly between its cells" onClick={() => grid && grid.run(equalAllColumns(grid.doc))}>
+        Equal columns
+      </Button>
+      <PageDefaultsMenu grid={grid} />
+    </div>
+  );
+}
+
+// ---- The Grid tab (FLOW-458, FLOW-589) ---------------------------------------------------
+
+// The page's grid: the selection's page grid (an Event tab's nested grid when
+// something in it is selected), else the page's own. An organizer's inner
+// grid has its own Grid tab in its inspector.
 function GridPanel() {
   const editor = useEditor();
-  const grid = editor?.activeGrid;
+  const grids = editor?.grids ?? [];
+  const active = editor?.activeGrid;
+  const grid = active?.page ? active : (grids.find((each) => each.main && each.page) ?? grids.find((each) => each.page) ?? active);
   if (!editor || !grid) return <p className="muted">Nothing on this page has a grid to edit.</p>;
-  const { prefs, setPrefs } = editor;
-  const pick = editor.pick?.gridKey === grid.key ? editor.pick.slot : null;
-  const merge = pick ? getLine(grid.doc.grid, pick)?.merges.find((m) => m.x === pick.x && m.w === pick.w) : undefined;
-  return (
-    <div className="editor-grid-panel">
-      <p className="editor-grid-of">{`Grid: ${grid.label}`}</p>
-      <label className="editor-switch">
-        <RoundCheck role="switch" checked={prefs.gridLines} onChange={(event) => setPrefs({ gridLines: event.target.checked })} />
-        <span>Show grid lines</span>
-      </label>
-      <label className="editor-switch">
-        <RoundCheck role="switch" checked={prefs.snap} onChange={(event) => setPrefs({ snap: event.target.checked })} />
-        <span>Snap to grid</span>
-      </label>
-      <p className="muted editor-hint">Hold Alt while dragging to switch Snap to grid the other way.</p>
-      <div className="editor-pick" role="group" aria-label="Picked cells">
-        <span>{pick ? `Picked: ${pick.w > 1 ? "cells" : "cell"} in ${pick.sub !== undefined ? `stack row ${pick.sub + 1} of ` : ""}row ${pick.y + 1}, ${cellCrumb(pick).toLowerCase()}` : "Click a cell, then Shift and click another in the same row, to merge them."}</span>
-        <Button variant="outline" disabled={!pick || pick.w < 2 || Boolean(merge)} onClick={() => pick && grid.run(mergeCells(grid.doc, pick, grid.names))}>
-          Merge
-        </Button>
-        <Button variant="outline" disabled={!merge} onClick={() => pick && grid.run(unmergeRegion(grid.doc, pick, grid.names))}>
-          Split merged cell
-        </Button>
-      </div>
-      <ol className="editor-grid-rows">
-        {grid.doc.grid.rows.map((row, y) => (
-          <li key={`row-${y}`} className="editor-grid-row">
-            <LineControls grid={grid} refAt={{ y }} line={row} title={`Row ${y + 1}`} />
-            <div className="editor-grid-row-actions">
-              <SplitMenu grid={grid} y={y} />
-              <Button variant="ghost" onClick={() => grid.run(removeRow(grid.doc, {}, y, grid.names))}>
-                {`Remove row ${y + 1}`}
-              </Button>
-            </div>
-            {/* FLOW-528: the canvas bar's quick actions, for this row. */}
-            <div className="editor-grid-row-quick" role="group" aria-label={`Row ${y + 1} quick actions`}>
-              {rowActions(grid.doc, y, grid.names, () => contentHeight(rowElement(grid.key, y))).map((action) => (
-                <Button key={action.label} variant="ghost" onClick={() => grid.run(action.run())}>
-                  {action.label}
-                </Button>
-              ))}
-            </div>
-            {row.stacks.map((stack) => (
-              <div key={`stack-${stack.x}`} className="editor-grid-stack" role="group" aria-label={`Stack in row ${y + 1}, ${cellCrumb({ y, x: stack.x, w: stack.w }).toLowerCase()}`}>
-                <strong>{`Stack in ${cellCrumb({ y, x: stack.x, w: stack.w }).toLowerCase()}`}</strong>
-                {stack.rows.map((line, sub) => (
-                  <div key={`sub-${sub}`} className="editor-grid-subrow">
-                    <LineControls grid={grid} refAt={{ y, at: stack.x, sub }} line={line} title={`Stack row ${sub + 1}`} />
-                    <Button variant="ghost" onClick={() => grid.run(removeRow(grid.doc, { y, at: stack.x }, sub, grid.names))}>
-                      {`Remove stack row ${sub + 1}`}
-                    </Button>
-                  </div>
-                ))}
-                <Button variant="outline" onClick={() => grid.run(addRow(grid.doc, { y, at: stack.x }, stack.rows.length))}>
-                  + Stack row
-                </Button>
-                <Button variant="outline" onClick={() => grid.run(unstack(grid.doc, y, stack.x, grid.names))}>
-                  Unstack
-                </Button>
-              </div>
-            ))}
-          </li>
-        ))}
-      </ol>
-      <Button variant="outline" onClick={() => grid.run(addRow(grid.doc, {}, grid.doc.grid.rows.length))}>
-        + Add row
-      </Button>
-    </div>
-  );
-}
-
-// A row's (or a stack row's) height and columns, exactly; + Column.
-function LineControls({ grid, refAt, line, title }: { grid: GridHandle; refAt: LineRef; line: GridLine; title: string }) {
-  const name = refAt.sub !== undefined ? `Stack row ${refAt.sub + 1} in row ${refAt.y + 1}` : `Row ${refAt.y + 1}`;
-  // A column is a % (basis points); a row's height is px (FLOW-528).
-  const apply = (value: string, current: number, change: (value: number) => void, px: boolean) => {
-    const number = Number(value.replace(/%|px/gi, "").trim());
-    if (!value.trim() || !Number.isFinite(number)) return;
-    const next = Math.round(px ? number : number * 100);
-    if (next !== current) change(next);
-  };
-  const field = (label: string, current: number, change: (value: number) => void, px = false) => (
-    <input
-      key={`${label}-${current}`}
-      aria-label={label}
-      defaultValue={px ? String(current) : pct(current)}
-      inputMode="decimal"
-      size={5}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          apply(event.currentTarget.value, current, change, px);
-        }
-      }}
-      onBlur={(event) => apply(event.currentTarget.value, current, change, px)}
-    />
-  );
-  return (
-    <div className="editor-line" role="group" aria-label={name}>
-      <span className="editor-line-title">{title}</span>
-      <label className="editor-line-height">
-        {field(`${name} height (px)`, line.height, (px) => grid.run(setLineHeight(grid.doc as GridDoc, refAt, px)), true)}
-        <span>px</span>
-      </label>
-      <span className="editor-line-cols">
-        {line.cols.map((share, index) => (
-          <span key={`col-${index}-${line.cols.length}`} className="editor-line-col">
-            {field(`${name}, column ${index + 1} width (%)`, share, (basis) => grid.run(setColumnShare(grid.doc, refAt, index, basis)))}
-            <span>%</span>
-            {line.cols.length > 1 && (
-              <button type="button" className="editor-icon-button" aria-label={`Remove column ${index + 1} of ${name.toLowerCase()}`} title="Remove column"
-                onClick={() => grid.run(removeColumn(grid.doc, refAt, index, grid.names))}>
-                <X size={12} aria-hidden="true" />
-              </button>
-            )}
-          </span>
-        ))}
-      </span>
-      <Button variant="outline" aria-label={`Add a column to ${name.toLowerCase()}`} onClick={() => grid.run(addColumn(grid.doc, refAt, line.cols.length))}>
-        + Column
-      </Button>
-    </div>
-  );
-}
-
-// "Split a cell ▾": one of the row's cells (or merged areas) into a stack of two.
-function SplitMenu({ grid, y }: { grid: GridHandle; y: number }) {
-  const row = grid.doc.grid.rows[y];
-  const cells: Slot[] = [];
-  for (let x = 0; x < row.cols.length; ) {
-    const stack = row.stacks.find((s) => x >= s.x && x < s.x + s.w);
-    const merge = row.merges.find((m) => x >= m.x && x < m.x + m.w);
-    const span = stack ?? merge ?? { x, w: 1 };
-    if (!stack) cells.push({ y, x: span.x, w: span.w });
-    x = span.x + span.w;
-  }
-  return (
-    <Dropdown
-      aria-label={`Split a cell of row ${y + 1} into a stack`}
-      value=""
-      disabled={!cells.length}
-      onChange={(event) => {
-        const cell = cells[Number(event.target.value)];
-        if (cell) grid.run(splitIntoStack(grid.doc, cell, 2, grid.names));
-      }}
-    >
-      <option value="">Split a cell ▾</option>
-      {cells.map((cell, index) => (
-        <option key={`${cell.x}`} value={String(index)}>
-          {cellCrumb(cell)}
-        </option>
-      ))}
-    </Dropdown>
-  );
+  return <GridTab grid={grid} prefs />;
 }
 
 // FLOW-468: keeps this session's unsaved changes in the device's storage

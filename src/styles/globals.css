@@ -2878,6 +2878,18 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   min-width: 0;
   min-height: 0;
 }
+/* FLOW-590: a cell merged down is drawn from its top row over the rows it
+   spans; the space it covers in those rows lets the pointer through to it. */
+.grid-covered {
+  min-width: 0;
+  pointer-events: none;
+}
+.grid-row:has(> .grid-covered) {
+  pointer-events: none;
+}
+.grid-row:has(> .grid-covered) > :not(.grid-covered) {
+  pointer-events: auto;
+}
 /* A free element keeps its stacking order inline (FLOW-462); while one is
    selected its area sits above the row's guides and quick-action bar
    (FLOW-528), as a selected element in a cell does, so its mini toolbar stays
@@ -4344,6 +4356,8 @@ button.layout-box-remove { color: var(--info); }
   flex: 1 1 0;
   display: flex;
   justify-content: center;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
 }
 .editor-scope {
@@ -4642,25 +4656,131 @@ html:has(body.workspace-dock) {
   background: var(--editor-soft);
   font-size: 12px;
 }
-.editor-grid-rows {
+/* FLOW-589: the Grid tab's actions section, then its layout map. */
+.editor-grid-actions,
+.editor-grid-active {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 8px;
 }
-.editor-grid-row,
-.editor-grid-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.editor-grid-active {
   padding: 8px;
   border: 1px dotted var(--editor);
   border-radius: 8px;
 }
-.editor-grid-stack {
-  margin-left: 8px;
+.editor-grid-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.editor-grid-map {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.grid-map {
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+}
+.grid-map.is-moving,
+.grid-map.is-moving * {
+  cursor: grabbing;
+}
+.grid-map-gap {
+  height: 8px;
+  border-radius: 4px;
+}
+.grid-map-gap[data-drop-target="ok"] {
+  background: var(--primary);
+}
+.grid-map-gap[data-drop-target="refused"] {
+  background: var(--error);
+}
+.grid-map-line {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.grid-map-row-label {
+  flex: 0 0 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.grid-map-line.is-active .grid-map-row-label {
+  border-color: var(--editor);
+  color: var(--editor);
+}
+.grid-map-row,
+.grid-map-subrow {
+  display: grid;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  column-gap: 4px;
+}
+.grid-map-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.grid-map-subrow {
+  flex: 1;
+}
+.grid-map-row:has(> .grid-covered) {
+  pointer-events: none;
+}
+.grid-map-row:has(> .grid-covered) > :not(.grid-covered) {
+  pointer-events: auto;
+}
+.grid-map-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 6px;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.grid-map-cell.is-filled {
+  border-style: solid;
+  border-color: var(--editor);
+  color: var(--text);
+  cursor: grab;
+}
+.grid-map-cell[aria-pressed="true"] {
+  outline: 2px solid var(--editor);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--editor) 12%, var(--surface));
+}
+.grid-map-cell[data-carried="true"] {
+  opacity: 0.5;
+}
+.grid-map-cell[data-drop-target="ok"] {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.grid-map-cell[data-drop-target="refused"] {
+  box-shadow: inset 0 0 0 2px var(--error);
+}
+.grid-map-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .editor-line {
   display: flex;
@@ -5852,4 +5972,87 @@ button.layout-delete.layout-delete--words {
   border-top: 2px solid var(--primary);
   pointer-events: none;
   z-index: var(--z-page-guide);
+}
+/* FLOW-591: dragging an element between rows (or under the last) draws where
+   its new row goes. */
+.layout-insert-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 0;
+  border-top: 3px solid var(--primary);
+  pointer-events: none;
+  z-index: var(--z-page-highlight);
+}
+.layout-insert-row.is-below {
+  top: auto;
+  bottom: -9px;
+}
+
+/* FLOW-593: the Page defaults panel opens under its top-bar button. */
+.editor-page-defaults {
+  position: relative;
+}
+.editor-page-defaults-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-popover);
+  width: 340px;
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 14%);
+  text-align: left;
+}
+.editor-page-defaults-sizes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.editor-page-defaults-size {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.editor-page-defaults-size-name {
+  font-size: 12px;
+  min-width: 0;
+}
+.editor-page-defaults-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+}
+.editor-page-defaults-sample small {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.editor-page-defaults-sample.is-caps small {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.editor-page-defaults-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.editor-page-defaults-foot p {
+  margin: 0;
+  font-size: 12px;
 }

@@ -1,20 +1,19 @@
 import { ColorSpectrum } from "./color-spectrum";
 import { useId, useState } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { z } from "zod";
 import {
   addCustomColor,
   flowbaseColors,
   isHexColor,
-  paletteSchema,
   PALETTE_VERSION,
   swatchLabel,
   type PaletteColor,
   type PaletteDoc,
 } from "../../../shared/layout-palette";
 import { Button } from "../../components/ui/button";
-import { request } from "../../services/core";
 import { useLiveEdit } from "../copy";
+import { cleanDefaults, type PageDefaults } from "../../../shared/page-defaults";
+import { PALETTE_QUERY_KEY, paletteApi } from "./app-defaults";
 
 // The color palette every live-edit color control shows (FLOW-456): the
 // Flowbase colors in a fixed order, then "Your colors", the Admin's saved
@@ -22,17 +21,15 @@ import { useLiveEdit } from "../copy";
 // up to 24), then a hex input and Default. Changes to Your colors are staged
 // and saved with the live-edit Save. Edit chrome, so its wording isn't wrapped in <T>.
 
-export const PALETTE_QUERY_KEY = ["layout-palette"] as const;
-const response = z.object({ palette: paletteSchema.nullable() });
+export { PALETTE_QUERY_KEY, paletteApi } from "./app-defaults";
 
-export const paletteApi = {
-  get: () => request(response, "/api/layout-palette"),
-  save: (doc: PaletteDoc) => request(response, "/api/layout-palette", "PUT", doc),
-};
-
-// Saves Your colors with the live-edit Save.
-export async function savePalette(client: QueryClient, colors: string[]) {
-  client.setQueryData(PALETTE_QUERY_KEY, await paletteApi.save({ version: PALETTE_VERSION, colors }));
+// Saves Your colors and the app defaults (FLOW-593) with the live-edit Save;
+// what isn't staged keeps its saved value.
+export async function savePalette(client: QueryClient, colors: string[] | null, pageDefaults?: PageDefaults | null) {
+  const saved = client.getQueryData<{ palette: PaletteDoc | null }>(PALETTE_QUERY_KEY)?.palette ?? (await paletteApi.get()).palette;
+  const defaults = pageDefaults === undefined || pageDefaults === null ? saved?.pageDefaults : cleanDefaults(pageDefaults);
+  const doc: PaletteDoc = { version: PALETTE_VERSION, colors: colors ?? saved?.colors ?? [], ...(defaults && { pageDefaults: defaults }) };
+  client.setQueryData(PALETTE_QUERY_KEY, await paletteApi.save(doc));
 }
 
 // Your colors as the controls show them: staged changes, else the saved ones.

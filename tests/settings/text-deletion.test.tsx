@@ -12,7 +12,7 @@ import { deletedTextName } from "../../src/app/live-edit/copy-editor";
 
 const deleted = { at: "2026-12-03T12:00:00.000Z", by: "admin", name: "“No tasks yet” in Tasks" };
 const doc = (texts?: LayoutDoc["texts"]): LayoutDoc => ({
-  version: 7,
+  version: 8,
   grid: { rows: [{ height: 270, cols: [10000], merges: [], stacks: [] }] },
   blocks: [{ kind: "builtin", id: "tasks", x: 0, y: 0, w: 1, h: 1 }],
   tables: {},

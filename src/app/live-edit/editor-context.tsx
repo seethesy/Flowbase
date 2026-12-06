@@ -77,6 +77,11 @@ export type GridHandle = {
   organizer?: OrganizerTools;
   // FLOW-467: Ctrl/Cmd+A selects every element on it (grids that allow several).
   selectAll?: () => void;
+  // FLOW-589: the Grid tab's layout map selects an element (Shift-click adds
+  // it to the selection where the grid allows several) and shows which are
+  // selected by their selection keys.
+  select?: (id: string, additive: boolean) => void;
+  itemKey?: (id: string) => string;
 };
 // ---- The page's own tools for the rail's panels (FLOW-465, FLOW-466) --------
 // What the Add panel puts on the page: a card (with a style preset), a table
@@ -394,6 +399,8 @@ export function useRegisterGrid(handle: GridHandle | null) {
       get page() { return read().page; },
       get organizer() { return read().organizer; },
       get selectAll() { return read().selectAll; },
+      get select() { return read().select; },
+      get itemKey() { return read().itemKey; },
     };
     return register(entry);
   }, [key, register]);

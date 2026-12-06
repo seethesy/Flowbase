@@ -64,7 +64,7 @@ async function cardId(page: Page, nth = 0) {
   return (await editGrid(page, KEY).locator("[data-block-id^=card-], [data-block-id^=note-]").nth(nth).getAttribute("data-block-id"))!;
 }
 
-test("FLOW-581 AC2, AC3: Text dragged onto a Fields organizer goes in at the line; Heading dropped on empty space makes Card 2 in a new bottom row", async ({ page }) => {
+test("FLOW-581 AC2, AC3: Text dragged onto a Fields organizer goes in at the line; Heading dropped on an empty cell makes Card 2 in that cell", async ({ page }) => {
   // A saved loose heading in row 2, column 2 opens in a Card titled "Card" (AC4).
   const heading = { kind: "text", id: "heading-1", variant: "heading", text: "Bar team", x: 1, y: 1, w: 1, h: 1 } as unknown as LayoutBlock;
   await seed(page, [heading], row([3333, 3333, 3334], 3000));
@@ -87,7 +87,7 @@ test("FLOW-581 AC2, AC3: Text dragged onto a Fields organizer goes in at the lin
   await fields.dispatchEvent("drop", at);
   await expect(editorBar(page).getByRole("status")).toContainText("Text goes into Fields.");
 
-  // Dropped on an empty cell: a new Card in a new row at the bottom.
+  // Dropped on an empty cell: a new Card in that cell (FLOW-591 AC1).
   await (await openPanel(page, "Add")).getByRole("button", { name: "Heading", exact: true }).dragTo(emptyCell(page, "row 2, column 3"));
   await expect(editorBar(page).getByRole("status")).toContainText(/Card 2/);
   const rows = (await stored())?.grid.rows.length;
@@ -99,8 +99,8 @@ test("FLOW-581 AC2, AC3: Text dragged onto a Fields organizer goes in at the lin
   expect(cards(doc).find((block) => block.id === "heading-1")).toMatchObject({ card: { title: "Card", organizer: "card" } });
   expect(wrapper).toMatchObject({ card: { organizer: "card" } });
   expect(boxKinds(wrapper)).toEqual(["heading"]);
-  expect(wrapper.y).toBe(doc.grid.rows.length - 1);
-  expect(doc.grid.rows.length).toBe((rows ?? 2) + 1);
+  expect(wrapper).toMatchObject({ x: 2, y: 1 });
+  expect(doc.grid.rows.length).toBe(rows ?? 2);
   await expectNoCrowding(viewBlock(page, KEY, wrapper.id));
 });
 

@@ -80,7 +80,7 @@ describe("version 3 boxes convert to a version 6 card grid", () => {
       blocks: [{ kind: "card", id: "card-1", x: 0, y: 0, w: 1, h: 1,
         card: { title: "Facts", source: { type: "record" }, display: { type: "boxes", boxes: v3.slice(0, 2) } } }] };
     const read = layoutDocSchema.parse(v3doc);
-    expect(read.version).toBe(7);
+    expect(read.version).toBe(8);
     expect(read.fieldBoxes["event-facts"].grid?.rows[0].cols).toEqual([5000, 5000]);
     const card = read.blocks[0];
     expect(card.kind === "card" && card.card.display.type === "boxes" && card.card.display.grid?.rows[0].cols).toEqual([5000, 5000]);
@@ -92,7 +92,7 @@ describe("version 3 boxes convert to a version 6 card grid", () => {
     // Version 4 is read, no longer saved; read, it is version 6.
     expect(layoutDocSaveSchema.safeParse(v4doc).success).toBe(false);
     const saved = layoutDocSchema.parse(v4doc);
-    expect(saved.version).toBe(7);
+    expect(saved.version).toBe(8);
     // The box merged across two rows sits beside a stack holding the other two.
     expect(saved.fieldBoxes["event-facts"].grid?.rows[0].stacks).toEqual([{ x: 0, w: 1, rows: [
       { height: 54, cols: [10000], merges: [] }, { height: 54, cols: [10000], merges: [] }] }]);

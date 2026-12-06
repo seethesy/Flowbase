@@ -47,6 +47,8 @@ import {
 } from "../../../shared/role-permissions";
 import { roleKeyOf, type Actor } from "../../../shared/access";
 import { conditionsMet, type Condition } from "../../../shared/show-when";
+import { betweenPx, organizerStyle, pageDefaultsCss, pageTitleCss, type PageDefaults } from "../../../shared/page-defaults";
+import { usePageDefaults } from "./app-defaults";
 
 // The entire layout toolbar and editor are loaded only when an Admin edits.
 const PageGridEditor = lazy(() => import("./page-grid-editor"));
@@ -146,8 +148,20 @@ export function blockVisible(pageKey: string, block: LayoutBlock, role: string |
 
 // A block's wrapper classes as everyone sees it (FLOW-278): "Hide on phone"
 // hides it below 900px and its cell stays empty (FLOW-319 A4).
-export function blockClass(block: LayoutBlock) {
-  return [styleClass(block.style, blockTextKind(block)), block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
+export function blockClass(block: LayoutBlock, defaults: PageDefaults = noDefaults) {
+  return [styleClass(blockLook(block, defaults), blockTextKind(block)), block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
+}
+const noDefaults: PageDefaults = {};
+// FLOW-593: an organizer's style as the page draws it, its Page defaults filling
+// what it leaves unset; a page's loose Divider keeps its own.
+export const blockLook = (block: LayoutBlock, defaults: PageDefaults) => (block.kind === "text" ? block.style : organizerStyle(block.style, defaults));
+// FLOW-593: the gap between organizers, from the Page defaults.
+export const pageGap = (defaults: PageDefaults) => (defaults.between ? betweenPx[defaults.between] : GRID_GAP);
+// FLOW-593: the CSS a page's text, label and table defaults add, and the
+// marker that scopes it to the page's grid.
+export function PageDefaultsStyle({ pageKey, defaults }: { pageKey: string; defaults: PageDefaults }) {
+  const css = [pageDefaultsCss(pageKey, defaults), pageTitleCss(defaults)].filter(Boolean).join("\n");
+  return css ? <style data-page-defaults-for={pageKey}>{css}</style> : null;
 }
 // A text block's kind of text (FLOW-525), for its S/M/L sizes.
 export const blockTextKind = (block: LayoutBlock) => (block.kind === "text" ? contentTextKind(block.variant) : undefined);
@@ -290,6 +304,8 @@ function GridView({
   );
   const view = viewGrid(doc.grid, shown, present);
   const frame = useGridFrame();
+  // FLOW-593: the page's own defaults over the app's.
+  const defaults = usePageDefaults(doc.defaults);
   // FLOW-422: a folded card is only as tall as its header, and a row whose
   // cards are all folded shrinks to them, so the cards below move up.
   const folds = useBlockFolds();
@@ -351,14 +367,16 @@ function GridView({
     .filter((block) => folds.folded.has(block.id) && sameLine(block, ref))
     .map((block) => openHeights.current.get(block.id) ?? 0));
   return (
+    <>
+    <PageDefaultsStyle pageKey={pageKey} defaults={defaults} />
     <GridLayout
       grid={view.grid}
       items={view.items}
-      colGap={GRID_GAP}
-      rowGap={GRID_GAP}
+      colGap={pageGap(defaults)}
+      rowGap={pageGap(defaults)}
       className="page-grid"
       rootRef={frame.ref}
-      rootProps={{ "data-page-layout": pageKey }}
+      rootProps={{ "data-page-layout": pageKey, "data-page-defaults": pageKey }}
       collapsed={collapsed}
       reservedHeight={reservedHeight}
       renderItem={(block, place) => {
@@ -368,11 +386,11 @@ function GridView({
         return (
         <div
           key={block.id}
-          className={`page-grid-block ${blockClass(block)}`}
+          className={`page-grid-block ${blockClass(block, defaults)}`}
           // FLOW-461: the card fills its cell; "Fill the whole space" off keeps
           // FLOW-389's rule (its row's set height at least, then its own
           // content). Folded (FLOW-422): just its header.
-          style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, folded, pageFillDefault(pageKey)), ...styleVars(block.style, blockTextKind(block)), ...(lifts.get(block.id) ? { marginTop: -lifts.get(block.id)! } : {}) }}
+          style={{ ...place.style, ...fillStyle(block, view.grid, place.slot, folded, pageFillDefault(pageKey)), ...styleVars(blockLook(block, defaults), blockTextKind(block)), ...(lifts.get(block.id) ? { marginTop: -lifts.get(block.id)! } : {}) }}
           data-block-id={block.id}
           {...(headingDeleted(pageKey, doc, block) && { role: "region", "aria-label": blockName(block, builtins) })}
           data-fill={(block.fill ?? pageFillDefault(pageKey)) ? undefined : "false"}
@@ -390,6 +408,7 @@ function GridView({
         );
       }}
     />
+    </>
   );
 }
 

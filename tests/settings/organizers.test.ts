@@ -32,7 +32,7 @@ describe("saved layouts convert to the four organizers (FLOW-580)", () => {
   const block = (id: string) => doc.blocks.find((b) => b.id === id)!;
 
   it("reads a Rows organizer as a Table with the same columns, filters and sort, and keeps it on save (AC2)", () => {
-    expect(doc.version).toBe(7);
+    expect(doc.version).toBe(8);
     const table = block("card-1") as Extract<LayoutBlock, { kind: "card" }>;
     expect(organizerKindOf(table)).toBe("table");
     expect(table.card).toMatchObject({ filters: rowsCard.card.filters, sort: rowsCard.card.sort, limit: 7, display: rowsCard.card.display });
