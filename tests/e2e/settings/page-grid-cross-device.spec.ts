@@ -101,8 +101,8 @@ test("Inventory Bar: a card added in a new row below List starts at its boundary
   await edit(page);
   const panel = await openGridPanel(page);
   await panel.getByRole("button", { name: "+ Add row" }).click();
-  // FLOW-465: the Add panel's Card tile, then a cell.
-  await (await openPanel(page, "Add")).getByRole("button", { name: "Rows", exact: true }).click();
+  // FLOW-465: the Add panel's Table tile (FLOW-580), then a cell.
+  await (await openPanel(page, "Add")).getByRole("button", { name: "Table", exact: true }).click();
   const cell = editGrid(page, KEY).getByRole("button", { name: "Place here: Empty cell, row 3, column 1" });
   const previewed = await boxOf(cell);
   await cell.click();
@@ -128,7 +128,7 @@ test("Inventory Bar: a card added in a new row below List starts at its boundary
   }
 });
 
-test("layouts saved before the page grid convert, keep hidden and deleted items, save as version 5 and reset (AC4, FLOW-390, FLOW-454)", async ({ page }) => {
+test("layouts saved before the page grid convert, keep hidden and deleted items, save as version 7 and reset (AC4, FLOW-390, FLOW-454)", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   const deleted = { at: "2026-11-24T10:00:00.000Z", by: seedUsers[0].id, name: "Working Staff" };
   await browserDb((db) =>
@@ -194,7 +194,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   await selectBlock(page, KEY, "Filters");
   await (await inspectorTab(page, "Layout")).getByRole("checkbox", { name: "Show on phones" }).click();
   await save(page);
-  expect((await stored(KEY))?.version).toBe(6);
+  expect((await stored(KEY))?.version).toBe(7);
 
   // Dashboard: same arrangement, hidden and deleted items in their trays and
   // back in their places on restore; saves as version 4; Reset goes native.
@@ -216,7 +216,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   m = await measure(dash);
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "my-tasks")), cellBox(m, { x: 1, y: 0, w: 1 }), "my tasks restored");
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "working-staff")), cellBox(m, { x: 1, y: 1, w: 1 }), "working staff restored");
-  expect((await stored("dashboard.home"))?.version).toBe(6);
+  expect((await stored("dashboard.home"))?.version).toBe(7);
   await edit(page);
   await resetPage(page);
   await save(page);
@@ -239,6 +239,6 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   await (await inspectorTab(page, "Layout")).getByRole("checkbox", { name: "Show on phones" }).click();
   await save(page);
   const client2 = await stored("clients.detail");
-  expect(client2?.version).toBe(6);
+  expect(client2?.version).toBe(7);
   expect(client2?.blocks.map((block) => block.id)).toEqual(expect.arrayContaining(["client-facts", "contacts", "files", "events"]));
 });

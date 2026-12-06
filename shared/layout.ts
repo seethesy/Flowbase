@@ -41,8 +41,15 @@ import { conditionProblem, showWhenSchema, type Condition } from "./show-when";
 // screen height. Saved version 1 to 5 documents convert on read (convertV5:
 // px = round(% × 900 / 100)); PUT accepts versions 5 and 6 and stores
 // version 6. No SQL migration.
+//
+// Version 7 (FLOW-580/581/582) builds every page from four organizers (Card,
+// Note, Fields, Table; shared/organizers.ts) with a required title. Saved
+// version 1 to 6 documents convert on read (organizeV6): loose content other
+// than a Divider, and every Note element, become a Card or Note organizer in
+// place, and untitled organizers get a hidden title. PUT accepts versions 5 to
+// 7 and stores version 7. No SQL migration.
 
-export const LAYOUT_VERSION = 6;
+export const LAYOUT_VERSION = 7;
 export const GRID_COLUMNS = 12;
 // Raised from 20 for pages with many sections (FLOW-278).
 export const MAX_BLOCKS = 40;
@@ -444,6 +451,9 @@ function schemasFor<G extends z.ZodType>(grid: G) {
       sort: z.object({ field: z.string().max(60), dir: z.enum(["asc", "desc"]) }).strict().optional(),
       limit: z.number().int().min(1).max(MAX_CARD_ROWS).default(10),
       display,
+      // FLOW-580: a Card or Note organizer (content, no rows); absent: Fields
+      // (a boxes display) or Table (a table display).
+      organizer: z.enum(["card", "note"]).optional(),
     })
     .strict();
   // A built-in card's data override (FLOW-279): the card builder's settings
@@ -542,21 +552,25 @@ export type LayoutDocV4 = z.infer<typeof layoutDocV4Schema>;
 // PUT; converted to version 6 (FLOW-528).
 export const layoutDocV5Schema = z.object({ version: z.literal(5), grid: gridSchema, ...v5.docShape }).strict();
 export type LayoutDocV5 = z.infer<typeof layoutDocV5Schema>;
-// Version 6 (FLOW-528): what PUT /api/layout stores; layoutProblems checks the
-// page grid and every card grid.
-export const layoutDocV6Schema = z.object({ version: z.literal(LAYOUT_VERSION), grid: gridSchema, ...v5.docShape }).strict();
-export type LayoutDoc = z.infer<typeof layoutDocV6Schema>;
-export type LayoutDocInput = z.input<typeof layoutDocV6Schema>;
-// What PUT /api/layout reads: version 5 or 6, as version 6.
+// Version 6 (FLOW-528): rows in px. Read, and accepted on PUT; converted to
+// version 7 (FLOW-580).
+export const layoutDocV6Schema = z.object({ version: z.literal(6), grid: gridSchema, ...v5.docShape }).strict();
+export type LayoutDocV6 = z.infer<typeof layoutDocV6Schema>;
+// Version 7 (FLOW-580): what PUT /api/layout stores; layoutProblems checks the
+// page grid, every card grid and the organizer rules.
+export const layoutDocV7Schema = z.object({ version: z.literal(LAYOUT_VERSION), grid: gridSchema, ...v5.docShape }).strict();
+export type LayoutDoc = z.infer<typeof layoutDocV7Schema>;
+export type LayoutDocInput = z.input<typeof layoutDocV7Schema>;
+// What PUT /api/layout reads: version 5, 6 or 7, as version 7.
 export const layoutDocSaveSchema = z
-  .union([layoutDocV5Schema, layoutDocV6Schema])
+  .union([layoutDocV5Schema, layoutDocV6Schema, layoutDocV7Schema])
   .transform((doc): LayoutDoc => asLatest(doc));
 // A saved row: any version.
-export type StoredLayoutDoc = LayoutDoc | LayoutDocV5 | LayoutDocV4 | LayoutDocV3 | LayoutDocV2 | LayoutDocV1;
-// Any version, as version 6, with the grid's invariants checked: what the
+export type StoredLayoutDoc = LayoutDoc | LayoutDocV6 | LayoutDocV5 | LayoutDocV4 | LayoutDocV3 | LayoutDocV2 | LayoutDocV1;
+// Any version, as version 7, with the grid's invariants checked: what the
 // client reads.
 export const layoutDocSchema = z
-  .union([layoutDocV1Schema, layoutDocV2Schema, layoutDocV3Schema, layoutDocV4Schema, layoutDocV5Schema, layoutDocV6Schema])
+  .union([layoutDocV1Schema, layoutDocV2Schema, layoutDocV3Schema, layoutDocV4Schema, layoutDocV5Schema, layoutDocV6Schema, layoutDocV7Schema])
   .transform((doc): LayoutDoc => asLatest(doc))
   .superRefine((doc, ctx) => {
     for (const problem of gridProblems(doc))
@@ -865,6 +879,22 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
     if (!styleContrastOk(block.style))
       problems.push({ path: `${path}.style`, message: "Text and background colors are too close." });
     checkShowWhen(block.showWhen, recordSource, `${path}.showWhen`, problems);
+    // FLOW-581: content sits in an organizer; only a Divider sits between rows.
+    if (block.kind === "text" && block.variant !== "divider" && !layoutItemGone(block))
+      problems.push({ path, message: "Content must sit in an organizer: put it in a Card." });
+    if (block.kind === "card") {
+      // FLOW-582: every organizer has a title (it can be hidden, not left empty).
+      if (!block.card.title.trim()) problems.push({ path: `${path}.card.title`, message: "Give this organizer a title." });
+      // FLOW-580: a Card or Note holds content, never a record's fields; a Note holds its notes doc.
+      if (block.card.organizer) {
+        const boxes = block.card.display.type === "boxes" ? block.card.display.boxes : null;
+        if (!boxes) problems.push({ path: `${path}.card.display`, message: "A Card or Note shows content, not a table." });
+        else if (boxes.some((box) => box.kind === "field"))
+          problems.push({ path: `${path}.card.display.boxes`, message: "A Card or Note holds content, not fields: use a Fields organizer." });
+        if (block.card.organizer === "note" && !boxes?.some((box) => box.kind === "note" && !layoutItemGone(box)))
+          problems.push({ path: `${path}.card.display.boxes`, message: "A Note holds its notes doc." });
+      }
+    }
     if (block.kind === "builtin") {
       if (!block.data) return;
       const card = builtinCard(pageKey, block.id, block.data);
@@ -873,7 +903,8 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
       return;
     }
     if (block.kind !== "card") return;
-    if (!layoutItemGone(block)) cards += 1;
+    // FLOW-580: Card and Note organizers read no rows and don't count.
+    if (!layoutItemGone(block) && !block.card.organizer) cards += 1;
     checkCard(block.card, `${path}.card`);
   });
   if (cards > MAX_CARDS) problems.push({ path: "blocks", message: `A page holds at most ${MAX_CARDS} custom cards.` });

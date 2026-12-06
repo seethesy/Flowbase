@@ -11,6 +11,7 @@ import { usePermissions } from "../app/permissions";
 import { cardRequestPath, cardsApi } from "../services/layout";
 import { BoxesView, FieldEditorContext } from "./layout-boxes";
 import { FieldLabel, FieldValue } from "./layout-fields";
+import { CONTENT_ORGANIZER_SOURCE } from "../../shared/organizers";
 import { ErrorText, FoldBody, LoadingIndicator, rowOpenProps, useCardFolding } from "./shared";
 
 // A custom card (FLOW-256): a title, a source (this record, a related list or a
@@ -53,10 +54,12 @@ export const refreshCards = () => queryClient.invalidateQueries({ queryKey: ["la
 
 // preview (FLOW-327): the card builder's live preview, without the header's
 // layout controls.
-export function CustomCard({ card, cardId, record, preview = false }: { card: CardConfig; cardId: string; record: Record_; preview?: boolean }) {
+export function CustomCard({ card, cardId, record, preview = false, titleHidden = false, organizer = false }: { card: CardConfig; cardId: string; record: Record_; preview?: boolean; titleHidden?: boolean; organizer?: boolean }) {
   const { actor } = usePermissions();
   const navigate = useNavigate();
-  const target = cardTarget(card, record);
+  // FLOW-580: a Card or Note organizer shows its content and reads no rows.
+  const contentOnly = Boolean(card.organizer);
+  const target = contentOnly ? null : cardTarget(card, record);
   const path = target ? cardRequestPath(card, target.source, record?.id ?? null, target.relationPath) : null;
   const rows = useQuery({
     queryKey: ["layout-card", target?.source ?? null, cardId, path],
@@ -69,9 +72,12 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
   // card without a heading has nowhere for the arrow, so it stays open.
   // FLOW-464: the old placeholder title "Heading" counts as none.
   const title = cardTitle(card);
+  // FLOW-582: an organizer's title can be hidden (its block's style); a card
+  // with its title hidden has nowhere for the fold arrow.
   const titled = Boolean(title);
   const folding = useCardFolding({ label: title, cardKey: `${cardId}.title`, collapsible: false });
-  const fold = titled && !preview ? folding : { ...folding, collapsible: false, folded: false, arrow: null };
+  const fold = titled && !titleHidden && !preview ? folding : { ...folding, collapsible: false, folded: false, arrow: null };
+
   const heading = (
     <div className="section-heading">
       <h2>{title}</h2>
@@ -79,15 +85,21 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
     </div>
   );
   return (
-    <section className={`panel layout-card${fold.folded && !fold.keepSpace ? " panel--folded" : ""}`} data-card-id={cardId} aria-label={titled ? undefined : card.display.type === "boxes" ? "Fields" : "Rows"}>
-      {/* FLOW-459: a card whose heading was deleted shows none. */}
-      {!titled ? null : preview ? (
+    <section className={`panel layout-card${contentOnly ? ` layout-card--${card.organizer}` : ""}${fold.folded && !fold.keepSpace ? " panel--folded" : ""}`} data-card-id={cardId} aria-label={titled && !titleHidden ? undefined : title || (card.display.type === "boxes" ? "Fields" : "Table")}>
+      {/* FLOW-459: a card whose heading was deleted shows none. FLOW-582: an
+          organizer's title is hidden, never deleted, so it has no Delete. */}
+      {!titled ? null : preview || organizer ? (
         heading
       ) : (
         <LayoutHeader headerKey={`${cardId}.title`} name={`${title} header`}>
         {heading}
         </LayoutHeader>
       )}
+      {contentOnly && card.display.type === "boxes" ? (
+        <FoldBody fold={fold}>
+          <BoxesView boxes={card.display} source={CONTENT_ORGANIZER_SOURCE.list} row={null} />
+        </FoldBody>
+      ) : (
       <FoldBody fold={fold}>
       {problem === "no-source" || !source ? (
         <p role="alert" className="error-message">
@@ -169,6 +181,7 @@ export function CustomCard({ card, cardId, record, preview = false }: { card: Ca
         </div>
       )}
       </FoldBody>
+      )}
     </section>
   );
 }
