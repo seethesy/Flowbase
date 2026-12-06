@@ -18,6 +18,8 @@ async function openPage(page: Page, name: string, search?: string) {
 // Inventory and Kitchen › Photos: Photo filters and Photo gallery.
 const filtersRight = rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 1, 0)]);
 async function moveFilters(page: Page, key: string) {
+  // The page's saved layout (Photo gallery beside the filters) is in the editor.
+  await expect(editBlock(page, key, "gallery")).toHaveAttribute("aria-label", /row 1, column 2/);
   await namedBlock(page, key, "Photo filters").focus();
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
