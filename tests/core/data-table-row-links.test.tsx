@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "@tanstack/react-table";
 import { TestAuth } from "../auth-provider";
 import { DataTable } from "../../src/components/shared";
-import { backStateKey, useBackState } from "../../src/app/back-state";
+import { backStateKey, keyHistoryEntry, useBackState } from "../../src/app/back-state";
 
 // FLOW-614: rows that open their record's page are links.
 type Row = { id: string; name: string; size: number };
@@ -91,5 +91,19 @@ describe("useBackState (FLOW-614)", () => {
     act(() => hook.result.current[1]("y"));
     expect(hook.result.current[0]).toBe("y");
     expect(sessionStorage.length).toBe(0);
+  });
+
+  it("keeps nothing for an unkeyed entry, and keys the entry the app opens on", () => {
+    window.history.replaceState(null, "");
+    const hook = renderHook(() => useBackState("list.status", ["all"]));
+    act(() => hook.result.current[1](["approved"]));
+    hook.unmount();
+    expect(sessionStorage.length).toBe(0);
+    keyHistoryEntry();
+    const { key, idx } = window.history.state as { key: string; idx: number };
+    expect(key).toMatch(/^[a-z0-9]+$/);
+    expect(idx).toBe(0);
+    keyHistoryEntry();
+    expect((window.history.state as { key: string }).key).toBe(key);
   });
 });

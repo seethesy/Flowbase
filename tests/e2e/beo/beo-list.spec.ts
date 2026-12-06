@@ -63,8 +63,9 @@ test("deletes BEOs that aren't approved, and Ctrl+Z restores them", async ({ pag
   await expect(draftRow).toBeVisible();
   await expect(signedRow).toBeVisible();
 
-  await draftRow.getByRole("cell").nth(1).click({ modifiers: ["ControlOrMeta"] });
-  await signedRow.getByRole("cell").nth(1).click({ modifiers: ["ControlOrMeta"] });
+  // FLOW-614: Ctrl-click opens a row in a new tab here, so Shift-click selects.
+  await draftRow.getByRole("cell").nth(1).click({ modifiers: ["Shift"] });
+  await signedRow.getByRole("cell").nth(1).click({ modifiers: ["Shift"] });
   const bar = page.getByRole("region", { name: "Selected rows" });
   await expect(bar).toContainText("2 selected");
   await bar.getByRole("button", { name: "Delete" }).click();
@@ -110,9 +111,6 @@ test("a BEO row opens the BEO page and Back restores filters, sort and scroll (F
   const target = page.getByRole("row", { name: /Synthetic party 02/ });
   await target.scrollIntoViewIfNeeded();
   await page.mouse.wheel(0, 200);
-  await page.waitForTimeout(200);
-  const scrolled = await page.evaluate(() => window.scrollY);
-  expect(scrolled).toBeGreaterThan(0);
 
   // AC3: Ctrl-click and a middle-click open a new tab and leave the list.
   for (const click of [{ modifiers: ["ControlOrMeta" as const] }, { button: "middle" as const }]) {
@@ -125,15 +123,21 @@ test("a BEO row opens the BEO page and Back restores filters, sort and scroll (F
   await expect(page).toHaveURL(/#\/beos$/);
 
   // AC2: a click opens the BEO page; AC4: Back restores the list.
+  // (The clicks above can scroll the page: measure where it is now, once the
+  // position is saved.)
+  await target.getByRole("cell").nth(3).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  const left = await page.evaluate(() => window.scrollY);
+  expect(left).toBeGreaterThan(0);
   await target.getByRole("cell").nth(3).click();
   await expect(page).toHaveURL(new RegExp(`#/events/${beoOf("Synthetic party 02").eventId}/beo/${beoOf("Synthetic party 02").id}$`));
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goBack();
-  await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveText(/Approved/);
+  await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveAttribute("data-value", "approved");
   await expect(rows).toHaveCount(12);
   await expect(rows.first()).toContainText("Synthetic party 24");
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled - 5);
-  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(scrolled + 5);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(left - 5);
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(left + 5);
 
   // A fresh visit starts the list over.
   await page.goto("/#/");

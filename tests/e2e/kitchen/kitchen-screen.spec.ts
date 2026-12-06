@@ -65,7 +65,7 @@ test("the Menus tab lists every Menu document, and Open PDF and In Documents lea
   await menus.getByRole("listitem").filter({ hasText: "Fall seasonal menu" }).getByRole("link", { name: "In Documents" }).click();
   // The document's page (its preview panel went with FLOW-614).
   await expect(page).toHaveURL(/#\/documents\/[0-9a-f-]+$/);
-  await expect(page.getByRole("heading", { name: "Fall seasonal menu", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "fall-seasonal.pdf" })).toBeVisible();
 });
 
 // FLOW-293/404: Kitchen › Overview lists each menu item of the next 14 days'
