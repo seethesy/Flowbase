@@ -25,6 +25,7 @@ import {
   sameLine,
   type GridDoc as AnyGridDoc,
   sameSlot,
+  lineFolded,
   slotKey,
   slotOf,
   type FreeRect,
@@ -280,9 +281,12 @@ export function GridCanvas<I extends GridItem>({
   page,
   organizer,
   multiSelect = false,
+  folded,
 }: {
   // FLOW-534: what an element without its own Fill setting does.
   fillDefault?: boolean;
+  // FLOW-583: elements folded to their header here; a line of only those shrinks to them.
+  folded?: ReadonlySet<string>;
   gridKey: string;
   label: string;
   main: boolean;
@@ -1044,10 +1048,12 @@ export function GridCanvas<I extends GridItem>({
     if (typeof rootRef === "function") rootRef(element);
     else if (rootRef) (rootRef as { current: HTMLDivElement | null }).current = element;
   };
+  const items = view.blocks.filter((item) => blockShown(item) && (item.free ? true : occupant(view, slotOf(item)) === item));
   return (
     <GridLayout
       grid={view.grid}
-      items={view.blocks.filter((item) => blockShown(item) && (item.free ? true : occupant(view, slotOf(item)) === item))}
+      items={items}
+      collapsed={folded?.size ? (ref) => lineFolded(items, ref, folded) : undefined}
       gridKey={gridKey}
       colGap={colGap}
       rowGap={rowGap}

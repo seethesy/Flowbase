@@ -29,7 +29,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { SavedLayout } from "../../../shared/layout";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { roleLabel } from "../../services/users";
-import { appendOnOpen, draftKey, EDIT_PAGE_SCOPE, layoutQueryKey, layoutStyleProblems, pendingCount, pendingProblems, useLiveEdit } from "../copy";
+import { appendOnOpen, draftKey, EDIT_PAGE_SCOPE, layoutQueryKey, layoutStyleProblems, layoutTitleProblems, pendingCount, pendingProblems, useLiveEdit } from "../copy";
 import { EDIT_CHROME } from "./edit-guard";
 import { ELEMENT, ORGANIZER, organizerOf, selectByKeyboard, stepChildren } from "./selection-step";
 import { usePermissions } from "../permissions";
@@ -112,7 +112,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
   // FLOW-538: changes stay staged while the Admin moves between pages.
   const pages = useChangedPages(live.staged, pageKey ?? pageName);
   const inRouter = useInRouterContext();
-  const invalid = pendingProblems(live.pending).length > 0 || layoutStyleProblems(live.layoutPending).length > 0;
+  const invalid = pendingProblems(live.pending).length > 0 || layoutStyleProblems(live.layoutPending).length > 0 || layoutTitleProblems(live.layoutPending).length > 0;
   const prefs = editor?.prefs;
   // The inspector frame's body is where the selected element's tabs draw.
   const setInspectorHost = editor?.setInspectorHost;

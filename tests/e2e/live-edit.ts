@@ -37,6 +37,16 @@ export async function select(page: Page, frame: Locator, name: string) {
   await expect(tools).toBeVisible();
   return tools;
 }
+// FLOW-580: content sits in an organizer. Selecting the organizer (its page
+// block) opens its inner grid; `innerBox` is then a box there by its name
+// (its frame's label starts "<name>, row").
+export const innerBox = (page: Page, name: string) =>
+  page.locator('[data-grid-key^="card:"][data-box-id]').and(page.getByLabel(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, row \\d`))).first();
+// Selects a content box inside the organizer `frame` named `organizer`; its mini toolbar.
+export async function selectInside(page: Page, frame: Locator, organizer: string, box: string) {
+  await select(page, frame, organizer);
+  return select(page, innerBox(page, box), box);
+}
 // An element's mini-toolbar button (FLOW-455): selects the page block or card
 // box named `element` (its frame's label starts "<element>, row"), then
 // returns the button, e.g. tool(page, "List", "Lock List").
@@ -102,13 +112,14 @@ export async function openPanel(page: Page, name: PanelName) {
   await expect(panel).toBeVisible();
   return panel;
 }
-// The Add panel's tile (FLOW-465, FLOW-529, FLOW-547): "Rows", "Rows · Oreo",
-// "Fields", "Table", "Text", "Heading", "Button", "List", "Note" or "Divider".
-// It goes where the panel's "Adding to:" says (the page, unless an organizer
-// or a nested grid is selected).
+// The Add panel's tile (FLOW-465, FLOW-529, FLOW-580): the organizers "Card",
+// "Note", "Fields" and "Table", and the content "Heading", "Text", "Button",
+// "List" and "Divider". It goes where the panel's "Adding to:" says (the
+// page, unless an organizer or a nested grid is selected); content added to
+// the page comes in a new Card in a new bottom row (FLOW-581).
 export async function addTile(page: Page, tile: string) {
   let panel = await openPanel(page, "Add");
-  // FLOW-529: with a Fields card's box selected, organizers are refused there;
+  // FLOW-529: with an organizer selected, organizers are refused there;
   // Esc (which may also close the panel) sends them to the page.
   if ((await panel.getByRole("button", { name: tile, exact: true }).getAttribute("aria-disabled")) === "true") {
     await page.keyboard.press("Escape");
@@ -123,22 +134,17 @@ export async function addTile(page: Page, tile: string) {
   await expect(bottom.or(said).first()).toBeVisible();
   if (await bottom.isVisible()) await bottom.click();
 }
-// Add a card (FLOW-459, FLOW-465): it goes on the page, selected, with its
-// Content tab open; returns that tab's "Card content" group.
-export async function addCard(page: Page) {
-  await addTile(page, "Rows");
+// Add a Table organizer (FLOW-459, FLOW-465, FLOW-580): it goes on the page,
+// selected, with its Content tab open; returns that tab's "Card content" group.
+export async function addCard(page: Page, tile: "Table" | "Fields" | "Card" | "Note" = "Table") {
+  await addTile(page, tile);
   const content = inspector(page).getByRole("group", { name: "Card content" });
   await expect(content).toBeVisible();
   return content;
 }
-// A card's heading in its Content tab: new cards have none (FLOW-464), so
-// + Add heading first.
+// An organizer's title in its Content tab (FLOW-582: required, so always there).
 export async function setCardHeading(content: Locator, text: string) {
-  const add = content.getByRole("button", { name: "+ Add heading" });
-  const field = content.getByLabel("Heading", { exact: true });
-  await expect(add.or(field).first()).toBeVisible();
-  if (await add.isVisible()) await add.click();
-  await field.fill(text);
+  await content.getByLabel("Title", { exact: true }).fill(text);
 }
 // The Deleted panel's lists (FLOW-466).
 export async function deletedPanel(page: Page) {

@@ -1,4 +1,4 @@
-import type { BoxGrid, BoxGridV4, LayoutBlock, LayoutBox, LayoutDoc, LayoutDocV4, LayoutDocV5, StoredLayoutDoc } from "./layout";
+import type { BoxGrid, BoxGridV4, LayoutBlock, LayoutBox, LayoutDoc, LayoutDocV4, LayoutDocV5, LayoutDocV6, StoredLayoutDoc } from "./layout";
 import {
   apportion,
   clampRow,
@@ -16,6 +16,7 @@ import {
   withMinimum,
 } from "./grid-tracks";
 import { asV4, BOX_ROW, boxGridOfV4, type PageGridSpecV4, type Rect } from "./page-grid-v4";
+import { organizeV6 } from "./organizers";
 
 export * from "./grid-tracks";
 export { BOX_ROW, BOX_GAP_PX, BOX_ROW_PX, boxRowsToPx, CONVERT_SCREEN_PX, convertBoxes, convertV1, convertV2 } from "./page-grid-v4";
@@ -493,7 +494,7 @@ export function convertV4(doc: LayoutDocV4): LayoutDocV5 {
 
 // A version 5 or 6 document whose cards all have a grid of that version is
 // returned as it is; a card without one (or with a version 4 one) gets it.
-function withBoxGrids<D extends LayoutDoc | LayoutDocV5>(doc: D, grids: Grids): D {
+function withBoxGrids<D extends LayoutDoc | LayoutDocV6 | LayoutDocV5>(doc: D, grids: Grids): D {
   const gridded = (container: { grid?: unknown }) => Boolean(container.grid && !isV4Grid(container.grid));
   const displays = doc.blocks.flatMap((block) =>
     block.kind === "card" ? [block.card.display] : block.kind === "builtin" && block.data ? [block.data.display] : []);
@@ -507,7 +508,7 @@ function withBoxGrids<D extends LayoutDoc | LayoutDocV5>(doc: D, grids: Grids): 
 
 // A version 5 document (every card on a version 5 grid) as version 6: every
 // row and stack row of the page grid and of every card grid in px (FLOW-528).
-export function convertV5(doc: LayoutDocV5): LayoutDoc {
+export function convertV5(doc: LayoutDocV5): LayoutDocV6 {
   const cardPx = (boxes: BoxGrid): BoxGrid => ({ ...boxes, grid: gridToPx(boxes.grid) });
   const grids = withBoxGrids(doc, boxGridOfV5);
   return {
@@ -516,14 +517,21 @@ export function convertV5(doc: LayoutDocV5): LayoutDoc {
     grid: gridToPx(grids.grid),
     blocks: grids.blocks.map((block) => blockGrids(block, (container) => cardPx(container as BoxGrid))),
     fieldBoxes: Object.fromEntries(Object.entries(grids.fieldBoxes).map(([key, value]) => [key, cardPx(value as BoxGrid)])),
-  } as LayoutDoc;
+  } as LayoutDocV6;
 }
 
-// Any saved version as the current one. Idempotent: a version 6 document with
+// A version 6 document as version 7 (FLOW-580/581/582): loose content and
+// Note elements become organizers, untitled organizers get a hidden title.
+export function convertV6(doc: LayoutDocV6): LayoutDoc {
+  const organized = organizeV6(doc, () => ({ rows: [newRow([SHARE_TOTAL], NEW_BOX_ROW)] }));
+  return { ...organized, version: 7 } as LayoutDoc;
+}
+
+// Any saved version as the current one. Idempotent: a version 7 document with
 // every card on a grid is returned as it is.
 export const asLatest = (doc: StoredLayoutDoc): LayoutDoc =>
-  doc.version === 6 ? withBoxGrids(doc, boxGridOf)
-  : convertV5(doc.version === 5 ? doc : convertV4(asV4(doc)));
+  doc.version === 7 ? withBoxGrids(doc, boxGridOf)
+  : convertV6(doc.version === 6 ? withBoxGrids(doc, boxGridOf) : convertV5(doc.version === 5 ? doc : convertV4(asV4(doc))));
 
 // ---- Rendering --------------------------------------------------------------------
 

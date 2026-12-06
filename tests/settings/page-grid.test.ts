@@ -325,7 +325,7 @@ describe("adding and restoring blocks", () => {
 describe("version 4 converts to version 5, then 6 (FLOW-454 AC4, FLOW-528)", () => {
   it("gives every row the version 4 columns and keeps one-row merged areas", () => {
     const doc = asLatest(v4([5000, 5000], [3000, 4000], [builtin("a", 0, 0, 2, 1), builtin("b", 1, 1)], [{ x: 0, y: 0, w: 2, h: 1 }]));
-    expect(doc.version).toBe(6);
+    expect(doc.version).toBe(7);
     expect(doc.grid.rows).toEqual([row([5000, 5000], 270, { merges: [{ x: 0, w: 2 }] }), row([5000, 5000], 360)]);
     expect(doc.blocks).toEqual([builtin("a", 0, 0, 2), builtin("b", 1, 1)]);
     expect(gridProblems(doc)).toEqual([]);
@@ -348,7 +348,7 @@ describe("version 4 converts to version 5, then 6 (FLOW-454 AC4, FLOW-528)", () 
     ]);
     // A version 5 Save (a tab open from before FLOW-528) writes version 6; version 4 is no longer saved.
     const older = v4([6000, 4000], [3000, 2500], [builtin("details", 0, 0, 1, 2)], [{ x: 0, y: 0, w: 1, h: 2 }]);
-    expect(layoutDocSaveSchema.parse(convertV4(older)).version).toBe(6);
+    expect(layoutDocSaveSchema.parse(convertV4(older)).version).toBe(7);
     expect(layoutDocSaveSchema.safeParse(older).success).toBe(false);
   });
 
@@ -370,7 +370,7 @@ describe("version 4 converts to version 5, then 6 (FLOW-454 AC4, FLOW-528)", () 
   it("converts version 1 to 3 through version 4, idempotently, and FLOW-277 renames still apply", () => {
     const v1 = { version: 1 as const, blocks: [builtin("old-details", 0, 0, 12, 4), builtin("notes", 0, 4, 12, 4)], tables: {}, fieldBoxes: {} } as LayoutDocV1;
     const doc = asLatest(v1);
-    expect(doc.version).toBe(6);
+    expect(doc.version).toBe(7);
     expect(doc.grid.rows.map((r) => r.height)).toEqual([450, 450]);
     expect(asLatest(doc)).toBe(doc);
     const renames = { copy: {}, blocks: { "events.detail/old-details": "details" }, removed: { copy: [], blocks: [] } };
@@ -380,7 +380,7 @@ describe("version 4 converts to version 5, then 6 (FLOW-454 AC4, FLOW-528)", () 
   it("the client schema reads any version as a version 6 grid; PUT takes version 5 and 6 only", () => {
     const saved = savedLayoutSchema.parse({ pageKey: "inventory.bar", updatedAt: "2026-11-24", updatedBy: null,
       layout: { version: 1, blocks: [builtin("filters", 0, 0, 12, 3), builtin("list", 0, 3, 12, 24)], tables: {}, fieldBoxes: {} } });
-    expect(saved?.layout.version).toBe(6);
+    expect(saved?.layout.version).toBe(7);
     expect(saved?.layout.grid.rows.map((r) => r.height)).toEqual([100, 800]);
     expect(layoutDocSaveSchema.safeParse({ ...v4([10000], [5000], []), version: 3 }).success).toBe(false);
     expect(layoutDocSaveSchema.safeParse(v4([10000], [5000], [])).success).toBe(false);
@@ -518,7 +518,7 @@ describe("row heights in px (FLOW-528)", () => {
       fieldBoxes: { "lead-facts": card },
     });
     const doc = asLatest(older);
-    expect(doc.version).toBe(6);
+    expect(doc.version).toBe(7);
     expect(doc.grid.rows.map((r) => r.height)).toEqual([360, 45]);
     expect(doc.grid.rows[0].stacks[0].rows.map((l) => l.height)).toEqual([180, 180]);
     expect(doc.fieldBoxes["lead-facts"].grid!.rows[0].height).toBe(54);
@@ -532,7 +532,7 @@ describe("row heights in px (FLOW-528)", () => {
 
   it("PUT accepts versions 5 and 6 and stores 6; gridProblems names a height outside 40–2000 px (AC5)", () => {
     const doc = grid([10000], [480], [builtin("notes", 0, 0)]);
-    expect(layoutDocSaveSchema.parse(doc).version).toBe(6);
+    expect(layoutDocSaveSchema.parse(doc).version).toBe(7);
     expect(layoutDocSaveSchema.parse(doc).grid.rows[0].height).toBe(480);
     expect(gridProblems(grid([10000], [39], []))).toEqual([{ path: "grid.rows.0.height", message: "Row 1 is under 40 px tall." }]);
     expect(gridProblems(grid([10000], [2001], []))).toEqual([{ path: "grid.rows.0.height", message: "Row 1 is over 2000 px tall." }]);

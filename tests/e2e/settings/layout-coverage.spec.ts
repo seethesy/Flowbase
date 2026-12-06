@@ -5,7 +5,7 @@ import { choose } from "../dropdown";
 import { fallGala, juniper, lead } from "../fixtures";
 import { seedLeads, seedRecords } from "../database";
 import { dragPoint } from "./page-grid-helpers";
-import { editPage, editorBar, openPanel, saveAndExit, tool, tableSettings, blockTab, addCard, addTile, cardContent, setCardHeading, styleSection } from "../live-edit";
+import { editPage, editorBar, openPanel, saveAndExit, tool, tableSettings, blockTab, addCard, addTile, cardContent, inspector, setCardHeading, styleSection } from "../live-edit";
 
 // FLOW-274: the layout features FLOW-273 left without Playwright coverage, on the
 // real Worker and database: drag and resize, colors, restricted roles, the event
@@ -74,10 +74,10 @@ test("an Admin colors a custom card and a field box, everyone sees them, Default
   await boxStyle.getByRole("button", { name: "Text color: Flowbase green" }).dispatchEvent("click");
 
   // A custom card, with its own background.
-  const builder = await addCard(page);
+  // FLOW-580: a Fields organizer (no more "Display as").
+  const builder = await addCard(page, "Fields");
   await setCardHeading(builder, "Client snapshot");
   await choose(builder.getByRole("combobox", { name: "Shows" }), "record");
-  await builder.getByRole("radio", { name: "Boxes" }).check();
   // One Fields picker for Table and Boxes (FLOW-327).
   await builder.getByRole("checkbox", { name: "Show Name", exact: true }).check();
   const cardStyle = await blockTab(page, "Client snapshot", "Style");
@@ -151,6 +151,8 @@ test("event page: hide a field with Edit mode matching, required fields can go t
   await page.getByRole("textbox", { name: "Heading text" }).first().dblclick();
   await page.getByRole("textbox", { name: "Heading text" }).first().fill("Gala facts");
   await addTile(page, "Note");
+  // FLOW-582: the new Note organizer's title, in its Content tab.
+  await setCardHeading(inspector(page).getByRole("group", { name: "Card content" }), "Load-in notes");
   // FLOW-525: a canvas text opens for typing on a double click.
   await page.getByRole("textbox", { name: "Note text" }).last().dblclick();
   await page.getByRole("textbox", { name: "Note text" }).last().fill("Confirm the load-in window");
@@ -171,8 +173,9 @@ test("event page: hide a field with Edit mode matching, required fields can go t
 
   // Delete both texts.
   await edit(page);
-  await (await tool(page, "Note", "Delete Note")).click();
-  await page.getByRole("dialog", { name: "Delete Note?", exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
+  // FLOW-580: the Note is an organizer, by its title.
+  await (await tool(page, "Load-in notes", "Delete Load-in notes")).click();
+  await page.getByRole("dialog", { name: "Delete Load-in notes?", exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
   await (await tool(page, "Heading", "Delete Heading")).click();
   await page.getByRole("dialog", { name: "Delete Heading?", exact: true }).getByRole("button", { name: "Confirm", exact: true }).click();
   await save(page);
@@ -230,10 +233,9 @@ test("a This record 2 × 2 Boxes card and an event's Tasks related list: add, ed
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/clients/${juniper().id}`);
   await edit(page);
-  let builder = await addCard(page);
+  let builder = await addCard(page, "Fields");
   await setCardHeading(builder, "This client");
   await choose(builder.getByRole("combobox", { name: "Shows" }), "record");
-  await builder.getByRole("radio", { name: "Boxes" }).check();
   for (const field of ["Name", "Type", "Notes", "Created"])
     await builder.getByRole("checkbox", { name: `Show ${field}`, exact: true }).check();
   await save(page);
@@ -246,7 +248,7 @@ test("a This record 2 × 2 Boxes card and an event's Tasks related list: add, ed
   await setCardHeading(builder, "Renamed card");
   await expect(page.getByRole("group", { name: "Page grid" }).getByRole("heading", { name: "Renamed card" })).toBeVisible();
   await editorBar(page).getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(builder.getByLabel("Heading")).toHaveValue("This client");
+  await expect(builder.getByLabel("Title", { exact: true })).toHaveValue("This client");
   await setCardHeading(builder, "Our client");
   await save(page);
   await expect(page.getByRole("heading", { name: "Our client" })).toBeVisible();

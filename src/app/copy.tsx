@@ -166,6 +166,13 @@ export function pendingProblems(pending: Record<string, PendingEdit>) {
   });
 }
 
+// Pages with an organizer that has no title (FLOW-582 AC1): the server refuses them.
+export function layoutTitleProblems(layouts: Record<string, LayoutDoc | null>) {
+  return Object.entries(layouts).flatMap(([pageKey, doc]) =>
+    doc?.blocks.some((block) => block.kind === "card" && !block.card.title.trim()) ? [{ pageKey }] : [],
+  );
+}
+
 // Blocks and boxes whose text and background colors are too close (FLOW-253 AC8).
 export function layoutStyleProblems(layouts: Record<string, LayoutDoc | null>) {
   return Object.entries(layouts).flatMap(([pageKey, doc]) => {

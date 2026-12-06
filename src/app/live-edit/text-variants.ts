@@ -1,4 +1,3 @@
-import { cardPresetNames } from "../../../shared/card-presets";
 import { elementKinds, elementName } from "./element-kinds";
 import type { pageTextVariants } from "../../../shared/layout";
 import type { AddWhat } from "./editor-context";
@@ -15,7 +14,10 @@ export const variantNames: Record<(typeof pageTextVariants)[number], string> = {
   list: elementKinds.list.name,
 };
 
-// An Add panel tile's name (FLOW-465), in its tile and in messages. A custom
-// card is "Rows" (FLOW-529).
+// An Add panel tile's name (FLOW-465), in its tile and in messages: the four
+// organizers (FLOW-580) and the content kinds.
 export const addName = (what: AddWhat) =>
-  what.kind === "card" ? (what.preset && what.preset !== "soft" ? `${elementName("card")} · ${cardPresetNames[what.preset]}` : elementName("card")) : elementName(what.kind === "text" ? what.variant : what.kind);
+  what.kind === "card" ? elementName("card-organizer")
+  : what.kind === "note" ? elementName("note-organizer")
+  : what.kind === "table" ? elementName("card")
+  : elementName(what.kind === "text" ? what.variant : what.kind);

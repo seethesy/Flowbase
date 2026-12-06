@@ -114,8 +114,8 @@ a `Block`: with a saved layout only blocks render.
 
 ## The saved document
 
-A saved layout is `LayoutDoc` version 6. `PUT /api/layout` accepts versions 5
-and 6 and stores 6; older documents convert on read (`asLatest`, on the
+A saved layout is `LayoutDoc` version 7. `PUT /api/layout` accepts versions 5,
+6 and 7 and stores 7; older documents convert on read (`asLatest`, on the
 server in `getLayout` and in the client schema), so no SQL migration was ever
 needed:
 
@@ -128,7 +128,12 @@ needed:
   keeps its place (`convertV4`); version 3 card boxes in px become card grids
   (`convertBoxes`);
 - version 5 (heights as % of the screen, FLOW-454): each height becomes
-  `round(% × 900 / 100)` px (`convertV5`, a 900 px reference screen).
+  `round(% × 900 / 100)` px (`convertV5`, a 900 px reference screen);
+- version 6 (loose content, optional titles; FLOW-580 to 582): each loose
+  Heading, Text, Button, List or Note becomes a Card or Note organizer in
+  place, with the same block id (so a note keeps its notes doc and pin); its
+  box keeps the words, link, edit roles and look. Every organizer gets a title,
+  hidden where it showed none (`organizeV6` in `shared/organizers.ts`).
 
 Reserved keys in `ui_layout`: `app.palette` (Your colors, FLOW-456) and
 `app.navigation` (the sidebar, FLOW-405); the page layout routes refuse them.
@@ -189,7 +194,9 @@ Reserved keys in `ui_layout`: `app.palette` (Your colors, FLOW-456) and
   beside a folded card); any open card above keeps it in place, and authored
   empty space never moves anything (`liftOffsets` in `shared/fold-placement.ts`,
   applied as a negative top margin, `data-lifted`). The saved layout never
-  changes; live edit shows the saved rows.
+  changes; live edit shows the saved rows, except that a Note organizer is as
+  tall in the editor as on the page, folded or not, and a row of only folded
+  Notes shrinks there too (FLOW-583; `GridCanvas` `folded`).
 - **Nested grids**: a grid in another grid's cell (event section grids such as
   `events.closeout`, `events.beo`, `events.staff`) follows the same rules and
   keeps its own saved layout. A drag that starts in a nested grid moves only the
@@ -230,19 +237,29 @@ in cards.
 
 ## Cards, organizers and boxes
 
-- **Organizers** (FLOW-529) hold other things: **Rows** (a custom card listing
-  records as a table), **Fields** (one record's fields as boxes) and **Table**.
-  **Content** is Text, Heading, Button, List, Note and Divider
-  (`pageTextVariants`). A Button opens a Flowbase page (`link: { page }`) or a
-  web link (`link: { url }`, https only); a List has one item per line,
-  bulleted or numbered; a Divider is a line across its cell. Untitled cards are
-  named "Rows" or "Fields"; nothing is called "Card".
-- **Headings** (FLOW-464): new cards start with no heading
-  (`NEW_CARD_TITLE = ""`); "+ Add heading" in the Content tab adds one. A
-  custom card titled with the old default "Heading" shows none (`cardTitle`).
-  A block heading (`BlockHeading`, key `layout.block-heading.<page>.<block>`)
-  shows only where the Admin renamed it. A card with no visible heading is a
-  region named after its block.
+- **Organizers** (FLOW-580, `shared/organizers.ts`) are custom-card blocks of
+  four kinds: **Card** (`card.organizer: "card"`, holds Heading, Text, Button
+  and List), **Note** (`organizer: "note"`, holds its notes doc), **Fields**
+  (a boxes display: one record's fields, plus content) and **Table** (a table
+  display; the old "Rows"). Card and Note fetch no records (their `source` is
+  an unused events list) and don't count toward the 12 custom cards. There is
+  no "Display as": a Fields organizer stays Fields and a Table stays a Table.
+  A Card or Note can't hold field boxes or a table (`layoutProblems`).
+- **Content** is Heading, Text, Button, List and Divider (`pageTextVariants`).
+  A Button opens a Flowbase page (`link: { page }`) or a web link
+  (`link: { url }`, https only); a List has one item per line, bulleted or
+  numbered; a Divider is a line across its cell. Content sits in a Card, Note
+  or Fields organizer (FLOW-581); only a Divider may be a page block. The
+  server refuses other loose content ("Content must sit in an organizer").
+- **Titles** (FLOW-582): every organizer has a required title, its name in
+  the editor, Structure and Deleted panels. New ones are titled by kind:
+  "Card", "Notes", "Fields", "Table", then "Card 2" and so on
+  (`nextTitle`, case-insensitive, the page's built-in card names counted as
+  taken); a numbered one says so and puts the cursor in its Title field. An
+  empty title shows an error and Save changes is off (`layoutTitleProblems`);
+  the server refuses it too. **Show title** off (`style.titleHidden`) hides it
+  on the page only. A built-in card's block heading (`BlockHeading`, key
+  `layout.block-heading.<page>.<block>`) shows only where the Admin renamed it.
 - **Built-in cards** that list records (`builtinCards`, FLOW-279/281/392) edit in
   place: their Content tab saves `data` (filters, sort, rows, columns or boxes)
   on the builtin block, the card then renders through the custom-card path with
@@ -287,8 +304,10 @@ in cards.
   each column's exact % (Apply widths, totalling 100%) and the Gap, Compact /
   Fit / Spacious (6×4, 12×8, 20×14 px; `gap`, absent = Fit). While the
   organizer or a box in it is selected, the canvas draws its inner grid
-  (`OrganizerCanvas`). Content goes into a selected organizer's empty cell or a
-  new row in it; an organizer can't go inside another.
+  (`OrganizerCanvas`). Content clicked in the Add panel goes at the end of a
+  selected organizer (its first empty cell while it is empty, else a new row at
+  its bottom); dragged onto an organizer it goes in at the insertion line
+  (`insertBoxRow`). An organizer can't go inside another.
 - **Field boxes on record pages** (FLOW-273/274): client, venue, vendor, staff,
   inventory item, proposal and event pages have field cards (`client-facts`,
   `venue-facts`, `vendor-facts`, `staff-facts`, `item-facts`,
@@ -375,15 +394,14 @@ the element's default look. `styleClass` and `styleVars`
 the element's wrapper; the look reaches the card inside (`globals.css`).
 
 - **Organizer presets** (FLOW-547, `shared/card-presets.ts`): four chips at the
-  top of the Style tab of a card (Rows, Fields, Table and built-in cards):
+  top of the Style tab of an organizer (Card, Note, Fields, Table) and built-in cards:
   **Soft** (white, hairline border, soft shadow, 10 px corners; the default,
   and how every card looks with no style), **Outline** (a 1.5 px border in the
   accent color, no shadow), **Stripe** (hairline border and a 4 px left edge
   in the accent color) and **Oreo** (a title band filled with the accent color,
   white title text). Saved as `preset`; the **Accent color** (`accent`, brand
   green by default) colors whichever preset is chosen. A new organizer starts
-  as Soft (the Add panel's Rows · Outline / Stripe / Oreo tiles start as that
-  preset). Changing any option below the presets shows "Custom" and keeps the
+  as Soft. Changing any option below the presets shows "Custom" and keeps the
   change; picking a preset again resets everything except the accent and
   spacing (`presetStyle`). Without a preset, `accent` is an accent stripe.
   Older saved looks render as they always did: Standard shows as Soft, the
@@ -396,7 +414,7 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   spacing where the element has no Layout tab. **Title** (cards): size S / M / L
   (`titleSize`) and color (`titleColor`). **Text**: text color, with a sample
   and the 4.5:1 guard. **Buttons** (organizers; a button's own is **Button**):
-  see below. **Table** (a Rows card shown as a table): header color
+  see below. **Table** (a Table organizer): header color
   (`tableHeader`, its words get a readable color) and striped rows
   (`tableStripes`). **Default look** clears the style.
 - **Buttons** (FLOW-460, FLOW-547): shape Rounded / Pill / Square
@@ -519,8 +537,9 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   item Edit, Move left/right, Hide, Delete; a filter bar Edit, Hide; a table
   Edit, Hide, Delete.
 - **Inspector tabs** (`inspector-tabs.tsx`, the last chosen tab stays while the
-  next element has it): **Content** (a card's heading, Shows, Display as,
-  Fields, filters, sort, Row limit, preview and one "+ Add"; a text's words; a
+  next element has it): **Content** (an organizer's Title and Show title; for
+  Fields and Table: Shows, Fields, filters, sort, Row limit, preview and one
+  "+ Add"; for Card and Note: its content; a text's words; a
   Note's title and edit roles; a button's link; a table's Columns, Filters and
   Rows), **Layout** (Snap to grid / Free, width and row height, Fill the whole
   space, Show on phones, Locked, spacing, an organizer's inner grid, and "People
@@ -569,11 +588,13 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
 
 Each page grid registers its `PageTools` (nested grids too).
 
-- **Add**: search; All / Organizers / Content; tiles Rows, Rows · Outline,
-  Rows · Stripe, Rows · Oreo, Fields, Table, Text, Heading, Button, List, Note
-  and Divider. Drag a tile onto an empty cell, a cell of free elements or
-  between two rows (a new 180 px row), or click it and pick a cell or "New row
-  at bottom". **Adding to: …** names the destination: the selected organizer,
+- **Add**: search; All / Organizers / Content; organizers Card, Note, Fields
+  and Table; content Heading, Text, Button, List and Divider. Drag an
+  organizer or Divider onto an empty cell, a cell of free elements or between
+  two rows (a new 180 px row), or click it and pick a cell or "New row at
+  bottom"; an empty cell's "+" offers the same. Content goes into the selected
+  or dropped-on organizer; with nothing selected, or dropped on page space, it
+  comes in a new Card ("Card N") in a new bottom row (FLOW-581). **Adding to: …** names the destination: the selected organizer,
   else the selected nested grid, else the page; Esc goes back to the page.
   The limits disable a tile and say why.
 - **Deleted**: Hidden items with Show, deleted items with Restore and Delete
@@ -658,6 +679,7 @@ Each page grid registers its `PageTools` (nested grids too).
 
 - Model and helpers: `tests/settings/page-grid.test.ts`, `card-grid.test.ts`,
   `free-placement.test.ts`, `organizer-grid.test.tsx`, `fold-placement.test.tsx`,
+  `organizers.test.ts` (version 7 conversion, titles, wrapping),
   `multi-select.test.ts`, `show-when.test.ts`, `layout.test.ts`,
   `layout-deletion.test.ts`, `layout-editability.test.ts`, `table-filters.test.ts`,
   `navigation-layout.test.ts`, `edit-history.test.ts`.
@@ -670,6 +692,7 @@ Each page grid registers its `PageTools` (nested grids too).
   `page-grid-cross-device.spec.ts`, `card-grid.spec.ts`, `free-placement.spec.ts`,
   `multi-select.spec.ts`, `show-when.spec.ts`, `editor-panels.spec.ts`,
   `edit-mode-content.spec.ts`, `editor-organizer-spacing-fold.spec.ts`,
+  `organizers.spec.ts` (FLOW-580 to 583),
   `style-presets.spec.ts`, `color-palette.spec.ts`, `layout-every-screen.spec.ts`,
   `layout-coverage.spec.ts`, `layout-deletion.spec.ts`, `edit-every-card.spec.ts`
   (every built-in card's and table's inspector), `nav-layout.spec.ts`. Specs use
