@@ -7,8 +7,11 @@ import { contentBoxKinds, layoutItemGone, type BoxGrid, type LayoutBox } from ".
 import { usePermissions } from "../permissions";
 import { variantNames } from "./text-variants";
 import {
+  NEW_BOX_ROW,
+  newRow,
   type Target,
 } from "../../../shared/page-grid";
+import { MAX_GRID_ROWS, SHARE_TOTAL } from "../../../shared/grid-tracks";
 import {
   addBlock,
   boxGridDoc,
@@ -43,6 +46,16 @@ export function addBox(container: BoxGrid, box: LayoutBox, target?: Target): Box
   const empty = emptySlots(doc)[0];
   const result = addBlock(doc, box, target ?? empty ?? "bottom");
   return result.ok ? fromBoxGridDoc(result.doc) : container;
+}
+// FLOW-581: content dropped on an organizer at its insertion line: a new
+// one-column row before row `at` (the rows below move down one).
+export function insertBoxRow(container: BoxGrid, box: LayoutBox, at: number): BoxGrid {
+  const rows = [...container.grid.rows];
+  if (rows.length >= MAX_GRID_ROWS) return addBox(container, box, "bottom");
+  const y = Math.max(0, Math.min(at, rows.length));
+  rows.splice(y, 0, newRow([SHARE_TOTAL], NEW_BOX_ROW));
+  const moved = container.boxes.map((each) => (!each.removed && each.y >= y ? { ...each, y: each.y + 1 } : each));
+  return { ...container, grid: { rows }, boxes: [...moved, { ...box, x: 0, y, w: 1, h: 1 }] };
 }
 export const fieldBox = (boxes: LayoutBox[], field: string): LayoutBox => ({
   id: newBoxId("field", boxes.map((box) => box.id)), kind: "field", field, x: 0, y: 0, w: 1, h: 1,

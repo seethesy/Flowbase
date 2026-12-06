@@ -5875,3 +5875,14 @@ button.layout-delete.layout-delete--words {
 .nav-settings-preview > ul > li { margin-bottom: var(--space-2); }
 .nav-settings-preview-heading { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .nav-settings-preview li li { padding-left: 22px; opacity: 0.85; display: flex; align-items: center; gap: 4px; }
+
+/* FLOW-581: where dragged content goes inside a Card, Note or Fields organizer. */
+.layout-insert-line {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 0;
+  border-top: 2px solid var(--primary);
+  pointer-events: none;
+  z-index: var(--z-page-guide);
+}

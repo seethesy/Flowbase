@@ -16,6 +16,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { cardOrganizerKind, organizerTitleBase } from "../../../shared/organizers";
 import { builtinCard, cardTitle, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import { blockShown, hideHere, lineFolded, sameLine, viewGrid, type LineRef, type PageGridSpec } from "../../../shared/page-grid";
 import { liftOffsets, lineKey, type LineBox, type PlacedBox } from "../../../shared/fold-placement";
@@ -120,7 +121,7 @@ export const blockName = (block: LayoutBlock, builtins: BuiltinBlock[]) =>
   block.kind === "builtin"
     ? (builtins.find((b) => b.id === block.id)?.name ?? block.id)
     : block.kind === "card"
-      ? cardTitle(block.card) || (block.card.display.type === "boxes" ? "Fields" : "Rows")
+      ? cardTitle(block.card) || organizerTitleBase[cardOrganizerKind(block.card)]
       : variantNames[block.variant];
 
 // Whether a block shows to this role (FLOW-269): the card's visibleTo roles, and
@@ -135,7 +136,8 @@ export function blockVisible(pageKey: string, block: LayoutBlock, role: string |
     const card = dashboardCards.find((c) => c.key === block.id);
     return !card || levelOf(matrix, role, card.area) !== "none";
   }
-  if (block.kind === "card" && block.card.source.type === "list") {
+  // FLOW-580: a Card or Note organizer reads no list.
+  if (block.kind === "card" && !block.card.organizer && block.card.source.type === "list") {
     const area = sourceArea[block.card.source.list];
     return !area || levelOf(matrix, role, area) !== "none";
   }
@@ -515,7 +517,7 @@ export function BlockContent({
     return <CustomCard card={edited} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
   }
   if (block.kind === "card")
-    return <CustomCard card={block.card} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
+    return <CustomCard card={block.card} cardId={block.id} organizer titleHidden={Boolean(block.style?.titleHidden)} record={record ? { source: record.source, id: record.id } : null} />;
   return <TextBlock pageKey={pageKey} block={block} />;
 }
 

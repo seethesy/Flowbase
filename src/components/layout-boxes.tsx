@@ -9,6 +9,7 @@ import { FieldLabel, FieldValue } from "./layout-fields";
 import { EventDocsRow } from "../features/events/event-docs";
 import { usePageLayoutContext } from "../app/live-edit/layout-context";
 import { LazyPageNote } from "../features/notes/lazy-page-note";
+import { layoutNotes } from "../../shared/notes";
 import { conditionsMet } from "../../shared/show-when";
 import { ContentButton, ContentList, contentTextKind } from "./content-view";
 
@@ -40,9 +41,11 @@ export function BoxContent({ box, source, row }: { box: LayoutBox; source: Sourc
   const editing = useContext(FieldEditorContext);
   const page = usePageLayoutContext();
   if (box.kind === "heading") return <h3 className="layout-box-heading">{box.text}</h3>;
-  // FLOW-355: a note box is a notes doc in normal mode; live edit shows its text.
+  // FLOW-355: a note box is a notes doc. FLOW-583: live edit draws the same
+  // doc (inert there), so a Note is as tall in the editor as on the page; a
+  // Note not saved yet has no doc and shows its text.
   if (box.kind === "note")
-    return page && !page.editing && page.saved
+    return page?.saved && (!page.editing || layoutNotes(page.saved).some((note) => note.itemId === box.id && !note.gone))
       ? <LazyPageNote pageKey={page.pageKey} itemId={box.id} fallback={box.text ?? ""} className="layout-box-note" />
       : <p className="layout-box-note">{box.text}</p>;
   if (box.kind === "text") return <p className="layout-box-text">{box.text}</p>;

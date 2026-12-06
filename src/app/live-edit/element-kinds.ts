@@ -31,9 +31,12 @@ const entry = (name: string, style: StyleKind, tabs: readonly InspectorTabId[], 
 const sized = (actions: readonly string[]) => [...actions.slice(0, -1), "small", "normal", "large", ...actions.slice(-1)];
 export const elementKinds = {
   block: entry("Card", "card", full, gridActions),
-  // FLOW-529: custom cards are organizers: "Rows" (a list) and "Fields" (one
-  // record's fields as boxes); content can be added into their grids.
-  card: entry("Rows", "card", full, gridActions),
+  // FLOW-580: custom cards are the four organizers: Card (content), Note (a
+  // notes doc), Fields (one record's fields as boxes) and Table (a list's
+  // rows, the `card` kind); content can be added into Card, Note and Fields.
+  card: entry("Table", "card", full, gridActions),
+  "card-organizer": entry("Card", "card", full, gridActions),
+  "note-organizer": entry("Note", "card", full, gridActions),
   fields: entry("Fields", "card", full, gridActions),
   "table-card": entry("Table", "card", full, gridActions),
   box: entry("Box", "box", full, gridActions),
@@ -59,7 +62,10 @@ export function describeElement(kind: ElementKind, context?: ElementContext): El
   return { ...description, ...(context && description[context]) };
 }
 export const elementName = (kind: ElementKind, label?: string) => label || elementKinds[kind].name;
-export const blockElementKind = (block: LayoutBlock): ElementKind => block.kind === "text" ? block.variant : block.kind === "card" ? (block.card.display.type === "boxes" ? "fields" : "card") : "block";
+export const blockElementKind = (block: LayoutBlock): ElementKind =>
+  block.kind === "text" ? block.variant
+  : block.kind === "card" ? (block.card.organizer === "card" ? "card-organizer" : block.card.organizer === "note" ? "note-organizer" : block.card.display.type === "boxes" ? "fields" : "card")
+  : "block";
 // The kind of text an element is (FLOW-525), or undefined when it has none.
 export const textKindOf = (kind: ElementKind) => describeElement(kind).text;
 export const boxElementKind = (box: LayoutBox): ElementKind => box.kind;

@@ -22,23 +22,22 @@ function usePages(): PageTools[] {
 
 // ---- Add (FLOW-465, FLOW-529) ------------------------------------------------------
 
-// Organizers hold other things (rows of a list, a record's fields, a table);
-// content goes on the page or into an organizer's own grid.
+// Organizers hold other things (content, a notes doc, a record's fields, a
+// list's rows); content goes into an organizer, never loose on the page
+// (FLOW-581), except a Divider.
 type Tile = { what: AddWhat; group: "Organizers" | "Content"; hint: string };
 const tiles: Tile[] = [
-  // FLOW-547: a new Rows card starts as Soft; the other presets as tiles.
-  { what: { kind: "card" }, group: "Organizers", hint: "Rows from a list you choose in its Content tab" },
-  { what: { kind: "card", preset: "outline" }, group: "Organizers", hint: "Rows with a border in the accent color" },
-  { what: { kind: "card", preset: "stripe" }, group: "Organizers", hint: "Rows with an accent stripe on the left" },
-  { what: { kind: "card", preset: "oreo" }, group: "Organizers", hint: "Rows under a title band in the accent color" },
+  // FLOW-580: exactly four organizers. FLOW-547's preset tiles are gone: a
+  // new organizer starts as Soft and its Style tab picks another preset.
+  { what: { kind: "card" }, group: "Organizers", hint: "Headings, text, buttons and lists" },
+  { what: { kind: "note" }, group: "Organizers", hint: "A notes doc people can edit" },
   { what: { kind: "fields" }, group: "Organizers", hint: "One record's fields as boxes" },
-  { what: { kind: "table" }, group: "Organizers", hint: "A table of rows, columns set in its Content tab" },
-  { what: { kind: "text", variant: "text" }, group: "Content", hint: "A paragraph of words" },
+  { what: { kind: "table" }, group: "Organizers", hint: "A list's rows, columns set in its Content tab" },
   { what: { kind: "text", variant: "heading" }, group: "Content", hint: "A heading line" },
+  { what: { kind: "text", variant: "text" }, group: "Content", hint: "A paragraph of words" },
   { what: { kind: "text", variant: "button" }, group: "Content", hint: "A label that opens a Flowbase page or a web link" },
   { what: { kind: "text", variant: "list" }, group: "Content", hint: "Bulleted or numbered lines" },
-  { what: { kind: "text", variant: "note" }, group: "Content", hint: "A notes doc people can edit" },
-  { what: { kind: "text", variant: "divider" }, group: "Content", hint: "A line across its cell" },
+  { what: { kind: "text", variant: "divider" }, group: "Content", hint: "A line between rows, or across its cell" },
 ];
 const addTabs = ["All", "Organizers", "Content"] as const;
 export const isContent = (what: AddWhat) => what.kind === "text";
