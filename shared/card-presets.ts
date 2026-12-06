@@ -42,6 +42,44 @@ export function presetOf(style: BlockStyle | undefined): CardPreset | "custom" {
   return same(rest, legacyStandard) ? "soft" : "custom";
 }
 
+// FLOW-584: the organizer kinds. Each draws the four presets in its own way,
+// because each has different parts; the presets keep their names everywhere.
+export const organizerKinds = ["card", "note", "fields", "table"] as const;
+export type OrganizerKind = (typeof organizerKinds)[number];
+export const organizerKindNames: Record<OrganizerKind, string> = { card: "Card", note: "Note", fields: "Fields", table: "Table" };
+
+// How a preset draws one organizer kind, all in the organizer's accent color.
+// - frame: the organizer's border (a hairline, or the accent); Outline drops
+//   the card's soft shadow.
+// - edge: Stripe's 4 px accent left edge. band: Oreo's accent title band.
+// - parts: what happens inside. Card: its title and content as they are.
+//   Fields: Soft plain boxes, Outline accent boxes, Stripe boxes with an accent
+//   edge, Oreo underlined lines under the band. Table: Soft today's table,
+//   Outline framed in the accent, Stripe zebra rows, Oreo the header row as the
+//   accent band with white headings. Note: the notes doc as today, with an
+//   accent edge on Stripe, open (white with a hairline) under Oreo's band.
+export type PresetParts =
+  | "content"
+  | "boxes" | "boxes-outlined" | "boxes-edged" | "boxes-lines"
+  | "table" | "table-framed" | "table-zebra" | "table-band-header"
+  | "note" | "note-edged" | "note-open";
+export type PresetLook = { frame: "hairline" | "accent"; shadow: boolean; edge: boolean; band: boolean; parts: PresetParts };
+const partsByKind: Record<OrganizerKind, Record<CardPreset, PresetParts>> = {
+  card: { soft: "content", outline: "content", stripe: "content", oreo: "content" },
+  fields: { soft: "boxes", outline: "boxes-outlined", stripe: "boxes-edged", oreo: "boxes-lines" },
+  table: { soft: "table", outline: "table-framed", stripe: "table-zebra", oreo: "table-band-header" },
+  note: { soft: "note", outline: "note", stripe: "note-edged", oreo: "note-open" },
+};
+export function presetLook(kind: OrganizerKind, preset: CardPreset): PresetLook {
+  return {
+    frame: preset === "outline" ? "accent" : "hairline",
+    shadow: preset !== "outline",
+    edge: preset === "stripe",
+    band: preset === "oreo",
+    parts: partsByKind[kind][preset],
+  };
+}
+
 // A button's size (FLOW-547): heights 28 / 34 / 40 px.
 export const buttonSizePx = {
   small: { height: 28, padX: 10, font: 12 },

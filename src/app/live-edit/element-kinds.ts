@@ -1,4 +1,6 @@
-import type { LayoutBlock, LayoutBox } from "../../../shared/layout";
+import { builtinCards, recordPages, type LayoutBlock, type LayoutBox } from "../../../shared/layout";
+import { blockParts } from "../../../shared/layout-editability";
+import type { OrganizerKind } from "../../../shared/card-presets";
 import type { SelectionKind } from "./editor-context";
 import type { TextKind } from "../../../shared/text-style";
 
@@ -63,3 +65,15 @@ export const blockElementKind = (block: LayoutBlock): ElementKind => block.kind 
 // The kind of text an element is (FLOW-525), or undefined when it has none.
 export const textKindOf = (kind: ElementKind) => describeElement(kind).text;
 export const boxElementKind = (box: LayoutBox): ElementKind => box.kind;
+// FLOW-584: which organizer a page block is, so its Style tab and its look on
+// the page draw the presets for that kind: a custom card by its display, a
+// built-in by what it holds (a card config's display, or the layout-aware
+// tables and field cards in blockParts). Other built-ins are Cards.
+export function blockOrganizerKind(pageKey: string, block: LayoutBlock): OrganizerKind | null {
+  if (block.kind === "text") return block.variant === "note" ? "note" : null;
+  if (block.kind === "card") return block.card.display.type === "boxes" ? "fields" : "table";
+  const display = block.data?.display ?? builtinCards[`${pageKey}/${block.id}`]?.display;
+  if (display) return display.type === "boxes" ? "fields" : "table";
+  const parts = blockParts[`${pageKey}/${block.id}`];
+  return parts?.tables?.length ? "table" : parts?.fieldCards?.length || recordPages[pageKey]?.fieldCards.includes(block.id) ? "fields" : "card";
+}

@@ -374,7 +374,8 @@ the element's default look. `styleClass` and `styleVars`
 the element's wrapper; the look reaches the card inside (`globals.css`).
 
 - **Organizer presets** (FLOW-547, `shared/card-presets.ts`): four chips at the
-  top of the Style tab of a card (Rows, Fields, Table and built-in cards):
+  top of the Style tab of an organizer (Rows, Fields, Table, Note and built-in
+  cards):
   **Soft** (white, hairline border, soft shadow, 10 px corners; the default,
   and how every card looks with no style), **Outline** (a 1.5 px border in the
   accent color, no shadow), **Stripe** (hairline border and a 4 px left edge
@@ -387,6 +388,23 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   spacing (`presetStyle`). Without a preset, `accent` is an accent stripe.
   Older saved looks render as they always did: Standard shows as Soft, the
   others (Elevated, Minimal, Plain, Highlight, Warning) as Custom (`presetOf`).
+- **Presets per organizer kind** (FLOW-584): the four presets keep their names
+  everywhere, but each organizer kind draws them on its own parts
+  (`presetLook` in `shared/card-presets.ts`). The frame is the same on every
+  kind; inside, a **Card** keeps its title and content as they are; a
+  **Fields** organizer draws its boxes plain (Soft), in the accent (Outline),
+  with an accent edge (Stripe) or as underlined lines under the band (Oreo); a
+  **Table** shows today's table (Soft), framed in the accent (Outline), with
+  zebra rows (Stripe) or with its header row as the accent band and white
+  headings (Oreo); a **Note** shows the notes doc as it is, with an accent edge
+  on Stripe and open under Oreo's band. `blockOrganizerKind`
+  (`element-kinds.ts`) reads the kind: a custom card's display (table → Table,
+  boxes → Fields), a Note text block, and for a built-in its card config or the
+  tables and field cards it holds (`blockParts`), else Card. The block's
+  wrapper carries `layout-organizer-{kind}` beside `layout-preset-{preset}`,
+  and the Style tab shows only that kind's four previews (`PresetPreview`); a
+  Note's Style tab has presets but no Buttons part. A saved preset is not
+  changed, so a card saved as Stripe renders as Stripe.
 - **Parts in an accordion**, one open at a time, each header previewing its
   values: **Card** (Box, Look or Around the button for other kinds):
   background, No border, border color and width (1 / 2 / 3 px), corners

@@ -53,6 +53,8 @@ import { LazyPageNote } from "../../features/notes/lazy-page-note";
 import { ContentButton, ContentList, contentTextKind } from "../../components/content-view";
 import { NotesFold, noteLabel } from "./notes-fold";
 import { blockPartKind } from "../../../shared/layout-editability";
+import { blockOrganizerKind } from "./element-kinds";
+import type { OrganizerKind } from "../../../shared/card-presets";
 
 // A page's arrangeable layout (FLOW-253). Each <Block> is one of the page's
 // built-in sections. With no saved layout and outside edit mode the page renders
@@ -144,8 +146,9 @@ export function blockVisible(pageKey: string, block: LayoutBlock, role: string |
 
 // A block's wrapper classes as everyone sees it (FLOW-278): "Hide on phone"
 // hides it below 900px and its cell stays empty (FLOW-319 A4).
-export function blockClass(block: LayoutBlock) {
-  return [styleClass(block.style, blockTextKind(block)), block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
+// FLOW-584: `kind`, the organizer it is, so its preset is drawn for that kind.
+export function blockClass(block: LayoutBlock, kind?: OrganizerKind | null) {
+  return [styleClass(block.style, blockTextKind(block)), kind && `layout-organizer-${kind}`, block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
 }
 // A text block's kind of text (FLOW-525), for its S/M/L sizes.
 export const blockTextKind = (block: LayoutBlock) => (block.kind === "text" ? contentTextKind(block.variant) : undefined);
@@ -366,7 +369,7 @@ function GridView({
         return (
         <div
           key={block.id}
-          className={`page-grid-block ${blockClass(block)}`}
+          className={`page-grid-block ${blockClass(block, blockOrganizerKind(pageKey, block))}`}
           // FLOW-461: the card fills its cell; "Fill the whole space" off keeps
           // FLOW-389's rule (its row's set height at least, then its own
           // content). Folded (FLOW-422): just its header.
