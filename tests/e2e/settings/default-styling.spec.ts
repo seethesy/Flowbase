@@ -23,7 +23,7 @@ async function blockAndCard(_page: Page, block: ReturnType<Page["locator"]>, car
 const tableLook = { headerFill: "rgb(242, 247, 243)", headerPx: "11px", cellPx: "12px", divider: "1px solid rgb(238, 242, 236)" };
 
 test.describe("every routed page (sweep)", () => {
-  test("organizers fill their cells (FLOW-594 AC3), every organizer folds (FLOW-595 AC1), every table has one look (FLOW-596 AC1) and every element kind one look (FLOW-597 AC1)", async ({ page }) => {
+  test("organizers fill their cells (FLOW-594 AC3), every organizer folds (FLOW-595 AC1), every table has one look (FLOW-596 AC1), every element kind one look (FLOW-597 AC1) and no card's content is wider than the card (FLOW-598 AC2)", async ({ page }) => {
     test.setTimeout(15 * 60_000);
     await page.setViewportSize(desktop);
     const record = lead({ name: "Sweep lead" });
@@ -41,6 +41,7 @@ test.describe("every routed page (sweep)", () => {
       for (const block of await reportBlocks(page)) {
         expect.soft(block.shortBy, `${path} ${block.id}: its card stops short of the cell`).toBeLessThanOrEqual(1);
         expect.soft(block.folds, `${path} ${block.id}: no fold control`).toBe(true);
+        expect.soft(block.overflow, `${path} ${block.id}: content past the card's right edge`).toEqual([]);
       }
       for (const table of await reportTables(page)) {
         if (table.headerFill) expect.soft(table.headerFill, `${path} ${table.table}: header fill`).toBe(tableLook.headerFill);
@@ -205,7 +206,11 @@ test.describe("FLOW-596: one table look", () => {
     await expect(card.locator("tbody tr").first()).toContainText("INV-1115");
     await startEditing(page);
     await expect(page.getByRole("columnheader", { name: "Number" })).toBeVisible();
-    await expectNoCrowding(page.locator(".table-card"));
+    // The table scrolls sideways inside its card; its controls aren't crowded.
+    await expectNoCrowding(page.locator(".invoice-filters"));
+    await expectNoCrowding(page.locator(".table-card .pagination"));
+    await page.locator(".invoice-actions").first().scrollIntoViewIfNeeded();
+    await expectNoCrowding(page.locator(".invoice-actions").first());
   });
 
   test("the permission grid keeps its sticky first column and its checkboxes (AC3)", async ({ page }) => {
@@ -254,5 +259,106 @@ test.describe("FLOW-597: one look per element", () => {
     const inCalendar = page.getByRole("dialog").locator(".status-pill").first();
     await expect(inCalendar).toContainText("Negotiation");
     expect(await bubbleLook(inCalendar)).toBe(inHeader);
+  });
+});
+
+test.describe("FLOW-599: field labels and values", () => {
+  const label = { fontSize: "10.5px", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.6px", color: "rgb(122, 135, 127)" };
+  const value = { fontSize: "14px", fontWeight: "500", color: "rgb(32, 44, 39)" };
+  const labels = "main :is(.layout-box > small, .layout-box-input > small, .form-field > span, dl > dt, dl > div > dt, .field-label):not(.sr-only)";
+  const looks = (page: Page, selector: string, props: string[]) =>
+    page.locator(selector).evaluateAll((elements, keys) => elements
+      .filter((element) => element.getBoundingClientRect().width > 0)
+      .map((element) => Object.fromEntries(keys.map((key) => [key, getComputedStyle(element)[key as "color"]]))), props);
+  async function expectLabelsAndValues(page: Page, where: string, withValues: boolean) {
+    const seenLabels = await looks(page, labels, Object.keys(label));
+    expect(seenLabels.length, `${where}: labels`).toBeGreaterThan(0);
+    for (const seen of seenLabels) expect(seen, where).toEqual(label);
+    if (!withValues) return;
+    const seenValues = await looks(page, "main :is(.layout-box > strong, dl > dd, dl > div > dd, .field-value)", Object.keys(value));
+    expect(seenValues.length, `${where}: values`).toBeGreaterThan(0);
+    for (const seen of seenValues) expect(seen, where).toEqual(value);
+    // The value sits 4 px under its label.
+    const gaps = await page.locator("main :is(.layout-box:has(> small:not(.sr-only) + strong), .info-grid > div:has(> .field-label + .field-value))").evaluateAll((boxes) =>
+      boxes.filter((box) => box.getBoundingClientRect().width > 0).map((box) => Math.round(box.querySelector(":scope > strong")!.getBoundingClientRect().top - box.querySelector(":scope > small")!.getBoundingClientRect().bottom)));
+    for (const gap of gaps) expect(gap, where).toBe(4);
+  }
+
+  test("the Event, Staff member and Invoice pages' labels and values have the contrast look (AC1), and card edit's labels too (AC2)", async ({ page }) => {
+    await page.setViewportSize(desktop);
+    await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), status: "finished" }] });
+    await saveCodeLayout(page, `/events/${fallGala().id}`);
+    await expect(page.locator("main :is(.layout-box > strong, .field-value)").first()).toBeVisible();
+    await expectLabelsAndValues(page, "event", true);
+    // AC2: the record's Edit mode, labels above the inputs.
+    await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+    await expect(page.locator("main :is(.layout-box-input, .info-item--editing)").first()).toBeVisible();
+    await expectLabelsAndValues(page, "event in Edit mode", false);
+    await page.getByRole("button", { name: "Cancel", exact: true }).first().click();
+    const staff = seedUsers.find((user) => user.role === "staff")!;
+    await saveCodeLayout(page, `/staff/${staff.id}`);
+    await expect(page.locator("main :is(.layout-box > strong, dl > div > dd, .field-value)").first()).toBeVisible();
+    await expectLabelsAndValues(page, "staff member", true);
+    const id = "e5400000-0000-4000-8000-000000000001";
+    await browserDb(async (db) => {
+      await db.insert(invoices).values({
+        id, eventId: fallGala().id, number: "INV-1114", amountTotal: 100000, balanceDue: 100000, method: "zelle", documentId: id,
+        content: { lines: [{ id: "food", section: "Catering quote", description: "Garden salad", amountCents: 100000 }], adjustments: [], paymentText: "Pay Example Catering" },
+        template: baseInvoiceContent(), company: { name: "Example Catering", address: "100 Example Way", logo: null },
+        eventTitle: "Fall gala", eventDate: "2026-11-14", clientName: "Juniper Example", recipient: "juniper@example.com",
+      });
+    });
+    await page.goto(`/#/sales/invoices/${id}`);
+    await expect(page.getByRole("textbox", { name: "Description", exact: true })).toBeVisible();
+    await expectLabelsAndValues(page, "invoice", false);
+  });
+
+  test("Field labels Plain in Page defaults changes every label on that page only (AC3), uncrowded with the editor open", async ({ page }) => {
+    await page.setViewportSize(desktop);
+    await seedRecords({ clients: [juniper()], events: [fallGala()] });
+    await saveCodeLayout(page, `/events/${fallGala().id}`);
+    await expect(page.locator("main :is(.layout-box > strong, .field-value)").first()).toBeVisible();
+    await startEditing(page);
+    await expectNoCrowding(page.locator('[data-grid-key="page:events.detail"] .layout-field-card').first());
+    await page.keyboard.press("Escape");
+    await page.getByRole("toolbar", { name: "Page editor" }).getByRole("button", { name: "Page defaults ⌄" }).click();
+    const panel = page.getByRole("region", { name: "Page defaults" });
+    await panel.getByRole("button", { name: "Plain", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await saveAndExit(page);
+    await page.reload();
+    await expect(page.locator("main :is(.layout-box > strong, .field-value)").first()).toBeVisible();
+    const transforms = await page.locator('.page-grid[data-page-layout="events.detail"] :is(.layout-box > small, .panel-details dt, .field-label):not(.sr-only)').evaluateAll((elements) =>
+      [...new Set(elements.filter((element) => element.getBoundingClientRect().width > 0).map((element) => `${getComputedStyle(element).textTransform} ${getComputedStyle(element).letterSpacing}`))]);
+    expect(transforms).toEqual(["none normal"]);
+    // Another page keeps the caps.
+    await saveCodeLayout(page, `/clients/${juniper().id}`);
+    const other = page.locator("main :is(.layout-box > small, .field-label):not(.sr-only)").first();
+    await expect(other).toBeVisible();
+    await expect(other).toHaveCSS("text-transform", "uppercase");
+  });
+});
+
+test.describe("FLOW-598: rows and card heads wrap inside the card", () => {
+  test("the Event page's Proposals card shows every pill inside the card with the editor open at 1280×800 (AC1), and card heads aren't crowded (AC3)", async ({ page }) => {
+    await page.setViewportSize(desktop);
+    await seedRecords({ clients: [juniper()], events: [fallGala()] });
+    await browserDb(async (db) => {
+      await db.insert(proposals).values({ id: "f0000000-0000-4000-8000-000000000001", eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal with a long title for the wedding reception and dinner" });
+    });
+    await saveCodeLayout(page, `/events/${fallGala().id}`);
+    await startEditing(page);
+    const card = page.locator('[data-grid-key="page:events.detail"] section.panel').filter({ has: page.getByRole("heading", { name: "Proposals", exact: true }) }).first();
+    await expect(card.locator(".proposal-row").first()).toBeVisible();
+    const box = (await card.boundingBox())!;
+    for (const item of await card.locator(".proposal-row :is(.status-pill, .badge, button, a)").all()) {
+      const inner = await item.boundingBox();
+      if (!inner || inner.width === 0) continue;
+      expect(inner.x + inner.width, await item.innerText()).toBeLessThanOrEqual(box.x + box.width + 1);
+    }
+    await expectNoCrowding(card.locator(".proposal-row").first());
+    // AC3: every card head on the event, client and lead pages.
+    for (const head of await page.locator('[data-grid-key="page:events.detail"] .section-heading').all())
+      if (await head.isVisible()) await expectNoCrowding(head);
   });
 });

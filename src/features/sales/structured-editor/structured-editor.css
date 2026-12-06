@@ -33,7 +33,9 @@
 .structured-lock-label { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 6px; color: var(--muted); font-size: 0.8125rem; }
 .structured-fields { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 6px 12px; margin: 8px 0; }
 .structured-field { display: contents; }
-.structured-field dt { font-weight: 600; align-self: center; }
+/* A document's own fields keep the document's text (not FLOW-599's labels). */
+.structured-field dt { font-weight: 600; align-self: center; font-size: inherit; text-transform: none; letter-spacing: normal; color: inherit; }
+.structured-field dd { font-size: inherit; font-weight: inherit; color: inherit; }
 .structured-field dd { margin: 0; }
 .structured-field dd input, .structured-field dd select { border-color: var(--doc-field); }
 .structured-field-readonly { display: inline-flex; gap: 8px; align-items: baseline; }

@@ -6,9 +6,6 @@
   gap: 6px 16px;
   margin: 12px 0;
 }
-.task-detail dt {
-  color: var(--muted);
-}
 .task-detail dd {
   margin: 0;
   overflow-wrap: anywhere;

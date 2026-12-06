@@ -37,10 +37,8 @@
 .proposal-line-flag { display: block; color: var(--warning, #a15c00); }
 .proposal-totals { display: grid; justify-content: end; gap: 4px; margin: 12px 0 0; }
 .proposal-totals div { display: flex; gap: 24px; justify-content: space-between; }
-.proposal-totals dt { color: var(--muted); }
 .proposal-totals dd { margin: 0; font-variant-numeric: tabular-nums; }
-.proposal-totals__grand dt,
-.proposal-totals__grand dd { font-weight: 600; color: inherit; }
+.proposal-totals__grand dd { font-weight: 600; }
 .closing-confirm__method { display: grid; gap: 4px; }
 .proposal-lines-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .proposal-percent-row dt { display: flex; align-items: center; gap: 6px; }

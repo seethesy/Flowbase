@@ -8,18 +8,22 @@
   display: grid;
   gap: 8px;
 }
+/* FLOW-598: a row wraps its pills, amount and actions onto a second line
+   rather than running past the card's edge. */
 .proposal-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
 }
 .proposal-row-title {
   display: grid;
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .proposal-row-title small,
 .proposal-versions small,
@@ -73,15 +77,8 @@
 .proposal-source-picker select { flex: 1; }
 .proposal-source-picker button { white-space: nowrap; }
 @media (max-width: 850px) { .proposal-review { grid-template-columns: 1fr; } .proposal-document { max-height: 45vh; } }
-@media (max-width: 640px) {
-  .proposal-row {
-    flex-wrap: wrap;
-  }
-}
 
 /* FLOW-369: the whole row opens the proposal. */
 .proposal-row--openable { cursor: pointer; }
 .proposal-row-open { padding: 0; text-align: left; }
 
-/* FLOW-376 AC3: a generated draft not ready to send, in grey. */
-.proposal-row .proposal-file-unfinished { background: #e7e7ea; color: #55565c; }

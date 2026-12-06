@@ -746,8 +746,11 @@ strong {
 .dashboard-card > header {
   border-bottom: 1px solid var(--title-rule);
 }
+/* FLOW-598: a card's head wraps: actions that don't fit beside the title go
+   under it, inside the card, never past its edge. */
 .section-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--gap-items);
@@ -768,9 +771,16 @@ strong {
    shows only its title bar and keeps its grid height. */
 .section-heading-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
   margin-left: auto;
+  max-width: 100%;
+}
+.section-heading > h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .section-fold {
   display: inline-flex;
@@ -1316,18 +1326,16 @@ tbody tr.table-row-openable {
   margin: 18px 0;
 }
 .info-grid small {
-  color: var(--muted);
   display: block;
-  font-size: 11px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .info-grid strong {
-  font-size: 12px;
   display: block;
 }
 /* In-place editing on a record page (FLOW-334/335): an input where the value
    was; a calculated value stays as muted text. */
-.info-grid .info-item--editing { display: flex; flex-direction: column; min-width: 0; }
+.info-grid .info-item--editing { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.info-grid .info-item--editing > small { margin-bottom: 0; }
 .info-grid .info-item--editing > input,
 .info-grid .info-item--editing > textarea,
 .info-grid .info-item--editing > .fb-select { width: 100%; }
@@ -1529,7 +1537,7 @@ tbody tr.table-row-openable {
 .form-field {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 4px;
   margin-bottom: 17px;
 }
 .time-input, .date-time-input { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; max-width: 100%; }
@@ -1548,9 +1556,31 @@ tbody tr.table-row-openable {
 .page-top-row > .fold-all, .fold-all-corner > .fold-all { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
 .fold-all-corner { position: relative; height: 0; }
 .fold-all-corner > .fold-all { top: 0; transform: none; }
-.form-field > span {
-  font-size: 11px;
+/* FLOW-599: one label look wherever a field is named (field boxes, record
+   Edit mode, forms in cards, dialogs and Settings, key-value lists): small
+   caps, so labels read as labels; the value under it, 4 px down, reads as the
+   value. Page defaults' Field labels "Plain" turns the caps off for a page. */
+.form-field > span,
+.layout-box > small,
+.layout-box-input > small,
+.panel-details dt,
+dl > dt,
+dl > div > dt,
+.field-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--field-label);
+}
+.layout-box > strong,
+.panel-details dd,
+dl > dd,
+dl > div > dd,
+.field-value {
+  font-size: 14px;
   font-weight: 500;
+  color: var(--field-value);
 }
 .form-field input,
 .form-field select,
@@ -2661,8 +2691,6 @@ input.round-check:disabled {
   min-width: 0;
   width: 100%;
   padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }
 .user-access-row {
   display: flex;
@@ -3394,7 +3422,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .layout-box {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
   padding: 4px 6px;
   border-radius: 6px;
@@ -3408,9 +3436,6 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .layout-box-input :is(input, select, textarea) {
   width: 100%;
   min-width: 0;
-}
-.layout-box small {
-  color: var(--muted);
 }
 .layout-box-heading {
   margin: 0;
@@ -4052,11 +4077,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 .panel-details > div {
   display: grid;
-  grid-template-columns: 120px 1fr;
-  gap: 8px;
-}
-.panel-details dt {
-  color: var(--muted);
+  gap: 4px;
 }
 .panel-details dd {
   margin: 0;

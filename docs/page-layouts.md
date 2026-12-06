@@ -706,8 +706,9 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   labels), Spacing and corners (Between and Inside organizers Tight / Normal /
   Roomy; Corners 0 / 6 / 10 / 16), Text sizes (S / M / L per kind with the
   px: Page title 24, Organizer titles 13, Body text 13, Field labels 10.5,
-  Table text 12), Field labels (Small caps or Plain, with a sample), Tables
-  (header fill, striped rows, Compact / Normal rows), Buttons (shape, size,
+  Table text 12), Field labels (Small caps, the default, or Plain, with a
+  sample; FLOW-599), Tables (header fill, striped rows, Compact / Normal rows,
+  for every table on the page, FLOW-596), Buttons (shape, size,
   style) and, folded, **Advanced** per kind of text. The canvas updates live;
   Cancel and Save changes cover it. Saved as the layout's `defaults`. Each
   page's set starts from the **app defaults**, stored with Your colors in
@@ -825,6 +826,17 @@ Each page grid registers its `PageTools` (nested grids too).
   `status-pill--<tone>`); `tests/core/one-look.test.ts` fails on a stylesheet
   outside the shared ones that sets a background or border on `.btn`, a pill,
   `.badge` or a card. Inputs are 12 px with 7 px corners.
+- **Nothing runs past a card** (FLOW-598): a card's head wraps, its actions
+  going under the title (`.section-heading`, `.section-heading-actions`);
+  a list row (a proposal row) wraps its pills, amount and actions onto a
+  second line; a wide table scrolls inside its card (`.table-scroll`).
+- **Field labels and values** (FLOW-599): every field label (field boxes,
+  record Edit mode, `InfoItem`'s `.field-label`, form fields in cards, dialogs
+  and Settings, `dl` key-value lists) is small caps: 10.5 px, weight 600,
+  uppercase, 0.6 px letter-spacing, `--field-label` (#7a877f); its value is
+  14 px, weight 500, `--field-value` (#202c27), 4 px below. Page defaults'
+  Field labels Plain turns the caps off on that page. A document's own fields
+  (the structured proposal editor) keep the document's text.
 - **Status is a colored bubble** (FLOW-597): every status (an event's, an
   invoice's, an order list's, a planning hold's, `StatusBadge`, the active
   proposal) is `.status-pill`: a dot and the label on the status's tint, one

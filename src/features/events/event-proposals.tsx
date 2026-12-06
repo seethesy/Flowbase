@@ -165,7 +165,7 @@ function ProposalRow({
       {proposal.active && <ActiveProposalBadge />}
       <StatusPill status={proposal.stage} />
       {/* FLOW-376 AC3: a generated draft not ready to send, in grey. */}
-      {proposal.unfinished && <span className="badge proposal-file-unfinished"><T id="event-proposals.proposal-row.unfinished">Unfinished</T></span>}
+      {proposal.unfinished && <span className="badge neutral proposal-file-unfinished"><T id="event-proposals.proposal-row.unfinished">Unfinished</T></span>}
       {proposal.approvalStatus && <span className="badge neutral">{proposal.approvalStatus === "pending" ? <T id="event-proposals.proposal-row.awaiting-approval">Awaiting approval</T> : proposal.approvalStatus === "approved" ? <T id="event-proposals.proposal-row.approved">Approved</T> : proposal.approvalStatus}</span>}
       <MakeActiveButton proposal={proposal} onChanged={onActivated} />
       {/* FLOW-517: a new version from the default proposal template. */}
