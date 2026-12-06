@@ -82,18 +82,24 @@ test("FLOW-432: Events › Overview swaps the view switch, keeps the header's Ne
   await selectElement(page, "Month/Week/Day");
   await page.getByRole("button", { name: "Move Month/Week/Day left", exact: true }).click();
   await save(page);
-  const x = async (p: Page, selector: string) => (await p.locator(selector).boundingBox())!.x;
+  // The saved layout can land after the first paint and redraw the toolbar, so
+  // the order is read until it settles: switch left of the date controls is < 0.
+  const switchSide = async (p: Page) => {
+    const [view, nav] = await Promise.all([p.locator(".calendar-view-switch").boundingBox(), p.locator(".calendar-toolbar-nav").boundingBox()]);
+    return view && nav ? Math.sign(view.x - nav.x) : NaN;
+  };
   const other = await asUser(browser, salesperson.id);
   await other.page.goto("/#/events/overview");
   await expect(other.page.locator(".calendar-view-switch")).toBeVisible();
   await expect(other.page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
-  expect(await x(other.page, ".calendar-view-switch")).toBeLessThan(await x(other.page, ".calendar-toolbar-nav"));
+  await expect.poll(() => switchSide(other.page)).toBe(-1);
   await other.close();
   await edit(page);
   await selectElement(page, "Month/Week/Day");
   await page.getByRole("button", { name: "Move Month/Week/Day right", exact: true }).click();
   await save(page);
-  expect(await x(page, ".calendar-view-switch")).toBeGreaterThan(await x(page, ".calendar-toolbar-nav"));
+  await page.reload();
+  await expect.poll(() => switchSide(page)).toBe(1);
 });
 
 test("FLOW-432: the Notes heading on an event page restyles and deletes (AC2)", async ({ page }) => {
