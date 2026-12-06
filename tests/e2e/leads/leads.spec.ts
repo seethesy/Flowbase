@@ -299,7 +299,7 @@ test("FLOW-264: a row click opens the lead, only Status edits in the table, and 
   await expect(page).toHaveURL(/#\/leads$/);
   await cell("Priya Shah").click({ modifiers: ["Shift"] });
   await expect(page).toHaveURL(/#\/leads$/);
-  await page.getByRole("button", { name: "Clear" }).click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
 
   // Opening the Status dropdown doesn't open the lead.
   await leadRow(page, "Maya Ortiz").getByRole("combobox").click();

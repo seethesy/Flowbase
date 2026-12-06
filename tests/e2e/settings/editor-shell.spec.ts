@@ -59,7 +59,7 @@ test("an Admin's Edit page opens the top bar, the rail and the breadcrumb; there
   for (const name of [/^Desktop$/, /^Tablet$/, /^Phone$/]) await expect(bar.getByRole("button", { name })).toHaveCount(0);
   // The breadcrumb follows the selection; Esc selects its parent.
   await select(page, namedBlock(page, KEY, "Photo gallery"), "Photo gallery");
-  await expect(crumbs).toHaveText(/Row 1 \(270 px\)\s*›\s*Column 2\s*›\s*List$/);
+  await expect(crumbs).toHaveText(/Row 1 \(270 px\)\s*›\s*Column 2\s*›\s*Photo gallery$/);
   await page.keyboard.press("Escape");
   await expect(crumbs).not.toContainText("Photo gallery");
   await cancelEditing(page);
@@ -78,14 +78,14 @@ test("Undo and Redo step through a move and a wording change, and Cancel restore
   await startEditing(page);
   const bar = editorBar(page);
   await moveFilters(page);
-  await words(page, "New Bar Item").dblclick();
-  await editText(page).getByRole("textbox", { name: "Text" }).fill("Add a bottle");
+  await words(page, "Upload photos").dblclick();
+  await editText(page).getByRole("textbox", { name: "Text" }).fill("Add photos");
   await editText(page).getByRole("button", { name: "Done" }).click();
-  await expect(words(page, "Add a bottle")).toBeVisible();
+  await expect(words(page, "Add photos")).toBeVisible();
 
   // Undo, step by step, back to the start.
   await bar.getByRole("button", { name: "Undo" }).click();
-  await expect(words(page, "New Bar Item")).toBeVisible();
+  await expect(words(page, "Upload photos")).toBeVisible();
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
   // Ctrl+Z works too, outside text fields (focus is on the Undo button).
   await page.keyboard.press("Control+z");
@@ -97,12 +97,12 @@ test("Undo and Redo step through a move and a wording change, and Cancel restore
   await bar.getByRole("button", { name: "Redo" }).click();
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
   await page.keyboard.press("Control+Shift+z");
-  await expect(words(page, "Add a bottle")).toBeVisible();
+  await expect(words(page, "Add photos")).toBeVisible();
   await expect(bar.getByRole("button", { name: "Redo" })).toBeDisabled();
 
   // Cancel discards everything: the saved layout and wording.
   await cancelEditing(page);
-  await expect(page.getByText("New Bar Item", { exact: true })).toBeVisible();
+  await expect(page.getByText("Upload photos", { exact: true })).toBeVisible();
   const filters = await viewBlock(page, KEY, "filters").boundingBox();
   const list = await viewBlock(page, KEY, "gallery").boundingBox();
   expect(filters!.x).toBeLessThan(list!.x);
@@ -117,14 +117,14 @@ test("Save changes ▾ › Save and exit saves wording and layout together once 
   });
   await startEditing(page);
   await moveFilters(page);
-  await words(page, "New Bar Item").dblclick();
-  await editText(page).getByRole("textbox", { name: "Text" }).fill("Add a bottle");
+  await words(page, "Upload photos").dblclick();
+  await editText(page).getByRole("textbox", { name: "Text" }).fill("Add photos");
   await editText(page).getByRole("button", { name: "Done" }).click();
   await saveAndExit(page);
   expect(puts.filter((path) => path === "/api/copy")).toHaveLength(1);
   expect(puts.filter((path) => path === `/api/layout/${KEY}`)).toHaveLength(1);
   expect(puts.filter((path) => !path.startsWith("/api/copy") && !path.startsWith("/api/layout/"))).toHaveLength(0);
-  await expect(page.getByText("Add a bottle", { exact: true })).toBeVisible();
+  await expect(page.getByText("Add photos", { exact: true })).toBeVisible();
   expect((await stored())?.blocks.find((block) => block.id === "filters")).toMatchObject({ x: 1 });
   // Save and keep editing stays in edit mode.
   await startEditing(page);

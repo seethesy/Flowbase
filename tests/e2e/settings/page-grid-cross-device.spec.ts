@@ -78,8 +78,8 @@ test("an authored grid keeps its shares, merged area, empty cell and empty row a
     const grid = viewGrid(page, KEY);
     await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
     const view = await measure(grid);
-    // Rows: 30% as typed, 60% (List's code height), and a new 20% row.
-    expectRowsAtLeast(view.rows, [30, 60, 20], await screenHeight(page), label);
+    // Rows: 30% as typed, 50% (Photo gallery's code height), and a new 20% row.
+    expectRowsAtLeast(view.rows, [30, 50, 20], await screenHeight(page), label);
     expect(Math.abs(view.rowCols[0][0] - (view.box.width - 12) * 0.4), `${label} column 1`).toBeLessThanOrEqual(1);
     expectFills(await boxOf(viewBlock(page, KEY, "filters")), cellBox(view, { x: 0, y: 0, w: 1 }), `${label} filters`);
     expectFills(await boxOf(viewBlock(page, KEY, "gallery")), cellBox(view, { x: 0, y: 1, w: 2 }), `${label} list`);
@@ -95,7 +95,7 @@ test("an authored grid keeps its shares, merged area, empty cell and empty row a
   }
 });
 
-test("Inventory Bar: a card added in a new row below List starts at its boundary at both viewports after save and reload (AC3)", async ({ page }) => {
+test("Inventory › Photos: a card added in a new row below Photo gallery starts at its boundary at both viewports after save and reload (AC3)", async ({ page }) => {
   await page.setViewportSize(viewports[0]);
   await page.goto(PATH);
   await edit(page);
@@ -124,7 +124,7 @@ test("Inventory Bar: a card added in a new row below List starts at its boundary
     expectSameBox(await marginBoxOf(card), cellBox(m, { x: 0, y: 2, w: 1 }), `${label} card`);
     const list = await boxOf(viewBlock(page, KEY, "gallery"));
     expect(Math.abs((await marginBoxOf(card)).y - (list.y + list.height + GAP)), label).toBeLessThanOrEqual(1);
-    expectRowsAtLeast(m.rows, [7.5, 60, 20], await screenHeight(page), label);
+    expectRowsAtLeast(m.rows, [10, 50, 20], await screenHeight(page), label);
   }
 });
 
@@ -134,7 +134,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   await browserDb((db) =>
     db.insert(uiLayout).values([
       {
-        pageKey: "inventory.bar",
+        pageKey: "inventory.photos",
         updatedBy: seedUsers[0].id,
         layout: { version: 1, blocks: [{ kind: "builtin", id: "filters", x: 0, y: 0, w: 12, h: 3 }, { kind: "builtin", id: "gallery", x: 0, y: 3, w: 12, h: 24 }], tables: {}, fieldBoxes: {} },
       },
@@ -185,7 +185,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
     browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, pageKey)))[0]?.layout);
   await page.setViewportSize(viewports[0]);
 
-  // Inventory Bar: rows 11.11% and 88.89% of the screen height, read as 100 and 800 px (FLOW-528).
+  // Inventory › Photos: rows 11.11% and 88.89% of the screen height, read as 100 and 800 px (FLOW-528).
   await page.goto(PATH);
   let m = await measure(viewGrid(page, KEY));
   expectRowsAtLeast(m.rows, [11.11, 88.89], await screenHeight(page));

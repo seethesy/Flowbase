@@ -301,7 +301,7 @@ test("FLOW-490 AC4: at 70%, free placement and arrow-key nudges store the same p
 
 test("FLOW-490 AC5: Preview as uses the zoom, and a drawer opened while zoomed is drawn at normal size", async ({ page }) => {
   await seed(page);
-  await page.getByRole("button", { name: "New Bar Item" }).click();
+  await page.getByRole("button", { name: "Upload photos" }).click();
   const drawer = page.getByRole("dialog").last();
   await expect(drawer).toBeVisible();
   const normal = (await drawer.boundingBox())!.width;
@@ -312,7 +312,7 @@ test("FLOW-490 AC5: Preview as uses the zoom, and a drawer opened while zoomed i
   await expect(level(page)).toHaveText("70%");
   const scale = await page.locator(".page-zoom").evaluate((element) => element.getBoundingClientRect().width / (element as HTMLElement).offsetWidth);
   expect(Math.abs(scale - 0.7)).toBeLessThan(0.01);
-  await page.getByRole("button", { name: "New Bar Item" }).click();
+  await page.getByRole("button", { name: "Upload photos" }).click();
   await expect(page.getByRole("dialog").last()).toBeVisible();
   expect(Math.abs((await page.getByRole("dialog").last().boundingBox())!.width - normal)).toBeLessThanOrEqual(1);
 });

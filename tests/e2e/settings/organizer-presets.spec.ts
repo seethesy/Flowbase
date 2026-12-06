@@ -33,8 +33,19 @@ const fields = (style?: BlockStyle) =>
       },
     },
   }) as unknown as LayoutBlock;
+// A Note organizer (FLOW-580): its title and its notes doc.
 const note = (style?: BlockStyle) =>
-  ({ kind: "text", id: "kitchen-notes", variant: "note", text: "Braise short ribs Thursday night.", noteTitle: "Kitchen notes", x: 1, y: 1, w: 1, h: 1, ...(style && { style }) }) as unknown as LayoutBlock;
+  ({
+    kind: "card", id: "kitchen-notes", x: 1, y: 1, w: 1, h: 1, ...(style && { style }),
+    card: {
+      title: "Kitchen notes", organizer: "note", source: { type: "list", list: "events" }, limit: 1, filters: [],
+      display: {
+        type: "boxes",
+        grid: { rows: [{ height: 120, cols: [10000], merges: [], stacks: [] }] },
+        boxes: [{ id: "kitchen-notes", kind: "note", text: "Braise short ribs Thursday night.", noteTitle: "Kitchen notes", x: 0, y: 0, w: 1, h: 1 }],
+      },
+    },
+  }) as unknown as LayoutBlock;
 
 async function seed(page: Page, preset?: Preset, accent?: string) {
   const style = preset ? ({ preset, ...(accent && { accent }) } as BlockStyle) : undefined;
