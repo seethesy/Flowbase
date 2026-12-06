@@ -277,7 +277,7 @@ export default function PageGridEditor({
         if (added.kind === "card") {
           const base = organizerTitleBase[cardOrganizerKind(added.card)];
           if (added.card.title !== base && titles.some((title) => title.toLowerCase() === base.toLowerCase())) {
-            say(`Another organizer is named ${base}, so this one is ${added.card.title}. Give it a name in its Title field.`);
+            say(`${result.outcome.message} Another organizer is named ${base}, so this one is ${added.card.title}: give it a name in its Title field.`);
             window.setTimeout(() => document.querySelector<HTMLInputElement>(".layout-card-heading input")?.select(), 0);
           }
         }
