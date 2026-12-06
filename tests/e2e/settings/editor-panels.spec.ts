@@ -33,25 +33,25 @@ const blockFrames = (page: Page) => editGrid(page, KEY).locator("[data-block-id]
 
 // ---- FLOW-465: the Add panel ----------------------------------------------------------
 
-test("FLOW-465 AC1: dragging Table into an empty cell makes a table card with no heading, ready in its inspector", async ({ page }) => {
+test("FLOW-465 AC1, FLOW-580 AC1: the Add tab lists exactly four organizers; dragging Table into an empty cell makes a titled table, ready in its inspector", async ({ page }) => {
   await seedBar(page);
   await startEditing(page);
   const add = await openPanel(page, "Add");
   await add.getByRole("tab", { name: "Organizers" }).click();
-  // FLOW-529: organizers only; no tile reads "Card".
+  await expect(add.getByRole("region", { name: "Organizers" }).getByRole("button")).toHaveText([/^Card/, /^Note/, /^Fields/, /^Table/]);
   await expect(add.getByRole("button", { name: "Text", exact: true })).toHaveCount(0);
-  await expect(add.getByRole("button", { name: /^Card/ })).toHaveCount(0);
+  await expect(add.getByRole("button", { name: /^Rows/ })).toHaveCount(0);
   await add.getByRole("button", { name: "Table", exact: true }).dragTo(emptyCell(page, "row 2, column 1"));
   const card = editGrid(page, KEY).locator("[data-block-id^=card-]");
   await expect(card).toHaveAttribute("aria-label", /row 2, column 1/);
-  await expect(card.getByRole("heading")).toHaveCount(0);
   const content = inspector(page).getByRole("group", { name: "Card content" });
   await expect(content).toBeVisible();
-  await expect(content.getByRole("button", { name: "+ Add heading" })).toBeVisible();
-  await expect(content.getByRole("radio", { name: "Table" })).toBeChecked();
+  // FLOW-582: titled "Table"; FLOW-580 AC5: no Display as.
+  await expect(content.getByLabel("Title", { exact: true })).toHaveValue("Table");
+  await expect(content.getByText("Display as")).toHaveCount(0);
   await saveAndExit(page);
   const card1 = (await stored(KEY))!.blocks.find((block) => block.kind === "card");
-  expect(card1).toMatchObject({ y: 1, x: 0, kind: "card", card: { title: "", display: { type: "table" } } });
+  expect(card1).toMatchObject({ y: 1, x: 0, kind: "card", card: { title: "Table", display: { type: "table" } } });
 });
 
 test("FLOW-465 AC2: a tile dropped between two rows makes a new 180 px row", async ({ page }) => {
@@ -63,15 +63,16 @@ test("FLOW-465 AC2: a tile dropped between two rows makes a new 180 px row", asy
   const first = (await rows.nth(0).boundingBox())!;
   const second = (await rows.nth(1).boundingBox())!;
   const box = (await grid.boundingBox())!;
-  await add.getByRole("button", { name: "Text", exact: true }).dragTo(grid, {
+  // FLOW-581: only a Divider sits between rows; other content goes into a Card.
+  await add.getByRole("button", { name: "Divider", exact: true }).dragTo(grid, {
     targetPosition: { x: box.width / 2, y: (first.y + first.height + second.y) / 2 - box.y },
   });
-  await expect(page.locator(".layout-grid-message").first()).toHaveText("Text goes into a new row between rows 1 and 2, 180 px tall.");
+  await expect(page.locator(".layout-grid-message").first()).toHaveText("Divider goes into a new row between rows 1 and 2, 180 px tall.");
   await saveAndExit(page);
   const doc = (await stored(KEY))!;
   // FLOW-528: the seeded 30% rows are 270 px.
   expect(doc.grid.rows.map((line) => line.height)).toEqual([270, 180, 270]);
-  expect(doc.blocks.find((block) => block.kind === "text")).toMatchObject({ y: 1, x: 0, variant: "text" });
+  expect(doc.blocks.find((block) => block.kind === "text")).toMatchObject({ y: 1, x: 0, variant: "divider" });
 });
 
 test("FLOW-465 AC5 (Add): with the keyboard a tile is picked, then a cell; a full page says why a tile is off", async ({ page }) => {
@@ -253,27 +254,25 @@ test("FLOW-464 AC1: a renamed card heading and the page heading both delete, sta
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
-test("FLOW-464 AC2: a new card, table and note start with no heading", async ({ page }) => {
+test("FLOW-582: a new Card, Note and Table each get the next free title, shown at their top left", async ({ page }) => {
   await seedBar(page);
   await startEditing(page);
   // Each new element is selected with its inspector in front (FLOW-459); the
   // rail brings the Add panel's tab back (FLOW-486).
-  for (const [tile, where] of [["Rows", "row 2, column 1"], ["Note", "row 2, column 2"]] as const) {
+  for (const [tile, where] of [["Card", "row 2, column 1"], ["Note", "row 2, column 2"]] as const) {
+    // The new organizer is selected, so Esc sends the next one to the page (FLOW-529).
+    await page.keyboard.press("Escape");
     await (await openPanel(page, "Add")).getByRole("button", { name: tile, exact: true }).click();
     await emptyCell(page, where).click();
   }
   // No empty cell left: it goes into a new row at the bottom at once.
+  await page.keyboard.press("Escape");
   await (await openPanel(page, "Add")).getByRole("button", { name: "Table", exact: true }).click();
   await expect(blockFrames(page)).toHaveCount(5);
-  for (const prefix of ["card-", "note"]) {
-    for (const frame of await editGrid(page, KEY).locator(`[data-block-id^=${prefix}]`).all())
-      await expect(frame.getByRole("heading")).toHaveCount(0);
-  }
   await saveAndExit(page);
   const cards = (await stored(KEY))!.blocks.filter((block) => block.kind === "card");
-  expect(cards.map((block) => block.kind === "card" && block.card.title)).toEqual(["", ""]);
-  // A card without a heading still has a name for screen readers.
-  await expect(page.locator(`[data-card-id="${cards[0].id}"]`)).toHaveAttribute("aria-label", "Rows");
+  expect(cards.map((block) => block.kind === "card" && block.card.title)).toEqual(["Card", "Notes", "Table"]);
+  for (const title of ["Card", "Notes", "Table"]) await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 });
 
 test("FLOW-464 AC3: unrenamed Heading placeholders and Heading-titled cards show nothing; a renamed one stays", async ({ page }) => {
@@ -285,7 +284,8 @@ test("FLOW-464 AC3: unrenamed Heading placeholders and Heading-titled cards show
   await page.reload();
   await expect(viewBlock(page, KEY, "filters").getByRole("heading", { name: "Notes - proposal contract payment beo" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Heading", exact: true })).toHaveCount(0);
-  await expect(page.locator('[data-card-id="card-1"]')).toHaveAttribute("aria-label", "Rows");
+  // FLOW-582: titled from its list on load, and hidden as it showed none.
+  await expect(page.locator('[data-card-id="card-1"]')).toHaveAttribute("aria-label", "Events");
 });
 
 test("FLOW-464 AC4, AC5: a field box's label hides while its value stays, a table's header row hides, and record values offer no Delete", async ({ page }) => {

@@ -216,7 +216,9 @@ export default function PageGridEditor({
   // The new block for a tile (FLOW-465). FLOW-580: an organizer starts as
   // Soft at Fit spacing, titled with the next free name of its kind
   // (FLOW-582); content other than a Divider comes in a new Card (FLOW-581).
-  const titles = organizerTitles(doc.blocks);
+  // The page's own cards' names count as taken too, so names stay apart in the editor.
+  const builtinNames = doc.blocks.flatMap((block) => (block.kind === "builtin" && !layoutItemGone(block) ? [blockName(block, builtins)] : []));
+  const titles = [...organizerTitles(doc.blocks), ...builtinNames];
   const newBlock = (what: AddWhat): LayoutBlock => {
     const ids = doc.blocks.map((block) => block.id);
     if (what.kind === "text" && what.variant === "divider")
@@ -581,7 +583,7 @@ export default function PageGridEditor({
             titleOptions={{
               shown: !block.style?.titleHidden,
               onShown: (shown) => patch(block.id, { style: cleanStyle({ ...block.style, titleHidden: shown ? undefined : true }) }),
-              taken: (title) => titleTaken(doc.blocks, block.id, title),
+              taken: (title) => titleTaken(doc.blocks, block.id, title) || builtinNames.some((other) => other.trim().toLowerCase() === title.trim().toLowerCase()),
             }}
           />
         </Suspense>

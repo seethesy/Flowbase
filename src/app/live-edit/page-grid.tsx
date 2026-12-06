@@ -17,7 +17,7 @@ import {
   type ReactNode,
 } from "react";
 import { cardOrganizerKind, organizerTitleBase } from "../../../shared/organizers";
-import { builtinCard, cardTitle, GRID_COLUMNS, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
+import { builtinCard, cardTitle, GRID_COLUMNS, layoutItemGone, type LayoutBlock, type LayoutDoc } from "../../../shared/layout";
 import { blockShown, hideHere, lineFolded, sameLine, viewGrid, type LineRef, type PageGridSpec } from "../../../shared/page-grid";
 import { liftOffsets, lineKey, type LineBox, type PlacedBox } from "../../../shared/fold-placement";
 import { fillStyle, GridLayout, pageFillDefault } from "./grid-layout";
@@ -516,8 +516,19 @@ export function BlockContent({
     }
     return <CustomCard card={edited} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
   }
-  if (block.kind === "card")
-    return <CustomCard card={block.card} cardId={block.id} organizer titleHidden={Boolean(block.style?.titleHidden)} record={record ? { source: record.source, id: record.id } : null} />;
+  if (block.kind === "card") {
+    const titleHidden = Boolean(block.style?.titleHidden);
+    const card = <CustomCard card={block.card} cardId={block.id} organizer titleHidden={titleHidden} record={record ? { source: record.source, id: record.id } : null} />;
+    if (!titleHidden) return card;
+    // A hidden title has nowhere for the fold arrow (FLOW-582). A Note then
+    // folds by its doc, as before FLOW-580 (FLOW-535); other organizers don't fold.
+    const note = block.card.organizer === "note" && block.card.display.type === "boxes"
+      ? block.card.display.boxes.find((box) => box.kind === "note" && !layoutItemGone(box)) : undefined;
+    const unfolding = <BlockFoldConfigContext.Provider value={null}>{card}</BlockFoldConfigContext.Provider>;
+    return note
+      ? <NotesFold label={noteLabel(note.noteTitle, note.text ?? "", block.card.title || "Note")} foldKey={`${block.id}.note`}>{unfolding}</NotesFold>
+      : unfolding;
+  }
   return <TextBlock pageKey={pageKey} block={block} />;
 }
 

@@ -25,7 +25,7 @@ test("saves columns and a text block for everyone, then resets the page", async 
   // FLOW-525: a canvas text opens for typing on a double click.
   await page.getByRole("textbox", { name: "Heading text" }).dblclick();
   await page.getByRole("textbox", { name: "Heading text" }).fill("Partner venues");
-  const style = await blockTab(page, "Heading", "Style");
+  const style = await blockTab(page, "Card", "Style");
   await styleSection(style, "Text");
   await style.getByRole("button", { name: "Pick text color", exact: true }).click();
   await style.getByRole("textbox", { name: "Text color hex" }).fill("#e8e7e7");

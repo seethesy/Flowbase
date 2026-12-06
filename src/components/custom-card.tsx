@@ -11,7 +11,6 @@ import { usePermissions } from "../app/permissions";
 import { cardRequestPath, cardsApi } from "../services/layout";
 import { BoxesView, FieldEditorContext } from "./layout-boxes";
 import { FieldLabel, FieldValue } from "./layout-fields";
-import { NotesFold, noteLabel } from "../app/live-edit/notes-fold";
 import { CONTENT_ORGANIZER_SOURCE } from "../../shared/organizers";
 import { ErrorText, FoldBody, LoadingIndicator, rowOpenProps, useCardFolding } from "./shared";
 
@@ -78,8 +77,7 @@ export function CustomCard({ card, cardId, record, preview = false, titleHidden 
   const titled = Boolean(title);
   const folding = useCardFolding({ label: title, cardKey: `${cardId}.title`, collapsible: false });
   const fold = titled && !titleHidden && !preview ? folding : { ...folding, collapsible: false, folded: false, arrow: null };
-  // A Note with its title hidden folds by its doc (FLOW-535), as before FLOW-580.
-  const note = card.organizer === "note" && card.display.type === "boxes" ? card.display.boxes.find((box) => box.kind === "note" && !layoutItemGone(box)) : undefined;
+
   const heading = (
     <div className="section-heading">
       <h2>{title}</h2>
@@ -98,15 +96,9 @@ export function CustomCard({ card, cardId, record, preview = false, titleHidden 
         </LayoutHeader>
       )}
       {contentOnly && card.display.type === "boxes" ? (
-        note && titleHidden && !preview ? (
-          <NotesFold label={noteLabel(note.noteTitle, note.text ?? "", title || "Note")} foldKey={`${cardId}.note`}>
-            <BoxesView boxes={card.display} source={CONTENT_ORGANIZER_SOURCE.list} row={null} />
-          </NotesFold>
-        ) : (
-          <FoldBody fold={fold}>
-            <BoxesView boxes={card.display} source={CONTENT_ORGANIZER_SOURCE.list} row={null} />
-          </FoldBody>
-        )
+        <FoldBody fold={fold}>
+          <BoxesView boxes={card.display} source={CONTENT_ORGANIZER_SOURCE.list} row={null} />
+        </FoldBody>
       ) : (
       <FoldBody fold={fold}>
       {problem === "no-source" || !source ? (
