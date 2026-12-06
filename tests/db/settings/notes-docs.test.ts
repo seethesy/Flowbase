@@ -7,7 +7,7 @@ import * as schema from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, Role } from "../../../shared/access";
-import { emptyLayout, type LayoutDoc } from "../../../shared/layout";
+import { emptyLayout, type LayoutDoc, type LayoutDocV6 } from "../../../shared/layout";
 import { noteFromText, type NoteDoc, type NoteDocSummary } from "../../../shared/notes";
 
 // Notes docs (FLOW-355/356) through the real API and database: per-note edit
@@ -47,9 +47,9 @@ const technical = as("c3550000-0000-4000-8000-000000000005", "technical");
 const page = "marketing.socials";
 // A version 6 page with a loose Note element: PUT and reads convert it to a
 // Note organizer that keeps the block id, so its doc stays keyed to note-1 (FLOW-580 AC3).
-const withNote = (over: Partial<Extract<LayoutDoc["blocks"][number], { kind: "text" }>> = {}) => ({
+const withNote = (over: Partial<Extract<LayoutDoc["blocks"][number], { kind: "text" }>> = {}): LayoutDocV6 => ({
   ...emptyLayout(),
-  version: 6 as const,
+  version: 6,
   blocks: [{ kind: "text", id: "note-1", variant: "note", text: "Post on Fridays", x: 0, y: 0, w: 1, h: 1, ...over }],
 });
 const body = (value: string) => noteFromText(value);
