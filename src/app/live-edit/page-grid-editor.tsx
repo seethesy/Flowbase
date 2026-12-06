@@ -47,13 +47,13 @@ import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
 import { cleanStyle, StylePanel } from "./layout-style";
 import { presetStyle } from "../../../shared/card-presets";
-import { BlockContent, blockName, blockTextKind, GRID_GAP, GridNesting, HiddenHere, useGridFrame } from "./page-grid";
+import { BlockContent, blockName, blockTextKind, GRID_GAP, GridNesting, HiddenHere, useBlockFolds, useGridFrame } from "./page-grid";
 import { GridCanvas, lineCrumb, MiniToolbar, slotCrumbs, type ItemFrame } from "./grid-canvas";
 import { ADD_MIME, EditorOwner, useEditor, type AddTarget, type AddWhat, type DeletedEntry, type HiddenEntry, type MiniAction, type PageTools, type Selection, type TreeNode } from "./editor-context";
 import { FoldSettings, InspectorCheck, InspectorPortal, VisibilityPanel, VisibleToChecks } from "./inspector-tabs";
 import { alignFree, alignProblem, applyStyleChange, distributeFree, lockedText, matchSize, sharedStyle, sharedValue, type AlignEdge, type GroupResult } from "../../../shared/multi-select";
 import { ConditionalTag, ShowWhenEditor } from "./show-when-editor";
-import { BlockFoldConfigContext } from "../../components/shared/card-fold";
+import { BlockFoldConfigContext, BlockFoldContext } from "../../components/shared/card-fold";
 import { LayoutPanel } from "./layout-panel";
 import { blockSpacing } from "./inspector-controls";
 import { pageFillDefault } from "./grid-layout";
@@ -217,6 +217,7 @@ export default function PageGridEditor({
   // Soft at Fit spacing, titled with the next free name of its kind
   // (FLOW-582); content other than a Divider comes in a new Card (FLOW-581).
   // The page's own cards' names count as taken too, so names stay apart in the editor.
+  const folds = useBlockFolds();
   const builtinNames = doc.blocks.flatMap((block) => (block.kind === "builtin" && !layoutItemGone(block) ? [blockName(block, builtins)] : []));
   const titles = [...organizerTitles(doc.blocks), ...builtinNames];
   const newBlock = (what: AddWhat): LayoutBlock => {
@@ -866,7 +867,9 @@ export default function PageGridEditor({
     } catch {
       return;
     }
-    if (slot) add(what, slot, at);
+    // FLOW-581 AC3: content dropped on page space, an empty cell included, comes in a new Card in a new bottom row.
+    if (wrapsContent(what)) add(what, "bottom");
+    else if (slot) add(what, slot, at);
     else add(what, { between: between ?? doc.grid.rows.length });
   };
 
@@ -897,6 +900,7 @@ export default function PageGridEditor({
       {toolbarHost ? createPortal(toolbar, toolbarHost) : toolbar}
       <GridCanvas<LayoutBlock>
         fillDefault={fillDefault}
+        folded={folds.folded}
         gridKey={gridKey}
         page={pageTools}
         rootProps={{ onDragOver: (event) => dropAdd(event, false), onDrop: (event) => dropAdd(event, true), onDragLeave: (event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInsertLine(null); } }}
@@ -996,7 +1000,10 @@ export default function PageGridEditor({
                     />
                   ) : (
                     <BlockFoldConfigContext.Provider value={block.fold ?? null}>
-                      <BlockContent pageKey={layout.pageKey} block={block} content={content} record={layout.record} builtinName={name} />
+                      {/* FLOW-583: a folded Note is as short here as on the page. */}
+                      <BlockFoldContext.Provider value={isNoteOrganizer(block) ? folds.reporter(block.id) : null}>
+                        <BlockContent pageKey={layout.pageKey} block={block} content={content} record={layout.record} builtinName={name} />
+                      </BlockFoldContext.Provider>
                     </BlockFoldConfigContext.Provider>
                   )}
                 </GridNesting.Provider>
@@ -1013,3 +1020,6 @@ export default function PageGridEditor({
     </div>
   );
 }
+
+// FLOW-583: a Note organizer folds to its header in the editor as on the page.
+const isNoteOrganizer = (block: LayoutBlock) => block.kind === "card" && block.card.organizer === "note";

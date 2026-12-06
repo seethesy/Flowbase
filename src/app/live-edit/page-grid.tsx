@@ -454,7 +454,7 @@ function headingDeleted(pageKey: string, doc: LayoutDoc, block: LayoutBlock) {
 
 // Each block's foldable cards report whether they are folded (FLOW-422); a
 // block is folded when it has some and all of them are.
-function useBlockFolds() {
+export function useBlockFolds() {
   const [reports, setReports] = useState(() => new Map<string, Map<string, boolean>>());
   const reporters = useRef(new Map<string, (id: string, folded: boolean | null) => void>());
   const reporter = useCallback((blockId: string) => {
