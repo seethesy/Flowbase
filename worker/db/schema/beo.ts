@@ -142,3 +142,18 @@ export const beoChanges = pgTable(
     index("beo_changes_event_idx").on(table.eventId),
   ],
 ).enableRLS();
+// FLOW-615: who is editing a structured BEO in the BEO editor, like the
+// proposal editor's lock (FLOW-401). One row per BEO; the editor renews
+// heartbeat_at while open, and a lock not renewed for two minutes is free. No
+// foreign key, so clearing BEOs in tests and imports never trips on a lock.
+export const beoEditLocks = pgTable(
+  "beo_edit_locks",
+  {
+    ...baseColumns(),
+    beoId: uuid("beo_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    startedAt: timestamptz("started_at").notNull().defaultNow(),
+    heartbeatAt: timestamptz("heartbeat_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("beo_edit_locks_beo_idx").on(table.beoId)],
+).enableRLS();

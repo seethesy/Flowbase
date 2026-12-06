@@ -312,6 +312,7 @@ export function responseSchema(
     if (action === "beo" && path.includes("/beo/structured")) {
       if (path.endsWith("/structured/resync")) return z.object({ document: structuredDocumentSchema });
       if (path.endsWith("/structured/save")) return structuredBeoSaveTicketSchema;
+      if (path.endsWith("/structured/edit-lock")) return proposalEditLockSchema;
       return structuredBeoSchema;
     }
     if (action === "beo") return path.endsWith("/scene") && method === "GET" ? beoSceneSchema : beoViewSchema;

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useBlocker, useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowUp, GripVertical, ImagePlus, Lock, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ImagePlus, Lock, Plus, Trash2 } from "lucide-react";
 import {
   blockTitle,
   rich,
   type BlockOf,
   type TemplateBlock,
 } from "../../../../shared/document-template";
-import { EDIT_LOCK_RENEW_SECONDS, proposalPath, type ProposalEditLock } from "../../../../shared/proposals";
+import { proposalPath } from "../../../../shared/proposals";
 import { formatCents, parseDollars } from "../../../../shared/proposal-pricing";
 import type { CustomSection, DocumentPhoto, ScheduleRow, StructuredContext, StructuredDocument } from "../../../../shared/structured-document";
 import { formatBusinessDateTime } from "../../../../shared/time";
@@ -40,6 +40,7 @@ import { TeamEditor } from "./team-section";
 import { RichField } from "./rich-field";
 import { RichView } from "./rich-view";
 import { clearStructuredDraft, readStructuredDraft, structuredDraftKey, writeStructuredDraft, type StructuredDraft } from "./structured-draft";
+import { ColorKey, EditLockNotice, EditorToolbar, SectionsRail, useEditLock, type ColorKeyEntry } from "./editor-chrome";
 import "./structured-editor.css";
 
 // FLOW-517: the structured proposal editor. A proposal is generated from the
@@ -52,7 +53,6 @@ import "./structured-editor.css";
 // One person edits at a time (the FLOW-401 edit lock) and the work is kept on
 // this device while it is typed.
 
-type LockState = { status: "pending" } | { status: "mine" } | { status: "held"; lock: ProposalEditLock } | { status: "lost"; lock: ProposalEditLock } | { status: "refused"; message: string };
 const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 const move = <Item,>(list: Item[], index: number, by: number) => {
   const next = [...list];
@@ -72,15 +72,9 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState(false);
   const [offer, setOffer] = useState<StructuredDraft | null>(null);
-  const [lock, setLock] = useState<LockState>({ status: "pending" });
-  const [confirmTakeOver, setConfirmTakeOver] = useState(false);
   const [pictureUrls, setPictureUrls] = useState<Record<string, string>>({});
   const [pictures, setPictures] = useState<Map<string, DocImage>>(new Map());
   const dirtyRef = useRef(false);
-  // FLOW-522: custom sections are dragged, or moved with Alt+Up/Down, in the rail.
-  const dragFrom = useRef<number | null>(null);
-  const railRows = useRef<(HTMLLIElement | null)[]>([]);
-  const [dragOver, setDragOver] = useState<number | null>(null);
   const key = structuredDraftKey(userId, proposalId, fresh ? null : context?.versionId ?? null);
 
   // The document: the current structured version's, or a fresh one.
@@ -105,28 +99,10 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   }, [pictureUrls]);
 
   // One editor at a time (AC7): the FLOW-401 lock.
-  const take = useCallback(async (takeOver: boolean) => {
-    try {
-      const result = await proposalsApi.editLock(proposalId, takeOver);
-      setLock(result.mine ? { status: "mine" } : { status: "held", lock: result });
-    } catch (cause) {
-      setLock({ status: "refused", message: (cause as Error).message });
-    }
-  }, [proposalId]);
-  useEffect(() => { void take(false); }, [take]);
-  const mine = lock.status === "mine";
-  useEffect(() => {
-    if (!mine) return;
-    const renew = setInterval(() => {
-      proposalsApi.editLock(proposalId, false)
-        .then((result) => { if (!result.mine) setLock({ status: "lost", lock: result }); })
-        .catch(() => { /* the next renewal tries again */ });
-    }, EDIT_LOCK_RENEW_SECONDS * 1000);
-    return () => {
-      clearInterval(renew);
-      void proposalsApi.releaseEditLock(proposalId).catch(() => undefined);
-    };
-  }, [mine, proposalId]);
+  const { lock, mine, takeOver } = useEditLock(
+    (takeOver) => proposalsApi.editLock(proposalId, takeOver),
+    () => proposalsApi.releaseEditLock(proposalId),
+  );
 
   // Leaving with unsaved changes warns; the work stays on this device.
   useEffect(() => {
@@ -147,14 +123,6 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
     setDirty(true);
     writeStructuredDraft(key, next);
   };
-  // Template blocks keep their order; only the custom sections move (FLOW-522).
-  const moveCustom = (from: number, to: number) => {
-    if (!document || !editable || from === to || to < 0 || to >= document.customSections.length) return;
-    change({ ...document, customSections: move(document.customSections, from, to - from) });
-    // Keep the moved section focused, so the keys can keep moving it (AC2).
-    requestAnimationFrame(() => railRows.current[to]?.focus());
-  };
-
   // The event's values after a field was saved to the event (AC2).
   const refreshValues = useCallback(async () => {
     const latest = context?.versionId && !fresh ? await proposalsApi.structured(proposalId) : await proposalsApi.newStructured(proposalId);
@@ -212,40 +180,29 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   const custom = context.template.content.blocks.find((block) => block.kind === "custom");
   return (
     <div className="structured-editor">
-      <div className="structured-editor-head">
-        <nav aria-label="Proposal and version" className="muted structured-editor-crumbs">
-          <Link to={proposalPath(proposalId)}>{context.proposalTitle}</Link>{" › "}
-          {context.versionNumber && !fresh
-            ? <T id="structured-editor.head.version" values={{ number: context.versionNumber }}>{"Version {number}"}</T>
-            : <T id="structured-editor.head.new">New from template</T>}
-        </nav>
-        <span className="structured-editor-state" role="status">
-          {dirty ? <T id="structured-editor.head.unsaved">Draft · unsaved changes</T> : <T id="structured-editor.head.saved">No unsaved changes</T>}
-        </span>
-        <div className="structured-editor-actions">
-          <Button variant="outline" onClick={() => setPreview(true)}><T id="structured-editor.head.preview">Client preview</T></Button>
-          <DownloadMenu label={`${context.proposalTitle} draft`} onDownload={exportFile} />
-          <Button disabled={!editable || (!dirty && !fresh)} onClick={() => void save()}>
-            {saving ? <T id="structured-editor.head.saving">Saving…</T> : <T id="structured-editor.head.save">Save as new version</T>}
-          </Button>
-        </div>
-      </div>
-      {lock.status === "held" && (
-        <div role="status" className="warning-message doc-editor-lock">
-          <T id="proposal-editor.lock.held" values={{ name: lock.lock.holder?.name || "Someone", since: lock.lock.since ? formatBusinessDateTime(new Date(lock.lock.since)) : "" }}>
-            {"{name} is editing this proposal (since {since}). You're viewing it read-only."}
-          </T>{" "}
-          <Button variant="outline" onClick={() => setConfirmTakeOver(true)}><T id="proposal-editor.lock.take-over">Take over</T></Button>
-        </div>
-      )}
-      {lock.status === "lost" && (
-        <p role="alert" className="warning-message">
-          <T id="proposal-editor.lock.lost" values={{ name: lock.lock.holder?.name || "Someone" }}>
-            {"{name} took over editing. Your changes are kept on this device; you can't save them here now."}
-          </T>
-        </p>
-      )}
-      {lock.status === "refused" && <ErrorText message={lock.message} />}
+      <EditorToolbar
+        crumbs={
+          <nav aria-label="Proposal and version" className="muted structured-editor-crumbs">
+            <Link to={proposalPath(proposalId)}>{context.proposalTitle}</Link>{" › "}
+            {context.versionNumber && !fresh
+              ? <T id="structured-editor.head.version" values={{ number: context.versionNumber }}>{"Version {number}"}</T>
+              : <T id="structured-editor.head.new">New from template</T>}
+          </nav>
+        }
+        state={dirty ? <T id="structured-editor.head.unsaved">Draft · unsaved changes</T> : <T id="structured-editor.head.saved">No unsaved changes</T>}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setPreview(true)}><T id="structured-editor.head.preview">Client preview</T></Button>
+            <DownloadMenu label={`${context.proposalTitle} draft`} onDownload={exportFile} />
+            <Button disabled={!editable || (!dirty && !fresh)} onClick={() => void save()}>
+              {saving ? <T id="structured-editor.head.saving">Saving…</T> : <T id="structured-editor.head.save">Save as new version</T>}
+            </Button>
+          </>
+        }
+      />
+      <EditLockNotice lock={lock} onTakeOver={takeOver}
+        held={(values) => <T id="proposal-editor.lock.held" values={values}>{"{name} is editing this proposal (since {since}). You're viewing it read-only."}</T>}
+        lost={(values) => <T id="proposal-editor.lock.lost" values={values}>{"{name} took over editing. Your changes are kept on this device; you can't save them here now."}</T>} />
       {offer && editable && (
         <div role="status" className="doc-editor-draft">
           <T id="proposal-editor.draft.offer" values={{ at: formatBusinessDateTime(new Date(offer.savedAt)) }}>{"You have unsaved changes from {at} on this device."}</T>{" "}
@@ -254,52 +211,12 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
         </div>
       )}
       <ErrorText message={error} />
-      <ColorKey />
+      <ColorKey entries={proposalKey} />
       <div className="structured-editor-body">
-        <nav className="structured-editor-rail" aria-label="Sections">
-          <h3><T id="structured-editor.rail.title">Sections</T></h3>
-          {editable && document.customSections.length > 1 && (
-            <p className="muted structured-rail-hint"><T id="structured-editor.rail.reorder-hint">Drag a custom section, or focus it and press Alt+Up or Alt+Down, to move it.</T></p>
-          )}
-          <ol>
-            {context.template.content.blocks.map((block) => (
-              <li key={block.id} className={`structured-rail-item structured-kind-${block.kind}`}>
-                <a href={`#block-${block.id}`}>{blockTitle(block)}</a>
-                {block.kind === "custom" && document.customSections.length > 0 && (
-                  <ol className="structured-rail-custom">
-                    {document.customSections.map((section, index) => (
-                      <li key={section.id} ref={(element) => { railRows.current[index] = element; }} tabIndex={editable ? 0 : undefined}
-                        draggable={editable} className={dragOver === index ? "structured-rail-drop" : undefined}
-                        onKeyDown={(event) => {
-                          if (event.target !== event.currentTarget || !event.altKey) return;
-                          if (event.key === "ArrowUp") { event.preventDefault(); moveCustom(index, index - 1); }
-                          else if (event.key === "ArrowDown") { event.preventDefault(); moveCustom(index, index + 1); }
-                        }}
-                        onDragStart={(event) => { dragFrom.current = index; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", section.id); }}
-                        onDragOver={(event) => { if (dragFrom.current === null) return; event.preventDefault(); setDragOver(index); }}
-                        onDragLeave={() => setDragOver((current) => (current === index ? null : current))}
-                        onDragEnd={() => { dragFrom.current = null; setDragOver(null); }}
-                        onDrop={(event) => {
-                          event.preventDefault();
-                          const from = dragFrom.current;
-                          dragFrom.current = null;
-                          setDragOver(null);
-                          if (from !== null) moveCustom(from, index);
-                        }}>
-                        <GripVertical size={12} aria-hidden className="structured-rail-grip" />
-                        <a href={`#custom-${section.id}`} draggable={false}>{section.title || <T id="structured-editor.rail.untitled">Untitled section</T>}</a>
-                        <Button variant="ghost" size="icon" aria-label={`Move ${section.title || "section"} up`} disabled={!editable || index === 0}
-                          onClick={() => change({ ...document, customSections: move(document.customSections, index, -1) })}><ArrowUp size={12} aria-hidden /></Button>
-                        <Button variant="ghost" size="icon" aria-label={`Move ${section.title || "section"} down`} disabled={!editable || index === document.customSections.length - 1}
-                          onClick={() => change({ ...document, customSections: move(document.customSections, index, 1) })}><ArrowDown size={12} aria-hidden /></Button>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </li>
-            ))}
-          </ol>
-        </nav>
+        <SectionsRail
+          items={context.template.content.blocks.map((block) => ({ id: block.id, href: `#block-${block.id}`, label: blockTitle(block), kind: block.kind, custom: block.kind === "custom" }))}
+          sections={document.customSections} editable={editable}
+          onSections={(customSections) => change({ ...document, customSections })} />
         <div className="structured-editor-blocks">
           {context.template.content.blocks.map((block) => (
             <BlockEditor key={block.id} block={block} context={context} document={document} editable={editable}
@@ -309,14 +226,6 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
           ))}
         </div>
       </div>
-      <ConfirmationDialog open={confirmTakeOver} onClose={() => setConfirmTakeOver(false)}
-        title={<T id="proposal-editor.lock.take-over-title">Take over editing?</T>}
-        confirmLabel={<T id="proposal-editor.lock.take-over">Take over</T>}
-        onConfirm={async () => { setConfirmTakeOver(false); await take(true); }}>
-        <T id="proposal-editor.lock.take-over-body" values={{ name: lock.status === "held" ? lock.lock.holder?.name || "Someone" : "Someone" }}>
-          {"{name} can't save their changes once you take over."}
-        </T>
-      </ConfirmationDialog>
       <ConfirmationDialog open={blocker.state === "blocked"} onClose={() => blocker.reset?.()}
         title={<T id="proposal-editor.leave.title">Leave without saving?</T>}
         confirmLabel={<T id="proposal-editor.leave.confirm">Leave</T>}
@@ -327,20 +236,13 @@ export function StructuredEditor({ proposalId, fresh, userId }: { proposalId: st
   );
 }
 
-export function ColorKey() {
-  const entries: [string, ReactNode][] = [
-    ["locked", <T key="l" id="structured-editor.key.locked">Locked client text</T>],
-    ["fields", <T key="f" id="structured-editor.key.field">Field</T>],
-    ["priced", <T key="p" id="structured-editor.key.priced">Priced section</T>],
-    ["custom", <T key="c" id="structured-editor.key.custom">Custom section</T>],
-    ["photos", <T key="ph" id="structured-editor.key.photos">Photos</T>],
-  ];
-  return (
-    <ul className="structured-key" aria-label="Colour key">
-      {entries.map(([kind, label]) => <li key={kind}><span className={`structured-key-swatch structured-kind-${kind}`} aria-hidden />{label}</li>)}
-    </ul>
-  );
-}
+const proposalKey: ColorKeyEntry[] = [
+  { kind: "locked", label: <T id="structured-editor.key.locked">Locked client text</T> },
+  { kind: "fields", label: <T id="structured-editor.key.field">Field</T> },
+  { kind: "priced", label: <T id="structured-editor.key.priced">Priced section</T> },
+  { kind: "custom", label: <T id="structured-editor.key.custom">Custom section</T> },
+  { kind: "photos", label: <T id="structured-editor.key.photos">Photos</T> },
+];
 
 export type BlockProps = {
   block: TemplateBlock;
@@ -548,6 +450,8 @@ function ScheduleEditor({ rows, editable, onChange }: { rows: ScheduleRow[]; edi
 
 // --- Custom sections (AC4) -----------------------------------------------------------
 
+export const blankCustomSection = (): CustomSection => ({ id: newId("custom"), title: "New section", content: rich.doc(rich.p("")), lines: [] });
+
 // FLOW-521: a BEO's custom sections have no priced lines (`priced` false).
 export function CustomSections({ document, editable, onChange, priced = true }: Pick<BlockProps, "document" | "editable" | "onChange"> & { priced?: boolean }) {
   const sections = document.customSections;
@@ -569,7 +473,7 @@ export function CustomSections({ document, editable, onChange, priced = true }: 
         </article>
       ))}
       <Button variant="outline" disabled={!editable || sections.length >= 30}
-        onClick={() => onChange({ ...document, customSections: [...sections, { id: newId("custom"), title: "New section", content: rich.doc(rich.p("")), lines: [] }] })}>
+        onClick={() => onChange({ ...document, customSections: [...sections, blankCustomSection()] })}>
         <Plus size={14} aria-hidden /><T id="structured-editor.custom.add">Add custom section</T>
       </Button>
     </div>

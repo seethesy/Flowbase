@@ -13,6 +13,9 @@ import { DOCX_TYPE, PDF_TYPE, type ProposalDetail, type ProposalUploadTicket } f
 import type { StructuredBeo } from "../../../shared/structured-beo";
 import type { RentalLine, StructuredContext, StructuredDocument } from "../../../shared/structured-document";
 import { insertItems } from "../../fixtures/inventory-tables";
+import type { EventTimeline } from "../../../shared/event-timeline";
+import type { ProposalEditLock } from "../../../shared/proposals";
+import { releaseBeoEditLock, takeBeoEditLock } from "../../../worker/records/beo/beo-edit-locks";
 
 // FLOW-521: a BEO built from a structured proposal version, through the real
 // API and Postgres: Generate BEO builds it (AC1), Save stores the document and
@@ -47,7 +50,7 @@ const keyOf = (uploadUrl: string) => decodeURIComponent(new URL(uploadUrl).pathn
 
 // FLOW-550: the stock ledger goes with the stock cache; a ledger left behind
 // stops `seedDatabase` from re-creating opening stock in a later file.
-const tables = sql`truncate table beo_changes, beo_run_of_show, beo_areas, beo_checklist_items, beos, approval_requests, event_drinks, drink_packages, event_inventory_links, associated_items, recipes, consumable_allocations, event_requirements, event_bar_tiers, inventory_rental_details, inventory_stock, stock_movements, master_inventory_items, bar_inventory_items, kitchen_ingredients, proposal_mappings, proposal_edit_locks, proposal_versions, proposal_stage_history, proposals, document_template_versions, document_templates, audit_log, event_status_history, events, client_contacts, clients, attachments, jobs cascade`;
+const tables = sql`truncate table beo_edit_locks, event_timeline_entries, beo_changes, beo_run_of_show, beo_areas, beo_checklist_items, beos, approval_requests, event_drinks, drink_packages, event_inventory_links, associated_items, recipes, consumable_allocations, event_requirements, event_bar_tiers, inventory_rental_details, inventory_stock, stock_movements, master_inventory_items, bar_inventory_items, kitchen_ingredients, proposal_mappings, proposal_edit_locks, proposal_versions, proposal_stage_history, proposals, document_template_versions, document_templates, audit_log, event_status_history, events, client_contacts, clients, attachments, jobs cascade`;
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 beforeEach(async () => {
   stored.clear();
@@ -163,6 +166,8 @@ describe("FLOW-521 structured BEO", () => {
     const beo = await structured(event.id);
     expect(beo.proposalChanged?.versionNumber).toBe(2);
     expect(beo.proposalChanged?.changes.map((one) => one.key)).toEqual(expect.arrayContaining(["guests", "menu"]));
+    // FLOW-615 AC2: who saved that version, for the notice.
+    expect(beo.proposalChanged?.savedBy).toBe("Synthetic Admin");
     const { document: next } = await send<{ document: StructuredDocument }>("POST", `/api/events/${event.id}/beo/structured/resync`, { document: beo.context.document });
     expect(next.values.guestCount).toBe("55");
     expect(next.catering.menuItems).toHaveLength(9);
@@ -188,6 +193,42 @@ describe("FLOW-521 structured BEO", () => {
     expect(after.changedSinceApproval.map((one) => [one.key, one.label])).toEqual([["structured.timeline", "Timeline"]]);
     const view = await send<BeoView>("GET", `/api/events/${event.id}/beo`);
     expect(view.changes.map((one) => one.fieldLabel)).toContain("Timeline");
+  });
+
+  it("FLOW-615 AC4: the BEO's timeline is the event's timeline, with its notes, when the BEO is read and saved", async () => {
+    const { event, proposal } = await setUp();
+    await send<BeoView>("POST", `/api/proposals/${proposal.id}/beo`, {});
+    // No timeline on the event yet: the rows the BEO was built with.
+    expect((await structured(event.id)).context.document.beo?.timeline.map((row) => row.what)).toEqual(["Doors open"]);
+    const added = await send<EventTimeline>("POST", `/api/events/${event.id}/timeline`, {
+      kind: "event", date: event.date, startTime: "21:15", endTime: "21:45", activity: "Synthetic send-off", notes: "Synthetic floor lead",
+    });
+    expect(added.days.flatMap((day) => day.entries).map((entry) => entry.notes)).toEqual(["Synthetic floor lead"]);
+    const beo = await structured(event.id);
+    expect(beo.context.document.beo?.timeline.map((row) => [row.time, row.what, row.who])).toEqual([["9:15 PM", "Synthetic send-off", "Synthetic floor lead"]]);
+    // A stale timeline sent with Save is replaced by the event's.
+    const saved = await saveBeo(event.id, { ...beo.context.document, beo: { ...beo.context.document.beo!, timeline: [] } });
+    const [row] = await db.select({ document: schema.beos.document }).from(schema.beos).where(eq(schema.beos.eventId, event.id));
+    expect(row.document?.beo?.timeline.map((one) => one.what)).toEqual(["Synthetic send-off"]);
+    expect(saved.context.document.beo?.timeline).toHaveLength(1);
+  });
+
+  it("FLOW-615 AC5: one editor at a time; someone else reads it until they take over", async () => {
+    const { event, proposal } = await setUp();
+    await send<BeoView>("POST", `/api/proposals/${proposal.id}/beo`, {});
+    const mine = await send<ProposalEditLock>("POST", `/api/events/${event.id}/beo/structured/edit-lock`, { takeOver: false });
+    expect(mine).toMatchObject({ mine: true, holder: { id: adminId, name: "Synthetic Admin" } });
+    const otherId = "f5210000-0000-4000-8000-000000000002";
+    await db.insert(schema.users).values({ id: otherId, email: "other@flow-615.example", name: "Synthetic Planner", role: "admin", status: "active", mobile: "555-0615" })
+      .onConflictDoNothing({ target: schema.users.id });
+    const other: Actor = { userId: otherId, role: "admin", employmentType: "full_time" };
+    const held = await takeBeoEditLock(db, other, event.id, { takeOver: false });
+    expect(held).toMatchObject({ mine: false, holder: { name: "Synthetic Admin" } });
+    expect((await takeBeoEditLock(db, other, event.id, { takeOver: true })).mine).toBe(true);
+    expect((await send<ProposalEditLock>("POST", `/api/events/${event.id}/beo/structured/edit-lock`, { takeOver: false })).mine).toBe(false);
+    await releaseBeoEditLock(db, other, event.id);
+    expect(await db.select().from(schema.beoEditLocks)).toEqual([]);
+    await db.delete(schema.users).where(eq(schema.users.id, otherId));
   });
 
   it("keeps an imported BEO on today's screens (AC6)", async () => {
