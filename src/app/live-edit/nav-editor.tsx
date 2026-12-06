@@ -16,9 +16,8 @@ import { navigationGroups, savedNavigationLayout, setNavLayout, type NavGroup, t
 import { usePermissions } from "../permissions";
 
 // The sidebar's arrangement in live edit (FLOW-405): headings and tabs are
-// added, renamed, removed and reordered in the editor's Menu panel (FLOW-466,
-// editor-words-menu.tsx), staged as one navigation document and saved by the
-// live-edit Save; Cancel drops them. Edit chrome: its wording isn't wrapped in <T>.
+// added, renamed, removed and reordered in Settings › Navigation (FLOW-539),
+// staged as one navigation document and saved by the live-edit Save; Cancel drops them. Edit chrome: its wording isn't wrapped in <T>.
 
 // The arrangement as the editor sees it: the staged one, or the saved one.
 export function useArrangement() {

@@ -59,7 +59,8 @@ export async function tool(page: Page, element: string, button: string) {
 
 // ---- The inspector (FLOW-459/460/480) ------------------------------------------
 
-export const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
+// The editor panel's Inspector tab (FLOW-576).
+export const inspector = (page: Page) => page.getByRole("tabpanel", { name: "Inspector", exact: true });
 // One of the selected element's tabs: Content, Layout, Style or Visibility.
 export async function inspectorTab(page: Page, name: "Content" | "Layout" | "Style" | "Visibility") {
   await inspector(page).getByRole("tab", { name, exact: true }).click();
@@ -99,15 +100,15 @@ export async function styleSection(style: Locator, name: string) {
   await expect(head).toHaveAttribute("aria-expanded", "true");
   return style.getByRole("group", { name, exact: true });
 }
-// ---- The rail's panels (FLOW-465, FLOW-466) ------------------------------------
+// ---- The editor panel's tabs (FLOW-576) ------------------------------------------
 
-export type PanelName = "Add" | "Structure" | "Grid" | "Words" | "Deleted";
-// Opens a panel from the tool rail (once) and returns it.
+export const editorPanel = (page: Page) => page.getByRole("complementary", { name: "Editor panel" });
+export type PanelName = "Add" | "Grid" | "Deleted";
+// Shows one of the editor panel's tabs and returns its body.
 export async function openPanel(page: Page, name: PanelName) {
-  const button = page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name, exact: true });
-  const panel = page.getByRole("complementary", { name: `${name} panel` });
-  // Open, or brought forward from behind the dock's Inspector tab (FLOW-486).
-  if ((await button.getAttribute("aria-pressed")) !== "true" || !(await panel.isVisible())) await button.click();
+  const tab = page.getByRole("tablist", { name: "Editor panel tabs" }).getByRole("tab", { name, exact: true });
+  const panel = page.getByRole("tabpanel", { name: `${name} panel`, exact: true });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
   await expect(panel).toBeVisible();
   return panel;
 }

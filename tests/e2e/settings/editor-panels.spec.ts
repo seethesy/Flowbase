@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
-import { browserDb, seedRecords } from "../database";
-import { fallGala, juniper } from "../fixtures";
+import { browserDb } from "../database";
+import { answerDialog } from "../dialog";
 import { uiCopy, uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, editBlock, editGrid, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
@@ -93,68 +93,7 @@ test("FLOW-465 AC5 (Add): with the keyboard a tile is picked, then a cell; a ful
   await cancelEditing(page);
 });
 
-// ---- FLOW-465: the Structure panel ----------------------------------------------------
-
-async function seedEvent(page: Page) {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
-  const doc = rowsDoc([row([10000], 3000), row([10000], 3000)], [builtin("client", 0, 0), builtin("event-notes", 0, 1)]);
-  expect((await putLayout(page, "events.detail", doc)).status).toBe(200);
-  await page.reload();
-  await expect(viewBlock(page, "events.detail", "client")).toBeVisible();
-}
-const tree = (page: Page) => page.getByRole("tree", { name: "Page structure" });
-// A block's row on the event page, from its frame's label ("Notes, row 2, column 1: …").
-const rowOf = async (page: Page, id: string) =>
-  Number((await editBlock(page, "events.detail", id).getAttribute("aria-label"))!.match(/, row (\d+),/)![1]);
-
-test("FLOW-465 AC3, AC4: clicking Client in the tree selects it; dragging Notes onto Client moves it above", async ({ page }) => {
-  await seedEvent(page);
-  await startEditing(page);
-  await openPanel(page, "Structure");
-  await tree(page).getByRole("button", { name: "Client", exact: true }).click();
-  await expect(editBlock(page, "events.detail", "client")).toHaveAttribute("data-selected", "true");
-  // Selected from the tree, the Structure panel stays in front; its inspector
-  // is the dock's other tab (FLOW-486).
-  await expect(page.getByRole("tablist", { name: "Dock tabs" }).getByRole("tab", { name: "Inspector" })).toBeVisible();
-  await expect(tree(page).getByRole("treeitem", { name: /Client/ }).first()).toHaveAttribute("aria-selected", "true");
-
-  // The whole tree in view: a drag can't scroll the panel on its way.
-  await page.setViewportSize({ width: 1440, height: 2600 });
-  const [notesRow, clientRow] = [await rowOf(page, "event-notes"), await rowOf(page, "client")];
-  expect(notesRow).toBeGreaterThan(clientRow);
-  await tree(page).getByRole("button", { name: "Notes", exact: true }).dragTo(tree(page).getByRole("button", { name: "Client", exact: true }));
-  // A taken cell swaps: Notes goes to Client's place, Client to Notes'.
-  await expect(editBlock(page, "events.detail", "event-notes")).toHaveAttribute("aria-label", new RegExp(`^Notes, row ${clientRow}, column 1`));
-  await expect(editBlock(page, "events.detail", "client")).toHaveAttribute("aria-label", new RegExp(`^Client, row ${notesRow}, column 1`));
-  await cancelEditing(page);
-});
-
-test("FLOW-465 AC5 (Structure): Enter selects and Alt+Up moves Notes above Client; the eye hides and the lock locks", async ({ page }) => {
-  await seedEvent(page);
-  await startEditing(page);
-  await openPanel(page, "Structure");
-  const notes = tree(page).getByRole("button", { name: "Notes", exact: true });
-  await notes.focus();
-  await page.keyboard.press("Enter");
-  await expect(editBlock(page, "events.detail", "event-notes")).toHaveAttribute("data-selected", "true");
-  // Each Alt+Up swaps it with the element before it, until it is above Client.
-  for (let step = 0; step < 12 && (await rowOf(page, "event-notes")) > (await rowOf(page, "client")); step += 1) {
-    const before = await rowOf(page, "event-notes");
-    await notes.focus();
-    await page.keyboard.press("Alt+ArrowUp");
-    await expect.poll(() => rowOf(page, "event-notes")).toBeLessThan(before);
-  }
-  expect(await rowOf(page, "event-notes")).toBeLessThan(await rowOf(page, "client"));
-  await tree(page).getByRole("button", { name: "Lock Client" }).click();
-  await expect(editBlock(page, "events.detail", "client")).toHaveAttribute("data-locked", "true");
-  await tree(page).getByRole("button", { name: "Hide Notes" }).click();
-  // Hidden items aren't listed; the Deleted panel has them.
-  await expect(tree(page).getByRole("button", { name: "Notes", exact: true })).toHaveCount(0);
-  await expect((await openPanel(page, "Deleted")).getByRole("button", { name: "Show Notes" })).toBeVisible();
-  await cancelEditing(page);
-});
+// FLOW-465's Structure panel was removed by FLOW-576 (one editor panel).
 
 // ---- FLOW-466: the Deleted panel ----------------------------------------------------------
 
@@ -191,24 +130,26 @@ test("FLOW-466 AC5: Reset this page restores the code layout after the confirmat
   expect(await stored(KEY)).toBeUndefined();
 });
 
-// ---- FLOW-466: the Words panel ----------------------------------------------------------------
+// ---- FLOW-576: Reset wording (the Words panel is gone) -------------------------------------
 
-test("FLOW-466 AC2: the Words panel lists Upcoming tasks (was Tasks), and Use original reverts it", async ({ page }) => {
+test("FLOW-576 AC4: the Deleted tab's Reset wording puts Upcoming tasks back to Tasks after a confirm", async ({ page }) => {
   await browserDb((db) => db.insert(uiCopy).values({ key: "task-lists.task-dashboard-page.tasks", text: "Upcoming tasks" }));
   await page.goto("/#/tasks");
   await expect(page.getByRole("heading", { level: 1, name: "Upcoming tasks" })).toBeVisible();
   await startEditing(page);
-  const words = await openPanel(page, "Words");
-  const changed = words.getByRole("region", { name: "Changed on this page" });
-  const entry = changed.getByRole("listitem").filter({ hasText: "Upcoming tasks" });
-  await expect(entry).toContainText("Was “Tasks”");
-  // Search finds words on the page; a result opens them in place.
-  await words.getByRole("searchbox", { name: "Search wording on this page" }).fill("upcoming");
-  await words.getByRole("list", { name: "Wording found" }).getByRole("button", { name: /Upcoming tasks/ }).click();
-  await expect(page.getByRole("dialog", { name: "Edit text" })).toBeVisible();
-  await page.getByRole("dialog", { name: "Edit text" }).getByRole("button", { name: "Done" }).click();
-  await entry.getByRole("button", { name: "Use original for Upcoming tasks" }).click();
+  await expect(page.getByRole("tablist", { name: "Editor panel tabs" }).getByRole("tab", { name: /^(Structure|Words)$/ })).toHaveCount(0);
+  const deleted = await openPanel(page, "Deleted");
+  const wording = deleted.getByRole("region", { name: "Wording" });
+  await expect(wording).toContainText("Changed wording (1)");
+  // Keep leaves it as it is.
+  await wording.getByRole("button", { name: "Reset wording…" }).click();
+  await expect(page.getByRole("alertdialog", { name: "Reset wording?" })).toBeVisible();
+  await answerDialog(page, "Keep");
+  await expect(page.getByRole("heading", { level: 1, name: "Upcoming tasks" })).toBeVisible();
+  await wording.getByRole("button", { name: "Reset wording…" }).click();
+  await answerDialog(page, "Reset wording");
   await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
+  await expect(wording).toContainText("Changed wording (0)");
   await saveAndExit(page);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();

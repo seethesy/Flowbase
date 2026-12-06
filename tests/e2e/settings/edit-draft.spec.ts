@@ -30,7 +30,7 @@ async function rename(page: Page, from: string, to: string) {
 async function threeChanges(page: Page) {
   await startEditing(page);
   await namedBlock(page, KEY, "Photo filters").focus();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);

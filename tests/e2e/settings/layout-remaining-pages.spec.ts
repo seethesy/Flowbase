@@ -37,7 +37,7 @@ for (const entry of [
       await (await openGridPanel(page)).getByRole("button", { name: "Add a column to row 1" }).click();
       const item = namedBlock(page, entry.key, entry.name);
       await item.focus();
-      await page.keyboard.press("Enter");
+      await page.keyboard.press("Space");
       // Up to row 1 (rows between have their own columns), then its right cell.
       for (let n = 0; n < 10; n++) await page.keyboard.press("ArrowUp");
       await page.keyboard.press("ArrowRight");

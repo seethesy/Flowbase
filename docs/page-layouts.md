@@ -24,11 +24,12 @@ layout a page renders exactly as its code does.
 | `fields=` projection and card queries | `worker/fields.ts`, `worker/card-sql.ts` |
 | `GET/PUT/DELETE /api/layout/:pageKey` (`layout.edit`, Admin), audit-logged | `worker/routes/settings/layout.ts`, `worker/records/settings/layout.ts` |
 | Page grid in view mode (`PageGrid`, `Block`, `useGridFrame`) | `src/app/live-edit/page-grid.tsx`, `grid-layout.tsx` |
-| Page grid editor and its `PageTools` for the rail's panels | `src/app/live-edit/page-grid-editor.tsx` |
+| Page grid editor and its `PageTools` for the editor panel's tabs | `src/app/live-edit/page-grid-editor.tsx` |
 | Canvas guides, dividers and row actions (page and card grids) | `src/app/live-edit/grid-canvas.tsx` |
 | Card grid editor (boxes in cards and field cards) | `src/app/live-edit/card-grid-editor.tsx` |
-| Editor shell: top bar, rail, dock, zoom, undo history | `src/app/live-edit/editor-shell.tsx`, `editor-context.tsx`, `edit-history.ts` |
-| The rail's Add, Structure and Deleted panels; Words panel | `src/app/live-edit/editor-panels.tsx`; `editor-words-menu.tsx` |
+| Editor shell: top bar, the one editor panel, zoom, undo history | `src/app/live-edit/editor-shell.tsx`, `editor-context.tsx`, `edit-history.ts` |
+| The editor panel's Add and Deleted tabs (Reset wording, saved edits that match no screen) | `src/app/live-edit/editor-panels.tsx` |
+| Selecting from the outside in: organizer, then element (FLOW-578) | `src/app/live-edit/selection-step.ts` |
 | The editor's Page menu and canvas navigation (FLOW-538) | `src/app/live-edit/page-menu.tsx`, `edit-navigation.ts`, `src/app/last-record.ts` |
 | Settings › Navigation and the icon library (FLOW-539) | `src/app/navigation-settings.tsx`, `src/app/nav-icons.ts`, `shared/nav-icon-names.ts` |
 | Element registry: names, tabs, toolbar actions, style options (FLOW-524) | `src/app/live-edit/element-kinds.ts` |
@@ -511,47 +512,77 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
 ### Shell
 
 - **Edit page** (a round pencil in the header, for Admins with `copy.edit`)
-  turns the header into the editor's **top bar**: the page name and scope
-  ("Applies to every event" on record pages), **Undo** / **Redo** (Ctrl/Cmd+Z,
-  Ctrl/Cmd+Shift+Z or Ctrl+Y outside text fields), **Preview as…** a role
-  (without edit chrome, until "Back to editing"), the zoom, **Hide panels**,
-  **Cancel** (discards everything) and **Save changes ▾** (Save and keep
-  editing / Save and exit). Edit chrome is indigo (`#4f46e5`).
+  turns the header into the editor's **top bar** (FLOW-577). Its left group
+  reads **Undo** / **Redo** (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y outside
+  text fields), the **Page** dropdown, about 230 px wide, showing the page
+  being edited ("Staffing › Notes"; a longer name ends in "…" and shows whole
+  on hover), and **Preview as…** a role (without edit chrome, until "Back to
+  editing"), then the scope on record pages ("Applies to every event"). The
+  center is kept for the page's quick buttons (FLOW-592, FLOW-593); the right
+  has the zoom, **Hide panels**, **Cancel** (discards everything) and **Save
+  changes ▾** (Save and keep editing / Save and exit). There is no breadcrumb
+  and no status line. Edit chrome is indigo (`#4f46e5`).
 - Every edit applies at once and is one undo step (`edit-history.ts`, wording,
   layout and navigation alike, until Save or Cancel; typing into one field
-  within a second is one step). A refused edit says why in the status line.
+  within a second is one step). The editor's messages (a refused edit, a
+  row's new height) go to a screen-reader-only live region; nothing is drawn
+  for them (FLOW-577).
   Unsaved layout changes survive a reload (FLOW-468, `edit-draft.ts`).
 - **Nothing acts while editing** (FLOW-525): `guardPage()` stops clicks, Enter,
   Space, typing, `submit`, `change` and `beforeinput` on the page content
   (`.page-zoom`); editor chrome (listed in `EDIT_CHROME`) is exempt. A click
-  (or focus and Enter) selects the innermost element; a double click on words
+  selects from the outside in (FLOW-578, below); a double click on words
   opens the word editor, and typing a key on a selected text opens it with the
   key added. Canvas texts stay read-only until then; a Note opens only on a
   double click.
 - **Room to work** (FLOW-486, FLOW-538): there is no app sidebar while
   editing (`.shell-editing` sets `--sidebar-width: 0`); it comes back as the
-  Admin left it. One **dock** on the right
-  holds the docked panel and the inspector as two tabs; selecting an element
-  shows Inspector, Esc back to nothing shows the panel. Drag its edge (or ←/→)
-  for 240–480 px, default 320. **Hide panels** (Ctrl/Cmd+\) hides the dock and
-  floating panels. At 1280×800 the page area stays at least 780 px wide.
-- **Opens fresh** (FLOW-536): every session starts with the inspector docked
-  at 320 px, nothing selected, zoom Fit, no panel open, grid lines and snap on.
-  Editor layout is session state only (`EditorPrefs`), never stored.
+  Admin left it. **Hide panels** (Ctrl/Cmd+\) hides the editor panel, docked
+  or floating. At 1280×800 the page area stays at least 780 px wide.
+- **One editor panel** (FLOW-576): every tool is in one panel, docked on the
+  left under the top bar, with four tabs in this order: **Inspector**, **Add**,
+  **Grid**, **Deleted**. Drag its inner (right) edge, or focus it and press
+  ←/→, for 320–480 px, default 360. One **Float** button in its head floats
+  the whole panel (drag it by its head); floating, **Dock** puts it back on the
+  left. Selecting something on the page opens the Inspector tab (a selection
+  made from inside the panel, such as an Add tile that goes in at once, keeps
+  that tab); every tab stays mounted, so a tab keeps its state while another
+  shows. There is no icon rail, Structure panel or Words panel: wording is
+  edited on the page (double-click, FLOW-525). Scrolling something into view
+  keeps it clear of the docked panel (`scroll-padding-left`).
+- **Opens fresh** (FLOW-536): every session starts with the panel docked on
+  the left at 360 px on its Inspector tab, nothing selected, zoom Fit width,
+  grid lines and snap on. Editor layout is session state only (`EditorPrefs`),
+  never stored.
 - **Zoom** (FLOW-490): the page is laid out at the width it has outside the
-  editor and scaled (`usePageZoom`): Fit (default, never above 100%), 100%,
-  − / + between 50% and 150%, Ctrl/Cmd+scroll, Ctrl/Cmd+0 for Fit. Pointer
+  editor and scaled (`usePageZoom`): **Fit width** (default, never above 100%;
+  named so it isn't confused with a row's Fit content, FLOW-577), 100%,
+  − / + between 50% and 150%, Ctrl/Cmd+scroll, Ctrl/Cmd+0 for Fit width. Pointer
   movement is divided by the zoom (`screenScale()`), so an edit saves the same
   at any zoom. The grid's toolbar, drawers, dialogs, popovers and panels are
   portalled and keep their size. Preview as uses the same zoom.
 
 ### Selecting and the inspector
 
+- **From the outside in** (FLOW-578, `selection-step.ts`): the organizers are
+  the elements in a grid's cells (page blocks, an organizer's boxes); the
+  elements inside them are what `Selectable` draws. The first click inside an
+  organizer that isn't selected selects the **organizer**; a second click
+  selects the **element** under the pointer; while the organizer (or anything
+  in it) is selected, a click selects another of its elements directly. The
+  same holds in a cell's stack and for an organizer in another organizer's
+  grid. A click on empty page space (between rows, including a row's lower
+  edge when it isn't dragged, or beside the grid) clears the selection: the inspector shows "Nothing selected" and the mini toolbar and
+  the row's quick actions close. Keyboard: focus selects an organizer; **Enter**
+  steps into the selected organizer (its first element), **Tab** / Shift+Tab
+  move between its elements, **Esc** on an element steps back out to its
+  organizer and Esc on an organizer clears the selection.
 - A selected element (a page block, a card's box, a heading or text, a button
-  or row item, a filter bar, a layout-aware table) gets an indigo outline, the
-  **breadcrumb** under the top bar ("Event page › Row 1 (360 px) › Column 2 ›
-  Event details › Notes title"; Esc selects the parent), a **mini toolbar** and
-  the **inspector**. What each kind offers comes from the element registry
+  or row item, a filter bar, a layout-aware table) gets an indigo outline, a
+  **mini toolbar** inside its top-left corner (FLOW-579; for half a second
+  after it appears it lets clicks through, so a double-click still reaches the
+  words under it; a free element's sits above it, where an element in front
+  can't cover it) and the **Inspector** tab, headed with its name. What each kind offers comes from the element registry
   (`element-kinds.ts`, FLOW-524): its name, tabs, toolbar actions and style
   options. Mini toolbars: a block or box Edit, Move, Lock, Hide, Delete (texts
   add S / M / L); a heading or text Edit words, Style, Delete; a button or row
@@ -580,28 +611,34 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
 
 ### The canvas and the Grid panel
 
-- Over each row its columns' percentages with draggable dividers (arrow keys
-  1%, Shift 5%); in the gutter its height ("Row 1 · 360"), resized by dragging
-  its lower edge in px at any zoom (arrow keys 10 px, Shift 50). Each value is
-  one click from an exact entry. Empty cells show "+".
+- Over each row (in the gap above it) its columns' percentages with draggable
+  dividers (arrow keys 1%, Shift 5%); in the gutter its height ("Row 1 ·
+  360"), resized by dragging its lower edge in px at any zoom (arrow keys
+  10 px, Shift 50). Each value is one click from an exact entry; these size
+  labels are 11 px (FLOW-579). Empty cells show "+".
 - **Active row** (FLOW-528): the row under the pointer or holding the selection
   is tinted and its **quick actions** bar offers + Row above, + Row below,
-  + Column, Equal columns, Fit content, Duplicate row and Delete row.
-- **Grid panel**: each row's exact height and column %, "+ Column", remove a
+  + Column, Equal columns, Fit content, Duplicate row and Delete row. The bar
+  sits flush on the row's top edge at its right end and is part of the row's
+  hover area, so moving the pointer up from the row into the bar keeps it
+  open (on the row's lower edge it stays closed); it draws over the column
+  labels under it, whose exact values are also in the Grid tab; its text is
+  13 px (FLOW-579).
+- **Grid tab** (the editor panel's; FLOW-589 replaces its contents): each row's exact height and column %, "+ Column", remove a
   column, "Split a cell ▾", Remove row; a stack's rows the same with "+ Stack
   row" and Unstack; "+ Add row" (180 px); Merge and "Split merged cell" on cells
   picked on the canvas. **Show grid lines** and **Snap to grid** (Alt while
   dragging flips it; dropping with snap off makes the element Free there).
-- **Move**: drag the element or its toolbar's Move (a taken cell swaps); Enter
-  picks up, arrow keys move, Enter drops, Esc cancels. A free element drags
+- **Move**: drag the element or its toolbar's Move (a taken cell swaps); Space
+  picks up (Enter too, for an element with nothing inside; Enter otherwise
+  steps in, FLOW-578), arrow keys move, Enter drops, Esc cancels. A free element drags
   inside its cell, resizes from eight handles (5% minimum), lines up on pink
   guides within 4 px (Alt turns that off), nudges with the arrow keys (0.5%,
   Shift 5%) and has Bring forward / Send back.
 
-### The rail's panels (FLOW-465, FLOW-466)
+### The editor panel's Add and Deleted tabs (FLOW-465, FLOW-466, FLOW-576)
 
-One panel at a time, docked or floating. Each page grid registers its
-`PageTools` (nested grids too).
+Each page grid registers its `PageTools` (nested grids too).
 
 - **Add**: search; All / Organizers / Content; organizers Card, Note, Fields
   and Table; content Heading, Text, Button, List and Divider. Drag an
@@ -612,13 +649,11 @@ One panel at a time, docked or floating. Each page grid registers its
   comes in a new Card ("Card N") in a new bottom row (FLOW-581). **Adding to: …** names the destination: the selected organizer,
   else the selected nested grid, else the page; Esc goes back to the page.
   The limits disable a tile and say why.
-- **Structure**: the header's elements, then rows → cells and stacks →
-  elements → their headings, buttons, filter bars, tables and boxes. Click
-  selects; drag or Alt+Up/Down moves; hover offers Hide and Lock.
-- **Words**: search the page's wording; "Changed on this page" with "Was …"
-  and Use original; saved edits that no longer match a screen.
 - **Deleted**: Hidden items with Show, deleted items with Restore and Delete
-  forever, and "Reset this page to the original…".
+  forever, "Reset this page to the original…", **Reset wording…** (the count
+  of changed texts on this page; after a confirm, each goes back to its
+  original, staged until Save and one undo step each) and the saved edits
+  that no longer match a screen (FLOW-277).
 
 ### Popovers and controls
 

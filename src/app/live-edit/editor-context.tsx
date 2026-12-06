@@ -15,10 +15,10 @@ import type { CellRef, GridDoc, GridResult, Names, Slot } from "../../../shared/
 import type { pageTextVariants } from "../../../shared/layout";
 
 // The Workspace Builder's editor state (FLOW-455), shared by the editor shell
-// (top bar, tool rail, panels, breadcrumb, inspector) and the grids being
+// (top bar and the one editor panel, FLOW-576) and the grids being
 // edited on the page: what is selected, which grids are on screen (the Grid
 // panel edits one of them, FLOW-458), the Admin's panel and grid preferences
-// (remembered per Admin on this device), and the status line. Small and
+// (kept for the session only, FLOW-536), and the editor's announcements. Small and
 // always loaded; the shell itself loads only when an Admin edits.
 
 // A button of the selection's mini toolbar.
@@ -153,41 +153,44 @@ export type PageTools = {
   reset: () => void;
 };
 
-// FLOW-539: the sidebar is arranged in Settings › Navigation (no Menu panel).
-export type PanelName = "add" | "structure" | "grid" | "words" | "deleted";
-export type Placement = "docked" | "floating" | "closed";
+// FLOW-576: one editor panel, docked on the left, with four tabs in this
+// order; the whole panel floats or docks (FLOW-539: the sidebar is arranged
+// in Settings › Navigation, so there is no Menu panel).
+export type PanelName = "inspector" | "add" | "grid" | "deleted";
+export const panelTabs: { name: PanelName; label: string }[] = [
+  { name: "inspector", label: "Inspector" },
+  { name: "add", label: "Add" },
+  { name: "grid", label: "Grid" },
+  { name: "deleted", label: "Deleted" },
+];
 export type EditorPrefs = {
-  panel: PanelName | null;
-  panelMode: Exclude<Placement, "closed">;
+  // The panel's open tab.
+  panel: PanelName;
+  panelMode: "docked" | "floating";
   panelAt: { x: number; y: number };
-  inspector: Placement;
-  inspectorAt: { x: number; y: number };
   // FLOW-458: guides on the canvas, and snapping to cells while dragging.
   gridLines: boolean;
   snap: boolean;
-  // FLOW-486: the right-hand dock's width in px (DOCK_MIN–DOCK_MAX).
+  // FLOW-576: the panel's width in px (DOCK_MIN–DOCK_MAX), docked or floating.
   dockWidth: number;
-  // FLOW-490: the page's zoom, Fit or a percentage (ZOOM_MIN–ZOOM_MAX).
+  // FLOW-490: the page's zoom, Fit width or a percentage (ZOOM_MIN–ZOOM_MAX).
   zoom: "fit" | number;
 };
-export const DOCK_MIN = 240;
+export const DOCK_MIN = 320;
 export const DOCK_MAX = 480;
+export const DOCK_DEFAULT = 360;
 export const ZOOM_MIN = 50;
 export const ZOOM_MAX = 150;
 export const ZOOM_STEP = 10;
 export const clampDock = (width: number) => Math.round(Math.min(DOCK_MAX, Math.max(DOCK_MIN, width)));
 export const clampZoom = (zoom: number) => Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)));
-// The dock's tab: the open tool panel's, or the inspector's (FLOW-486).
-export type DockTab = "panel" | "inspector";
 export const defaultPrefs: EditorPrefs = {
-  panel: null,
+  panel: "inspector",
   panelMode: "docked",
-  panelAt: { x: 120, y: 140 },
-  inspector: "docked",
-  inspectorAt: { x: 0, y: 140 },
+  panelAt: { x: 24, y: 120 },
   gridLines: true,
   snap: true,
-  dockWidth: 320,
+  dockWidth: DOCK_DEFAULT,
   zoom: "fit",
 };
 // A range of cells picked on the canvas (Merge in the Grid panel).
@@ -224,12 +227,10 @@ type Editor = {
   setInspectorHost: (element: HTMLElement | null) => void;
   inspectorTab: string;
   setInspectorTab: (tab: string) => void;
-  // Opens the inspector (docked when it was closed) on one of its tabs: a mini
+  // Shows the panel's Inspector tab on one of the element's tabs: a mini
   // toolbar's Edit or Style.
   showInspector: (tab: string) => void;
-  // FLOW-486: which of the dock's tabs shows, and Hide panels (Ctrl+\ or Cmd+\).
-  dockTab: DockTab;
-  setDockTab: (tab: DockTab) => void;
+  // FLOW-486: Hide panels (Ctrl+\ or Cmd+\).
   panelsHidden: boolean;
   setPanelsHidden: (hidden: boolean) => void;
 };
@@ -256,7 +257,6 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState({ text: "", refused: false });
   const [inspectorHost, setInspectorHost] = useState<HTMLElement | null>(null);
   const [inspectorTab, setInspectorTab] = useState("content");
-  const [dockTab, setDockTab] = useState<DockTab>("panel");
   const [panelsHidden, setPanelsHidden] = useState(false);
   const handles = useRef(new Map<string, GridHandle>());
   const [version, setVersion] = useState(0);
@@ -273,17 +273,34 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     setPanelsHidden(false);
     setPrefsState(defaultPrefs);
     setInspectorTab("content");
-    setDockTab("panel");
   }, [editing]);
-  // FLOW-486: selecting an element shows the dock's Inspector tab; with
-  // nothing (or a row or cell) selected the panel's tab comes back.
+  // FLOW-576: selecting something on the page opens the Inspector tab; the
+  // other tabs keep their state. A selection made from inside the panel (an
+  // Add tile that goes in at once) keeps that tab in front.
   const inspecting = inspectable(selection?.kind);
   const selectedKey = selection?.key;
-  // A selection made from inside a panel (the Structure tree) keeps that panel
-  // in front, so the Admin can go on working in it.
+  // Where the last press or key began: in the panel, or on the page.
+  const fromPanel = useRef(false);
   useEffect(() => {
-    if (inspecting && document.activeElement?.closest?.(".editor-panel")) return;
-    setDockTab(inspecting ? "inspector" : "panel");
+    const note = (event: Event) => {
+      fromPanel.current = event.target instanceof Element && Boolean(event.target.closest(".editor-panel"));
+    };
+    // Focus moving onto the page (Tab, a script) is the page's too.
+    const onFocus = (event: Event) => {
+      if (event.target instanceof Element && !event.target.closest(".editor-panel")) fromPanel.current = false;
+    };
+    document.addEventListener("pointerdown", note, true);
+    document.addEventListener("keydown", note, true);
+    document.addEventListener("focusin", onFocus, true);
+    return () => {
+      document.removeEventListener("pointerdown", note, true);
+      document.removeEventListener("keydown", note, true);
+      document.removeEventListener("focusin", onFocus, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (!inspecting || fromPanel.current) return;
+    setPrefsState((current) => (current.panel === "inspector" ? current : { ...current, panel: "inspector" }));
   }, [inspecting, selectedKey]);
   const setPrefs = useCallback(
     (change: Partial<EditorPrefs>) =>
@@ -333,9 +350,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   const showInspector = useCallback(
     (tab: string) => {
       setInspectorTab(tab);
-      setDockTab("inspector");
       setPanelsHidden(false);
-      setPrefsState((current) => (current.inspector !== "closed" ? current : { ...current, inspector: "docked" as const }));
+      setPrefsState((current) => (current.panel === "inspector" ? current : { ...current, panel: "inspector" }));
     },
     [],
   );
@@ -344,11 +360,11 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     const activeGrid = grids.find((grid) => grid.key === (pick?.gridKey ?? selection?.gridKey)) ?? grids.find((grid) => grid.main) ?? grids[0];
     return {
       selection, select, group, toggleSelect, selectGroup, pick, setPick, grids, registerGrid, gridChanged, activeGrid, prefs, setPrefs, message, announce,
-      inspectorHost, setInspectorHost, inspectorTab, setInspectorTab, showInspector, dockTab, setDockTab, panelsHidden, setPanelsHidden,
+      inspectorHost, setInspectorHost, inspectorTab, setInspectorTab, showInspector, panelsHidden, setPanelsHidden,
     };
     // version stands for the registered grids.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection, select, group, toggleSelect, selectGroup, pick, registerGrid, gridChanged, prefs, setPrefs, message, announce, version, inspectorHost, inspectorTab, showInspector, dockTab, panelsHidden]);
+  }, [selection, select, group, toggleSelect, selectGroup, pick, registerGrid, gridChanged, prefs, setPrefs, message, announce, version, inspectorHost, inspectorTab, showInspector, panelsHidden]);
   return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>;
 }
 

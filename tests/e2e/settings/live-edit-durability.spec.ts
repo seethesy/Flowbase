@@ -20,8 +20,8 @@ test("lists orphaned edits; Delete removes one and Move to key re-keys another (
   });
   await page.goto("/#/venues");
   await startEditing(page);
-  // FLOW-466: they are listed in the Words panel.
-  await openPanel(page, "Words");
+  // FLOW-576: they are listed in the editor panel's Deleted tab.
+  await openPanel(page, "Deleted");
   await expect(notice(page).getByText("Saved edits that no longer match a screen (3)")).toBeVisible();
 
   const title = notice(page).getByRole("listitem").filter({ hasText: "Old title" });

@@ -17,7 +17,7 @@ test("each card is its own block: Notes moves below the Communication log and st
   for (const name of ["Event details", "Notes", "Communication log"]) await expect(namedBlock(page, KEY, name)).toHaveCount(1);
   const notes = namedBlock(page, KEY, "Notes");
   await notes.focus();
-  await notes.press("Enter");
+  await notes.press("Space");
   await notes.press("ArrowDown");
   await notes.press("Enter");
   await save(page);
@@ -53,7 +53,7 @@ test("each Inventory card is its own block: Consumable needs moves above Equipme
   await expect(namedBlock(page, KEY, "Bar plan")).toHaveCount(0);
   const needs = namedBlock(page, KEY, "Consumable needs");
   await needs.focus();
-  await needs.press("Enter");
+  await needs.press("Space");
   for (let step = 0; step < 2; step += 1) await needs.press("ArrowUp");
   await needs.press("Enter");
   // The cards' order as placed, top to bottom.

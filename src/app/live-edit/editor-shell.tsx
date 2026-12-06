@@ -1,19 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useInRouterContext } from "react-router-dom";
-import {
-  ChevronDown,
-  Grid3x3,
-  LayoutList,
-  Minus,
-  PanelRight,
-  PanelRightClose,
-  Plus,
-  Redo2,
-  Trash2,
-  Type,
-  Undo2,
-  X,
-} from "lucide-react";
+import { ChevronDown, Minus, PanelLeftClose, Plus, Redo2, Undo2, X } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { RoundCheck } from "../../components/ui/round-check";
@@ -42,7 +29,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { SavedLayout } from "../../../shared/layout";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { roleLabel } from "../../services/users";
-import { appendOnOpen, draftKey, layoutQueryKey, layoutStyleProblems, layoutTitleProblems, pendingCount, pendingProblems, useLiveEdit } from "../copy";
+import { appendOnOpen, draftKey, EDIT_PAGE_SCOPE, layoutQueryKey, layoutStyleProblems, layoutTitleProblems, pendingCount, pendingProblems, useLiveEdit } from "../copy";
+import { EDIT_CHROME } from "./edit-guard";
+import { ELEMENT, ORGANIZER, organizerOf, selectByKeyboard, stepChildren } from "./selection-step";
 import { usePermissions } from "../permissions";
 import { changesText, draftChanges, navBase, readDraft, writeDraft, type DraftBases, type LiveEditDraft } from "./edit-draft";
 import {
@@ -51,46 +40,39 @@ import {
   DOCK_MAX,
   DOCK_MIN,
   inspectable,
+  panelTabs,
   useEditor,
   ZOOM_MAX,
   ZOOM_MIN,
   ZOOM_STEP,
-  type EditorPrefs,
   type GridHandle,
   type PanelName,
 } from "./editor-context";
 import { setPageZoom } from "../../components/shared/screen-scale";
-import { AddPanel, DeletedPanel, StructurePanel, useAddToPage } from "./editor-panels";
+import { AddPanel, DeletedPanel, useAddToPage } from "./editor-panels";
 import { printable } from "./content-settings";
-import { WordsPanel } from "./editor-words-menu";
 import { changedPageCount, trackChangedPages, type ChangedPages } from "./edit-navigation";
 import { PageMenu } from "./page-menu";
 import { cellCrumb, contentHeight, pct, rowActions, rowElement } from "./grid-canvas";
 
 // The Workspace Builder's editor shell (FLOW-455): while an Admin edits, the
-// app's header becomes the editor's top bar (page name and scope, Undo, Redo,
-// Preview as a role, Cancel, Save changes ▾) with the selection's breadcrumb
-// under it; a tool rail on the left opens one panel at a time (docked,
-// floating or closed, remembered per Admin on this device); the selected
-// element's inspector floats or docks on the right. The Grid panel edits a
-// grid's rows (FLOW-458); Add and Structure (FLOW-465) put elements on the
-// page and list its tree; Deleted, Words and Menu (FLOW-466) bring back hidden
-// and deleted elements, list the page's wording and arrange the sidebar. Edit
-// chrome uses indigo; its wording isn't wrapped in <T>.
+// app's header becomes the editor's top bar. FLOW-577: its left group reads
+// Undo, Redo, the Page dropdown (showing the page being edited) and Preview
+// as; the center is left for the page's quick buttons; zoom, Hide panels,
+// Cancel and Save changes ▾ sit on the right. There is no breadcrumb and no
+// status line (the editor's announcements reach screen readers only).
 //
-// FLOW-486 gives the page room: the app sidebar folds to its icons
-// (AppShell.tsx), a docked panel and a docked inspector share one resizable
-// dock on the right as tabs, and Ctrl/Cmd+\ (or Hide panels) hides the dock
-// and floating panels. FLOW-490 lays the page out at the width staff see and
-// scales it to fit beside the rail and dock (Fit, 100%, − and +).
-
-const panels: { name: PanelName; label: string; icon: ReactNode }[] = [
-  { name: "add", label: "Add", icon: <Plus size={18} aria-hidden="true" /> },
-  { name: "structure", label: "Structure", icon: <LayoutList size={18} aria-hidden="true" /> },
-  { name: "grid", label: "Grid", icon: <Grid3x3 size={18} aria-hidden="true" /> },
-  { name: "words", label: "Words", icon: <Type size={18} aria-hidden="true" /> },
-  { name: "deleted", label: "Deleted", icon: <Trash2 size={18} aria-hidden="true" /> },
-];
+// FLOW-576: one editor panel holds every tool, in four tabs (Inspector, Add,
+// Grid, Deleted), docked on the left (360 px, 320–480 px from its inner edge);
+// its Float button floats the whole panel and Dock puts it back. Selecting
+// something on the page opens the Inspector tab; the other tabs keep their
+// state while hidden. The Grid tab edits a grid's rows (FLOW-458); Add puts
+// elements on the page (FLOW-465); Deleted brings back hidden and deleted
+// elements and resets the page's wording (FLOW-466). Ctrl/Cmd+\ (or Hide
+// panels) hides the panel (FLOW-486). FLOW-490 lays the page out at the width
+// staff see and scales it to fit beside the panel (Fit width, 100%, − and +).
+// FLOW-536: each session opens in this default view. Edit chrome uses indigo;
+// its wording isn't wrapped in <T>.
 
 // The record a record page's layout applies to (FLOW-455: "Applies to every event").
 const recordNouns: Record<string, string> = {
@@ -99,6 +81,11 @@ const recordNouns: Record<string, string> = {
 
 const editable = (target: EventTarget | null) =>
   target instanceof HTMLElement && Boolean(target.closest("input, textarea, select, [contenteditable='true'], [contenteditable='plaintext-only']"));
+// The selected element on the page (an organizer or an element inside one).
+const selectedElement = () => document.querySelector<HTMLElement>(`${EDIT_PAGE_SCOPE} :is(${ORGANIZER}, ${ELEMENT})[data-selected='true']`);
+// A key pressed on the page (or with nothing focused), not in the editor's panel or top bar.
+const onPage = (target: EventTarget | null) =>
+  target === document.body || (target instanceof Element && Boolean(target.closest("#main-content")));
 // The words of the selected element (FLOW-525): its own wording, or its
 // canvas text (a text block or box), not those of an element inside it.
 function selectedWords(): HTMLElement | null {
@@ -132,7 +119,7 @@ export default function EditorShell({ pageName }: { pageName: string }) {
   const inspectorHost = useCallback((element: HTMLDivElement | null) => setInspectorHost?.(element), [setInspectorHost]);
 
   // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z (or Ctrl+Y) redoes, outside text
-  // fields (they keep their own undo). Esc selects the selection's parent.
+  // fields (they keep their own undo). Esc steps out of the selection.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const mod = event.metaKey || event.ctrlKey;
@@ -165,7 +152,8 @@ export default function EditorShell({ pageName }: { pageName: string }) {
       }
       // FLOW-525: typing on a selected text opens its words with the key
       // added at the end (Q2 A); a stray key never replaces them.
-      if (printable(event) && editor?.selection && !editable(event.target) && !document.querySelector("[role='dialog'][data-state='open'], .live-copy-editor")) {
+      // A key the page already used (Space picking an organizer up) isn't typing.
+      if (printable(event) && !event.defaultPrevented && editor?.selection && !editable(event.target) && !document.querySelector("[role='dialog'][data-state='open'], .live-copy-editor")) {
         const words = selectedWords();
         if (words) {
           event.preventDefault();
@@ -175,41 +163,85 @@ export default function EditorShell({ pageName }: { pageName: string }) {
           return;
         }
       }
-      if (event.key === "Escape" && editor?.selection && !editable(event.target) && !document.querySelector("[role='dialog'][data-state='open'], .live-copy-editor")) {
-        // Esc clears a multi-selection (FLOW-467); otherwise it selects the parent.
-        editor.select(editor.group.length ? null : (editor.selection.parent ?? null));
+      const busy = editable(event.target) || Boolean(document.querySelector("[role='dialog'][data-state='open'], .live-copy-editor"));
+      // FLOW-578: Tab and Shift+Tab move between the elements of the selected
+      // element's organizer; past the first or last, focus moves on as usual.
+      if (event.key === "Tab" && !mod && !event.altKey && editor?.selection && !busy && onPage(event.target)) {
+        const current = selectedElement();
+        const organizer = current ? organizerOf(current) : null;
+        if (current && organizer) {
+          const list = stepChildren(organizer);
+          const next = list[list.indexOf(current) + (event.shiftKey ? -1 : 1)];
+          if (next) {
+            event.preventDefault();
+            selectByKeyboard(next);
+          }
+        }
+        return;
+      }
+      if (event.key === "Escape" && editor?.selection && !busy) {
+        // Esc clears a multi-selection (FLOW-467). FLOW-578: on an element it
+        // steps back out to its organizer; on an organizer (whose parent is
+        // its row) it clears the selection.
+        const parent = editor.group.length ? null : (editor.selection.parent ?? null);
+        const out = parent && parent.kind !== "row" && parent.kind !== "cell" ? parent : null;
+        editor.select(out);
+        if (!out) editor.setPick(null);
+        // The keyboard goes on from the organizer, so Enter steps in again.
+        if (out) window.requestAnimationFrame(() => selectedElement()?.focus({ preventScroll: true }));
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [live, editor]);
-  // What shows where (FLOW-486): the open panel and the inspector, each docked
-  // or floating; the docked ones share the dock, as tabs when both are there.
-  // A docked inspector stays for the whole session (empty until something is
-  // selected), so selecting never narrows the page under the pointer.
+  // FLOW-578: a press on empty page space (between rows, beside the grid)
+  // clears the selection, closing the mini toolbar and the row's quick actions.
+  useEffect(() => {
+    const onDown = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!editor || !target?.closest("#main-content") || target.closest(`${ORGANIZER}, ${ELEMENT}, [data-empty-cell], ${EDIT_CHROME}`)) return;
+      if (editor.selection || editor.group.length) editor.select(null);
+      if (editor.pick) editor.setPick(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [editor]);
+  // FLOW-576: the one panel, docked on the left or floating; hidden while
+  // previewing a role and by Hide panels.
   const previewing = Boolean(live.previewRole);
   const hidden = Boolean(editor?.panelsHidden);
   const inspecting = inspectable(editor?.selection?.kind);
-  const panelLabel = prefs?.panel ? (panels.find((panel) => panel.name === prefs.panel)?.label ?? "") : "";
-  const panelOpen = Boolean(prefs?.panel) && !previewing && !hidden;
-  const panelDocked = panelOpen && prefs?.panelMode === "docked";
-  const inspectorOn = Boolean(prefs && prefs.inspector !== "closed") && !previewing && !hidden;
-  const inspectorDocked = inspectorOn && prefs?.inspector === "docked";
-  const inspectorFloats = inspectorOn && prefs?.inspector === "floating" && inspecting;
-  const dockShown = panelDocked || inspectorDocked;
-  const dockTab = panelDocked && inspectorDocked ? (editor?.dockTab ?? "panel") : panelDocked ? "panel" : "inspector";
+  const panelShown = Boolean(prefs) && !previewing && !hidden;
+  const docked = panelShown && prefs?.panelMode === "docked";
   const [dockDraft, setDockDraft] = useState<number | null>(null);
-  const dockWidth = dockDraft ?? prefs?.dockWidth ?? 320;
+  const dockWidth = dockDraft ?? prefs?.dockWidth ?? DOCK_MIN;
+  const topBar = useRef<HTMLElement>(null);
   useEffect(() => {
     document.body.classList.add("workspace-editing");
-    document.body.classList.toggle("workspace-dock", dockShown);
+    document.body.classList.toggle("workspace-dock", docked);
     document.documentElement.style.setProperty("--editor-dock", `${dockWidth}px`);
     return () => {
       document.body.classList.remove("workspace-editing", "workspace-dock");
       document.documentElement.style.removeProperty("--editor-dock");
     };
-  }, [dockShown, dockWidth]);
-  const zoom = usePageZoom(prefs?.zoom ?? "fit", dockShown ? dockWidth : 0, `${dockShown}:${dockWidth}:${previewing}`);
+  }, [docked, dockWidth]);
+  // The docked panel starts under the top bar, however tall it draws.
+  useLayoutEffect(() => {
+    const bar = topBar.current;
+    if (!bar) return;
+    const root = document.documentElement.style;
+    const read = () => root.setProperty("--editor-top", `${Math.round(bar.getBoundingClientRect().height)}px`);
+    read();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read);
+    observer?.observe(bar);
+    return () => {
+      observer?.disconnect();
+      root.removeProperty("--editor-top");
+    };
+  }, []);
+  // The panel sits on the left, inside the page's margin: the page's right edge
+  // needs no extra room to scroll out from under it.
+  const zoom = usePageZoom(prefs?.zoom ?? "fit", 0, `${docked}:${dockWidth}:${previewing}`);
   const zoomBy = useCallback(
     (direction: 1 | -1) => {
       const at = zoom.percent;
@@ -234,19 +266,6 @@ export default function EditorShell({ pageName }: { pageName: string }) {
     window.addEventListener("wheel", onWheel, { passive: false });
     return () => window.removeEventListener("wheel", onWheel);
   }, []);
-  // A rail button opens its panel, or shows it when the dock is on the
-  // Inspector tab or panels are hidden; pressed again, it closes the panel.
-  const railPress = (name: PanelName) => {
-    if (!editor || !prefs) return;
-    const behind = prefs.panel === name && (hidden || (prefs.panelMode === "docked" && inspectorDocked && editor.dockTab === "inspector"));
-    if (prefs.panel === name && !behind) {
-      editor.setPrefs({ panel: null });
-      return;
-    }
-    if (prefs.panel !== name) editor.setPrefs({ panel: name });
-    editor.setDockTab("panel");
-    editor.setPanelsHidden(false);
-  };
 
   const draft = useEditDraft(pageName);
 
@@ -266,112 +285,114 @@ export default function EditorShell({ pageName }: { pageName: string }) {
 
   return (
     <>
-      <header className="editor-top-bar" role="toolbar" aria-label="Page editor">
+      <header ref={topBar} className="editor-top-bar" role="toolbar" aria-label="Page editor">
         <div className="editor-top-row">
-          <div className="editor-page">
-            {inRouter && <PageMenu onRefused={(text) => editor?.announce(text, true)} />}
-            <strong className="editor-page-name">{pageName}</strong>
-            {record && <span className="editor-scope">{`Applies to every ${recordNouns[record.source] ?? "record"}`}</span>}
-          </div>
-          <div className="editor-history">
+          <div className="editor-top-left">
             <button type="button" className="editor-icon-button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!live.canUndo} onClick={live.undo}>
               <Undo2 size={16} aria-hidden="true" />
             </button>
             <button type="button" className="editor-icon-button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!live.canRedo} onClick={live.redo}>
               <Redo2 size={16} aria-hidden="true" />
             </button>
+            {inRouter ? (
+              <PageMenu fallback={pageName} onRefused={(text) => editor?.announce(text, true)} />
+            ) : (
+              <span className="editor-page-button is-static" title={pageName}>
+                <span className="editor-page-current">{pageName}</span>
+              </span>
+            )}
+            <label className="editor-preview">
+              <span>Preview as</span>
+              <Dropdown aria-label="Preview as" value={live.previewRole ?? ""} onChange={(event) => live.setPreviewRole(event.target.value || null)}>
+                <option value="">Editing (you)</option>
+                {roles.map((role) => (
+                  <option key={role} value={role}>
+                    {roleLabel(role)}
+                  </option>
+                ))}
+              </Dropdown>
+            </label>
+            {live.previewRole && (
+              <Button variant="outline" onClick={() => live.setPreviewRole(null)}>
+                Back to editing
+              </Button>
+            )}
+            {record && <span className="editor-scope">{`Applies to every ${recordNouns[record.source] ?? "record"}`}</span>}
           </div>
-          <label className="editor-preview">
-            <span>Preview as</span>
-            <Dropdown aria-label="Preview as" value={live.previewRole ?? ""} onChange={(event) => live.setPreviewRole(event.target.value || null)}>
-              <option value="">Editing (you)</option>
-              {roles.map((role) => (
-                <option key={role} value={role}>
-                  {roleLabel(role)}
-                </option>
-              ))}
-            </Dropdown>
-          </label>
-          {live.previewRole && (
-            <Button variant="outline" onClick={() => live.setPreviewRole(null)}>
-              Back to editing
-            </Button>
-          )}
-          <p className={`editor-status${editor?.message.refused ? " is-refused" : ""}`} role="status" aria-live="polite">
-            {editor?.message.text}
-          </p>
-          {count > 0 && <span className="editor-unsaved">{pages > 1 ? `${pages} pages changed` : changesText(count)}</span>}
-          {error && (
-            <span role="alert" className="error-message">
-              {error}
-            </span>
-          )}
-          {prefs && (
-            <div className="editor-zoom" role="group" aria-label="Zoom">
-              <button type="button" className="editor-zoom-button" aria-pressed={prefs.zoom === "fit"} title="Fit the page to the space (Ctrl+0)" onClick={() => editor?.setPrefs({ zoom: "fit" })}>
-                Fit
-              </button>
-              <button type="button" className="editor-zoom-button" aria-pressed={prefs.zoom === 100} title="Actual size" onClick={() => editor?.setPrefs({ zoom: 100 })}>
-                100%
-              </button>
-              <button type="button" className="editor-icon-button" aria-label="Zoom out" title="Zoom out (Ctrl+scroll)" disabled={zoom.percent <= ZOOM_MIN} onClick={() => zoomBy(-1)}>
-                <Minus size={14} aria-hidden="true" />
-              </button>
-              {/* Not an <output>: the top bar's one status line is the editor's messages. */}
-              <span className="editor-zoom-level" aria-label="Zoom level">{`${zoom.percent}%`}</span>
-              <button type="button" className="editor-icon-button" aria-label="Zoom in" title="Zoom in (Ctrl+scroll)" disabled={zoom.percent >= ZOOM_MAX} onClick={() => zoomBy(1)}>
-                <Plus size={14} aria-hidden="true" />
-              </button>
-            </div>
-          )}
-          {!previewing && (
-            <button
-              type="button"
-              className="editor-icon-button"
-              aria-label="Hide panels"
-              aria-pressed={hidden}
-              title={hidden ? "Show panels (Ctrl+\\)" : "Hide panels (Ctrl+\\)"}
-              onClick={() => editor?.setPanelsHidden(!hidden)}
-            >
-              <PanelRightClose size={16} aria-hidden="true" />
-            </button>
-          )}
-          {prefs?.inspector === "closed" && (
-            <button type="button" className="editor-icon-button" aria-label="Open inspector" title="Open inspector" onClick={() => editor?.setPrefs({ inspector: "docked" })}>
-              <PanelRight size={16} aria-hidden="true" />
-            </button>
-          )}
-          <Button
-            variant="outline"
-            onClick={() => {
-              setError("");
-              live.cancel();
-            }}
-          >
-            Cancel
-          </Button>
-          <div className="editor-save">
-            <Button
-              aria-haspopup="menu"
-              aria-expanded={saveMenu}
-              disabled={!count || invalid || saving}
-              onClick={() => setSaveMenu(!saveMenu)}
-            >
-              {saving ? "Saving…" : "Save changes"}
-              <ChevronDown size={14} aria-hidden="true" />
-            </Button>
-            {saveMenu && (
-              <div className="editor-save-menu" role="menu" aria-label="Save changes">
-                <button type="button" role="menuitem" onClick={() => void save(false)}>
-                  Save and keep editing
+          {/* FLOW-577: the center is kept for the page's quick buttons (FLOW-592, FLOW-593). */}
+          <div className="editor-top-center" />
+          <div className="editor-top-right">
+            {count > 0 && <span className="editor-unsaved">{pages > 1 ? `${pages} pages changed` : changesText(count)}</span>}
+            {error && (
+              <span role="alert" className="error-message">
+                {error}
+              </span>
+            )}
+            {prefs && (
+              <div className="editor-zoom" role="group" aria-label="Zoom">
+                <button type="button" className="editor-zoom-button" aria-pressed={prefs.zoom === "fit"} title="Fit the page to the width beside the panel (Ctrl+0)" onClick={() => editor?.setPrefs({ zoom: "fit" })}>
+                  Fit width
                 </button>
-                <button type="button" role="menuitem" onClick={() => void save(true)}>
-                  Save and exit
+                <button type="button" className="editor-zoom-button" aria-pressed={prefs.zoom === 100} title="Actual size" onClick={() => editor?.setPrefs({ zoom: 100 })}>
+                  100%
+                </button>
+                <button type="button" className="editor-icon-button" aria-label="Zoom out" title="Zoom out (Ctrl+scroll)" disabled={zoom.percent <= ZOOM_MIN} onClick={() => zoomBy(-1)}>
+                  <Minus size={14} aria-hidden="true" />
+                </button>
+                <span className="editor-zoom-level" aria-label="Zoom level">{`${zoom.percent}%`}</span>
+                <button type="button" className="editor-icon-button" aria-label="Zoom in" title="Zoom in (Ctrl+scroll)" disabled={zoom.percent >= ZOOM_MAX} onClick={() => zoomBy(1)}>
+                  <Plus size={14} aria-hidden="true" />
                 </button>
               </div>
             )}
+            {!previewing && (
+              <button
+                type="button"
+                className="editor-icon-button"
+                aria-label="Hide panels"
+                aria-pressed={hidden}
+                title={hidden ? "Show panels (Ctrl+\\)" : "Hide panels (Ctrl+\\)"}
+                onClick={() => editor?.setPanelsHidden(!hidden)}
+              >
+                <PanelLeftClose size={16} aria-hidden="true" />
+              </button>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => {
+                setError("");
+                live.cancel();
+              }}
+            >
+              Cancel
+            </Button>
+            <div className="editor-save">
+              <Button
+                aria-haspopup="menu"
+                aria-expanded={saveMenu}
+                disabled={!count || invalid || saving}
+                onClick={() => setSaveMenu(!saveMenu)}
+              >
+                {saving ? "Saving…" : "Save changes"}
+                <ChevronDown size={14} aria-hidden="true" />
+              </Button>
+              {saveMenu && (
+                <div className="editor-save-menu" role="menu" aria-label="Save changes">
+                  <button type="button" role="menuitem" onClick={() => void save(false)}>
+                    Save and keep editing
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => void save(true)}>
+                    Save and exit
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
+        {/* FLOW-577: no status line is drawn; refusals and other announcements reach screen readers. */}
+        <p className="sr-only" role="status" aria-live="polite">
+          {editor?.message.text}
+        </p>
         {draft.offer && (
           <div className="editor-draft" role="region" aria-label="Unsaved changes">
             <p>
@@ -391,113 +412,37 @@ export default function EditorShell({ pageName }: { pageName: string }) {
             {`Check before saving: ${draft.check.join(", ")} changed since your unsaved edits were made.`}
           </p>
         )}
-        <nav className="editor-breadcrumb" aria-label="Selection">
-          <span className="editor-crumb">{pageName}</span>
-          {(editor?.group.length ? [`${editor.group.length} selected`] : (editor?.selection?.crumbs ?? [])).map((crumb, index) => (
-            <span className="editor-crumb" key={`${index}:${crumb}`}>
-              <span className="editor-crumb-separator" aria-hidden="true">›</span>
-              {crumb}
-            </span>
-          ))}
-        </nav>
       </header>
-      {!previewing && prefs && (
-        <>
-          <nav className="editor-rail" aria-label="Editor tools">
-            {panels.map((panel) => (
-              <button
-                key={panel.name}
-                type="button"
-                className="editor-rail-button"
-                aria-pressed={prefs.panel === panel.name}
-                onClick={() => railPress(panel.name)}
-              >
-                {panel.icon}
-                <span>{panel.label}</span>
-              </button>
-            ))}
-          </nav>
-          {dockShown && (
-            <div className="editor-dock" role="region" aria-label="Editor dock">
-              <DockResize
-                width={dockWidth}
-                onDraft={setDockDraft}
-                onDone={(width) => {
-                  setDockDraft(null);
-                  editor?.setPrefs({ dockWidth: width });
-                }}
-              />
-              {panelDocked && inspectorDocked && (
-                <div className="editor-dock-tabs" role="tablist" aria-label="Dock tabs">
-                  <button type="button" role="tab" className="editor-dock-tab" aria-selected={dockTab === "panel"} onClick={() => editor?.setDockTab("panel")}>
-                    {panelLabel}
-                  </button>
-                  <button type="button" role="tab" className="editor-dock-tab" aria-selected={dockTab === "inspector"} onClick={() => editor?.setDockTab("inspector")}>
-                    Inspector
-                  </button>
-                </div>
-              )}
-              {panelDocked && panelFrame(prefs, "docked", dockTab !== "panel")}
-              {inspectorDocked && inspectorFrame(prefs, "docked", dockTab !== "inspector")}
-            </div>
-          )}
-          {panelOpen && prefs.panelMode === "floating" && panelFrame(prefs, "floating", false)}
-          {inspectorFloats && inspectorFrame(prefs, "floating", false)}
-        </>
+      {panelShown && prefs && (
+        <EditorPanel
+          tab={prefs.panel}
+          onTab={(panel) => editor?.setPrefs({ panel })}
+          mode={prefs.panelMode}
+          onMode={(panelMode) => editor?.setPrefs({ panelMode })}
+          at={prefs.panelAt}
+          onMove={(panelAt) => editor?.setPrefs({ panelAt })}
+          width={dockWidth}
+          onWidthDraft={setDockDraft}
+          onWidth={(width) => {
+            setDockDraft(null);
+            editor?.setPrefs({ dockWidth: width });
+          }}
+          bodies={{
+            inspector: (
+              <>
+                <p className="editor-inspector-title">{editor?.group.length ? `${editor.group.length} selected` : inspecting ? editor!.selection!.label : "Nothing selected"}</p>
+                {!inspecting && <p className="muted editor-inspector-empty">Select a card, a box, a heading, a button, a filter bar or a table to see its settings.</p>}
+                <div ref={inspectorHost} />
+              </>
+            ),
+            add: <AddPanel pageName={pageName} toPage={addToPage} />,
+            grid: <GridPanel />,
+            deleted: <DeletedPanel />,
+          }}
+        />
       )}
     </>
   );
-
-  function panelFrame(prefs: EditorPrefs, mode: "docked" | "floating", behind: boolean) {
-    return (
-      <Floating
-        className="editor-panel"
-        label={`${panelLabel} panel`}
-        title={panelLabel}
-        mode={mode}
-        hidden={behind}
-        at={prefs.panelAt}
-        onMode={(panelMode) => editor?.setPrefs({ panelMode })}
-        onMove={(panelAt) => editor?.setPrefs({ panelAt })}
-        onClose={() => editor?.setPrefs({ panel: null })}
-      >
-        {prefs.panel === "grid" ? (
-          <GridPanel />
-        ) : prefs.panel === "add" ? (
-          <AddPanel pageName={pageName} toPage={addToPage} />
-        ) : prefs.panel === "structure" ? (
-          <StructurePanel />
-        ) : prefs.panel === "deleted" ? (
-          <DeletedPanel />
-        ) : (
-          <WordsPanel />
-        )}
-      </Floating>
-    );
-  }
-
-  function inspectorFrame(prefs: EditorPrefs, mode: "docked" | "floating", behind: boolean) {
-    return (
-      <Floating
-        className="editor-inspector"
-        label="Inspector"
-        title={editor?.group.length ? `${editor.group.length} selected` : inspecting ? editor!.selection!.label : "Inspector"}
-        mode={mode}
-        hidden={behind}
-        at={prefs.inspectorAt}
-        side="right"
-        onMode={(inspector) => editor?.setPrefs({ inspector })}
-        onMove={(inspectorAt) => editor?.setPrefs({ inspectorAt })}
-        onClose={() => {
-          editor?.setPrefs({ inspector: "closed" });
-          editor?.setDockTab("panel");
-        }}
-      >
-        {!inspecting && <p className="muted editor-inspector-empty">Select a card, a box, a heading, a button, a filter bar or a table to see its settings.</p>}
-        <div ref={inspectorHost} />
-      </Floating>
-    );
-  }
 }
 
 // FLOW-538: how many pages the staged changes were made on.
@@ -507,18 +452,17 @@ function useChangedPages(staged: Parameters<typeof trackChangedPages>[1], page: 
   return changedPageCount(pages);
 }
 
-// The dock's inner edge (FLOW-486): drag it, or focus it and press the arrow
-// keys, to resize the dock within DOCK_MIN–DOCK_MAX px. The width is kept with
-// the Admin's other editor preferences on this device.
+// The docked panel's inner (right) edge (FLOW-576): drag it, or focus it and
+// press the arrow keys, to resize the panel within DOCK_MIN–DOCK_MAX px.
 function DockResize({ width, onDraft, onDone }: { width: number; onDraft: (width: number | null) => void; onDone: (width: number) => void }) {
   const start = useRef<{ x: number; width: number } | null>(null);
-  const widthAt = (clientX: number) => clampDock(start.current!.width - (clientX - start.current!.x));
+  const widthAt = (clientX: number) => clampDock(start.current!.width + (clientX - start.current!.x));
   return (
     <div
       className="editor-dock-resize"
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize dock"
+      aria-label="Resize editor panel"
       aria-valuemin={DOCK_MIN}
       aria-valuemax={DOCK_MAX}
       aria-valuenow={width}
@@ -545,7 +489,7 @@ function DockResize({ width, onDraft, onDone }: { width: number; onDraft: (width
       }}
       onKeyDown={(event) => {
         const step = event.shiftKey ? 48 : 16;
-        const change = event.key === "ArrowLeft" ? step : event.key === "ArrowRight" ? -step : 0;
+        const change = event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0;
         if (!change) return;
         event.preventDefault();
         onDone(clampDock(width + change));
@@ -619,39 +563,38 @@ function usePageZoom(choice: "fit" | number, dock: number, layoutKey: string) {
   return { scale, percent: Math.round(scale * 100) };
 }
 
-// A panel or the inspector: docked in the dock beside the page, or floating
-// where the Admin drags it by its header; Close hides it.
-function Floating({
-  className,
-  label,
-  title,
+// The editor panel (FLOW-576): its head holds the tabs and the one Float (or
+// Dock) button; floating, the head drags it. Every tab's body stays mounted, so
+// a tab keeps its state (a search, a scroll) while another is shown.
+function EditorPanel({
+  tab,
+  onTab,
   mode,
-  at,
-  side = "left",
-  hidden = false,
   onMode,
+  at,
   onMove,
-  onClose,
-  children,
+  width,
+  onWidthDraft,
+  onWidth,
+  bodies,
 }: {
-  className: string;
-  label: string;
-  title: string;
+  tab: PanelName;
+  onTab: (tab: PanelName) => void;
   mode: "docked" | "floating";
-  at: { x: number; y: number };
-  side?: "left" | "right";
-  // Behind the dock's other tab (FLOW-486): kept mounted, not shown.
-  hidden?: boolean;
   onMode: (mode: "docked" | "floating") => void;
+  at: { x: number; y: number };
   onMove: (at: { x: number; y: number }) => void;
-  onClose: () => void;
-  children: ReactNode;
+  width: number;
+  onWidthDraft: (width: number | null) => void;
+  onWidth: (width: number) => void;
+  bodies: Record<PanelName, ReactNode>;
 }) {
   const drag = useRef<{ x: number; y: number; from: { x: number; y: number } } | null>(null);
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const place = draft ?? at;
+  const floating = mode === "floating";
   const onDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (mode !== "floating" || event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+    if (!floating || event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
     drag.current = { x: event.clientX, y: event.clientY, from: at };
   };
@@ -666,31 +609,64 @@ function Floating({
     drag.current = null;
     setDraft(null);
   };
-  const floatingStyle = side === "right" && !place.x ? { right: 16, top: place.y } : { left: place.x, top: place.y };
+  // Arrow keys move between the tabs, as in any tab list.
+  const onTabKey = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = panelTabs[(index + step + panelTabs.length) % panelTabs.length];
+    onTab(next.name);
+    event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#editor-tab-${next.name}`)?.focus();
+  };
   return (
     <aside
-      className={`${className} is-${mode} is-${side}`}
-      aria-label={label}
+      className={`editor-panel is-${mode}`}
+      aria-label="Editor panel"
       data-mode={mode}
-      hidden={hidden}
-      style={mode === "floating" ? floatingStyle : undefined}
+      style={floating ? { left: place.x, top: place.y, width } : undefined}
     >
-      <div className="editor-floating-header" onPointerDown={onDown} onPointerMove={onMovePointer} onPointerUp={onUp}>
-        <strong>{title}</strong>
+      {!floating && <DockResize width={width} onDraft={onWidthDraft} onDone={onWidth} />}
+      <div className="editor-panel-head" onPointerDown={onDown} onPointerMove={onMovePointer} onPointerUp={onUp}>
+        <div className="editor-panel-tabs" role="tablist" aria-label="Editor panel tabs">
+          {panelTabs.map((each, index) => (
+            <button
+              key={each.name}
+              id={`editor-tab-${each.name}`}
+              type="button"
+              role="tab"
+              className="editor-panel-tab"
+              aria-selected={tab === each.name}
+              aria-controls={`editor-tabpanel-${each.name}`}
+              tabIndex={tab === each.name ? 0 : -1}
+              onClick={() => onTab(each.name)}
+              onKeyDown={(event) => onTabKey(event, index)}
+            >
+              {each.label}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
-          className="editor-icon-button"
-          aria-label={mode === "docked" ? `Float ${label}` : `Dock ${label}`}
-          title={mode === "docked" ? "Float" : "Dock"}
-          onClick={() => onMode(mode === "docked" ? "floating" : "docked")}
+          className="editor-icon-button editor-panel-float"
+          aria-label={floating ? "Dock editor panel" : "Float editor panel"}
+          title={floating ? "Dock on the left" : "Float"}
+          onClick={() => onMode(floating ? "docked" : "floating")}
         >
-          {mode === "docked" ? "Float" : "Dock"}
-        </button>
-        <button type="button" className="editor-icon-button" aria-label={`Close ${label}`} title="Close" onClick={onClose}>
-          <X size={14} aria-hidden="true" />
+          {floating ? "Dock" : "Float"}
         </button>
       </div>
-      <div className="editor-floating-body">{children}</div>
+      {panelTabs.map((each) => (
+        <section
+          key={each.name}
+          id={`editor-tabpanel-${each.name}`}
+          role="tabpanel"
+          aria-label={each.name === "inspector" ? "Inspector" : `${each.label} panel`}
+          className={`editor-panel-body editor-panel-${each.name}`}
+          hidden={tab !== each.name}
+        >
+          {bodies[each.name]}
+        </section>
+      ))}
     </aside>
   );
 }
