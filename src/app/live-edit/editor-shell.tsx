@@ -152,7 +152,8 @@ export default function EditorShell({ pageName }: { pageName: string }) {
       }
       // FLOW-525: typing on a selected text opens its words with the key
       // added at the end (Q2 A); a stray key never replaces them.
-      if (printable(event) && editor?.selection && !editable(event.target) && !document.querySelector("[role='dialog'][data-state='open'], .live-copy-editor")) {
+      // A key the page already used (Space picking an organizer up) isn't typing.
+      if (printable(event) && !event.defaultPrevented && editor?.selection && !editable(event.target) && !document.querySelector("[role='dialog'][data-state='open'], .live-copy-editor")) {
         const words = selectedWords();
         if (words) {
           event.preventDefault();

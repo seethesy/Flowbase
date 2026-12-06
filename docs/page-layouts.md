@@ -478,7 +478,8 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   made from inside the panel, such as an Add tile that goes in at once, keeps
   that tab); every tab stays mounted, so a tab keeps its state while another
   shows. There is no icon rail, Structure panel or Words panel: wording is
-  edited on the page (double-click, FLOW-525).
+  edited on the page (double-click, FLOW-525). Scrolling something into view
+  keeps it clear of the docked panel (`scroll-padding-left`).
 - **Opens fresh** (FLOW-536): every session starts with the panel docked on
   the left at 360 px on its Inspector tab, nothing selected, zoom Fit width,
   grid lines and snap on. Editor layout is session state only (`EditorPrefs`),
@@ -500,8 +501,8 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   selects the **element** under the pointer; while the organizer (or anything
   in it) is selected, a click selects another of its elements directly. The
   same holds in a cell's stack and for an organizer in another organizer's
-  grid. A click on empty page space (between rows, beside the grid) clears the
-  selection: the inspector shows "Nothing selected" and the mini toolbar and
+  grid. A click on empty page space (between rows, including a row's lower
+  edge when it isn't dragged, or beside the grid) clears the selection: the inspector shows "Nothing selected" and the mini toolbar and
   the row's quick actions close. Keyboard: focus selects an organizer; **Enter**
   steps into the selected organizer (its first element), **Tab** / Shift+Tab
   move between its elements, **Esc** on an element steps back out to its
@@ -510,7 +511,8 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   or row item, a filter bar, a layout-aware table) gets an indigo outline, a
   **mini toolbar** inside its top-left corner (FLOW-579; for half a second
   after it appears it lets clicks through, so a double-click still reaches the
-  words under it) and the **Inspector** tab, headed with its name. What each kind offers comes from the element registry
+  words under it; a free element's sits above it, where an element in front
+  can't cover it) and the **Inspector** tab, headed with its name. What each kind offers comes from the element registry
   (`element-kinds.ts`, FLOW-524): its name, tabs, toolbar actions and style
   options. Mini toolbars: a block or box Edit, Move, Lock, Hide, Delete (texts
   add S / M / L); a heading or text Edit words, Style, Delete; a button or row
@@ -538,7 +540,7 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
 
 ### The canvas and the Grid panel
 
-- On each row's top edge, inside it, its columns' percentages with draggable
+- Over each row (in the gap above it) its columns' percentages with draggable
   dividers (arrow keys 1%, Shift 5%); in the gutter its height ("Row 1 ·
   360"), resized by dragging its lower edge in px at any zoom (arrow keys
   10 px, Shift 50). Each value is one click from an exact entry; these size
@@ -548,7 +550,9 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   + Column, Equal columns, Fit content, Duplicate row and Delete row. The bar
   sits flush on the row's top edge at its right end and is part of the row's
   hover area, so moving the pointer up from the row into the bar keeps it
-  open; its text is 13 px (FLOW-579).
+  open (on the row's lower edge it stays closed); it draws over the column
+  labels under it, whose exact values are also in the Grid tab; its text is
+  13 px (FLOW-579).
 - **Grid tab** (the editor panel's; FLOW-589 replaces its contents): each row's exact height and column %, "+ Column", remove a
   column, "Split a cell ▾", Remove row; a stack's rows the same with "+ Stack
   row" and Unstack; "+ Add row" (180 px); Merge and "Split merged cell" on cells

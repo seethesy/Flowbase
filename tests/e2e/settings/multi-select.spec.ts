@@ -5,7 +5,7 @@ import { browserDb, seedRecords } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc, LayoutDocV5 } from "../../../shared/layout";
 import { builtin, namedBlock, pressFrame, putLayout, row, rowsDoc } from "./page-grid-helpers";
-import { editorBar, inspectorTab, openPanel, saveAndExit, select, startEditing, tool } from "../live-edit";
+import { editorBar, inspector, inspectorTab, openPanel, saveAndExit, select, startEditing, tool } from "../live-edit";
 
 // FLOW-467 on the real Worker and database: Shift-click (or Ctrl/Cmd+A)
 // selects several elements; the mini toolbar and inspector act on them all
@@ -35,7 +35,7 @@ test("a Style preset on Client and Notes changes both, and one Undo reverts both
   await select(page, block(page, "Client"), "Client");
   await shiftSelect(page, "Notes");
   await expect(groupTools(page, 2)).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Selection" })).toContainText("2 selected");
+  await expect(inspector(page).locator(".editor-inspector-title")).toHaveText("2 selected");
   // Snapped elements: Align isn't offered, and says why.
   await expect(groupTools(page, 2).getByRole("button", { name: "Align 2 selected" })).toBeDisabled();
   await expect(groupTools(page, 2).getByRole("button", { name: "Align 2 selected" })).toHaveAttribute("title", /free elements only/);

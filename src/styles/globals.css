@@ -4477,7 +4477,7 @@ button.layout-box-remove { color: var(--info); }
 .editor-panel-tabs {
   flex: 1;
   display: flex;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 .editor-panel-tab {
@@ -4523,7 +4523,7 @@ button.layout-box-remove { color: var(--info); }
 .editor-zoom {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 5px;
   padding: 2px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -4609,6 +4609,10 @@ body.workspace-editing .app-shell > .layout-toolbar {
 html:has(body.workspace-editing) {
   scroll-padding-top: 80px;
   scroll-padding-bottom: 72px;
+}
+/* FLOW-576: and clear of the panel docked on the left, when the page scrolls sideways. */
+html:has(body.workspace-dock) {
+  scroll-padding-left: var(--editor-dock);
 }
 .editor-grid-panel {
   display: flex;
@@ -4783,7 +4787,7 @@ html:has(body.workspace-editing) {
   display: none;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
   padding: 3px 4px;
   border-radius: 6px 6px 0 0;
@@ -4794,6 +4798,11 @@ html:has(body.workspace-editing) {
 .layout-line-guides.is-active > .layout-row-actions,
 .layout-row-actions:focus-within {
   display: flex;
+}
+/* On the row's lower edge (between rows, FLOW-578) the pointer is resizing,
+   not working in the row: its bar stays closed. */
+.is-guided > .grid-row:hover:has(> .layout-line-guides > .layout-divider.is-row:hover) > .layout-line-guides:not(.is-active) > .layout-row-actions:not(:focus-within) {
+  display: none;
 }
 .layout-row-actions button {
   padding: 1px 6px;
@@ -4820,13 +4829,13 @@ html:has(body.workspace-editing) {
   grid-template-rows: none !important;
   align-self: start !important;
 }
-/* Each column's % sits on its row's top edge, inside the row (FLOW-579: the
-   row bar takes the space above it); each row's height runs down the gutter
-   at its left. */
+/* Each column's % sits in the gap above its row (the open row bar, flush on
+   the row's top edge, draws over the ones under it, FLOW-579); each row's
+   height runs down the gutter at its left, so no label covers a card. */
 .layout-col-label {
   position: absolute;
-  top: 2px;
-  height: 14px;
+  top: calc(-1 * var(--guide-gap, 12px));
+  height: var(--guide-gap, 12px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -5080,7 +5089,8 @@ html:has(body.workspace-editing) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
+  /* FLOW-579: clear of each other (expectNoCrowding). */
+  gap: 5px;
   padding: 3px;
   background: var(--editor);
   border-radius: 8px;
@@ -5089,6 +5099,12 @@ html:has(body.workspace-editing) {
 }
 .layout-mini-toolbar.is-arming {
   pointer-events: none;
+}
+/* A free element may sit behind another in its cell, which would cover a
+   toolbar inside it: its toolbar stays above it. */
+[data-free="true"] > .layout-mini-toolbar {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 .layout-mini-button,
 .layout-mini-toolbar .layout-delete {

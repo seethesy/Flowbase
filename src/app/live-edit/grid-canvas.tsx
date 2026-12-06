@@ -822,9 +822,15 @@ export function GridCanvas<I extends GridItem>({
       say(heightMessage(edgeDrag.ref, next));
     }
   };
-  const onEdgeUp = () => {
+  const onEdgeUp = (event: ReactPointerEvent<HTMLElement>) => {
     if (!edgeDrag) return;
     if (edgeDrag.height !== edgeDrag.start) commit(resizeLine(doc, edgeDrag.ref, edgeDrag.height));
+    // FLOW-578: a click between rows (on the lower edge, not dragged) is a
+    // click on empty space: it clears the selection.
+    else if (Math.abs(event.clientY - edgeDrag.startY) < 3) {
+      editor?.select(null);
+      editor?.setPick(null);
+    }
     setEdgeDrag(null);
   };
   const onEdgeKey = (event: KeyboardEvent<HTMLElement>, ref: LineRef) => {

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { browserDb } from "../database";
+import { answerDialog } from "../dialog";
 import { uiCopy, uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, editBlock, editGrid, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
@@ -141,10 +142,11 @@ test("FLOW-576 AC4: the Deleted tab's Reset wording puts Upcoming tasks back to 
   await expect(wording).toContainText("Changed wording (1)");
   // Keep leaves it as it is.
   await wording.getByRole("button", { name: "Reset wording…" }).click();
-  await page.getByRole("dialog", { name: "Reset wording?" }).getByRole("button", { name: "Keep" }).click();
+  await expect(page.getByRole("alertdialog", { name: "Reset wording?" })).toBeVisible();
+  await answerDialog(page, "Keep");
   await expect(page.getByRole("heading", { level: 1, name: "Upcoming tasks" })).toBeVisible();
   await wording.getByRole("button", { name: "Reset wording…" }).click();
-  await page.getByRole("dialog", { name: "Reset wording?" }).getByRole("button", { name: "Reset wording" }).click();
+  await answerDialog(page, "Reset wording");
   await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
   await expect(wording).toContainText("Changed wording (0)");
   await saveAndExit(page);

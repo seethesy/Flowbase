@@ -89,7 +89,7 @@ test("FLOW-577 AC1, AC4: the left group reads Undo, Redo, the Page dropdown with
   await startEditing(page);
   const left = editorBar(page).locator(".editor-top-left");
   const names = await left.locator(":scope > button, :scope > .editor-page-menu > button, :scope > label").evaluateAll((elements) =>
-    elements.map((element) => element.getAttribute("aria-label") ?? element.textContent?.trim() ?? ""));
+    elements.map((element) => element.getAttribute("aria-label") ?? element.querySelector("span")?.textContent?.trim() ?? ""));
   expect(names.slice(0, 4)).toEqual(["Undo", "Redo", "Page: Staffing › Notes", "Preview as"]);
   const button = editorBar(page).getByRole("button", { name: /^Page: / });
   await expect(button).toHaveText("Staffing › Notes");

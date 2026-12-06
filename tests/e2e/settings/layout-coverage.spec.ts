@@ -5,7 +5,7 @@ import { choose } from "../dropdown";
 import { fallGala, juniper, lead } from "../fixtures";
 import { seedLeads, seedRecords } from "../database";
 import { dragPoint } from "./page-grid-helpers";
-import { editPage, editorBar, saveAndExit, tool, tableSettings, blockTab, addCard, addTile, cardContent, setCardHeading, styleSection } from "../live-edit";
+import { editPage, editorBar, openPanel, saveAndExit, tool, tableSettings, blockTab, addCard, addTile, cardContent, setCardHeading, styleSection } from "../live-edit";
 
 // FLOW-274: the layout features FLOW-273 left without Playwright coverage, on the
 // real Worker and database: drag and resize, colors, restricted roles, the event
@@ -35,8 +35,7 @@ test("an Admin moves and resizes a built-in card, saves, and another user sees i
   await expect(frame).toBeVisible();
   const before = (await frame.boundingBox())!;
   const rowNumber = /, row (\d+)/.exec((await frame.getAttribute("aria-label")) ?? "")?.[1] ?? "1";
-  await page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Grid" }).click();
-  await page.getByRole("tabpanel", { name: "Grid panel", exact: true }).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
+  await (await openPanel(page, "Grid")).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
   const resized = (await frame.boundingBox())!;
   expect(resized.width).toBeLessThan(before.width * 0.75);
   // From the frame's own edge, clear of the card's controls, to the empty cell.

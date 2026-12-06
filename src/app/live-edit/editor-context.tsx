@@ -278,8 +278,27 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   // Add tile that goes in at once) keeps that tab in front.
   const inspecting = inspectable(selection?.kind);
   const selectedKey = selection?.key;
+  // Where the last press or key began: in the panel, or on the page.
+  const fromPanel = useRef(false);
   useEffect(() => {
-    if (!inspecting || document.activeElement?.closest?.(".editor-panel")) return;
+    const note = (event: Event) => {
+      fromPanel.current = event.target instanceof Element && Boolean(event.target.closest(".editor-panel"));
+    };
+    // Focus moving onto the page (Tab, a script) is the page's too.
+    const onFocus = (event: Event) => {
+      if (event.target instanceof Element && !event.target.closest(".editor-panel")) fromPanel.current = false;
+    };
+    document.addEventListener("pointerdown", note, true);
+    document.addEventListener("keydown", note, true);
+    document.addEventListener("focusin", onFocus, true);
+    return () => {
+      document.removeEventListener("pointerdown", note, true);
+      document.removeEventListener("keydown", note, true);
+      document.removeEventListener("focusin", onFocus, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (!inspecting || fromPanel.current) return;
     setPrefsState((current) => (current.panel === "inspector" ? current : { ...current, panel: "inspector" }));
   }, [inspecting, selectedKey]);
   const setPrefs = useCallback(

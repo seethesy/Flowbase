@@ -226,7 +226,11 @@ export async function dragPoint(frame: Locator) {
   const point = await frame.evaluate((el) => {
     const skip = "input, textarea, select, button, a, [contenteditable='true'], [role='button'], [role='separator'], [role='menuitem'], label, [data-selectable], [data-handle]";
     const box = el.getBoundingClientRect();
+    // A mini toolbar inside the frame (FLOW-579) lets presses through just after
+    // it shows, so elementFromPoint misses it: its area is left out too.
+    const tools = [...el.querySelectorAll(".layout-mini-toolbar")].map((tool) => tool.getBoundingClientRect());
     const free = (x: number, y: number) => {
+      if (tools.some((r) => box.x + x >= r.left - 2 && box.x + x <= r.right + 2 && box.y + y >= r.top - 2 && box.y + y <= r.bottom + 2)) return false;
       const hit = document.elementFromPoint(box.x + x, box.y + y);
       if (!hit || !el.contains(hit)) return false;
       const inner = hit.closest(skip);
@@ -238,7 +242,8 @@ export async function dragPoint(frame: Locator) {
     // An element its content fills (a table takes its own presses, FLOW-480)
     // is still dragged by its frame's top edge.
     for (const d of [0.5, 1.5, 2.5, 3.5]) {
-      for (let x = box.width - 22; x > 16; x -= 6) if (free(x, d)) return { x: box.x + x, y: box.y + d };
+      // A pixel lower on the top edge: the open row bar ends flush on it (FLOW-579).
+      for (let x = box.width - 22; x > 16; x -= 6) if (free(x, d + 1)) return { x: box.x + x, y: box.y + d + 1 };
       for (let y = 16; y < box.height - 16; y += 6) {
         if (free(d, y)) return { x: box.x + d, y: box.y + y };
         if (free(box.width - d, y)) return { x: box.x + box.width - d, y: box.y + y };
@@ -267,4 +272,9 @@ export async function pressFrame(frame: Locator, shift = false) {
   if (shift) await page.keyboard.down("Shift");
   await page.mouse.click(at.x, at.y);
   if (shift) await page.keyboard.up("Shift");
+  // FLOW-578: an element in a nested grid takes a press per organizer around it.
+  for (let more = 0; !shift && more < 3 && (await frame.getAttribute("data-selected")) !== "true"; more += 1) {
+    await page.waitForTimeout(550);
+    await page.mouse.click(at.x, at.y);
+  }
 }
