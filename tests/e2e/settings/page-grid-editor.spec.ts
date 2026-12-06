@@ -188,12 +188,12 @@ test("Show grid lines off hides the guides but keeps the selection outline; both
   await expect(page.locator(".layout-line-guides").first()).toBeAttached();
 });
 
-test("a card moves with the keyboard only: Enter picks up, an arrow key moves, Enter drops (AC5)", async ({ page }) => {
+test("a card moves with the keyboard only: Space picks up (FLOW-578), an arrow key moves, Enter drops (AC5)", async ({ page }) => {
   await seed(page, rowsDoc([row([5000, 5000], 3000), row([10000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0)]));
   await edit(page);
   const filters = namedBlock(page, KEY, "Filters");
   await filters.focus();
-  await filters.press("Enter");
+  await filters.press("Space");
   await expect(editorBar(page).getByRole("status")).toContainText("Picked up Filters");
   await filters.press("ArrowRight");
   await expect(editBlock(page, KEY, "list")).toHaveAttribute("data-drop-target", "ok");
@@ -201,7 +201,7 @@ test("a card moves with the keyboard only: Enter picks up, an arrow key moves, E
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /^Filters, row 1, column 2/);
   await expect(editBlock(page, KEY, "list")).toHaveAttribute("aria-label", /^List, row 1, column 1/);
   // Esc cancels a pick-up with no change.
-  await filters.press("Enter");
+  await filters.press("Space");
   await filters.press("ArrowDown");
   await page.keyboard.press("Escape");
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /^Filters, row 1, column 2/);

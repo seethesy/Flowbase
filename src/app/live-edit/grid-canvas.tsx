@@ -61,6 +61,7 @@ import {
 import { useEditor, useRegisterGrid, type GridHandle, type OrganizerTools, type PageTools, type Selection } from "./editor-context";
 import { fillStyle, GridLayout } from "./grid-layout";
 import { actingTarget } from "./edit-guard";
+import { notePress, pointerPressing, pressTarget, selectByKeyboard, stepChildren } from "./selection-step";
 
 // The Workspace Builder canvas (FLOW-458): one grid being edited, page or
 // card, drawn exactly as view mode draws it (FLOW-461) with the editing guides
@@ -666,16 +667,20 @@ export function GridCanvas<I extends GridItem>({
         "data-grouped": grouped ? "true" : undefined,
         "data-picked": picked ? "true" : undefined,
         "data-drop-target": target && sameSlot(target, slot) && carry?.id !== item.id ? (preview?.ok ? "ok" : "refused") : undefined,
-        "aria-label": `${names(item.id)}, ${placeName(slot)}: Enter picks it up to move`,
+        "aria-label": `${names(item.id)}, ${placeName(slot)}: Space picks it up to move`,
         onPointerDown: (event) => {
           // A press in a portal drawn from inside the element (its inspector
           // tabs, a dropdown's list) bubbles here through React, not the page.
           if (!event.currentTarget.contains(event.target as Node)) return;
           if (handled.has(event.nativeEvent)) return;
+          notePress();
+          // FLOW-578: from the outside in. An organizer around this one that
+          // isn't selected takes the press (its own grid's handler, next);
+          // an element inside this one takes it once this one is selected.
+          const to = pressTarget(event.target as Element);
+          if (to && to !== event.currentTarget && !event.currentTarget.contains(to)) return;
           handled.add(event.nativeEvent);
-          // A heading, button, filter bar or table inside took the press (FLOW-480).
-          const inner = (event.target as HTMLElement).closest("[data-selectable]");
-          if (inner && event.currentTarget.contains(inner)) return;
+          if (to && to !== event.currentTarget) return;
           // FLOW-467: Shift adds the element to the selection, or takes it out.
           if (multiSelect && event.shiftKey && editor) {
             toggling.current = true;
@@ -703,7 +708,8 @@ export function GridCanvas<I extends GridItem>({
         // drag, which cancels the pointer and ends the free drag at once.
         onDragStart: item.free ? (event) => event.preventDefault() : undefined,
         onFocus: (event) => {
-          if (toggling.current) return;
+          // A press chose what to select (FLOW-578); only keyboard focus selects.
+          if (toggling.current || pointerPressing()) return;
           if (event.target === event.currentTarget && !isSelected && !grouped) selectItem(item, slot);
         },
         onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
@@ -720,6 +726,16 @@ export function GridCanvas<I extends GridItem>({
               setCarry({ ...carry, to: next });
             }
             return;
+          }
+          // FLOW-578: Enter steps inside a selected organizer, to its first
+          // element; Space picks it up to move (so does Enter, with nothing inside).
+          if (event.key === "Enter" && isSelected) {
+            const first = stepChildren(event.currentTarget)[0];
+            if (first) {
+              event.preventDefault();
+              selectByKeyboard(first);
+              return;
+            }
           }
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();

@@ -1,16 +1,18 @@
-import { elementName, type ElementKind } from "./element-kinds";
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
-import { Eye, EyeOff, Lock, Search, Unlock } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Eye, Search } from "lucide-react";
+import { placeholderNames } from "../../../shared/copy";
 import { Button } from "../../components/ui/button";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { DeleteLayoutButton } from "./layout-deletion";
 import { confirmDialog } from "../../components/shared/dialog";
+import { copyDefaults, useLiveEdit } from "../copy";
+import { OrphanList } from "./live-edit";
 import { addName } from "./text-variants";
-import { ADD_MIME, useEditor, type AddWhat, type GridHandle, type PageTools, type TreeNode } from "./editor-context";
+import { ADD_MIME, useEditor, type AddWhat, type GridHandle, type PageTools } from "./editor-context";
 
-// The rail's Add, Structure and Deleted panels (FLOW-465, FLOW-466), working
-// through the page grid editor's PageTools. Loaded with the editor shell, only
-// when an Admin edits. Edit chrome: its wording isn't wrapped in <T>.
+// The editor panel's Add and Deleted tabs (FLOW-465, FLOW-466, FLOW-576),
+// working through the page grid editor's PageTools. Loaded with the editor
+// shell, only when an Admin edits. Edit chrome: its wording isn't wrapped in <T>.
 
 // The page's own grid's tools; nested page grids (a card holding a page of its
 // own) come after it.
@@ -190,191 +192,13 @@ export function AddPanel({ pageName = "This page", toPage = null }: { pageName?:
   );
 }
 
-// ---- Structure (FLOW-465) -----------------------------------------------------------
-
-// The elements drawn inside a block (its headings, buttons, filter bars,
-// tables and card boxes), from the page itself: each selects like a press.
-type DomNode = { key: string; label: string; kind: string; element: HTMLElement };
-function domNodes(scope: Element | null, own: (element: HTMLElement) => boolean): DomNode[] {
-  if (!scope) return [];
-  return [...scope.querySelectorAll<HTMLElement>("[data-selectable], .layout-card-box-frame[aria-label]")]
-    .filter(own)
-    .map((element) => ({
-      key: element.dataset.selectable ?? `box:${element.dataset.itemId ?? element.getAttribute("aria-label")}`,
-      label: (element.getAttribute("aria-label") ?? "").split(",")[0],
-      kind: element.dataset.selectableKind ? elementName(element.dataset.selectableKind as ElementKind) : elementName("box"),
-      element,
-    }));
-}
-const pressSelect = (element: HTMLElement) => {
-  element.scrollIntoView({ block: "nearest" });
-  element.focus();
-  element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-};
-const TREE_MIME = "application/x-flowbase-tree";
-
-export function StructurePanel() {
-  const pages = usePages();
-  const editor = useEditor();
-  const [several, setSeveral] = useState<string[]>([]);
-  // The page's own DOM is read after it draws.
-  const [, redraw] = useState(0);
-  useEffect(() => {
-    const id = window.setTimeout(() => redraw((n) => n + 1), 0);
-    return () => window.clearTimeout(id);
-  }, [editor?.selection, pages.length]);
-  if (!pages.length) return <p className="muted">This page has no grid.</p>;
-  const selectedKey = editor?.selection?.key;
-  // FLOW-467: the elements selected together on the canvas.
-  const together = (editor?.group ?? []).map((each) => each.key);
-  const header = domNodes(document.querySelector(".page-heading"), () => true);
-  const pick = (key: string, shift: boolean, act: () => void) => {
-    if (shift) {
-      setSeveral((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key]));
-      return;
-    }
-    setSeveral([]);
-    act();
-  };
-  const leaf = (node: DomNode) => (
-    <li key={node.key} role="treeitem" aria-selected={selectedKey === node.key || several.includes(node.key)}>
-      <button type="button" className="editor-tree-item" aria-label={`${node.label}, ${node.kind.toLowerCase()}`} title={node.kind} onClick={(event) => pick(node.key, event.shiftKey, () => pressSelect(node.element))}>
-        <span>{node.label}</span>
-        <small>{node.kind}</small>
-      </button>
-    </li>
-  );
-  return (
-    <div className="editor-structure-panel">
-      <p className="muted editor-hint">Click to select; Shift and click adds to the selection. Drag an element onto another (or Alt+Arrow keys) to move it.</p>
-      {header.length > 0 && (
-        <section aria-label="Page header">
-          <h4>Page header</h4>
-          <ul role="tree" aria-label="Page header">{header.map(leaf)}</ul>
-        </section>
-      )}
-      {pages.map((page) => (
-        <section key={page.pageKey} aria-label={page.main ? "Page" : page.label}>
-          {!page.main && <h4>{page.label}</h4>}
-          <ul role="tree" aria-label={page.main ? "Page structure" : `${page.label} structure`}>
-            {page.tree.map((row) => (
-              <TreeBranch key={row.key} page={page} node={row} selectedKey={selectedKey} several={[...several, ...together]} pick={pick} leaf={leaf} />
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function TreeBranch({
-  page,
-  node,
-  selectedKey,
-  several,
-  pick,
-  leaf,
-}: {
-  page: PageTools;
-  node: TreeNode;
-  selectedKey: string | undefined;
-  several: string[];
-  pick: (key: string, shift: boolean, act: () => void) => void;
-  leaf: (node: DomNode) => ReactNode;
-}) {
-  const [over, setOver] = useState(false);
-  const block = node.blockId;
-  const drop = {
-    onDragOver: (event: DragEvent) => {
-      if (!event.dataTransfer.types.includes(TREE_MIME) || (!block && !node.slot)) return;
-      event.preventDefault();
-      event.dataTransfer.dropEffect = "move";
-      setOver(true);
-    },
-    onDragLeave: () => setOver(false),
-    onDrop: (event: DragEvent) => {
-      setOver(false);
-      const id = event.dataTransfer.getData(TREE_MIME);
-      if (!id || id === block) return;
-      event.preventDefault();
-      page.moveTo(id, block ? { blockId: block } : { slot: node.slot! });
-    },
-  };
-  if (block) {
-    const frame = document.querySelector(`[data-grid-key="page:${CSS.escape(page.pageKey)}"][data-block-id="${CSS.escape(block)}"]`);
-    const body = frame?.querySelector(":scope > .layout-block-body") ?? null;
-    // Only this block's own elements, not those of a page grid nested in it.
-    const inner = domNodes(body, (element) => element.closest("[data-block-id]") === frame);
-    const key = `block:${page.pageKey}:${block}`;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
-      event.preventDefault();
-      page.moveBy(block, event.key === "ArrowUp" ? -1 : 1);
-    };
-    return (
-      <li role="treeitem" aria-selected={selectedKey === key || several.includes(key)} aria-expanded={inner.length ? true : undefined} className={over ? "is-drop-target" : undefined} {...drop}>
-        <div className="editor-tree-row">
-          <button
-            type="button"
-            className="editor-tree-item"
-            aria-label={node.label}
-            title={`${node.kind}. Alt+Arrow keys move it.`}
-            draggable={!node.locked}
-            onDragStart={(event) => {
-              event.dataTransfer.setData(TREE_MIME, block);
-              event.dataTransfer.effectAllowed = "move";
-            }}
-            onKeyDown={onKeyDown}
-            onClick={(event) => (event.shiftKey ? page.toggleBlock(block) : pick(key, false, () => page.selectBlock(block)))}
-          >
-            <span>{node.label}</span>
-            <small>{node.kind}</small>
-          </button>
-          <span className="editor-tree-tools">
-            {node.canHide && (
-              <button type="button" aria-label={`Hide ${node.label}`} title={`Hide ${node.label}`} onClick={() => page.setHidden(block)}>
-                <EyeOff size={14} aria-hidden="true" />
-              </button>
-            )}
-            <button
-              type="button"
-              aria-label={`${node.locked ? "Unlock" : "Lock"} ${node.label}`}
-              aria-pressed={Boolean(node.locked)}
-              title={node.locked ? "Unlock" : "Lock"}
-              onClick={() => page.setLocked(block, !node.locked)}
-            >
-              {node.locked ? <Lock size={14} aria-hidden="true" /> : <Unlock size={14} aria-hidden="true" />}
-            </button>
-          </span>
-        </div>
-        {inner.length > 0 && <ul role="group">{inner.map(leaf)}</ul>}
-      </li>
-    );
-  }
-  return (
-    <li role="treeitem" aria-expanded={node.children.length ? true : undefined} className={`editor-tree-branch${over ? " is-drop-target" : ""}`} {...(node.slot ? drop : {})}>
-      <span className="editor-tree-label">
-        {node.label}
-        {node.slot && !node.children.length && <small> (empty)</small>}
-      </span>
-      {node.children.length > 0 && (
-        <ul role="group">
-          {node.children.map((child) => (
-            <TreeBranch key={child.key} page={page} node={child} selectedKey={selectedKey} several={several} pick={pick} leaf={leaf} />
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-}
-
 // ---- Deleted (FLOW-466) -----------------------------------------------------------------
 
 export function DeletedPanel() {
   const pages = usePages();
-  if (!pages.length) return <p className="muted">This page has no layout to restore.</p>;
   return (
     <div className="editor-deleted-panel">
+      {!pages.length && <p className="muted">This page has no layout to restore.</p>}
       {pages.map((page) => (
         <section key={page.pageKey} aria-label={page.main ? "This page" : page.label}>
           {!page.main && <h4>{page.label}</h4>}
@@ -435,6 +259,78 @@ export function DeletedPanel() {
           </Button>
         </section>
       ))}
+      <ResetWording />
+      <OrphanList />
     </div>
+  );
+}
+
+// ---- Reset wording (FLOW-576) -----------------------------------------------------------
+// The Words panel is gone; wording is edited on the page (double-click,
+// FLOW-525). Reset wording stages every changed text on this page back to its
+// original after a confirm; Save makes it stick, Undo takes it back.
+
+type PageText = { id: string; text: string };
+// The page's wording now on screen, one entry per key.
+function pageTexts(): PageText[] {
+  const seen = new Set<string>();
+  return [...document.querySelectorAll<HTMLElement>("#main-content [data-copy-id]")].flatMap((element) => {
+    const id = element.dataset.copyId!;
+    if (seen.has(id)) return [];
+    seen.add(id);
+    return [{ id, text: (element.textContent ?? "").trim() }];
+  });
+}
+
+export function ResetWording() {
+  const live = useLiveEdit();
+  // The page's own text is read after it draws, and again as it changes.
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const main = document.getElementById("main-content");
+    if (!main || typeof MutationObserver === "undefined") return;
+    let timer = 0;
+    const observer = new MutationObserver(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => redraw((n) => n + 1), 50);
+    });
+    observer.observe(main, { childList: true, subtree: true, characterData: true });
+    redraw((n) => n + 1);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, []);
+  const changed = pageTexts().filter((entry) => {
+    if (copyDefaults.get(entry.id) === undefined) return false;
+    const pending = live.pending[entry.id];
+    return pending ? pending.text !== null : live.overrides[entry.id] !== undefined;
+  });
+  return (
+    <section className="editor-reset-wording" aria-label="Wording">
+      <h5>{`Changed wording (${changed.length})`}</h5>
+      <p className="muted editor-hint">Double-click any words on the page to change them.</p>
+      <Button
+        variant="outline"
+        className="editor-reset"
+        disabled={!changed.length}
+        onClick={async () => {
+          const ok = await confirmDialog({
+            title: "Reset wording?",
+            body: `Put the ${changed.length === 1 ? "1 changed text" : `${changed.length} changed texts`} on this page back to the original? Save changes makes it stick.`,
+            confirmLabel: "Reset wording",
+            cancelLabel: "Keep",
+            tone: "danger",
+          });
+          if (!ok) return;
+          for (const entry of changed) {
+            const original = copyDefaults.get(entry.id)!;
+            live.stage(entry.id, null, original, placeholderNames(original));
+          }
+        }}
+      >
+        Reset wording…
+      </Button>
+    </section>
   );
 }

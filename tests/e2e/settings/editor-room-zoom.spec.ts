@@ -5,13 +5,13 @@ import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { choose } from "../dropdown";
 import { builtin, dragPoint, editBlock, editGrid, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { cancelEditing, editorBar, editPage, inspectorTab, openPanel, saveAndExit, select, startEditing } from "../live-edit";
+import { cancelEditing, editorBar, editorPanel, editPage, inspectorTab, openPanel, saveAndExit, select, startEditing } from "../live-edit";
 
 // On the real Worker and database:
 // FLOW-482: the header's Edit page button is a round pencil, named "Edit page".
-// FLOW-486: live edit folds the sidebar, the open panel and the inspector
-// share one resizable dock as tabs, and Ctrl+\ (or Hide panels) hides them.
-// FLOW-490: the page keeps the width staff see and is scaled to fit (Fit,
+// FLOW-486/FLOW-576: the one editor panel docks on the left and resizes from
+// its inner edge, and Ctrl+\ (or Hide panels) hides it.
+// FLOW-490: the page keeps the width staff see and is scaled to fit (Fit width,
 // 100%, − and +, Ctrl+scroll, Ctrl+0); edits land the same at any zoom.
 // FLOW-536: each edit session opens in the default view; nothing is kept.
 
@@ -19,8 +19,8 @@ const KEY = "inventory.bar";
 const PATH = "/#/inventory/bar";
 const stored = async () =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, KEY)))[0]?.layout as LayoutDoc | undefined);
-const dock = (page: Page) => page.getByRole("region", { name: "Editor dock" });
-const dockTabs = (page: Page) => dock(page).getByRole("tablist", { name: "Dock tabs" });
+const panel = (page: Page) => editorPanel(page);
+const resize = (page: Page) => page.getByRole("separator", { name: "Resize editor panel" });
 const zoom = (page: Page) => editorBar(page).getByRole("group", { name: "Zoom" });
 const level = (page: Page) => zoom(page).getByLabel("Zoom level");
 const status = (page: Page) => editorBar(page).getByRole("status");
@@ -68,92 +68,77 @@ test("FLOW-538 AC1 (was FLOW-486 AC1, AC2): editing hides the sidebar and leaves
   await expect(sidebar).toBeVisible();
   await startEditing(page);
   await expect(sidebar).toHaveCount(0);
-  await openPanel(page, "Words");
+  await openPanel(page, "Add");
   expect((await box(page, "main#main-content")).width).toBeGreaterThanOrEqual(780);
   await cancelEditing(page);
   await expect(sidebar).toBeVisible();
   await startEditing(page);
   await expect(sidebar).toHaveCount(0);
   await namedBlock(page, KEY, "Filters").focus();
-  await page.keyboard.press("Enter");
+  // FLOW-578: Space picks an organizer up (Enter steps inside it).
+  await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await saveAndExit(page);
   await expect(sidebar).toBeVisible();
 });
 
-test("FLOW-486 AC3: a panel and the inspector are tabs of one dock; selecting shows Inspector, Esc goes back", async ({ page }) => {
+test("FLOW-576 AC3 (was FLOW-486 AC4): dragging the docked panel's inner edge resizes it within 320–480 px for the session", async ({ page }) => {
   await seed(page);
   await startEditing(page);
-  const words = await openPanel(page, "Words");
-  await expect(dockTabs(page).getByRole("tab", { name: "Words" })).toHaveAttribute("aria-selected", "true");
-  await select(page, namedBlock(page, KEY, "List"), "List");
-  await expect(dockTabs(page).getByRole("tab", { name: "Inspector" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("tab", { name: "Layout" })).toBeVisible();
-  await expect(words).toBeHidden();
-  await expect(page.locator(".editor-dock")).toHaveCount(1);
-  // Esc selects the card's row: nothing to inspect, so the Words tab is back.
-  await page.keyboard.press("Escape");
-  await expect(dockTabs(page).getByRole("tab", { name: "Words" })).toHaveAttribute("aria-selected", "true");
-  await expect(words).toBeVisible();
-  await expect(page.locator(".editor-dock")).toHaveCount(1);
-});
-
-test("FLOW-486 AC4: dragging the dock's edge resizes it within 240–480 px for the session", async ({ page }) => {
-  await seed(page);
-  await startEditing(page);
-  const edge = page.getByRole("separator", { name: "Resize dock" });
+  const edge = resize(page);
+  await expect(edge).toHaveAttribute("aria-valuenow", "360");
   const start = (await edge.boundingBox())!;
   // Hovering first checks nothing covers the edge there.
   await edge.hover({ position: { x: start.width / 2, y: 200 } });
   const x = start.x + start.width / 2;
   await page.mouse.down();
-  await page.mouse.move(x - 50, start.y + 200, { steps: 4 });
-  await expect(edge).toHaveAttribute("aria-valuenow", "370");
-  await page.mouse.move(x - 100, start.y + 200, { steps: 4 });
+  await page.mouse.move(x + 30, start.y + 200, { steps: 4 });
+  await expect(edge).toHaveAttribute("aria-valuenow", "390");
+  await page.mouse.move(x + 60, start.y + 200, { steps: 4 });
   await page.mouse.up();
   await expect(edge).toHaveAttribute("aria-valuenow", "420");
-  expect(Math.abs((await dock(page).boundingBox())!.width - 420)).toBeLessThanOrEqual(1);
-  // Past the limit, it stops at 480.
-  const wide = (await edge.boundingBox())!;
-  await edge.hover({ position: { x: wide.width / 2, y: 200 } });
-  await page.mouse.down();
-  await page.mouse.move(wide.x - 300, wide.y + 200, { steps: 8 });
-  await page.mouse.up();
-  await expect(edge).toHaveAttribute("aria-valuenow", "480");
-  expect(Math.abs((await dock(page).boundingBox())!.width - 480)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await panel(page).boundingBox())!.width - 420)).toBeLessThanOrEqual(1);
+  // Past either limit, it stops at 480 or 320.
+  for (const [dx, limit] of [[300, 480], [-400, 320]] as const) {
+    const at = (await edge.boundingBox())!;
+    await edge.hover({ position: { x: at.width / 2, y: 200 } });
+    await page.mouse.down();
+    await page.mouse.move(at.x + dx, at.y + 200, { steps: 8 });
+    await page.mouse.up();
+    await expect(edge).toHaveAttribute("aria-valuenow", String(limit));
+    expect(Math.abs((await panel(page).boundingBox())!.width - limit)).toBeLessThanOrEqual(1);
+  }
   // FLOW-536: the next session opens at the default width.
   await cancelEditing(page);
   await startEditing(page);
-  await expect(edge).toHaveAttribute("aria-valuenow", "320");
+  await expect(edge).toHaveAttribute("aria-valuenow", "360");
 });
 
-test("FLOW-486 AC5: Ctrl+\\ and Hide panels hide the dock and floating panels; the selection still works", async ({ page }) => {
+test("FLOW-486 AC5: Ctrl+\\ and Hide panels hide the editor panel, docked or floating; the selection still works", async ({ page }) => {
   await seed(page);
   await startEditing(page);
-  const words = await openPanel(page, "Words");
-  await words.getByRole("button", { name: "Float Words panel" }).click();
-  await expect(dock(page)).toBeVisible();
+  await panel(page).getByRole("button", { name: "Float editor panel" }).click();
+  await expect(panel(page)).toHaveAttribute("data-mode", "floating");
   await page.keyboard.press("Control+Backslash");
-  await expect(dock(page)).toHaveCount(0);
-  await expect(page.getByRole("complementary", { name: "Words panel" })).toHaveCount(0);
+  await expect(panel(page)).toHaveCount(0);
   // The mini toolbar still shows for a selection.
   await select(page, namedBlock(page, KEY, "List"), "List");
   await page.keyboard.press("Control+Backslash");
-  await expect(dock(page)).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Words panel" })).toBeVisible();
+  await expect(panel(page)).toHaveAttribute("data-mode", "floating");
+  await panel(page).getByRole("button", { name: "Dock editor panel" }).click();
   const hide = editorBar(page).getByRole("button", { name: "Hide panels" });
   await hide.click();
-  await expect(dock(page)).toHaveCount(0);
+  await expect(panel(page)).toHaveCount(0);
   await expect(hide).toHaveAttribute("aria-pressed", "true");
   await hide.click();
-  await expect(dock(page)).toBeVisible();
+  await expect(panel(page)).toHaveAttribute("data-mode", "docked");
 });
 
 test("FLOW-539 AC4 (was FLOW-486 AC6): the editor has no Menu panel; who sees each heading is set in Settings › Navigation", async ({ page }) => {
   await seed(page);
   await startEditing(page);
-  await expect(page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Menu", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("tablist", { name: "Editor panel tabs" }).getByRole("tab", { name: "Menu", exact: true })).toHaveCount(0);
   await cancelEditing(page);
   await page.goto("/#/settings?view=navigation");
   const tree = page.getByRole("list", { name: "Sidebar headings" });
@@ -161,14 +146,14 @@ test("FLOW-539 AC4 (was FLOW-486 AC6): the editor has no Menu panel; who sees ea
   await expect(tree.getByRole("group", { name: "Visible to Sales" })).toBeVisible();
 });
 
-test("FLOW-490 AC1: at Fit, cards side by side outside live edit stay side by side, at the width staff see", async ({ page }) => {
+test("FLOW-490 AC1: at Fit width, cards side by side outside live edit stay side by side, at the width staff see", async ({ page }) => {
   await seed(page);
   const width = await page.locator(".page-zoom").evaluate((element) => (element as HTMLElement).offsetWidth);
   const [filters, list] = [(await viewBlock(page, KEY, "filters").boundingBox())!, (await viewBlock(page, KEY, "list").boundingBox())!];
   expect(Math.abs(filters.y - list.y)).toBeLessThanOrEqual(1);
   await startEditing(page);
-  await expect(zoom(page).getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
-  // Laid out at the same width, drawn smaller to fit beside the rail and dock.
+  await expect(zoom(page).getByRole("button", { name: "Fit width" })).toHaveAttribute("aria-pressed", "true");
+  // Laid out at the same width, drawn smaller to fit beside the editor panel.
   expect(Math.abs((await page.locator(".page-zoom").evaluate((element) => (element as HTMLElement).offsetWidth)) - width)).toBeLessThanOrEqual(1);
   const [a, b] = [(await editBlock(page, KEY, "filters").boundingBox())!, (await editBlock(page, KEY, "list").boundingBox())!];
   expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
@@ -179,7 +164,7 @@ test("FLOW-490 AC1: at Fit, cards side by side outside live edit stay side by si
   expect(Number((await level(page).textContent())?.replace("%", ""))).toBeLessThan(100);
 });
 
-test("FLOW-490 AC2: Fit, 100%, − and +, Ctrl+scroll and Ctrl+0 change the zoom for the session", async ({ page }) => {
+test("FLOW-490 AC2: Fit width, 100%, − and +, Ctrl+scroll and Ctrl+0 change the zoom for the session", async ({ page }) => {
   await seed(page);
   await startEditing(page);
   await zoom(page).getByRole("button", { name: "100%" }).click();
@@ -196,7 +181,7 @@ test("FLOW-490 AC2: Fit, 100%, − and +, Ctrl+scroll and Ctrl+0 change the zoom
   await page.keyboard.up("Control");
   await expect(level(page)).toHaveText("100%");
   await page.keyboard.press("Control+0");
-  await expect(zoom(page).getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
+  await expect(zoom(page).getByRole("button", { name: "Fit width" })).toHaveAttribute("aria-pressed", "true");
   await zoom(page).getByRole("button", { name: "100%" }).click();
   await zoom(page).getByRole("button", { name: "Zoom out" }).click();
   await zoom(page).getByRole("button", { name: "Zoom out" }).click();
@@ -210,23 +195,23 @@ test("FLOW-536 AC1, AC3: the editor reopens in its default view, after a cancel 
   await seed(page);
   for (const reopen of ["cancel", "reload"] as const) {
     await editAtZoom(page, 70);
-    // Within the session the dock widens and the inspector floats (AC3).
-    const edge = dock(page).getByRole("separator", { name: "Resize dock" });
+    // Within the session the panel widens and floats (AC3).
+    const edge = resize(page);
     await edge.focus();
-    await page.keyboard.press("Shift+ArrowLeft");
-    await expect(edge).toHaveAttribute("aria-valuenow", "368");
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect(edge).toHaveAttribute("aria-valuenow", "408");
     await select(page, namedBlock(page, KEY, "List"), "List");
-    await page.getByRole("button", { name: "Float Inspector" }).click();
-    await expect(page.getByRole("complementary", { name: "Inspector" })).toHaveAttribute("data-mode", "floating");
+    await page.getByRole("button", { name: "Float editor panel" }).click();
+    await expect(panel(page)).toHaveAttribute("data-mode", "floating");
     if (reopen === "cancel") await cancelEditing(page);
     else {
       await page.reload();
       await expect(viewBlock(page, KEY, "list")).toBeVisible();
     }
     await startEditing(page);
-    await expect(zoom(page).getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
-    await expect(dock(page).getByRole("separator", { name: "Resize dock" })).toHaveAttribute("aria-valuenow", "320");
-    await expect(page.getByRole("complementary", { name: "Inspector" })).toHaveAttribute("data-mode", "docked");
+    await expect(zoom(page).getByRole("button", { name: "Fit width" })).toHaveAttribute("aria-pressed", "true");
+    await expect(resize(page)).toHaveAttribute("aria-valuenow", "360");
+    await expect(panel(page)).toHaveAttribute("data-mode", "docked");
     await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
     expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("flowbase.editor-prefs.")))).toEqual([]);
     await cancelEditing(page);

@@ -36,7 +36,7 @@ test("an Admin moves and resizes a built-in card, saves, and another user sees i
   const before = (await frame.boundingBox())!;
   const rowNumber = /, row (\d+)/.exec((await frame.getAttribute("aria-label")) ?? "")?.[1] ?? "1";
   await page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Grid" }).click();
-  await page.getByRole("complementary", { name: "Grid panel" }).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
+  await page.getByRole("tabpanel", { name: "Grid panel", exact: true }).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
   const resized = (await frame.boundingBox())!;
   expect(resized.width).toBeLessThan(before.width * 0.75);
   // From the frame's own edge, clear of the card's controls, to the empty cell.

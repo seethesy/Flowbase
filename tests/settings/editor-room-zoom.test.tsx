@@ -4,12 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CopyProvider } from "../../src/app/copy";
 import { Selectable } from "../../src/app/live-edit/selectable";
 import { screenScale, setPageZoom } from "../../src/components/shared/screen-scale";
+import { clampDock } from "../../src/app/live-edit/editor-context";
 import { EditorControls, startEditing } from "./editor-controls";
 import { TestAuth } from "../auth-provider";
 
 // FLOW-482: the header's Edit page button is a round pencil with no label.
-// FLOW-486: the docked panel and the inspector share one dock as tabs; the
-// dock is resizable; Ctrl+\ and Hide panels hide it.
+// FLOW-576: one editor panel with Inspector, Add, Grid and Deleted tabs,
+// docked on the left, 320–480 px wide, one Float button; Ctrl+\ and Hide
+// panels hide it (FLOW-486).
 // FLOW-490: the top bar's zoom control (Fit, 100%, − and +, Ctrl+0); pointer
 // math reads the zoom only inside the page.
 // FLOW-536: none of it is kept: each edit session opens in the default view.
@@ -37,8 +39,10 @@ function mount() {
     </QueryClientProvider>,
   );
 }
-const rail = (name: string) => within(screen.getByRole("navigation", { name: "Editor tools" })).getByRole("button", { name });
-const dock = () => screen.queryByRole("region", { name: "Editor dock" });
+const panel = () => screen.queryByRole("complementary", { name: "Editor panel" });
+const tabs = () => within(screen.getByRole("tablist", { name: "Editor panel tabs" }));
+const tab = (name: string) => tabs().getByRole("tab", { name });
+const edge = () => screen.getByRole("separator", { name: "Resize editor panel" });
 const level = () => screen.getByLabelText("Zoom level");
 const cancel = () => fireEvent.click(within(screen.getByRole("toolbar", { name: "Page editor" })).getByRole("button", { name: "Cancel" }));
 
@@ -60,73 +64,87 @@ describe("FLOW-482: the Edit page button", () => {
   });
 });
 
-describe("FLOW-486: one dock", () => {
-  it("shows the open panel and the inspector as tabs; selecting switches to Inspector, Esc back (AC3)", async () => {
+describe("FLOW-576: one editor panel", () => {
+  it("opens docked on the left with Inspector, Add, Grid and Deleted tabs and no rail (AC1)", () => {
     mount();
     startEditing();
-    // The inspector is docked by default: one dock, no tabs yet.
-    expect(dock()).not.toBeNull();
-    expect(within(dock()!).queryByRole("tablist")).toBeNull();
-    fireEvent.click(rail("Words"));
-    const tabs = within(dock()!).getByRole("tablist", { name: "Dock tabs" });
-    expect(within(tabs).getByRole("tab", { name: "Words" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("complementary", { name: "Words panel" })).toBeVisible();
-    expect(screen.getAllByRole("region", { name: "Editor dock" })).toHaveLength(1);
-
-    fireEvent.pointerDown(screen.getByRole("group", { name: "Test heading" }));
-    expect(within(tabs).getByRole("tab", { name: "Inspector" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("complementary", { name: "Inspector" })).toBeVisible();
-    // The panel stays mounted behind its tab.
-    expect(document.querySelector('aside[aria-label="Words panel"]')).toHaveAttribute("hidden");
-
-    // The rail's Words brings its tab forward instead of closing it.
-    fireEvent.click(rail("Words"));
-    expect(within(tabs).getByRole("tab", { name: "Words" })).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(within(tabs).getByRole("tab", { name: "Inspector" }));
-    // Esc selects the heading's parent (none here): back to the Words tab.
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(within(tabs).getByRole("tab", { name: "Words" })).toHaveAttribute("aria-selected", "true");
+    expect(panel()).toHaveAttribute("data-mode", "docked");
+    expect(screen.getAllByRole("complementary", { name: "Editor panel" })).toHaveLength(1);
+    expect(tabs().getAllByRole("tab").map((each) => each.textContent)).toEqual(["Inspector", "Add", "Grid", "Deleted"]);
+    expect(tab("Inspector")).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("navigation", { name: "Editor tools" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Structure" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Words" })).toBeNull();
     expect(document.body).toHaveClass("workspace-dock");
   });
 
-  it("resizes from its inner edge within 240–480 px (AC4)", () => {
+  it("selecting on the page opens the Inspector tab; the other tabs keep their state (AC2)", () => {
     mount();
     startEditing();
-    const edge = () => screen.getByRole("separator", { name: "Resize dock" });
-    expect(edge()).toHaveAttribute("aria-valuenow", "320");
-    fireEvent.keyDown(edge(), { key: "ArrowLeft", shiftKey: true });
-    expect(edge()).toHaveAttribute("aria-valuenow", "368");
-    for (let i = 0; i < 10; i += 1) fireEvent.keyDown(edge(), { key: "ArrowLeft", shiftKey: true });
-    expect(edge()).toHaveAttribute("aria-valuenow", "480");
-    expect(document.documentElement.style.getPropertyValue("--editor-dock")).toBe("480px");
+    fireEvent.click(tab("Deleted"));
+    const body = screen.getByRole("tabpanel", { name: "Deleted panel" });
+    const content = body.firstElementChild;
+    fireEvent.pointerDown(screen.getByRole("group", { name: "Test heading" }));
+    expect(tab("Inspector")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Inspector" })).toHaveTextContent("Test heading");
+    // The Deleted tab stays mounted while hidden, so it keeps its state.
+    expect(body).toHaveAttribute("hidden");
+    fireEvent.click(tab("Deleted"));
+    expect(screen.getByRole("tabpanel", { name: "Deleted panel" })).toBe(body);
+    expect(body.firstElementChild).toBe(content);
   });
 
-  it("Ctrl+\\ and Hide panels hide the dock and floating panels, and show them again (AC5)", () => {
+  it("Float floats the whole panel and Dock docks it back (AC3)", () => {
     mount();
     startEditing();
-    fireEvent.click(rail("Words"));
-    expect(dock()).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Float editor panel" }));
+    expect(panel()).toHaveAttribute("data-mode", "floating");
+    expect(document.body).not.toHaveClass("workspace-dock");
+    // Floating, it has no resize edge and one Dock button.
+    expect(screen.queryByRole("separator", { name: "Resize editor panel" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^(Float|Dock) / })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Dock editor panel" }));
+    expect(panel()).toHaveAttribute("data-mode", "docked");
+  });
+
+  it("is 360 px wide by default and resizes from its inner edge within 320–480 px (AC3)", () => {
+    expect([clampDock(100), clampDock(320), clampDock(400.4), clampDock(900)]).toEqual([320, 320, 400, 480]);
+    mount();
+    startEditing();
+    expect(edge()).toHaveAttribute("aria-valuenow", "360");
+    fireEvent.keyDown(edge(), { key: "ArrowRight", shiftKey: true });
+    expect(edge()).toHaveAttribute("aria-valuenow", "408");
+    for (let i = 0; i < 10; i += 1) fireEvent.keyDown(edge(), { key: "ArrowRight", shiftKey: true });
+    expect(edge()).toHaveAttribute("aria-valuenow", "480");
+    expect(document.documentElement.style.getPropertyValue("--editor-dock")).toBe("480px");
+    for (let i = 0; i < 10; i += 1) fireEvent.keyDown(edge(), { key: "ArrowLeft", shiftKey: true });
+    expect(edge()).toHaveAttribute("aria-valuenow", "320");
+  });
+
+  it("Ctrl+\\ and Hide panels hide the panel, and show it again (FLOW-486 AC5)", () => {
+    mount();
+    startEditing();
+    fireEvent.click(tab("Deleted"));
+    expect(panel()).not.toBeNull();
     fireEvent.keyDown(document, { key: "\\", code: "Backslash", ctrlKey: true });
-    expect(dock()).toBeNull();
-    expect(screen.queryByRole("complementary", { name: "Words panel" })).toBeNull();
+    expect(panel()).toBeNull();
     expect(screen.getByRole("button", { name: "Hide panels" })).toHaveAttribute("aria-pressed", "true");
-    // The rail stays.
-    expect(rail("Words")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "\\", code: "Backslash", metaKey: true });
-    expect(dock()).not.toBeNull();
+    expect(panel()).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Hide panels" }));
-    expect(dock()).toBeNull();
+    expect(panel()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Hide panels" }));
-    expect(screen.getByRole("complementary", { name: "Words panel" })).toBeVisible();
+    // The tab it was on comes back.
+    expect(tab("Deleted")).toHaveAttribute("aria-selected", "true");
   });
 });
 
 describe("FLOW-490: the zoom control", () => {
-  it("Fit by default; 100%, − and + step by 10% between 50% and 150%; Ctrl+0 returns to Fit (AC2)", () => {
+  it("Fit width by default; 100%, − and + step by 10% between 50% and 150%; Ctrl+0 returns to Fit (AC2)", () => {
     mount();
     startEditing();
     const zoom = screen.getByRole("group", { name: "Zoom" });
-    expect(within(zoom).getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(zoom).getByRole("button", { name: "Fit width" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(zoom).getByRole("button", { name: "100%" }));
     expect(level()).toHaveTextContent("100%");
     fireEvent.click(within(zoom).getByRole("button", { name: "Zoom out" }));
@@ -136,7 +154,7 @@ describe("FLOW-490: the zoom control", () => {
     expect(within(zoom).getByRole("button", { name: "Zoom in" })).toBeDisabled();
     expect(document.documentElement.style.getPropertyValue("--page-zoom")).toBe("1.5");
     fireEvent.keyDown(document, { key: "0", code: "Digit0", ctrlKey: true });
-    expect(within(zoom).getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(zoom).getByRole("button", { name: "Fit width" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("Ctrl+scroll zooms in and out", () => {
@@ -160,31 +178,30 @@ describe("FLOW-490: the zoom control", () => {
 });
 
 describe("FLOW-536: the editor opens in its default view", () => {
-  it("forgets a floated inspector, zoom and dock width when the editor closes (AC1, AC3)", () => {
+  it("forgets a floated panel, its tab, zoom and width when the editor closes (AC1, AC3)", () => {
     mount();
     startEditing();
     // Within the session these all work (AC3).
-    fireEvent.keyDown(screen.getByRole("separator", { name: "Resize dock" }), { key: "ArrowLeft", shiftKey: true });
-    expect(screen.getByRole("separator", { name: "Resize dock" })).toHaveAttribute("aria-valuenow", "368");
+    fireEvent.keyDown(edge(), { key: "ArrowRight", shiftKey: true });
+    expect(edge()).toHaveAttribute("aria-valuenow", "408");
     const zoom = () => screen.getByRole("group", { name: "Zoom" });
     fireEvent.click(within(zoom()).getByRole("button", { name: "100%" }));
     fireEvent.click(within(zoom()).getByRole("button", { name: "Zoom out" }));
     fireEvent.click(within(zoom()).getByRole("button", { name: "Zoom out" }));
     fireEvent.click(within(zoom()).getByRole("button", { name: "Zoom out" }));
     expect(level()).toHaveTextContent("70%");
-    fireEvent.click(rail("Words"));
     fireEvent.pointerDown(screen.getByRole("group", { name: "Test heading" }));
-    fireEvent.click(screen.getByRole("button", { name: "Float Inspector" }));
-    expect(screen.getByRole("complementary", { name: "Inspector" })).toHaveAttribute("data-mode", "floating");
+    fireEvent.click(tab("Grid"));
+    fireEvent.click(screen.getByRole("button", { name: "Float editor panel" }));
+    expect(panel()).toHaveAttribute("data-mode", "floating");
 
     cancel();
     startEditing();
-    expect(screen.getByRole("separator", { name: "Resize dock" })).toHaveAttribute("aria-valuenow", "320");
-    expect(within(zoom()).getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByRole("complementary", { name: "Words panel" })).toBeNull();
-    expect(within(dock()!).queryByRole("tablist")).toBeNull();
+    expect(edge()).toHaveAttribute("aria-valuenow", "360");
+    expect(within(zoom()).getByRole("button", { name: "Fit width" })).toHaveAttribute("aria-pressed", "true");
+    expect(tab("Inspector")).toHaveAttribute("aria-selected", "true");
     expect(document.querySelector('[data-selected="true"]')).toBeNull();
-    expect(screen.getByRole("complementary", { name: "Inspector" })).toHaveAttribute("data-mode", "docked");
+    expect(panel()).toHaveAttribute("data-mode", "docked");
     expect(localStorage.getItem(OLD_PREFS)).toBeNull();
   });
 
@@ -194,9 +211,9 @@ describe("FLOW-536: the editor opens in its default view", () => {
     mount();
     expect(Object.keys(localStorage).filter((key) => key.startsWith("flowbase.editor-prefs."))).toEqual([]);
     startEditing();
-    expect(screen.getByRole("separator", { name: "Resize dock" })).toHaveAttribute("aria-valuenow", "320");
-    expect(within(screen.getByRole("group", { name: "Zoom" })).getByRole("button", { name: "Fit" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByRole("complementary", { name: "Words panel" })).toBeNull();
+    expect(edge()).toHaveAttribute("aria-valuenow", "360");
+    expect(within(screen.getByRole("group", { name: "Zoom" })).getByRole("button", { name: "Fit width" })).toHaveAttribute("aria-pressed", "true");
+    expect(tab("Inspector")).toHaveAttribute("aria-selected", "true");
   });
 });
 

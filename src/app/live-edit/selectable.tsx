@@ -1,6 +1,7 @@
 import { elementName } from "./element-kinds";
 import { Suspense, useId, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useEditor, useEditorOwner, type Selection, type SelectionKind } from "./editor-context";
+import { notePress, pressTarget } from "./selection-step";
 
 // An element inside a page block that live edit can select (FLOW-480): a
 // heading or static text, a button (a FLOW-432 row item), a filter bar or a
@@ -11,10 +12,12 @@ import { useEditor, useEditorOwner, type Selection, type SelectionKind } from ".
 // reaches it; Enter selects it.
 //
 // FLOW-525: nothing inside acts while editing (src/app/live-edit/edit-guard.ts
-// intercepts the page's controls once, for the whole page): a press anywhere
-// in it selects the innermost selectable element (Q1 A), and a double click
-// on its words opens the wording editor. `press` is kept for callers; every
-// kind now selects the same way.
+// intercepts the page's controls once, for the whole page), and a double click
+// on its words opens the wording editor. FLOW-578: a press selects from the
+// outside in (selection-step.ts): inside an organizer that isn't selected the
+// organizer takes the press; once it is, the press selects the innermost
+// element under the pointer. `press` is kept for callers; every kind selects
+// the same way.
 // Small and always loaded: the chrome comes from the caller's lazy module.
 
 export type SelectableProps = {
@@ -49,8 +52,11 @@ export function Selectable({ selectionKey, kind, label, as = "span", className, 
   if (!editor) return <Element className={className} style={style} {...data}>{children}</Element>;
   const mine = (target: EventTarget) => (target as HTMLElement).closest?.("[data-selectable]");
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    // The innermost element takes the press; the mini toolbar stops its own.
+    // The innermost element decides; the mini toolbar stops its own presses.
     if (mine(event.target) !== event.currentTarget) return;
+    notePress();
+    // An organizer around it that isn't selected yet takes the press (FLOW-578).
+    if (pressTarget(event.target as Element) !== event.currentTarget) return;
     if (!selected) editor.select(selection);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {

@@ -127,8 +127,8 @@ function EditMoveGuard() {
 
 // Saved edits that no longer match a screen (FLOW-277): wording under a key no
 // screen renders, and layout blocks or field cards a page no longer has. The
-// Admin deletes each, or moves it to a key or id a screen has. In the Words
-// panel (FLOW-466).
+// Admin deletes each, or moves it to a key or id a screen has. In the editor
+// panel's Deleted tab (FLOW-576).
 export function OrphanList() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: COPY_ORPHANS_QUERY_KEY, queryFn: copyApi.orphans, retry: false });

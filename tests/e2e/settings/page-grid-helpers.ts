@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { LayoutBlock, LayoutDocV4, LayoutDocV5 } from "../../../shared/layout";
 import { convertV4, REFERENCE_SCREEN_PX, type GridRow } from "../../../shared/page-grid";
-import { editorBar, startEditing, saveAndExit, select } from "../live-edit";
+import { editorBar, openPanel, startEditing, saveAndExit, select } from "../live-edit";
 
 // Page grid (FLOW-319 to 322, version 5 FLOW-454, version 6 FLOW-528) helpers
 // for the specs in this folder: seeding a layout through the real API, entering and saving live
@@ -87,20 +87,15 @@ export async function halfWidthAndMove(page: Page, pageKey: string, name: string
   await (await openGridPanel(page)).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
   await expect(editGrid(page, pageKey).getByRole("button", { name: `Empty cell, row ${rowNumber}, column 2`, exact: true })).toBeVisible();
   await item.focus();
-  await page.keyboard.press("Enter");
+  // FLOW-578: Space picks an organizer up (Enter steps inside it).
+  await page.keyboard.press("Space");
   await expect(editorBar(page).getByRole("status")).toContainText(`Picked up ${name}`);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(namedBlock(page, pageKey, name)).toHaveAttribute("aria-label", new RegExp(`row ${rowNumber}, column 2`));
 }
-export async function openGridPanel(page: Page) {
-  const button = page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Grid" });
-  const panel = page.getByRole("complementary", { name: "Grid panel" });
-  // Open, or brought forward from behind the dock's Inspector tab (FLOW-486).
-  if ((await button.getAttribute("aria-pressed")) !== "true" || !(await panel.isVisible())) await button.click();
-  await expect(panel).toBeVisible();
-  return panel;
-}
+// The editor panel's Grid tab (FLOW-576).
+export const openGridPanel = (page: Page) => openPanel(page, "Grid");
 
 // Boxes are in page coordinates, so a grid taller than the viewport measures
 // the same however far the page has scrolled.

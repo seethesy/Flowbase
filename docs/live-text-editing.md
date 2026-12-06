@@ -135,7 +135,7 @@ Admin's edit silently: the row stays in the database and nothing reads it.
   base branch's (from git) and fails, naming the file to update, when a key or
   block id disappears without a rename or removed entry. It needs no access to
   production.
-- **Orphans.** In edit mode the editor's Words panel (FLOW-466) lists "Saved
+- **Orphans.** In edit mode the editor panel's Deleted tab (FLOW-576) lists "Saved
   edits that no longer match a screen" (`GET /api/copy/orphans`, Admin only): wording under a key no screen
   renders, and saved blocks or field cards a page no longer has. Each can be
   deleted, or moved to a key or block id a screen has (`POST /api/copy/orphans`;
@@ -179,15 +179,17 @@ up their unsaved changes on this device.
 - Tests: `tests/settings/edit-draft.test.tsx`; Playwright
   `tests/e2e/settings/edit-draft.spec.ts` (AC1–AC3).
 
-## Deleting words and the Words panel (FLOW-464, FLOW-466)
+## Deleting words and Reset wording (FLOW-464, FLOW-576)
 
 - Static wording on a page grid can be deleted from the wording editor
   (**Delete text**): it is saved in the page's layout (`LayoutDoc.texts`, by
   wording key), not in `ui_copy`, so the words stay and `<T>` renders nothing
-  for that key on that page until it is restored from the Deleted panel. A
+  for that key on that page until it is restored from the Deleted tab. A
   control's words, status pills, table headers and headings with their own
   Delete heading don't offer it. See docs/page-layouts.md.
-- The Words panel searches the page's wording, lists what changed on it
-  ("Was “<default>”", Use original) and holds the orphans. In edit mode `<T>`
-  registers its default in `copyDefaults` for "Was". Editable words show a
+- There is no Words panel (FLOW-576): words are edited on the page
+  (double-click). The editor panel's Deleted tab has **Reset wording…**: the
+  count of changed texts on this page and, after a confirm, each put back to
+  its default (staged until Save), and the orphans. In edit mode `<T>`
+  registers its default in `copyDefaults` for this. Editable words show a
   faint underline on hover instead of a dashed outline on every string.

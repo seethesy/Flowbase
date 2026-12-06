@@ -11,8 +11,10 @@ import { allowEditorMove } from "./edit-navigation";
 // (only those this person may see, FLOW-284 hiding included), Settings and
 // Help, and the record pages, each opening a sample record: the last one
 // viewed on this device, else the newest (Q1). Choosing one switches the
-// canvas to it and stays in edit mode; staged changes stay staged. Edit
-// chrome: its wording isn't wrapped in <T>.
+// canvas to it and stays in edit mode; staged changes stay staged. FLOW-577:
+// its button shows the page being edited ("Staffing › Notes"), cut with "…"
+// when long, the full name on hover. Edit chrome: its wording isn't wrapped
+// in <T>.
 
 type Entry = { key: string; label: string; heading: string; to: string; navGroup?: string; record?: RecordPageKind };
 
@@ -62,7 +64,11 @@ export async function newestRecord(kind: RecordPageKind): Promise<string | null>
   }
 }
 
-export function PageMenu({ onRefused }: { onRefused: (text: string) => void }) {
+// The name the Page button shows: "Heading › Page" for the sidebar's pages,
+// the page's own name for the others and the record pages.
+export const entryName = (entry: { heading: string; label: string; navGroup?: string }) => (entry.navGroup ? `${entry.heading} › ${entry.label}` : entry.label);
+
+export function PageMenu({ fallback, onRefused }: { fallback: string; onRefused: (text: string) => void }) {
   useNavigationVersion();
   const { actor, can } = usePermissions();
   const navigate = useNavigate();
@@ -101,6 +107,8 @@ export function PageMenu({ onRefused }: { onRefused: (text: string) => void }) {
     entry.record
       ? currentRecord?.kind === entry.record
       : !currentRecord && (entry.navGroup ? current?.tab.to === entry.to && current.group.name === entry.navGroup : pathname === entry.to);
+  const currentEntry = entries.find(isCurrent);
+  const currentName = currentEntry ? entryName(currentEntry) : fallback;
   const term = query.trim().toLowerCase();
   const shown = term ? entries.filter((entry) => `${entry.heading} ${entry.label}`.toLowerCase().includes(term)) : entries;
   const headings = [...new Set(shown.map((entry) => entry.heading))];
@@ -123,8 +131,16 @@ export function PageMenu({ onRefused }: { onRefused: (text: string) => void }) {
   };
   return (
     <div className="editor-page-menu" ref={wrap}>
-      <button type="button" className="editor-page-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Page
+      <button
+        type="button"
+        className="editor-page-button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Page: ${currentName}`}
+        title={currentName}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="editor-page-current">{currentName}</span>
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && (
