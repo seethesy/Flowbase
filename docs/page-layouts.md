@@ -86,6 +86,10 @@ a `Block`: with a saved layout only blocks render.
 - Row items: give a `PageHeader` child, `Section` action or `FilterBar` child
   a wording key or wrap it in `<LayoutItem id="<area>.<thing>" name="…">`
   (FLOW-432; `tests/settings/layout-row-coverage.test.ts` fails otherwise).
+- Filters: put a table's `FilterBar` inside the `<Block>` that holds the
+  table, with `state` (what Clear resets and a saved view keeps) and
+  `actionsOf` the table's `tableKey` when it has no layout `table` key
+  (FLOW-586; `tests/e2e/settings/filter-row.spec.ts` sweeps the pages).
 
 ## Rules
 
@@ -262,7 +266,7 @@ in cards.
 - **Record picker** (FLOW-585, `shared/record-picker.ts`): a Fields organizer
   over a main list (`source.type: "list"`, boxes) has no record to show off
   its source's record page. Its Content tab then offers **Show a record
-  picker** (`card.picker`); it isn't offered on that source's own record page
+  picker** (`card.picker`; never on a Card or Note organizer); it isn't offered on that source's own record page
   (an Events Fields organizer on an Event page) nor for sources without a
   record list (Working Staff and the Settings sources; `recordPickerNouns`
   lists the rest). Viewers see "Showing [record ⌄]" at the top of the
@@ -370,6 +374,22 @@ in cards.
   doesn't filter for them (`rowMatches`). Paged lists send `tableWhere=<json>`
   (`tableWhereSql` for plain columns, the rest in memory per page).
 - **Header row**: "Show the header row" off saves `headerHidden`.
+- **Filter row** (FLOW-586, `src/components/filter-row.tsx`): a table's
+  filters sit in one row inside its organizer (the `<Block>` that holds the
+  table), never beside it, so they move, fold and style with it; folding the
+  block hides the row (`.page-grid-block[data-folded] .filter-row`).
+  `FilterBar` draws it: search and filters, **Clear** (greyed when nothing is
+  set; resets `state`, a `useFilterSet` or `paramFilters` value, and the added
+  filters), then on the right the page's `actions`, **Saved views** and the
+  `DataTable`'s Columns and Export CSV (`TableActions` portals them into the
+  row named by `actionsOf`, default `table`). It wraps on narrow widths and
+  carries `data-block` (its block's id). Filters that pick values are
+  `MultiFilter`s: "Status" with none, "Status · 2" with two (`filterCount`);
+  list APIs take repeated params (`?status=a&status=b`, `queryList` in
+  `worker/hono.ts`). Saved views are kept per person and table in
+  `localStorage` (`flowbase.saved-views.<user>.<table>`); Tasks and the Events
+  calendar keep their server-side views (`views={false}`, passed as
+  `actions`). Date windows, Mine/Everyone and free-text inputs stay single.
 
 ## Row items (FLOW-432)
 
@@ -430,13 +450,13 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   zebra rows (Stripe) or with its header row as the accent band and white
   headings (Oreo); a **Note** shows the notes doc as it is, with an accent edge
   on Stripe and open under Oreo's band. `blockOrganizerKind`
-  (`element-kinds.ts`) reads the kind: a custom card's display (table → Table,
-  boxes → Fields), a Note text block, and for a built-in its card config or the
-  tables and field cards it holds (`blockParts`), else Card. The block's
-  wrapper carries `layout-organizer-{kind}` beside `layout-preset-{preset}`,
-  and the Style tab shows only that kind's four previews (`PresetPreview`); a
-  Note's Style tab has presets but no Buttons part. A saved preset is not
-  changed, so a card saved as Stripe renders as Stripe.
+  (`element-kinds.ts`) reads the kind: a custom card's FLOW-580 kind
+  (`cardOrganizerKind`: `card.organizer`, else table → Table, boxes →
+  Fields), and for a built-in its card config or the tables and field cards it
+  holds (`blockParts`), else Card; a Divider is none. The block's wrapper
+  carries `layout-organizer-{kind}` beside `layout-preset-{preset}`, and the
+  Style tab shows only that kind's four previews (`PresetPreview`). A saved
+  preset is not changed, so a card saved as Stripe renders as Stripe.
 - **Parts in an accordion**, one open at a time, each header previewing its
   values: **Card** (Box, Look or Around the button for other kinds):
   background, No border, border color and width (1 / 2 / 3 px), corners

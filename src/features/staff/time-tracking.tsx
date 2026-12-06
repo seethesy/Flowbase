@@ -267,14 +267,13 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
       <PageGrid pageKey="reports.time">
       {view === "by-date" && (
       <Block id="by-date" name="Time by date" h={16}>
-      {filterRow}
-      {report.error ? (
-        <ErrorText message={report.error} />
-      ) : !data ? (
-        <LoadingSkeleton />
-      ) : (
           <Section title={<T id="time-tracking.time-reports.by-date">Time by date</T>}>
-            {data.byDate.length ? (
+            {filterRow}
+            {report.error ? (
+              <ErrorText message={report.error} />
+            ) : !data ? (
+              <LoadingSkeleton />
+            ) : data.byDate.length ? (
               <DataTable copyKey="time-tracking.time-reports" tableKey="time-tracking.by-date"
                 data={data.byDate}
                 columns={dateColumns}
@@ -288,19 +287,17 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
               />
             )}
           </Section>
-      )}
       </Block>
       )}
       {view === "summary" && (
       <Block id="effort" name="Effort per booking" h={16}>
-      {filterRow}
-      {report.error ? (
-        <ErrorText message={report.error} />
-      ) : !data ? (
-        <LoadingSkeleton />
-      ) : (
           <Section title={<T id="time-tracking.time-reports.effort-per-booking">Effort per booking</T>}>
-            {data.effort.length ? (
+            {filterRow}
+            {report.error ? (
+              <ErrorText message={report.error} />
+            ) : !data ? (
+              <LoadingSkeleton />
+            ) : data.effort.length ? (
               <DataTable copyKey="time-tracking.time-reports" tableKey="time-tracking.by-event"
                 data={data.effort}
                 columns={effortColumns}
@@ -314,7 +311,6 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
               />
             )}
           </Section>
-      )}
       </Block>
       )}
           {view === "summary" && data && data.proposals.length > 0 && (

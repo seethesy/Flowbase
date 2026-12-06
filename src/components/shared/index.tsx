@@ -330,7 +330,8 @@ export function FilterBar({
     : blockId ? <FilterRow rowKey={`${blockId}.filters`}>{children}</FilterRow> : <div className="filter-bar">{children}</div>;
   const key = actionsOf ?? table;
   return (
-    <div className="filter-row" data-filter-row={key}>
+    // data-block: the organizer (page block) it sits in, the AC1 check.
+    <div className="filter-row" data-filter-row={key} data-block={blockId ?? undefined}>
       {bar}
       <FilterRowEnd table={key} picks={table} state={state} views={views} actions={actions} />
     </div>

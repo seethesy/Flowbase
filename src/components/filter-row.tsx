@@ -5,6 +5,7 @@ import { useAuth } from "../app/auth";
 import { T, useCopy } from "../app/copy";
 import { filterValueActive, tableFilterValueSchema, type TableFilterValue } from "../../shared/table-filters";
 import { pickedFor, setPickedFor, usePickedVersion } from "./table-filters";
+import { Button } from "./ui/button";
 import { Dropdown, type DropdownOption } from "./ui/Dropdown";
 
 // A Table organizer's filter row (FLOW-586): search and filters, Clear, then
@@ -194,10 +195,10 @@ export function SavedViews({ table, picks: picksTable, state }: { table: string;
         }}
       />
       {current && (
-        <button type="button" className="saved-views__delete" aria-label={`Delete view ${current.name}`} title={`Delete view ${current.name}`}
+        <Button variant="destructive-ghost" size="icon" className="saved-views__delete" aria-label={`Delete view ${current.name}`} title={`Delete view ${current.name}`}
           onClick={() => write(views.filter((view) => view.id !== current.id))}>
           <Trash2 size={14} aria-hidden="true" />
-        </button>
+        </Button>
       )}
     </span>
   );

@@ -1,5 +1,6 @@
 import { fieldDef, fieldRegistry, type SourceKey } from "./fields";
 import type { CardConfig } from "./layout";
+import { id } from "./schema-primitives";
 
 // A record picker on a Fields organizer (FLOW-585). On a page that isn't its
 // source's record page (a dashboard, a list), a Fields organizer has no record
@@ -68,5 +69,4 @@ export function recordPickerDetailPath(source: SourceKey, id: string, fields: re
 
 // The viewer's last pick, per person, page and organizer, on this device.
 export const recordPickKey = (userId: string, pageKey: string, cardId: string) => `flowbase.record-pick.${userId}.${pageKey}.${cardId}`;
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const isRecordId = (value: unknown): value is string => typeof value === "string" && uuid.test(value);
+export const isRecordId = (value: unknown): value is string => id.safeParse(value).success;

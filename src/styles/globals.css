@@ -978,10 +978,12 @@ strong {
   min-width: 0;
 }
 .filter-row-slot { display: contents; }
+/* Folding a table's organizer hides its filter row too (AC1), also where the
+   row sits above the card that folds. */
+.page-grid-block[data-folded] .filter-row { display: none; }
 .filter-row-actions .live-copy-error, .filter-row-actions .error-message { flex-basis: 100%; text-align: right; }
 .saved-views { display: inline-flex; align-items: center; gap: 2px; }
-.saved-views__delete { display: inline-flex; padding: 6px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
-.saved-views__delete:hover { background: var(--soft); color: var(--error); }
+.saved-views__delete { padding: 6px; }
 .fb-select.is-filtering { border-color: var(--primary); background: var(--soft); color: var(--primary-hover); }
 .result-count {
   margin-left: auto;
