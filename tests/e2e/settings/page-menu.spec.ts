@@ -15,9 +15,12 @@ async function openPage(page: Page, name: string, search?: string) {
   await pageMenu(page).getByRole("menuitemradio", { name, exact: true }).click();
   await expect(pageMenu(page)).toHaveCount(0);
 }
-const filtersRight = rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0)]);
+// Inventory and Kitchen › Photos: Photo filters and Photo gallery.
+const filtersRight = rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 1, 0)]);
 async function moveFilters(page: Page, key: string) {
-  await namedBlock(page, key, "Filters").focus();
+  // The page's saved layout (Photo gallery beside the filters) is in the editor.
+  await expect(editBlock(page, key, "gallery")).toHaveAttribute("aria-label", /row 1, column 2/);
+  await namedBlock(page, key, "Photo filters").focus();
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
@@ -60,19 +63,19 @@ test("the Page menu opens Sales › Pricing in the editor with the current page 
 });
 
 test("changes on two pages show as 2 pages changed and one Save keeps both (AC4)", async ({ page }) => {
-  await page.goto("/#/inventory/bar");
-  expect((await putLayout(page, "inventory.bar", filtersRight)).status).toBe(200);
-  expect((await putLayout(page, "inventory.list", filtersRight)).status).toBe(200);
+  await page.goto("/#/inventory/photos");
+  expect((await putLayout(page, "inventory.photos", filtersRight)).status).toBe(200);
+  expect((await putLayout(page, "kitchen.photos", filtersRight)).status).toBe(200);
   await page.reload();
-  await expect(viewBlock(page, "inventory.bar", "list")).toBeVisible();
+  await expect(viewBlock(page, "inventory.photos", "gallery")).toBeVisible();
   await startEditing(page);
-  await moveFilters(page, "inventory.bar");
-  await openPage(page, "Inventory › Inventory");
-  await expect(page).toHaveURL(/#\/inventory$/);
-  await moveFilters(page, "inventory.list");
+  await moveFilters(page, "inventory.photos");
+  await openPage(page, "Kitchen › Photos");
+  await expect(page).toHaveURL(/#\/kitchen\/photos$/);
+  await moveFilters(page, "kitchen.photos");
   await expect(editorBar(page).getByText("2 pages changed")).toBeVisible();
   await saveAndExit(page);
-  for (const [path, key] of [["/#/inventory/bar", "inventory.bar"], ["/#/inventory", "inventory.list"]]) {
+  for (const [path, key] of [["/#/inventory/photos", "inventory.photos"], ["/#/kitchen/photos", "kitchen.photos"]]) {
     await page.goto(path);
     await startEditing(page);
     await expect(editBlock(page, key, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);

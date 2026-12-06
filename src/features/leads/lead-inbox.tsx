@@ -51,6 +51,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { TableLayout } from "../../app/live-edit/table-layout";
 import { usePageLayout } from "../../app/live-edit/layout-state";
 import { FilterItem } from "../../components/table-filters";
+import { MultiFilter, TableActions, paramFilters } from "../../components/filter-row";
 import { FieldLabel, FieldValue } from "../../components/layout-fields";
 import type { JSONContent } from "@tiptap/core";
 
@@ -97,6 +98,8 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     else next.delete(key);
     return next;
   }, { replace: true });
+  // FLOW-586: what Clear resets and a saved view keeps, from the address.
+  const filters = paramFilters(["search", "status", "owners", "sources"], params, setParams);
   const changeSort = (key: string) => {
     const next = sort === key && direction === "asc" ? "desc" : "asc";
     setParams((previous) => {
@@ -203,7 +206,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
     { key: "latestBeo", heading: "BEO", cell: (lead) => lead.latestBeo ? <Link draggable={false} to={`/events/${lead.latestBeo.eventId}/beo/${lead.latestBeo.id}`}><T id="leads.inbox.beo-version" values={{ version: lead.latestBeo.version }}>{"BEO v{version}"}</T></Link> : "—" },
   ];
   const table = <>
-      <FilterBar table="leads.inbox.table">
+      <FilterBar table="leads.inbox.table" state={filters}>
         <SearchInput value={search} onChange={(value) => setParam("search", value)} placeholder={searchPlaceholder} copyId="leads.inbox.search-placeholder" />
         <FilterItem id="owners" name="Owners">
         <Dropdown multiple checkboxes searchable variant="filter" aria-label="Owners" value={ownerValues}
@@ -212,10 +215,8 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
           onValueChange={(values) => changeMulti("owners", values, ownerOptions.map((option) => option.value))} />
         </FilterItem>
         <FilterItem id="statuses" name="Statuses">
-        <Dropdown variant="filter" aria-label="Statuses" value={status} onValueChange={(value) => setParam("status", value)}>
-          <option value=""><T id="leads.inbox.all-statuses">All statuses</T></option>
-          {statuses.map((value) => <option key={value} value={value}>{leadStatusLabels[value]}</option>)}
-        </Dropdown>
+        <MultiFilter label="Statuses" value={status ? status.split(",") : []} onChange={(values) => setParam("status", values.join(","))}
+          options={statuses.map((value) => ({ value, label: leadStatusLabels[value] }))} />
         </FilterItem>
         <FilterItem id="sources" name="Sources">
         <Dropdown multiple checkboxes searchable variant="filter" aria-label="Sources" value={sourceValues}
@@ -236,7 +237,7 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
               .filter((column) => column.key !== DELETE_COLUMN || Boolean(deletable.onDelete));
             const code = (key: string) => leadColumns.find((column) => column.key === key);
             return <>
-              {layout.editor && <div className="table-toolbar">{layout.editor}</div>}
+              {layout.editor && <TableActions table="leads.inbox.table">{layout.editor}</TableActions>}
               <div className={["table-card", selection.dragging ? "is-selecting" : ""].filter(Boolean).join(" ")} tabIndex={0} onKeyDown={selection.onKeyDown}><div className="table-scroll"><table className="lead-pipeline-table table-with-resize">
                 <thead className={layout.headerHidden ? "sr-only" : undefined}><tr>{visible.map((column) => {
                   const heading = code(column.key)?.heading;

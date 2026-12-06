@@ -38,6 +38,7 @@ import { roleLabel } from "../../services/users";
 import { dateTimeLabel } from "../inventory/inventory-labels";
 import "../settings/settings.css";
 import { RoundCheck } from "../../components/ui/round-check";
+import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { T, useCopy } from "../../app/copy";
 import { userSchema } from "../../../shared/users";
 import { request } from "../../services/core";
@@ -66,6 +67,10 @@ const yesNoOptions = [
 ];
 const yesNoMatches = (filter: string, value: boolean | null) =>
   !filter || (filter === "unset" ? value === null : yesNoValue(value) === filter);
+// FLOW-586: any of the picked answers.
+const yesNoMatchesAny = (filters: string[], value: boolean | null) =>
+  !filters.length || filters.some((filter) => yesNoMatches(filter, value));
+const yesNoFilterOptions = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }, { value: "unset", label: "Not set" }];
 const hiddenLabel = (value: string | null) => (value === null ? "Hidden" : value || "—");
 // Staff without an account have a blank role (FLOW-270 A3).
 const roleOf = (member: StaffMember) => (member.role ? roleLabel(member.role) : "");
@@ -79,11 +84,15 @@ export function StaffDirectory() {
   const searchNameOrEmailPlaceholder = useCopy("staff.staff-directory.search-name-or-email.placeholder", "Search name or email…");
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
-  const [position, setPosition] = useState("");
-  const [role, setRole] = useState("");
+  const [position, setPosition] = useState<string[]>([]);
+  const [role, setRole] = useState<string[]>([]);
   const [inactive, setInactive] = useState(false);
-  const [drives, setDrives] = useState("");
-  const [hasCar, setHasCar] = useState("");
+  const [drives, setDrives] = useState<string[]>([]);
+  const [hasCar, setHasCar] = useState<string[]>([]);
+  const filters = useFilterSet({
+    search: [search, setSearch, ""], position: [position, setPosition, []], role: [role, setRole, []],
+    drives: [drives, setDrives, []], hasCar: [hasCar, setHasCar, []], inactive: [inactive, setInactive, false],
+  });
   const [adding, setAdding] = useState(false);
   const [bulkError, setBulkError] = useState("");
   const staff = useResource(
@@ -105,10 +114,10 @@ export function StaffDirectory() {
   const data = (staff.data ?? []).filter(
     (member) =>
       (inactive || member.active) &&
-      (!position || member.positions.includes(position)) &&
-      (!roles || !role || (role === "none" ? member.role === null : member.role === role)) &&
-      yesNoMatches(drives, member.drives) &&
-      yesNoMatches(hasCar, member.hasCar) &&
+      (!position.length || position.some((each) => member.positions.includes(each))) &&
+      (!roles || !role.length || role.some((each) => (each === "none" ? member.role === null : member.role === each))) &&
+      yesNoMatchesAny(drives, member.drives) &&
+      yesNoMatchesAny(hasCar, member.hasCar) &&
       `${member.name} ${member.email}`.toLowerCase().includes(term),
   );
   const changeRoles = async (ids: string[], clear: () => void, next: Role) => {
@@ -174,50 +183,27 @@ export function StaffDirectory() {
         {manage && <Button onClick={() => setAdding(true)}><T id="staff.staff-directory.add-staff-without-account">Add staff without an account</T></Button>}
       </PageHeader>
       <PageGrid pageKey="staff.list">
-      <Block id="filters" name="Filters" h={5}>
+      <Block id="list" name="List" h={24}>
       {/* FLOW-391: the Admin adds, hides and reorders these filters in live edit. */}
-      <FilterBar table="staff.staff-directory">
+      <FilterBar table="staff.staff-directory" state={filters}>
         <SearchInput
           value={search}
           onChange={setSearch}
           placeholder={searchNameOrEmailPlaceholder} copyId="staff.staff-directory.search-name-or-email.placeholder"
         />
         <FilterItem id="position" name="Position">
-        <Dropdown
-          aria-label="Position"
-          value={position}
-          onChange={(e) => setPosition(e.target.value)}
-        >
-          <option value="">All positions</option>
-          {positions.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </Dropdown>
+        <MultiFilter label="Position" options={positions.map((option) => ({ value: option, label: option }))} value={position} onChange={setPosition} />
         </FilterItem>
         {roles && (
           <FilterItem id="role" name="Role">
-          <Dropdown aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
-            <option value="">All roles</option>
-            {activeRoleKeys().map((option) => <option key={option} value={option}>{roleLabel(option)}</option>)}
-            <option value="none">No account</option>
-          </Dropdown>
+          <MultiFilter label="Role" options={[...activeRoleKeys().map((option) => ({ value: option, label: roleLabel(option) })), { value: "none", label: "No account" }]} value={role} onChange={setRole} />
           </FilterItem>
         )}
         <FilterItem id="drives" name="Drives">
-        <Dropdown aria-label="Drives" value={drives} onChange={(e) => setDrives(e.target.value)}>
-          <option value="">Drives: any</option>
-          <option value="yes">Drives: yes</option>
-          <option value="no">Drives: no</option>
-          <option value="unset">Drives: not set</option>
-        </Dropdown>
+        <MultiFilter label="Drives" options={yesNoFilterOptions} value={drives} onChange={setDrives} />
         </FilterItem>
         <FilterItem id="has-car" name="Has a car">
-        <Dropdown aria-label="Has a car" value={hasCar} onChange={(e) => setHasCar(e.target.value)}>
-          <option value="">Has a car: any</option>
-          <option value="yes">Has a car: yes</option>
-          <option value="no">Has a car: no</option>
-          <option value="unset">Has a car: not set</option>
-        </Dropdown>
+        <MultiFilter label="Has a car" options={yesNoFilterOptions} value={hasCar} onChange={setHasCar} />
         </FilterItem>
         <label className="checkbox-filter">
           <RoundCheck
@@ -228,8 +214,7 @@ export function StaffDirectory() {
         </label>
         <span className="result-count"><T id="staff.staff-directory.staff-2" values={{ dataCount: data.length }}>{"{dataCount} staff"}</T></span>
       </FilterBar>
-      </Block>
-      <Block id="list" name="List" h={24}>
+
       <ErrorText message={bulkError} />
       {staff.error ? (
         <ErrorText message={staff.error} />

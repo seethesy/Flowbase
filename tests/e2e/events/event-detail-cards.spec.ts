@@ -8,11 +8,15 @@ import { boxOf, edit, namedBlock, save, viewBlock } from "../settings/page-grid-
 const KEY = "events.detail";
 const card = (page: import("@playwright/test").Page, name: string) =>
   page.locator("section.panel", { has: page.getByRole("heading", { name, exact: true }) });
+// The lead's cards load after the event's and go above Event details, moving
+// the other blocks down a row; wait for them before moving or measuring.
+const settled = (page: import("@playwright/test").Page) => expect(card(page, "Lead contact")).toBeVisible();
 
 test("each card is its own block: Notes moves below the Communication log and stays after reload (AC1)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   await expect(card(page, "Event details")).toBeVisible();
+  await settled(page);
   await edit(page);
   for (const name of ["Event details", "Notes", "Communication log"]) await expect(namedBlock(page, KEY, name)).toHaveCount(1);
   // FLOW-591: the log dropped onto Notes' cell takes it, and Notes moves down
@@ -25,6 +29,7 @@ test("each card is its own block: Notes moves below the Communication log and st
   await save(page);
   await page.reload();
   await expect(viewBlock(page, KEY, "event-notes")).toBeVisible();
+  await settled(page);
   const [details, log, moved] = await Promise.all([
     boxOf(viewBlock(page, KEY, "event-details")),
     boxOf(viewBlock(page, KEY, "communication-log")),
@@ -49,6 +54,7 @@ test("each Inventory card is its own block: Consumable needs moves above Equipme
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   await expect(card(page, "Event details")).toBeVisible();
+  await settled(page);
   await edit(page);
   for (const name of ["Equipment holds", "Vendor rental requests", "Consumable needs"])
     await expect(namedBlock(page, KEY, name)).toHaveCount(1);
@@ -70,6 +76,7 @@ test("each Inventory card is its own block: Consumable needs moves above Equipme
   expect(placed.indexOf("consumable-needs")).toBeLessThan(placed.indexOf("equipment-holds"));
   await save(page);
   await page.reload();
+  await settled(page);
   await viewBlock(page, KEY, "consumable-needs").scrollIntoViewIfNeeded();
   // Kept after reload.
   expect(await order((id) => boxOf(viewBlock(page, KEY, id)))).toEqual(placed);

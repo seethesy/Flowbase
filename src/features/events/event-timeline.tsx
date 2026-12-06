@@ -229,7 +229,7 @@ function EntryForm({
   const [error, setError] = useState("");
   const staff = useResource(["staff"], () => staffApi.list());
   const partners = useResource(["vendors", "event_partner"], () =>
-    vendorsApi.list({ type: "event_partner" }).then((page) => page.rows),
+    vendorsApi.list({ type: ["event_partner"] }).then((page) => page.rows),
   );
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));

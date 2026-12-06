@@ -12,18 +12,18 @@ import { expectNoCrowding } from "../no-crowding";
 // FLOW-592 (Fit content and Equal columns) and FLOW-593 (Page defaults) on the
 // real Worker and database, at 1280 × 800 with the editor open (FLOW-546).
 
-const KEY = "inventory.bar";
-const PATH = "/#/inventory/bar";
+const KEY = "inventory.photos";
+const PATH = "/#/inventory/photos";
 const stored = async () =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, KEY)))[0]?.layout as LayoutDoc | undefined);
 
 async function seed(page: Page, first = row([5000, 5000], 3000), second = row([5000, 5000], 3000)) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(PATH);
-  const result = await putLayout(page, KEY, rowsDoc([first, second], [builtin("filters", 0, 0), builtin("list", 1, 0)]));
+  const result = await putLayout(page, KEY, rowsDoc([first, second], [builtin("filters", 0, 0), builtin("gallery", 1, 0)]));
   expect(result.status, JSON.stringify(result.body)).toBe(200);
   await page.reload({ waitUntil: "networkidle" });
-  await expect(viewBlock(page, KEY, "list")).toBeVisible();
+  await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
 }
 const layoutMap = async (page: Page) => (await openPanel(page, "Grid")).getByRole("region", { name: "Layout map" });
 
@@ -47,7 +47,7 @@ test("FLOW-589 AC1–AC3, FLOW-590 AC1: the Grid tab has actions on top and a ma
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("data-selected", "true");
   await expectNoCrowding(actions);
 
-  // FLOW-590: Filters reaches down over the empty cell below it.
+  // FLOW-590: Photo filters reaches down over the empty cell below it.
   await actions.getByRole("button", { name: "Merge down" }).click();
   await expect(actions.getByRole("button", { name: "Unmerge down" })).toBeVisible();
   await saveAndExit(page);
@@ -55,7 +55,7 @@ test("FLOW-589 AC1–AC3, FLOW-590 AC1: the Grid tab has actions on top and a ma
   expect(doc.version).toBe(8);
   expect(doc.grid.rows[0].downs).toEqual([{ x: 0, w: 1, h: 2 }]);
   const spanning = await boxOf(viewBlock(page, KEY, "filters"));
-  const beside = await boxOf(viewBlock(page, KEY, "list"));
+  const beside = await boxOf(viewBlock(page, KEY, "gallery"));
   expect(spanning.height).toBeGreaterThan(beside.height * 1.5);
 });
 

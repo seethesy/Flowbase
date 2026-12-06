@@ -73,6 +73,9 @@ type Common = {
   // trailing check mark.
   checkboxes?: boolean;
   searchable?: boolean;
+  // FLOW-585: the search box's text as it changes (empty when the list
+  // closes), for a list that loads its options from a search.
+  onQueryChange?: (query: string) => void;
   "aria-label"?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
@@ -83,6 +86,8 @@ type Common = {
   // FLOW-262: an "Add" box at the bottom of the list. Shown only when given.
   creatable?: {
     label?: ReactNode;
+    // The name box's placeholder, in place of "Add…".
+    placeholder?: string;
     // Resolves to the new option's value, which is then selected.
     onCreate: (name: string) => Promise<string | void> | string | void;
   };
@@ -187,6 +192,7 @@ export function Dropdown(props: DropdownProps) {
     summary,
     checkboxes = false,
     searchable = false,
+    onQueryChange,
     creatable,
     onBlur,
     onOpenChange,
@@ -226,11 +232,12 @@ export function Dropdown(props: DropdownProps) {
       onOpenChange?.(next);
       if (!next) {
         setQuery("");
+        onQueryChange?.("");
         setDraft("");
         setCreateError("");
       }
     },
-    [onOpenChange],
+    [onOpenChange, onQueryChange],
   );
 
   const choose = (option: DropdownOption) => {
@@ -477,7 +484,7 @@ export function Dropdown(props: DropdownProps) {
               aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
               data-copy-id="shared.dropdown.search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => { setQuery(event.target.value); onQueryChange?.(event.target.value); }}
               onKeyDown={searchKeyDown}
             />}
             <div
@@ -543,8 +550,8 @@ export function Dropdown(props: DropdownProps) {
                 }}
               >
                 <input
-                  aria-label="Add option"
-                  placeholder={addPlaceholder}
+                  aria-label={creatable.placeholder ?? "Add option"}
+                  placeholder={creatable.placeholder ?? addPlaceholder}
                   data-copy-id="shared.dropdown.add.placeholder"
                   value={draft}
                   maxLength={80}

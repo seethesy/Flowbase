@@ -51,7 +51,7 @@ test("pipeline inbox filters by source, owner and status", async ({ page }) => {
   await choose(page.getByLabel("Owners", { exact: true }), "unassigned");
   await expect(leadRow(page, "Priya Shah")).toHaveCount(0);
   await choose(page.getByLabel("Owners", { exact: true }), "Select all");
-  await choose(page.getByLabel("Statuses", { exact: true }), "Pitching");
+  await choose(page.getByLabel("Statuses", { exact: true }), ["Pitching"]);
   await expect(leadRow(page, "Priya Shah")).toBeVisible();
   await expect(leadRow(page, "Maya Ortiz")).toHaveCount(0);
 });
@@ -299,7 +299,7 @@ test("FLOW-264: a row click opens the lead, only Status edits in the table, and 
   await expect(page).toHaveURL(/#\/leads$/);
   await cell("Priya Shah").click({ modifiers: ["Shift"] });
   await expect(page).toHaveURL(/#\/leads$/);
-  await page.getByRole("button", { name: "Clear" }).click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
 
   // Opening the Status dropdown doesn't open the lead.
   await leadRow(page, "Maya Ortiz").getByRole("combobox").click();

@@ -14,7 +14,6 @@ import {
   LoadingSkeleton,
   PageHeader,
   SearchInput,
-  Select,
 } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import {
@@ -31,6 +30,7 @@ import {
 import { pricingApi } from "../../services/pricing";
 import "./pricing.css";
 import { LayoutItem } from "../../app/live-edit/layout-row";
+import { MultiFilter, useFilterSet } from "../../components/filter-row";
 
 // Sales › Pricing (FLOW-329): the price list salespeople quote from, grouped
 // into packages, per-guest rates, minimums and fees. Everyone who reads
@@ -49,13 +49,13 @@ export function PricingPage() {
   const searchPlaceholder = useCopy("sales.pricing.search-placeholder", "Search prices");
   const prices = useResource(["pricing"], pricingApi.list);
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState<string[]>([]);
+  const filters = useFilterSet({ search: [search, setSearch, ""], category: [category, setCategory, []] });
   const [editing, setEditing] = useState<PriceItem | "new" | null>(null);
   const [error, setError] = useState("");
   const term = search.trim().toLowerCase();
-  const picked = priceCategories.find((value) => priceCategoryLabels[value] === category);
   const shown = (prices.data ?? []).filter((item) =>
-    (!picked || item.category === picked) &&
+    (!category.length || category.includes(item.category)) &&
     (!term || item.name.toLowerCase().includes(term) || item.description.toLowerCase().includes(term)));
   const archive = async (item: PriceItem) => {
     const ok = await confirmDialog({
@@ -75,9 +75,10 @@ export function PricingPage() {
     </PageHeader>
     <PageGrid pageKey="sales.pricing">
       <Block id="price-list" name="Price list" h={24}>
-        <FilterBar>
+        <FilterBar state={filters} actionsOf="sales.pricing.price-list">
           <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="sales.pricing.search-placeholder" />
-          <LayoutItem id="pricing.categories" name="Categories"><Select label="Categories" value={category} onChange={setCategory} options={priceCategories.map((value) => priceCategoryLabels[value])} /></LayoutItem>
+          <LayoutItem id="pricing.categories" name="Categories"><MultiFilter label="Categories" value={category} onChange={setCategory}
+            options={priceCategories.map((value) => ({ value, label: priceCategoryLabels[value] }))} /></LayoutItem>
         </FilterBar>
         <ErrorText message={error} />
         {prices.error ? <ErrorText message={prices.error} /> : prices.loading && !prices.data ? <LoadingSkeleton /> :

@@ -15,7 +15,8 @@ import {
   type BlockStyle,
 } from "../../../shared/layout";
 import { buttonContrastOk, DEFAULT_BUTTON_FILL, readableText } from "../../../shared/contrast";
-import { cardPresetNames, DEFAULT_ACCENT, presetOf, presetStyle, type CardPreset } from "../../../shared/card-presets";
+import { cardPresetNames, DEFAULT_ACCENT, presetLook, presetOf, presetStyle, type CardPreset } from "../../../shared/card-presets";
+import type { OrganizerKind } from "../../../shared/organizers";
 import { Choice, ColorField, SizePick, SpacingField, blockSpacing, boxSpacing, inlineSpacing } from "./inspector-controls";
 export { Choice, SpacingField as SpacingControl, blockSpacing, boxSpacing, inlineSpacing, hasCustomSpacing } from "./inspector-controls";
 export type { SpacingDefaults } from "./inspector-controls";
@@ -137,6 +138,34 @@ const shadowNames = { none: "None", small: "Soft", large: "Lifted" } as const;
 const borderWidths = ["1", "2", "3"] as const;
 const evenWidth = (sides: BlockStyle["borderWidth"]) =>
   sides && sides.top === sides.right && sides.top === sides.bottom && sides.top === sides.left ? String(sides.top) : undefined;
+// FLOW-584: a preset chip's picture, drawn as the selected organizer kind (a
+// Card's title and lines, Fields' boxes, a Table's header and rows, a Note's
+// notes doc) in the look presetLook gives that kind.
+const previewParts: Record<OrganizerKind, ReactNode> = {
+  card: <><i /><i /></>,
+  fields: <><i /><i /><i /><i /></>,
+  table: <><i /><i /><i /><i /></>,
+  note: <i />,
+};
+export function PresetPreview({ kind, preset }: { kind: OrganizerKind; preset: CardPreset }) {
+  const look = presetLook(kind, preset);
+  const className = [
+    "layout-preset-preview",
+    `layout-preset-preview--${kind}`,
+    look.frame === "accent" && "is-outlined",
+    look.shadow && "has-shadow",
+    look.edge && "has-edge",
+    look.band && "has-band",
+    `parts-${look.parts}`,
+  ].filter(Boolean).join(" ");
+  return (
+    <span className={className} aria-hidden="true" data-preview-kind={kind}>
+      <span className="layout-preset-preview__title" />
+      <span className="layout-preset-preview__parts">{previewParts[kind]}</span>
+    </span>
+  );
+}
+
 // A change from a preset or Default look: the caller replaces the whole style
 // (with several elements selected, each keeps its own spacing and accent).
 export type StyleReset = { reset: true; preset?: CardPreset };
@@ -147,6 +176,7 @@ export function StylePanel({
   mixed,
   spacing: showSpacing = true,
   organizer = kind === "card",
+  organizerKind = null,
   table = false,
 }: {
   style: BlockStyle | undefined;
@@ -160,6 +190,9 @@ export function StylePanel({
   // FLOW-547: a card that shows the presets and the Title and Buttons parts
   // (not a text on the page), and a Rows table (the Table part).
   organizer?: boolean;
+  // FLOW-584: the organizer it is (a Note too), whose four previews the
+  // presets show; absent on a card, Card's.
+  organizerKind?: OrganizerKind | null;
   table?: boolean;
 }) {
   const label = (text: string, ...keys: (keyof BlockStyle)[]) => (keys.some((key) => mixed?.has(key)) ? `${text} (Mixed)` : text);
@@ -174,7 +207,7 @@ export function StylePanel({
   const ratio = contrastRatio(style?.text ?? DEFAULT_TEXT, style?.background ?? DEFAULT_BACKGROUND);
   const options = elementKinds[kind === "inline" ? "heading" : kind === "card" ? "block" : kind].styles;
   const spacing = kind === "box" ? boxSpacing : kind === "card" ? blockSpacing : inlineSpacing;
-  const presets = kind === "card" && organizer;
+  const presets = kind === "card" && (organizer || organizerKind !== null);
   const current = presetOf(style);
   const buttonValues = (from: BlockStyle | undefined) =>
     from
@@ -210,7 +243,7 @@ export function StylePanel({
                   setVersion((n) => n + 1);
                 }}
               >
-                <span className="layout-preset-swatch" aria-hidden="true" />
+                <PresetPreview kind={organizerKind ?? "card"} preset={preset} />
                 {cardPresetNames[preset]}
               </button>
             ))}
@@ -296,7 +329,7 @@ export function StylePanel({
             </p>
           )}
         </Section>
-        {(kind === "button" || presets) && (
+        {(kind === "button" || (presets && organizer)) && (
           <Section
             id="buttons"
             title={kind === "button" ? "Button" : "Buttons"}

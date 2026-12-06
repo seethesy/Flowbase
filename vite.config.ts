@@ -58,6 +58,9 @@ export default defineConfig({
           // The offline store's IndexedDB library (FLOW-480 batch: the app chunk had
           // reached the budget).
           if (/node_modules\/dexie\//.test(id)) return "offline-db";
+          // Class-name helpers behind every Button (FLOW-586 batch: the filter
+          // row took the app chunk past the budget again).
+          if (/node_modules\/(tailwind-merge|clsx|class-variance-authority)\//.test(id)) return "class-names";
         },
       },
     },

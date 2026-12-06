@@ -183,12 +183,17 @@ export function claimButton(
 // GET /api/tasks filters. Every given filter applies. Without mine=true this is
 // the communal list (FLOW-59); roles limited to their own tasks also see the open
 // unassigned ones (FLOW-272).
+// FLOW-586: type, status, assignee, manager and event take several values,
+// "a,b", any of which matches; one value is still one value.
+const anyOf = (schema: z.ZodType<string>) =>
+  z.string().refine((value) => value.split(",").every((each) => schema.safeParse(each).success), "Invalid filter value.");
+export const taskFilterValues = (value: string | undefined): string[] => value ? [...new Set(value.split(","))] : [];
 export const taskFilterSchema = z.object({
-  type: taskTypeSchema.optional(),
-  status: taskStatusSchema.optional(),
-  assigneeId: id.optional(),
-  overseerId: id.optional(),
-  eventId: id.optional(),
+  type: anyOf(taskTypeSchema).optional(),
+  status: anyOf(taskStatusSchema).optional(),
+  assigneeId: anyOf(id).optional(),
+  overseerId: anyOf(id).optional(),
+  eventId: anyOf(id).optional(),
   due: taskDueBucketSchema.optional(),
   // Tasks with nobody assigned.
   unassigned: z.enum(["true"]).optional(),

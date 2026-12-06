@@ -1,5 +1,5 @@
 import { gridActions } from "./grid-actions";
-import { blockElementKind, elementName } from "./element-kinds";
+import { blockElementKind, blockOrganizerKind, elementName } from "./element-kinds";
 import { lazy, Suspense, useContext, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AlignHorizontalJustifyStart, EyeOff, Lock, Pencil, Unlock } from "lucide-react";
@@ -369,6 +369,12 @@ export default function PageGridEditor({
   // picked (the first is the anchor for Same width / Same height). Each action
   // is one change, so one Undo takes it back; locked blocks are skipped by
   // align and delete, and the message counts them.
+  // FLOW-584: the organizer a block is, for its presets and its look here.
+  const organizerKindOf = (block: LayoutBlock) => blockOrganizerKind(layout.pageKey, block);
+  const organizerClass = (block: LayoutBlock) => {
+    const kind = organizerKindOf(block);
+    return kind ? `layout-organizer-${kind}` : "";
+  };
   const groupBlocks = (editor?.group ?? [])
     .filter((each) => each.gridKey === gridKey)
     .map((each) => doc.blocks.find((block) => each.key === `block:${layout.pageKey}:${block.id}`))
@@ -502,6 +508,8 @@ export default function PageGridEditor({
               style={shared.style}
               mixed={shared.mixed as ReadonlySet<string>}
               organizer={groupBlocks.every((block) => block.kind !== "text")}
+              // FLOW-584: one kind's previews when every selected organizer is that kind.
+              organizerKind={new Set(groupBlocks.map(organizerKindOf)).size === 1 ? organizerKindOf(groupBlocks[0]) : null}
               onChange={(next, reset) => {
                 // A preset keeps each element's own spacing and accent (FLOW-547).
                 patchMany(groupIds, (block) => ({
@@ -666,7 +674,8 @@ export default function PageGridEditor({
             <StylePanel
               kind={block.kind === "text" && block.variant === "button" ? "button" : "card"}
               organizer={block.kind !== "text"}
-              table={block.kind === "card" && block.card.display.type === "table"}
+              organizerKind={organizerKindOf(block)}
+              table={organizerKindOf(block) === "table"}
               style={block.style}
               onChange={(style) => patch(block.id, { style })}
               spacing={block.kind === "text" && block.variant !== "note"}
@@ -950,7 +959,7 @@ export default function PageGridEditor({
             <div
               key={block.id}
               {...item.frameProps}
-              className={`layout-block-frame ${styleClass(blockLook(block, pageDefaults), blockTextKind(block))}${item.carried ? " is-carried" : ""}${hiddenFrom.length ? " is-hidden-from" : ""}`}
+              className={`layout-block-frame ${styleClass(blockLook(block, pageDefaults), blockTextKind(block))} ${organizerClass(block)}${item.carried ? " is-carried" : ""}${hiddenFrom.length ? " is-hidden-from" : ""}`}
               data-hide-phone={block.hidePhone ? "true" : undefined}
               data-locked={block.locked ? "true" : undefined}
               data-fill={(block.fill ?? fillDefault) ? undefined : "false"}

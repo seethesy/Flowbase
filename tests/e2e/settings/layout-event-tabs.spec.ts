@@ -38,12 +38,14 @@ for (const [pageKey, id, name] of sections) {
     await context.close();
   });
 }
-for (const [path, pageKey] of [["staff", "staff.list"], ["inventory", "inventory.list"]]) {
-  test(`FLOW-280: ${path} preserves the saved list id and moves filters`, async ({ page }) => {
+// FLOW-586: Staff and Inventory keep their filters inside their List; the
+// Photos pages still have a Filters block beside their gallery.
+for (const [path, pageKey] of [["inventory/photos", "inventory.photos"], ["kitchen/photos", "kitchen.photos"]]) {
+  test(`FLOW-280: ${path} preserves the saved gallery id and moves filters`, async ({ page }) => {
     await browserDb((db) => db.insert(s.uiLayout).values({ pageKey, updatedBy: seedUsers[0].id,
-      layout: { version: 1, blocks: [{ kind: "builtin", id: "list", x: 0, y: 0, w: 12, h: 24 }], tables: {}, fieldBoxes: {} } }));
+      layout: { version: 1, blocks: [{ kind: "builtin", id: "gallery", x: 0, y: 0, w: 12, h: 24 }], tables: {}, fieldBoxes: {} } }));
     await page.goto(`/#/${path}`);
-    await expect(page.locator(`.page-grid[data-page-layout="${pageKey}"] > .grid-line > [data-block-id="list"]`)).toBeVisible();
+    await expect(page.locator(`.page-grid[data-page-layout="${pageKey}"] > .grid-line > [data-block-id="gallery"]`)).toBeVisible();
     await startEditing(page);
     // The saved version 1 layout reads as a page grid (FLOW-321): a second
     // column in Filters' row makes it half width.
@@ -55,7 +57,7 @@ for (const [path, pageKey] of [["staff", "staff.list"], ["inventory", "inventory
     const filters = page.locator(`.page-grid[data-page-layout="${pageKey}"] > .grid-line > [data-block-id="filters"]`);
     await expect(filters).toHaveCSS("grid-column-end", "span 1");
     expect(await filters.evaluate((element) => getComputedStyle(element.parentElement!).gridTemplateColumns.split(" ").length)).toBe(2);
-    await expect(page.locator(`.page-grid[data-page-layout="${pageKey}"] > .grid-line > [data-block-id="list"]`)).toBeVisible();
+    await expect(page.locator(`.page-grid[data-page-layout="${pageKey}"] > .grid-line > [data-block-id="gallery"]`)).toBeVisible();
   });
 }
 

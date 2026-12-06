@@ -40,14 +40,15 @@ test("browses by category, ingredient, allergen and dietary tag and prints a kit
   await page.getByPlaceholder("Search recipes…").fill("chicken");
   await expect(page.getByRole("button", { name: "Tuscan Chicken", exact: true })).toBeVisible();
   await page.getByPlaceholder("Search recipes…").fill("breast");
-  await choose(page.getByLabel("Category", { exact: true }), "Mains");
+  // FLOW-586: the recipe list's filters pick any number of values.
+  await choose(page.getByLabel("Category", { exact: true }), ["Mains"]);
   // FLOW-267: the Allergen filter is "Free of …", so a dish with milk drops out.
-  await choose(page.getByLabel("Allergen", { exact: true }), "Milk");
+  await choose(page.getByLabel("Allergen", { exact: true }), ["Milk"]);
   await expect(page.getByText("0 recipes", { exact: true })).toBeVisible();
-  await choose(page.getByLabel("Allergen", { exact: true }), "");
-  await choose(page.getByLabel("Dietary tag", { exact: true }), "Vegan");
+  await choose(page.getByLabel("Allergen", { exact: true }), []);
+  await choose(page.getByLabel("Dietary tag", { exact: true }), ["Vegan"]);
   await expect(page.getByText("0 recipes", { exact: true })).toBeVisible();
-  await choose(page.getByLabel("Dietary tag", { exact: true }), "Gluten-free");
+  await choose(page.getByLabel("Dietary tag", { exact: true }), ["Gluten-free"]);
   // A row click shows the kitchen card; Print kitchen card prints it.
   await (await cellUnder(page.getByRole("row", { name: /Tuscan Chicken/ }), "Updated")).click();
   await page.getByRole("dialog", { name: /Tuscan Chicken/ }).getByRole("link", { name: "Print kitchen card" }).click();

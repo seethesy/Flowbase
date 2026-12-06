@@ -15,6 +15,7 @@ import "./recipe-books.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T } from "../../app/copy";
 import { LayoutItem } from "../../app/live-edit/layout-row";
+import { useFilterSet } from "../../components/filter-row";
 
 function ClientDish({ dish }: { dish: ClientRecipe }) {
   const markAllergen = useArchivedMarks("allergen");
@@ -32,6 +33,8 @@ function ClientDish({ dish }: { dish: ClientRecipe }) {
 
 export function ClientRecipeBook() {
   const [category, setCategory] = useState("");
+  // FLOW-586: one category, as Print and Save PDF take one.
+  const filters = useFilterSet({ category: [category, setCategory, ""] });
   // The settings list, archived values included: a category archived since still
   // has dishes in it.
   const categories = [...new Set(useListLabels("recipe_category"))];
@@ -67,16 +70,14 @@ export function ClientRecipeBook() {
     {saved && <p role="status"><T id="recipe-books.client-recipe-book.saved-to-menus">Saved. The PDF is on Kitchen › Menus under Recipe books.</T> <Link to="/kitchen/menus"><T id="recipe-books.client-recipe-book.open-menus">Open Menus</T></Link></p>}
     <ErrorText message={saveError} />
     <PageGrid pageKey="recipes.client-book">
-    <Block id="filters" name="Filters" h={4}>
-    <FilterBar>
+    <Block id="dishes" name="Dishes" h={30}>
+    <FilterBar state={filters} views={false}>
       <LayoutItem id="recipe-books.category" name="Category"><Dropdown aria-label="Category" value={category} onChange={(e) => { setCategory(e.target.value); setSelected([]); }}>
         <option value="">All categories</option>
         {categories.map((value) => <option key={value} value={value}>{markCategory(value)}</option>)}
       </Dropdown></LayoutItem>
       <span className="result-count"><T id="recipe-books.client-recipe-book.dishes" values={{ dishesCount: dishes.length }}>{"{dishesCount} dishes"}</T></span>
     </FilterBar>
-    </Block>
-    <Block id="dishes" name="Dishes" h={30}>
     {resource.error ? <ErrorText message={resource.error} /> : resource.loading ? <LoadingSkeleton /> : <>
       {!dishes.length && <p><T id="recipe-books.client-recipe-book.no-dishes-in-this-category">No dishes in this category.</T></p>}
       <div className="client-recipe-grid">{dishes.map((dish) => <div key={dish.id}>

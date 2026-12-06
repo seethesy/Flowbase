@@ -12,8 +12,10 @@ import { expectNoCrowding } from "../no-crowding";
 // and FLOW-583 (a Note is as tall in the editor as in view mode) on the real
 // Worker and database, at 1280 × 800 with the editor open (FLOW-546).
 
-const KEY = "inventory.bar";
-const PATH = "/#/inventory/bar";
+// Inventory › Photos: Photo filters and Photo gallery (FLOW-586 folded
+// Inventory › Bar's Filters block into its List).
+const KEY = "inventory.photos";
+const PATH = "/#/inventory/photos";
 const stored = async () =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, KEY)))[0]?.layout as LayoutDoc | undefined);
 const cards = (doc: LayoutDoc | undefined) => (doc?.blocks ?? []).flatMap((block) => (block.kind === "card" ? [block] : []));
@@ -24,11 +26,11 @@ const boxKinds = (block: LayoutBlock | undefined) =>
 async function seed(page: Page, extra: LayoutBlock[] = [], second = row([5000, 5000], 3000)) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(PATH);
-  const doc = rowsDoc([row([5000, 5000], 3000), second], [builtin("filters", 0, 0), builtin("list", 1, 0), ...extra]);
+  const doc = rowsDoc([row([5000, 5000], 3000), second], [builtin("filters", 0, 0), builtin("gallery", 1, 0), ...extra]);
   const result = await putLayout(page, KEY, doc);
   expect(result.status, JSON.stringify(result.body)).toBe(200);
   await page.reload({ waitUntil: "networkidle" });
-  await expect(viewBlock(page, KEY, "list")).toBeVisible();
+  await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
 }
 const emptyCell = (page: Page, where: string) => editGrid(page, KEY).locator("[data-empty-cell]").and(page.getByLabel(new RegExp(`Empty cell, ${where}$`)));
 

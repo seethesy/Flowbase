@@ -138,11 +138,11 @@ describe("live-edit editability coverage (FLOW-392)", () => {
   it("makes the Settings, list, library and report cards cards of parts (FLOW-530 AC3)", () => {
     for (const key of ["settings.company/email-settings", "settings.staff/roles", "settings.records/event-cards", "settings.records/lists",
       "settings.history/roles", "settings.usage/limits", "settings.collector/sites", "settings.operations/jobs", "notifications.settings/preferences",
-      "imports.detail/columns", "imports.files/files", "documents.library/filters", "documents.templates/filters", "documents.detail/preview",
-      "reports.operations/leads", "reports.time/filters", "sales.reports/pipeline", "sales.tracker/table", "sales.time-tracking/time",
-      "leads.dashboard/totals", "tasks.all/filters", "staff.list/filters", "recipes.list/filters", "recipes.client-book/dishes",
-      "sops.library/search", "proposals.library/files", "beos.list/filters", "calendar.page/layers", "production.overview/filters",
-      "kitchen.menus/menus", "inventory.list/filters", "inventory.bar/filters", "inventory.consumables/filters", "inventory.order-lists/builder",
+      "imports.detail/columns", "imports.files/files", "documents.detail/preview",
+      "reports.operations/leads", "sales.reports/pipeline", "sales.tracker/table", "sales.time-tracking/time",
+      "leads.dashboard/totals", "recipes.client-book/dishes",
+      "sops.library/search", "proposals.library/files", "calendar.page/calendar", "production.overview/days",
+      "kitchen.menus/menus", "inventory.order-lists/builder",
       "inventory.count/lines", "inventory.photos/gallery", "kitchen.photos/gallery", "marketing.photos/gallery"])
       expect(partBlocks[key], key).toBeTruthy();
   });
