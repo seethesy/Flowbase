@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { FileText, LayoutGrid, List } from "lucide-react";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Button, EmptyState, FilterBar, LoadingSkeleton, PageHeader, SearchInput, ErrorText, rowOpenProps } from "../../components/shared";
+import { useFilterSet } from "../../components/filter-row";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
 import { T, useCopy } from "../../app/copy";
@@ -85,6 +86,7 @@ export function ProposalLibrary() {
   const [view, setView] = useState<View>(() => readView(actor?.userId));
   const [search, setSearch] = useState("");
   const [uploaded, setUploaded] = useState("");
+  const filters = useFilterSet({ search: [search, setSearch, ""], uploaded: [uploaded, setUploaded, ""] });
   const choose = (next: View) => { setView(next); writeView(actor?.userId, next); };
   if (files.error) return <ErrorText message={files.error} />;
   const all = files.data ?? [];
@@ -106,15 +108,13 @@ export function ProposalLibrary() {
       </div>
     </PageHeader>
     <PageGrid pageKey="proposals.library">
-    <Block id="filters" name="Filters" h={3}>
-    <FilterBar>
+    <Block id="files" name="Proposal files" h={20}>
+    <FilterBar actionsOf="proposals.library.files" state={filters}>
       <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="proposals.library.search.placeholder" />
       <LayoutItem id="proposal-library.uploaded" name="Uploaded"><Dropdown aria-label="Uploaded" value={uploaded} onValueChange={setUploaded}>
         <option value="">Any time</option><option value="7">Last 7 days</option><option value="90">Last 90 days</option>
       </Dropdown></LayoutItem>
     </FilterBar>
-    </Block>
-    <Block id="files" name="Proposal files" h={20}>
     {isAdmin && template.data && !template.data.exists && <p role="status" className="warning-message proposal-template-missing">
       <T id="proposals.library.no-template">No proposal template yet, so new proposals aren't drafted for you.</T>{" "}
       <Link to="/documents/templates"><T id="proposals.library.upload-template">Upload one in Documents › Templates</T></Link>

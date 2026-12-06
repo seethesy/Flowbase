@@ -97,7 +97,7 @@ async function toVendors(db: DbLike, actor: Actor, rows: VendorRow[]) {
 export async function listVendors(
   db: Db,
   actor: Actor,
-  filter: { archived?: boolean; search?: string; type?: VendorType },
+  filter: { archived?: boolean; search?: string; types?: VendorType[] },
   page: PageRequest = {},
 ): Promise<Page<Vendor>> {
   const paging = keyset<VendorRow>(
@@ -116,7 +116,7 @@ export async function listVendors(
         filter.archived
           ? and(isNotNull(vendors.archivedAt), notDeleted("vendor", vendors.id))
           : isNull(vendors.archivedAt),
-        filter.type ? eq(vendors.type, filter.type) : undefined,
+        filter.types?.length ? inArray(vendors.type, filter.types) : undefined,
         term
           ? or(ilike(vendors.name, term), ilike(vendors.notes, term))
           : undefined,

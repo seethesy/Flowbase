@@ -35,6 +35,7 @@ import {
   idParam,
   pageRequest,
   parseBody,
+  queryList,
   queryParam,
   recordRunner,
   sendPage,
@@ -147,9 +148,14 @@ export function inventoryRoutes(options: {
     const list = inventoryListSchema.safeParse(c.req.query("list"));
     requireList(c, list.success ? list.data : "master", "read");
     const kind = itemKindSchema.safeParse(c.req.query("kind"));
-    const sectionId = uuid.safeParse(c.req.query("sectionId"));
-    if (queryParam(c, "sectionId") && !sectionId.success)
+    // FLOW-586: a list filter repeats its parameter. Ids that aren't ids match nothing.
+    const ids = (key: string) => queryList(c, key, uuid);
+    const sectionId = ids("sectionId");
+    const categoryId = ids("categoryId");
+    const typeId = ids("typeId");
+    if ((queryParam(c, "sectionId") && !sectionId) || (queryParam(c, "categoryId") && !categoryId) || (queryParam(c, "typeId") && !typeId))
       return sendPage(c, { rows: [], next: null });
+    const texts = (key: string) => queryList(c, key, z.string().min(1));
     return sendPage(
       c,
       await record(c, (db, actor) =>
@@ -159,15 +165,15 @@ export function inventoryRoutes(options: {
           kind: kind.success ? kind.data : undefined,
           subtype: queryParam(c, "subtype"),
           excludeSubtypes: queryParam(c, "excludeSubtypes")?.split(",").filter(Boolean),
-          category: queryParam(c, "category"),
-          categoryId: queryParam(c, "categoryId"),
-          typeId: queryParam(c, "typeId"),
-          sectionId: sectionId.success ? sectionId.data : undefined,
-          vendor: queryParam(c, "vendor"),
+          category: texts("category"),
+          categoryId,
+          typeId,
+          sectionId,
+          vendor: texts("vendor"),
           belowPar: flag(c, "belowPar"),
           search: queryParam(c, "search"),
-          tier: queryParam(c, "tier"),
-          subcategory: queryParam(c, "subcategory"),
+          tier: texts("tier"),
+          subcategory: texts("subcategory"),
         }, pageRequest(c)),
       ),
     );

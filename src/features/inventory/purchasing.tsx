@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { useNavigate } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { isDeletableList, orderListStatuses, type OrderList, type OrderListStatus } from "../../../shared/order-lists";
@@ -9,7 +10,6 @@ import { useDeletable } from "../../app/live-edit/deletable";
 import { centsLabel } from "./inventory-labels";
 import { useResource } from "../../app/useResource";
 import { Button, DataTable, DetailDrawer, FilterBar, FormField, LoadingSkeleton, ErrorText } from "../../components/shared";
-import { Dropdown } from "../../components/ui/Dropdown";
 import { orderListsApi } from "../../services/order-lists";
 import { weekday } from "../events/calendar-entries";
 import { LayoutItem } from "../../app/live-edit/layout-row";
@@ -57,12 +57,13 @@ const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
 export function OrderListsTable() {
   const navigate = useNavigate();
   const lists = useResource(["order-lists"], orderListsApi.list);
-  const [status, setStatus] = useState<OrderListStatus | "">("");
+  const [status, setStatus] = useState<OrderListStatus[]>([]);
+  const filters = useFilterSet({ status: [status, setStatus, []] });
   const [creating, setCreating] = useState(false);
   const { can } = usePermissions();
   const canEdit = can("order_lists.write");
   const deletable = useDeletable("order_list", lists.reload);
-  const rows = (lists.data ?? []).filter((list) => !status || list.status === status);
+  const rows = (lists.data ?? []).filter((list) => !status.length || status.includes(list.status));
   const columns: ColumnDef<OrderList, unknown>[] = [
     {
       id: "status",
@@ -105,6 +106,18 @@ export function OrderListsTable() {
               <Button onClick={() => setCreating(true)}><T id="purchasing.page.new-order-list">+ New order list</T></Button>
             </Allowed>
           </div>
+          <FilterBar state={filters} actionsOf="purchasing.table">
+            <LayoutItem id="purchasing.status" name="Status"><MultiFilter
+              label="Status"
+              value={status}
+              options={orderListStatuses.map((value) => ({
+                value,
+                label: <LabelT id="labels.order-list-status" value={value}>{statusLabels[value]}</LabelT>,
+                text: statusLabels[value],
+              }))}
+              onChange={(next) => setStatus(next as OrderListStatus[])}
+            /></LayoutItem>
+          </FilterBar>
           <p className="inventory-flow">
             <T id="purchasing.page.how-an-order-list-moves">How an order list moves:</T>
             {flow.map((value, index) => (
@@ -114,22 +127,6 @@ export function OrderListsTable() {
               </span>
             ))}
           </p>
-          <FilterBar>
-            <LayoutItem id="purchasing.status" name="Status"><Dropdown
-              variant="filter"
-              aria-label="Status"
-              value={status}
-              options={[
-                { value: "", label: <T id="purchasing.page.all-statuses">All statuses</T>, text: "All statuses" },
-                ...orderListStatuses.map((value) => ({
-                  value,
-                  label: <LabelT id="labels.order-list-status" value={value}>{statusLabels[value]}</LabelT>,
-                  text: statusLabels[value],
-                })),
-              ]}
-              onValueChange={(next) => setStatus(next as OrderListStatus | "")}
-            /></LayoutItem>
-          </FilterBar>
           {lists.error ? (
             <ErrorText message={lists.error} />
           ) : !lists.data ? (

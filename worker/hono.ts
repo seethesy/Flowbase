@@ -179,6 +179,16 @@ export function idParam(c: AppContext, what: string, name = "id"): string {
 // A query string value, with an empty one read as absent (FLOW-313).
 export const queryParam = (c: AppContext, key: string) =>
   c.req.query(key) || undefined;
+// FLOW-586: a multi-select filter's values, one parameter each
+// (`?type=a&type=b`). Values the schema rejects are dropped; none left is
+// undefined, so the filter is off.
+export function queryList<S extends z.ZodType>(c: AppContext, key: string, schema: S): z.output<S>[] | undefined {
+  const values = (c.req.queries(key) ?? []).flatMap((value) => {
+    const parsed = schema.safeParse(value.trim());
+    return parsed.success ? [parsed.data as z.output<S>] : [];
+  });
+  return values.length ? [...new Set(values)] : undefined;
+}
 
 // Parses a JSON body; the first validation message becomes the error message.
 export async function parseBody<S extends z.ZodType>(

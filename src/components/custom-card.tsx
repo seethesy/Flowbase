@@ -8,8 +8,11 @@ import { cardTitle, layoutItemGone, type CardConfig } from "../../shared/layout"
 import type { Actor } from "../../shared/access";
 import { T } from "../app/copy";
 import { usePermissions } from "../app/permissions";
-import { cardRequestPath, cardsApi } from "../services/layout";
+import { cardFields, cardRequestPath, cardsApi } from "../services/layout";
 import { BoxesView, FieldEditorContext } from "./layout-boxes";
+import { PickRecordPrompt, RecordPicker, useRecordPick } from "./record-picker";
+import { recordPickerDetailPath, recordPickerShown } from "../../shared/record-picker";
+import { ApiRequestError } from "../services/core";
 import { FieldLabel, FieldValue } from "./layout-fields";
 import { CONTENT_ORGANIZER_SOURCE } from "../../shared/organizers";
 import { ErrorText, FoldBody, LoadingIndicator, rowOpenProps, useCardFolding } from "./shared";
@@ -53,19 +56,26 @@ export function cardProblem(
 export const refreshCards = () => queryClient.invalidateQueries({ queryKey: ["layout-card"] });
 
 // preview (FLOW-327): the card builder's live preview, without the header's
-// layout controls.
-export function CustomCard({ card, cardId, record, preview = false, titleHidden = false, organizer = false }: { card: CardConfig; cardId: string; record: Record_; preview?: boolean; titleHidden?: boolean; organizer?: boolean }) {
+// layout controls. pageKey keeps a record picker's pick per page (FLOW-585).
+export function CustomCard({ card, cardId, record, pageKey = "preview", preview = false, titleHidden = false, organizer = false }: { card: CardConfig; cardId: string; record: Record_; pageKey?: string; preview?: boolean; titleHidden?: boolean; organizer?: boolean }) {
   const { actor } = usePermissions();
   const navigate = useNavigate();
   // FLOW-580: a Card or Note organizer shows its content and reads no rows.
   const contentOnly = Boolean(card.organizer);
   const target = contentOnly ? null : cardTarget(card, record);
-  const path = target ? cardRequestPath(card, target.source, record?.id ?? null, target.relationPath) : null;
+  // FLOW-585: with a record picker, the organizer shows the viewer's pick.
+  const picker = contentOnly ? null : recordPickerShown(card, record?.source ?? null);
+  const [pick, setPick] = useRecordPick(pageKey, cardId);
+  const path = picker
+    ? pick ? recordPickerDetailPath(picker, pick, cardFields(card)) : null
+    : target ? cardRequestPath(card, target.source, record?.id ?? null, target.relationPath) : null;
   const rows = useQuery({
     queryKey: ["layout-card", target?.source ?? null, cardId, path],
-    queryFn: () => cardsApi.rows(path!, card.source.type === "record"),
+    queryFn: () => cardsApi.rows(path!, picker !== null || card.source.type === "record"),
     enabled: path !== null,
   }, queryClient);
+  // A pick that is gone, or no longer the viewer's to see, asks for a new one.
+  const pickLost = picker !== null && rows.error instanceof ApiRequestError && (rows.error.status === 404 || rows.error.status === 403);
   const source = target?.source;
   const problem = cardProblem(card, source ?? null, actor);
   // FLOW-463: a custom card folds when the Admin lets people collapse it. A
@@ -101,10 +111,13 @@ export function CustomCard({ card, cardId, record, preview = false, titleHidden 
         </FoldBody>
       ) : (
       <FoldBody fold={fold}>
+      {picker && <RecordPicker source={picker} value={pick} picked={pickLost ? null : rows.data?.[0] ?? null} onPick={setPick} />}
       {problem === "no-source" || !source ? (
         <p role="alert" className="error-message">
           <T id="layout.custom-card.no-source">This card's source isn't available on this page.</T>
         </p>
+      ) : picker && (!path || pickLost) ? (
+        <PickRecordPrompt source={picker} />
       ) : !path ? (
         <p className="muted">
           <T id="layout.custom-card.no-data">No data</T>

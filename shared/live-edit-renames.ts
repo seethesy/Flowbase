@@ -587,6 +587,16 @@ export const liveEditRenames: LiveEditRenames = {
       "proposal-editor.toolbar.split",
       "proposal-editor.toolbar.text-color",
       "proposal-editor.warnings.intro",
+      // FLOW-586: multi-select filters read "Status", or "Status · 2", in place
+      // of an "All …" first option.
+      "beo-list.filters.all-owners",
+      "beo-list.filters.all-statuses",
+      "inventory-lists.inventory-list.all-vendors",
+      "leads.inbox.all-statuses",
+      "production.overview.all-events",
+      "production.overview.all-teams",
+      "production.overview.all-types",
+      "purchasing.page.all-statuses",
     ],
     blocks: [
       // FLOW-487: the Bar plan card, replaced by the Drinks card.
@@ -649,6 +659,25 @@ export const liveEditRenames: LiveEditRenames = {
       "inventory.purchasing/lists",
       "kitchen.orders/order-lists",
       "inventory.list/shortcuts",
+      // FLOW-586: each page's filters moved into its table's organizer.
+      "beos.library/filters",
+      "beos.list/filters",
+      "calendar.page/layers",
+      "documents.library/filters",
+      "documents.library/types",
+      "documents.templates/filters",
+      "inventory.bar/filters",
+      "inventory.consumables/filters",
+      "inventory.list/filters",
+      "kitchen.menus/filters",
+      "leads.dashboard/filters",
+      "production.overview/filters",
+      "proposals.library/filters",
+      "recipes.client-book/filters",
+      "recipes.list/filters",
+      "reports.time/filters",
+      "staff.list/filters",
+      "tasks.all/filters",
     ],
   },
 };

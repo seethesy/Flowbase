@@ -45,6 +45,7 @@ import { centsLabel, kindLabels, subtypeLabel } from "./inventory-labels";
 import "./vendors.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { useTableWhere } from "../../components/table-filters";
+import { MultiFilter, optionsOf, useFilterSet } from "../../components/filter-row";
 import { T, useCopy, LabelT, joined } from "../../app/copy";
 
 const daysLabel = (days: Weekday[]) =>
@@ -63,16 +64,17 @@ export function VendorList() {
   const searchVendorsPlaceholder = useCopy("vendors.vendor-list.search-vendors.placeholder", "Search vendors…");
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
-  const [type, setType] = useState<VendorType | "">("");
+  const [types, setTypes] = useState<string[]>([]);
   const [archived, setArchived] = useState(false);
+  const filters = useFilterSet({ search: [search, setSearch, ""], types: [types, setTypes, []], archived: [archived, setArchived, false] });
   const [create, setCreate] = useState(false);
   const term = useDebounced(search.trim());
   const tableWhere = useTableWhere("vendors.vendor-list");
   const vendors = usePagedList(
-    ["vendors", "list", archived, type, term, tableWhere],
+    ["vendors", "list", archived, types, term, tableWhere],
     (cursor) =>
       vendorsApi.list(
-        { archived, type: type || undefined, search: term || undefined, tableWhere },
+        { archived, type: types, search: term || undefined, tableWhere },
         cursor,
       ),
   );
@@ -182,44 +184,31 @@ export function VendorList() {
           </Button>
         </Allowed>
       </InventoryHeading>
-      <FilterBar table="vendors.vendor-list">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={searchVendorsPlaceholder} copyId="vendors.vendor-list.search-vendors.placeholder"
-        />
-        <Dropdown
-          aria-label="Vendor type"
-          value={type}
-          onChange={(e) =>
-            setType(e.target.value ? vendorTypeSchema.parse(e.target.value) : "")
-          }
-        >
-          <option value="">All types</option>
-          {vendorTypeSchema.options.map((option) => (
-            <option key={option} value={option}>
-              {vendorTypeLabels[option]}
-            </option>
-          ))}
-        </Dropdown>
-        <label className="checkbox-filter">
-          <RoundCheck
-            checked={archived}
-            onChange={(e) => setArchived(e.target.checked)}
-          />
-          <T id="vendors.vendor-list.show-archived">Show archived</T>
-        </label>
-        <span className="result-count">
-          {vendors.hasMore ? <T id="vendors.vendor-list.vendors-2" values={{ dataCount: data.length }}>{"{dataCount}+ vendors"}</T> : <T id="vendors.vendor-list.vendors-3" values={{ dataCount: data.length }}>{"{dataCount} vendors"}</T>}
-        </span>
-      </FilterBar>
-      {vendors.error ? (
-        <ErrorText message={vendors.error} />
-      ) : vendors.loading && !vendors.data ? (
-        <LoadingSkeleton />
-      ) : (
-        <PageGrid pageKey="vendors.list">
-          <Block id="list" name="List" h={24}>
+      <PageGrid pageKey="vendors.list">
+        <Block id="list" name="List" h={24}>
+          <FilterBar table="vendors.vendor-list" state={filters}>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder={searchVendorsPlaceholder} copyId="vendors.vendor-list.search-vendors.placeholder"
+            />
+            <MultiFilter label="Type" options={optionsOf(vendorTypeLabels, vendorTypeSchema.options)} value={types} onChange={setTypes} />
+            <label className="checkbox-filter">
+              <RoundCheck
+                checked={archived}
+                onChange={(e) => setArchived(e.target.checked)}
+              />
+              <T id="vendors.vendor-list.show-archived">Show archived</T>
+            </label>
+            <span className="result-count">
+              {vendors.hasMore ? <T id="vendors.vendor-list.vendors-2" values={{ dataCount: data.length }}>{"{dataCount}+ vendors"}</T> : <T id="vendors.vendor-list.vendors-3" values={{ dataCount: data.length }}>{"{dataCount} vendors"}</T>}
+            </span>
+          </FilterBar>
+          {vendors.error ? (
+            <ErrorText message={vendors.error} />
+          ) : vendors.loading && !vendors.data ? (
+            <LoadingSkeleton />
+          ) : (
           <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="vendors.vendor-list"
             data={data}
             columns={columns}
@@ -229,9 +218,9 @@ export function VendorList() {
             exportAll={vendors.loadAll}
             paging={vendors}
           />
+          )}
         </Block>
-          </PageGrid>
-      )}
+      </PageGrid>
       {create && (
         <VendorForm
           onClose={() => setCreate(false)}

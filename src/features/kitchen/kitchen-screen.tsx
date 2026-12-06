@@ -9,6 +9,7 @@ import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
 import { Button, DetailDrawer, FilterBar, LoadingSkeleton, PageHeader, ErrorText } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
+import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { eventsApi, recipesApi } from "../../services/core";
 import { documentsApi } from "../../services/documents";
 import { weekday } from "../events/calendar-entries";
@@ -133,7 +134,8 @@ const filterLabels: Record<"" | MenuKind, string> = { "": "All menus", event: "E
 export function MenusPage() {
   const { can } = usePermissions();
   const menus = useResource(["documents", "menus"], () => documentsApi.list({ docType: "menu" }));
-  const [kind, setKind] = useState<"" | MenuKind>("");
+  const [kind, setKind] = useState<MenuKind[]>([]);
+  const filters = useFilterSet({ kind: [kind, setKind, []] });
   const [uploading, setUploading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
@@ -142,7 +144,8 @@ export function MenusPage() {
     kind: (document.group === "recipe_book" ? "recipe_book"
       : document.recordType === "event" ? "event" : "seasonal") as MenuKind,
   }));
-  const shown = cards.filter((card) => !kind || card.kind === kind);
+  const shown = cards.filter((card) => !kind.length || kind.includes(card.kind));
+  const booksOnly = kind.length === 1 && kind[0] === "recipe_book";
   // FLOW-301: the client recipe book (all dishes) is generated and stored as a PDF.
   const generateBook = async () => {
     setGenerating(true);
@@ -164,22 +167,19 @@ export function MenusPage() {
         )}
       </KitchenHeading>
       <PageGrid pageKey="kitchen.menus">
-        <Block id="filters" name="Filters" h={3}>
-          <FilterBar>
-            <LayoutItem id="kitchen-screen.menus" name="Menus"><Dropdown
-              variant="filter"
-              aria-label="Menus"
+        <Block id="menus" name="Menus" h={24}>
+          <FilterBar state={filters} views={false}>
+            <LayoutItem id="kitchen-screen.menus" name="Menus"><MultiFilter
+              label="Menus"
               value={kind}
-              options={(["", "event", "seasonal", "recipe_book"] as const).map((value) => ({
+              options={(["event", "seasonal", "recipe_book"] as const).map((value) => ({
                 value,
-                label: <LabelT id="labels.menu-filter" value={value || "all"}>{filterLabels[value]}</LabelT>,
+                label: <LabelT id="labels.menu-filter" value={value}>{filterLabels[value]}</LabelT>,
                 text: filterLabels[value],
               }))}
-              onValueChange={(next) => setKind(next as "" | MenuKind)}
+              onChange={(next) => setKind(next as MenuKind[])}
             /></LayoutItem>
           </FilterBar>
-        </Block>
-        <Block id="menus" name="Menus" h={24}>
           <ErrorText message={menus.error} />
           <ErrorText message={error} />
           {!menus.data && !menus.error && <LoadingSkeleton />}
@@ -205,10 +205,10 @@ export function MenusPage() {
               );
             })}
           </ul>
-          {menus.data && !shown.length && kind !== "recipe_book" && (
+          {menus.data && !shown.length && !booksOnly && (
             <p className="muted"><T id="kitchen-screen.menus.no-menu-documents-yet">No menu documents yet. Upload one, or set a document's type to Menu.</T></p>
           )}
-          {menus.data && !shown.length && kind === "recipe_book" && (
+          {menus.data && !shown.length && booksOnly && (
             <p className="muted"><T id="kitchen-screen.menus.no-recipe-books-yet">No recipe books yet. Generate one here or from the client recipe book.</T></p>
           )}
         </Block>

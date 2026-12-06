@@ -22,6 +22,7 @@ import {
   dueBucket,
   dueBounds,
   NEEDS_DELEGATION_DAYS,
+  taskFilterValues,
   type ChecklistItemUpdate,
   type Task,
   type TaskDashboard,
@@ -29,7 +30,9 @@ import {
   type TaskDueBucket,
   type TaskFilter,
   type TaskPerson,
+  type TaskStatus,
   type TaskSummary,
+  type TaskType,
   type TaskUpdate,
   type taskInputSchema,
 } from "../../../shared/tasks";
@@ -107,16 +110,18 @@ function listWhere(actor: Actor, filter: TaskFilter, now: Date) {
     isNull(tasks.archivedAt),
     visibleTasks(actor),
     filter.mine ? involving(actor.userId) : undefined,
-    filter.type ? eq(tasks.type, filter.type) : undefined,
+    filter.type ? inArray(tasks.type, taskFilterValues(filter.type) as TaskType[]) : undefined,
     filter.status
-      ? eq(tasks.status, filter.status)
+      ? inArray(tasks.status, taskFilterValues(filter.status) as TaskStatus[])
       : filter.includeDone
         ? undefined
         : ne(tasks.status, "done"),
-    filter.eventId ? eq(tasks.eventId, filter.eventId) : undefined,
-    filter.assigneeId ? assignedTo(filter.assigneeId) : undefined,
-    filter.overseerId ? managedBy(filter.overseerId) : undefined,
-    filter.unassigned ? unassigned : undefined,
+    filter.eventId ? inArray(tasks.eventId, taskFilterValues(filter.eventId)) : undefined,
+    // FLOW-586: any of the chosen assignees, or nobody when Unassigned is chosen too.
+    filter.assigneeId || filter.unassigned
+      ? or(...taskFilterValues(filter.assigneeId).map(assignedTo), filter.unassigned ? unassigned : undefined)
+      : undefined,
+    filter.overseerId ? or(...taskFilterValues(filter.overseerId).map(managedBy)) : undefined,
     filter.due ? dueIn(filter.due, now) : undefined,
   );
 }

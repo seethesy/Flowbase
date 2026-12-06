@@ -6,8 +6,8 @@ import { cancelEditing, editorBar, saveAndExit, startEditing } from "../live-edi
 // a reload on this device. The next Edit page offers them; Pick up shows them
 // as unsaved, Throw them away and Save leave no notice behind.
 
-const KEY = "inventory.bar";
-const PATH = "/#/inventory/bar";
+const KEY = "inventory.photos";
+const PATH = "/#/inventory/photos";
 // FLOW-538: no sidebar while editing; the changes are the page's own words.
 const words = (page: Page, text: string) => page.locator(".page-zoom").getByText(text, { exact: true });
 const editText = (page: Page) => page.getByRole("dialog", { name: "Edit text" });
@@ -16,9 +16,9 @@ const notice = (page: Page) => page.getByRole("region", { name: "Unsaved changes
 async function seed(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH);
-  expect((await putLayout(page, KEY, rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0)]))).status).toBe(200);
+  expect((await putLayout(page, KEY, rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 1, 0)]))).status).toBe(200);
   await page.reload();
-  await expect(viewBlock(page, KEY, "list")).toBeVisible();
+  await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
 }
 async function rename(page: Page, from: string, to: string) {
   await words(page, from).first().dblclick();
@@ -29,13 +29,13 @@ async function rename(page: Page, from: string, to: string) {
 // Three changes: a page layout (Filters moves right) and two wordings.
 async function threeChanges(page: Page) {
   await startEditing(page);
-  await namedBlock(page, KEY, "Filters").focus();
+  await namedBlock(page, KEY, "Photo filters").focus();
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
-  await rename(page, "New Bar Item", "Add a bottle");
-  await rename(page, "Inventory", "Stockroom");
+  await rename(page, "Upload photos", "Add photos");
+  await rename(page, "Photos for the inventory team.", "Stockroom");
   await expect(editorBar(page).getByText("3 unsaved changes")).toBeVisible();
   // Kept a second after the last change.
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("flowbase.live-edit-draft.")))).toBe(true);
@@ -45,16 +45,16 @@ test("3 changes survive a reload: the notice offers them and Pick up shows all 3
   await seed(page);
   await threeChanges(page);
   await page.reload();
-  await expect(viewBlock(page, KEY, "list")).toBeVisible();
+  await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
   // Nothing was saved.
-  await expect(words(page, "New Bar Item")).toBeVisible();
+  await expect(words(page, "Upload photos")).toBeVisible();
   await startEditing(page);
   await expect(notice(page)).toContainText("You have 3 unsaved changes from");
   await notice(page).getByRole("button", { name: "Pick up where I left off" }).click();
   await expect(notice(page)).toHaveCount(0);
   await expect(editorBar(page).getByText("3 unsaved changes")).toBeVisible();
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
-  await expect(words(page, "Add a bottle")).toBeVisible();
+  await expect(words(page, "Add photos")).toBeVisible();
   await expect(words(page, "Stockroom").first()).toBeVisible();
   await cancelEditing(page);
 });
@@ -80,7 +80,7 @@ test("after Save, reloading and editing shows no notice (AC3)", async ({ page })
   await threeChanges(page);
   await saveAndExit(page);
   await page.reload();
-  await expect(words(page, "Add a bottle")).toBeVisible();
+  await expect(words(page, "Add photos")).toBeVisible();
   await startEditing(page);
   await expect(editorBar(page)).toBeVisible();
   await expect(notice(page)).toHaveCount(0);

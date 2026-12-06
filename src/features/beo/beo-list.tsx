@@ -25,6 +25,7 @@ import { NewBeoButton } from "./new-beo";
 import { ImportBeoButton } from "./import-beo";
 import "./beo-list.css";
 import { LayoutItem } from "../../app/live-edit/layout-row";
+import { MultiFilter, useFilterSet } from "../../components/filter-row";
 
 // The Events screen's BEOs tab (FLOW-265): every event's BEO the viewer may open,
 // with its version, status (Final = approved on a Finished event, A1), owner,
@@ -57,23 +58,23 @@ const eventDay = (row: BeoListRow) => {
 export function BeoListPage() {
   const navigate = useNavigate();
   const [when, setWhen] = useState<BeoListWhen>("upcoming");
-  const [status, setStatus] = useState<BeoListStatus | "">("");
-  const [owner, setOwner] = useState("");
-  const beos = useResource(["beos", when, status, owner], () =>
-    beoApi.list({ when, status: status || undefined, owner: owner || undefined }),
-  );
-  // Owner choices: the owners of the BEOs in view, and the chosen one.
+  const [status, setStatus] = useState<BeoListStatus[]>([]);
+  const [owner, setOwner] = useState<string[]>([]);
+  const filters = useFilterSet({ when: [when, setWhen, "upcoming"], status: [status, setStatus, []], owner: [owner, setOwner, []] });
+  // FLOW-586: Status and Owner pick any number, matched here on the BEOs in view.
   const ownerList = useResource(["beos", when, "owners"], () => beoApi.list({ when }));
+  const beos = {
+    ...ownerList,
+    data: ownerList.data?.filter((row) =>
+      (!status.length || status.includes(row.status)) && (!owner.length || (row.owner !== null && owner.includes(row.owner.id)))),
+  };
   const owners = [
     ...new Map(
       (ownerList.data ?? []).flatMap((row) => (row.owner ? [[row.owner.id, row.owner.name] as const] : [])),
     ),
   ].sort((a, b) => a[1].localeCompare(b[1]));
   const [selected, setSelected] = useState<BeoListRow | null>(null);
-  const deletable = useDeletable("beo", () => {
-    beos.reload();
-    ownerList.reload();
-  });
+  const deletable = useDeletable("beo", () => ownerList.reload());
 
   const columns: ColumnDef<BeoListRow, unknown>[] = [
     { id: "event", header: "Event", accessorFn: (row) => row.eventTitle },
@@ -113,8 +114,8 @@ export function BeoListPage() {
     <>
       <EventsHeading tab="beos"><LayoutItem id="beo-list.import-beo" name="Import BEO"><ImportBeoButton /></LayoutItem><LayoutItem id="beo-list.new-beo" name="New BEO"><NewBeoButton /></LayoutItem></EventsHeading>
       <PageGrid pageKey="beos.list">
-      <Block id="filters" name="Filters" h={3}>
-      <FilterBar>
+      <Block id="list" name="List" h={24}>
+      <FilterBar state={filters} actionsOf="beo-list.table">
         <LayoutItem id="beo-list.when" name="When"><Dropdown
           variant="filter"
           aria-label="When"
@@ -126,33 +127,23 @@ export function BeoListPage() {
           }))}
           onValueChange={(next) => setWhen(next as BeoListWhen)}
         /></LayoutItem>
-        <LayoutItem id="beo-list.status" name="Status"><Dropdown
-          variant="filter"
-          aria-label="Status"
+        <LayoutItem id="beo-list.status" name="Status"><MultiFilter
+          label="Status"
           value={status}
-          options={[
-            { value: "", label: <T id="beo-list.filters.all-statuses">All statuses</T>, text: "All statuses" },
-            ...beoListStatuses.map((value) => ({
-              value,
-              label: <LabelT id="labels.beo-list-status" value={value}>{beoListStatusLabels[value]}</LabelT>,
-              text: beoListStatusLabels[value],
-            })),
-          ]}
-          onValueChange={(next) => setStatus(next as BeoListStatus | "")}
+          options={beoListStatuses.map((value) => ({
+            value,
+            label: <LabelT id="labels.beo-list-status" value={value}>{beoListStatusLabels[value]}</LabelT>,
+            text: beoListStatusLabels[value],
+          }))}
+          onChange={(next) => setStatus(next as BeoListStatus[])}
         /></LayoutItem>
-        <LayoutItem id="beo-list.owner" name="Owner"><Dropdown
-          variant="filter"
-          aria-label="Owner"
+        <LayoutItem id="beo-list.owner" name="Owner"><MultiFilter
+          label="Owner"
           value={owner}
-          options={[
-            { value: "", label: <T id="beo-list.filters.all-owners">All owners</T>, text: "All owners" },
-            ...owners.map(([id, name]) => ({ value: id, label: name })),
-          ]}
-          onValueChange={setOwner}
+          options={owners.map(([id, name]) => ({ value: id, label: name }))}
+          onChange={setOwner}
         /></LayoutItem>
       </FilterBar>
-      </Block>
-      <Block id="list" name="List" h={24}>
       <ErrorText message={beos.error} />
       {!beos.data && !beos.error && <LoadingSkeleton />}
       {beos.data && (

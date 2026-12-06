@@ -15,6 +15,7 @@ import { orderListsApi } from "../../services/order-lists";
 import { weekday } from "./calendar-entries";
 import { EventsHeading } from "./events-heading";
 import "./production.css";
+import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { LayoutItem } from "../../app/live-edit/layout-row";
 
 const when = (instant: string) => {
@@ -97,9 +98,12 @@ export function ProductionOverviewPage() {
   const navigate = useNavigate();
   const { can } = usePermissions();
   const [days, setDays] = useState<ProductionWindow>(7);
-  const [eventId, setEventId] = useState("");
-  const [team, setTeam] = useState("");
-  const [type, setType] = useState("");
+  const [eventId, setEventId] = useState<string[]>([]);
+  const [team, setTeam] = useState<string[]>([]);
+  const [type, setType] = useState<string[]>([]);
+  const filters = useFilterSet({
+    days: [days, setDays, 7], team: [team, setTeam, []], type: [type, setType, []], eventId: [eventId, setEventId, []],
+  });
   const [error, setError] = useState("");
   const [answering, setAnswering] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
@@ -144,36 +148,16 @@ export function ProductionOverviewPage() {
       const list = await orderListsApi.create(from < item.eventDate ? from : item.eventDate, item.eventDate);
       navigate(`/inventory/orders/${list.id}`);
     });
-  const readiness = (overview.data?.readiness ?? []).filter((check) => !eventId || check.eventId === eventId);
+  const readiness = (overview.data?.readiness ?? []).filter((check) => !eventId.length || eventId.includes(check.eventId));
   const shownDays = (overview.data?.days ?? [])
     .map((day) => ({
       ...day,
-      items: day.items.filter((item) => (!eventId || item.eventId === eventId) && (!team || item.team === team) && (!type || item.type === type)),
+      items: day.items.filter((item) => (!eventId.length || eventId.includes(item.eventId)) && (!team.length || team.includes(item.team)) && (!type.length || type.includes(item.type))),
     }))
     .filter((day) => day.items.length || day.overcommitted || day.truckConflict || day.staffOvercommitted);
   return <>
     <EventsHeading tab="production" />
     <PageGrid pageKey="production.overview">
-    <Block id="filters" name="Filters" h={3}>
-    <FilterBar>
-      <LayoutItem id="production.days" name="Days"><Dropdown variant="filter" aria-label="Days" value={String(days)}
-        options={productionWindows.map((value) => ({ value: String(value),
-          label: <T id="production.overview.next-days" values={{ days: value }}>{"Next {days} days"}</T>, text: `Next ${value} days` }))}
-        onValueChange={(next) => setDays(Number(next) as ProductionWindow)} /></LayoutItem>
-      <LayoutItem id="production.team" name="Team"><Dropdown variant="filter" aria-label="Team" value={team}
-        options={[{ value: "", label: <T id="production.overview.all-teams">All teams</T>, text: "All teams" },
-          ...teams.map((value) => ({ value, label: value }))]}
-        onValueChange={setTeam} /></LayoutItem>
-      <LayoutItem id="production.type" name="Type"><Dropdown variant="filter" aria-label="Type" value={type}
-        options={[{ value: "", label: <T id="production.overview.all-types">All types</T>, text: "All types" },
-          ...workTypes.map((value) => ({ value, label: <LabelT id="labels.production-type" value={value}>{typeLabels[value]}</LabelT>, text: typeLabels[value] }))]}
-        onValueChange={setType} /></LayoutItem>
-      <LayoutItem id="production.event" name="Event"><Dropdown variant="filter" aria-label="Event" value={eventId}
-        options={[{ value: "", label: <T id="production.overview.all-events">All events</T>, text: "All events" },
-          ...events.map(([id, title]) => ({ value: id, label: title }))]}
-        onValueChange={setEventId} /></LayoutItem>
-    </FilterBar>
-    </Block>
     <Block id="readiness" name="Readiness questions" h={6}>
     <ErrorText message={error} />
     <ErrorText message={overview.error} />
@@ -200,6 +184,19 @@ export function ProductionOverviewPage() {
     </section>}
     </Block>
     <Block id="days" name="Days" h={30}>
+    <FilterBar state={filters} actionsOf="production.days">
+      <LayoutItem id="production.days" name="Days"><Dropdown variant="filter" aria-label="Days" value={String(days)}
+        options={productionWindows.map((value) => ({ value: String(value),
+          label: <T id="production.overview.next-days" values={{ days: value }}>{"Next {days} days"}</T>, text: `Next ${value} days` }))}
+        onValueChange={(next) => setDays(Number(next) as ProductionWindow)} /></LayoutItem>
+      <LayoutItem id="production.team" name="Team"><MultiFilter label="Team" value={team}
+        options={teams.map((value) => ({ value, label: value }))} onChange={setTeam} /></LayoutItem>
+      <LayoutItem id="production.type" name="Type"><MultiFilter label="Type" value={type}
+        options={workTypes.map((value) => ({ value, label: <LabelT id="labels.production-type" value={value}>{typeLabels[value]}</LabelT>, text: typeLabels[value] }))}
+        onChange={setType} /></LayoutItem>
+      <LayoutItem id="production.event" name="Event"><MultiFilter label="Event" value={eventId}
+        options={events.map(([id, title]) => ({ value: id, label: title }))} onChange={setEventId} /></LayoutItem>
+    </FilterBar>
     {overview.data && !shownDays.length && <p className="muted"><T id="production.production-overview-page.no-matching-work">No matching work.</T></p>}
     {shownDays.map((day) => <section key={day.date} className="production-day" aria-label={weekday(day.date)}>
       <header>

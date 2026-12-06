@@ -15,8 +15,8 @@ import { cancelEditing, editorBar, editorPanel, editPage, inspectorTab, openPane
 // 100%, − and +, Ctrl+scroll, Ctrl+0); edits land the same at any zoom.
 // FLOW-536: each edit session opens in the default view; nothing is kept.
 
-const KEY = "inventory.bar";
-const PATH = "/#/inventory/bar";
+const KEY = "inventory.photos";
+const PATH = "/#/inventory/photos";
 const stored = async () =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, KEY)))[0]?.layout as LayoutDoc | undefined);
 const panel = (page: Page) => editorPanel(page);
@@ -27,12 +27,12 @@ const status = (page: Page) => editorBar(page).getByRole("status");
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
 
 // Filters and List side by side in one row (270 px, FLOW-528).
-async function seed(page: Page, doc = rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0)])) {
+async function seed(page: Page, doc = rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 1, 0)])) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(PATH);
   expect((await putLayout(page, KEY, doc)).status).toBe(200);
   await page.reload();
-  await expect(viewBlock(page, KEY, "list")).toBeVisible();
+  await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
 }
 // An edit session at this zoom (FLOW-536: it lasts only for the session).
 async function editAtZoom(page: Page, percent: number) {
@@ -74,7 +74,7 @@ test("FLOW-538 AC1 (was FLOW-486 AC1, AC2): editing hides the sidebar and leaves
   await expect(sidebar).toBeVisible();
   await startEditing(page);
   await expect(sidebar).toHaveCount(0);
-  await namedBlock(page, KEY, "Filters").focus();
+  await namedBlock(page, KEY, "Photo filters").focus();
   // FLOW-578: Space picks an organizer up (Enter steps inside it).
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
@@ -123,7 +123,7 @@ test("FLOW-486 AC5: Ctrl+\\ and Hide panels hide the editor panel, docked or flo
   await page.keyboard.press("Control+Backslash");
   await expect(panel(page)).toHaveCount(0);
   // The mini toolbar still shows for a selection.
-  await select(page, namedBlock(page, KEY, "List"), "List");
+  await select(page, namedBlock(page, KEY, "Photo gallery"), "Photo gallery");
   await page.keyboard.press("Control+Backslash");
   await expect(panel(page)).toHaveAttribute("data-mode", "floating");
   await panel(page).getByRole("button", { name: "Dock editor panel" }).click();
@@ -149,13 +149,13 @@ test("FLOW-539 AC4 (was FLOW-486 AC6): the editor has no Menu panel; who sees ea
 test("FLOW-490 AC1: at Fit width, cards side by side outside live edit stay side by side, at the width staff see", async ({ page }) => {
   await seed(page);
   const width = await page.locator(".page-zoom").evaluate((element) => (element as HTMLElement).offsetWidth);
-  const [filters, list] = [(await viewBlock(page, KEY, "filters").boundingBox())!, (await viewBlock(page, KEY, "list").boundingBox())!];
+  const [filters, list] = [(await viewBlock(page, KEY, "filters").boundingBox())!, (await viewBlock(page, KEY, "gallery").boundingBox())!];
   expect(Math.abs(filters.y - list.y)).toBeLessThanOrEqual(1);
   await startEditing(page);
   await expect(zoom(page).getByRole("button", { name: "Fit width" })).toHaveAttribute("aria-pressed", "true");
   // Laid out at the same width, drawn smaller to fit beside the editor panel.
   expect(Math.abs((await page.locator(".page-zoom").evaluate((element) => (element as HTMLElement).offsetWidth)) - width)).toBeLessThanOrEqual(1);
-  const [a, b] = [(await editBlock(page, KEY, "filters").boundingBox())!, (await editBlock(page, KEY, "list").boundingBox())!];
+  const [a, b] = [(await editBlock(page, KEY, "filters").boundingBox())!, (await editBlock(page, KEY, "gallery").boundingBox())!];
   expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
   expect(b.x).toBeGreaterThan(a.x + a.width - 1);
   const area = (await page.locator("main#main-content").boundingBox())!;
@@ -200,13 +200,13 @@ test("FLOW-536 AC1, AC3: the editor reopens in its default view, after a cancel 
     await edge.focus();
     await page.keyboard.press("Shift+ArrowRight");
     await expect(edge).toHaveAttribute("aria-valuenow", "408");
-    await select(page, namedBlock(page, KEY, "List"), "List");
+    await select(page, namedBlock(page, KEY, "Photo gallery"), "Photo gallery");
     await page.getByRole("button", { name: "Float editor panel" }).click();
     await expect(panel(page)).toHaveAttribute("data-mode", "floating");
     if (reopen === "cancel") await cancelEditing(page);
     else {
       await page.reload();
-      await expect(viewBlock(page, KEY, "list")).toBeVisible();
+      await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
     }
     await startEditing(page);
     await expect(zoom(page).getByRole("button", { name: "Fit width" })).toHaveAttribute("aria-pressed", "true");
@@ -236,7 +236,7 @@ async function dragRowEdge(page: Page, dy: number) {
 }
 
 test("FLOW-490 AC3: at 70%, a 100 px drag of a row's edge changes its height as a 143 px drag does at 100%", async ({ page }) => {
-  const doc = rowsDoc([row([10000], 3000), row([10000], 3000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]);
+  const doc = rowsDoc([row([10000], 3000), row([10000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 0, 1)]);
   await seed(page, doc);
   await editAtZoom(page, 100);
   const at100 = await dragRowEdge(page, 143);
@@ -250,14 +250,14 @@ test("FLOW-490 AC3: at 70%, a 100 px drag of a row's edge changes its height as 
 });
 
 test("FLOW-490 AC4: at 70%, free placement and arrow-key nudges store the same position as at 100%", async ({ page }) => {
-  await seed(page, rowsDoc([row([10000], 4000), row([10000], 3000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
+  await seed(page, rowsDoc([row([10000], 4000), row([10000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 0, 1)]));
   await editAtZoom(page, 70);
-  await select(page, namedBlock(page, KEY, "List"), "List");
+  await select(page, namedBlock(page, KEY, "Photo gallery"), "Photo gallery");
   const layout = await inspectorTab(page, "Layout");
   await layout.getByRole("group", { name: "Placement" }).getByRole("button", { name: "Free", exact: true }).click();
-  await expect(status(page)).toContainText("List is placed freely");
-  const list = page.locator(`[data-grid-key="page:${KEY}"][data-item-id="list"]`);
-  await select(page, list, "List");
+  await expect(status(page)).toContainText("Photo gallery is placed freely");
+  const list = page.locator(`[data-grid-key="page:${KEY}"][data-item-id="gallery"]`);
+  await select(page, list, "Photo gallery");
   // The same drags as FLOW-462's at 100% (free-placement.spec.ts), in screen px
   // at 70%: half the cell each way from the lower right handle, then a quarter
   // of the cell to the right by the name tag.
@@ -271,22 +271,22 @@ test("FLOW-490 AC4: at 70%, free placement and arrow-key nudges store the same p
   };
   const handle = (await list.locator('[data-handle="se"]').boundingBox())!;
   await drag({ x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }, -area.width / 2, -area.height / 2);
-  await expect(status(page)).toHaveText("List is 50% wide and 50% tall in its cell.");
+  await expect(status(page)).toHaveText("Photo gallery is 50% wide and 50% tall in its cell.");
   await drag(await dragPoint(list), area.width / 4, 0);
-  await expect(status(page)).toHaveText("List is at 25% across, 0% down of its cell.");
+  await expect(status(page)).toHaveText("Photo gallery is at 25% across, 0% down of its cell.");
   // The arrow keys nudge by 0.5%, Shift+arrow by 5%, whatever the zoom.
   await list.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(status(page)).toHaveText("List is at 25.5% across, 0% down of its cell.");
+  await expect(status(page)).toHaveText("Photo gallery is at 25.5% across, 0% down of its cell.");
   await page.keyboard.press("Shift+ArrowDown");
-  await expect(status(page)).toHaveText("List is at 25.5% across, 5% down of its cell.");
+  await expect(status(page)).toHaveText("Photo gallery is at 25.5% across, 5% down of its cell.");
   await saveAndExit(page);
-  expect((await stored())!.blocks.find((block) => block.id === "list")).toMatchObject({ free: { x: 2550, y: 500, w: 5000, h: 5000 } });
+  expect((await stored())!.blocks.find((block) => block.id === "gallery")).toMatchObject({ free: { x: 2550, y: 500, w: 5000, h: 5000 } });
 });
 
 test("FLOW-490 AC5: Preview as uses the zoom, and a drawer opened while zoomed is drawn at normal size", async ({ page }) => {
   await seed(page);
-  await page.getByRole("button", { name: "New Bar Item" }).click();
+  await page.getByRole("button", { name: "Upload photos" }).click();
   const drawer = page.getByRole("dialog").last();
   await expect(drawer).toBeVisible();
   const normal = (await drawer.boundingBox())!.width;
@@ -297,7 +297,7 @@ test("FLOW-490 AC5: Preview as uses the zoom, and a drawer opened while zoomed i
   await expect(level(page)).toHaveText("70%");
   const scale = await page.locator(".page-zoom").evaluate((element) => element.getBoundingClientRect().width / (element as HTMLElement).offsetWidth);
   expect(Math.abs(scale - 0.7)).toBeLessThan(0.01);
-  await page.getByRole("button", { name: "New Bar Item" }).click();
+  await page.getByRole("button", { name: "Upload photos" }).click();
   await expect(page.getByRole("dialog").last()).toBeVisible();
   expect(Math.abs((await page.getByRole("dialog").last().boundingBox())!.width - normal)).toBeLessThanOrEqual(1);
 });

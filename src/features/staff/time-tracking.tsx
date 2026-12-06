@@ -1,6 +1,7 @@
 import { proposalPath } from "../../../shared/proposals";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Link, useSearchParams } from "react-router-dom";
+import { paramFilters } from "../../components/filter-row";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   activityLabels,
@@ -86,6 +87,8 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
   const to = isDate(params.get("to")) ? params.get("to")! : daysAgo(0);
   const userIds = (params.get("users") ?? "").split(",").filter(Boolean);
   const view = params.get("view") === "by-date" ? "by-date" : "summary";
+  // FLOW-586: Clear goes back to the last 30 days and everyone.
+  const filters = paramFilters(["from", "to", "users"], params, setParams);
   const setParam = (key: string, value: string | null) => setParams((current) => {
     const next = new URLSearchParams(current);
     if (value) next.set(key, value); else next.delete(key);
@@ -194,24 +197,10 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
     },
   ];
   const data = report.data;
-  return (
-    <>
-      {!embedded && <PageHeader pageKey="reports.time"
-        title={<T id="time-tracking.time-reports.time-tracking">Time tracking</T>}
-        subtitle={
-          data?.scope === "own"
-            ? <T id="time-tracking.time-reports.your-own-active-time-in">Your own active time in Flowbase.</T>
-            : <T id="time-tracking.time-reports.active-time-in-flowbase-per">Active time in Flowbase per booking and per person.</T>
-        }
-        eyebrow={<T id="time-tracking.time-reports.reports">Reports</T>}
-      />}
-      {embedded && <div><h2><T id="time-tracking.time-reports.time-tracking">Time tracking</T></h2>
-        <p>{data?.scope === "own"
-          ? <T id="time-tracking.time-reports.your-own-active-time-in">Your own active time in Flowbase.</T>
-          : <T id="time-tracking.time-reports.active-time-in-flowbase-per">Active time in Flowbase per booking and per person.</T>}</p></div>}
-      <PageGrid pageKey="reports.time">
-      <Block id="filters" name="Dates" h={4}>
-      <FilterBar>
+  // FLOW-586: the report's filter row heads its first table, Time by date or
+  // Effort per booking.
+  const filterRow = (
+      <FilterBar state={filters} actionsOf={view === "by-date" ? "time-tracking.by-date" : "time-tracking.by-event"}>
         <FormField label={<T id="time-tracking.time-reports.from">From</T>}>
           <input
             type="date"
@@ -259,16 +248,32 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
           </Button>
         </span>
       </FilterBar>
-      </Block>
+  );
+  return (
+    <>
+      {!embedded && <PageHeader pageKey="reports.time"
+        title={<T id="time-tracking.time-reports.time-tracking">Time tracking</T>}
+        subtitle={
+          data?.scope === "own"
+            ? <T id="time-tracking.time-reports.your-own-active-time-in">Your own active time in Flowbase.</T>
+            : <T id="time-tracking.time-reports.active-time-in-flowbase-per">Active time in Flowbase per booking and per person.</T>
+        }
+        eyebrow={<T id="time-tracking.time-reports.reports">Reports</T>}
+      />}
+      {embedded && <div><h2><T id="time-tracking.time-reports.time-tracking">Time tracking</T></h2>
+        <p>{data?.scope === "own"
+          ? <T id="time-tracking.time-reports.your-own-active-time-in">Your own active time in Flowbase.</T>
+          : <T id="time-tracking.time-reports.active-time-in-flowbase-per">Active time in Flowbase per booking and per person.</T>}</p></div>}
+      <PageGrid pageKey="reports.time">
       {view === "by-date" && (
       <Block id="by-date" name="Time by date" h={16}>
-      {report.error ? (
-        <ErrorText message={report.error} />
-      ) : !data ? (
-        <LoadingSkeleton />
-      ) : (
           <Section title={<T id="time-tracking.time-reports.by-date">Time by date</T>}>
-            {data.byDate.length ? (
+            {filterRow}
+            {report.error ? (
+              <ErrorText message={report.error} />
+            ) : !data ? (
+              <LoadingSkeleton />
+            ) : data.byDate.length ? (
               <DataTable copyKey="time-tracking.time-reports" tableKey="time-tracking.by-date"
                 data={data.byDate}
                 columns={dateColumns}
@@ -282,18 +287,17 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
               />
             )}
           </Section>
-      )}
       </Block>
       )}
       {view === "summary" && (
       <Block id="effort" name="Effort per booking" h={16}>
-      {report.error ? (
-        <ErrorText message={report.error} />
-      ) : !data ? (
-        <LoadingSkeleton />
-      ) : (
           <Section title={<T id="time-tracking.time-reports.effort-per-booking">Effort per booking</T>}>
-            {data.effort.length ? (
+            {filterRow}
+            {report.error ? (
+              <ErrorText message={report.error} />
+            ) : !data ? (
+              <LoadingSkeleton />
+            ) : data.effort.length ? (
               <DataTable copyKey="time-tracking.time-reports" tableKey="time-tracking.by-event"
                 data={data.effort}
                 columns={effortColumns}
@@ -307,7 +311,6 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
               />
             )}
           </Section>
-      )}
       </Block>
       )}
           {view === "summary" && data && data.proposals.length > 0 && (

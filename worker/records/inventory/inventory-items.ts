@@ -330,16 +330,17 @@ export type ItemFilter = {
   list?: InventoryList;
   kind?: InventoryItem["kind"];
   subtype?: string;
-  category?: string;
-  categoryId?: string;
-  typeId?: string;
-  sectionId?: string;
-  vendor?: string;
+  // FLOW-586: each list filter matches any of its values.
+  category?: string[];
+  categoryId?: string[];
+  typeId?: string[];
+  sectionId?: string[];
+  vendor?: string[];
   belowPar?: boolean;
   search?: string;
-  tier?: string;
+  tier?: string[];
   // Bar stock (FLOW-90).
-  subcategory?: string;
+  subcategory?: string[];
   // Subtypes to leave out, e.g. bar and ingredient on the Inventory tab (FLOW-266).
   excludeSubtypes?: string[];
 };
@@ -379,12 +380,10 @@ export async function listItems(
         filter.excludeSubtypes?.length
           ? or(isNull(allInventoryItems.subtype), notInArray(allInventoryItems.subtype, filter.excludeSubtypes))
           : undefined,
-        filter.category
-          ? eq(allInventoryItems.category, filter.category)
-          : undefined,
-        filter.categoryId ? eq(allInventoryItems.categoryId, filter.categoryId) : undefined,
-        filter.typeId ? eq(allInventoryItems.typeId, filter.typeId) : undefined,
-        filter.tier ? eq(allInventoryItems.tier, filter.tier) : undefined,
+        filter.category?.length ? inArray(allInventoryItems.category, filter.category) : undefined,
+        filter.categoryId?.length ? inArray(allInventoryItems.categoryId, filter.categoryId) : undefined,
+        filter.typeId?.length ? inArray(allInventoryItems.typeId, filter.typeId) : undefined,
+        filter.tier?.length ? inArray(allInventoryItems.tier, filter.tier) : undefined,
         term
           ? or(
               ilike(allInventoryItems.name, term),
@@ -393,23 +392,27 @@ export async function listItems(
               sql`exists (select 1 from ${inventoryBarDetails} where ${inventoryBarDetails.itemId} = ${item} and ${inventoryBarDetails.brand} ilike ${term})`,
             )
           : undefined,
-        filter.sectionId
+        filter.sectionId?.length
           ? or(
-              sql`exists (select 1 from ${inventoryStock} where ${inventoryStock.itemId} = ${item} and ${inventoryStock.sectionId} = ${filter.sectionId} and ${inventoryStock.quantity} <> 0)`,
-              sql`exists (select 1 from ${inventoryConsumableDetails} where ${inventoryConsumableDetails.itemId} = ${item} and ${inventoryConsumableDetails.storageSectionId} = ${filter.sectionId})`,
+              ...filter.sectionId.flatMap((sectionId) => [
+                sql`exists (select 1 from ${inventoryStock} where ${inventoryStock.itemId} = ${item} and ${inventoryStock.sectionId} = ${sectionId} and ${inventoryStock.quantity} <> 0)`,
+                sql`exists (select 1 from ${inventoryConsumableDetails} where ${inventoryConsumableDetails.itemId} = ${item} and ${inventoryConsumableDetails.storageSectionId} = ${sectionId})`,
+              ]),
             )
           : undefined,
-        filter.vendor
-          ? sql`exists (select 1 from ${inventoryConsumableDetails} where ${inventoryConsumableDetails.itemId} = ${item} and ${inventoryConsumableDetails.preferredVendor} ilike ${`%${filter.vendor}%`})`
+        filter.vendor?.length
+          ? or(...filter.vendor.map((vendor) =>
+              sql`exists (select 1 from ${inventoryConsumableDetails} where ${inventoryConsumableDetails.itemId} = ${item} and ${inventoryConsumableDetails.preferredVendor} ilike ${`%${vendor}%`})`))
           : undefined,
         filter.belowPar
           ? sql`exists (select 1 from ${inventoryConsumableDetails} where ${inventoryConsumableDetails.itemId} = ${item} and ${inventoryConsumableDetails.parLevel} > 0 and coalesce((select sum(${inventoryStock.quantity}) from ${inventoryStock} where ${inventoryStock.itemId} = ${item}), 0) <= ${inventoryConsumableDetails.parLevel})`
           : undefined,
-        filter.subcategory
+        filter.subcategory?.length
           ? and(
               eq(allInventoryItems.kind, "consumable"),
               eq(allInventoryItems.subtype, "bar"),
-              sql`exists (select 1 from ${inventoryBarDetails} where ${inventoryBarDetails.itemId} = ${item} and ${inventoryBarDetails.subcategory} = ${filter.subcategory})`,
+              or(...filter.subcategory.map((subcategory) =>
+                sql`exists (select 1 from ${inventoryBarDetails} where ${inventoryBarDetails.itemId} = ${item} and ${inventoryBarDetails.subcategory} = ${subcategory})`)),
             )
           : undefined,
         paging.where,

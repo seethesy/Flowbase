@@ -84,15 +84,17 @@ test("adds, claims, completes and filters tasks, and saves a view (FLOW-59)", as
   await page.getByRole("button", { name: "Pick up Polish chafing dishes" }).click();
   await expect(page.getByRole("button", { name: "Pick up Polish chafing dishes" })).toHaveCount(0);
 
-  // Filters combine, and a saved view brings them back.
-  await choose(page.getByLabel("Type"), { label: "Kitchen" });
-  await choose(page.getByLabel("Assignee"), admin.id);
+  // Filters combine, and a saved view brings them back. FLOW-586: Type and
+  // Assignee pick any number; Clear empties them.
+  await choose(page.getByRole("combobox", { name: "Type", exact: true }), ["kitchen"]);
+  await expect(page.getByRole("combobox", { name: "Type", exact: true })).toHaveText("Type · 1");
+  await choose(page.getByRole("combobox", { name: "Assignee", exact: true }), [admin.id]);
   await expect(tasks.locator("a.task-title")).toHaveText(["Polish chafing dishes"]);
   await page.getByLabel("View name").fill("My kitchen work");
   await page.getByRole("button", { name: "Save view" }).click();
   await expect(page.getByLabel("Saved view")).toHaveAttribute("data-value", /.+/);
-  await choose(page.getByLabel("Type"), { label: "All types" });
-  await choose(page.getByLabel("Assignee"), { label: "Anyone" });
+  await page.getByRole("button", { name: "Clear all filters" }).click();
+  await expect(page.getByRole("button", { name: "Clear all filters" })).toBeDisabled();
   await expect(tasks.locator("a.task-title")).toHaveCount(3);
   await choose(page.getByLabel("Saved view"), { label: "My kitchen work" });
   await expect(tasks.locator("a.task-title")).toHaveText(["Polish chafing dishes"]);
@@ -100,7 +102,7 @@ test("adds, claims, completes and filters tasks, and saves a view (FLOW-59)", as
   // The check circle marks it done (FLOW-345): done tasks leave the open list.
   await page.getByRole("checkbox", { name: "Done: Polish chafing dishes" }).check();
   await expect(page.getByText("No tasks match these filters.")).toBeVisible();
-  await choose(page.getByLabel("Status"), { label: "Done" });
+  await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["done"]);
   await expect(tasks.locator("a.task-title")).toHaveText(["Polish chafing dishes"]);
 });
 
