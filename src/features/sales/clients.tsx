@@ -754,18 +754,8 @@ export function ClientDetail() {
       <TrailBackLink to="/clients">
         <T id="clients.client-detail.all-clients">← All clients</T>
       </TrailBackLink>
-      <div className="record-heading">
-        <span className="company-avatar large">{initials(c.name)}</span>
-        <div>
-          <h1>{c.name}</h1>
-          <p>
-            <span className="badge neutral">
-              {c.kind === "person" ? <T id="clients.client-detail.person">Person</T> : <T id="clients.client-detail.organization">Organization</T>}
-            </span>
-            {c.archivedAt && <span className="badge error"><T id="clients.client-detail.archived">Archived</T></span>}
-          </p>
-        </div>
-        <div className="page-actions">
+      <div className="record-heading record-page-heading">
+      <PageHeader pageKey="clients.detail" title={c.name}><div className="page-actions">
           <Allowed action="clients.write">
             <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
               onEdit={edit.start} onCancel={edit.cancel} onSave={() => void edit.submit(clientDraftProblem)} />
@@ -790,7 +780,16 @@ export function ClientDetail() {
               </Button>
             </Allowed>
           ))}
-        </div>
+        </div></PageHeader>
+      <div className="record-summary"><span className="company-avatar large">{initials(c.name)}</span><div>
+
+          <p>
+            <span className="badge neutral">
+              {c.kind === "person" ? <T id="clients.client-detail.person">Person</T> : <T id="clients.client-detail.organization">Organization</T>}
+            </span>
+            {c.archivedAt && <span className="badge error"><T id="clients.client-detail.archived">Archived</T></span>}
+          </p>
+        </div></div>
       </div>
       <ErrorText message={edit.error} />
       {c.possibleDuplicateOf && (

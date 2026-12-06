@@ -1,3 +1,4 @@
+import { PageHeader } from "../../components/shared";
 import { discardChanges } from "../../components/shared/dialog";
 import { TimeInput, focusInvalidTime } from "../../components/shared/time-input";
 import { formatPhone } from "../../../shared/phone";
@@ -511,16 +512,46 @@ export function EventDetail() {
   return (
     <>
       {back}
-      <div className="record-heading">
-        <div>
-          {/* FLOW-436: the record's warnings, in line with the title, to its right. */}
-          <div className="record-title-line">
-            <h1>{draft ? <input aria-label="Title" className="record-title-input" value={draft.title} onChange={(event) => set("title", event.target.value)} /> : e.title}</h1>
-            {cards.data && (
-              <EventCardsMenu eventId={e.id} state={cards.data} visibleIds={visibleIds} onChange={(next) => cards.replace(next)} />
-            )}
-            {lead?.warnings}
+      <div className="record-heading record-page-heading">
+      <PageHeader pageKey="events.detail" titleAside={<>
+        {cards.data && <EventCardsMenu eventId={e.id} state={cards.data} visibleIds={visibleIds} onChange={(next) => cards.replace(next)} />}
+        {lead?.warnings}
+      </>} title={draft ? <input aria-label="Title" className="record-title-input" value={draft.title} onChange={(event) => set("title", event.target.value)} /> : e.title}>{canEdit && editing && (
+          <div className="page-actions">
+            <Button variant="outline" onClick={cancelEditing}><T id="events.event-detail.cancel">Cancel</T></Button>
+            <Button disabled={saving} onClick={() => void saveEditing()}><T id="events.event-detail.save">Save</T></Button>
           </div>
+        )}{canEdit && !editing && (
+          <div className="page-actions">
+            <Allowed action="events.write">
+              <Button variant="outline" onClick={startEditing}>
+                <Pencil size={14} />
+                <T id="events.event-detail.edit">Edit</T>
+              </Button>
+            </Allowed>
+            {e.archivedAt ? (
+              <Allowed action="events.write">
+                <Button
+                  variant="outline"
+                  onClick={async () =>
+                    setEvent(await eventsApi.setArchived(e.id, false))
+                  }
+                >
+                  <RotateCcw size={14} />
+                  <T id="events.event-detail.restore">Restore</T>
+                </Button>
+              </Allowed>
+            ) : (
+              <Allowed action="events.write">
+                <Button variant="outline" onClick={() => setArchive(true)}>
+                  <Archive size={14} />
+                  <T id="events.event-detail.archive">Archive</T>
+                </Button>
+              </Allowed>
+            )}
+          </div>
+        )}</PageHeader>
+      <div className="record-summary"><div>
           <div className="record-heading-meta">
             {/* FLOW-350: the status changes here, for Admin or the event's
                 salesperson (any status, FLOW-56); others see the pill. */}
@@ -558,43 +589,7 @@ export function EventDetail() {
           </div>
           <ErrorText message={statusError} />
           {unsent.alert}
-        </div>
-        {canEdit && editing && (
-          <div className="page-actions">
-            <Button variant="outline" onClick={cancelEditing}><T id="events.event-detail.cancel">Cancel</T></Button>
-            <Button disabled={saving} onClick={() => void saveEditing()}><T id="events.event-detail.save">Save</T></Button>
-          </div>
-        )}
-        {canEdit && !editing && (
-          <div className="page-actions">
-            <Allowed action="events.write">
-              <Button variant="outline" onClick={startEditing}>
-                <Pencil size={14} />
-                <T id="events.event-detail.edit">Edit</T>
-              </Button>
-            </Allowed>
-            {e.archivedAt ? (
-              <Allowed action="events.write">
-                <Button
-                  variant="outline"
-                  onClick={async () =>
-                    setEvent(await eventsApi.setArchived(e.id, false))
-                  }
-                >
-                  <RotateCcw size={14} />
-                  <T id="events.event-detail.restore">Restore</T>
-                </Button>
-              </Allowed>
-            ) : (
-              <Allowed action="events.write">
-                <Button variant="outline" onClick={() => setArchive(true)}>
-                  <Archive size={14} />
-                  <T id="events.event-detail.archive">Archive</T>
-                </Button>
-              </Allowed>
-            )}
-          </div>
-        )}
+        </div></div>
       </div>
       <ErrorText message={editError} />
       {editing && <UnsavedLeaveGuard dirty={dirty} />}

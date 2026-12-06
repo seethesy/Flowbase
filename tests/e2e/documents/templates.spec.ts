@@ -44,7 +44,7 @@ test("lists only templates, and an upload from the tab is a template (AC1, AC2)"
   const documents = [doc("Proposal template", "template"), doc("Signed contract", "contract")];
   await mockLibrary(page, documents);
   await page.goto("/#/documents/templates");
-  await expect(page.getByRole("heading", { name: "Templates", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Document templates", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveText(/Workspace\s*\/\s*Documents\s*\/\s*Templates/);
   await expect(page.getByRole("row", { name: /Proposal template/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /Signed contract/ })).toHaveCount(0);

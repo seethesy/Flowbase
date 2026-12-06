@@ -33,7 +33,7 @@ export function OperationalReports({ embedded = false }: { embedded?: boolean } 
   const user = useAuth()?.user;
   const { can } = usePermissions();
   if (user && baseRole(user.role) === "technical") return <>
-    {!embedded && <PageHeader title={<T id="operational-reports.operational-reports.operational-reports">Operational reports</T>} />}
+    {!embedded && <PageHeader pageKey="reports.operations" title={<T id="operational-reports.operational-reports.operational-reports">Operational reports</T>} />}
     <CollectorHealthPage embedded /><UsagePage embedded />
   </>;
   return <OperationalReportsContent userRole={user ? baseRole(user.role) : undefined} embedded={embedded} allowed={can("reports.operations.read")} />;

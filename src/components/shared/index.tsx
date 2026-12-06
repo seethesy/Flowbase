@@ -1,8 +1,6 @@
 import { TimeInput } from "./time-input";
-import { LayoutHeader, PageSubtitle, useLayoutBlockId } from "../../app/live-edit/layout-deletion";
+import { LayoutHeader, useLayoutBlockId } from "../../app/live-edit/layout-deletion";
 import { CardParts, FilterRow, LayoutRow, splitHeadingActions, useInPartsCard } from "../../app/live-edit/layout-row";
-import { usePageLayout } from "../../app/live-edit/layout-state";
-import type { PageLayout } from "../../app/live-edit/layout-context";
 import { isValidElement } from "react";
 import { Dropdown } from "../ui/Dropdown";
 import { LoadingIndicator } from "./loading";
@@ -68,7 +66,7 @@ import { FilterRowEnd, TableActions, type FilterState } from "../filter-row";
 import { fieldAvailable } from "../../../shared/field-availability";
 import { useTableWidths } from "./table-widths";
 import type { SourceKey } from "../../../shared/fields/types";
-import { BlockFoldClaimContext, BlockFoldConfigContext, BlockFoldContext, FOLD_ALL_RANK, FoldAllContext, FoldAllSlot, SectionFoldContext, useCardFold } from "./card-fold";
+import { BlockFoldClaimContext, BlockFoldConfigContext, BlockFoldContext, FoldAllContext, SectionFoldContext, useCardFold } from "./card-fold";
 export { Button };
 
 // List export (FLOW-48). A column's CSV value is its accessor's value unless meta.csv
@@ -362,37 +360,7 @@ export function Select({
     </Dropdown>
   );
 }
-type PageHeaderProps = {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  children?: ReactNode;
-  eyebrow?: ReactNode;
-  pageKey?: string;
-};
-// The page heading, subtitle and action row (FLOW-432): in live edit the
-// heading can be restyled or deleted and each action button moved within the
-// row, restyled or deleted. With `pageKey` they belong to that page's layout,
-// else to the PageGrid it sits in (none: plain).
-export function PageHeader(props: PageHeaderProps) {
-  const context = usePageLayoutContext();
-  return props.pageKey ? <KeyedPageHeader {...props} pageKey={props.pageKey} /> : <PageHeaderView {...props} layout={context} />;
-}
-function KeyedPageHeader(props: PageHeaderProps & { pageKey: string }) {
-  const layout = usePageLayout(props.pageKey, [], null);
-  return <PageHeaderView {...props} layout={layout} />;
-}
-function PageHeaderView({ pageKey, title, subtitle, children, eyebrow, layout }: PageHeaderProps & { layout: PageLayout | null }) {
-  return (
-    <div className="page-heading">
-      <div>
-        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-        <LayoutHeader layout={layout} headerKey="page-title" name="Page heading"><h1>{title}</h1></LayoutHeader>
-        {subtitle && (pageKey ? <PageSubtitle pageKey={pageKey}>{subtitle}</PageSubtitle> : <p>{subtitle}</p>)}
-      </div>
-      <div className="page-actions"><FoldAllSlot rank={FOLD_ALL_RANK.pageHeading} /><LayoutRow layout={layout} rowKey="page-actions">{children}</LayoutRow></div>
-    </div>
-  );
-}
+export { PageHeader } from "../../app/live-edit/page-header";
 export function EmptyState({
   title = <T id="shared.empty-state.title">No records found</T>,
   description = <T id="shared.empty-state.description">Try adjusting your search or filters.</T>,

@@ -1,3 +1,4 @@
+import { T } from "./copy";
 
 import { Block, PageGrid } from "./live-edit/page-grid";
 import { lazy, Suspense } from "react";
@@ -209,7 +210,7 @@ function CustomTabPage() {
   if (!heading || !page) return <Placeholder />;
   return (
     <>
-      <PageHeader title={<>{page.name}</>} />
+      <PageHeader pageKey={customTabPageKey(group, tab)} title={<T id={`page-header.custom.${group}.${tab}.title`}>{page.name}</T>} />
       <PageGrid pageKey={customTabPageKey(group, tab)}>{null}</PageGrid>
     </>
   );

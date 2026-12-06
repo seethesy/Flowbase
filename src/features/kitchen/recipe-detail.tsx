@@ -1,3 +1,4 @@
+import { PageHeader } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Allowed } from "../../app/permissions";
@@ -228,22 +229,8 @@ export function RecipeDetail() {
   return (
     <>
       {back}
-      <div className="record-heading">
-        <div>
-          <h1>{r.name}</h1>
-          <p>
-            <CategoryBadge category={r.category} />
-            {/* FLOW-426: the subcategory and every other menu category. */}
-            {r.subcategory && <span className="badge neutral">{r.subcategory}</span>}
-            {r.otherCategories.length > 0 && <span className="recipe-other-categories">
-              <T id="recipes.recipe-detail.also-listed-under" values={{ categories: r.otherCategories.map(menuCategoryLabel).join(", ") }}>{"Also listed under {categories}"}</T>
-            </span>}
-            {r.archivedAt && <span className="badge error"><T id="recipes.recipe-detail.archived">Archived</T></span>}
-            <RecipeFlags recipe={r} />
-            <span>{yieldLabel(r)}</span>
-          </p>
-        </div>
-        <div className="page-actions">
+      <div className="record-heading record-page-heading">
+      <PageHeader pageKey="recipes.detail" title={r.name}><div className="page-actions">
           <Button asChild variant="outline"><Link to={`/print/recipes/${r.id}`}><T id="recipes.recipe-detail.kitchen-card">Kitchen card</T></Link></Button>
           <Allowed action="recipes.write">
             <Button variant="outline" onClick={() => setEdit(true)}>
@@ -268,7 +255,21 @@ export function RecipeDetail() {
               </Button>
             )}
           </Allowed>
-        </div>
+        </div></PageHeader>
+      <div className="record-summary"><div>
+
+          <p>
+            <CategoryBadge category={r.category} />
+            {/* FLOW-426: the subcategory and every other menu category. */}
+            {r.subcategory && <span className="badge neutral">{r.subcategory}</span>}
+            {r.otherCategories.length > 0 && <span className="recipe-other-categories">
+              <T id="recipes.recipe-detail.also-listed-under" values={{ categories: r.otherCategories.map(menuCategoryLabel).join(", ") }}>{"Also listed under {categories}"}</T>
+            </span>}
+            {r.archivedAt && <span className="badge error"><T id="recipes.recipe-detail.archived">Archived</T></span>}
+            <RecipeFlags recipe={r} />
+            <span>{yieldLabel(r)}</span>
+          </p>
+        </div></div>
       </div>
       {r.duplicates.length > 0 && (
         <p role="status" className="error-message">

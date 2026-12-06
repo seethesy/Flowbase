@@ -571,18 +571,8 @@ export function VenueDetail() {
   return (
     <>
       {back}
-      <div className="record-heading">
-        <div>
-          <h1>{v.name}</h1>
-          <p>
-            {v.jurisdiction && (
-              <span className="badge neutral">{v.jurisdiction}</span>
-            )}
-            {v.archivedAt && <span className="badge error"><T id="venues.venue-detail.archived">Archived</T></span>}
-            <span>{v.address}</span>
-          </p>
-        </div>
-        <div className="page-actions">
+      <div className="record-heading record-page-heading">
+      <PageHeader pageKey="venues.detail" title={v.name}><div className="page-actions">
           <Allowed action="venues.write">
             <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
               onEdit={edit.start} onCancel={edit.cancel} onSave={() => void edit.submit(venueDraftProblem)} />
@@ -607,7 +597,17 @@ export function VenueDetail() {
               </Button>
             </Allowed>
           ))}
-        </div>
+        </div></PageHeader>
+      <div className="record-summary"><div>
+
+          <p>
+            {v.jurisdiction && (
+              <span className="badge neutral">{v.jurisdiction}</span>
+            )}
+            {v.archivedAt && <span className="badge error"><T id="venues.venue-detail.archived">Archived</T></span>}
+            <span>{v.address}</span>
+          </p>
+        </div></div>
       </div>
       <ErrorText message={edit.error} />
       <div className="detail-grid">
