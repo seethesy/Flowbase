@@ -1,3 +1,4 @@
+import { ReadinessQuestions } from "./readiness-questions";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useState } from "react";
@@ -34,15 +35,6 @@ function Item({ item }: { item: ProductionItem }) {
 export function EventProductionSection({ eventId }: { eventId: string }) {
   const list = useResource(["production-event", eventId], () => productionApi.event(eventId));
   const readiness = useResource(["production-readiness", eventId], () => productionApi.readiness(eventId));
-  const [response, setResponse] = useState<Record<string, string>>({});
-  const [error, setError] = useState("");
-  const reply = async (check: NonNullable<typeof readiness.data>[number], state: "answered" | "dismissed") => {
-    setError("");
-    try {
-      readiness.replace(await productionApi.respond(eventId, check, state, response[check.key] ?? ""));
-      await list.refresh();
-    } catch (cause) { setError((cause as Error).message); }
-  };
   const grouped = list.data?.items.reduce<Record<string, ProductionItem[]>>((result, item) => {
     (result[when(item.due).slice(0, 10)] ??= []).push(item);
     return result;
@@ -55,17 +47,8 @@ export function EventProductionSection({ eventId }: { eventId: string }) {
       {list.data.items.length === 0 && <p className="muted"><T id="production.event-production-section.no-assigned-production-items-yet">No assigned production items yet.</T></p>}
       {Object.entries(grouped).map(([date, items]) =>
         <div key={date}><h3>{date}</h3><ul className="production-items">{items.map((item) => <Item key={item.id} item={item} />)}</ul></div>)}
-      {readiness.data && readiness.data.length > 0 && <div className="production-readiness"><h3><T id="production.event-production-section.readiness-questions">Readiness questions</T></h3>
-        {error && <p role="alert">{error}</p>}
-        {readiness.data.map((check) => <div key={check.key} className="production-question">
-          <p>{check.question} <small>{check.state === "open" ? <T id="production.event-production-section.open">Open</T> : `${check.state} ${check.respondedAt ? when(check.respondedAt) : ""}`}</small></p>
-          {check.state === "open" && <><input aria-label={`Answer: ${check.question}`} value={response[check.key] ?? ""}
-            onChange={(event) => setResponse((current) => ({ ...current, [check.key]: event.target.value }))} />
-            <button type="button" onClick={() => void reply(check, "answered")}><T id="production.event-production-section.answer">Answer</T></button>
-            <button type="button" onClick={() => void reply(check, "dismissed")}><T id="production.event-production-section.dismiss">Dismiss</T></button></>}
-          {check.state !== "open" && check.response && <p>{check.response}</p>}
-        </div>)}
-      </div>}
+      {readiness.data && <ReadinessQuestions questions={readiness.data.map((check) => ({ ...check, eventId }))} eventId={eventId} onChanged={() => { readiness.reload(); list.reload(); }} />}
+      <Link to={`/events/${eventId}/operations`}><T id="production.operations">Operations</T></Link>
     </>}
   </Section>;
 }
@@ -105,8 +88,6 @@ export function ProductionOverviewPage() {
     days: [days, setDays, 7], team: [team, setTeam, []], type: [type, setType, []], eventId: [eventId, setEventId, []],
   });
   const [error, setError] = useState("");
-  const [answering, setAnswering] = useState<string | null>(null);
-  const [answer, setAnswer] = useState("");
   const overview = useResource(["production-overview", days], () => productionApi.overview(days));
   const today = utcToBusinessTime(new Date()).date;
   const items = overview.data?.days.flatMap((day) => day.items) ?? [];
@@ -117,12 +98,6 @@ export function ProductionOverviewPage() {
     try { await action(); overview.reload(); }
     catch (cause) { setError((cause as Error).message); }
   };
-  const respond = (check: NonNullable<typeof overview.data>["readiness"][number], state: "answered" | "dismissed") =>
-    run(async () => {
-      await productionApi.respond(check.eventId, check, state, state === "answered" ? answer : "");
-      setAnswering(null);
-      setAnswer("");
-    });
   // A task's check shows at once and goes back if the save fails.
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const isChecked = (item: ProductionItem) => {
@@ -162,26 +137,7 @@ export function ProductionOverviewPage() {
     <ErrorText message={error} />
     <ErrorText message={overview.error} />
     {!overview.data && !overview.error && <LoadingSkeleton />}
-    {readiness.length > 0 && <section className="production-readiness-panel" aria-label="Readiness questions">
-      <h2><T id="production.overview.readiness-questions" values={{ count: readiness.length }}>{"Readiness questions ({count})"}</T></h2>
-      {readiness.map((check) => <div key={`${check.eventId}:${check.key}`} className="production-readiness-row">
-        <p><strong>{check.eventTitle}:</strong> {check.question}</p>
-        {answering === `${check.eventId}:${check.key}`
-          ? <form className="production-readiness-answer" onSubmit={(event) => { event.preventDefault(); void respond(check, "answered"); }}>
-            <input aria-label={`Answer: ${check.question}`} value={answer} autoFocus onChange={(event) => setAnswer(event.target.value)} />
-            <Button type="submit" variant="outline"><T id="production.overview.save-answer">Save</T></Button>
-            <Button type="button" variant="ghost" onClick={() => setAnswering(null)}><T id="production.overview.cancel">Cancel</T></Button>
-          </form>
-          : <div className="production-readiness-actions">
-            <Button variant="outline" onClick={() => { setAnswering(`${check.eventId}:${check.key}`); setAnswer(""); }}>
-              <T id="production.event-production-section.answer">Answer</T>
-            </Button>
-            <Button variant="outline" onClick={() => void respond(check, "dismissed")}>
-              <T id="production.event-production-section.dismiss">Dismiss</T>
-            </Button>
-          </div>}
-      </div>)}
-    </section>}
+    <ReadinessQuestions questions={readiness} events={events.map(([id, title]) => ({ id, title }))} onChanged={() => overview.reload()} />
     </Block>
     <Block id="days" name="Days" h={30}>
     <FilterBar state={filters} actionsOf="production.days">
@@ -216,7 +172,7 @@ export function ProductionOverviewPage() {
             {item.type !== "readiness" && <LabelT id="labels.production-type" value={item.type}>{typeLabels[item.type]}</LabelT>}
           </span>
           <span className="production-title">{item.title}</span>
-          <Link className="production-event" to={`/events/${item.eventId}`}>{item.eventTitle}</Link>
+          <span><Link className="production-event" to={`/events/${item.eventId}`}>{item.eventTitle}</Link> · <Link to={`/events/${item.eventId}/operations`}><T id="production.operations">Operations</T></Link></span>
           <span className="production-team">{item.team}</span>
           {item.type === "shortage"
             ? <>

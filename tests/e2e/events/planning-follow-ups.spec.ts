@@ -9,7 +9,7 @@ import * as s from "../../../worker/db/schema";
 
 test("starting planning shows every step progress and creates a BEO", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.getByRole("button", { name: "Start planning", exact: true }).click();
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(page.getByText("Create the BEO draft")).toBeVisible();
@@ -34,7 +34,7 @@ test("pull lines can be checked off and given a section on a phone", async ({ pa
       { pullListId: list.id, list: "rental", name: "Vase", quantity: null },
     ]);
   });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await expect(page.getByText("Readiness check: Missing schedule — set the pull date, time and pullers.")).toBeVisible();
   // FLOW-478: the line's section and status are in its ⋯ menu.
   await page.getByRole("button", { name: "More for Lantern" }).click();
@@ -57,7 +57,7 @@ test("kitchen dishes open their method and scaled ingredients and prep can be as
     const [menu] = await db.insert(s.kitchenMenus).values({ eventId: fallGala().id }).returning();
     await db.insert(s.kitchenMenuLines).values({ menuId: menu.id, recipeId: recipe.id, course: "Mains", plannedQuantity: 120 });
   });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.getByRole("textbox", { name: "Kitchen task title" }).fill("Prep chicken");
   await choose(page.getByRole("combobox", { name: "Kitchen task assignee" }), { label: "Test Admin" });
   await page.getByRole("button", { name: "Assign prep" }).click();

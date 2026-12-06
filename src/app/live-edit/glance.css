@@ -1,0 +1,8 @@
+.glance-tiles { display: flex; gap: var(--space-3, 12px); }
+.glance-tile { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px; overflow-wrap: anywhere; }
+.glance-tile small { color: var(--muted); }
+.glance-content ol { padding-left: 20px; }
+.glance-content li { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.glance-content li > span { flex: 1; min-width: 0; }
+.glance-content fieldset { display: grid; gap: 8px; }
+.glance-content label { display: flex; gap: 8px; }

@@ -78,7 +78,7 @@ export const liveEditRenames: LiveEditRenames = {
     // Communication log are blocks of their own beside it.
     "events.detail/details": "event-details",
     // FLOW-452: the Inventory block is four; Equipment holds keeps its place.
-    "events.detail/inventory": "equipment-holds",
+
     // FLOW-489: the pull list is three cards; the Rental Pull List keeps its place.
     "events.detail/pull-list": "rental-pull-list",
   },
@@ -89,6 +89,14 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      "event-proposals.proposal-row.no-salesperson",
+      "production.event-production-section.answer",
+      "production.event-production-section.dismiss",
+      "production.event-production-section.open",
+      "production.event-production-section.readiness-questions",
+      "production.overview.cancel",
+      "production.overview.readiness-questions",
+      "production.overview.save-answer",
       // FLOW-519/520: the structured editor's "coming next" notes for Drinks and The Team.
       "structured-editor.priced.hint",
       "structured-editor.team.none",
@@ -599,6 +607,28 @@ export const liveEditRenames: LiveEditRenames = {
       "purchasing.page.all-statuses",
     ],
     blocks: [
+      "events.detail/inventory",
+      // FLOW-601: these tools moved to Event operations.
+      "events.detail/beo",
+      "events.detail/booking",
+      "events.detail/closeout",
+      "events.detail/communication-log",
+      "events.detail/consumable-needs",
+      "events.detail/equipment-holds",
+      "events.detail/files",
+      "events.detail/history",
+      "events.detail/lead-assignment",
+      "events.detail/lead-contact",
+      "events.detail/lead-duplicates",
+      "events.detail/lead-notes",
+      "events.detail/lead-payload",
+      "events.detail/lead-source",
+      "events.detail/planning",
+      "events.detail/rental-requests",
+      "events.detail/tasks",
+      "events.detail/timeline",
+      "events.detail/trucks",
+
       // FLOW-487: the Bar plan card, replaced by the Drinks card.
       "events.detail/bar-plan",
       // FLOW-471/472/475: blocks of the retired Settings sub-pages.

@@ -15,9 +15,9 @@ import { EventCardsMenu } from "../../src/features/events/event-cards-menu";
 
 // FLOW-483: each event shows or hides its own cards; Settings sets defaults.
 describe("which cards an event shows (FLOW-483)", () => {
-  it("hides Drinks, Bar Pull List and Misc Pull List by default and shows the rest (AC4)", () => {
-    expect(businessDefaultsSchema.parse({}).hiddenEventCards).toEqual(["drinks", "bar-pull-list", "misc-pull-list"]);
-    expect(hiddenEventCards({}, defaultHiddenEventCards)).toEqual(["drinks", "bar-pull-list", "misc-pull-list"]);
+  it("hides Drinks by default and shows the rest (AC4)", () => {
+    expect(businessDefaultsSchema.parse({}).hiddenEventCards).toEqual(["drinks"]);
+    expect(hiddenEventCards({}, defaultHiddenEventCards)).toEqual(["drinks"]);
   });
 
   it("lets the event's own choice win over the default", () => {

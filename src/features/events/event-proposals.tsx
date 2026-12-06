@@ -1,3 +1,4 @@
+import { SalespersonName } from "./event-salesperson";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -155,7 +156,7 @@ function ProposalRow({
       <span className="proposal-row-title">
         <button type="button" className="table-link proposal-row-open" onClick={onOpen}><strong>{proposal.title}</strong></button>
         <small>
-          {proposal.assignedSalesperson?.name || <T id="event-proposals.proposal-row.no-salesperson">No salesperson</T>} ·{" "}
+          <SalespersonName id={proposal.assignedSalesperson?.id ?? null} name={proposal.assignedSalesperson?.name} /> ·{" "}
           {proposal.currentVersion
             ? <T id="event-proposals.proposal-row.version" values={{ currentVersion: proposal.currentVersion }}>{"Version {currentVersion}"}</T>
             : <T id="event-proposals.proposal-row.no-version-yet">No version yet</T>}

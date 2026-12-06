@@ -63,7 +63,7 @@ test("FLOW-530 AC2: the Lists card's deleted Restore leaves the archived rows an
 test("FLOW-531 AC1: an Event's Upload moves into the Files card, the Notes body is restyled, and both stay after reload", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await startEditing(page);
   await selectElement(page, "Upload");
   await tools(page, "Upload").getByRole("button", { name: "Move Upload into the card", exact: true }).click();
@@ -71,7 +71,7 @@ test("FLOW-531 AC1: an Event's Upload moves into the Files card, the Notes body 
   await tools(page, "Notes body").getByRole("button", { name: "Size L: Notes body", exact: true }).click();
   await saveAndExit(page);
 
-  const saved = await storedOf("events.detail");
+  const saved = await storedOf("events.operations");
   expect(saved?.rows?.["attachments.title.event-files.actions"]?.items?.["attachments.upload"]?.inCard).toBe(true);
   expect(saved?.rows?.["attachments.title.event-files.parts"]?.order?.[0]).toBe("attachments.upload");
   expect(saved?.rows?.["events.event-detail.notes.parts"]?.items?.["events.event-detail.notes-body"]?.style?.font?.size).toBe("large");
@@ -110,7 +110,7 @@ test("FLOW-531 AC2: on a Client page the Files hint hides and Upload is deleted,
 test("FLOW-532 AC3: no built-in card says its content can't be changed", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await startEditing(page);
   await expect(page.getByText("can't be changed here")).toHaveCount(0);
   await expect(page.locator(".layout-fixed-note")).toHaveCount(0);
@@ -126,7 +126,7 @@ test("FLOW-532 AC4: Closeout's Close out event, moved above Final notes and enla
     items: { [CLOSE]: { style: { font: { size: "large" } } } },
   } } };
   await browserDb((db) => db.insert(uiLayout).values({ pageKey: "events.closeout", layout: doc }));
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   const finish = page.locator('[data-page-layout="events.closeout"] [data-block-id="finish"]').first();
   const close = finish.locator(`[data-row-item="${CLOSE}"]`);
   await expect(close.getByRole("button", { name: "Close out event" })).toBeVisible();

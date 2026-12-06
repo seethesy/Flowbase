@@ -916,7 +916,7 @@ export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
   }, [printing]);
   if (menu.error)
     return (
-      <Section title={<T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Kitchen menu</T>}>
+      <Section title={<T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Menu</T>}>
         <ErrorText message={menu.error} />
       </Section>
     );
@@ -925,7 +925,7 @@ export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
   const change = (action: () => Promise<KitchenMenu>) => run(async () => menu.replace(await action()));
   return (
     <Section
-      title={<T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Kitchen menu</T>}
+      title={<T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Menu</T>}
       action={
         <span className="page-actions">
           <Button variant="outline" onClick={() => setPrinting(true)}>

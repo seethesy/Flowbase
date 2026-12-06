@@ -57,7 +57,7 @@ test("Collapse all leaves a card that can't collapse open (AC4)", async ({ page 
   await open(page, { allowed: false, start: "open" }, { allowed: true, start: "open", stamp: "s1" });
   // Every event card has mounted and registered its fold first (as in
   // fold-all.spec.ts); some start folded, so the control reads Expand.
-  for (const title of ["Event files", "History"])
+  for (const title of ["Notes", "Venue"])
     await expect(page.getByRole("button", { name: `Unfold ${title}`, exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Expand", exact: true }).click();

@@ -49,7 +49,7 @@ function HeaderView({ title, titleAside, subtitle, eyebrow, children, layout }: 
   const permissions = usePermissions();
   const state = layout?.doc?.pageHeader;
   const recordNames: Record<string, string> = {
-    "events.detail": "Event", "staff.detail": "Staff member", "tasks.detail": "Task", "sales.invoice": "Invoice",
+    "events.detail": "Event", "events.operations": "Event operations", "staff.detail": "Staff member", "tasks.detail": "Task", "sales.invoice": "Invoice",
     "proposals.detail": "Proposal", "proposals.editor": "Proposal", "events.beo": "BEO", "clients.detail": "Client",
     "venues.detail": "Venue", "vendors.detail": "Vendor", "recipes.detail": "Recipe", "sops.detail": "SOP",
     "inventory.order-detail": "Order list", "notes.doc": "Note", "inventory.detail": "Inventory item",

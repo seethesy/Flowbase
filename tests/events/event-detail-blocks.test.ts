@@ -34,7 +34,7 @@ describe("the Event page's Details cards (FLOW-429)", () => {
 
   it("lists each card as its own block and no block named details (AC4)", () => {
     const blocks = (manifest.layout as Record<string, { blocks: string[] }>)["events.detail"].blocks;
-    expect(blocks).toEqual(expect.arrayContaining(["event-details", "event-notes", "communication-log"]));
+    expect(blocks).toEqual(expect.arrayContaining(["event-details", "event-notes"]));
     expect(blocks).not.toContain("details");
   });
 });
@@ -43,31 +43,15 @@ describe("the Event page's Details cards (FLOW-429)", () => {
 // Inventory was and the others below it (FLOW-487 retired the Bar plan card).
 describe("the Event page's Inventory cards (FLOW-452)", () => {
   const cards = ["equipment-holds", "rental-requests", "consumable-needs"];
-  const before: LayoutDoc = {
-    ...emptyLayout(),
-    grid: { rows: [3000, 5000, 2000].map((height) => newRow([10000], height)) },
-    blocks: [builtin("kitchen-menu", 0), builtin("inventory", 1), builtin("tasks", 2)],
-  };
-  const pageCode = ["kitchen-menu", ...cards, "tasks"].map((id) => ({ id, h: 12 }));
-
-  it("renames the saved Inventory block to Equipment holds", () => {
-    expect(liveEditRenames.blocks["events.detail/inventory"]).toBe("equipment-holds");
-  });
-
-  it("shows every card on a layout saved before, Equipment holds where Inventory was (AC2)", () => {
-    const merged = withCodeBlocks(renameLayoutDoc("events.detail", before), pageCode);
-    const at = (id: string) => merged.blocks.find((block) => block.id === id);
-    expect(at("inventory")).toBeUndefined();
-    expect(at("equipment-holds")).toMatchObject({ x: 0, y: 1 });
-    for (const id of cards) expect(at(id) && blockShown(at(id)!)).toBe(true);
-    const order = [...merged.blocks].sort((a, b) => a.y - b.y).map((block) => block.id);
-    expect(order).toEqual(["kitchen-menu", ...cards, "tasks"]);
-  });
-
-  it("lists each card as its own block and no block named inventory (AC1)", () => {
-    const blocks = (manifest.layout as Record<string, { blocks: string[] }>)["events.detail"].blocks;
-    expect(blocks).toEqual(expect.arrayContaining(cards));
-    expect(blocks).not.toContain("inventory");
+  it("moves the inventory cards to Operations and retires their old layout ids", () => {
+    expect(liveEditRenames.removed.blocks).toContain("events.detail/inventory");
+    const eventBlocks = manifest.layout["events.detail"].blocks;
+    const operations = manifest.layout["events.operations"].blocks;
+    for (const id of cards) {
+      expect(eventBlocks).not.toContain(id);
+      expect(operations).toContain(id);
+      expect(liveEditRenames.removed.blocks).toContain(`events.detail/${id}`);
+    }
   });
 });
 

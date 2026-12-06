@@ -35,7 +35,7 @@ async function seed(page: Page) {
   await page.goto(`/#/events/${fallGala().id}`);
   // The lead's cards load after the event's and go above Event details, moving
   // it to another row; wait for them so the blocks stay put once editing.
-  await expect(page.getByRole("heading", { name: "Lead contact", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Client", exact: true })).toBeVisible();
   await startEditing(page);
   await details(page).scrollIntoViewIfNeeded();
   await expect(fields(page).nth(2)).toBeVisible();

@@ -116,7 +116,7 @@ describe("live-edit editability coverage (FLOW-392)", () => {
 
   it("makes the record-list cards on the dashboard, an event and a client editable (AC1, AC5)", () => {
     for (const key of ["dashboard.home/my-leads", "dashboard.home/my-tasks", "dashboard.home/all-tasks", "dashboard.home/upcoming-events",
-      "dashboard.home/working-staff", "clients.detail/events", "events.detail/tasks", "events.detail/proposal"])
+      "dashboard.home/working-staff", "clients.detail/events", "events.operations/tasks", "events.detail/proposal"])
       expect(key in builtinCards, key).toBe(true);
     expect(blockParts["calendar.page/events"].tables).toEqual(["events.event-table"]);
     expect(blockParts["sales.overview/lead-table"].tables).toEqual(["leads.inbox.table"]);
@@ -148,7 +148,7 @@ describe("live-edit editability coverage (FLOW-392)", () => {
   });
 
   it("makes the record pages' cards cards of parts (FLOW-531 AC3)", () => {
-    for (const key of ["events.detail/event-notes", "events.detail/files", "events.detail/history", "events.detail/lead-assignment",
+    for (const key of ["events.detail/event-notes", "events.operations/files", "events.operations/history", "events.operations/lead-assignment",
       "events.activity/history", "clients.detail/files", "venues.detail/floor-plans", "staff.detail/staff-notes", "tasks.detail/notes",
       "sops.detail/procedure", "recipes.detail/method", "inventory.detail/photos", "proposals.detail/document", "proposals.editor/document",
       "notes.doc/note", "notes.list/notes-list", "documents.overview/pinned-note", "staffing.schedule/pinned-note", "marketing.overview/notes",
@@ -159,7 +159,7 @@ describe("live-edit editability coverage (FLOW-392)", () => {
   });
 
   it("makes the event planning, BEO, closeout and payments cards cards of parts (FLOW-532 AC3)", () => {
-    for (const key of ["events.detail/rental-pull-list", "events.detail/bar-pull-list", "events.detail/planning", "events.detail/trucks",
+    for (const key of ["events.detail/rental-pull-list", "events.detail/bar-pull-list", "events.operations/planning", "events.operations/trucks",
       "events.beo/summary", "events.beo/timeline", "events.closeout/finish", "events.closeout/pull-list", "events.preparation/progress",
       "events.staff/shifts", "events.timeline/timeline", "events.trucks/assignments", "events.payments/summary", "events.payments/received",
       "inventory.detail/planning", "inventory.detail/stock", "calendar.page/calendar", "production.overview/days"])

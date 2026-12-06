@@ -24,7 +24,7 @@ import { answerDialog } from "../dialog";
 const manager = seedUsers.find((user) => user.role === "sales_manager")!;
 // A lead is an Events record and opens the Event page (FLOW-375, FLOW-386),
 // so its cards are the Event page's.
-const LEAD_KEY = "events.detail";
+const LEAD_KEY = "events.operations";
 
 const intersects = (a: Box, b: Box) =>
   a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;

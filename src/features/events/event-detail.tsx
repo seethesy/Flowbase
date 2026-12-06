@@ -1,44 +1,36 @@
+import { usePageLayout } from "../../app/live-edit/layout-state";
+import { EventGlance } from "./event-glance";
+import { EventSalesperson } from "./event-salesperson";
+import "./event-detail.css";
 import { PageHeader } from "../../components/shared";
 import { discardChanges } from "../../components/shared/dialog";
 import { TimeInput, focusInvalidTime } from "../../components/shared/time-input";
 import { formatPhone } from "../../../shared/phone";
 import { TrailBackLink } from "../../app/navigation-trail";
-import { Allowed, usePermissions } from "../../app/permissions";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Pencil, Archive, RotateCcw } from "lucide-react";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { contactRoleLabels, eventStatusSchema, type Client, type FlowEvent } from "../../../shared/core-records";
 import { type HubSection } from "../../../shared/event-hub";
 import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core";
 import { preparationApi } from "../../services/preparation";
 import { useResource } from "../../app/useResource";
-import { useOpenFor } from "../../app/useOpenFor";
 import { useDebounced } from "../../app/paging";
-import { Button, Section, ConfirmationDialog, FoldableSections, FormField, InfoItem, LoadingSkeleton, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
+import { Button, Section, FoldableSections, FormField, InfoItem, LoadingSkeleton, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { isStale } from "../../components/stale-reload";
 import { ListSelect, ListSuggestions } from "../common/list-fields";
 import type { ListKey } from "../../../shared/settings";
 import { hidden, initials } from "../../components/record-display";
-import { Attachments } from "../common/attachments";
-import { CommunicationLog } from "../common/communications";
 import { time } from "./event-format";
-import { EventInventoryCard, type InventoryCard } from "./event-planning";
-import { EventTruckSection } from "./event-trucks";
 import { EventProductionSection } from "./production";
-import { EventCloseoutSection } from "./event-closeout";
-import { EventBeoSection } from "../beo/event-beo";
 import { EventPaymentsSection } from "./event-payments";
 import { EventStaffSection } from "./event-staff";
-import { EventTimelineSection } from "./event-timeline";
-import { EventKitchenMenuSection, EventPlanningProgressSection, EventPullListSection } from "./event-preparation";
+import { EventKitchenMenuSection, EventPullListSection } from "./event-preparation";
 import { EventCardsMenu } from "./event-cards-menu";
 import { EventDrinksSection } from "./event-drinks";
 import { pullListCards, pullListKeys, pullListLabels } from "../../../shared/pull-list";
 import { EventProposalsSection } from "./event-proposals";
-import { EventDocsRow } from "./event-docs";
-import { EventTasksSection } from "../tasks/task-lists";
-import { EventHistorySection } from "./event-activity";
+import { EventDocsMenu, EventDocsRow } from "./event-docs";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
 import { fieldAvailable } from "../../../shared/field-availability";
@@ -54,7 +46,6 @@ import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { statusLabels, when } from "./event-list";
 import { countOf, draftOf, type EventDraft } from "./event-form";
 import { QuickClient } from "./quick-client";
-import { useEventLeadCards } from "./event-lead";
 import { formatBusinessDate } from "../../../shared/time";
 
 // The client and point of contact in the event page's Edit mode (FLOW-335), as
@@ -118,7 +109,7 @@ const hubSectionNames: Record<HubSection, string> = {
   beo: "BEO",
   planning: "Planning progress",
   pull_list: "Pull list",
-  kitchen_menu: "Kitchen menu",
+  kitchen_menu: "Menu",
   inventory: "Inventory",
   tasks: "Tasks",
   production: "Production",
@@ -132,14 +123,13 @@ const hubSectionNames: Record<HubSection, string> = {
 
 // FLOW-350: the hub sections whose cards start open. Details is three blocks
 // (FLOW-429, detailBlocks below), each with its own default.
-const openByDefault: ReadonlySet<HubSection> = new Set(["client", "proposal"]);
+const openByDefault: ReadonlySet<HubSection> = new Set(["client", "proposal", "payments"]);
 
 // The API decides which sections the user may see; a section whose module doesn't
 // exist yet is never listed.
 export function EventDetail() {
   const { id = "" } = useParams();
-  const navigate = useNavigate();
-  const permissions = usePermissions();
+  const pageLayout = usePageLayout("events.detail", [], null);
   const hub = useResource(
     ["event-hub", id],
     () => eventsApi.hub(id),
@@ -155,11 +145,11 @@ export function EventDetail() {
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
   // Edit mode (FLOW-335): the event's own fields as inputs in place, saved
   // together. Null when not editing.
+  const [editingCard, setEditingCard] = useState("event-details");
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const [areas, setAreas] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState("");
-  const [archive, setArchive] = useOpenFor(id);
   const [statusError, setStatusError] = useState("");
   const unsent = useUnsentCheck();
   const requiredText = useCopy("events.event-detail.required", "Required.");
@@ -184,11 +174,13 @@ export function EventDetail() {
   const loaded = Boolean(hub.data);
   useEffect(() => {
     if (!tab || !loaded) return;
-    document.querySelector(`[data-hub-section="${CSS.escape(tab.replace(/-/g, "_"))}"]`)?.scrollIntoView({ block: "start" });
-  }, [tab, loaded]);
+    const section = document.querySelector(`[data-hub-section="${CSS.escape(tab.replace(/-/g, "_"))}"]`);
+    section?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
+    section?.scrollIntoView({ block: "start" });
+  }, [tab, loaded, cards.data]);
   // FLOW-386: a lead is this record (FLOW-375), so its lead cards are here.
   // FLOW-436: the page's Edit edits the lead's fields too.
-  const lead = useEventLeadCards(id, hub.data ? `${hub.data.event.updatedAt}:${hub.data.event.status}` : "", () => hub.reload(), draft !== null);
+
   const back = (
     <TrailBackLink to="/events/overview">
       <T id="events.event-detail.all-events">← All events</T>
@@ -208,13 +200,15 @@ export function EventDetail() {
   if (!hub.data) return <LoadingSkeleton />;
   const { event: e, client, sections, canEdit, canChangeStatus } = hub.data;
   const hiddenHere = new Set(cards.data?.hidden ?? []);
+  if (tab === "payments") hiddenHere.delete("payments");
   const setEvent = (event: FlowEvent) => hub.replace({ ...hub.data!, event });
   const editing = draft !== null;
   const areaText = e.areas.map((area) => area.name).join("\n");
-  const dirty = editing && (JSON.stringify(draft) !== JSON.stringify(draftOf(e)) || (areas !== undefined && areas !== areaText) || Boolean(lead?.edit.dirty));
+  const dirty = editing && (JSON.stringify(draft) !== JSON.stringify(draftOf(e)) || (areas !== undefined && areas !== areaText));
   const set = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) =>
     setDraft((current) => (current ? { ...current, [key]: value } : current));
-  const startEditing = () => {
+  const startEditing = (card = "event-details") => {
+    setEditingCard(card);
     setEditError("");
     setAreas(undefined);
     setDraft(draftOf(e));
@@ -240,15 +234,6 @@ export function EventDetail() {
         areas: areas === undefined ? undefined : areas.split("\n").map((area) => area.trim()).filter(Boolean),
         updatedAt: e.updatedAt,
       });
-      // Then the lead's fields (FLOW-436), after the event's, whose save checks
-      // the record hasn't changed. A failure shows on the Lead contact card and
-      // keeps Edit open.
-      try {
-        await lead?.edit.save();
-      } catch {
-        hub.reload();
-        return;
-      }
       setDraft(null);
       // The client may have changed, so reload the whole hub, and the page's
       // "This record" cards (FLOW-388).
@@ -291,7 +276,7 @@ export function EventDetail() {
   type Fact = { label: string; value: ReactNode; field?: string; input?: ReactNode };
   const facts: Fact[] = [
     // FLOW-434 (A1: C): real start and end times, with a free-text note beside them.
-    { label: "When", value: <>{when(e)}{e.timeNote && <span className="event-time-note"> · {e.timeNote}</span>}</>, field: "date", input: draft && (
+    { label: "Date & time", value: <>{when(e)}{e.timeNote && <span className="event-time-note"> · {e.timeNote}</span>}</>, field: "date", input: draft && (
       <span className="info-item-inputs">
         <input aria-label="Date" type="date" value={draft.date} onChange={(event) => set("date", event.target.value)} />
         {timeInput("startTime", "Start time")}
@@ -357,12 +342,19 @@ export function EventDetail() {
           : {},
       })
     : null;
+  const editActions = (card: string) => canEdit && (!editing || editingCard === card) ? <div className="page-actions">
+    {editing ? <><Button variant="outline" onClick={cancelEditing}><T id="events.event-detail.cancel">Cancel</T></Button><Button disabled={saving} onClick={() => void saveEditing()}><T id="events.event-detail.save">Save</T></Button></>
+      : <Button variant="outline" onClick={() => startEditing(card)}><T id="events.event-detail.edit">Edit</T></Button>}
+  </div> : null;
+  const detailsOrder = ["date", "guestCount", "address", "serviceType", "assignedSalespersonId"];
+  facts.push({ label: "Salesperson", field: "assignedSalespersonId", value: <EventSalesperson event={e} onSaved={() => hub.reload()} /> });
+  const shownFacts = detailsOrder.flatMap((field) => facts.filter((fact) => fact.field === field));
   const factGrid = (
     <div className="info-grid">
-      {facts.filter((fact) => !fact.field || (fieldAvailable("events", fact.field) && (!editing || shows(fact.field)))).map((fact) => (
+      {shownFacts.filter((fact) => !fact.field || (fieldAvailable("events", fact.field) && (!editing || shows(fact.field)))).map((fact) => (
         fact.field === "documents" ? <div key={fact.label} className="info-item">{fact.value}</div> :
         <InfoItem key={fact.label} label={<T id={`events.event-detail.${copySlug(fact.label)}`}>{fact.label}</T>}
-          editing={editing} input={fact.input ?? undefined}>
+          editing={editing && editingCard === "event-details"} input={fact.input ?? undefined}>
           {fact.value}
         </InfoItem>
       ))}
@@ -373,13 +365,13 @@ export function EventDetail() {
   // the Communication log. Never combine cards into one block.
   // FLOW-350: Event details and Notes start open, the Communication log closed.
   const detailBlocks: { id: string; name: string; h: number; open: boolean; render: () => ReactNode }[] = [
-    { id: "event-details", name: "Event details", h: 18, open: true, render: () => (
+    { id: "event-details", name: "Event details", h: 8, open: true, render: () => (
           // Edit mode shows the card as view mode does (FLOW-388): its saved
           // boxes become inputs; with none, the facts show their inputs.
           <FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
-            title={<T id="events.event-detail.event-details">Event details</T>}
-            fields={["title", "date", "client", "venue", "address", "eventType", "serviceType", "foodServiceStyle", "guestCount", "servingsCount", "dressCode", "arrivalTime", "paymentMethod", "documents", "status"]}>
-          <Section title={<T id="events.event-detail.event-details">Event details</T>}>
+            title={<T id="events.event-detail.event-details">Event details</T>} action={editActions("event-details")}
+            fields={detailsOrder}>
+          <Section title={<T id="events.event-detail.event-details">Event details</T>} action={editActions("event-details")}>
             {factGrid}
             {e.venue && (
               <p>
@@ -389,11 +381,11 @@ export function EventDetail() {
           </Section>
           </FieldCard>
     ) },
-    { id: "event-notes", name: "Notes", h: 10, open: true, render: () => (
-          <Section title={<T id="events.event-detail.notes">Notes</T>}>
+    { id: "event-notes", name: "Notes", h: 2, open: false, render: () => (
+          <Section title={<T id="events.event-detail.notes">Notes</T>} action={editActions("event-notes")}>
             {/* FLOW-531: the notes are one part of the card, restyled or moved as one. */}
             <LayoutItem id="events.event-detail.notes-body" name="Notes body"><div className="event-notes-body">
-            {draft ? (
+            {draft && editingCard === "event-notes" ? (
               <>
                 <FormField label={<T id="events.event-detail.transportation">Transportation</T>}>
                   <textarea rows={2} value={draft.transportationNotes} onChange={(event) => set("transportationNotes", event.target.value)} />
@@ -413,17 +405,6 @@ export function EventDetail() {
             </div></LayoutItem>
           </Section>
     ) },
-    // Its clients.read gate stays: without it the block isn't rendered.
-    ...(permissions.can("clients.read") ? [{ id: "communication-log", name: "Communication log", h: 12, open: false, render: () => (
-          <CommunicationLog target={{ eventId: e.id }} />
-    ) }] : []),
-  ];
-  // FLOW-452: the Inventory section is four blocks, one per card. The first
-  // keeps the old "inventory" block's place (shared/live-edit-renames.ts).
-  const inventoryBlocks: { id: string; name: string; card: InventoryCard }[] = [
-    { id: "equipment-holds", name: "Equipment holds", card: "holds" },
-    { id: "rental-requests", name: "Vendor rental requests", card: "rentals" },
-    { id: "consumable-needs", name: "Consumable needs", card: "needs" },
   ];
   // FLOW-350: every card folds. Client and Proposals start open; the rest
   // start closed (the Block wraps each section in FoldableSections below).
@@ -433,8 +414,9 @@ export function EventDetail() {
         <Section
           key="client"
           title={<T id="events.event-detail.client">Client</T>}
-          action={<Link to={`/clients/${client.id}`}><T id="events.event-detail.open-client">Open client</T></Link>}
+          action={editActions("client")}
         >
+          {draft && editingCard === "client" && facts.find((fact) => fact.field === "client")?.input}
           <div className="contact-profile">
             <span className="avatar">{initials(client.name)}</span>
             <div>
@@ -468,7 +450,6 @@ export function EventDetail() {
         onEventChanged={() => hub.reload()}
       />
     ),
-    tasks: () => <EventTasksSection key={`tasks:${e.id}`} event={e} />,
     production: () => <EventProductionSection key={`production:${e.id}`} eventId={e.id} />,
     staff: () => (
       <EventStaffSection
@@ -477,81 +458,12 @@ export function EventDetail() {
         onEventChanged={() => hub.reload()}
       />
     ),
-    timeline: () => <EventTimelineSection key={`timeline:${e.id}`} event={e} />,
-    planning: () => (
-      <EventPlanningProgressSection
-        key={`planning-progress:${e.id}`}
-        event={e}
-        onStarted={() => hub.reload()}
-      />
-    ),
-    trucks: () => <EventTruckSection key={`trucks:${e.id}`} event={e} />,
-    closeout: () => <EventCloseoutSection key={`closeout:${e.id}`} event={e} />,
     kitchen_menu: () => (
       <EventKitchenMenuSection key={`kitchen-menu:${e.id}`} event={e} />
     ),
-    beo: () => <EventBeoSection key={`beo:${e.id}`} event={e} />,
     payments: () => <EventPaymentsSection key={`payments:${e.id}`} event={e} />,
-    files: () => (
-      <Attachments
-        key="files"
-        recordType="event"
-        recordId={e.id}
-        title="Event files"
-      />
-    ),
-    history: () => (
-      <EventHistorySection
-        key={`history:${e.id}`}
-        eventId={e.id}
-        // A status change reloads the status history too (FLOW-350).
-        version={`${e.updatedAt}:${e.status}`}
-      />
-    ),
   };
-  return (
-    <>
-      {back}
-      <div className="record-heading record-page-heading">
-      <PageHeader pageKey="events.detail" titleAside={<>
-        {cards.data && <EventCardsMenu eventId={e.id} state={cards.data} visibleIds={visibleIds} onChange={(next) => cards.replace(next)} />}
-        {lead?.warnings}
-      </>} title={draft ? <input aria-label="Title" className="record-title-input" value={draft.title} onChange={(event) => set("title", event.target.value)} /> : e.title}>{canEdit && editing && (
-          <div className="page-actions">
-            <Button variant="outline" onClick={cancelEditing}><T id="events.event-detail.cancel">Cancel</T></Button>
-            <Button disabled={saving} onClick={() => void saveEditing()}><T id="events.event-detail.save">Save</T></Button>
-          </div>
-        )}{canEdit && !editing && (
-          <div className="page-actions">
-            <Allowed action="events.write">
-              <Button variant="outline" onClick={startEditing}>
-                <Pencil size={14} />
-                <T id="events.event-detail.edit">Edit</T>
-              </Button>
-            </Allowed>
-            {e.archivedAt ? (
-              <Allowed action="events.write">
-                <Button
-                  variant="outline"
-                  onClick={async () =>
-                    setEvent(await eventsApi.setArchived(e.id, false))
-                  }
-                >
-                  <RotateCcw size={14} />
-                  <T id="events.event-detail.restore">Restore</T>
-                </Button>
-              </Allowed>
-            ) : (
-              <Allowed action="events.write">
-                <Button variant="outline" onClick={() => setArchive(true)}>
-                  <Archive size={14} />
-                  <T id="events.event-detail.archive">Archive</T>
-                </Button>
-              </Allowed>
-            )}
-          </div>
-        )}</PageHeader>
-      <div className="record-summary"><div>
+  const statusBand = (      <div className="record-summary"><div>
           <div className="record-heading-meta">
             {/* FLOW-350: the status changes here, for Admin or the event's
                 salesperson (any status, FLOW-56); others see the pill. */}
@@ -590,26 +502,35 @@ export function EventDetail() {
           <ErrorText message={statusError} />
           {unsent.alert}
         </div></div>
+  );
+  return (
+    <>
+      {back}
+      <div className="record-heading record-page-heading">
+      <PageHeader pageKey="events.detail" title={e.title} titleAside={<>{statusBand}{cards.data && <EventCardsMenu eventId={e.id} state={cards.data} visibleIds={visibleIds} onChange={(next) => cards.replace(next)} />}</>}>
+        <LayoutItem id="events.docs.menu" name="Documents"><EventDocsMenu eventId={e.id} /></LayoutItem>
+      </PageHeader>
+
       </div>
       <ErrorText message={editError} />
       {editing && <UnsavedLeaveGuard dirty={dirty} />}
-      <RecordEditing source="events" editor={editor}>
+      <RecordEditing source="events" editor={editingCard === "event-details" ? editor : null}>
+      <div className={pageLayout.doc ? "event-page-layout" : "event-page-layout event-default-layout"}>
       <PageGrid
         pageKey="events.detail"
+        columns={{ columns: [["event-details", "proposal", "kitchen-menu", "drinks", "production", "payments"], ["client", "event-notes", "venue", "staff", "rental-pull-list", "bar-pull-list", "misc-pull-list"]], above: ["at-a-glance"], weights: [2, 1] }}
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "event-details", "event-notes", "communication-log", "client", "proposal", "booking", "payments", "beo", "planning", "rental-pull-list", "bar-pull-list", "misc-pull-list", "kitchen-menu", "drinks", "equipment-holds", "rental-requests", "consumable-needs", "tasks", "production", "timeline", "staff", "trucks", "closeout", "files", "history"]}
+        blockIds={["at-a-glance", "venue", "event-details", "event-notes", "client", "proposal", "payments", "rental-pull-list", "bar-pull-list", "misc-pull-list", "kitchen-menu", "drinks", "production", "staff"]}
         hiddenHere={hiddenHere}
         onVisibleIds={setVisibleIds}
       >
-        {/* FLOW-386: the lead cards, for those who may see leads. */}
-        {lead?.duplicates && <Block id="lead-duplicates" name="Possible duplicates" h={8}>{lead.duplicates}</Block>}
-        {lead && <Block id="lead-contact" name="Lead contact" w={6} h={10}>{lead.contact}</Block>}
-        {lead && <Block id="lead-source" name="Lead source" w={6} h={10}>{lead.source}</Block>}
-        {lead && <Block id="lead-assignment" name="Salesperson" w={6} h={8}>{lead.assignment}</Block>}
-        {lead && <Block id="lead-notes" name="Lead notes" w={6} h={10}>{lead.notes}</Block>}
-        {lead?.payload && <Block id="lead-payload" name="Raw payload" h={8}>{lead.payload}</Block>}
-        {sections.flatMap((section) => section === "details"
+        {<Block id="at-a-glance" name="At a glance" h={4}><EventGlance event={e} /></Block>}
+        {<Block id="venue" name="Venue" h={2}><FoldableSections defaultOpen={false}><Section title={<T id="events.event-detail.venue">Venue</T>} action={editActions("venue")}>
+          {draft && editingCard === "venue" ? facts.find((fact) => fact.field === "venue")?.input : e.venue ? <Link to={`/venues/${e.venue.id}`}>{e.venue.name}</Link> : <T id="events.event-detail.no-venue">No venue</T>}
+          <p>{e.address || "—"}</p>
+        </Section></FoldableSections></Block>}
+        {sections.filter((section) => ["details", "client", "proposal", "payments", "pull_list", "kitchen_menu", "production", "staff"].includes(section)).flatMap((section) => section === "details"
           ? detailBlocks.map((block) => (
             <Block key={block.id} id={block.id} name={block.name} h={block.h}>
               <div className="event-hub-section" data-hub-section={block.id === "event-details" ? "details" : block.id.replace(/-/g, "_")}>
@@ -617,20 +538,10 @@ export function EventDetail() {
               </div>
             </Block>
           ))
-          : section === "inventory"
-          ? inventoryBlocks.map((block) => (
-            <Block key={block.id} id={block.id} name={block.name} h={12}>
-              <div className="event-hub-section" data-hub-section="inventory" data-inventory-card={block.card}>
-                <FoldableSections defaultOpen={openByDefault.has(section)}>
-                  <EventInventoryCard key={`${block.card}:${e.id}`} event={e} canEdit={canEdit} card={block.card} />
-                </FoldableSections>
-              </div>
-            </Block>
-          ))
           // FLOW-489: the pull list is three cards, one per list.
           : section === "pull_list"
           ? pullListKeys.filter((key) => pulls.error || pulls.data?.lists.some((each) => each.list === key)).map((key) => (
-            <Block key={pullListCards[key]} id={pullListCards[key]} name={pullListLabels[key]} h={12}>
+            <Block key={pullListCards[key]} id={pullListCards[key]} name={pullListLabels[key]} h={2}>
               <div className="event-hub-section" data-hub-section="pull_list" data-pull-list={key}>
                 <FoldableSections defaultOpen={false}>
                   <EventPullListSection key={`${key}:${e.id}`} event={e} list={key} />
@@ -639,14 +550,14 @@ export function EventDetail() {
             </Block>
           ))
           : render[section] ? [
-            <Block key={section} id={section.replace(/_/g, "-")} name={hubSectionNames[section]} h={12}>
+            <Block key={section} id={section.replace(/_/g, "-")} name={hubSectionNames[section]} h={openByDefault.has(section) ? 6 : 2}>
               <div className="event-hub-section" data-hub-section={section}>
                 <FoldableSections defaultOpen={openByDefault.has(section)}>{render[section]!()}</FoldableSections>
               </div>
             </Block>,
             // FLOW-487: Drinks sits with the Kitchen menu (Food & drinks).
             ...(section === "kitchen_menu" ? [
-              <Block key="drinks" id="drinks" name="Drinks" h={12}>
+              <Block key="drinks" id="drinks" name="Drinks" h={2}>
                 <div className="event-hub-section" data-hub-section="drinks">
                   <FoldableSections defaultOpen={false}><EventDrinksSection key={`drinks:${e.id}`} event={e} /></FoldableSections>
                 </div>
@@ -654,19 +565,9 @@ export function EventDetail() {
             ] : []),
           ] : [])}
       </PageGrid>
+      </div>
       </RecordEditing>
-      <ConfirmationDialog
-        open={archive}
-        onClose={() => setArchive(false)}
-        title={<T id="events.event-detail.archive-this-event">Archive this event?</T>}
-        onConfirm={async () => {
-          await eventsApi.setArchived(e.id, true);
-          setArchive(false);
-          navigate("/events/overview");
-        }}
-      >
-        <T id="events.event-detail.will-be-hidden-from-the" values={{ title: e.title }}>{"{title} will be hidden from the event list."}</T>
-      </ConfirmationDialog>
+
     </>
   );
 }
