@@ -6,7 +6,7 @@ import { boxSchema, buttonLinkSchema, emptyLayout, fontSchema, layoutDocSaveSche
 import { TEXT_SIZES, textLook, textSizePx, withFont } from "../../shared/text-style";
 import { emptyBoxGrid } from "../../shared/page-grid-edit";
 import { addTextBox } from "../../src/app/live-edit/box-editor";
-import { TextStyleControls } from "../../src/app/live-edit/inspector-controls";
+import { AdvancedText, TextStyleControls, type AdvancedLook } from "../../src/app/live-edit/inspector-controls";
 import { addDestination, pageLabel } from "../../src/app/live-edit/editor-panels";
 import type { GridHandle, OrganizerTools, PageTools } from "../../src/app/live-edit/editor-context";
 import { actingTarget, guardPage } from "../../src/app/live-edit/edit-guard";
@@ -73,22 +73,28 @@ describe("the text size control (FLOW-525)", () => {
     const [style, setStyle] = useState<BlockStyle | undefined>(initial);
     return <TextStyleControls kind="heading" style={style} onChange={(next) => { setStyle(next); spy(next); }} />;
   }
-  it("sets S/M/L, an exact size, italic, and Default clears it all", () => {
+  it("sets S/M/L, keeps a saved exact look, and Default clears it all (FLOW-593 AC3: no Advanced here)", () => {
     const spy = vi.fn();
-    render(<Harness spy={spy} />);
+    render(<Harness spy={spy} initial={{ font: { px: 22, italic: true } }} />);
+    expect(screen.queryByRole("button", { name: /Advanced/ })).toBeNull();
+    for (const name of ["Italic", "Bold", "Underline", "Strikethrough", "Center"]) expect(screen.queryByRole("checkbox", { name })).toBeNull();
+    expect(screen.queryByRole("spinbutton")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Size L (26 px)" }));
-    expect(spy).toHaveBeenLastCalledWith({ font: { size: "large" } });
-    expect(screen.getByRole("button", { name: "Advanced ›" })).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(screen.getByRole("button", { name: "Advanced ›" }));
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Exact size px" }), { target: { value: "22" } });
-    expect(spy).toHaveBeenLastCalledWith({ font: { size: "large", px: 22 } });
-    expect(screen.getByRole("button", { name: "Size L (26 px)" })).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Italic" }));
-    expect(spy).toHaveBeenLastCalledWith({ font: { size: "large", px: 22, italic: true } });
-    fireEvent.click(screen.getByRole("button", { name: "Center" }));
-    expect(spy).toHaveBeenLastCalledWith({ font: { size: "large", px: 22, italic: true, align: "center" } });
+    expect(spy).toHaveBeenLastCalledWith({ font: { size: "large", italic: true } });
     fireEvent.click(screen.getByRole("button", { name: "Default text" }));
     expect(spy).toHaveBeenLastCalledWith(undefined);
+  });
+  it("sets a kind of text's exact size, italic and align in the page's Advanced (FLOW-593)", () => {
+    const spy = vi.fn();
+    function Advanced() {
+      const [look, setLook] = useState<AdvancedLook>({});
+      return <AdvancedText name="Body text" look={look} basePx={13} onChange={(next) => { setLook(next); spy(next); }} />;
+    }
+    render(<Advanced />);
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Body text exact size px" }), { target: { value: "14" } });
+    expect(spy).toHaveBeenLastCalledWith({ px: 14 });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Body text bold" }));
+    expect(spy).toHaveBeenLastCalledWith({ px: 14, bold: true });
   });
   it("shows a heading's older S/M/L as chosen", () => {
     render(<Harness spy={vi.fn()} initial={{ titleSize: "small" }} />);

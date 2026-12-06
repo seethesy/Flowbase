@@ -7,6 +7,7 @@ import type { DeletableEntity } from "./deletions";
 import { asLatest, gridProblems, REFERENCE_SCREEN_PX, SHARE_TOTAL } from "./page-grid";
 import { MAX_TABLE_FILTERS, tableFilterItemSchema } from "./table-filters";
 import { conditionProblem, showWhenSchema, type Condition } from "./show-when";
+import { pageDefaultsProblems, pageDefaultsSchema } from "./page-defaults";
 
 // Saved page layouts (FLOW-253): one LayoutDoc per page, shared by everyone, live
 // on Save through the same live-edit session as wording (FLOW-240). Table column
@@ -42,6 +43,11 @@ import { conditionProblem, showWhenSchema, type Condition } from "./show-when";
 // px = round(% × 900 / 100)); PUT accepts versions 5 and 6 and stores
 // version 6. No SQL migration.
 //
+// Version 8 (FLOW-590) lets a cell merge down across rows (a row's `downs`),
+// and (FLOW-593) holds the page's own Page defaults. Version 7 documents are
+// version 8 documents as they are. PUT accepts versions 5 to 8 and stores
+// version 8. No SQL migration.
+//
 // Version 7 (FLOW-580/581/582) builds every page from four organizers (Card,
 // Note, Fields, Table; shared/organizers.ts) with a required title. Saved
 // version 1 to 6 documents convert on read (organizeV6): loose content other
@@ -49,7 +55,7 @@ import { conditionProblem, showWhenSchema, type Condition } from "./show-when";
 // place, and untitled organizers get a hidden title. PUT accepts versions 5 to
 // 7 and stores version 7. No SQL migration.
 
-export const LAYOUT_VERSION = 7;
+export const LAYOUT_VERSION = 8;
 export const GRID_COLUMNS = 12;
 // Raised from 20 for pages with many sections (FLOW-278).
 export const MAX_BLOCKS = 40;
@@ -259,6 +265,18 @@ const lineShape = {
 const stackSchema = z.object({ x: z.number().int().min(0).max(100), w: z.number().int().min(1).max(100), rows: z.object(lineShape).strict().array().max(100) }).strict();
 export const gridSchema = z
   .object({ rows: z.object({ ...lineShape, stacks: stackSchema.array().max(100).default([]) }).strict().array().max(100) })
+  .strict();
+// Version 8 (FLOW-590): a row's cells merged down into the rows below. Absent
+// when a row has none, so a version 7 grid is a version 8 grid as it is.
+const downSchema = z.object({ x: z.number().int().min(0).max(100), w: z.number().int().min(1).max(100), h: z.number().int().min(2).max(100) }).strict();
+export const gridSchemaV8 = z
+  .object({
+    rows: z
+      .object({ ...lineShape, stacks: stackSchema.array().max(100).default([]), downs: downSchema.array().max(100).optional() })
+      .strict()
+      .array()
+      .max(100),
+  })
   .strict();
 
 // A box inside a card's inner grid: a field (label + value) or plain text. In
@@ -525,18 +543,19 @@ function schemasFor<G extends z.ZodType>(grid: G) {
   return { display, card, builtinData, block, docShape };
 }
 
+const v8 = schemasFor(gridSchemaV8);
 const v5 = schemasFor(gridSchema);
 const v4 = schemasFor(gridSchemaV4);
-export const cardDisplaySchema = v5.display;
-export const cardConfigSchema = v5.card;
+export const cardDisplaySchema = v8.display;
+export const cardConfigSchema = v8.card;
 export type CardConfig = z.infer<typeof cardConfigSchema>;
 // FLOW-464: a card created with the old default title "Heading" (FLOW-363)
 // and never renamed shows no heading; new cards start with none.
 export const LEGACY_CARD_TITLE = "Heading";
 export const cardTitle = (card: { title: string }) => (card.title.trim() === LEGACY_CARD_TITLE ? "" : card.title.trim());
-export const builtinDataSchema = v5.builtinData;
+export const builtinDataSchema = v8.builtinData;
 export type BuiltinData = z.infer<typeof builtinDataSchema>;
-export const blockSchema = v5.block;
+export const blockSchema = v8.block;
 export type LayoutBlock = z.infer<typeof blockSchema>;
 export type LayoutBlockV4 = z.infer<typeof v4.block>;
 
@@ -559,21 +578,28 @@ export type LayoutDocV5 = z.infer<typeof layoutDocV5Schema>;
 // version 7 (FLOW-580).
 export const layoutDocV6Schema = z.object({ version: z.literal(6), grid: gridSchema, ...v5.docShape }).strict();
 export type LayoutDocV6 = z.infer<typeof layoutDocV6Schema>;
-// Version 7 (FLOW-580): what PUT /api/layout stores; layoutProblems checks the
-// page grid, every card grid and the organizer rules.
-export const layoutDocV7Schema = z.object({ version: z.literal(LAYOUT_VERSION), grid: gridSchema, ...v5.docShape }).strict();
-export type LayoutDoc = z.infer<typeof layoutDocV7Schema>;
-export type LayoutDocInput = z.input<typeof layoutDocV7Schema>;
-// What PUT /api/layout reads: version 5, 6 or 7, as version 7.
+// Version 7 (FLOW-580): organizers. Read, and accepted on PUT; the same as
+// version 8 without merged-down cells.
+export const layoutDocV7Schema = z.object({ version: z.literal(7), grid: gridSchema, ...v5.docShape }).strict();
+export type LayoutDocV7 = z.infer<typeof layoutDocV7Schema>;
+// Version 8 (FLOW-590, FLOW-593): cells merged down across rows, and the
+// page's own Page defaults. What PUT /api/layout stores; layoutProblems
+// checks the page grid, every card grid and the organizer rules.
+export const layoutDocV8Schema = z
+  .object({ version: z.literal(LAYOUT_VERSION), grid: gridSchemaV8, ...v8.docShape, defaults: pageDefaultsSchema.optional() })
+  .strict();
+export type LayoutDoc = z.infer<typeof layoutDocV8Schema>;
+export type LayoutDocInput = z.input<typeof layoutDocV8Schema>;
+// What PUT /api/layout reads: version 5 to 8, as version 8.
 export const layoutDocSaveSchema = z
-  .union([layoutDocV5Schema, layoutDocV6Schema, layoutDocV7Schema])
+  .union([layoutDocV5Schema, layoutDocV6Schema, layoutDocV7Schema, layoutDocV8Schema])
   .transform((doc): LayoutDoc => asLatest(doc));
 // A saved row: any version.
-export type StoredLayoutDoc = LayoutDoc | LayoutDocV6 | LayoutDocV5 | LayoutDocV4 | LayoutDocV3 | LayoutDocV2 | LayoutDocV1;
-// Any version, as version 7, with the grid's invariants checked: what the
+export type StoredLayoutDoc = LayoutDoc | LayoutDocV7 | LayoutDocV6 | LayoutDocV5 | LayoutDocV4 | LayoutDocV3 | LayoutDocV2 | LayoutDocV1;
+// Any version, as version 8, with the grid's invariants checked: what the
 // client reads.
 export const layoutDocSchema = z
-  .union([layoutDocV1Schema, layoutDocV2Schema, layoutDocV3Schema, layoutDocV4Schema, layoutDocV5Schema, layoutDocV6Schema, layoutDocV7Schema])
+  .union([layoutDocV1Schema, layoutDocV2Schema, layoutDocV3Schema, layoutDocV4Schema, layoutDocV5Schema, layoutDocV6Schema, layoutDocV7Schema, layoutDocV8Schema])
   .transform((doc): LayoutDoc => asLatest(doc))
   .superRefine((doc, ctx) => {
     for (const problem of gridProblems(doc))
@@ -825,6 +851,8 @@ function checkBoxes(boxes: LayoutBox[], source: SourceKey | null, path: string, 
 export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[] {
   // The page grid's invariants (FLOW-319 AC1).
   const problems: LayoutProblem[] = gridProblems(doc);
+  // FLOW-593: a page's own defaults never set the Page title's size.
+  for (const message of pageDefaultsProblems(doc.defaults)) problems.push({ path: "defaults.texts.pageTitle", message });
   const recordSource = recordPages[pageKey]?.source ?? null;
   const ids = new Set<string>();
   let cards = 0;

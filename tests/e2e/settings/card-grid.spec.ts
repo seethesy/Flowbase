@@ -155,6 +155,7 @@ test("an Admin gives a card row its own columns, sets one to 30%, merges two cel
   await expect(name).toHaveAttribute("aria-label", /row 1, column 2/);
 
   // Split row 2's first cell into a stack.
+  await panel.getByRole("button", { name: "Row 2 in the map", exact: true }).click();
   await choose(panel.getByRole("combobox", { name: "Split a cell of row 2 into a stack" }), { label: "Column 1" });
   await expect(editorBar(page).getByRole("status")).toContainText("Split row 2, column 1 into a stack of 2 rows");
   await save(page);

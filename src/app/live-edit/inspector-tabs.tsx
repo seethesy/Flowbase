@@ -21,6 +21,7 @@ type InspectorProps = { name: string; kind?: ElementKind; context?: ElementConte
 const order: { id: InspectorTabId; label: string }[] = [
   { id: "content", label: "Content" },
   { id: "layout", label: "Layout" },
+  { id: "grid", label: "Grid" },
   { id: "style", label: "Style" },
   { id: "visibility", label: "Visibility" },
 ];

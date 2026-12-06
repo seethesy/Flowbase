@@ -46,6 +46,13 @@ import {
   sum,
   NEW_BOX_ROW,
   type Refusal,
+  downAt,
+  fixDowns,
+  slotRows,
+  spanEdges,
+  spanWithEdges,
+  type Down,
+  coveredSpans,
 } from "./page-grid";
 import type { BoxGrid, LayoutBlock, LayoutBox } from "./layout";
 import { dragDivider, insertShare, removeShare, setShare } from "./grid-tracks-edit";
@@ -112,7 +119,14 @@ export function allLines(grid: PageGridSpec): LineRef[] {
 export function allSlots(grid: PageGridSpec): Slot[] {
   return grid.rows.flatMap((row, y) => {
     const result: Slot[] = [];
+    // FLOW-590: cells a merged-down cell above covers aren't slots.
+    const covered = coveredSpans(grid, y);
     for (let x = 0; x < row.cols.length; ) {
+      const hidden = covered.find((span) => covers(span, x));
+      if (hidden) {
+        x = hidden.x + hidden.w;
+        continue;
+      }
       const stack = row.stacks.find((s) => covers(s, x));
       if (stack) {
         stack.rows.forEach((line, sub) => result.push(...lineSlots(line, { y, at: stack.x, sub })));
@@ -159,7 +173,8 @@ export const itemsInRow = <I extends GridItem>(items: I[], y: number) => items.f
 export const itemsInStack = <I extends GridItem>(items: I[], y: number, at: number) =>
   items.filter((item) => blockShown(item) && item.y === y && inStack(item) && item.at === at);
 
-export const withBlocks = <D extends GridDoc>(doc: D, blocks: D["blocks"][number][], grid = doc.grid): D => ({ ...doc, grid, blocks });
+// FLOW-590: a merged-down cell is kept only as far as the rows below still line up with it.
+export const withBlocks = <D extends GridDoc>(doc: D, blocks: D["blocks"][number][], grid = doc.grid): D => ({ ...doc, grid: fixDowns(grid), blocks });
 
 // A card's boxes as a grid document; the organizer's gap (FLOW-533) rides
 // along, and every operation keeps it (withBlocks spreads the document).
@@ -413,7 +428,11 @@ export function addColumn<D extends GridDoc>(doc: D, ref: LineRef, at: number): 
   if (!shares.ok) return refuse(shares.reason.replace("A page grid holds", "A row holds"));
   const top = !inStack(ref);
   let grid = withLine(doc.grid, ref, (l) => ({ ...l, cols: shares.shares, merges: l.merges.map((m) => shiftSpan(m, at)) }));
-  if (top) grid = { rows: grid.rows.map((row, y) => (y === ref.y ? { ...row, stacks: row.stacks.map((s) => shiftSpan(s, at)) } : row)) };
+  if (top)
+    grid = {
+      rows: grid.rows.map((row, y) =>
+        y === ref.y ? { ...row, stacks: row.stacks.map((s) => shiftSpan(s, at)), ...(row.downs && { downs: row.downs.map((d) => shiftSpan(d, at)) }) } : row),
+    };
   const blocks = doc.blocks.map((block) => {
     if (block.removed) return block;
     if (sameLine(block, ref)) return shiftSpan(block, at);
@@ -457,7 +476,13 @@ export function removeColumn<D extends GridDoc>(doc: D, ref: LineRef, index: num
   if (top)
     grid = {
       rows: grid.rows.map((r, y) =>
-        y === ref.y ? { ...r, stacks: r.stacks.map((s) => shrinkSpan(s, index)).filter((s): s is GridStack => Boolean(s)) } : r),
+        y === ref.y
+          ? {
+              ...r,
+              stacks: r.stacks.map((s) => shrinkSpan(s, index)).filter((s): s is GridStack => Boolean(s)),
+              ...(r.downs && { downs: r.downs.map((d) => shrinkSpan(d, index)).filter((d): d is Down => Boolean(d)) }),
+            }
+          : r),
     };
   const crossing = itemsIn(doc.blocks, ref).filter((block) => covers(block, index));
   const blocks = doc.blocks.map((block) => {
@@ -470,6 +495,234 @@ export function removeColumn<D extends GridDoc>(doc: D, ref: LineRef, index: num
     ? `Remove column ${index + 1} of ${lineName(ref)}; ${listNames(crossing.map((block) => names(block.id)))} ${crossing.length > 1 ? "shrink" : "shrinks"}.`
     : `Remove column ${index + 1} of ${lineName(ref)}.`;
   return { ok: true, doc: withBlocks(doc, blocks, grid), outcome: { message, moves: [], highlight: [column] } };
+}
+
+// FLOW-590: rows about to get a new row at `at`: a merged-down cell that
+// spans across `at` grows to include it (and ends there if the new row
+// doesn't line up with it, fixDowns).
+function growDowns(rows: GridRow[], at: number): GridRow[] {
+  return rows.map((row, y) =>
+    y < at && row.downs?.some((d) => y + d.h > at) ? { ...row, downs: row.downs.map((d) => (y + d.h > at ? { ...d, h: d.h + 1 } : d)) } : row);
+}
+
+// ---- Merge down across rows (FLOW-590) ------------------------------------------------
+
+// Why a cell can't merge down now, or the cell below it that it would take in.
+function mergeDownTarget(doc: GridDoc, slot: Slot, names: Names): { ok: true; y: number; below: Span; h: number } | Refusal {
+  if (inStack(slot)) return refuse("A stack's cells can't merge down.", { highlight: [slot] });
+  const row = doc.grid.rows[slot.y];
+  if (row?.stacks.some((stack) => overlaps(stack, slot))) return refuse("A cell split into a stack can't merge down. Unstack it first.", { highlight: [slot] });
+  if (!row || !isSlot(doc.grid, slot)) return refuse("Pick one cell or merged area to merge down.");
+  const h = slotRows(doc.grid, slot);
+  const y = slot.y + h;
+  const next = doc.grid.rows[y];
+  if (!next) return refuse(`${capital(placeName(slot))} is in the last row: add a row below it first.`, { highlight: [slot] });
+  const edges = spanEdges(row.cols, slot);
+  const stacked = next.stacks.find((stack) => {
+    const [left, right] = spanEdges(next.cols, stack);
+    return left < edges[1] && edges[0] < right;
+  });
+  if (stacked) return refuse(`The cell below in row ${y + 1} is split into a stack. Unstack it first.`, { highlight: [slot] });
+  const below = spanWithEdges(next, edges);
+  if (!below || !isSlot(doc.grid, { y, ...below }))
+    return refuse(`Row ${y + 1} has no cell lined up with ${placeName(slot)}: give it the same column edges first.`, { highlight: [slot] });
+  const inside = occupants(doc, { y, ...below });
+  if (inside.length)
+    return refuse(`Move ${listNames(inside.map((block) => names(block.id)))} out of the cell below first.`, { highlight: [{ y, ...below }] });
+  return { ok: true, y, below, h };
+}
+export const mergeDownProblem = (doc: GridDoc, slot: Slot, names: Names = plainName) => {
+  const target = mergeDownTarget(doc, slot, names);
+  return target.ok ? undefined : target.reason;
+};
+
+// Merge a cell (or merged area) down into the cell below it, which has the
+// same edges: one cell spanning the rows, its element stretched across them.
+// A cell merged down already takes in one more row.
+export function mergeDown<D extends GridDoc>(doc: D, slot: Slot, names: Names = plainName): GridResult<D> {
+  const target = mergeDownTarget(doc, slot, names);
+  if (!target.ok) return target;
+  const h = target.h + 1;
+  const grid: PageGridSpec = {
+    rows: doc.grid.rows.map((row, y) =>
+      y === slot.y ? { ...row, downs: [...(row.downs ?? []).filter((d) => !(d.x === slot.x && d.w === slot.w)), { x: slot.x, w: slot.w, h }].sort((a, b) => a.x - b.x) } : row),
+  };
+  const inside = occupants(doc, slot)[0];
+  const span = `rows ${slot.y + 1}–${slot.y + h}`;
+  const message = inside ? `Merge ${placeName(slot)} down: ${names(inside.id)} spans ${span}.` : `Merge ${placeName(slot)} down: it spans ${span}.`;
+  return { ok: true, doc: withBlocks(doc, doc.blocks, grid), outcome: { message, moves: [], highlight: [slot] } };
+}
+
+// Unmerge a cell merged down: each row gets its own cell back, and its
+// element stays in the top one.
+export function unmergeDown<D extends GridDoc>(doc: D, slot: Slot, names: Names = plainName): GridResult<D> {
+  const down = downAt(doc.grid, slot);
+  if (!down) return refuse("That cell isn't merged down.", { highlight: [slot] });
+  const grid: PageGridSpec = {
+    rows: doc.grid.rows.map((row, y) => {
+      if (y !== slot.y) return row;
+      const next = { ...row, downs: (row.downs ?? []).filter((d) => d !== down) };
+      if (!next.downs.length) delete (next as GridRow).downs;
+      return next;
+    }),
+  };
+  const inside = occupants(doc, slot)[0];
+  const message = inside ? `Unmerge ${placeName(slot)}: ${names(inside.id)} stays in row ${slot.y + 1}.` : `Unmerge ${placeName(slot)}.`;
+  return { ok: true, doc: withBlocks(doc, doc.blocks, grid), outcome: { message, moves: [], highlight: [slot] } };
+}
+
+// ---- Drop rules (FLOW-591) ------------------------------------------------------------
+
+// Where a dragged element is dropped: a cell (or merged area), or the space
+// between rows (`between` is the new row's index; the row count is under the
+// last row).
+export type DropTarget = CellRef | { between: number };
+
+// Drop a block (FLOW-591), on the page and in the Grid tab's map:
+// - onto an empty cell: it goes in;
+// - onto a filled cell: a new row is added below that cell's row (below the
+//   bottom of a merged-down cell's rows; a stack's cell: a new stack row
+//   below), with the same columns, the occupant moves down into it in the
+//   same columns, and the dropped block takes the cell;
+// - onto the space under the last row or between rows: a new row there holds it.
+// A cell of free elements, or a free drop (Snap to grid off), keeps the free
+// rules of moveBlock. One result, so one undo step.
+export function dropBlock<D extends GridDoc>(
+  doc: D,
+  id: string,
+  target: DropTarget,
+  names: Names = plainName,
+  options: { free?: Omit<FreeRect, "z"> } = {},
+): GridResult<D> {
+  const block = findShown(doc, id);
+  if (!block) return refuse("That block isn't on the grid.");
+  if ("between" in target) {
+    if (block.locked) return refuse(lockedReason(names, block), { highlight: [slotOf(block)] });
+    if (doc.grid.rows.length >= MAX_GRID_ROWS) return refuse(`A grid holds at most ${MAX_GRID_ROWS} rows.`);
+    const at = Math.max(0, Math.min(target.between, doc.grid.rows.length));
+    const rows = growDowns(doc.grid.rows, at);
+    rows.splice(at, 0, newRow());
+    const slot: Slot = { y: at, x: 0, w: 1 };
+    const shifted = doc.blocks.map((b) => (!b.removed && b.y >= at ? { ...b, y: b.y + 1 } : b));
+    const blocks = shifted.map((b) => (b.id === id && blockShown(b) ? place(b, slot) : b));
+    const where = at === 0 ? "a new row at the top" : at === doc.grid.rows.length ? "a new row at the bottom" : `a new row between rows ${at} and ${at + 1}`;
+    return {
+      ok: true,
+      doc: withBlocks(doc, blocks, { rows }),
+      outcome: { message: `Move ${names(id)} to ${where}.`, moves: [{ id, from: slotOf(block), to: slot }], highlight: [slot] },
+    };
+  }
+  const slot = slotAt(doc.grid, target);
+  if (!slot) return refuse("That place isn't a cell of the grid.");
+  const others = occupants(doc, slot).filter((other) => other !== block);
+  const other = others.find((each) => !each.free);
+  if (options.free || block.free || others.some((each) => each.free) || !other) return moveBlock(doc, id, target, names, options);
+  if (block.locked) return refuse(lockedReason(names, block), { highlight: [slotOf(block)] });
+  if (other.locked) return refuse(lockedReason(names, other), { highlight: [slot] });
+  const from = slotOf(block);
+  if (inStack(slot)) {
+    const stack = stackAt(doc.grid, slot.y, slot.at!);
+    const line = stack?.rows[slot.sub!];
+    if (!stack || !line) return refuse("That stack row isn't on the grid.");
+    if (stack.rows.length >= MAX_GRID_ROWS) return refuse(`A stack holds at most ${MAX_GRID_ROWS} rows.`);
+    const sub = slot.sub! + 1;
+    const lines = [...stack.rows];
+    lines.splice(sub, 0, { height: line.height, cols: [...line.cols], merges: line.merges.map((m) => ({ ...m })) });
+    const grid: PageGridSpec = {
+      rows: doc.grid.rows.map((row, y) => (y === slot.y ? { ...row, stacks: row.stacks.map((s) => (s === stack ? { ...s, rows: lines } : s)) } : row)),
+    };
+    const down: Slot = { ...slot, sub };
+    const blocks = doc.blocks.map((b) => {
+      if (b === other) return place(b, down);
+      if (b === block) return place(b, slot);
+      return !b.removed && b.y === slot.y && inStack(b) && b.at === slot.at && b.sub! >= sub ? { ...b, sub: b.sub! + 1 } : b;
+    });
+    return {
+      ok: true,
+      doc: withBlocks(doc, blocks, grid),
+      outcome: {
+        message: `Move ${names(id)} to ${placeName(slot)}; ${names(other.id)} moves down to a new stack row below it.`,
+        moves: [{ id, from, to: slot }, { id: other.id, from: slot, to: down }],
+        highlight: [slot, down],
+      },
+    };
+  }
+  if (doc.grid.rows.length >= MAX_GRID_ROWS) return refuse(`A grid holds at most ${MAX_GRID_ROWS} rows.`);
+  const top = doc.grid.rows[slot.y];
+  const at = slot.y + slotRows(doc.grid, slot);
+  const rows = growDowns(doc.grid.rows, at);
+  rows.splice(at, 0, { height: top.height, cols: [...top.cols], merges: top.merges.map((m) => ({ ...m })), stacks: [] });
+  const down: Slot = { y: at, x: slot.x, w: slot.w };
+  const blocks = doc.blocks.map((b) => {
+    if (b === other) return place(b, down);
+    if (b === block) return place(b, slot);
+    return !b.removed && b.y >= at ? { ...b, y: b.y + 1 } : b;
+  });
+  return {
+    ok: true,
+    doc: withBlocks(doc, blocks, { rows }),
+    outcome: {
+      message: `Move ${names(id)} to ${placeName(slot)}; ${names(other.id)} moves down to new row ${at + 1}.`,
+      moves: [{ id, from, to: slot }, { id: other.id, from: slot, to: down }],
+      highlight: [slot, down],
+    },
+  };
+}
+
+// ---- The whole grid at once (FLOW-592) ------------------------------------------------
+
+// Equal columns: every row (and stack row) splits its width evenly between
+// its cells; a merged area's columns share its part evenly.
+export function equalAllColumns<D extends GridDoc>(doc: D): GridResult<D> {
+  const even = (line: GridLine, hosts: Span[]): number[] => {
+    const cells: Span[] = [];
+    for (let x = 0; x < line.cols.length; ) {
+      const span = hosts.find((h) => covers(h, x)) ?? line.merges.find((m) => covers(m, x)) ?? { x, w: 1 };
+      cells.push(span);
+      x = span.x + span.w;
+    }
+    const parts = apportion(cells.map(() => 1), SHARE_TOTAL);
+    return cells.flatMap((cell, k) => apportion(Array.from({ length: cell.w }, () => 1), parts[k]));
+  };
+  const rows = doc.grid.rows.map((row) => ({
+    ...row,
+    cols: even(row, row.stacks),
+    stacks: row.stacks.map((stack) => ({ ...stack, rows: stack.rows.map((line) => ({ ...line, cols: even(line, []) })) })),
+  }));
+  const next = withBlocks(doc, doc.blocks, { rows });
+  const lost = doc.grid.rows.reduce((n, row, y) => n + (row.downs?.length ?? 0) - (next.grid.rows[y].downs?.length ?? 0), 0);
+  const message = `Every row splits its width evenly between its cells.${lost ? ` ${lost} merged-down ${lost === 1 ? "cell no longer lines up and is" : "cells no longer line up and are"} unmerged.` : ""}`;
+  return { ok: true, doc: next, outcome: { message, moves: [], highlight: [] } };
+}
+
+// Fit content: every row (and stack row) as tall as its tallest element,
+// measured on screen (`content` by line), within 40–2000 px. A cell merged
+// down (FLOW-590) counts its span: when its element is taller than its rows
+// and the gaps between them, its last row grows by the difference.
+export function fitAllRows<D extends GridDoc>(
+  doc: D,
+  content: (ref: LineRef) => number,
+  spanning: (slot: Slot) => number,
+  gap: number,
+): GridResult<D> {
+  const heights = doc.grid.rows.map((_, y) => clampRow(content({ y })));
+  doc.grid.rows.forEach((row, y) =>
+    (row.downs ?? []).forEach((down) => {
+      const need = spanning({ y, x: down.x, w: down.w });
+      const have = sum(heights.slice(y, y + down.h)) + gap * (down.h - 1);
+      const last = y + down.h - 1;
+      if (need > have && heights[last] !== undefined) heights[last] = clampRow(heights[last] + need - have);
+    }));
+  const rows = doc.grid.rows.map((row, y) => ({
+    ...row,
+    height: heights[y],
+    stacks: row.stacks.map((stack) => ({ ...stack, rows: stack.rows.map((line, sub) => ({ ...line, height: clampRow(content({ y, at: stack.x, sub })) })) })),
+  }));
+  return {
+    ok: true,
+    doc: withBlocks(doc, doc.blocks, { rows }),
+    outcome: { message: "Every row fits its content: as tall as its tallest element.", moves: [], highlight: [] },
+  };
 }
 
 // Where rows are added and removed: the page's rows, or one stack's sub-rows.
@@ -485,7 +738,7 @@ export function addRow<D extends GridDoc>(doc: D, scope: RowScope, at: number, l
     const count = doc.grid.rows.length;
     if (count >= MAX_GRID_ROWS) return refuse(`A grid holds at most ${MAX_GRID_ROWS} rows.`);
     const neighbour = doc.grid.rows[like ?? Math.max(0, Math.min(at - 1, count - 1))];
-    const rows = [...doc.grid.rows];
+    const rows = growDowns(doc.grid.rows, at);
     rows.splice(at, 0, newRow(neighbour?.cols ?? [SHARE_TOTAL]));
     const blocks = doc.blocks.map((block) => (!block.removed && block.y >= at ? { ...block, y: block.y + 1 } : block));
     const slot: Slot = { y: at, x: 0, w: rows[at].cols.length };
@@ -524,7 +777,10 @@ export function removeRow<D extends GridDoc>(doc: D, scope: RowScope, index: num
     const inside = itemsInRow(doc.blocks, index);
     if (inside.length)
       return refuse(`Move ${listNames(inside.map((block) => names(block.id)))} out of row ${index + 1} first.`, { highlight: inside.map(slotOf) });
-    const rows = doc.grid.rows.filter((_, y) => y !== index);
+    // FLOW-590: a merged-down cell spanning the row spans one row less.
+    const rows = doc.grid.rows
+      .map((r, y) => (y < index && r.downs ? { ...r, downs: r.downs.map((d) => (y + d.h > index ? { ...d, h: d.h - 1 } : d)) } : r))
+      .filter((_, y) => y !== index);
     // Hidden and deleted blocks keep a restore hint inside the grid.
     const blocks = doc.blocks.map((block) => {
       if (block.removed || block.y < index) return block;
@@ -603,7 +859,7 @@ export function duplicateRow<D extends GridDoc>(doc: D, y: number): GridResult<D
     merges: row.merges.map((m) => ({ ...m })),
     stacks: row.stacks.map((stack) => ({ ...stack, rows: stack.rows.map((line) => ({ ...line, cols: [...line.cols], merges: line.merges.map((m) => ({ ...m })) })) })),
   };
-  const rows = [...doc.grid.rows];
+  const rows = growDowns(doc.grid.rows, y + 1);
   rows.splice(y + 1, 0, copy);
   const blocks = doc.blocks.map((block) => (!block.removed && block.y > y ? { ...block, y: block.y + 1 } : block));
   return {
@@ -639,6 +895,7 @@ export function splitIntoStack<D extends GridDoc>(doc: D, slot: Slot, count = 2,
   const row = doc.grid.rows[slot.y];
   if (row?.stacks.some((stack) => overlaps(stack, slot))) return refuse("That cell is already a stack.", { highlight: [slot] });
   if (!row || !isSlot(doc.grid, slot)) return refuse("Pick one cell or merged area to split.");
+  if (downAt(doc.grid, slot)) return refuse("A cell merged down can't be split into a stack. Unmerge it first.", { highlight: [slot] });
   if (count < 2 || count > MAX_GRID_ROWS) return refuse(`A stack has 2 to ${MAX_GRID_ROWS} rows.`);
   const all = occupants(doc, slot);
   const inside = all[0];

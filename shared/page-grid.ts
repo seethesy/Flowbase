@@ -1,4 +1,4 @@
-import type { BoxGrid, BoxGridV4, LayoutBlock, LayoutBox, LayoutDoc, LayoutDocV4, LayoutDocV5, LayoutDocV6, StoredLayoutDoc } from "./layout";
+import type { BoxGrid, BoxGridV4, LayoutBlock, LayoutBox, LayoutDoc, LayoutDocV4, LayoutDocV5, LayoutDocV6, LayoutDocV7, StoredLayoutDoc } from "./layout";
 import {
   apportion,
   clampRow,
@@ -48,7 +48,12 @@ export type Span = { x: number; w: number };
 export type GridLine = { height: number; cols: number[]; merges: Span[] };
 // A cell or merged area of a row split into sub-rows.
 export type GridStack = Span & { rows: GridLine[] };
-export type GridRow = GridLine & { stacks: GridStack[] };
+// FLOW-590: a cell (or merged area) of a row merged down into the rows below:
+// its columns in that row, and how many rows it spans (2 or more, its own
+// included). Each row it covers has a cell or merged area with exactly the
+// same left and right edges there, which it hides.
+export type Down = Span & { h: number };
+export type GridRow = GridLine & { stacks: GridStack[]; downs?: Down[] };
 export type PageGridSpec = { rows: GridRow[] };
 // A line: row y, or sub-row `sub` of the stack at column `at` of row y.
 export type LineRef = { y: number; at?: number; sub?: number };
@@ -116,9 +121,85 @@ export function slotAt(grid: PageGridSpec, cell: CellRef): Slot | undefined {
   const line = getLine(grid, cell);
   if (!line || cell.x < 0 || cell.x >= line.cols.length) return undefined;
   if (!inStack(cell) && grid.rows[cell.y].stacks.some((stack) => covers(stack, cell.x))) return undefined;
+  // FLOW-590: a cell a merged-down cell above covers is part of that cell.
+  if (!inStack(cell) && coveredSpans(grid, cell.y).some((span) => covers(span, cell.x))) return undefined;
   const merge = line.merges.find((m) => covers(m, cell.x));
   return { ...lineOf(cell), x: merge?.x ?? cell.x, w: merge?.w ?? 1 };
 }
+// ---- Merging down across rows (FLOW-590) -----------------------------------------
+
+// A span's left and right edges in shares of the width.
+export const spanEdges = (cols: number[], span: Span): [number, number] => {
+  const left = sum(cols.slice(0, span.x));
+  return [left, left + sum(cols.slice(span.x, span.x + span.w))];
+};
+// The cell or merged area of a row (not a stack) whose edges are exactly these, if any.
+export function spanWithEdges(row: GridRow, edges: [number, number]): Span | undefined {
+  for (let x = 0, left = 0; x < row.cols.length; ) {
+    const merge = row.merges.find((m) => covers(m, x));
+    const span = merge ?? { x, w: 1 };
+    const width = sum(row.cols.slice(span.x, span.x + span.w));
+    if (left === edges[0] && left + width === edges[1])
+      return row.stacks.some((stack) => overlaps(stack, span)) ? undefined : { x: span.x, w: span.w };
+    if (left > edges[0]) return undefined;
+    left += width;
+    x = span.x + span.w;
+  }
+  return undefined;
+}
+// The merged-down cells covering a row (each from a row above), as spans of
+// that row's own columns.
+export function coveredSpans(grid: PageGridSpec, y: number): Span[] {
+  const result: Span[] = [];
+  for (let top = Math.max(0, y - MAX_GRID_ROWS); top < y; top++) {
+    const row = grid.rows[top];
+    for (const down of row?.downs ?? []) {
+      if (top + down.h <= y) continue;
+      const span = spanWithEdges(grid.rows[y], spanEdges(row.cols, down));
+      if (span) result.push(span);
+    }
+  }
+  return result;
+}
+// The merged-down cell a slot is the top of, if any.
+export const downAt = (grid: PageGridSpec, slot: Slot): Down | undefined =>
+  inStack(slot) ? undefined : grid.rows[slot.y]?.downs?.find((down) => down.x === slot.x && down.w === slot.w);
+// How many rows a slot spans: 1, or its merged-down cell's rows.
+export const slotRows = (grid: PageGridSpec, slot: Slot) => downAt(grid, slot)?.h ?? 1;
+// Every merged-down cell kept only as far as the rows below still line up with
+// it (a column change or a new row inside it ends it there); one spanning a
+// single row is no longer merged. Rows that no longer have any lose the key,
+// so a grid without merged-down cells is stored exactly as before.
+export function fixDowns(grid: PageGridSpec): PageGridSpec {
+  if (!grid.rows.some((row) => row.downs)) return grid;
+  const taken = new Map<number, Span[]>();
+  const rows = grid.rows.map((row, y) => {
+    if (!row.downs) return row;
+    const kept: Down[] = [];
+    for (const down of row.downs) {
+      const top = slotAt({ rows: grid.rows.map((r) => ({ ...r, downs: undefined })) }, { y, x: down.x });
+      if (!top || top.x !== down.x || top.w !== down.w || (taken.get(y) ?? []).some((span) => overlaps(span, down))) continue;
+      const edges = spanEdges(row.cols, down);
+      let h = 1;
+      const below: [number, Span][] = [];
+      while (h < down.h && y + h < grid.rows.length) {
+        const span = spanWithEdges(grid.rows[y + h], edges);
+        if (!span || (taken.get(y + h) ?? []).some((other) => overlaps(other, span))) break;
+        below.push([y + h, span]);
+        h++;
+      }
+      if (h < 2) continue;
+      for (const [k, span] of below) taken.set(k, [...(taken.get(k) ?? []), span]);
+      kept.push({ x: down.x, w: down.w, h });
+    }
+    const next = { ...row };
+    if (kept.length) next.downs = kept;
+    else delete next.downs;
+    return next;
+  });
+  return { rows };
+}
+
 // Reading order for anything placed on a grid (render order, tab order).
 export const slotOrder = (a: Slot, b: Slot) =>
   a.y - b.y || (a.at ?? a.x) - (b.at ?? b.x) || (a.sub ?? -1) - (b.sub ?? -1) || a.x - b.x;
@@ -188,6 +269,15 @@ export function gridProblems(doc: GridDoc): GridProblem[] {
       if (stack.rows.length < 2 || stack.rows.length > MAX_GRID_ROWS)
         problems.push({ path: `${at}.rows`, message: `A stack has 2 to ${MAX_GRID_ROWS} rows.` });
       stack.rows.forEach((line, sub) => lineProblems(line, `${at}.rows.${sub}`, `stack row ${sub + 1} in row ${y + 1}`, problems));
+    });
+  });
+  // FLOW-590: merged-down cells line up with the rows they cover and don't overlap.
+  const fixed = fixDowns(doc.grid);
+  rows.forEach((row, y) => {
+    (row.downs ?? []).forEach((down, index) => {
+      const kept = fixed.rows[y].downs?.find((each) => each.x === down.x && each.w === down.w);
+      if (!kept || kept.h !== down.h)
+        problems.push({ path: `grid.rows.${y}.downs.${index}`, message: `A cell of row ${y + 1} merged down must line up with the ${down.h - 1 === 1 ? "row" : "rows"} below it.` });
     });
   });
   const taken = new Map<string, { id: string; free: boolean }[]>();
@@ -501,7 +591,7 @@ export function convertV4(doc: LayoutDocV4): LayoutDocV5 {
 
 // A version 5 or 6 document whose cards all have a grid of that version is
 // returned as it is; a card without one (or with a version 4 one) gets it.
-function withBoxGrids<D extends LayoutDoc | LayoutDocV6 | LayoutDocV5>(doc: D, grids: Grids): D {
+function withBoxGrids<D extends LayoutDoc | LayoutDocV7 | LayoutDocV6 | LayoutDocV5>(doc: D, grids: Grids): D {
   const gridded = (container: { grid?: unknown }) => Boolean(container.grid && !isV4Grid(container.grid));
   const displays = doc.blocks.flatMap((block) =>
     block.kind === "card" ? [block.card.display] : block.kind === "builtin" && block.data ? [block.data.display] : []);
@@ -529,16 +619,21 @@ export function convertV5(doc: LayoutDocV5): LayoutDocV6 {
 
 // A version 6 document as version 7 (FLOW-580/581/582): loose content and
 // Note elements become organizers, untitled organizers get a hidden title.
-export function convertV6(doc: LayoutDocV6): LayoutDoc {
+export function convertV6(doc: LayoutDocV6): LayoutDocV7 {
   const organized = organizeV6(doc, () => ({ rows: [newRow([SHARE_TOTAL], NEW_BOX_ROW)] }));
-  return { ...organized, version: 7 } as LayoutDoc;
+  return { ...organized, version: 7 } as LayoutDocV7;
 }
 
-// Any saved version as the current one. Idempotent: a version 7 document with
+// A version 7 document as version 8 (FLOW-590): the same, with no cell merged
+// down and no Page defaults of its own.
+export const convertV7 = (doc: LayoutDocV7): LayoutDoc => ({ ...doc, version: 8 }) as LayoutDoc;
+
+// Any saved version as the current one. Idempotent: a version 8 document with
 // every card on a grid is returned as it is.
 export const asLatest = (doc: StoredLayoutDoc): LayoutDoc =>
-  doc.version === 7 ? withBoxGrids(doc, boxGridOf)
-  : convertV6(doc.version === 6 ? withBoxGrids(doc, boxGridOf) : convertV5(doc.version === 5 ? doc : convertV4(asV4(doc))));
+  doc.version === 8 ? withBoxGrids(doc, boxGridOf)
+  : convertV7(doc.version === 7 ? withBoxGrids(doc, boxGridOf)
+  : convertV6(doc.version === 6 ? withBoxGrids(doc, boxGridOf) : convertV5(doc.version === 5 ? doc : convertV4(asV4(doc)))));
 
 // ---- Rendering --------------------------------------------------------------------
 
@@ -575,8 +670,16 @@ export function viewGrid<I extends GridItem>(grid: PageGridSpec, shown: I[], pre
   });
   const rows: GridRow[] = [];
   const placed: I[] = [];
+  // FLOW-590: rows a merged-down cell spans stay whole, so it keeps its rows.
+  const spanned = new Set(grid.rows.flatMap((row, y) => (row.downs ?? []).flatMap((down) => Array.from({ length: down.h }, (_, k) => y + k))));
   grid.rows.forEach((row, y) => {
     const inRow = shown.filter((item) => item.y === y);
+    if (spanned.has(y)) {
+      const newY = rows.length;
+      rows.push(row);
+      for (const item of inRow.filter((i) => presentIds.has(i.id))) placed.push({ ...item, y: newY });
+      return;
+    }
     if (!decide(inRow)) return;
     const newY = rows.length;
     const rowLevel = inRow.filter((item) => !inStack(item));

@@ -62,7 +62,7 @@ export async function tool(page: Page, element: string, button: string) {
 // The editor panel's Inspector tab (FLOW-576).
 export const inspector = (page: Page) => page.getByRole("tabpanel", { name: "Inspector", exact: true });
 // One of the selected element's tabs: Content, Layout, Style or Visibility.
-export async function inspectorTab(page: Page, name: "Content" | "Layout" | "Style" | "Visibility") {
+export async function inspectorTab(page: Page, name: "Content" | "Layout" | "Style" | "Visibility" | "Grid") {
   await inspector(page).getByRole("tab", { name, exact: true }).click();
   return inspector(page).getByRole("tabpanel");
 }
@@ -87,7 +87,7 @@ export async function tableSettings(page: Page, name?: string) {
   return inspectorTab(page, "Content");
 }
 // A page block's or card box's tab, after selecting it with tool()'s frame.
-export async function blockTab(page: Page, element: string, name: "Content" | "Layout" | "Style" | "Visibility") {
+export async function blockTab(page: Page, element: string, name: "Content" | "Layout" | "Style" | "Visibility" | "Grid") {
   await tool(page, element, `Edit ${element}`);
   return inspectorTab(page, name);
 }

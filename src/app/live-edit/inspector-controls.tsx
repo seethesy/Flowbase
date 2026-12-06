@@ -17,7 +17,7 @@ import {
   type Sides,
   type SpacingPreset,
 } from "../../../shared/layout";
-import { TEXT_SIZES, textSizePx, withFont, type TextKind } from "../../../shared/text-style";
+import { TEXT_SIZES, withFont, type TextKind } from "../../../shared/text-style";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { RoundCheck } from "../../components/ui/round-check";
 import { ColorField } from "./color-palette";
@@ -243,22 +243,16 @@ function PercentSize({ label, value, onApply, suffix, px = false }: Omit<Percent
 }
 
 // ---- Text sizes (FLOW-525) ----------------------------------------------------------
-// S/M/L for any text, with the kind's px in each button's title, and an
-// Advanced section (collapsed) for an exact size, bold, italic, underline,
-// strikethrough, highlight, align, line height and letter case. Saved in the
-// text's style (`font`); Default clears all of it.
+// S/M/L for any text, with the kind's px in each button's title, saved in the
+// text's style (`font`); Default clears it. FLOW-593: the Advanced controls
+// (exact size, bold, italic, underline, strikethrough, highlight, align, line
+// height, letter case) moved to the top bar's Page defaults, per kind of text;
+// a text saved with its own Advanced look still draws it, and Default clears it.
 export function TextStyleControls({ kind, style, onChange }: { kind: TextKind; style: BlockStyle | undefined; onChange: (style: BlockStyle | undefined) => void }) {
   const font: FontStyle = style?.font ?? {};
   const size = font.size ?? (kind === "heading" ? style?.titleSize : undefined);
-  const [open, setOpen] = useState(() => Object.keys(font).some((key) => key !== "size"));
   const set = (patch: Partial<FontStyle>) => onChange(withFont(style, { ...font, ...(kind === "heading" && style?.titleSize && !font.size ? { size: style.titleSize } : {}), ...patch }));
   const sizes = TEXT_SIZES[kind];
-  const check = (key: "bold" | "italic" | "underline" | "strike" | "upper", label: string) => (
-    <label key={key} className="layout-inspector-check">
-      <RoundCheck checked={Boolean(font[key])} onChange={(event) => set({ [key]: event.target.checked || undefined })} />
-      <span>{label}</span>
-    </label>
-  );
   return (
     <div className="layout-text-style" role="group" aria-label="Text size">
       <fieldset className="layout-style-choice">
@@ -276,48 +270,74 @@ export function TextStyleControls({ kind, style, onChange }: { kind: TextKind; s
           </button>
         ))}
       </fieldset>
-      <button type="button" className="layout-px-sides-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? "Advanced ▾" : "Advanced ›"}
-      </button>
-      {open && (
-        <div className="layout-px-panel layout-text-advanced" role="group" aria-label="Advanced text">
-          <div className="layout-px-row">
-            <span>Exact size</span>
-            <Stepper label="Exact size px" value={font.px ?? textSizePx(kind, style) ?? sizes.normal} min={TEXT_PX.min} max={TEXT_PX.max} onChange={(px) => set({ px })} />
-          </div>
-          <div className="layout-text-checks">
-            {check("bold", "Bold")}
-            {check("italic", "Italic")}
-            {check("underline", "Underline")}
-            {check("strike", "Strikethrough")}
-          </div>
-          <ColorField label="Highlight" value={font.highlight} onChange={(highlight) => set({ highlight })} />
-          <Choice label="Align" value={font.align} options={textAlignOptions} names={{ left: "Left", center: "Center", right: "Right" }} onChange={(align) => set({ align })} />
-          <div className="layout-px-row">
-            <span>Line height</span>
-            <Dropdown
-              aria-label="Line height"
-              value={font.lineHeight ? String(font.lineHeight) : ""}
-              options={[{ value: "", label: "Default" }, ...lineHeights.map((value) => ({ value: String(value), label: String(value) }))]}
-              onValueChange={(value) => set({ lineHeight: value ? Number(value) : undefined })}
-            />
-          </div>
-          <div className="layout-px-row">
-            <span>Letter case</span>
-            <Dropdown
-              aria-label="Letter case"
-              value={font.upper ? "upper" : "typed"}
-              options={[{ value: "typed", label: "As typed" }, { value: "upper", label: "UPPER" }]}
-              onValueChange={(value) => set({ upper: value === "upper" || undefined })}
-            />
-          </div>
-        </div>
-      )}
+      <p className="muted layout-inspector-hint">Exact sizes, bold, italic and the rest are set for each kind of text in Page defaults.</p>
       <button type="button" className="layout-px-sides-toggle" disabled={!style?.font && !(kind === "heading" && style?.titleSize)} onClick={() => onChange(withFont(style, undefined))}>
         Default text
       </button>
     </div>
   );
+}
+
+// The Advanced text controls (FLOW-525, in Page defaults since FLOW-593): an
+// exact size, bold, italic, underline, strikethrough, highlight, align, line
+// height and letter case for one kind of text. `name` prefixes each control's
+// accessible name ("Body text bold").
+export type AdvancedLook = { px?: number; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; highlight?: string; align?: (typeof textAlignOptions)[number]; lineHeight?: number; upper?: boolean };
+export function AdvancedText({ name, look, basePx, onChange, sizeLocked }: { name: string; look: AdvancedLook; basePx: number; onChange: (look: AdvancedLook) => void; sizeLocked?: string }) {
+  const set = (patch: Partial<AdvancedLook>) => onChange({ ...look, ...patch });
+  const check = (key: "bold" | "italic" | "underline" | "strike", label: string) => (
+    <label key={key} className="layout-inspector-check">
+      <RoundCheck aria-label={`${name} ${label.toLowerCase()}`} checked={Boolean(look[key])} onChange={(event) => set({ [key]: event.target.checked || undefined })} />
+      <span>{label}</span>
+    </label>
+  );
+  return (
+    <div className="layout-px-panel layout-text-advanced" role="group" aria-label={`${name} advanced`}>
+      <div className="layout-px-row">
+        <span>Exact size</span>
+        {sizeLocked ? (
+          <span className="muted">{`${look.px ?? basePx} px · ${sizeLocked}`}</span>
+        ) : (
+          <HalfStepper label={`${name} exact size px`} value={look.px ?? basePx} min={TEXT_PX.min} max={TEXT_PX.max} onChange={(px) => set({ px })} />
+        )}
+      </div>
+      <div className="layout-text-checks">
+        {check("bold", "Bold")}
+        {check("italic", "Italic")}
+        {check("underline", "Underline")}
+        {check("strike", "Strikethrough")}
+      </div>
+      <ColorField label={`${name} highlight`} value={look.highlight} onChange={(highlight) => set({ highlight })} />
+      <Choice label={`${name} align`} value={look.align} options={textAlignOptions} names={{ left: "Left", center: "Center", right: "Right" }} onChange={(align) => set({ align })} />
+      <div className="layout-px-row">
+        <span>Line height</span>
+        <Dropdown
+          aria-label={`${name} line height`}
+          value={look.lineHeight ? String(look.lineHeight) : ""}
+          options={[{ value: "", label: "Default" }, ...lineHeights.map((value) => ({ value: String(value), label: String(value) }))]}
+          onValueChange={(value) => set({ lineHeight: value ? Number(value) : undefined })}
+        />
+      </div>
+      <div className="layout-px-row">
+        <span>Letter case</span>
+        <Dropdown
+          aria-label={`${name} letter case`}
+          value={look.upper ? "upper" : "typed"}
+          options={[{ value: "typed", label: "Aa" }, { value: "upper", label: "AA" }]}
+          onValueChange={(value) => set({ upper: value === "upper" || undefined })}
+        />
+      </div>
+    </div>
+  );
+}
+// A px value in half-px steps (Field labels are 10.5 px).
+function HalfStepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+  const set = (next: number) => onChange(Math.min(max, Math.max(min, Math.round((Number.isFinite(next) ? next : min) * 2) / 2)));
+  return <span className="layout-stepper">
+    <button type="button" aria-label={`Decrease ${label}`} disabled={value <= min} onClick={() => set(value - 0.5)}>−</button>
+    <input type="number" step={0.5} aria-label={label} min={min} max={max} value={value} onChange={(event) => set(Number(event.target.value))} />
+    <button type="button" aria-label={`Increase ${label}`} disabled={value >= max} onClick={() => set(value + 0.5)}>+</button>
+  </span>;
 }
 const lineHeights = [1, 1.2, 1.4, 1.6, 1.8, 2] as const;
 

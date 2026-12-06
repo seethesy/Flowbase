@@ -1,5 +1,6 @@
-import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import {
+  coveredSpans,
   gridTemplate,
   linePixels,
   slotOf,
@@ -22,6 +23,11 @@ import {
 // space. The caller renders each element (and, in edit mode, each empty cell
 // and each line's guides). A cell of free elements (FLOW-462) is a positioned
 // area holding them at their % places, in stacking order.
+//
+// FLOW-590: a cell merged down sits in its top row, placed over the rows it
+// spans (absolutely, in its grid area, so it never makes its own row taller):
+// as tall as from the top of its first row to the bottom of its last,
+// measured after each layout. The cells it covers below keep their space empty.
 
 export type CellPlace = { slot: Slot; style: CSSProperties };
 
@@ -48,6 +54,41 @@ type Props<I extends GridItem> = {
 };
 
 const column = (slot: Slot): CSSProperties => ({ gridColumn: `${slot.x + 1} / span ${slot.w}` });
+const downKey = (y: number, x: number) => `${y}:${x}`;
+// FLOW-590: a merged-down cell's place over the rows it spans.
+const spanning = (slot: Slot, height: number): CSSProperties => ({ ...column(slot), position: "absolute", top: 0, left: 0, width: "100%", height });
+
+// The px height of each merged-down cell: from the top of its first row to the
+// bottom of its last, measured on screen after each layout and on resize.
+function useDownHeights(grid: PageGridSpec) {
+  const root = useRef<HTMLDivElement | null>(null);
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  const downs = grid.rows.flatMap((row, y) => (row.downs ?? []).map((down) => ({ y, x: down.x, h: down.h })));
+  const signature = JSON.stringify(downs);
+  const measure = useCallback(() => {
+    const element = root.current;
+    if (!element) return;
+    const rows = [...element.querySelectorAll<HTMLElement>(":scope > .grid-row")];
+    const next: Record<string, number> = {};
+    for (const down of JSON.parse(signature) as { y: number; x: number; h: number }[]) {
+      const top = rows[down.y];
+      const last = rows[down.y + down.h - 1];
+      if (top && last) next[downKey(down.y, down.x)] = last.offsetTop + last.offsetHeight - top.offsetTop;
+    }
+    setHeights((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
+  }, [signature]);
+  useLayoutEffect(() => {
+    if (signature === "[]") return;
+    measure();
+    const element = root.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    for (const row of element.querySelectorAll(":scope > .grid-row")) observer.observe(row);
+    return () => observer.disconnect();
+  });
+  return { root, heights, any: signature !== "[]" };
+}
 
 export function GridLayout<I extends GridItem>({
   grid,
@@ -64,11 +105,31 @@ export function GridLayout<I extends GridItem>({
   lineChrome,
   gridKey,
 }: Props<I>) {
+  const downs = useDownHeights(grid);
+  const setRoot = useCallback(
+    (element: HTMLDivElement | null) => {
+      downs.root.current = element;
+      if (typeof rootRef === "function") rootRef(element);
+      else if (rootRef) (rootRef as { current: HTMLDivElement | null }).current = element;
+    },
+    // The ref objects are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rootRef],
+  );
   // A line's cells left to right; a row's stacks where they sit, so the
   // reading order (and Tab order) follows the page.
   const cells = <H extends { x: number; w: number }>(line: GridLine, ref: LineRef, hosts: H[], renderHost?: (host: H) => ReactNode) => {
     const out: ReactNode[] = [];
+    const topRow = ref.at === undefined;
+    // FLOW-590: cells a merged-down cell above covers stay empty space.
+    const covered = topRow ? coveredSpans(grid, ref.y) : [];
     for (let x = 0; x < line.cols.length; ) {
+      const hidden = covered.find((span) => x >= span.x && x < span.x + span.w);
+      if (hidden) {
+        out.push(<div key={`covered-${hidden.x}`} className="grid-covered" data-covered={`${ref.y}:${hidden.x}`} aria-hidden="true" style={column({ ...ref, ...hidden })} />);
+        x = hidden.x + hidden.w;
+        continue;
+      }
       const host = hosts.find((h) => x >= h.x && x < h.x + h.w);
       if (host) {
         out.push(renderHost?.(host));
@@ -77,6 +138,9 @@ export function GridLayout<I extends GridItem>({
       }
       const merge = line.merges.find((m) => x >= m.x && x < m.x + m.w);
       const slot: Slot = { ...ref, x: merge?.x ?? x, w: merge?.w ?? 1 };
+      const down = topRow ? grid.rows[ref.y].downs?.find((d) => d.x === slot.x && d.w === slot.w) : undefined;
+      const fallback = down ? grid.rows.slice(ref.y, ref.y + down.h).reduce((total, row) => total + linePixels(row), 0) + rowGap * (down.h - 1) : 0;
+      const place = (style: CSSProperties) => (down ? { ...style, ...spanning(slot, downs.heights[downKey(ref.y, slot.x)] ?? fallback) } : style);
       const here = items.filter((i) => sameSlot(slotOf(i), slot));
       if (here.some((i) => i.free)) {
         // FLOW-462: a cell of free elements, each at its % place, back to front.
@@ -87,15 +151,16 @@ export function GridLayout<I extends GridItem>({
             data-free-area={slotKey(slot)}
             data-grid-key={gridKey}
             data-slot-key={gridKey ? slotKey(slot) : undefined}
-            style={column(slot)}
+            data-down={down ? down.h : undefined}
+            style={place(column(slot))}
           >
             {[...here]
               .sort((a, b) => (a.free?.z ?? 0) - (b.free?.z ?? 0))
               .map((item) => renderItem(item, { slot, style: freeStyle(item.free ?? { x: 0, y: 0, w: 10000, h: 10000, z: 0 }) }))}
           </div>,
         );
-      } else if (here[0]) out.push(renderItem(here[0], { slot, style: column(slot) }));
-      else if (renderEmpty) out.push(renderEmpty(slot, column(slot)));
+      } else if (here[0]) out.push(renderItem(here[0], { slot, style: place(column(slot)) }));
+      else if (renderEmpty) out.push(renderEmpty(slot, place(column(slot))));
       x = slot.x + slot.w;
     }
     return out;
@@ -106,7 +171,7 @@ export function GridLayout<I extends GridItem>({
     minHeight: collapsed?.(ref) ? undefined : Math.max(linePixels(line), reservedHeight?.(ref) ?? 0),
   });
   return (
-    <div ref={rootRef} className={className} style={{ rowGap }} {...rootProps}>
+    <div ref={setRoot} className={className} style={{ rowGap }} data-merged-down={downs.any ? "true" : undefined} {...rootProps}>
       {grid.rows.map((row, y) => {
         const ref: LineRef = { y };
         return (

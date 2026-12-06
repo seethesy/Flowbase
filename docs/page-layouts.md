@@ -118,8 +118,8 @@ a `Block`: with a saved layout only blocks render.
 
 ## The saved document
 
-A saved layout is `LayoutDoc` version 7. `PUT /api/layout` accepts versions 5,
-6 and 7 and stores 7; older documents convert on read (`asLatest`, on the
+A saved layout is `LayoutDoc` version 8. `PUT /api/layout` accepts versions 5
+to 8 and stores 8; older documents convert on read (`asLatest`, on the
 server in `getLayout` and in the client schema), so no SQL migration was ever
 needed:
 
@@ -137,7 +137,12 @@ needed:
   Heading, Text, Button, List or Note becomes a Card or Note organizer in
   place, with the same block id (so a note keeps its notes doc and pin); its
   box keeps the words, link, edit roles and look. Every organizer gets a title,
-  hidden where it showed none (`organizeV6` in `shared/organizers.ts`).
+  hidden where it showed none (`organizeV6` in `shared/organizers.ts`);
+- version 7 (no merges across rows, no page defaults; FLOW-590, FLOW-593):
+  converts unchanged (`convertV7`).
+
+Version 8 adds a row's `downs` (merged-down cells, below) and the page's own
+`defaults` (Page defaults, FLOW-593).
 
 Reserved keys in `ui_layout`: `app.palette` (Your colors, FLOW-456) and
 `app.navigation` (the sidebar, FLOW-405); the page layout routes refuse them.
@@ -151,10 +156,19 @@ Reserved keys in `ui_layout`: `app.palette` (Your colors, FLOW-456) and
   columns: shares of the content width in basis points, exactly 10000, each at
   least 1%. Changing one row never changes another. A new row is 180 px; the
   empty grid's one row is 900 px.
-- **Merges** join cells next to each other in one row (`{ x, w }`). There is
-  no merging across rows: a cell (or merged area) can be split into a
-  **stack** (`{ x, w, rows }`), 2 to 40 sub-rows each with its own height and
-  columns, never split again.
+- **Merges** join cells next to each other in one row (`{ x, w }`). A cell (or
+  merged area) can be split into a **stack** (`{ x, w, rows }`), 2 to 40
+  sub-rows each with its own height and columns, never split again.
+- **Merge down** (FLOW-590): a cell (or merged area) reaches down over the
+  cells below it, saved on its top row as `downs: [{ x, w, h }]` (h rows,
+  at least 2). Every covered row needs a cell with exactly the same edges,
+  empty and not in a stack; otherwise Merge down is refused and says why.
+  The element stays on the top row; it is drawn from the top row's top to the
+  last row's bottom (measured, so rows still size to their own content), and
+  the covered cells are left for it. Adding or removing a row inside the span
+  grows or shrinks it; a column change that breaks the edges trims it to the
+  rows that still line up (`fixDowns`, run after every edit). **Unmerge down**
+  gives the rows back. A merged-down cell can't be split into a stack.
 - **An element's place**: `y` (its row), `x`/`w` (its columns) and in a stack
   `at` (the stack's column) and `sub` (its sub-row). One snapped element per
   cell, merged area or stack cell; empty cells stay. Hidden and deleted
@@ -164,7 +178,17 @@ Reserved keys in `ui_layout`: `app.palette` (Your colors, FLOW-456) and
   row, add or remove a row, column or stack row (removing a track that holds
   an element is refused), set a height or column share, drag a divider, split
   into a stack or unstack, add into an empty cell, a new row at the bottom or
-  a new row between two rows, restore to the last place or a picked cell.
+  a new row between two rows, restore to the last place or a picked cell,
+  merge down and unmerge down, and the whole page's Equal columns and Fit
+  content (FLOW-592).
+- **Drop rules** (FLOW-591, `dropBlock`): dropped on an empty cell, an element
+  takes it; on a taken cell, a new row with the same columns opens below that
+  cell (below its merged-down span; in a stack, a new stack row) and the
+  element that was there moves down into it, while the dropped one takes the
+  cell; between two rows, a new row opens there. Content from the Add panel
+  follows the same rules inside a new Card, so content dropped on an empty
+  cell becomes a Card in that cell. With snap off, a drop places the element
+  free in the cell (FLOW-462).
   Column math changes only the two columns beside a divider; an exact share
   rescales the others, rounded by largest remainder. A **locked** element
   (`locked: true`) can't be moved, swapped away, merged over, stacked or
@@ -313,15 +337,15 @@ in cards.
   `tests/settings/card-parts.test.tsx`, `tests/e2e/settings/card-parts.spec.ts`.
 - **Card grids** (FLOW-390): a card's boxes (a field card's `fieldBoxes[key]`, a
   Boxes display) carry their own grid with the page grid's model, rows and
-  operations, edited with the same Grid panel while one of its boxes is
-  selected. A box's place is track coordinates; a restored box returns to its
+  operations, edited in the organizer's own Grid tab (FLOW-589). A box's place is track coordinates; a restored box returns to its
   cell, else the first empty cell or a new row (`placeRestoredBox`). Phones keep
   the card's columns. Tables inside cards keep their Columns editor.
-- **An organizer's own grid** (FLOW-533): a Fields card's Layout tab has
-  "Inside this organizer": Rows and Columns steppers (added or removed at the
+- **An organizer's own grid** (FLOW-533, FLOW-589): an organizer's inspector
+  has a **Grid** tab: "Inside this organizer" with Rows and Columns steppers (added or removed at the
   bottom or right; taking away one that holds a box is refused and names it),
   each column's exact % (Apply widths, totalling 100%) and the Gap, Compact /
-  Fit / Spacious (6×4, 12×8, 20×14 px; `gap`, absent = Fit). While the
+  Fit / Spacious (6×4, 12×8, 20×14 px; `gap`, absent = Fit), then the same
+  actions and layout map as the page's Grid tab, for its inner grid. While the
   organizer or a box in it is selected, the canvas draws its inner grid
   (`OrganizerCanvas`). Content clicked in the Add panel goes at the end of a
   selected organizer (its first empty cell while it is empty, else a new row at
@@ -491,9 +515,11 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   inside the picker. Escape closes it and returns focus to the swatch.
 - **Text sizes** (FLOW-525, `shared/text-style.ts`): every text kind has S / M /
   L (heading 16/20/26, subheading 14/16/19, body 13/15/17, label 12/13/14 px) on
-  its mini toolbar and Content tab; **Advanced ›** adds an exact px (8–96, wins
-  over S/M/L), bold, italic, underline, strikethrough, highlight, align, line
-  height and letter case, saved as `style.font`. **Default text** clears it.
+  its mini toolbar and Content tab, saved as `style.font`; **Default text**
+  clears it. The exact px, bold, italic, underline, strikethrough, highlight,
+  align, line height and letter case moved to Page defaults › Advanced, per
+  kind of text (FLOW-593); text saved with them before still renders them
+  from its own `style.font`, and Default text clears them.
   A heading's older `titleSize` reads as its size until changed. Button words
   are labels; the page subtitle is a subheading.
 - **Spacing** (FLOW-430, FLOW-534): in the Layout tab of cards, Notes and boxes
@@ -624,11 +650,46 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   open (on the row's lower edge it stays closed); it draws over the column
   labels under it, whose exact values are also in the Grid tab; its text is
   13 px (FLOW-579).
-- **Grid tab** (the editor panel's; FLOW-589 replaces its contents): each row's exact height and column %, "+ Column", remove a
-  column, "Split a cell ▾", Remove row; a stack's rows the same with "+ Stack
-  row" and Unstack; "+ Add row" (180 px); Merge and "Split merged cell" on cells
-  picked on the canvas. **Show grid lines** and **Snap to grid** (Alt while
-  dragging flips it; dropping with snap off makes the element Free there).
+- **Grid tab** (FLOW-589, `grid-map.tsx`): **Grid actions** on top, then the
+  **Layout map**. Actions: **Show grid lines** and **Snap to grid** (Alt while
+  dragging flips it; dropping with snap off makes the element Free there);
+  the picked cells' Merge, Split merged cell, Merge down / Unmerge down and
+  Unstack; the active row's exact height and column %, "+ Column", remove a
+  column, "Split a cell ▾", its stack rows, Remove row and its quick actions;
+  "+ Add row" (180 px). The map draws the grid small, row by row (0.14 of the
+  row heights, at least 26 px), each cell showing its element's title. A click
+  selects the element on the page (a selection on the page shows in the map),
+  Shift-click adds one; on empty cells a click picks the cell and Shift-click
+  picks the run in its row. Dragging an element onto a cell or between rows
+  moves it by the drop rules, one undo step. The active row is the
+  selection's or picked cell's, else the row last clicked in the map.
+- **Whole page** (FLOW-592): the top bar's center has **Fit content** (every
+  row as tall as its tallest content, measured on the canvas; a merged-down
+  cell counts across its span) and **Equal columns** (every row splits its
+  width evenly; merged and merged-down cells count as one), each one undo
+  step, then **Page defaults ⌄**.
+- **Page defaults** (FLOW-593, `page-defaults-panel.tsx`,
+  `shared/page-defaults.ts`): one panel for the page's Organizer look (Soft,
+  Outline, Stripe, Oreo), Colors (Accent, Organizer titles, Text, Field
+  labels), Spacing and corners (Between and Inside organizers Tight / Normal /
+  Roomy; Corners 0 / 6 / 10 / 16), Text sizes (S / M / L per kind with the
+  px: Page title 24, Organizer titles 13, Body text 13, Field labels 10.5,
+  Table text 12), Field labels (Small caps or Plain, with a sample), Tables
+  (header fill, striped rows, Compact / Normal rows), Buttons (shape, size,
+  style) and, folded, **Advanced** per kind of text. The canvas updates live;
+  Cancel and Save changes cover it. Saved as the layout's `defaults`. Each
+  page's set starts from the **app defaults**, stored with Your colors in
+  `app.palette` (`pageDefaults`). An organizer with a look of its own (any of
+  `lookKeys`) keeps it whole; spacing, text color and buttons fill in one by
+  one (`organizerStyle`); the foot counts them and **Reset them to the page
+  defaults** clears their own look. New organizers start with no look of their
+  own. **Reset to app defaults** drops the page's set; **Use on all pages…**
+  (confirmed) makes this page's set the app defaults, so every page without
+  its own set uses it, and drops this page's own set. The **Page title** size
+  is set for all pages only (app defaults; a page's set with one is refused
+  on save). Text rules are written under `:where(.page-grid[data-page-defaults])`,
+  so an element's own look always wins. Organizer looks wait on FLOW-584's
+  per-type drawings; label contrast on FLOW-599.
 - **Move**: drag the element or its toolbar's Move (a taken cell swaps); Space
   picks up (Enter too, for an element with nothing inside; Enter otherwise
   steps in, FLOW-578), arrow keys move, Enter drops, Esc cancels. A free element drags
@@ -645,8 +706,10 @@ Each page grid registers its `PageTools` (nested grids too).
   organizer or Divider onto an empty cell, a cell of free elements or between
   two rows (a new 180 px row), or click it and pick a cell or "New row at
   bottom"; an empty cell's "+" offers the same. Content goes into the selected
-  or dropped-on organizer; with nothing selected, or dropped on page space, it
-  comes in a new Card ("Card N") in a new bottom row (FLOW-581). **Adding to: …** names the destination: the selected organizer,
+  or dropped-on organizer; dropped on the page it comes in a new Card ("Card
+  N") placed by the drop rules (an empty cell, a new row below a taken cell,
+  or between rows; FLOW-591); with nothing selected and clicked, in a new
+  bottom row (FLOW-581). **Adding to: …** names the destination: the selected organizer,
   else the selected nested grid, else the page; Esc goes back to the page.
   The limits disable a tile and say why.
 - **Deleted**: Hidden items with Show, deleted items with Restore and Delete
@@ -732,6 +795,9 @@ Each page grid registers its `PageTools` (nested grids too).
 - Model and helpers: `tests/settings/page-grid.test.ts`, `card-grid.test.ts`,
   `free-placement.test.ts`, `organizer-grid.test.tsx`, `fold-placement.test.tsx`,
   `organizers.test.ts` (version 7 conversion, titles, wrapping),
+  `grid-drop-merge-down.test.ts` (drop rules, merge down, Equal columns and
+  Fit content), `page-defaults.test.ts` (resolution order, own looks, saved
+  Advanced text),
   `multi-select.test.ts`, `show-when.test.ts`, `layout.test.ts`,
   `layout-deletion.test.ts`, `layout-editability.test.ts`, `table-filters.test.ts`,
   `navigation-layout.test.ts`, `edit-history.test.ts`.
@@ -744,7 +810,8 @@ Each page grid registers its `PageTools` (nested grids too).
   `page-grid-cross-device.spec.ts`, `card-grid.spec.ts`, `free-placement.spec.ts`,
   `multi-select.spec.ts`, `show-when.spec.ts`, `editor-panels.spec.ts`,
   `edit-mode-content.spec.ts`, `editor-organizer-spacing-fold.spec.ts`,
-  `organizers.spec.ts` (FLOW-580 to 583),
+  `organizers.spec.ts` (FLOW-580 to 583), `grid-tab-batch.spec.ts` (FLOW-589
+  to 593),
   `style-presets.spec.ts`, `color-palette.spec.ts`, `layout-every-screen.spec.ts`,
   `layout-coverage.spec.ts`, `layout-deletion.spec.ts`, `edit-every-card.spec.ts`
   (every built-in card's and table's inspector), `nav-layout.spec.ts`. Specs use

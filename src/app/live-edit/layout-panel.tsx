@@ -5,7 +5,7 @@ import { pct } from "./grid-canvas";
 import { SizePick, SpacingField, type SpacingDefaults } from "./inspector-controls";
 import { cleanStyle } from "./layout-style";
 import { SpacingOverlay } from "./spacing-overlay";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import type { BlockStyle } from "../../../shared/layout";
 
 // The Layout tab of a card or a box (FLOW-459): placement (Snap to grid or
@@ -28,12 +28,9 @@ export function LayoutPanel<D extends GridDoc>({
   onFree,
   onRestack,
   spacing,
-  inside,
 }: {
   // FLOW-534: the element's spacing, with the canvas overlay while it's in use.
   spacing?: { style: BlockStyle | undefined; onChange: (style: BlockStyle | undefined) => void; defaults: SpacingDefaults; target: () => HTMLElement | null };
-  // FLOW-533: an organizer's own grid ("Inside this organizer"), above its place on the page.
-  inside?: ReactNode;
   // The grid the element sits on and its cell there.
   doc: D;
   slot: Slot;
@@ -55,8 +52,6 @@ export function LayoutPanel<D extends GridDoc>({
   const width = line ? line.cols.slice(slot.x, slot.x + slot.w).reduce((a, b) => a + b, 0) : 0;
   return (
     <>
-      {inside}
-      {inside && <h4 className="layout-inspector-subhead">This organizer on the page</h4>}
       <fieldset className="layout-style-choice">
         <legend>Placement</legend>
         <button type="button" aria-pressed={!free} disabled={locked || !onFree} onClick={() => free && onFree?.(false)}>
