@@ -95,7 +95,8 @@ for (const role of ["admin", "salesperson"] as const) {
     await page.goto(`/#/events/overview?date=${otherEventDate}`);
     await eventsLoaded;
     await expect(
-      page.getByRole("table").getByRole("row", { name: /Other salesperson event/ }),
+      // The events list (the week cards have tables too, FLOW-613).
+      page.locator('[data-block-id="events"]').getByRole("table").getByRole("row", { name: /Other salesperson event/ }),
     ).toHaveCount(role === "admin" ? 1 : 0);
     await page.goto(`/#/events/${seedId(7, 1)}`);
     const eventHeading = page.getByRole("heading", {
