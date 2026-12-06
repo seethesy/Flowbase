@@ -137,8 +137,9 @@ test("FLOW-579 AC1: with an element selected in the top row, the row's quick act
   expect(t.y).toBeGreaterThanOrEqual(l.y - 1);
   expect(t.x).toBeGreaterThanOrEqual(l.x - 1);
   expect(b.y + b.height).toBeLessThanOrEqual(t.y + 1);
-  // Every quick action takes the click at its centre.
-  for (const button of await bar.getByRole("button").all()) await button.click({ trial: true });
+  // Every quick action takes the click at its centre (Merge down is disabled
+  // while the cell below is taken, FLOW-590).
+  for (const button of await bar.locator("button:enabled").all()) await button.click({ trial: true });
   await expectNoCrowding(bar);
   await page.waitForTimeout(600);
   await expectNoCrowding(tools);

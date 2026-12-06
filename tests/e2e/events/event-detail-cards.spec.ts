@@ -19,11 +19,13 @@ test("each card is its own block: Notes moves below the Communication log and st
   await settled(page);
   await edit(page);
   for (const name of ["Event details", "Notes", "Communication log"]) await expect(namedBlock(page, KEY, name)).toHaveCount(1);
-  const notes = namedBlock(page, KEY, "Notes");
-  await notes.focus();
-  await notes.press("Space");
-  await notes.press("ArrowDown");
-  await notes.press("Enter");
+  // FLOW-591: the log dropped onto Notes' cell takes it, and Notes moves down
+  // into a new row directly below.
+  const logFrame = namedBlock(page, KEY, "Communication log");
+  await logFrame.focus();
+  await logFrame.press("Space");
+  await logFrame.press("ArrowUp");
+  await logFrame.press("Enter");
   await save(page);
   await page.reload();
   await expect(viewBlock(page, KEY, "event-notes")).toBeVisible();

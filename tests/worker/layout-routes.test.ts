@@ -160,7 +160,7 @@ it("refuses a page grid that breaks its invariants, naming the path, refuses ver
   const converted = await send("/api/layout/leads.detail", "PUT", v5);
   expect(converted.status).toBe(200);
   const stored = vi.mocked(saveLayout).mock.calls.at(-1)![3];
-  expect(stored.version).toBe(7);
+  expect(stored.version).toBe(8);
   expect(stored.grid.rows[0].height).toBe(360);
   expect(stored.grid.rows[0].stacks[0].rows.map((line) => line.height)).toEqual([180, 180]);
   expect(stored.blocks.find((b) => b.id === "event-notes")).toMatchObject({ at: 1, sub: 0 });

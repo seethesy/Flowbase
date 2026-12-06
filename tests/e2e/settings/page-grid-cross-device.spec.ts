@@ -16,6 +16,7 @@ import {
   expectSameBox,
   GAP,
   measure,
+  gridRow,
   openGridPanel,
   pressFrame,
   save,
@@ -40,7 +41,7 @@ const viewports = [
   { width: 1024, height: 700 },
 ];
 const exact = async (page: Page, name: string, value: string) => {
-  const input = (await openGridPanel(page)).getByRole("textbox", { name });
+  const input = (await gridRow(page, /^Row (\d+)/.exec(name)![1])).getByRole("textbox", { name });
   await input.fill(value);
   await input.press("Enter");
   await expect(input).toHaveValue(value);
@@ -54,7 +55,7 @@ async function author(page: Page) {
   await edit(page);
   const panel = await openGridPanel(page);
   await panel.getByRole("button", { name: "Add a column to row 1" }).click();
-  await panel.getByRole("button", { name: "Add a column to row 2" }).click();
+  await (await gridRow(page, 2)).getByRole("button", { name: "Add a column to row 2" }).click();
   await panel.getByRole("button", { name: "+ Add row" }).click();
   // Pick List's cell and the empty one beside it, then Merge.
   await pressFrame(editBlock(page, KEY, "gallery"));
@@ -194,7 +195,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   await selectBlock(page, KEY, "Photo filters");
   await (await inspectorTab(page, "Layout")).getByRole("checkbox", { name: "Show on phones" }).click();
   await save(page);
-  expect((await stored(KEY))?.version).toBe(7);
+  expect((await stored(KEY))?.version).toBe(8);
 
   // Dashboard: same arrangement, hidden and deleted items in their trays and
   // back in their places on restore; saves as version 4; Reset goes native.
@@ -216,7 +217,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   m = await measure(dash);
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "my-tasks")), cellBox(m, { x: 1, y: 0, w: 1 }), "my tasks restored");
   expectSameBox(await boxOf(viewBlock(page, "dashboard.home", "working-staff")), cellBox(m, { x: 1, y: 1, w: 1 }), "working staff restored");
-  expect((await stored("dashboard.home"))?.version).toBe(7);
+  expect((await stored("dashboard.home"))?.version).toBe(8);
   await edit(page);
   await resetPage(page);
   await save(page);
@@ -239,6 +240,6 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   await (await inspectorTab(page, "Layout")).getByRole("checkbox", { name: "Show on phones" }).click();
   await save(page);
   const client2 = await stored("clients.detail");
-  expect(client2?.version).toBe(7);
+  expect(client2?.version).toBe(8);
   expect(client2?.blocks.map((block) => block.id)).toEqual(expect.arrayContaining(["client-facts", "contacts", "files", "events"]));
 });
