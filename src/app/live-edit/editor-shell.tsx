@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useInRouterContext } from "react-router-dom";
 import { ChevronDown, Minus, PanelLeftClose, Plus, Redo2, Undo2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -32,8 +32,9 @@ import { AddPanel, DeletedPanel, useAddToPage } from "./editor-panels";
 import { printable } from "./content-settings";
 import { changedPageCount, trackChangedPages, type ChangedPages } from "./edit-navigation";
 import { PageMenu } from "./page-menu";
-import { GridTab } from "./grid-map";
-import { PageDefaultsMenu } from "./page-defaults-panel";
+import { PageDefaultsMenu } from "./page-defaults-menu";
+// Edit-mode only, so out of the first-load chunk (scripts/check-bundle-size.mjs).
+const GridTab = lazy(() => import("./grid-map").then((module) => ({ default: module.GridTab })));
 import { measureGrid } from "./grid-canvas";
 import { GRID_GAP } from "./page-grid";
 import { equalAllColumns, fitAllRows } from "../../../shared/page-grid-edit";
@@ -695,7 +696,11 @@ function GridPanel() {
   const grids = editor?.grids ?? [];
   const grid = editor?.activeGrid ?? grids.find((each) => each.main && each.page) ?? grids.find((each) => each.page);
   if (!editor || !grid) return <p className="muted">Nothing on this page has a grid to edit.</p>;
-  return <GridTab grid={grid} prefs />;
+  return (
+    <Suspense fallback={null}>
+      <GridTab grid={grid} prefs />
+    </Suspense>
+  );
 }
 
 // FLOW-468: keeps this session's unsaved changes in the device's storage

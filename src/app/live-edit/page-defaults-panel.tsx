@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { RoundCheck } from "../../components/ui/round-check";
 import { confirmDialog } from "../../components/shared/dialog";
@@ -39,36 +39,7 @@ const sizeLetters = { small: "S", normal: "M", large: "L" } as const;
 const cornerKeys = cornerOptions.map(String) as `${(typeof cornerOptions)[number]}`[];
 type Corner = (typeof cornerKeys)[number];
 
-export function PageDefaultsMenu({ grid }: { grid: GridHandle | undefined }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
-      if (target && !root.current?.contains(target) && !target.closest("[role='dialog'], .fb-select-menu, [data-floating-popover]")) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-  return (
-    <div ref={root} className="editor-page-defaults">
-      <button type="button" className="editor-top-button" disabled={!grid} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
-        Page defaults ⌄
-      </button>
-      {open && grid && <PageDefaultsPanel grid={grid} />}
-    </div>
-  );
-}
-
-function PageDefaultsPanel({ grid }: { grid: GridHandle }) {
+export default function PageDefaultsPanel({ grid }: { grid: GridHandle }) {
   const editor = useEditor();
   const app = useAppDefaults();
   const doc = grid.doc as unknown as LayoutDoc;

@@ -5,7 +5,7 @@ import { boxGridOf, type GridResult } from "../../../shared/page-grid";
 import { boxGridDoc, fromBoxGridDoc, type BoxGridDoc } from "../../../shared/page-grid-edit";
 import { organizerShape, setOrganizerColumns, setOrganizerRows } from "../../../shared/organizer-grid";
 import { Stepper } from "./inspector-controls";
-import { GridTab } from "./grid-map";
+const GridTab = lazy(() => import("./grid-map").then((module) => ({ default: module.GridTab })));
 import { variantNames } from "./text-variants";
 import { useEditor } from "./editor-context";
 import { cardSourceKey } from "../../../shared/card-source";
@@ -63,7 +63,9 @@ export function OrganizerGridTab({ gridKey, container, source, onChange }: { gri
       </div>
       {shape.cols === null && <p className="muted layout-inspector-hint">Its rows have different columns; Columns sets every row.</p>}
       {grid ? (
-        <GridTab grid={grid} gap={{ value: container.gap ?? "fit", onChange: setGap }} />
+        <Suspense fallback={null}>
+          <GridTab grid={grid} gap={{ value: container.gap ?? "fit", onChange: setGap }} />
+        </Suspense>
       ) : (
         <p className="muted">Select the organizer on the page to see its grid.</p>
       )}
