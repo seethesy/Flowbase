@@ -11,7 +11,7 @@ test("sales tracker filters, saved views, export and live proposal stages", asyn
   await browserDb(async (db) => { await db.insert(proposals).values({ id: proposalId, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal" }); });
   await page.goto("/#/sales");
   await expect(page.getByRole("heading", { name: "Sales tracker" })).toBeVisible();
-  await choose(page.getByLabel("Type"), "proposal");
+  await choose(page.getByRole("combobox", { name: "Type" }), "proposal");
   await expect(page.getByRole("table").getByText("Gala proposal")).toBeVisible();
   await page.getByRole("textbox", { name: "Search", exact: true }).fill("Gala");
   await page.getByLabel("New view name").fill("Gala proposals");
@@ -19,7 +19,7 @@ test("sales tracker filters, saved views, export and live proposal stages", asyn
   await expect.poll(() => optionTexts(page.getByLabel("Saved views"))).toContain("Gala proposals");
   await page.reload();
   await choose(page.getByLabel("Saved views"), { label: "Gala proposals" });
-  await expect(page.getByLabel("Type")).toHaveAttribute("data-value", "proposal");
+  await expect(page.getByRole("combobox", { name: "Type" })).toHaveAttribute("data-value", "proposal");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();
   expect((await download).suggestedFilename()).toBe("sales-tracker.csv");

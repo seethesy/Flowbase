@@ -1,6 +1,6 @@
 .proposal-view-toggle { display: flex; gap: 6px; }
 .proposal-file-table { width: 100%; border-collapse: collapse; }
-.proposal-file-table th, .proposal-file-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.proposal-file-table th, .proposal-file-table td { padding: 9px 10px; text-align: left; vertical-align: middle; }
 .proposal-file-labels { display: inline-flex; gap: 5px; margin-left: 6px; vertical-align: middle; }
 .proposal-file-labels .badge { font-size: 11px; padding: 1px 7px; }
 .proposal-file-final { background: #e4e9fc; color: #35459d; }

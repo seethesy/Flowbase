@@ -1045,10 +1045,14 @@ table {
   text-align: left;
   font-size: 12px;
 }
+/* FLOW-596: one table look, every table on every page (the Data table's):
+   a #f2f7f3 header row, 11 px header text, 12 px cells and a divider under
+   each row. Tables differ only in spacing and behaviour; print sheets and
+   tables inside documents keep their own. */
 th {
   background: var(--table-head-bg);
   color: #67756b;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
   border-bottom: 1px solid var(--border);
@@ -1065,9 +1069,9 @@ th button {
   white-space: nowrap;
 }
 td {
-  border-bottom: 1px solid #eef2ec;
+  border-bottom: 1px solid var(--table-divider);
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
 }
 tbody tr:hover {
   background: var(--table-row-hover);
@@ -1311,6 +1315,15 @@ tbody tr.table-row-openable {
 .panel .table-card th,
 .panel .table-card td {
   padding: 12px 7px;
+}
+/* FLOW-596: DataTable's stickyFirstColumn (the permission grid's look). */
+.table-sticky-first :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: var(--z-page-sticky);
+}
+.table-sticky-first td:first-child {
+  background: var(--surface);
 }
 .panel .table-card table {
   min-width: 370px;
@@ -3014,7 +3027,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .section-body--folded {
   visibility: hidden;
 }
-.page-grid-block > :is(.panel, .dashboard-card, section, .page-grid) {
+:is(.page-grid-block, .organizer-fold__body) > :is(.panel, .dashboard-card, section, .page-grid) {
   flex: 1 0 auto;
 }
 /* FLOW-461: the card fills the block through the wrappers around it (a
@@ -3039,12 +3052,145 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .layout-block-body > :is(.panel, .dashboard-card, section, .block-heading-wrap) {
   flex: 1 0 auto;
 }
-.page-grid-block > .panel,
-.page-grid-block > .dashboard-card,
-.page-grid-block > section {
+:is(.page-grid-block, .organizer-fold__body) > :is(.panel, .dashboard-card, section) {
   min-height: 100%;
   margin: 0;
   box-sizing: border-box;
+}
+/* FLOW-594: every organizer reaches the bottom of its cell again. A wrapper
+   with no look of its own (a plain <div>, a region around a card, the event
+   page's section wrapper) passes the fill on to the card in it; a table's
+   card grows under its filter row (the pager stays under it); and an empty
+   table's or card's message centers in the space. Content stays at the top.
+   Tests: tests/e2e/settings/default-styling.spec.ts. */
+:is(.page-grid-block, .layout-block-body, .organizer-fold__body, .event-hub-section, .block-heading-wrap) > :is(div:not([class]), form:not([class])):last-child {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+:is(.page-grid-block, .layout-block-body, .organizer-fold__body, .event-hub-section, .block-heading-wrap) > :is(div:not([class]), form:not([class])):last-child > :is(.panel, .dashboard-card, section):last-child {
+  flex: 1 0 auto;
+  margin-bottom: 0;
+}
+/* The card surface itself: a column, so an empty message (alone in it or in
+   its fold body) takes the space left under the heading. */
+:is(.page-grid-block, .layout-block-body, .organizer-fold__body) > :is(.table-card, .panel),
+:is(.page-grid-block, .layout-block-body, .organizer-fold__body, .event-hub-section, .block-heading-wrap) > :is(div:not([class]), form:not([class])):last-child > .panel:last-child {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+:is(.page-grid-block, .layout-block-body, .organizer-fold__body) > :is(.empty, .task-empty):last-child,
+:is(.page-grid-block, .layout-block-body) .panel > :is(.empty, .task-empty, .layout-card-empty):last-child,
+:is(.page-grid-block, .layout-block-body) .panel > div:not([class]):last-child:has(> :is(.empty, .task-empty, .layout-card-empty):only-child),
+:is(.page-grid-block, .layout-block-body) .panel > div:not([class]):last-child > :is(.empty, .task-empty, .layout-card-empty):only-child {
+  flex: 1 0 auto;
+}
+:is(.page-grid-block, .layout-block-body) .panel > div:not([class]):last-child:has(> :is(.empty, .task-empty, .layout-card-empty):only-child) {
+  display: flex;
+  flex-direction: column;
+}
+/* A table's card: an empty message takes the space under the header row and
+   the pager sits at the card's bottom. A wrapper with its own class around
+   just the table's card (the Events list) passes the fill on too. */
+:is(.page-grid-block, .layout-block-body) .table-card > .empty {
+  flex: 1 0 auto;
+}
+:is(.page-grid-block, .layout-block-body) .table-card > .pagination {
+  margin-top: auto;
+}
+:is(.page-grid-block, .layout-block-body, .organizer-fold__body) > div:has(> .table-card:only-child):last-child {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+:is(.page-grid-block, .layout-block-body, .organizer-fold__body) > div:has(> .table-card:only-child):last-child > .table-card {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+:is(.page-grid-block, .layout-block-body) :is(.empty, .task-empty, .layout-card-empty) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+
+/* FLOW-595: an organizer with no card of its own that folds folds as a
+   whole (OrganizerFold): a head with the fold arrow at the top right; folded,
+   its title and a one-line summary on a title bar, and its space goes to the
+   organizer below (FLOW-535). It passes the fill on (FLOW-594). */
+.organizer-fold,
+.organizer-fold__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+.organizer-fold__body[hidden] {
+  display: none;
+}
+.organizer-fold {
+  position: relative;
+}
+.organizer-fold__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  min-width: 0;
+}
+/* Open, the arrow sits in the organizer's top right corner over its first
+   row, which keeps room for it, so opening adds no row; in a card of its own
+   (a panel), inside the card's padding. */
+.organizer-fold:not(.is-folded) > .organizer-fold__head {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-height: 0;
+}
+.organizer-fold:not(.is-folded) > .organizer-fold__body > :first-child:not(.panel, .dashboard-card) {
+  padding-right: 36px;
+  box-sizing: border-box;
+}
+.organizer-fold:not(.is-folded):has(> .organizer-fold__body > :is(.panel, .dashboard-card):first-child) > .organizer-fold__head {
+  top: 14px;
+  right: 14px;
+}
+.organizer-fold:not(.is-folded) > .organizer-fold__body > :is(.panel, .dashboard-card):first-child > :first-child {
+  padding-right: 28px;
+  box-sizing: border-box;
+}
+.organizer-fold__head > .section-fold {
+  margin-left: auto;
+}
+.organizer-fold.is-folded {
+  flex: 0 0 auto;
+}
+.organizer-fold.is-folded .organizer-fold__head {
+  padding: 12px 20px;
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+.organizer-fold__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.organizer-fold__summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 /* Colors: text color reaches headings, labels, values and free text; links,
@@ -5897,10 +6043,6 @@ button.layout-delete.layout-delete--words {
 .layout-organizer-widths input { width: 56px; }
 .layout-card-grid-title { font-size: 13px; margin: 0 auto 0 0; }
 
-/* FLOW-535: a Notes organizer folds like other cards. */
-.layout-notes-fold__head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-items); margin-bottom: var(--space-2); }
-.layout-notes-fold__label { font-weight: 600; font-size: 13px; }
-.layout-notes-fold.is-folded .layout-notes-fold__head { margin-bottom: 0; }
 /* FLOW-534: live edit draws a card's spacing as view mode does, so each step
    of the Spacing control shows on the canvas (the card sits in the frame's
    body there, not directly in its wrapper). */

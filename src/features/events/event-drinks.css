@@ -3,7 +3,7 @@
 .drinks-package > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; flex-wrap: wrap; }
 .drinks-package > summary > button { margin-left: auto; }
 .drinks-table { width: 100%; border-collapse: collapse; margin-top: 6px; }
-.drinks-table th, .drinks-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border, #e5e7eb); vertical-align: middle; }
+.drinks-table th, .drinks-table td { text-align: left; padding: 4px 6px; vertical-align: middle; }
 .drinks-table tr[data-backup] td:first-child { padding-left: 20px; color: var(--muted-foreground, #555); }
 .drinks-qty { width: 6rem; }
 .drinks-warning { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; color: var(--warning-text, #92400e); }

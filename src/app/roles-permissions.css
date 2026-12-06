@@ -10,10 +10,6 @@
   vertical-align: middle;
   white-space: nowrap;
 }
-.perm-grid thead th {
-  font-size: 11px;
-  color: var(--muted);
-}
 .perm-grid tbody th {
   font-weight: 500;
 }

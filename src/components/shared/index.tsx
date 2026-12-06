@@ -419,6 +419,11 @@ type DataTableProps<Row> = {
   // A record page's own table (FLOW-424 A1): every row, no pager, so a
   // record's lines are never hidden on page 2.
   allRows?: boolean;
+  // FLOW-596: what an empty table says, when not the shared "No records found".
+  empty?: ReactNode;
+  // FLOW-596: the first column stays in view while the table scrolls sideways
+  // (the permission grid's look).
+  stickyFirstColumn?: boolean;
 };
 export type TablePaging = { hasMore: boolean; loadingMore: boolean; loadMore: () => void };
 // A row's own Delete button (FLOW-345): deletes through the table's selection
@@ -521,6 +526,8 @@ function DataTableView<Row>({
   allRows = false,
   defaultPageSize,
   headerHidden = false,
+  empty,
+  stickyFirstColumn = false,
 }: DataTableProps<Row> & {
   editor?: ReactNode;
   // A drag handle on each header sets that column's width.
@@ -640,7 +647,7 @@ function DataTableView<Row>({
       <TableRemoveContext.Provider value={selection?.onDelete ? selecting.remove : null}>
       <TableRowIdContext.Provider value={selection?.onDelete ? (selection.rowId as (row: unknown) => string) : null}>
       <div className="table-scroll">
-        <table className={onResize ? "table-with-resize" : undefined}>
+        <table className={[onResize && "table-with-resize", stickyFirstColumn && "table-sticky-first"].filter(Boolean).join(" ") || undefined}>
           <thead className={headerHidden ? "sr-only" : undefined}>
             <tr>
               {table.getHeaderGroups()[0].headers.map((h) => (
@@ -723,7 +730,7 @@ function DataTableView<Row>({
       </div>
       </TableRowIdContext.Provider>
       </TableRemoveContext.Provider>
-      {!data.length && <EmptyState />}
+      {!data.length && <EmptyState {...(empty ? { title: empty } : {})} />}
       {selecting.toast}
       {!allRows && <TablePager pageIndex={pageIndex} pageSize={pageSize} total={data.length} label={label}
         more={more} nextDisabled={nextWanted} onPageSize={(size) => { setPageSize(size); setPageIndex(0); }}
@@ -1033,25 +1040,31 @@ Object.assign(FoldableSections, { ownsParts: true });
 type CardFolding = { collapsible: boolean; folded: boolean; keepSpace: boolean; bodyId: string; arrow: ReactNode };
 
 // A card's folding (FLOW-347): the arrow, its remembered state, Expand all /
-// Collapse all (FLOW-383) and the page grid's folded rows (FLOW-422). The
-// Admin's setting on the card's block (FLOW-463) wins over the screen's: a
-// card that can't collapse has no arrow, stays open and is skipped by Expand
-// all / Collapse all; one that can starts as the Admin set it until the person
-// folds or unfolds it.
+// Collapse all (FLOW-383) and the page grid's folded rows (FLOW-422).
+// FLOW-595: every organizer on a page grid folds; the outermost card in a
+// block (it gets the block's fold reporter) always has the arrow, and the
+// Admin's setting on the block (FLOW-463) only says how it starts, until the
+// person folds or unfolds it. Off the grid the screen decides, as before.
+// `own`: the block's own fold (OrganizerFold), which folds only while no card
+// inside has claimed the block.
 export function useCardFolding({
   label,
   cardKey,
   collapsible: collapsibleProp,
   defaultOpen: defaultOpenProp,
+  own,
 }: {
   label: string;
   cardKey: string;
   collapsible?: boolean;
   defaultOpen?: boolean;
+  own?: boolean;
 }): CardFolding {
   const group = useContext(SectionFoldContext);
   const config = useContext(BlockFoldConfigContext);
-  const collapsible = config ? config.allowed : (collapsibleProp ?? group !== null);
+  const reportFold = useContext(BlockFoldContext);
+  const inBlock = reportFold !== null;
+  const collapsible = own ?? (inBlock || (config ? config.allowed : (collapsibleProp ?? group !== null)));
   const defaultOpen = config ? config.start === "open" : (defaultOpenProp ?? group?.defaultOpen ?? true);
   const { actor } = usePermissions();
   const pageLayout = usePageLayoutContext();
@@ -1065,7 +1078,7 @@ export function useCardFolding({
     pageKey,
     cardKey,
     defaultOpen,
-    stamp: config?.allowed ? config.stamp : undefined,
+    stamp: config?.stamp,
   });
   const folded = collapsible && foldedState;
   const bodyId = useId();
@@ -1081,11 +1094,13 @@ export function useCardFolding({
   // and the row loses the space it keeps for its open neighbours.
   // FLOW-535: this card takes its block's fold setting, so the block's own
   // fold (a Notes block's) stays out of the way.
+  // FLOW-595: so does any card that folds in a block, so the block draws no
+  // fold head of its own.
   const claimFold = useContext(BlockFoldClaimContext);
+  const claims = own === undefined && (Boolean(config) || inBlock);
   useLayoutEffect(() => {
-    if (config) claimFold?.();
-  }, [config, claimFold]);
-  const reportFold = useContext(BlockFoldContext);
+    if (claims) claimFold?.();
+  }, [claims, claimFold]);
   useLayoutEffect(() => {
     if (!collapsible || !reportFold) return;
     reportFold(bodyId, folded);

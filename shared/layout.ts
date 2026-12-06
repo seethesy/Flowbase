@@ -694,6 +694,9 @@ export const layoutTables: Record<string, LayoutTable> = {
   "time-tracking.workload": { source: null, locked: [], code: [] },
   "time-tracking.by-date": { source: null, locked: [], code: [] },
   "beo-list.table": { source: null, locked: [], code: [] },
+  // FLOW-596: the Sales tracker and Invoices tables moved onto DataTable.
+  "sales.sales-tracker.table": { source: null, locked: [], code: [] },
+  "invoices.table": { source: null, locked: [], code: [] },
   "purchasing.table": { source: null, locked: [], code: [] },
   // FLOW-292: the Order tab's reorder tables.
   "inventory-order.reorder-master": { source: null, locked: [], code: [] },

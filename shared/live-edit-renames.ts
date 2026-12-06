@@ -22,6 +22,28 @@ export type LiveEditRenames = {
 
 export const liveEditRenames: LiveEditRenames = {
   copy: {
+    // FLOW-596: the Sales tracker and Invoices tables moved onto DataTable.
+    "invoices.actions": "invoices.table.column.actions",
+    "invoices.balance": "invoices.table.column.balance-due",
+    "invoices.client": "invoices.table.column.client",
+    "invoices.event": "invoices.table.column.event",
+    "invoices.event-date": "invoices.table.column.event-date",
+    "invoices.number": "invoices.table.column.number",
+    "invoices.paid-on": "invoices.table.column.paid-on",
+    "invoices.sent-on": "invoices.table.column.sent-on",
+    "invoices.status-label": "invoices.table.column.status",
+    "invoices.total": "invoices.table.column.total",
+    "sales.sales-tracker.balance-due": "sales.sales-tracker.table.column.balance-due",
+    "sales.sales-tracker.client-record": "sales.sales-tracker.table.column.client-record",
+    "sales.sales-tracker.event-date": "sales.sales-tracker.table.column.event-date",
+    "sales.sales-tracker.event-type": "sales.sales-tracker.table.column.event-type",
+    "sales.sales-tracker.last-activity": "sales.sales-tracker.table.column.last-activity",
+    "sales.sales-tracker.next-follow-up": "sales.sales-tracker.table.column.next-follow-up",
+    "sales.sales-tracker.salesperson-2": "sales.sales-tracker.table.column.salesperson",
+    "sales.sales-tracker.source": "sales.sales-tracker.table.column.source",
+    "sales.sales-tracker.stage-2": "sales.sales-tracker.table.column.stage",
+    "sales.sales-tracker.total": "sales.sales-tracker.table.column.total",
+    "sales.sales-tracker.type-2": "sales.sales-tracker.table.column.type",
     // FLOW-475: the Archived page's table moved to Settings › History › Deleted records.
     "archived.archived-page.column.deleted": "settings.deleted-records.column.deleted",
     "archived.archived-page.column.deleted-by": "settings.deleted-records.column.deleted-by",

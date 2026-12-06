@@ -30,7 +30,6 @@
 .payments-table td {
   text-align: left;
   padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
 .payments-table tr.overdue td {

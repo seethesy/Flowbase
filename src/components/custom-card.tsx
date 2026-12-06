@@ -119,7 +119,7 @@ export function CustomCard({ card, cardId, record, pageKey = "preview", preview 
       ) : picker && (!path || pickLost) ? (
         <PickRecordPrompt source={picker} />
       ) : !path ? (
-        <p className="muted">
+        <p className="muted layout-card-empty">
           <T id="layout.custom-card.no-data">No data</T>
         </p>
       ) : rows.error ? (
@@ -127,7 +127,7 @@ export function CustomCard({ card, cardId, record, pageKey = "preview", preview 
       ) : !rows.data ? (
         <LoadingIndicator />
       ) : !rows.data.length ? (
-        <p className="muted">
+        <p className="muted layout-card-empty">
           <T id="layout.custom-card.no-data">No data</T>
         </p>
       ) : problem === "no-fields" ? (

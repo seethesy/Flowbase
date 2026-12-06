@@ -223,7 +223,7 @@ export function AreaPermissionsCard() {
       <LayoutRow rowKey="areas.hint"><p className="muted"><T id="roles-permissions.areas.hint">None hides the area. Read lets a role view every record. Own lets a role work only on records assigned to them. Write lets a role change every record. Admin always has Write.</T></p></LayoutRow>
       {!matrix ? <LoadingSkeleton /> : (
         <div className="table-scroll">
-          <table className="perm-grid" aria-label="Area permissions by role">
+          <table className="perm-grid table-sticky-first" aria-label="Area permissions by role">
             <thead>
               <tr>
                 <th scope="col">Area</th>
@@ -276,7 +276,7 @@ export function CardVisibilityCard() {
       <LayoutRow rowKey="cards.hint"><p className="muted"><T id="roles-permissions.cards.hint">A card shows only to the roles marked Visible, and only if the role can also read the area it comes from.</T></p></LayoutRow>
       {!matrix ? <LoadingSkeleton /> : (
         <div className="table-scroll">
-          <table className="perm-grid" aria-label="Card visibility by role">
+          <table className="perm-grid table-sticky-first" aria-label="Card visibility by role">
             <thead>
               <tr>
                 <th scope="col">Card</th>
@@ -346,7 +346,7 @@ function NavigationSection({ hidden, onChange }: { hidden: NavHidden | null; onC
     <Section title={<T id="roles-permissions.navigation.navigation">Navigation</T>} collapsible>
       <LayoutRow rowKey="navigation.hint"><p className="muted"><T id="roles-permissions.navigation.hint">Choose which roles see each sidebar heading and tab. A role sees a tab only if it is checked here and the role can open it. This only hides navigation: it isn't a security boundary, and what a role can read or write still follows the areas above. Hiding something from Admin hides it in Admin's normal view only: live edit always shows everything to Admin (FLOW-406), and Settings can't be hidden.</T></p></LayoutRow>
       {!hidden ? <LoadingSkeleton /> : <div className="table-scroll">
-        <table className="perm-grid perm-nav-grid" aria-label="Navigation by role">
+        <table className="perm-grid perm-nav-grid table-sticky-first" aria-label="Navigation by role">
           <thead>
             <tr>
               <th scope="col">Heading or tab</th>

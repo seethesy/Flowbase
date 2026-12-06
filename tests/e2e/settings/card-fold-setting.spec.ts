@@ -8,9 +8,9 @@ import { builtin, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers
 import { inspectorTab, saveAndExit, select, startEditing } from "../live-edit";
 import { namedBlock } from "./page-grid-helpers";
 
-// FLOW-463 on the real Worker and database: the Admin chooses which cards can
-// collapse and how each starts; each viewer's own fold is still remembered,
-// and reset once when the Admin changes how a card starts.
+// FLOW-463 on the real Worker and database, with FLOW-595: every card folds,
+// and the Admin chooses how each starts; each viewer's own fold is still
+// remembered, and reset once when the Admin changes how a card starts.
 test.use({ openCards: false });
 
 const KEY = "events.detail";
@@ -31,9 +31,9 @@ async function open(page: Page, details: CardFoldConfig | undefined, payments: C
   await expect(viewBlock(page, KEY, "payments")).toBeVisible();
 }
 
-test("a card set to can't collapse shows no arrow, and Starts collapsed opens collapsed for a new viewer (AC1, AC2)", async ({ page }) => {
+test("a card saved as can't collapse (before FLOW-595) still folds, and Starts collapsed opens collapsed for a new viewer (AC1, AC2)", async ({ page }) => {
   await open(page, { allowed: false, start: "open" }, { allowed: true, start: "collapsed", stamp: "s1" });
-  await expect(card(page, "Event details").getByRole("button", { name: /^(Fold|Unfold) Event details$/ })).toHaveCount(0);
+  await expect(card(page, "Event details").getByRole("button", { name: "Fold Event details" })).toHaveAttribute("aria-expanded", "true");
   await expect(card(page, "Payments").getByRole("button", { name: "Unfold Payments" })).toHaveAttribute("aria-expanded", "false");
 });
 
@@ -53,7 +53,7 @@ test("a viewer's own choice is reset once when the Admin changes how the card st
   await expect(card(page, "Payments").getByRole("button", { name: "Fold Payments" })).toHaveAttribute("aria-expanded", "true");
 });
 
-test("Collapse all leaves a card that can't collapse open (AC4)", async ({ page }) => {
+test("Collapse all folds every card, one saved as can't collapse included (AC4, FLOW-595)", async ({ page }) => {
   await open(page, { allowed: false, start: "open" }, { allowed: true, start: "open", stamp: "s1" });
   // Every event card has mounted and registered its fold first (as in
   // fold-all.spec.ts); some start folded, so the control reads Expand.
@@ -63,8 +63,7 @@ test("Collapse all leaves a card that can't collapse open (AC4)", async ({ page 
   await page.getByRole("button", { name: "Expand", exact: true }).click();
   await page.getByRole("button", { name: "Collapse", exact: true }).click();
   await expect(card(page, "Payments").getByRole("button", { name: "Unfold Payments" })).toBeVisible();
-  await expect(card(page, "Event details")).not.toHaveClass(/panel--folded/);
-  await expect(card(page, "Event details").locator("[hidden]")).toHaveCount(0);
+  await expect(card(page, "Event details").getByRole("button", { name: "Unfold Event details" })).toBeVisible();
 });
 
 test("the Admin sets it in the inspector's Layout tab, and it saves with a stamp", async ({ page }) => {
@@ -72,7 +71,6 @@ test("the Admin sets it in the inspector's Layout tab, and it saves with a stamp
   await startEditing(page);
   await select(page, namedBlock(page, KEY, "Payments"), "Payments");
   const layout = await inspectorTab(page, "Layout");
-  await layout.getByRole("checkbox", { name: "People can collapse this card" }).click();
   await layout.getByRole("group", { name: "Starts" }).getByRole("button", { name: "Collapsed", exact: true }).click();
   await saveAndExit(page);
   const fold = (await stored())?.blocks.find((block) => block.id === "payments")?.fold;

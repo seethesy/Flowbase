@@ -80,7 +80,6 @@
 .priced-row-tools { display: inline-flex; gap: 2px; margin-left: auto; }
 .priced-table { width: 100%; border-collapse: collapse; }
 .priced-table th, .priced-table td { padding: 3px 6px; text-align: left; vertical-align: middle; }
-.priced-table thead th { font-size: 0.8125rem; color: var(--muted); border-bottom: 1px solid var(--border); }
 .priced-total { margin: 0; text-align: right; }
 .priced-custom-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 8px; border: 1px solid var(--doc-priced); border-radius: var(--radius); }
 .priced-custom-form label { display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; }

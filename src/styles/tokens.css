@@ -64,6 +64,8 @@
   --shadow-button: 0 1px 2px rgb(20 37 28 / 14%);
   --title-rule: #cfe2d5;
   --table-head-bg: #f2f7f3;
+  /* FLOW-596: the line under every table row. */
+  --table-divider: #eef2ec;
   --table-row-hover: #f5faf6;
   /* Spacing scale: 4, 8, 12, 16, 24, 32 px. --gap-control sits between an icon
      or check and its label; --gap-items between items in a row. */
