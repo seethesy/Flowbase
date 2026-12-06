@@ -1864,6 +1864,14 @@
     "layout.custom-card.no-data": [],
     "layout.custom-card.no-fields": [],
     "layout.custom-card.no-source": [],
+    "layout.record-picker.empty": [
+      "record"
+    ],
+    "layout.record-picker.pick": [
+      "record"
+    ],
+    "layout.record-picker.placeholder": [],
+    "layout.record-picker.showing": [],
     "lead-dashboard.lead-dashboard-page.all-leads": [],
     "lead-dashboard.lead-dashboard-page.awaiting-action": [
       "awaitingAction"

@@ -22,6 +22,8 @@ import { CustomCard } from "../../components/custom-card";
 import { addFieldBox, addTextBox, emptyBoxGrid, variantNames } from "./box-editor";
 import { usePermissions } from "../permissions";
 import { cardSourceKey } from "../../../shared/card-source";
+import { pickerSource, recordPickerNouns, recordPickerOffered } from "../../../shared/record-picker";
+import { InspectorCheck } from "./inspector-tabs";
 
 
 // A card's settings (FLOW-256/327), shown in the inspector's Content tab
@@ -303,7 +305,10 @@ export function CardContent({
   const [dropped, setDropped] = useState<string[]>([]);
   const source = cardSourceKey(card, recordSource);
   const fields = source && actor ? readableFields(actor, source) : [];
-  const update = (next: CardConfig) => {
+  const update = (changed: CardConfig) => {
+    // FLOW-585: the record picker goes with a Fields organizer over a main list.
+    const { picker, ...rest } = changed;
+    const next: CardConfig = picker && recordPickerOffered(changed, recordSource) ? changed : rest;
     setCard(next);
     if (cardSaveProblem(next, cardSourceKey(next, recordSource)) === null) {
       const parsed = cardConfigSchema.parse(next);
@@ -402,6 +407,14 @@ export function CardContent({
             onChange={(type) => update(switchDisplay(card, type))}
           />
         </div>
+      )}
+      {!lockSource && recordPickerOffered(card, recordSource) && (
+        <InspectorCheck
+          label="Show a record picker"
+          checked={Boolean(card.picker)}
+          onChange={(on) => set({ picker: on || undefined })}
+          hint={`Each viewer picks ${recordPickerNouns[pickerSource(card)!]} to show here; their pick is remembered.`}
+        />
       )}
       {source && (
         <fieldset className="layout-card-fields">

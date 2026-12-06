@@ -444,6 +444,9 @@ function schemasFor<G extends z.ZodType>(grid: G) {
       sort: z.object({ field: z.string().max(60), dir: z.enum(["asc", "desc"]) }).strict().optional(),
       limit: z.number().int().min(1).max(MAX_CARD_ROWS).default(10),
       display,
+      // FLOW-585: a Fields organizer over a main list lets each viewer pick the
+      // record it shows (shared/record-picker.ts). Absent: off.
+      picker: z.boolean().optional(),
     })
     .strict();
   // A built-in card's data override (FLOW-279): the card builder's settings

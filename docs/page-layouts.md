@@ -236,6 +236,21 @@ in cards.
   web link (`link: { url }`, https only); a List has one item per line,
   bulleted or numbered; a Divider is a line across its cell. Untitled cards are
   named "Rows" or "Fields"; nothing is called "Card".
+- **Record picker** (FLOW-585, `shared/record-picker.ts`): a Fields organizer
+  over a main list (`source.type: "list"`, boxes) has no record to show off
+  its source's record page. Its Content tab then offers **Show a record
+  picker** (`card.picker`); it isn't offered on that source's own record page
+  (an Events Fields organizer on an Event page) nor for sources without a
+  record list (Working Staff and the Settings sources; `recordPickerNouns`
+  lists the rest). Viewers see "Showing [record ⌄]" at the top of the
+  organizer (`RecordPicker`, `src/components/record-picker.tsx`): a searchable
+  list from the source's own list API as the viewer (`contains` on its
+  `titleField`, 20 at a time), so it lists only records the viewer may see.
+  The pick loads the record's detail with the organizer's fields. It is kept
+  per person, page and organizer in `localStorage`
+  (`flowbase.record-pick.<user>.<page>.<card>`). With no pick, or a pick that
+  is gone or no longer theirs to see (404/403), the organizer shows "Pick an
+  event" (`layout.record-picker.empty`).
 - **Headings** (FLOW-464): new cards start with no heading
   (`NEW_CARD_TITLE = ""`); "+ Add heading" in the Content tab adds one. A
   custom card titled with the old default "Heading" shows none (`cardTitle`).

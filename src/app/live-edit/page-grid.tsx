@@ -515,10 +515,10 @@ export function BlockContent({
       // has no card of its own that folds.
       return blockPartKind(pageKey, block.id) === "notes" ? <NotesFold label={builtinName ?? "Notes"} foldKey={`${block.id}.notes`}>{body}</NotesFold> : body;
     }
-    return <CustomCard card={edited} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
+    return <CustomCard card={edited} cardId={block.id} pageKey={pageKey} record={record ? { source: record.source, id: record.id } : null} />;
   }
   if (block.kind === "card")
-    return <CustomCard card={block.card} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
+    return <CustomCard card={block.card} cardId={block.id} pageKey={pageKey} record={record ? { source: record.source, id: record.id } : null} />;
   return <TextBlock pageKey={pageKey} block={block} />;
 }
 

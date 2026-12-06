@@ -3749,6 +3749,12 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
 }
+/* A Fields organizer's record picker (FLOW-585): "Showing [record]". */
+.layout-record-picker { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0 0 10px; }
+.layout-record-picker__label { flex: none; color: var(--muted); font-size: 12px; }
+.layout-record-picker .fb-select { flex: 0 1 280px; min-width: 0; }
+.layout-record-picker .fb-select__value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layout-record-picker__empty { margin: 4px 0 0; }
 
 /* A side panel's label / value list and its buttons (FLOW-265: the calendar's
    event panel and the BEO preview). */
