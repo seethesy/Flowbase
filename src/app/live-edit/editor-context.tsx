@@ -40,7 +40,7 @@ export type MiniAction = {
 // grid, a row of a grid (Esc from a block), an empty cell, and the elements
 // inside a block: headings and static text, buttons (row items), filter bars
 // and layout-aware tables.
-export type SelectionKind = "block" | "box" | "row" | "cell" | "heading" | "text" | "button" | "filters" | "table";
+export type SelectionKind = "block" | "box" | "row" | "cell" | "header" | "heading" | "text" | "button" | "filters" | "table";
 // The kinds whose settings show in the inspector (a row and a cell have none).
 export const inspectable = (kind: SelectionKind | undefined) => Boolean(kind && kind !== "row" && kind !== "cell");
 export type Selection = {

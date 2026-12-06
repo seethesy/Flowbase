@@ -1,3 +1,4 @@
+import { PageHeader } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { formatPhone } from "../../../shared/phone";
@@ -658,15 +659,8 @@ export function VendorDetail() {
   return (
     <>
       {back}
-      <div className="record-heading">
-        <div>
-          <h1>{v.name}</h1>
-          <p>
-            <span className="badge neutral"><LabelT id="labels.vendor-type" value={v.type}>{vendorTypeLabels[v.type]}</LabelT></span>
-            {v.archivedAt && <span className="badge error"><T id="vendors.vendor-detail.archived">Archived</T></span>}
-          </p>
-        </div>
-        <div className="page-actions">
+      <div className="record-heading record-page-heading">
+      <PageHeader pageKey="vendors.detail" title={v.name}><div className="page-actions">
           <Allowed action="inventory.write">
             <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
               onEdit={edit.start} onCancel={edit.cancel} onSave={() => void edit.submit(vendorDraftProblem)} />
@@ -689,7 +683,14 @@ export function VendorDetail() {
               </Button>
             )}
           </Allowed>
-        </div>
+        </div></PageHeader>
+      <div className="record-summary"><div>
+
+          <p>
+            <span className="badge neutral"><LabelT id="labels.vendor-type" value={v.type}>{vendorTypeLabels[v.type]}</LabelT></span>
+            {v.archivedAt && <span className="badge error"><T id="vendors.vendor-detail.archived">Archived</T></span>}
+          </p>
+        </div></div>
       </div>
       <ErrorText message={edit.error} />
       <div className="detail-grid">

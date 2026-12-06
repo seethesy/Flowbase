@@ -157,7 +157,11 @@ export function useRecordEdit<R extends { id: string }, D>({
 }
 
 // The heading's Edit, or Save and Cancel while editing, with the leave guard.
-export function RecordEditActions({
+export function RecordEditActions(props: Parameters<typeof recordEditActions>[0]) {
+  return recordEditActions(props);
+}
+// Pure action nodes, also used by the page header to arrange each button.
+export function recordEditActions({
   editing,
   dirty,
   saving,

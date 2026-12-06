@@ -411,7 +411,7 @@ function interpolate(text: string, values?: Record<string, ReactNode>): ReactNod
 // links, tabs, inputs and their labels), a status pill, a table's header row
 // (hidden from the table's inspector) and a heading with its own Delete heading.
 const NOT_DELETABLE =
-  "button, a, input, select, textarea, label, th, summary, [role='button'], [role='tab'], [role='menuitem'], [role='option'], [role='switch'], .status-pill, .badge, .layout-header, .layout-subtitle, .layout-row-item";
+  "button, a, input, select, textarea, label, th, summary, [role='button'], [role='tab'], [role='menuitem'], [role='option'], [role='switch'], .status-pill, .badge, .layout-header, .layout-subtitle, .layout-row-item, .fixed-page-header";
 
 // One built-in string. `children` is the default wording; `{name}` placeholders
 // are filled from `values` (text or elements). Overrides render as text only.

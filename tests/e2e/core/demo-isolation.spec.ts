@@ -14,6 +14,6 @@ test("real record routes make no demo requests and inventory has no demo quick c
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Juniper & Co.");
   await page.goto("/#/inventory");
   await expect(page.getByRole("button", { name: /quick (new|create)/i })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Inventory", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Master inventory", exact: true })).toBeVisible();
   expect(demoRequests).toEqual([]);
 });

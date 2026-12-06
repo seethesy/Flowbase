@@ -14,7 +14,7 @@ test("the tabs read Inventory | Bar Inventory | Order | Vendors | Photos, each u
   // Photos (FLOW-298) has its own "Inventory photos" heading, so it is not in the loop below.
   for (const path of ["/inventory", "/inventory/bar", "/inventory/order", "/vendors"]) {
     await page.goto(`/#${path}`);
-    await expect(page.getByRole("heading", { name: "Inventory", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^(Master inventory|Bar inventory|Order lists|Vendors)$/, level: 1 })).toBeVisible();
   }
   await expect(page.getByText("Stock & Supplies", { exact: false })).toHaveCount(0);
 });

@@ -11,7 +11,7 @@ import { queryClient } from "../../../app/queryClient";
 import { InvoiceStatus } from "./invoice-status";
 import { T, useCopy } from "../../../app/copy";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
-import { Button, ErrorText, FormField } from "../../../components/shared";
+import { Button, ErrorText, FormField, PageHeader } from "../../../components/shared";
 import { invoicesApi } from "../../../services/invoices";
 import { documentsApi } from "../../../services/documents";
 import { paymentsApi } from "../../../services/payments";
@@ -37,8 +37,7 @@ export function InvoicesPage() {
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (cause) { setError((cause as Error).message); }
   };
-  return <PageGrid pageKey="sales.invoices"><Block id="invoices" name="Invoices" h={24}>
-    <h1><T id="invoices.title">Invoices</T></h1>
+  return <><PageHeader pageKey="sales.invoices" title={<T id="invoices.title">Invoices</T>} /><PageGrid pageKey="sales.invoices"><Block id="invoices" name="Invoices" h={24}>
     {!allowed ? <p><T id="invoices.no-permission">Payments permission is required.</T></p> : <>
       <div className="invoice-filters">
         <FormField label={<T id="invoices.search">Search client or number</T>}><input value={search} onChange={(e) => setSearch(e.target.value)} /></FormField>
@@ -60,7 +59,7 @@ export function InvoicesPage() {
       {!rows.length && <p><T id="invoices.empty">No invoices match.</T></p>}
       {pay && <PayInvoice invoice={pay} onClose={() => setPay(null)} onPaid={() => { setPay(null); resource.reload(); void queryClient.invalidateQueries({ queryKey: ["invoices"] }); void queryClient.invalidateQueries({ queryKey: ["event-payments", pay.eventId] }); }} />}
     </>}
-  </Block></PageGrid>;
+  </Block></PageGrid></>;
 }
 function PayInvoice({ invoice, onClose, onPaid }: { invoice: Invoice; onClose: () => void; onPaid: () => void }) {
   const [amount, setAmount] = useState((invoice.balanceDue / 100).toFixed(2));
@@ -84,10 +83,9 @@ export function InvoicePage() {
   const { id = "" } = useParams();
   const allowed = usePermissions().can("payments.record");
   const resource = useResource(["invoice", id], () => invoicesApi.get(id), { enabled: allowed });
-  return <PageGrid pageKey="sales.invoice"><Block id="document" name="Invoice document" h={36}>
-    <h1><T id="invoices.review-title">Review invoice</T></h1><ErrorText message={resource.error} />
+  return <><PageHeader pageKey="sales.invoice" title={<T id="invoices.review-title">Review invoice</T>} /><PageGrid pageKey="sales.invoice"><Block id="document" name="Invoice document" h={36}><ErrorText message={resource.error} />
     {allowed && resource.data && <InvoiceEditor key={resource.data.updatedAt} invoice={resource.data} onSaved={() => { resource.reload(); void queryClient.invalidateQueries({ queryKey: ["invoices"] }); }} />}
-  </Block></PageGrid>;
+  </Block></PageGrid></>;
 }
 function InvoiceEditor({ invoice, onSaved }: { invoice: Invoice; onSaved: () => void }) {
   const [content, setContent] = useState<InvoiceContent>(invoice.content);

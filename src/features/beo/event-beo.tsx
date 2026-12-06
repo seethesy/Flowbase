@@ -1,3 +1,4 @@
+import { PageHeader } from "../../components/shared";
 import { TimeInput } from "../../components/shared/time-input";
 import { formatBusinessDate, formatBusinessDateTime, formatBusinessTime } from "../../../shared/time";
 import { formatPhone } from "../../../shared/phone";
@@ -598,9 +599,7 @@ export function EventBeoPage() {
   return (
     <>
       {back}
-      <div className="record-heading">
-        <h1>{event.data.title}</h1>
-      </div>
+      <PageHeader pageKey="events.beo" title={event.data.title} />
       <EventBeoSection event={event.data} standalone />
     </>
   );

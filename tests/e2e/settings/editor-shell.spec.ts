@@ -232,56 +232,17 @@ const selectedName = (page: Page) => inspector(page).locator(".editor-inspector-
 const storedOf = async (pageKey: string) =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, pageKey)))[0]?.layout as LayoutDoc | undefined);
 
-test("FLOW-480 AC1, AC5: the Proposals heading selects with Edit words, Style and Delete heading; its tabs follow", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test("FLOW-587: the page header has protected content, layout and visibility settings", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/proposals");
   await startEditing(page);
-  await selectElement(page, "Page heading");
-  await expect(selectedName(page)).toHaveText("Page heading");
-  const tools = page.getByRole("toolbar", { name: "Page heading tools" });
-  for (const name of ["Edit words: Page heading", "Style Page heading", "Delete Page heading"])
-    await expect(tools.getByRole("button", { name, exact: true })).toBeVisible();
-  // Style opens the inspector's Style tab; Content has the size and Delete.
-  await tools.getByRole("button", { name: "Style Page heading", exact: true }).click();
-  await expect(inspector(page).getByRole("tab", { name: "Style", exact: true })).toHaveAttribute("aria-selected", "true");
-  const content = await inspectorTab(page, "Content");
-  await expect(content.getByRole("button", { name: "Delete this heading" })).toBeVisible();
-  await expect(await inspectorTab(page, "Visibility")).toContainText("Not a security setting");
+  await selectElement(page, "Header");
+  await expect(selectedName(page)).toHaveText("Header");
+  await expect(inspector(page).getByRole("tab", { name: "Style", exact: true })).toHaveCount(0);
+  await expect((await inspectorTab(page, "Content")).getByLabel("Title", { exact: true })).toHaveValue("Proposals");
+  await expect((await inspectorTab(page, "Visibility")).getByLabel("Show header")).toBeChecked();
+  await expect(page.getByRole("button", { name: "Delete Header", exact: true })).toHaveCount(0);
   await cancelEditing(page);
-});
-
-test("FLOW-480 AC2, FLOW-460 AC1: New proposal moves right, turns Indigo (a low-contrast pair is refused), and everyone sees it", async ({ page, browser }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/#/proposals");
-  await startEditing(page);
-  await selectElement(page, "New proposal");
-  const tools = page.getByRole("toolbar", { name: "New proposal tools" });
-  await tools.getByRole("button", { name: "Move New proposal right", exact: true }).click();
-  const style = await inspectorTab(page, "Style");
-  // FLOW-547: the button's color comes from the color picker; its words get a
-  // readable color automatically unless set.
-  const colors = style.getByRole("group", { name: "Button look" });
-  await colors.getByRole("button", { name: "Pick button text color", exact: true }).click();
-  await colors.getByRole("textbox", { name: "Button text color hex" }).fill("#5a55e6");
-  await expect(colors.getByRole("alert")).toContainText("hard to read");
-  await expect(editorBar(page).getByRole("button", { name: "Save changes" })).toBeDisabled();
-  await colors.getByRole("group", { name: "Button text color picker", exact: true }).getByRole("button", { name: "Default" }).click();
-  await colors.getByRole("button", { name: "Pick button color", exact: true }).click();
-  await colors.getByRole("textbox", { name: "Button color hex" }).fill("#4f46e5");
-  await expect(colors.getByRole("alert")).toHaveCount(0);
-  await saveAndExit(page);
-  const saved = (await storedOf("proposals.library"))!;
-  const row = Object.values(saved.rows ?? {}).find((r) => r.items?.["proposal-library.new-proposal"]);
-  expect(row?.items?.["proposal-library.new-proposal"]?.style).toEqual({ buttonFill: "#4f46e5" });
-  expect(row?.order?.indexOf("proposal-library.new-proposal")).toBeGreaterThan(row!.order!.indexOf("proposals.library.list-view"));
-
-  const context = await browser.newContext();
-  const other = await context.newPage();
-  await mockBrowserAuth(other, { userId: salesperson.id });
-  await other.goto("/#/proposals");
-  const button = other.locator('[data-row-item="proposal-library.new-proposal"] button').first();
-  await expect(button).toHaveCSS("background-color", "rgb(79, 70, 229)");
-  await context.close();
 });
 
 test("FLOW-480 AC3: a filter bar and a table are selected, hidden, and Undo brings them back", async ({ page }) => {

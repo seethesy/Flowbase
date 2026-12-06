@@ -30,6 +30,7 @@ const entry = (name: string, style: StyleKind, tabs: readonly InspectorTabId[], 
 // FLOW-525: S, M and L on the mini toolbar of every text.
 const sized = (actions: readonly string[]) => [...actions.slice(0, -1), "small", "normal", "large", ...actions.slice(-1)];
 export const elementKinds = {
+  header: { ...entry("Header", "inline", ["content", "layout", "visibility"], ["edit", "hide"]), styles: [] },
   block: entry("Card", "card", full, gridActions),
   // FLOW-580: custom cards are the four organizers: Card (content), Note (a
   // notes doc), Fields (one record's fields as boxes) and Table (a list's

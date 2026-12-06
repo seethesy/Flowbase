@@ -6,7 +6,7 @@ import { answerDialog } from "../dialog";
 import { uiCopy, uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, editBlock, editGrid, namedBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { blockTab, cancelEditing, editorBar, inspector, openPanel, resetPage, saveAndExit, selectElement, startEditing, tableSettings, tool } from "../live-edit";
+import { blockTab, cancelEditing, editorBar, inspector, openPanel, resetPage, saveAndExit, startEditing, tableSettings, tool } from "../live-edit";
 
 // The Workspace Builder's rail panels on the real Worker and database:
 // FLOW-465 (Add and Structure), FLOW-466 (Deleted, Words and Menu) and
@@ -159,7 +159,7 @@ test("FLOW-576 AC4: the Deleted tab's Reset wording puts Upcoming tasks back to 
 
 // ---- FLOW-464: deleting headings and text ----------------------------------------------------
 
-test("FLOW-464 AC1: a renamed card heading and the page heading both delete, stay deleted for everyone, and Restore brings each back", async ({ page, browser }) => {
+test("FLOW-464 AC1: a renamed card heading deletes and restores while the fixed page header stays", async ({ page, browser }) => {
   await browserDb((db) => db.insert(uiCopy).values({ key: "layout.block-heading.inventory-bar.filters", text: "Bar filters" }));
   await seedBar(page);
   await expect(viewBlock(page, KEY, "filters").getByRole("heading", { name: "Bar filters" })).toBeVisible();
@@ -168,14 +168,10 @@ test("FLOW-464 AC1: a renamed card heading and the page heading both delete, sta
   await editBlock(page, KEY, "filters").getByText("Bar filters", { exact: true }).dblclick();
   await page.getByRole("dialog", { name: "Edit text" }).getByRole("button", { name: "Delete text" }).click();
   await expect(editBlock(page, KEY, "filters").getByRole("heading", { name: "Bar filters" })).toHaveCount(0);
-  // A heading with its own chrome: Delete heading.
-  await selectElement(page, "Page heading");
-  await page.getByRole("toolbar", { name: "Page heading tools" }).getByRole("button", { name: "Delete Page heading" }).click();
-  await page.getByRole("dialog", { name: "Delete Page heading?" }).getByRole("button", { name: "Confirm" }).click();
   await saveAndExit(page);
   const doc = (await stored(KEY))!;
   expect(doc.texts?.["layout.block-heading.inventory-bar.filters"]?.deleted).toBeTruthy();
-  expect(doc.headers?.["page-title"]?.deleted).toBeTruthy();
+  expect(doc.pageHeader?.hidden).not.toBe(true);
 
   const context = await browser.newContext();
   const other = await context.newPage();
@@ -183,13 +179,12 @@ test("FLOW-464 AC1: a renamed card heading and the page heading both delete, sta
   await other.goto(PATH);
   await expect(viewBlock(other, KEY, "list")).toBeVisible();
   await expect(other.getByRole("heading", { name: "Bar filters" })).toHaveCount(0);
-  await expect(other.getByRole("heading", { level: 1 })).toHaveCount(0);
+  await expect(other.getByRole("heading", { level: 1 })).toBeVisible();
   await context.close();
 
   await startEditing(page);
   const deleted = (await openPanel(page, "Deleted")).getByRole("list", { name: "Deleted on this page" });
   await deleted.getByRole("button", { name: "Restore “Bar filters” in Filters" }).click();
-  await deleted.getByRole("button", { name: "Restore Page heading" }).click();
   await saveAndExit(page);
   await expect(viewBlock(page, KEY, "filters").getByRole("heading", { name: "Bar filters" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

@@ -19,12 +19,14 @@ const pageKeys: Record<keyof typeof subtitles, string> = {
 
 // Leads › BEO reads "All BEOs" (FLOW-367); the other tabs keep "Events".
 const titles: Partial<Record<keyof typeof subtitles, ReactNode>> = {
+  overview: <T id="events-screen.events-heading.events">Events calendar</T>,
+  production: <T id="events-screen.production.title">Production</T>,
   beos: <T id="events-screen.beos.title">All BEOs</T>,
 };
 
 export function EventsHeading({ tab, children }: { tab: keyof typeof subtitles; children?: ReactNode }) {
   return (
-    <PageHeader pageKey={pageKeys[tab]} title={titles[tab] ?? <T id="events-screen.events-heading.events">Events</T>} subtitle={subtitles[tab]}>
+    <PageHeader pageKey={pageKeys[tab]} title={titles[tab]} subtitle={subtitles[tab]}>
       {children}
     </PageHeader>
   );

@@ -27,7 +27,7 @@ test("draws events at Negotiation or later as chips at their New York times, mon
   const lost = { ...gala(), id: "e0000000-0000-4000-8000-0000000000f2", title: "Lost dinner", status: "lost" as const };
   await seedRecords({ clients: [juniper()], events: [gala(), pitching, lost] });
   await page.goto("/#/events/overview?date=2026-09-17");
-  await expect(page.getByRole("heading", { name: "Events", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Events calendar", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "September 2026" })).toBeVisible();
   const day = page.locator('.fc-daygrid-day[data-date="2026-09-17"]');
   await expect(day.locator(".calendar-event.calendar-status-closed")).toContainText("Fall gala");
@@ -55,7 +55,7 @@ test("the sidebar opens the calendar", async ({ page, isMobile }) => {
   if (isMobile) await page.getByRole("button", { name: "Open navigation" }).click();
   // Events opens its first tab, Overview (FLOW-246, FLOW-294).
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Events", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Events", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Events calendar", level: 1 })).toBeVisible();
   await expect(page.locator(".fc-dayGridMonth-view")).toBeVisible();
   await expect(page).toHaveURL(/#\/events\/overview$/);
   const tabs = page.getByRole("navigation", { name: "Events pages" });

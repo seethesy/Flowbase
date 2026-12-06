@@ -86,7 +86,7 @@ function AreaNotesCard({ noteKey }: { noteKey: AreaNoteKey }) {
 export function MarketingOverview() {
   return (
     <>
-      <PageHeader title={<T id="heading-overview.marketing.title">Marketing overview</T>} eyebrow={<T id="heading-overview.marketing.eyebrow">Marketing</T>} />
+      <PageHeader pageKey="marketing.overview" title={<T id="heading-overview.marketing.title">Marketing overview</T>} eyebrow={<T id="heading-overview.marketing.eyebrow">Marketing</T>} />
       <PageGrid pageKey="marketing.overview">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.overview" /></Block>
         {/* FLOW-355: the pinned notes doc. */}
@@ -99,7 +99,7 @@ export function MarketingOverview() {
 export function DocumentsOverview() {
   return (
     <>
-      <PageHeader title={<T id="heading-overview.documents.title">Documents overview</T>} eyebrow={<T id="heading-overview.documents.eyebrow">Documents</T>} />
+      <PageHeader pageKey="documents.overview" title={<T id="heading-overview.documents.title">Documents overview</T>} eyebrow={<T id="heading-overview.documents.eyebrow">Documents</T>} />
       <PageGrid pageKey="documents.overview">
         {/* FLOW-355: the pinned notes doc. */}
         <Block id="pinned-note" name="Pinned note" h={12}><PinnedNoteBlock /></Block>
@@ -111,7 +111,7 @@ export function DocumentsOverview() {
 export function ReportsOverview() {
   return (
     <>
-      <PageHeader title={<T id="heading-overview.reports.title">Reports overview</T>} eyebrow={<T id="heading-overview.reports.eyebrow">Reports</T>} />
+      <PageHeader pageKey="reports.overview" title={<T id="heading-overview.reports.title">Reports overview</T>} eyebrow={<T id="heading-overview.reports.eyebrow">Reports</T>} />
       <PageGrid pageKey="reports.overview"><NothingYet /></PageGrid>
     </>
   );
@@ -127,7 +127,7 @@ const marketingEyebrow = <T id="heading-overview.marketing.eyebrow">Marketing</T
 export function MarketingSocials() {
   return (
     <>
-      <PageHeader title={<T id="marketing-area.socials.title">Socials</T>} eyebrow={marketingEyebrow} />
+      <PageHeader pageKey="marketing.socials" title={<T id="marketing-area.socials.title">Socials</T>} eyebrow={marketingEyebrow} />
       <PageGrid pageKey="marketing.socials">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.socials" /></Block>
       </PageGrid>
@@ -138,7 +138,7 @@ export function MarketingSocials() {
 export function MarketingMovies() {
   return (
     <>
-      <PageHeader title={<T id="marketing-area.movies.title">Movies</T>} eyebrow={marketingEyebrow} />
+      <PageHeader pageKey="marketing.movies" title={<T id="marketing-area.movies.title">Movies</T>} eyebrow={marketingEyebrow} />
       <PageGrid pageKey="marketing.movies">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.movies" /></Block>
       </PageGrid>
@@ -149,7 +149,7 @@ export function MarketingMovies() {
 export function MarketingOtherEvents() {
   return (
     <>
-      <PageHeader title={<T id="marketing-area.other-events.title">Other events</T>} eyebrow={marketingEyebrow} />
+      <PageHeader pageKey="marketing.other-events" title={<T id="marketing-area.other-events.title">Other events</T>} eyebrow={marketingEyebrow} />
       <PageGrid pageKey="marketing.other-events">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.other-events" /></Block>
       </PageGrid>
@@ -160,7 +160,7 @@ export function MarketingOtherEvents() {
 export function MarketingSeo() {
   return (
     <>
-      <PageHeader title={<T id="marketing-area.seo.title">SEO</T>} eyebrow={marketingEyebrow} />
+      <PageHeader pageKey="marketing.seo" title={<T id="marketing-area.seo.title">SEO</T>} eyebrow={marketingEyebrow} />
       <PageGrid pageKey="marketing.seo">
         <Block id="notes" name="Notes" h={12}><AreaNotesCard noteKey="marketing.seo" /></Block>
       </PageGrid>
@@ -171,7 +171,7 @@ export function MarketingSeo() {
 export function MarketingWebsite() {
   return (
     <>
-      <PageHeader title={<T id="marketing-area.website.title">Website</T>} eyebrow={marketingEyebrow} />
+      <PageHeader pageKey="marketing.website" title={<T id="marketing-area.website.title">Website</T>} eyebrow={marketingEyebrow} />
       <PageGrid pageKey="marketing.website"><NothingYet /></PageGrid>
     </>
   );

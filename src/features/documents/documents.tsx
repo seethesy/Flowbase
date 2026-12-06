@@ -182,7 +182,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
   </>;
   return <>
     {onlyType ? <>
-      <PageHeader pageKey="documents.templates" title={<T id="documents.templates.title">Templates</T>}
+      <PageHeader pageKey="documents.templates" title={<T id="documents.templates.title">Document templates</T>}
         subtitle={<T id="documents.templates.subtitle">Proposal, BEO and other blank forms to start from.</T>}>
         {upload}
       </PageHeader>

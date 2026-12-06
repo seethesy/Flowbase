@@ -502,6 +502,16 @@ function schemasFor<G extends z.ZodType>(grid: G) {
     .refine(insideGrid, gridMessage);
   const fieldBoxes = fieldBoxesFor(grid);
   const docShape = {
+    // FLOW-587: the fixed page band is outside the grid. It can only be hidden.
+    pageHeader: z.object({
+      hidden: z.boolean().optional(),
+      subheadingShown: z.boolean().optional(),
+      order: z.array(layoutKeySchema).max(100).optional(),
+      buttons: z.record(layoutKeySchema, z.object({
+        side: z.enum(["left", "right"]).optional(),
+        variant: z.enum(["primary", "outline", "ghost"]).optional(),
+      }).strict()).optional(),
+    }).strict().optional(),
     // Empty: the page keeps its code order for built-in blocks.
     blocks: block.array().max(400).refine((blocks) => blocks.filter((b) => !layoutItemGone(b)).length <= MAX_BLOCKS, `A page holds at most ${MAX_BLOCKS} blocks.`).default([]),
     tables: z.record(layoutKeySchema, tableConfigSchema).default({}),

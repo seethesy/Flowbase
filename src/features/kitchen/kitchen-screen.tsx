@@ -34,9 +34,15 @@ const pageKeys: Record<keyof typeof subtitles, string> = {
   ingredients: "inventory.consumables",
   menus: "kitchen.menus",
 };
+const titles = {
+  overview: <T id="kitchen-screen.kitchen-heading.kitchen">Kitchen overview</T>,
+  recipes: <T id="kitchen-screen.recipes.title">Recipes</T>,
+  ingredients: <T id="kitchen-screen.ingredients.title">Ingredients</T>,
+  menus: <T id="kitchen-screen.menus.title">Menus</T>,
+};
 export function KitchenHeading({ tab, children }: { tab: keyof typeof subtitles; children?: ReactNode }) {
   return (
-    <PageHeader pageKey={pageKeys[tab]} title={<T id="kitchen-screen.kitchen-heading.kitchen">Kitchen</T>} subtitle={subtitles[tab]}>
+    <PageHeader pageKey={pageKeys[tab]} title={titles[tab]} subtitle={subtitles[tab]}>
       {children}
     </PageHeader>
   );

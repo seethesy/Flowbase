@@ -6,8 +6,8 @@ import { changeDeletedItem, layoutItems } from "../../shared/layout-deletion";
 import { T } from "../../src/app/copy";
 import { EditorProvider } from "../../src/app/live-edit/editor-context";
 import { PageLayoutProvider, type PageLayout } from "../../src/app/live-edit/layout-context";
-import { arrangedRow, LayoutItem, rowItemOf } from "../../src/app/live-edit/layout-row";
-import { PageHeader, Section } from "../../src/components/shared";
+import { arrangedRow, LayoutItem, LayoutRow, rowItemOf } from "../../src/app/live-edit/layout-row";
+import { Section } from "../../src/components/shared";
 import { TestAuth } from "../auth-provider";
 
 // FLOW-432: buttons, toggles and filters in a row are layout items.
@@ -16,11 +16,11 @@ const deleted = { at: "2026-12-02T15:00:00.000Z", by: "Admin", name: "New event"
 const layoutOf = (doc: LayoutDoc | null, editing = false, update = vi.fn()): PageLayout =>
   ({ pageKey: "events.overview", record: null, saved: doc, doc, editing, update, reset: vi.fn(), dirty: false });
 const header = (
-  <PageHeader title={<T id="test.page.title">Events</T>}>
+  <div className="page-actions"><LayoutRow rowKey="page-actions">
     <button type="button"><T id="test.page.new-event">New event</T></button>
     <button type="button"><T id="test.page.import">Import</T></button>
     <LayoutItem id="test.page.export" name="Export"><button type="button">Export</button></LayoutItem>
-  </PageHeader>
+  </LayoutRow></div>
 );
 const mount = (layout: PageLayout, node = header) =>
   render(<TestAuth><EditorProvider><PageLayoutProvider value={layout}>{node}</PageLayoutProvider></EditorProvider></TestAuth>);
@@ -61,10 +61,7 @@ describe("row items (FLOW-432)", () => {
     const moved = update.mock.calls[0][0](emptyLayout());
     expect(moved.rows["page-actions"].order).toEqual(["test.page.import", "test.page.new-event", "test.page.export"]);
     expect(screen.getByRole("button", { name: "Move New event left" })).toBeDisabled();
-    // The page heading can be restyled or deleted too.
-    await select("Page heading");
-    expect(await screen.findByRole("button", { name: "Style Page heading" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Delete Page heading" })).toBeTruthy();
+
   });
 
   it("restores a deleted button where it was", () => {

@@ -1,0 +1,83 @@
+import { Children, cloneElement, Fragment, isValidElement, lazy, type ReactNode, type ComponentProps } from "react";
+import { Allowed, usePermissions } from "../permissions";
+import { canCountItem, canMoveItem } from "../../../shared/policy";
+import { RecordEditActions, recordEditActions, UnsavedLeaveGuard } from "../../components/shared/record-edit";
+import { T } from "../copy";
+import { usePageLayout, usePageLayoutContext, type PageLayout } from "./layout-state";
+import { Selectable } from "./selectable";
+import { arrangedRow, rowItemOf } from "./layout-row";
+import { FoldAllSlot, FOLD_ALL_RANK } from "../../components/shared/card-fold";
+
+export type PageHeaderProps = {
+  title: ReactNode;
+  // Record warnings stay beside the record name; they aren't editable wording.
+  titleAside?: ReactNode;
+  subtitle?: ReactNode;
+  eyebrow?: ReactNode;
+  children?: ReactNode;
+  pageKey?: string;
+};
+const HeaderInspector = lazy(() => import("./page-header-inspector"));
+export const headerText = (node: ReactNode): string =>
+  typeof node === "string" || typeof node === "number" ? String(node)
+  : Array.isArray(node) ? node.map(headerText).join("")
+  : isValidElement<{ children?: ReactNode }>(node) ? headerText(node.props.children) : "";
+// Open structural wrappers, retaining permission guards around each action.
+function flatten(children: ReactNode, permissions: ReturnType<typeof usePermissions>): ReactNode[] {
+  return Children.toArray(children).flatMap((child) => {
+    if (!isValidElement<{ children?: ReactNode }>(child)) return [child];
+    if (child.type === RecordEditActions) return flatten(recordEditActions(child.props as ComponentProps<typeof RecordEditActions>), permissions);
+    if (child.type === Allowed) {
+      const props = child.props as ComponentProps<typeof Allowed>;
+      const actor = permissions.actor;
+      if (!actor || !permissions.can(props.action) || (props.item && ((props.action === "inventory.count" && !canCountItem(actor, props.item)) || (props.action === "inventory.move" && !canMoveItem(actor, props.item))))) return [];
+      return flatten(props.children, permissions).map((node, index) => cloneElement(child, { key: `${child.key}-${index}` }, node));
+    }
+    if (child.type === Fragment || child.type === "div") return flatten(child.props.children, permissions);
+    return [child];
+  });
+}
+export function PageHeader(props: PageHeaderProps) {
+  const context = usePageLayoutContext();
+  return props.pageKey ? <KeyedHeader {...props} pageKey={props.pageKey} /> : <HeaderView {...props} layout={context} />;
+}
+function KeyedHeader(props: PageHeaderProps & { pageKey: string }) {
+  const layout = usePageLayout(props.pageKey, [], null);
+  return <HeaderView {...props} layout={layout} />;
+}
+function HeaderView({ title, titleAside, subtitle, eyebrow, children, layout }: PageHeaderProps & { layout: PageLayout | null }) {
+  const permissions = usePermissions();
+  const state = layout?.doc?.pageHeader;
+  const recordNames: Record<string, string> = {
+    "events.detail": "Event", "staff.detail": "Staff member", "tasks.detail": "Task", "sales.invoice": "Invoice",
+    "proposals.detail": "Proposal", "proposals.editor": "Proposal", "events.beo": "BEO", "clients.detail": "Client",
+    "venues.detail": "Venue", "vendors.detail": "Vendor", "recipes.detail": "Recipe", "sops.detail": "SOP",
+    "inventory.order-detail": "Order list", "notes.doc": "Note", "inventory.detail": "Inventory item",
+  };
+  const nameDefault = (layout && recordNames[layout.pageKey]) ?? headerText(title);
+  const pageName = layout ? <T id={`page-header.${layout.pageKey}.name`}>{nameDefault}</T> : eyebrow ?? title;
+  const all = flatten(children, permissions);
+  const isGuard = (child: ReactNode): boolean => isValidElement<{ children?: ReactNode }>(child)
+    && (child.type === UnsavedLeaveGuard || (child.type === Allowed && isGuard(child.props.children)));
+  const guards = all.filter(isGuard);
+  const entries = all.filter((child) => !guards.includes(child)).map((child, index) => ({ child, ...(rowItemOf(child) ?? { id: `action-${index}`, name: headerText(child) || `Action ${index + 1}` }) }));
+  const order = arrangedRow(state?.order ?? layout?.doc?.rows?.["page-actions"]?.order, entries.map((entry) => entry.id));
+  const placed = order.map((id) => entries.find((entry) => entry.id === id)!);
+  const actions = (side: "left" | "right") => placed.filter((entry) => (state?.buttons?.[entry.id]?.side ?? "right") === side).map((entry) =>
+    <span key={entry.id} className="page-header-action" data-header-action={entry.id} data-variant={state?.buttons?.[entry.id]?.variant}>{entry.child}</span>);
+  const body = state?.hidden ? <span className="page-header-placeholder">Header hidden · {entries.length} {entries.length === 1 ? "button hidden" : "buttons hidden"} with it</span> : <>
+    <div className="page-header-title"><span className="eyebrow">{pageName}</span><div className="record-title-line"><h1>{title}</h1>{titleAside}</div>
+      {state?.subheadingShown && <p className="page-header-subheading">{subtitle ?? (layout && <T id={`page-header.${layout.pageKey}.subheading`}>{""}</T>)}</p>}
+    </div>
+    <div className="page-header-left">{actions("left")}</div>
+    <div className="page-header-right"><FoldAllSlot rank={FOLD_ALL_RANK.pageHeading} />{actions("right")}</div>
+  </>;
+  if (state?.hidden && !layout?.editing) return <>{guards}</>;
+  const className = `page-heading fixed-page-header${state?.hidden ? " is-hidden" : ""}`;
+  if (!layout?.editing) return <>{guards}<div className={className} data-page-header={layout?.pageKey}>{body}</div></>;
+  return <Selectable as="div" kind="header" label="Header" selectionKey={`header:${layout.pageKey}`} className={className}
+    data={{ "data-page-header": layout.pageKey }}
+    chrome={<HeaderInspector layout={layout} title={title} pageName={pageName} subtitle={subtitle} entries={placed} />}>
+    {guards}{body}
+  </Selectable>;
+}
