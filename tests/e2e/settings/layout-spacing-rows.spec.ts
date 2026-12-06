@@ -73,11 +73,12 @@ test("FLOW-431: the Event box deletes and restores, and the event still saves wi
   await expect(card.getByText(fallGala().title, { exact: true })).toBeVisible();
 });
 
-test("FLOW-432: Events › Overview loses New event and swaps the view switch, then restores (AC1)", async ({ page, browser }) => {
+// FLOW-587: New event now sits in the fixed page header, whose buttons can't be
+// deleted (only the whole header hides), so it stays for everyone.
+test("FLOW-432: Events › Overview swaps the view switch, keeps the header's New event, then restores (AC1)", async ({ page, browser }) => {
   await page.goto("/#/events/overview");
   await expect(page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
   await edit(page);
-  await remove(page, "New event", true);
   await selectElement(page, "Month/Week/Day");
   await page.getByRole("button", { name: "Move Month/Week/Day left", exact: true }).click();
   await save(page);
@@ -85,13 +86,14 @@ test("FLOW-432: Events › Overview loses New event and swaps the view switch, t
   const other = await asUser(browser, salesperson.id);
   await other.page.goto("/#/events/overview");
   await expect(other.page.locator(".calendar-view-switch")).toBeVisible();
-  await expect(other.page.getByRole("button", { name: "New event", exact: true })).toHaveCount(0);
+  await expect(other.page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
   expect(await x(other.page, ".calendar-view-switch")).toBeLessThan(await x(other.page, ".calendar-toolbar-nav"));
   await other.close();
   await edit(page);
-  await restoreOnly(page);
+  await selectElement(page, "Month/Week/Day");
+  await page.getByRole("button", { name: "Move Month/Week/Day right", exact: true }).click();
   await save(page);
-  await expect(page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
+  expect(await x(page, ".calendar-view-switch")).toBeGreaterThan(await x(page, ".calendar-toolbar-nav"));
 });
 
 test("FLOW-432: the Notes heading on an event page restyles and deletes (AC2)", async ({ page }) => {
