@@ -1,4 +1,5 @@
 import { InvoiceStatus } from "../sales/invoices/invoice-status";
+import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { confirmDeleteDocument } from "./confirm-delete";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -107,9 +108,13 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
   const [pickedType, setType] = useState<DocumentType | "">("");
   const type = onlyType ?? pickedType;
   const [search, setSearch] = useState("");
-  const [linked, setLinked] = useState("");
-  const [uploader, setUploader] = useState("");
+  const [linked, setLinked] = useState<string[]>([]);
+  const [uploader, setUploader] = useState<string[]>([]);
   const [updated, setUpdated] = useState("");
+  const filters = useFilterSet({
+    ...(onlyType ? {} : { type: [pickedType, setType, ""] as const }),
+    search: [search, setSearch, ""], linked: [linked, setLinked, []], uploader: [uploader, setUploader, []], updated: [updated, setUpdated, ""],
+  });
   // /documents?document=<id> opens that file's preview, e.g. a BEO's saved PDF
   // from the BEOs tab (FLOW-265).
   const [params] = useSearchParams();
@@ -122,8 +127,8 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
   const data = all.filter((row) =>
     (!type || row.docType === type) &&
     (!search || `${row.name} ${latest(row)?.fileName ?? ""}`.toLowerCase().includes(search.toLowerCase())) &&
-    (!linked || row.recordType === linked) &&
-    (!uploader || latest(row)?.uploadedBy === uploader) &&
+    (!linked.length || linked.includes(row.recordType)) &&
+    (!uploader.length || uploader.includes(latest(row)?.uploadedBy ?? "")) &&
     (!updated || Date.parse(row.updatedAt) >= Date.now() - Number(updated) * 86_400_000));
   const selected = all.find((row) => row.id === selectedId);
   const reload = () => files.reload();
@@ -161,15 +166,12 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     { id: "size", header: "Size", accessorFn: (row) => latest(row)?.size ?? 0, cell: ({ row }) => sizeText(latest(row.original)?.size ?? 0) },
   ];
   const upload = can("attachments.write") && <Button onClick={() => setUploadOpen(true)}><Upload size={16} /><T id="documents.library.upload">Upload</T></Button>;
-  const filters = <FilterBar table="documents.library">
+  const uploaders = [...new Map(all.filter((row) => latest(row)?.uploadedBy)
+    .map((row) => [latest(row).uploadedBy!, { value: latest(row).uploadedBy!, label: latest(row).uploaderName ?? "Unknown" }])).values()];
+  const filterRow = <FilterBar table="documents.library" state={filters}>
       <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="documents.library.search.placeholder" />
-      <Dropdown aria-label="Linked to" value={linked} onValueChange={setLinked}><option value="">Any link</option>
-        {linkTypes.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
-      </Dropdown>
-      <Dropdown aria-label="Uploaded by" value={uploader} onValueChange={setUploader}><option value="">Anyone</option>
-        {[...new Map(all.filter((row) => latest(row)?.uploadedBy).map((row) => [latest(row).uploadedBy!, { id: latest(row).uploadedBy!, name: latest(row).uploaderName ?? "Unknown" }])).values()]
-          .map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-      </Dropdown>
+      <MultiFilter label="Linked to" options={linkTypes} value={linked} onChange={setLinked} />
+      <MultiFilter label="Uploaded by" options={uploaders} value={uploader} onChange={setUploader} />
       <Dropdown aria-label="Updated" value={updated} onValueChange={setUpdated}>
         <option value="">Any time</option><option value="7">Last 7 days</option><option value="90">Last 90 days</option>
       </Dropdown>
@@ -187,8 +189,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
         {upload}
       </PageHeader>
       <PageGrid pageKey="documents.templates">
-        <Block id="filters" name="Document filters" h={5}>{filters}</Block>
-        <Block id="documents-table" name="Templates" h={20}>{table}</Block>
+        <Block id="documents-table" name="Templates" h={20}>{filterRow}{table}</Block>
       </PageGrid>
     </> : <>
       <PageHeader pageKey="documents.library" title={<T id="documents.library.title">Documents</T>}
@@ -196,16 +197,16 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
         {upload}
       </PageHeader>
       <PageGrid pageKey="documents.library">
-        <Block id="types" name="Document types" h={4}>
+        {/* FLOW-586: the type tabs and filters sit inside the Documents table. */}
+        <Block id="documents-table" name="Documents" h={20}>
           <div className="document-type-tabs">
             <Button variant={type === "" ? "default" : "outline"} onClick={() => setType("")}><T id="documents.library.all">All</T> {all.length}</Button>
             {documentTypes.map((entry) => <Button key={entry} variant={type === entry ? "default" : "outline"} onClick={() => setType(entry)}>
               {documentTypeLabels[entry]} {all.filter((row) => row.docType === entry).length}
             </Button>)}
           </div>
+          {filterRow}{table}
         </Block>
-        <Block id="filters" name="Document filters" h={5}>{filters}</Block>
-        <Block id="documents-table" name="Documents" h={20}>{table}</Block>
       </PageGrid>
     </>}
     {/* FLOW-448: the preview with Open and Delete only. Open goes to the full

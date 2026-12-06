@@ -4,7 +4,7 @@ import { editGrid, halfWidthAndMove, namedBlock, openGridPanel } from "./page-gr
 import { startEditing, saveAndExit, tool } from "../live-edit";
 
 for (const entry of [
-  { path: "/#/documents", key: "documents.library", block: "filters", name: "Document filters" },
+  { path: "/#/documents", key: "documents.library", block: "documents-table", name: "Documents" },
   { path: "/#/profile", key: "notifications.settings", block: "preferences", name: "Notification preferences" },
   { path: "sop", key: "sops.detail", block: "edit-history", name: "Edit history" },
   { path: "task", key: "tasks.detail", block: "checklist", name: "Checklist" },

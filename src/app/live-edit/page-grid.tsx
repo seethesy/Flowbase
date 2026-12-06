@@ -54,6 +54,8 @@ import { LazyPageNote } from "../../features/notes/lazy-page-note";
 import { ContentButton, ContentList, contentTextKind } from "../../components/content-view";
 import { NotesFold, noteLabel } from "./notes-fold";
 import { blockPartKind } from "../../../shared/layout-editability";
+import { blockOrganizerKind } from "./element-kinds";
+import type { OrganizerKind } from "../../../shared/organizers";
 
 // A page's arrangeable layout (FLOW-253). Each <Block> is one of the page's
 // built-in sections. With no saved layout and outside edit mode the page renders
@@ -146,8 +148,9 @@ export function blockVisible(pageKey: string, block: LayoutBlock, role: string |
 
 // A block's wrapper classes as everyone sees it (FLOW-278): "Hide on phone"
 // hides it below 900px and its cell stays empty (FLOW-319 A4).
-export function blockClass(block: LayoutBlock) {
-  return [styleClass(block.style, blockTextKind(block)), block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
+// FLOW-584: `kind`, the organizer it is, so its preset is drawn for that kind.
+export function blockClass(block: LayoutBlock, kind?: OrganizerKind | null) {
+  return [styleClass(block.style, blockTextKind(block)), kind && `layout-organizer-${kind}`, block.hidePhone && "layout-hide-phone"].filter(Boolean).join(" ");
 }
 // A text block's kind of text (FLOW-525), for its S/M/L sizes.
 export const blockTextKind = (block: LayoutBlock) => (block.kind === "text" ? contentTextKind(block.variant) : undefined);
@@ -368,7 +371,7 @@ function GridView({
         return (
         <div
           key={block.id}
-          className={`page-grid-block ${blockClass(block)}`}
+          className={`page-grid-block ${blockClass(block, blockOrganizerKind(pageKey, block))}`}
           // FLOW-461: the card fills its cell; "Fill the whole space" off keeps
           // FLOW-389's rule (its row's set height at least, then its own
           // content). Folded (FLOW-422): just its header.
@@ -514,11 +517,11 @@ export function BlockContent({
       // has no card of its own that folds.
       return blockPartKind(pageKey, block.id) === "notes" ? <NotesFold label={builtinName ?? "Notes"} foldKey={`${block.id}.notes`}>{body}</NotesFold> : body;
     }
-    return <CustomCard card={edited} cardId={block.id} record={record ? { source: record.source, id: record.id } : null} />;
+    return <CustomCard card={edited} cardId={block.id} pageKey={pageKey} record={record ? { source: record.source, id: record.id } : null} />;
   }
   if (block.kind === "card") {
     const titleHidden = Boolean(block.style?.titleHidden);
-    const card = <CustomCard card={block.card} cardId={block.id} organizer titleHidden={titleHidden} record={record ? { source: record.source, id: record.id } : null} />;
+    const card = <CustomCard card={block.card} cardId={block.id} pageKey={pageKey} organizer titleHidden={titleHidden} record={record ? { source: record.source, id: record.id } : null} />;
     if (!titleHidden) return card;
     // A hidden title has nowhere for the fold arrow (FLOW-582). A Note then
     // folds by its doc, as before FLOW-580 (FLOW-535); other organizers don't fold.

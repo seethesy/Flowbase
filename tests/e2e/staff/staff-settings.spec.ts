@@ -31,7 +31,7 @@ test("filters the staff directory by position and exports the filtered list", as
   await expect(
     page.getByText(`${seedUsers.length - 1} staff`, { exact: true }),
   ).toBeVisible();
-  await choose(page.getByLabel("Position", { exact: true }), "Server");
+  await choose(page.getByLabel("Position", { exact: true }), ["Server"]);
   await expect(page.getByText("1 staff", { exact: true })).toBeVisible();
   await page.getByLabel("Show inactive").check();
   await expect(page.getByText("2 staff", { exact: true })).toBeVisible();

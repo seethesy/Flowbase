@@ -2,14 +2,14 @@ import {
   vendorDetailSchema,
   vendorSchema,
   type VendorInput,
-  type VendorType,
 } from "../../shared/vendors";
 import { at, query, request, requestPage } from "./core";
 
 // Vendor and distributor directory (FLOW-84).
 export const vendorsApi = {
   list: (
-    filter: { archived?: boolean; search?: string; type?: VendorType; tableWhere?: string } = {},
+    // FLOW-586: any of these types.
+    filter: { archived?: boolean; search?: string; type?: string[]; tableWhere?: string } = {},
     cursor?: string,
   ) => requestPage(vendorSchema, `/api/vendors${query({ ...filter, cursor })}`),
   get: (id: string) => request(vendorDetailSchema, at("vendors", id)),

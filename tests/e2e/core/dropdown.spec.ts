@@ -37,10 +37,14 @@ test("Inventory: filters are custom dropdowns that work from the keyboard (AC1, 
   const kind = page.getByRole("combobox", { name: "Location", exact: true }).first();
   await kind.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("listbox")).toBeVisible();
-  await page.keyboard.press("End");
+  const list = page.getByRole("listbox");
+  await expect(list).toBeVisible();
+  // FLOW-586: Location picks any number of locations, so Enter ticks the
+  // active one and keeps the list open; Esc closes it.
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(list.locator("[aria-selected='true']")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
   await expect(kind).toBeFocused();
   await expect(kind).not.toHaveAttribute("data-value", "");
 });

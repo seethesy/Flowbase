@@ -154,10 +154,12 @@ export async function allPages<T>(
   return rows;
 }
 
-export const query = (params: Record<string, string | boolean | undefined>) => {
+// A list is sent as one parameter per value (FLOW-586 multi-select filters).
+export const query = (params: Record<string, string | readonly string[] | boolean | undefined>) => {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params))
-    if (value) search.set(key, String(value));
+    if (Array.isArray(value)) for (const each of value) search.append(key, each);
+    else if (value) search.set(key, String(value));
   const text = search.toString();
   return text ? `?${text}` : "";
 };
@@ -284,15 +286,16 @@ export const inventoryApi = {
       subtype?: string;
       // Subtypes to leave out, comma-separated (FLOW-266: "bar,ingredient").
       excludeSubtypes?: string;
-      category?: string;
-      categoryId?: string;
-      typeId?: string;
-      sectionId?: string;
-      vendor?: string;
+      // FLOW-586: each list filter matches any of its values.
+      category?: string[];
+      categoryId?: string[];
+      typeId?: string[];
+      sectionId?: string[];
+      vendor?: string[];
       belowPar?: boolean;
       search?: string;
-      tier?: string;
-      subcategory?: string;
+      tier?: string[];
+      subcategory?: string[];
       // Layout-added filters the viewer picked (FLOW-391).
       tableWhere?: string;
     } = {},

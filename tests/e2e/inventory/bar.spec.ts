@@ -79,34 +79,33 @@ test("filters the bar screen by category, subcategory, tier and distributor", as
   await expect(vodkaRow.getByRole("button", { name: "Vodka", exact: true })).toBeVisible();
   await expect(page.getByText("Bottle 750 ml").first()).toBeVisible();
 
-  await choose(page.getByRole("combobox", { name: "Category", exact: true }), "Wine");
+  // FLOW-586: the filters pick any number of values.
+  await choose(page.getByRole("combobox", { name: "Category", exact: true }), ["Wine"]);
   await expect(shown("House Pinot Grigio")).toBeVisible();
   await expect(page.getByText("1 bar items", { exact: true })).toBeVisible();
   // Wine offers only its own subcategories.
   await expect
     .poll(() => optionTexts(page.getByLabel("Subcategory", { exact: true })))
-    .toEqual(["All subcategories", "White", "Red"]);
-  await choose(page.getByLabel("Subcategory", { exact: true }), "White");
+    .toEqual(["White", "Red"]);
+  await choose(page.getByLabel("Subcategory", { exact: true }), ["White"]);
   await expect(shown("House Pinot Grigio")).toBeVisible();
 
-  await choose(page.getByRole("combobox", { name: "Category", exact: true }), "");
-  await expect(page.getByLabel("Subcategory", { exact: true })).toHaveAttribute("data-value", "");
-  await choose(page.getByLabel("Subcategory", { exact: true }), "Vodka");
-  await expect(page.getByRole("combobox", { name: "Category", exact: true })).toHaveAttribute(
-    "data-value",
-    "Liquor",
-  );
+  // With no category, every subcategory is offered.
+  await choose(page.getByRole("combobox", { name: "Category", exact: true }), []);
+  await choose(page.getByLabel("Subcategory", { exact: true }), ["Vodka"]);
+  await expect(page.getByRole("combobox", { name: "Subcategory", exact: true })).toHaveText("Subcategory · 1");
   await expect(shown("Tito's Vodka")).toBeVisible();
   await expect(shown("Rail Vodka")).toBeVisible();
   await expect(shown("Rail Gin")).toHaveCount(0);
 
-  await choose(page.getByLabel("Tier", { exact: true }), "rail");
+  await choose(page.getByLabel("Tier", { exact: true }), ["rail"]);
   await expect(shown("Rail Vodka")).toBeVisible();
   await expect(shown("Tito's Vodka")).toHaveCount(0);
 
-  await choose(page.getByLabel("Subcategory", { exact: true }), "");
-  await choose(page.getByRole("combobox", { name: "Category", exact: true }), "");
-  await choose(page.getByLabel("Tier", { exact: true }), "");
+  // Clear resets every filter in one click (FLOW-586 AC3).
+  await page.getByRole("button", { name: "Clear all filters" }).click();
+  await expect(page.getByRole("button", { name: "Clear all filters" })).toBeDisabled();
+  await expect(page.getByText("4 bar items", { exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "Distributor", exact: true }).fill("imperio");
   await expect(shown("Tito's Vodka")).toBeVisible();
   await expect(shown("House Pinot Grigio")).toBeVisible();

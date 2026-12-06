@@ -29,7 +29,15 @@ function setPicked(table: string, field: string, value: TableFilterValue | null)
   version += 1;
   for (const listener of listeners) listener();
 }
-function usePickedVersion() {
+// FLOW-586: a table's picks as a whole, for its Clear and Saved views.
+export const pickedFor = (table: string): TableFilterValue[] => picked.get(table) ?? [];
+export function setPickedFor(table: string, values: TableFilterValue[]) {
+  if (!values.length && !picked.get(table)?.length) return;
+  picked.set(table, values);
+  version += 1;
+  for (const listener of listeners) listener();
+}
+export function usePickedVersion() {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);

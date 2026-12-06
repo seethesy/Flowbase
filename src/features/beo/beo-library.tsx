@@ -5,6 +5,7 @@ import { beoListStatusLabels, beoListWhens, beoListWhenLabels, type BeoListRow, 
 import { formatBusinessDate, utcToBusinessTime } from "../../../shared/time";
 import { LabelT, T, useCopy } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
+import { useFilterSet } from "../../components/filter-row";
 import { LayoutItem } from "../../app/live-edit/layout-row";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
@@ -50,6 +51,7 @@ export function BeoLibrary() {
   const searchPlaceholder = useCopy("beo-library.search.placeholder", "Search BEOs…");
   const [when, setWhen] = useState<BeoListWhen>("upcoming");
   const [search, setSearch] = useState("");
+  const filters = useFilterSet({ search: [search, setSearch, ""], when: [when, setWhen, "upcoming"] });
   const [view, setView] = useState<View>(() => readView(actor?.userId));
   const beos = useResource(["beos", when, "library"], () => beoApi.list({ when }));
   const choose = (next: View) => { setView(next); writeView(actor?.userId, next); };
@@ -72,8 +74,8 @@ export function BeoLibrary() {
       </PageHeader>
       {/* One layout for both tabs (Events and Documents). */}
       <PageGrid pageKey="beos.library">
-        <Block id="filters" name="Filters" h={3}>
-          <FilterBar>
+        <Block id="files" name="BEO files" h={20}>
+          <FilterBar state={filters} actionsOf="beo-library.files">
             <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="beo-library.search.placeholder" />
             <LayoutItem id="beo-library.when" name="When">
               <Dropdown variant="filter" aria-label="When" value={when}
@@ -81,8 +83,6 @@ export function BeoLibrary() {
                 onValueChange={(next) => setWhen(next as BeoListWhen)} />
             </LayoutItem>
           </FilterBar>
-        </Block>
-        <Block id="files" name="BEO files" h={20}>
           {beos.loading && !beos.data ? <LoadingSkeleton />
             : !rows.length ? <EmptyState title={<T id="beo-library.none">No BEOs</T>}
               description={<T id="beo-library.none-description">BEOs appear here once they are generated for an event.</T>} />

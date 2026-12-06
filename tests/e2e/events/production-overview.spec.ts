@@ -52,7 +52,7 @@ test("two same-day events show pulls and trucks and flag full truck capacity", a
   await expect(page.getByRole("link", { name: "Winter lunch" }).first()).toBeVisible();
   await expect(page.getByText("All 3 trucks are assigned")).toBeVisible();
   await expect(page.getByText("Staff shifts overlap.")).toBeVisible();
-  await choose(page.getByRole("combobox", { name: "Event" }), second.id);
+  await choose(page.getByRole("combobox", { name: "Event", exact: true }), [second.id]);
   await expect(page.getByRole("link", { name: "Winter lunch" }).first()).toBeVisible();
 });
 

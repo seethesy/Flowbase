@@ -72,7 +72,7 @@ test("the Order tab lists order lists and what each list needs reordered (FLOW-2
   await expect(page).toHaveURL(/#\/inventory\/orders\/[0-9a-f-]{36}$/);
   await page.goto("/#/inventory/order");
   await expect(page.getByRole("row", { name: /Draft/ })).toBeVisible();
-  await choose(page.getByRole("combobox", { name: "Status", exact: true }), "approved");
+  await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["approved"]);
   await expect(page.getByRole("row", { name: /Draft/ })).toHaveCount(0);
 });
 

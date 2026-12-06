@@ -24,9 +24,12 @@ test("lists BEOs with working filters, and Saved PDF opens the file in Documents
   await expect(row).toContainText("Approved");
   await expect(row).toContainText("v1");
 
-  await choose(page.getByRole("combobox", { name: "Status", exact: true }), "draft");
+  // FLOW-586 AC2: Status picks any number; two read "Status · 2" and show either.
+  const status = page.getByRole("combobox", { name: "Status", exact: true });
+  await choose(status, ["draft"]);
   await expect(page.getByRole("row", { name: /Fall gala/ })).toHaveCount(0);
-  await choose(page.getByRole("combobox", { name: "Status", exact: true }), "approved");
+  await choose(status, ["draft", "approved"]);
+  await expect(status).toHaveText("Status · 2");
   await expect(row).toBeVisible();
   await choose(page.getByRole("combobox", { name: "When" }), "past");
   await expect(page.getByRole("row", { name: /Fall gala/ })).toHaveCount(0);

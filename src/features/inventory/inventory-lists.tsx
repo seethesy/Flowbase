@@ -45,6 +45,7 @@ import { InventoryHeading, StockPill, stockLabel, stockState } from "./inventory
 import { StartCount } from "./stock-counts";
 import { RoundCheck } from "../../components/ui/round-check";
 import { useTableWhere } from "../../components/table-filters";
+import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { T, useCopy, LabelT, joined } from "../../app/copy";
 import { LayoutItem } from "../../app/live-edit/layout-row";
 
@@ -54,14 +55,15 @@ const costCsv = (item: InventoryItem) => {
   return cents === null || cents === undefined ? "" : (cents / 100).toFixed(2);
 };
 
+// FLOW-586: the list filters pick any number of values.
 function SectionFilter({
   value,
   onChange,
   kind,
   label = "Location",
 }: {
-  value: string;
-  onChange: (value: string) => void;
+  value: string[];
+  onChange: (value: string[]) => void;
   kind?: SectionKind;
   label?: string;
 }) {
@@ -70,43 +72,36 @@ function SectionFilter({
     () => sectionsApi.list({ kind }),
     { reference: true },
   );
-  return (
-    <Dropdown
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      <option value="">All {label.toLowerCase()}s</option>
-      {(sections.data ?? []).map((section) => (
-        <option key={section.id} value={section.id}>
-          {section.name}
-        </option>
-      ))}
-    </Dropdown>
-  );
+  return <MultiFilter label={label} options={(sections.data ?? []).map((section) => ({ value: section.id, label: section.name }))} value={value} onChange={onChange} />;
 }
 
+// Category, then Type: the types of the chosen categories (of every category
+// on the list when none is chosen), under their category's name.
 function ClassificationFilters({ kind, categoryId, typeId, onCategory, onType }: {
   kind: string;
-  categoryId: string;
-  typeId: string;
-  onCategory: (id: string) => void;
-  onType: (id: string) => void;
+  categoryId: string[];
+  typeId: string[];
+  onCategory: (ids: string[]) => void;
+  onType: (ids: string[]) => void;
 }) {
   const catalog = useResource(["inventory-categories"], inventoryCategoriesApi.list, { reference: true });
+  const categories = (catalog.data?.categories ?? []).filter((entry) => entry.kind === kind ||
+    // The Master list holds rentals, services and supplies (FLOW-289).
+    (kind === "master" && ["rental", "service", "supply"].includes(entry.kind)));
+  const typesOf = (chosen: string[]) => (catalog.data?.types ?? []).filter((entry) =>
+    chosen.length ? chosen.includes(entry.categoryId) : categories.some((category) => category.id === entry.categoryId));
+  const nameOf = (id: string) => categories.find((category) => category.id === id)?.name;
   return <>
-    <Dropdown aria-label="Inventory category" value={categoryId} onValueChange={(next) => { onCategory(next); onType(""); }}>
-      <option value="">All categories</option>
-      {(catalog.data?.categories ?? []).filter((entry) => entry.kind === kind ||
-        // The Master list holds rentals, services and supplies (FLOW-289).
-        (kind === "master" && ["rental", "service", "supply"].includes(entry.kind)))
-        .map((entry) => <option key={entry.id} value={entry.id}>{kind === "master" ? `${entry.kind} · ${entry.name}` : entry.name}</option>)}
-    </Dropdown>
-    <Dropdown aria-label="Inventory type" value={typeId} disabled={!categoryId} onValueChange={onType}>
-      <option value="">All types</option>
-      {(catalog.data?.types ?? []).filter((entry) => entry.categoryId === categoryId)
-        .map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-    </Dropdown>
+    <MultiFilter label="Inventory category" value={categoryId}
+      options={categories.map((entry) => ({ value: entry.id, label: kind === "master" ? `${entry.kind} · ${entry.name}` : entry.name }))}
+      onChange={(next) => {
+        onCategory(next);
+        const kept = typesOf(next).map((entry) => entry.id);
+        if (typeId.some((id) => !kept.includes(id))) onType(typeId.filter((id) => kept.includes(id)));
+      }} />
+    <MultiFilter label="Inventory type" value={typeId}
+      options={typesOf(categoryId).map((entry) => ({ value: entry.id, label: entry.name, group: nameOf(entry.categoryId) }))}
+      onChange={onType} />
   </>;
 }
 
@@ -225,12 +220,16 @@ function classificationColumns(
 export function InventoryList() {
   const navigate = useNavigate();
   const { actor, can } = usePermissions();
-  const [categoryId, setCategoryId] = useState("");
-  const [typeId, setTypeId] = useState("");
-  const [sectionId, setSectionId] = useState("");
-  const [vendor, setVendor] = useState("");
+  const [categoryId, setCategoryId] = useState<string[]>([]);
+  const [typeId, setTypeId] = useState<string[]>([]);
+  const [sectionId, setSectionId] = useState<string[]>([]);
+  const [vendor, setVendor] = useState<string[]>([]);
   const [belowPar, setBelowPar] = useState(false);
   const [archived, setArchived] = useState(false);
+  const filters = useFilterSet({
+    categoryId: [categoryId, setCategoryId, []], typeId: [typeId, setTypeId, []], sectionId: [sectionId, setSectionId, []],
+    vendor: [vendor, setVendor, []], belowPar: [belowPar, setBelowPar, false], archived: [archived, setArchived, false],
+  });
   const [create, setCreate] = useState(false);
   const [bulkError, setBulkError] = useState("");
   // Filters run on the server across every item (FLOW-179/180).
@@ -242,10 +241,10 @@ export function InventoryList() {
         {
           list: "master",
           archived,
-          categoryId: categoryId || undefined,
-          typeId: typeId || undefined,
-          sectionId: sectionId || undefined,
-          vendor: vendor || undefined,
+          categoryId,
+          typeId,
+          sectionId,
+          vendor,
           belowPar: belowPar || undefined,
           tableWhere,
         },
@@ -372,19 +371,12 @@ export function InventoryList() {
         )}
       </InventoryHeading>
       <PageGrid pageKey="inventory.list">
-        <Block id="filters" name="Filters" h={3}>
-          <FilterBar table="inventory-lists.inventory-list">
+        <Block id="list" name="List" h={24}>
+          <div className="section-heading"><h2><T id="inventory-lists.inventory-list.table-title">Inventory</T></h2></div>
+          <FilterBar table="inventory-lists.inventory-list" state={filters}>
             <ClassificationFilters kind="master" categoryId={categoryId} typeId={typeId} onCategory={setCategoryId} onType={setTypeId} />
-            <Dropdown
-              variant="filter"
-              aria-label="Vendor"
-              value={vendor}
-              options={[
-                { value: "", label: <T id="inventory-lists.inventory-list.all-vendors">All vendors</T>, text: "All vendors" },
-                ...[...new Set([...vendors, ...(vendor ? [vendor] : [])])].map((name) => ({ value: name, label: name })),
-              ]}
-              onValueChange={setVendor}
-            />
+            <MultiFilter label="Vendor" value={vendor} onChange={setVendor}
+              options={[...new Set([...vendors, ...vendor])].map((name) => ({ value: name, label: name }))} />
             <SectionFilter value={sectionId} onChange={setSectionId} kind="location" />
             <label className="checkbox-filter">
               <RoundCheck checked={belowPar} onChange={(e) => setBelowPar(e.target.checked)} />
@@ -395,8 +387,6 @@ export function InventoryList() {
               <T id="inventory-lists.inventory-list.show-archived">Show archived</T>
             </label>
           </FilterBar>
-        </Block>
-        <Block id="list" name="List" h={24}>
           {bulkError && <ErrorText message={<T id="inventory-lists.inventory-list.skipped" values={{ names: bulkError }}>{"Skipped: {names}"}</T>} />}
           {items.error ? (
             <ErrorText message={items.error} />
@@ -404,7 +394,6 @@ export function InventoryList() {
             <LoadingSkeleton />
           ) : (
             <>
-              <div className="section-heading"><h2><T id="inventory-lists.inventory-list.table-title">Inventory</T></h2></div>
               <DataTable selection={selection} copyKey="inventory-lists.inventory-list"
                 data={data}
                 columns={columns}
@@ -454,12 +443,16 @@ export function IngredientList() {
   const navigate = useNavigate();
   const { can } = usePermissions();
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [typeId, setTypeId] = useState("");
+  const [category, setCategory] = useState<string[]>([]);
+  const [categoryId, setCategoryId] = useState<string[]>([]);
+  const [typeId, setTypeId] = useState<string[]>([]);
   const [vendor, setVendor] = useState("");
-  const [sectionId, setSectionId] = useState("");
+  const [sectionId, setSectionId] = useState<string[]>([]);
   const [belowPar, setBelowPar] = useState(false);
+  const filters = useFilterSet({
+    search: [search, setSearch, ""], category: [category, setCategory, []], categoryId: [categoryId, setCategoryId, []],
+    typeId: [typeId, setTypeId, []], vendor: [vendor, setVendor, ""], sectionId: [sectionId, setSectionId, []], belowPar: [belowPar, setBelowPar, false],
+  });
   const [create, setCreate] = useState(false);
   const [bulkError, setBulkError] = useState("");
   const term = useDebounced(search.trim());
@@ -471,13 +464,13 @@ export function IngredientList() {
       inventoryApi.list(
         {
           list: "kitchen",
-          category: category || undefined,
-          categoryId: categoryId || undefined,
-          typeId: typeId || undefined,
-          sectionId: sectionId || undefined,
+          category,
+          categoryId,
+          typeId,
+          sectionId,
           belowPar,
           search: term || undefined,
-          vendor: vendorTerm || undefined,
+          vendor: vendorTerm ? [vendorTerm] : undefined,
           tableWhere,
         },
         cursor,
@@ -600,52 +593,45 @@ export function IngredientList() {
       </KitchenHeading>
       {bulkError && <ErrorText message={<T id="inventory-lists.ingredient-list.not-changed" values={{ names: bulkError }}>{"Not changed: {names}"}</T>} />}
       <PageGrid pageKey="inventory.consumables">
-        <Block id="filters" name="Filters" h={3}>
-      <FilterBar table="inventory-lists.ingredient-list">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={searchIngredientsPlaceholder}
-          copyId="inventory-lists.ingredient-list.search-ingredients.placeholder"
-        />
-        <Dropdown
-          aria-label="Category"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option value="">All categories</option>
-          {categories.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </Dropdown>
-        <ClassificationFilters kind="ingredient" categoryId={categoryId} typeId={typeId} onCategory={setCategoryId} onType={setTypeId} />
-        <input
-          aria-label="Vendor"
-          placeholder={vendorPlaceholder} data-copy-id="inventory-lists.ingredient-list.vendor.placeholder"
-          value={vendor}
-          onChange={(e) => setVendor(e.target.value)}
-        />
-        <SectionFilter
-          value={sectionId}
-          onChange={setSectionId}
-          kind="storage"
-          label="Storage area"
-        />
-        <label className="checkbox-filter">
-          <RoundCheck
-            checked={belowPar}
-            onChange={(e) => setBelowPar(e.target.checked)}
-          />
-          <T id="inventory-lists.ingredient-list.below-par-only">Below par only</T>
-        </label>
-        <span className="result-count">
-          {data.length}
-          {items.hasMore ? "+" : ""} <T id="inventory-lists.ingredient-list.ingredients-2">ingredients</T>
-        </span>
-      </FilterBar>
-        </Block>
-        {!items.error && items.data && (
-          <Block id="list" name="List" h={24}>
+        <Block id="list" name="List" h={24}>
+          <FilterBar table="inventory-lists.ingredient-list" state={filters}>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder={searchIngredientsPlaceholder}
+              copyId="inventory-lists.ingredient-list.search-ingredients.placeholder"
+            />
+            <MultiFilter label="Category" options={categories.map((option) => ({ value: option, label: option }))} value={category} onChange={setCategory} />
+            <ClassificationFilters kind="ingredient" categoryId={categoryId} typeId={typeId} onCategory={setCategoryId} onType={setTypeId} />
+            <input
+              aria-label="Vendor"
+              placeholder={vendorPlaceholder} data-copy-id="inventory-lists.ingredient-list.vendor.placeholder"
+              value={vendor}
+              onChange={(e) => setVendor(e.target.value)}
+            />
+            <SectionFilter
+              value={sectionId}
+              onChange={setSectionId}
+              kind="storage"
+              label="Storage area"
+            />
+            <label className="checkbox-filter">
+              <RoundCheck
+                checked={belowPar}
+                onChange={(e) => setBelowPar(e.target.checked)}
+              />
+              <T id="inventory-lists.ingredient-list.below-par-only">Below par only</T>
+            </label>
+            <span className="result-count">
+              {data.length}
+              {items.hasMore ? "+" : ""} <T id="inventory-lists.ingredient-list.ingredients-2">ingredients</T>
+            </span>
+          </FilterBar>
+          {items.error ? (
+            <ErrorText message={items.error} />
+          ) : items.loading && !items.data ? (
+            <LoadingSkeleton />
+          ) : (
           <DataTable copyKey="inventory-lists.ingredient-list"
             selection={{
               rowId: (row) => row.id,
@@ -662,14 +648,9 @@ export function IngredientList() {
             exportAll={items.loadAll}
             paging={items}
           />
-          </Block>
-        )}
+          )}
+        </Block>
       </PageGrid>
-      {items.error ? (
-        <ErrorText message={items.error} />
-      ) : items.loading && !items.data ? (
-        <LoadingSkeleton />
-      ) : null}
       {create && (
         <ItemForm
           preset={{ kind: "consumable", subtype: "ingredient" }}
@@ -690,13 +671,22 @@ export function BarList() {
   const navigate = useNavigate();
   const { can } = usePermissions();
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [typeId, setTypeId] = useState("");
-  const [subcategory, setSubcategory] = useState("");
-  const [tier, setTier] = useState("");
+  const [category, setCategory] = useState<string[]>([]);
+  const [categoryId, setCategoryId] = useState<string[]>([]);
+  const [typeId, setTypeId] = useState<string[]>([]);
+  const [subcategory, setSubcategory] = useState<string[]>([]);
+  const [tier, setTier] = useState<string[]>([]);
   const [distributor, setDistributor] = useState("");
   const [belowPar, setBelowPar] = useState(false);
+  const filters = useFilterSet({
+    search: [search, setSearch, ""], category: [category, setCategory, []], categoryId: [categoryId, setCategoryId, []],
+    typeId: [typeId, setTypeId, []], subcategory: [subcategory, setSubcategory, []], tier: [tier, setTier, []],
+    distributor: [distributor, setDistributor, ""], belowPar: [belowPar, setBelowPar, false],
+  });
+  // The subcategories of the chosen categories (every one when none is chosen).
+  const subcategoriesOf = (chosen: string[]) => Object.entries(barSubcategories)
+    .filter(([parent]) => !chosen.length || chosen.includes(parent))
+    .flatMap(([parent, options]) => options.map((option) => ({ value: option, label: option, group: parent })));
   const [create, setCreate] = useState(false);
   const term = useDebounced(search.trim());
   const distributorTerm = useDebounced(distributor.trim());
@@ -707,14 +697,14 @@ export function BarList() {
       inventoryApi.list(
         {
           list: "bar",
-          category: category || undefined,
-          categoryId: categoryId || undefined,
-          typeId: typeId || undefined,
-          subcategory: subcategory || undefined,
-          tier: tier || undefined,
+          category,
+          categoryId,
+          typeId,
+          subcategory,
+          tier,
           belowPar,
           search: term || undefined,
-          vendor: distributorTerm || undefined,
+          vendor: distributorTerm ? [distributorTerm] : undefined,
           tableWhere,
         },
         cursor,
@@ -857,83 +847,44 @@ export function BarList() {
       </InventoryHeading>
       {bulkError && <ErrorText message={<T id="inventory-lists.bar-list.not-changed" values={{ names: bulkError }}>{"Not changed: {names}"}</T>} />}
       <PageGrid pageKey="inventory.bar">
-        <Block id="filters" name="Filters" h={3}>
-      <FilterBar table="inventory-lists.bar-list">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={searchNameOrBrandPlaceholder} copyId="inventory-lists.bar-list.search-name-or-brand.placeholder"
-        />
-        <ClassificationFilters kind="bar" categoryId={categoryId} typeId={typeId} onCategory={setCategoryId} onType={setTypeId} />
-        <Dropdown
-          aria-label="Category"
-          value={category}
-          onChange={(e) => {
-            setCategory(e.target.value);
-            if (!barSubcategories[e.target.value]?.includes(subcategory))
-              setSubcategory("");
-          }}
-        >
-          <option value="">All categories</option>
-          {barCategories.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </Dropdown>
-        <Dropdown
-          aria-label="Subcategory"
-          value={subcategory}
-          disabled={Boolean(category) && !barSubcategories[category]}
-          onChange={(e) => {
-            setSubcategory(e.target.value);
-            const parent = Object.keys(barSubcategories).find((key) =>
-              barSubcategories[key].includes(e.target.value),
-            );
-            if (parent) setCategory(parent);
-          }}
-        >
-          <option value="">All subcategories</option>
-          {Object.entries(barSubcategories)
-            .filter(([parent]) => !category || parent === category)
-            .map(([parent, options]) => (
-              <optgroup key={parent} label={parent}>
-                {options.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </optgroup>
-            ))}
-        </Dropdown>
-        <Dropdown
-          aria-label="Tier"
-          value={tier}
-          onChange={(e) => setTier(e.target.value)}
-        >
-          <option value="">All tiers</option>
-          {barTierSchema.options.map((option) => (
-            <option key={option} value={option}>
-              {barTierLabels[option]}
-            </option>
-          ))}
-        </Dropdown>
-        <input
-          aria-label="Distributor"
-          placeholder={distributorPlaceholder} data-copy-id="inventory-lists.bar-list.distributor.placeholder"
-          value={distributor}
-          onChange={(e) => setDistributor(e.target.value)}
-        />
-        <label className="checkbox-filter">
-          <RoundCheck
-            checked={belowPar}
-            onChange={(e) => setBelowPar(e.target.checked)}
-          />
-          <T id="inventory-lists.bar-list.below-par-only">Below par only</T>
-        </label>
-        <span className="result-count">
-          {items.hasMore ? <T id="inventory-lists.bar-list.bar-items" values={{ dataCount: data.length }}>{"{dataCount}+ bar items"}</T> : <T id="inventory-lists.bar-list.bar-items-2" values={{ dataCount: data.length }}>{"{dataCount} bar items"}</T>}
-        </span>
-      </FilterBar>
-        </Block>
-        {!items.error && items.data && (
-          <Block id="list" name="List" h={24}>
+        <Block id="list" name="List" h={24}>
+          <FilterBar table="inventory-lists.bar-list" state={filters}>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder={searchNameOrBrandPlaceholder} copyId="inventory-lists.bar-list.search-name-or-brand.placeholder"
+            />
+            <ClassificationFilters kind="bar" categoryId={categoryId} typeId={typeId} onCategory={setCategoryId} onType={setTypeId} />
+            <MultiFilter label="Category" options={barCategories.map((option) => ({ value: option, label: option }))} value={category}
+              onChange={(next) => {
+                setCategory(next);
+                const kept = subcategoriesOf(next).map((option) => option.value);
+                if (subcategory.some((option) => !kept.includes(option))) setSubcategory(subcategory.filter((option) => kept.includes(option)));
+              }} />
+            <MultiFilter label="Subcategory" options={subcategoriesOf(category)} value={subcategory} onChange={setSubcategory} />
+            <MultiFilter label="Tier" options={barTierSchema.options.map((option) => ({ value: option, label: barTierLabels[option] }))} value={tier} onChange={setTier} />
+            <input
+              aria-label="Distributor"
+              placeholder={distributorPlaceholder} data-copy-id="inventory-lists.bar-list.distributor.placeholder"
+              value={distributor}
+              onChange={(e) => setDistributor(e.target.value)}
+            />
+            <label className="checkbox-filter">
+              <RoundCheck
+                checked={belowPar}
+                onChange={(e) => setBelowPar(e.target.checked)}
+              />
+              <T id="inventory-lists.bar-list.below-par-only">Below par only</T>
+            </label>
+            <span className="result-count">
+              {items.hasMore ? <T id="inventory-lists.bar-list.bar-items" values={{ dataCount: data.length }}>{"{dataCount}+ bar items"}</T> : <T id="inventory-lists.bar-list.bar-items-2" values={{ dataCount: data.length }}>{"{dataCount} bar items"}</T>}
+            </span>
+          </FilterBar>
+          {items.error ? (
+            <ErrorText message={items.error} />
+          ) : items.loading && !items.data ? (
+            <LoadingSkeleton />
+          ) : (
           <DataTable copyKey="inventory-lists.bar-list"
             selection={{
               rowId: (row) => row.id,
@@ -953,14 +904,9 @@ export function BarList() {
             exportAll={items.loadAll}
             paging={items}
           />
-          </Block>
-        )}
+          )}
+        </Block>
       </PageGrid>
-      {items.error ? (
-        <ErrorText message={items.error} />
-      ) : items.loading && !items.data ? (
-        <LoadingSkeleton />
-      ) : null}
       {create && (
         <ItemForm
           preset={{ kind: "consumable", subtype: "bar" }}

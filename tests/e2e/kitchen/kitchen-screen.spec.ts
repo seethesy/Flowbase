@@ -166,7 +166,7 @@ test("stored client recipe books appear on Menus under the Recipe books filter (
   await expect(book).toContainText(/Recipe book/i);
   await expect(book.getByRole("link", { name: "In Documents" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Generate recipe book" })).toBeVisible();
-  await choose(page.getByRole("combobox", { name: /^Menus/ }), "recipe_book");
+  await choose(page.getByRole("combobox", { name: /^Menus/ }), ["recipe_book"]);
   await expect(book).toBeVisible();
   await expect(menus.getByRole("listitem").filter({ hasText: "Spring seasonal menu" })).toHaveCount(0);
 });
@@ -179,7 +179,7 @@ test("the Ingredients tab filters by storage (FLOW-301 AC3)", async ({ page }) =
   ] });
   await page.goto("/#/inventory/ingredients");
   await expect(page.getByRole("row", { name: /Synthetic cream/ })).toBeVisible();
-  await choose(page.getByRole("combobox", { name: /^Storage area/ }), { label: "Pantry" });
+  await choose(page.getByRole("combobox", { name: /^Storage area/ }), ["Pantry"]);
   await expect(page.getByRole("row", { name: /Synthetic flour/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /Synthetic cream/ })).toHaveCount(0);
 });

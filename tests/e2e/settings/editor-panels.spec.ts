@@ -13,8 +13,8 @@ import { blockTab, cancelEditing, editorBar, inspector, openPanel, resetPage, sa
 // FLOW-464 (any heading or text can be deleted; new items start with no
 // heading; the "Heading" placeholder is retired).
 
-const KEY = "inventory.bar";
-const PATH = "/#/inventory/bar";
+const KEY = "inventory.photos";
+const PATH = "/#/inventory/photos";
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
 const stored = async (pageKey: string) =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, pageKey)))[0]?.layout as LayoutDoc | undefined);
@@ -23,10 +23,10 @@ const stored = async (pageKey: string) =>
 async function seedBar(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH);
-  const doc = rowsDoc([row([5000, 5000], 3000), row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0)]);
+  const doc = rowsDoc([row([5000, 5000], 3000), row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 1, 0)]);
   expect((await putLayout(page, KEY, doc)).status).toBe(200);
   await page.reload();
-  await expect(viewBlock(page, KEY, "list")).toBeVisible();
+  await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
 }
 const emptyCell = (page: Page, where: string) => editGrid(page, KEY).locator(`[data-empty-cell]`).and(page.getByLabel(new RegExp(`Empty cell, ${where}$`)));
 const blockFrames = (page: Page) => editGrid(page, KEY).locator("[data-block-id]");
@@ -100,22 +100,22 @@ test("FLOW-465 AC5 (Add): with the keyboard a tile is picked, then a cell; a ful
 test("FLOW-466 AC1: a hidden card and a deleted one land in their sections; Show and Restore put them back", async ({ page }) => {
   await seedBar(page);
   await startEditing(page);
-  await (await tool(page, "Filters", "Hide Filters")).click();
-  await (await tool(page, "List", "Delete List")).click();
-  await page.getByRole("dialog", { name: "Delete List?" }).getByRole("button", { name: "Confirm" }).click();
+  await (await tool(page, "Photo filters", "Hide Photo filters")).click();
+  await (await tool(page, "Photo gallery", "Delete Photo gallery")).click();
+  await page.getByRole("dialog", { name: "Delete Photo gallery?" }).getByRole("button", { name: "Confirm" }).click();
   const panel = await openPanel(page, "Deleted");
   const hidden = panel.getByRole("list", { name: "Hidden on this page" });
   const deleted = panel.getByRole("list", { name: "Deleted on this page" });
-  await expect(hidden.getByRole("listitem")).toHaveText([/^Filters/]);
-  await expect(deleted.getByRole("listitem")).toHaveText([/^List.*Deleted by/]);
+  await expect(hidden.getByRole("listitem")).toHaveText([/^Photo filters/]);
+  await expect(deleted.getByRole("listitem")).toHaveText([/^Photo gallery.*Deleted by/]);
   await saveAndExit(page);
   await startEditing(page);
   // The editor reopens in its default view (FLOW-536): open the Deleted panel again.
   await openPanel(page, "Deleted");
-  await hidden.getByRole("button", { name: "Show Filters" }).click();
-  await deleted.getByRole("button", { name: "Restore List" }).click();
-  await expect(namedBlock(page, KEY, "Filters")).toHaveAttribute("aria-label", /row 1, column 1/);
-  await expect(namedBlock(page, KEY, "List")).toHaveAttribute("aria-label", /row 1, column 2/);
+  await hidden.getByRole("button", { name: "Show Photo filters" }).click();
+  await deleted.getByRole("button", { name: "Restore Photo gallery" }).click();
+  await expect(namedBlock(page, KEY, "Photo filters")).toHaveAttribute("aria-label", /row 1, column 1/);
+  await expect(namedBlock(page, KEY, "Photo gallery")).toHaveAttribute("aria-label", /row 1, column 2/);
   await expect(panel.getByRole("heading", { name: "Hidden (0)" })).toBeVisible();
   await expect(panel.getByRole("heading", { name: "Deleted (0)" })).toBeVisible();
   await saveAndExit(page);
@@ -160,7 +160,7 @@ test("FLOW-576 AC4: the Deleted tab's Reset wording puts Upcoming tasks back to 
 // ---- FLOW-464: deleting headings and text ----------------------------------------------------
 
 test("FLOW-464 AC1: a renamed card heading deletes and restores while the fixed page header stays", async ({ page, browser }) => {
-  await browserDb((db) => db.insert(uiCopy).values({ key: "layout.block-heading.inventory-bar.filters", text: "Bar filters" }));
+  await browserDb((db) => db.insert(uiCopy).values({ key: "layout.block-heading.inventory-photos.filters", text: "Bar filters" }));
   await seedBar(page);
   await expect(viewBlock(page, KEY, "filters").getByRole("heading", { name: "Bar filters" })).toBeVisible();
   await startEditing(page);
@@ -170,21 +170,21 @@ test("FLOW-464 AC1: a renamed card heading deletes and restores while the fixed 
   await expect(editBlock(page, KEY, "filters").getByRole("heading", { name: "Bar filters" })).toHaveCount(0);
   await saveAndExit(page);
   const doc = (await stored(KEY))!;
-  expect(doc.texts?.["layout.block-heading.inventory-bar.filters"]?.deleted).toBeTruthy();
+  expect(doc.texts?.["layout.block-heading.inventory-photos.filters"]?.deleted).toBeTruthy();
   expect(doc.pageHeader?.hidden).not.toBe(true);
 
   const context = await browser.newContext();
   const other = await context.newPage();
   await mockBrowserAuth(other, { userId: salesperson.id });
   await other.goto(PATH);
-  await expect(viewBlock(other, KEY, "list")).toBeVisible();
+  await expect(viewBlock(other, KEY, "gallery")).toBeVisible();
   await expect(other.getByRole("heading", { name: "Bar filters" })).toHaveCount(0);
   await expect(other.getByRole("heading", { level: 1 })).toBeVisible();
   await context.close();
 
   await startEditing(page);
   const deleted = (await openPanel(page, "Deleted")).getByRole("list", { name: "Deleted on this page" });
-  await deleted.getByRole("button", { name: "Restore “Bar filters” in Filters" }).click();
+  await deleted.getByRole("button", { name: "Restore “Bar filters” in Photo filters" }).click();
   await saveAndExit(page);
   await expect(viewBlock(page, KEY, "filters").getByRole("heading", { name: "Bar filters" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -212,11 +212,11 @@ test("FLOW-582: a new Card, Note and Table each get the next free title, shown a
 });
 
 test("FLOW-464 AC3: unrenamed Heading placeholders and Heading-titled cards show nothing; a renamed one stays", async ({ page }) => {
-  await browserDb((db) => db.insert(uiCopy).values({ key: "layout.block-heading.inventory-bar.filters", text: "Notes - proposal contract payment beo" }));
+  await browserDb((db) => db.insert(uiCopy).values({ key: "layout.block-heading.inventory-photos.filters", text: "Notes - proposal contract payment beo" }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH);
   const legacy = { kind: "card" as const, id: "card-1", x: 1, y: 1, w: 1, h: 1, card: { title: "Heading", source: { type: "list" as const, list: "events" as const }, limit: 5, filters: [], display: { type: "table" as const, columns: [{ key: "title" }] } } };
-  expect((await putLayout(page, KEY, rowsDoc([row([5000, 5000], 3000), row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0), legacy]))).status).toBe(200);
+  expect((await putLayout(page, KEY, rowsDoc([row([5000, 5000], 3000), row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 1, 0), legacy]))).status).toBe(200);
   await page.reload();
   await expect(viewBlock(page, KEY, "filters").getByRole("heading", { name: "Notes - proposal contract payment beo" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Heading", exact: true })).toHaveCount(0);

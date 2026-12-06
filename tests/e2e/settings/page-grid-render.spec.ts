@@ -41,11 +41,11 @@ import {
 // whole cell, so a row that grows stretches every card in it (FLOW-461).
 // Record pages' grids span the full content width (FLOW-358).
 
-const KEY = "inventory.bar";
-const PATH = "/#/inventory/bar";
+const KEY = "inventory.photos";
+const PATH = "/#/inventory/photos";
 // Row 1 is 25% of the reference screen (225 px) with columns 25/75; row 2 is
 // 70% (630 px) with one column.
-const twoRows = rowsDoc([row([2500, 7500], 2500), row([10000], 7000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]);
+const twoRows = rowsDoc([row([2500, 7500], 2500), row([10000], 7000)], [builtin("filters", 0, 0), builtin("gallery", 0, 1)]);
 
 async function seed(page: import("@playwright/test").Page, doc: unknown, path = PATH, key = KEY) {
   await page.goto(path);
@@ -71,7 +71,7 @@ for (const viewport of [
     for (const pass of ["loaded", "reloaded"]) {
       if (pass === "reloaded") await page.reload();
       const grid = viewGrid(page, KEY);
-      await expect(viewBlock(page, KEY, "list")).toBeVisible();
+      await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
       const m = await measure(grid);
       expectRowsAtLeast(m.rows, [25, 70], screen, pass);
       // Row 1 keeps 25/75; row 2 is one column.
@@ -79,7 +79,7 @@ for (const viewport of [
       expect(m.rowCols[1], pass).toHaveLength(1);
       // Each block fills its cell (FLOW-461).
       expectFills(await boxOf(viewBlock(page, KEY, "filters")), cellBox(m, { x: 0, y: 0, w: 1 }), `${pass} filters`);
-      expectFills(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 0, y: 1, w: 1 }), `${pass} list`);
+      expectFills(await boxOf(viewBlock(page, KEY, "gallery")), cellBox(m, { x: 0, y: 1, w: 1 }), `${pass} list`);
       // No guides, labels or controls in view mode.
       await expect(page.locator(".layout-divider, .layout-grid-cell, .layout-line-guides, .layout-mini-toolbar")).toHaveCount(0);
       await expect(page.getByRole("toolbar", { name: "Page layout" })).toHaveCount(0);
@@ -131,7 +131,7 @@ test("a v4 block merged across two rows renders beside a stack of the two others
 
 test("rows adding up to more than the screen make the page scroll; nothing is squeezed (FLOW-357 AC4)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await seed(page, rowsDoc([row([10000], 8000), row([10000], 9000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
+  await seed(page, rowsDoc([row([10000], 8000), row([10000], 9000)], [builtin("filters", 0, 0), builtin("gallery", 0, 1)]));
   const screen = await screenHeight(page);
   const m = await measure(viewGrid(page, KEY));
   expectRowsAtLeast(m.rows, [80, 90], screen);
@@ -146,12 +146,12 @@ test("a block fills its merged area and a stack's cells; an empty cell and an em
     row([5000, 5000], 4000, { merges: [{ x: 0, w: 2 }] }),
     row([10000], 3000),
     row([5000, 5000], 3000, { stacks: [{ x: 0, w: 1, rows: [stackRow([10000], 1500), stackRow([10000], 1500)] }] }),
-  ], [builtin("list", 0, 0, 2), stacked("filters", 2, 0, 0)]);
+  ], [builtin("gallery", 0, 0, 2), stacked("filters", 2, 0, 0)]);
   await seed(page, doc);
   const screen = await screenHeight(page);
   const m = await measure(viewGrid(page, KEY));
   expectRowsAtLeast(m.rows, [40, 30, 30], screen);
-  expectFills(await boxOf(viewBlock(page, KEY, "list")), cellBox(m, { x: 0, y: 0, w: 2 }), "list");
+  expectFills(await boxOf(viewBlock(page, KEY, "gallery")), cellBox(m, { x: 0, y: 0, w: 2 }), "list");
   const filters = await boxOf(viewBlock(page, KEY, "filters"));
   const left = cellBox(m, { x: 0, y: 2, w: 1 });
   expect(Math.abs(filters.x - left.x)).toBeLessThanOrEqual(1);

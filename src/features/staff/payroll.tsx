@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useFilterSet } from "../../components/filter-row";
 import { Link } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
@@ -53,6 +54,7 @@ export function PayrollPage() {
   const today = utcToBusinessTime(new Date()).date;
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
+  const filters = useFilterSet({ from: [from, setFrom, `${today.slice(0, 8)}01`], to: [to, setTo, today] });
   const [error, setError] = useState("");
   const payroll = useResource(["staff-pay", from, to], () => staffPayApi.get(from, to));
   // Edits saved since the rows were last loaded, by name.
@@ -142,33 +144,36 @@ export function PayrollPage() {
         subtitle={<T id="payroll.payroll-page.pay-rates-hours">Pay rates, hours worked and pay exceptions. Only Admin and Technical see this tab.</T>}
         eyebrow={<T id="payroll.payroll-page.staffing">STAFFING</T>}
       />
-      <FilterBar>
-        <FormField label={<T id="payroll.payroll-page.from">Hours from</T>}>
-          <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-        </FormField>
-        <FormField label={<T id="payroll.payroll-page.to">to</T>}>
-          <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
-        </FormField>
-      </FilterBar>
       <ErrorText message={error} />
-      {payroll.error ? (
-        <ErrorText message={payroll.error} />
-      ) : !payroll.data ? (
-        <LoadingSkeleton />
-      ) : (
-        <PageGrid pageKey="staff.payroll">
-          <Block id="pay" name="Pay" h={22}>
-            <Section title={<T id="payroll.payroll-page.pay">Pay</T>}>
+      <PageGrid pageKey="staff.payroll">
+        <Block id="pay" name="Pay" h={22}>
+          <Section title={<T id="payroll.payroll-page.pay">Pay</T>}>
+            {/* FLOW-586: the hours' dates sit in the Pay table's filter row. */}
+            <FilterBar state={filters} actionsOf="payroll.pay">
+              <FormField label={<T id="payroll.payroll-page.from">Hours from</T>}>
+                <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
+              </FormField>
+              <FormField label={<T id="payroll.payroll-page.to">to</T>}>
+                <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
+              </FormField>
+            </FilterBar>
+            {payroll.error ? (
+              <ErrorText message={payroll.error} />
+            ) : !payroll.data ? (
+              <LoadingSkeleton />
+            ) : (
               <DataTable copyKey="payroll.pay" data={payroll.data.rows} columns={columns}
                 label={<T id="payroll.payroll-page.staff">staff</T>} exportName="payroll" />
-            </Section>
-          </Block>
+            )}
+          </Section>
+        </Block>
+        {payroll.data && (
           <Block id="exceptions" name="Pay exceptions" h={16}>
             <PayExceptions exceptions={payroll.data.exceptions} names={payroll.data.rows.map((row) => row.staffFullName)}
               from={from} to={to} edit={edit} onChanged={() => payroll.reload()} />
           </Block>
-        </PageGrid>
-      )}
+        )}
+      </PageGrid>
     </>
   );
 }

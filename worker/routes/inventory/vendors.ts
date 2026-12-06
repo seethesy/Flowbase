@@ -9,6 +9,7 @@ import {
   pageRequest,
   parseBody,
   queryParam,
+  queryList,
   recordRunner,
   sendPage,
   type AppEnv,
@@ -35,7 +36,6 @@ export function vendorRoutes(options: {
   routes.use("*", requireActor(options.resolveActor));
 
   routes.get("/", requirePermission("vendors.read"), async (c) => {
-    const type = vendorTypeSchema.safeParse(c.req.query("type"));
     return sendPage(
       c,
       await record(c, (db, actor) =>
@@ -45,7 +45,7 @@ export function vendorRoutes(options: {
           {
             archived: c.req.query("archived") === "true",
             search: queryParam(c, "search"),
-            type: type.success ? type.data : undefined,
+            types: queryList(c, "type", vendorTypeSchema),
           },
           pageRequest(c),
         ),

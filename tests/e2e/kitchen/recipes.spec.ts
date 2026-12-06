@@ -171,7 +171,7 @@ test("an allergen and a category added in Settings are used on a recipe", async 
 
   // The back arrow names the page the recipe was opened from (FLOW-397).
   await page.getByRole("link", { name: "← Recipes" }).click();
-  await choose(page.getByLabel("Category", { exact: true }), "Brunch");
+  await choose(page.getByLabel("Category", { exact: true }), ["Brunch"]);
   await expect(page.getByRole("button", { name: "Coconut Pancakes" })).toBeVisible();
 });
 
@@ -223,9 +223,9 @@ test("shows a dish's subcategory, every menu category and its allergen note", as
   const row = page.getByRole("row", { name: /Synthetic braised rib/ });
   await expect(row).toContainText("Braised");
   // Listed under Sides as well as Mains.
-  await choose(page.getByRole("combobox", { name: "Category" }).first(), { label: "Sides" });
+  await choose(page.getByRole("combobox", { name: "Category" }).first(), ["Sides"]);
   await expect(row).toBeVisible();
-  await choose(page.getByRole("combobox", { name: "Subcategory" }), { label: "Braised" });
+  await choose(page.getByRole("combobox", { name: "Subcategory" }), ["Braised"]);
   await expect(row).toBeVisible();
 
   await page.goto(`/#/recipes/${dish.id}`);

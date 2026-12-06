@@ -29,6 +29,7 @@ import {
 } from "../../services/core";
 import { useResource } from "../../app/useResource";
 import { useOpenFor } from "../../app/useOpenFor";
+import { useFilterSet } from "../../components/filter-row";
 import { useDebounced, usePagedList } from "../../app/paging";
 import {
   PageHeader,
@@ -182,6 +183,7 @@ export function ClientList() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [archived, setArchived] = useState(false);
+  const filters = useFilterSet({ search: [search, setSearch, ""], archived: [archived, setArchived, false] });
   const [create, setCreate] = useState(false);
   // The API searches client and contact names across every client (FLOW-179).
   const term = useDebounced(search.trim());
@@ -287,30 +289,30 @@ export function ClientList() {
           </Button>
         </Allowed>
       </PageHeader>
-      <FilterBar table="clients.client-list">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={searchClientsOrContactsPlaceholder} copyId="clients.client-list.search-clients-or-contacts.placeholder"
-        />
-        <label className="checkbox-filter">
-          <RoundCheck
-            checked={archived}
-            onChange={(e) => setArchived(e.target.checked)}
-          />
-          <T id="clients.client-list.show-archived">Show archived</T>
-        </label>
-        <span className="result-count">
-          {clients.hasMore ? <T id="clients.client-list.clients-2" values={{ dataCount: data.length }}>{"{dataCount}+ clients"}</T> : <T id="clients.client-list.clients-3" values={{ dataCount: data.length }}>{"{dataCount} clients"}</T>}
-        </span>
-      </FilterBar>
-      {clients.error ? (
-        <ErrorText message={clients.error} />
-      ) : clients.loading && !clients.data ? (
-        <LoadingSkeleton />
-      ) : (
-        <PageGrid pageKey="clients.list">
-          <Block id="list" name="List" h={24}>
+      <PageGrid pageKey="clients.list">
+        <Block id="list" name="List" h={24}>
+          <FilterBar table="clients.client-list" state={filters}>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder={searchClientsOrContactsPlaceholder} copyId="clients.client-list.search-clients-or-contacts.placeholder"
+            />
+            <label className="checkbox-filter">
+              <RoundCheck
+                checked={archived}
+                onChange={(e) => setArchived(e.target.checked)}
+              />
+              <T id="clients.client-list.show-archived">Show archived</T>
+            </label>
+            <span className="result-count">
+              {clients.hasMore ? <T id="clients.client-list.clients-2" values={{ dataCount: data.length }}>{"{dataCount}+ clients"}</T> : <T id="clients.client-list.clients-3" values={{ dataCount: data.length }}>{"{dataCount} clients"}</T>}
+            </span>
+          </FilterBar>
+          {clients.error ? (
+            <ErrorText message={clients.error} />
+          ) : clients.loading && !clients.data ? (
+            <LoadingSkeleton />
+          ) : (
           <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="clients.client-list"
             data={data}
             columns={columns}
@@ -320,9 +322,9 @@ export function ClientList() {
             exportAll={clients.loadAll}
             paging={clients}
           />
+          )}
         </Block>
-          </PageGrid>
-      )}
+      </PageGrid>
       {create && (
         <ClientForm
           onClose={() => setCreate(false)}
