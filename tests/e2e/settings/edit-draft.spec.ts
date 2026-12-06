@@ -6,8 +6,8 @@ import { cancelEditing, editorBar, saveAndExit, startEditing } from "../live-edi
 // a reload on this device. The next Edit page offers them; Pick up shows them
 // as unsaved, Throw them away and Save leave no notice behind.
 
-const KEY = "inventory.bar";
-const PATH = "/#/inventory/bar";
+const KEY = "inventory.photos";
+const PATH = "/#/inventory/photos";
 // FLOW-538: no sidebar while editing; the changes are the page's own words.
 const words = (page: Page, text: string) => page.locator(".page-zoom").getByText(text, { exact: true });
 const editText = (page: Page) => page.getByRole("dialog", { name: "Edit text" });
@@ -16,9 +16,9 @@ const notice = (page: Page) => page.getByRole("region", { name: "Unsaved changes
 async function seed(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH);
-  expect((await putLayout(page, KEY, rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0)]))).status).toBe(200);
+  expect((await putLayout(page, KEY, rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 1, 0)]))).status).toBe(200);
   await page.reload();
-  await expect(viewBlock(page, KEY, "list")).toBeVisible();
+  await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
 }
 async function rename(page: Page, from: string, to: string) {
   await words(page, from).first().dblclick();
@@ -29,7 +29,7 @@ async function rename(page: Page, from: string, to: string) {
 // Three changes: a page layout (Filters moves right) and two wordings.
 async function threeChanges(page: Page) {
   await startEditing(page);
-  await namedBlock(page, KEY, "Filters").focus();
+  await namedBlock(page, KEY, "Photo filters").focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
@@ -45,7 +45,7 @@ test("3 changes survive a reload: the notice offers them and Pick up shows all 3
   await seed(page);
   await threeChanges(page);
   await page.reload();
-  await expect(viewBlock(page, KEY, "list")).toBeVisible();
+  await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
   // Nothing was saved.
   await expect(words(page, "New Bar Item")).toBeVisible();
   await startEditing(page);

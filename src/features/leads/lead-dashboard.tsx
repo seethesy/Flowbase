@@ -1,4 +1,5 @@
 import { TrailBackLink } from "../../app/navigation-trail";
+import { useFilterSet } from "../../components/filter-row";
 import { useState } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useNavigate } from "react-router-dom";
@@ -110,6 +111,8 @@ const channelColumns: ColumnDef<ChannelRow, unknown>[] = [
 export function LeadDashboardPage() {
   const navigate = useNavigate();
   const [range, setRange] = useState<{ from?: string; to?: string }>({});
+  // FLOW-586: Clear goes back to the default dates.
+  const filters = useFilterSet({ range: [range, setRange, {}] });
   const dashboard = useResource(
     ["lead-dashboard", range.from, range.to],
     () => leadsApi.dashboard(range),
@@ -131,8 +134,8 @@ export function LeadDashboardPage() {
         eyebrow={<T id="lead-dashboard.lead-dashboard-page.leads">Leads</T>}
       />
       <PageGrid pageKey="leads.dashboard">
-      <Block id="filters" name="Dates" h={4}>
-      <FilterBar>
+      <Block id="totals" name="Totals" h={8}>
+      <FilterBar state={filters} views={false}>
         <FormField label={<T id="lead-dashboard.lead-dashboard-page.from">From</T>}>
           <input
             type="date"
@@ -148,8 +151,6 @@ export function LeadDashboardPage() {
           />
         </FormField>
       </FilterBar>
-      </Block>
-      <Block id="totals" name="Totals" h={8}>
       {dashboard.error ? (
         <ErrorText message={dashboard.error} />
       ) : !data ? (

@@ -51,7 +51,7 @@ test("pipeline inbox filters by source, owner and status", async ({ page }) => {
   await choose(page.getByLabel("Owners", { exact: true }), "unassigned");
   await expect(leadRow(page, "Priya Shah")).toHaveCount(0);
   await choose(page.getByLabel("Owners", { exact: true }), "Select all");
-  await choose(page.getByLabel("Statuses", { exact: true }), "Pitching");
+  await choose(page.getByLabel("Statuses", { exact: true }), ["Pitching"]);
   await expect(leadRow(page, "Priya Shah")).toBeVisible();
   await expect(leadRow(page, "Maya Ortiz")).toHaveCount(0);
 });

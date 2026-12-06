@@ -946,6 +946,43 @@ strong {
   font-size: 11px;
   min-height: 39px;
 }
+/* A Table organizer's filter row (FLOW-586): the filter bar, Clear, then the
+   table's actions on the right; it wraps on narrow widths. */
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.filter-row > .filter-bar,
+.filter-row > .layout-selectable { flex: 0 1 auto; min-width: 0; margin: 0; }
+.filter-row-clear {
+  flex: none;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.filter-row-clear:disabled { color: var(--border-dark); cursor: default; }
+.filter-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+}
+.filter-row-slot { display: contents; }
+.filter-row-actions .live-copy-error, .filter-row-actions .error-message { flex-basis: 100%; text-align: right; }
+.saved-views { display: inline-flex; align-items: center; gap: 2px; }
+.saved-views__delete { display: inline-flex; padding: 6px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.saved-views__delete:hover { background: var(--soft); color: var(--error); }
+.fb-select.is-filtering { border-color: var(--primary); background: var(--soft); color: var(--primary-hover); }
 .result-count {
   margin-left: auto;
   font-size: 11px;

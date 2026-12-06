@@ -1,6 +1,5 @@
 import { useDeletable } from "../../app/live-edit/deletable";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed, usePermissions } from "../../app/permissions";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -12,6 +11,7 @@ import { canSeeField } from "../../../shared/visibility";
 import { utcToBusinessTime } from "../../../shared/time";
 import { recipesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
+import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { Button, DataTable, FilterBar, LoadingSkeleton, SearchInput, ErrorText } from "../../components/shared";
 import { centsLabel, quantityLabel } from "../inventory/inventory-labels";
 import { useArchivedMarks, useListLabels } from "../common/list-fields";
@@ -55,7 +55,7 @@ export function RecipeList() {
   const searchRecipesPlaceholder = useCopy("recipes.recipe-list.search-recipes.placeholder", "Search recipes…");
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState<string[]>([]);
   const [archived, setArchived] = useState(false);
   const categoryLabels = uniqueLabels(useListLabels("recipe_category"));
   const allergenLabels = uniqueLabels(useListLabels("allergen"));
@@ -63,26 +63,33 @@ export function RecipeList() {
   const markCategory = useArchivedMarks("recipe_category");
   const markAllergen = useArchivedMarks("allergen");
   const markDietaryTag = useArchivedMarks("dietary_tag");
-  const [allergen, setAllergen] = useState("");
-  const [dietaryTag, setDietaryTag] = useState("");
+  const [allergen, setAllergen] = useState<string[]>([]);
+  const [dietaryTag, setDietaryTag] = useState<string[]>([]);
   // FLOW-426: the menu subcategory, from the dishes on screen.
-  const [subcategory, setSubcategory] = useState("");
+  const [subcategory, setSubcategory] = useState<string[]>([]);
+  const filters = useFilterSet({
+    search: [search, setSearch, ""], category: [category, setCategory, []], subcategory: [subcategory, setSubcategory, []],
+    allergen: [allergen, setAllergen, []], dietaryTag: [dietaryTag, setDietaryTag, []], archived: [archived, setArchived, false],
+  });
   const [create, setCreate] = useState(false);
   // Open shows the kitchen card (FLOW-267).
   const [card, setCard] = useState<Recipe | null>(null);
   const recipes = useResource(
-    ["recipes", { archived, category }],
-    () => recipesApi.list({ archived, category: category || undefined }),
+    ["recipes", { archived }],
+    () => recipesApi.list({ archived }),
     { keepPrevious: true },
   );
   const deletable = useDeletable("recipe", () => recipes.reload());
+  // FLOW-586: each filter matches any of its choices; a dish listed under
+  // several menu categories matches each of them (FLOW-426).
   const data = (recipes.data ?? []).filter((recipe) =>
     [recipe.name, ...recipe.lines.map((line) => line.ingredientName)].some((name) => name.toLowerCase().includes(search.toLowerCase())) &&
-    // "Free of …" (FLOW-267): recipes without the chosen allergen.
-    (!allergen || !recipe.allergens.includes(allergen)) &&
-    (!dietaryTag || recipe.dietaryTags.some((tag) => tag === dietaryTag)) &&
-    (!subcategory || recipe.subcategory === subcategory ||
-      recipe.otherCategories.some((entry) => entry.subcategory === subcategory)),
+    (!category.length || category.includes(recipe.category) || recipe.otherCategories.some((entry) => category.includes(entry.category))) &&
+    // "Free of …" (FLOW-267): recipes without any of the chosen allergens.
+    !allergen.some((tag) => recipe.allergens.includes(tag)) &&
+    (!dietaryTag.length || recipe.dietaryTags.some((tag) => dietaryTag.includes(tag))) &&
+    (!subcategory.length || subcategory.includes(recipe.subcategory) ||
+      recipe.otherCategories.some((entry) => subcategory.includes(entry.subcategory))),
   );
   const subcategoryLabels = [...new Set((recipes.data ?? []).flatMap((recipe) =>
     [recipe.subcategory, ...recipe.otherCategories.map((entry) => entry.subcategory)]).filter(Boolean))]
@@ -173,37 +180,17 @@ export function RecipeList() {
         </Allowed>
       </KitchenHeading>
       <PageGrid pageKey="recipes.list">
-      <Block id="filters" name="Filters" h={4}>
-      <FilterBar table="recipes.recipe-list">
+      <Block id="list" name="List" h={24}>
+      <FilterBar table="recipes.recipe-list" state={filters}>
         <SearchInput
           value={search}
           onChange={setSearch}
           placeholder={searchRecipesPlaceholder} copyId="recipes.recipe-list.search-recipes.placeholder"
         />
-        <Dropdown
-          aria-label="Category"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option value="">All categories</option>
-          {categoryLabels.map((option) => (
-            <option key={option} value={option}>
-              {markCategory(option)}
-            </option>
-          ))}
-        </Dropdown>
-        <Dropdown aria-label="Subcategory" value={subcategory} onChange={(e) => setSubcategory(e.target.value)}>
-          <option value="">All subcategories</option>
-          {subcategoryLabels.map((label) => <option key={label} value={label}>{label}</option>)}
-        </Dropdown>
-        <Dropdown aria-label="Allergen" value={allergen} onChange={(e) => setAllergen(e.target.value)}>
-          <option value="">Any allergens</option>
-          {allergenLabels.map((tag) => <option key={tag} value={tag}>{`Free of ${markAllergen(tag)}`}</option>)}
-        </Dropdown>
-        <Dropdown aria-label="Dietary tag" value={dietaryTag} onChange={(e) => setDietaryTag(e.target.value)}>
-          <option value="">Any dietary tag</option>
-          {dietaryTagLabels.map((tag) => <option key={tag} value={tag}>{markDietaryTag(tag)}</option>)}
-        </Dropdown>
+        <MultiFilter label="Category" options={categoryLabels.map((option) => ({ value: option, label: markCategory(option) }))} value={category} onChange={setCategory} />
+        <MultiFilter label="Subcategory" options={subcategoryLabels.map((label) => ({ value: label, label }))} value={subcategory} onChange={setSubcategory} />
+        <MultiFilter label="Allergen" options={allergenLabels.map((tag) => ({ value: tag, label: `Free of ${markAllergen(tag)}` }))} value={allergen} onChange={setAllergen} />
+        <MultiFilter label="Dietary tag" options={dietaryTagLabels.map((tag) => ({ value: tag, label: markDietaryTag(tag) }))} value={dietaryTag} onChange={setDietaryTag} />
         <label className="checkbox-filter">
           <RoundCheck
             checked={archived}
@@ -213,8 +200,6 @@ export function RecipeList() {
         </label>
         <span className="result-count"><T id="recipes.recipe-list.recipes" values={{ dataCount: data.length }}>{"{dataCount} recipes"}</T></span>
       </FilterBar>
-      </Block>
-      <Block id="list" name="List" h={24}>
       {recipes.error ? (
         <ErrorText message={recipes.error} />
       ) : recipes.loading && !recipes.data ? (

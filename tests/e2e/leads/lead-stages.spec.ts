@@ -38,7 +38,7 @@ test("Leads › Overview lists Inquiry and Pitching, Sales › Overview the rest
   await expect(leadRow(page, "Pia Pitching")).toHaveCount(0);
   // Lost is behind the status filter, hidden by default.
   await expect(leadRow(page, "Lou Lost")).toHaveCount(0);
-  await choose(page.getByLabel("Statuses", { exact: true }), "Lost");
+  await choose(page.getByLabel("Statuses", { exact: true }), ["Lost"]);
   await expect(leadRow(page, "Lou Lost")).toBeVisible();
   await expect(leadRow(page, "Nia Negotiation")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveText(/Workspace\s*\/\s*Sales\s*\/\s*Overview/);

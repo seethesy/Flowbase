@@ -184,8 +184,9 @@ test("transfers stock between locations from the item page", async ({
 }) => {
   await seedInventory({ items: [chairs()] });
   await page.goto("/#/inventory");
+  // FLOW-586: Location picks any number of locations.
   await choose(page
-    .getByRole("combobox", { name: "Location", exact: true }), { label: "Cozy Cafe" });
+    .getByRole("combobox", { name: "Location", exact: true }), ["Cozy Cafe"]);
   await (await cellUnder(page.getByRole("row", { name: /Chiavari Chair/ }), "Stock")).click();
   await expect(
     page.getByRole("heading", { name: "Chiavari Chair", level: 1 }),
@@ -262,10 +263,10 @@ test("creates, edits and filters ingredients", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save item" }).click();
   await expect(dialog).toHaveCount(0);
 
-  await choose(page.getByRole("combobox", { name: "Category", exact: true }), "Dairy");
+  await choose(page.getByRole("combobox", { name: "Category", exact: true }), ["Dairy"]);
   await expect(page.getByRole("button", { name: "Heavy Cream" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Romaine" })).toHaveCount(0);
-  await choose(page.getByRole("combobox", { name: "Category", exact: true }), "");
+  await choose(page.getByRole("combobox", { name: "Category", exact: true }), []);
   await page.getByLabel("Below par only").check();
   await expect(page.getByRole("button", { name: "Heavy Cream" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Romaine" })).toHaveCount(0);

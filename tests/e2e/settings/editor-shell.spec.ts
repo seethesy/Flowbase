@@ -16,8 +16,8 @@ import { addCard, cancelEditing, editorBar, editPage, inspector, inspectorTab, s
 // panels that dock, float and close (remembered), the breadcrumb, and the
 // selection's mini toolbar with Lock.
 
-const KEY = "inventory.bar";
-const PATH = "/#/inventory/bar";
+const KEY = "inventory.photos";
+const PATH = "/#/inventory/photos";
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
 // FLOW-538: no sidebar while editing; these steps change the page's own words.
 const words = (page: Page, text: string) => page.locator(".page-zoom").getByText(text, { exact: true });
@@ -28,13 +28,13 @@ const stored = async () =>
 async function seed(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH);
-  expect((await putLayout(page, KEY, rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0)]))).status).toBe(200);
+  expect((await putLayout(page, KEY, rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 1, 0)]))).status).toBe(200);
   await page.reload();
-  await expect(viewBlock(page, KEY, "list")).toBeVisible();
+  await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
 }
 // Filters swaps with List by keyboard: right into column 2, or back left.
 async function moveFilters(page: Page, back = false) {
-  const filters = namedBlock(page, KEY, "Filters");
+  const filters = namedBlock(page, KEY, "Photo filters");
   await filters.focus();
   // Picked up, the frame's label changes; the keys go to the focused frame.
   await page.keyboard.press("Enter");
@@ -58,10 +58,10 @@ test("an Admin's Edit page opens the top bar, the rail and the breadcrumb; there
   // AC6: no Desktop / Tablet / Phone switcher.
   for (const name of [/^Desktop$/, /^Tablet$/, /^Phone$/]) await expect(bar.getByRole("button", { name })).toHaveCount(0);
   // The breadcrumb follows the selection; Esc selects its parent.
-  await select(page, namedBlock(page, KEY, "List"), "List");
+  await select(page, namedBlock(page, KEY, "Photo gallery"), "Photo gallery");
   await expect(crumbs).toHaveText(/Row 1 \(270 px\)\s*›\s*Column 2\s*›\s*List$/);
   await page.keyboard.press("Escape");
-  await expect(crumbs).not.toContainText("List");
+  await expect(crumbs).not.toContainText("Photo gallery");
   await cancelEditing(page);
 
   const context = await browser.newContext();
@@ -104,7 +104,7 @@ test("Undo and Redo step through a move and a wording change, and Cancel restore
   await cancelEditing(page);
   await expect(page.getByText("New Bar Item", { exact: true })).toBeVisible();
   const filters = await viewBlock(page, KEY, "filters").boundingBox();
-  const list = await viewBlock(page, KEY, "list").boundingBox();
+  const list = await viewBlock(page, KEY, "gallery").boundingBox();
   expect(filters!.x).toBeLessThan(list!.x);
   expect((await stored())?.blocks.find((block) => block.id === "filters")).toMatchObject({ x: 0 });
 });
@@ -139,32 +139,32 @@ test("Save changes ▾ › Save and exit saves wording and layout together once 
 test("a locked card can't be moved or deleted; unlocking restores both (AC4)", async ({ page }) => {
   await seed(page);
   await startEditing(page);
-  const tools = await select(page, namedBlock(page, KEY, "Filters"), "Filters");
-  await tools.getByRole("button", { name: "Lock Filters" }).click();
+  const tools = await select(page, namedBlock(page, KEY, "Photo filters"), "Photo filters");
+  await tools.getByRole("button", { name: "Lock Photo filters" }).click();
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("data-locked", "true");
   await expect(editBlock(page, KEY, "filters").getByText("Locked", { exact: true })).toBeVisible();
-  await expect(tools.getByRole("button", { name: "Move Filters" })).toBeDisabled();
-  await expect(tools.getByRole("button", { name: "Delete Filters" })).toBeDisabled();
+  await expect(tools.getByRole("button", { name: "Move Photo filters" })).toBeDisabled();
+  await expect(tools.getByRole("button", { name: "Delete Photo filters" })).toBeDisabled();
   // The keyboard can't pick it up, and List can't be swapped onto it.
-  const filters = namedBlock(page, KEY, "Filters");
+  const filters = namedBlock(page, KEY, "Photo filters");
   await filters.focus();
   await filters.press("Enter");
-  await expect(editorBar(page).getByRole("status")).toHaveText("Filters is locked. Unlock it to move it.");
-  const list = namedBlock(page, KEY, "List");
+  await expect(editorBar(page).getByRole("status")).toHaveText("Photo filters is locked. Unlock it to move it.");
+  const list = namedBlock(page, KEY, "Photo gallery");
   await list.focus();
   await list.press("Enter");
   await list.press("ArrowLeft");
   await list.press("Enter");
-  await expect(editorBar(page).getByRole("status")).toHaveText("Filters is locked. Unlock it first.");
+  await expect(editorBar(page).getByRole("status")).toHaveText("Photo filters is locked. Unlock it first.");
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 1/);
   // Saved locked; unlocking restores Move and Delete.
   await saveAndExit(page);
   expect((await stored())?.blocks.find((block) => block.id === "filters")).toMatchObject({ locked: true });
   await startEditing(page);
-  const again = await select(page, namedBlock(page, KEY, "Filters"), "Filters");
-  await again.getByRole("button", { name: "Unlock Filters" }).click();
-  await expect(again.getByRole("button", { name: "Move Filters" })).toBeEnabled();
-  await expect(again.getByRole("button", { name: "Delete Filters" })).toBeEnabled();
+  const again = await select(page, namedBlock(page, KEY, "Photo filters"), "Photo filters");
+  await again.getByRole("button", { name: "Unlock Photo filters" }).click();
+  await expect(again.getByRole("button", { name: "Move Photo filters" })).toBeEnabled();
+  await expect(again.getByRole("button", { name: "Delete Photo filters" })).toBeEnabled();
   await moveFilters(page);
   await cancelEditing(page);
 });
@@ -196,7 +196,7 @@ test("panels dock, float and close; after a reload the editor opens in its defau
   await panel.getByRole("button", { name: "Close Grid panel" }).click();
   await expect(panel).toHaveCount(0);
   // The inspector docks, floats and closes the same way, for a selected card.
-  await select(page, namedBlock(page, KEY, "List"), "List");
+  await select(page, namedBlock(page, KEY, "Photo gallery"), "Photo gallery");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await expect(inspector.getByRole("tab", { name: "Layout" })).toBeVisible();
   await inspector.getByRole("button", { name: "Close Inspector" }).click();
@@ -208,7 +208,7 @@ test("panels dock, float and close; after a reload the editor opens in its defau
 test("Fill the whole space is on by default and can be turned off in the inspector's Layout tab (FLOW-461 toggle)", async ({ page }) => {
   await seed(page);
   await startEditing(page);
-  await select(page, namedBlock(page, KEY, "Filters"), "Filters");
+  await select(page, namedBlock(page, KEY, "Photo filters"), "Photo filters");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await inspector.getByRole("tab", { name: "Layout" }).click();
   const fill = inspector.getByRole("checkbox", { name: "Fill the whole space" });
@@ -222,16 +222,16 @@ test("Fill the whole space is on by default and can be turned off in the inspect
 test("Preview as a role shows the page as that role sees it, without edit chrome", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH);
-  const doc = rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0, 1, 1, { visibleTo: ["admin"] })]);
+  const doc = rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("gallery", 1, 0, 1, 1, { visibleTo: ["admin"] })]);
   expect((await putLayout(page, KEY, doc)).status).toBe(200);
   await page.reload();
   await startEditing(page);
   await choose(editorBar(page).getByRole("combobox", { name: "Preview as" }), { label: "Salesperson" });
-  await expect(viewBlock(page, KEY, "list")).toHaveCount(0);
+  await expect(viewBlock(page, KEY, "gallery")).toHaveCount(0);
   await expect(viewBlock(page, KEY, "filters")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Editor tools" })).toHaveCount(0);
   await editorBar(page).getByRole("button", { name: "Back to editing" }).click();
-  await expect(editBlock(page, KEY, "list")).toBeVisible();
+  await expect(editBlock(page, KEY, "gallery")).toBeVisible();
   await cancelEditing(page);
 });
 

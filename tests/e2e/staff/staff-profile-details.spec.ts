@@ -48,8 +48,9 @@ test("an Admin sets address, notes, drives and has a car; they show after reload
 
   // Filter the directory by Drives and Has a car.
   await page.goto("/#/staff");
-  await choose(page.getByLabel("Drives", { exact: true }), { label: "Drives: yes" });
-  await choose(page.getByLabel("Has a car", { exact: true }), { label: "Has a car: no" });
+  // FLOW-586: each picks any of Yes, No and Not set.
+  await choose(page.getByLabel("Drives", { exact: true }), ["yes"]);
+  await choose(page.getByLabel("Has a car", { exact: true }), ["no"]);
   await expect(page.getByText("1 staff", { exact: true })).toBeVisible();
   await expect(page.getByRole("row", { name: /Robin Driver/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /Robin Driver/ })).toContainText("(202) 555-7714");

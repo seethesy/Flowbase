@@ -126,8 +126,6 @@
     "beo-library.subtitle": [],
     "beo-library.title": [],
     "beo-library.updated": [],
-    "beo-list.filters.all-owners": [],
-    "beo-list.filters.all-statuses": [],
     "beo-list.new-beo.button": [],
     "beo-list.new-beo.cancel": [],
     "beo-list.new-beo.description": [],
@@ -1633,7 +1631,6 @@
     "inventory-lists.ingredient-list.order": [],
     "inventory-lists.ingredient-list.search-ingredients.placeholder": [],
     "inventory-lists.ingredient-list.vendor.placeholder": [],
-    "inventory-lists.inventory-list.all-vendors": [],
     "inventory-lists.inventory-list.below-par-only": [],
     "inventory-lists.inventory-list.click-a-cell-to-edit": [],
     "inventory-lists.inventory-list.items-3": [],
@@ -1968,7 +1965,6 @@
     "leads.contracts.title": [],
     "leads.inbox.all-owners": [],
     "leads.inbox.all-sources": [],
-    "leads.inbox.all-statuses": [],
     "leads.inbox.assign-selected": [],
     "leads.inbox.assign-selected-to": [],
     "leads.inbox.beo-version": [
@@ -2383,9 +2379,6 @@
     "production.event-production-section.production-list": [],
     "production.event-production-section.readiness-questions": [],
     "production.overview.add-to-order-list": [],
-    "production.overview.all-events": [],
-    "production.overview.all-teams": [],
-    "production.overview.all-types": [],
     "production.overview.cancel": [],
     "production.overview.items.one": [
       "count"
@@ -2598,7 +2591,6 @@
     "purchasing.new-order-list.from": [],
     "purchasing.new-order-list.new-order-list": [],
     "purchasing.new-order-list.to": [],
-    "purchasing.page.all-statuses": [],
     "purchasing.page.delete-rule": [],
     "purchasing.page.how-an-order-list-moves": [],
     "purchasing.page.new-order-list": [],
@@ -3098,6 +3090,11 @@
     "shared.file-list.sample-attachment-preview-only": [
       "size"
     ],
+    "shared.filter-row.clear": [],
+    "shared.filter-row.clear-all": [],
+    "shared.filter-row.save-view": [],
+    "shared.filter-row.saved-views": [],
+    "shared.filter-row.view-name": [],
     "shared.fold-all.collapse": [],
     "shared.fold-all.expand": [],
     "shared.loading.default": [],
@@ -3512,6 +3509,7 @@
       "name"
     ],
     "task-lists.task-list.every-open-task-on-the": [],
+    "task-lists.task-list.include-done": [],
     "task-lists.task-list.manager-filter": [],
     "task-lists.task-list.name-these-filters-to-save.placeholder": [],
     "task-lists.task-list.new-task": [],
@@ -3978,14 +3976,12 @@
     },
     "beos.library": {
       "blocks": [
-        "files",
-        "filters"
+        "files"
       ],
       "fieldCards": []
     },
     "beos.list": {
       "blocks": [
-        "filters",
         "list"
       ],
       "fieldCards": []
@@ -3994,7 +3990,6 @@
       "blocks": [
         "calendar",
         "events",
-        "layers",
         "next-week",
         "this-week"
       ],
@@ -4037,9 +4032,7 @@
     },
     "documents.library": {
       "blocks": [
-        "documents-table",
-        "filters",
-        "types"
+        "documents-table"
       ],
       "fieldCards": []
     },
@@ -4051,8 +4044,7 @@
     },
     "documents.templates": {
       "blocks": [
-        "documents-table",
-        "filters"
+        "documents-table"
       ],
       "fieldCards": []
     },
@@ -4186,14 +4178,12 @@
     },
     "inventory.bar": {
       "blocks": [
-        "filters",
         "list"
       ],
       "fieldCards": []
     },
     "inventory.consumables": {
       "blocks": [
-        "filters",
         "list"
       ],
       "fieldCards": []
@@ -4224,7 +4214,6 @@
     },
     "inventory.list": {
       "blocks": [
-        "filters",
         "list"
       ],
       "fieldCards": []
@@ -4260,7 +4249,6 @@
     },
     "kitchen.menus": {
       "blocks": [
-        "filters",
         "menus"
       ],
       "fieldCards": []
@@ -4289,7 +4277,6 @@
         "by-channel-status",
         "by-salesperson",
         "by-source",
-        "filters",
         "totals"
       ],
       "fieldCards": []
@@ -4371,7 +4358,6 @@
     "production.overview": {
       "blocks": [
         "days",
-        "filters",
         "readiness"
       ],
       "fieldCards": []
@@ -4397,15 +4383,13 @@
     },
     "proposals.library": {
       "blocks": [
-        "files",
-        "filters"
+        "files"
       ],
       "fieldCards": []
     },
     "recipes.client-book": {
       "blocks": [
-        "dishes",
-        "filters"
+        "dishes"
       ],
       "fieldCards": []
     },
@@ -4423,7 +4407,6 @@
     },
     "recipes.list": {
       "blocks": [
-        "filters",
         "list"
       ],
       "fieldCards": []
@@ -4443,7 +4426,6 @@
       "blocks": [
         "by-date",
         "effort",
-        "filters",
         "proposals",
         "workload"
       ],
@@ -4618,7 +4600,6 @@
     },
     "staff.list": {
       "blocks": [
-        "filters",
         "list"
       ],
       "fieldCards": []
@@ -4640,7 +4621,6 @@
     },
     "tasks.all": {
       "blocks": [
-        "filters",
         "list"
       ],
       "fieldCards": []

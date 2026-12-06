@@ -33,8 +33,8 @@ import { cancelEditing, editorBar, inspector, inspectorTab, openPanel, resetPage
 // the same in edit and view, and that layouts saved before carry over.
 // Synthetic fixtures only (ADR-27).
 
-const KEY = "inventory.bar";
-const PATH = "/#/inventory/bar";
+const KEY = "inventory.photos";
+const PATH = "/#/inventory/photos";
 const viewports = [
   { width: 1920, height: 1080 },
   { width: 1024, height: 700 },
@@ -57,12 +57,12 @@ async function author(page: Page) {
   await panel.getByRole("button", { name: "Add a column to row 2" }).click();
   await panel.getByRole("button", { name: "+ Add row" }).click();
   // Pick List's cell and the empty one beside it, then Merge.
-  await pressFrame(editBlock(page, KEY, "list"));
+  await pressFrame(editBlock(page, KEY, "gallery"));
   await emptyCell(page, 1, 1).click({ modifiers: ["Shift"] });
   // Selecting List showed the dock's Inspector tab; the Grid panel's comes back (FLOW-486).
   await openGridPanel(page);
   await panel.getByRole("button", { name: "Merge", exact: true }).click();
-  await expect(editorBar(page).getByRole("status")).toHaveText("Merge row 2, columns 1–2; List fills it.");
+  await expect(editorBar(page).getByRole("status")).toHaveText("Merge row 2, columns 1–2; Photo gallery fills it.");
   await exact(page, "Row 1 height (px)", "270");
   await exact(page, "Row 1, column 1 width (%)", "40");
   await save(page);
@@ -76,13 +76,13 @@ test("an authored grid keeps its shares, merged area, empty cell and empty row a
     await page.reload();
     const label = `${viewport.width}×${viewport.height}`;
     const grid = viewGrid(page, KEY);
-    await expect(viewBlock(page, KEY, "list")).toBeVisible();
+    await expect(viewBlock(page, KEY, "gallery")).toBeVisible();
     const view = await measure(grid);
     // Rows: 30% as typed, 60% (List's code height), and a new 20% row.
     expectRowsAtLeast(view.rows, [30, 60, 20], await screenHeight(page), label);
     expect(Math.abs(view.rowCols[0][0] - (view.box.width - 12) * 0.4), `${label} column 1`).toBeLessThanOrEqual(1);
     expectFills(await boxOf(viewBlock(page, KEY, "filters")), cellBox(view, { x: 0, y: 0, w: 1 }), `${label} filters`);
-    expectFills(await boxOf(viewBlock(page, KEY, "list")), cellBox(view, { x: 0, y: 1, w: 2 }), `${label} list`);
+    expectFills(await boxOf(viewBlock(page, KEY, "gallery")), cellBox(view, { x: 0, y: 1, w: 2 }), `${label} list`);
 
     await edit(page);
     const frame = await measure(editGrid(page, KEY));
@@ -122,7 +122,7 @@ test("Inventory Bar: a card added in a new row below List starts at its boundary
     const label = `${viewport.width}×${viewport.height}`;
     // The card's margin box (a new card starts at Fit spacing, FLOW-534) fills the cell.
     expectSameBox(await marginBoxOf(card), cellBox(m, { x: 0, y: 2, w: 1 }), `${label} card`);
-    const list = await boxOf(viewBlock(page, KEY, "list"));
+    const list = await boxOf(viewBlock(page, KEY, "gallery"));
     expect(Math.abs((await marginBoxOf(card)).y - (list.y + list.height + GAP)), label).toBeLessThanOrEqual(1);
     expectRowsAtLeast(m.rows, [7.5, 60, 20], await screenHeight(page), label);
   }
@@ -136,7 +136,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
       {
         pageKey: "inventory.bar",
         updatedBy: seedUsers[0].id,
-        layout: { version: 1, blocks: [{ kind: "builtin", id: "filters", x: 0, y: 0, w: 12, h: 3 }, { kind: "builtin", id: "list", x: 0, y: 3, w: 12, h: 24 }], tables: {}, fieldBoxes: {} },
+        layout: { version: 1, blocks: [{ kind: "builtin", id: "filters", x: 0, y: 0, w: 12, h: 3 }, { kind: "builtin", id: "gallery", x: 0, y: 3, w: 12, h: 24 }], tables: {}, fieldBoxes: {} },
       },
       {
         pageKey: "dashboard.home",
@@ -191,7 +191,7 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   expectRowsAtLeast(m.rows, [11.11, 88.89], await screenHeight(page));
   await edit(page);
   await expect((await openGridPanel(page)).getByRole("textbox", { name: "Row 1 height (px)" })).toHaveValue("100");
-  await selectBlock(page, KEY, "Filters");
+  await selectBlock(page, KEY, "Photo filters");
   await (await inspectorTab(page, "Layout")).getByRole("checkbox", { name: "Show on phones" }).click();
   await save(page);
   expect((await stored(KEY))?.version).toBe(6);

@@ -44,6 +44,7 @@ import { EventTable } from "./event-list";
 import { EventsHeading } from "./events-heading";
 import { NewEventButton } from "./new-event";
 import { LayoutItem, LayoutRow } from "../../app/live-edit/layout-row";
+import { filterCount, type FilterState } from "../../components/filter-row";
 import "./calendar.css";
 
 // The Events screen's Overview tab (FLOW-294; FLOW-265, FLOW-63, ADR-19). Only
@@ -218,6 +219,17 @@ export function CalendarPage() {
     );
   const setFilter = (key: Exclude<keyof CalendarFilter, "layers">, values: string[]) =>
     set({ ...calendarFilterToParams(current), [key]: values.join(",") });
+  // FLOW-586: Clear empties the filters (layers stay), written to the address
+  // so the saved default view doesn't come back.
+  const filterKeys = ["status", "type", "owner", "staff", "venue"] as const;
+  const filters: FilterState = {
+    value: Object.fromEntries(filterKeys.map((key) => [key, filter[key]])),
+    empty: Object.fromEntries(filterKeys.map((key) => [key, []])),
+    apply: (value) => set(calendarFilterToParams({
+      ...current,
+      ...Object.fromEntries(filterKeys.map((key) => [key, Array.isArray(value[key]) ? (value[key] as string[]) : []])),
+    } as CalendarFilter)),
+  };
   // The layers dropdown (FLOW-332): the calendar layers, and My Google Calendar
   // when it is connected. Google keeps its own "?gcal=0" switch.
   const chooseLayers = (chosen: string[]) => {
@@ -315,13 +327,52 @@ export function CalendarPage() {
     } else navigate(String(click.event.extendedProps.path));
   };
   const roleDefaults = views.data?.roles ?? null;
+  const viewControls = (
+      <div className="calendar-views" data-testid="calendar-views">
+        <Button variant="ghost" onClick={() => void saveView(() => calendarApi.saveMine(current), "Saved as your default view.")}>
+          <T id="calendar.calendar-page.save-my-view">Save as my default view</T>
+        </Button>
+        {views.data?.source === "mine" && (
+          <Button variant="ghost" onClick={() => void saveView(() => calendarApi.saveMine(null), "Your saved view is cleared.")}>
+            <T id="calendar.calendar-page.clear-my-view">Clear my view</T>
+          </Button>
+        )}
+        {roleDefaults && (
+          <Dropdown
+            variant="filter"
+            aria-label="Save as role default"
+            data-testid="calendar-role-default"
+            value=""
+            placeholder={<T id="calendar.calendar-page.save-role-default">Save as default for a role…</T>}
+            options={roles.map((role) => ({
+              value: role,
+              label: (
+                <>
+                  {roleLabel(role)}
+                  {roleDefaults[role] && <small> <T id="calendar.calendar-page.role-has-default">(has a default)</T></small>}
+                </>
+              ),
+              text: roleLabel(role),
+            }))}
+            onValueChange={(role) => {
+              if (!role) return;
+              void saveView(() => calendarApi.saveRole(role as Role, current), `Saved as the default view for ${roleLabel(role)}.`);
+            }}
+          />
+        )}
+        {viewMessage && <span role="status" className="muted">{viewMessage}</span>}
+        <ErrorText message={viewError} />
+      </div>
+  );
 
   return (
     <>
       <EventsHeading tab="overview"><LayoutItem id="events-screen.calendar.new-event" name="New event"><NewEventButton /></LayoutItem></EventsHeading>
       <PageGrid pageKey="calendar.page">
-      <Block id="layers" name="Filters and layers" h={3}>
-      <FilterBar table="events.event-table">
+      {/* FLOW-586: the filters and layers head the Calendar organizer; the
+          calendar's own default views sit on the right of its filter row. */}
+      <Block id="calendar" name="Calendar" h={30}>
+      <FilterBar table="events.event-table" actionsOf="calendar.page.calendar" state={filters} views={false} actions={viewControls}>
         <Dropdown
           multiple
           checkboxes
@@ -330,6 +381,8 @@ export function CalendarPage() {
           aria-label="Status"
           data-testid="calendar-status"
           value={filter.status}
+          className={filter.status.length ? "is-filtering" : undefined}
+          summary={filterCount("Status", filter.status)}
           placeholder={<T id="calendar.calendar-page.all-statuses">All statuses</T>}
           options={calendarStatusGroups.map((value) => ({
             value,
@@ -346,6 +399,8 @@ export function CalendarPage() {
           aria-label="Event type"
           data-testid="calendar-type"
           value={filter.type}
+          className={filter.type.length ? "is-filtering" : undefined}
+          summary={filterCount("Event type", filter.type)}
           placeholder={<T id="calendar.calendar-page.all-event-types">All event types</T>}
           options={typeOptions}
           onValueChange={(next) => setFilter("type", next)}
@@ -358,6 +413,8 @@ export function CalendarPage() {
           aria-label="Owner"
           data-testid="calendar-owner"
           value={filter.owner}
+          className={filter.owner.length ? "is-filtering" : undefined}
+          summary={filterCount("Owner", filter.owner)}
           placeholder={<T id="calendar.calendar-page.all-owners">All owners</T>}
           options={[meOption, ...owners.filter((person) => person.id !== userId).map((person) => ({ value: person.id, label: person.name }))]}
           onValueChange={(next) => setFilter("owner", next)}
@@ -370,6 +427,8 @@ export function CalendarPage() {
           aria-label="Staff"
           data-testid="calendar-staff"
           value={filter.staff}
+          className={filter.staff.length ? "is-filtering" : undefined}
+          summary={filterCount("Staff", filter.staff)}
           placeholder={<T id="calendar.calendar-page.all-staff">All staff</T>}
           options={[meOption, ...staffOptions.filter((person) => person.value !== userId)]}
           onValueChange={(next) => setFilter("staff", next)}
@@ -382,6 +441,8 @@ export function CalendarPage() {
           aria-label="Venue"
           data-testid="calendar-venue"
           value={filter.venue}
+          className={filter.venue.length ? "is-filtering" : undefined}
+          summary={filterCount("Venue", filter.venue)}
           placeholder={<T id="calendar.calendar-page.all-venues">All venues</T>}
           options={venueOptions}
           onValueChange={(next) => setFilter("venue", next)}
@@ -418,47 +479,10 @@ export function CalendarPage() {
         />
         <GoogleCalendarControls />
       </FilterBar>
-      <div className="calendar-views" data-testid="calendar-views">
-        <Button variant="ghost" onClick={() => void saveView(() => calendarApi.saveMine(current), "Saved as your default view.")}>
-          <T id="calendar.calendar-page.save-my-view">Save as my default view</T>
-        </Button>
-        {views.data?.source === "mine" && (
-          <Button variant="ghost" onClick={() => void saveView(() => calendarApi.saveMine(null), "Your saved view is cleared.")}>
-            <T id="calendar.calendar-page.clear-my-view">Clear my view</T>
-          </Button>
-        )}
-        {roleDefaults && (
-          <Dropdown
-            variant="filter"
-            aria-label="Save as role default"
-            data-testid="calendar-role-default"
-            value=""
-            placeholder={<T id="calendar.calendar-page.save-role-default">Save as default for a role…</T>}
-            options={roles.map((role) => ({
-              value: role,
-              label: (
-                <>
-                  {roleLabel(role)}
-                  {roleDefaults[role] && <small> <T id="calendar.calendar-page.role-has-default">(has a default)</T></small>}
-                </>
-              ),
-              text: roleLabel(role),
-            }))}
-            onValueChange={(role) => {
-              if (!role) return;
-              void saveView(() => calendarApi.saveRole(role as Role, current), `Saved as the default view for ${roleLabel(role)}.`);
-            }}
-          />
-        )}
-        {viewMessage && <span role="status" className="muted">{viewMessage}</span>}
-        <ErrorText message={viewError} />
-      </div>
       {googleResults[googleResult] && (
         <p role="status" className="muted">{googleResults[googleResult]}</p>
       )}
       {googleShown && googleEvents.error && <ErrorText message={googleEvents.error} />}
-      </Block>
-      <Block id="calendar" name="Calendar" h={30}>
       <div className="calendar-toolbar">
         {/* FLOW-432: the date controls and the view switch swap sides in live edit. */}
         <LayoutRow rowKey="calendar.toolbar">

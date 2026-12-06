@@ -86,6 +86,8 @@ type Common = {
   // FLOW-262: an "Add" box at the bottom of the list. Shown only when given.
   creatable?: {
     label?: ReactNode;
+    // The name box's placeholder, in place of "Add…".
+    placeholder?: string;
     // Resolves to the new option's value, which is then selected.
     onCreate: (name: string) => Promise<string | void> | string | void;
   };
@@ -548,8 +550,8 @@ export function Dropdown(props: DropdownProps) {
                 }}
               >
                 <input
-                  aria-label="Add option"
-                  placeholder={addPlaceholder}
+                  aria-label={creatable.placeholder ?? "Add option"}
+                  placeholder={creatable.placeholder ?? addPlaceholder}
                   data-copy-id="shared.dropdown.add.placeholder"
                   value={draft}
                   maxLength={80}

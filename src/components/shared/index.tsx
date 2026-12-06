@@ -64,6 +64,7 @@ import { usePageLayoutContext } from "../../app/live-edit/layout-context";
 import { layoutTables } from "../../../shared/layout";
 import { filterRows } from "../../../shared/table-filters";
 import { LayoutFilterBar, useTableFilterValues } from "../table-filters";
+import { FilterRowEnd, TableActions, type FilterState } from "../filter-row";
 import { fieldAvailable } from "../../../shared/field-availability";
 import { useTableWidths } from "./table-widths";
 import type { SourceKey } from "../../../shared/fields/types";
@@ -303,10 +304,37 @@ export function SearchInput({
 // built-in filters that can be hidden and moved.
 // Without a table, its children are row items (FLOW-432) the Admin can move,
 // style and delete, keyed by the block it sits in.
-export function FilterBar({ table, children }: { table?: string; children: ReactNode }) {
+// FLOW-586: the bar is a Table organizer's filter row, inside its organizer:
+// the filters, then Clear (greyed when nothing is set; `state` is what it
+// resets), then the table's actions on the right: Saved views (per table, of
+// `state`), the page's own `actions`, and the Columns editor and Export CSV of
+// the DataTable whose key is `actionsOf` (default `table`).
+export function FilterBar({
+  table,
+  children,
+  state,
+  actionsOf,
+  views = true,
+  actions,
+}: {
+  table?: string;
+  children: ReactNode;
+  state?: FilterState;
+  actionsOf?: string;
+  views?: boolean;
+  actions?: ReactNode;
+}) {
   const blockId = useLayoutBlockId();
-  if (table) return <LayoutFilterBar table={table}>{children}</LayoutFilterBar>;
-  return blockId ? <FilterRow rowKey={`${blockId}.filters`}>{children}</FilterRow> : <div className="filter-bar">{children}</div>;
+  const bar = table
+    ? <LayoutFilterBar table={table}>{children}</LayoutFilterBar>
+    : blockId ? <FilterRow rowKey={`${blockId}.filters`}>{children}</FilterRow> : <div className="filter-bar">{children}</div>;
+  const key = actionsOf ?? table;
+  return (
+    <div className="filter-row" data-filter-row={key}>
+      {bar}
+      <FilterRowEnd table={key} picks={table} state={state} views={views} actions={actions} />
+    </div>
+  );
 }
 export function Select({
   value,
@@ -624,7 +652,8 @@ function DataTableView<Row>({
     >
       {selection && selecting.bar}
       {(exportName || editor) && (
-        <div className="table-toolbar">
+        // FLOW-586: in this table's filter row when it has one.
+        <TableActions table={tableKey}>
           {editor}
           <ErrorText message={exportError} />
           {exportName && <Button
@@ -637,7 +666,7 @@ function DataTableView<Row>({
               ? <T id="shared.data-table.export-csv">Export CSV</T>
               : <Plural id="shared.data-table.exporting-rows" count={exporting} one="Exporting… {count} row" other="Exporting… {count} rows" />}
           </Button>}
-        </div>
+        </TableActions>
       )}
       <TableRemoveContext.Provider value={selection?.onDelete ? selecting.remove : null}>
       <TableRowIdContext.Provider value={selection?.onDelete ? (selection.rowId as (row: unknown) => string) : null}>

@@ -41,6 +41,7 @@ import { Attachments } from "../common/attachments";
 import { RoundCheck } from "../../components/ui/round-check";
 import { useTableWhere } from "../../components/table-filters";
 import { T, useCopy, LabelT } from "../../app/copy";
+import { useFilterSet } from "../../components/filter-row";
 
 const contactRoleLabels = { manager: "Manager", coordinator: "Coordinator" };
 
@@ -51,6 +52,7 @@ export function VenueList() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [archived, setArchived] = useState(false);
+  const filters = useFilterSet({ search: [search, setSearch, ""], archived: [archived, setArchived, false] });
   const [create, setCreate] = useState(false);
   // The API searches names and addresses across every venue (FLOW-179).
   const term = useDebounced(search.trim());
@@ -107,30 +109,30 @@ export function VenueList() {
           </Button>
         </Allowed>
       </PageHeader>
-      <FilterBar table="venues.venue-list">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={searchVenuesPlaceholder} copyId="venues.venue-list.search-venues.placeholder"
-        />
-        <label className="checkbox-filter">
-          <RoundCheck
-            checked={archived}
-            onChange={(e) => setArchived(e.target.checked)}
-          />
-          <T id="venues.venue-list.show-archived">Show archived</T>
-        </label>
-        <span className="result-count">
-          {venues.hasMore ? <T id="venues.venue-list.venues-2" values={{ dataCount: data.length }}>{"{dataCount}+ venues"}</T> : <T id="venues.venue-list.venues-3" values={{ dataCount: data.length }}>{"{dataCount} venues"}</T>}
-        </span>
-      </FilterBar>
-      {venues.error ? (
-        <ErrorText message={venues.error} />
-      ) : venues.loading && !venues.data ? (
-        <LoadingSkeleton />
-      ) : (
-        <PageGrid pageKey="venues.list">
-          <Block id="list" name="List" h={24}>
+      <PageGrid pageKey="venues.list">
+        <Block id="list" name="List" h={24}>
+          <FilterBar table="venues.venue-list" state={filters}>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder={searchVenuesPlaceholder} copyId="venues.venue-list.search-venues.placeholder"
+            />
+            <label className="checkbox-filter">
+              <RoundCheck
+                checked={archived}
+                onChange={(e) => setArchived(e.target.checked)}
+              />
+              <T id="venues.venue-list.show-archived">Show archived</T>
+            </label>
+            <span className="result-count">
+              {venues.hasMore ? <T id="venues.venue-list.venues-2" values={{ dataCount: data.length }}>{"{dataCount}+ venues"}</T> : <T id="venues.venue-list.venues-3" values={{ dataCount: data.length }}>{"{dataCount} venues"}</T>}
+            </span>
+          </FilterBar>
+          {venues.error ? (
+            <ErrorText message={venues.error} />
+          ) : venues.loading && !venues.data ? (
+            <LoadingSkeleton />
+          ) : (
           <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="venues.venue-list"
             data={data}
             columns={columns}
@@ -140,9 +142,9 @@ export function VenueList() {
             exportAll={venues.loadAll}
             paging={venues}
           />
+          )}
         </Block>
-          </PageGrid>
-      )}
+      </PageGrid>
       {create && (
         <VenueForm
           onClose={() => setCreate(false)}

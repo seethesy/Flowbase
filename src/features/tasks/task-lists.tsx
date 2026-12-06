@@ -3,7 +3,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { taskDueBucketLabels, taskDueBuckets, taskFilterSchema, taskPriorities, taskPriorityLabels, taskPrioritySchema, taskStatuses, taskStatusLabels, taskStatusSchema, taskTypeLabels, taskTypeSchema, taskTypes, type TaskFilter, type TaskSummary, type TaskUpdate } from "../../../shared/tasks";
+import { taskDueBucketLabels, taskDueBuckets, taskFilterSchema, taskFilterValues, taskPriorities, taskPriorityLabels, taskPrioritySchema, taskStatuses, taskStatusLabels, taskStatusSchema, taskTypeLabels, taskTypeSchema, taskTypes, type TaskFilter, type TaskSummary, type TaskUpdate } from "../../../shared/tasks";
 import { type FlowEvent } from "../../../shared/core-records";
 import { mayManageTask, taskScope } from "../../../shared/policy";
 import { businessTimeToUtc, formatBusinessDate, isBusinessTime, utcToBusinessTime } from "../../../shared/time";
@@ -17,6 +17,8 @@ import { dateTimeLabel } from "../inventory/inventory-labels";
 import { T, useCopy, LabelT, joined } from "../../app/copy";
 import { NewTaskDrawer, names, useActiveStaff, useUpcomingEvents } from "./task-form";
 import { TaskTable } from "./task-table";
+import { MultiFilter, type FilterState } from "../../components/filter-row";
+import { RoundCheck } from "../../components/ui/round-check";
 import "./tasks.css";
 
 // Task lists (FLOW-59/60/61): the communal list at /tasks/all with filters and
@@ -253,6 +255,10 @@ export function TaskList() {
   const matchingView = views.data?.find(
     (view) => JSON.stringify(view.filter) === JSON.stringify(filterFrom(params)),
   );
+  const changeList = (field: "type" | "status" | "overseerId" | "eventId", values: string[]) =>
+    setFilter({ ...filter, [field]: values.join(",") || undefined });
+  // FLOW-586: what Clear resets; the saved views are the server's (FLOW-59).
+  const filters: FilterState = { value: filter, empty: {}, apply: (value) => setFilter(filterFrom(new URLSearchParams(value as Record<string, string>))) };
   const saveView = async (e: FormEvent) => {
     e.preventDefault();
     if (!viewName.trim()) return;
@@ -265,6 +271,54 @@ export function TaskList() {
       setError((err as Error).message);
     }
   };
+  const savedViews = (
+    <span className="task-views">
+      <Dropdown
+        variant="filter"
+        aria-label="Saved view"
+        value={matchingView?.id ?? ""}
+        onChange={(e) => {
+          const view = views.data?.find((option) => option.id === e.target.value);
+          setFilter(view ? view.filter : {});
+        }}
+      >
+        <option value="">{matchingView ? "All tasks" : "Saved views"}</option>
+        {views.data?.map((view) => (
+          <option key={view.id} value={view.id}>
+            {view.name}
+          </option>
+        ))}
+      </Dropdown>
+      <form className="task-inline-form" onSubmit={saveView}>
+        <input
+          aria-label="View name"
+          placeholder={nameTheseFiltersToSavePlaceholder} data-copy-id="task-lists.task-list.name-these-filters-to-save.placeholder"
+          maxLength={80}
+          value={viewName}
+          onChange={(e) => setViewName(e.target.value)}
+        />
+        <Button type="submit" variant="outline" disabled={!viewName.trim()}>
+          <T id="task-lists.task-list.save-view">Save view</T>
+        </Button>
+      </form>
+      {matchingView && (
+        <Button
+          variant="destructive"
+          onClick={async () => {
+            setError("");
+            try {
+              await tasksApi.deleteView(matchingView.id);
+              views.reload();
+            } catch (err) {
+              setError((err as Error).message);
+            }
+          }}
+        >
+          <T id="task-lists.task-list.delete-view" values={{ name: matchingView.name }}>{"Delete view “{name}”"}</T>
+        </Button>
+      )}
+    </span>
+  );
   return (
     <>
       <TrailBackLink to="/tasks">
@@ -282,23 +336,10 @@ export function TaskList() {
       </PageHeader>
       <ErrorText message={error} />
       <PageGrid pageKey="tasks.all">
-      <Block id="filters" name="Filters" h={6}>
-      <FilterBar table="tasks.all.table">
-        <Dropdown
-          aria-label="Saved view"
-          value={matchingView?.id ?? ""}
-          onChange={(e) => {
-            const view = views.data?.find((option) => option.id === e.target.value);
-            setFilter(view ? view.filter : {});
-          }}
-        >
-          <option value="">{matchingView ? "All tasks" : "Saved views"}</option>
-          {views.data?.map((view) => (
-            <option key={view.id} value={view.id}>
-              {view.name}
-            </option>
-          ))}
-        </Dropdown>
+      <Block id="list" name="Task list" h={24}>
+      {/* FLOW-586: the filters sit in the task table; its server-kept saved
+          views are on the right of the filter row. */}
+      <FilterBar table="tasks.all.table" state={filters} views={false} actions={savedViews}>
         <Dropdown
           aria-label="Whose tasks"
           value={filter.mine ?? ""}
@@ -307,57 +348,20 @@ export function TaskList() {
           <option value="">Everyone's</option>
           <option value="true">Mine</option>
         </Dropdown>
-        <Dropdown
-          aria-label="Type"
-          value={filter.type ?? ""}
-          onChange={(e) => change("type", e.target.value)}
-        >
-          <option value="">All types</option>
-          {taskTypes.map((option) => (
-            <option key={option} value={option}>
-              {taskTypeLabels[option]}
-            </option>
-          ))}
-        </Dropdown>
-        <Dropdown
-          aria-label="Assignee"
-          value={filter.unassigned ? "none" : (filter.assigneeId ?? "")}
-          onChange={(e) =>
-            setFilter({
-              ...filter,
-              assigneeId: e.target.value && e.target.value !== "none" ? e.target.value : undefined,
-              unassigned: e.target.value === "none" ? "true" : undefined,
-            })
-          }
-        >
-          <option value="">Anyone</option>
-          <option value="none">Unassigned</option>
-          {staff.map((member) => (
-            <option key={member.id} value={member.id}>
-              {member.name}
-            </option>
-          ))}
-        </Dropdown>
-        <Dropdown
-          aria-label={managerFilterLabel}
-          value={filter.overseerId ?? ""}
-          onChange={(e) => change("overseerId", e.target.value)}
-        >
-          <option value="">Any manager</option>
-          {staff.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
-        </Dropdown>
-        <Dropdown
-          aria-label="Event"
-          value={filter.eventId ?? ""}
-          onChange={(e) => change("eventId", e.target.value)}
-        >
-          <option value="">Any event</option>
-          {events.map((option: FlowEvent) => (
-            <option key={option.id} value={option.id}>
-              {option.title} ({formatBusinessDate(option.date)})
-            </option>
-          ))}
-        </Dropdown>
+        <MultiFilter label="Type" value={taskFilterValues(filter.type)} onChange={(values) => changeList("type", values)}
+          options={taskTypes.map((option) => ({ value: option, label: taskTypeLabels[option] }))} />
+        <MultiFilter label="Assignee"
+          value={[...(filter.unassigned ? ["none"] : []), ...taskFilterValues(filter.assigneeId)]}
+          onChange={(values) => setFilter({
+            ...filter,
+            assigneeId: values.filter((value) => value !== "none").join(",") || undefined,
+            unassigned: values.includes("none") ? "true" : undefined,
+          })}
+          options={[{ value: "none", label: "Unassigned" }, ...staff.map((member) => ({ value: member.id, label: member.name }))]} />
+        <MultiFilter label={managerFilterLabel} value={taskFilterValues(filter.overseerId)} onChange={(values) => changeList("overseerId", values)}
+          options={staff.map((member) => ({ value: member.id, label: member.name }))} />
+        <MultiFilter label="Event" value={taskFilterValues(filter.eventId)} onChange={(values) => changeList("eventId", values)}
+          options={events.map((option: FlowEvent) => ({ value: option.id, label: `${option.title} (${formatBusinessDate(option.date)})` }))} />
         <Dropdown
           aria-label="Due"
           value={filter.due ?? ""}
@@ -370,61 +374,16 @@ export function TaskList() {
             </option>
           ))}
         </Dropdown>
-        <Dropdown
-          aria-label="Status"
-          value={filter.status ?? (filter.includeDone ? "any" : "")}
-          onChange={(e) =>
-            setFilter({
-              ...filter,
-              status:
-                e.target.value && e.target.value !== "any"
-                  ? (e.target.value as TaskFilter["status"])
-                  : undefined,
-              includeDone: e.target.value === "any" ? "true" : undefined,
-            })
-          }
-        >
-          <option value="">Open</option>
-          <option value="any">Any status</option>
-          {taskStatuses.map((option) => (
-            <option key={option} value={option}>
-              {taskStatusLabels[option]}
-            </option>
-          ))}
-        </Dropdown>
-      </FilterBar>
-      <div className="task-views">
-        <form className="task-inline-form" onSubmit={saveView}>
-          <input
-            aria-label="View name"
-            placeholder={nameTheseFiltersToSavePlaceholder} data-copy-id="task-lists.task-list.name-these-filters-to-save.placeholder"
-            maxLength={80}
-            value={viewName}
-            onChange={(e) => setViewName(e.target.value)}
-          />
-          <Button type="submit" variant="outline" disabled={!viewName.trim()}>
-            <T id="task-lists.task-list.save-view">Save view</T>
-          </Button>
-        </form>
-        {matchingView && (
-          <Button
-            variant="destructive"
-            onClick={async () => {
-              setError("");
-              try {
-                await tasksApi.deleteView(matchingView.id);
-                views.reload();
-              } catch (err) {
-                setError((err as Error).message);
-              }
-            }}
-          >
-            <T id="task-lists.task-list.delete-view" values={{ name: matchingView.name }}>{"Delete view “{name}”"}</T>
-          </Button>
+        {/* None chosen: the open tasks, and the done ones with Include done. */}
+        <MultiFilter label="Status" value={taskFilterValues(filter.status)} onChange={(values) => changeList("status", values)}
+          options={taskStatuses.map((option) => ({ value: option, label: taskStatusLabels[option] }))} />
+        {!filter.status && (
+          <label className="checkbox-filter">
+            <RoundCheck checked={Boolean(filter.includeDone)} onChange={(e) => change("includeDone", e.target.checked ? "true" : "")} />
+            <T id="task-lists.task-list.include-done">Include done</T>
+          </label>
         )}
-      </div>
-      </Block>
-      <Block id="list" name="Task list" h={24}>
+      </FilterBar>
       {list.error ? (
         <ErrorText message={list.error} />
       ) : !list.data ? (
