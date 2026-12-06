@@ -149,7 +149,7 @@ test("an Admin gives a card row its own columns, sets one to 30%, merges two cel
   // By its label: focused, it is selected and its mini toolbar adds text.
   const name = editor.locator(".layout-card-box-frame").and(page.getByLabel(/^Event, row \d/));
   await name.focus();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(name).toHaveAttribute("aria-label", /row 1, column 2/);

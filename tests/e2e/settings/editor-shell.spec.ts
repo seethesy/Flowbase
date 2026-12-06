@@ -8,13 +8,12 @@ import { choose } from "../dropdown";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
 import { builtin, editBlock, namedBlock, openGridPanel, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { addCard, cancelEditing, editorBar, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing } from "../live-edit";
+import { addCard, cancelEditing, editorBar, editorPanel, editPage, inspector, inspectorTab, saveAndExit, select, selectElement, startEditing } from "../live-edit";
 
 // FLOW-455 on the real Worker and database: the Workspace Builder's editor
-// shell. A labelled Edit page button for Admins; the top bar (page and scope,
-// Undo and Redo, Preview as, Cancel, Save changes ▾), the tool rail with
-// panels that dock, float and close (remembered), the breadcrumb, and the
-// selection's mini toolbar with Lock.
+// shell. A labelled Edit page button for Admins; the top bar (Undo and Redo,
+// the Page dropdown, Preview as, Cancel, Save changes ▾), the one editor panel
+// that docks and floats (FLOW-576), and the selection's mini toolbar with Lock.
 
 const KEY = "inventory.bar";
 const PATH = "/#/inventory/bar";
@@ -36,14 +35,14 @@ async function seed(page: Page) {
 async function moveFilters(page: Page, back = false) {
   const filters = namedBlock(page, KEY, "Filters");
   await filters.focus();
-  // Picked up, the frame's label changes; the keys go to the focused frame.
-  await page.keyboard.press("Enter");
+  // Picked up (Space, FLOW-578), the frame's label changes; the keys go to the focused frame.
+  await page.keyboard.press("Space");
   await page.keyboard.press(back ? "ArrowLeft" : "ArrowRight");
   await page.keyboard.press("Enter");
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", back ? /row 1, column 1/ : /row 1, column 2/);
 }
 
-test("an Admin's Edit page opens the top bar, the rail and the breadcrumb; there is no device switcher; a non-Admin has no Edit page (AC1, AC6)", async ({ page, browser }) => {
+test("an Admin's Edit page opens the top bar and the editor panel; there is no device switcher; a non-Admin has no Edit page (AC1, AC6)", async ({ page, browser }) => {
   await seed(page);
   await expect(page.getByRole("button", { name: "Edit screen text" })).toHaveCount(0);
   await startEditing(page);
@@ -51,17 +50,17 @@ test("an Admin's Edit page opens the top bar, the rail and the breadcrumb; there
   for (const name of ["Undo", "Redo", "Cancel"]) await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Save changes" })).toBeDisabled();
   await expect(bar.getByRole("combobox", { name: "Preview as" })).toBeVisible();
-  for (const name of ["Add", "Structure", "Grid", "Words", "Deleted"])
-    await expect(page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name, exact: true })).toBeVisible();
-  const crumbs = page.getByRole("navigation", { name: "Selection" });
-  await expect(crumbs).toBeVisible();
+  // FLOW-576: one panel with four tabs; FLOW-577: no breadcrumb.
+  for (const name of ["Inspector", "Add", "Grid", "Deleted"])
+    await expect(page.getByRole("tablist", { name: "Editor panel tabs" }).getByRole("tab", { name, exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Selection" })).toHaveCount(0);
   // AC6: no Desktop / Tablet / Phone switcher.
   for (const name of [/^Desktop$/, /^Tablet$/, /^Phone$/]) await expect(bar.getByRole("button", { name })).toHaveCount(0);
-  // The breadcrumb follows the selection; Esc selects its parent.
+  // The Inspector follows the selection; Esc on an organizer clears it (FLOW-578).
   await select(page, namedBlock(page, KEY, "List"), "List");
-  await expect(crumbs).toHaveText(/Row 1 \(270 px\)\s*›\s*Column 2\s*›\s*List$/);
+  await expect(inspector(page).locator(".editor-inspector-title")).toHaveText("List");
   await page.keyboard.press("Escape");
-  await expect(crumbs).not.toContainText("List");
+  await expect(inspector(page).locator(".editor-inspector-title")).toHaveText("Nothing selected");
   await cancelEditing(page);
 
   const context = await browser.newContext();
@@ -148,11 +147,11 @@ test("a locked card can't be moved or deleted; unlocking restores both (AC4)", a
   // The keyboard can't pick it up, and List can't be swapped onto it.
   const filters = namedBlock(page, KEY, "Filters");
   await filters.focus();
-  await filters.press("Enter");
+  await filters.press("Space");
   await expect(editorBar(page).getByRole("status")).toHaveText("Filters is locked. Unlock it to move it.");
   const list = namedBlock(page, KEY, "List");
   await list.focus();
-  await list.press("Enter");
+  await list.press("Space");
   await list.press("ArrowLeft");
   await list.press("Enter");
   await expect(editorBar(page).getByRole("status")).toHaveText("Filters is locked. Unlock it first.");
@@ -169,49 +168,39 @@ test("a locked card can't be moved or deleted; unlocking restores both (AC4)", a
   await cancelEditing(page);
 });
 
-test("panels dock, float and close; after a reload the editor opens in its default view (AC5, FLOW-536 AC1)", async ({ page }) => {
+test("the editor panel floats and docks back; after a reload the editor opens in its default view (FLOW-576 AC3, FLOW-536 AC1)", async ({ page }) => {
   await seed(page);
   await startEditing(page);
-  let panel = await openGridPanel(page);
+  const panel = editorPanel(page);
   await expect(panel).toHaveAttribute("data-mode", "docked");
-  await panel.getByRole("button", { name: "Float Grid panel" }).click();
+  await panel.getByRole("button", { name: "Float editor panel" }).click();
   await expect(panel).toHaveAttribute("data-mode", "floating");
-  // Drag it by its header.
-  const header = panel.locator(".editor-floating-header strong");
-  const start = (await header.boundingBox())!;
-  await page.mouse.move(start.x + 10, start.y + 5);
+  // Drag it by its head.
+  const head = panel.locator(".editor-panel-head");
+  const start = (await head.boundingBox())!;
+  await page.mouse.move(start.x + start.width - 70, start.y + 4);
   await page.mouse.down();
-  await page.mouse.move(start.x + 210, start.y + 105, { steps: 6 });
+  await page.mouse.move(start.x + start.width + 130, start.y + 104, { steps: 6 });
   await page.mouse.up();
   const moved = (await panel.boundingBox())!;
   expect(moved.x).toBeGreaterThan(start.x + 100);
-  await panel.getByRole("button", { name: "Close Grid panel" }).click();
-  await expect(panel).toHaveCount(0);
-  // FLOW-536: nothing about the panels is kept; the editor reopens docked.
+  // FLOW-536: nothing about the panel is kept; the editor reopens docked.
   await page.reload();
   await startEditing(page);
   await expect(page.locator('[data-mode="floating"]')).toHaveCount(0);
-  panel = await openGridPanel(page);
-  await expect(panel).toHaveAttribute("data-mode", "docked");
-  await panel.getByRole("button", { name: "Close Grid panel" }).click();
-  await expect(panel).toHaveCount(0);
-  // The inspector docks, floats and closes the same way, for a selected card.
+  await expect(editorPanel(page)).toHaveAttribute("data-mode", "docked");
+  // Selecting a card shows it on the Inspector tab.
+  await openGridPanel(page);
   await select(page, namedBlock(page, KEY, "List"), "List");
-  const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await expect(inspector.getByRole("tab", { name: "Layout" })).toBeVisible();
-  await inspector.getByRole("button", { name: "Close Inspector" }).click();
-  await expect(inspector).toHaveCount(0);
-  await editorBar(page).getByRole("button", { name: "Open inspector" }).click();
-  await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
+  await expect(inspector(page).getByRole("tab", { name: "Layout" })).toBeVisible();
 });
 
 test("Fill the whole space is on by default and can be turned off in the inspector's Layout tab (FLOW-461 toggle)", async ({ page }) => {
   await seed(page);
   await startEditing(page);
   await select(page, namedBlock(page, KEY, "Filters"), "Filters");
-  const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await inspector.getByRole("tab", { name: "Layout" }).click();
-  const fill = inspector.getByRole("checkbox", { name: "Fill the whole space" });
+  await inspector(page).getByRole("tab", { name: "Layout" }).click();
+  const fill = inspector(page).getByRole("checkbox", { name: "Fill the whole space" });
   await expect(fill).toBeChecked();
   await fill.uncheck();
   await saveAndExit(page);
@@ -229,7 +218,7 @@ test("Preview as a role shows the page as that role sees it, without edit chrome
   await choose(editorBar(page).getByRole("combobox", { name: "Preview as" }), { label: "Salesperson" });
   await expect(viewBlock(page, KEY, "list")).toHaveCount(0);
   await expect(viewBlock(page, KEY, "filters")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Editor tools" })).toHaveCount(0);
+  await expect(editorPanel(page)).toHaveCount(0);
   await editorBar(page).getByRole("button", { name: "Back to editing" }).click();
   await expect(editBlock(page, KEY, "list")).toBeVisible();
   await cancelEditing(page);
@@ -238,7 +227,8 @@ test("Preview as a role shows the page as that role sees it, without edit chrome
 // ---- FLOW-480: headings, text, buttons, filter bars and tables are selectable ----
 // ---- FLOW-460: their inspectors (button colors, a table's settings in one place) --
 
-const crumbsOf = (page: Page) => page.getByRole("navigation", { name: "Selection" });
+// FLOW-577: no breadcrumb; the Inspector tab names the selection.
+const selectedName = (page: Page) => inspector(page).locator(".editor-inspector-title");
 const storedOf = async (pageKey: string) =>
   browserDb(async (db) => (await db.select().from(uiLayout).where(eq(uiLayout.pageKey, pageKey)))[0]?.layout as LayoutDoc | undefined);
 
@@ -247,7 +237,7 @@ test("FLOW-480 AC1, AC5: the Proposals heading selects with Edit words, Style an
   await page.goto("/#/proposals");
   await startEditing(page);
   await selectElement(page, "Page heading");
-  await expect(crumbsOf(page)).toHaveText(/Page heading$/);
+  await expect(selectedName(page)).toHaveText("Page heading");
   const tools = page.getByRole("toolbar", { name: "Page heading tools" });
   for (const name of ["Edit words: Page heading", "Style Page heading", "Delete Page heading"])
     await expect(tools.getByRole("button", { name, exact: true })).toBeVisible();
@@ -315,19 +305,19 @@ test("FLOW-480 AC3: a filter bar and a table are selected, hidden, and Undo brin
   await cancelEditing(page);
 });
 
-test("FLOW-480 AC4: Esc from a card's heading selects the card, then its row", async ({ page }) => {
+test("FLOW-480 AC4, FLOW-578 AC5: Esc from a card's heading selects the card, then clears the selection", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   await startEditing(page);
   await selectElement(page, "Notes title");
-  await expect(crumbsOf(page)).toHaveText(/Notes title$/);
+  await expect(selectedName(page)).toHaveText(/Notes title$/);
   await page.keyboard.press("Escape");
-  await expect(crumbsOf(page)).not.toContainText("Notes title");
+  await expect(selectedName(page)).not.toContainText("Notes title");
   await expect(page.getByRole("toolbar", { name: /tools$/ })).toHaveCount(1);
   await page.keyboard.press("Escape");
-  // The breadcrumb starts with the page's scope ("Event").
-  await expect(crumbsOf(page)).toHaveText(/›\s*Row \d+ \(\d+ px\)\s*$/);
+  await expect(selectedName(page)).toHaveText("Nothing selected");
+  await expect(page.getByRole("toolbar", { name: /tools$/ })).toHaveCount(0);
   await cancelEditing(page);
 });
 

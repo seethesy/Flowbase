@@ -4307,10 +4307,9 @@ button.layout-box-remove { color: var(--info); }
 :root {
   --editor: #4f46e5;
   --editor-soft: #eef2ff;
-  --editor-rail: 64px;
-  --editor-panel: 300px;
-  /* FLOW-486: the one dock on the right; its width is the Admin's (editor-shell.tsx). */
-  --editor-dock: 320px;
+  /* FLOW-576: the one editor panel, docked on the left; its width is the Admin's
+     (editor-shell.tsx), and it starts under the top bar (--editor-top). */
+  --editor-dock: 360px;
 }
 .editor-top-bar {
   position: sticky;
@@ -4318,33 +4317,38 @@ button.layout-box-remove { color: var(--info); }
   z-index: var(--z-dock-bar);
   display: flex;
   flex-direction: column;
-  min-height: 72px;
-  padding: 6px 16px;
+  justify-content: center;
+  min-height: 56px;
+  padding: 8px 16px;
   box-sizing: border-box;
   background: var(--surface);
   border-bottom: 2px solid var(--editor);
 }
+/* FLOW-577: left group (Undo, Redo, Page, Preview as), a center kept for the
+   page's quick buttons, and the right group (zoom, Hide panels, Cancel, Save). */
 .editor-top-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.editor-page {
+.editor-top-left,
+.editor-top-right {
   display: flex;
-  flex-direction: column;
-  margin-right: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
-.editor-page-name {
-  color: var(--editor);
+.editor-top-center {
+  flex: 1 1 0;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
 }
 .editor-scope {
   font-size: 12px;
   color: var(--muted);
-}
-.editor-history {
-  display: inline-flex;
-  gap: 2px;
 }
 .editor-icon-button {
   display: inline-flex;
@@ -4373,16 +4377,6 @@ button.layout-box-remove { color: var(--info); }
   gap: 6px;
   font-size: 12px;
   color: var(--muted);
-}
-.editor-status {
-  flex: 1 1 200px;
-  min-width: 0;
-  margin: 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-.editor-status.is-refused {
-  color: var(--danger, #b42318);
 }
 .editor-save {
   position: relative;
@@ -4446,73 +4440,90 @@ button.layout-box-remove { color: var(--info); }
   font-size: 12px;
   color: var(--warning-text, #92400e);
 }
-.editor-breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.editor-crumb:last-child {
-  color: var(--editor);
-  font-weight: 600;
-}
-.editor-crumb-separator {
-  margin-right: 4px;
-}
-.editor-rail {
-  position: fixed;
-  z-index: var(--z-dock-rail);
-  left: var(--sidebar-width, 240px);
-  top: 88px;
-  bottom: 0;
-  width: var(--editor-rail);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 4px;
-  box-sizing: border-box;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-}
-.editor-rail-button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 2px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--muted);
-  font-size: 11px;
-  cursor: pointer;
-}
-.editor-rail-button[aria-pressed="true"],
-.editor-rail-button:hover {
-  background: var(--editor-soft);
-  color: var(--editor);
-}
-.editor-panel,
-.editor-inspector {
+/* FLOW-576: the one editor panel. Docked, it fills the left edge under the top
+   bar; floating, it keeps its width and drags by its head. */
+.editor-panel {
   position: fixed;
   z-index: var(--z-dock);
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 100px);
   box-sizing: border-box;
   background: var(--surface);
+}
+.editor-panel.is-docked {
+  left: var(--sidebar-width, 0px);
+  top: var(--editor-top, 56px);
+  bottom: 0;
+  width: var(--editor-dock);
+  border-right: 1px solid var(--border);
+}
+.editor-panel.is-floating {
+  max-height: calc(100vh - 100px);
   border: 1px solid var(--editor);
   border-radius: 10px;
   box-shadow: 0 10px 30px #0002;
+}
+.editor-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.is-floating > .editor-panel-head {
+  cursor: move;
+  user-select: none;
+}
+.editor-panel-tabs {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.editor-panel-tab {
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.editor-panel-tab[aria-selected="true"] {
+  color: var(--editor);
+  border-bottom-color: var(--editor);
+}
+.editor-panel-float {
+  flex: none;
+  margin-bottom: 4px;
+  border-color: var(--border);
+}
+.editor-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px;
+  font-size: 13px;
+}
+.editor-panel-body[hidden] {
+  display: none;
+}
+.editor-inspector-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--editor);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* FLOW-490: the top bar's zoom control. */
 .editor-zoom {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 5px;
   padding: 2px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -4542,24 +4553,10 @@ button.layout-box-remove { color: var(--info); }
   background: var(--editor-soft);
   color: var(--editor);
 }
-/* FLOW-486: the docked panel and inspector share one dock on the right, as
-   tabs; its inner edge resizes it. */
-.editor-dock {
-  position: fixed;
-  z-index: var(--z-dock);
-  right: 0;
-  top: 88px;
-  bottom: 0;
-  width: var(--editor-dock);
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  background: var(--surface);
-  border-left: 1px solid var(--border);
-}
+/* The docked panel's inner (right) edge resizes it (FLOW-576). */
 .editor-dock-resize {
   position: absolute;
-  left: -4px;
+  right: -4px;
   top: 0;
   bottom: 0;
   width: 8px;
@@ -4572,77 +4569,13 @@ button.layout-box-remove { color: var(--info); }
   background: linear-gradient(to right, transparent 3px, var(--editor) 3px, var(--editor) 5px, transparent 5px);
   outline: none;
 }
-.editor-dock-tabs {
-  display: flex;
-  gap: 2px;
-  padding: 6px 8px 0;
-  border-bottom: 1px solid var(--border);
-}
-.editor-dock-tab {
-  padding: 6px 10px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--muted);
-  font-weight: 600;
-  cursor: pointer;
-}
-.editor-dock-tab[aria-selected="true"] {
-  color: var(--editor);
-  border-bottom-color: var(--editor);
-}
-.editor-dock > .editor-panel.is-docked,
-.editor-dock > .editor-inspector.is-docked {
-  /* A flex item keeps its z-index even when static: it would cover the
-     dock's resize edge. */
-  position: static;
-  z-index: auto;
-  flex: 1;
-  min-height: 0;
-  width: auto;
-  max-height: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.editor-dock > [hidden] {
-  display: none;
-}
-.editor-panel.is-floating,
-.editor-inspector.is-floating {
-  width: var(--editor-panel);
-}
-.editor-floating-header {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
-  color: var(--editor);
-}
-.editor-floating-header strong {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.is-floating > .editor-floating-header {
-  cursor: move;
-  user-select: none;
-}
-.editor-floating-body {
-  overflow: auto;
-  padding: 10px;
-  font-size: 13px;
-}
-/* The page makes room for the rail and the dock (FLOW-486). */
+/* The page makes room for the docked panel on its left (FLOW-576). */
 body.workspace-editing {
-  --editor-left: var(--editor-rail);
+  --editor-left: 0px;
   --editor-right: 0px;
 }
 body.workspace-dock {
-  --editor-right: var(--editor-dock);
+  --editor-left: var(--editor-dock);
 }
 body.workspace-editing main#main-content {
   margin-left: var(--editor-left);
@@ -4658,8 +4591,7 @@ body.workspace-editing .page-zoom {
   transform-origin: 0 0;
   margin-bottom: calc(var(--page-zoom-height, 0px) * (var(--page-zoom, 1) - 1));
 }
-/* Zoomed wider than the space, the page scrolls sideways far enough to bring
-   its right edge out from under the dock. */
+/* Zoomed wider than the space, the page scrolls sideways to its right edge. */
 body.workspace-editing main#main-content::after {
   content: "";
   display: block;
@@ -4667,16 +4599,20 @@ body.workspace-editing main#main-content::after {
   width: var(--page-spill, 0px);
 }
 /* The page grid's toolbar (drawn beside the page) sits centred under it,
-   clear of the rail and the dock. */
+   clear of the docked panel. */
 body.workspace-editing .app-shell > .layout-toolbar {
   left: calc((var(--sidebar-width, 240px) + var(--editor-left, 0px) + 100vw - var(--editor-right, 0px)) / 2);
   max-width: calc(100vw - var(--sidebar-width, 240px) - var(--editor-left, 0px) - var(--editor-right, 0px) - 24px);
 }
-/* Scrolling an element into view leaves it clear of the sticky top bar and
-   breadcrumb and of the page grid's toolbar. */
+/* Scrolling an element into view leaves it clear of the sticky top bar and of
+   the page grid's toolbar. */
 html:has(body.workspace-editing) {
-  scroll-padding-top: 104px;
+  scroll-padding-top: 80px;
   scroll-padding-bottom: 72px;
+}
+/* FLOW-576: and clear of the panel docked on the left, when the page scrolls sideways. */
+html:has(body.workspace-dock) {
+  scroll-padding-left: var(--editor-dock);
 }
 .editor-grid-panel {
   display: flex;
@@ -4839,8 +4775,10 @@ html:has(body.workspace-editing) {
 .is-guided:has(> .grid-row:hover, > .grid-row > .layout-line-guides.is-active) > .grid-row:not(:hover) > .layout-line-guides:not(.is-active) {
   opacity: 0.55;
 }
-/* Its quick actions, on a bar just above its right end, clear of a selected
-   element's mini toolbar (above the element's left edge). */
+/* Its quick actions, on a bar flush on its top edge at its right end
+   (FLOW-579): the bar is part of the row, so the pointer keeps it open on the
+   way up from the row; a selected element's mini toolbar sits inside the
+   element, below the bar. */
 .layout-row-actions {
   position: absolute;
   bottom: 100%;
@@ -4848,11 +4786,11 @@ html:has(body.workspace-editing) {
   z-index: var(--z-page-row-actions);
   display: none;
   flex-wrap: wrap;
-  gap: 4px;
-  /* Above the column labels, which sit in the gap over the row. */
-  margin-bottom: calc(var(--guide-gap, 12px) + 2px);
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0;
   padding: 3px 4px;
-  border-radius: 6px;
+  border-radius: 6px 6px 0 0;
   background: var(--editor);
   pointer-events: auto;
 }
@@ -4861,13 +4799,18 @@ html:has(body.workspace-editing) {
 .layout-row-actions:focus-within {
   display: flex;
 }
+/* On the row's lower edge (between rows, FLOW-578) the pointer is resizing,
+   not working in the row: its bar stays closed. */
+.is-guided > .grid-row:hover:has(> .layout-line-guides > .layout-divider.is-row:hover) > .layout-line-guides:not(.is-active) > .layout-row-actions:not(:focus-within) {
+  display: none;
+}
 .layout-row-actions button {
   padding: 1px 6px;
   border: 0;
   border-radius: 4px;
   background: none;
   color: #fff;
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
 }
 .layout-row-actions button:hover,
@@ -4886,8 +4829,9 @@ html:has(body.workspace-editing) {
   grid-template-rows: none !important;
   align-self: start !important;
 }
-/* Each column's % sits in the gap above its row; each row's height runs down
-   the gutter at its left, so no label covers a card. */
+/* Each column's % sits in the gap above its row (the open row bar, flush on
+   the row's top edge, draws over the ones under it, FLOW-579); each row's
+   height runs down the gutter at its left, so no label covers a card. */
 .layout-col-label {
   position: absolute;
   top: calc(-1 * var(--guide-gap, 12px));
@@ -4904,8 +4848,9 @@ html:has(body.workspace-editing) {
   border-radius: 999px;
   background: var(--surface);
   color: var(--layout-guide);
-  font-size: 10px;
-  line-height: 10px;
+  /* FLOW-579: size labels ("360 px", "50%") read at 11 px. */
+  font-size: 11px;
+  line-height: 12px;
   cursor: pointer;
 }
 .layout-exact-input {
@@ -5133,20 +5078,33 @@ html:has(body.workspace-editing) {
 [data-free="true"].layout-card-box-frame {
   touch-action: none;
 }
+/* FLOW-579: inside the selected element's top-left corner, so it never covers
+   the row bar above the row. Just shown, it lets presses through to the page
+   (mini-toolbar.tsx), so a double-click still reaches the words under it. */
 .layout-mini-toolbar {
   position: absolute;
-  left: 0;
-  bottom: calc(100% + 4px);
+  left: 4px;
+  top: 4px;
   z-index: var(--z-page-menu);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
+  /* FLOW-579: clear of each other (expectNoCrowding). */
+  gap: 5px;
   padding: 3px;
   background: var(--editor);
   border-radius: 8px;
   box-shadow: 0 6px 18px #0003;
   cursor: default;
+}
+.layout-mini-toolbar.is-arming {
+  pointer-events: none;
+}
+/* A free element may sit behind another in its cell, which would cover a
+   toolbar inside it: its toolbar stays above it. */
+[data-free="true"] > .layout-mini-toolbar {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 .layout-mini-button,
 .layout-mini-toolbar .layout-delete {
@@ -5307,13 +5265,6 @@ button.layout-delete.layout-delete--words {
   padding: 2px 8px;
   border: 1px solid currentColor;
   border-radius: 6px;
-}
-/* FLOW-480: a block's body scrolls in edit mode, so the mini toolbar of an
-   element selected inside it opens below the element; above, it would be cut
-   off by the block's top edge. */
-.layout-block-body [data-selectable] .layout-mini-toolbar {
-  bottom: auto;
-  top: calc(100% + 4px);
 }
 
 /* ---- The rail's Add, Structure, Deleted, Words and Menu panels (FLOW-465, FLOW-466) ---- */
@@ -5714,10 +5665,15 @@ button.layout-delete.layout-delete--words {
   position: relative;
   flex: none;
 }
+/* FLOW-577: wide enough for "Staffing › Notes"; a longer name ends in "…". */
 .editor-page-button {
   display: inline-flex;
   align-items: center;
+  justify-content: space-between;
   gap: 4px;
+  width: 230px;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -5726,6 +5682,17 @@ button.layout-delete.layout-delete--words {
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
+}
+.editor-page-button.is-static {
+  cursor: default;
+}
+.editor-page-current {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
 }
 .editor-page-popover {
   position: absolute;

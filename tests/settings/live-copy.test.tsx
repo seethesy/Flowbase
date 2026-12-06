@@ -359,8 +359,8 @@ describe("live edits across releases", () => {
       },
     });
     startEditing();
-    // FLOW-466: they are listed in the Words panel.
-    fireEvent.click(await screen.findByRole("button", { name: "Words" }));
+    // FLOW-576: they are listed in the editor panel's Deleted tab.
+    fireEvent.click(await screen.findByRole("tab", { name: "Deleted" }));
     const notice = await screen.findByRole("region", { name: "Saved edits that no longer match a screen" });
     expect(await within(notice).findByText("Saved edits that no longer match a screen (2)")).toBeInTheDocument();
     const first = within(notice).getByText('"Old title"').closest("li")!;

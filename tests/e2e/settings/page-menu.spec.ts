@@ -10,7 +10,7 @@ import { cancelEditing, editorBar, saveAndExit, startEditing } from "../live-edi
 
 const pageMenu = (page: Page) => page.getByRole("dialog", { name: "Page menu" });
 async function openPage(page: Page, name: string, search?: string) {
-  await editorBar(page).getByRole("button", { name: "Page", exact: true }).click();
+  await editorBar(page).getByRole("button", { name: /^Page: / }).click();
   if (search) await pageMenu(page).getByRole("searchbox", { name: "Search pages" }).fill(search);
   await pageMenu(page).getByRole("menuitemradio", { name, exact: true }).click();
   await expect(pageMenu(page)).toHaveCount(0);
@@ -18,7 +18,7 @@ async function openPage(page: Page, name: string, search?: string) {
 const filtersRight = rowsDoc([row([5000, 5000], 3000)], [builtin("filters", 0, 0), builtin("list", 1, 0)]);
 async function moveFilters(page: Page, key: string) {
   await namedBlock(page, key, "Filters").focus();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(editBlock(page, key, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
@@ -44,13 +44,13 @@ test("the sidebar is gone while editing and the canvas's tabs don't navigate (AC
 test("the Page menu opens Sales › Pricing in the editor with the current page checked; Back stays in the editor (AC3)", async ({ page }) => {
   await page.goto("/#/sales/overview");
   await startEditing(page);
-  await editorBar(page).getByRole("button", { name: "Page", exact: true }).click();
+  await editorBar(page).getByRole("button", { name: /^Page: / }).click();
   await expect(pageMenu(page).getByRole("menuitemradio", { name: "Sales › Overview", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await openPage(page, "Sales › Pricing", "pric");
   await expect(page).toHaveURL(/#\/sales\/pricing$/);
   await expect(editorBar(page)).toBeVisible();
-  await editorBar(page).getByRole("button", { name: "Page", exact: true }).click();
+  await editorBar(page).getByRole("button", { name: /^Page: / }).click();
   await expect(pageMenu(page).getByRole("menuitemradio", { name: "Sales › Pricing", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await page.goBack();

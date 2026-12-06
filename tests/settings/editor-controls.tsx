@@ -22,16 +22,19 @@ export function EditorControls({ children }: { children?: ReactNode }) {
     </EditorProvider>
   );
 }
-// The inspector, and one of its tabs.
-export const inspector = () => screen.getByRole("complementary", { name: "Inspector" });
+// The editor panel's Inspector tab (FLOW-576), and one of the element's tabs.
+export const inspector = () => screen.getByRole("tabpanel", { name: "Inspector" });
 // (Its chrome loads lazily, so the tab is awaited.)
 export async function inspectorTab(name: "Content" | "Layout" | "Style" | "Visibility") {
   fireEvent.click(await within(inspector()).findByRole("tab", { name }));
   return within(inspector()).getByRole("tabpanel");
 }
-// Selects an element on the page by its name (a heading, a button, a table).
+// Selects an element on the page by its name (a heading, a button, a table),
+// from the keyboard: a press would select the organizer around it first (FLOW-578).
 export async function selectElement(name: string | RegExp) {
-  fireEvent.pointerDown(await screen.findByRole("group", { name }));
+  const element = await screen.findByRole("group", { name });
+  element.focus();
+  fireEvent.keyDown(element, { key: "Enter" });
 }
 export const startEditing = () => fireEvent.click(screen.getByRole("button", { name: "Edit page" }));
 export const saveButton = () => screen.getByRole("button", { name: "Save changes" });

@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { LayoutBlock, LayoutDocV4, LayoutDocV5 } from "../../../shared/layout";
 import { convertV4, REFERENCE_SCREEN_PX, type GridRow } from "../../../shared/page-grid";
-import { editorBar, startEditing, saveAndExit, select } from "../live-edit";
+import { editorBar, openPanel, startEditing, saveAndExit, select } from "../live-edit";
 
 // Page grid (FLOW-319 to 322, version 5 FLOW-454, version 6 FLOW-528) helpers
 // for the specs in this folder: seeding a layout through the real API, entering and saving live
@@ -87,20 +87,15 @@ export async function halfWidthAndMove(page: Page, pageKey: string, name: string
   await (await openGridPanel(page)).getByRole("button", { name: `Add a column to row ${rowNumber}`, exact: true }).click();
   await expect(editGrid(page, pageKey).getByRole("button", { name: `Empty cell, row ${rowNumber}, column 2`, exact: true })).toBeVisible();
   await item.focus();
-  await page.keyboard.press("Enter");
+  // FLOW-578: Space picks an organizer up (Enter steps inside it).
+  await page.keyboard.press("Space");
   await expect(editorBar(page).getByRole("status")).toContainText(`Picked up ${name}`);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(namedBlock(page, pageKey, name)).toHaveAttribute("aria-label", new RegExp(`row ${rowNumber}, column 2`));
 }
-export async function openGridPanel(page: Page) {
-  const button = page.getByRole("navigation", { name: "Editor tools" }).getByRole("button", { name: "Grid" });
-  const panel = page.getByRole("complementary", { name: "Grid panel" });
-  // Open, or brought forward from behind the dock's Inspector tab (FLOW-486).
-  if ((await button.getAttribute("aria-pressed")) !== "true" || !(await panel.isVisible())) await button.click();
-  await expect(panel).toBeVisible();
-  return panel;
-}
+// The editor panel's Grid tab (FLOW-576).
+export const openGridPanel = (page: Page) => openPanel(page, "Grid");
 
 // Boxes are in page coordinates, so a grid taller than the viewport measures
 // the same however far the page has scrolled.
@@ -231,7 +226,11 @@ export async function dragPoint(frame: Locator) {
   const point = await frame.evaluate((el) => {
     const skip = "input, textarea, select, button, a, [contenteditable='true'], [role='button'], [role='separator'], [role='menuitem'], label, [data-selectable], [data-handle]";
     const box = el.getBoundingClientRect();
+    // A mini toolbar inside the frame (FLOW-579) lets presses through just after
+    // it shows, so elementFromPoint misses it: its area is left out too.
+    const tools = [...el.querySelectorAll(".layout-mini-toolbar")].map((tool) => tool.getBoundingClientRect());
     const free = (x: number, y: number) => {
+      if (tools.some((r) => box.x + x >= r.left - 2 && box.x + x <= r.right + 2 && box.y + y >= r.top - 2 && box.y + y <= r.bottom + 2)) return false;
       const hit = document.elementFromPoint(box.x + x, box.y + y);
       if (!hit || !el.contains(hit)) return false;
       const inner = hit.closest(skip);
@@ -243,7 +242,8 @@ export async function dragPoint(frame: Locator) {
     // An element its content fills (a table takes its own presses, FLOW-480)
     // is still dragged by its frame's top edge.
     for (const d of [0.5, 1.5, 2.5, 3.5]) {
-      for (let x = box.width - 22; x > 16; x -= 6) if (free(x, d)) return { x: box.x + x, y: box.y + d };
+      // A pixel lower on the top edge: the open row bar ends flush on it (FLOW-579).
+      for (let x = box.width - 22; x > 16; x -= 6) if (free(x, d + 1)) return { x: box.x + x, y: box.y + d + 1 };
       for (let y = 16; y < box.height - 16; y += 6) {
         if (free(d, y)) return { x: box.x + d, y: box.y + y };
         if (free(box.width - d, y)) return { x: box.x + box.width - d, y: box.y + y };
@@ -272,4 +272,9 @@ export async function pressFrame(frame: Locator, shift = false) {
   if (shift) await page.keyboard.down("Shift");
   await page.mouse.click(at.x, at.y);
   if (shift) await page.keyboard.up("Shift");
+  // FLOW-578: an element in a nested grid takes a press per organizer around it.
+  for (let more = 0; !shift && more < 3 && (await frame.getAttribute("data-selected")) !== "true"; more += 1) {
+    await page.waitForTimeout(550);
+    await page.mouse.click(at.x, at.y);
+  }
 }

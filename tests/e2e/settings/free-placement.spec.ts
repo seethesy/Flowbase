@@ -52,7 +52,7 @@ async function overlap(page: Page) {
   await setFree(page, "List", true);
   // List goes up into Filters' cell, by keyboard; it keeps its place there.
   await namedBlock(page, KEY, "List").focus();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(namedBlock(page, KEY, "List")).toHaveAttribute("aria-label", /^List, row 1, column 1/);
@@ -158,7 +158,7 @@ test("Snap to grid is refused while the cell holds other free elements, then put
   await expect(status(page)).toHaveText("Row 1, column 1 also holds Filters: a snapped element fills its cell alone. Move it out first.");
   // Filters goes down to the empty row 2; List alone snaps back and fills its cell.
   await namedBlock(page, KEY, "Filters").focus();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(namedBlock(page, KEY, "Filters")).toHaveAttribute("aria-label", /^Filters, row 2, column 1/);
