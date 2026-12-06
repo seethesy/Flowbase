@@ -45,8 +45,11 @@ const manager = as("c3550000-0000-4000-8000-000000000004", "sales_manager");
 const technical = as("c3550000-0000-4000-8000-000000000005", "technical");
 
 const page = "marketing.socials";
-const withNote = (over: Partial<Extract<LayoutDoc["blocks"][number], { kind: "text" }>> = {}): LayoutDoc => ({
+// A version 6 page with a loose Note element: PUT and reads convert it to a
+// Note organizer that keeps the block id, so its doc stays keyed to note-1 (FLOW-580 AC3).
+const withNote = (over: Partial<Extract<LayoutDoc["blocks"][number], { kind: "text" }>> = {}) => ({
   ...emptyLayout(),
+  version: 6 as const,
   blocks: [{ kind: "text", id: "note-1", variant: "note", text: "Post on Fridays", x: 0, y: 0, w: 1, h: 1, ...over }],
 });
 const body = (value: string) => noteFromText(value);
