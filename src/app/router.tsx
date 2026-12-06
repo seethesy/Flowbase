@@ -131,6 +131,7 @@ const CountMode = lazy(() =>
 const ProposalFileImport = lazy(() => import("../features/settings/file-imports").then((module) => ({ default: module.ProposalFileImport })));
 const BeoFileImport = lazy(() => import("../features/settings/file-imports").then((module) => ({ default: module.BeoFileImport })));
 const ImportPage = lazy(() => import("../features/settings/imports").then((module) => ({ default: module.ImportPage })));
+const ImportLogPage = lazy(() => import("../features/settings/imports").then((module) => ({ default: module.ImportLogPage })));
 const RecipeList = lazy(() => import("../features/kitchen/recipe-list").then((module) => ({ default: module.RecipeList })));
 const RecipeDetail = lazy(() => import("../features/kitchen/recipe-detail").then((module) => ({ default: module.RecipeDetail })));
 const ClientRecipeBook = lazy(() => import("../features/kitchen/recipe-books").then((module) => ({ default: module.ClientRecipeBook })));
@@ -379,6 +380,8 @@ export const getRouter = () =>
         { path: "/settings/imports", element: <Navigate to="/settings?view=records" replace /> },
         { path: "/settings/imports/files/proposals", element: <ProposalFileImport /> },
         { path: "/settings/imports/files/beos", element: <BeoFileImport /> },
+        // FLOW-614: one import's page, with its record.
+        { path: "/settings/imports/log/:id", element: <ImportLogPage /> },
         { path: "/settings/imports/:module", element: <ImportPage /> },
         { path: "/imports", element: <Navigate to="/settings?view=records" replace /> },
         { path: "/imports/:id", element: <LegacyRoute to="/settings/imports" /> },

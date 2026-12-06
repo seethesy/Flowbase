@@ -10,6 +10,8 @@ import { createRecipe } from "../../../worker/records/kitchen/recipes";
 import { recipeInputSchema } from "../../../shared/recipes";
 import * as s from "../../../worker/db/schema";
 import { PDFDocument } from "pdf-lib";
+import { startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 
 // FLOW-353: these tables have no Open column; a click on a plain cell opens the row.
 async function cellUnder(row: Locator, header: string) {
@@ -42,22 +44,6 @@ test("the tabs read Overview | Recipes | Ingredients | Menus | Photos under the 
   }
 });
 
-test("the kitchen card scales the ingredient amounts to N servings (AC3)", async ({ page }) => {
-  await seedDish();
-  await page.goto("/#/recipes");
-  await (await cellUnder(page.getByRole("row", { name: /Braised short rib/ }), "Updated")).click();
-  const card = page.getByRole("dialog", { name: /Braised short rib/ });
-  await expect(card).toContainText("Contains Milk");
-  const ingredients = card.getByRole("region", { name: "Ingredients" });
-  await expect(ingredients).toContainText("6 lb");
-  await card.getByLabel("Servings").fill("24");
-  await expect(ingredients).toContainText("12 lb");
-  await card.getByLabel("Servings").fill("3");
-  await expect(ingredients).toContainText("1.5 lb");
-  await expect(card.getByRole("region", { name: "Method" })).toContainText("Season ribs");
-  await expect(card.getByRole("link", { name: "Print kitchen card" })).toBeVisible();
-});
-
 test("the Menus tab lists every Menu document, and Open PDF and In Documents lead to it (AC2)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await browserDb((db) => db.insert(s.attachments).values([
@@ -77,8 +63,9 @@ test("the Menus tab lists every Menu document, and Open PDF and In Documents lea
   await expect(menus.getByRole("listitem").filter({ hasText: "Fall gala menu" })).toContainText(/Event menu/i);
   await expect(menus.getByRole("listitem").filter({ hasText: "Fall seasonal menu" })).toContainText(/Seasonal/i);
   await menus.getByRole("listitem").filter({ hasText: "Fall seasonal menu" }).getByRole("link", { name: "In Documents" }).click();
-  await expect(page).toHaveURL(/#\/documents\?document=/);
-  await expect(page.getByRole("dialog", { name: "Fall seasonal menu" })).toBeVisible();
+  // The document's page (its preview panel went with FLOW-614).
+  await expect(page).toHaveURL(/#\/documents\/[0-9a-f-]+$/);
+  await expect(page.getByRole("heading", { name: "Fall seasonal menu", level: 1 })).toBeVisible();
 });
 
 // FLOW-293/404: Kitchen › Overview lists each menu item of the next 14 days'
@@ -206,4 +193,32 @@ test("a menu card shows the PDF's first page and its page count (FLOW-301 AC1)",
   await expect(cover).toBeVisible();
   expect(await cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await expect(card.getByRole("link", { name: "Open PDF" })).toHaveAttribute("href", /r2-mock\/winter\.pdf$/);
+});
+
+// FLOW-614: a recipe row opens the Recipe page (no kitchen card panel);
+// Ctrl-click and a middle-click open it in a new tab and leave the list.
+test("a recipe row opens the Recipe page, Ctrl or middle-click in a new tab (FLOW-614 AC2, AC3)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Modifier clicks and the editor are desktop.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const dish = await seedDish();
+  await page.goto("/#/recipes");
+  const row = page.getByRole("row", { name: /Braised short rib/ });
+  await expect(page.getByText("Click opens the page · Ctrl or middle-click opens it in a new tab")).toBeVisible();
+  for (const click of [{ modifiers: ["ControlOrMeta" as const] }, { button: "middle" as const }]) {
+    const opened = page.context().waitForEvent("page");
+    await (await cellUnder(row, "Updated")).click(click);
+    const tab = await opened;
+    await expect(tab).toHaveURL(new RegExp(`#/recipes/${dish.id}$`));
+    await tab.close();
+    await expect(page).toHaveURL(/#\/recipes$/);
+    // Ctrl-click opens; it doesn't select the row.
+    await expect(row).not.toHaveAttribute("aria-selected", "true");
+  }
+  await (await cellUnder(row, "Updated")).click();
+  await expect(page).toHaveURL(new RegExp(`#/recipes/${dish.id}$`));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The list with the editor open at 1280×800: the hint is visible, uncrowded.
+  await page.goBack();
+  await startEditing(page);
+  await expectNoCrowding(page.locator(".row-link-hint").locator(".."));
 });

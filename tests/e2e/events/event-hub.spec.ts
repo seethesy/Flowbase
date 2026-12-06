@@ -33,9 +33,8 @@ test("the event hub opens from the client page and the event list", async ({
 
   // The events table on Events › Overview (FLOW-349 retired the /events list).
   await page.goto("/#/events/overview");
-  await page.locator(".calendar-events-table").getByRole("row", { name: /Fall gala/ }).getByRole("cell").first().click();
-  // A row opens the side panel (FLOW-409); Open event opens the page.
-  await page.getByRole("dialog", { name: "Fall gala" }).getByRole("link", { name: "Open event" }).click();
+  // A row opens the event's page (FLOW-614).
+  await page.locator(".calendar-events-table").getByRole("row", { name: /Fall gala/ }).getByRole("cell").nth(3).click();
   await expect(
     page.getByRole("heading", { name: "Event files", exact: true }),
   ).toBeVisible();

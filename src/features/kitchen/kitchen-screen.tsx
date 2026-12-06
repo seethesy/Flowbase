@@ -1,20 +1,17 @@
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { scaleQuantity, type Recipe } from "../../../shared/recipes";
-import { unitLabel } from "../../../shared/units";
+import { Link } from "react-router-dom";
 import { utcToBusinessTime } from "../../../shared/time";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { LabelT, T } from "../../app/copy";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { Button, DetailDrawer, FilterBar, LoadingSkeleton, PageHeader, ErrorText } from "../../components/shared";
+import { Button, FilterBar, LoadingSkeleton, PageHeader, ErrorText } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { eventsApi, recipesApi } from "../../services/core";
 import { documentsApi } from "../../services/documents";
 import { weekday } from "../events/calendar-entries";
 import { DocumentUpload } from "../documents/documents";
-import { centsLabel } from "../inventory/inventory-labels";
 import { useMenuCover } from "./menu-cover";
 import "./kitchen-screen.css";
 import { LayoutItem } from "../../app/live-edit/layout-row";
@@ -40,86 +37,6 @@ export function KitchenHeading({ tab, children }: { tab: keyof typeof subtitles;
     <PageHeader pageKey={pageKeys[tab]} title={<T id="kitchen-screen.kitchen-heading.kitchen">Kitchen</T>} subtitle={subtitles[tab]}>
       {children}
     </PageHeader>
-  );
-}
-
-const amount = (quantity: number | null) =>
-  quantity === null ? "" : Number.isInteger(quantity) ? String(quantity) : String(Number(quantity.toFixed(3)));
-
-// The kitchen card (FLOW-267): a recipe at N servings. Amounts recalculate from
-// the yield as N changes (scaleQuantity); the method, allergen and dietary tags
-// and cost per serving (FT+ only, F-01-04) as on the recipe. Print kitchen card
-// and Edit recipe lead to the print page and the recipe.
-export function KitchenCard({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
-  const navigate = useNavigate();
-  const yieldServings = recipe.yield?.servings ?? null;
-  const [servings, setServings] = useState(String(yieldServings ?? ""));
-  const target = Number(servings);
-  return (
-    <DetailDrawer
-      open
-      onClose={onClose}
-      title={
-        <>
-          <small className="kitchen-card-kicker">
-            <T id="kitchen-screen.kitchen-card.kicker" values={{ category: recipe.category }}>{"Kitchen card · {category}"}</T>
-          </small>
-          {recipe.name}
-        </>
-      }
-      description={
-        <span className="kitchen-card-tags">
-          {recipe.allergens.map((tag) => (
-            <span key={tag} className="badge warning">
-              <T id="kitchen-screen.kitchen-card.contains" values={{ tag }}>{"Contains {tag}"}</T>
-            </span>
-          ))}
-          {recipe.dietaryTags.map((tag) => <span key={tag} className="badge success">{tag}</span>)}
-          {/* FLOW-426: the allergen note beside the tags. */}
-          {recipe.allergenNote && <small className="recipe-allergen-note">{recipe.allergenNote}</small>}
-        </span>
-      }
-    >
-      {yieldServings ? (
-        <label className="kitchen-card-scale">
-          <T id="kitchen-screen.kitchen-card.scale-to">Scale to</T>
-          <input aria-label="Servings" type="number" min={1} value={servings} onChange={(event) => setServings(event.target.value)} />
-          <T id="kitchen-screen.kitchen-card.servings-yield" values={{ servings: yieldServings }}>{"servings (recipe yields {servings})"}</T>
-        </label>
-      ) : (
-        <p className="muted"><T id="kitchen-screen.kitchen-card.no-yield">This recipe has no yield, so it can't be scaled.</T></p>
-      )}
-      <section className="kitchen-card-box" aria-label="Ingredients">
-        <h3><T id="kitchen-screen.kitchen-card.ingredients">Ingredients</T></h3>
-        <ul>
-          {recipe.lines.map((line) => (
-            <li key={line.id}>
-              <span>{line.ingredientName}{line.prepNote && <small> · {line.prepNote}</small>}</span>
-              <strong>
-                {amount(scaleQuantity(line.quantity, yieldServings, target))}
-                {line.unit && ` ${unitLabel(line.unit)}`}
-              </strong>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {recipe.steps.length > 0 && (
-        <section className="kitchen-card-box" aria-label="Method">
-          <h3><T id="kitchen-screen.kitchen-card.method">Method</T></h3>
-          <ol>{recipe.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
-        </section>
-      )}
-      {!recipe.costHidden && (
-        <p className="kitchen-card-cost">
-          <T id="kitchen-screen.kitchen-card.cost-per-serving">Cost per serving</T>
-          <strong>{centsLabel(recipe.cost?.perServingCents ?? null)}</strong>
-        </p>
-      )}
-      <div className="panel-actions">
-        <Button asChild><Link to={`/print/recipes/${recipe.id}`}><T id="kitchen-screen.kitchen-card.print-kitchen-card">Print kitchen card</T></Link></Button>
-        <Button variant="outline" onClick={() => navigate(`/recipes/${recipe.id}`)}><T id="kitchen-screen.kitchen-card.edit-recipe">Edit recipe</T></Button>
-      </div>
-    </DetailDrawer>
   );
 }
 

@@ -594,23 +594,17 @@ describe("calendar default views (FLOW-66)", () => {
     expect((await views(kit)).source).toBe("built_in");
   });
 
-  it("keeps a person's own saved view, over the role default, until they clear it (AC4)", async () => {
-    await admin.send("PUT", "/api/calendar/views/roles/salesperson", { filter: view({ owner: ["me"], layers: ["tasks"] }) });
-    const mine = view({ status: ["pending"], owner: ["me"], layers: ["production", "tasks"] });
-    await sam.send("PUT", "/api/calendar/views/mine", { filter: mine });
-    // A later request (a new session) reads it back; another salesperson keeps the role default.
-    expect(await views(sam)).toMatchObject({ view: mine, source: "mine" });
-    expect(await views(sue)).toMatchObject({ view: view({ owner: ["me"], layers: ["tasks"] }), source: "role" });
-    // Saving again replaces it.
-    const next = view({ status: ["confirmed"] });
-    await sam.send("PUT", "/api/calendar/views/mine", { filter: next });
-    expect((await views(sam)).view).toEqual(next);
-    await sam.send("PUT", "/api/calendar/views/mine", { filter: null });
-    expect((await views(sam)).source).toBe("role");
+  it("has no personal saved views: an older one is ignored and the role default applies (FLOW-613 AC1)", async () => {
+    const roleDefault = view({ owner: ["me"], layers: ["tasks"] });
+    await admin.send("PUT", "/api/calendar/views/roles/salesperson", { filter: roleDefault });
+    // A view Sam saved before FLOW-613.
+    await db.insert(schema.calendarViews).values({ userId: people.sam, filter: view({ status: ["pending"] }), createdBy: people.sam, updatedBy: people.sam });
+    expect(await views(sam)).toMatchObject({ view: roleDefault, source: "role" });
+    expect((await sam.call("PUT", "/api/calendar/views/mine", { filter: view({ status: ["confirmed"] }) })).status).toBe(404);
   });
 
   it("refuses a malformed view", async () => {
-    expect((await sam.call("PUT", "/api/calendar/views/mine", { filter: { layers: ["holds"] } })).status).toBe(400);
+    expect((await admin.call("PUT", "/api/calendar/views/roles/salesperson", { filter: { layers: ["holds"] } })).status).toBe(400);
     expect((await admin.call("PUT", "/api/calendar/views/roles/owner", { filter: null })).status).toBe(404);
   });
 });

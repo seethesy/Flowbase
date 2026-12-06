@@ -145,6 +145,7 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("imports.detail", "files", ["file"]),
   ...parts("imports.detail", "history", ["history"]),
   ...parts("imports.detail", "report", ["results"]),
+  ...parts("imports.log", "history", ["record"]),
   ...parts("imports.files", "files", ["files"]),
   ...parts("imports.files", "form", ["review"]),
   ...parts("imports.files", "report", ["summary"]),

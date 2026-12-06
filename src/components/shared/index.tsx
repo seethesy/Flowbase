@@ -40,6 +40,9 @@ import { useTableSelection, type SelectionOptions } from "./table-selection-ui";
 export { useTableSelection, MAX_BULK_DELETE, type DeleteResult, type SelectionOptions } from "./table-selection-ui";
 import { DateTimeCell } from "./date-time-cell";
 import { fromRowControl, rowOpenProps } from "./row-open";
+import { RowNavigator, rowLinkProps } from "./row-link";
+import { useBackState } from "../../app/back-state";
+import { Link, type NavigateFunction } from "react-router-dom";
 export { DateTimeCell, dateTimeSortKey, instantLabels, instantParts } from "./date-time-cell";
 export { fromRowControl, rowOpenProps, ROW_CONTROLS } from "./row-open";
 import { ErrorText } from "./error-text";
@@ -428,6 +431,10 @@ type DataTableProps<Row> = {
   data: Row[];
   columns: ColumnDef<Row, unknown>[];
   onRow?: (record: Row) => void;
+  // FLOW-614: the page a row opens. Rows become links: a click opens the page,
+  // Ctrl/Cmd-click or a middle-click opens it in a new tab, and Back returns to
+  // the table with its sort and page kept. Wins over onRow.
+  rowHref?: (record: Row) => string;
   label?: ReactNode;
   // Prefix of the column headers' text keys (FLOW-240): <copyKey>.column.<header>.
   copyKey?: string;
@@ -539,7 +546,8 @@ export function ColumnResizeHandle({ label, onResize }: { label: string; onResiz
 function DataTableView<Row>({
   data,
   columns,
-  onRow,
+  onRow: onRowCallback,
+  rowHref,
   selection,
   label = <T id="shared.data-table.records">records</T>,
   exportName,
@@ -564,7 +572,11 @@ function DataTableView<Row>({
 }) {
   const { actor } = usePermissions();
   const headerId = useId();
-  const [sorting, setSorting] = useState<SortingState>([]);
+  // FLOW-614: a table whose rows open pages keeps its sort and page for Back.
+  const backName = rowHref ? `table.${tableKey}` : null;
+  const [sorting, setSorting] = useBackState<SortingState>(backName && `${backName}.sort`, []);
+  const navigator = useRef<NavigateFunction | null>(null);
+  const onRow = rowHref ? (row: Row) => navigator.current?.(rowHref(row)) : onRowCallback;
   // Rows fetched so far while an export runs; null when none is running.
   const [exporting, setExporting] = useState<number | null>(null);
   const [exportError, setExportError] = useState("");
@@ -574,7 +586,7 @@ function DataTableView<Row>({
   // Rows per page (FLOW-424), remembered per person and table.
   const [chosenSize, setPageSize] = usePageSize(tableKey, false, defaultPageSize);
   const pageSize = allRows ? Math.max(1, data.length) : chosenSize;
-  const [pageIndex, setPageIndex] = useState(0);
+  const [pageIndex, setPageIndex] = useBackState(backName && `${backName}.page`, 0);
   const table = useReactTable({
     data,
     columns: renderedColumns,
@@ -599,7 +611,8 @@ function DataTableView<Row>({
   const [shownFirst, setShownFirst] = useState(firstRow);
   if (shownFirst !== firstRow) {
     setShownFirst(firstRow);
-    setPageIndex(0);
+    // Rows arriving for a table that had none (loading) keep a page Back restored.
+    if (shownFirst !== undefined) setPageIndex(0);
   }
   const pageCount = Math.max(1, Math.ceil(data.length / pageSize));
   // Next on the last loaded page fetches the next API page, then moves on.
@@ -628,7 +641,7 @@ function DataTableView<Row>({
     return typeof pageRows.find((row) => row.getValue(column.id) != null)?.getValue(column.id) === "number";
   }).map((column) => column.id));
   const pageIds = selection ? pageRows.map((row) => selection.rowId(row.original)) : [];
-  const selecting = useTableSelection(selection, pageIds);
+  const selecting = useTableSelection(selection && rowHref ? { ...selection, ctrlOpens: true } : selection, pageIds);
   const exportCsv = async (name: string) => {
     if (!exportAll) return downloadCsv(csvFileName(name), tableCsv(table, actor));
     setExportError("");
@@ -651,6 +664,7 @@ function DataTableView<Row>({
       tabIndex={selection ? 0 : undefined}
       onKeyDown={selecting.onKeyDown}
     >
+      {rowHref && <RowNavigator target={navigator} />}
       {selection && selecting.bar}
       {(exportName || editor) && (
         // FLOW-586: in this table's filter row when it has one.
@@ -713,7 +727,8 @@ function DataTableView<Row>({
                 {...selecting.rowProps(index)}
                 /* FLOW-296: a click anywhere on the row opens it, except on a
                    control in a cell (or in a dropdown menu it opened). */
-                {...(onRow ? rowOpenProps(() => onRow(row.original)) : {})}
+                {...(rowHref ? rowLinkProps(rowHref(row.original), () => onRow?.(row.original))
+                  : onRow ? rowOpenProps(() => onRow(row.original)) : {})}
                 className={[selecting.rowProps(index).className, onRow ? "table-row-openable" : "", rowClassName?.(row.original) ?? ""].filter(Boolean).join(" ") || undefined}
               >
                 {row.getVisibleCells().map((cell, i) => (
@@ -731,6 +746,12 @@ function DataTableView<Row>({
                         multiple={cell.column.columnDef.meta.editMultiple}
                         displayText={cell.column.columnDef.meta.editDisplay?.(row.original)}
                       />
+                    ) : i === 0 && rowHref && !cell.column.columnDef.meta?.opensRecord ? (
+                      /* FLOW-614: a real link, so the browser opens it in a new
+                         tab on Ctrl/Cmd-click or a middle-click. */
+                      <Link className="table-link" to={rowHref(row.original)}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </Link>
                     ) : i === 0 && onRow && !cell.column.columnDef.meta?.opensRecord ? (
                       /* FLOW-369: with no Open column a first cell that isn't an
                          inline editor opens the record (so does a plain cell). */

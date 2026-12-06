@@ -182,6 +182,8 @@ describe("breadcrumb trail", () => {
     expect(trail("/settings/operations")).toEqual(["Workspace>/", "Settings>/settings", "Operations"]);
     // An importer, opened from Settings › Records › Imports (FLOW-290, FLOW-472).
     expect(trail("/settings/imports/kitchen_inventory")).toEqual(["Workspace>/", "Settings>/settings", "Import"]);
+    // FLOW-614: one import's page.
+    expect(trail("/settings/imports/log/0d0c3a4e-1111-4222-8333-944455556666")).toEqual(["Workspace>/", "Settings>/settings", "Import record"]);
     expect(breadcrumbTrail("/inventory/bar", admin).some((crumb) => crumb.record)).toBe(false);
   });
 

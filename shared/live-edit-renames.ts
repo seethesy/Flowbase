@@ -22,6 +22,9 @@ export type LiveEditRenames = {
 
 export const liveEditRenames: LiveEditRenames = {
   copy: {
+    // FLOW-613: This Week and Next Week are card titles, not buttons.
+    "calendar.calendar-page.this-week": "calendar.week-card.this-week",
+    "calendar.calendar-page.next-week": "calendar.week-card.next-week",
     // FLOW-475: the Archived page's table moved to Settings › History › Deleted records.
     "archived.archived-page.column.deleted": "settings.deleted-records.column.deleted",
     "archived.archived-page.column.deleted-by": "settings.deleted-records.column.deleted-by",
@@ -40,8 +43,6 @@ export const liveEditRenames: LiveEditRenames = {
     "event-preparation.event-pull-list-section.add-line": "event-preparation.pull-add-row.add",
     // FLOW-450: the proposal view says "Loading proposal…" beside its spinner.
     "proposal-page.pdf.loading": "proposal-page.pdf.loading-proposal",
-    // FLOW-265: the Events screen's rebuilt Calendar panel and Day-of board.
-    "calendar-detail.calendar-detail.open-event": "calendar.event-panel.open-event",
     // FLOW-266: the Inventory screen's shared heading, lines and shortcut cards.
     "imports.import-list.bring-records-in-from-a": "inventory-screen.imports.bring-records-in-from",
     "vendors.vendor-list.distributors-rental-vendors-and-event": "inventory-screen.vendors.distributors-rental-vendors-and",
@@ -89,6 +90,48 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-613: the calendar's personal saved views.
+      "calendar.calendar-page.clear-my-view",
+      "calendar.calendar-page.save-my-view",
+      // FLOW-614: the side panels rows opened (calendar event, BEO preview,
+      // kitchen card, document preview); rows open the record's page.
+      "calendar.event-panel.client",
+      "calendar.event-panel.create-proposal",
+      "calendar.event-panel.date-time",
+      "calendar.event-panel.guests",
+      "calendar.event-panel.no-beo",
+      "calendar.event-panel.no-proposal",
+      "calendar.event-panel.open-beo",
+      "calendar.event-panel.open-event",
+      "calendar-detail.calendar-detail.open-event",
+      "calendar.event-panel.open-proposal",
+      "calendar.event-panel.owner",
+      "calendar.event-panel.proposal",
+      "calendar.event-panel.venue",
+      "beo-list.preview.event-date",
+      "beo-list.preview.guests",
+      "beo-list.preview.last-edited-by",
+      "beo-list.preview.lead",
+      "beo-list.preview.open-beo",
+      "beo-list.preview.open-in-documents",
+      "beo-list.preview.print",
+      "beo-list.preview.saved-in-documents",
+      "beo-list.preview.version",
+      "kitchen-screen.kitchen-card.contains",
+      "kitchen-screen.kitchen-card.cost-per-serving",
+      "kitchen-screen.kitchen-card.edit-recipe",
+      "kitchen-screen.kitchen-card.ingredients",
+      "kitchen-screen.kitchen-card.kicker",
+      "kitchen-screen.kitchen-card.method",
+      "kitchen-screen.kitchen-card.no-yield",
+      "kitchen-screen.kitchen-card.print-kitchen-card",
+      "kitchen-screen.kitchen-card.scale-to",
+      "kitchen-screen.kitchen-card.servings-yield",
+      "documents.preview.delete",
+      "documents.preview.description-preview",
+      "documents.preview.loading",
+      "documents.preview.no-preview",
+      "documents.preview.open",
       // FLOW-519/520: the structured editor's "coming next" notes for Drinks and The Team.
       "structured-editor.priced.hint",
       "structured-editor.team.none",

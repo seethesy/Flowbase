@@ -15,7 +15,9 @@ import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { Button, DataTable, FilterBar, LoadingSkeleton, SearchInput, ErrorText } from "../../components/shared";
 import { centsLabel, quantityLabel } from "../inventory/inventory-labels";
 import { useArchivedMarks, useListLabels } from "../common/list-fields";
-import { KitchenCard, KitchenHeading } from "./kitchen-screen";
+import { KitchenHeading } from "./kitchen-screen";
+import { RowLinkHint } from "../../components/shared/row-link";
+import { useBackState } from "../../app/back-state";
 import { weekday } from "../events/calendar-entries";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T, useCopy } from "../../app/copy";
@@ -54,26 +56,25 @@ export function RecipeFlags({ recipe }: { recipe: Recipe }) {
 export function RecipeList() {
   const searchRecipesPlaceholder = useCopy("recipes.recipe-list.search-recipes.placeholder", "Search recipes…");
   const navigate = useNavigate();
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<string[]>([]);
-  const [archived, setArchived] = useState(false);
+  // FLOW-614: Back from a recipe returns to the list as it was.
+  const [search, setSearch] = useBackState("recipes.search", "");
+  const [category, setCategory] = useBackState<string[]>("recipes.category", []);
+  const [archived, setArchived] = useBackState("recipes.archived", false);
   const categoryLabels = uniqueLabels(useListLabels("recipe_category"));
   const allergenLabels = uniqueLabels(useListLabels("allergen"));
   const dietaryTagLabels = uniqueLabels(useListLabels("dietary_tag"));
   const markCategory = useArchivedMarks("recipe_category");
   const markAllergen = useArchivedMarks("allergen");
   const markDietaryTag = useArchivedMarks("dietary_tag");
-  const [allergen, setAllergen] = useState<string[]>([]);
-  const [dietaryTag, setDietaryTag] = useState<string[]>([]);
+  const [allergen, setAllergen] = useBackState<string[]>("recipes.allergen", []);
+  const [dietaryTag, setDietaryTag] = useBackState<string[]>("recipes.dietary-tag", []);
   // FLOW-426: the menu subcategory, from the dishes on screen.
-  const [subcategory, setSubcategory] = useState<string[]>([]);
+  const [subcategory, setSubcategory] = useBackState<string[]>("recipes.subcategory", []);
   const filters = useFilterSet({
     search: [search, setSearch, ""], category: [category, setCategory, []], subcategory: [subcategory, setSubcategory, []],
     allergen: [allergen, setAllergen, []], dietaryTag: [dietaryTag, setDietaryTag, []], archived: [archived, setArchived, false],
   });
   const [create, setCreate] = useState(false);
-  // Open shows the kitchen card (FLOW-267).
-  const [card, setCard] = useState<Recipe | null>(null);
   const recipes = useResource(
     ["recipes", { archived }],
     () => recipesApi.list({ archived }),
@@ -208,16 +209,16 @@ export function RecipeList() {
         <DataTable selection={{ rowId: (row) => row.id, ...deletable }} copyKey="recipes.recipe-list" exportName="recipes"
           data={data}
           columns={columns}
-          onRow={(recipe) => setCard(recipe)}
+          rowHref={(recipe) => `/recipes/${recipe.id}`}
           label={<T id="recipes.recipe-list.recipes-2">recipes</T>}
         />
       )}
       <p className="table-hint">
-        <T id="recipes.recipe-list.click-a-cell-to-edit">{"Click a cell to edit it; ingredients, allergens and cost are edited on the recipe (cost is calculated). Drag, Shift+click or Ctrl/Cmd+click to select; Delete or Ctrl+Z."}</T>
+        <T id="recipes.recipe-list.click-a-cell-to-edit">{"Click a cell to edit it; ingredients, allergens and cost are edited on the recipe (cost is calculated). Drag or Shift+click to select; Delete or Ctrl+Z."}</T>
       </p>
+      <RowLinkHint />
       </Block>
       </PageGrid>
-      {card && <KitchenCard recipe={card} onClose={() => setCard(null)} />}
       {create && (
         <RecipeForm
           onClose={() => setCreate(false)}

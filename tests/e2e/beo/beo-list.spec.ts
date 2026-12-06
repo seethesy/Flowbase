@@ -4,6 +4,8 @@ import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 import { addLocalDays, utcToBusinessTime } from "../../../shared/time";
 import * as s from "../../../worker/db/schema";
+import { startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 
 // The Events screen's BEOs tab (FLOW-265 AC4).
 test("lists BEOs with working filters, and Saved PDF opens the file in Documents", async ({ page }) => {
@@ -36,15 +38,10 @@ test("lists BEOs with working filters, and Saved PDF opens the file in Documents
   await choose(page.getByRole("combobox", { name: "When" }), "upcoming");
   await expect(row).toBeVisible();
 
-  // Open: the side preview.
-  await row.getByRole("cell").first().click();
-  const preview = page.getByRole("dialog", { name: /Fall gala/ });
-  await expect(preview.getByRole("link", { name: "Open in Documents" })).toBeVisible();
-  await preview.getByRole("button", { name: "Close dialog" }).click();
-
+  // Saved PDF opens the document's page (FLOW-614: no preview panel).
   await row.getByRole("link", { name: "BEO - Fall gala" }).click();
-  await expect(page).toHaveURL(new RegExp(`#/documents\\?document=${event.id}$`));
-  await expect(page.getByRole("dialog", { name: "BEO - Fall gala" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`#/documents/${event.id}$`));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 // FLOW-288: select BEOs, Delete skips the approved one with its reason, and
@@ -81,4 +78,69 @@ test("deletes BEOs that aren't approved, and Ctrl+Z restores them", async ({ pag
   await page.keyboard.press("ControlOrMeta+z");
   await expect(draftRow).toBeVisible();
   await expect(draftRow).toContainText("Draft");
+});
+
+// FLOW-614: a BEO row opens the BEO page (no side preview), Ctrl or
+// middle-click opens a new tab, and Back restores the list's filters, sort
+// and scroll.
+test("a BEO row opens the BEO page and Back restores filters, sort and scroll (FLOW-614 AC2-AC4)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Modifier clicks and the editor are desktop.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const date = addLocalDays(utcToBusinessTime(new Date()).date, 10);
+  const events = Array.from({ length: 24 }, (_, n) => ({
+    ...fallGala(),
+    id: `e0000000-0000-4000-8000-0000000614${String(n).padStart(2, "0")}`,
+    title: `Synthetic party ${String(n + 1).padStart(2, "0")}`,
+    date,
+  }));
+  await seedRecords({ clients: [juniper()], events });
+  const beos = await browserDb((db) => db.insert(s.beos).values(events.map((event, n) => ({
+    eventId: event.id, snapshot: {}, status: n % 2 ? "approved" as const : "working_on" as const, ...(n % 2 ? { approvedAt: new Date() } : {}),
+  }))).returning());
+  const beoOf = (title: string) => beos.find((beo) => beo.eventId === events.find((event) => event.title === title)!.id)!;
+  await page.goto("/#/beos");
+  await expect(page.getByText("Click opens the page · Ctrl or middle-click opens it in a new tab")).toBeVisible();
+  // Filter to Approved, sort by Event descending, show 25 rows and scroll down.
+  await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["approved"]);
+  await expect(page.getByRole("row", { name: /Synthetic party/ })).toHaveCount(12);
+  await page.getByRole("columnheader", { name: /Event$/ }).getByRole("button").click();
+  await page.getByRole("columnheader", { name: /Event$/ }).getByRole("button").click();
+  const rows = page.getByRole("row", { name: /Synthetic party/ });
+  await expect(rows.first()).toContainText("Synthetic party 24");
+  const target = page.getByRole("row", { name: /Synthetic party 02/ });
+  await target.scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(200);
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(0);
+
+  // AC3: Ctrl-click and a middle-click open a new tab and leave the list.
+  for (const click of [{ modifiers: ["ControlOrMeta" as const] }, { button: "middle" as const }]) {
+    const opened = page.context().waitForEvent("page");
+    await target.getByRole("cell").nth(3).click(click);
+    const tab = await opened;
+    await expect(tab).toHaveURL(new RegExp(`#/events/${beoOf("Synthetic party 02").eventId}/beo/${beoOf("Synthetic party 02").id}$`));
+    await tab.close();
+  }
+  await expect(page).toHaveURL(/#\/beos$/);
+
+  // AC2: a click opens the BEO page; AC4: Back restores the list.
+  await target.getByRole("cell").nth(3).click();
+  await expect(page).toHaveURL(new RegExp(`#/events/${beoOf("Synthetic party 02").eventId}/beo/${beoOf("Synthetic party 02").id}$`));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveText(/Approved/);
+  await expect(rows).toHaveCount(12);
+  await expect(rows.first()).toContainText("Synthetic party 24");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled - 5);
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(scrolled + 5);
+
+  // A fresh visit starts the list over.
+  await page.goto("/#/");
+  await page.goto("/#/beos");
+  await expect(page.getByRole("row", { name: /Synthetic party/ })).not.toHaveCount(12);
+
+  // The list with the editor open at 1280×800: the hint is visible, uncrowded.
+  await startEditing(page);
+  await expectNoCrowding(page.locator(".row-link-hint").locator(".."));
 });

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { groupIcon, tabIcon } from "../../app/nav-icons";
 import { rememberRecord } from "../../app/last-record";
+import { useBackScroll } from "../../app/back-state";
 import { DetailDrawer, LoadingIndicator, RoleText, TopLoadingBar } from "../shared";
 import { FOLD_ALL_RANK, FoldAllProvider, FoldAllSlot } from "../shared/card-fold";
 import { collapseTrail, NavigationTrail, TrailBackLink, useNavigationTrail } from "../../app/navigation-trail";
@@ -474,6 +475,8 @@ export function AppShell() {
   const [collapsed, setCollapsedState] = useState(storedCollapsed);
   const [mobile, setMobile] = useState(false);
   useActivityTracking();
+  // FLOW-614: Back returns to a list at the scroll position it was left at.
+  useBackScroll();
   const live = useLiveEdit();
   // FLOW-538: while editing there is no sidebar at all (the canvas takes its
   // width); the editor's Page menu moves between pages. Ending the edit brings

@@ -131,19 +131,6 @@
     "beo-list.new-beo.description": [],
     "beo-list.new-beo.save": [],
     "beo-list.new-beo.title": [],
-    "beo-list.preview.event-date": [],
-    "beo-list.preview.guests": [],
-    "beo-list.preview.last-edited-by": [],
-    "beo-list.preview.lead": [
-      "productionLead"
-    ],
-    "beo-list.preview.open-beo": [],
-    "beo-list.preview.open-in-documents": [],
-    "beo-list.preview.print": [],
-    "beo-list.preview.saved-in-documents": [],
-    "beo-list.preview.version": [
-      "version"
-    ],
     "beo-list.table.beos": [],
     "beo-list.table.version": [
       "version"
@@ -222,13 +209,10 @@
     "calendar.calendar-page.all-staff": [],
     "calendar.calendar-page.all-statuses": [],
     "calendar.calendar-page.all-venues": [],
-    "calendar.calendar-page.clear-my-view": [],
     "calendar.calendar-page.day": [],
     "calendar.calendar-page.me": [],
     "calendar.calendar-page.month": [],
-    "calendar.calendar-page.next-week": [],
     "calendar.calendar-page.role-has-default": [],
-    "calendar.calendar-page.save-my-view": [],
     "calendar.calendar-page.save-role-default": [],
     "calendar.calendar-page.show-layers.one": [
       "count"
@@ -236,25 +220,30 @@
     "calendar.calendar-page.show-layers.other": [
       "count"
     ],
-    "calendar.calendar-page.this-week": [],
     "calendar.calendar-page.today": [],
     "calendar.calendar-page.week": [],
-    "calendar.event-panel.client": [],
-    "calendar.event-panel.create-proposal": [],
-    "calendar.event-panel.date-time": [],
-    "calendar.event-panel.guests": [],
-    "calendar.event-panel.no-beo": [],
-    "calendar.event-panel.no-proposal": [],
-    "calendar.event-panel.open-beo": [],
-    "calendar.event-panel.open-event": [],
-    "calendar.event-panel.open-proposal": [],
-    "calendar.event-panel.owner": [],
-    "calendar.event-panel.proposal": [],
-    "calendar.event-panel.venue": [],
     "calendar.google.connect": [],
     "calendar.google.disconnect": [],
     "calendar.google.my-google-calendar": [],
     "calendar.google.reconnect": [],
+    "calendar.week-card.count.one": [
+      "count"
+    ],
+    "calendar.week-card.count.other": [
+      "count"
+    ],
+    "calendar.week-card.day": [],
+    "calendar.week-card.event": [],
+    "calendar.week-card.guests": [],
+    "calendar.week-card.next-week": [],
+    "calendar.week-card.none": [],
+    "calendar.week-card.range": [
+      "from",
+      "to"
+    ],
+    "calendar.week-card.status": [],
+    "calendar.week-card.this-week": [],
+    "calendar.week-card.time": [],
     "clients.client-detail.account-info": [],
     "clients.client-detail.add-contacts-from-edit": [],
     "clients.client-detail.all-clients": [],
@@ -417,11 +406,6 @@
     "documents.picker.selected": [
       "name"
     ],
-    "documents.preview.delete": [],
-    "documents.preview.description-preview": [],
-    "documents.preview.loading": [],
-    "documents.preview.no-preview": [],
-    "documents.preview.open": [],
     "documents.preview.pages": [
       "count"
     ],
@@ -1359,6 +1343,9 @@
     "imports.import-log-detail.status": [],
     "imports.import-log-detail.unchanged": [],
     "imports.import-log-detail.updated": [],
+    "imports.import-log-page.import": [],
+    "imports.import-log-page.imports": [],
+    "imports.import-log-page.record": [],
     "imports.import-log-table.by": [],
     "imports.import-log-table.date": [],
     "imports.import-log-table.done": [],
@@ -1819,22 +1806,6 @@
     "kitchen-screen.bulk.move-to-storage": [],
     "kitchen-screen.bulk.set-vendor": [],
     "kitchen-screen.ingredients.kitchen-ingredients-what-is": [],
-    "kitchen-screen.kitchen-card.contains": [
-      "tag"
-    ],
-    "kitchen-screen.kitchen-card.cost-per-serving": [],
-    "kitchen-screen.kitchen-card.edit-recipe": [],
-    "kitchen-screen.kitchen-card.ingredients": [],
-    "kitchen-screen.kitchen-card.kicker": [
-      "category"
-    ],
-    "kitchen-screen.kitchen-card.method": [],
-    "kitchen-screen.kitchen-card.no-yield": [],
-    "kitchen-screen.kitchen-card.print-kitchen-card": [],
-    "kitchen-screen.kitchen-card.scale-to": [],
-    "kitchen-screen.kitchen-card.servings-yield": [
-      "servings"
-    ],
     "kitchen-screen.kitchen-heading.kitchen": [],
     "kitchen-screen.menus.every-menu-pdf-in": [],
     "kitchen-screen.menus.generate-recipe-book": [],
@@ -2024,6 +1995,7 @@
     "nav.events": [],
     "nav.help-resources": [],
     "nav.import": [],
+    "nav.import-record": [],
     "nav.ingredients": [],
     "nav.inventory": [],
     "nav.invoices": [],
@@ -3110,6 +3082,7 @@
     "shared.row-delete.title": [
       "name"
     ],
+    "shared.row-link.hint": [],
     "shared.search-input.placeholder": [],
     "shared.section.fold": [
       "title"
@@ -4173,6 +4146,12 @@
         "files",
         "review",
         "summary"
+      ],
+      "fieldCards": []
+    },
+    "imports.log": {
+      "blocks": [
+        "record"
       ],
       "fieldCards": []
     },

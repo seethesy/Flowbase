@@ -1,7 +1,6 @@
 import { InvoiceStatus } from "../sales/invoices/invoice-status";
 import { MultiFilter, useFilterSet } from "../../components/filter-row";
-import { confirmDeleteDocument } from "./confirm-delete";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Upload } from "lucide-react";
@@ -16,6 +15,8 @@ import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
 import { EventPicker } from "../events/event-picker";
 import type { FlowEvent } from "../../../shared/core-records";
 import { documentPath } from "../../../shared/documents";
+import { RowLinkHint } from "../../components/shared/row-link";
+import { useBackState } from "../../app/back-state";
 import { STORAGE_UNREACHABLE, StorageUnreachableError } from "../../services/attachments";
 import { searchApi } from "../../services/search";
 import { sopsApi } from "../../services/sops";
@@ -105,21 +106,23 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
   const searchPlaceholder = useCopy("documents.library.search.placeholder", "Search files…");
   const { actor, can } = usePermissions();
   const files = useResource(["documents"], documentsApi.list);
-  const [pickedType, setType] = useState<DocumentType | "">("");
+  // FLOW-614: Back from a document returns to the list as it was.
+  const back = onlyType ? "templates" : "documents";
+  const [pickedType, setType] = useBackState<DocumentType | "">(`${back}.type`, "");
   const type = onlyType ?? pickedType;
-  const [search, setSearch] = useState("");
-  const [linked, setLinked] = useState<string[]>([]);
-  const [uploader, setUploader] = useState<string[]>([]);
-  const [updated, setUpdated] = useState("");
+  const [search, setSearch] = useBackState(`${back}.search`, "");
+  const [linked, setLinked] = useBackState<string[]>(`${back}.linked`, []);
+  const [uploader, setUploader] = useBackState<string[]>(`${back}.uploader`, []);
+  const [updated, setUpdated] = useBackState(`${back}.updated`, "");
   const filters = useFilterSet({
     ...(onlyType ? {} : { type: [pickedType, setType, ""] as const }),
     search: [search, setSearch, ""], linked: [linked, setLinked, []], uploader: [uploader, setUploader, []], updated: [updated, setUpdated, ""],
   });
-  // /documents?document=<id> opens that file's preview, e.g. a BEO's saved PDF
-  // from the BEOs tab (FLOW-265).
+  // An older /documents?document=<id> link opens that document's page (its
+  // preview panel went with FLOW-614).
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [selectedId, setSelectedId] = useState(() => params.get("document") ?? "");
+  const linkedId = params.get("document") ?? "";
   const [uploadOpen, setUploadOpen] = useState(false);
   // FLOW-448: a delete from the document page comes back here with its Undo.
   const [undoId, setUndoId] = useState(() => params.get("deleted") ?? "");
@@ -130,7 +133,10 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     (!linked.length || linked.includes(row.recordType)) &&
     (!uploader.length || uploader.includes(latest(row)?.uploadedBy ?? "")) &&
     (!updated || Date.parse(row.updatedAt) >= Date.now() - Number(updated) * 86_400_000));
-  const selected = all.find((row) => row.id === selectedId);
+  const linkedDocument = linkedId ? all.find((row) => row.id === linkedId) : undefined;
+  useEffect(() => {
+    if (linkedDocument) navigate(documentPath(linkedDocument), { replace: true });
+  }, [linkedDocument, navigate]);
   const reload = () => files.reload();
   const edit = async (id: string, change: Parameters<typeof documentsApi.update>[1]) => {
     await documentsApi.update(id, change);
@@ -178,9 +184,10 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
     </FilterBar>;
   const table = <>
     <ErrorText message={files.error} />
-    {files.loading && !files.data ? <LoadingSkeleton /> : <DataTable tableKey="documents.library" exportName={onlyType ? "templates" : "documents"} data={data} columns={columns} onRow={(row) => setSelectedId(row.id)}
+    {files.loading && !files.data ? <LoadingSkeleton /> : <DataTable tableKey="documents.library" exportName={onlyType ? "templates" : "documents"} data={data} columns={columns} rowHref={documentPath}
       selection={{ rowId: (row) => row.id, onDelete: can("attachments.write") ? remove : undefined,
         onRestore: can("attachments.write") ? async (ids) => { await Promise.all(ids.map((id) => documentsApi.restore(id))); reload(); } : undefined }} />}
+    <RowLinkHint />
   </>;
   return <>
     {onlyType ? <>
@@ -209,24 +216,6 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
         </Block>
       </PageGrid>
     </>}
-    {/* FLOW-448: the preview with Open and Delete only. Open goes to the full
-        document page (a proposal opens its proposal page); the preview shows the
-        file inline and never downloads it (FLOW-451). */}
-    {selected && <DetailDrawer open onClose={() => setSelectedId("")} title={selected.name}
-      description={<T id="documents.preview.description-preview">File preview</T>} wide>
-      {latest(selected)?.contentType === "application/pdf" && latest(selected)?.url
-        ? <PanelPdfPreview key={latest(selected).id} url={latest(selected).url!} />
-        : latest(selected)?.contentType.startsWith("image/") && latest(selected)?.url
-          ? <img className="document-preview" src={latest(selected).url!} alt={selected.name} />
-          : <p><T id="documents.preview.no-preview">Preview is unavailable for this file type.</T></p>}
-      <p>{documentTypeLabels[selected.docType]} · {sizeText(latest(selected)?.size ?? 0)}</p>
-      <div className="document-panel-actions">
-        <Button onClick={() => navigate(documentPath(selected))}><T id="documents.preview.open">Open</T></Button>
-        {can("attachments.write") && !selected.protected && <Button variant="destructive" onClick={() => { void confirmDeleteDocument().then((ok) => { if (ok) void remove([selected.id]).then((result) => { if (result.deleted.length) { setUndoId(selected.id); setSelectedId(""); } }); }); }}>
-          <T id="documents.preview.delete">Delete</T>
-        </Button>}
-      </div>
-    </DetailDrawer>}
     {undoId && <div role="status" className="table-undo-toast"><T id="documents.library.deleted">Document deleted.</T>
       <Button variant="outline" onClick={() => void documentsApi.restore(undoId).then(() => { setUndoId(""); reload(); })}><T id="documents.library.undo">Undo</T></Button>
     </div>}
@@ -294,12 +283,3 @@ export function DocumentUpload({ onClose, onSaved, presetType = "other" }: { onC
   </DetailDrawer>;
 }
 
-// FLOW-450: the panel's PDF preview shows the loading indicator until the
-// browser has loaded it.
-function PanelPdfPreview({ url }: { url: string }) {
-  const [loaded, setLoaded] = useState(false);
-  return <div className="document-preview-frame">
-    {!loaded && <LoadingSkeleton label={<T id="documents.preview.loading">Loading preview…</T>} />}
-    <iframe className="document-preview" title="Document preview" src={`${url}#page=1`} onLoad={() => setLoaded(true)} />
-  </div>;
-}

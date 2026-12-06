@@ -26,13 +26,14 @@ test("the Documents library shows types, filters and an upload form", async ({ p
   await expect(page.getByRole("combobox", { name: "Linked to" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Uploaded by" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Updated" })).toBeVisible();
+  // FLOW-614 AC5: Upload creates, so it still opens its panel.
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   const drawer = page.getByRole("dialog");
   await expect(drawer.getByText("PDF, Word, Excel, JPG, PNG or HEIC. Maximum 25 MB.")).toBeVisible();
   await expect(drawer.getByRole("combobox", { name: "Type" })).toBeVisible();
 });
 
-test("uploads, previews, deletes and restores a document", async ({ page }) => {
+test("uploads a document, opens its page from the list, deletes and restores it", async ({ page }) => {
   const documents: { id: string; name: string; docType: string; recordType: string; recordId: string;
     protected: boolean; updatedAt: string; versions: { id: string; number: number; fileName: string;
       size: number; contentType: string; url: string; downloadUrl: string; createdAt: string; uploadedBy: string | null; uploaderName: string | null }[] }[] = [];
@@ -91,35 +92,21 @@ test("uploads, previews, deletes and restores a document", async ({ page }) => {
   await uploadedRow.getByRole("textbox").fill("Synthetic contract");
   await uploadedRow.getByRole("textbox").press("Enter");
   await expect(page.getByRole("row", { name: /Synthetic contract/ })).toBeVisible();
-  // FLOW-369: no Open column; a plain cell (File) opens the document.
-  await page.getByRole("row", { name: /Synthetic contract/ }).getByRole("cell").nth(2).click();
-  // FLOW-448 AC1: the panel has the preview, then Open and Delete with space
-  // between them, and no Versions list or Upload new version.
-  const panel = page.getByRole("dialog");
-  await expect(panel.getByTitle("Document preview")).toBeVisible();
-  await expect(panel.getByText("Versions")).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Upload new version" })).toHaveCount(0);
-  const open = await panel.getByRole("button", { name: "Open", exact: true }).boundingBox();
-  const remove = await panel.getByRole("button", { name: "Delete" }).boundingBox();
-  expect(remove!.x - (open!.x + open!.width)).toBeGreaterThan(16);
-  // FLOW-449: Delete is red (white on #a91e34).
-  await expect(panel.getByRole("button", { name: "Delete" })).toHaveCSS("background-color", "rgb(169, 30, 52)");
-  await expect(panel.getByRole("button", { name: "Delete" })).toHaveCSS("color", "rgb(255, 255, 255)");
-  await panel.getByRole("button", { name: "Delete" }).click();
-  await answerDialog(page, "Delete");
-  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("row", { name: /Synthetic contract/ })).toBeVisible();
-  // AC2: Open goes to the document's own page with the whole PDF; a reload
-  // keeps it and Back returns to Documents.
-  await page.getByRole("row", { name: /Synthetic contract/ }).getByRole("cell").nth(2).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByText("Click opens the page · Ctrl or middle-click opens it in a new tab")).toBeVisible();
   const id = documents[0].id;
+  // FLOW-614 AC3: Ctrl-click opens the document's page in a new tab, leaving the list.
+  const opened = page.context().waitForEvent("page");
+  await page.getByRole("row", { name: /Synthetic contract/ }).getByRole("cell").nth(2).click({ modifiers: ["ControlOrMeta"] });
+  const tab = await opened;
+  await expect(tab).toHaveURL(new RegExp(`#/documents/${id}$`));
+  await tab.close();
+  await expect(page).toHaveURL(/#\/documents$/);
+  // FLOW-614 AC2: a plain cell (File) opens the document's own page with the
+  // whole PDF (no preview panel); a reload keeps it and Back returns to Documents.
+  await page.getByRole("row", { name: /Synthetic contract/ }).getByRole("cell").nth(2).click();
   await expect(page).toHaveURL(new RegExp(`#/documents/${id}$`));
-  // Headless Chromium has no PDF viewer, so the panel's inline preview (an
-  // iframe) is saved as a download there; real browsers show it (the signed
-  // link says "inline", tests/worker/presign.test.ts). From here on nothing
-  // may download: the page draws the PDF itself.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The page draws the PDF itself: nothing downloads.
   downloads = 0;
   await expect(page.getByRole("heading", { name: "synthetic.pdf" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Page 1 of 1" })).toBeVisible();
@@ -151,8 +138,9 @@ test("opens a proposal document on its proposal page", async ({ page }) => {
       contentType: "application/pdf", url: null, downloadUrl: null, createdAt: now, uploadedBy: null, uploaderName: null }] };
   await page.route("**/api/documents**", (route) => route.fulfill({ json: new URL(route.request().url()).pathname.endsWith("/documents") ? [document] : document }));
   await page.goto("/#/documents");
-  await page.getByRole("row", { name: /Gala proposal/ }).getByRole("cell").nth(2).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Open", exact: true }).click();
+  // FLOW-614: the row opens it straight away, and its link points there.
+  const row = page.getByRole("row", { name: /Gala proposal/ });
+  await row.getByRole("cell").nth(2).click();
   await expect(page).toHaveURL(new RegExp(`#/proposals/${proposalId}$`));
   // The document page's address forwards there too.
   await page.goto(`/#/documents/${proposalId}`);
