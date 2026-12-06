@@ -202,7 +202,7 @@ describe("FLOW-521 structured BEO", () => {
     expect((await structured(event.id)).context.document.beo?.timeline.map((row) => row.what)).toEqual(["Doors open"]);
     const added = await send<EventTimeline>("POST", `/api/events/${event.id}/timeline`, {
       kind: "event", date: event.date, startTime: "21:15", endTime: "21:45", activity: "Synthetic send-off", notes: "Synthetic floor lead",
-    });
+    }, 201);
     expect(added.days.flatMap((day) => day.entries).map((entry) => entry.notes)).toEqual(["Synthetic floor lead"]);
     const beo = await structured(event.id);
     expect(beo.context.document.beo?.timeline.map((row) => [row.time, row.what, row.who])).toEqual([["9:15 PM", "Synthetic send-off", "Synthetic floor lead"]]);
