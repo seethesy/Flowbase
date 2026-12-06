@@ -664,8 +664,9 @@ function PageQuickButtons() {
   const grid = editor?.grids.find((each) => each.main && each.page);
   return (
     <div className="editor-top-center" role="group" aria-label="Whole page">
-      <Button
-        variant="ghost"
+      <button
+        type="button"
+        className="editor-top-button"
         disabled={!grid}
         title="Every row as tall as its tallest organizer"
         onClick={() => {
@@ -675,10 +676,10 @@ function PageQuickButtons() {
         }}
       >
         Fit content
-      </Button>
-      <Button variant="ghost" disabled={!grid} title="Every row splits its width evenly between its cells" onClick={() => grid && grid.run(equalAllColumns(grid.doc))}>
+      </button>
+      <button type="button" className="editor-top-button" disabled={!grid} title="Every row splits its width evenly between its cells" onClick={() => grid && grid.run(equalAllColumns(grid.doc))}>
         Equal columns
-      </Button>
+      </button>
       <PageDefaultsMenu grid={grid} />
     </div>
   );
@@ -686,14 +687,13 @@ function PageQuickButtons() {
 
 // ---- The Grid tab (FLOW-458, FLOW-589) ---------------------------------------------------
 
-// The page's grid: the selection's page grid (an Event tab's nested grid when
-// something in it is selected), else the page's own. An organizer's inner
-// grid has its own Grid tab in its inspector.
+// The selection's grid (an Event tab's nested grid, or a card's grid while
+// one of its boxes is selected), else the page's own. An organizer's inner
+// grid also has a Grid tab in its inspector.
 function GridPanel() {
   const editor = useEditor();
   const grids = editor?.grids ?? [];
-  const active = editor?.activeGrid;
-  const grid = active?.page ? active : (grids.find((each) => each.main && each.page) ?? grids.find((each) => each.page) ?? active);
+  const grid = editor?.activeGrid ?? grids.find((each) => each.main && each.page) ?? grids.find((each) => each.page);
   if (!editor || !grid) return <p className="muted">Nothing on this page has a grid to edit.</p>;
   return <GridTab grid={grid} prefs />;
 }

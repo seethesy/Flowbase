@@ -65,13 +65,16 @@ const gapNames: Record<BoxGap, string> = { compact: "Compact", fit: "Fit", spaci
 
 export function GridTab({ grid, gap, prefs = false }: { grid: GridHandle; gap?: { value: BoxGap; onChange: (gap: BoxGap) => void }; prefs?: boolean }) {
   const editor = useEditor();
-  const [mapRow, setMapRow] = useState(0);
+  // The row last clicked in the map, and the cell held then: a row clicked
+  // after a selection or pick wins until the selection or pick changes.
+  const [mapRow, setMapRow] = useState<{ y: number; held: string }>({ y: 0, held: "" });
   const doc = grid.doc;
   const rows = doc.grid.rows;
   const picked = editor?.pick?.gridKey === grid.key ? editor.pick.slot : null;
   const selected = editor?.selection?.gridKey === grid.key ? editor.selection.slot : undefined;
   const cell = picked ?? selected ?? null;
-  const y = Math.min(cell?.y ?? mapRow, rows.length - 1);
+  const held = cell ? JSON.stringify(cell) : "";
+  const y = Math.min(cell && mapRow.held !== held ? cell.y : mapRow.y, rows.length - 1);
   const row = rows[y];
   const run = (result: GridResult<GridDoc>) => grid.run(result);
   const rowCell = cell && cell.y === y && !inStack(cell) ? cell : null;
@@ -150,9 +153,9 @@ export function GridTab({ grid, gap, prefs = false }: { grid: GridHandle; gap?: 
                 {`Remove row ${y + 1}`}
               </Button>
             </div>
-            {/* FLOW-528: the canvas bar's quick actions, for this row. */}
+            {/* FLOW-528: the canvas bar's quick actions, for this row (Merge down is under Picked cells). */}
             <div className="editor-grid-row-quick" role="group" aria-label={`Row ${y + 1} quick actions`}>
-              {rowActions(doc, y, grid.names, () => contentHeight(rowElement(grid.key, y)), rowCell ?? undefined).map((action) => (
+              {rowActions(doc, y, grid.names, () => contentHeight(rowElement(grid.key, y))).map((action) => (
                 <Button key={action.label} variant="ghost" disabled={Boolean(action.disabled)} title={action.disabled} onClick={() => run(action.run())}>
                   {action.label}
                 </Button>
@@ -166,8 +169,7 @@ export function GridTab({ grid, gap, prefs = false }: { grid: GridHandle; gap?: 
         {gap && <Choice label="Gap" value={gap.value} options={boxGapOptions} names={gapNames} onChange={(value) => value && gap.onChange(value)} />}
       </section>
       <GridMap grid={grid} activeRow={y} onRow={(next) => {
-        setMapRow(next);
-        if (cell && cell.y !== next) editor?.setPick(null);
+        setMapRow({ y: next, held });
       }} />
     </div>
   );

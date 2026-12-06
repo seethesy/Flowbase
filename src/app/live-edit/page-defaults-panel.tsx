@@ -60,9 +60,9 @@ export function PageDefaultsMenu({ grid }: { grid: GridHandle | undefined }) {
   }, [open]);
   return (
     <div ref={root} className="editor-page-defaults">
-      <Button variant="ghost" disabled={!grid} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
+      <button type="button" className="editor-top-button" disabled={!grid} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
         Page defaults ⌄
-      </Button>
+      </button>
       {open && grid && <PageDefaultsPanel grid={grid} />}
     </div>
   );

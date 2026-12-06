@@ -16,6 +16,7 @@ import {
   expectSameBox,
   GAP,
   measure,
+  gridRow,
   openGridPanel,
   pressFrame,
   save,
@@ -40,7 +41,7 @@ const viewports = [
   { width: 1024, height: 700 },
 ];
 const exact = async (page: Page, name: string, value: string) => {
-  const input = (await openGridPanel(page)).getByRole("textbox", { name });
+  const input = (await gridRow(page, /^Row (\d+)/.exec(name)![1])).getByRole("textbox", { name });
   await input.fill(value);
   await input.press("Enter");
   await expect(input).toHaveValue(value);
@@ -54,7 +55,7 @@ async function author(page: Page) {
   await edit(page);
   const panel = await openGridPanel(page);
   await panel.getByRole("button", { name: "Add a column to row 1" }).click();
-  await panel.getByRole("button", { name: "Add a column to row 2" }).click();
+  await (await gridRow(page, 2)).getByRole("button", { name: "Add a column to row 2" }).click();
   await panel.getByRole("button", { name: "+ Add row" }).click();
   // Pick List's cell and the empty one beside it, then Merge.
   await pressFrame(editBlock(page, KEY, "list"));

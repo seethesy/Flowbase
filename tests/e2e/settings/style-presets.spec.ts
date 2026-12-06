@@ -53,8 +53,9 @@ test("AC1, AC3, AC5: a new Table starts as Soft among four presets; one part ope
   await expect(style.getByRole("textbox")).toHaveCount(0);
   await expectNoCrowding(style);
   await saveAndExit(page);
+  // FLOW-593: it has no look of its own, so it follows the page defaults (Soft unless set).
   const card = (await stored())!.blocks.find((block) => block.kind === "card");
-  expect(card?.style).toMatchObject({ preset: "soft" });
+  expect(card?.style?.preset).toBeUndefined();
 });
 
 test("AC2: Oreo with a red accent gives a red title band; Outline then a red border", async ({ page }) => {

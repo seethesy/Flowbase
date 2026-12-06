@@ -1,6 +1,6 @@
 import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
-import { editGrid, halfWidthAndMove, namedBlock, openGridPanel } from "./page-grid-helpers";
+import { editGrid, halfWidthAndMove, namedBlock, gridRow } from "./page-grid-helpers";
 import { startEditing, saveAndExit, tool } from "../live-edit";
 
 for (const entry of [
@@ -34,7 +34,7 @@ for (const entry of [
     await halfWidthAndMove(page, entry.key, entry.name);
     if (entry.path === "sop") {
       // Edit history goes up beside Procedure, into the new column's top cell.
-      await (await openGridPanel(page)).getByRole("button", { name: "Add a column to row 1" }).click();
+      await (await gridRow(page, 1)).getByRole("button", { name: "Add a column to row 1" }).click();
       const item = namedBlock(page, entry.key, entry.name);
       await item.focus();
       await page.keyboard.press("Space");

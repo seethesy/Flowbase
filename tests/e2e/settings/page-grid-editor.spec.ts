@@ -19,6 +19,7 @@ import {
   GAP,
   measure,
   namedBlock,
+  gridRow,
   openGridPanel,
   putLayout,
   row,
@@ -121,9 +122,8 @@ test("dragging the divider between row 2's columns changes row 2 only (AC1)", as
 test("row 1 set to 360 px and row 2 to 495 px in the Grid panel; the gutter shows the numbers (AC2)", async ({ page }) => {
   await seed(page, rowsDoc([row([10000], 2000), row([10000], 2000)], [builtin("filters", 0, 0), builtin("list", 0, 1)]));
   await edit(page);
-  const panel = await openGridPanel(page);
   for (const [n, value] of [[1, "360"], [2, "495"]] as const) {
-    const field = panel.getByRole("textbox", { name: `Row ${n} height (px)` });
+    const field = (await gridRow(page, n)).getByRole("textbox", { name: `Row ${n} height (px)` });
     await field.fill(value);
     await field.press("Enter");
   }
@@ -199,7 +199,8 @@ test("a card moves with the keyboard only: Space picks up (FLOW-578), an arrow k
   await expect(editBlock(page, KEY, "list")).toHaveAttribute("data-drop-target", "ok");
   await filters.press("Enter");
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /^Filters, row 1, column 2/);
-  await expect(editBlock(page, KEY, "list")).toHaveAttribute("aria-label", /^List, row 1, column 1/);
+  // FLOW-591: a taken cell no longer swaps; List moves down into a new row 2.
+  await expect(editBlock(page, KEY, "list")).toHaveAttribute("aria-label", /^List, row 2, column 2/);
   // Esc cancels a pick-up with no change.
   await filters.press("Space");
   await filters.press("ArrowDown");
@@ -225,7 +226,7 @@ test("a cell's + adds a Card there; a refused edit says why without a preview st
   await expect(page.getByRole("button", { name: "Apply", exact: true })).toHaveCount(0);
 });
 
-test("a saved version 2 layout opens converted, the first Save writes version 7, and older PUTs are refused (FLOW-454, FLOW-528)", async ({ page }) => {
+test("a saved version 2 layout opens converted, the first Save writes version 8, and older PUTs are refused (FLOW-454, FLOW-528)", async ({ page }) => {
   await browserDb((db) =>
     db.insert(uiLayout).values({
       pageKey: KEY,
@@ -304,7 +305,7 @@ test("the active row's quick actions add a row, even its columns and refuse to d
   await bar.getByRole("button", { name: "Delete row" }).click();
   await expect(editorBar(page).getByRole("status")).toContainText("Move Filters out of row 1 first.");
   // The same actions are in the Grid panel.
-  const panel = await openGridPanel(page);
+  const panel = await gridRow(page, 2);
   await expect(panel.getByRole("group", { name: "Row 2 quick actions" }).getByRole("button", { name: "Fit content" })).toBeVisible();
   await save(page);
   const layout = await stored();

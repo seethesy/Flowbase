@@ -64,7 +64,7 @@ test("FLOW-591 AC1: content dropped on an empty cell becomes a Card in that cell
   await startEditing(page);
   const empty = editGrid(page, KEY).locator("[data-empty-cell]").and(page.getByLabel(/Empty cell, row 2, column 2$/));
   await (await openPanel(page, "Add")).getByRole("button", { name: "Heading", exact: true }).dragTo(empty);
-  await expect(editorBar(page).getByRole("status")).toContainText(/Card/);
+  await expect(editorBar(page).getByRole("status")).toContainText("goes into row 2, column 2");
   await saveAndExit(page);
   const doc = (await stored())!;
   expect(doc.grid.rows).toHaveLength(2);
@@ -103,7 +103,12 @@ test("FLOW-593 AC1, AC2, AC5: Page defaults sets the organizer look live, keeps 
   await expect(card.locator(".layout-preset-outline").or(card.and(page.locator(".layout-preset-outline")))).toHaveCount(1);
   await panel.getByRole("button", { name: "Advanced ›" }).click();
   await expect(panel.getByRole("group", { name: "Body text advanced" })).toBeVisible();
-  await expectNoCrowding(panel);
+  // The panel scrolls, so each of its groups is checked on its own.
+  const groups = panel.locator("fieldset, [role=group]");
+  for (let index = 0; index < (await groups.count()); index += 1) {
+    await groups.nth(index).scrollIntoViewIfNeeded();
+    await expectNoCrowding(groups.nth(index));
+  }
   await panel.getByRole("checkbox", { name: "Body text bold" }).check();
   await page.keyboard.press("Escape");
   await saveAndExit(page);
