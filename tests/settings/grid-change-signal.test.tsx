@@ -12,7 +12,7 @@ type Doc = { grid: { rows: [] }; blocks: []; bold: boolean };
 
 function Page() {
   const [doc, setDoc] = useState<Doc>({ grid: { rows: [] }, blocks: [], bold: false });
-  useRegisterGrid({ key: "page", label: "Page", main: true, doc, commit: (next) => setDoc(next as unknown as Doc), page: { placing: false } } as unknown as GridHandle);
+  useRegisterGrid({ key: "page", label: "Page", main: true, doc, commit: (next: GridHandle["doc"]) => setDoc(next as unknown as Doc), page: { placing: false } } as unknown as GridHandle);
   return null;
 }
 
