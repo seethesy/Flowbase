@@ -75,15 +75,12 @@ test("event created at a venue picks up its address and areas, then edits", asyn
   await page.goto("/#/events/overview");
   await page.getByRole("button", { name: "New event", exact: true }).click();
   dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Title *", { exact: true }).fill("Fall gala");
-  await dialog.getByLabel("Date *", { exact: true }).fill("2026-11-14");
-  await setTime(dialog, "Start time *", "18:00");
-  // A label that wraps a <select> also contains its option text, so match the
-  // start of the label instead of the whole string.
-  await choose(dialog
-    .getByLabel(/^Client(?! (name|type|email|phone)$)/), { label: "Juniper & Co." });
-  await choose(dialog.getByLabel(/^Venue/), { label: "The Glasshouse" });
-  await dialog.getByRole("button", { name: "Save event" }).click();
+  await dialog.getByRole("textbox", { name: "Title" }).fill("Fall gala");
+  await dialog.getByLabel("Date", { exact: true }).fill("2026-11-14");
+  await setTime(dialog, "Start time", "18:00");
+  await choose(dialog.getByRole("combobox", { name: "Client" }), { label: "Juniper & Co." });
+  await choose(dialog.getByRole("combobox", { name: "Venue" }), { label: "The Glasshouse" });
+  await dialog.getByRole("button", { name: "Create event" }).click();
   await expect(
     page.getByRole("heading", { name: "Fall gala", level: 1 }),
   ).toBeVisible();
@@ -116,7 +113,7 @@ test("event created at a venue picks up its address and areas, then edits", asyn
   await page.goto(`${page.url().split("?")[0]}/operations`);
   await expect(page.getByText("Inside Tent, Outside Tent", { exact: true })).toBeVisible();
   const history = page.getByRole("list", { name: "Status history" });
-  await expect(history.getByText("Inquiry → Lost")).toBeVisible();
+  await expect(history.getByText("Closed → Lost")).toBeVisible();
 });
 
 // FLOW-186: a save made from a copy another page has since changed is refused,

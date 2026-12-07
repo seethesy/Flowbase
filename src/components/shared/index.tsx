@@ -838,6 +838,7 @@ export function FormDrawer({
   cancelLabel,
   className,
   noValidate = true,
+  footerNote,
   children,
 }: {
   onClose: () => void;
@@ -853,6 +854,8 @@ export function FormDrawer({
   cancelLabel: ReactNode;
   className?: string;
   noValidate?: boolean;
+  // FLOW-693: a short line at the left of Cancel and Save (e.g. what is still required).
+  footerNote?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -869,6 +872,7 @@ export function FormDrawer({
         <ErrorText message={error} />
         {children}
         <div className="form-actions">
+          {footerNote && <span className="form-actions__note">{footerNote}</span>}
           <Button variant="outline" type="button" onClick={onClose}>
             {cancelLabel}
           </Button>

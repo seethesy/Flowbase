@@ -333,6 +333,16 @@ describe("preparation steps (FLOW-133, FLOW-606)", () => {
     expect((await admin.send<PlanningProgress>("GET", `/api/events/${other.event.id}/planning`)).started).toBe(false);
   });
 
+  it("runs the steps once for an event created Closed from New event (FLOW-693 AC2)", async () => {
+    const created = await sam.send<FlowEvent>("POST", "/api/events", {
+      title: "Sample garden lunch", date: "2027-04-16", startTime: "11:30", status: "closed",
+    });
+    expect(created.status).toBe("closed");
+    const progress = await admin.send<PlanningProgress>("GET", `/api/events/${created.id}/planning`);
+    expect(progress).toMatchObject({ started: true, startedBy: people.sam });
+    expect(progress.steps).toHaveLength(7);
+  });
+
   it("lets the Admin retry a step that failed, and nobody else", async () => {
     const { event } = await planned();
     const where = and(eq(schema.eventPlanningSteps.eventId, event.id), eq(schema.eventPlanningSteps.step, "pull_list"));
