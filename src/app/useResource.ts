@@ -87,11 +87,16 @@ export function useResource<T>(
   const unwrap = (stored: unknown) =>
     stored === nothing ? undefined : (stored as T | undefined);
   const data = isRefused(query.error) ? undefined : unwrap(query.data);
+  // FLOW-636: `loading` is only the first load (nothing to show yet); loading
+  // again with data on screen (a reload, a kept previous result) is
+  // `refreshing`, so a screen keeps what it shows instead of a spinner.
+  const shown = query.data !== undefined;
   return {
     data,
     error: query.error?.message,
     loading:
-      query.isFetching || (query.isPending && options.enabled !== false),
+      !shown && (query.isFetching || (query.isPending && options.enabled !== false)),
+    refreshing: shown && query.isFetching,
     reload: () => {
       void query.refetch();
     },

@@ -1,6 +1,6 @@
 ## Leads
 
-The lead tables on Leads › Overview and Sales › Overview use the shared table pager (FLOW-477): 10, 25, 50 or 100 rows, a range and previous/next icon buttons. Each table remembers its page size per person under `flowbase.page-size.<user>.<tableKey>`; a former `flowbase.leads.page-size.<user>` choice is copied on first use. Filtering or sorting returns to page 1.
+The lead tables on Leads › Overview and Sales › Overview use the shared table pager (FLOW-477): 10, 25, 50 or 100 rows, a range and previous/next icon buttons. Each table remembers its page size per person under `flowbase.page-size.<user>.<tableKey>`; a former `flowbase.leads.page-size.<user>` choice is copied on first use. Filtering or sorting returns to page 1. Each table loads every matching lead, so a header click sorts in the browser with no request (FLOW-636, `lead-sort.ts`, the same order as the API's `sort`), and a filter keeps the rows on screen, dimmed, until the new ones arrive.
 
 Every lead source writes the same record (FLOW-100); the inbox, triage queue and conversion (FLOW-111, FLOW-112) are served by `worker/routes/leads.ts` under `/api/leads`, with logic in `worker/records/leads.ts`, schemas in `shared/leads.ts` and the screens in `src/features/leads.tsx` (`/#/leads`).
 

@@ -45,6 +45,22 @@
   animation: loading-run 1.2s ease-in-out infinite;
 }
 
+/* FLOW-636: a table loading again keeps its rows, dimmed, under a thin bar.
+   The dim waits as long as the bar, so a fast refetch doesn't flash. */
+.table-card { position: relative; }
+.table-card[aria-busy="true"] tbody { opacity: 0.55; transition: opacity 150ms ease 200ms; }
+.table-refresh-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  overflow: hidden;
+  background: rgba(50, 116, 89, 0.18);
+  z-index: var(--z-page-sticky);
+  pointer-events: none;
+}
+
 @keyframes loading-spin { to { transform: rotate(360deg); } }
 @keyframes loading-run {
   from { left: -35%; }
@@ -54,5 +70,6 @@
 /* Reduced motion: a still bar and a still ring with a gap, no spinning. */
 @media (prefers-reduced-motion: reduce) {
   .loading-spinner { animation: none; }
+  .table-card[aria-busy="true"] tbody { transition: none; }
   .top-loading-bar__runner { animation: none; left: 0; width: 100%; opacity: 0.7; }
 }
