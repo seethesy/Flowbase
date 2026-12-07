@@ -1058,20 +1058,6 @@
       "when": 1796651226636,
       "tag": "0150_flow_660_reparse_thumbtack",
       "breakpoints": true
-    },
-    {
-      "idx": 151,
-      "version": "7",
-      "when": 1796662032985,
-      "tag": "0151_flow_678_event_notes",
-      "breakpoints": true
-    },
-    {
-      "idx": 152,
-      "version": "7",
-      "when": 1796662033727,
-      "tag": "0152_flow_678_fill_event_notes",
-      "breakpoints": true
     }
   ]
 }
