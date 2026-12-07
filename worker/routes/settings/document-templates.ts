@@ -24,7 +24,7 @@ export function documentTemplateRoutes(options: { withDb?: RunWithDb }) {
     const input = await parseBody(c, templateCreateSchema);
     return c.json(await record(c, (db, actor) => createTemplate(db, actor, input, c.env ?? {})), 201);
   });
-  routes.get("/:id", guard, async (c) => c.json(await record(c, (db) => getTemplate(db, templateId(c), c.env ?? {}))));
+  routes.get("/:id", guard, async (c) => c.json(await record(c, (db, actor) => getTemplate(db, actor, templateId(c), c.env ?? {}))));
   routes.put("/:id", guard, async (c) => {
     const id = templateId(c);
     const input = await parseBody(c, templateDraftSchema);

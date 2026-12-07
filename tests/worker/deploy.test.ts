@@ -55,6 +55,18 @@ describe("production deploy (FLOW-25)", () => {
     ]);
   });
 
+  // FLOW-638: acecrm.cloud and www are custom domains, the workers.dev address
+  // stays on (webhooks), and the Worker sees page requests so it can redirect them.
+  it("serves acecrm.cloud and www as custom domains and keeps workers.dev", () => {
+    expect(wrangler.env.production.routes).toEqual([
+      { pattern: "acecrm.cloud", custom_domain: true },
+      { pattern: "www.acecrm.cloud", custom_domain: true },
+    ]);
+    expect(wrangler.env.production.workers_dev).toBe(true);
+    expect(wrangler.env.dev.routes).toBeUndefined();
+    expect(wrangler.assets.run_worker_first).toEqual(["/*", "!/assets/*"]);
+  });
+
   // FLOW-548: CI runs the full suite on a push to `main` and then moves the
   // `production` branch, which Workers Builds deploys. Actions itself never
   // deploys and holds no deploy credentials.

@@ -1,7 +1,8 @@
 // Google Calendar sync secrets (FLOW-268 AC4). Refresh tokens are stored
 // encrypted with AES-GCM under GOOGLE_TOKEN_KEY, a Worker secret holding 32
 // random bytes in base64; they are never returned to the browser. The same key
-// signs the OAuth state, so the callback knows which user started the connect.
+// signs the OAuth state, so the callback knows which user started the connect
+// and in which browser (FLOW-642).
 
 const encoder = new TextEncoder();
 const encode = (text: string): Uint8Array<ArrayBuffer> => new Uint8Array(encoder.encode(text));
@@ -46,19 +47,42 @@ export async function decryptToken(secret: string, stored: string): Promise<stri
 
 export const STATE_TTL_MS = 10 * 60_000;
 
-// A short-lived, signed OAuth state naming the user who started the connect.
-export async function signState(secret: string, userId: string, now = Date.now()): Promise<string> {
+// A random secret for the browser that starts a connect (FLOW-642). The Worker
+// sets it as an HttpOnly cookie and puts only its hash in the state, so a
+// consent link finished in another browser, or by another person, is refused.
+export const newBrowserBinding = () => toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+const bindingHash = async (browser: string) =>
+  toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", encode(browser))));
+
+// A short-lived, signed OAuth state naming the user who started the connect,
+// the browser that started it, and a nonce the callback spends once.
+export async function signState(secret: string, userId: string, browser: string, now = Date.now()): Promise<string> {
   const body = toBase64Url(
-    encode(JSON.stringify({ u: userId, e: now + STATE_TTL_MS, n: toBase64Url(crypto.getRandomValues(new Uint8Array(12))) })),
+    encode(
+      JSON.stringify({
+        u: userId,
+        e: now + STATE_TTL_MS,
+        n: toBase64Url(crypto.getRandomValues(new Uint8Array(12))),
+        b: await bindingHash(browser),
+      }),
+    ),
   );
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(secret), encode(body)));
   return `${body}.${toBase64Url(signature)}`;
 }
 
-// The user id in a valid, unexpired state, or null.
-export async function verifyState(secret: string, state: string, now = Date.now()): Promise<string | null> {
+export type VerifiedState = { userId: string; nonce: string; expiresAt: Date };
+
+// The user and nonce of a valid, unexpired state started in this browser
+// (its binding cookie), or null.
+export async function verifyState(
+  secret: string,
+  state: string,
+  browser: string | undefined,
+  now = Date.now(),
+): Promise<VerifiedState | null> {
   const [body, signature] = state.split(".");
-  if (!body || !signature) return null;
+  if (!body || !signature || !browser) return null;
   try {
     const valid = await crypto.subtle.verify(
       "HMAC",
@@ -67,9 +91,11 @@ export async function verifyState(secret: string, state: string, now = Date.now(
       encode(body),
     );
     if (!valid) return null;
-    const parsed = JSON.parse(decoder.decode(fromBase64Url(body))) as { u?: unknown; e?: unknown };
+    const parsed = JSON.parse(decoder.decode(fromBase64Url(body))) as { u?: unknown; e?: unknown; n?: unknown; b?: unknown };
     if (typeof parsed.u !== "string" || typeof parsed.e !== "number" || parsed.e < now) return null;
-    return parsed.u;
+    if (typeof parsed.n !== "string" || typeof parsed.b !== "string") return null;
+    if (parsed.b !== (await bindingHash(browser))) return null;
+    return { userId: parsed.u, nonce: parsed.n, expiresAt: new Date(parsed.e) };
   } catch {
     return null;
   }

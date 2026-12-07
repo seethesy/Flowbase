@@ -45,8 +45,8 @@ jobs:
             echo "GH_BILLING_TOKEN or INGEST_TOKEN_LEADS is not configured; skipping usage report."
             exit 0
           fi
-          # The production Worker unless the FLOWBASE_URL secret overrides it.
-          if [ -z "$FLOWBASE_URL" ]; then FLOWBASE_URL=https://flowbase.sybertechlabs.workers.dev; fi
+          # The production address (FLOW-638) unless the FLOWBASE_URL secret overrides it.
+          if [ -z "$FLOWBASE_URL" ]; then FLOWBASE_URL=https://acecrm.cloud; fi
           year=$(date -u +%Y)
           month=$(date -u +%-m)
           period=$(date -u +%Y-%m)

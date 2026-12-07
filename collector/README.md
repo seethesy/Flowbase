@@ -104,7 +104,7 @@ repo and add these Actions secrets (names only here; values never enter Flowbase
 | Secret | What it is |
 | --- | --- |
 | `FLOWBASE_READ_TOKEN` | Fine-grained PAT with read-only access to `seethesy/Flowbase` contents |
-| `FLOWBASE_URL` | Optional. The Worker URL; defaults to the production Worker |
+| `FLOWBASE_URL` | Optional. The Worker URL; defaults to the production address, `https://acecrm.cloud` (FLOW-638) |
 | `INGEST_TOKEN_LEADS` | Same value as the Worker secret `INGEST_TOKEN_LEADS` |
 | `COLLECTOR_GMAIL_CLIENT_ID`, `COLLECTOR_GMAIL_CLIENT_SECRET` | The Google Cloud OAuth client (Desktop app) for the lead mailbox |
 | `COLLECTOR_GMAIL_REFRESH_TOKEN` | Printed by `src/email/authorize.ts` for the lead mailbox |
