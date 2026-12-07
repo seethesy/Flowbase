@@ -1,7 +1,8 @@
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { browserDb, seedLeads, seedRecords } from "../database";
-import { invoices, proposals } from "../../../worker/db/schema";
+import { invoices, proposals, uiLayout } from "../../../worker/db/schema";
+import { emptyLayout } from "../../../shared/layout";
 import { baseInvoiceContent } from "../../../shared/document-template";
 import { fallGala, juniper, lead } from "../fixtures";
 import { expectNoCrowding } from "../no-crowding";
@@ -225,10 +226,12 @@ test.describe("FLOW-596: one table look", () => {
 });
 
 test.describe("FLOW-597: one look per element", () => {
-  test("an event's status is the same bubble in its header, the Events table and the calendar's legend (AC2), uncrowded with the editor open", async ({ page }) => {
+  test("an event's status is the same bubble in its header, At a glance, the Events table and the calendar's legend (AC2), uncrowded with the editor open", async ({ page }) => {
     await page.setViewportSize(desktop);
     const event = { ...fallGala(), status: "negotiation" as const };
     await seedRecords({ clients: [juniper()], events: [event] });
+    // The event page's At a glance shows Status (FLOW-600; not a default tile).
+    await browserDb((db) => db.insert(uiLayout).values({ pageKey: "events.detail", layout: { ...emptyLayout(), glance: ["status", "date"] } }));
     // The bubble's shape (corners, text, the dot).
     const bubbleShape = (locator: ReturnType<Page["locator"]>) =>
       locator.evaluate((element) => {
@@ -241,6 +244,12 @@ test.describe("FLOW-597: one look per element", () => {
     await expect(header).toContainText("Negotiation");
     const headerShape = await bubbleShape(header);
     expect(headerShape).toMatch(/ 6px$/);
+    // Its At a glance tile (FLOW-600).
+    const tile = page.locator(".at-a-glance .glance-tile .status-pill").first();
+    await expect(tile).toContainText("Negotiation");
+    expect(await bubbleShape(tile)).toBe(headerShape);
+    expect(await tile.evaluate((element) => getComputedStyle(element).backgroundColor))
+      .toBe(await header.evaluate((element) => getComputedStyle(element).backgroundColor));
     await startEditing(page);
     await expectNoCrowding(page.locator(".record-heading-meta"));
     // The Events table under the calendar, on the event's month.

@@ -833,7 +833,7 @@ Each page grid registers its `PageTools` (nested grids too).
   a list row (a proposal row) wraps its pills, amount and actions onto a
   second line; a wide table scrolls inside its card (`.table-scroll`).
 - **Field labels and values** (FLOW-599): every field label (field boxes,
-  record Edit mode, `InfoItem`'s `.field-label`, form fields in cards, dialogs
+  At a glance tiles, record Edit mode, `InfoItem`'s `.field-label`, form fields in cards, dialogs
   and Settings, `dl` key-value lists) is small caps: 10.5 px, weight 600,
   uppercase, 0.6 px letter-spacing, `--field-label` (#7a877f); its value is
   14 px, weight 500, `--field-value` (#202c27), 4 px below. Page defaults'
@@ -841,7 +841,7 @@ Each page grid registers its `PageTools` (nested grids too).
   (the structured proposal editor) keep the document's text.
 - **Status is a colored bubble** (FLOW-597): every status (an event's, an
   invoice's, an order list's, a planning hold's, `StatusBadge`, the active
-  proposal) is `.status-pill`: a dot and the label on the status's tint, one
+  proposal, an At a glance Status tile) is `.status-pill`: a dot and the label on the status's tint, one
   color per status across the app, in the page header's Status control, fields,
   tables, lists and the calendar alike. Pick up and Drop on task rows are
   ordinary buttons.
