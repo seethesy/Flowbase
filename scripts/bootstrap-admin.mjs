@@ -27,7 +27,7 @@ try {
         "An Admin already exists. Use the Admin user management screen.",
       );
     await tx.execute(
-      sql`insert into public.users (email, role, employment_type, mobile) values (${FLOWBASE_ADMIN_EMAIL.toLowerCase()}, 'admin', 'full_time', ${FLOWBASE_ADMIN_MOBILE.trim()})`,
+      sql`insert into public.users (email, role, mobile) values (${FLOWBASE_ADMIN_EMAIL.toLowerCase()}, 'admin', ${FLOWBASE_ADMIN_MOBILE.trim()})`,
     );
   });
   console.log("First Admin invited. Sign in with that Google account.");

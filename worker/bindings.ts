@@ -16,6 +16,8 @@ export type Bindings = {
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
   INGEST_TOKEN_THUMBTACK?: string;
+  // Nightly backup job reports (FLOW-652); only this token opens backup-runs.
+  INGEST_TOKEN_BACKUP?: string;
   // File storage (FLOW-42). Account id and bucket are vars in wrangler.jsonc; the
   // R2 API token's key pair are Worker secrets used to sign upload/download URLs.
   R2_ACCOUNT_ID?: string;

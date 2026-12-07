@@ -1,5 +1,7 @@
 import type { Bindings } from "../bindings";
-import { encodePath, sha256Hex, signRequest } from "./presign";
+// Imports name the .ts file: the nightly file backup (scripts/backup-files.mjs,
+// FLOW-651) runs this module directly under Node.
+import { encodePath, sha256Hex, signRequest } from "./presign.ts";
 
 // A minimal S3 client over fetch (FLOW-499): the object operations Flowbase
 // needs, signed with SigV4. Used for Supabase Storage's S3 endpoint by the
@@ -15,16 +17,22 @@ export type S3Target = {
 };
 
 export type S3Object = { bytes: ArrayBuffer; contentType?: string };
-export type S3ListEntry = { key: string; size: number };
+// etag: the object's ETag without quotes, when the listing has one.
+export type S3ListEntry = { key: string; size: number; etag?: string };
 
 // S3's limit for one DeleteObjects request.
 export const S3_DELETE_BATCH = 1000;
 
 export class S3Error extends Error {
-  constructor(readonly operation: string, readonly status: number) {
+  readonly operation: string;
+  readonly status: number;
+  // Plain fields, not constructor parameter properties, which Node can't strip.
+  constructor(operation: string, status: number) {
     // Status and operation only: never the URL's signature or the secret.
     super(`File storage ${operation} failed (${status}).`);
     this.name = "S3Error";
+    this.operation = operation;
+    this.status = status;
   }
 }
 
@@ -125,16 +133,22 @@ export function s3Client(target: S3Target, fetcher: typeof fetch = (input, init)
         if (!response.ok || /<Error>/.test(text)) throw new S3Error("delete", response.ok ? 500 : response.status);
       }
     },
-    // ListObjectsV2, one page at a time (copy script only).
-    async list(continuationToken?: string): Promise<{ objects: S3ListEntry[]; next?: string }> {
+    // ListObjectsV2, one page at a time (copy script and file backup only),
+    // optionally only the keys under a prefix.
+    async list(continuationToken?: string, prefix?: string): Promise<{ objects: S3ListEntry[]; next?: string }> {
       const response = await send("list", "GET", objectPath(), {
-        query: { "list-type": "2", ...(continuationToken ? { "continuation-token": continuationToken } : {}) },
+        query: {
+          "list-type": "2",
+          ...(continuationToken ? { "continuation-token": continuationToken } : {}),
+          ...(prefix ? { prefix } : {}),
+        },
       });
       const text = await response.text();
       if (!response.ok) throw new S3Error("list", response.status);
       const objects = [...text.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].map(([, entry]) => ({
         key: tagValues(entry, "Key")[0] ?? "",
         size: Number(tagValues(entry, "Size")[0] ?? 0),
+        etag: tagValues(entry, "ETag")[0]?.replace(/"/g, "") || undefined,
       }));
       const truncated = tagValues(text, "IsTruncated")[0] === "true";
       return { objects, next: truncated ? tagValues(text, "NextContinuationToken")[0] : undefined };

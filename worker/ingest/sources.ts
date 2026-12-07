@@ -2,6 +2,7 @@ import type { Bindings } from "../bindings";
 import type { ZodType } from "zod";
 import { websiteHoneypotField, websiteInquirySchema } from "../../shared/website-inquiry";
 import { thumbtackRecordId } from "./thumbtack";
+import { backupRunSchema } from "../../shared/backup-runs";
 
 // Machine ingestion (FLOW-28): how each outside system proves who it is and names
 // its records. Secrets are Worker secrets; a comma-separated value accepts several,
@@ -113,6 +114,18 @@ export const ingestSources = new Map<string, IngestSource>([
       authenticate: bearerToken((env) => env.INGEST_TOKEN_USAGE || env.INGEST_TOKEN_LEADS),
       authenticateBeforeBody: true,
       recordId: (_request, json) => stringField(json, "sourceRecordId"),
+    },
+  ],
+  // Nightly backup results (FLOW-652): one per run, from the ops backup job, with
+  // its own token (never INGEST_TOKEN_LEADS). The strict schema refuses unknown
+  // fields with 400 before anything is stored.
+  [
+    "backup-runs",
+    {
+      authenticate: bearerToken((env) => env.INGEST_TOKEN_BACKUP),
+      authenticateBeforeBody: true,
+      recordId: (_request, json) => stringField(json, "runId"),
+      schema: backupRunSchema,
     },
   ],
   // Thumbtack lead webhooks (FLOW-108): one receipt per lead + event.

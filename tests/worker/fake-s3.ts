@@ -59,7 +59,8 @@ export function fakeS3(store: S3Store, options: FakeS3Options) {
       return new Response("<DeleteResult></DeleteResult>", { status: 200 });
     }
     if (method === "GET" && key === null) {
-      const all = [...store.keys()].sort();
+      const prefix = url.searchParams.get("prefix") ?? "";
+      const all = [...store.keys()].filter((name) => name.startsWith(prefix)).sort();
       const start = Number(url.searchParams.get("continuation-token") ?? 0);
       const size = options.pageSize ?? 1000;
       const page = all.slice(start, start + size);
