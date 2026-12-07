@@ -72,6 +72,7 @@ import {
 import {
   leadSchema,
   leadDashboardSchema,
+  leadOwnerSchema,
   leadDuplicateSchema,
   leadBeoSchema,
 } from "../../shared/leads";
@@ -240,7 +241,7 @@ export function responseSchema(
     if (id === "dashboard") return leadDashboardSchema;
     // Lead owners (FLOW-250).
     if (id === "owners")
-      return z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(["salesperson", "sales_manager", "admin"]) }));
+      return leadOwnerSchema.array();
     // The BEO of each linked event (FLOW-264).
     if (action === "beos") return leadBeoSchema.array();
     if (id === "duplicates")
