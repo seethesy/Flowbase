@@ -301,8 +301,8 @@ export function responseSchema(
     if (action === "hub") return eventHubSchema;
     // The Event Details "Docs" card (FLOW-379).
     if (resource === "events" && action === "docs") return eventDocsSchema;
-    // Staff roster (FLOW-140): every roster call answers with the whole roster.
-    if (["roster", "shifts", "slots"].includes(action)) return eventRosterSchema;
+    // Staff roster (FLOW-140) and the event Staffing card (FLOW-668): every call answers with the whole roster.
+    if (["roster", "shifts", "slots", "staffing"].includes(action)) return eventRosterSchema;
     // Timeline (FLOW-126) and payments (FLOW-131): whole-page answers.
     if (action === "timeline") return eventTimelineSchema;
     if (action === "payments") return eventPaymentsSchema;
