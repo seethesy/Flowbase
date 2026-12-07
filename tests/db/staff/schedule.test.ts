@@ -1,17 +1,19 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import postgres from "postgres";
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, Role } from "../../../shared/access";
-import type { ShiftRow } from "../../../shared/schedule";
+import type { ScheduleWeek, SheetEvent, ShiftRow, StaffingSheet, TimeOff } from "../../../shared/schedule";
+import type { EventRoster } from "../../../shared/event-staff";
 import { addLocalDays, businessTimeToUtc, formatBusinessInstant, utcToBusinessTime } from "../../../shared/time";
 
-// Staffing › Schedule (FLOW-410): My shifts and All shifts against Postgres,
-// through the Worker's routes.
+// Staffing › Schedule against Postgres, through the Worker's routes: My shifts
+// (FLOW-410), the staffing sheet (FLOW-617), the week Grid (FLOW-618), time off
+// (FLOW-619) and Publish (FLOW-620).
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
 const client = postgres(url, { max: 1 });
@@ -29,10 +31,13 @@ const roleOf: Record<keyof typeof people, Role> = { admin: "admin", manager: "sa
 const as = (who: keyof typeof people) => {
   const actor: Actor = { userId: people[who], role: roleOf[who] };
   const app = createApp({ withDb, resolveActor: async () => actor });
-  return async <T>(path: string, status = 200) => {
-    const response = await app.request(path, {}, env);
+  return async <T>(path: string, status = 200, method = "GET", body?: unknown) => {
+    const init = body === undefined && method === "GET" ? {} : {
+      method, headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}),
+    };
+    const response = await app.request(path, init, env);
     expect(response.status, await response.clone().text()).toBe(status);
-    return (await response.json()) as T;
+    return (response.status === 204 ? null : await response.json()) as T;
   };
 };
 
@@ -40,11 +45,13 @@ const ids = {
   gala: "c4100000-0000-4000-8000-0000000000e1",
   brunch: "c4100000-0000-4000-8000-0000000000e2",
   old: "c4100000-0000-4000-8000-0000000000e3",
+  booked: "c4100000-0000-4000-8000-0000000000e4",
+  lead: "c4100000-0000-4000-8000-0000000000e5",
 };
 const today = utcToBusinessTime(new Date()).date;
 const on = (days: number, time: string) => businessTimeToUtc(addLocalDays(today, days), time);
 
-const tables = sql`truncate table event_staff_slots, event_shifts, events cascade`;
+const tables = sql`truncate table staff_time_off, approval_requests, deletions, audit_log, event_status_history, jobs, event_staff_slots, event_shifts, events cascade`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
@@ -64,6 +71,9 @@ beforeEach(async () => {
     { id: ids.gala, title: "Fall gala", startsAt: on(3, "17:00"), address: "1 Gala Way", arrivesAt: on(3, "15:30") },
     { id: ids.brunch, title: "Spring brunch", startsAt: on(10, "09:00") },
     { id: ids.old, title: "Old party", startsAt: on(-5, "18:00") },
+    // Booked with no roles yet shows on the sheet; a lead with none doesn't.
+    { id: ids.booked, title: "Winter lunch", startsAt: on(5, "12:00"), status: "closed" },
+    { id: ids.lead, title: "Maybe party", startsAt: on(6, "12:00") },
   ]);
   const shifts = await db.insert(schema.eventShifts).values([
     { eventId: ids.gala, kind: "event_day", startsAt: on(3, "16:00"), endsAt: on(3, "23:00") },
@@ -71,11 +81,14 @@ beforeEach(async () => {
     { eventId: ids.old, kind: "event_day", startsAt: on(-5, "17:00"), endsAt: on(-5, "22:00") },
   ]).returning({ id: schema.eventShifts.id, eventId: schema.eventShifts.eventId });
   const shiftOf = (event: string) => shifts.find((shift) => shift.eventId === event)!.id;
+  // Pat's shifts were published already.
+  const told = (days: number, eventTitle: string, time: string) => ({ publishedAssigneeId: people.pat,
+    publishedDetail: { date: addLocalDays(today, days), position: "Server", time, eventTitle } });
   await db.insert(schema.eventStaffSlots).values([
-    { shiftId: shiftOf(ids.gala), position: "Server", department: "service", assigneeId: people.pat },
+    { shiftId: shiftOf(ids.gala), position: "Server", department: "service", assigneeId: people.pat, ...told(3, "Fall gala", "4PM–11PM") },
     { shiftId: shiftOf(ids.gala), position: "Bartender", department: "bar", assigneeId: null, sortOrder: 1 },
-    { shiftId: shiftOf(ids.brunch), position: "Server", department: "service", assigneeId: people.pat },
-    { shiftId: shiftOf(ids.old), position: "Server", department: "service", assigneeId: people.pat },
+    { shiftId: shiftOf(ids.brunch), position: "Server", department: "service", assigneeId: people.pat, ...told(10, "Spring brunch", "8:30AM–1PM") },
+    { shiftId: shiftOf(ids.old), position: "Server", department: "service", assigneeId: people.pat, ...told(-5, "Old party", "5PM–10PM") },
   ]);
 });
 afterAll(async () => {
@@ -95,23 +108,154 @@ it("My shifts lists the person's upcoming shifts with 12-hour times, and past on
   expect(await as("lee")<ShiftRow[]>("/api/schedule/my-shifts")).toEqual([]);
 });
 
-it("All shifts: Admin and Sales Manager see every slot in range, open ones too (AC2)", async () => {
+const sheetOf = async (who: keyof typeof people = "admin", past = false) =>
+  as(who)<StaffingSheet>(`/api/schedule/sheet${past ? "?past=1" : ""}`);
+const rowOf = (sheet: StaffingSheet, id: string) => sheet.events.find((event) => event.id === id)!;
+
+it("the sheet lists booked events and events with roles, with their roles and names (FLOW-617 AC1)", async () => {
   for (const who of ["admin", "manager"] as const) {
-    const all = await as(who)<ShiftRow[]>("/api/schedule/all-shifts");
-    expect(all.map((shift) => [shift.eventName, shift.position, shift.assigneeName])).toEqual([
-      ["Fall gala", "Server", "Pat"],
-      ["Fall gala", "Bartender", null],
-      ["Spring brunch", "Server", "Pat"],
-    ]);
+    const sheet = await sheetOf(who);
+    expect(sheet.events.map((event) => event.title)).toEqual(["Fall gala", "Winter lunch", "Spring brunch"]);
+    expect(rowOf(sheet, ids.gala).roles.map((role) => [role.position, role.name])).toEqual([["Server", "Pat"], ["Bartender", ""]]);
+    expect(sheet.unpublished).toBe(0);
   }
-  const range = `from=${addLocalDays(today, -6)}&to=${addLocalDays(today, 4)}`;
-  expect((await as("admin")<ShiftRow[]>(`/api/schedule/all-shifts?${range}`)).map((shift) => shift.eventName))
-    .toEqual(["Old party", "Fall gala", "Fall gala"]);
-  await as("admin")(`/api/schedule/all-shifts?from=${today}&to=${addLocalDays(today, -1)}`, 400);
-  await as("admin")("/api/schedule/all-shifts?from=soon", 400);
+  expect((await sheetOf("admin", true)).events.map((event) => event.title)).toContain("Old party");
 });
 
-it("All shifts is refused to Staff and Part Time Staff (AC3)", async () => {
-  await as("pat")("/api/schedule/all-shifts", 403);
-  await as("lee")("/api/schedule/all-shifts", 403);
+it("refuses the sheet, Grid and Publish to anyone but Admin and Sales Manager (FLOW-617 AC9)", async () => {
+  for (const who of ["pat", "lee"] as const) {
+    await as(who)("/api/schedule/sheet", 403);
+    await as(who)("/api/schedule/week", 403);
+    await as(who)("/api/schedule/unpublished", 403);
+    await as(who)(`/api/schedule/sheet/events/${ids.gala}`, 403, "PATCH", { notes: "x" });
+    await as(who)("/api/schedule/publish", 403, "POST");
+  }
+});
+
+it("saves phases, roles, people, times and notes, each on its own (FLOW-617 AC2-AC4)", async () => {
+  const admin = as("admin");
+  let row = await admin<SheetEvent>(`/api/schedule/sheet/events/${ids.booked}`, 200, "PATCH",
+    { phases: ["7AM–10AM Early load-in", "2PM–3PM Breakdown"], notes: "Bring the long tables" });
+  expect(row.phases).toHaveLength(2);
+  row = await admin<SheetEvent>(`/api/schedule/sheet/events/${ids.booked}/roles`, 201, "POST", { position: "Server" });
+  expect(row.roles).toMatchObject([{ position: "Server", name: "", time: "7AM–3PM", assigneeId: null }]);
+  const roleId = row.roles[0].id;
+  // A typed name that isn't one person is kept as typed; an exact name links.
+  row = await admin<SheetEvent>(`/api/schedule/sheet/roles/${roleId}`, 200, "PATCH", { person: "Pat or Lee" });
+  expect(row.roles[0]).toMatchObject({ assigneeId: null, personName: "Pat or Lee", name: "Pat or Lee" });
+  row = await admin<SheetEvent>(`/api/schedule/sheet/roles/${roleId}`, 200, "PATCH", { person: "lee", time: "8AM–2PM" });
+  expect(row.roles[0]).toMatchObject({ assigneeId: people.lee, personName: "", name: "Lee", time: "8AM–2PM", pending: true });
+  // No double-booking check (AC8): Lee on a second role at the same time.
+  const second = await admin<SheetEvent>(`/api/schedule/sheet/events/${ids.booked}/roles`, 201, "POST", { position: "Bartender" });
+  await admin(`/api/schedule/sheet/roles/${second.roles[1].id}`, 200, "PATCH", { person: "Lee" });
+  // A position outside the Staff positions list is refused.
+  await admin(`/api/schedule/sheet/events/${ids.booked}/roles`, 400, "POST", { position: "Juggler" });
+  const reloaded = rowOf(await sheetOf(), ids.booked);
+  expect(reloaded).toMatchObject({ notes: "Bring the long tables", phases: ["7AM–10AM Early load-in", "2PM–3PM Breakdown"] });
+  expect(reloaded.roles.map((role) => [role.position, role.name, role.time])).toEqual([["Server", "Lee", "8AM–2PM"], ["Bartender", "Lee", "7AM–3PM"]]);
+  // The event's Staff section shows the same roles.
+  const roster = await admin<EventRoster>(`/api/events/${ids.booked}/roster`);
+  expect(roster.shifts[0].slots.map((slot) => slot.assignee?.name)).toEqual(["Lee", "Lee"]);
+  await admin(`/api/schedule/sheet/roles/${second.roles[1].id}/archive`, 200, "POST");
+  expect(rowOf(await sheetOf(), ids.booked).roles).toHaveLength(1);
+});
+
+it("adds a booked event, internal when asked, and moves its roles with a new date (FLOW-617 AC7)", async () => {
+  const admin = as("admin");
+  const created = await admin<SheetEvent>("/api/schedule/sheet/events", 201, "POST", { title: "Prep day", date: addLocalDays(today, 4), internal: true });
+  expect(created).toMatchObject({ title: "Prep day", status: "closed", internal: true, phases: [], roles: [] });
+  expect((await sheetOf()).events.map((event) => event.title)).toContain("Prep day");
+  const [event] = await db.select().from(schema.events).where(eq(schema.events.id, created.id));
+  expect(event.status).toBe("closed");
+  await admin(`/api/schedule/sheet/events/${created.id}/roles`, 201, "POST", { position: "Driver" });
+  const moved = await admin<SheetEvent>(`/api/schedule/sheet/events/${created.id}`, 200, "PATCH", { date: addLocalDays(today, 8), title: "Prep day 2" });
+  expect(moved).toMatchObject({ title: "Prep day 2", date: addLocalDays(today, 8) });
+  expect(moved.roles[0].date).toBe(addLocalDays(today, 8));
+});
+
+it("the Grid shows a week's roles and assigns them the same as the sheet (FLOW-618 AC1, AC2, AC4, AC6)", async () => {
+  const admin = as("admin");
+  const week = await admin<ScheduleWeek>(`/api/schedule/week?from=${addLocalDays(today, 3)}`);
+  expect(week.days).toHaveLength(7);
+  expect(new Date(`${week.from}T12:00:00Z`).getUTCDay()).toBe(1);
+  const bartender = week.roles.find((role) => role.position === "Bartender")!;
+  expect(bartender).toMatchObject({ eventTitle: "Fall gala", assigneeId: null });
+  await admin(`/api/schedule/sheet/roles/${bartender.id}`, 200, "PATCH", { person: "Seb?" });
+  expect((await admin<ScheduleWeek>(`/api/schedule/week?from=${addLocalDays(today, 3)}`)).roles.find((role) => role.id === bartender.id))
+    .toMatchObject({ assigneeId: null, personName: "Seb?" });
+  await admin(`/api/schedule/sheet/roles/${bartender.id}`, 200, "PATCH", { assigneeId: people.lee });
+  expect(rowOf(await sheetOf(), ids.gala).roles[1]).toMatchObject({ assigneeId: people.lee, name: "Lee" });
+  const roster = await admin<EventRoster>(`/api/events/${ids.gala}/roster`);
+  expect(roster.shifts[0].slots[1].assignee?.name).toBe("Lee");
+  await admin(`/api/schedule/sheet/roles/${bartender.id}`, 200, "PATCH", { assigneeId: null });
+  expect(rowOf(await sheetOf(), ids.gala).roles[1].assigneeId).toBeNull();
+  await admin(`/api/schedule/sheet/roles/${bartender.id}`, 400, "PATCH", { assigneeId: "c4100000-0000-4000-8000-0000000000ff" });
+});
+
+it("assignments are drafts until Publish, which tells each person once (FLOW-620 AC1-AC3)", async () => {
+  const admin = as("admin");
+  const bartender = rowOf(await sheetOf(), ids.gala).roles[1];
+  await admin(`/api/schedule/sheet/roles/${bartender.id}`, 200, "PATCH", { person: "Lee" });
+  expect(await as("lee")<ShiftRow[]>("/api/schedule/my-shifts")).toEqual([]);
+  expect(await admin<{ count: number }>("/api/schedule/unpublished")).toEqual({ count: 1 });
+  expect(await admin("/api/schedule/publish", 200, "POST")).toEqual({ notified: 1, published: 1 });
+  expect((await as("lee")<ShiftRow[]>("/api/schedule/my-shifts")).map((shift) => [shift.eventName, shift.position])).toEqual([["Fall gala", "Bartender"]]);
+  const notices = async () => (await db.select().from(schema.jobs).where(eq(schema.jobs.type, "event:event.staff_assigned")))
+    .map((job) => job.payload as { userId: string; lines: string[] });
+  expect(await notices()).toEqual([expect.objectContaining({ userId: people.lee, lines: [`New: Fall gala, ${addLocalDays(today, 3)}, Bartender, 4PM–11PM`] })]);
+  expect(await admin("/api/schedule/publish", 200, "POST")).toEqual({ notified: 0, published: 0 });
+  // A later change re-notifies only the person it affects.
+  await admin(`/api/schedule/sheet/roles/${bartender.id}`, 200, "PATCH", { time: "5PM–11PM" });
+  expect(await admin("/api/schedule/publish", 200, "POST")).toEqual({ notified: 1, published: 1 });
+  expect((await notices()).at(-1)).toMatchObject({ userId: people.lee, lines: [`Changed: Fall gala, ${addLocalDays(today, 3)}, Bartender, 5PM–11PM`] });
+  // A free-text person is never notified.
+  const server = rowOf(await sheetOf(), ids.gala).roles[0];
+  await admin(`/api/schedule/sheet/roles/${server.id}`, 200, "PATCH", { person: "Ian or John" });
+  expect(await admin("/api/schedule/publish", 200, "POST")).toEqual({ notified: 1, published: 1 });
+  expect((await notices()).at(-1)).toMatchObject({ userId: people.pat, lines: [`Removed: Fall gala, ${addLocalDays(today, 3)}, Server, 4PM–11PM`] });
+  expect((await as("pat")<ShiftRow[]>("/api/schedule/my-shifts")).map((shift) => shift.eventName)).toEqual(["Spring brunch"]);
+});
+
+it("deleting events from the sheet moves them to Deleted records (FLOW-617 AC6)", async () => {
+  await as("admin")("/api/deletions/event", 200, "POST", { ids: [ids.booked] });
+  expect((await sheetOf()).events.map((event) => event.id)).not.toContain(ids.booked);
+  await as("admin")("/api/deletions/event/restore", 200, "POST", { ids: [ids.booked] });
+  expect((await sheetOf()).events.map((event) => event.id)).toContain(ids.booked);
+});
+
+it("time off: marks count at once, requests after the Admin approves, and each person sees only their own (FLOW-619 AC1-AC3)", async () => {
+  const day = addLocalDays(today, 3);
+  const marked = await as("lee")<TimeOff>("/api/schedule/time-off", 201, "POST", { kind: "unavailable", from: day, to: day, note: "Exam" });
+  expect(marked).toMatchObject({ status: "approved", userName: "Lee" });
+  const week = await as("admin")<ScheduleWeek>(`/api/schedule/week?from=${day}`);
+  expect(week.timeOff.map((entry) => [entry.userId, entry.from])).toEqual([[people.lee, day]]);
+  expect((await sheetOf()).timeOff.map((entry) => entry.userId)).toEqual([people.lee]);
+  const request = await as("pat")<TimeOff>("/api/schedule/time-off", 201, "POST",
+    { kind: "request", from: addLocalDays(today, 9), to: addLocalDays(today, 11), note: "" });
+  expect(request.status).toBe("pending");
+  const [approval] = await db.select().from(schema.approvalRequests)
+    .where(and(eq(schema.approvalRequests.subjectType, "staff_time_off"), eq(schema.approvalRequests.subjectId, request.id)));
+  expect(approval).toMatchObject({ status: "pending", approverRole: "admin" });
+  expect((await as("admin")<ScheduleWeek>(`/api/schedule/week?from=${addLocalDays(today, 9)}`)).timeOff.map((entry) => entry.userId)).not.toContain(people.pat);
+  await as("admin")(`/api/approvals/${approval.id}/approve`, 200, "POST", { comment: "" });
+  expect((await as("pat")<TimeOff[]>("/api/schedule/time-off")).map((entry) => entry.status)).toEqual(["approved"]);
+  // Staff see only their own; everyone's is for Admin and Sales Manager.
+  expect((await as("lee")<TimeOff[]>("/api/schedule/time-off")).map((entry) => entry.userId)).toEqual([people.lee]);
+  await as("lee")("/api/schedule/time-off?all=1", 403);
+  expect((await as("manager")<TimeOff[]>("/api/schedule/time-off?all=1"))).toHaveLength(2);
+  await as("pat")(`/api/schedule/time-off/${marked.id}/archive`, 404, "POST");
+  await as("lee")(`/api/schedule/time-off/${marked.id}/archive`, 204, "POST");
+  expect(await as("lee")<TimeOff[]>("/api/schedule/time-off")).toEqual([]);
+});
+
+it("a declined request doesn't count, and the requester sees it (FLOW-619 AC2, AC4)", async () => {
+  const request = await as("pat")<TimeOff>("/api/schedule/time-off", 201, "POST", { kind: "request", from: addLocalDays(today, 3), to: addLocalDays(today, 3) });
+  const [approval] = await db.select().from(schema.approvalRequests).where(eq(schema.approvalRequests.subjectId, request.id));
+  await as("admin")(`/api/approvals/${approval.id}/reject`, 200, "POST", { comment: "Busy week" });
+  expect((await as("pat")<TimeOff[]>("/api/schedule/time-off"))[0].status).toBe("declined");
+  expect((await as("admin")<ScheduleWeek>(`/api/schedule/week?from=${addLocalDays(today, 3)}`)).timeOff).toEqual([]);
+  // Assigning someone who is off is allowed (AC4).
+  const bartender = rowOf(await sheetOf(), ids.gala).roles[1];
+  await as("lee")("/api/schedule/time-off", 201, "POST", { kind: "unavailable", from: addLocalDays(today, 3), to: addLocalDays(today, 3) });
+  await as("admin")(`/api/schedule/sheet/roles/${bartender.id}`, 200, "PATCH", { person: "Lee" });
 });

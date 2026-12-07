@@ -103,6 +103,8 @@ export const liveEditRenames: LiveEditRenames = {
     "proposal-page.toolbar.upload": "proposal-page.toolbar.upload-new-version",
   },
   blocks: {
+    // FLOW-618: the staffing sheet and week Grid card replaces All shifts.
+    "staffing.schedule/all-shifts": "staffing",
     "documents.library/list": "documents-table",
     // FLOW-429: the Event page's Details block is Event details; Notes and the
     // Communication log are blocks of their own beside it.
@@ -123,6 +125,10 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-618: the week Grid replaced Staffing › Schedule's All shifts table.
+      "schedule.all-shifts.event", "schedule.all-shifts.from", "schedule.all-shifts.label", "schedule.all-shifts.none",
+      "schedule.all-shifts.position", "schedule.all-shifts.staff", "schedule.all-shifts.title", "schedule.all-shifts.to",
+      "schedule.shift.open",
       // FLOW-621: Kitchen › Overview lists events, not menu lines; FLOW-622:
       // count mode's rows save on their own, In system and par wait for Finish.
       "kitchen-overview.table.hide-done",
