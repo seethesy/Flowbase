@@ -26,13 +26,17 @@ const tableLook = { headerFill: "rgb(242, 247, 243)", headerPx: "11px", cellPx: 
 test.describe("every routed page (sweep)", () => {
   test("organizers fill their cells (FLOW-594 AC3), every organizer folds (FLOW-595 AC1), every table has one look (FLOW-596 AC1), every element kind one look (FLOW-597 AC1) and no card's content is wider than the card (FLOW-598 AC2)", async ({ page }) => {
     test.setTimeout(15 * 60_000);
+    // One page that never settles fails its own step within a minute, naming
+    // the page, instead of using up the whole sweep's (and the shard's) time.
+    page.setDefaultTimeout(60_000);
+    page.setDefaultNavigationTimeout(60_000);
     await page.setViewportSize(desktop);
     const record = lead({ name: "Sweep lead" });
     await seedLeads([record]);
     await seedRecords({ clients: [juniper()], events: [fallGala()] });
     // FLOW-597: every look seen per element kind (and its shared variant).
     const looks = new Map<string, Map<string, string>>();
-    for (const path of [...sweepScreens, `/leads/${record.id}`, `/clients/${juniper().id}`, `/events/${fallGala().id}`]) {
+    for (const path of [...sweepScreens, `/leads/${record.id}`, `/clients/${juniper().id}`, `/events/${fallGala().id}`]) await test.step(path, async () => {
       await saveCodeLayout(page, path);
       for (const element of await reportElements(page)) {
         const seen = looks.get(element.kind) ?? new Map<string, string>();
@@ -50,7 +54,7 @@ test.describe("every routed page (sweep)", () => {
         if (table.cellPx) expect.soft(table.cellPx, `${path} ${table.table}: cell text`).toBe(tableLook.cellPx);
         if (table.divider) expect.soft(table.divider, `${path} ${table.table}: row divider`).toBe(tableLook.divider);
       }
-    }
+    });
     for (const [kind, seen] of looks)
       expect.soft([...seen].map(([look, where]) => `${look} (first at ${where})`), `${kind}: more than one look`).toHaveLength(1);
     // The status bubble has its dot.

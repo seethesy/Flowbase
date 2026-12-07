@@ -88,8 +88,8 @@ function IndustryView() {
 }
 
 // One page holding several views, switched by tabs below the heading's tab
-// bar: the view is in the URL (?view=), so the old addresses redirect straight
-// to it and Back returns to the other one. Each view is the former page itself,
+// bar: the view is in the URL (?view=), so a link opens straight to it and Back
+// returns to the other one. Each view is the former page itself,
 // with its own heading, page key and saved layout.
 function SubPages<V extends string>({ views, copyKey }: { views: { view: V; name: string; page: ReactNode }[]; copyKey: string }) {
   const [params, setParams] = useSearchParams();
