@@ -212,7 +212,7 @@ it("assignments are drafts until Publish, which tells each person once (FLOW-620
   const server = rowOf(await sheetOf(), ids.gala).roles[0];
   await admin(`/api/schedule/sheet/roles/${server.id}`, 200, "PATCH", { person: "Ian or John" });
   expect(await admin("/api/schedule/publish", 200, "POST")).toEqual({ notified: 1, published: 1 });
-  expect((await notices()).at(-1)).toMatchObject({ userId: people.pat, lines: [`Removed: Fall gala, ${addLocalDays(today, 3)}, Server`] });
+  expect((await notices()).at(-1)).toMatchObject({ userId: people.pat, lines: [`Removed: Fall gala, ${addLocalDays(today, 3)}, Server, 4PM–11PM`] });
   expect((await as("pat")<ShiftRow[]>("/api/schedule/my-shifts")).map((shift) => shift.eventName)).toEqual(["Spring brunch"]);
 });
 
