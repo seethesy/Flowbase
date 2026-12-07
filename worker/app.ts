@@ -1,4 +1,5 @@
 import { invoiceRoutes } from "./routes/sales/invoices";
+import { canonicalOrigin, canonicalRedirect, retiredServiceWorker, withPageCaching } from "./canonical-host";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
@@ -424,7 +425,17 @@ export function createApp(options: Options = {}) {
       404,
     ),
   );
-  app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
+  // Every other request is a page or a static file (run_worker_first in
+  // wrangler.jsonc sends all but /assets/* here): the old hosts redirect to the
+  // app's address (FLOW-638), the rest is served from the build.
+  app.all("*", async (c) => {
+    const url = new URL(c.req.url);
+    const moved = canonicalOrigin(url, c.env?.APP_URL);
+    if (moved && url.pathname === "/sw.js") return retiredServiceWorker();
+    const redirect = canonicalRedirect(url, c.env?.APP_URL);
+    if (redirect) return redirect;
+    return withPageCaching(url.pathname, await c.env.ASSETS.fetch(c.req.raw));
+  });
   return app;
 }
 export const app = createApp();

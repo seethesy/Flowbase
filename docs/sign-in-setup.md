@@ -39,8 +39,9 @@ disabled (FLOW-176).
    so invited Google accounts can be created; the hook enforces the allowlist.
    Keep email auto-confirm disabled. The Worker requires a Google OAuth session,
    so invitation-confirmation email sessions cannot access the app.
-4. Configure Supabase's Site URL and Redirect URLs for the exact app origin (the
-   production Worker URL, and localhost for dev). Google consent and provider
+4. Configure Supabase's Site URL and Redirect URLs for the exact app origin
+   (production: Site URL `https://acecrm.cloud` and Redirect URL
+   `https://acecrm.cloud/**`, FLOW-638; localhost for dev). Google consent and provider
    credentials were configured in FLOW-160. No Google client secret is consumed
    by this app. Configure an asymmetric JWT signing key for cached JWKS
    verification; legacy HS256 keys are verified through Supabase's Auth server.
@@ -51,9 +52,9 @@ disabled (FLOW-176).
    | `SUPABASE_URL` | Text | Project URL for the same database bound by Hyperdrive |
    | `SUPABASE_PUBLISHABLE_KEY` | Text | Supabase publishable key (legacy anon key also works) |
    | `SUPABASE_SECRET_KEY` | Secret | Supabase secret key (legacy service-role key also works); server only, used to send Admin invitations and the Realtime "changed" pings (FLOW-206) |
-   | `APP_URL` | Text | This environment's app origin, with no route/query |
+   | `APP_URL` | Secret | This environment's app origin, with no route/query or trailing slash (production: `https://acecrm.cloud`). A secret, because a deploy removes plain dashboard variables that `wrangler.jsonc` doesn't list. In production it also decides which host the app lives at: pages on the other hosts redirect there (FLOW-638, [Custom domain](development.md#custom-domain)) |
 
-   The production Supabase project is `hzmgxkyitvlzcnecywai`; dev is
+   The production Supabase project is `lfsznrmrzxiohzydetbd`; dev is
    `qlnjdckcrawrcgcoecpl`. Keep the URL, keys and Hyperdrive database from the same
    project. For local development, use ignored `.dev.vars`.
 6. Configure invitation email delivery in Supabase Authentication. Its default
