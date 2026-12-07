@@ -407,8 +407,11 @@ describe("pull list (FLOW-134)", () => {
     expect(set.scheduledAt).toBe("2026-12-10T14:30:00.000Z");
     const [puller] = await db.insert(schema.users).values({ id: randomUUID(), email: `${randomUUID()}@example.test`,
       name: "Puller", role: "staff", mobile: "", status: "active" }).returning();
-    // The Rental Pull List has a puller; Bar and Misc are hidden by default, so they aren't asked for.
-    const ready = await admin.send<PullList>("PUT", `/api/events/${event.id}/pull-list/pullers`, { list: "rental", userIds: [puller.id] });
+    // FLOW-601: all three lists show by default, so each needs a puller.
+    const rentalOnly = await admin.send<PullList>("PUT", `/api/events/${event.id}/pull-list/pullers`, { list: "rental", userIds: [puller.id] });
+    expect(rentalOnly.missingSchedule).toBe(true);
+    await admin.send<PullList>("PUT", `/api/events/${event.id}/pull-list/pullers`, { list: "bar", userIds: [puller.id] });
+    const ready = await admin.send<PullList>("PUT", `/api/events/${event.id}/pull-list/pullers`, { list: "misc", userIds: [puller.id] });
     expect(ready.missingSchedule).toBe(false);
     expect(ready.lists.find((each) => each.list === "rental")?.pullers).toEqual([{ id: puller.id, name: "Puller" }]);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityType, "pull_list"));
@@ -589,7 +592,7 @@ describe("pull lists (FLOW-489)", () => {
     const path = `/api/events/${event.id}/pull-list`;
     let list = await pullList(event.id);
     expect(list.lists.map((each) => [each.list, each.label, each.hidden])).toEqual([
-      ["rental", "Rental Pull List", false], ["bar", "Bar Pull List", true], ["misc", "Misc Pull List", true],
+      ["rental", "Rental Pull List", false], ["bar", "Bar Pull List", false], ["misc", "Misc Pull List", false],
     ]);
     const glass = lineNamed(list, "Coupe glass");
     list = await admin.send<PullList>("PATCH", `${path}/lines/${glass.id}`, { list: "bar" });
@@ -597,7 +600,8 @@ describe("pull lists (FLOW-489)", () => {
     await admin.send("POST", `${path}/regenerate`, {});
     expect(lineNamed(await pullList(event.id), "Coupe glass").list).toBe("bar");
 
-    // Bar and Misc are hidden by default: the BEO lists Rental only.
+    // FLOW-601: all three lists show by default; hidden on this event, Bar and Misc leave the BEO.
+    await admin.send("PUT", `/api/events/${event.id}/cards`, { cards: { "bar-pull-list": false, "misc-pull-list": false } });
     let beo = await admin.send<BeoView>("GET", `/api/events/${event.id}/beo`);
     expect(beo.content.equipment.groups.map((g) => g.label)).toEqual(["Rental Pull List"]);
     expect((beo.content.pullLists ?? []).flatMap((p) => p.lines).some((l) => l.name === "Coupe glass")).toBe(false);

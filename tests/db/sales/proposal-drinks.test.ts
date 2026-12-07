@@ -162,11 +162,11 @@ describe("drinks on the proposal (FLOW-491)", () => {
   it("puts each package and its items on the BEO, and leaves Drinks out when it is hidden (AC5)", async () => {
     const { event, premium } = await world();
     await setDrinks(event.id, [premium.id]);
-    let beo = await send<BeoView>("GET", `/api/events/${event.id}/beo`);
-    // Drinks is hidden by default (FLOW-483).
-    expect(beo.content.drinks).toMatchObject({ shown: false });
+    // FLOW-601: Drinks shows by itself when the proposal has a bar package; hidden, it leaves the BEO.
+    await send("PUT", `/api/events/${event.id}/cards`, { cards: { drinks: false } });
+    expect((await send<BeoView>("GET", `/api/events/${event.id}/beo`)).content.drinks).toMatchObject({ shown: false });
     await send("PUT", `/api/events/${event.id}/cards`, { cards: { drinks: true } });
-    beo = await send<BeoView>("GET", `/api/events/${event.id}/beo`);
+    const beo = await send<BeoView>("GET", `/api/events/${event.id}/beo`);
     expect(beo.content.drinks).toEqual({ shown: true, others: [],
       packages: [{ name: "Premium Open Bar", items: [{ name: "Synthetic house red", quantity: 18, unit: "each", backupFor: null }] }] });
   });
