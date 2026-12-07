@@ -1,30 +1,54 @@
 import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
-import type { EventDocLink, EventDocs } from "../../../shared/event-hub";
+import type { CreatableEventDocType, EventDocLink, EventDocs } from "../../../shared/event-hub";
 import { proposalPath } from "../../../shared/proposals";
 import { can } from "../../../shared/policy";
 import { canSeePayments } from "../../../shared/visibility";
-import type { Db } from "../../db/client";
+import type { Db, DbLike } from "../../db/client";
 import {
   attachments,
   beos,
   contracts,
+  invoices,
   paymentScheduleItems,
   payments,
   proposals,
 } from "../../db/schema";
-import { getEvent } from "./events";
+import { writeAudit } from "../../audit/log";
+import { ApiError, forbidden } from "../../hono";
+import { ensureBeoDraft } from "../beo/beo";
+import { ensureEventInvoice } from "../sales/invoices";
+import { ensureEventProposal } from "../sales/proposals";
+import { getEvent, lockVisibleEvent } from "./events";
 
 // The Event Details Documents buttons (FLOW-379, FLOW-447): this event's Active
 // proposal page, its latest signed contract in the document view, its payments
 // (the event page's Payments card, A1: A) and its BEO. Every link is an app
 // page, so opening never downloads. A type the viewer may not see is hidden.
-const none = (allowed: boolean): EventDocLink => ({ allowed, url: null, external: false });
+const none = (allowed: boolean, creatable = false): EventDocLink => ({ allowed, url: null, external: false, ...(creatable && { creatable }) });
+
+// FLOW-681: who may make each document from the Documents menu: whoever could
+// make it today (a new proposal, Generate BEO, an invoice).
+type EventForDocs = { assignedSalespersonId: string | null };
+const mayCreate: Record<CreatableEventDocType, (actor: Actor, event: EventForDocs) => boolean> = {
+  proposal: (actor) => can(actor, "proposals.read") && can(actor, "proposals.write"),
+  beo: (actor) => can(actor, "beos.read") && can(actor, "events.write"),
+  invoice: (actor, event) => invoiceAllowed(actor, event),
+};
+const invoiceAllowed = (actor: Actor, event: EventForDocs) =>
+  can(actor, "payments.record") && canSeePayments(actor, { assignedSalespersonId: event.assignedSalespersonId });
+
+const beoUrl = (eventId: string, id: string) => `/events/${eventId}/beo/${id}`;
+const invoiceUrl = (id: string) => `/sales/invoices/${id}`;
+// A proposal with no version yet opens in the structured editor, filled from
+// the default template and the record's current fields (FLOW-517's New from
+// template); one with a version opens its page.
+const proposalUrl = (id: string, hasVersion: boolean) => (hasVersion ? proposalPath(id) : `${proposalPath(id)}/edit?new=template`);
 
 export async function getEventDocs(db: Db, actor: Actor, eventId: string): Promise<EventDocs> {
   const event = await getEvent(db, actor, eventId);
   const proposalAllowed = can(actor, "proposals.read");
-  let proposal = none(proposalAllowed);
+  let proposal = none(proposalAllowed, mayCreate.proposal(actor, event));
   let contract = none(proposalAllowed);
   if (proposalAllowed) {
     // FLOW-447 AC4: the Active proposal's page (FLOW-443; the newest proposal
@@ -67,12 +91,64 @@ export async function getEventDocs(db: Db, actor: Actor, eventId: string): Promi
   }
 
   const beoAllowed = can(actor, "beos.read");
-  let beo = none(beoAllowed);
+  let beo = none(beoAllowed, mayCreate.beo(actor, event));
   if (beoAllowed) {
     const [row] = await db.select({ id: beos.id }).from(beos)
       .where(and(eq(beos.eventId, eventId), isNull(beos.archivedAt)))
       .orderBy(desc(beos.createdAt)).limit(1);
-    if (row) beo = { allowed: true, url: `/events/${eventId}/beo/${row.id}`, external: false };
+    if (row) beo = { allowed: true, url: beoUrl(eventId, row.id), external: false };
   }
-  return { proposal, contract, payment, beo };
+
+  // FLOW-681: the event's invoice (one per event), for those who see invoices.
+  const invoiceVisible = invoiceAllowed(actor, event);
+  let invoice = none(invoiceVisible, invoiceVisible);
+  if (invoiceVisible) {
+    const [row] = await db.select({ id: invoices.id, archivedAt: invoices.archivedAt }).from(invoices)
+      .where(eq(invoices.eventId, eventId)).limit(1);
+    if (row && !row.archivedAt) invoice = { allowed: true, url: invoiceUrl(row.id), external: false };
+    // An archived invoice still holds the event's one invoice: nothing to make.
+    else if (row) invoice = none(true);
+  }
+  return { proposal, contract, payment, beo, invoice };
+}
+
+// FLOW-681: the Documents menu's "Not created yet" row. Makes the event's
+// Proposal, BEO or Invoice from its default template and the record's current
+// fields, unless one is there already, and answers the link to open. The event
+// row is locked first, so a double click, two menus or two people never make a
+// second one: the later call opens the one the first made. Each one made is
+// written to the event's History as made from the Documents menu.
+export async function ensureEventDoc(db: Db, actor: Actor, eventId: string, type: CreatableEventDocType): Promise<EventDocLink> {
+  return db.transaction(async (tx) => {
+    const event = await lockVisibleEvent(tx, actor, eventId);
+    if (!mayCreate[type](actor, event)) throw forbidden();
+    const { url, created } = await ensureOne(tx, actor, eventId, type);
+    if (created)
+      await writeAudit(tx, actor, {
+        entityType: "event",
+        entityId: eventId,
+        action: "update",
+        before: { [type]: null },
+        after: { [type]: "Created from the Documents menu" },
+      });
+    return { allowed: true, url, external: false };
+  });
+}
+
+async function ensureOne(tx: DbLike, actor: Actor, eventId: string, type: CreatableEventDocType) {
+  if (type === "proposal") {
+    const proposal = await ensureEventProposal(tx, actor, eventId);
+    return { url: proposalUrl(proposal.id, proposal.hasVersion), created: proposal.created };
+  }
+  if (type === "beo") {
+    const created = await ensureBeoDraft(tx, actor.userId, eventId);
+    const [row] = await tx.select({ id: beos.id }).from(beos)
+      .where(and(eq(beos.eventId, eventId), isNull(beos.archivedAt)))
+      .orderBy(desc(beos.createdAt)).limit(1);
+    return { url: beoUrl(eventId, row.id), created };
+  }
+  const [existing] = await tx.select({ id: invoices.id, archivedAt: invoices.archivedAt }).from(invoices).where(eq(invoices.eventId, eventId));
+  if (existing?.archivedAt) throw new ApiError(409, "INVOICE_ARCHIVED", "This event's invoice was archived. Restore it from Sales › Invoices.");
+  const row = existing ?? (await ensureEventInvoice(tx, actor, eventId));
+  return { url: invoiceUrl(row.id), created: !existing };
 }

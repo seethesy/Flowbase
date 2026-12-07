@@ -21,6 +21,7 @@ import { leadSnapshot } from "../leads/lead-audit";
 import { createLead } from "../leads/leads";
 import { linkMatchingClient } from "../leads/client-link";
 import { phoneDigits } from "../core/sync";
+import { paragraphsDoc, sameRichText } from "../../../shared/rich-text-plain";
 
 // The Events importer (FLOW-299), in Settings › Imports (FLOW-290). Each row
 // becomes one Events record (FLOW-375: a lead and its event are one record) at
@@ -41,7 +42,8 @@ const rowValues = (row: EventImportRow) => ({
   address: row.venue,
   eventType: row.eventType,
   message: row.notes,
-  internalNotes: row.notes,
+  // FLOW-678: the notes text as paragraphs in the event's notes block.
+  eventNotes: paragraphsDoc(row.notes),
 });
 
 async function eventOf(db: DbLike, id: string) {
@@ -118,7 +120,8 @@ const changed = (event: typeof events.$inferSelect, row: EventImportRow) => {
   const wanted = rowValues(row);
   return {
     start: event.dateTbd || local.date !== row.date || local.time !== row.startTime,
-    details: (Object.keys(wanted) as (keyof typeof wanted)[]).some((field) => event[field] !== wanted[field]),
+    details: (Object.keys(wanted) as (keyof typeof wanted)[]).some((field) =>
+      field === "eventNotes" ? !sameRichText(event.eventNotes, wanted.eventNotes) : event[field] !== wanted[field]),
   };
 };
 

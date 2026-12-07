@@ -38,10 +38,17 @@ const fieldLabels: Record<string, string> = {
   assistantLeadIds: "Assistant Leads",
   dressCode: "Dress code",
   timeNote: "Time note",
+  // FLOW-678: no longer fields; kept so older entries keep their labels.
   guestRestrictions: "Guest allergies & dietary restrictions",
   arrivalTime: "Arrival at venue",
   transportationNotes: "Transportation notes",
   internalNotes: "Internal notes",
+  // FLOW-678: rich text, so History only says that it changed.
+  eventNotes: "Notes",
+  // FLOW-681: a document made from the Documents menu.
+  proposal: "Proposal",
+  beo: "BEO",
+  invoice: "Invoice",
   status: "Status",
   bookedAt: "Booked",
   archivedAt: "Archived",
@@ -71,6 +78,8 @@ function shown(field: string, value: unknown): ReactNode {
   return String(value);
 }
 const byId = (field: string) => field.endsWith("Id") || field.endsWith("Ids");
+// Changes shown without their values: ids, and the rich-text notes (FLOW-678).
+const onlyChanged = (field: string) => byId(field) || field === "eventNotes";
 
 // FLOW-606: an event's preparation steps run on their own when it is booked. A
 // step that failed shows here, with Retry for the Admin.
@@ -173,7 +182,7 @@ export function EventHistorySection({
                     {changes.map(([field, change]) => (
                       <li key={field}>
                         {fieldLabels[field] ? <LabelT id="event-activity.field" value={field}>{fieldLabels[field]}</LabelT> : field}
-                        {byId(field)
+                        {onlyChanged(field)
                           ? <T id="event-activity.event-history-section.changed">{" changed"}</T>
                           : <>: {shown(field, change.before)} → {shown(field, change.after)}</>}
                       </li>

@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { eventCardChoiceInputSchema } from "../../../shared/event-cards";
 import { getEventCards, setEventCards } from "../../records/events/event-cards";
-import { getEventDocs } from "../../records/events/event-docs";
+import { ensureEventDoc, getEventDocs } from "../../records/events/event-docs";
+import { creatableEventDocTypeSchema } from "../../../shared/event-hub";
 import { linkedInventoryLines } from "../../records/events/linked-inventory";
 import { draftEventProposals } from "../../records/sales/proposals";
 import {
@@ -18,6 +19,7 @@ import { requireActor, requirePermission, type ResolveActor } from "../../auth";
 import {
   archiveRoutes,
   historyRoute,
+  ApiError,
   idParam,
   pageRequest,
   parseBody,
@@ -206,6 +208,14 @@ export function recordRoutes(options: {
   routes.get("/events/:id/docs", requirePermission("events.read"), async (c) => {
     const id = idParam(c, "Event");
     return c.json(await record(c, (db, actor) => getEventDocs(db, actor, id)));
+  });
+  // FLOW-681: the Documents menu makes a missing Proposal, BEO or Invoice
+  // (once; a repeat answers the one already there) and answers its link.
+  routes.post("/events/:id/docs/:type/ensure", requirePermission("events.read"), async (c) => {
+    const id = idParam(c, "Event");
+    const type = creatableEventDocTypeSchema.safeParse(c.req.param("type"));
+    if (!type.success) throw new ApiError(404, "NOT_FOUND", "Choose a proposal, BEO or invoice.");
+    return c.json(await record(c, (db, actor) => ensureEventDoc(db, actor, id, type.data)));
   });
   routes.post("/events", requirePermission("events.write"), async (c) => {
     const input = await parseBody(c, eventInputSchema);

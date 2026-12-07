@@ -60,15 +60,15 @@ export async function currentStructuredVersion(db: DbLike, proposalId: string): 
   return proposal?.currentVersionId ? proposalVersion(db, proposal.currentVersionId) : null;
 }
 
-// The event's trucks, else its transportation notes (FLOW-361).
+// The event's trucks, else the BEO's own transportation notes (FLOW-361;
+// FLOW-678: the event has no transportation field any more).
 async function transportationOf(db: DbLike, eventId: string) {
   const names = (await db.select({ name: trucks.name }).from(truckAssignments)
     .innerJoin(trucks, eq(trucks.id, truckAssignments.truckId))
     .where(and(eq(truckAssignments.eventId, eventId), isNull(truckAssignments.archivedAt)))
     .orderBy(asc(truckAssignments.departsAt), asc(trucks.name))).map((row) => row.name);
   if (names.length) return [...new Set(names)].join(", ").slice(0, 500);
-  const [event] = await db.select({ notes: events.transportationNotes }).from(events).where(eq(events.id, eventId));
-  return (event?.notes ?? "").slice(0, 500);
+  return ((await findBeo(db, eventId))?.transportationNotes ?? "").slice(0, 500);
 }
 
 async function fromEvent(db: DbLike, actor: Actor, eventId: string) {

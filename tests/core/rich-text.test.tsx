@@ -49,7 +49,7 @@ describe("rendering stored JSON (FLOW-50)", () => {
       type: "doc",
       content: [
         { type: "heading", attrs: { level: 1 }, content: [text("Setup notes")] },
-        paragraph(text("Bold", [{ type: "bold" }]), text(" and "), text("italic", [{ type: "italic" }])),
+        paragraph(text("Bold", [{ type: "bold" }]), text(" and "), text("italic", [{ type: "italic" }]), text(" "), text("lined", [{ type: "underline" }])),
         {
           type: "bulletList",
           content: [
@@ -70,6 +70,8 @@ describe("rendering stored JSON (FLOW-50)", () => {
     expect(dom.querySelector("h1")?.textContent).toBe("Setup notes");
     expect(dom.querySelector("strong")?.textContent).toBe("Bold");
     expect(dom.querySelector("em")?.textContent).toBe("italic");
+    // FLOW-678: underline is part of the schema and survives the sanitizer.
+    expect(dom.querySelector("u")?.textContent).toBe("lined");
     expect(dom.querySelector("ul > li > ul > li")?.textContent).toBe("Ivory");
     expect(dom.querySelector("ol > li")?.textContent).toBe("Arrive");
     const link = dom.querySelector("a");
@@ -99,6 +101,12 @@ describe("rendering stored JSON (FLOW-50)", () => {
 });
 
 describe("sanitizing rendered HTML (FLOW-50)", () => {
+  it("keeps underline but still strips colours (FLOW-678)", () => {
+    const html = sanitizeRichTextHtml('<p><u style="color:red">lined</u> <span style="color:red;font-family:Arial">plain</span></p>');
+    expect(fragment(html).querySelector("u")?.textContent).toBe("lined");
+    expect(html).not.toMatch(/color|font-family|style=/i);
+  });
+
   it("removes scripts, event handlers, styles and unsafe links", () => {
     const html = sanitizeRichTextHtml(
       '<p style="color:red" onclick="alert(1)">Hi<script>alert(1)</script><img src=x onerror="alert(1)"></p>' +
@@ -157,7 +165,7 @@ describe("pasting from Google Docs (AC2)", () => {
     '<table><tr><td><span style="font-family:Courier">Cell</span></td></tr></table>' +
     "</b>";
 
-  it("keeps headings, bold, italic, links and nested lists", () => {
+  it("keeps headings, bold, italic, underline, links and nested lists", () => {
     const json = paste(docsHtml);
     const content = json.content ?? [];
     expect(content[0]).toMatchObject({ type: "heading", attrs: { level: 2 } });
@@ -166,6 +174,8 @@ describe("pasting from Google Docs (AC2)", () => {
     expect(paragraphText.find((node) => node.text === "Bold red")?.marks).toEqual([{ type: "bold" }]);
     expect(paragraphText.find((node) => node.text === " plain ")?.marks).toBeUndefined();
     expect(paragraphText.find((node) => node.text === "italic")?.marks).toEqual([{ type: "italic" }]);
+    // FLOW-678 AC5: underline is kept.
+    expect(paragraphText.find((node) => node.text === "lined")?.marks).toEqual([{ type: "underline" }]);
     expect(paragraphText.find((node) => node.text === "SOP")?.marks?.[0]).toMatchObject({
       type: "link",
       attrs: { href: "https://example.com/sop" },
@@ -188,9 +198,9 @@ describe("pasting from Google Docs (AC2)", () => {
 
   it("strips unsupported styles and elements", () => {
     const json = paste(docsHtml);
-    expect(new Set(marksIn(json))).toEqual(new Set(["bold", "italic", "link"]));
+    expect(new Set(marksIn(json))).toEqual(new Set(["bold", "italic", "underline", "link"]));
     expect(typesIn(json)).not.toContain("table");
-    expect(JSON.stringify(json)).not.toMatch(/color|font-family|underline|style/i);
+    expect(JSON.stringify(json)).not.toMatch(/color|font-family|style/i);
     expect(JSON.stringify(json)).toContain("Cell");
   });
 
@@ -205,7 +215,7 @@ describe("components (FLOW-50)", () => {
     const onChange = vi.fn();
     render(<RichTextEditor label="Setup notes" value={beoChecklist} onChange={onChange} />);
     expect(screen.getByRole("toolbar", { name: "Setup notes formatting" })).toBeInTheDocument();
-    for (const name of ["Heading 1", "Bold", "Italic", "Bulleted list", "Numbered list", "Checklist", "Indent", "Outdent", "Link"]) {
+    for (const name of ["Heading 1", "Bold", "Italic", "Underline", "Bulleted list", "Numbered list", "Checklist", "Indent", "Outdent", "Link"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
     expect(screen.getByRole("textbox", { name: "Setup notes" })).toHaveTextContent("Wipe down prep tables");

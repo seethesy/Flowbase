@@ -18,7 +18,7 @@ purifier.addHook("afterSanitizeAttributes", (node) => {
   if (node.tagName === "INPUT") node.setAttribute("disabled", "");
 });
 const SANITIZE_OPTIONS = {
-  ALLOWED_TAGS: ["p", "br", "h1", "h2", "h3", "strong", "em", "ul", "ol", "li", "a", "label", "input", "span", "div"],
+  ALLOWED_TAGS: ["p", "br", "h1", "h2", "h3", "strong", "em", "u", "ul", "ol", "li", "a", "label", "input", "span", "div"],
   ALLOWED_ATTR: ["href", "target", "rel", "start", "type", "checked", "disabled", "data-type", "data-checked"],
   ALLOW_DATA_ATTR: false,
 };

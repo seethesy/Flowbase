@@ -22,7 +22,7 @@ import {
   type EventTransitionInput,
   type VenueInput,
 } from "../../shared/core-records";
-import { eventDocsSchema, eventHubSchema } from "../../shared/event-hub";
+import { eventDocLinkSchema, eventDocsSchema, eventHubSchema, type CreatableEventDocType } from "../../shared/event-hub";
 import { historyEntrySchema } from "../../shared/audit";
 import { calendarSchema, calendarViewsSchema, type CalendarFilter } from "../../shared/calendar";
 import type { Role } from "../../shared/access";
@@ -235,6 +235,9 @@ export const eventsApi = {
     request(eventCardStateSchema, at("events", id, "cards"), "PUT", { cards }),
   // The Event Details "Docs" card (FLOW-379).
   docs: (id: string) => request(eventDocsSchema, at("events", id, "docs")),
+  // FLOW-681: makes the missing document (once) and answers its link.
+  ensureDoc: (id: string, type: CreatableEventDocType) =>
+    request(eventDocLinkSchema, at("events", id, `docs/${type}/ensure`), "POST", {}),
   create: (input: EventInput) =>
     request(eventSchema, "/api/events", "POST", input),
   update: (id: string, input: EventInput & Version) =>

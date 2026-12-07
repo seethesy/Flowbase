@@ -7,3 +7,8 @@
 .event-doc-button[aria-disabled="true"],
 .event-doc-button[aria-disabled="true"]:hover { background: #eef0ee; color: var(--muted, #8a8b91); border-color: #e2e5e2; cursor: not-allowed; }
 @media (max-width: 480px) { .event-docs-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* FLOW-681: a missing Proposal, BEO or Invoice in the Documents menu, made on click. */
+.event-doc-create { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.event-doc-create-icon { flex: none; }
+.event-docs-creating { display: inline-flex; align-items: center; gap: 6px; }
+.event-doc-spinner { width: 14px; height: 14px; border-width: 2px; }

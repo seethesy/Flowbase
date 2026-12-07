@@ -12,6 +12,7 @@ import { clients, jobs } from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, EmploymentType, Role } from "../../../shared/access";
+import { sameRichText } from "../../../shared/rich-text-plain";
 import type {
   Client,
   ClientInput,
@@ -507,29 +508,45 @@ describe("events", () => {
     expect((await admin.get<FlowEvent>(`/api/events/${event.id}`)).address).toBe(event.address);
   });
 
-  // FLOW-621 AC4: Sales edits the guests' allergies and dietary restrictions
-  // with the other event details; leaving them out of a save keeps them.
-  it("saves the guest restrictions on the event, and keeps them when a save leaves them out", async () => {
+  // FLOW-678: the Notes card is one rich-text block. Leaving it out of a save
+  // keeps it; the dropped Transportation and Guest allergies fields are ignored.
+  it("saves the event's notes block, keeps it when a save leaves it out, and ignores the dropped fields", async () => {
     const owner = await admin.post<Client>("/api/clients", newClient());
     const event = await admin.post<FlowEvent>("/api/events", newEvent(owner.id), 201);
-    expect(event.guestRestrictions).toBe("");
+    expect(event.eventNotes).toBeNull();
     const put = async (body: unknown) => {
       const response = await admin.call("PUT", `/api/events/${event.id}`, body);
       expect(response.status).toBe(200);
       return (await response.json()) as FlowEvent;
     };
+    const notes = {
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Load-in" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Side door", marks: [{ type: "underline" }] }] },
+      ],
+    };
     const saved = await put({
       ...newEvent(owner.id),
-      guestRestrictions: "  Severe nut allergy\nTwo vegan guests  ",
+      eventNotes: notes,
+      guestRestrictions: "Severe nut allergy",
+      transportationNotes: "Van",
       updatedAt: event.updatedAt,
     });
-    expect(saved.guestRestrictions).toBe("Severe nut allergy\nTwo vegan guests");
+    expect(sameRichText(saved.eventNotes, notes)).toBe(true);
+    expect(saved).not.toHaveProperty("guestRestrictions");
+    expect(saved).not.toHaveProperty("transportationNotes");
+    expect(saved).not.toHaveProperty("internalNotes");
+    const [row] = await db.select().from(schema.events).where(eq(schema.events.id, event.id));
+    expect([row.guestRestrictions, row.transportationNotes]).toEqual(["", ""]);
     const again = await put({
       ...newEvent(owner.id),
       address: "Somewhere else",
       updatedAt: saved.updatedAt,
     });
-    expect(again.guestRestrictions).toBe("Severe nut allergy\nTwo vegan guests");
+    expect(sameRichText(again.eventNotes, notes)).toBe(true);
+    const history = await admin.get<{ items: { changes: Record<string, unknown> }[] }>(`/api/events/${event.id}/history`);
+    expect(JSON.stringify(history)).toContain("eventNotes");
   });
 
   it("answers 404, not 403, for another salesperson's event", async () => {

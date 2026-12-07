@@ -457,6 +457,25 @@ export async function createProposal(
   return getProposal(db, actor, env, id);
 }
 
+// FLOW-681: the Documents menu's Proposal, made once. Runs in the caller's
+// transaction with the event row locked, so two clicks never make two: with an
+// open proposal already there, it answers that one. A new one is titled with
+// the event's title and takes its salesperson as New proposal does.
+export async function ensureEventProposal(tx: DbLike, actor: Actor, eventId: string) {
+  const [existing] = await tx.select({ id: proposals.id, currentVersionId: proposals.currentVersionId }).from(proposals)
+    .where(and(eq(proposals.eventId, eventId), isNull(proposals.archivedAt)))
+    .orderBy(desc(proposals.active), desc(proposals.createdAt), desc(proposals.id))
+    .limit(1);
+  if (existing) return { id: existing.id, created: false, hasVersion: existing.currentVersionId !== null };
+  const event = await findVisibleEvent(tx, actor, eventId);
+  const salesperson = salespersonFor(actor, undefined, event.assignedSalespersonId);
+  await setEventSalesperson(tx, actor, eventId, salesperson);
+  const id = await insertProposal(tx, actor, {
+    eventId, clientId: event.clientId, title: event.title, assignedSalespersonId: salesperson, notes: "",
+  });
+  return { id, created: true, hasVersion: false };
+}
+
 // FLOW-398: a record reaching P Creation (by any path: its status control, a
 // table, an import or a proposal moving it along) starts its proposal: one in
 // P Creation with the record's title, client and salesperson, unless it already

@@ -324,8 +324,7 @@ describe("event changes", () => {
     servingsCount: event.servingsCount,
     dressCode: event.dressCode,
     arrivalTime: event.arrivalTime,
-    transportationNotes: event.transportationNotes,
-    internalNotes: event.internalNotes,
+    eventNotes: event.eventNotes,
     status: event.status,
   });
   const newEvent = async () => {

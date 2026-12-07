@@ -105,7 +105,8 @@ export async function getKitchenEventMenu(db: DbLike, actor: Actor, eventId: str
     foodReadyTime: utcToBusinessTime(menu?.leavesKitchenAt ?? event.startsAt).time,
     servings: event.servingsCount ?? event.guestCount ?? null,
     salesManager: (salesperson as { name: string } | undefined)?.name || null,
-    guestRestrictions: event.guestRestrictions,
+    // FLOW-678: the event's notes block, where the guest allergies now live.
+    eventNotes: event.eventNotes ?? null,
     dishes: lines.map(({ line, recipe }) => ({
       id: line.id,
       recipeId: recipe.id,

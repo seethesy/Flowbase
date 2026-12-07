@@ -58,13 +58,17 @@ export const events = pgTable(
     // A free-text note beside the start and end times, e.g. "guests 6:30, band
     // until 11" (FLOW-434 A1: C). The times themselves stay real times.
     timeNote: text("time_note").notNull().default(""),
-    // FLOW-621: the guests' allergies and dietary restrictions, free text entered
-    // by Sales; shown read-only on the kitchen menu page. Not the recipes' allergens.
+    // FLOW-678: guest_restrictions, transportation_notes and internal_notes are
+    // no longer read or written. Their text was copied into event_notes (migration
+    // 0154); a later release drops them, once no serving version reads them.
     guestRestrictions: text("guest_restrictions").notNull().default(""),
     // Venue arrival time on the event date (FLOW-140).
     arrivesAt: timestamptz("arrives_at"),
     transportationNotes: text("transportation_notes").notNull().default(""),
     internalNotes: text("internal_notes").notNull().default(""),
+    // FLOW-678: the event page's Notes card, one rich-text block (TipTap JSON).
+    // Null when none were written. Not the lead's notes (`notes` below).
+    eventNotes: jsonb("event_notes").$type<JSONContent>(),
     status: text("status", { enum: eventStatuses })
       .notNull()
       .default("inquiry"),

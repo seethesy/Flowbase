@@ -1072,6 +1072,20 @@
       "when": 1796659410736,
       "tag": "0152_flow_665_notified_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796663385009,
+      "tag": "0153_flow_678_event_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796663385911,
+      "tag": "0154_flow_678_fill_event_notes",
+      "breakpoints": true
     }
   ]
 }

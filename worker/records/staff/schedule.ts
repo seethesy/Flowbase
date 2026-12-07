@@ -266,8 +266,7 @@ export function eventInputOf(event: FlowEvent) {
     address: event.address, areas: event.areas.map((area) => area.name), eventType: event.eventType,
     serviceType: event.serviceType, foodServiceStyle: event.foodServiceStyle, guestCount: event.guestCount,
     servingsCount: event.servingsCount, assignedSalespersonId: event.assignedSalespersonId, dressCode: event.dressCode,
-    timeNote: event.timeNote, arrivalTime: event.arrivalTime, transportationNotes: event.transportationNotes,
-    internalNotes: event.internalNotes, paymentMethod: event.paymentMethod, status: event.status, updatedAt: event.updatedAt,
+    timeNote: event.timeNote, arrivalTime: event.arrivalTime, paymentMethod: event.paymentMethod, status: event.status, updatedAt: event.updatedAt,
   };
 }
 

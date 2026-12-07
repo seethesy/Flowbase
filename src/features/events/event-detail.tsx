@@ -15,7 +15,7 @@ import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core"
 import { preparationApi } from "../../services/preparation";
 import { useResource } from "../../app/useResource";
 import { useDebounced } from "../../app/paging";
-import { Button, RecordBubble, Section, FoldableSections, FormField, InfoItem, LoadingSkeleton, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
+import { Button, RecordBubble, Section, FoldableSections, InfoItem, LoadingSkeleton, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { isStale } from "../../components/stale-reload";
 import { ListSelect, ListSuggestions } from "../common/list-fields";
@@ -45,6 +45,7 @@ import { paymentMethodLabels, paymentMethods, type PaymentMethod } from "../../.
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { statusLabels, when } from "./event-list";
 import { countOf, draftOf, type EventDraft } from "./event-form";
+import { EventNotesBody } from "./event-notes";
 import { QuickClient } from "./quick-client";
 import { confirmArchive, confirmLost } from "./record-confirm";
 import { usePermissions } from "../../app/permissions";
@@ -397,9 +398,8 @@ export function EventDetail() {
           title: <input aria-label="Event" value={draft.title} onChange={(event) => set("title", event.target.value)} />,
           startsAt: timeInput("startTime", "Start time"),
           endsAt: timeInput("endTime", "End time"),
-          transportationNotes: <textarea aria-label="Transportation" rows={2} value={draft.transportationNotes} onChange={(event) => set("transportationNotes", event.target.value)} />,
-          internalNotes: <textarea aria-label="Internal" rows={3} value={draft.internalNotes} onChange={(event) => set("internalNotes", event.target.value)} />,
-          guestRestrictions: <textarea aria-label="Guest allergies & dietary restrictions" rows={3} maxLength={2000} value={draft.guestRestrictions ?? ""} onChange={(event) => set("guestRestrictions", event.target.value)} />,
+          // FLOW-678: the notes as a field box edit as rich text too.
+          eventNotes: <EventNotesBody notes={draft.eventNotes} editing onChange={(notes) => set("eventNotes", notes)} />,
           // The status changes in the Status panel (FLOW-388 AC6).
           status: null,
         },
@@ -450,29 +450,10 @@ export function EventDetail() {
           <Section title={<T id="events.event-detail.notes">Notes</T>} action={editActions("event-notes")}>
             {/* FLOW-531: the notes are one part of the card, restyled or moved as one. */}
             <LayoutItem id="events.event-detail.notes-body" name="Notes body"><div className="event-notes-body">
-            {draft && editingCard === "event-notes" ? (
-              <>
-                <FormField label={<T id="events.event-detail.transportation">Transportation</T>}>
-                  <textarea rows={2} value={draft.transportationNotes} onChange={(event) => set("transportationNotes", event.target.value)} />
-                </FormField>
-                <FormField label={<T id="events.event-detail.internal">Internal</T>}>
-                  <textarea rows={3} value={draft.internalNotes} onChange={(event) => set("internalNotes", event.target.value)} />
-                </FormField>
-                {/* FLOW-621: shown read-only on the event's kitchen menu page. */}
-                <FormField label={<T id="events.event-detail.guest-restrictions">Guest allergies & dietary restrictions</T>}>
-                  <textarea rows={3} maxLength={2000} value={draft.guestRestrictions ?? ""} onChange={(event) => set("guestRestrictions", event.target.value)} />
-                </FormField>
-              </>
-            ) : (
-              <>
-                <small><T id="events.event-detail.transportation">Transportation</T></small>
-                <p>{e.transportationNotes || "—"}</p>
-                <small><T id="events.event-detail.internal">Internal</T></small>
-                <p>{e.internalNotes || "—"}</p>
-                <small><T id="events.event-detail.guest-restrictions">Guest allergies & dietary restrictions</T></small>
-                <p className="event-guest-restrictions">{e.guestRestrictions || "—"}</p>
-              </>
-            )}
+            {/* FLOW-678: one rich-text block, no built-in headings. */}
+            {draft && editingCard === "event-notes"
+              ? <EventNotesBody notes={draft.eventNotes} editing onChange={(notes) => set("eventNotes", notes)} />
+              : <EventNotesBody notes={e.eventNotes} editing={false} onChange={() => undefined} />}
             </div></LayoutItem>
           </Section>
     ) },
