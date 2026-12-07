@@ -125,6 +125,8 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // Hotfix 2026-12-07: the event Menu card no longer shows each dish's Display.
+      "event-preparation.event-menu-card.display",
       // FLOW-678: the event's Notes are one rich-text block; the Transportation,
       // Internal notes and Guest allergies fields and the kitchen allergies box are gone.
       "events.event-detail.guest-restrictions", "events.event-detail.internal", "events.event-detail.transportation",

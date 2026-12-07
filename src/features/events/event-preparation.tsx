@@ -938,7 +938,6 @@ function EventMenuCard({ event }: { event: FlowEvent }) {
             <tr>
               <th scope="col"><T id="event-preparation.event-menu-card.dish">Dish</T></th>
               <th scope="col"><T id="event-preparation.event-menu-card.dietary">Dietary</T></th>
-              <th scope="col"><T id="event-preparation.event-menu-card.display">Display</T></th>
               <th scope="col"><T id="event-preparation.event-menu-card.servings">Servings</T></th>
               {data.canEdit && <th scope="col"><span className="sr-only"><T id="event-preparation.event-menu-card.remove">Remove</T></span></th>}
             </tr>
@@ -951,11 +950,6 @@ function EventMenuCard({ event }: { event: FlowEvent }) {
                   {!line.generated && <AddedTag by={line.addedBy} />}
                 </td>
                 <td>{line.dietaryTags.join(", ")}</td>
-                <td>
-                  {data.canEdit
-                    ? <DisplayPick line={line} onChange={(display) => void change(() => preparationApi.updateKitchenLine(event.id, line.id, { display }))} />
-                    : displayText(line)}
-                </td>
                 <td>
                   {data.canEdit ? (
                     <input

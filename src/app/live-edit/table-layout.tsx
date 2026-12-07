@@ -24,6 +24,27 @@ export const tableName = (tableKey: string) => {
   return source ? `${fieldRegistry[source].label} table` : "Table";
 };
 
+// Locked columns (row controls such as a task's Done check and its Pick up /
+// Delete buttons) always show, whatever column set was saved: the code's first
+// column stays first, its last stays last, and any other sits after the code
+// column before it.
+export function withLocked(columns: ColumnConfig[], locked: string[], codeColumns: CodeColumn[]): ColumnConfig[] {
+  const keys = codeColumns.map((column) => column.key);
+  const fixed = locked.filter((key) => keys.includes(key));
+  if (!fixed.length) return columns;
+  const first = fixed.filter((key) => keys.indexOf(key) === 0);
+  const last = fixed.filter((key) => keys.indexOf(key) === keys.length - 1 && !first.includes(key));
+  const middle = fixed.filter((key) => !first.includes(key) && !last.includes(key));
+  const find = (key: string) => columns.find((column) => column.key === key) ?? { key };
+  const result = columns.filter((column) => !first.includes(column.key) && !last.includes(column.key));
+  for (const key of middle) {
+    if (result.some((column) => column.key === key)) continue;
+    const before = keys.slice(0, keys.indexOf(key)).reverse().find((other) => result.some((column) => column.key === other));
+    result.splice(before ? result.findIndex((column) => column.key === before) + 1 : 0, 0, { key });
+  }
+  return [...first.map(find), ...result, ...last.map(find)];
+}
+
 // `paged`: a DataTable, whose pager takes the rows per page default (FLOW-460).
 export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], paged = false) {
   const layout = usePageLayoutContext();
@@ -37,12 +58,17 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
     !target ||
     !target.source ||
     controlColumns.has(key) ||
+    target.locked.includes(key) ||
     // FLOW-425: the Delete column, on a table whose rows can be deleted.
     (key === DELETE_COLUMN && Boolean(target.deletable)) ||
     target.code.includes(key) ||
     (actor !== null && canReadField(actor, target.source, key));
-  const columns: ColumnConfig[] = (saved ?? codeColumns.filter((column) => !column.hidden).map((column) => ({ key: column.key }))).filter((column) =>
-    readable(column.key),
+  const columns: ColumnConfig[] = withLocked(
+    (saved ?? codeColumns.filter((column) => !column.hidden).map((column) => ({ key: column.key }))).filter((column) =>
+      readable(column.key),
+    ),
+    target?.locked ?? [],
+    codeColumns,
   );
   // Changes the table's saved settings; the first change saves its columns as
   // they show now, so a rows-per-page or header change keeps them.
