@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "../auth-fixture";
 import { chairs, consumable, defaultSections, fallGala, juniper } from "../fixtures";
 import { seedInventory, seedRecords } from "../database";
+import { scrollToHolds } from "./holds";
 import type { InventoryItem } from "../../../shared/inventory";
 
 // Decor kits on the event hub (FLOW-212): holding a kit holds its parts, a short
@@ -40,7 +41,7 @@ test("holds a decor kit and names the short part in its conflict", async ({ page
   // FLOW-601: Equipment holds are on the event's Operations page.
   await page.goto(`/#/events/${fallGala().id}/operations`);
   // The planning sections load when they scroll into view.
-  await page.getByRole("heading", { name: "Equipment holds" }).scrollIntoViewIfNeeded();
+  await scrollToHolds(page);
   const form = page.getByRole("form", { name: "Hold equipment" });
   await form.scrollIntoViewIfNeeded();
   await choose(form.getByLabel("Item"), { label: "Centerpiece Candle Set" });
@@ -55,7 +56,7 @@ test("holds a decor kit and names the short part in its conflict", async ({ page
   await expect(page.getByText("Conflict: 4 short", { exact: true })).toBeVisible();
 
   await page.reload();
-  await page.getByRole("heading", { name: "Equipment holds" }).scrollIntoViewIfNeeded();
+  await scrollToHolds(page);
   await expect(
     page.getByRole("listitem").filter({ hasText: "Taper candle" }).filter({ hasText: "kit" }),
   ).toBeVisible();

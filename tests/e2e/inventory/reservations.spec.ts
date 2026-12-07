@@ -4,6 +4,7 @@ import { test, expect } from "../auth-fixture";
 import { chairs, fallGala, juniper } from "../fixtures";
 import { browserDb, seedInventory, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
+import { scrollToHolds } from "./holds";
 
 // Holds, conflicts and resolution on the event page (FLOW-223), and the same item's
 // availability, open conflict and allocations on the item page (FLOW-224).
@@ -27,7 +28,7 @@ test("holding more chairs than are free shows a conflict, and lowering the hold 
   await seedOverbookableChairs();
   // FLOW-601: Equipment holds are on the event's Operations page.
   await page.goto(`/#/events/${wedding().id}/operations`);
-  await page.getByRole("heading", { name: "Equipment holds" }).scrollIntoViewIfNeeded();
+  await scrollToHolds(page);
   const form = page.getByRole("form", { name: "Hold equipment" });
   await choose(form.getByLabel("Item"), { label: "Chiavari Chair" });
   await form.getByLabel("Quantity").fill("30");
@@ -47,7 +48,7 @@ test("holding more chairs than are free shows a conflict, and lowering the hold 
     return rows.find((row) => row.eventId === wedding().id)?.quantity;
   })).toBe(10);
   await page.reload();
-  await page.getByRole("heading", { name: "Equipment holds" }).scrollIntoViewIfNeeded();
+  await scrollToHolds(page);
   await expect(page.getByLabel("Quantity of Chiavari Chair")).toHaveValue("10");
   await expect.poll(() => browserDb(async (db) => {
     const [row] = await db.select().from(s.reservationConflicts);

@@ -4,6 +4,7 @@ import { test, expect } from "../auth-fixture";
 import { chairs, fallGala, juniper } from "../fixtures";
 import { browserDb, seedInventory, seedRecords } from "../database";
 import * as s from "../../../worker/db/schema";
+import { scrollToHolds } from "./holds";
 
 test("prints one vendor request with event, delivery and two rental lines", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
@@ -14,7 +15,7 @@ test("prints one vendor request with event, delivery and two rental lines", asyn
     rental: { ...item.rental!, vendorId: vendor.id, vendorName: vendor.name } })) });
   // FLOW-601: Equipment holds and rental requests are on the event's Operations page.
   await page.goto(`/#/events/${fallGala().id}/operations`);
-  await page.getByRole("heading", { name: "Equipment holds" }).scrollIntoViewIfNeeded();
+  await scrollToHolds(page);
   const hold = page.getByRole("form", { name: "Hold equipment" });
   for (const name of ["Chiavari Chair", "Coupe glass"]) {
     await choose(hold.getByLabel("Item"), { label: name });
