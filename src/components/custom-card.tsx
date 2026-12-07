@@ -15,7 +15,7 @@ import { recordPickerDetailPath, recordPickerShown } from "../../shared/record-p
 import { ApiRequestError } from "../services/core";
 import { FieldLabel, FieldValue } from "./layout-fields";
 import { CONTENT_ORGANIZER_SOURCE } from "../../shared/organizers";
-import { ErrorText, FoldBody, LoadingIndicator, rowOpenProps, useCardFolding } from "./shared";
+import { ErrorText, FoldBody, InsideRecordLink, LoadingIndicator, rowOpenProps, useCardFolding } from "./shared";
 
 // A custom card (FLOW-256): a title, a source (this record, a related list or a
 // main list), and a table or boxes. The config is the same for everyone; the
@@ -162,7 +162,7 @@ export function CustomCard({ card, cardId, record, pageKey = "preview", preview 
                           <td key={column.key}>
                             {i === 0 && href ? (
                               <Link to={href}>
-                                <FieldValue source={source} field={column.key} row={row} />
+                                <InsideRecordLink><FieldValue source={source} field={column.key} row={row} /></InsideRecordLink>
                               </Link>
                             ) : (
                               <FieldValue source={source} field={column.key} row={row} />

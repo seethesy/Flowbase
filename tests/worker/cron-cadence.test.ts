@@ -18,6 +18,7 @@ const { sweeps, partial } = vi.hoisted(() => {
     runDueJobs: vi.fn(async () => ({ skipped: 0, claimed: 0, succeeded: 0, failed: 0, retried: 0 })),
     cleanupJobs: vi.fn(async () => ({})),
     cleanupAttachments: vi.fn(async () => ({})),
+    sendScheduleNotices: vi.fn(async () => 0),
   };
   // Keeps a module's other exports and swaps in the named sweeps.
   const partial = (names: (keyof typeof sweeps)[]) =>
@@ -37,6 +38,7 @@ vi.mock("../../worker/records/events/google-calendar", partial(["sweepGoogleCale
 vi.mock("../../worker/jobs/queue", partial(["runDueJobs"]));
 vi.mock("../../worker/jobs/cleanup", partial(["cleanupJobs"]));
 vi.mock("../../worker/attachments/cleanup", partial(["cleanupAttachments"]));
+vi.mock("../../worker/records/staff/schedule", partial(["sendScheduleNotices"]));
 
 import { JobRegistry } from "../../worker/jobs/queue";
 import { runScheduledJobs, tickWork } from "../../worker/jobs/cron";
@@ -67,7 +69,7 @@ it("decides each tick's work from its scheduled time (FLOW-307 AC1)", () => {
 it("runs only the 5-minute sweeps at :05", async () => {
   await run({ scheduledTime: at("10:05") });
   expect(called()).toMatchObject({ emitDueTaskEvents: true, emitDueSoonTaskEvents: true, runDueJobs: true,
-    sweepGoogleCalendars: true, scanProductionAlerts: false, emitAddendumReminders: false,
+    sweepGoogleCalendars: true, sendScheduleNotices: true, scanProductionAlerts: false, emitAddendumReminders: false,
     emitPaymentReminders: false, scanCollectorHealth: false, refreshUsage: false, cleanupJobs: false,
     cleanupAttachments: false });
   // The isolate's pending counts are written at the end of every run (FLOW-305).

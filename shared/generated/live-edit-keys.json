@@ -3127,21 +3127,15 @@
     "schedule-grid.week-of": [
       "date"
     ],
+    "schedule.edit.button": [],
+    "schedule.edit.done": [],
+    "schedule.edit.done-label": [],
+    "schedule.edit.label": [],
     "schedule.my-shifts.label": [],
     "schedule.my-shifts.no-past": [],
     "schedule.my-shifts.none": [],
     "schedule.my-shifts.show-past": [],
     "schedule.my-shifts.title": [],
-    "schedule.publish.button": [
-      "count"
-    ],
-    "schedule.publish.done.one": [
-      "count"
-    ],
-    "schedule.publish.done.other": [
-      "count"
-    ],
-    "schedule.publish.nothing": [],
     "schedule.staffing.title": [],
     "schedule.time-off.from": [],
     "schedule.time-off.mark-unavailable": [],
@@ -3598,6 +3592,7 @@
     "staffing-sheet.column.date": [],
     "staffing-sheet.column.event": [],
     "staffing-sheet.column.notes": [],
+    "staffing-sheet.column.role-and-time": [],
     "staffing-sheet.column.staff": [],
     "staffing-sheet.date.same-day": [],
     "staffing-sheet.delete.body": [],
@@ -3615,6 +3610,8 @@
     "staffing-sheet.delete.title.other": [
       "count"
     ],
+    "staffing-sheet.editing.body": [],
+    "staffing-sheet.editing.title": [],
     "staffing-sheet.event.internal": [],
     "staffing-sheet.none": [],
     "staffing-sheet.none-for-person": [],

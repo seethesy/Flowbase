@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 // The app's client, named so pages render without a QueryClientProvider too (tests mount pages bare).
 import { queryClient } from "../app/queryClient";
@@ -12,10 +11,12 @@ import { formatPhone } from "../../shared/phone";
 import { staffApi } from "../services/staff";
 import { StatusPill } from "./ui/status-pill";
 import { DateTimeCell, instantLabels } from "./shared/date-time-cell";
+import { RecordBubble, recordKindOf } from "./shared/record-bubble";
 
 // Values and labels of registry fields (FLOW-253), rendered by type: status as
 // a StatusPill (FLOW-251) or its label, person as a name, money as currency,
-// dates in business time, links as links. Used by table columns (FLOW-254),
+// dates in business time, links and people as record bubbles (FLOW-662). Used
+// by table columns (FLOW-254),
 // field boxes (FLOW-255) and custom cards (FLOW-256).
 
 // A field's label, editable live like any other built-in string.
@@ -25,10 +26,19 @@ export function FieldLabel({ source, field }: { source: SourceKey; field: string
   return <T id={`fields.${source}.${copySlug(def.key)}`}>{def.label}</T>;
 }
 
-// People are stored by id on some records; the staff directory names them.
+// People are stored by id on some records; the staff directory names them, and
+// the name is a bubble to their staff page (FLOW-662).
 function PersonName({ id }: { id: string }) {
   const staff = useQuery({ queryKey: ["staff", "directory"], queryFn: staffApi.list, staleTime: 5 * 60_000 }, queryClient);
-  return <>{staff.data?.find((person) => person.id === id)?.name ?? "—"}</>;
+  const name = staff.data?.find((person) => person.id === id)?.name;
+  return name ? <RecordBubble kind="person" id={id}>{name}</RecordBubble> : <>—</>;
+}
+
+// A person given as a record ({id, name}) is a bubble too; a bare name stays text.
+function PersonValue({ person }: { person: unknown }) {
+  if (typeof person === "string") return <PersonName id={person} />;
+  const id = person && typeof person === "object" ? (person as { id?: unknown }).id : undefined;
+  return typeof id === "string" && named(person) ? <RecordBubble kind="person" id={id}>{named(person)}</RecordBubble> : <>{named(person)}</>;
 }
 
 const money = (cents: number) =>
@@ -82,20 +92,15 @@ export function FieldValue({ source, field, row }: { source: SourceKey; field: s
     case "person": {
       const people = Array.isArray(value) ? value : [value];
       return (
-        <>
-          {people.map((person, index) => (
-            <span key={index}>
-              {index > 0 && ", "}
-              {typeof person === "string" ? <PersonName id={person} /> : named(person)}
-            </span>
-          ))}
-        </>
+        <span className="record-bubbles">
+          {people.map((person, index) => <PersonValue key={index} person={person} />)}
+        </span>
       );
     }
     case "link": {
       const href = def.href?.(row);
       const text = named(value);
-      return href ? <Link to={href}>{text}</Link> : <>{text}</>;
+      return href ? <RecordBubble kind={recordKindOf(href)} to={href}>{text}</RecordBubble> : <>{text}</>;
     }
     default:
       return <>{Array.isArray(value) ? value.map(named).join(", ") : named(value)}</>;

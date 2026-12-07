@@ -132,6 +132,8 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.lead-detail.reassign", "lead-detail.lead-detail.unassigned",
       // FLOW-667: Archive asks the shared question (events.confirm-archive.*).
       "events.event-detail.archive-this-event", "events.event-detail.will-be-hidden-from-the",
+      // FLOW-665: assignments are live at once; Staffing › Schedule has no Publish.
+      "schedule.publish.button", "schedule.publish.done.one", "schedule.publish.done.other", "schedule.publish.nothing",
       // FLOW-618: the week Grid replaced Staffing › Schedule's All shifts table.
       "schedule.all-shifts.event", "schedule.all-shifts.from", "schedule.all-shifts.label", "schedule.all-shifts.none",
       "schedule.all-shifts.position", "schedule.all-shifts.staff", "schedule.all-shifts.title", "schedule.all-shifts.to",

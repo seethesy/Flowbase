@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
 import { requireActor, requirePermission, type ResolveActor } from "../../auth";
 import { recordRunner, type AppEnv, type RunWithDb } from "../../hono";
 import { eventShifts, eventStaffSlots, events, orderLists, kitchenMenus } from "../../db/schema";
@@ -18,9 +18,9 @@ export function homeRoutes(options: { withDb?: RunWithDb; resolveActor?: Resolve
     const [row] = await db.select({ count: sql<number>`count(distinct ${eventShifts.id})::int` })
       .from(eventStaffSlots).innerJoin(eventShifts, eq(eventShifts.id, eventStaffSlots.shiftId))
       .innerJoin(events, eq(events.id, eventShifts.eventId))
-      // Published shifts only (FLOW-620), as My shifts shows them.
-      .where(and(eq(eventStaffSlots.publishedAssigneeId, actor.userId),
-        isNull(events.archivedAt), gte(eventShifts.endsAt, new Date())));
+      // Current assignments (FLOW-665), as My shifts shows them.
+      .where(and(eq(eventStaffSlots.assigneeId, actor.userId), isNull(eventStaffSlots.archivedAt),
+        isNull(eventShifts.archivedAt), isNull(events.archivedAt), ne(events.status, "lost"), gte(eventShifts.endsAt, new Date())));
     return { count: row?.count ?? 0 };
   })));
   routes.get("/kitchen", requirePermission("home.kitchen"), async (c) => c.json(await record(c, async (db, actor) => {
