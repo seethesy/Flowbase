@@ -3,6 +3,7 @@ import { isOff, type ScheduleWeek, type WeekRole } from "../../../shared/schedul
 import { addLocalDays, formatBusinessWeekdayDate, utcToBusinessTime } from "../../../shared/time";
 import { Plural, T, useCopy } from "../../app/copy";
 import { queryClient } from "../../app/queryClient";
+import { optimistic } from "../../app/optimistic";
 import { useResource } from "../../app/useResource";
 import { ErrorText, LoadingSkeleton, RecordBubble } from "../../components/shared";
 import { Button } from "../../components/ui/button";
@@ -56,10 +57,21 @@ export function ScheduleGrid() {
     setPicking(null);
     const role = data.roles.find((item) => item.id === roleId);
     if (!role || role.assigneeId === assigneeId) return;
+    // FLOW-669: the role moves to its new cell at once; the week loads once more
+    // after the save (the role's name and the person's other cells come from it).
+    const name = assigneeId ? (data.staff.find((each) => each.id === assigneeId)?.name ?? role.name) : "";
     try {
-      await scheduleApi.updateRole(roleId, { assigneeId });
-      week.reload();
-      void queryClient.invalidateQueries({ queryKey: ["schedule"] });
+      await optimistic({
+        queries: { queryKey: ["schedule", "week", from], exact: true },
+        apply: (cached) => ({
+          ...(cached as ScheduleWeek),
+          roles: (cached as ScheduleWeek).roles.map((each) => each.id === roleId ? { ...each, assigneeId, personName: "", name } : each),
+        }),
+        save: () => scheduleApi.updateRole(roleId, { assigneeId }),
+        reconcile: true,
+        queue: `schedule-role:${roleId}`,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["schedule"], predicate: (query) => !(query.queryKey[1] === "week" && query.queryKey[2] === from) });
     } catch (cause) {
       setError((cause as Error).message);
     }
