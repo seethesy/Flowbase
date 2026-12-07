@@ -1014,57 +1014,34 @@
       "currentVersion"
     ],
     "event-proposals.sign-addendum.record-signed": [],
-    "event-staff.add-slots.add-slots": [],
-    "event-staff.conflict.another-event": [],
-    "event-staff.conflict.event-shift-range": [
-      "event",
-      "range",
-      "shift"
-    ],
-    "event-staff.event-staff-section.add-shift": [],
-    "event-staff.event-staff-section.assistants": [],
-    "event-staff.event-staff-section.department-total-filled": [
-      "department",
-      "filled",
-      "total"
-    ],
-    "event-staff.event-staff-section.no-staffing-slots-yet": [],
-    "event-staff.event-staff-section.not-named": [],
-    "event-staff.event-staff-section.open-count": [
-      "count"
-    ],
-    "event-staff.event-staff-section.production-lead": [],
-    "event-staff.event-staff-section.production-leads": [],
-    "event-staff.event-staff-section.staff": [],
-    "event-staff.leads-form.assistant-production-leads": [],
-    "event-staff.leads-form.cancel": [],
-    "event-staff.leads-form.full-time-staff-only": [],
-    "event-staff.leads-form.primary-production-lead": [],
-    "event-staff.leads-form.production-leads": [],
-    "event-staff.leads-form.save-leads": [],
-    "event-staff.leads-form.the-primary-receives-the-event": [],
-    "event-staff.notify-removal.send": [],
-    "event-staff.notify-removal.skip": [],
-    "event-staff.notify-removal.title": [
-      "names"
-    ],
-    "event-staff.shift-block.double-booked-also-working": [
-      "join"
-    ],
-    "event-staff.shift-block.edit-shift": [],
-    "event-staff.shift-block.no-slots-yet": [],
-    "event-staff.shift-block.open": [],
-    "event-staff.shift-block.remove-shift": [],
-    "event-staff.shift-form.activities": [],
-    "event-staff.shift-form.add-shift": [],
     "event-staff.shift-form.cancel": [],
     "event-staff.shift-form.date": [],
     "event-staff.shift-form.day": [],
-    "event-staff.shift-form.edit-shift": [],
     "event-staff.shift-form.end-time": [],
-    "event-staff.shift-form.save-shift": [],
     "event-staff.shift-form.start-time": [],
     "event-staff.shift-form.times-are-new-york-time": [],
+    "event-staffing.add-day": [],
+    "event-staffing.done": [],
+    "event-staffing.edit": [],
+    "event-staffing.edit-day": [],
+    "event-staffing.filled": [
+      "filled",
+      "total"
+    ],
+    "event-staffing.no-roles": [],
+    "event-staffing.notes": [],
+    "event-staffing.open-in-schedule": [],
+    "event-staffing.remove-day": [],
+    "event-staffing.remove-day.confirm": [],
+    "event-staffing.remove-day.title": [
+      "day"
+    ],
+    "event-staffing.saves-on-its-own": [],
+    "event-staffing.shift-form.add-day": [],
+    "event-staffing.shift-form.edit-day": [],
+    "event-staffing.shift-form.save-day": [],
+    "event-staffing.staff": [],
+    "event-staffing.title": [],
     "event-timeline.entry-form.activity": [],
     "event-timeline.entry-form.add-timeline-entry": [],
     "event-timeline.entry-form.cancel": [],
@@ -4335,7 +4312,6 @@
     "labels.contact-role.",
     "labels.cost-source.",
     "labels.deletable-entity.",
-    "labels.department.",
     "labels.document-type.",
     "labels.hold-status.",
     "labels.import-new-lead.",
@@ -4602,14 +4578,6 @@
         "schedule",
         "suggestions",
         "summary"
-      ],
-      "fieldCards": []
-    },
-    "events.staff": {
-      "blocks": [
-        "breakdown",
-        "leads",
-        "shifts"
       ],
       "fieldCards": []
     },

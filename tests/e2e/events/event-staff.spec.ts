@@ -1,87 +1,180 @@
-import { setTime } from "../time-input";
-import { choose, optionTexts } from "../dropdown";
-import { test, expect } from "../auth-fixture";
-import { fallGala, juniper } from "../fixtures";
-import { seedRecords } from "../database";
+import { eq } from "drizzle-orm";
+import { databaseTest, expect, mockBrowserAuth, test, type Page } from "../auth-fixture";
+import { browserDb } from "../database";
+import { expectNoCrowding } from "../no-crowding";
+import { select, startEditing } from "../live-edit";
+import { builtin, putLayout, row, rowsDoc } from "../settings/page-grid-helpers";
+import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
+import { addLocalDays, businessTimeToUtc, formatBusinessWeekdayDate, utcToBusinessTime } from "../../../shared/time";
 
-// Staff assignment and Production Leads (FLOW-140): build a multi-day roster on the
-// event hub as the seeded Admin, on the real Worker and database.
+// FLOW-668: the event page's Staffing card in the Schedule's look, on the real
+// Worker and database: Staff (role, person bubble or "No one yet", time) and
+// Notes, one Staff block per shift day, the card's own Edit with the
+// Schedule's role rows, the round trip with Staffing › Schedule, Open in
+// Schedule, and no Edit without events.write.
 
-// seedUsers: each role full-time then part-time.
-const lead = seedUsers.find(
-  (u) => u.role === "kitchen_lead",
-)!;
-const server = seedUsers.find(
-  (u) => u.role === "part_time_staff",
-)!;
+const staffUser = seedUsers.find((user) => user.role === "staff")!;
+const dinner = "c6680000-0000-4000-8000-0000000000d1";
+const today = utcToBusinessTime(new Date()).date;
+const on = (days: number, time: string) => businessTimeToUtc(addLocalDays(today, days), time);
+const NOTES = "Linens come from the barn. Cake arrives at 4 PM from the bakery and we plate it; keep the back door clear for the florist.";
 
-test("builds a multi-day roster with open slots, a double-booking warning and Production Leads", async ({
-  page,
-}) => {
-  await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
-  await expect(
-    // Level 2: the BEO has a Staff part too (FLOW-361).
-    page.getByRole("heading", { name: "Staff", exact: true, level: 2 }),
-  ).toBeVisible();
-  await expect(page.getByText("No staffing slots yet.")).toBeVisible();
+const card = (page: Page) => page.locator('[data-block-id="staff"]').first();
+const roleRow = (page: Page, position: string) =>
+  card(page).locator("li[data-role-id]").filter({ has: page.locator(`[data-value="${position}"]`) });
 
-  const addShift = async (day: string, start: string, end: string) => {
-    await page.getByRole("button", { name: "Add shift" }).click();
-    const dialog = page.getByRole("dialog");
-    await choose(dialog.getByLabel("Day"), { label: day });
-    await setTime(dialog, "Start time", start);
-    await setTime(dialog, "End time", end);
-    await dialog.getByRole("button", { name: "Save shift" }).click();
-    await expect(dialog).toBeHidden();
-  };
-  await addShift("Pull/load day", "08:00", "12:00");
-  await addShift("Setup day", "13:00", "18:00");
-  await addShift("Event day", "16:00", "23:30");
-  // Pull/load and setup default to the day before the event.
-  await expect(
-    page.getByRole("region", { name: /^Pull\/load day · Nov 13, 2026/ }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: /^Setup day · Nov 13, 2026/ }),
-  ).toBeVisible();
-  const eventDay = page.getByRole("region", {
-    name: /^Event day · Nov 14, 2026/,
+// A booked dinner 20 days out: a setup day with an open Sous Chef, and the
+// event day with a Server (the staff member, already told) and an open
+// Bartender. `fillers` books earlier events so the Schedule list must scroll.
+async function seedDinner({ fillers = 0 } = {}) {
+  await browserDb(async (db) => {
+    await db.insert(s.events).values([
+      { id: dinner, title: "Harvest dinner", startsAt: on(20, "17:00"), status: "closed", staffingNotes: NOTES },
+      ...Array.from({ length: fillers }, (_, i) => ({ title: `Filler party ${i + 1}`, startsAt: on(1 + (i % 15), "12:00"), status: "closed" as const })),
+    ]);
+    const [setup, eventDay] = await db.insert(s.eventShifts).values([
+      { eventId: dinner, kind: "setup", startsAt: on(19, "10:00"), endsAt: on(19, "14:00") },
+      { eventId: dinner, kind: "event_day", startsAt: on(20, "16:00"), endsAt: on(20, "23:00") },
+    ]).returning({ id: s.eventShifts.id });
+    await db.insert(s.eventStaffSlots).values([
+      { shiftId: setup.id, position: "Sous Chef", department: "kitchen", timeText: "10AM–2PM" },
+      { shiftId: eventDay.id, position: "Server", department: "service", assigneeId: staffUser.id, timeText: "4PM–11PM",
+        notifiedAssigneeId: staffUser.id,
+        notifiedDetail: { date: addLocalDays(today, 20), position: "Server", time: "4PM–11PM", eventTitle: "Harvest dinner" } },
+      { shiftId: eventDay.id, position: "Bartender", department: "bar", timeText: "5PM–11PM", sortOrder: 1 },
+    ]);
   });
+}
 
-  await choose(eventDay.getByLabel("Position"), "Server");
-  await eventDay.getByLabel("How many").fill("5");
-  await eventDay.getByRole("button", { name: "Add slots" }).click();
-  await expect(eventDay.getByText("Server #5 – open")).toBeVisible();
-  const setup = page.getByRole("region", { name: /^Setup day/ });
-  await choose(setup.getByLabel("Position"), "Sous Chef");
-  await expect(setup.getByLabel("Department")).toHaveAttribute("data-value", "kitchen");
-  await setup.getByRole("button", { name: "Add slots" }).click();
-  await expect(setup.getByText("Sous Chef – open")).toBeVisible();
+test("FLOW-668 AC1, AC4, AC5: the card shows Staff and Notes, one block per day, and nothing else", async ({ page }) => {
+  await seedDinner();
+  await page.goto(`/#/events/${dinner}`);
+  const staffing = card(page);
+  await expect(staffing.getByRole("heading", { name: "Staffing", exact: true })).toBeVisible();
+  await expect(staffing.getByTestId("staffing-filled")).toHaveText("1 of 3 roles filled");
+  // AC4: the setup day and the event day, each under its date.
+  const days = staffing.locator(".event-staffing-day");
+  await expect(days).toHaveCount(2);
+  await expect(days.nth(0).locator("h4")).toHaveText(formatBusinessWeekdayDate(addLocalDays(today, 19)));
+  await expect(days.nth(1).locator("h4")).toHaveText(formatBusinessWeekdayDate(addLocalDays(today, 20)));
+  await expect(days.nth(0)).toContainText("Sous Chef");
+  await expect(days.nth(0)).toContainText("10AM–2PM");
+  // The person is a bubble to their page; an open role says No one yet.
+  await expect(days.nth(1).locator(`a[href$="/staff/${staffUser.id}"]`)).toHaveText(staffUser.name);
+  await expect(staffing.locator(".sheet-no-one")).toHaveCount(2);
+  await expect(staffing.locator(".sheet-no-one").first()).toHaveText("No one yet");
+  await expect(staffing.getByRole("region", { name: "Notes" })).toContainText(NOTES);
+  // AC1, AC5: no phases, leads, breakdown or double-booking warning.
+  for (const gone of ["Phases", "Production Lead", "Assistants", "Double-booked", "open)", "filled)"])
+    await expect(staffing).not.toContainText(gone);
+  await expect(staffing.getByLabel("Staffing breakdown")).toHaveCount(0);
+});
 
-  await choose(eventDay.getByLabel("Assign Server #1"), { label: server.name });
-  await expect(
-    eventDay.getByText(`Server #1 – ${server.name}`),
-  ).toBeVisible();
-  await choose(eventDay.getByLabel("Assign Server #2"), { label: server.name });
-  await expect(
-    page.getByRole("alert").filter({ hasText: `${server.name} is double-booked` }),
-  ).toBeVisible();
-  await expect(eventDay.getByText(/^Double-booked: also working Fall gala/)).toHaveCount(2);
-  await expect(page.getByLabel("Staffing breakdown")).toHaveText(
-    "Kitchen: 1 (0 filled) · Service: 5 (2 filled) · 4 open",
-  );
+test("FLOW-668 AC2: a person changed in the card shows on the Schedule, and the reverse", async ({ page }) => {
+  await seedDinner();
+  await page.goto(`/#/events/${dinner}`);
+  const staffing = card(page);
+  await staffing.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(staffing.getByText("Every change saves on its own.")).toBeVisible();
+  const saved = page.waitForResponse((response) => /\/staffing\/roles\/[^/]+$/.test(response.url()) && response.request().method() === "PATCH");
+  await roleRow(page, "Bartender").getByRole("textbox", { name: "Person" }).fill(staffUser.name);
+  await roleRow(page, "Bartender").getByRole("textbox", { name: "Person" }).press("Enter");
+  expect((await saved).status()).toBe(200);
+  await expect(staffing.getByTestId("staffing-filled")).toHaveText("2 of 3 roles filled");
+  // Notes grow and save on their own too.
+  const notesSaved = page.waitForResponse((response) => response.url().endsWith("/staffing/notes"));
+  await staffing.getByRole("textbox", { name: "Notes" }).fill(`${NOTES}\nCall the florist.`);
+  await staffing.getByRole("button", { name: "Done", exact: true }).focus();
+  expect((await notesSaved).status()).toBe(200);
+  await staffing.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(staffing.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Production Leads" }).click();
-  const leads = page.getByRole("dialog");
-  // Part-time staff can't be the primary (AC4).
-  await expect.poll(() => optionTexts(leads.getByLabel("Primary Production Lead"))).not.toContain(server.name);
-  await choose(leads
-    .getByLabel("Primary Production Lead"), { label: lead.name });
-  await leads.getByLabel(server.name, { exact: true }).check();
-  await leads.getByRole("button", { name: "Save leads" }).click();
-  await expect(leads).toBeHidden();
-  await expect(page.locator(".staff-leads")).toContainText(lead.name);
-  await expect(page.locator(".staff-leads")).toContainText(server.name);
+  await page.goto("/#/staffing/schedule?event=" + dinner);
+  const sheetRow = page.locator(`tr[data-event-id="${dinner}"]`);
+  await expect(sheetRow.locator(".sheet-view-role").filter({ hasText: "Bartender" })).toContainText(staffUser.name);
+  await expect(sheetRow.locator(".sheet-notes")).toContainText("Call the florist.");
+
+  // The reverse: the Schedule's Edit names someone for the setup day.
+  await page.getByRole("button", { name: "Edit the schedule" }).click();
+  const sous = page.locator(`tr[data-event-id="${dinner}"] li.sheet-role`).filter({ has: page.locator('[data-value="Sous Chef"]') });
+  const sheetSaved = page.waitForResponse((response) => response.url().includes("/api/schedule/sheet/roles/") && response.request().method() === "PATCH");
+  await sous.getByRole("textbox", { name: "Person" }).fill("Ian from the farm");
+  await sous.getByRole("textbox", { name: "Person" }).press("Enter");
+  expect((await sheetSaved).status()).toBe(200);
+  await page.goto(`/#/events/${dinner}`);
+  await expect(card(page).locator(".event-staffing-day").nth(0)).toContainText("Ian from the farm");
+  await expect(card(page).getByTestId("staffing-filled")).toHaveText("3 of 3 roles filled");
+});
+
+test("FLOW-668 AC3: Open in Schedule opens the Schedule list with the event's row in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedDinner({ fillers: 30 });
+  await page.goto(`/#/events/${dinner}`);
+  await card(page).getByRole("link", { name: "Open in Schedule ↗" }).click();
+  await expect(page).toHaveURL(new RegExp(`#/staffing/schedule\\?event=${dinner}$`));
+  const sheetRow = page.locator(`tr[data-event-id="${dinner}"]`);
+  await expect(sheetRow).toHaveClass(/is-focused/);
+  await expect(sheetRow).toBeInViewport();
+});
+
+databaseTest("FLOW-668 AC7: someone without events.write sees the card with no Edit", async ({ page }) => {
+  await seedDinner();
+  await mockBrowserAuth(page, { userId: staffUser.id });
+  await page.goto(`/#/events/${dinner}`);
+  const staffing = card(page);
+  await expect(staffing.getByTestId("staffing-filled")).toHaveText("1 of 3 roles filled");
+  await expect(staffing.getByRole("region", { name: "Notes" })).toContainText(NOTES);
+  await expect(staffing.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  // The Schedule list is Admin and Sales Manager only.
+  await expect(staffing.getByRole("link", { name: "Open in Schedule ↗" })).toHaveCount(0);
+});
+
+// AC6 and the 1280×800 check with the page editor open: the card in the 320px
+// rail (its default place) and in the wide column, in View and in its Edit.
+test("FLOW-668 AC6: the card doesn't crowd or truncate in the rail or the wide column", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedDinner();
+  await page.goto(`/#/events/${dinner}`);
+  const staffing = card(page);
+  await expect(staffing.getByTestId("staffing-filled")).toBeVisible();
+  // The rail: Staff above Notes, each person above "role · time".
+  const [staffBox, notesBox] = await Promise.all([
+    staffing.getByRole("region", { name: "Staff" }).boundingBox(),
+    staffing.getByRole("region", { name: "Notes" }).boundingBox(),
+  ]);
+  expect(notesBox!.y).toBeGreaterThan(staffBox!.y + staffBox!.height - 2);
+  const truncated = await staffing.locator(".event-staffing-role > *, .event-staffing-notes-text").evaluateAll((elements) =>
+    elements.filter((element) => element.scrollWidth > element.clientWidth + 1).map((element) => element.textContent));
+  expect(truncated).toEqual([]);
+  await expectNoCrowding(staffing);
+  await staffing.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(staffing.getByRole("textbox", { name: "Notes" })).toBeVisible();
+  await expectNoCrowding(staffing);
+  await staffing.getByRole("button", { name: "Done", exact: true }).click();
+  await startEditing(page);
+  await select(page, staffing, "Staffing");
+  await expectNoCrowding(staffing);
+
+  // The wide column: Staff and Notes side by side.
+  await page.goto(`/#/events/${dinner}`);
+  const saved = await putLayout(page, "events.detail", rowsDoc([row([10000], 4000)], [builtin("staff", 0, 0)]));
+  expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+  await page.reload();
+  const wide = card(page);
+  await expect(wide.getByTestId("staffing-filled")).toBeVisible();
+  const [wideStaff, wideNotes] = await Promise.all([
+    wide.getByRole("region", { name: "Staff" }).boundingBox(),
+    wide.getByRole("region", { name: "Notes" }).boundingBox(),
+  ]);
+  expect(wideNotes!.x).toBeGreaterThan(wideStaff!.x + wideStaff!.width - 2);
+  await expectNoCrowding(wide);
+  await wide.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(wide.getByRole("textbox", { name: "Notes" })).toBeVisible();
+  await expectNoCrowding(wide);
+  await wide.getByRole("button", { name: "Done", exact: true }).click();
+  await startEditing(page);
+  await select(page, wide, "Staffing");
+  await expectNoCrowding(wide);
+  expect((await browserDb((db) => db.select().from(s.events).where(eq(s.events.id, dinner))))[0].staffingNotes).toBe(NOTES);
 });
