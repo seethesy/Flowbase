@@ -37,12 +37,12 @@ jobs:
       - name: Report account-wide Actions minutes
         continue-on-error: true
         env:
-          GITHUB_BILLING_TOKEN: ${{ secrets.GITHUB_BILLING_TOKEN }}
+          GH_BILLING_TOKEN: ${{ secrets.GH_BILLING_TOKEN }}
           FLOWBASE_URL: ${{ secrets.FLOWBASE_URL }}
           INGEST_TOKEN_LEADS: ${{ secrets.INGEST_TOKEN_LEADS }}
         run: |
-          if [ -z "$GITHUB_BILLING_TOKEN" ] || [ -z "$INGEST_TOKEN_LEADS" ]; then
-            echo "GITHUB_BILLING_TOKEN or INGEST_TOKEN_LEADS is not configured; skipping usage report."
+          if [ -z "$GH_BILLING_TOKEN" ] || [ -z "$INGEST_TOKEN_LEADS" ]; then
+            echo "GH_BILLING_TOKEN or INGEST_TOKEN_LEADS is not configured; skipping usage report."
             exit 0
           fi
           # The production address (FLOW-638) unless the FLOWBASE_URL secret overrides it.
@@ -50,7 +50,7 @@ jobs:
           year=$(date -u +%Y)
           month=$(date -u +%-m)
           period=$(date -u +%Y-%m)
-          report=$(curl -fsS -H "Authorization: Bearer $GITHUB_BILLING_TOKEN" \
+          report=$(curl -fsS -H "Authorization: Bearer $GH_BILLING_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             -H "X-GitHub-Api-Version: 2026-03-10" \
             "https://api.github.com/users/${{ github.repository_owner }}/settings/billing/usage/summary?year=$year&month=$month")
