@@ -5,7 +5,7 @@ import { createApp } from "../../worker/app";
 import { ApiError, type AppEnv } from "../../worker/hono";
 import { announceChanges, publishChanged, routeAreas, touches, unchanged } from "../../worker/realtime";
 import type { Bindings } from "../../worker/bindings";
-import { CHANGED_AREAS_HEADER, CHANGED_EVENT, CHANGES_CHANNEL, type ChangeArea } from "../../shared/realtime";
+import { CHANGED_AREAS_HEADER, CHANGED_EVENT, CHANGES_CHANNEL, CLIENT_HEADER, type ChangeArea } from "../../shared/realtime";
 
 // FLOW-206 (ADR-11): a committed write sends one data-free "changed" ping;
 // reads, failed and rolled-back writes send none.
@@ -197,4 +197,32 @@ it("covers role, status and permission changes with the areas sessions re-check 
     expect.arrayContaining(["leads", "clients", "events"]),
   );
   expect(routeAreas("/api/imports/events")).toBeNull();
+});
+
+// FLOW-669: the ping names the tab that saved (a random id it sends), so that tab
+// skips refetching its own change; anything else in the header is dropped.
+it("hands on the saving tab's id, and only a well-formed one", async () => {
+  const publish = vi.fn(async () => {});
+  const app = testApp(publish);
+  await app.request("/api/leads/1", { method: "PUT", headers: { [CLIENT_HEADER]: "0b6f5c2e-1d2a-4c3b-9e8f-7a6b5c4d3e2f" } });
+  expect(publish).toHaveBeenLastCalledWith(undefined, ["leads"], "0b6f5c2e-1d2a-4c3b-9e8f-7a6b5c4d3e2f");
+  await app.request("/api/leads/1", { method: "PUT", headers: { [CLIENT_HEADER]: "<script>" } });
+  expect(publish).toHaveBeenLastCalledWith(undefined, ["leads"]);
+
+  const send = vi.fn(async () => new Response(null, { status: 202 }));
+  await publishChanged(env, ["leads"], send as typeof fetch, "0b6f5c2e-1d2a-4c3b-9e8f-7a6b5c4d3e2f");
+  const [, init] = send.mock.calls[0] as unknown as [string, RequestInit];
+  const { payload } = JSON.parse(String(init.body)).messages[0];
+  expect(Object.keys(payload).sort()).toEqual(["areas", "at", "origin"]);
+});
+
+// FLOW-670: a pull line's check or details ping only the screens that show pull
+// lines, not tasks, inventory and production.
+it("pings a pull line's check and edit with the pull list area only", () => {
+  const event = "/api/events/0b6f5c2e-1d2a-4c3b-9e8f-7a6b5c4d3e2f";
+  expect(routeAreas(`${event}/pull-list/lines/0b6f5c2e-1d2a-4c3b-9e8f-7a6b5c4d3e20/status`)).toEqual(["pull-lists"]);
+  expect(routeAreas(`${event}/pull-list/lines/0b6f5c2e-1d2a-4c3b-9e8f-7a6b5c4d3e20`)).toEqual(["pull-lists"]);
+  // Adding, removing and regenerating still change the event's planning.
+  expect(routeAreas(`${event}/pull-list/lines`)).toEqual(expect.arrayContaining(["events", "inventory", "tasks", "production"]));
+  expect(routeAreas(`${event}/pull-list/lines/0b6f5c2e-1d2a-4c3b-9e8f-7a6b5c4d3e20/archive`)).toEqual(expect.arrayContaining(["inventory"]));
 });

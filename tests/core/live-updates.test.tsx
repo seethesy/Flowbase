@@ -11,7 +11,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useResource } from "../../src/app/useResource";
 import { ApiRequestError } from "../../src/services/core";
 import { CHANGED_EVENT, CHANGES_CHANNEL, POLL_FALLBACK_MS, type ChangeArea } from "../../shared/realtime";
-import { affectedBy } from "../../src/app/queryAreas";
+import { affectedBy, markStale } from "../../src/app/queryAreas";
+import { queryClient } from "../../src/app/queryClient";
 
 // FLOW-206: one shared "changed" ping subscription (ADR-11) makes visible
 // screens refetch through the API; a 30-second poll covers Realtime outages.
@@ -39,7 +40,7 @@ function fakeTransport() {
   const state: {
     opened: number;
     closed: number;
-    ping: (areas?: ChangeArea[] | null) => void;
+    ping: (areas?: ChangeArea[] | null, origin?: string) => void;
     connect: (connected: boolean) => void;
   } = { opened: 0, closed: 0, ping: () => {}, connect: () => {} };
   const transport: ChangeTransport = ({ onPing, onConnected }) => {
@@ -399,4 +400,57 @@ it("never joins when stopped before the token is set", async () => {
   await waitFor(() => expect(fake.raw.realtime.setAuth).toHaveBeenCalled());
   await Promise.resolve();
   expect(fake.raw.channel).not.toHaveBeenCalled();
+});
+
+// FLOW-669: a write's own ping (it names this tab) doesn't load again what the
+// screen already shows after its save; a ping from anyone else still does.
+it("skips refetching what this tab's own save already reloaded, and still refetches for other tabs", async () => {
+  const { state, transport } = fakeTransport();
+  const stop = startLiveUpdates(transport, { clientId: "tab-self-0001" });
+  const reloaded = screen("live-own", "reloaded");
+  const other = screen("live-own", "other");
+  await waitFor(() => expect(reloaded.hook.result.current.data).toBe(1));
+  await waitFor(() => expect(other.hook.result.current.data).toBe(1));
+  act(() => state.connect(true));
+
+  // The save marked its areas stale (services/core.ts send); the screen that
+  // saved loaded its own data again (or showed the change optimistically).
+  markStale(queryClient, ["tasks"]);
+  act(() => reloaded.hook.result.current.reload());
+  await waitFor(() => expect(reloaded.loads.count).toBe(2));
+
+  act(() => state.ping(["tasks"], "tab-self-0001"));
+  await vi.advanceTimersByTimeAsync(600);
+  await waitFor(() => expect(other.loads.count).toBe(2));
+  expect(reloaded.loads.count).toBe(2);
+
+  // Another tab's change: everything on view that shows the area loads again.
+  act(() => state.ping(["tasks"], "tab-other-0002"));
+  await vi.advanceTimersByTimeAsync(600);
+  await waitFor(() => expect(reloaded.loads.count).toBe(3));
+  await waitFor(() => expect(other.loads.count).toBe(3));
+  stop();
+});
+
+it("reads the tab id from a Realtime ping", async () => {
+  const handlers: { broadcast?: (message: unknown) => void } = {};
+  const channel = {
+    on: (_type: string, _filter: unknown, handler: (message: unknown) => void) => {
+      handlers.broadcast = handler;
+      return channel;
+    },
+    subscribe: () => channel,
+  };
+  const client = {
+    realtime: { setAuth: async () => undefined },
+    channel: () => channel,
+    removeChannel: async () => undefined,
+  } as unknown as SupabaseClient;
+  const pings: unknown[][] = [];
+  const disconnect = supabaseTransport(client)({ onPing: (...args) => pings.push(args), onConnected: () => {} });
+  await waitFor(() => expect(handlers.broadcast).toBeDefined());
+  handlers.broadcast?.({ payload: { at: "2026-12-07T00:00:00Z", areas: ["pull-lists"], origin: "tab-self-0001" } });
+  handlers.broadcast?.({ payload: { at: "2026-12-07T00:00:00Z", areas: ["tasks"], origin: "not a tab id!" } });
+  expect(pings).toEqual([[["pull-lists"], "tab-self-0001"], [["tasks"]]]);
+  disconnect();
 });

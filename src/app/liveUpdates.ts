@@ -4,12 +4,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   CHANGED_EVENT,
   CHANGES_CHANNEL,
+  isClientId,
   parseAreas,
   POLL_FALLBACK_MS,
   type ChangeArea,
 } from "../../shared/realtime";
 import { queryClient } from "./queryClient";
 import { affectedBy, markStale } from "./queryAreas";
+import { CLIENT_ID } from "../services/auth";
 
 // Shared freshness (ADR-11, FLOW-206): an open screen shows another user's
 // committed change without navigating. A "changed" ping from Supabase Realtime
@@ -24,10 +26,11 @@ import { affectedBy, markStale } from "./queryAreas";
 // counts another user of the same channel and timer.
 
 // Connects to the ping source. Calls onPing for each ping, with the areas it
-// names (null or undefined: anything may have changed), and onConnected with
-// whether pings can currently arrive; returns a function that disconnects.
+// names (null or undefined: anything may have changed) and the id of the tab
+// that saved, and onConnected with whether pings can currently arrive; returns
+// a function that disconnects.
 export type ChangeTransport = (handlers: {
-  onPing: (areas?: readonly ChangeArea[] | null) => void;
+  onPing: (areas?: readonly ChangeArea[] | null, origin?: string) => void;
   onConnected: (connected: boolean) => void;
 }) => () => void;
 
@@ -47,9 +50,12 @@ export const supabaseTransport =
         if (stopped) return;
         channel = client
           .channel(CHANGES_CHANNEL, { config: { private: true } })
-          .on("broadcast", { event: CHANGED_EVENT }, (message) =>
-            onPing(parseAreas((message as { payload?: { areas?: unknown } }).payload?.areas)),
-          )
+          .on("broadcast", { event: CHANGED_EVENT }, (message) => {
+            const payload = (message as { payload?: { areas?: unknown; origin?: unknown } }).payload;
+            const areas = parseAreas(payload?.areas);
+            if (isClientId(payload?.origin)) onPing(areas, payload.origin);
+            else onPing(areas);
+          })
           .subscribe((status) => onConnected(status === "SUBSCRIBED"));
       });
     return () => {
@@ -61,6 +67,8 @@ export const supabaseTransport =
 
 type Options = {
   client?: QueryClient;
+  // This tab's id (FLOW-669); pings carrying it are this tab's own writes.
+  clientId?: string;
   pollMs?: number;
   // Pings within this window cause one refetch: a save that writes several
   // records, or several users saving at once.
@@ -93,11 +101,17 @@ function createLiveUpdates(transport: ChangeTransport, options: Options = {}) {
   const client = options.client ?? queryClient;
   const pollMs = options.pollMs ?? POLL_FALLBACK_MS;
   const settleMs = options.settleMs ?? 500;
+  const clientId = options.clientId ?? CLIENT_ID;
   let connected = false;
   let wasConnected = false;
   // Changes not yet refetched: areas, or null for "anything". Kept while the
   // page is hidden and while pings settle.
   let missed: Set<ChangeArea> | null | undefined;
+  // FLOW-669: this tab's own writes not yet caught up on. The save already
+  // marked their areas stale, and the screen showed its change (optimistic
+  // update or its own reload), so only queries still marked stale refetch: no
+  // second fetch of what the screen just loaded.
+  let mine: Set<ChangeArea> | null | undefined;
   let stopped = false;
   let poll: ReturnType<typeof setInterval> | undefined;
   let settle: ReturnType<typeof setTimeout> | undefined;
@@ -108,6 +122,20 @@ function createLiveUpdates(transport: ChangeTransport, options: Options = {}) {
   };
 
   const refresh = () => {
+    if (mine !== undefined && !hidden()) {
+      const own = mine === null ? null : [...mine];
+      mine = undefined;
+      // Joins a load already under way instead of starting it again.
+      void client.refetchQueries(
+        {
+          type: "active",
+          predicate: (query) =>
+            query.state.isInvalidated && query.state.fetchStatus !== "fetching" && affectedBy(query.queryKey, own),
+        },
+        { cancelRefetch: false },
+      );
+      for (const listener of changeListeners) listener(own);
+    }
     if (missed === undefined) return;
     const areas = missed === null ? null : [...missed];
     const predicate = (query: { queryKey: readonly unknown[] }) => affectedBy(query.queryKey, areas);
@@ -134,9 +162,15 @@ function createLiveUpdates(transport: ChangeTransport, options: Options = {}) {
       poll = undefined;
     }
   };
-  const onPing = (areas?: readonly ChangeArea[] | null) => {
+  const onPing = (areas?: readonly ChangeArea[] | null, origin?: string) => {
     if (stopped) return;
-    note(areas ?? null);
+    if (origin && origin === clientId) {
+      // This tab's own write: its save marked the areas stale already, so a
+      // hidden page catches up on return without anything more.
+      if (hidden()) return;
+      if (!areas) mine = null;
+      else if (mine !== null) mine = new Set([...(mine ?? []), ...areas]);
+    } else note(areas ?? null);
     if (hidden()) return refresh();
     clearTimeout(settle);
     settle = setTimeout(refresh, settleMs);
@@ -148,7 +182,7 @@ function createLiveUpdates(transport: ChangeTransport, options: Options = {}) {
     connected = now;
     if (now) wasConnected = true;
     schedulePolling();
-    if (now && missed !== undefined && !hidden()) refresh();
+    if (now && (missed !== undefined || mine !== undefined) && !hidden()) refresh();
   };
   const onVisibility = () => {
     schedulePolling();
@@ -156,7 +190,7 @@ function createLiveUpdates(transport: ChangeTransport, options: Options = {}) {
     // refetch at once rather than waiting for the next ping or poll.
     if (hidden()) return;
     if (!connected) refreshAll();
-    else if (missed !== undefined) {
+    else if (missed !== undefined || mine !== undefined) {
       clearTimeout(settle);
       refresh();
     }

@@ -12,7 +12,7 @@ import { runDueJobs } from "../../../worker/jobs/queue";
 import type { Actor, Role } from "../../../shared/access";
 import type { KitchenMenu } from "../../../shared/kitchen-menu";
 import type { PlanningProgress, RegeneratePreview } from "../../../shared/planning";
-import type { PullList } from "../../../shared/pull-list";
+import type { PullLine, PullList } from "../../../shared/pull-list";
 import type { ProposalMapping } from "../../../shared/proposal-mapping";
 import type { FlowEvent } from "../../../shared/core-records";
 import type { TruckLog } from "../../../shared/trucks";
@@ -501,10 +501,14 @@ describe("pull list (FLOW-134)", () => {
     const { event } = await planned();
     const line = (await pullList(event.id)).lists.flatMap((g) => g.lines)[0];
     await setPullers(event.id, line.list, [people.sam]);
-    const updated = await sam.send<PullList>("POST", `/api/events/${event.id}/pull-list/lines/${line.id}/status`, { status: "pulled" });
-    const moved = updated.lists.flatMap((g) => g.lines).find((l) => l.id === line.id)!;
-    expect(moved.status).toBe("pulled");
+    // FLOW-670: the answer is the checked line, not the whole list.
+    const moved = await sam.send<PullLine>("POST", `/api/events/${event.id}/pull-list/lines/${line.id}/status`, { status: "pulled" });
+    expect(moved).toMatchObject({ id: line.id, status: "pulled", statusBy: "Synthetic sam" });
     expect(moved.statusAt).not.toBeNull();
+    expect((moved as unknown as { lists?: unknown }).lists).toBeUndefined();
+    // So is an edit's; notes alone leave the event's supply needs alone.
+    const noted = await admin.send<PullLine>("PATCH", `/api/events/${event.id}/pull-list/lines/${line.id}`, { notes: "Top shelf" }, 200);
+    expect(noted).toMatchObject({ id: line.id, notes: "Top shelf", status: "pulled" });
     const [row] = await db.select().from(schema.pullListLines).where(eq(schema.pullListLines.id, line.id));
     expect(row.statusBy).toBe(people.sam);
   });

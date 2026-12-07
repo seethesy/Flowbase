@@ -135,8 +135,14 @@ An open screen shows another user's committed change without navigating.
   without areas. The write's response also carries `X-Changed-Areas`, so the
   browser that saved marks only those areas' cached data stale (`send` in
   `src/services/core.ts`); without the header it marks everything stale.
-- **No data.** The payload is only `{ at, areas }`, area names and never ids or
-  fields: the channel is a public broadcast channel. Browsers read records only
+- **Origin (FLOW-670).** Each browser tab sends a random tab id on every `/api/`
+  call (`X-Flowbase-Client`, `CLIENT_ID` in `src/services/auth.ts`); the ping
+  carries it as `origin`. The tab that saved has already shown its own change
+  (FLOW-669, `src/app/optimistic.ts`), so on its own ping it refetches only the
+  queries still marked stale and not already loading, instead of every query the
+  areas cover. Other tabs treat the ping as before.
+- **No data.** The payload is only `{ at, areas, origin? }`, area names and a
+  random tab id, never record ids or fields: the channel is a public broadcast channel. Browsers read records only
   through the Worker API, which applies the reader's role and assignment scope.
 - **Client.** `src/app/liveUpdates.ts` holds one subscription and at most one timer
   for the whole app (reference-counted; AuthGate mounts it while someone is signed
@@ -170,10 +176,20 @@ An open screen shows another user's committed change without navigating.
 - **One database client per request.** The first `/api/*` middleware
   (`worker/app.ts`) creates a lazy request client (`worker/db/request.ts`,
   `c.var.db`) on first use and closes it after the response (`waitUntil`; awaited
-  in tests). Sign-in (`resolveUser`), the policy reload, route handlers
-  (`recordRunner`/`runDb`), BEO change tracking and the production-scan enqueue
-  all share it; transactions still use `db.transaction`. Cron, jobs and tests call
-  `withDb` directly.
+  in tests). Sign-in (`resolveUser`), the policy reload and route handlers
+  (`recordRunner`/`runDb`) share it; transactions still use `db.transaction`.
+  Cron, jobs and tests call `withDb` directly.
+- **Work after the response (FLOW-670).** The BEO sync (`worker/beo-sync.ts`,
+  which assembles the event's BEO and logs what changed) and the production-scan
+  enqueue run after a write answers, through `afterResponseDb` (`worker/hono.ts`)
+  on a fresh client under `waitUntil`, since the request client closes with the
+  response. A BEO that changed sends an `events` ping, so open BEO screens
+  refetch within a second or two (or at the 30 s poll without Realtime). Without
+  an execution context (tests) the work is awaited on the request client.
+- **Smart Placement (FLOW-670).** `wrangler.jsonc` sets `placement.mode: smart`,
+  so Cloudflare may run the Worker near the database rather than near the
+  browser. With `run_worker_first`, asset requests go through the placed Worker
+  too, which can add a little latency to the first page load.
 - **Plain sign-in lookup.** An active account already linked to the token's `sub`
   costs one plain select. Only first sign-in, invitation activation and identity
   mismatches take the locked transaction.

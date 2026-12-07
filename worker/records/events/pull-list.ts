@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Actor } from "../../../shared/access";
 import { kitRequirements } from "../../../shared/inventory-requirements";
@@ -11,6 +11,7 @@ import {
 } from "../../../shared/planning";
 import {
   pullListCards,
+  pullListFlags,
   pullListKeys,
   pullListLabels,
   pullListOf,
@@ -466,6 +467,78 @@ export async function regeneratePullList(
 
 // --- Reading --------------------------------------------------------------------
 
+// The lines the where clause picks, as the card shows them: section, who checked
+// it, who added it, the shortfall on the event and an "Each event picks" line's
+// Subitems. Archived lines are left out.
+async function pullLinesOf(db: DbLike, actor: Actor, eventId: string, where: SQL): Promise<PullLine[]> {
+  const rows = await db
+    .select({ line: pullListLines, section: inventoryLocations.name, by: users.name, addedBy: creators.name })
+    .from(pullListLines)
+    .leftJoin(inventoryLocations, eq(inventoryLocations.id, pullListLines.sectionId))
+    .leftJoin(users, eq(users.id, pullListLines.statusBy))
+    .leftJoin(creators, eq(creators.id, pullListLines.createdBy))
+    .where(and(where, isNull(pullListLines.archivedAt)))
+    .orderBy(asc(pullListLines.name), asc(pullListLines.createdAt));
+  const itemIds = rows.flatMap(({ line }) => (line.itemId ? [line.itemId] : []));
+  // FLOW-493: an "Each event picks" line's Subitems to pick from.
+  const pickItems = [...new Set(rows.flatMap(({ line }) => eachEventPicksItem(line.sourceKey) ?? []))];
+  const [conflicts, choices] = await Promise.all([
+    itemIds.length
+      ? db
+        .select({ itemId: reservationConflicts.itemId, shortfall: reservationConflicts.shortfall })
+        .from(reservationConflicts)
+        .where(
+          and(
+            eq(reservationConflicts.eventId, eventId),
+            inArray(reservationConflicts.itemId, itemIds),
+            ne(reservationConflicts.state, "resolved"),
+            isNull(reservationConflicts.archivedAt),
+          ),
+        )
+      : [],
+    masterRowsByItem(db, pickItems),
+  ]);
+  const short = new Map<string, number>();
+  for (const row of conflicts)
+    short.set(row.itemId, (short.get(row.itemId) ?? 0) + row.shortfall);
+  return rows.map(({ line, section, by, addedBy }): PullLine => {
+    const shortfall = line.itemId ? (short.get(line.itemId) ?? 0) : 0;
+    return {
+      id: line.id,
+      truckId: line.truckId,
+      list: line.list as PullListKey,
+      itemId: line.itemId ?? line.barItemId,
+      name: line.name,
+      sectionId: line.sectionId,
+      sectionName: section,
+      quantity: line.quantity,
+      tbd: line.quantity === null,
+      notes: line.notes,
+      unload: line.unload,
+      status: line.status,
+      setupDay: line.setupDay,
+      generated: line.sourceKey !== null,
+      edited: line.edited,
+      addedBy: line.sourceKey === null ? (addedBy ?? null) : null,
+      statusBy: by,
+      statusAt: line.statusAt?.toISOString() ?? null,
+      canRemove: mayRemoveLine(actor),
+      subitemChoices: eachEventPicksItem(line.sourceKey) === null ? null
+        : (choices.get(eachEventPicksItem(line.sourceKey)!) ?? []).map(({ id, name }) => ({ id, name })),
+      shortfall: shortfall > 0 ? shortfall : null,
+      suggestions: shortfall > 0 ? [...pullSuggestions] : [],
+    };
+  });
+}
+
+// FLOW-670: one line as the card shows it, the answer to a line's edit or check
+// (the client puts it into the list it has, see withPullLine).
+async function getPullLine(db: DbLike, actor: Actor, eventId: string, lineId: string): Promise<PullLine> {
+  const [line] = await pullLinesOf(db, actor, eventId, eq(pullListLines.id, lineId));
+  if (!line) throw notFound("Pull list line");
+  return line;
+}
+
 export async function getPullList(db: Db, actor: Actor, eventId: string): Promise<PullList> {
   await findVisibleEvent(db, actor, eventId);
   const manage = managesPullList(actor);
@@ -499,15 +572,8 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
       can: access,
     };
 
-  const [rows, pullers] = await Promise.all([
-    db
-      .select({ line: pullListLines, section: inventoryLocations.name, by: users.name, addedBy: creators.name })
-      .from(pullListLines)
-      .leftJoin(inventoryLocations, eq(inventoryLocations.id, pullListLines.sectionId))
-      .leftJoin(users, eq(users.id, pullListLines.statusBy))
-      .leftJoin(creators, eq(creators.id, pullListLines.createdBy))
-      .where(and(eq(pullListLines.pullListId, list.id), isNull(pullListLines.archivedAt)))
-      .orderBy(asc(pullListLines.name), asc(pullListLines.createdAt)),
+  const [lines, pullers] = await Promise.all([
+    pullLinesOf(db, actor, eventId, eq(pullListLines.pullListId, list.id)),
     db
       .select({ list: pullListPullers.list, id: users.id, name: users.name })
       .from(pullListPullers)
@@ -515,57 +581,8 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
       .where(eq(pullListPullers.pullListId, list.id))
       .orderBy(asc(users.name)),
   ]);
-  const itemIds = rows.flatMap(({ line }) => (line.itemId ? [line.itemId] : []));
-  const short = new Map<string, number>();
-  if (itemIds.length) {
-    const conflicts = await db
-      .select({ itemId: reservationConflicts.itemId, shortfall: reservationConflicts.shortfall })
-      .from(reservationConflicts)
-      .where(
-        and(
-          eq(reservationConflicts.eventId, eventId),
-          inArray(reservationConflicts.itemId, itemIds),
-          ne(reservationConflicts.state, "resolved"),
-          isNull(reservationConflicts.archivedAt),
-        ),
-      );
-    for (const row of conflicts)
-      short.set(row.itemId, (short.get(row.itemId) ?? 0) + row.shortfall);
-  }
-  // FLOW-493: an "Each event picks" line's Subitems to pick from.
-  const pickItems = [...new Set(rows.flatMap(({ line }) => eachEventPicksItem(line.sourceKey) ?? []))];
-  const choices = await masterRowsByItem(db, pickItems);
-  const lines = rows.map(({ line, section, by, addedBy }): PullLine => {
-    const shortfall = line.itemId ? (short.get(line.itemId) ?? 0) : 0;
-    return {
-      id: line.id,
-      truckId: line.truckId,
-      list: line.list as PullListKey,
-      itemId: line.itemId ?? line.barItemId,
-      name: line.name,
-      sectionId: line.sectionId,
-      sectionName: section,
-      quantity: line.quantity,
-      tbd: line.quantity === null,
-      notes: line.notes,
-      unload: line.unload,
-      status: line.status,
-      setupDay: line.setupDay,
-      generated: line.sourceKey !== null,
-      edited: line.edited,
-      addedBy: line.sourceKey === null ? (addedBy ?? null) : null,
-      statusBy: by,
-      statusAt: line.statusAt?.toISOString() ?? null,
-      canRemove: mayRemoveLine(actor),
-      subitemChoices: eachEventPicksItem(line.sourceKey) === null ? null
-        : (choices.get(eachEventPicksItem(line.sourceKey)!) ?? []).map(({ id, name }) => ({ id, name })),
-      shortfall: shortfall > 0 ? shortfall : null,
-      suggestions: shortfall > 0 ? [...pullSuggestions] : [],
-    };
-  });
   // FLOW-492: anyone else sees only the lists they pull (FLOW-605: editors see all).
   const lists = listsOf(lines, pullers).filter((each) => edit || each.pullers.some((puller) => puller.id === actor.userId));
-  const shown = new Set(lists.map((each) => each.list));
   const scheduled = list.scheduledAt ? utcToBusinessTime(list.scheduledAt) : null;
   return {
     eventId,
@@ -574,10 +591,7 @@ export async function getPullList(db: Db, actor: Actor, eventId: string): Promis
     scheduledDate: scheduled?.date ?? null,
     scheduledTime: scheduled?.time ?? null,
     // FLOW-489: a shown list with lines (and Rental always) needs a puller.
-    missingSchedule:
-      list.scheduledAt === null ||
-      lists.some((each) => !each.hidden && !each.pullers.length && (each.list === "rental" || each.lines.length > 0)),
-    tbdCount: lines.filter((line) => line.tbd && shown.has(line.list)).length,
+    ...pullListFlags(list.scheduledAt, lists),
     generatedAt: list.generatedAt?.toISOString() ?? null,
     lists,
     can: access,
@@ -742,10 +756,17 @@ export async function updatePullLine(
       before: snapshot(before),
       after: snapshot(row),
     });
-    await syncSupplyRequirements(tx, actor, eventId);
+    // FLOW-670: only the quantity and the list change what the event's supplies
+    // need; notes, section, unload and setup day don't.
+    if (affectsSupplies(input)) await syncSupplyRequirements(tx, actor, eventId);
   });
-  return getPullList(db, actor, eventId);
+  // FLOW-670: the changed line, not the whole list.
+  return getPullLine(db, actor, eventId, lineId);
 }
+
+// Does this line edit change the event's supply requirements (FLOW-212)?
+export const affectsSupplies = (input: PullLineUpdate) =>
+  input.quantity !== undefined || input.list !== undefined;
 
 // Removing keeps the row (archived): the automatic generation leaves a removed
 // generated line out, and Regenerate (restoreRemoved, FLOW-605) brings it back.
@@ -800,7 +821,8 @@ export async function setPullLineStatus(
       after: snapshot(row),
     });
   });
-  return getPullList(db, actor, eventId);
+  // FLOW-670: the checked line, not the whole list.
+  return getPullLine(db, actor, eventId, lineId);
 }
 
 // The date and time pulling starts (New York time), one for the event (AC3,

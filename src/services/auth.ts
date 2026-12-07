@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { authConfigSchema } from "../../shared/users";
+import { CLIENT_HEADER } from "../../shared/realtime";
 
 let client: Promise<SupabaseClient> | undefined;
 export function authClient() {
@@ -40,10 +41,20 @@ export function configureAuthRequest(
   };
 }
 
+// FLOW-669: this tab's random id, sent with every API request; the Worker hands
+// it on in a write's "changed" ping, so this tab skips refetching its own change
+// (src/app/liveUpdates.ts). It names the tab, nothing about the person.
+export const CLIENT_ID: string =
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `tab-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+
 export async function authFetch(input: RequestInfo | URL, init?: RequestInit) {
   const accessToken = await token();
   const headers = new Headers(init?.headers);
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  // Only on the app's own API: a custom header would make another origin ask first.
+  if (typeof input === "string" && input.startsWith("/api/")) headers.set(CLIENT_HEADER, CLIENT_ID);
   const response = await fetch(input, { ...init, headers });
   if (response.status === 401 || response.status === 403) {
     const json = await response

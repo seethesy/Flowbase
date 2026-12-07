@@ -139,7 +139,7 @@ export const databaseTest = base.extend<{ database: void; contracts: void; openC
             const rows = z.object({ id: z.string() }).passthrough();
             (projected
               ? z.union([rows, rows.array()])
-              : responseSchema(url.pathname, request.method(), response.status())
+              : responseSchema(url.pathname, request.method(), response.status(), url.searchParams)
             ).parse(await response.json());
           }
           return response;

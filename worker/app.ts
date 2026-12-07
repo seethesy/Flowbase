@@ -18,9 +18,10 @@ import {
 } from "./db/errors";
 import { APP_VERSION } from "../shared/version";
 import type { Bindings } from "./bindings";
+import type { Db } from "./db/client";
 import { createActorResolver, requireActor, type ResolveActor } from "./auth";
 import { authRoutes, userRoutes } from "./routes/settings/users";
-import { afterResponse, ApiError, type AppEnv, type RunWithDb } from "./hono";
+import { afterResponse, afterResponseDb, ApiError, type AppContext, type AppEnv, type RunWithDb } from "./hono";
 import type { IngestSource } from "./ingest/sources";
 import { googleCalendarRoutes } from "./routes/events/google-calendar";
 import type { ImportModule } from "./records/settings/imports";
@@ -79,8 +80,7 @@ import { areaNoteRoutes } from "./routes/home/area-notes";
 import { vendorRoutes } from "./routes/inventory/vendors";
 import { deletionRoutes } from "./routes/settings/deletions";
 import { orderListRoutes } from "./routes/inventory/order-lists";
-import { announceChanges } from "./realtime";
-import type { ChangeArea } from "../shared/realtime";
+import { announceChanges, publishPing, type Publish } from "./realtime";
 import * as fixtures from "../src/data/mock/fixtures";
 import { countUsage, flushUsage, providerMetricsConfigured, usageFlushDue } from "./records/settings/usage";
 import { requestDb } from "./db/request";
@@ -101,7 +101,7 @@ type Options = {
   importModules?: ImportModule[];
   // Sends the "changed" ping after a write (FLOW-206), with the areas it
   // changed (FLOW-304); Supabase Realtime by default.
-  publishChanged?: (env: Bindings | undefined, areas: ChangeArea[] | null) => Promise<void>;
+  publishChanged?: Publish;
   // Loads the Admin-edited roles and permissions matrix (FLOW-269) before each
   // request. On by default wherever the database is bound (Hyperdrive); the
   // database tests turn it on for the real API.
@@ -249,23 +249,34 @@ export function createApp(options: Options = {}) {
   });
   // fields= and card queries on list and detail endpoints (FLOW-253/256).
   app.use("/api/*", fieldProjection());
-  // BEO change tracking (FLOW-144) runs after every write under /api/events/<id>.
-  app.use("/api/events/*", beoSync(options.withDb));
+  // BEO change tracking (FLOW-144) runs after every write under /api/events/<id>,
+  // after the response (FLOW-670).
+  app.use("/api/events/*", beoSync(options.withDb, options.publishChanged ?? publishPing));
   // Writes queue a scan of their event for the next cron tick; edits before that
-  // tick share one job (FLOW-307).
+  // tick share one job (FLOW-307). FLOW-670: queued after the response, on a
+  // client of its own (the request's closes with the response); a failure is
+  // logged and the next write queues the scan again.
+  const scanAfter = (c: AppContext, label: string, queue: (db: Db) => Promise<unknown>) => {
+    if (!options.withDb || !c.env?.HYPERDRIVE) return;
+    return afterResponseDb(c, options.withDb, queue, (error) =>
+      console.error(JSON.stringify({
+        event: "production_scan_enqueue_failed",
+        requestId: c.get("requestId"),
+        from: label,
+        message: error instanceof Error ? error.message : String(error),
+      })));
+  };
   app.use("/api/events/*", async (c, next) => {
     await next();
     const eventId = c.req.path.split("/")[3];
-    const withDb = c.get("db") ?? options.withDb;
-    if (c.req.method !== "GET" && c.res.status < 400 && c.env?.HYPERDRIVE && uuid.safeParse(eventId).success && withDb)
-      await withDb(c.env, (db) => enqueueJob(db, productionScanJob(eventId)).then(() => undefined));
+    if (c.req.method !== "GET" && c.res.status < 400 && uuid.safeParse(eventId).success)
+      await scanAfter(c, "event", (db) => enqueueJob(db, productionScanJob(eventId)));
   });
   app.use("/api/tasks/*", async (c, next) => {
     await next();
     const taskId = c.req.path.split("/")[3];
-    const withDb = c.get("db") ?? options.withDb;
-    if (c.req.method === "GET" || c.res.status >= 400 || !c.env?.HYPERDRIVE || !uuid.safeParse(taskId).success || !withDb) return;
-    await withDb(c.env, async (db) => {
+    if (c.req.method === "GET" || c.res.status >= 400 || !uuid.safeParse(taskId).success) return;
+    await scanAfter(c, "task", async (db) => {
       const [task] = await db.select({ eventId: tasks.eventId }).from(tasks).where(eq(tasks.id, taskId));
       if (task?.eventId) await enqueueJob(db, productionScanJob(task.eventId));
     });

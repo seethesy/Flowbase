@@ -188,6 +188,47 @@ export const pullListSchema = z.object({
 });
 export type PullList = z.infer<typeof pullListSchema>;
 
+// The list-wide flags its lines decide: a missing date, time or puller on a shown
+// list with lines (Rental always; FLOW-134 AC3, FLOW-489), and the lines with no
+// quantity yet. Worked out the same way by the API and by the browser when it
+// puts one changed line into the list it shows (FLOW-670).
+export function pullListFlags(
+  scheduledAt: string | Date | null,
+  lists: { list: PullListKey; hidden: boolean; pullers: unknown[]; lines: { tbd: boolean }[] }[],
+) {
+  return {
+    missingSchedule:
+      scheduledAt === null ||
+      lists.some((each) => !each.hidden && !each.pullers.length && (each.list === "rental" || each.lines.length > 0)),
+    tbdCount: lists.reduce((sum, each) => sum + each.lines.filter((line) => line.tbd).length, 0),
+  };
+}
+
+// FLOW-670: the list with one line as the API answered it after an edit or a
+// check: in place on its list, or moved to the list it now belongs to (by name,
+// as the API orders lines). A line moved to a list the viewer isn't shown leaves.
+export function withPullLine(data: PullList, line: PullLine): PullList {
+  const lists = data.lists.map((each) => {
+    const at = each.lines.findIndex((entry) => entry.id === line.id);
+    if (each.list === line.list) {
+      if (at >= 0) return { ...each, lines: each.lines.map((entry) => (entry.id === line.id ? line : entry)) };
+      const lines = [...each.lines];
+      const before = lines.findIndex((entry) => entry.name.localeCompare(line.name) > 0);
+      lines.splice(before < 0 ? lines.length : before, 0, line);
+      return { ...each, lines };
+    }
+    return at >= 0 ? { ...each, lines: each.lines.filter((entry) => entry.id !== line.id) } : each;
+  });
+  return { ...data, lists, ...pullListFlags(data.scheduledAt, lists) };
+}
+
+// FLOW-670: the list with one line changed as the person expects (a check, a
+// status), shown at once while the save is under way.
+export const mapPullLine = (data: PullList, lineId: string, change: (line: PullLine) => PullLine): PullList => {
+  const line = data.lists.flatMap((each) => each.lines).find((entry) => entry.id === lineId);
+  return line ? withPullLine(data, change(line)) : data;
+};
+
 // What generation produces and regeneration compares (worker/records/events/pull-list.ts).
 export type PullLineValue = {
   list: PullListKey;
