@@ -5,6 +5,7 @@ import {
   roleIsFor,
   type SchedulePerson,
   type SheetEvent,
+  type SheetEventUpdate,
   type SheetRole,
   type StaffingSheet as Sheet,
   type TimeOff,
@@ -20,6 +21,7 @@ import { deletionsApi } from "../../services/deletions";
 import { scheduleApi } from "../../services/schedule";
 import { useBusinessSettings } from "../../services/settings";
 import { queryClient } from "../../app/queryClient";
+import { optimistic } from "../../app/optimistic";
 
 // Staffing › Schedule's List view (FLOW-617): one row per event with Date, Event
 // (name and phases), Staff (roles: person and time) and Notes. It opens in a
@@ -35,7 +37,7 @@ const ALL = "all";
 // A text box that saves when it loses focus (or on Enter, for one line). A
 // growing box (FLOW-661) wraps its text and grows instead of cutting it off or
 // scrolling; `fillRow` also makes it as tall as its row.
-function SaveOnBlur({ value, onSave, multiline, grow, fillRow, autoFocus, list, ...props }: {
+export function SaveOnBlur({ value, onSave, multiline, grow, fillRow, autoFocus, list, ...props }: {
   value: string;
   onSave: (value: string) => void;
   multiline?: boolean;
@@ -71,14 +73,14 @@ function SaveOnBlur({ value, onSave, multiline, grow, fillRow, autoFocus, list, 
       onChange={(event) => setText(event.target.value)} onBlur={save} onKeyDown={onKeyDown} />;
 }
 
-function PeopleList({ id, staff, timeOff, date }: { id: string; staff: SchedulePerson[]; timeOff: TimeOff[]; date: string }) {
+export function PeopleList({ id, staff, timeOff, date }: { id: string; staff: SchedulePerson[]; timeOff: TimeOff[]; date: string }) {
   const off = useCopy("staffing-sheet.people.off", "(off)");
   return <datalist id={id}>
     {staff.map((person) => <option key={person.id} value={person.name} label={isOff(timeOff, person.id, date) ? `${person.name} ${off}` : undefined} />)}
   </datalist>;
 }
 
-function RoleLine({ role, positions, roleChars, listId, highlighted, onSave, onRemove }: {
+export function RoleLine({ role, positions, roleChars, listId, highlighted, onSave, onRemove }: {
   role: SheetRole;
   positions: { value: string; label: string }[];
   // The longest role name, so every role box shows it in full (FLOW-661).
@@ -119,7 +121,8 @@ function SheetRow({ event, index, sameDay, selected, focus, staff, timeOff, pers
   roleChars: number;
   onSelect: (index: number, event: MouseEvent) => void;
   onDragSelect: (index: number) => void;
-  onChange: (save: () => Promise<SheetEvent>) => void;
+  // FLOW-669: `shown` is the row as the change leaves it, shown at once.
+  onChange: (save: () => Promise<SheetEvent>, shown?: (event: SheetEvent) => SheetEvent) => void;
 }) {
   const settings = useBusinessSettings();
   const positions = listOptions(settings.lists.staff_position).map((option) => ({ value: option.label, label: option.label }));
@@ -129,7 +132,8 @@ function SheetRow({ event, index, sameDay, selected, focus, staff, timeOff, pers
   const removePhase = useCopy("staffing-sheet.phase.remove", "Remove phase");
   const addRole = useCopy("staffing-sheet.role.add", "+ Add role");
   const listId = `sheet-people-${event.id}`;
-  const setPhases = (phases: string[]) => onChange(() => scheduleApi.updateEvent(event.id, { phases }));
+  const edit = (input: SheetEventUpdate) => onChange(() => scheduleApi.updateEvent(event.id, input), (row) => ({ ...row, ...input }));
+  const setPhases = (phases: string[]) => edit({ phases });
   const filled = event.roles.filter((role) => role.name).length;
   return (
     <tr className={selected ? "is-selected" : undefined} data-event-id={event.id} aria-selected={selected}>
@@ -138,13 +142,13 @@ function SheetRow({ event, index, sameDay, selected, focus, staff, timeOff, pers
         <span className="sheet-day">{sameDay ? <T id="staffing-sheet.date.same-day">same day</T> : formatBusinessWeekdayDate(event.date)}</span>
         <input type="date" aria-label="Date" value={event.date}
           onChange={(change) => change.target.value && change.target.value !== event.date &&
-            onChange(() => scheduleApi.updateEvent(event.id, { date: change.target.value }))} />
+            edit({ date: change.target.value })} />
       </td>
       <td className="sheet-event">
         <SaveOnBlur grow aria-label="Event name" className="sheet-title" value={event.title} autoFocus={focus}
-          onSave={(title) => title && onChange(() => scheduleApi.updateEvent(event.id, { title }))} />
+          onSave={(title) => title && edit({ title })} />
         <label className="sheet-internal">
-          <RoundCheck checked={event.internal} onChange={(change) => onChange(() => scheduleApi.updateEvent(event.id, { internal: change.target.checked }))} />
+          <RoundCheck checked={event.internal} onChange={(change) => edit({ internal: change.target.checked })} />
           <T id="staffing-sheet.event.internal">Internal</T>
         </label>
         <ul className="sheet-phases">
@@ -168,8 +172,18 @@ function SheetRow({ event, index, sameDay, selected, focus, staff, timeOff, pers
           {event.roles.map((role) => (
             <RoleLine key={role.id} role={role} positions={positions} roleChars={roleChars} listId={listId}
               highlighted={person !== null && roleIsFor(role, person)}
-              onSave={(input) => onChange(() => scheduleApi.updateRole(role.id, input))}
-              onRemove={() => onChange(() => scheduleApi.removeRole(role.id))} />
+              onSave={(input) => onChange(() => scheduleApi.updateRole(role.id, input), (row) => ({
+                ...row,
+                roles: row.roles.map((each) => each.id !== role.id ? each : {
+                  ...each,
+                  ...(input.position !== undefined && { position: input.position }),
+                  ...(input.time !== undefined && { time: input.time }),
+                  // A typed person shows as typed; the server links a matching name.
+                  ...(input.person !== undefined && { personName: input.person, name: input.person, assigneeId: null }),
+                }),
+              }))}
+              onRemove={() => onChange(() => scheduleApi.removeRole(role.id),
+                (row) => ({ ...row, roles: row.roles.filter((each) => each.id !== role.id) }))} />
           ))}
         </ul>
         <div className="sheet-role-actions">
@@ -183,7 +197,7 @@ function SheetRow({ event, index, sameDay, selected, focus, staff, timeOff, pers
       </td>
       <td className="sheet-notes">
         <SaveOnBlur multiline grow fillRow aria-label="Notes" value={event.notes} placeholder={notesPlaceholder} data-copy-id="staffing-sheet.notes.placeholder"
-          onSave={(notes) => onChange(() => scheduleApi.updateEvent(event.id, { notes }))} />
+          onSave={(notes) => edit({ notes })} />
       </td>
     </tr>
   );
@@ -193,16 +207,16 @@ function SheetRow({ event, index, sameDay, selected, focus, staff, timeOff, pers
 // View (FLOW-663): the same rows with no inputs. Text wraps, notes show in full,
 // phases are plain lines; events and people linked to a user are bubbles.
 
-function PersonOnRole({ role }: { role: SheetRole }) {
+export function PersonOnRole({ role }: { role: SheetRole }) {
   if (role.assigneeId) return <RecordBubble kind="person" id={role.assigneeId}>{role.name}</RecordBubble>;
   if (role.personName) return <span className="sheet-view-typed">{role.personName}</span>;
   return <span className="sheet-no-one"><T id="staffing-sheet.role.no-one">No one yet</T></span>;
 }
 
-function ViewRow({ event, sameDay }: { event: SheetEvent; sameDay: boolean }) {
+function ViewRow({ event, sameDay, focused }: { event: SheetEvent; sameDay: boolean; focused: boolean }) {
   const filled = event.roles.filter((role) => role.name).length;
   return (
-    <tr data-event-id={event.id}>
+    <tr data-event-id={event.id} className={focused ? "is-focused" : undefined}>
       <td className="sheet-date">
         <span className="sheet-view-date">{sameDay ? <T id="staffing-sheet.date.same-day">same day</T> : formatBusinessWeekdayDate(event.date)}</span>
       </td>
@@ -232,7 +246,7 @@ function ViewRow({ event, sameDay }: { event: SheetEvent; sameDay: boolean }) {
   );
 }
 
-function ViewTable({ rows }: { rows: SheetEvent[] }) {
+function ViewTable({ rows, focusedId }: { rows: SheetEvent[]; focusedId: string | null }) {
   return (
     <table className="sheet-table sheet-table--view" aria-label="Staffing sheet">
       <thead>
@@ -244,7 +258,7 @@ function ViewTable({ rows }: { rows: SheetEvent[] }) {
         </tr>
       </thead>
       <tbody>
-        {rows.map((event, index) => <ViewRow key={event.id} event={event} sameDay={index > 0 && rows[index - 1].date === event.date} />)}
+        {rows.map((event, index) => <ViewRow key={event.id} event={event} sameDay={index > 0 && rows[index - 1].date === event.date} focused={event.id === focusedId} />)}
       </tbody>
     </table>
   );
@@ -305,9 +319,25 @@ function EditingBar({ children }: { children: ReactNode }) {
   );
 }
 
-export function StaffingSheet({ editing = false }: { editing?: boolean }) {
+// `focusEventId` (FLOW-668: the event page's Open in Schedule) scrolls that
+// event's row into view and marks it; a past event turns on Show past first.
+export function StaffingSheet({ editing = false, focusEventId }: { editing?: boolean; focusEventId?: string }) {
   const [past, setPast] = useState(false);
   const sheet = useResource(["schedule", "sheet", past], () => scheduleApi.sheet(past));
+  const focused = useRef<string | null>(null);
+  const [focusedRow, setFocusedRow] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusEventId || focused.current === focusEventId || !sheet.data) return;
+    if (!sheet.data.events.some((event) => event.id === focusEventId)) {
+      if (!past) setPast(true);
+      return;
+    }
+    const row = document.querySelector<HTMLElement>(`.staffing-sheet tr[data-event-id="${CSS.escape(focusEventId)}"]`);
+    if (!row) return;
+    focused.current = focusEventId;
+    row.scrollIntoView({ block: "center" });
+    setFocusedRow(focusEventId);
+  }, [focusEventId, sheet.data, past]);
   const [personId, setPersonId] = useState(ALL);
   const [selected, setSelected] = useState<string[]>([]);
   const anchor = useRef<number | null>(null);
@@ -340,15 +370,29 @@ export function StaffingSheet({ editing = false }: { editing?: boolean }) {
   const shifts = mine ? mine.length
     : person ? rows.flatMap((event) => event.roles).filter((role) => roleIsFor(role, person)).length
     : data.events.reduce((sum, event) => sum + event.roles.length, 0);
-  const refresh = () => {
-    sheet.reload();
-    void queryClient.invalidateQueries({ queryKey: ["schedule"] });
+  // The other schedule screens (My shifts, the Grid) load again when next shown;
+  // this sheet already holds the change, so it isn't fetched again (FLOW-669).
+  const sheetKey = ["schedule", "sheet", past];
+  const refresh = () => void queryClient.invalidateQueries({
+    queryKey: ["schedule"],
+    predicate: (query) => !(query.queryKey[1] === "sheet" && query.queryKey[2] === past),
+  });
+  const withRow = (cached: unknown, id: string, change: (event: SheetEvent) => SheetEvent) => {
+    const current = cached as Sheet;
+    return { ...current, events: current.events.map((event) => (event.id === id ? change(event) : event)) };
   };
-  const change = async (save: () => Promise<SheetEvent>) => {
+  // FLOW-669: a change shows at once when `shown` says how; the server's row then
+  // takes its place. Saves for the same row wait for each other.
+  const change = async (id: string, save: () => Promise<SheetEvent>, shown?: (event: SheetEvent) => SheetEvent) => {
     setError("");
     try {
-      const row = await save();
-      sheet.replace({ ...data, events: data.events.map((event) => (event.id === row.id ? row : event)) });
+      await optimistic({
+        queries: { queryKey: sheetKey, exact: true },
+        apply: (cached) => (shown ? withRow(cached, id, shown) : cached),
+        save,
+        commit: (cached, row) => withRow(cached, row.id, () => row),
+        queue: `sheet-event:${id}`,
+      });
       setSaved(true);
       refresh();
     } catch (cause) {
@@ -390,9 +434,13 @@ export function StaffingSheet({ editing = false }: { editing?: boolean }) {
     });
     if (!ok) return;
     try {
-      await deletionsApi.remove("event", chosen.map((event) => event.id));
+      const ids = new Set(chosen.map((event) => event.id));
       setSelected([]);
-      sheet.replace({ ...data, events: data.events.filter((event) => !selected.includes(event.id)) });
+      await optimistic({
+        queries: { queryKey: sheetKey, exact: true },
+        apply: (cached) => ({ ...(cached as Sheet), events: (cached as Sheet).events.filter((event) => !ids.has(event.id)) }),
+        save: () => deletionsApi.remove("event", [...ids]),
+      });
       refresh();
     } catch (cause) {
       setError((cause as Error).message);
@@ -430,7 +478,7 @@ export function StaffingSheet({ editing = false }: { editing?: boolean }) {
       ) : mine ? (
         <PersonTable shifts={mine} />
       ) : !editing ? (
-        <ViewTable rows={rows} />
+        <ViewTable rows={rows} focusedId={focusedRow} />
       ) : (
         <table className="sheet-table sheet-table--edit">
           <thead>
@@ -445,7 +493,7 @@ export function StaffingSheet({ editing = false }: { editing?: boolean }) {
             {rows.map((event, index) => (
               <SheetRow key={event.id} event={event} index={index} sameDay={index > 0 && rows[index - 1].date === event.date}
                 selected={selected.includes(event.id)} focus={focusId === event.id} staff={data.staff} timeOff={data.timeOff}
-                person={person} roleChars={roleChars} onSelect={onSelect} onDragSelect={onDragSelect} onChange={(save) => void change(save)} />
+                person={person} roleChars={roleChars} onSelect={onSelect} onDragSelect={onDragSelect} onChange={(save, shown) => void change(event.id, save, shown)} />
             ))}
           </tbody>
         </table>

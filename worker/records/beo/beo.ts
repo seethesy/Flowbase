@@ -288,12 +288,13 @@ async function keyFieldSetting(tx: DbLike) {
 // changed. Called inside the transaction of anything that edits the BEO's own
 // text, and after any other write under /api/events/<id> (worker/beo-sync.ts), so
 // a missed check is caught by the next one. Does nothing when the event has no BEO.
+// The answer's `changed` says whether it recorded a change (FLOW-670).
 export async function syncBeo(tx: DbLike, actor: Actor, eventId: string) {
   const beo = await findBeo(tx, eventId, true);
   if (!beo) return null;
   const fields = beoFields(await assembleBeo(tx, actor, eventId, beo));
   const changes = diffBeoFields(beo.snapshot, fields);
-  if (!changes.length) return beo;
+  if (!changes.length) return { ...beo, changed: false };
   const wasApproved = beo.status === "approved";
   // Key fields send an approved BEO back to "working on" (FLOW-144 AC2).
   const returned = wasApproved && touchesKeyField(changes, await keyFieldSetting(tx));
@@ -333,7 +334,7 @@ export async function syncBeo(tx: DbLike, actor: Actor, eventId: string) {
         returnedToWorkingOn: returned,
       },
     });
-  return { ...beo, status: returned ? ("working_on" as const) : beo.status };
+  return { ...beo, status: returned ? ("working_on" as const) : beo.status, changed: true };
 }
 
 async function personNames(tx: DbLike, ids: (string | null)[]) {

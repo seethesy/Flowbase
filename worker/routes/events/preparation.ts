@@ -14,6 +14,7 @@ import { truckAssignmentInputSchema, truckInputSchema, truckLineInputSchema, tru
 import { closeoutInputSchema } from "../../../shared/closeout";
 import { requirePermission } from "../../auth";
 import { idParam, parseBody, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
+import { touches } from "../../realtime";
 import {
   addKitchenLine,
   getKitchenMenu,
@@ -30,6 +31,7 @@ import { listRentalRequests, updateRentalRequest } from "../../records/inventory
 import { assignTruck, createTruck, getTruckLog, movePullLineToTruck, removeTruckAssignment, setTruckStatus } from "../../records/events/trucks";
 import {
   addPullLine,
+  affectsSupplies,
   getPullList,
   previewPullRegeneration,
   regeneratePullList,
@@ -143,6 +145,9 @@ export function preparationRoutes(options: { withDb?: RunWithDb }) {
     const id = idParam(c, "Event");
     const lineId = idParam(c, "Pull list line", "lineId");
     const input = await parseBody(c, pullLineUpdateSchema);
+    // FLOW-670: the line's own area (worker/realtime.ts); a quantity or list
+    // change also changes the event's supply requirements.
+    if (affectsSupplies(input)) touches(c, "inventory");
     return c.json(await record(c, (db, actor) => updatePullLine(db, actor, id, lineId, input)));
   });
   // FLOW-493: the Subitem for an "Each event picks" line (Admin).

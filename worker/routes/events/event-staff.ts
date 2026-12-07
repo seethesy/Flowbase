@@ -25,6 +25,8 @@ import {
   updateSlot,
 } from "../../records/events/event-staff";
 import { setProductionLeads } from "../../records/events/events";
+import { eventRoleCreateSchema, eventStaffingNotesSchema, sheetRoleUpdateSchema } from "../../../shared/schedule";
+import { addEventRole, removeEventRole, setEventStaffingNotes, updateEventRole } from "../../records/staff/schedule";
 
 // Staff roster and Production Leads (FLOW-140), mounted at /api/events. Every
 // roster call answers with the whole roster. Events the user can't see answer 404.
@@ -115,5 +117,27 @@ export function eventStaffRoutes(options: { withDb?: RunWithDb }) {
         archiveSlot(db, actor, id, slotId, options.notifyRemovedStaff)));
     },
   );
+  // The Staffing card (FLOW-668): the Schedule's roles and Notes for this event.
+  routes.post("/:id/staffing/roles", requirePermission("events.write"), async (c) => {
+    const id = eventId(c);
+    const input = await parseBody(c, eventRoleCreateSchema);
+    return c.json(await record(c, (db, actor) => addEventRole(db, actor, id, input)), 201);
+  });
+  routes.patch("/:id/staffing/roles/:roleId", requirePermission("events.write"), async (c) => {
+    const id = eventId(c);
+    const roleId = idParam(c, "Role", "roleId");
+    const input = await parseBody(c, sheetRoleUpdateSchema);
+    return c.json(await record(c, (db, actor) => updateEventRole(db, actor, id, roleId, input)));
+  });
+  routes.post("/:id/staffing/roles/:roleId/archive", requirePermission("events.write"), async (c) => {
+    const id = eventId(c);
+    const roleId = idParam(c, "Role", "roleId");
+    return c.json(await record(c, (db, actor) => removeEventRole(db, actor, id, roleId)));
+  });
+  routes.put("/:id/staffing/notes", requirePermission("events.write"), async (c) => {
+    const id = eventId(c);
+    const input = await parseBody(c, eventStaffingNotesSchema);
+    return c.json(await record(c, (db, actor) => setEventStaffingNotes(db, actor, id, input.notes)));
+  });
   return routes;
 }

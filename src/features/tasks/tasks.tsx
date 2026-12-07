@@ -15,6 +15,7 @@ import { businessTimeToUtc, businessToday, formatBusinessTime, formatBusinessWee
 import { daysBetween } from "../../../shared/sub-rentals";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
+import { optimistic } from "../../app/optimistic";
 import { Button, FormField, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
 import { CardEditActions, useRecordEdit } from "../../components/shared/record-edit";
 import { confirmDialog } from "../../components/shared/dialog";
@@ -314,8 +315,18 @@ export function TaskDetail() {
       </TrailBackLink>
       <PageHeader pageKey="tasks.detail" title={data.title}>
         <LayoutItem id="tasks.detail.status" name="Status">
+          {/* FLOW-669: the new status shows at once; a failed save puts it back. */}
           <TaskStatusSelect status={data.status} disabled={busy}
-            onChange={(status) => void act(() => tasksApi.update(id, { status }), () => history.reload())} />
+            onChange={(status) => {
+              setError("");
+              optimistic({
+                queries: { queryKey: ["tasks", id], exact: true },
+                apply: (cached) => ({ ...(cached as Task), status }),
+                save: () => tasksApi.update(id, { status }),
+                commit: (_cached, next) => next,
+                queue: `task:${id}`,
+              }).catch((cause: unknown) => setError((cause as Error).message));
+            }} />
         </LayoutItem>
         {/* Claim (Pick up / Drop, as on the task tables, FLOW-346) next to Status. */}
         <LayoutItem id="tasks.detail.claim" name="Claim">

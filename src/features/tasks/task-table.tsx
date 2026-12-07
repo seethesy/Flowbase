@@ -25,6 +25,7 @@ import { peopleOptions } from "../../components/ui/people-picker";
 import { tasksApi } from "../../services/tasks";
 import { dateTimeLabel } from "../inventory/inventory-labels";
 import { names } from "./task-form";
+import { archiveTasks, restoreTasks, saveTask } from "./task-writes";
 import "./tasks.css";
 
 // The task tables (FLOW-345): the Tasks subtab's four cards and All tasks. Like
@@ -149,9 +150,10 @@ export function TaskTable({
 }) {
   const navigate = useNavigate();
   const { actor } = usePermissions();
+  // FLOW-669: shown at once in every task list; the lists on view load once
+  // more after the save (task-writes.ts), so no reload here.
   const patch = async (task: TaskSummary, change: Parameters<typeof tasksApi.update>[1]) => {
-    await tasksApi.update(task.id, change);
-    onChanged();
+    await saveTask(task, change);
   };
   // The people a cell may pick, plus whoever is on the task already.
   const choices = (kind: "assignees" | "managers", current: { id: string; name: string }[]) => [
@@ -313,26 +315,13 @@ export function TaskTable({
       selection={{
         rowId: (task) => task.id,
         // Archive (the creator or a manager, FLOW-344); restore undoes it. A
-        // task this person may not delete is skipped with the reason.
+        // task this person may not delete is skipped with the reason. FLOW-669:
+        // the rows leave at once; one request archives them all (FLOW-670).
         onDelete: async (ids) => {
-          const deleted: string[] = [];
-          const skipped: { id: string; name: string; reason: string }[] = [];
-          for (const id of ids) {
-            const task = tasks.find((entry) => entry.id === id);
-            try {
-              await tasksApi.setArchived(id, true);
-              deleted.push(id);
-            } catch (cause) {
-              skipped.push({ id, name: task?.title ?? id, reason: cause instanceof Error ? cause.message : String(cause) });
-            }
-          }
-          onChanged();
-          return { deleted, skipped };
+          const result = await archiveTasks(ids);
+          return { deleted: result.done, skipped: result.skipped };
         },
-        onRestore: async (ids) => {
-          for (const id of ids) await tasksApi.setArchived(id, false);
-          onChanged();
-        },
+        onRestore: (ids) => restoreTasks(ids),
       }}
     />
   );

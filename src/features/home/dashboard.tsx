@@ -46,7 +46,7 @@ export function Dashboard() {
     dashboard.replace({ ...current, myTasks: current.myTasks.map(updated),
       allTasks: current.allTasks?.map((row) => ({ ...row, task: updated(row.task) })) ?? null });
     setError("");
-    try { await tasksApi.update(task.id, { status }); }
+    try { await tasksApi.updateSummary(task.id, { status }); }
     catch (cause) { dashboard.replace(current); setError((cause as Error).message); }
   };
   // Anyone can pick up an unassigned task (FLOW-272); it then shows under My Tasks.

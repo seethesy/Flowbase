@@ -211,6 +211,16 @@ export const claimInputSchema = z.object({
 });
 export type ClaimInput = z.infer<typeof claimInputSchema>;
 
+// FLOW-670: POST /api/tasks/archive and /api/tasks/restore, many tasks in one
+// request (a table's Delete and its Undo; at most a table's bulk limit). The
+// answer names the tasks now archived (or restored) and those skipped, with why.
+export const taskBulkArchiveInputSchema = z.object({ ids: z.array(id).min(1).max(100) }).strict();
+export const taskBulkArchiveResultSchema = z.object({
+  done: z.array(id),
+  skipped: z.array(z.object({ id, name: z.string(), reason: z.string() })),
+});
+export type TaskBulkArchiveResult = z.infer<typeof taskBulkArchiveResultSchema>;
+
 // Saved views (FLOW-59 AC3): a name and a set of filters, kept per user.
 export const taskViewFilterSchema = taskFilterSchema.strict();
 export const taskViewInputSchema = z.object({

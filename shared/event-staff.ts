@@ -167,6 +167,8 @@ export const eventRosterSchema = z.object({
   shifts: z.array(eventShiftSchema),
   breakdown: z.array(breakdownRowSchema),
   openSlots: z.number().int(),
+  // The Schedule's Notes for the event (events.staffing_notes, FLOW-668).
+  notes: z.string().default(""),
   canEdit: z.boolean(),
   // Admin and the Sales Manager name the Production Leads (Q-40).
   canNameLeads: z.boolean(),

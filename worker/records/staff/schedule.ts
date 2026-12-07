@@ -18,6 +18,7 @@ import {
   type SheetEventCreate,
   type SheetEventUpdate,
   type SheetRole,
+  type EventRoleCreate,
   type SheetRoleUpdate,
   type ShiftRow,
   type StaffingSheet,
@@ -32,6 +33,7 @@ import { events, eventShifts, eventStaffSlots, staffTimeOff, users, venues } fro
 import { ApiError, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { createEvent, getEvent, lockVisibleEvent, updateEvent } from "../events/events";
+import { getRoster } from "../events/event-staff";
 import { registerApprovalSubject, requestApproval, withdrawApproval } from "../inventory/approvals";
 import { assertListLabels } from "../settings/settings";
 
@@ -268,6 +270,30 @@ export function eventInputOf(event: FlowEvent) {
   };
 }
 
+// The sheet's own event fields (Internal, phases, Notes), saved with an audit
+// entry. The event page's Staffing card saves Notes through it too (FLOW-668).
+async function saveSheetFields(db: Db, actor: Actor, eventId: string, input: Pick<SheetEventUpdate, "internal" | "phases" | "notes">) {
+  const sheetFields = {
+    ...(input.internal !== undefined && { internal: input.internal }),
+    ...(input.phases !== undefined && { staffingPhases: input.phases }),
+    ...(input.notes !== undefined && { staffingNotes: input.notes }),
+  };
+  if (!Object.keys(sheetFields).length) return;
+  await db.transaction(async (tx) => {
+    const before = await lockVisibleEvent(tx, actor, eventId);
+    await tx.update(events).set({ ...sheetFields, updatedBy: actor.userId }).where(eq(events.id, eventId));
+    await writeAudit(tx, actor, {
+      entityType: "event", entityId: eventId, action: "update",
+      before: { internal: before.internal, staffingPhases: before.staffingPhases.join("\n"), staffingNotes: before.staffingNotes },
+      after: {
+        internal: input.internal ?? before.internal,
+        staffingPhases: (input.phases ?? before.staffingPhases).join("\n"),
+        staffingNotes: input.notes ?? before.staffingNotes,
+      },
+    });
+  });
+}
+
 export async function updateSheetEvent(db: Db, actor: Actor, eventId: string, input: SheetEventUpdate) {
   requireEditor(actor);
   const current = await getEvent(db, actor, eventId);
@@ -285,25 +311,7 @@ export async function updateSheetEvent(db: Db, actor: Actor, eventId: string, in
       }
     }
   }
-  const sheetFields = {
-    ...(input.internal !== undefined && { internal: input.internal }),
-    ...(input.phases !== undefined && { staffingPhases: input.phases }),
-    ...(input.notes !== undefined && { staffingNotes: input.notes }),
-  };
-  if (Object.keys(sheetFields).length)
-    await db.transaction(async (tx) => {
-      const before = await lockVisibleEvent(tx, actor, eventId);
-      await tx.update(events).set({ ...sheetFields, updatedBy: actor.userId }).where(eq(events.id, eventId));
-      await writeAudit(tx, actor, {
-        entityType: "event", entityId: eventId, action: "update",
-        before: { internal: before.internal, staffingPhases: before.staffingPhases.join("\n"), staffingNotes: before.staffingNotes },
-        after: {
-          internal: input.internal ?? before.internal,
-          staffingPhases: (input.phases ?? before.staffingPhases).join("\n"),
-          staffingNotes: input.notes ?? before.staffingNotes,
-        },
-      });
-    });
+  await saveSheetFields(db, actor, eventId, input);
   return sheetEvent(db, actor, eventId);
 }
 
@@ -337,22 +345,31 @@ async function sheetShift(tx: DbLike, actor: Actor, eventId: string) {
 }
 
 // + Add role: an open role whose time runs from the first phase's first time to
-// the last phase's last time (blank when none can be read).
+// the last phase's last time (blank when none can be read). The event page's
+// Staffing card adds it to the day it was asked on (FLOW-668).
+async function insertRole(tx: DbLike, actor: Actor, eventId: string, position: string, shiftId?: string) {
+  const event = await lockVisibleEvent(tx, actor, eventId);
+  await assertListLabels(tx, "staff_position", [position]);
+  let shift: typeof eventShifts.$inferSelect;
+  if (shiftId) {
+    const [found] = await tx.select().from(eventShifts)
+      .where(and(eq(eventShifts.id, shiftId), eq(eventShifts.eventId, eventId), isNull(eventShifts.archivedAt)));
+    if (!found) throw notFound("Shift");
+    shift = found;
+  } else shift = await sheetShift(tx, actor, eventId);
+  const existing = await tx.select({ sortOrder: eventStaffSlots.sortOrder }).from(eventStaffSlots).where(eq(eventStaffSlots.shiftId, shift.id));
+  const [row] = await tx.insert(eventStaffSlots).values({
+    shiftId: shift.id, position, department: defaultDepartment(position),
+    timeText: defaultRoleTime(event.staffingPhases),
+    sortOrder: Math.max(-1, ...existing.map((slot) => slot.sortOrder)) + 1,
+    createdBy: actor.userId, updatedBy: actor.userId,
+  }).returning();
+  await writeAudit(tx, actor, { entityType: "event_staff_slot", entityId: row.id, action: "create", before: null, after: slotSnapshot(row) });
+}
+
 export async function addSheetRole(db: Db, actor: Actor, eventId: string, position: string) {
   requireEditor(actor);
-  await db.transaction(async (tx) => {
-    const event = await lockVisibleEvent(tx, actor, eventId);
-    await assertListLabels(tx, "staff_position", [position]);
-    const shift = await sheetShift(tx, actor, eventId);
-    const existing = await tx.select({ sortOrder: eventStaffSlots.sortOrder }).from(eventStaffSlots).where(eq(eventStaffSlots.shiftId, shift.id));
-    const [row] = await tx.insert(eventStaffSlots).values({
-      shiftId: shift.id, position, department: defaultDepartment(position),
-      timeText: defaultRoleTime(event.staffingPhases),
-      sortOrder: Math.max(-1, ...existing.map((slot) => slot.sortOrder)) + 1,
-      createdBy: actor.userId, updatedBy: actor.userId,
-    }).returning();
-    await writeAudit(tx, actor, { entityType: "event_staff_slot", entityId: row.id, action: "create", before: null, after: slotSnapshot(row) });
-  });
+  await db.transaction((tx) => insertRole(tx, actor, eventId, position));
   return sheetEvent(db, actor, eventId);
 }
 
@@ -365,51 +382,83 @@ async function lockRole(tx: DbLike, roleId: string) {
   return row;
 }
 
-// Edits a role from the sheet or the Grid. No double-booking check (Art,
-// 2026-12-06); the person hears about it from the notice sweep (FLOW-665).
+// Edits a role from the sheet, the Grid or the event's Staffing card. No
+// double-booking check (Art, 2026-12-06); the person hears about it from the
+// notice sweep (FLOW-665). `onEvent` keeps the card to its own event's roles.
+async function changeRole(tx: DbLike, actor: Actor, roleId: string, input: SheetRoleUpdate, onEvent?: string) {
+  const { slot: before, eventId } = await lockRole(tx, roleId);
+  if (onEvent && onEvent !== eventId) throw notFound("Role");
+  await lockVisibleEvent(tx, actor, eventId);
+  const changes: Partial<typeof eventStaffSlots.$inferInsert> = {};
+  if (input.position !== undefined && input.position !== before.position) {
+    await assertListLabels(tx, "staff_position", [input.position], [before.position]);
+    changes.position = input.position;
+  }
+  if (input.time !== undefined) changes.timeText = input.time;
+  if (input.person !== undefined) {
+    const person = matchPerson(input.person, await staffList(tx));
+    changes.assigneeId = person?.id ?? null;
+    changes.personName = person ? "" : input.person.trim();
+  }
+  if (input.assigneeId !== undefined) {
+    if (input.assigneeId && !(await staffList(tx)).some((person) => person.id === input.assigneeId))
+      throw new ApiError(400, "INVALID_REQUEST", "Choose an active staff member.");
+    changes.assigneeId = input.assigneeId;
+    // Assigning a user replaces a typed name; opening the role keeps it.
+    if (input.assigneeId) changes.personName = "";
+  }
+  if (!Object.keys(changes).length) return eventId;
+  const [after] = await tx.update(eventStaffSlots).set({ ...changes, updatedBy: actor.userId })
+    .where(eq(eventStaffSlots.id, roleId)).returning();
+  await writeAudit(tx, actor, { entityType: "event_staff_slot", entityId: roleId, action: "update", before: slotSnapshot(before), after: slotSnapshot(after) });
+  return eventId;
+}
+
+async function archiveRole(tx: DbLike, actor: Actor, roleId: string, onEvent?: string) {
+  const { slot: before, eventId } = await lockRole(tx, roleId);
+  if (onEvent && onEvent !== eventId) throw notFound("Role");
+  await lockVisibleEvent(tx, actor, eventId);
+  const [after] = await tx.update(eventStaffSlots).set({ archivedAt: new Date(), updatedBy: actor.userId })
+    .where(eq(eventStaffSlots.id, roleId)).returning();
+  await writeAudit(tx, actor, { entityType: "event_staff_slot", entityId: roleId, action: "archive", before: slotSnapshot(before), after: slotSnapshot(after) });
+  return eventId;
+}
+
 export async function updateRole(db: Db, actor: Actor, roleId: string, input: SheetRoleUpdate) {
   requireEditor(actor);
-  const eventId = await db.transaction(async (tx) => {
-    const { slot: before, eventId } = await lockRole(tx, roleId);
-    await lockVisibleEvent(tx, actor, eventId);
-    const changes: Partial<typeof eventStaffSlots.$inferInsert> = {};
-    if (input.position !== undefined && input.position !== before.position) {
-      await assertListLabels(tx, "staff_position", [input.position], [before.position]);
-      changes.position = input.position;
-    }
-    if (input.time !== undefined) changes.timeText = input.time;
-    if (input.person !== undefined) {
-      const person = matchPerson(input.person, await staffList(tx));
-      changes.assigneeId = person?.id ?? null;
-      changes.personName = person ? "" : input.person.trim();
-    }
-    if (input.assigneeId !== undefined) {
-      if (input.assigneeId && !(await staffList(tx)).some((person) => person.id === input.assigneeId))
-        throw new ApiError(400, "INVALID_REQUEST", "Choose an active staff member.");
-      changes.assigneeId = input.assigneeId;
-      // Assigning a user replaces a typed name; opening the role keeps it.
-      if (input.assigneeId) changes.personName = "";
-    }
-    if (!Object.keys(changes).length) return eventId;
-    const [after] = await tx.update(eventStaffSlots).set({ ...changes, updatedBy: actor.userId })
-      .where(eq(eventStaffSlots.id, roleId)).returning();
-    await writeAudit(tx, actor, { entityType: "event_staff_slot", entityId: roleId, action: "update", before: slotSnapshot(before), after: slotSnapshot(after) });
-    return eventId;
-  });
+  const eventId = await db.transaction((tx) => changeRole(tx, actor, roleId, input));
   return sheetEvent(db, actor, eventId);
 }
 
 export async function removeRole(db: Db, actor: Actor, roleId: string) {
   requireEditor(actor);
-  const eventId = await db.transaction(async (tx) => {
-    const { slot: before, eventId } = await lockRole(tx, roleId);
-    await lockVisibleEvent(tx, actor, eventId);
-    const [after] = await tx.update(eventStaffSlots).set({ archivedAt: new Date(), updatedBy: actor.userId })
-      .where(eq(eventStaffSlots.id, roleId)).returning();
-    await writeAudit(tx, actor, { entityType: "event_staff_slot", entityId: roleId, action: "archive", before: slotSnapshot(before), after: slotSnapshot(after) });
-    return eventId;
-  });
+  const eventId = await db.transaction((tx) => archiveRole(tx, actor, roleId));
   return sheetEvent(db, actor, eventId);
+}
+
+// ---------------------------------------------------------------------------
+// The event page's Staffing card (FLOW-668): the same roles and Notes as the
+// sheet, edited by anyone who may change the event (the routes require
+// events.write). Each answers with the event's roster.
+
+export async function addEventRole(db: Db, actor: Actor, eventId: string, input: EventRoleCreate) {
+  await db.transaction((tx) => insertRole(tx, actor, eventId, input.position, input.shiftId));
+  return getRoster(db, actor, eventId);
+}
+
+export async function updateEventRole(db: Db, actor: Actor, eventId: string, roleId: string, input: SheetRoleUpdate) {
+  await db.transaction((tx) => changeRole(tx, actor, roleId, input, eventId));
+  return getRoster(db, actor, eventId);
+}
+
+export async function removeEventRole(db: Db, actor: Actor, eventId: string, roleId: string) {
+  await db.transaction((tx) => archiveRole(tx, actor, roleId, eventId));
+  return getRoster(db, actor, eventId);
+}
+
+export async function setEventStaffingNotes(db: Db, actor: Actor, eventId: string, notes: string) {
+  await saveSheetFields(db, actor, eventId, { notes });
+  return getRoster(db, actor, eventId);
 }
 
 // ---------------------------------------------------------------------------

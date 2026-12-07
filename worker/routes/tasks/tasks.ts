@@ -11,10 +11,12 @@ import {
   taskUpdateSchema,
   taskViewInputSchema,
   productionTaskTypes,
+  taskBulkArchiveInputSchema,
 } from "../../../shared/tasks";
 import { requirePermission } from "../../auth";
 import { enqueueJob } from "../../jobs/queue";
 import {
+  afterResponseDb,
   ApiError,
   archiveRoutes,
   idParam,
@@ -37,6 +39,7 @@ import {
   getTaskSummaries,
   listTasksPage,
   setTaskArchived,
+  setTasksArchived,
   taskAssignments,
   taskDashboard,
   updateChecklistItem,
@@ -136,6 +139,21 @@ export function taskRoutes(options: { withDb?: RunWithDb }) {
     },
   );
 
+  // FLOW-670: many tasks archived (or restored) in one request and one
+  // transaction. Their events' production scans are queued after the response.
+  for (const [action, archived] of [["archive", true], ["restore", false]] as const)
+    routes.post(`/${action}`, requirePermission("tasks.write"), async (c) => {
+      const input = await parseBody(c, taskBulkArchiveInputSchema);
+      const { done, skipped, eventIds } = await record(c, (db, actor) =>
+        db.transaction((tx) => setTasksArchived(tx, actor, input.ids, archived)));
+      if (eventIds.length && c.env?.HYPERDRIVE && options.withDb)
+        await afterResponseDb(c, options.withDb,
+          (db) => Promise.all(eventIds.map((eventId) => enqueueJob(db, productionScanJob(eventId)))),
+          (error) => console.error(JSON.stringify({ event: "production_scan_enqueue_failed", requestId: c.get("requestId"), from: "tasks",
+            message: error instanceof Error ? error.message : String(error) })));
+      return c.json({ done, skipped });
+    });
+
   routes.get("/", requirePermission("tasks.read"), async (c) => {
     const filter = taskFilterSchema.safeParse(c.req.query());
     if (!filter.success)
@@ -166,15 +184,17 @@ export function taskRoutes(options: { withDb?: RunWithDb }) {
       201,
     );
   });
+  // FLOW-670: ?view=summary answers with the row a task list shows (no
+  // comments, checklist or history), or 204 when the caller can no longer see it.
   routes.patch("/:id", requirePermission("tasks.write"), async (c) => {
     const id = taskId(c);
     const input = await parseBody(c, taskUpdateSchema);
-    return c.json(
-      await record(c, async (db, actor) => {
-        await db.transaction((tx) => updateTask(tx, actor, id, input));
-        return getTask(db, actor, id);
-      }),
-    );
+    const summary = c.req.query("view") === "summary";
+    const answer = await record(c, async (db, actor) => {
+      await db.transaction((tx) => updateTask(tx, actor, id, input));
+      return summary ? ((await getTaskSummaries(db, actor, [id]))[0] ?? null) : getTask(db, actor, id);
+    });
+    return answer ? c.json(answer) : c.body(null, 204);
   });
   routes.post("/:id/claim", requirePermission("tasks.write"), async (c) => {
     const id = taskId(c);

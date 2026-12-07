@@ -27,7 +27,6 @@ import { EventProductionSection } from "./production";
 import { EventCloseoutSection } from "./event-closeout";
 import { EventBeoSection } from "../beo/event-beo";
 import { EventPaymentsSection } from "./event-payments";
-import { EventStaffSection } from "./event-staff";
 import { EventTimelineSection } from "./event-timeline";
 import { EventKitchenMenuSection } from "./event-preparation";
 import { EventProposalsSection } from "./event-proposals";
@@ -446,13 +445,6 @@ export function EventOperationsPage() {
     ),
     tasks: () => <EventTasksSection key={`tasks:${e.id}`} event={e} />,
     production: () => <EventProductionSection key={`production:${e.id}`} eventId={e.id} />,
-    staff: () => (
-      <EventStaffSection
-        key={`staff:${e.id}`}
-        event={e}
-        onEventChanged={() => hub.reload()}
-      />
-    ),
     timeline: () => <EventTimelineSection key={`timeline:${e.id}`} event={e} />,
     trucks: () => <EventTruckSection key={`trucks:${e.id}`} event={e} />,
     closeout: () => <EventCloseoutSection key={`closeout:${e.id}`} event={e} />,

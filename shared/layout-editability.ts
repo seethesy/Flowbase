@@ -146,8 +146,6 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("events.operations", "planning", ["equipment-holds", "rental-requests", "consumable-needs", "timeline", "trucks"]),
   ...parts("events.payments", "no-source", ["received", "schedule", "suggestions"]),
   ...parts("events.payments", "report", ["summary"]),
-  ...parts("events.staff", "report", ["breakdown"]),
-  ...parts("events.staff", "planning", ["leads", "shifts"]),
   ...parts("events.timeline", "planning", ["suggestions", "timeline"]),
   ...parts("events.trucks", "form", ["add-truck"]),
   ...parts("events.trucks", "planning", ["assignments", "pull-lines"]),

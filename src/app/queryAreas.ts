@@ -12,8 +12,10 @@ import type { SourceKey } from "../../shared/fields";
 // change, as every query was before areas existed: adding a new kind of query
 // can never leave a screen stale, only refresh it more often than it needs.
 const eventPlanning: ChangeArea[] = ["events", "inventory", "tasks", "kitchen", "vendors", "production"];
-const eventPaperwork: ChangeArea[] = ["events", "kitchen", "inventory", "staff", "clients", "proposals"];
-const production: ChangeArea[] = ["production", "events", "tasks", "inventory", "staff", "kitchen"];
+// FLOW-670: the BEO, the production screens, trucks and closeout show pull lines,
+// so a pull line's "pull-lists" ping refetches them (and only screens like them).
+const eventPaperwork: ChangeArea[] = ["events", "pull-lists", "kitchen", "inventory", "staff", "clients", "proposals"];
+const production: ChangeArea[] = ["production", "pull-lists", "events", "tasks", "inventory", "staff", "kitchen"];
 const proposals: ChangeArea[] = ["proposals", "approvals", "events", "sales"];
 
 export const QUERY_AREAS: Record<string, readonly ChangeArea[]> = {
@@ -40,25 +42,25 @@ export const QUERY_AREAS: Record<string, readonly ChangeArea[]> = {
   // FLOW-484: drink packages (Settings › Records).
   "drink-packages": ["settings", "inventory", "events"],
   "event-beo": eventPaperwork,
-  "event-closeout": ["events", "inventory"],
+  "event-closeout": ["events", "pull-lists", "inventory"],
   "event-conflicts": eventPlanning,
   "event-contracts": proposals,
   "event-history": ["events"],
   "event-holds": eventPlanning,
   // A lead is an Events record (FLOW-375): lead writes change these screens and
   // event writes change the lead lists.
-  "event-hub": ["events", "leads", "clients", "proposals", "approvals", "tasks", "inventory", "staff", "kitchen", "documents", "production"],
+  "event-hub": ["events", "pull-lists", "leads", "clients", "proposals", "approvals", "tasks", "inventory", "staff", "kitchen", "documents", "production"],
   "event-kitchen-menu": ["events", "kitchen", "inventory"],
   "event-payments": ["events", "proposals"],
   "event-planning-progress": eventPlanning,
   "event-proposals": proposals,
-  "event-pull-list": eventPlanning,
+  "event-pull-list": [...eventPlanning, "pull-lists"],
   "event-rental-requests": eventPlanning,
   "event-requirements": eventPlanning,
   "event-staff": ["events", "staff"],
   "event-status-history": ["events"],
   "event-timeline": ["events", "staff", "tasks"],
-  "event-trucks": ["events", "staff", "inventory"],
+  "event-trucks": ["events", "pull-lists", "staff", "inventory"],
   events: ["events", "leads", "clients"],
   "free-tier-usage": ["settings"],
   "google-calendar": ["events", "settings"],

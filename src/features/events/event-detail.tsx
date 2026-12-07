@@ -119,7 +119,7 @@ const hubSectionNames: Record<HubSection, string> = {
   tasks: "Tasks",
   production: "Production",
   timeline: "Timeline",
-  staff: "Staff",
+  staff: "Staffing",
   trucks: "Trucks",
   closeout: "Closeout",
   files: "Files",
@@ -504,11 +504,7 @@ export function EventDetail() {
     ),
     production: () => <EventProductionSection key={`production:${e.id}`} eventId={e.id} />,
     staff: () => (
-      <EventStaffSection
-        key={`staff:${e.id}`}
-        event={e}
-        onEventChanged={() => hub.reload()}
-      />
+      <EventStaffSection key={`staff:${e.id}`} event={e} />
     ),
     kitchen_menu: () => (
       <EventKitchenMenuSection key={`kitchen-menu:${e.id}`} event={e} />

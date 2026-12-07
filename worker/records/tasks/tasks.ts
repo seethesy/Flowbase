@@ -36,7 +36,7 @@ import {
   type TaskUpdate,
   type taskInputSchema,
 } from "../../../shared/tasks";
-import { writeAudit } from "../../audit/log";
+import { writeAudit, writeAuditMany } from "../../audit/log";
 import type { DbLike } from "../../db/client";
 import {
   clients,
@@ -263,10 +263,40 @@ function assertDelegation(
     );
 }
 
+type TaskSnapshot = ReturnType<typeof snapshotOf>;
+
 // The task as an audit snapshot: its fields by API name, assignees and checklist.
-async function taskSnapshot(db: DbLike, id: string) {
-  const [row] = await db.select().from(tasks).where(eq(tasks.id, id));
-  const checklist = await db
+function snapshotOf(
+  row: TaskRow,
+  assigneeIds: string[],
+  managerIds: string[],
+  checklist: { label: string; done: boolean }[],
+) {
+  return {
+    title: row.title,
+    description: row.description,
+    notes: row.notes,
+    type: row.type,
+    status: row.status,
+    priority: row.priority,
+    dueAt: row.dueAt?.toISOString() ?? null,
+    assigneeIds: [...assigneeIds].sort(),
+    managerIds: [...managerIds].sort(),
+    eventId: row.eventId,
+    clientId: row.clientId,
+    inventoryItemId: row.inventoryItemId,
+    beoId: row.beoId,
+    sopId: row.sopId,
+    position: row.position,
+    checklist,
+    completedAt: row.completedAt?.toISOString() ?? null,
+    completedBy: row.completedBy,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
+  };
+}
+
+async function checklistOf(db: DbLike, id: string) {
+  const items = await db
     .select()
     .from(taskChecklistItems)
     .where(
@@ -276,30 +306,19 @@ async function taskSnapshot(db: DbLike, id: string) {
       ),
     )
     .orderBy(asc(taskChecklistItems.sortOrder), asc(taskChecklistItems.createdAt));
-  return {
-    title: row.title,
-    description: row.description,
-    notes: row.notes,
-    type: row.type,
-    status: row.status,
-    priority: row.priority,
-    dueAt: row.dueAt?.toISOString() ?? null,
-    assigneeIds: (await assigneeIdsOf(db, id)).sort(),
-    managerIds: (await managerIdsOf(db, id)).sort(),
-    eventId: row.eventId,
-    clientId: row.clientId,
-    inventoryItemId: row.inventoryItemId,
-    beoId: row.beoId,
-    sopId: row.sopId,
-    position: row.position,
-    checklist: checklist.map((item) => ({
-      label: item.label,
-      done: item.doneAt !== null,
-    })),
-    completedAt: row.completedAt?.toISOString() ?? null,
-    completedBy: row.completedBy,
-    archivedAt: row.archivedAt?.toISOString() ?? null,
-  };
+  return items.map((item) => ({ label: item.label, done: item.doneAt !== null }));
+}
+
+// FLOW-670: the snapshot's parts are read together, and the row is taken from
+// the caller when it already has it.
+async function taskSnapshot(db: DbLike, id: string, known?: TaskRow): Promise<TaskSnapshot> {
+  const [row, assigneeIds, managerIds, checklist] = await Promise.all([
+    known ?? db.select().from(tasks).where(eq(tasks.id, id)).then(([found]) => found),
+    assigneeIdsOf(db, id),
+    managerIdsOf(db, id),
+    checklistOf(db, id),
+  ]);
+  return snapshotOf(row, assigneeIds, managerIds, checklist);
 }
 
 async function emitAssigned(
@@ -438,10 +457,12 @@ export async function updateTask(
 ) {
   const row = await findTaskRow(db, actor, id, true);
   const changing = managedFields.filter((key) => patch[key] !== undefined);
-  const currentManagers = await managerIdsOf(db, id);
+  // FLOW-670: the audit's "before" is read once, and its managers and assignees
+  // answer the access checks.
+  const before = await taskSnapshot(db, id, row);
+  const currentManagers = before.managerIds;
   if (actor && changing.length && !mayManageTask(actor, { createdBy: row.createdBy, managerIds: currentManagers })) throw forbidden();
-  if (actor && patch.notes !== undefined && !mayManageTask(actor, { createdBy: row.createdBy, managerIds: currentManagers }) && !await assigneeIdsOf(db, id).then((ids) => ids.includes(actor.userId))) throw forbidden();
-  const before = await taskSnapshot(db, id);
+  if (actor && patch.notes !== undefined && !mayManageTask(actor, { createdBy: row.createdBy, managerIds: currentManagers }) && !before.assigneeIds.includes(actor.userId)) throw forbidden();
   const current = before.assigneeIds;
   const next = patch.assigneeIds ?? current;
   const added = next.filter((userId) => !current.includes(userId));
@@ -490,7 +511,7 @@ export async function updateTask(
     sopId: patch.sopId,
     position: patch.position === undefined ? undefined : patch.position || null,
   };
-  await db
+  const [updated] = await db
     .update(tasks)
     .set({
       // Drizzle leaves undefined fields unchanged.
@@ -502,7 +523,8 @@ export async function updateTask(
       ...(status !== undefined && status !== row.status && { statusChangedAt: now }),
       updatedBy: by,
     })
-    .where(eq(tasks.id, id));
+    .where(eq(tasks.id, id))
+    .returning();
   if (removed.length)
     await db
       .update(taskAssignees)
@@ -526,12 +548,14 @@ export async function updateTask(
     await db.insert(taskManagers).values(addedManagers.map((userId) => ({
       taskId: id, userId, createdBy: by, updatedBy: by,
     })));
+  // FLOW-670: the "after" is the updated row with the people just written; the
+  // checklist is unchanged.
   await writeAudit(db, actor, {
     entityType: "task",
     entityId: id,
     action: "update",
     before,
-    after: await taskSnapshot(db, id),
+    after: snapshotOf(updated, [...new Set(next)], [...new Set(nextManagers)], before.checklist),
   });
   await emitAssigned(db, actor, id, added, removed);
   if (status === "done" && row.status !== "done")
@@ -551,7 +575,7 @@ export async function claimTask(
   const row = await findTaskRow(db, actor, id, true);
   if (row.status === "done")
     throw new ApiError(409, "TASK_DONE", "This task is already done.");
-  const before = await taskSnapshot(db, id);
+  const before = await taskSnapshot(db, id, row);
   if (before.assigneeIds.includes(actor.userId)) return;
   await assertPeople(db, [actor.userId]);
   await db.insert(taskAssignees).values({
@@ -566,7 +590,7 @@ export async function claimTask(
     entityId: id,
     action: "update",
     before,
-    after: await taskSnapshot(db, id),
+    after: { ...before, assigneeIds: [...before.assigneeIds, actor.userId].sort() },
   });
   await emitAssigned(db, actor, id, [actor.userId], []);
   await emitDomainEvent(db, {
@@ -577,13 +601,14 @@ export async function claimTask(
 }
 
 export async function dropTask(db: DbLike, actor: Actor, id: string) {
-  await findTaskRow(db, actor, id, true);
-  const before = await taskSnapshot(db, id);
+  const row = await findTaskRow(db, actor, id, true);
+  const before = await taskSnapshot(db, id, row);
   if (!before.assigneeIds.includes(actor.userId)) return;
   await db.update(taskAssignees).set({ archivedAt: new Date(), updatedBy: actor.userId })
     .where(and(eq(taskAssignees.taskId, id), eq(taskAssignees.userId, actor.userId), isNull(taskAssignees.archivedAt)));
   await db.update(tasks).set({ updatedBy: actor.userId }).where(eq(tasks.id, id));
-  await writeAudit(db, actor, { entityType: "task", entityId: id, action: "update", before, after: await taskSnapshot(db, id) });
+  await writeAudit(db, actor, { entityType: "task", entityId: id, action: "update", before,
+    after: { ...before, assigneeIds: before.assigneeIds.filter((userId) => userId !== actor.userId) } });
   await emitAssigned(db, actor, id, [], [actor.userId]);
 }
 
@@ -603,21 +628,84 @@ export async function taskAssignments(db: DbLike, actor: Actor, id: string) {
 export async function setTaskArchived(db: DbLike, actor: Actor, id: string, archived: boolean) {
   const [row] = await db.select().from(tasks).where(and(eq(tasks.id, id), visibleTasks(actor))).for("update");
   if (!row) throw notFound("Task");
-  if (!mayManageTask(actor, { createdBy: row.createdBy, managerIds: await managerIdsOf(db, id) })) throw forbidden();
+  // FLOW-670: one snapshot read; its managers answer the access check.
+  const before = await taskSnapshot(db, id, row);
+  if (!mayManageTask(actor, { createdBy: row.createdBy, managerIds: before.managerIds })) throw forbidden();
   if (Boolean(row.archivedAt) === archived) return { id, archived };
-  const before = await taskSnapshot(db, id);
+  const archivedAt = archived ? new Date() : null;
   await db
     .update(tasks)
-    .set({ archivedAt: archived ? new Date() : null, updatedBy: actor.userId })
+    .set({ archivedAt, updatedBy: actor.userId })
     .where(eq(tasks.id, id));
   await writeAudit(db, actor, {
     entityType: "task",
     entityId: id,
     action: archived ? "archive" : "restore",
     before,
-    after: await taskSnapshot(db, id),
+    after: { ...before, archivedAt: archivedAt?.toISOString() ?? null },
   });
   return { id, archived };
+}
+
+// FLOW-670: archives (or restores) many tasks in one request and one transaction,
+// for a table's Delete and its Undo. A task this person may not change, or can't
+// see, is skipped with the reason; the rest are changed together.
+export async function setTasksArchived(db: DbLike, actor: Actor, ids: string[], archived: boolean) {
+  const wanted = [...new Set(ids)];
+  const rows = await db.select().from(tasks)
+    .where(and(inArray(tasks.id, wanted), visibleTasks(actor))).orderBy(asc(tasks.id)).for("update");
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const [assignees, managers, checklist] = await Promise.all([
+    rows.length
+      ? db.select({ taskId: taskAssignees.taskId, userId: taskAssignees.userId }).from(taskAssignees)
+        .where(and(inArray(taskAssignees.taskId, rows.map((row) => row.id)), isNull(taskAssignees.archivedAt)))
+      : [],
+    rows.length
+      ? db.select({ taskId: taskManagers.taskId, userId: taskManagers.userId }).from(taskManagers)
+        .where(and(inArray(taskManagers.taskId, rows.map((row) => row.id)), isNull(taskManagers.archivedAt)))
+      : [],
+    rows.length
+      ? db.select().from(taskChecklistItems)
+        .where(and(inArray(taskChecklistItems.taskId, rows.map((row) => row.id)), isNull(taskChecklistItems.archivedAt)))
+        .orderBy(asc(taskChecklistItems.sortOrder), asc(taskChecklistItems.createdAt))
+      : [],
+  ]);
+  const of = <T extends { taskId: string }>(list: T[], id: string) => list.filter((entry) => entry.taskId === id);
+  const done: string[] = [];
+  const skipped: { id: string; name: string; reason: string }[] = [];
+  const changing: { row: TaskRow; before: TaskSnapshot }[] = [];
+  for (const id of wanted) {
+    const row = byId.get(id);
+    if (!row) {
+      skipped.push({ id, name: "A task", reason: "was not found." });
+      continue;
+    }
+    const managerIds = of(managers, id).map((entry) => entry.userId);
+    if (!mayManageTask(actor, { createdBy: row.createdBy, managerIds })) {
+      skipped.push({ id, name: row.title, reason: "can be deleted only by its creator or a manager." });
+      continue;
+    }
+    done.push(id);
+    if (Boolean(row.archivedAt) === archived) continue;
+    changing.push({
+      row,
+      before: snapshotOf(row, of(assignees, id).map((entry) => entry.userId), managerIds,
+        of(checklist, id).map((item) => ({ label: item.label, done: item.doneAt !== null }))),
+    });
+  }
+  if (changing.length) {
+    const archivedAt = archived ? new Date() : null;
+    await db.update(tasks).set({ archivedAt, updatedBy: actor.userId })
+      .where(inArray(tasks.id, changing.map(({ row }) => row.id)));
+    await writeAuditMany(db, actor, changing.map(({ row, before }) => ({
+      entityType: "task" as const,
+      entityId: row.id,
+      action: archived ? ("archive" as const) : ("restore" as const),
+      before,
+      after: { ...before, archivedAt: archivedAt?.toISOString() ?? null },
+    })));
+  }
+  return { done, skipped, eventIds: [...new Set(changing.flatMap(({ row }) => (row.eventId ? [row.eventId] : [])))] };
 }
 export const archiveTask = (db: DbLike, actor: Actor | null, id: string) => {
   if (actor) return setTaskArchived(db, actor, id, true);

@@ -16,6 +16,9 @@ export const changeAreas = [
   "leads",
   "clients",
   "events",
+  // FLOW-670: an event's pull list lines (a check, a line's details), so a
+  // check refetches only the screens that show pull lines.
+  "pull-lists",
   "proposals",
   "approvals",
   "sales",
@@ -37,11 +40,20 @@ export type ChangeArea = (typeof changeAreas)[number];
 export const isChangeArea = (value: unknown): value is ChangeArea =>
   typeof value === "string" && (changeAreas as readonly string[]).includes(value);
 
-// The only payload a ping may carry: when the write committed and the names of
-// the areas it changed. Never record ids, names or other fields — every
-// signed-in staff member hears every ping, whatever they may read. A ping without `areas` (an older Worker,
-// or a write no area covers) means "anything may have changed".
-export type ChangedPing = { at: string; areas?: ChangeArea[] };
+// The only payload a ping may carry: when the write committed, the names of the
+// areas it changed, and the random id of the browser tab that saved (FLOW-669:
+// that tab already shows its own change, so it skips the refetch). Never record
+// ids, names or other fields — every signed-in staff member hears every ping,
+// whatever they may read. A ping without `areas` (an older Worker, or a write no
+// area covers) means "anything may have changed".
+export type ChangedPing = { at: string; areas?: ChangeArea[]; origin?: string };
+
+// FLOW-669: each browser tab sends a random id of its own with its API requests
+// (src/services/auth.ts), and the Worker hands it on in the write's ping. It
+// names a tab, not a person or a record.
+export const CLIENT_HEADER = "X-Flowbase-Client";
+export const isClientId = (value: unknown): value is string =>
+  typeof value === "string" && /^[A-Za-z0-9-]{8,64}$/.test(value);
 
 // The Worker answers a write with the areas it changed, so the browser that
 // saved marks only those cached screens stale. Empty: nothing shared changed.

@@ -5,6 +5,8 @@ import {
   CHANGED_AREAS_HEADER,
   CHANGED_EVENT,
   CHANGES_CHANNEL,
+  CLIENT_HEADER,
+  isClientId,
   type ChangeArea,
   type ChangedPing,
 } from "../shared/realtime";
@@ -35,6 +37,10 @@ const ROUTE_AREAS: [RegExp, ChangeArea[]][] = [
   [/^\/api\/ingest(\/|$)/, ["leads", "communications"]],
   [/^\/api\/communications(\/|$)/, ["communications"]],
   [/^\/api\/(clients|venues)(\/|$)/, ["clients"]],
+  // FLOW-670: checking a pull list line or editing its details changes only the
+  // screens that show pull lines (a quantity or list change also touches
+  // inventory, in the route).
+  [/^\/api\/events\/[^/]+\/pull-list\/lines\/[^/]+(\/status)?\/?$/, ["pull-lists"]],
   // An event's kitchen menu, recipes and Drinks card feed the kitchen screens.
   [/^\/api\/events\/[^/]+\/(kitchen-menu|recipes|drinks)(\/|$)/, ["events", "kitchen", "inventory", "tasks", "production"]],
   [/^\/api\/events\/[^/]+\/(staff|timeline|trucks)(\/|$)/, ["events", "staff", "tasks", "production"]],
@@ -81,11 +87,13 @@ export async function publishChanged(
   env: Bindings | undefined,
   areas: ChangeArea[] | null = null,
   send: typeof fetch = fetch,
+  origin?: string,
 ) {
   if (!env?.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return;
   const payload: ChangedPing = {
     at: new Date().toISOString(),
     ...(areas && { areas }),
+    ...(isClientId(origin) && { origin }),
   };
   const response = await send(
     `${env.SUPABASE_URL.replace(/\/$/, "")}/realtime/v1/api/broadcast`,
@@ -124,8 +132,10 @@ const setAreasHeader = (c: Context<AppEnv>, areas: ChangeArea[]) => {
 // committed; a rolled-back write answers with an error and sends nothing. The
 // ping never delays or fails the response: it runs after it (waitUntil) and
 // failures are only logged.
+export type Publish = (env: Bindings | undefined, areas: ChangeArea[] | null, origin?: string) => Promise<void>;
+export const publishPing: Publish = (env, areas, origin) => publishChanged(env, areas, fetch, origin);
 export function announceChanges(
-  publish: (env: Bindings | undefined, areas: ChangeArea[] | null) => Promise<void> = publishChanged,
+  publish: Publish = publishPing,
 ): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     await next();
@@ -143,7 +153,9 @@ export function announceChanges(
     const declared = routeAreas(c.req.path);
     const areas = declared ? [...new Set([...declared, ...(c.get("areas") ?? [])])] : null;
     if (areas) setAreasHeader(c, areas);
-    const sent = publish(c.env, areas).catch((error: unknown) =>
+    // FLOW-669: the tab that saved, so it skips refetching its own change.
+    const origin = c.req.header(CLIENT_HEADER);
+    const sent = (isClientId(origin) ? publish(c.env, areas, origin) : publish(c.env, areas)).catch((error: unknown) =>
       console.error(
         JSON.stringify({
           event: "realtime_ping_failed",

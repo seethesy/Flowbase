@@ -3,6 +3,7 @@ import {
   applyTemplateResultSchema,
   taskDashboardSchema,
   taskAssignmentSchema,
+  taskBulkArchiveResultSchema,
   taskSchema,
   taskSummarySchema,
   taskTemplateSchema,
@@ -38,6 +39,10 @@ export const tasksApi = {
   create: (input: TaskInput) => request(taskSchema, base, "POST", input),
   update: (id: string, input: TaskUpdate) =>
     request(taskSchema, task(id), "PATCH", input),
+  // FLOW-670: the row a list shows (no comments or checklist), or null when the
+  // caller can no longer see the task.
+  updateSummary: (id: string, input: TaskUpdate) =>
+    requestOrNone(taskSummarySchema, `${task(id)}?view=summary`, "PATCH", input),
   claim: (id: string, input: ClaimInput = {}) =>
     request(taskSchema, task(id, "claim"), "POST", input),
   // Null when, once dropped, the caller can no longer see the task (FLOW-346).
@@ -45,6 +50,9 @@ export const tasksApi = {
   assignments: (id: string) => request(taskAssignmentSchema.array(), task(id, "assignments")),
   setArchived: (id: string, archived: boolean) => request(z.object({ id: z.string(), archived: z.boolean() }),
     task(id, archived ? "archive" : "restore"), "POST", {}),
+  // FLOW-670: many tasks in one request.
+  setManyArchived: (ids: string[], archived: boolean) =>
+    request(taskBulkArchiveResultSchema, `${base}/${archived ? "archive" : "restore"}`, "POST", { ids }),
   addChecklistItem: (id: string, label: string) =>
     request(taskSchema, task(id, "checklist"), "POST", { label }),
   updateChecklistItem: (id: string, itemId: string, input: ChecklistItemUpdate) =>

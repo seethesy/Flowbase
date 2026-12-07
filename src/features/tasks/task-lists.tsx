@@ -17,6 +17,7 @@ import { dateTimeLabel } from "../inventory/inventory-labels";
 import { T, useCopy, LabelT, joined } from "../../app/copy";
 import { NewTaskDrawer, names, useActiveStaff, useUpcomingEvents } from "./task-form";
 import { TaskTable } from "./task-table";
+import { saveTask } from "./task-writes";
 import { MultiFilter, type FilterState } from "../../components/filter-row";
 import { RoundCheck } from "../../components/ui/round-check";
 import "./tasks.css";
@@ -48,9 +49,9 @@ function TaskLine({
   const { actor } = usePermissions();
   const editable = Boolean(onChanged && actor && mayManageTask(actor, {
     createdBy: task.creator?.id ?? null, managerIds: task.managers.map((person) => person.id) }));
+  // FLOW-669: shown at once; the lists on view load once more after the save.
   const patch = async (change: TaskUpdate) => {
-    await tasksApi.update(task.id, change);
-    onChanged?.();
+    await saveTask(task, change);
   };
   // A due date keeps the task's time of day (5 PM when it had none).
   const due = task.dueAt ? utcToBusinessTime(new Date(task.dueAt)) : null;
@@ -189,7 +190,11 @@ export function TaskActions({
        
         disabled={busy}
         aria-label={`Complete ${task.title}`}
-        onClick={() => void run(() => tasksApi.update(task.id, { status: "done" }))}
+        onClick={() => {
+          // FLOW-669: done at once; no reload after it (task-writes.ts).
+          onError("");
+          saveTask(task, { status: "done" }).catch((e: unknown) => onError((e as Error).message));
+        }}
       >
         <T id="task-lists.task-actions.done">Done</T>
       </Button>

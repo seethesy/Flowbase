@@ -110,7 +110,7 @@ export function ProductionOverviewPage() {
     const next = !isChecked(item);
     setChecked((current) => ({ ...current, [id]: next }));
     void run(async () => {
-      try { await tasksApi.update(id, { status: next ? "done" : "todo" }); }
+      try { await tasksApi.updateSummary(id, { status: next ? "done" : "todo" }); }
       catch (cause) {
         setChecked((current) => ({ ...current, [id]: !next }));
         throw cause;
