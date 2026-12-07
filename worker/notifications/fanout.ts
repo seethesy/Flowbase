@@ -286,15 +286,16 @@ const leadAssigned: Subscriber = async (job, db) => {
   }];
 };
 
-// event.staff_assigned: since FLOW-620 Staffing › Schedule's Publish emits one per
-// affected person, listing their new, changed and removed shifts; by SMS where
-// they consented (the urgent-types and consent rules of routeSms), otherwise in-app.
-// Jobs queued before FLOW-620 name one roster slot (FLOW-140).
+// event.staff_assigned: the schedule notice sweep (FLOW-665; FLOW-620's Publish
+// before it, `published`) emits one per affected person, listing their new,
+// changed and removed shifts; by SMS where they consented (the urgent-types and
+// consent rules of routeSms), otherwise in-app. Jobs queued before FLOW-620 name
+// one roster slot (FLOW-140).
 const staffAssigned: Subscriber = async (job, db) => {
   const payload = payloadOf(job);
   if (typeof payload.userId !== "string" || typeof payload.entityId !== "string")
     return [];
-  if (payload.published === true) {
+  if (payload.grouped === true || payload.published === true) {
     const lines = Array.isArray(payload.lines) ? payload.lines.filter((line): line is string => typeof line === "string") : [];
     if (!lines.length) return [];
     return [{
