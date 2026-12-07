@@ -10,6 +10,14 @@ import { TemplatesTab } from "./tabs/templates";
 import { NavigationTab } from "./tabs/navigation";
 import "./settings.css";
 
+const titles: Record<string, React.ReactNode> = {
+  company: <T id="settings.settings-page.settings">Business settings</T>,
+  staff: <T id="settings.staff.title">Staff and roles</T>,
+  records: <T id="settings.records.title">Records</T>,
+  templates: <T id="settings.templates.title">Templates</T>,
+  history: <T id="settings.history.title">History</T>,
+  navigation: <T id="settings.navigation.title">Navigation</T>,
+};
 export function SettingsPage() {
   const permissions = usePermissions();
   const manage = permissions.can("settings.manage");
@@ -29,7 +37,7 @@ export function SettingsPage() {
   ];
   const current = views.find((entry) => entry.view === params.get("view")) ?? views[0];
   return <>
-    <PageHeader pageKey={`settings.${current.view}`} title={<T id="settings.settings-page.settings">Settings</T>}
+    <PageHeader pageKey={`settings.${current.view}`} title={titles[current.view]}
       subtitle={manage
         ? <T id="settings.settings-page.how-flowbase-works-for-the">How Flowbase works for the business. Changes apply without a deploy.</T>
         : <T id="settings.settings-page.how-flowbase-works-for-you">How Flowbase works for you.</T>} />

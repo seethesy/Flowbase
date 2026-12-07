@@ -8,7 +8,7 @@ import { saveAndExit, startEditing, phoneToggle } from "../live-edit";
 
 test("Admin Settings tabs keep their URL and show only their own cards", async ({ page }) => {
   await page.goto("/#/settings");
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Business settings", level: 1 })).toHaveCount(1);
   await expect(page.getByRole("tab")).toHaveText(["Company", "Staff", "Records", "Templates", "History", "Navigation"]);
   const cards = page.locator("#record-panel section.panel h2");
   await expect(cards).toHaveText(["Company profile", "Email settings", "Defaults", "SMS settings"]);

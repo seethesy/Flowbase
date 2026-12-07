@@ -47,7 +47,7 @@ test("two same-day events show pulls and trucks and flag full truck capacity", a
     }
   });
   await page.goto("/#/production");
-  await expect(page.getByRole("heading", { name: "Events", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Production", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Autumn gala" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Winter lunch" }).first()).toBeVisible();
   await expect(page.getByText("All 3 trucks are assigned")).toBeVisible();

@@ -1,3 +1,4 @@
+import { PageHeader } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { Allowed, usePermissions } from "../../app/permissions";
@@ -117,24 +118,8 @@ export function InventoryDetail() {
   return (
     <>
       {back}
-      <div className="record-heading">
-        <div>
-          <h1>{i.name}</h1>
-          <p>
-            <span className="badge neutral">
-              {/* Every Master item reads "Rental" (FLOW-289). */}
-              {i.list === "master"
-                ? <T id="inventory-detail.inventory-detail.rental">Rental</T>
-                : joined([<LabelT id="labels.item-kind" value={i.kind}>{kindLabels[i.kind]}</LabelT>, subtypeLabel(i.subtype)])}
-            </span>
-            {i.code && <span className="sku">{i.code}</span>}
-            {!i.active && <span className="badge error"><T id="inventory-detail.inventory-detail.inactive">Inactive</T></span>}
-            {i.archivedAt && <span className="badge error"><T id="inventory-detail.inventory-detail.archived">Archived</T></span>}
-            {i.belowPar && <span className="badge warning"><T id="inventory-detail.inventory-detail.below-par">Below par</T></span>}
-            {(pending.data?.length ?? 0) > 0 && <span className="badge warning"><T id="inventory-detail.inventory-detail.pending-changes">Pending changes</T></span>}
-          </p>
-        </div>
-        <div className="page-actions">
+      <div className="record-heading record-page-heading">
+      <PageHeader pageKey="inventory.detail" title={i.name}><div className="page-actions">
           {mayEdit && (
             <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
               onEdit={() => { setChangeNotice(""); edit.start(); }} onCancel={edit.cancel}
@@ -163,7 +148,23 @@ export function InventoryDetail() {
               </Button>
             )
           )}
-        </div>
+        </div></PageHeader>
+      <div className="record-summary"><div>
+
+          <p>
+            <span className="badge neutral">
+              {/* Every Master item reads "Rental" (FLOW-289). */}
+              {i.list === "master"
+                ? <T id="inventory-detail.inventory-detail.rental">Rental</T>
+                : joined([<LabelT id="labels.item-kind" value={i.kind}>{kindLabels[i.kind]}</LabelT>, subtypeLabel(i.subtype)])}
+            </span>
+            {i.code && <span className="sku">{i.code}</span>}
+            {!i.active && <span className="badge error"><T id="inventory-detail.inventory-detail.inactive">Inactive</T></span>}
+            {i.archivedAt && <span className="badge error"><T id="inventory-detail.inventory-detail.archived">Archived</T></span>}
+            {i.belowPar && <span className="badge warning"><T id="inventory-detail.inventory-detail.below-par">Below par</T></span>}
+            {(pending.data?.length ?? 0) > 0 && <span className="badge warning"><T id="inventory-detail.inventory-detail.pending-changes">Pending changes</T></span>}
+          </p>
+        </div></div>
       </div>
       <ErrorText message={edit.error} />
       {changeNotice && <p role="status">{changeNotice}</p>}

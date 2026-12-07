@@ -20,9 +20,15 @@ const pageKeys: Record<keyof typeof subtitles, string> = {
   order: "inventory.order",
   vendors: "vendors.list",
 };
+const titles = {
+  inventory: <T id="inventory-screen.inventory-heading.inventory">Master inventory</T>,
+  bar: <T id="inventory-screen.bar.title">Bar inventory</T>,
+  order: <T id="inventory-screen.order.title">Order lists</T>,
+  vendors: <T id="inventory-screen.vendors.title">Vendors</T>,
+};
 export function InventoryHeading({ tab, children }: { tab: keyof typeof subtitles; children?: ReactNode }) {
   return (
-    <PageHeader pageKey={pageKeys[tab]} title={<T id="inventory-screen.inventory-heading.inventory">Inventory</T>} subtitle={subtitles[tab]}>
+    <PageHeader pageKey={pageKeys[tab]} title={titles[tab]} subtitle={subtitles[tab]}>
       {children}
     </PageHeader>
   );

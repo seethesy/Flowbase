@@ -113,14 +113,13 @@ test("FLOW-282: independent table, section header and optional field deletion pr
   expect((await saved("events.detail")).fieldBoxes["event-facts"].boxes.find((b) => b.field === "guestCount")?.deleted).toBeTruthy();
   expect(await browserDb((db) => db.select().from(events))).toEqual(before);
   await page.goto("/#/staff"); await edit(page);
-  await remove(page, "staff.staff-directory table"); await remove(page, "Page subtitle"); await save(page);
+  await remove(page, "staff.staff-directory table"); await save(page);
   await expect(page.getByRole("table")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect((await saved("staff.list")).tables["staff.staff-directory"].deleted).toBeTruthy();
   await edit(page);
   const tray = (await openPanel(page, "Deleted")).getByRole("list", { name: "Deleted on this page" });
-  await expect(tray.getByRole("button", { name: /^Restore / })).toHaveCount(2);
-  await tray.getByRole("button", { name: /^Restore / }).first().click();
+  await expect(tray.getByRole("button", { name: /^Restore / })).toHaveCount(1);
   await tray.getByRole("button", { name: /^Restore / }).first().click(); await save(page);
   await expect(page.getByRole("table")).toBeVisible();
 });

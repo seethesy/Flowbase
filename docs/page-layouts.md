@@ -416,22 +416,29 @@ in cards.
   calendar keep their server-side views (`views={false}`, passed as
   `actions`). Date windows, Mine/Everyone and free-text inputs stay single.
 
+## Page headers (FLOW-587, FLOW-588)
+
+The fixed page header (FLOW-587, FLOW-588) sits above the grid, with an 84 px
+minimum band, a page name, title, optional subheading, and page buttons. It cannot
+be moved, deleted, or styled per page. Selecting it opens the Header inspector:
+Content edits wording and enables the subheading (off by default), Layout orders
+buttons and chooses Left/Right and Primary/Outline/Ghost, and Visibility hides the
+whole header. Left buttons follow the title by 24 px; buttons have 8 px gaps and
+wrap below the title on narrow screens. A hidden header occupies no space in view
+mode; in the editor its placeholder reports the hidden action count. Settings
+are saved in `pageHeader` on the page layout, while existing wording keys keep
+their saved overrides. Record names remain record data; record pages identify
+their type in the page-name line.
+
 ## Row items (FLOW-432)
 
-The page heading (`headers["page-title"]`), card headings, the page's action
-buttons (`PageHeader` children, row `page-actions`), a card heading's buttons
-(row `<heading key>.actions`), a FilterBar without a table (row
-`<block id>.filters`) and the calendar toolbar are selectable items with Move
-left/right (within their own row), Style, Hide and Delete. Deleting hides the
-control only; permissions and the action are unchanged. Saved as
-`rows[rowKey] = { order, items: { [id]: { style, hidden, visibleTo, deleted, removed } } }`.
-`LayoutRow` finds an item's id in a `<LayoutItem id>`, else the first wording
-key inside it. Items new in the code join at their code position.
+Card headings, card action rows and filter bars retain their element settings.
+Their elements can be reordered, styled, hidden and deleted independently.
 
-## Deleting and restoring (FLOW-282, FLOW-464)
+## Deletion (FLOW-282, FLOW-464)
 
-- Delete is separate from Hide. Blocks, field boxes, free text, headings,
-  page subtitles, tables and row items can be deleted with a named
+- Delete is separate from Hide. Blocks, field boxes, free text, card headings,
+  tables and row items can be deleted with a named
   confirmation; the page title stays.
 - Any static wording on a page (a `<T id>`) can be deleted from the word editor
   (**Delete text**) unless it is a control's, a status pill, a table header or

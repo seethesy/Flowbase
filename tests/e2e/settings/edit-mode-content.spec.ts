@@ -53,8 +53,10 @@ test("FLOW-525 AC1: in edit mode a button and a link select and don't act; outsi
   await page.goto("/#/proposals");
   const newProposal = page.getByRole("button", { name: "New proposal", exact: true });
   await startEditing(page);
+  // FLOW-587: header buttons belong to the page header; a click selects the Header.
+  const header = page.locator("[data-selectable]").and(page.getByRole("group", { name: "Header", exact: true }));
   await newProposal.click();
-  await expect(page.getByRole("toolbar", { name: "New proposal tools" })).toBeVisible();
+  await expect(header).toHaveAttribute("data-selected", "true");
   await expect(page.getByRole("dialog", { name: "New proposal" })).toHaveCount(0);
   await cancelEditing(page);
   await newProposal.click();
@@ -65,7 +67,7 @@ test("FLOW-525 AC1: in edit mode a button and a link select and don't act; outsi
   await startEditing(page);
   await print.click();
   await expect(page).toHaveURL(/#\/recipes\/client$/);
-  await expect(page.getByRole("toolbar", { name: "Print tools" })).toBeVisible();
+  await expect(header).toHaveAttribute("data-selected", "true");
   await cancelEditing(page);
   await print.click();
   await expect(page).toHaveURL(/#\/print\/recipes\/client/);
@@ -91,11 +93,11 @@ test("FLOW-525 AC2: a double click on a heading edits its words; typing on a sel
   // App wording: a double click opens the word editor, as does typing on it.
   const editor = page.getByRole("dialog", { name: "Edit text" });
   await startEditing(page);
-  const words = await selectElement(page, "Page heading");
+  const words = await selectElement(page, "Header");
   await words.locator("[data-copy-id]").first().dblclick();
   await expect(editor).toBeVisible();
   await editor.getByRole("button", { name: "Done" }).click();
-  await selectElement(page, "Page heading");
+  await selectElement(page, "Header");
   await page.keyboard.press("x");
   // The wording field is editable text, not an input.
   await expect(editor.getByRole("textbox", { name: "Text" })).toHaveText(/x$/);
@@ -231,7 +233,7 @@ test("FLOW-527: the word editor and each inspector tab have no crowded controls 
     const panel = await inspectorTab(page, tab).catch(() => null);
     if (panel) await expectNoCrowding(panel);
   }
-  const words = await selectElement(page, "Page heading");
+  const words = await selectElement(page, "Header");
   await words.locator("[data-copy-id]").first().dblclick();
   const editor = page.getByRole("dialog", { name: "Edit text" });
   await expectNoCrowding(editor);

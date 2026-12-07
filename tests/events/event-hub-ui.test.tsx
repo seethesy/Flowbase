@@ -202,7 +202,8 @@ it("shows a plain status pill to everyone else (FLOW-350 AC2)", async () => {
     canEdit: true,
     canChangeStatus: false,
   });
-  const heading = (await screen.findByRole("heading", { name: "Fall gala", level: 1 })).closest(".record-heading")!;
+  await screen.findByRole("heading", { name: "Fall gala", level: 1 });
+  const heading = document.querySelector(".record-heading-meta")!;
   expect(within(heading as HTMLElement).queryByRole("combobox")).not.toBeInTheDocument();
   expect(within(heading as HTMLElement).getByText("Closed")).toBeInTheDocument();
 });

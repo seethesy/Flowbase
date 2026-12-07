@@ -18,7 +18,7 @@ const notDeleting: { file: string; label: RegExp; reason: string }[] = [
   { file: "src/app/live-edit/table-filters-editor.tsx", label: /Remove \$\{name\} filter/, reason: "takes a filter off a table's filter bar" },
 ];
 
-const allowed = (file: string, label: string) => notDeleting.some((entry) => entry.file === file && entry.label.test(label));
+const allowed = (file: string, label: string) => notDeleting.some((entry) => entry.file === file.replaceAll("\\", "/") && entry.label.test(label));
 
 describe("red Delete buttons (FLOW-449)", () => {
   it("makes every delete button in the app red (AC1)", () => {

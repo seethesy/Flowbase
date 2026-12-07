@@ -13,7 +13,7 @@ export function SalesOverview() {
   const { can } = usePermissions();
   return (
     <>
-      <PageHeader title={<T id="heading-overview.sales.title">Sales overview</T>} eyebrow={<T id="heading-overview.sales.eyebrow">Sales</T>} />
+      <PageHeader pageKey="sales.overview" title={<T id="heading-overview.sales.title">Sales overview</T>} eyebrow={<T id="heading-overview.sales.eyebrow">Sales</T>} />
       {can("leads.read") ? <SalesLeads /> : <PageGrid pageKey="sales.overview">{null}</PageGrid>}
     </>
   );

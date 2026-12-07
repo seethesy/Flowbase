@@ -4,7 +4,7 @@ import { existsSync, statSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import ts from "typescript";
 
-export function layoutCoverage(root, overrides = {}) {
+export function layoutCoverage(root, overrides = {}, component = "PageGrid") {
   const cache = new Map();
   const resolveFile = (from, spec) => {
     if (!spec.startsWith(".")) return null;
@@ -59,7 +59,7 @@ export function layoutCoverage(root, overrides = {}) {
     const { symbols, imports } = parse(file);
     if (imports.has(name)) {
       const [target, symbol] = imports.get(name);
-      if (name === "PageGrid" && target?.replaceAll("\\", "/").endsWith("/app/live-edit/page-grid.tsx")) return true;
+      if (name === component && (component === "PageGrid" ? target?.replaceAll("\\", "/").endsWith("/app/live-edit/page-grid.tsx") : target?.replaceAll("\\", "/").endsWith("/app/live-edit/page-header.tsx"))) return true;
       return covered(target, symbol, seen);
     }
     const node = symbols.get(name);
@@ -97,7 +97,7 @@ export function layoutCoverage(root, overrides = {}) {
           // the Event page).
           if (!tags.some((tag) => tag === "LegacyRoute" || tag === "Navigate" || tag.endsWith("Redirect"))) {
             routes.push(route);
-            if (!tags.some((name) => covered(router, name))) missing.push(`${route}: ${tags.join(", ")} needs a PageGrid`);
+            if (!tags.some((name) => covered(router, name))) missing.push(`${route}: ${tags.join(", ")} needs a ${component}`);
           }
         }
       }

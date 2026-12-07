@@ -210,7 +210,7 @@ function OutcomeSummary({ outcomes, name }: { outcomes: FileOutcome[]; name: str
 function Page({ title, subtitle, children }: { title: ReactNode; subtitle: ReactNode; children: ReactNode }) {
   return (
     <>
-      <PageHeader eyebrow={<T id="imports.files.imports">Imports</T>} title={title} subtitle={subtitle}>
+      <PageHeader pageKey="imports.files" eyebrow={<T id="imports.files.imports">Imports</T>} title={title} subtitle={subtitle}>
         <Button asChild variant="outline">
           <Link to="/settings?view=records"><T id="imports.files.all-imports">All imports</T></Link>
         </Button>

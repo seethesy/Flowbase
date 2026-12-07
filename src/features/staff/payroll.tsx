@@ -139,7 +139,7 @@ export function PayrollPage() {
   ];
   return (
     <>
-      <PageHeader
+      <PageHeader pageKey="staff.payroll"
         title={<T id="payroll.payroll-page.payroll">Payroll</T>}
         subtitle={<T id="payroll.payroll-page.pay-rates-hours">Pay rates, hours worked and pay exceptions. Only Admin and Technical see this tab.</T>}
         eyebrow={<T id="payroll.payroll-page.staffing">STAFFING</T>}
