@@ -18,7 +18,7 @@ test("lists orphaned edits; Delete removes one and Move to key re-keys another (
       layout: { version: 1, blocks: [{ kind: "builtin", id: "gone-section", x: 0, y: 0, w: 12, h: 8 }], tables: {}, fieldBoxes: {} },
     });
   });
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await startEditing(page);
   // FLOW-576: they are listed in the editor panel's Deleted tab.
   await openPanel(page, "Deleted");

@@ -35,13 +35,11 @@ test("each heading opens on its Overview, and the old tabs keep their URLs (AC1,
     else await expect(page.getByText("No pinned note. Pin one from a Notes tab.")).toBeVisible();
   }
   // FLOW-340: the Sales tracker is under Analytics now.
-  await page.goto("/#/sales");
-  await expect(page).toHaveURL(/#\/sales\/analytics$/);
+  await page.goto("/#/sales/analytics");
   await expect(tabs(page, "Sales").filter({ hasText: "Analytics" })).toHaveAttribute("aria-current", "page");
   await page.goto("/#/documents");
   await expect(page.getByRole("heading", { name: "Documents", level: 1 })).toBeVisible();
-  await page.goto("/#/reports/operations");
-  await expect(page).toHaveURL(/#\/sales\/time-tracking$/);
+  await page.goto("/#/sales/time-tracking");
   await expect(tabs(page, "Sales").filter({ hasText: "Time Tracking" })).toHaveAttribute("aria-current", "page");
   await page.goto("/#/marketing");
   await expect(tabs(page, "Marketing").filter({ hasText: "Photos" })).toHaveAttribute("aria-current", "page");

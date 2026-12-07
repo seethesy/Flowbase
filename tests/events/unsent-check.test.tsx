@@ -28,7 +28,7 @@ function Mover({ to, onMove }: { to: string; onMove: (extras: { paymentMethod?: 
 }
 const renderMover = (to: string, onMove: (extras: { paymentMethod?: string | null }) => void) =>
   render(
-    <MemoryRouter initialEntries={["/events"]}>
+    <MemoryRouter initialEntries={["/events/overview"]}>
       <Routes><Route path="*" element={<Mover to={to} onMove={onMove} />} /></Routes>
     </MemoryRouter>,
   );

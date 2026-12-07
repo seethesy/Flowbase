@@ -17,6 +17,7 @@ import {
   isOpenLeadStatus,
   leadChannelSchema,
   leadIntakeSchema,
+  pastImportLostReason,
   leadManualSchema,
   intakeBudget,
   leadNeedsReview,
@@ -42,7 +43,7 @@ import { ApiError, forbidden, notFound } from "../../hono";
 import { emitDomainEvent } from "../../jobs/queue";
 import { can, leadScope, mayCloseLead, type Scope } from "../../policy";
 import { businessInstant, changeEventStatus, eventChangedEffects, savePaymentMethodAtClosing } from "../events/events";
-import { utcToBusinessTime } from "../../../shared/time";
+import { businessToday, utcToBusinessTime } from "../../../shared/time";
 import { auditLead, leadSnapshot } from "./lead-audit";
 import { dismissWarning, leadWarnings, needsReviewFilter } from "./lead-warnings";
 import { setArchived } from "../settings/archive";
@@ -204,6 +205,8 @@ export async function createLead(
       }
     }
     const receivedAt = lead.receivedAt ? new Date(lead.receivedAt) : new Date();
+    // FLOW-625: a past lead email imported for an event that already happened.
+    const pastLost = Boolean(lead.pastImport && lead.eventDate && lead.eventDate < businessToday());
     const [row] = await tx
       .insert(events)
       .values({
@@ -226,7 +229,8 @@ export async function createLead(
         budget: intakeBudget(lead),
         message: lead.message,
         rawPayload: lead.rawPayload ?? null,
-        status: "inquiry",
+        status: pastLost ? "lost" : "inquiry",
+        lostReason: pastLost ? pastImportLostReason : "",
         assignedSalespersonId: options.assignedSalespersonId ?? null,
         createdBy: options.createdBy ?? null,
         updatedBy: options.createdBy ?? null,
@@ -239,6 +243,16 @@ export async function createLead(
       createdBy: options.createdBy ?? null,
       updatedBy: options.createdBy ?? null,
     });
+    if (pastLost)
+      await tx.insert(eventStatusHistory).values({
+        eventId: row.id,
+        fromStatus: "inquiry",
+        toStatus: "lost",
+        reason: pastImportLostReason,
+        manual: false,
+        createdBy: options.createdBy ?? null,
+        updatedBy: options.createdBy ?? null,
+      });
     await emitDomainEvent(tx, {
       name: lead.channel === "collector" ? "lead.collected" : "lead.received",
       entityId: row.id,

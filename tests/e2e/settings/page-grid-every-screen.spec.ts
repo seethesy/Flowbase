@@ -12,23 +12,23 @@ import { startEditing, cancelEditing, saveAndExit, saveChanges, inspectorTab } f
 // have no page grid (FLOW-283).
 
 const screens = [
-  "/", "/leads", "/leads/dashboard", "/leads/contracts", "/leads/payment", "/clients", "/contracts", "/proposals", "/sales", "/sales/reports",
-  "/sales/overview", "/sales/time-tracking", "/marketing/overview", "/documents/overview", "/reports/overview",
+  "/", "/leads", "/leads/dashboard", "/leads/contracts", "/leads/payment", "/proposals", 
+  "/sales/overview", "/sales/time-tracking", "/marketing/overview", "/documents/overview", 
   // FLOW-340/341: the new Sales and Marketing tabs.
   "/sales/past-events", "/sales/past-events?view=lost", "/sales/network", "/sales/network?view=venues",
   "/sales/network?view=corporate", "/sales/network?view=industry", "/sales/analytics", "/sales/analytics?view=reports",
   "/sales/analytics?view=marketing", "/marketing/socials", "/marketing/movies", "/marketing/other-events", "/marketing/seo",
   "/marketing/website", "/marketing/analytics",
-  "/inventory", "/inventory/order", "/inventory/orders", "/purchasing", "/inventory/low-stock", "/kitchen/orders",
-  "/approvals", "/kitchen/ingredients", "/inventory/bar", "/inventory/master", "/inventory/counts",
-  "/recipes", "/kitchen/overview", "/kitchen/menus", "/recipes/client", "/events", "/events/overview", "/calendar",
-  "/beos", "/day-of", "/production", "/venues", "/vendors", "/staff", "/staffing/schedule", "/staffing/payroll",
+  "/inventory", "/inventory/order", 
+  "/approvals", "/kitchen/ingredients", "/inventory/bar", 
+  "/recipes", "/kitchen/overview", "/kitchen/menus", "/recipes/client", "/events/overview", 
+  "/beos", "/production", "/vendors", "/staff", "/staffing/schedule", "/staffing/payroll",
   "/marketing", "/kitchen/photos", "/documents", "/profile", "/tasks", "/tasks/all", "/tasks/templates", "/sops",
-  "/reports", "/settings", "/settings?view=staff", "/settings?view=lists", "/settings?view=events", "/settings?view=inventory",
+  "/settings", "/settings?view=staff", "/settings?view=lists", "/settings?view=events", "/settings?view=inventory",
   "/settings?view=imports", "/settings?view=connections", "/settings?view=history",
-  // Not /settings/collector or /reports/operations (which shows the collector's
-  // health): their SMS outbox endpoint has no shared response contract yet,
-  // which the fixture rejects on any visit.
+  // Not /settings/collector (which shows the collector's health): its SMS
+  // outbox endpoint has no shared response contract yet, which the fixture
+  // rejects on any visit.
   // FLOW-471/472/475: Users, Roles & permissions, Fields, Locations, Categories,
   // Imports and Archived are cards on the Staff, History and (FLOW-626) Lists,
   // Events, Inventory and Imports tabs.

@@ -41,41 +41,11 @@ export async function runEmailCollector(options: EmailRunOptions): Promise<Colle
   let status: CollectorRunStatus = "ok";
   let message = "";
   let posted = 0;
-  const counts = { emails: 0, leads: 0, ignored: 0, other: 0, invalid: 0 };
-  const unrecognized: Record<string, number> = {};
+  const tally = emptyTally();
   try {
     const ids = await options.mailbox.search(query, options.limit ?? DEFAULT_LIMIT);
-    const leads: CollectedLead[] = [];
-    for (const id of ids) {
-      const email = await options.mailbox.read(id);
-      counts.emails += 1;
-      const parsed = parseNotification(email);
-      if (parsed.kind === "other") counts.other += 1;
-      else if (parsed.kind === "ignored") counts.ignored += 1;
-      else if (parsed.kind === "unrecognized")
-        unrecognized[parsed.site] = (unrecognized[parsed.site] ?? 0) + 1;
-      else {
-        const { site, ...details } = parsed.lead;
-        const result = collectedLeadSchema.safeParse({
-          ...details,
-          site,
-          sourceRecordId: leadRecordId(site, details.sourceLeadId ?? id, details),
-        });
-        if (result.success) leads.push(result.data);
-        else {
-          counts.invalid += 1;
-          // Field names only; never the values.
-          log({
-            event: "collector_email_invalid",
-            site,
-            fields: result.error.issues.map((issue) => issue.path.join(".")),
-          });
-        }
-      }
-    }
-    counts.leads = leads.length;
+    const leads = await readLeads(options.mailbox, ids, tally, log);
     // Oldest first, so a later message from the same client is the newest version.
-    leads.sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)));
     for (const lead of leads) {
       await options.ingest.postLeads([lead]);
       posted += 1;
@@ -84,6 +54,7 @@ export async function runEmailCollector(options: EmailRunOptions): Promise<Colle
     status = error instanceof GmailAuthError ? "needs_login" : "error";
     message = error instanceof Error ? error.message : "The mailbox could not be read.";
   }
+  const { counts, unrecognized } = tally;
   const unrecognizedTotal = Object.values(unrecognized).reduce((sum, n) => sum + n, 0);
   const summary = emailRunSummary(counts, unrecognized);
   if (unrecognizedTotal) log({ event: "collector_email_unrecognized", ...unrecognized });
@@ -102,4 +73,56 @@ export async function runEmailCollector(options: EmailRunOptions): Promise<Colle
     .postRun(run)
     .catch((error: Error) => log({ event: "collector_run_post_failed", error: error.message }));
   return run;
+}
+
+// What reading a batch of emails found; shared with the past-email import.
+export type EmailTally = {
+  counts: { emails: number; leads: number; ignored: number; other: number; invalid: number };
+  unrecognized: Record<string, number>;
+};
+
+export const emptyTally = (): EmailTally => ({
+  counts: { emails: 0, leads: 0, ignored: 0, other: 0, invalid: 0 },
+  unrecognized: {},
+});
+
+// Reads and parses each email; returns its leads oldest first. The record id is
+// computed from the lead's details alone, so the scheduled run and the past-email
+// import (FLOW-625) give the same email the same id, and the Worker keeps one.
+export async function readLeads(
+  mailbox: Mailbox,
+  ids: string[],
+  tally: EmailTally,
+  log: (event: Record<string, unknown>) => void,
+): Promise<CollectedLead[]> {
+  const leads: CollectedLead[] = [];
+  for (const id of ids) {
+    const email = await mailbox.read(id);
+    tally.counts.emails += 1;
+    const parsed = parseNotification(email);
+    if (parsed.kind === "other") tally.counts.other += 1;
+    else if (parsed.kind === "ignored") tally.counts.ignored += 1;
+    else if (parsed.kind === "unrecognized")
+      tally.unrecognized[parsed.site] = (tally.unrecognized[parsed.site] ?? 0) + 1;
+    else {
+      const { site, ...details } = parsed.lead;
+      const result = collectedLeadSchema.safeParse({
+        ...details,
+        site,
+        sourceRecordId: leadRecordId(site, details.sourceLeadId ?? id, details),
+      });
+      if (result.success) leads.push(result.data);
+      else {
+        tally.counts.invalid += 1;
+        // Field names only; never the values.
+        log({
+          event: "collector_email_invalid",
+          site,
+          fields: result.error.issues.map((issue) => issue.path.join(".")),
+        });
+      }
+    }
+  }
+  tally.counts.leads += leads.length;
+  return leads.sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)));
 }

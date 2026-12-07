@@ -56,7 +56,7 @@ test("roles that can't read proposals get no Pricing tab (AC1)", async ({ browse
   const context = await browser.newContext();
   const page = await context.newPage();
   await mockBrowserAuth(page, { userId: partTime.id });
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await expect(page.getByRole("navigation", { name: "Sales pages" }).getByRole("link")).toHaveText(["Overview", "Past Events", "Network", "Time Tracking"]);
   await context.close();
 });

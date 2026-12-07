@@ -82,7 +82,7 @@ test.describe("FLOW-594: organizers fill their row", () => {
 
   test("an empty table in a 360 px row is 360 px tall with its message centered (AC2)", async ({ page }) => {
     await page.setViewportSize(desktop);
-    await page.goto("/#/venues");
+    await page.goto("/#/sales/network?view=venues");
     await expect(page.getByRole("heading", { name: "Venues" }).first()).toBeVisible();
     // 40% of the 900 px reference screen: a 360 px row.
     expect((await putLayout(page, "venues.list", rowsDoc([row([10000], 4000)], [builtin("list", 0, 0)]))).status).toBe(200);
@@ -111,7 +111,7 @@ test.describe("FLOW-595: every organizer folds", () => {
     await page.setViewportSize(desktop);
     // A table under its filter row (the organizer folds as a whole) and a
     // card that folds itself (a Section).
-    await saveCodeLayout(page, "/venues");
+    await saveCodeLayout(page, "/sales/network?view=venues");
     await page.getByRole("button", { name: "Fold List" }).click();
     const block = viewBlock(page, "venues.list", "list");
     await expect(block).toHaveAttribute("data-folded", "true");
@@ -120,7 +120,7 @@ test.describe("FLOW-595: every organizer folds", () => {
     await expect(block.locator(".organizer-fold__summary")).toBeVisible();
     await saveCodeLayout(page, "/tasks");
     await page.getByRole("button", { name: "Fold My tasks" }).click();
-    for (const [path, name] of [["/venues", "List"], ["/tasks", "My tasks"]] as const) {
+    for (const [path, name] of [["/sales/network?view=venues", "List"], ["/tasks", "My tasks"]] as const) {
       await page.goto(`/#${path}`);
       await expect(page.getByRole("button", { name: `Unfold ${name}` })).toHaveAttribute("aria-expanded", "false");
     }
@@ -129,7 +129,7 @@ test.describe("FLOW-595: every organizer folds", () => {
     const context = await browser.newContext();
     const second = await context.newPage();
     await mockBrowserAuth(second, { userId: other.id });
-    for (const [path, name] of [["/venues", "List"], ["/tasks", "My tasks"]] as const) {
+    for (const [path, name] of [["/sales/network?view=venues", "List"], ["/tasks", "My tasks"]] as const) {
       await second.goto(`/#${path}`);
       await expect(second.getByRole("button", { name: `Fold ${name}` })).toHaveAttribute("aria-expanded", "true");
     }
@@ -138,7 +138,7 @@ test.describe("FLOW-595: every organizer folds", () => {
 
   test("an organizer the Admin set to start folded starts folded for someone who never touched it (AC3)", async ({ page }) => {
     await page.setViewportSize(desktop);
-    for (const [path, key, name] of [["/venues", "venues.list", "List"], ["/tasks", "tasks.dashboard", "Managing"]] as const) {
+    for (const [path, key, name] of [["/sales/network?view=venues", "venues.list", "List"], ["/tasks", "tasks.dashboard", "Managing"]] as const) {
       await saveCodeLayout(page, path);
       await startEditing(page);
       await select(page, namedBlock(page, key, name), name);
@@ -153,7 +153,7 @@ test.describe("FLOW-595: every organizer folds", () => {
 
   test("the fold arrow doesn't crowd a card's head, with the editor open at 1280×800", async ({ page }) => {
     await page.setViewportSize(desktop);
-    await saveCodeLayout(page, "/venues");
+    await saveCodeLayout(page, "/sales/network?view=venues");
     await expectNoCrowding(viewBlock(page, "venues.list", "list"));
     await startEditing(page);
     await expect(page.locator('[data-grid-key="page:venues.list"][data-block-id="list"] .section-fold')).toBeVisible();
@@ -168,7 +168,7 @@ test.describe("FLOW-596: one table look", () => {
     await browserDb(async (db) => {
       await db.insert(proposals).values({ id: "f0000000-0000-4000-8000-000000000001", eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal" });
     });
-    await page.goto("/#/sales");
+    await page.goto("/#/sales/analytics");
     const card = page.locator(".table-card").filter({ has: page.getByRole("columnheader", { name: "Client / record" }) });
     await expect(card.getByText("Gala proposal")).toBeVisible();
     await expect(card.locator(".pagination")).toBeVisible();

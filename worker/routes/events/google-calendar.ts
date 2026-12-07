@@ -35,7 +35,7 @@ export function googleCalendarRoutes(options: { withDb?: RunWithDb }) {
       }),
     ).catch((error) => {
       console.error("google_connect_failed", error instanceof Error ? error.message : String(error));
-      return "/#/calendar?google=failed";
+      return "/#/events/overview?google=failed";
     });
     deleteCookie(c, BROWSER_COOKIE, { path: CALLBACK_PATH, secure: true, httpOnly: true, sameSite: "Lax" });
     const base = (c.env?.APP_URL ?? "").replace(/\/$/, "");

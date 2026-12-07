@@ -19,7 +19,9 @@ export type NavTab = {
   copyId: string;
   name: string;
   to: string;
-  // Other URL prefixes this tab owns, e.g. event pages live under Calendar.
+  // Other URL prefixes whose pages below them this tab owns, e.g. event pages
+  // (/events/<id>) live under Events › Overview. The prefix itself is no page
+  // (FLOW-616: its old list address was removed), so it is not owned.
   also?: string[];
   visible?: Visibility;
   // An Admin's own tab (FLOW-405): its name is plain text, not live wording.
@@ -97,8 +99,7 @@ export const navigationGroups: NavGroup[] = [
   {
     copyId: "events",
     name: "Events",
-    // The calendar with its events table is the Overview (FLOW-294); /calendar
-    // and the removed Day-of board redirect to it.
+    // The calendar with its events table is the Overview (FLOW-294).
     tabs: [
       { copyId: "overview", name: "Overview", to: "/events/overview", also: ["/events"], visible: "events.read" },
       // Every event's BEO (FLOW-265).
@@ -277,7 +278,6 @@ const subPages: Record<string, NavLabel> = {
   "/tasks/all": { copyId: "all-tasks", label: "All tasks" },
   "/tasks/templates": { copyId: "templates", label: "Templates" },
   "/sops/new": { copyId: "new-sop", label: "New SOP" },
-  "/inventory/orders": { copyId: "order-lists", label: "Order lists" },
   "/recipes/client": { copyId: "client-recipe-book", label: "Client recipe book" },
   "/settings/collector": { copyId: "collector-health", label: "Collector health" },
   "/settings/usage": { copyId: "usage", label: "Usage" },
@@ -364,6 +364,8 @@ export const firstVisiblePage = (actor: Actor | null): string | null =>
 
 const owns = (prefix: string, pathname: string) =>
   prefix === "/" ? pathname === "/" : pathname === prefix || pathname.startsWith(`${prefix}/`);
+// An `also` prefix owns only the pages below it.
+const ownsBelow = (prefix: string, pathname: string) => pathname.startsWith(`${prefix}/`);
 
 export type NavMatch = { group: NavGroup; tab: NavTab; prefix: string };
 // The heading and tab a URL belongs to: the longest owned prefix wins, so
@@ -376,7 +378,7 @@ export function matchNavigation(pathname: string, preferredGroup?: string): NavM
   for (const group of arrangedGroups(true))
     for (const tab of group.tabs)
       for (const prefix of [tab.to, ...(tab.also ?? [])]) {
-        if (!owns(prefix, pathname)) continue;
+        if (prefix === tab.to ? !owns(prefix, pathname) : !ownsBelow(prefix, pathname)) continue;
         const longer = !best || prefix.length > best.prefix.length;
         const preferred =
           best && prefix.length === best.prefix.length && group.name === preferredGroup;
@@ -433,10 +435,6 @@ export function breadcrumbTrail(
     if (match.group.tabs.length > 1)
       crumbs.push({ copyId: match.tab.copyId, label: match.tab.name, to: match.tab.to, ...(match.tab.custom ? { plain: true } : {}) });
     covered = match.prefix;
-    // A tab's other list page, e.g. All events under Calendar. Its records skip
-    // it: Events / Calendar / <event>.
-    if (match.prefix !== match.tab.to && path === match.prefix && subPages[path])
-      crumbs.push({ ...subPages[path], to: path });
   } else {
     const other = Object.keys(otherPages).find((prefix) => owns(prefix, path));
     if (!other) return finish([...crumbs, { copyId: "page-not-found", label: "Page not found" }]);

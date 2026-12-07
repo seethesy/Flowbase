@@ -8,16 +8,16 @@ New Message from Jordan Sample to Events by Example Caterer
 Hello! We are still looking for a caterer. We would like a buffet dinner with a grazing table for about 120 guests.<br />
 
 Reply:
-http://email.partner.theknot.example/c/reply-token
+http://email.partner.theknot.com/c/reply-token
 or respond by replying to this email
 
-Your messages may be monitored for quality, safety, and security according to our Acceptable Content Policy: http://email.partner.theknot.example/c/policy-token
+Your messages may be monitored for quality, safety, and security according to our Acceptable Content Policy: http://email.partner.theknot.com/c/policy-token
 
 ----------------------------------------------------------------
 
 View Read Receipts!
 When you use The Knot email platform you can see when couples read your messages! Log in to your account to view message status updates:
-http://email.partner.theknot.example/c/receipts-token
+http://email.partner.theknot.com/c/receipts-token
 
 ----------------------------------------------------------------
 Couple Info
@@ -27,7 +27,7 @@ Wedding date: Sat 1/30/2027
 Wedding location: Washington, DC
 
 View more info:
-http://email.partner.theknot.example/c/info-token
+http://email.partner.theknot.com/c/info-token
 
 ----------------------------------------------------------------
 Have a question? Give us a call at 800-555-0100 or email us help@theknot.example

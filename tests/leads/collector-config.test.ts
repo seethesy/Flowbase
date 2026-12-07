@@ -154,6 +154,7 @@ describe("lead mailbox configuration (FLOW-427)", () => {
       credentials: { clientId: "client-id", clientSecret: "client-secret", refreshToken: "refresh-token" },
       query: "",
       lookbackDays: 3,
+      importSince: null,
     });
     expect(config.sites).toEqual([]);
     expect(config.warnings).toEqual([]);

@@ -9,7 +9,7 @@ test("part-time kitchen staff can read venues without creation or user managemen
       (u) => u.role === "part_time_staff",
     )!.id,
   });
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await expect(
     page.getByRole("heading", { name: "Venues", exact: true }),
   ).toBeVisible();

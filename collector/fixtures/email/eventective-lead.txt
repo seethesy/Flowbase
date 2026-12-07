@@ -1,0 +1,23 @@
+Eventective
+
+You have a new event request!
+
+Event Type: Corporate Holiday Party
+Event Date: 12/17/2027
+Number of Guests: 120
+Location: Exampleville, MD
+Budget: $40 - $60 / person
+Lead ID: EV-48213
+
+Contact: Casey Sample
+Email: casey.sample@example.com
+Phone: (555) 010-0142
+
+Message:
+Looking for a plated dinner with a vegetarian option and an open bar for our team.
+
+Respond to this request:
+https://www.eventective.com/myeventective/#/crm/Event/Lead/48213
+
+Eventective, Example City
+Manage notifications ( https://www.eventective.com/myeventective/notifications )

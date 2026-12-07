@@ -8,7 +8,7 @@ import { startEditing, saveAndExit, saveChanges, tableSettings, blockTab, addTil
 const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
 
 test("saves columns and a text block for everyone, then resets the page", async ({ page, browser }) => {
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await expect(page.getByRole("columnheader", { name: /Address/ })).toBeVisible();
   await startEditing(page);
   const toolbar = page.getByRole("toolbar", { name: "Page layout" });
@@ -40,7 +40,7 @@ test("saves columns and a text block for everyone, then resets the page", async 
   const context = await browser.newContext();
   const other = await context.newPage();
   await mockBrowserAuth(other, { userId: salesperson.id });
-  await other.goto("/#/venues");
+  await other.goto("/#/sales/network?view=venues");
   await expect(other.getByRole("heading", { name: "Partner venues" })).toBeVisible();
   await expect(other.getByRole("columnheader", { name: /Address/ })).toHaveCount(0);
   await expect(other.getByRole("toolbar", { name: "Page layout" })).toHaveCount(0);

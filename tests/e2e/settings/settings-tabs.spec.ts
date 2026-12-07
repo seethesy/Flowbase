@@ -56,13 +56,6 @@ test("FLOW-626 AC3: old Records links open Lists, or the tab holding the card th
   await page.goto("/#/settings?view=records&card=drink-packages");
   await expect(page).toHaveURL(/#\/settings\?view=inventory$/);
   await expect(page.getByRole("heading", { name: "Drink packages", exact: true })).toBeVisible();
-  // The former Settings pages land on their card's tab.
-  await page.goto("/#/settings/fields");
-  await expect(page).toHaveURL(/#\/settings\?view=events$/);
-  await page.goto("/#/settings/locations");
-  await expect(page).toHaveURL(/#\/settings\?view=inventory$/);
-  await page.goto("/#/settings/imports");
-  await expect(page).toHaveURL(/#\/settings\?view=imports$/);
   // The Lists hint links to Locations on Inventory.
   await page.goto("/#/settings?view=lists");
   await page.locator("#record-panel").getByRole("link", { name: "Locations", exact: true }).click();

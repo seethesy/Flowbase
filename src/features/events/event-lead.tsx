@@ -280,14 +280,16 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
               {l.firstResponseSeconds === null ? <T id="lead-detail.lead-detail.not-yet">Not yet</T> : duration(l.firstResponseSeconds)}
             </InfoItem>}
             <InfoItem label={<T id="lead-detail.lead-detail.source-lead">Source lead</T>} editing={editing} input={field("sourceLeadId", "Source lead")}>
-              {l.sourceLeadUrl ? (
-                <a href={l.sourceLeadUrl} target="_blank" rel="noreferrer">
-                  {l.sourceLeadId || <T id="lead-detail.lead-detail.open-on-source">Open on source</T>}
-                </a>
-              ) : (
-                l.sourceLeadId || "—"
-              )}
+              {l.sourceLeadId || "—"}
             </InfoItem>
+            {/* FLOW-624: one click to the lead on its site, to reply there. */}
+            {!editing && l.sourceLeadUrl && (
+              <InfoItem label={<T id="lead-detail.lead-detail.on-site">On the site</T>}>
+                <a href={l.sourceLeadUrl} target="_blank" rel="noreferrer">
+                  <T id="lead-detail.lead-detail.open-on-site" values={{ source: l.source }}>{"Open on {source} ↗"}</T>
+                </a>
+              </InfoItem>
+            )}
             {editing && <InfoItem label={<T id="lead-detail.lead-detail.source-lead-link">Source lead link</T>} editing
               input={<input aria-label="Source lead link" type="url" value={draft?.sourceLeadUrl ?? ""} onChange={(event) => set("sourceLeadUrl", event.target.value)} />}>
               {l.sourceLeadUrl || "—"}

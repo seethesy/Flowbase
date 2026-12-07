@@ -73,7 +73,7 @@ test("reordering Sales tabs with the keyboard changes the order and the heading'
   const after = await tabNames(page);
   expect(after.slice(0, 2)).toEqual([before[1], "Overview"]);
 
-  const { other, close } = await asSalesperson(page, "/#/calendar");
+  const { other, close } = await asSalesperson(page, "/#/events/overview");
   await sidebar(other).getByRole("link", { name: "Sales" }).click();
   await expect(other).toHaveURL(/#\/sales\/past-events$/);
   await close();
@@ -115,7 +115,7 @@ test("Admin adds and renames a heading of their own, and moves it up (FLOW-405 A
   await expect(page.getByRole("complementary", { name: "Sidebar preview" })).toContainText("Vendor partners");
   await page.getByRole("button", { name: "Move Vendor partners up", exact: true }).click();
   await saveNavigation(page);
-  await page.goto("/#/calendar");
+  await page.goto("/#/events/overview");
   await sidebar(page).getByRole("link", { name: "Vendor partners" }).click();
   // The address keeps the id it was created with.
   await expect(page).toHaveURL(/#\/partners\/p\/overview$/);
@@ -130,7 +130,7 @@ test("Pricing moves under Events with a receipt icon; its page and wording stay 
   await picker.getByRole("searchbox", { name: "Search icons" }).fill("rece");
   await picker.getByRole("button", { name: "Receipt" }).click();
   await saveNavigation(page);
-  await page.goto("/#/events");
+  await page.goto("/#/events/overview");
   const events = page.getByRole("navigation", { name: "Events pages" });
   const pricing = events.getByRole("link", { name: "Pricing" });
   await expect(pricing).toBeVisible();

@@ -5,6 +5,8 @@ import { GmailAuthError, gmailMailbox, htmlToText, toNotification } from "../../
 import {
   defaultGmailQuery,
   emailDate,
+  leadLinkFrom,
+  leadSites,
   parseNotification,
   type NotificationEmail,
 } from "../../collector/src/email/parse.ts";
@@ -86,10 +88,20 @@ describe("notification email parsers", () => {
       }),
     ).toEqual({ kind: "ignored", site: "perfect_venue" });
     expect(
-      parseNotification({ ...perfectVenue, from: "Bark <team@bark.com>", subject: "New lead" }),
+      parseNotification({
+        ...perfectVenue,
+        from: "Bark <team@bark.com>",
+        subject: "New lead",
+        text: "Sign in to see this lead.",
+      }),
     ).toEqual({ kind: "unrecognized", site: "bark" });
     expect(
-      parseNotification({ ...perfectVenue, from: "x@mail.eventective.com", subject: "Inquiry" }),
+      parseNotification({
+        ...perfectVenue,
+        from: "x@mail.eventective.com",
+        subject: "New inquiry",
+        text: "Sign in to see this request.",
+      }),
     ).toEqual({ kind: "unrecognized", site: "eventective" });
     // A The Knot staff address is not a couple's relay address.
     expect(
@@ -198,7 +210,7 @@ describe("mailbox run", () => {
     pv: perfectVenue,
     wp: weddingPro,
     reset: { ...perfectVenue, id: "reset", from: "hello@perfectvenue.com", subject: "Reset password instructions" },
-    bark: { ...perfectVenue, id: "bark", from: "team@bark.com", subject: "A new customer" },
+    bark: { ...perfectVenue, id: "bark", from: "team@bark.com", subject: "A new customer", text: "Sign in to see the details." },
   };
   const mailbox = {
     search: vi.fn(async () => Object.keys(emails)),
@@ -251,5 +263,128 @@ describe("mailbox run", () => {
     expect(run).toMatchObject({ status: "needs_login", leadsFound: 0 });
     expect(run.message).toContain("invalid_grant");
     expect(runs).toHaveLength(1);
+  });
+});
+
+// FLOW-623: Bark and Eventective lead emails. No real sample was available, so
+// the fixtures are invented in the layouts both sites' lead pages use (best-guess
+// parsers, Ash 2026-12-07).
+const bark: NotificationEmail = {
+  id: "msg-bark-1",
+  threadId: "thr-bark-1",
+  from: "Bark <team@bark.com>",
+  subject: "Sam is looking for a Caterer",
+  receivedAt: "2026-11-28T14:00:00.000Z",
+  text: fixture("bark-lead.txt"),
+};
+
+const eventective: NotificationEmail = {
+  id: "msg-ev-1",
+  threadId: "thr-ev-1",
+  from: "Eventective <noreply@eventective.com>",
+  subject: "New Event Request from Casey Sample",
+  receivedAt: "2026-11-27T16:30:00.000Z",
+  text: fixture("eventective-lead.txt"),
+};
+
+describe("Bark and Eventective lead emails (FLOW-623)", () => {
+  it("reads an invented Bark lead email with source Bark (AC1)", () => {
+    const parsed = parseNotification(bark);
+    expect(parsed.kind).toBe("lead");
+    if (parsed.kind !== "lead") return;
+    expect(parsed.lead).toMatchObject({
+      site: "bark",
+      source: "Bark",
+      sourceLeadId: "7f3a9c21",
+      receivedAt: "2026-11-28T14:00:00.000Z",
+      purchased: false,
+      name: "Sam",
+      email: "",
+      phone: "",
+      eventDate: "2027-05-08",
+      guestCount: 50,
+      location: "Exampletown, VA 00000",
+      eventType: "Birthday party",
+      budget: "$25 - $35",
+      message: "We would love a taco bar and a dessert table for my mom's 60th.",
+    });
+    expect(parsed.lead.raw).toMatchObject({ layout: "best-guess", guestText: "50 - 75 guests" });
+  });
+
+  it("reads an invented Eventective lead email with source Eventective (AC2)", () => {
+    const parsed = parseNotification(eventective);
+    expect(parsed.kind).toBe("lead");
+    if (parsed.kind !== "lead") return;
+    expect(parsed.lead).toMatchObject({
+      site: "eventective",
+      source: "Eventective",
+      sourceLeadId: "EV-48213",
+      purchased: true,
+      name: "Casey Sample",
+      email: "casey.sample@example.com",
+      phone: "(555) 010-0142",
+      eventDate: "2027-12-17",
+      guestCount: 120,
+      location: "Exampleville, MD",
+      eventType: "Corporate Holiday Party",
+      budget: "$40 - $60 / person",
+      message: "Looking for a plated dinner with a vegetarian option and an open bar for our team.",
+    });
+  });
+
+  it("skips a newsletter and reports a lead email it can't read (AC3)", () => {
+    expect(
+      parseNotification({ ...bark, subject: "5 tips to win more jobs", text: fixture("bark-newsletter.txt") }),
+    ).toEqual({ kind: "ignored", site: "bark" });
+    expect(
+      parseNotification({ ...eventective, subject: "Your monthly listing report", text: "Views: 12" }),
+    ).toEqual({ kind: "ignored", site: "eventective" });
+    expect(
+      parseNotification({ ...eventective, subject: "New Event Request from Jamie Example", text: fixture("eventective-malformed.txt") }),
+    ).toEqual({ kind: "unrecognized", site: "eventective" });
+    // Lead fields under a subject it doesn't know: a layout to look at, not a guess.
+    expect(parseNotification({ ...eventective, subject: "Hello from Eventective" })).toEqual({
+      kind: "unrecognized",
+      site: "eventective",
+    });
+  });
+
+  it("gives the same email the same record id every time (AC4)", async () => {
+    const posted: CollectedLead[] = [];
+    const ingest: Ingest = { postLeads: async (batch) => void posted.push(...batch), postRun: async () => undefined };
+    const mailbox = { search: async () => ["bark", "ev"], read: async (id: string) => (id === "bark" ? bark : eventective) };
+    await runEmailCollector({ mailbox, ingest, log: () => undefined });
+    await runEmailCollector({ mailbox, ingest, log: () => undefined });
+    expect(posted).toHaveLength(4);
+    expect(new Set(posted.map((lead) => lead.sourceRecordId)).size).toBe(2);
+  });
+});
+
+describe("the lead's link on its site (FLOW-624)", () => {
+  const linkOf = (email: NotificationEmail) => {
+    const parsed = parseNotification(email);
+    return parsed.kind === "lead" ? parsed.lead.sourceLeadUrl : undefined;
+  };
+
+  it("keeps each site's View / Respond link, tracking redirects as given (AC1)", () => {
+    expect(linkOf(perfectVenue)).toBe("https://u000000.ct.sendgrid.net/ls/click?upn=reply-token");
+    // The Knot still sends http:// tracking links; stored as https.
+    expect(linkOf(weddingPro)).toBe("https://email.partner.theknot.com/c/reply-token");
+    expect(linkOf(bark)).toBe("https://www.bark.com/sellers/leads/7f3a9c21/?utm_source=email");
+    expect(linkOf(eventective)).toBe("https://www.eventective.com/myeventective/#/crm/Event/Lead/48213");
+  });
+
+  it("ignores a link to any other domain (AC2)", () => {
+    const parsed = parseNotification({ ...perfectVenue, text: fixture("other-domain-link.txt") });
+    expect(parsed.kind).toBe("lead");
+    if (parsed.kind !== "lead") return;
+    expect(parsed.lead.sourceLeadUrl).toBeUndefined();
+    const site = leadSites.find((entry) => entry.site === "bark")!;
+    expect(leadLinkFrom("View lead\nhttps://bark.com.example.net/leads/1", site)).toBe("");
+    expect(leadLinkFrom("View lead\nhttps://user:pw@www.bark.com/leads/1", site)).toBe("");
+    expect(leadLinkFrom("View lead\nhttps://www.bark.com:8443/leads/1", site)).toBe("");
+    expect(leadLinkFrom("View lead\njavascript:alert(1)", site)).toBe("");
+    // Only the labelled link: an unsubscribe link on the site's domain is not the lead.
+    expect(leadLinkFrom("Unsubscribe ( https://www.bark.com/unsubscribe/1 )", site)).toBe("");
   });
 });

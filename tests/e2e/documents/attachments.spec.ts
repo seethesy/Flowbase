@@ -3,7 +3,7 @@ import { seedRecords } from "../database";
 import { mockAttachmentsApi } from "../mock-api";
 
 const openNewVenue = async (page: Page) => {
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await page.getByRole("button", { name: "New Venue", exact: true }).click();
   await page
     .getByRole("dialog")

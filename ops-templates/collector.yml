@@ -11,6 +11,16 @@ on:
     # only at 8am, 10am, … 8pm New York time and exits at once otherwise.
     - cron: "0 0,1,12-23 * * *"
   workflow_dispatch:
+    inputs:
+      # FLOW-625: the one-time import of past lead emails, instead of a normal run.
+      import_past_emails:
+        description: "Import past lead emails (one-time, resumable) instead of a normal run"
+        type: boolean
+        default: false
+      import_since:
+        description: "Import start date, YYYY-MM-DD (empty: two years back)"
+        type: string
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -21,7 +31,9 @@ jobs:
     runs-on: ubuntu-latest
     # Setup takes about a minute; the collector starts no site after 3 minutes and
     # reads no lead after 3.5, which leaves room for the last page and saving state.
-    timeout-minutes: 5
+    # The past-email import (FLOW-625) stops itself after 45 minutes and continues
+    # where it left off when run again with the same start date.
+    timeout-minutes: ${{ inputs.import_past_emails && 55 || 5 }}
     steps:
       # A full commit SHA, never a tag or branch (FLOW-649): only a reviewed commit
       # committed here in the private ops repo runs with these secrets. Replace the
@@ -113,6 +125,9 @@ jobs:
           COLLECTOR_GMAIL_REFRESH_TOKEN: ${{ secrets.COLLECTOR_GMAIL_REFRESH_TOKEN }}
           COLLECTOR_GMAIL_QUERY: ${{ secrets.COLLECTOR_GMAIL_QUERY }}
           COLLECTOR_GMAIL_LOOKBACK_DAYS: ${{ secrets.COLLECTOR_GMAIL_LOOKBACK_DAYS }}
+          # The one-time past-email import (FLOW-625), only from a manual run.
+          COLLECTOR_GMAIL_IMPORT: ${{ inputs.import_past_emails && 'on' || '' }}
+          COLLECTOR_GMAIL_IMPORT_SINCE: ${{ inputs.import_since }}
           # Browser scrapers run only when this is "on".
           COLLECTOR_BROWSER_SITES: ${{ secrets.COLLECTOR_BROWSER_SITES }}
           COLLECTOR_BARK_BASE_URL: ${{ secrets.COLLECTOR_BARK_BASE_URL }}

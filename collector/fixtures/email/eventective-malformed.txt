@@ -1,0 +1,8 @@
+Eventective
+
+You have a new event request!
+
+Our system could not display the request details in this email.
+Sign in to see them.
+
+https://www.eventective.com/myeventective/

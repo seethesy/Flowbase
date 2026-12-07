@@ -119,7 +119,7 @@ test("an older response arriving last doesn't win, and back/forward keep the rig
   page,
 }) => {
   await seedRecords({ clients: [alpha, beta] });
-  await page.goto("/#/clients");
+  await page.goto("/#/sales/network");
   const releaseAlpha = await hold(page, exactly(alpha.id));
   await goTo(page, `#/clients/${alpha.id}`);
   await goTo(page, `#/clients/${beta.id}`);
