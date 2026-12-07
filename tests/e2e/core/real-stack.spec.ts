@@ -169,13 +169,12 @@ for (const role of ["admin", "salesperson"] as const) {
       name: "Chafing dish fuel",
       exact: true,
     });
-    await line.getByLabel("Counted (each)").fill("5");
-    await line
-      .getByRole("button", { name: "Save count for Chafing dish fuel" })
-      .click();
-    await expect(line.getByRole("status")).toContainText("Counted 5 each");
+    // FLOW-622: the row saves when it loses focus.
+    await line.getByRole("spinbutton", { name: "Count of Chafing dish fuel (each)" }).fill("5");
+    await line.getByRole("spinbutton", { name: "Count of Chafing dish fuel (each)" }).blur();
+    await expect(line.getByRole("status")).toHaveText("Saved");
     await page.reload();
-    await expect(line.getByRole("status")).toContainText("Counted 5 each");
+    await expect(line.getByRole("spinbutton", { name: "Count of Chafing dish fuel (each)" })).toHaveValue("5");
     if (role === "salesperson") {
       const statuses = await page.evaluate(
         async (ids) => {

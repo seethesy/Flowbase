@@ -3,10 +3,13 @@ import { useState } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useNavigate, useParams } from "react-router-dom";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Ellipsis, Minus, Plus } from "lucide-react";
 import {
   barCountStep,
+  countReasons,
+  countStepOf,
   fitsCountStep,
+  stepCount,
   type CountLine,
   type SectionKind,
   type StockCount,
@@ -20,20 +23,17 @@ import {
   ConfirmationDialog,
   LoadingSkeleton,
   ErrorText,
+  SearchInput,
 } from "../../components/shared";
 import { changeLabel, dateTimeLabel, quantityLabel } from "./inventory";
-import { T, useCopy, LabelT, joined } from "../../app/copy";
+import { T, useCopy } from "../../app/copy";
 import "./stock-counts.css";
 
-// Count mode (FLOW-82, FLOW-291): count a location (or kitchen storage) on a
-// phone, item by item in shelf order. Each saved count writes a count movement for
-// the difference, and an unfinished count can be resumed. Rentals are counted here
-// only by people who can change Master inventory directly.
-const subtypeLabels: Record<string, string> = {
-  ingredient: "Ingredient",
-  bar: "Bar",
-  supply: "Supply",
-};
+// Count mode (FLOW-82, FLOW-291, FLOW-622): pick the location, then count what
+// you see with − / + per item, on a phone, in shelf order. Each saved count
+// writes a count movement for the difference, and an unfinished count can be
+// resumed. Rentals are counted here only by people who can change Master
+// inventory directly; others submit them for approval from the item page.
 
 // "Start stock count" on the Inventory and Bar Inventory tabs (FLOW-291): pick a
 // location to count, or resume the count already open there.
@@ -71,115 +71,111 @@ export function StartCount({ kind = "location" }: { kind?: SectionKind }) {
   );
 }
 
+// One item of the count (FLOW-622): its name and unit and a large − / number / +
+// stepper (the number can be typed). In system and par stay hidden while
+// counting. The row saves on its own when it loses focus and shows "Saved";
+// the reason is optional, behind the row's ⋯ menu ("Count" when none).
 function CountLineRow({
   count,
   line,
-  autoFocus,
   onSaved,
 }: {
   count: StockCount;
   line: CountLine;
-  autoFocus: boolean;
   onSaved: (count: StockCount) => void;
 }) {
-  const optionalPlaceholder = useCopy("stock-counts.count-line-row.optional.placeholder", "Optional");
-  const [quantity, setQuantity] = useState(
-    line.counted ? String(line.counted.quantity) : "",
-  );
-  const [reason, setReason] = useState(line.counted?.reason ?? "");
+  const savedReason = line.counted && line.counted.reason !== "Count" ? line.counted.reason : "";
+  const [quantity, setQuantity] = useState(line.counted ? String(line.counted.quantity) : "");
+  const [reason, setReason] = useState(savedReason);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const editable = count.status === "open" && line.canCount;
-  // Beer and wine count to the nearest 0.5, liquor to the nearest 0.25.
-  const step = line.subtype === "bar" ? barCountStep(line.category) : null;
-  const save = async () => {
-    const amount = quantity.trim() === "" ? NaN : Number(quantity);
-    if (Number.isNaN(amount) || amount < 0)
-      return setError("Enter the quantity you counted.");
-    if (!fitsCountStep(amount, step))
-      return setError(`Round to the nearest ${step}.`);
-    setSaving(true);
+  // Beer and wine count to the nearest 0.5, liquor to the nearest 0.25; the
+  // stepper moves other items by 1.
+  const rounding = line.subtype === "bar" ? barCountStep(line.category) : null;
+  const step = countStepOf(line);
+  const unit = unitLabel(line.unit);
+  const save = async (nextQuantity = quantity, nextReason = reason) => {
+    if (nextQuantity.trim() === "") return;
+    const amount = Number(nextQuantity);
+    if (Number.isNaN(amount) || amount < 0) return setError("Enter the quantity you counted.");
+    if (!fitsCountStep(amount, rounding)) return setError(`Round to the nearest ${rounding}.`);
+    if (line.counted && line.counted.quantity === amount && savedReason === nextReason) return;
+    setState("saving");
     setError("");
     try {
-      onSaved(
-        await countsApi.saveLine(count.id, {
-          itemId: line.itemId,
-          quantity: amount,
-          reason,
-        }),
-      );
+      onSaved(await countsApi.saveLine(count.id, { itemId: line.itemId, quantity: amount, reason: nextReason }));
+      setState("saved");
     } catch (e) {
+      setState("idle");
       setError((e as Error).message);
-    } finally {
-      setSaving(false);
     }
   };
-  const unit = unitLabel(line.unit);
+  const nudge = (direction: 1 | -1) => {
+    const current = quantity.trim() === "" ? null : Number(quantity);
+    setState("idle");
+    setQuantity(String(stepCount(current !== null && Number.isFinite(current) ? current : null, step, direction)));
+  };
   return (
     <li
       className={`count-line${line.counted ? " counted" : ""}`}
       aria-label={line.name}
+      // Leaving the row (not moving between its own controls, or into its
+      // reason list) saves it.
+      onBlur={(event) => {
+        const next = event.relatedTarget as Element | null;
+        if (!editable || event.currentTarget.contains(next) || next?.closest?.('[role="listbox"]')) return;
+        void save();
+      }}
     >
       <div className="count-line-heading">
         <strong>{line.name}</strong>
-        <small>
-          {joined([
-            subtypeLabels[line.subtype ?? ""] && <LabelT id="labels.item-subtype" value={line.subtype ?? ""}>{subtypeLabels[line.subtype ?? ""]}</LabelT>,
-            line.category,
-            line.code,
-          ])}
-        </small>
-        <small>
-          <T id="stock-counts.count-line-row.in-system" values={{ quantityLabel: quantityLabel(line.systemQuantity, line.unit) }}>{"In system: {quantityLabel}"}</T>
-          {line.parLevel !== null &&
-            <T id="stock-counts.count-line-row.par" values={{ quantityLabel: quantityLabel(line.parLevel, line.unit) }}>{" · Par {quantityLabel}"}</T>}
-          {line.belowPar && <span className="badge warning"><T id="stock-counts.count-line-row.below-par">Below par</T></span>}
-        </small>
+        <small>{unit}{rounding && <T id="stock-counts.count-line-row.nearest" values={{ step: rounding }}>{" · Nearest {step}"}</T>}</small>
       </div>
-      {line.counted && (
-        <p className="count-result" role="status">
-          <CheckCircle2 size={14} /><T id="stock-counts.count-line-row.counted" values={{ quantityLabel: quantityLabel(line.counted.quantity, line.unit), changeLabel: changeLabel(line.counted.difference) }}>{" Counted {quantityLabel} ({changeLabel})"}</T>
-        </p>
-      )}
       {editable ? (
-        <form
-          className="count-entry"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <label className="form-field">
-            <span><T id="stock-counts.count-line-row.counted-2" values={{ unit }}>{"Counted ({unit})"}</T></span>
+        <div className="count-entry">
+          <div className="count-stepper">
+            <Button type="button" variant="outline" aria-label={`Decrease ${line.name}`} onClick={() => nudge(-1)}>
+              <Minus size={20} aria-hidden />
+            </Button>
             <input
               type="number"
               inputMode="decimal"
-              step={step ?? "any"}
+              step={rounding ?? "any"}
               min="0"
+              aria-label={`Count of ${line.name} (${unit})`}
               value={quantity}
-              autoFocus={autoFocus}
-              onChange={(e) => setQuantity(e.target.value)}
+              onChange={(e) => { setState("idle"); setQuantity(e.target.value); }}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } }}
             />
-            {step && <small><T id="stock-counts.count-line-row.nearest" values={{ step }}>{"Nearest {step}"}</T></small>}
-          </label>
-          <label className="form-field">
-            <span><T id="stock-counts.count-line-row.reason">Reason</T></span>
-            <input
-              value={reason}
-              placeholder={optionalPlaceholder} data-copy-id="stock-counts.count-line-row.optional.placeholder"
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </label>
-          <Button
-            type="submit"
-            disabled={saving}
-            aria-label={`Save count for ${line.name}`}
-          >
-            {line.counted ? <T id="stock-counts.count-line-row.recount">Recount</T> : <T id="stock-counts.count-line-row.save">Save</T>}
+            <Button type="button" variant="outline" aria-label={`Increase ${line.name}`} onClick={() => nudge(1)}>
+              <Plus size={20} aria-hidden />
+            </Button>
+          </div>
+          <Button type="button" variant="ghost" className="count-more" aria-label={`More for ${line.name}`}
+            aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+            <Ellipsis size={20} aria-hidden />
           </Button>
+          {state === "saving" && <span className="count-saved muted"><T id="stock-counts.count-line-row.saving">Saving…</T></span>}
+          {state === "saved" && (
+            <span className="count-saved" role="status"><CheckCircle2 size={16} aria-hidden /><T id="stock-counts.count-line-row.saved">Saved</T></span>
+          )}
+          {menuOpen && (
+            <label className="form-field count-reason">
+              <span><T id="stock-counts.count-line-row.reason">Reason</T></span>
+              <Dropdown aria-label="Reason" value={reason} onChange={(e) => {
+                setReason(e.target.value);
+                setState("idle");
+                void save(quantity, e.target.value);
+              }}>
+                <option value="">Count</option>
+                {countReasons.map((each) => <option key={each} value={each}>{each}</option>)}
+              </Dropdown>
+            </label>
+          )}
           <ErrorText message={error} />
-        </form>
+        </div>
       ) : (
         count.status === "open" && (
           <p className="muted"><T id="stock-counts.count-line-row.you-can-t-count-this">{"You can't count this item."}</T></p>
@@ -189,14 +185,48 @@ function CountLineRow({
   );
 }
 
+// Finish (FLOW-622): each counted item with what the system held before, what
+// was counted and the difference.
+function CountSummary({ lines }: { lines: CountLine[] }) {
+  const counted = lines.filter((line) => line.counted);
+  if (!counted.length) return <p><T id="stock-counts.count-summary.nothing-counted">Nothing was counted.</T></p>;
+  return (
+    <table className="count-summary" aria-label="Counted items">
+      <thead>
+        <tr>
+          <th scope="col"><T id="stock-counts.count-summary.item">Item</T></th>
+          <th scope="col"><T id="stock-counts.count-summary.in-system">In system</T></th>
+          <th scope="col"><T id="stock-counts.count-summary.counted">Counted</T></th>
+          <th scope="col"><T id="stock-counts.count-summary.difference">Difference</T></th>
+        </tr>
+      </thead>
+      <tbody>
+        {counted.map((line) => {
+          const result = line.counted!;
+          return (
+            <tr key={line.itemId}>
+              <td>{line.name}</td>
+              <td>{quantityLabel(Math.round((result.quantity - result.difference) * 10_000) / 10_000, line.unit)}</td>
+              <td>{quantityLabel(result.quantity, line.unit)}</td>
+              <td>{changeLabel(result.difference)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 export function CountMode() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const count = useResource(
-    ["counts", id],
-    () => countsApi.get(id),
-  );
+  const count = useResource(["counts", id], () => countsApi.get(id));
+  const sections = useResource(["sections", {}], () => sectionsApi.list(), { reference: true });
+  const searchPlaceholder = useCopy("stock-counts.count-mode.search.placeholder", "Search items");
   const [completing, setCompleting] = useState(false);
+  const [show, setShow] = useState<"all" | "not_counted">("all");
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
   const back = (
     <TrailBackLink to="/inventory">
       <T id="stock-counts.count-mode.all-inventory">← All inventory</T>
@@ -212,8 +242,22 @@ export function CountMode() {
   const current = count.data;
   if (!current) return <LoadingSkeleton />;
   const counted = current.lines.filter((line) => line.counted).length;
-  // Resume where the count left off: the first item not yet counted.
-  const next = current.lines.find((line) => !line.counted && line.canCount);
+  // The location dropdown (Art, 2026-12-06): another location starts its count,
+  // or resumes the one open there.
+  const switchTo = async (sectionId: string) => {
+    if (sectionId === current.sectionId) return;
+    setError("");
+    try {
+      navigate(`/inventory/counts/${(await countsApi.start(sectionId)).id}`);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const needle = search.trim().toLowerCase();
+  const shown = current.lines.filter(
+    (line) => (show === "all" || !line.counted) && (!needle || line.name.toLowerCase().includes(needle)),
+  );
+  const locations = sections.data ?? [];
   return (
     <>
       {back}
@@ -221,36 +265,59 @@ export function CountMode() {
         title={<T id="stock-counts.count-mode.count" values={{ sectionName: current.sectionName }}>{"Count: {sectionName}"}</T>}
         subtitle={
           current.status === "open"
-            ? <T id="stock-counts.count-mode.type-what-s-on-the">{"Type what's on the shelf. Each save records the difference; you can stop and come back."}</T>
+            ? <T id="stock-counts.count-mode.count-what-you-see">Choose where you are, count what you see, done. Each item saves on its own.</T>
             : <T id="stock-counts.count-mode.completed" values={{ dateTimeLabel: dateTimeLabel(current.completedAt ?? current.startedAt) }}>{"Completed {dateTimeLabel}."}</T>
         }
         eyebrow={<T id="stock-counts.count-mode.count-mode">COUNT MODE</T>}
       >
         {current.status === "open" && (
-          <Button variant="outline" onClick={() => setCompleting(true)}>
-            <T id="stock-counts.count-mode.finish-count">Finish count</T>
+          <Button onClick={() => setCompleting(true)}>
+            <T id="stock-counts.count-mode.finish">Finish</T>
           </Button>
         )}
       </PageHeader>
       <PageGrid pageKey="inventory.count">
-      <Block id="progress" name="Count progress" h={3}>
+      <Block id="progress" name="Count progress" h={5}>
+      <div className="count-controls">
+        <Dropdown
+          aria-label="Location"
+          value={current.sectionId}
+          options={(locations.some((section) => section.id === current.sectionId) ? locations : [
+            { id: current.sectionId, name: current.sectionName }, ...locations,
+          ]).map((section) => ({ value: section.id, label: section.name }))}
+          onValueChange={(next) => void switchTo(next)}
+        />
+        <div className="count-show" role="group" aria-label="Show">
+          <Button type="button" variant={show === "not_counted" ? "default" : "outline"} aria-pressed={show === "not_counted"} onClick={() => setShow("not_counted")}>
+            <T id="stock-counts.count-mode.not-counted">Not counted</T>
+          </Button>
+          <Button type="button" variant={show === "all" ? "default" : "outline"} aria-pressed={show === "all"} onClick={() => setShow("all")}>
+            <T id="stock-counts.count-mode.all">All</T>
+          </Button>
+        </div>
+        <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} copyId="stock-counts.count-mode.search.placeholder" />
+      </div>
+      <ErrorText message={error} />
       <p className="count-progress" role="status">
         <T id="stock-counts.count-mode.of-counted" values={{ counted, count: current.lines.length }}>{"{counted} of {count} counted"}</T>
       </p>
       </Block>
       <Block id="lines" name="Count lines" h={20}>
       {current.lines.length ? (
-        <ol className="count-lines">
-          {current.lines.map((line) => (
-            <CountLineRow
-              key={`${line.itemId}-${line.counted?.countedAt ?? ""}`}
-              count={current}
-              line={line}
-              autoFocus={line.itemId === next?.itemId}
-              onSaved={count.replace}
-            />
-          ))}
-        </ol>
+        shown.length ? (
+          <ol className="count-lines">
+            {shown.map((line) => (
+              <CountLineRow
+                key={line.itemId}
+                count={current}
+                line={line}
+                onSaved={count.replace}
+              />
+            ))}
+          </ol>
+        ) : (
+          <p className="muted"><T id="stock-counts.count-mode.nothing-to-show">No items match.</T></p>
+        )
       ) : (
         <p className="muted">
           <T id="stock-counts.count-mode.nothing-is-kept-at-this">{"Nothing is kept at this location yet. Stock an item here to count it."}</T>
@@ -262,15 +329,17 @@ export function CountMode() {
         open={completing}
         onClose={() => setCompleting(false)}
         title={<T id="stock-counts.count-mode.finish-this-count">Finish this count?</T>}
+        confirmLabel={<T id="stock-counts.count-mode.finish">Finish</T>}
         onConfirm={async () => {
           await countsApi.complete(current.id);
           setCompleting(false);
           navigate("/inventory");
         }}
       >
+        <CountSummary lines={current.lines} />
         {current.lines.length - counted > 0
-          ? <T id="stock-counts.count-mode.items-weren-t-counted-their" values={{ value: current.lines.length - counted }}>{"{value} items weren't counted; their stock stays as it is."}</T>
-          : <T id="stock-counts.count-mode.every-item-has-been-counted">Every item has been counted.</T>}
+          ? <p><T id="stock-counts.count-mode.items-weren-t-counted-their" values={{ value: current.lines.length - counted }}>{"{value} items weren't counted; their stock stays as it is."}</T></p>
+          : <p><T id="stock-counts.count-mode.every-item-has-been-counted">Every item has been counted.</T></p>}
       </ConfirmationDialog>
     </>
   );

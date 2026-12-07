@@ -338,6 +338,7 @@ export function EventOperationsPage() {
           endsAt: timeInput("endTime", "End time"),
           transportationNotes: <textarea aria-label="Transportation" rows={2} value={draft.transportationNotes} onChange={(event) => set("transportationNotes", event.target.value)} />,
           internalNotes: <textarea aria-label="Internal" rows={3} value={draft.internalNotes} onChange={(event) => set("internalNotes", event.target.value)} />,
+          guestRestrictions: <textarea aria-label="Guest allergies & dietary restrictions" rows={3} maxLength={2000} value={draft.guestRestrictions ?? ""} onChange={(event) => set("guestRestrictions", event.target.value)} />,
           // The status changes in the Status panel (FLOW-388 AC6).
           status: null,
         },
@@ -390,6 +391,10 @@ export function EventOperationsPage() {
                 <FormField label={<T id="events.event-detail.internal">Internal</T>}>
                   <textarea rows={3} value={draft.internalNotes} onChange={(event) => set("internalNotes", event.target.value)} />
                 </FormField>
+                {/* FLOW-621: shown read-only on the event's kitchen menu page. */}
+                <FormField label={<T id="events.event-detail.guest-restrictions">Guest allergies & dietary restrictions</T>}>
+                  <textarea rows={3} maxLength={2000} value={draft.guestRestrictions ?? ""} onChange={(event) => set("guestRestrictions", event.target.value)} />
+                </FormField>
               </>
             ) : (
               <>
@@ -397,6 +402,8 @@ export function EventOperationsPage() {
                 <p>{e.transportationNotes || "—"}</p>
                 <small><T id="events.event-detail.internal">Internal</T></small>
                 <p>{e.internalNotes || "—"}</p>
+                <small><T id="events.event-detail.guest-restrictions">Guest allergies & dietary restrictions</T></small>
+                <p className="event-guest-restrictions">{e.guestRestrictions || "—"}</p>
               </>
             )}
             </div></LayoutItem>

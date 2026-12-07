@@ -7,6 +7,18 @@ import { taskStatusSchema } from "./tasks";
 // quantities and assigns prep as kitchen tasks (F-04-01).
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a time.");
 
+// How a dish is served (FLOW-621): picked per menu line from this short list,
+// blank allowed. Shown as Display on the kitchen menu page.
+export const kitchenDisplays = ["passed", "plated", "buffet", "stationed"] as const;
+export const kitchenDisplaySchema = z.enum(["", ...kitchenDisplays]);
+export type KitchenDisplay = z.infer<typeof kitchenDisplaySchema>;
+export const kitchenDisplayLabels: Record<(typeof kitchenDisplays)[number], string> = {
+  passed: "Passed",
+  plated: "Plated",
+  buffet: "Buffet",
+  stationed: "Stationed",
+};
+
 export const kitchenLineInputSchema = z.object({
   recipeId: id,
   // Course, e.g. Mains. Defaults to the dish's recipe category.
@@ -22,6 +34,8 @@ export const kitchenLineUpdateSchema = z
     course: text(100).min(1, "Enter a course."),
     plannedQuantity: z.number().finite().min(0).max(1_000_000).nullable(),
     notes: text(1000),
+    // FLOW-621: how the dish is served; not a planning change.
+    display: kitchenDisplaySchema,
   })
   .partial()
   .strict();
@@ -39,6 +53,7 @@ export const kitchenLineSchema = z.object({
   plannedQuantity: z.number().nullable(),
   tbd: z.boolean(),
   notes: z.string(),
+  display: kitchenDisplaySchema.default(""),
   allergens: z.array(z.string()),
   dietaryTags: z.array(z.string()),
   // Has a yield, so scaled ingredients can be worked out.

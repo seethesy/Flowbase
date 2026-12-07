@@ -23,7 +23,7 @@ import {
   type PullList,
   type PullStatus,
 } from "../../../shared/pull-list";
-import type { KitchenMenu } from "../../../shared/kitchen-menu";
+import { kitchenDisplayLabels, kitchenDisplays, type KitchenDisplay, type KitchenLine, type KitchenMenu } from "../../../shared/kitchen-menu";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
 import { Button, FormField, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
@@ -799,6 +799,18 @@ const usePrinting = (bodyClass: string) => {
   return () => setPrinting(true);
 };
 
+// FLOW-621: how a dish is served (Display), shown on the kitchen menu page.
+function DisplayPick({ line, onChange }: { line: KitchenLine; onChange: (display: KitchenDisplay) => void }) {
+  return (
+    <Dropdown aria-label={`Display of ${line.name}`} value={line.display}
+      onChange={(event) => event.target.value !== line.display && onChange(event.target.value as KitchenDisplay)}>
+      <option value="">—</option>
+      {kitchenDisplays.map((display) => <option key={display} value={display}>{kitchenDisplayLabels[display]}</option>)}
+    </Dropdown>
+  );
+}
+const displayText = (line: KitchenLine) => (line.display ? kitchenDisplayLabels[line.display] : "—");
+
 // The printed kitchen sheet (both views print it).
 function KitchenPrintSheet({ event, data }: { event: FlowEvent; data: KitchenMenu }) {
   return (
@@ -876,6 +888,7 @@ function EventMenuCard({ event }: { event: FlowEvent }) {
             <tr>
               <th scope="col"><T id="event-preparation.event-menu-card.dish">Dish</T></th>
               <th scope="col"><T id="event-preparation.event-menu-card.dietary">Dietary</T></th>
+              <th scope="col"><T id="event-preparation.event-menu-card.display">Display</T></th>
               <th scope="col"><T id="event-preparation.event-menu-card.servings">Servings</T></th>
               {data.canEdit && <th scope="col"><span className="sr-only"><T id="event-preparation.event-menu-card.remove">Remove</T></span></th>}
             </tr>
@@ -888,6 +901,11 @@ function EventMenuCard({ event }: { event: FlowEvent }) {
                   {!line.generated && <AddedTag by={line.addedBy} />}
                 </td>
                 <td>{line.dietaryTags.join(", ")}</td>
+                <td>
+                  {data.canEdit
+                    ? <DisplayPick line={line} onChange={(display) => void change(() => preparationApi.updateKitchenLine(event.id, line.id, { display }))} />
+                    : displayText(line)}
+                </td>
                 <td>
                   {data.canEdit ? (
                     <input
@@ -1027,6 +1045,9 @@ function KitchenMenuView({ event }: { event: FlowEvent }) {
                       .join(" · ")}
                   </small>
                 </span>
+                {data.canEdit
+                  ? <DisplayPick line={line} onChange={(display) => void change(() => preparationApi.updateKitchenLine(event.id, line.id, { display }))} />
+                  : <span className="kitchen-line-display">{displayText(line)}</span>}
                 {data.canEdit ? (
                   <input
                     className="pull-quantity"

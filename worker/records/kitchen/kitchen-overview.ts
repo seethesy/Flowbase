@@ -1,9 +1,12 @@
-import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { roleKeysBasedOn, type Actor } from "../../../shared/access";
 import { calendarEventStatuses } from "../../../shared/calendar";
+import type { KitchenDisplay } from "../../../shared/kitchen-menu";
 import {
   KITCHEN_OVERVIEW_DAYS,
+  kitchenDrinks,
   kitchenRoles,
+  type KitchenEventMenu,
   type KitchenLineInput,
   type KitchenOverview,
   type KitchenOverviewRow,
@@ -12,13 +15,14 @@ import { mayEditKitchenMenu } from "../../../shared/policy";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
-import { events, kitchenMenuLineAssignees, kitchenMenuLines, kitchenMenus, recipes, users } from "../../db/schema";
+import { events, kitchenMenuLineAssignees, kitchenMenuLines, kitchenMenus, recipes, users, venues } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
-import { visibleEvents } from "../events/events";
+import { eventDrinksFor } from "../events/drinks";
+import { findVisibleEvent, visibleEvents } from "../events/events";
 
-// Kitchen › Overview (FLOW-293): one row per kitchen menu line of every event the
-// viewer may open that starts today through the next 14 days (New York time) at
-// Negotiation or later, never Lost. Sorted by date, food ready time, event.
+// Kitchen › Overview (FLOW-293, FLOW-621): one row per event the viewer may open
+// that starts today through the next 14 days (New York time) at Negotiation or
+// later, never Lost. Sorted by date, food ready time, event.
 
 // Active Kitchen Lead and Kitchen Staff users, custom roles based on them too
 // (FLOW-404).
@@ -36,58 +40,32 @@ export async function getKitchenOverview(db: DbLike, actor: Actor, now = new Dat
   const until = businessTimeToUtc(addLocalDays(today, KITCHEN_OVERVIEW_DAYS + 1), "00:00");
   const found = await db
     .select({
-      lineId: kitchenMenuLines.id,
-      course: kitchenMenuLines.course,
-      plannedQuantity: kitchenMenuLines.plannedQuantity,
-      notes: kitchenMenuLines.notes,
-      progress: kitchenMenuLines.progress,
-      createdAt: kitchenMenuLines.createdAt,
-      menuItem: recipes.name,
-      allergens: recipes.allergens,
-      leavesKitchenAt: kitchenMenus.leavesKitchenAt,
       eventId: events.id,
       eventTitle: events.title,
       startsAt: events.startsAt,
-      guestCount: events.guestCount,
+      leavesKitchenAt: kitchenMenus.leavesKitchenAt,
+      salesManager: users.name,
     })
-    .from(kitchenMenuLines)
-    .innerJoin(kitchenMenus, eq(kitchenMenus.id, kitchenMenuLines.menuId))
-    .innerJoin(events, eq(events.id, kitchenMenus.eventId))
-    .innerJoin(recipes, eq(recipes.id, kitchenMenuLines.recipeId))
+    .from(events)
+    .leftJoin(kitchenMenus, and(eq(kitchenMenus.eventId, events.id), isNull(kitchenMenus.archivedAt)))
+    .leftJoin(users, eq(users.id, events.assignedSalespersonId))
     .where(
       and(
-        isNull(kitchenMenuLines.archivedAt),
-        isNull(kitchenMenus.archivedAt),
         isNull(events.archivedAt),
         inArray(events.status, [...calendarEventStatuses]),
         gte(events.startsAt, from),
         lt(events.startsAt, until),
         visibleEvents(actor),
       ),
-    )
-    .orderBy(asc(events.startsAt), asc(kitchenMenuLines.course), asc(kitchenMenuLines.createdAt), asc(kitchenMenuLines.id));
-  const assignees = await assigneesOf(db, found.map((row) => row.lineId));
-
-  const rows: KitchenOverviewRow[] = found.map((row) => {
-    const ready = utcToBusinessTime(row.leavesKitchenAt ?? row.startsAt);
-    return {
-      lineId: row.lineId,
-      eventId: row.eventId,
-      eventTitle: row.eventTitle,
-      date: utcToBusinessTime(row.startsAt).date,
-      foodReadyTime: ready.time,
-      guestCount: row.guestCount,
-      menuItem: row.menuItem,
-      course: row.course,
-      servingSize: row.plannedQuantity,
-      specialRequests: row.notes,
-      allergies: row.allergens,
-      notes: row.notes,
-      assigneeIds: assignees.get(row.lineId) ?? [],
-      progress: row.progress,
-    };
-  });
-  // Date, then food ready time, then event; a stable order within an event.
+    );
+  const rows: KitchenOverviewRow[] = found.map((row) => ({
+    eventId: row.eventId,
+    eventTitle: row.eventTitle,
+    date: utcToBusinessTime(row.startsAt).date,
+    foodReadyTime: utcToBusinessTime(row.leavesKitchenAt ?? row.startsAt).time,
+    salesManager: row.salesManager || null,
+  }));
+  // Date, then food ready time, then event.
   rows.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||
@@ -95,16 +73,51 @@ export async function getKitchenOverview(db: DbLike, actor: Actor, now = new Dat
       a.eventTitle.localeCompare(b.eventTitle) ||
       a.eventId.localeCompare(b.eventId),
   );
+  return { today, rows };
+}
 
-  const assigned = [...new Set(rows.flatMap((row) => row.assigneeIds))];
-  const people = await db
-    .select({ id: users.id, name: users.name, email: users.email, kitchen: sql<boolean>`${kitchenStaff()}` })
-    .from(users)
-    .where(assigned.length ? or(kitchenStaff(), inArray(users.id, assigned)) : kitchenStaff());
-  const staff = people
-    .map((person) => ({ id: person.id, name: person.name || person.email, kitchen: Boolean(person.kitchen) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  return { rows, staff, canEdit: mayEditKitchenMenu(actor) };
+// The kitchen menu page of one event (FLOW-621): its glance facts, the guests'
+// allergies and dietary restrictions, its dishes and its non-alcoholic drinks.
+// Anyone who may open the event reads it.
+export async function getKitchenEventMenu(db: DbLike, actor: Actor, eventId: string): Promise<KitchenEventMenu> {
+  const event = await findVisibleEvent(db, actor, eventId);
+  const [[menu], [venue], [salesperson]] = await Promise.all([
+    db.select().from(kitchenMenus).where(and(eq(kitchenMenus.eventId, eventId), isNull(kitchenMenus.archivedAt))),
+    event.venueId ? db.select({ name: venues.name }).from(venues).where(eq(venues.id, event.venueId)) : Promise.resolve([]),
+    event.assignedSalespersonId
+      ? db.select({ name: users.name }).from(users).where(eq(users.id, event.assignedSalespersonId))
+      : Promise.resolve([]),
+  ]);
+  const lines = menu
+    ? await db
+        .select({ line: kitchenMenuLines, recipe: recipes })
+        .from(kitchenMenuLines)
+        .innerJoin(recipes, eq(recipes.id, kitchenMenuLines.recipeId))
+        .where(and(eq(kitchenMenuLines.menuId, menu.id), isNull(kitchenMenuLines.archivedAt)))
+        .orderBy(asc(kitchenMenuLines.course), asc(kitchenMenuLines.createdAt), asc(kitchenMenuLines.id))
+    : [];
+  const drinks = await eventDrinksFor(db, event);
+  return {
+    eventId,
+    title: event.title,
+    date: utcToBusinessTime(event.startsAt).date,
+    venue: (venue as { name: string } | undefined)?.name ?? null,
+    foodReadyTime: utcToBusinessTime(menu?.leavesKitchenAt ?? event.startsAt).time,
+    servings: event.servingsCount ?? event.guestCount ?? null,
+    salesManager: (salesperson as { name: string } | undefined)?.name || null,
+    guestRestrictions: event.guestRestrictions,
+    dishes: lines.map(({ line, recipe }) => ({
+      id: line.id,
+      recipeId: recipe.id,
+      name: recipe.name,
+      category: recipe.category,
+      display: line.display as KitchenDisplay,
+      allergens: recipe.allergens,
+      dietaryTags: recipe.dietaryTags,
+      notes: line.notes,
+    })),
+    drinks: kitchenDrinks(drinks.packages),
+  };
 }
 
 // Each line's assignees, in the order they were added.

@@ -507,6 +507,31 @@ describe("events", () => {
     expect((await admin.get<FlowEvent>(`/api/events/${event.id}`)).address).toBe(event.address);
   });
 
+  // FLOW-621 AC4: Sales edits the guests' allergies and dietary restrictions
+  // with the other event details; leaving them out of a save keeps them.
+  it("saves the guest restrictions on the event, and keeps them when a save leaves them out", async () => {
+    const owner = await admin.post<Client>("/api/clients", newClient());
+    const event = await admin.post<FlowEvent>("/api/events", newEvent(owner.id), 201);
+    expect(event.guestRestrictions).toBe("");
+    const put = async (body: unknown) => {
+      const response = await admin.call("PUT", `/api/events/${event.id}`, body);
+      expect(response.status).toBe(200);
+      return (await response.json()) as FlowEvent;
+    };
+    const saved = await put({
+      ...newEvent(owner.id),
+      guestRestrictions: "  Severe nut allergy\nTwo vegan guests  ",
+      updatedAt: event.updatedAt,
+    });
+    expect(saved.guestRestrictions).toBe("Severe nut allergy\nTwo vegan guests");
+    const again = await put({
+      ...newEvent(owner.id),
+      address: "Somewhere else",
+      updatedAt: saved.updatedAt,
+    });
+    expect(again.guestRestrictions).toBe("Severe nut allergy\nTwo vegan guests");
+  });
+
   it("answers 404, not 403, for another salesperson's event", async () => {
     const owner = await sue.post<Client>("/api/clients", newClient());
     const event = await sue.post<FlowEvent>("/api/events", newEvent(owner.id));

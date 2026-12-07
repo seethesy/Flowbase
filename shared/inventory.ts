@@ -691,6 +691,22 @@ export const countLineInputSchema = z.object({
   reason: text(500).default(""),
 });
 export type CountLineInput = z.input<typeof countLineInputSchema>;
+// FLOW-622: a count's reason is optional, picked from the row's ⋯ menu; a count
+// with none is recorded as "Count".
+export const countReasons = ["Damaged", "Spoiled or expired", "Used", "Missing", "Found"] as const;
+export const countReason = (reason: string) => reason.trim() || "Count";
+// The stepper's step for an item: the bar rounding step, else 1.
+export const countStepOf = (line: { subtype: string | null; category: string }) =>
+  (line.subtype === "bar" ? barCountStep(line.category) : null) ?? 1;
+// − / + on the stepper: the next multiple of the step down or up, never below 0.
+// An empty count starts from 0.
+export function stepCount(value: number | null, step: number, direction: 1 | -1): number {
+  const current = value ?? 0;
+  const steps = current / step;
+  const snapped = Math.abs(steps - Math.round(steps)) < 1e-9 ? Math.round(steps) + direction
+    : direction > 0 ? Math.ceil(steps) : Math.floor(steps);
+  return Math.max(0, Math.round(snapped * step * 10_000) / 10_000);
+}
 export const countLineSchema = z.object({
   itemId: id,
   name: z.string(),
