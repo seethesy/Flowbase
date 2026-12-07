@@ -28,7 +28,7 @@ export function OrganizerFold({ label, foldKey, children }: { label: string; fol
   const content = <BlockFoldClaimContext.Provider value={claim}>{children}</BlockFoldClaimContext.Provider>;
   if (!own) return content;
   return (
-    <section className={fold.folded ? "organizer-fold is-folded" : "organizer-fold"}>
+    <div className={fold.folded ? "organizer-fold is-folded" : "organizer-fold"}>
       <div className="organizer-fold__head">
         {/* Open, the arrow ("Fold <title>") names it; the title would only
             repeat words already on the card. */}
@@ -39,7 +39,7 @@ export function OrganizerFold({ label, foldKey, children }: { label: string; fol
       <div ref={body} id={fold.bodyId} className="organizer-fold__body" hidden={fold.folded}>
         {content}
       </div>
-    </section>
+    </div>
   );
 }
 

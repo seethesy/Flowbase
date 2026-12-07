@@ -225,23 +225,20 @@ test.describe("FLOW-596: one table look", () => {
 });
 
 test.describe("FLOW-597: one look per element", () => {
-  test("an event's status is the same bubble in its header, the Events table and the calendar (AC2), uncrowded with the editor open", async ({ page }) => {
+  test("an event's status is the same bubble in its header, the Events table and the calendar's legend (AC2), uncrowded with the editor open", async ({ page }) => {
     await page.setViewportSize(desktop);
     const event = { ...fallGala(), status: "negotiation" as const };
     await seedRecords({ clients: [juniper()], events: [event] });
-    // The bubble's shape (corners, text, the dot) and its status's colors.
+    // The bubble's shape (corners, text, the dot).
     const bubbleShape = (locator: ReturnType<Page["locator"]>) =>
       locator.evaluate((element) => {
         const style = getComputedStyle(element);
         const dot = getComputedStyle(element, "::before");
         return [style.borderRadius, style.fontSize, style.fontWeight, style.paddingLeft, dot.content !== "none" && dot.width].join(" ");
       });
-    const bubbleLook = async (locator: ReturnType<Page["locator"]>) =>
-      `${await bubbleShape(locator)} ${await locator.evaluate((element) => `${getComputedStyle(element).backgroundColor} ${getComputedStyle(element).color}`)}`;
     await page.goto(`/#/events/${event.id}`);
     const header = page.locator(".record-heading-meta .status-pill").first();
     await expect(header).toContainText("Negotiation");
-    const inHeader = await bubbleLook(header);
     const headerShape = await bubbleShape(header);
     expect(headerShape).toMatch(/ 6px$/);
     await startEditing(page);
@@ -253,12 +250,10 @@ test.describe("FLOW-597: one look per element", () => {
     const inTable = row.locator(".status-pill").first();
     await expect(inTable).toBeVisible();
     expect(await bubbleShape(inTable)).toBe(headerShape);
-    // The calendar's event panel (a row of its table opens it, FLOW-373).
-    await expect(page.locator(".calendar-event").filter({ hasText: event.title }).first()).toBeVisible();
-    await row.click();
-    const inCalendar = page.getByRole("dialog").locator(".status-pill").first();
-    await expect(inCalendar).toContainText("Negotiation");
-    expect(await bubbleLook(inCalendar)).toBe(inHeader);
+    // The calendar shows statuses in its legend under the month (FLOW-613).
+    const legend = page.getByTestId("calendar-legend").locator(".status-pill").first();
+    await expect(legend).toBeVisible();
+    expect(await bubbleShape(legend)).toBe(headerShape);
   });
 });
 

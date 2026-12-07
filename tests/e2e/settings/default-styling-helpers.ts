@@ -179,7 +179,8 @@ export async function reportElements(page: Page): Promise<ElementLook[]> {
         const style = getComputedStyle(element);
         out.push({
           kind: `${kind}:${spec.variant(element)}`,
-          look: spec.props.map((prop) => `${prop}=${style.getPropertyValue(prop)}`).join(" ") + (kind === "status" ? ` dot=${getComputedStyle(element, "::before").content !== "none"}` : ""),
+          // A flex item's inline-flex computes as flex (blockified): one look.
+          look: spec.props.map((prop) => `${prop}=${style.getPropertyValue(prop).replace(/^inline-/, "")}`).join(" ") + (kind === "status" ? ` dot=${getComputedStyle(element, "::before").content !== "none"}` : ""),
           where: `${element.tagName.toLowerCase()}.${[...element.classList].join(".")} in ${element.parentElement?.className ?? ""}`.slice(0, 160),
         });
       }
