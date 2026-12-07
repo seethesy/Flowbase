@@ -1,4 +1,4 @@
-import { chromium, test, expect } from "@playwright/test";
+import { chromium, test, expect } from "../security-fixture";
 import { httpIngest } from "../../../collector/src/ingest.ts";
 import { runCollector } from "../../../collector/src/run.ts";
 import type { SiteState, StateStore } from "../../../collector/src/state.ts";

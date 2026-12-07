@@ -1,6 +1,7 @@
 // Recipes and kitchen menus.
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { kitchenDisplays } from "../../../shared/kitchen-menu";
 import { kitchenProgresses } from "../../../shared/kitchen-overview";
 import type { MenuCategory } from "../../../shared/recipes";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
@@ -92,6 +93,8 @@ export const kitchenMenuLines = pgTable(
     inChargeStaffId: uuid("in_charge_staff_id"),
     // How far along the kitchen is with this item (FLOW-404).
     progress: text("progress", { enum: kitchenProgresses }).notNull().default("not_started"),
+    // How the dish is served (FLOW-621): Passed, Plated, Buffet, Stationed or blank.
+    display: text("display").notNull().default(""),
   },
   (table) => [
     index("kitchen_menu_lines_menu_idx").on(table.menuId),
@@ -103,6 +106,7 @@ export const kitchenMenuLines = pgTable(
       sql`${table.plannedQuantity} is null or ${table.plannedQuantity} >= 0`,
     ),
     oneOf("kitchen_menu_lines_progress_check", table.progress, kitchenProgresses),
+    oneOf("kitchen_menu_lines_display_check", table.display, ["", ...kitchenDisplays]),
   ],
 ).enableRLS();
 // Who in the kitchen works on a menu item (FLOW-404, Kitchen › Overview's Who):

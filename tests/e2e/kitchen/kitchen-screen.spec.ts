@@ -5,7 +5,6 @@ import { choose } from "../dropdown";
 import { browserDb, seedInventory, seedRecords } from "../database";
 import { consumable, defaultSections, fallGala, juniper } from "../fixtures";
 import { seedUsers } from "../../../worker/db/seed";
-import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { createRecipe } from "../../../worker/records/kitchen/recipes";
 import { recipeInputSchema } from "../../../shared/recipes";
 import * as s from "../../../worker/db/schema";
@@ -71,70 +70,6 @@ test("the Menus tab lists every Menu document, and Open PDF and In Documents lea
 // FLOW-293/404: Kitchen › Overview lists each menu item of the next 14 days'
 // events with Date, Event, Menu item, # Guests, Who, Progress and Notes; Who
 // (several kitchen staff) and Progress save inline without opening the row.
-test("Kitchen opens on the Overview, one row per menu item, and Who and Progress save inline (FLOW-293, FLOW-404 AC1-AC3)", async ({ page, isMobile }) => {
-  test.skip(isMobile, "The same table on phones; one viewport is enough.");
-  const dish = await seedDish();
-  const date = addLocalDays(utcToBusinessTime(new Date()).date, 3);
-  const later = { ...fallGala(), id: "e0000000-0000-4000-8000-000000002931", title: "Far-off dinner", date: addLocalDays(date, 30) };
-  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), date, guestCount: 80 }, later] });
-  const cook = seedUsers.find((user) => user.role === "kitchen_staff")!;
-  const lead = seedUsers.find((user) => user.role === "kitchen_lead")!;
-  await browserDb(async (db) => {
-    for (const event of [fallGala(), later]) {
-      const [menu] = await db.insert(s.kitchenMenus).values({
-        eventId: event.id,
-        leavesKitchenAt: event.id === fallGala().id ? businessTimeToUtc(date, "16:30") : null,
-      }).returning();
-      await db.insert(s.kitchenMenuLines).values({ menuId: menu.id, recipeId: dish.id, course: "Mains", plannedQuantity: 80, notes: "Sauce on the side" });
-    }
-  });
-
-  await page.goto("/");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Kitchen", exact: true }).click();
-  await expect(page).toHaveURL(/#\/kitchen\/overview$/);
-  const rows = page.getByRole("row", { name: /Braised short rib/ });
-  await expect(rows).toHaveCount(1);
-  const row = rows.first();
-  await expect(row).toContainText("Fall gala");
-  await expect(row.locator(".date-time-cell__time")).toHaveText("4:30 PM");
-  await expect(row).toContainText("Mains");
-  await expect(row).toContainText("80");
-  await expect(row).toContainText("Sauce on the side");
-  // AC1: the seven default columns; Allergies left the default set.
-  await expect(page.getByRole("columnheader")).toHaveText(["Date", "Event", "Menu item", "# Guests", "Who", "Progress", "Notes"]);
-  await expect(row).not.toContainText("Milk");
-  await expect(page.getByText("Far-off dinner")).toHaveCount(0);
-
-  // AC2: two kitchen staff in Who.
-  await row.getByRole("cell").nth(4).getByRole("button").click();
-  const options = page.getByRole("listbox").last();
-  // Only kitchen staff are offered.
-  await expect(options.getByRole("option", { name: seedUsers.find((user) => user.role === "salesperson")!.name })).toHaveCount(0);
-  await options.getByRole("option", { name: cook.name, exact: true }).click();
-  await options.getByRole("option", { name: lead.name, exact: true }).click();
-  await page.keyboard.press("Escape");
-  await row.getByRole("button", { name: "Save" }).click();
-  await expect(row).toContainText(cook.name);
-  await expect(row).toContainText(lead.name);
-  // AC3: Progress, labelled and colored.
-  await expect(row.locator(".status-pill--progress-not_started")).toHaveText("Not started");
-  await row.getByRole("cell").nth(5).getByRole("button").click();
-  await page.getByRole("listbox").last().getByRole("option", { name: "In progress" }).click();
-  await expect(row.locator(".status-pill--progress-in_progress")).toHaveText("In progress");
-  await expect(page).toHaveURL(/#\/kitchen\/overview$/);
-  await page.reload();
-  const saved = page.getByRole("row", { name: /Braised short rib/ });
-  await expect(saved).toContainText(cook.name);
-  await expect(saved).toContainText(lead.name);
-  await expect(saved.locator(".status-pill--progress-in_progress")).toBeVisible();
-  // Hide done.
-  await saved.getByRole("cell").nth(5).getByRole("button").click();
-  await page.getByRole("listbox").last().getByRole("option", { name: "Done" }).click();
-  await expect(saved.locator(".status-pill--progress-done")).toBeVisible();
-  await page.getByLabel("Hide done").check();
-  await expect(page.getByRole("row", { name: /Braised short rib/ })).toHaveCount(0);
-});
-
 // FLOW-301: a stored client recipe book is a Menu document in the recipe book
 // group, listed under the Recipe books filter with In Documents.
 test("stored client recipe books appear on Menus under the Recipe books filter (FLOW-301 AC2)", async ({ page }) => {

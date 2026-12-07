@@ -1,0 +1,47 @@
+import type { Bindings } from "./bindings";
+
+// FLOW-640: origins come from the same deployment bindings as Auth and storage.
+const originOf = (value?: string) => {
+  try {
+    const url = new URL(value ?? "");
+    return url.protocol === "https:" ? url.origin : undefined;
+  } catch { return undefined; }
+};
+
+const INQUIRY_PATHS = new Set(["/inquiry.html", "/inquiry"]);
+
+export function securityHeaders(url: URL, env: Partial<Bindings> = {}) {
+  const auth = originOf(env.SUPABASE_URL);
+  const storage = [originOf(env.SUPABASE_S3_ENDPOINT),
+    env.R2_ACCOUNT_ID ? `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com` : undefined,
+    env.R2_ACCOUNT_ID && env.R2_BUCKET ? `https://${env.R2_BUCKET}.${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com` : undefined,
+  ].filter(Boolean);
+  const connect = ["'self'", auth, auth?.replace("https:", "wss:"), ...storage,
+    originOf(env.SENTRY_DSN), "blob:"].filter(Boolean).join(" ");
+  // Static assets answer /inquiry.html with a redirect to /inquiry (html_handling
+  // "auto-trailing-slash"), so both paths are the public, embeddable form.
+  const inquiry = INQUIRY_PATHS.has(url.pathname);
+  const policy = [
+    "default-src 'self'", "base-uri 'self'", "form-action 'self'",
+    `script-src 'self'${inquiry ? " https://challenges.cloudflare.com" : ""}`,
+    // Tiptap, Excalidraw, FullCalendar and the live layout editor set inline styles.
+    "style-src 'self' 'unsafe-inline'",
+    `connect-src ${connect}${inquiry ? " https://challenges.cloudflare.com" : ""}`,
+    `img-src 'self' data: blob: ${[auth, ...storage].filter(Boolean).join(" ")}`,
+    "font-src 'self' data:",
+    "worker-src 'self' blob:",
+    `frame-src 'self' blob: ${storage.join(" ")}${inquiry ? " https://challenges.cloudflare.com" : ""}`,
+    "object-src 'self' blob:",
+    `frame-ancestors ${inquiry ? "*" : "'none'"}`,
+  ].join("; ");
+  const headers = new Headers({
+    "Content-Security-Policy": policy,
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Content-Type-Options": "nosniff",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  });
+  if (!inquiry) headers.set("X-Frame-Options", "DENY");
+  if (url.hostname === "acecrm.cloud")
+    headers.set("Strict-Transport-Security", "max-age=31536000");
+  return headers;
+}

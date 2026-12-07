@@ -207,6 +207,8 @@ export const eventInputSchema = z.object({
   dressCode: text(500).default(""),
   // FLOW-434: a free-text note beside the times. Omitted keeps it.
   timeNote: text(200).optional(),
+  // FLOW-621: guest allergies and dietary restrictions (free text). Omitted keeps it.
+  guestRestrictions: text(2000).optional(),
   // When staff arrive at the venue on the event date (FLOW-140).
   arrivalTime: localTime.nullable().default(null),
   transportationNotes: text(5000).default(""),
@@ -243,6 +245,8 @@ export const eventSchema = z.object({
   dressCode: z.string(),
   // FLOW-434: a free-text note beside the start and end times.
   timeNote: z.string().optional(),
+  // FLOW-621: guest allergies and dietary restrictions, as entered.
+  guestRestrictions: z.string().optional(),
   arrivalTime: z.string().nullable(),
   transportationNotes: z.string(),
   internalNotes: z.string(),

@@ -56,7 +56,7 @@ describe("design tokens", () => {
   });
 
   it("gives cards the hairline, the radius and the card shadow", () => {
-    const globals = readFileSync(join("src", "styles", "globals.css"), "utf8");
+    const globals = readFileSync(join("src", "styles", "globals.css"), "utf8").replaceAll("\r\n", "\n");
     const panel = globals.match(/\n\.panel \{([^}]*)\}/)?.[1] ?? "";
     expect(panel).toContain("border: var(--hairline)");
     expect(panel).toContain("border-radius: var(--radius)");
@@ -66,7 +66,7 @@ describe("design tokens", () => {
   it("a saved shadow, None included, replaces the default card shadow (AC4)", () => {
     expect(styleClass({ shadow: "none" })).toContain("layout-shadow-none");
     expect(styleClass({ shadow: "large" })).toContain("layout-shadow-large");
-    const globals = readFileSync(join("src", "styles", "globals.css"), "utf8");
+    const globals = readFileSync(join("src", "styles", "globals.css"), "utf8").replaceAll("\r\n", "\n");
     // The card, also inside the block's own fold (FLOW-595).
     expect(globals).toMatch(/:is\(\.layout-shadow-small, \.layout-shadow-large, \.layout-shadow-none\) > :is\(\.panel, \.dashboard-card, section\),\n:is\(\.layout-shadow-small, \.layout-shadow-large, \.layout-shadow-none\) > \.organizer-fold > \.organizer-fold__body > :is\(\.panel, \.dashboard-card, section\) \{ box-shadow: none; \}/);
   });

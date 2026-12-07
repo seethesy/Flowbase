@@ -192,3 +192,18 @@ describe("sanitized site fixtures", () => {
     }
   });
 });
+
+
+it("uses the collector token for preflight and run reports, and the lead token for leads", async () => {
+  const headers: string[] = [];
+  const ingest = httpIngest({ baseUrl: "https://flowbase.example", token: "lead-token", collectorToken: "run-token",
+    fetch: async (_url, init) => {
+      headers.push(new Headers(init?.headers).get("Authorization")!);
+      return new Response(null, { status: init?.body === "{}" ? 400 : 202 });
+    },
+  });
+  await ingest.check!();
+  await ingest.postLeads([{ sourceRecordId: "lead-test" } as Parameters<typeof ingest.postLeads>[0][number]]);
+  await ingest.postRun({ sourceRecordId: "run-test" } as Parameters<typeof ingest.postRun>[0]);
+  expect(headers).toEqual(["Bearer run-token", "Bearer lead-token", "Bearer run-token"]);
+});

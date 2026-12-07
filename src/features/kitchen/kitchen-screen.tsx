@@ -20,7 +20,7 @@ import { LayoutItem } from "../../app/live-edit/layout-row";
 // FLOW-293, Recipes, Ingredients, Menus), each with its own line under it and
 // actions.
 const subtitles = {
-  overview: <T id="kitchen-screen.overview.menu-items-for-the-next">What the kitchen makes for the next 14 days: every menu item, when it is ready, for how many, and who is in charge.</T>,
+  overview: <T id="kitchen-screen.overview.menu-items-for-the-next">The events of the next 14 days: open one for its kitchen menu, guest allergies and drinks.</T>,
   recipes: <T id="kitchen-screen.recipes.every-dish-with-its">Every dish with its ingredients, method, cost and allergens.</T>,
   ingredients: <T id="kitchen-screen.ingredients.kitchen-ingredients-what-is">Kitchen ingredients: what is on hand, par levels, costs and who supplies them.</T>,
   menus: <T id="kitchen-screen.menus.every-menu-pdf-in">{"Every menu PDF in one place: event menus, seasonal menus and the client recipe book. They're the same files as Documents › Menus."}</T>,

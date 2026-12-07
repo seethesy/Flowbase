@@ -1,47 +1,30 @@
 import { TestAuth } from "../auth-provider";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { KitchenOverviewPage } from "../../src/features/kitchen/kitchen-overview";
 import { queryClient } from "../../src/app/queryClient";
-import type { KitchenOverview } from "../../shared/kitchen-overview";
+import { kitchenOverviewSchema, type KitchenOverview } from "../../shared/kitchen-overview";
 
-// Kitchen › Overview's table (FLOW-404): the seven default columns, Who and
-// Progress shown, and read-only cells for someone who can't edit.
-const cook = "40400000-0000-4000-8000-000000000001";
-const lead = "40400000-0000-4000-8000-000000000002";
-const overview = (canEdit: boolean): KitchenOverview => ({
+// Kitchen › Overview (FLOW-621): one row per upcoming event with Event, Date,
+// Food ready by and Sales manager; today's events are marked, and a row links to
+// the event's kitchen menu page.
+const gala = "62100000-0000-4000-8000-000000000001";
+const lunch = "62100000-0000-4000-8000-000000000002";
+const overview: KitchenOverview = {
+  today: "2026-12-07",
   rows: [
-    {
-      lineId: "40400000-0000-4000-8000-000000000010",
-      eventId: "40400000-0000-4000-8000-000000000020",
-      eventTitle: "Harvest dinner",
-      date: "2026-12-03",
-      foodReadyTime: "17:30",
-      guestCount: 80,
-      menuItem: "Squash soup",
-      course: "Starters",
-      servingSize: 80,
-      specialRequests: "Vegan option",
-      allergies: ["Milk"],
-      notes: "Vegan option",
-      assigneeIds: [cook, lead],
-      progress: "in_progress",
-    },
+    { eventId: gala, eventTitle: "Synthetic gala", date: "2026-12-07", foodReadyTime: "16:30", salesManager: "Sam Sales" },
+    { eventId: lunch, eventTitle: "Synthetic lunch", date: "2026-12-09", foodReadyTime: "11:15", salesManager: null },
   ],
-  staff: [
-    { id: cook, name: "Casey Cook", kitchen: true },
-    { id: lead, name: "Lee Lead", kitchen: true },
-  ],
-  canEdit,
-});
+};
 
 beforeEach(() => queryClient.clear());
 
-function mount(canEdit: boolean) {
+function mount() {
   vi.mocked(fetch).mockImplementation(async (input) => {
-    if (String(input) === "/api/kitchen/overview") return Response.json(overview(canEdit));
+    if (String(input) === "/api/kitchen/overview") return Response.json(overview);
     throw new Error(`Unexpected request ${String(input)}`);
   });
   render(
@@ -55,24 +38,31 @@ function mount(canEdit: boolean) {
   );
 }
 
-it("AC1: shows the seven default columns, Who's people and a labelled Progress", async () => {
-  mount(true);
-  const row = await screen.findByRole("row", { name: /Squash soup/ });
+it("FLOW-621 AC1: shows Event, Date, Food ready by and Sales manager, today's event marked", async () => {
+  mount();
+  const row = await screen.findByRole("row", { name: /Synthetic gala/ });
   expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
-    "Date", "Event", "Menu item", "# Guests", "Who", "Progress", "Notes",
+    "Event", "Date", "Food ready by", "Sales manager",
   ]);
-  expect(row.textContent).toContain("Casey Cook, Lee Lead");
-  expect(within(row).getByText("In progress").closest(".status-pill--progress-in_progress")).not.toBeNull();
-  // Allergies and Serving size left the default set.
-  expect(row.textContent).not.toContain("Milk");
-  // Who, Progress and Notes are inline editors.
-  expect(within(row).getAllByRole("button").length).toBeGreaterThanOrEqual(3);
+  expect(row.textContent).toContain("Today");
+  expect(row.textContent).toContain("4:30 PM");
+  expect(row.textContent).toContain("Sam Sales");
+  const other = screen.getByRole("row", { name: /Synthetic lunch/ });
+  expect(other.textContent).not.toContain("Today");
+  expect(other.textContent).toContain("—");
+  // A row opens the event's kitchen menu page.
+  expect(within(row).getAllByRole("link")[0].getAttribute("href")).toContain(`/kitchen/events/${gala}`);
 });
 
-it("AC5: someone who can't edit the kitchen menu sees read-only cells", async () => {
-  mount(false);
-  const row = await screen.findByRole("row", { name: /Squash soup/ });
-  expect(row.textContent).toContain("Casey Cook, Lee Lead");
-  // Only the row's open button: no inline editors.
-  expect(within(row).queryAllByRole("button").length).toBeLessThanOrEqual(1);
+it("FLOW-621: the search box narrows the events", async () => {
+  mount();
+  await screen.findByRole("row", { name: /Synthetic gala/ });
+  fireEvent.change(screen.getByPlaceholderText("Search events"), { target: { value: "lunch" } });
+  expect(screen.queryByRole("row", { name: /Synthetic gala/ })).toBeNull();
+  expect(screen.getByRole("row", { name: /Synthetic lunch/ })).toBeTruthy();
+});
+
+it("FLOW-621: the overview's row shape is the event row", () => {
+  expect(kitchenOverviewSchema.parse(overview)).toEqual(overview);
+  expect(() => kitchenOverviewSchema.parse({ ...overview, rows: [{ ...overview.rows[0], eventTitle: undefined }] })).toThrow();
 });

@@ -35,7 +35,7 @@ async function main() {
   });
   for (const warning of config.warnings) log({ event: "collector_config_warning", warning });
 
-  const ingest = httpIngest({ baseUrl: config.flowbaseUrl, token: config.ingestToken });
+  const ingest = httpIngest({ baseUrl: config.flowbaseUrl, token: config.ingestToken, collectorToken: config.collectorToken });
   // Before anything is read, so a wrong URL or token fails in seconds with its name.
   await ingest.check?.();
   let failed = false;

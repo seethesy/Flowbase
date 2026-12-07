@@ -35,7 +35,8 @@ function runCheck(env: Record<string, string>) {
     (resolve) => {
       const child = spawn(process.execPath, ["scripts/check-health.mjs"], {
         cwd: root,
-        env: { PATH: process.env.PATH ?? "", HEALTH_RETRY_MS: "10", ...env },
+        // Node/OpenSSL needs SystemRoot to initialize on Windows.
+        env: { PATH: process.env.PATH ?? "", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}), HEALTH_RETRY_MS: "10", ...env },
       });
       let stdout = "";
       let stderr = "";
