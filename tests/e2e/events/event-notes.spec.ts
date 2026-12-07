@@ -27,20 +27,30 @@ test("Notes → Edit is one editor; a heading, bold, underline and a list show a
     await expect(notes.getByText(label, { exact: true })).toHaveCount(0);
   const editor = notes.getByRole("textbox", { name: "Event notes" });
   const toolbar = notes.getByRole("toolbar", { name: "Event notes formatting" });
+  // Each toolbar press is awaited until the editor shows it, so typing never
+  // races the toggle.
+  const press = async (name: string, pressed: boolean) => {
+    const button = toolbar.getByRole("button", { name, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", String(pressed));
+  };
   await editor.click();
-  await toolbar.getByRole("button", { name: "Heading 2" }).click();
+  await press("Heading 2", true);
   await page.keyboard.type("Load-in");
   await page.keyboard.press("Enter");
-  await toolbar.getByRole("button", { name: "Bold" }).click();
+  await press("Bold", true);
   await page.keyboard.type("Side door");
-  await toolbar.getByRole("button", { name: "Bold" }).click();
+  await expect(editor.locator("strong")).toHaveText("Side door");
+  await press("Bold", false);
   await page.keyboard.type(" then ");
-  await toolbar.getByRole("button", { name: "Underline" }).click();
+  await press("Underline", true);
   await page.keyboard.type("freight elevator");
-  await toolbar.getByRole("button", { name: "Underline" }).click();
+  await expect(editor.locator("u")).toHaveText("freight elevator");
+  await press("Underline", false);
   await page.keyboard.press("Enter");
-  await toolbar.getByRole("button", { name: "Bulleted list" }).click();
+  await press("Bulleted list", true);
   await page.keyboard.type("Linens");
+  await expect(editor.locator("ul > li")).toHaveText("Linens");
   await notes.getByRole("button", { name: "Save", exact: true }).click();
   await expect(notes.getByRole("textbox")).toHaveCount(0);
 
