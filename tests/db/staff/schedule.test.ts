@@ -161,6 +161,45 @@ it("saves phases, roles, people, times and notes, each on its own (FLOW-617 AC2-
   expect(rowOf(await sheetOf(), ids.booked).roles).toHaveLength(1);
 });
 
+it("the event's Staffing card edits the same roles and Notes as the sheet (FLOW-668 AC2, AC4, AC7)", async () => {
+  const admin = as("admin");
+  // A prep day: a setup shift the day before the gala.
+  const [setup] = await db.insert(schema.eventShifts).values({ eventId: ids.gala, kind: "setup", startsAt: on(2, "10:00"), endsAt: on(2, "14:00") })
+    .returning({ id: schema.eventShifts.id });
+  let roster = await admin<EventRoster>(`/api/events/${ids.gala}/staffing/roles`, 201, "POST", { position: "Server", shiftId: setup.id });
+  expect(roster.shifts.map((shift) => [shift.kind, shift.slots.map((slot) => slot.position)]))
+    .toEqual([["setup", ["Server"]], ["event_day", ["Server", "Bartender"]]]);
+  const added = roster.shifts[0].slots[0].id;
+  roster = await admin<EventRoster>(`/api/events/${ids.gala}/staffing/roles/${added}`, 200, "PATCH", { person: "Lee", time: "10AM–2PM" });
+  expect(roster.shifts[0].slots[0]).toMatchObject({ assignee: { id: people.lee, name: "Lee" }, time: "10AM–2PM" });
+  roster = await admin<EventRoster>(`/api/events/${ids.gala}/staffing/notes`, 200, "PUT", { notes: "Linens from the barn" });
+  expect(roster.notes).toBe("Linens from the barn");
+  // The sheet shows the card's changes, and the card the sheet's.
+  const row = rowOf(await sheetOf(), ids.gala);
+  expect(row.notes).toBe("Linens from the barn");
+  expect(row.roles.map((role) => [role.position, role.name, role.time])).toContainEqual(["Server", "Lee", "10AM–2PM"]);
+  const bartender = row.roles.find((role) => role.position === "Bartender")!;
+  await admin(`/api/schedule/sheet/roles/${bartender.id}`, 200, "PATCH", { person: "Pat" });
+  roster = await admin<EventRoster>(`/api/events/${ids.gala}/roster`);
+  expect(roster.shifts[1].slots.map((slot) => slot.assignee?.name ?? null)).toEqual(["Pat", "Pat"]);
+  // Another event's role or day is not this event's.
+  const brunchRole = rowOf(await sheetOf(), ids.brunch).roles[0].id;
+  await admin(`/api/events/${ids.gala}/staffing/roles/${brunchRole}`, 404, "PATCH", { person: "Lee" });
+  await admin(`/api/events/${ids.gala}/staffing/roles/${brunchRole}/archive`, 404, "POST");
+  await admin(`/api/events/${ids.brunch}/staffing/roles`, 404, "POST", { position: "Server", shiftId: setup.id });
+  // An event with no shift gets its event-day shift from the first role, as on the sheet.
+  roster = await as("manager")<EventRoster>(`/api/events/${ids.booked}/staffing/roles`, 201, "POST", { position: "Bartender" });
+  expect(roster.shifts.map((shift) => [shift.kind, shift.slots.length])).toEqual([["event_day", 1]]);
+  roster = await admin<EventRoster>(`/api/events/${ids.gala}/staffing/roles/${added}/archive`, 200, "POST");
+  expect(roster.shifts[0].slots).toEqual([]);
+  // Without events.write the card can't change anything (AC7).
+  for (const who of ["pat", "lee"] as const) {
+    expect((await as(who)<EventRoster>(`/api/events/${ids.gala}/roster`).catch(() => null))?.canEdit ?? false).toBe(false);
+    await as(who)(`/api/events/${ids.gala}/staffing/notes`, 403, "PUT", { notes: "x" });
+    await as(who)(`/api/events/${ids.gala}/staffing/roles`, 403, "POST", { position: "Server" });
+  }
+});
+
 it("adds a booked event, internal when asked, and moves its roles with a new date (FLOW-617 AC7)", async () => {
   const admin = as("admin");
   const created = await admin<SheetEvent>("/api/schedule/sheet/events", 201, "POST", { title: "Prep day", date: addLocalDays(today, 4), internal: true });

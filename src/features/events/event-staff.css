@@ -1,91 +1,107 @@
-/* Event staff roster (FLOW-140). Shared tokens and components stay in
-   src/styles/globals.css. */
-.staff-leads {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 24px;
-  margin-bottom: 12px;
-}
-.staff-leads small {
-  display: block;
-  color: var(--muted);
-}
-.staff-breakdown {
-  margin: 0 0 12px;
-  color: var(--muted);
-}
-.staff-warning,
-.staff-conflict {
-  padding: 8px 10px;
-  border-radius: 6px;
-  margin: 8px 0;
-}
-.staff-shift {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-  margin-top: 12px;
-}
-.staff-shift-head {
+/* The event page's Staffing card (FLOW-668), in the Schedule's look: Staff and
+   Notes side by side in the wide column, stacked in the 320px rail. The role
+   rows' inputs come from src/features/staff/schedule.css. */
+.event-staffing-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 8px 12px;
+}
+.event-staffing-filled {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.event-staffing-open {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.event-staffing-hint { margin: 0 0 8px; font-size: 0.8rem; }
+.event-staffing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--table-divider);
+  border-radius: var(--radius);
+}
+.event-staffing-part {
+  min-width: 0;
+  padding: 10px 12px;
+}
+.event-staffing-part + .event-staffing-part { border-top: 1px solid var(--table-divider); }
+.event-staffing-label {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.event-staffing-day + .event-staffing-day { margin-top: 12px; }
+.event-staffing-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+.event-staffing-day-head h4 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.event-staffing-day-actions { display: inline-flex; gap: 12px; font-size: 0.8rem; }
+.event-staffing-add-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  font-size: 0.8rem;
+}
+.event-staffing-roles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
   gap: 8px;
 }
-.staff-shift-head h3 {
-  margin: 0;
-  font-size: 13px;
-}
-.staff-shift-actions {
-  display: flex;
-  gap: 4px;
-}
-.staff-slots {
-  list-style: none;
-  margin: 8px 0;
-  padding: 0;
-}
-.staff-slots > li {
+/* The rail: the person, then "role · time" under it, so nothing truncates. */
+.event-staffing-role {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--border);
+  align-items: baseline;
+  column-gap: 4px;
   overflow-wrap: anywhere;
 }
-.staff-slots > li.open .staff-slot-label {
+.event-staffing-person { order: -1; flex: 1 0 100%; min-width: 0; }
+.event-staffing-position,
+.event-staffing-time {
   color: var(--muted);
+  font-size: 0.8rem;
 }
-.staff-slot-label {
-  flex: 1 1 180px;
-  min-width: 0;
+.event-staffing-time:not(:empty)::before { content: "· "; }
+.event-staffing-notes-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-.staff-slot-edit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.staff-slot-edit select,
-.staff-add-slots select,
-.staff-add-slots input {
-  min-width: 0;
-  max-width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-.staff-conflict {
-  flex-basis: 100%;
-}
-.staff-add-slots {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.staff-add-slots input[type="number"] {
-  width: 72px;
+.event-staffing-notes textarea { width: 100%; min-height: 4.5rem; }
+
+/* The wide column: Staff and Notes side by side like the Schedule's columns,
+   each role on one line (role, person, time). */
+.event-staffing-frame { container-type: inline-size; }
+@container (min-width: 560px) {
+  .event-staffing { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .event-staffing-part + .event-staffing-part { border-top: 0; border-left: 1px solid var(--table-divider); }
+  .event-staffing-roles { grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr) max-content; column-gap: 12px; }
+  .event-staffing-role {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+  .event-staffing-person { order: 0; }
+  .event-staffing-position { color: var(--text); font-size: inherit; }
+  .event-staffing-time { white-space: nowrap; }
+  .event-staffing-time:not(:empty)::before { content: none; }
 }

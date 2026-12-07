@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { editsSchedule, type ShiftRow, type TimeOff } from "../../../shared/schedule";
 import { formatBusinessDate, formatBusinessInstant, utcToBusinessTime } from "../../../shared/time";
@@ -176,6 +176,9 @@ export function StaffingSchedulePage() {
   const gridLabel = useCopy("schedule.view.grid", "Grid");
   const editLabel = useCopy("schedule.edit.label", "Edit the schedule");
   const doneLabel = useCopy("schedule.edit.done-label", "Done editing the schedule");
+  // FLOW-668: ?event= comes from an event page's Open in Schedule.
+  const [params] = useSearchParams();
+  const focusEventId = params.get("event") ?? undefined;
   return (
     <>
       <PageHeader pageKey="staffing.schedule" eyebrow={<T id="notes.schedule.eyebrow">Staffing</T>} title={<T id="notes.schedule.title">Schedule</T>}>
@@ -192,7 +195,7 @@ export function StaffingSchedulePage() {
       <PageGrid pageKey="staffing.schedule">
         {editor && <Block id="staffing" name="Staffing" h={24}>
           <Section title={view === "list" ? <T id="schedule.staffing.title">Staffing sheet</T> : <T id="schedule.week.title">Week</T>}>
-            {view === "list" ? <StaffingSheet editing={editing} /> : <ScheduleGrid />}
+            {view === "list" ? <StaffingSheet editing={editing} focusEventId={focusEventId} /> : <ScheduleGrid />}
           </Section>
         </Block>}
         <Block id="my-shifts" name="My shifts" h={14}><MyShifts /></Block>
