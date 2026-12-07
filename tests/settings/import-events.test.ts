@@ -61,7 +61,7 @@ describe("Events importer (FLOW-299)", () => {
     expect(parsed.get(7)).toEqual({
       errors: [
         "Date is required.",
-        'Status "Maybe" isn\'t one of Inquiry, Pitching, P Creation, P Sent, Negotiation, Closing, Closed, Preparation, Finished, Lost.',
+        'Status "Maybe" isn\'t one of Inquiry, Pitching, P Creation, P Sent, Negotiation, Closing, Closed, Finished, Lost.',
       ],
     });
     expect(parseEventRow({ event: "X", date: "2027-01-01" })).toEqual({ errors: ["Client or Contact is required."] });
