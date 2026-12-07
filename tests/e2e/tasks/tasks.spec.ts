@@ -245,7 +245,7 @@ test("builds a task template and applies it to an event once (FLOW-62)", async (
   await editor.getByRole("button", { name: "Add another task" }).click();
   const second = editor.getByRole("listitem", { name: "Task 2" });
   await second.getByLabel("Task", { exact: true }).fill("Inflate and build the frame");
-  await setTime(second, "Time", "16:00");
+  await setTime(second, "Time for step 2", "16:00");
   await expect(second).toContainText("Day before 4:00 PM");
   await editor.getByRole("button", { name: "Save template" }).click();
   await expect(editor).toBeHidden();

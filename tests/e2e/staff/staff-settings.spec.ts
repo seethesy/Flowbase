@@ -2,7 +2,9 @@ import { choose, optionTexts } from "../dropdown";
 import { readFile } from "node:fs/promises";
 import { eq, inArray } from "drizzle-orm";
 import { test, expect } from "../auth-fixture";
-import { browserDb } from "../database";
+import { browserDb, seedRecords } from "../database";
+import { fallGala, juniper } from "../fixtures";
+import { cancelEvent, editEvent } from "../event-page";
 import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
 
@@ -54,33 +56,37 @@ test("filters the staff directory by position and exports the filtered list", as
   expect(lines.join("\n")).not.toContain(driver.email);
 });
 
-test("a list value Admin adds in Settings is offered in the event form, and archiving removes it", async ({
+// FLOW-693: the New event form has no list fields any more, so the list is
+// checked where its field is edited: the event page's Edit (FLOW-694), whose
+// Event details has Service type.
+test("a list value Admin adds in Settings is offered in the event page's Edit, and archiving removes it", async ({
   page,
 }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto("/#/settings?view=lists");
-  await choose(page.getByLabel(/^List/), { label: "Event types" });
-  await page.getByLabel("Add to Event types").fill("Gala");
+  await choose(page.getByLabel(/^List/), { label: "Service types" });
+  await page.getByLabel("Add to Service types").fill("Drop-off");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText("Gala added.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Drop-off added.", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("list", { name: "Event types" }).getByText("Gala"),
+    page.getByRole("list", { name: "Service types" }).getByText("Drop-off"),
   ).toBeVisible();
 
-  await page.goto("/#/events/overview");
-  await page.getByRole("button", { name: "New event", exact: true }).click();
-  await expect.poll(() => optionTexts(page.getByRole("dialog").getByLabel(/^Event type/))).toEqual(["—", "Corporate", "Wedding", "Private", "Gala"]);
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.goto(`/#/events/${fallGala().id}`);
+  await editEvent(page);
+  await expect.poll(() => optionTexts(page.getByRole("combobox", { name: "Service type", exact: true }))).toEqual(["—", "Full Service", "Drop-off"]);
+  await cancelEvent(page);
 
   await page.goto("/#/settings?view=lists");
-  await choose(page.getByLabel(/^List/), { label: "Event types" });
+  await choose(page.getByLabel(/^List/), { label: "Service types" });
   await page
-    .getByRole("list", { name: "Event types" })
+    .getByRole("list", { name: "Service types" })
     .getByRole("listitem")
-    .filter({ hasText: "Gala" })
+    .filter({ hasText: "Drop-off" })
     .getByRole("button", { name: "Archive" })
     .click();
-  await expect(page.getByText("Gala archived.", { exact: true })).toBeVisible();
-  await page.goto("/#/events/overview");
-  await page.getByRole("button", { name: "New event", exact: true }).click();
-  await expect.poll(() => optionTexts(page.getByRole("dialog").getByLabel(/^Event type/))).toEqual(["—", "Corporate", "Wedding", "Private"]);
+  await expect(page.getByText("Drop-off archived.", { exact: true })).toBeVisible();
+  await page.goto(`/#/events/${fallGala().id}`);
+  await editEvent(page);
+  await expect.poll(() => optionTexts(page.getByRole("combobox", { name: "Service type", exact: true }))).toEqual(["—", "Full Service"]);
 });

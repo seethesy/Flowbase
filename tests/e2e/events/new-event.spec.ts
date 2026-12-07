@@ -87,8 +87,8 @@ test("the New event form doesn't crowd at 1280×800", async ({ page }) => {
   await page.getByRole("button", { name: "New event" }).click();
   const form = page.getByRole("dialog", { name: "New event" });
   await expect(form.getByRole("region", { name: "Required" })).toBeVisible();
-  await expectNoCrowding(form.getByRole("group", { name: "Start time" }));
-  await expectNoCrowding(form.getByRole("group", { name: "End time" }));
+  await expectNoCrowding(form.getByRole("group", { name: "Start time", exact: true }));
+  await expectNoCrowding(form.getByRole("group", { name: "End time", exact: true }));
   await expectNoCrowding(form.locator(".form-actions"));
   await expect(form.getByRole("button", { name: "Create event" })).toBeInViewport();
 });
