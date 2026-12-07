@@ -3252,6 +3252,8 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   top: 4px;
   right: 4px;
   min-height: 0;
+  /* Above the card under it, which may be positioned itself. */
+  z-index: var(--z-page);
 }
 .organizer-fold:not(.is-folded) > .organizer-fold__body > :first-child:not(.panel, .dashboard-card) {
   padding-right: 36px;
@@ -3404,7 +3406,11 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 .layout-title-hidden > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child),
 .layout-title-hidden > .organizer-fold > .organizer-fold__body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child),
 .layout-title-hidden > .layout-card > .section-heading,
-.layout-title-hidden > .organizer-fold > .organizer-fold__body > .layout-card > .section-heading {
+.layout-title-hidden > .organizer-fold > .organizer-fold__body > .layout-card > .section-heading,
+/* In the editor too, so an organizer is as tall there as on the page
+   (FLOW-583); its frame and its Title field still carry the name. */
+.layout-title-hidden > .layout-block-body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child),
+.layout-title-hidden > .layout-block-body > .organizer-fold > .organizer-fold__body > :is(.panel, .dashboard-card, section) > :is(.section-heading, .panel-heading, h2:first-child, h3:first-child) {
   display: none;
 }
 .layout-title-small :is(.section-heading, .panel-heading) :is(h2, h3),

@@ -301,7 +301,8 @@ in cards.
   taken); a numbered one says so and puts the cursor in its Title field. An
   empty title shows an error and Save changes is off (`layoutTitleProblems`);
   the server refuses it too. **Show title** off (`style.titleHidden`) hides it
-  on the page only. A built-in card's block heading (`BlockHeading`, key
+  on the page and in the editor alike, so the organizer is as tall in both
+  (FLOW-583); its frame and its Title field keep the name. A built-in card's block heading (`BlockHeading`, key
   `layout.block-heading.<page>.<block>`) shows only where the Admin renamed it.
 - **Record picker** (FLOW-585, `shared/record-picker.ts`): a Fields organizer
   over a main list (`source.type: "list"`, boxes) has no record to show off
