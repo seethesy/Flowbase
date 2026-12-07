@@ -44,7 +44,6 @@ import {
 import { listHistoryPage, writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
 import { markPlanningStale } from "./planning-stale";
-import { startEventPreparation } from "./planning";
 import {
   clientContacts,
   clients,
@@ -668,7 +667,12 @@ async function changeStatus(
   // FLOW-606: the first time an event reaches Closed (booked), its preparation
   // steps (holds, pull lists, requirements, production tasks, kitchen menu, BEO
   // draft, calendar) are queued; later closes do nothing.
-  if (to === "closed") await startEventPreparation(tx, current.id, actor);
+  // FLOW-606: booking the event runs its preparation steps once. Imported here, as
+  // planning.ts imports this module (a static import is a cycle).
+  if (to === "closed") {
+    const { startEventPreparation } = await import("./planning");
+    await startEventPreparation(tx, current.id, actor);
+  }
   // FLOW-398: reaching P Creation by any path starts the record's proposal,
   // unless it already has an open one; its draft is made from the template.
   // FLOW-395: a person's change moves the record's proposals with it (Q1, Q2);

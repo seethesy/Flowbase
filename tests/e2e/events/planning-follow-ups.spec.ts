@@ -1,5 +1,6 @@
 import { choose } from "../dropdown";
 import { eq } from "drizzle-orm";
+import type { Locator } from "@playwright/test";
 import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper, consumable, defaultSections } from "../fixtures";
@@ -7,6 +8,13 @@ import { browserDb, seedInventory, seedRecords } from "../database";
 import { createJobRegistry } from "../../../worker/jobs/cron";
 import { runDueJobs } from "../../../worker/jobs/queue";
 import * as s from "../../../worker/db/schema";
+
+// The Menu and pull list cards start folded (FLOW-601).
+async function unfold(block: Locator) {
+  await expect(block.locator("h2").first()).toBeVisible();
+  const button = block.getByRole("button", { name: /^Unfold/ });
+  if (await button.count()) await button.first().click();
+}
 
 // FLOW-606: there is no Planning. Booking the event (Closed) queues the steps that
 // Start planning ran: the BEO draft, the pull list, the kitchen menu and the calendar.
@@ -19,6 +27,8 @@ test("booking the event runs the preparation steps and creates a BEO", async ({ 
   const status = page.locator(".record-heading").getByRole("combobox", { name: "Event status" });
   await status.click();
   await page.getByRole("listbox").last().getByRole("option", { name: "Closed", exact: true }).click();
+  // No proposal was sent on record, so the move asks first (FLOW-395).
+  await page.getByRole("alertdialog").getByRole("button", { name: "Already Sent" }).click();
   await expect(status).toHaveAttribute("data-value", "closed");
   await browserDb(async (db) => {
     const registry = createJobRegistry();
@@ -74,6 +84,7 @@ test("kitchen dishes open their method and scaled ingredients and prep can be as
     await db.insert(s.eventStaffSlots).values({ shiftId: shift.id, position: "Chef", department: "kitchen", assigneeId: lead.id });
   });
   await page.goto(`/#/events/${fallGala().id}`);
+  await unfold(page.locator('[data-block-id="kitchen-menu"]'));
   await page.getByRole("textbox", { name: "Kitchen task title" }).fill("Prep chicken");
   await page.getByRole("button", { name: "Assign prep" }).click();
   await expect(page.locator(".kitchen-tasks li").filter({ hasText: "Prep chicken" })).toBeVisible();

@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { test, expect, mockBrowserAuth } from "../auth-fixture";
 import { chairs, fallGala, juniper } from "../fixtures";
@@ -7,6 +8,13 @@ import { startEditing, cancelEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 import { seedUsers } from "../../../worker/db/seed";
 import * as s from "../../../worker/db/schema";
+
+// The Menu and pull list cards start folded (FLOW-601).
+async function unfold(block: Locator) {
+  await expect(block.locator("h2").first()).toBeVisible();
+  const button = block.getByRole("button", { name: /^Unfold/ });
+  if (await button.count()) await button.first().click();
+}
 
 // FLOW-605: the Sales Manager (like the Admin and the Salesperson) adds and
 // removes dishes and pull list items; hand-added ones say Added.
@@ -36,6 +44,7 @@ test("the Menu card is one Dish, Dietary and Servings table a Sales Manager adds
   await page.goto(`/#/events/${fallGala().id}`);
   const menu = page.locator('[data-block-id="kitchen-menu"]');
   await menu.scrollIntoViewIfNeeded();
+  await unfold(menu);
   await expect(menu.getByRole("columnheader")).toHaveText(["Dish", "Dietary", "Servings", "Remove"]);
   // AC6: no Service style, Food leaves the kitchen or course headings.
   await expect(menu.getByText("Service style")).toHaveCount(0);
@@ -66,6 +75,7 @@ test("a Sales Manager adds and removes pull list items and Regenerate shows unde
   await seed();
   await page.goto(`/#/events/${fallGala().id}`);
   const rental = page.locator('[data-pull-list="rental"]');
+  await unfold(page.locator('[data-block-id="rental-pull-list"]'));
   await rental.scrollIntoViewIfNeeded();
   await expect(rental.getByRole("button", { name: "Regenerate", exact: true })).toBeVisible();
   await rental.getByRole("combobox", { name: "New line item" }).fill("Balloon arch kit");

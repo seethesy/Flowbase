@@ -176,10 +176,13 @@ const runJobs = async () => {
   await runDueJobs(db, registry, { maxAttempts: 1 });
 };
 // FLOW-606: booking the event (Closed) runs its preparation steps.
+// The event goes back to its own status after (closeout needs Preparation).
 const startPlanning = async (eventId: string) => {
+  const [{ status }] = await db.select({ status: schema.events.status }).from(schema.events).where(eq(schema.events.id, eventId));
   await db.update(schema.events).set({ status: "negotiation" }).where(eq(schema.events.id, eventId));
   await sam.send("POST", `/api/events/${eventId}/status`, { status: "closed" });
   await runJobs();
+  await db.update(schema.events).set({ status }).where(eq(schema.events.id, eventId));
 };
 const pullLines = async (eventId: string) =>
   (await admin.send<PullList>("GET", `/api/events/${eventId}/pull-list`)).lists.flatMap((each) => each.lines);
