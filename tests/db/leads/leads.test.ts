@@ -383,15 +383,14 @@ describe("triage and status (FLOW-111)", () => {
     expect(names(await sam.get<Lead[]>("/api/leads")).sort()).toEqual(["One", "Two"]);
   });
 
-  it("requires a reason to mark a lead lost and treats lost as final", async () => {
-    const id = await seed();
-    const missing = await admin.call("POST", `/api/leads/${id}/status`, {
+  it("marks a lead lost with or without a reason and treats lost as final", async () => {
+    // FLOW-667: no reason is required.
+    const quiet = await admin.post<Lead>(`/api/leads/${await seed()}/status`, {
       status: "lost",
     });
-    expect(missing.status).toBe(400);
-    expect((await missing.json()).error.message).toBe(
-      "A reason is required when marking a lead lost.",
-    );
+    expect(quiet.status).toBe("lost");
+    expect(quiet.lostReason || "").toBe("");
+    const id = await seed();
     const lost = await admin.post<Lead>(`/api/leads/${id}/status`, {
       status: "lost",
       reason: "Booked another caterer",

@@ -229,7 +229,7 @@ test("bulk assigns selected unassigned leads", async ({ page }) => {
   await expect(leadRow(page, "Noah Kim")).toHaveCount(0);
 });
 
-test("edits lead details and requires a lost reason on the Event page", async ({ page }) => {
+test("edits lead details and keeps a lost reason on the Event page", async ({ page }) => {
   // Each fixture call takes a new id, so keep the seeded one.
   const seeded = maya();
   await seedLeads([seeded]);
@@ -242,9 +242,12 @@ test("edits lead details and requires a lost reason on the Event page", async ({
   await page.getByRole("combobox", { name: "Event status" }).click();
   await page.getByRole("option", { name: "Pitching" }).click();
   await expect(page.getByRole("combobox", { name: "Event status" })).toContainText("Pitching");
-  page.once("dialog", (dialog) => dialog.accept("Booked another caterer"));
   await page.getByRole("combobox", { name: "Event status" }).click();
   await page.getByRole("option", { name: "Lost" }).click();
+  // FLOW-667: a confirm dialog with an optional reason, not the browser's prompt.
+  const lost = page.getByRole("alertdialog", { name: "Mark Maya Ortiz as Lost?" });
+  await lost.getByRole("textbox", { name: "Reason (optional)" }).fill("Booked another caterer");
+  await lost.getByRole("button", { name: "Mark lost", exact: true }).click();
   await expect(card(page, "Lead source")).toContainText("Booked another caterer");
 });
 

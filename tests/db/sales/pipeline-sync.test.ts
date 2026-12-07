@@ -103,6 +103,22 @@ describe("pipeline sync (FLOW-395)", () => {
     expect((await admin.send<ProposalDetail>("GET", `/api/proposals/${second.id}`)).assignedSalesperson?.id).toBe(people.sue);
   });
 
+  // FLOW-666 AC1, AC3, AC4: Event details' Edit sends the salesperson with the
+  // rest of the card. A salesperson's crafted change is ignored; a manager's
+  // saves, the proposals follow, and null clears it.
+  it("changes the salesperson only for a manager whose scope is every event (FLOW-666)", async () => {
+    const event = await newEvent();
+    const first = await newProposal(event);
+    const fields = { title: "Fall gala", date: "2027-03-14", startTime: "18:00", clientId: event.client?.id ?? null, guestCount: 80 };
+    const crafted = await sam.send<FlowEvent>("PUT", `/api/events/${event.id}`, { ...fields, assignedSalespersonId: people.sue, updatedAt: event.updatedAt });
+    expect(crafted.assignedSalespersonId).toBe(people.sam);
+    const moved = await admin.send<FlowEvent>("PUT", `/api/events/${event.id}`, { ...fields, assignedSalespersonId: people.sue, updatedAt: crafted.updatedAt });
+    expect(moved.assignedSalespersonId).toBe(people.sue);
+    expect((await admin.send<ProposalDetail>("GET", `/api/proposals/${first.id}`)).assignedSalesperson?.id).toBe(people.sue);
+    const cleared = await admin.send<FlowEvent>("PUT", `/api/events/${event.id}`, { ...fields, assignedSalespersonId: null, updatedAt: moved.updatedAt });
+    expect(cleared.assignedSalespersonId).toBeNull();
+  });
+
   it("updates the record from the BEO editor's guest count (AC2)", async () => {
     const event = await newEvent();
     await admin.send("POST", `/api/events/${event.id}/beo`, undefined, 201);
