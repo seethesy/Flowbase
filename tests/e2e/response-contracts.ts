@@ -240,7 +240,7 @@ export function responseSchema(
     if (id === "dashboard") return leadDashboardSchema;
     // Lead owners (FLOW-250).
     if (id === "owners")
-      return z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(["salesperson", "sales_manager", "admin"]) }));
+      return z.array(z.object({ id: z.string(), name: z.string(), role: z.string() }));
     // The BEO of each linked event (FLOW-264).
     if (action === "beos") return leadBeoSchema.array();
     if (id === "duplicates")
