@@ -68,10 +68,15 @@ disabled (FLOW-176).
    then clear those shell variables. The script uses Drizzle for the data write
    and refuses if a pending/active Admin exists. It creates a pending allowlist
    entry only; sign in with Google to activate it. The script sends no email.
-8. Live updates (FLOW-206, ADR-11): in Supabase **Realtime → Settings**, keep
-   **Allow public access** on. Flowbase pings the public broadcast channel
-   `flowbase-changes` after each saved change; the ping carries no record data.
-   With public access off, open screens still update through the 30-second
+8. Live updates (FLOW-206, ADR-11, FLOW-644): in Supabase **Realtime → Settings**,
+   turn **Allow public access** off once migration `0142_flow_644_private_realtime`
+   has run on the project (FLOW-659). Flowbase pings the **private** broadcast
+   channel `flowbase-changes` after each saved change; the ping carries no record
+   data. A browser joins with the signed-in staff member's access token, and the
+   policy on `realtime.messages` lets only active staff listen; nobody but the
+   Worker (secret key) can send. The app works with the setting on or off; with
+   it off, a client holding only the publishable key can't join or send. If
+   Realtime is unreachable, open screens still update through the 30-second
    polling fallback, just more slowly.
 
 ## Manual completion check
