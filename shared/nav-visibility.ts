@@ -35,8 +35,26 @@ export const normalizeNavHidden = (hidden: Partial<Record<string, readonly unkno
 // loads, and also outside the app, in unit tests.
 let current: NavHidden = emptyNavHidden();
 export const navHidden = (): NavHidden => current;
+// FLOW-671: screens that show the setting (the sidebar, Settings › Navigation)
+// hear when it changes, wherever the change came from.
+const hiddenListeners = new Set<() => void>();
+export function onNavHiddenChanged(listener: () => void) {
+  hiddenListeners.add(listener);
+  return () => void hiddenListeners.delete(listener);
+}
 export function setNavHidden(next: NavHidden) {
-  current = normalizeNavHidden(next);
+  const normal = normalizeNavHidden(next);
+  if (JSON.stringify(normal) === JSON.stringify(current)) return;
+  current = normal;
+  for (const listener of hiddenListeners) listener();
+}
+
+// The setting with one heading or tab key renamed (`to`) or taken off every
+// role's list (`to` null): a deleted or renamed custom tab (FLOW-672).
+export function navHiddenWithKey(hidden: NavHidden, from: string, to: string | null): NavHidden {
+  return normalizeNavHidden(
+    Object.fromEntries(Object.entries(hidden).map(([role, keys]) => [role, keys.flatMap((key) => (key !== from ? [key] : to ? [to] : []))])),
+  );
 }
 
 // Live edit shows every heading and tab, hidden ones dimmed (FLOW-406): set

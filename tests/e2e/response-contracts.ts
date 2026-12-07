@@ -164,6 +164,9 @@ export function responseSchema(
   // Which roles see each heading and tab (FLOW-284): GET and PUT answer with every list.
   if (resource === "permissions" && id === "navigation") return navVisibilitySchema;
   // The sidebar's arrangement (FLOW-405): GET and PUT answer with it, or null.
+  // FLOW-672: deleting and renaming the Admin's own tabs answers with both settings.
+  if (resource === "permissions" && id === "navigation-layout" && action === "tabs")
+    return z.object({ layout: navLayoutSchema.nullable(), hidden: navVisibilitySchema.shape.hidden }).strict();
   if (resource === "permissions" && id === "navigation-layout") return z.object({ layout: navLayoutSchema.nullable() });
   // Roles and permissions (FLOW-269): GET and PUT answer with the matrix.
   if (resource === "permissions") return permissionsSchema;
