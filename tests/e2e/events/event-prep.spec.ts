@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { test, expect, mockBrowserAuth } from "../auth-fixture";
+import { databaseTest, expect, mockBrowserAuth } from "../auth-fixture";
 import { chairs, fallGala, juniper } from "../fixtures";
 import { browserDb, seedInventory, seedRecords } from "../database";
 import { choose } from "../dropdown";
@@ -37,7 +37,7 @@ async function seed() {
   });
 }
 
-test("the Menu card is one Dish, Dietary and Servings table a Sales Manager adds to and removes from (FLOW-605 AC1, AC2, AC6)", async ({ page }) => {
+databaseTest("the Menu card is one Dish, Dietary and Servings table a Sales Manager adds to and removes from (FLOW-605 AC1, AC2, AC6)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await mockBrowserAuth(page, { userId: manager().id });
   await seed();
@@ -70,7 +70,7 @@ test("the Menu card is one Dish, Dietary and Servings table a Sales Manager adds
     (await db.select().from(s.kitchenMenuLines)).filter((line) => line.archivedAt === null).length)).toBe(1);
 });
 
-test("a Sales Manager adds and removes pull list items and Regenerate shows under the lines (FLOW-605 AC3, AC4)", async ({ page }) => {
+databaseTest("a Sales Manager adds and removes pull list items and Regenerate shows under the lines (FLOW-605 AC3, AC4)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await mockBrowserAuth(page, { userId: manager().id });
   await seed();

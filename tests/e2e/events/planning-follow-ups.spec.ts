@@ -1,7 +1,7 @@
 import { choose } from "../dropdown";
 import { eq } from "drizzle-orm";
 import type { Locator } from "@playwright/test";
-import { test, expect, mockBrowserAuth } from "../auth-fixture";
+import { databaseTest, test, expect, mockBrowserAuth } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper, consumable, defaultSections } from "../fixtures";
 import { browserDb, seedInventory, seedRecords } from "../database";
@@ -66,7 +66,7 @@ test("pull lines can be checked off and given a section on a phone", async ({ pa
 
 // FLOW-605: the full kitchen view (method, prep tasks, kitchen sheet) is the
 // kitchen's; everyone else sees the Menu card.
-test("kitchen dishes open their method and scaled ingredients and prep can be assigned", async ({ page }) => {
+databaseTest("kitchen dishes open their method and scaled ingredients and prep can be assigned", async ({ page }) => {
   const lead = seedUsers.find((user) => user.role === "kitchen_lead")!;
   await mockBrowserAuth(page, { userId: lead.id });
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
