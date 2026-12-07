@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -413,7 +414,11 @@ export function useRegisterGrid(handle: GridHandle | null) {
       ? JSON.stringify(handle.doc.grid) + JSON.stringify(handle.doc.blocks.map((b) => [b.id, b.x, b.y, b.w, b.at, b.sub, b.hidden, b.deleted ? 1 : 0, b.removed])) + String(handle.organizer.placing)
       : JSON.stringify(handle.doc.grid) + JSON.stringify(handle.doc.blocks.map((b) => [b.id, b.x, b.y, b.w, b.at, b.sub, b.hidden, b.deleted ? 1 : 0, b.removed]))
     : "";
-  useEffect(() => {
+  // A layout effect, not a passive one: an update from a passive effect waits
+  // for a later task, so for a moment after a click a panel control still
+  // showed the old value (a controlled checkbox in Page defaults flipped back
+  // until then, and a check right after the click read it unticked).
+  useLayoutEffect(() => {
     if (content) bump?.();
   }, [content, bump]);
 }
