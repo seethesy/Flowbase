@@ -45,6 +45,7 @@ type Draft = {
   whoType: "" | "staff" | "role" | "vendor";
   whoValue: string;
   where: string;
+  notes: string;
   source: TimelineEntryInput["source"];
 };
 
@@ -69,6 +70,7 @@ const draftOf = (
   whoValue:
     entry?.who?.type === "role" ? entry.who.label : (entry?.who?.id ?? ""),
   where: entry?.where ?? "",
+  notes: entry?.notes ?? "",
   source: suggestion
     ? { proposalId: suggestion.proposalId, sourceKey: suggestion.sourceKey }
     : null,
@@ -159,6 +161,7 @@ export function EventTimelineSection({ event }: { event: FlowEvent }) {
                         <LabelT id="labels.timeline-kind" value={entry.kind}>{timelineKindLabels[entry.kind]}</LabelT>,
                         timelineWhoLabel(entry.who),
                         entry.where,
+                        entry.notes,
                       ])}
                     </small>
                   </span>
@@ -257,6 +260,7 @@ function EntryForm({
             activity: draft.activity.trim(),
             who: whoOf(draft),
             where: draft.where,
+            notes: draft.notes,
             source: draft.source,
           });
         } catch (err) {

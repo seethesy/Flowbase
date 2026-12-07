@@ -42,6 +42,8 @@ export const timelineEntryInputSchema = z.object({
   who: timelineWhoInputSchema.nullable().default(null),
   // One of the event's areas (copied from the venue, or added on the event).
   where: text(100).default(""),
+  // FLOW-615: the BEO editor's "Who / notes" free text.
+  notes: text(300).default(""),
   // Set when the entry was added from a mapped proposal line (F-11-04), so the
   // line stops being suggested.
   source: z
@@ -73,6 +75,7 @@ export const timelineEntrySchema = z.object({
   activity: z.string(),
   who: timelineWhoSchema.nullable(),
   where: z.string(),
+  notes: z.string(),
   fromProposal: z.boolean(),
 });
 export type TimelineEntry = z.infer<typeof timelineEntrySchema>;

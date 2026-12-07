@@ -25,6 +25,9 @@ export const liveEditRenames: LiveEditRenames = {
     // FLOW-613: This Week and Next Week are card titles, not buttons.
     "calendar.calendar-page.this-week": "calendar.week-card.this-week",
     "calendar.calendar-page.next-week": "calendar.week-card.next-week",
+    // FLOW-615: the BEO editor's Timeline and Kitchen notes are sections of their own.
+    "structured-beo.timeline.title": "structured-beo.section.timeline",
+    "structured-beo.menu.kitchen-notes": "structured-beo.section.kitchen",
     // FLOW-475: the Archived page's table moved to Settings › History › Deleted records.
     "archived.archived-page.column.deleted": "settings.deleted-records.column.deleted",
     "archived.archived-page.column.deleted-by": "settings.deleted-records.column.deleted-by",
@@ -132,6 +135,8 @@ export const liveEditRenames: LiveEditRenames = {
       "documents.preview.loading",
       "documents.preview.no-preview",
       "documents.preview.open",
+      // FLOW-615: the BEO timeline's time box reads times like "7:30 PM" (TimeInput).
+      "structured-beo.timeline.time.placeholder",
       // FLOW-519/520: the structured editor's "coming next" notes for Drinks and The Team.
       "structured-editor.priced.hint",
       "structured-editor.team.none",

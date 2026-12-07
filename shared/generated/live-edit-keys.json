@@ -3264,23 +3264,38 @@
     "structured-beo.drinks.add-line": [],
     "structured-beo.drinks.none": [],
     "structured-beo.head.built-from": [
-      "title",
       "version"
     ],
+    "structured-beo.head.crumb": [],
+    "structured-beo.head.not-saved": [],
     "structured-beo.head.preview": [],
+    "structured-beo.head.read-only": [],
+    "structured-beo.head.request-approval": [],
     "structured-beo.head.save": [],
     "structured-beo.head.saved": [],
     "structured-beo.head.saving": [],
     "structured-beo.head.unsaved": [],
+    "structured-beo.head.version": [
+      "number"
+    ],
     "structured-beo.key.custom": [],
     "structured-beo.key.field": [],
+    "structured-beo.key.locked": [],
+    "structured-beo.key.overridden": [],
     "structured-beo.key.photos": [],
     "structured-beo.key.proposal": [],
+    "structured-beo.lock.held": [
+      "name",
+      "since"
+    ],
+    "structured-beo.lock.lost": [
+      "name"
+    ],
+    "structured-beo.locked.label": [],
     "structured-beo.menu.add": [],
     "structured-beo.menu.for-guests": [
       "guests"
     ],
-    "structured-beo.menu.kitchen-notes": [],
     "structured-beo.menu.none": [],
     "structured-beo.menu.other": [],
     "structured-beo.part.from-proposal": [],
@@ -3291,9 +3306,30 @@
     "structured-beo.preview.note": [],
     "structured-beo.proposal-changed.keeps": [],
     "structured-beo.proposal-changed.review": [],
-    "structured-beo.proposal-changed.title": [
+    "structured-beo.proposal-changed.saved": [
+      "name",
+      "version",
+      "when"
+    ],
+    "structured-beo.proposal-changed.title": [],
+    "structured-beo.rail.add-custom": [],
+    "structured-beo.rail.overridden": [],
+    "structured-beo.review.apply": [],
+    "structured-beo.review.cancel": [],
+    "structured-beo.review.keeps": [],
+    "structured-beo.review.kept": [],
+    "structured-beo.review.title": [
       "version"
     ],
+    "structured-beo.section.custom": [],
+    "structured-beo.section.drinks": [],
+    "structured-beo.section.kitchen": [],
+    "structured-beo.section.menu": [],
+    "structured-beo.section.photos": [],
+    "structured-beo.section.setup": [],
+    "structured-beo.section.staff": [],
+    "structured-beo.section.summary": [],
+    "structured-beo.section.timeline": [],
     "structured-beo.setup.add": [],
     "structured-beo.setup.details": [],
     "structured-beo.setup.item": [],
@@ -3305,11 +3341,15 @@
     "structured-beo.summary.components": [],
     "structured-beo.summary.from-event": [],
     "structured-beo.summary.transportation": [],
+    "structured-beo.tag.custom": [],
+    "structured-beo.tag.field": [],
+    "structured-beo.tag.photos": [],
+    "structured-beo.timeline.actions": [],
     "structured-beo.timeline.add": [],
+    "structured-beo.timeline.add-built": [],
+    "structured-beo.timeline.from-proposal": [],
     "structured-beo.timeline.none": [],
     "structured-beo.timeline.time": [],
-    "structured-beo.timeline.time.placeholder": [],
-    "structured-beo.timeline.title": [],
     "structured-beo.timeline.what": [],
     "structured-beo.timeline.who": [],
     "structured-editor.breakdown.add-discount": [],
