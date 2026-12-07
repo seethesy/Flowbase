@@ -105,9 +105,11 @@ test("event created at a venue picks up its address and areas, then edits", asyn
   // The status is a pill picker (FLOW-251) under the title (FLOW-350).
   const status = page.locator("#main-content").getByRole("combobox", { name: "Event status" });
   await status.click();
-  // Lost asks why (FLOW-375: the lead's lost reason).
-  page.once("dialog", (dialog) => void dialog.accept("Went with another caterer"));
+  // Lost asks to confirm, with an optional reason (FLOW-375, FLOW-667).
   await page.getByRole("option", { name: "Lost" }).click();
+  const lost = page.getByRole("alertdialog", { name: /as Lost\?$/ });
+  await lost.getByRole("textbox", { name: "Reason (optional)" }).fill("Went with another caterer");
+  await lost.getByRole("button", { name: "Mark lost", exact: true }).click();
   await expect(status).toHaveAttribute("data-value", "lost");
   await expect(page.getByRole("heading", { name: "Status", exact: true })).toHaveCount(0);
   // The areas and the History card (FLOW-350 A1) are on Operations (FLOW-601).

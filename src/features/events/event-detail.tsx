@@ -1,6 +1,6 @@
 import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { EventGlance } from "./event-glance";
-import { EventSalesperson } from "./event-salesperson";
+import { SalespersonName, SalespersonPicker } from "./event-salesperson";
 import "./event-detail.css";
 import { PageHeader } from "../../components/shared";
 import { discardChanges } from "../../components/shared/dialog";
@@ -46,6 +46,12 @@ import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { statusLabels, when } from "./event-list";
 import { countOf, draftOf, type EventDraft } from "./event-form";
 import { QuickClient } from "./quick-client";
+import { confirmArchive, confirmLost } from "./record-confirm";
+import { usePermissions } from "../../app/permissions";
+import { eventScope } from "../../../shared/policy";
+import { staffApi } from "../../services/staff";
+import { eventStaffApi } from "../../services/event-staff";
+import { baseRole } from "../../../shared/access";
 
 // The client and point of contact in the event page's Edit mode (FLOW-335), as
 // the event form picks them: a search of the server as you type, the chosen
@@ -146,11 +152,16 @@ export function EventDetail() {
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const [draftVersion, setDraftVersion] = useState<string>();
   const [areas, setAreas] = useState<string | undefined>(undefined);
+  // FLOW-666: Production Lead and Assistants are edited in Event details and
+  // saved through the production-leads route (its own permission and checks).
+  const [leads, setLeads] = useState<{ productionLeadId: string | null; assistantLeadIds: string[] } | null>(null);
+  const { actor, can } = usePermissions();
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState("");
   const [statusError, setStatusError] = useState("");
   const unsent = useUnsentCheck();
   const requiredText = useCopy("events.event-detail.required", "Required.");
+  const noLead = useCopy("events.event-detail.no-production-lead", "Not named");
   // Edit shows the fields the page shows (FLOW-255): every one with the code
   // default, else the card's visible boxes.
   const shows = useShownFields("events.detail", "event-facts");
@@ -158,11 +169,13 @@ export function EventDetail() {
     reference: true,
     enabled: draft !== null,
   });
+  const staff = useResource(["staff"], () => staffApi.list(), { reference: true, enabled: draft !== null && can("events.production_leads") });
   // A draft belongs to one event: opening another leaves Edit mode.
   const [draftFor, setDraftFor] = useState(id);
   if (draftFor !== id) {
     setDraftFor(id);
     setDraft(null);
+    setLeads(null);
     setEditError("");
   }
   // ?tab=<card> (Leads › Payment, the Docs card's Payment link) scrolls to that
@@ -204,7 +217,9 @@ export function EventDetail() {
   const setEvent = (event: FlowEvent) => hub.replace({ ...hub.data!, event });
   const editing = draft !== null;
   const areaText = e.areas.map((area) => area.name).join("\n");
-  const dirty = editing && (JSON.stringify(draft) !== JSON.stringify(draftOf(e)) || (areas !== undefined && areas !== areaText));
+  const leadsOf = (event: FlowEvent) => ({ productionLeadId: event.productionLeadId, assistantLeadIds: event.assistantLeadIds });
+  const leadsChanged = leads !== null && JSON.stringify(leads) !== JSON.stringify(leadsOf(e));
+  const dirty = editing && (JSON.stringify(draft) !== JSON.stringify(draftOf(e)) || (areas !== undefined && areas !== areaText) || leadsChanged);
   const set = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) =>
     setDraft((current) => (current ? { ...current, [key]: value } : current));
   const startEditing = (card = "event-details") => {
@@ -213,10 +228,12 @@ export function EventDetail() {
     setAreas(undefined);
     setDraftVersion(e.updatedAt);
     setDraft(draftOf(e));
+    setLeads(leadsOf(e));
   };
   const cancelEditing = async () => {
     if (dirty && !(await discardChanges())) return;
     setDraft(null);
+    setLeads(null);
     setEditError("");
   };
   const saveEditing = async () => {
@@ -236,7 +253,24 @@ export function EventDetail() {
         updatedAt: draftVersion ?? e.updatedAt,
       });
       setEvent(saved);
+      if (leadsChanged && can("events.production_leads")) {
+        try {
+          await eventStaffApi.setProductionLeads(e.id, {
+            productionLeadId: leads.productionLeadId,
+            // Assistants need a primary (the API refuses them otherwise).
+            assistantLeadIds: leads.productionLeadId ? leads.assistantLeadIds.filter((lead) => lead !== leads.productionLeadId) : [],
+          });
+        } catch (cause) {
+          // The event's own fields saved; stay in Edit with the leads' error.
+          setDraftVersion(saved.updatedAt);
+          setDraft(draftOf(saved));
+          setAreas(undefined);
+          hub.reload();
+          throw cause;
+        }
+      }
       setDraft(null);
+      setLeads(null);
       // The client may have changed, so reload the whole hub, and the page's
       // "This record" cards (FLOW-388).
       hub.reload();
@@ -323,6 +357,34 @@ export function EventDetail() {
       </Dropdown>
     ) },
     { label: "Documents", value: <EventDocsRow eventId={e.id} />, field: "documents" },
+    // FLOW-666: the salesperson is changed in Edit, like every other field.
+    // Only managers whose scope is every event pick one; for anyone else the
+    // API keeps it, so they see it read-only.
+    { label: "Salesperson", field: "assignedSalespersonId", value: <SalespersonName id={e.assignedSalespersonId} />,
+      input: draft && actor && eventScope(actor) === "all" ? (
+        <SalespersonPicker allowNone value={draft.assignedSalespersonId ?? null} onChange={(value) => set("assignedSalespersonId", value)} />
+      ) : undefined },
+    // FLOW-666: Production Lead and Assistants moved here from the Staffing card.
+    { label: "Production Lead", field: "productionLeadId", value: <SalespersonName id={e.productionLeadId} empty={<T id="events.event-detail.no-production-lead">Not named</T>} />,
+      input: leads && can("events.production_leads") ? (
+        <Dropdown searchable aria-label="Production Lead" value={leads.productionLeadId ?? "none"}
+          options={[
+            // Part-time Staff can't be the primary, and staff without an
+            // account can't receive its alerts (FLOW-270 A3).
+            ...(staff.data ?? []).filter((member) => member.active && member.hasAccount && baseRole(member.role) !== "part_time_staff")
+              .map((member) => ({ value: member.id, label: member.name })),
+            { value: "none", label: noLead, text: noLead },
+          ]}
+          onValueChange={(value) => setLeads({ ...leads, productionLeadId: value === "none" ? null : value })} />
+      ) : undefined },
+    { label: "Assistants", field: "assistantLeadIds", value: e.assistantLeadIds.length
+      ? <span className="event-assistants">{e.assistantLeadIds.map((lead) => <SalespersonName key={lead} id={lead} />)}</span> : "—",
+      input: leads && can("events.production_leads") ? (
+        <Dropdown multiple checkboxes searchable aria-label="Assistants" value={leads.assistantLeadIds}
+          options={(staff.data ?? []).filter((member) => member.active && member.id !== leads.productionLeadId)
+            .map((member) => ({ value: member.id, label: member.name, text: member.name }))}
+          onValueChange={(value) => setLeads({ ...leads, assistantLeadIds: value })} />
+      ) : undefined },
     { label: "Status", value: <LabelT id="labels.pipeline-status" value={e.status}>{statusLabels[e.status]}</LabelT> },
   ];
   // FLOW-388: Edit mode keeps the page's layout; each shown field box (in this
@@ -350,8 +412,7 @@ export function EventDetail() {
     {editing ? <><Button variant="outline" onClick={cancelEditing}><T id="events.event-detail.cancel">Cancel</T></Button><Button disabled={saving} onClick={() => void saveEditing()}><T id="events.event-detail.save">Save</T></Button></>
       : <Button variant="outline" onClick={() => startEditing(card)}><T id="events.event-detail.edit">Edit</T></Button>}
   </div> : null;
-  const detailsOrder = ["date", "guestCount", "address", "serviceType", "assignedSalespersonId"];
-  facts.push({ label: "Salesperson", field: "assignedSalespersonId", value: <EventSalesperson event={e} onSaved={() => hub.reload()} /> });
+  const detailsOrder = ["date", "guestCount", "address", "serviceType", "assignedSalespersonId", "productionLeadId", "assistantLeadIds"];
   const shownFacts = detailsOrder.flatMap((field) => facts.filter((fact) => fact.field === field));
   const factGrid = (
     <div className="info-grid">
@@ -487,10 +548,12 @@ export function EventDetail() {
                   setStatusError("");
                   const status = eventStatusSchema.parse(value);
                   // A record marked Lost keeps why (FLOW-375: the lead's lost reason).
+                  // FLOW-667: it asks to confirm; the reason is optional.
                   let reason = "";
                   if (status === "lost") {
-                    reason = window.prompt("Why was this lost?")?.trim() ?? "";
-                    if (!reason) return;
+                    const answer = await confirmLost({ name: e.title });
+                    if (answer === null) return;
+                    reason = answer;
                   }
                   // FLOW-395: P Sent or Closed before the proposal is sent or
                   // the contract signed asks first.
@@ -519,6 +582,22 @@ export function EventDetail() {
       <div className="record-heading record-page-heading">
       <PageHeader pageKey="events.detail" title={e.title} titleAside={<>{statusBand}{cards.data && <EventCardsMenu eventId={e.id} state={cards.data} visibleIds={visibleIds} onChange={(next) => cards.replace(next)} />}</>}>
         <LayoutItem id="events.docs.menu" name="Documents"><EventDocsMenu eventId={e.id} /></LayoutItem>
+        {/* FLOW-667: Archive (Restore once archived) is back on the event page. */}
+        {canEdit && can("events.write") && <LayoutItem id="events.detail.more" name="More">
+          <Dropdown aria-label="More" value="" summary={<T id="events.event-detail.more">More</T>}
+            options={[e.archivedAt
+              ? { value: "restore", label: <T id="events.event-detail.restore">Restore</T>, text: "Restore" }
+              : { value: "archive", label: <T id="events.event-detail.archive">Archive</T>, text: "Archive" }]}
+            onValueChange={(choice) => void (async () => {
+              setStatusError("");
+              try {
+                if (choice === "archive" && await confirmArchive(e.title)) setEvent(await eventsApi.setArchived(e.id, true));
+                if (choice === "restore") setEvent(await eventsApi.setArchived(e.id, false));
+              } catch (cause) {
+                setStatusError((cause as Error).message);
+              }
+            })()} />
+        </LayoutItem>}
       </PageHeader>
 
       </div>

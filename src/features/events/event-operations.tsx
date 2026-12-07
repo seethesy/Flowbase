@@ -11,9 +11,8 @@ import { contactRoleLabels, eventStatusSchema, type Client, type FlowEvent } fro
 import { type HubSection } from "../../../shared/event-hub";
 import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
-import { useOpenFor } from "../../app/useOpenFor";
 import { useDebounced } from "../../app/paging";
-import { Button, Section, ConfirmationDialog, FoldableSections, FormField, InfoItem, LoadingSkeleton, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
+import { Button, Section, FoldableSections, FormField, InfoItem, LoadingSkeleton, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { isStale } from "../../components/stale-reload";
 import { ListSelect, ListSuggestions } from "../common/list-fields";
@@ -50,6 +49,7 @@ import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { statusLabels, when } from "./event-list";
 import { countOf, draftOf, type EventDraft } from "./event-form";
 import { QuickClient } from "./quick-client";
+import { confirmArchive, confirmLost } from "./record-confirm";
 import { useEventLeadCards } from "./event-lead";
 
 // The client and point of contact in the event page's Edit mode (FLOW-335), as
@@ -148,7 +148,6 @@ export function EventOperationsPage() {
   const [areas, setAreas] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState("");
-  const [archive, setArchive] = useOpenFor(id);
   const [statusError, setStatusError] = useState("");
   const unsent = useUnsentCheck();
   const requiredText = useCopy("events.event-detail.required", "Required.");
@@ -531,7 +530,12 @@ export function EventOperationsPage() {
               </Allowed>
             ) : (
               <Allowed action="events.write">
-                <Button variant="outline" onClick={() => setArchive(true)}>
+                <Button variant="outline" onClick={async () => {
+                  // FLOW-667: the shared Archive question.
+                  if (!(await confirmArchive(e.title))) return;
+                  await eventsApi.setArchived(e.id, true);
+                  navigate("/events/overview");
+                }}>
                   <Archive size={14} />
                   <T id="events.event-detail.archive">Archive</T>
                 </Button>
@@ -553,10 +557,12 @@ export function EventOperationsPage() {
                   setStatusError("");
                   const status = eventStatusSchema.parse(value);
                   // A record marked Lost keeps why (FLOW-375: the lead's lost reason).
+                  // FLOW-667: it asks to confirm; the reason is optional.
                   let reason = "";
                   if (status === "lost") {
-                    reason = window.prompt("Why was this lost?")?.trim() ?? "";
-                    if (!reason) return;
+                    const answer = await confirmLost({ name: e.title });
+                    if (answer === null) return;
+                    reason = answer;
                   }
                   // FLOW-395: P Sent or Closed before the proposal is sent or
                   // the contract signed asks first.
@@ -623,18 +629,6 @@ export function EventOperationsPage() {
           ] : [])}
       </PageGrid>
       </RecordEditing>
-      <ConfirmationDialog
-        open={archive}
-        onClose={() => setArchive(false)}
-        title={<T id="events.event-detail.archive-this-event">Archive this event?</T>}
-        onConfirm={async () => {
-          await eventsApi.setArchived(e.id, true);
-          setArchive(false);
-          navigate("/events/overview");
-        }}
-      >
-        <T id="events.event-detail.will-be-hidden-from-the" values={{ title: e.title }}>{"{title} will be hidden from the event list."}</T>
-      </ConfirmationDialog>
     </>
   );
 }
