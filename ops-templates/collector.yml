@@ -23,13 +23,15 @@ jobs:
     # reads no lead after 3.5, which leaves room for the last page and saving state.
     timeout-minutes: 5
     steps:
-      # ops-v1 is a tag the developer moves after reviewing script changes
-      # (FLOW-175); see collector/README.md → Ops repo setup.
-      - name: Check out Flowbase ops-v1 (read-only)
+      # A full commit SHA, never a tag or branch (FLOW-649): only a reviewed commit
+      # committed here in the private ops repo runs with these secrets. Replace the
+      # zeros with the Flowbase main commit you reviewed; steps in Flowbase
+      # docs/restore.md → Update the scripts the ops repo runs.
+      - name: Check out the reviewed Flowbase commit (read-only)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: seethesy/Flowbase
-          ref: ops-v1
+          ref: 0000000000000000000000000000000000000000
           path: flowbase
           token: ${{ secrets.FLOWBASE_READ_TOKEN }}
           persist-credentials: false

@@ -1,6 +1,6 @@
 {
-  "id": "fe7fef76-5a31-42f6-baf0-38888ef02ec1",
-  "prevId": "4f954da6-d1eb-4de7-a998-a08faaade4fc",
+  "id": "f11de67c-cadd-436a-b9d0-c65a6ead51c9",
+  "prevId": "9a211797-fac8-4025-9653-8c571ba38f84",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -924,6 +924,173 @@
         "audit_log_action_check": {
           "name": "audit_log_action_check",
           "value": "\"audit_log\".\"action\" in ('create', 'update', 'archive', 'restore')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.backup_runs": {
+      "name": "backup_runs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dump_bytes": {
+          "name": "dump_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "restore": {
+          "name": "restore",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tables": {
+          "name": "tables",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expected_tables": {
+          "name": "expected_tables",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "migrations": {
+          "name": "migrations",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expected_migrations": {
+          "name": "expected_migrations",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "files_copied": {
+          "name": "files_copied",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "files_failed": {
+          "name": "files_failed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        }
+      },
+      "indexes": {
+        "backup_runs_finished_idx": {
+          "name": "backup_runs_finished_idx",
+          "columns": [
+            {
+              "expression": "finished_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "backup_runs_run_id_unique": {
+          "name": "backup_runs_run_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "run_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "backup_runs_status_check": {
+          "name": "backup_runs_status_check",
+          "value": "\"backup_runs\".\"status\" in ('passed', 'failed')"
+        },
+        "backup_runs_restore_check": {
+          "name": "backup_runs_restore_check",
+          "value": "\"backup_runs\".\"restore\" in ('passed', 'failed', 'skipped')"
         }
       },
       "isRLSEnabled": true
