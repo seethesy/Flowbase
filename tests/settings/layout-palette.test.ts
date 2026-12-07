@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addCustomColor,
   APP_RED,
+  flowbaseColorGroups,
   flowbaseColors,
   MAX_CUSTOM_COLORS,
   paletteSchema,
@@ -20,6 +21,44 @@ describe("Flowbase colors (AC2)", () => {
     expect(new Set(flowbaseColors.map((color) => color.hex)).size).toBe(flowbaseColors.length);
     expect(swatchLabel(flowbaseColors[1])).toBe("Flowbase green #327459");
     expect(flowbaseColors.find((color) => color.name === "Red")?.hex).toBe(APP_RED);
+  });
+
+  // FLOW-635 AC2: grouping changes no color: every name keeps its value.
+  it("keeps every Flowbase color's name and value", () => {
+    expect(Object.fromEntries(flowbaseColors.map((color) => [color.name, color.hex]))).toMatchInlineSnapshot(`
+      {
+        "Amber": "#92400e",
+        "Background": "#f7faf6",
+        "Blue": "#1d4ed8",
+        "Closed": "#a1261d",
+        "Closing": "#f7d0c9",
+        "Complete pastel": "#e0f2e4",
+        "Dark green": "#20543f",
+        "Due today pastel": "#fdf3c8",
+        "Flowbase green": "#327459",
+        "Inquiry": "#e8e7e7",
+        "Lost": "#3f3f3f",
+        "Muted": "#64746b",
+        "Negotiation": "#fbe4a7",
+        "Overdue pastel": "#fde4e1",
+        "P Creation": "#c9d9df",
+        "P Sent": "#d9d3fb",
+        "Pitching": "#f8d5cc",
+        "Red": "#a91e34",
+        "Sidebar": "#202c27",
+        "Soft green": "#edf3ee",
+        "White": "#ffffff",
+      }
+    `);
+  });
+
+  // FLOW-635 AC1: each Flowbase color is in exactly one named group.
+  it("puts every Flowbase color in exactly one group", () => {
+    const grouped = flowbaseColorGroups.flatMap((group) => group.colors);
+    expect(grouped).toHaveLength(flowbaseColors.length);
+    expect(new Set(grouped)).toEqual(new Set(flowbaseColors));
+    expect(flowbaseColorGroups.map((group) => group.name)).toEqual(["Brand", "Neutrals and text", "Accents", "Status backgrounds", "Pastels"]);
+    for (const group of flowbaseColorGroups) expect(group.colors.length).toBeGreaterThan(0);
   });
 
   it("keeps the red readable: white on it and it on white pass 4.5:1", () => {
