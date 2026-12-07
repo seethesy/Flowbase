@@ -4,7 +4,7 @@ import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
 import { T } from "../../app/copy";
 import { initials } from "../../components/record-display";
-import { Button, ErrorText } from "../../components/shared";
+import { Button, ErrorText, RecordBubble } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { staffApi } from "../../services/staff";
 import { leadsApi } from "../../services/leads";
@@ -14,6 +14,8 @@ import { countOf, draftOf } from "./event-form";
 export function SalespersonName({ id, name }: { id: string | null; name?: string | null }) {
   const people = useResource(["staff", "directory"], staffApi.list, { reference: true, enabled: Boolean(id && !name) });
   const resolved = name || people.data?.find((person) => person.id === id)?.name;
+  // FLOW-662: a known salesperson is a person bubble to their staff page.
+  if (resolved && id) return <span className="event-salesperson-name"><RecordBubble kind="person" id={id}>{resolved}</RecordBubble></span>;
   return <span className="event-salesperson-name">
     {resolved && <span className="avatar" aria-hidden="true">{initials(resolved)}</span>}
     {resolved || (id ? <T id="events.salesperson.unknown">Unknown user</T> : <T id="events.salesperson.unassigned">Unassigned</T>)}

@@ -15,7 +15,7 @@ import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core"
 import { preparationApi } from "../../services/preparation";
 import { useResource } from "../../app/useResource";
 import { useDebounced } from "../../app/paging";
-import { Button, Section, FoldableSections, FormField, InfoItem, LoadingSkeleton, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
+import { Button, RecordBubble, Section, FoldableSections, FormField, InfoItem, LoadingSkeleton, ErrorText, UnsavedLeaveGuard } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { isStale } from "../../components/stale-reload";
 import { ListSelect, ListSuggestions } from "../common/list-fields";
@@ -287,12 +287,13 @@ export function EventDetail() {
         <input aria-label="Time note" maxLength={200} value={draft.timeNote ?? ""} onChange={(event) => set("timeNote", event.target.value)} />
       </span>
     ) },
-    // FLOW-350: outside Edit mode the client's name opens the client's page.
-    { label: "Client", value: e.client ? <Link to={`/clients/${e.client.id}`}>{e.client.name}</Link> : <T id="events.event-detail.no-client">No client</T>, field: "client", input: draft && (
+    // FLOW-350: outside Edit mode the client's name opens the client's page
+    // (a record bubble, FLOW-662).
+    { label: "Client", value: e.client ? <RecordBubble kind="client" id={e.client.id}>{e.client.name}</RecordBubble> : <T id="events.event-detail.no-client">No client</T>, field: "client", input: draft && (
       <EventClientInput clientId={draft.clientId} pocContactId={draft.pocContactId ?? null}
         onChange={(change) => setDraft((current) => (current ? { ...current, ...change } : current))} />
     ) },
-    { label: "Venue", value: e.venue?.name ?? <T id="events.event-detail.no-venue">No venue</T>, field: "venue", input: draft && (
+    { label: "Venue", value: e.venue ? <RecordBubble kind="venue" id={e.venue.id}>{e.venue.name}</RecordBubble> : <T id="events.event-detail.no-venue">No venue</T>, field: "venue", input: draft && (
       <Dropdown aria-label="Venue" value={draft.venueId ?? ""} onChange={(event) => set("venueId", event.target.value || null)}>
         <option value="">No venue (use an address)</option>
         {venues.data?.map((venue) => <option key={venue.id} value={venue.id}>{venue.name}</option>)}
@@ -429,7 +430,7 @@ export function EventDetail() {
           <div className="contact-profile">
             <span className="avatar">{initials(client.name)}</span>
             <div>
-              <strong><Link to={`/clients/${client.id}`}>{client.name}</Link></strong>
+              <strong><RecordBubble kind="client" id={client.id}>{client.name}</RecordBubble></strong>
               <small>
                 {client.kind === "organization" ? <T id="events.event-detail.organization" values={{ value: client.tags.length ? ` · ${client.tags.join(", ")}` : "" }}>{"Organization{value}"}</T> : <T id="events.event-detail.person" values={{ value: client.tags.length ? ` · ${client.tags.join(", ")}` : "" }}>{"Person{value}"}</T>}
               </small>
@@ -536,7 +537,7 @@ export function EventDetail() {
       >
         {<Block id="at-a-glance" name="At a glance" h={4}><EventGlance event={e} /></Block>}
         {<Block id="venue" name="Venue" h={2}><FoldableSections defaultOpen={false}><Section title={<T id="events.event-detail.venue">Venue</T>} action={editActions("venue")}>
-          {draft && editingCard === "venue" ? facts.find((fact) => fact.field === "venue")?.input : e.venue ? <Link to={`/venues/${e.venue.id}`}>{e.venue.name}</Link> : <T id="events.event-detail.no-venue">No venue</T>}
+          {draft && editingCard === "venue" ? facts.find((fact) => fact.field === "venue")?.input : e.venue ? <RecordBubble kind="venue" id={e.venue.id}>{e.venue.name}</RecordBubble> : <T id="events.event-detail.no-venue">No venue</T>}
           <p>{e.address || "—"}</p>
         </Section></FoldableSections></Block>}
         {sections.filter((section) => ["details", "client", "proposal", "payments", "pull_list", "kitchen_menu", "production", "staff"].includes(section)).flatMap((section) => section === "details"

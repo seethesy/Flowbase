@@ -6,7 +6,7 @@ import { type ColumnDef } from "@tanstack/react-table";
 import { eventStatusLabels, eventStatusSchema, type EventInput, type FlowEvent } from "../../../shared/core-records";
 import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
-import { DataTable, DateTimeCell, dateTimeSortKey, type TablePaging, type TableSelection, ErrorText } from "../../components/shared";
+import { DataTable, DateTimeCell, dateTimeSortKey, RecordBubble, type TablePaging, type TableSelection, ErrorText } from "../../components/shared";
 import { date, time } from "./event-format";
 import { calendarWhen, calendarWhenParts } from "./calendar-entries";
 import { LabelT, T } from "../../app/copy";
@@ -46,6 +46,10 @@ export async function saveEventFields(eventId: string, change: EventFieldChange)
     ...change,
   });
 }
+
+const eventBubble = (event: FlowEvent) => <RecordBubble kind="event" id={event.id}>{event.title}</RecordBubble>;
+const clientBubble = (event: FlowEvent) => event.client ? <RecordBubble kind="client" id={event.client.id}>{event.client.name}</RecordBubble> : "—";
+const venueBubble = (event: FlowEvent) => event.venue ? <RecordBubble kind="venue" id={event.venue.id}>{event.venue.name}</RecordBubble> : "—";
 
 export function EventTable({
   events,
@@ -90,7 +94,8 @@ export function EventTable({
   if (error) return <ErrorText message={error} />;
   const listColumns: ColumnDef<FlowEvent, unknown>[] = [
     // FLOW-369: with no Open column the name opens the record; rename it there.
-    { accessorKey: "title", header: "Event" },
+    // FLOW-662: the name is the event's record bubble.
+    { accessorKey: "title", header: "Event", cell: ({ row }) => eventBubble(row.original), meta: { opensRecord: true } },
     // FLOW-296: the date with the start time beneath it, sorted by both and
     // edited together.
     { id: "date", header: "Date", accessorFn: (row) => dateTimeSortKey(row.date, row.startTime),
@@ -107,6 +112,8 @@ export function EventTable({
       id: "client",
       header: "Client",
       accessorFn: (event) => event.client?.name ?? "—",
+      // FLOW-662: a bubble for whoever can't edit it here.
+      cell: ({ row }) => clientBubble(row.original),
       meta: { field: { source: "events", key: "client" }, edit: "select", canEdit: () => can("events.write"), editValue: (row) => row.client?.id ?? "",
         editOptions: (clientOptions.data ?? []).map((row) => ({ value: row.id, label: row.name })),
         onEdit: (row, value) => edit(row, { clientId: value }) },
@@ -115,6 +122,7 @@ export function EventTable({
       id: "venue",
       header: "Venue",
       accessorFn: (event) => event.venue?.name ?? event.address,
+      cell: ({ row }) => row.original.venue ? venueBubble(row.original) : row.original.address || "—",
       meta: { field: { source: "events", key: "venue" }, edit: "select", canEdit: () => can("events.write"), editValue: (row) => row.venue?.id ?? "",
         editOptions: [{ value: "", label: "None" }, ...(venueOptions.data ?? []).map((row) => ({ value: row.id, label: row.name }))],
         onEdit: (row, value) => edit(row, { venueId: value || null }) },
@@ -148,6 +156,11 @@ export function EventTable({
   ];
   const ownerName = (event: FlowEvent) =>
     owners.find((owner) => owner.id === event.assignedSalespersonId)?.name ?? "—";
+  // FLOW-662: the salesperson's bubble opens their staff page.
+  const ownerBubble = (event: FlowEvent) => {
+    const owner = owners.find((person) => person.id === event.assignedSalespersonId);
+    return owner ? <RecordBubble kind="person" id={owner.id}>{owner.name}</RecordBubble> : "—";
+  };
   // Events › Calendar's upcoming events (FLOW-373): read-only (edits happen on
   // the event page), Status as the calendar's plain status, then Date & Time,
   // Event Type, the event, client, Address, guests and owner.
@@ -175,11 +188,16 @@ export function EventTable({
       meta: { csv: (row) => calendarWhen({ start: `${row.date}T${row.startTime}` }) },
     },
     { id: "eventType", header: "Event Type", accessorFn: (event) => event.eventType || "—", meta: { field: { source: "events", key: "eventType" } } },
-    { accessorKey: "title", header: "Event" },
-    { id: "client", header: "Client", accessorFn: (event) => event.client?.name ?? "—", meta: { field: { source: "events", key: "client" } } },
+    // FLOW-662: the event, its client, venue and salesperson are record bubbles;
+    // a click elsewhere on the row still opens the event (FLOW-614).
+    { accessorKey: "title", header: "Event", cell: ({ row }) => eventBubble(row.original) },
+    { id: "client", header: "Client", accessorFn: (event) => event.client?.name ?? "—", cell: ({ row }) => clientBubble(row.original),
+      meta: { field: { source: "events", key: "client" } } },
+    { id: "venue", header: "Venue", accessorFn: (event) => event.venue?.name ?? "—", cell: ({ row }) => venueBubble(row.original),
+      meta: { field: { source: "events", key: "venue" } } },
     { id: "address", header: "Address", accessorFn: (event) => event.address || event.venue?.name || "—", meta: { field: { source: "events", key: "address" } } },
     { id: "guests", header: "Guests", accessorFn: (event) => event.guestCount ?? "", meta: { field: { source: "events", key: "guestCount" } } },
-    { id: "owner", header: "Owner", accessorFn: ownerName, meta: { field: { source: "events", key: "assignedSalespersonId" } } },
+    { id: "owner", header: "Owner", accessorFn: ownerName, cell: ({ row }) => ownerBubble(row.original), meta: { field: { source: "events", key: "assignedSalespersonId" } } },
   ];
   return (
     <>
