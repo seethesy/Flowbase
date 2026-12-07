@@ -11,7 +11,7 @@ const advisory = (severity: string, id = "GHSA-aaaa-bbbb-cccc") => ({
   severity,
   range: "<1.0.0",
 });
-const report = (vias: object[], name = "left-pad") => ({
+const report = (vias: (object | string)[], name = "left-pad") => ({
   vulnerabilities: { [name]: { name, severity: "high", via: vias, nodes: [`node_modules/${name}`] } },
 });
 const entry = (overrides: Partial<AllowlistEntry> = {}): AllowlistEntry => ({

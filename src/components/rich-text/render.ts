@@ -25,6 +25,8 @@ const SANITIZE_OPTIONS = {
 
 export function sanitizeRichTextHtml(html: string): string {
   const fragment = purifier.sanitize(html, { ...SANITIZE_OPTIONS, RETURN_DOM_FRAGMENT: true });
+  // DOMPurify 3.5 types the fragment as nullable (no DOM available); render nothing then.
+  if (!fragment) return "";
   // Checklist boxes are the only inputs allowed.
   for (const input of fragment.querySelectorAll('input:not([type="checkbox"])')) input.remove();
   const container = document.createElement("div");
