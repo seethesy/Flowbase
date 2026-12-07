@@ -51,7 +51,7 @@ describe("collection window (AC4)", () => {
   it("matches the hours the ops workflow fires on", () => {
     const template = readFileSync("ops-templates/collector.yml", "utf8");
     expect(template).toContain('cron: "0 0,1,12-23 * * *"');
-    expect(template).toContain("timeout-minutes: 5");
+    expect(template).toContain("timeout-minutes: ${{ inputs.import_past_emails && 55 || 5 }}");
     expect(template).toContain("retention-days: 3");
   });
 });

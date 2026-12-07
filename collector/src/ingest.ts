@@ -8,7 +8,9 @@ import type { CollectedLead, CollectorRun } from "../../shared/collector.ts";
 export type Ingest = {
   // Optional preflight; see httpIngest.
   check?: () => Promise<void>;
-  postLeads: (leads: CollectedLead[]) => Promise<void>;
+  // FLOW-625: how many of the leads the Worker already had (the same record id
+  // again); undefined when the sender can't tell.
+  postLeads: (leads: CollectedLead[]) => Promise<void | { duplicates: number }>;
   postRun: (run: CollectorRun) => Promise<void>;
 };
 
@@ -37,7 +39,11 @@ export function httpIngest(options: {
         },
         body: JSON.stringify(body),
       });
-      if (response.ok) return;
+      if (response.ok) {
+        // The endpoint answers 200 { duplicate: true } for a record it already has.
+        const body = (await response.json().catch(() => ({}))) as { duplicate?: unknown };
+        return body?.duplicate === true;
+      }
       // One retry for a Worker or network hiccup; anything else is a real failure.
       if (response.status < 500 || attempt >= 2)
         throw new Error(`POST ${path} answered ${response.status}.`);
@@ -81,8 +87,12 @@ export function httpIngest(options: {
       }
     },
     postLeads: async (leads) => {
-      for (const lead of leads) await post("/api/ingest/leads", lead);
+      let duplicates = 0;
+      for (const lead of leads) if (await post("/api/ingest/leads", lead)) duplicates += 1;
+      return { duplicates };
     },
-    postRun: (run) => post("/api/ingest/collector-runs", run),
+    postRun: async (run) => {
+      await post("/api/ingest/collector-runs", run);
+    },
   };
 }

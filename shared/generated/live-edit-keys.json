@@ -2049,6 +2049,10 @@
     "lead-detail.lead-detail.no-message": [],
     "lead-detail.lead-detail.not-a-duplicate": [],
     "lead-detail.lead-detail.not-yet": [],
+    "lead-detail.lead-detail.on-site": [],
+    "lead-detail.lead-detail.open-on-site": [
+      "source"
+    ],
     "lead-detail.lead-detail.open-on-source": [],
     "lead-detail.lead-detail.phone": [],
     "lead-detail.lead-detail.possible-duplicates": [],

@@ -1,6 +1,8 @@
 /// <reference types="node" />
 import { CollectorConfigError, readCollectorConfig } from "./config.ts";
+import { appendFile } from "node:fs/promises";
 import { gmailMailbox } from "./email/gmail.ts";
+import { fileCursorStore, importSummary, runEmailImport } from "./email/import.ts";
 import { runEmailCollector } from "./email/run.ts";
 import { httpIngest } from "./ingest.ts";
 import { isCollectionSlot } from "./window.ts";
@@ -9,6 +11,8 @@ import { isCollectionSlot } from "./window.ts";
 // mailbox (FLOW-427) and, only when COLLECTOR_BROWSER_SITES=on, the lead sites:
 //   node collector/src/main.ts            scheduled run, only in a collection slot
 //   node collector/src/main.ts --any-time manual run
+// With COLLECTOR_GMAIL_IMPORT=on (manual runs only) it imports past lead emails
+// instead (FLOW-625, email/import.ts).
 // Configuration comes from the environment; collector/README.md lists the names.
 const anyTime = process.argv.includes("--any-time");
 const log = (event: Record<string, unknown>) => console.log(JSON.stringify(event));
@@ -24,7 +28,11 @@ async function main() {
     event: "collector_config",
     flowbaseUrl: config.flowbaseUrl,
     mailbox: config.email
-      ? { lookbackDays: config.email.lookbackDays, customQuery: Boolean(config.email.query) }
+      ? {
+          lookbackDays: config.email.lookbackDays,
+          customQuery: Boolean(config.email.query),
+          importSince: config.email.importSince,
+        }
       : null,
     sites: config.sites.map(({ module, origin, originFrom, hasCredentials }) => ({
       site: module.site,
@@ -34,6 +42,29 @@ async function main() {
     })),
   });
   for (const warning of config.warnings) log({ event: "collector_config_warning", warning });
+
+  // FLOW-625: the one-time import of past lead emails replaces the normal run.
+  if (config.email?.importSince) {
+    if (!anyTime) throw new Error("The past-email import runs only when started by hand (--any-time).");
+    const ingest = httpIngest({ baseUrl: config.flowbaseUrl, token: config.ingestToken, collectorToken: config.collectorToken });
+    await ingest.check?.();
+    const minutes = Number(process.env.COLLECTOR_GMAIL_IMPORT_MINUTES || 45);
+    const result = await runEmailImport({
+      mailbox: gmailMailbox(config.email.credentials),
+      ingest,
+      cursor: fileCursorStore(config.stateDir),
+      since: config.email.importSince,
+      query: config.email.query,
+      budgetMs: (Number.isFinite(minutes) && minutes > 0 ? minutes : 45) * 60_000,
+      log,
+    });
+    const summary = importSummary(result);
+    console.log(summary);
+    if (process.env.GITHUB_STEP_SUMMARY)
+      await appendFile(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
+    if (result.status === "error") process.exitCode = 1;
+    return;
+  }
 
   const ingest = httpIngest({ baseUrl: config.flowbaseUrl, token: config.ingestToken, collectorToken: config.collectorToken });
   // Before anything is read, so a wrong URL or token fails in seconds with its name.

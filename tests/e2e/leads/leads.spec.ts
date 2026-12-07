@@ -5,6 +5,8 @@ import { seedUsers } from "../../../worker/db/seed";
 import { chairs, lead } from "../fixtures";
 import { seedInventory, seedLeads } from "../database";
 import { answerDialog } from "../dialog";
+import { cancelEditing, startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 
 const maya = () => lead({ name: "Maya Ortiz", source: "Bark" });
 const noah = () => lead({ name: "Noah Kim", source: "Thumbtack", channel: "collector", eventDate: null, needsReview: true });
@@ -171,6 +173,29 @@ test("edits a field in each lead card on the Event page and keeps it after a rel
   await expect(card(page, "Lead source")).toContainText("Oct 5, 2026");
   await expect(card(page, "Lead source")).toContainText("ref-7");
   await expect(card(page, "Lead notes")).toContainText("Call back Friday.");
+});
+
+// FLOW-624: a lead from a site's email carries its link on the site.
+test("the Lead source card opens the lead on its site in a new tab, and shows nothing without a link (FLOW-624 AC3)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The editor is desktop.");
+  const linked = lead({ name: "Sam Example", source: "Bark", sourceLeadId: "7f3a9c21", sourceLeadUrl: "https://www.bark.com/sellers/leads/7f3a9c21/" });
+  const unlinked = lead({ name: "Casey Example", source: "Eventective", sourceLeadUrl: "" });
+  await seedLeads([linked, unlinked]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/#/events/${linked.id}/operations`);
+  const open = card(page, "Lead source").getByRole("link", { name: "Open on Bark ↗" });
+  await expect(open).toHaveAttribute("href", "https://www.bark.com/sellers/leads/7f3a9c21/");
+  await expect(open).toHaveAttribute("target", "_blank");
+  await expect(card(page, "Lead source")).toContainText("7f3a9c21");
+  // With the editor open the link stays visible and nothing in the card crowds.
+  await startEditing(page);
+  await expect(card(page, "Lead source").getByText("Open on Bark ↗")).toBeVisible();
+  await expectNoCrowding(card(page, "Lead source").locator(".info-grid"));
+  await cancelEditing(page);
+
+  await page.goto(`/#/events/${unlinked.id}/operations`);
+  await expect(card(page, "Lead source")).toContainText("Eventective");
+  await expect(card(page, "Lead source").getByText(/Open on/)).toHaveCount(0);
 });
 
 test("Cancel on the lead cards discards the changes (FLOW-334 AC3)", async ({ page }) => {
