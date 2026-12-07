@@ -1,0 +1,24 @@
+# FLOW-646: weekly, reviewed update PRs for npm and GitHub Actions.
+# Security updates are switched on in the repository settings (FLOW-657).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      # Minor and patch updates arrive as one PR; each major update gets its own.
+      npm-minor-patch:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns:
+          - "*"

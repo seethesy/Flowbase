@@ -189,7 +189,7 @@ export async function getStructuredBeo(db: Db, actor: Actor, env: Partial<Bindin
       values,
       guestCount: event?.guestCount ?? null,
       salesperson: null,
-      pictures: await pictureUrls(db, env, [
+      pictures: await pictureUrls(db, actor, env, [
         ...[template.content.style.logo, template.content.style.watermark].flatMap((one) => (one ? [one.attachmentId] : [])),
         ...document.photos.map((photo) => photo.attachmentId),
       ]),
