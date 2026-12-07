@@ -50,6 +50,7 @@ describe("collector configuration", () => {
       COLLECTOR_BARK_BASE_URL: "",
     });
     expect(config.flowbaseUrl).toBe(DEFAULT_FLOWBASE_URL);
+    expect(DEFAULT_FLOWBASE_URL).toBe("https://acecrm.cloud"); // FLOW-638
     expect(config.sites.map(({ module, origin, originFrom }) => [module.site, origin, originFrom]))
       .toEqual([
         ["bark", "https://www.bark.com", "default"],

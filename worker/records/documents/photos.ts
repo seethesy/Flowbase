@@ -14,7 +14,7 @@ import type { Db, DbLike } from "../../db/client";
 import { attachments, beoAreas, events, listValues, photoFolders, users } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { can } from "../../policy";
-import { requireParent } from "../../attachments/records";
+import { parentVisibility } from "../../attachments/records";
 import { fileStorage } from "../../attachments/storage";
 
 // Photo galleries (FLOW-271, FLOW-298): every Document of type Photo, read from
@@ -31,26 +31,6 @@ const galleryOf = (row: Row): PhotoArea =>
 const assertCan = (actor: Actor, action: Parameters<typeof can>[1]) => {
   if (!can(actor, action)) throw forbidden();
 };
-
-// Whether the actor can see the record a photo belongs to; one check per record.
-function visibility(db: DbLike, actor: Actor) {
-  const seen = new Map<string, Promise<boolean>>();
-  return (row: Row) => {
-    const key = `${row.recordType}:${row.recordId}:${row.group}`;
-    if (!seen.has(key))
-      seen.set(
-        key,
-        requireParent(db, actor, row.recordType as AttachmentRecordType, row.recordId, false, row.group).then(
-          () => true,
-          (error) => {
-            if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return false;
-            throw error;
-          },
-        ),
-      );
-    return seen.get(key)!;
-  };
-}
 
 // The latest version of each photo document.
 function latestVersions(rows: Row[]) {
@@ -154,7 +134,7 @@ export async function listPhotos(db: Db, actor: Actor, env: Partial<Bindings>, a
       ),
     )
     .orderBy(desc(attachments.createdAt));
-  const visible = visibility(db, actor);
+  const visible = parentVisibility(db, actor);
   const shown: Row[] = [];
   for (const row of latestVersions(rows)) if (await visible(row)) shown.push(row);
   return (await toPhotos(db, env, shown)).sort(newestFirst);
@@ -191,7 +171,7 @@ async function findPhoto(db: DbLike, actor: Actor, id: string, archived = false)
     .where(and(eq(attachments.documentId, id), eq(attachments.docType, "photo"), eq(attachments.status, "ready")));
   const live = rows.filter((row) => (archived ? row.archivedAt !== null : row.archivedAt === null));
   const [latest] = latestVersions(live);
-  if (!latest || !(await visibility(db, actor)(latest))) throw notFound("Photo");
+  if (!latest || !(await parentVisibility(db, actor)(latest))) throw notFound("Photo");
   return latest;
 }
 
