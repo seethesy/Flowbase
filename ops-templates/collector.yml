@@ -26,7 +26,7 @@ jobs:
       # ops-v1 is a tag the developer moves after reviewing script changes
       # (FLOW-175); see collector/README.md → Ops repo setup.
       - name: Check out Flowbase ops-v1 (read-only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: seethesy/Flowbase
           ref: ops-v1
@@ -37,20 +37,20 @@ jobs:
       - name: Report account-wide Actions minutes
         continue-on-error: true
         env:
-          GITHUB_BILLING_TOKEN: ${{ secrets.GITHUB_BILLING_TOKEN }}
+          GH_BILLING_TOKEN: ${{ secrets.GH_BILLING_TOKEN }}
           FLOWBASE_URL: ${{ secrets.FLOWBASE_URL }}
           INGEST_TOKEN_LEADS: ${{ secrets.INGEST_TOKEN_LEADS }}
         run: |
-          if [ -z "$GITHUB_BILLING_TOKEN" ] || [ -z "$INGEST_TOKEN_LEADS" ]; then
-            echo "GITHUB_BILLING_TOKEN or INGEST_TOKEN_LEADS is not configured; skipping usage report."
+          if [ -z "$GH_BILLING_TOKEN" ] || [ -z "$INGEST_TOKEN_LEADS" ]; then
+            echo "GH_BILLING_TOKEN or INGEST_TOKEN_LEADS is not configured; skipping usage report."
             exit 0
           fi
-          # The production Worker unless the FLOWBASE_URL secret overrides it.
-          if [ -z "$FLOWBASE_URL" ]; then FLOWBASE_URL=https://flowbase.sybertechlabs.workers.dev; fi
+          # The production address (FLOW-638) unless the FLOWBASE_URL secret overrides it.
+          if [ -z "$FLOWBASE_URL" ]; then FLOWBASE_URL=https://acecrm.cloud; fi
           year=$(date -u +%Y)
           month=$(date -u +%-m)
           period=$(date -u +%Y-%m)
-          report=$(curl -fsS -H "Authorization: Bearer $GITHUB_BILLING_TOKEN" \
+          report=$(curl -fsS -H "Authorization: Bearer $GH_BILLING_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             -H "X-GitHub-Api-Version: 2026-03-10" \
             "https://api.github.com/users/${{ github.repository_owner }}/settings/billing/usage/summary?year=$year&month=$month")
@@ -60,7 +60,7 @@ jobs:
             | curl -fsS -X POST -H "Authorization: Bearer $INGEST_TOKEN_LEADS" \
               -H "Content-Type: application/json" --data-binary @- \
               "$FLOWBASE_URL/api/ingest/actions-usage"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           # Node 24 runs the collector's TypeScript directly.
           node-version: 24
@@ -92,7 +92,7 @@ jobs:
           esac
       - name: Restore saved sessions
         if: steps.window.outputs.run == 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: flowbase/.collector-state
           key: collector-state-${{ github.run_id }}
@@ -127,12 +127,12 @@ jobs:
         run: node collector/src/main.ts ${{ github.event_name == 'workflow_dispatch' && '--any-time' || '' }}
       - name: Save sessions
         if: always() && steps.window.outputs.run == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: flowbase/.collector-state
           key: collector-state-${{ github.run_id }}
       # Screenshots and HTML hold client details: kept 3 days, only on failure.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure() && steps.window.outputs.run == 'true'
         with:
           name: collector-failures

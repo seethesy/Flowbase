@@ -73,8 +73,23 @@
   "extraKnownMarketplaces": {
     "tokmizer": {
       "source": {
-        "source": "github",
-        "repo": "norwelltw/Tokmizer"
+        "source": "settings",
+        "name": "tokmizer",
+        "owner": {
+          "name": "Tokmizer"
+        },
+        "plugins": [
+          {
+            "name": "tokmizer",
+            "description": "Tokmizer 1.2.8, pinned (FLOW-647). Bump with docs/development.md, \"Updating Tokmizer\".",
+            "version": "1.2.8",
+            "source": {
+              "source": "npm",
+              "package": "@tokmizer/plugin",
+              "version": "1.2.8"
+            }
+          }
+        ]
       }
     }
   },

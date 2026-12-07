@@ -526,6 +526,18 @@ export const googleCalendarConnections = pgTable(
       .where(sql`${table.archivedAt} is null`),
   ],
 ).enableRLS();
+// OAuth states the Google Calendar callback has spent (FLOW-642): a state works
+// once, so a replayed callback links nothing. Rows past their expiry are
+// deleted by the next callback.
+export const googleOauthStates = pgTable(
+  "google_oauth_states",
+  {
+    ...baseColumns(),
+    nonce: text("nonce").notNull(),
+    expiresAt: timestamptz("expires_at").notNull(),
+  },
+  (table) => [uniqueIndex("google_oauth_states_nonce_idx").on(table.nonce)],
+).enableRLS();
 // The Google event each Flowbase event was copied to, per user, and a
 // fingerprint of what was sent, so unchanged events aren't sent again.
 export const googleCalendarEventLinks = pgTable(

@@ -239,3 +239,37 @@ describe("FLOW-521 structured BEO", () => {
     expect((await call("GET", `/api/events/${event.id}/beo/structured`)).status).toBe(409);
   });
 });
+
+// FLOW-643: a BEO's picture links only for files on records the viewer can open.
+describe("FLOW-643 BEO picture links", () => {
+  const salesId = "f5210000-0000-4000-8000-000000000643";
+  const sales: Actor = { userId: salesId, role: "salesperson", employmentType: "full_time" };
+  const asSales = createApp({ withDb, resolveActor: async () => sales });
+  const picture = async (recordId: string) => {
+    const [row] = await db.insert(schema.attachments).values({
+      recordType: "event", recordId, fileName: "synthetic.jpg", status: "ready",
+      variants: [{ name: "display", key: `event/${recordId}/${crypto.randomUUID()}-display.jpg`, contentType: "image/jpeg", size: 1000 }],
+    }).returning();
+    return row.id;
+  };
+
+  it("leaves out a picture on an event the viewer can't open; the BEO still loads (AC1, AC2)", async () => {
+    const { event, proposal } = await setUp();
+    await send<BeoView>("POST", `/api/proposals/${proposal.id}/beo`, {});
+    // The salesperson owns this event only.
+    await db.update(schema.events).set({ assignedSalespersonId: salesId }).where(eq(schema.events.id, event.id));
+    const juniper = await send<Client>("POST", "/api/clients", { name: "Synthetic Other Co.", kind: "organization", contacts: [] }, 201);
+    const other = await send<FlowEvent>("POST", "/api/events", { title: "Other party", date: "2026-12-06", startTime: "18:00", endTime: "21:00", guestCount: 20, clientId: juniper.id }, 201);
+    const own = await picture(event.id);
+    const foreign = await picture(other.id);
+    const before = await structured(event.id);
+    await saveBeo(event.id, { ...before.context.document, photos: [own, foreign].map((attachmentId, index) => ({ id: `p${index}`, attachmentId, caption: "" })) });
+
+    const response = await asSales.request(`/api/events/${event.id}/beo/structured`, {}, env);
+    expect(response.status, await response.clone().text()).toBe(200);
+    const asSalesperson = (await response.json()) as StructuredBeo;
+    expect(asSalesperson.context.document.photos.map((photo) => photo.attachmentId)).toEqual([own, foreign]);
+    expect(Object.keys(asSalesperson.context.pictures)).toEqual([own]);
+    expect(Object.keys((await structured(event.id)).context.pictures).sort()).toEqual([own, foreign].sort());
+  });
+});

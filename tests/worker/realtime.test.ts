@@ -28,6 +28,8 @@ it("broadcasts a ping that carries no record fields", async () => {
   expect(message.topic).toBe(CHANGES_CHANNEL);
   expect(message.event).toBe(CHANGED_EVENT);
   expect(Object.keys(message.payload)).toEqual(["at"]);
+  // FLOW-644: a private channel, so only signed-in staff hear it.
+  expect(message.private).toBe(true);
 });
 
 it("sends nothing when Supabase isn't configured and reports a refused broadcast", async () => {
