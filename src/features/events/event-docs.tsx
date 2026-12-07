@@ -9,6 +9,7 @@ import { ErrorText } from "../../components/shared";
 import { eventsApi } from "../../services/core";
 import "./event-docs.css";
 import { Dropdown, type DropdownOption } from "../../components/ui/Dropdown";
+import { formatBusinessDate } from "../../../shared/time";
 import { useNavigate } from "react-router-dom";
 
 const menuTypes = ["contract", "proposal", "payment", "beo", "invoice"] as const;
@@ -50,18 +51,37 @@ export function EventDocsMenu({ eventId }: { eventId: string }) {
       setCreating(null);
     }
   };
+  // FLOW-695: one line per document: its name, its state in grey ("Not
+  // created yet", or the version and date), and "+ Create" when one click makes
+  // it. Those that exist come first, then those that can be made, then, under a
+  // divider, those that can't ("None yet").
+  const rows = menuTypes.map((type) => ({ type, link: docs.data?.[type], state: docMenuState(type, docs.data?.[type]) }))
+    .filter((row) => row.state !== "hidden");
+  const rank = { open: 0, create: 1, none: 2, hidden: 3 } as const;
+  const ordered = [...rows].sort((a, b) => rank[a.state] - rank[b.state]);
+  const firstNone = ordered.find((row) => row.state === "none");
+  const stateOf = (link: EventDocLink | undefined) =>
+    [link?.version, link?.at ? formatBusinessDate(link.at) : null].filter(Boolean).join(" · ");
   return <span className="event-docs-menu"><Dropdown aria-label="Documents" value="" disabled={creating !== null}
     summary={creating
       ? <span className="event-docs-creating" role="status"><span className="loading-spinner event-doc-spinner" aria-hidden="true" /><T id="events.docs.creating">Creating…</T></span>
       : <T id="events.docs.title">Documents</T>}
-    options={menuTypes.flatMap((type): DropdownOption[] => {
-      const state = docMenuState(type, docs.data?.[type]);
-      if (state === "hidden") return [];
-      if (state === "create")
-        return [{ value: type, text: `${type} not created yet`, label: <span className="event-doc-create">{name(type)} · <T id="events.docs.not-created">Not created yet</T>
-          <Plus size={14} aria-hidden className="event-doc-create-icon" /><small className="muted"><T id="events.docs.click-to-create">Click to create</T></small></span> }];
-      return [{ value: type, disabled: state === "none", label: <>{name(type)}{state === "none" && <> · <T id="events.docs.none-yet">None yet</T></>}</> }];
-    })}
+    options={ordered.map(({ type, link, state }): DropdownOption => ({
+      value: type,
+      disabled: state === "none",
+      text: `${type} ${state === "create" ? "not created yet" : state === "none" ? "none yet" : ""}`.trim(),
+      label: (
+        <span className={`event-doc-row event-doc-row--${state}${firstNone && type === firstNone.type && ordered[0] !== firstNone ? " event-doc-row--divider" : ""}`}>
+          <span className="event-doc-name">{name(type)}</span>
+          <span className="event-doc-state">
+            {state === "create" ? <T id="events.docs.not-created">Not created yet</T>
+              : state === "none" ? <T id="events.docs.none-yet">None yet</T>
+              : stateOf(link)}
+          </span>
+          {state === "create" && <span className="event-doc-create-button"><Plus size={13} aria-hidden /><T id="events.docs.create">Create</T></span>}
+        </span>
+      ),
+    }))}
     onValueChange={(value) => {
       const type = value as EventDocType;
       const link = docs.data?.[type];
