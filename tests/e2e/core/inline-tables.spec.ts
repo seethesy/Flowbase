@@ -114,13 +114,15 @@ test("task list opens the task from its title, which is renamed on the Task deta
   await row.getByRole("link", { name: "Pack crates" }).click();
   await expect(page).toHaveURL(/#\/tasks\/[0-9a-f-]{36}$/);
   await expect(page.locator("tbody tr input.table-edit-input")).toHaveCount(0);
-  // AC2: rename it on the Task details page; the list shows the new title.
-  await page.getByRole("button", { name: "Edit title" }).click();
-  await page.getByRole("textbox", { name: "Task title" }).fill("Pack checked crates");
+  // AC2: rename it on the Task details page (the Details card's Edit since
+  // FLOW-609); the list shows the new title.
+  const details = page.locator('[data-block-id="details"]');
+  await details.getByRole("button", { name: "Edit", exact: true }).click();
+  await details.getByRole("textbox", { name: "Task title", exact: true }).fill("Pack checked crates");
   const saved = page.waitForResponse((response) =>
     response.url().includes("/api/tasks/") && response.request().method() === "PATCH",
   );
-  await page.getByRole("button", { name: "Save title" }).click();
+  await details.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).ok()).toBeTruthy();
   await expect(page.getByRole("heading", { name: "Pack checked crates", level: 1 })).toBeVisible();
   await page.goto("/#/tasks/all");

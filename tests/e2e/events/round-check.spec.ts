@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { browserDb } from "../database";
 import { createTask } from "../../../worker/records/tasks/tasks";
 import { taskInputSchema } from "../../../shared/tasks";
+import { seedUsers } from "../../../worker/db/seed";
 
 // FLOW-245: every checkbox is the 16px round RoundCheck, never the browser's
 // default square. Smoke test on Profile, Leads and Tasks.
@@ -23,8 +24,9 @@ test("profile checkboxes are round and toggle from their label", async ({ page }
   await page.goto("/#/profile");
   await expect(page.getByRole("checkbox").first()).toBeVisible();
   await expectAllRound(page);
-  // The profile is read-only until Edit (FLOW-249); SMS consent is in the form.
-  await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+  // The profile is read-only until Edit (FLOW-249); SMS consent is in the
+  // Staff profile card's edit (FLOW-608 card edit).
+  await page.locator('[data-block-id="staff-positions"]').getByRole("button", { name: "Edit", exact: true }).click();
   const consent = page.getByRole("checkbox", { name: /Text me work updates/ });
   await expectRound(consent);
   const before = await consent.isChecked();
@@ -35,14 +37,16 @@ test("profile checkboxes are round and toggle from their label", async ({ page }
   await expect(consent).toBeChecked({ checked: before });
 });
 
-test("task checklist items are round checks", async ({ page }) => {
-  const id = await browserDb((db) =>
-    createTask(db, null, taskInputSchema.parse({ title: "Polish chafing dishes", checklist: ["Wipe trays"] })),
+// FLOW-609 removed the Task page's checklist card: the Tasks dashboard's done
+// circle is the task check now.
+test("task done checks are round checks", async ({ page }) => {
+  await browserDb((db) =>
+    createTask(db, null, taskInputSchema.parse({ title: "Polish chafing dishes", assigneeIds: [seedUsers[0].id], managerIds: [] })),
   );
-  await page.goto(`/#/tasks/${id}`);
-  const item = page.getByRole("checkbox", { name: "Wipe trays" });
+  await page.goto("/#/tasks");
+  const item = page.getByRole("region", { name: "All Tasks" }).getByRole("checkbox", { name: "Done: Polish chafing dishes" });
   await expect(item).toBeVisible();
   await expectAllRound(page);
-  await page.getByText("Wipe trays", { exact: true }).click();
+  await item.check();
   await expect(item).toBeChecked();
 });

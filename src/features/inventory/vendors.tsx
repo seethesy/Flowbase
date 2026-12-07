@@ -41,7 +41,9 @@ import {
   FormDrawer,
   InfoItem,
 } from "../../components/shared";
-import { RecordEditActions, useRecordEdit } from "../../components/shared/record-edit";
+import { CardEditActions, useRecordEdit } from "../../components/shared/record-edit";
+import { AtAGlance } from "../../app/live-edit/glance";
+import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { centsLabel, kindLabels, subtypeLabel } from "./inventory-labels";
 import "./vendors.css";
 import { RoundCheck } from "../../components/ui/round-check";
@@ -641,19 +643,27 @@ export function VendorDetail() {
         updatedAt: null,
       }
     : {};
-  // FLOW-413: Edit mode keeps the page's layout; each shown field box (in
-  // Ordering or a "This record" card) becomes its input.
+  // FLOW-607: card edit. Each card's own Edit turns only that card into a
+  // form; one draft, saved through the vendor's own update.
   const editor = draft ? recordFieldEditor({ source: "vendors", inputs }) : null;
   const factInput = (field: string) => (field in inputs ? (inputs[field] ?? undefined) : undefined);
+  const cardActions = (card: string) => (
+    <Allowed action="inventory.write">
+      <CardEditActions edit={edit} card={card} onSave={() => void edit.submit(vendorDraftProblem)} />
+    </Allowed>
+  );
+  const row = v as unknown as Record<string, unknown>;
+  const editingFacts = Boolean(draft) && edit.editingCard("vendor-facts");
   return (
     <>
       {back}
       <div className="record-heading record-page-heading">
-      <PageHeader pageKey="vendors.detail" title={v.name}><div className="page-actions">
-          <Allowed action="inventory.write">
-            <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
-              onEdit={edit.start} onCancel={edit.cancel} onSave={() => void edit.submit(vendorDraftProblem)} />
-          </Allowed>
+      <PageHeader pageKey="vendors.detail" title={v.name}
+        titleAside={<>
+          <span className="badge neutral"><LabelT id="labels.vendor-type" value={v.type}>{vendorTypeLabels[v.type]}</LabelT></span>
+          {v.archivedAt && <span className="badge error"><T id="vendors.vendor-detail.archived">Archived</T></span>}
+        </>}>
+        <div className="page-actions">
           <Allowed action="inventory.write">
             {edit.editing ? null : v.archivedAt ? (
               <Button
@@ -673,24 +683,39 @@ export function VendorDetail() {
             )}
           </Allowed>
         </div></PageHeader>
-      <div className="record-summary"><div>
-
-          <p>
-            <span className="badge neutral"><LabelT id="labels.vendor-type" value={v.type}>{vendorTypeLabels[v.type]}</LabelT></span>
-            {v.archivedAt && <span className="badge error"><T id="vendors.vendor-detail.archived">Archived</T></span>}
-          </p>
-        </div></div>
       </div>
       <ErrorText message={edit.error} />
-      <div className="detail-grid">
-        <RecordEditing source="vendors" editor={editor}>
-        <PageGrid pageKey="vendors.detail" record={{ source: "vendors", id: v.id, row: v as unknown as Record<string, unknown> }}>
-        <Block id="vendor-facts" name="Ordering" w={6} h={16}>
-        <FieldCard cardKey="vendor-facts" source="vendors" row={v as unknown as Record<string, unknown>}
-          title={<T id="vendors.vendor-detail.ordering">Ordering</T>}
-          fields={["portalUrl", "accountNumber", "orderCutoff", "deliveryDays", "minimumOrderCents", "leadTimeDays", "orderingInstructions", "notes"]}>
-        <Section title={<T id="vendors.vendor-detail.ordering">Ordering</T>}>
-          {draft ? (
+      <RecordPageLayout pageKey="vendors.detail">
+        <RecordEditing source="vendors" editor={null}>
+        <PageGrid pageKey="vendors.detail" record={{ source: "vendors", id: v.id, row }}
+          columns={{ above: ["at-a-glance"], columns: [["vendor-items"], ["ordering-instructions", "vendor-facts", "vendor-contacts"]], weights: [2, 1] }}>
+        <Block id="at-a-glance" name="At a glance" h={4}>
+          <AtAGlance source="vendors" row={row} values={{
+            orderCutoff: v.orderCutoff || "—",
+            deliveryDays: <DaysText days={v.deliveryDays} />,
+            minimumOrderCents: centsLabel(v.minimumOrderCents),
+            leadTimeDays: leadTimeLabel(v.leadTimeDays),
+          }} />
+        </Block>
+        <Block id="ordering-instructions" name="Ordering instructions" w={6} h={8}>
+        <RecordEditing source="vendors" editor={draft && edit.editingCard("ordering-instructions") ? editor : null}>
+        <Section title={<T id="vendors.vendor-detail.ordering-instructions">Ordering instructions</T>} action={cardActions("ordering-instructions")}>
+          {draft && edit.editingCard("ordering-instructions") ? (
+            <InfoItem wide label={<T id="vendors.vendor-detail.ordering-instructions">Ordering instructions</T>} editing input={factInput("orderingInstructions")}>{v.orderingInstructions || "—"}</InfoItem>
+          ) : (
+            <p className="vendor-text">{v.orderingInstructions || "—"}</p>
+          )}
+        </Section>
+        </RecordEditing>
+        </Block>
+        <Block id="vendor-facts" name="Ordering facts" w={6} h={16}>
+        <RecordEditing source="vendors" editor={editingFacts ? editor : null}>
+        <FieldCard cardKey="vendor-facts" source="vendors" row={row}
+          title={<T id="vendors.vendor-detail.ordering">Ordering facts</T>}
+          action={cardActions("vendor-facts")}
+          fields={["portalUrl", "accountNumber", "orderCutoff", "deliveryDays", "minimumOrderCents", "leadTimeDays", "notes"]}>
+        <Section title={<T id="vendors.vendor-detail.ordering">Ordering facts</T>} action={cardActions("vendor-facts")}>
+          {editingFacts ? (
             <div className="info-grid">
               <InfoItem label={<T id="vendors.vendor-form.name">Name *</T>} editing input={factInput("name")}>{v.name}</InfoItem>
               <InfoItem label={<T id="vendors.vendor-form.type">Type</T>} editing input={factInput("type")}>{vendorTypeLabels[v.type]}</InfoItem>
@@ -702,7 +727,6 @@ export function VendorDetail() {
               <InfoItem label={<T id="vendors.vendor-detail.minimum-order">Minimum order</T>} editing input={factInput("minimumOrderCents")}>{centsLabel(v.minimumOrderCents)}</InfoItem>
               <InfoItem label={<T id="vendors.vendor-detail.lead-time">Lead time</T>} editing input={factInput("leadTimeDays")}>{leadTimeLabel(v.leadTimeDays)}</InfoItem>
               <InfoItem wide label={<T id="vendors.vendor-detail.delivery-days">Delivery days</T>} editing input={factInput("deliveryDays")}><DaysText days={v.deliveryDays} /></InfoItem>
-              <InfoItem wide label={<T id="vendors.vendor-detail.ordering-instructions">Ordering instructions</T>} editing input={factInput("orderingInstructions")}>{v.orderingInstructions || "—"}</InfoItem>
               <InfoItem wide label={<T id="vendors.vendor-detail.notes">Notes</T>} editing input={factInput("notes")}>{v.notes || "—"}</InfoItem>
             </div>
           ) : (<>
@@ -732,17 +756,16 @@ export function VendorDetail() {
           <p>{centsLabel(v.minimumOrderCents)}</p>
           <small><T id="vendors.vendor-detail.lead-time">Lead time</T></small>
           <p>{leadTimeLabel(v.leadTimeDays)}</p>
-          <small><T id="vendors.vendor-detail.ordering-instructions">Ordering instructions</T></small>
-          <p className="vendor-text">{v.orderingInstructions || "—"}</p>
           <small><T id="vendors.vendor-detail.notes">Notes</T></small>
           <p className="vendor-text">{v.notes || "—"}</p>
           </>)}
         </Section>
         </FieldCard>
+        </RecordEditing>
         </Block>
         <Block id="vendor-contacts" name="Contacts" w={6} h={10}>
-        <Section title={<T id="vendors.vendor-detail.contacts">Contacts</T>}>
-          {draft ? (
+        <Section title={<T id="vendors.vendor-detail.contacts">Contacts</T>} action={v.contacts === null ? undefined : cardActions("vendor-contacts")}>
+          {draft && edit.editingCard("vendor-contacts") ? (
             <VendorContactRows contacts={draft.contacts}
               setContacts={(change) => setDraft((current) => (current ? { ...current, contacts: change(current.contacts) } : current))} />
           ) : v.contacts === null ? (
@@ -765,8 +788,8 @@ export function VendorDetail() {
           )}
         </Section>
         </Block>
-        <Block id="vendor-items" name="Items they supply" w={12} h={10}>
-      <Section title={<T id="vendors.vendor-detail.items-they-supply">Items they supply</T>}>
+        <Block id="vendor-items" name="Items" w={12} h={10}>
+      <Section title={<T id="vendors.vendor-detail.items-they-supply">Items</T>}>
         {v.items.length ? (
           <ul className="vendor-items">
             {v.items.map((item) => (
@@ -792,7 +815,7 @@ export function VendorDetail() {
         </Block>
         </PageGrid>
         </RecordEditing>
-      </div>
+      </RecordPageLayout>
       <ConfirmationDialog
         open={archive}
         onClose={() => setArchive(false)}

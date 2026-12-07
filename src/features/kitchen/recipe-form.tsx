@@ -10,7 +10,7 @@ import { canSeeField } from "../../../shared/visibility";
 import { allPages, inventoryApi, recipesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
 import { queryClient } from "../../app/queryClient";
-import { Button, FormField, FormDrawer } from "../../components/shared";
+import { Button, ErrorText, FormField, FormDrawer } from "../../components/shared";
 import { useBusinessSettings } from "../../services/settings";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T } from "../../app/copy";
@@ -91,14 +91,22 @@ function TagChoices({
   );
 }
 
+// The parts of a recipe a card on its page edits (card edit, FLOW-607).
+export type RecipePart = "dish" | "ingredients" | "method" | "tags";
+
+// A new recipe opens in a drawer with every part. On the recipe's page each
+// card's Edit shows only its `part`, in the card, with Cancel and Save under it
+// (FLOW-607); the save sends the whole recipe as it is, with that part changed.
 export function RecipeForm({
   recipe,
   onClose,
   onSaved,
+  part,
 }: {
   recipe?: Recipe;
   onClose: () => void;
   onSaved: (recipe: Recipe) => void;
+  part?: RecipePart;
 }) {
   const { actor } = usePermissions();
   // Entered line costs are FT+ only; a form that can't see them leaves them alone.
@@ -236,17 +244,7 @@ export function RecipeForm({
       setSaving(false);
     }
   };
-  return (
-    <FormDrawer
-      onClose={onClose}
-      title={recipe ? <T id="recipes.recipe-form.edit-recipe">Edit recipe</T> : <T id="recipes.recipe-form.new-recipe">New recipe</T>}
-      description={<T id="recipes.recipe-form.saved-to-flowbase">Saved to Flowbase.</T>}
-      onSubmit={save}
-      error={error}
-      saving={saving}
-      saveLabel={<T id="recipes.recipe-form.save-recipe">Save recipe</T>}
-      cancelLabel={<T id="recipes.recipe-form.cancel">Cancel</T>}
-    >
+  const dish = <>
       <FormField label={<T id="recipes.recipe-form.name">Name *</T>}>
         <input
           value={name}
@@ -315,7 +313,15 @@ export function RecipeForm({
           />
         </FormField>
       </div>
-      <h3 className="form-subheading"><T id="recipes.recipe-form.ingredients">Ingredients</T></h3>
+      <label className="checkbox-filter">
+        <RoundCheck
+          checked={active}
+          onChange={(e) => setActive(e.target.checked)}
+        />
+        <T id="recipes.recipe-form.active">Active</T>
+      </label>
+  </>;
+  const ingredientLines = <>
       {lines.map((line, index) => (
         <fieldset
           className="form-group"
@@ -422,7 +428,8 @@ export function RecipeForm({
       >
         <Plus size={14} /><T id="recipes.recipe-form.add-ingredient">{" Add ingredient"}</T>
       </Button>
-      <h3 className="form-subheading"><T id="recipes.recipe-form.method">Method</T></h3>
+  </>;
+  const method = <>
       <FormField label={<T id="recipes.recipe-form.steps">Steps</T>} hint={<T id="recipes.recipe-form.one-step-per-line-in">One step per line, in order</T>}>
         <textarea
           rows={5}
@@ -436,7 +443,8 @@ export function RecipeForm({
           onChange={(e) => setFinishingNote(e.target.value)}
         />
       </FormField>
-      <h3 className="form-subheading"><T id="recipes.recipe-form.allergens-and-dietary-tags">Allergens and dietary tags</T></h3>
+  </>;
+  const tags = <>
       <TagChoices
         label="Allergens"
         options={listOptions(settings.lists.allergen, allergens)}
@@ -458,13 +466,36 @@ export function RecipeForm({
         value={dietaryTags}
         onChange={setDietaryTags}
       />
-      <label className="checkbox-filter">
-        <RoundCheck
-          checked={active}
-          onChange={(e) => setActive(e.target.checked)}
-        />
-        <T id="recipes.recipe-form.active">Active</T>
-      </label>
+  </>;
+  if (part)
+    return (
+      <form className="card-edit-form" aria-label="Edit recipe" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        {{ dish, ingredients: ingredientLines, method, tags }[part]}
+        <ErrorText message={error} />
+        <div className="card-edit-actions">
+          <Button type="button" variant="ghost" onClick={onClose}><T id="shared.record-edit.cancel">Cancel</T></Button>
+          <Button type="submit" disabled={saving}><T id="shared.record-edit.save">Save</T></Button>
+        </div>
+      </form>
+    );
+  return (
+    <FormDrawer
+      onClose={onClose}
+      title={recipe ? <T id="recipes.recipe-form.edit-recipe">Edit recipe</T> : <T id="recipes.recipe-form.new-recipe">New recipe</T>}
+      description={<T id="recipes.recipe-form.saved-to-flowbase">Saved to Flowbase.</T>}
+      onSubmit={save}
+      error={error}
+      saving={saving}
+      saveLabel={<T id="recipes.recipe-form.save-recipe">Save recipe</T>}
+      cancelLabel={<T id="recipes.recipe-form.cancel">Cancel</T>}
+    >
+      {dish}
+      <h3 className="form-subheading"><T id="recipes.recipe-form.ingredients">Ingredients</T></h3>
+      {ingredientLines}
+      <h3 className="form-subheading"><T id="recipes.recipe-form.method">Method</T></h3>
+      {method}
+      <h3 className="form-subheading"><T id="recipes.recipe-form.allergens-and-dietary-tags">Allergens and dietary tags</T></h3>
+      {tags}
     </FormDrawer>
   );
 }

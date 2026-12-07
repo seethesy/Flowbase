@@ -250,10 +250,13 @@ export function ItemPurchasingEdit({
   item,
   draft,
   setDraft,
+  action,
 }: {
   item: InventoryItem;
   draft: ItemDraft;
   setDraft: Dispatch<SetStateAction<ItemDraft | null>>;
+  // The card's Cancel and Save (card edit, FLOW-607).
+  action?: ReactNode;
 }) {
   const form = itemFormOf(draft, setDraft);
   const vendorOptions = useVendorOptions(draft.fields);
@@ -266,7 +269,7 @@ export function ItemPurchasingEdit({
     { reference: true },
   );
   return (
-    <Section title={<T id="inventory-detail.inventory-detail.purchasing">Purchasing</T>}>
+    <Section title={<T id="inventory-detail.inventory-detail.purchasing">Purchasing</T>} action={action}>
       <ItemConsumableSection
         form={form}
         subtype={draft.subtype}

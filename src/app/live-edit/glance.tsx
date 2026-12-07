@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { canReadField, fieldRegistry, type SourceKey } from "../../../shared/fields";
-import { glanceFields, MAX_GLANCE_FIELDS } from "../../../shared/glance";
+import { glanceFields, glancePages, MAX_GLANCE_FIELDS } from "../../../shared/glance";
 import { usePermissions } from "../permissions";
 import { T } from "../copy";
 import { FieldLabel, FieldValue } from "../../components/layout-fields";
@@ -9,24 +9,30 @@ import "./glance.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { fieldAvailable } from "../../../shared/field-availability";
 
-export function AtAGlance({ source, row, values = {}, sublines = {} }: {
+export function AtAGlance({ source, row, values = {}, sublines = {}, labels = {} }: {
   source: SourceKey; row: Record<string, unknown>;
   values?: Record<string, ReactNode>; sublines?: Record<string, ReactNode>;
+  // A page's own name for a tile, where the record page calls the field
+  // something else (the Staff page's Phone is the Mobile field, FLOW-608).
+  labels?: Record<string, ReactNode>;
 }) {
   const layout = usePageLayoutContext();
   const { actor } = usePermissions();
+  // A value of null means the record has no such fact (a consumable has no
+  // rental price): its tile is left out and the others share the row (FLOW-607).
   const fields = glanceFields(source, layout?.doc?.glance)
-    .filter((field) => actor && canReadField(actor, source, field));
+    .filter((field) => actor && canReadField(actor, source, field) && values[field] !== null);
   return <GlanceTiles tiles={fields.map((field) => ({
     key: field,
-    label: source === "events" && field === "date" ? <T id="glance.when">When</T> : <FieldLabel source={source} field={field} />,
+    label: source === "events" && field === "date" ? <T id="glance.when">When</T> : labels[field] ?? <FieldLabel source={source} field={field} />,
     value: values[field] ?? <FieldValue source={source} field={field} row={row} />,
     subline: sublines[field],
   }))} />;
 }
 
 // The tiles themselves, also for a page with no record source (the BEO page,
-// FLOW-612), which shows a fixed set.
+// FLOW-612; the invoice and order list pages, FLOW-607/610), which shows a
+// fixed set. A record with fewer facts shows fewer tiles, which share the row.
 export type GlanceTile = { key: string; label: ReactNode; value: ReactNode; subline?: ReactNode };
 export function GlanceTiles({ tiles }: { tiles: readonly GlanceTile[] }) {
   return <section className="at-a-glance" aria-label="At a glance">
@@ -43,7 +49,7 @@ export function GlanceTiles({ tiles }: { tiles: readonly GlanceTile[] }) {
 }
 
 export function GlanceContent({ layout }: { layout: PageLayout }) {
-  const source = layout.record?.source;
+  const source = layout.record?.source ?? glancePages[layout.pageKey];
   if (!source) return null;
   const chosen = glanceFields(source, layout.doc?.glance);
   const set = (fields: readonly string[]) => layout.update((doc) => ({ ...doc, glance: [...fields] }));

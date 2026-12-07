@@ -5,10 +5,11 @@ import * as s from "../../../worker/db/schema";
 import { builtin, gridDoc, putLayout } from "./page-grid-helpers";
 import { answerDialog } from "../dialog";
 
-// FLOW-413: the client, venue and vendor pages edit in place, following the
-// page layout as the event and lead pages do (FLOW-388): a field moved into a
-// "This record" card is edited there, a field no box shows has no input, and
-// edits in two cards save in one request; Cancel discards them.
+// FLOW-413, changed by FLOW-607: the client, venue and vendor pages follow the
+// page layout, and each fact card has its own Edit (card edit, as on the Event
+// page, FLOW-601). Only that card turns into a form: a field moved into a "This
+// record" card stays text there, a field no box shows has no input, Save is one
+// request, and Cancel discards the card's edits.
 const venueId = "d0000000-0000-4000-8000-000000000413";
 const vendorId = "e0000000-0000-4000-8000-000000000413";
 
@@ -23,96 +24,91 @@ const layoutWith = (factsCard: string, factsBlock: string, facts: string[], move
   fieldBoxes: { [factsCard]: { grid: { cols: [5000, 5000], rows: [600], regions: [] }, boxes: facts.map((field, i) => ({ id: `field-${i + 1}`, kind: "field", field, x: i, y: 0, w: 1, h: 1 })) } },
 });
 
-async function checkEditMode(
+async function checkCardEdit(
   page: Page,
   {
     api,
     factsCard,
     moved,
-    movedValue,
     facts,
     factsValue,
     hidden,
-  }: { api: RegExp; factsCard: string; moved: string; movedValue: string; facts: string; factsValue: string; hidden: string },
+  }: { api: RegExp; factsCard: string; moved: string; facts: string; factsValue: string; hidden: string },
 ) {
+  const block = page.locator(`[data-block-id="${factsCard}"]`);
   const factsLocator = page.locator(`[data-field-card="${factsCard}"]`);
   const card = page.locator('[data-card-id="card-1"]');
   await expect(card).toBeVisible();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  // AC1: the moved field's input is in the card, not in the field card.
-  await expect(card.getByLabel(moved, { exact: true })).toBeVisible();
+  // FLOW-607: no page-wide Edit; the fact card's own Edit.
+  await expect(page.locator(".page-heading").getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await block.getByRole("button", { name: "Edit", exact: true }).first().click();
+  // Only this card is a form: the moved field stays text in its own card.
+  await expect(factsLocator.getByLabel(facts, { exact: true })).toBeVisible();
+  await expect(card.getByLabel(moved, { exact: true })).toHaveCount(0);
   await expect(factsLocator.getByLabel(moved, { exact: true })).toHaveCount(0);
-  // AC2: a field no box shows has no input.
+  // A field no box shows has no input.
   await expect(page.getByLabel(hidden, { exact: true })).toHaveCount(0);
-  // AC4: edits in two cards, one request.
   const writes: string[] = [];
   page.on("request", (request) => {
     if (api.test(request.url()) && ["PUT", "PATCH"].includes(request.method())) writes.push(request.url());
   });
-  await card.getByLabel(moved, { exact: true }).fill(movedValue);
   await factsLocator.getByLabel(facts, { exact: true }).fill(factsValue);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(card.getByText(movedValue, { exact: true })).toBeVisible();
+  await block.getByRole("button", { name: "Save", exact: true }).click();
   await expect(factsLocator.getByText(factsValue, { exact: true })).toBeVisible();
   expect(writes).toHaveLength(1);
 
-  // Cancel discards both.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await card.getByLabel(moved, { exact: true }).fill("Discarded");
-  await factsLocator.getByLabel(facts, { exact: true }).fill("Discarded too");
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  // Cancel discards the card's edits.
+  await block.getByRole("button", { name: "Edit", exact: true }).first().click();
+  await factsLocator.getByLabel(facts, { exact: true }).fill("Discarded");
+  await block.getByRole("button", { name: "Cancel", exact: true }).click();
   await answerDialog(page, "Discard");
-  await expect(card.getByText(movedValue, { exact: true })).toBeVisible();
   await expect(factsLocator.getByText(factsValue, { exact: true })).toBeVisible();
   expect(writes).toHaveLength(1);
 }
 
-test("client Edit mode follows the layout (FLOW-413 AC1, AC2, AC4)", async ({ page }) => {
+test("client fact card edits in place and follows the layout (FLOW-413, FLOW-607)", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   await page.goto(`/#/clients/${juniper().id}`);
   expect((await putLayout(page, "clients.detail", layoutWith("client-facts", "client-facts", ["name", "kind"], "notes"))).status).toBe(200);
   await page.reload();
-  await checkEditMode(page, {
+  await checkCardEdit(page, {
     api: /\/api\/clients\/[^/]+$/,
     factsCard: "client-facts",
     moved: "Notes",
-    movedValue: "Prefers email",
     facts: "Name",
     factsValue: "Juniper Holdings",
     hidden: "Salesperson",
   });
 });
 
-test("venue Edit mode follows the layout (FLOW-413 AC1, AC2, AC4)", async ({ page }) => {
+test("venue fact card edits in place and follows the layout (FLOW-413, FLOW-607)", async ({ page }) => {
   await browserDb(async (db) => {
     await db.insert(s.venues).values({ id: venueId, name: "The Glasshouse", address: "100 Garden Way" });
   });
   await page.goto(`/#/venues/${venueId}`);
   expect((await putLayout(page, "venues.detail", layoutWith("venue-facts", "venue-facts", ["name", "address"], "parkingNotes"))).status).toBe(200);
   await page.reload();
-  await checkEditMode(page, {
+  await checkCardEdit(page, {
     api: /\/api\/venues\/[^/]+$/,
     factsCard: "venue-facts",
     moved: "Parking notes",
-    movedValue: "Lot B after 5 pm",
     facts: "Address",
     factsValue: "200 Garden Way",
     hidden: "Load-in notes",
   });
 });
 
-test("vendor Edit mode follows the layout (FLOW-413 AC1, AC2, AC4)", async ({ page }) => {
+test("vendor fact card edits in place and follows the layout (FLOW-413, FLOW-607)", async ({ page }) => {
   await browserDb(async (db) => {
     await db.insert(s.vendors).values({ id: vendorId, name: "Imperio", type: "food_distributor" });
   });
   await page.goto(`/#/vendors/${vendorId}`);
   expect((await putLayout(page, "vendors.detail", layoutWith("vendor-facts", "vendor-facts", ["name", "orderCutoff"], "notes"))).status).toBe(200);
   await page.reload();
-  await checkEditMode(page, {
+  await checkCardEdit(page, {
     api: /\/api\/vendors\/[^/]+$/,
     factsCard: "vendor-facts",
     moved: "Notes",
-    movedValue: "Ask for Dana",
     facts: "Order cutoff",
     factsValue: "Tuesday 2 pm",
     hidden: "Vendor portal URL",

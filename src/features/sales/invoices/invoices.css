@@ -1,7 +1,22 @@
 .invoice-filters, .invoice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .invoice-filters { margin-block: 16px; }
 .invoice-actions { min-width: 180px; }
-.invoice-editor { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 24px; }
-.invoice-editor fieldset { min-width: 0; border: 0; padding: 0; display: grid; gap: 16px; }
-.invoice-edit-line { display: grid; gap: 12px; padding-block: 12px; }
-@media (max-width: 900px) { .invoice-editor { grid-template-columns: minmax(0, 1fr); } }
+/* FLOW-610: the Invoice page's cards. */
+.invoice-send { display: inline-flex; }
+.invoice-lines td, .invoice-adjustments td { vertical-align: middle; }
+.invoice-lines input, .invoice-adjustments input { width: 100%; min-width: 0; }
+.invoice-lines td.numeric input, .invoice-adjustments td.numeric input { max-width: 120px; text-align: right; }
+.invoice-line-description { white-space: pre-wrap; }
+.invoice-lines tfoot th, .invoice-adjustments tfoot th, .invoice-payments tfoot th { text-align: left; }
+.invoice-edit-actions { align-items: center; }
+.invoice-edit-actions small { margin-right: auto; color: var(--muted); }
+.invoice-payment-text { margin: 0; white-space: pre-wrap; }
+.invoice-client { margin: 0 0 12px; }
+.invoice-client-contact { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.invoice-client-contact li { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.invoice-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 16px; margin: 0; align-items: baseline; }
+.invoice-facts dd { margin: 0; overflow-wrap: anywhere; }
+.invoice-payment-method { display: block; color: var(--muted); }
+.invoice-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.invoice-history small { display: block; color: var(--muted); margin-top: 2px; }
+.invoice-history-foot { display: grid; gap: 2px; margin: 12px 0 0; padding-top: 12px; border-top: var(--hairline); color: var(--muted); }

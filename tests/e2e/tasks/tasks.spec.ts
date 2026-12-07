@@ -149,7 +149,8 @@ test("FLOW-366: a new task saves its notes and type none", async ({ page }) => {
   await drawer.getByRole("button", { name: "Add task" }).click();
   await expect(drawer).toBeHidden();
   await page.getByRole("link", { name: "Count the chairs" }).click();
-  await expect(page.getByLabel("Task notes")).toHaveValue("Folding chairs only.");
+  // FLOW-609: the Notes card shows the notes; its own Edit makes them a textarea.
+  await expect(page.locator('[data-block-id="notes"]')).toContainText("Folding chairs only.");
   const [row] = await browserDb((db) => db.select().from(taskRows).where(eq(taskRows.title, "Count the chairs")));
   expect(row.type).toBe("none");
 });
@@ -220,9 +221,13 @@ test("delegates from Needs delegation, then reassigns on the task (FLOW-60/61)",
 
   await page.goto("/#/tasks");
   await overseeing.getByRole("link", { name: "Build the bar" }).click();
-  const reassign = page.getByRole("form", { name: "Reassign" });
-  await choose(reassign.getByLabel("Assigned to"), [kitchenLead.id]);
-  await reassign.getByRole("button", { name: "Save assignment" }).click();
+  // FLOW-609: reassigning is in the Details card's own Edit.
+  const details = page.locator('[data-block-id="details"]');
+  await details.getByRole("button", { name: "Edit", exact: true }).click();
+  const detailsForm = details.getByRole("form", { name: "Edit details" });
+  await choose(detailsForm.getByLabel("Assigned to"), [kitchenLead.id]);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(detailsForm).toHaveCount(0);
   await expect(page.locator("dd").filter({ hasText: kitchenLead.name })).toBeVisible();
   await expect(page.locator("dd").filter({ hasText: fullTimeStaff.name })).toHaveCount(0);
 });
@@ -328,18 +333,36 @@ test("assignees edit inline with the searchable multi-select, staff without acco
 
 // FLOW-346 and FLOW-345 A1: the task page saves people and notes, lists history
 // newest first, and has Delete task at the bottom, which asks first and offers Undo.
+// FLOW-609: people are saved by the Details card's Edit and notes by the Notes
+// card's Edit, each with its own Save.
 test("the task page saves assignees, managers and notes, and deletes with a confirm and Undo (FLOW-346)", async ({ page }) => {
   const [taskId] = await seedTasks([{ title: "Print menus", assigneeIds: [fullTimeStaff.id] }]);
   await page.goto(`/#/tasks/${taskId}`);
-  const reassign = page.getByRole("form", { name: "Reassign" });
-  await choose(reassign.getByLabel("Assigned to"), [fullTimeStaff.id, kitchenLead.id]);
-  await choose(reassign.getByLabel("Managers"), [admin.id]);
-  await reassign.getByRole("button", { name: "Save assignment" }).click();
+  // FLOW-609 removed the page-wide forms and fields: Reassign, Save notes,
+  // the checklist, priority, the title editor and the Linked SOP picker.
+  await expect(page.getByRole("form", { name: "Reassign" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Save notes|Save assignment|Edit title|New checklist item)$/ })).toHaveCount(0);
+  await expect(page.getByLabel("Linked SOP")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /^(Checklist|Priority)$/ })).toHaveCount(0);
+
+  const details = page.locator('[data-block-id="details"]');
+  await details.getByRole("button", { name: "Edit", exact: true }).click();
+  const detailsForm = details.getByRole("form", { name: "Edit details" });
+  // One card edits at a time: the Notes card hides its Edit meanwhile.
+  await expect(page.locator('[data-block-id="notes"]').getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await choose(detailsForm.getByLabel("Assigned to"), [fullTimeStaff.id, kitchenLead.id]);
+  await choose(detailsForm.getByLabel("Managers"), [admin.id]);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(detailsForm).toHaveCount(0);
   await expect(page.locator("dd").filter({ hasText: kitchenLead.name })).toContainText(fullTimeStaff.name);
-  await page.getByLabel("Task notes").fill("Use the cream card stock.");
-  await page.getByRole("button", { name: "Save notes" }).click();
+
+  const notes = page.locator('[data-block-id="notes"]');
+  await notes.getByRole("button", { name: "Edit", exact: true }).click();
+  await notes.getByLabel("Task notes").fill("Use the cream card stock.");
+  await notes.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(notes.getByLabel("Task notes")).toHaveCount(0);
   await page.reload();
-  await expect(page.getByLabel("Task notes")).toHaveValue("Use the cream card stock.");
+  await expect(notes).toContainText("Use the cream card stock.");
   await expect(page.getByRole("list", { name: "Assignment history" }).getByRole("listitem").first()).toContainText(kitchenLead.name);
 
   // Delete task is the page's last control, after every card.

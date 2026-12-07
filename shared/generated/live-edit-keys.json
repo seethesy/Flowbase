@@ -348,6 +348,7 @@
     "clients.client-list.possible-duplicate": [],
     "clients.client-list.search-clients-or-contacts.placeholder": [],
     "clients.client-list.show-archived": [],
+    "clients.glance.no-contact-yet": [],
     "collector-health.collector-health-page.collector-health": [],
     "collector-health.collector-health-page.collector-re-login-and-ops": [],
     "collector-health.collector-health-page.failures-before-alert": [],
@@ -1533,6 +1534,19 @@
     "inventory-detail.service-task-templates.applied-when-planning-starts": [],
     "inventory-detail.service-task-templates.no-task-template-is-linked": [],
     "inventory-detail.service-task-templates.task-templates": [],
+    "inventory-glance.internal-cost": [
+      "cost"
+    ],
+    "inventory-glance.locations.one": [
+      "count"
+    ],
+    "inventory-glance.locations.other": [
+      "count"
+    ],
+    "inventory-glance.lowest-through": [
+      "date"
+    ],
+    "inventory-glance.on-request": [],
     "inventory-histories.cost-history.cost-history": [],
     "inventory-histories.cost-history.cost-per": [
       "unit"
@@ -1834,38 +1848,83 @@
     "inventory-stock-forms.stock-form.transfer-stock": [],
     "invoices.add-adjustment": [],
     "invoices.add-line": [],
-    "invoices.adjustment": [],
+    "invoices.adjustments": [],
     "invoices.all": [],
     "invoices.amount": [],
     "invoices.cancel": [],
+    "invoices.client": [],
+    "invoices.date": [],
     "invoices.description": [],
     "invoices.empty": [],
+    "invoices.event": [],
     "invoices.filter": [],
+    "invoices.glance.after-paid": [
+      "amount"
+    ],
+    "invoices.glance.balance-due": [],
+    "invoices.glance.client": [],
+    "invoices.glance.days-ago.one": [
+      "count"
+    ],
+    "invoices.glance.days-ago.other": [
+      "count"
+    ],
+    "invoices.glance.event": [],
+    "invoices.glance.event-date": [],
+    "invoices.glance.in-days.one": [
+      "count"
+    ],
+    "invoices.glance.in-days.other": [
+      "count"
+    ],
+    "invoices.glance.not-sent": [],
+    "invoices.glance.sent-on": [
+      "date"
+    ],
+    "invoices.glance.status": [],
+    "invoices.glance.today": [],
+    "invoices.glance.total": [],
+    "invoices.history": [],
+    "invoices.history.created": [],
+    "invoices.history.edited": [],
+    "invoices.history.payment": [
+      "amount",
+      "method"
+    ],
     "invoices.label": [],
+    "invoices.label-column": [],
+    "invoices.line-items": [],
     "invoices.mark-paid": [],
     "invoices.method": [],
     "invoices.needs-lines": [],
     "invoices.new-adjustment": [],
+    "invoices.no-payments": [],
     "invoices.no-permission": [],
+    "invoices.not-paid": [],
+    "invoices.not-sent": [],
     "invoices.outstanding": [],
+    "invoices.paid-on": [],
     "invoices.payment-date": [],
     "invoices.payment-instructions": [],
+    "invoices.payments-recorded": [],
     "invoices.pdf-refresh": [],
     "invoices.record-payment": [],
     "invoices.remove-adjustment": [],
     "invoices.remove-line": [],
     "invoices.resend": [],
     "invoices.review": [],
-    "invoices.review-title": [],
-    "invoices.save": [],
     "invoices.search": [],
     "invoices.section": [],
     "invoices.send": [],
     "invoices.send-unavailable": [],
+    "invoices.sent-on": [],
     "invoices.status.paid": [],
     "invoices.status.pending": [],
     "invoices.status.sent": [],
+    "invoices.subtotal": [],
     "invoices.title": [],
+    "invoices.total": [],
+    "invoices.venue": [],
     "invoices.view-pdf": [],
     "kitchen-overview.table.hide-done": [],
     "kitchen-overview.table.menu-items": [],
@@ -2125,7 +2184,14 @@
     "nav.website": [],
     "nav.workspace": [],
     "notes.doc.eyebrow": [],
+    "notes.doc.history": [],
+    "notes.doc.linked-records": [],
     "notes.doc.loading": [],
+    "notes.doc.no-links": [],
+    "notes.doc.pinned-cards": [],
+    "notes.doc.placed-on": [
+      "page"
+    ],
     "notes.list.cancel": [],
     "notes.list.delete": [],
     "notes.list.deleted": [
@@ -2234,6 +2300,30 @@
     "operations.operations-page.ingest": [],
     "operations.operations-page.operations": [],
     "operations.operations-page.you-do-not-have-access": [],
+    "order-lists.approval.draft": [],
+    "order-lists.approval.open-approvals": [],
+    "order-lists.approval.title": [],
+    "order-lists.glance.date-range": [
+      "from",
+      "to"
+    ],
+    "order-lists.glance.dates": [],
+    "order-lists.glance.estimate": [],
+    "order-lists.glance.lines": [],
+    "order-lists.glance.status": [],
+    "order-lists.glance.vendors": [],
+    "order-lists.history.built": [],
+    "order-lists.history.built-by": [
+      "name"
+    ],
+    "order-lists.history.delivery": [
+      "vendor"
+    ],
+    "order-lists.history.ordered": [
+      "number",
+      "vendor"
+    ],
+    "order-lists.history.title": [],
     "order-lists.order-list-detail.approved-place-each-vendor-s": [],
     "order-lists.order-list-detail.cancel-list": [],
     "order-lists.order-list-detail.edits-are-locked-until-admin": [],
@@ -2731,6 +2821,10 @@
     "recipe-books.client-recipe-book.select": [
       "name"
     ],
+    "recipes.glance.batch": [
+      "cost"
+    ],
+    "recipes.glance.course": [],
     "recipes.ingredients-section.archived": [],
     "recipes.ingredients-section.batch-cost": [],
     "recipes.ingredients-section.cost": [],
@@ -2756,6 +2850,7 @@
     "recipes.recipe-detail.archive": [],
     "recipes.recipe-detail.archive-this-recipe": [],
     "recipes.recipe-detail.archived": [],
+    "recipes.recipe-detail.category": [],
     "recipes.recipe-detail.description": [],
     "recipes.recipe-detail.dish": [],
     "recipes.recipe-detail.edit": [],
@@ -3327,6 +3422,9 @@
     "shared.table-selection.undo": [],
     "shared.time-input.placeholder": [],
     "shared.time-input.use-a-time-like": [],
+    "sops.glance.version": [
+      "version"
+    ],
     "sops.sop-detail.cancel": [],
     "sops.sop-detail.category": [],
     "sops.sop-detail.edit-history": [],
@@ -3337,13 +3435,8 @@
     "sops.sop-detail.saving": [],
     "sops.sop-detail.sop": [],
     "sops.sop-detail.sop-library": [],
-    "sops.sop-detail.standard-procedure": [],
     "sops.sop-detail.title": [],
     "sops.sop-detail.unknown-editor": [],
-    "sops.sop-detail.version": [
-      "category",
-      "version"
-    ],
     "sops.sop-detail.version-2": [
       "version"
     ],
@@ -3364,6 +3457,20 @@
     "staff.add-staff-form.add-staff-without-account": [],
     "staff.add-staff-form.cancel": [],
     "staff.add-staff-form.no-invite-no-sign-in": [],
+    "staff.glance.has-a-car": [],
+    "staff.glance.invite-accepted": [],
+    "staff.glance.invite-pending": [],
+    "staff.glance.no-car": [],
+    "staff.glance.phone": [],
+    "staff.glance.primary": [],
+    "staff.glance.status": [],
+    "staff.glance.texts-off": [],
+    "staff.glance.texts-on": [],
+    "staff.more.deactivate": [],
+    "staff.more.deactivated": [],
+    "staff.more.invite-sent": [],
+    "staff.more.resend-invite": [],
+    "staff.more.title": [],
     "staff.proposal-bio.bio": [],
     "staff.proposal-bio.hint": [],
     "staff.proposal-bio.live": [],
@@ -3397,7 +3504,11 @@
     "staff.staff-form.status": [],
     "staff.staff-notes.notes": [],
     "staff.staff-profile.no-account": [],
+    "staff.staff-profile.positions": [],
     "staff.staff-profile.staff-profile": [],
+    "staff.staff-profile.texts-off": [],
+    "staff.staff-profile.texts-on": [],
+    "staff.staff-profile.work-updates": [],
     "staff.staff-summary.address": [],
     "staff.staff-summary.details": [],
     "staff.staff-summary.drives": [],
@@ -3408,6 +3519,9 @@
     "staff.staff-summary.primary-email": [],
     "staff.staff-summary.secondary-email": [],
     "staff.staff-summary.staff-id": [],
+    "staff.status.active": [],
+    "staff.status.inactive": [],
+    "staff.status.invited": [],
     "stock-counts.count-line-row.below-par": [],
     "stock-counts.count-line-row.counted": [
       "changeLabel",
@@ -3790,27 +3904,14 @@
     "tasks.reassign.assigned-to": [],
     "tasks.reassign.overseer": [],
     "tasks.reassign.pick-one-or-more-people": [],
-    "tasks.reassign.save-assignment": [],
-    "tasks.task-detail.add": [],
-    "tasks.task-detail.add-a-checklist-item.placeholder": [],
     "tasks.task-detail.another-event": [],
     "tasks.task-detail.assigned": [],
     "tasks.task-detail.assigned-to": [],
     "tasks.task-detail.assignment-history": [],
     "tasks.task-detail.back": [],
     "tasks.task-detail.back-to-tasks": [],
-    "tasks.task-detail.by": [
-      "name"
-    ],
-    "tasks.task-detail.cancel-title": [],
-    "tasks.task-detail.checklist": [
-      "checklistDone",
-      "checklistTotal"
-    ],
     "tasks.task-detail.comment": [],
     "tasks.task-detail.comments": [],
-    "tasks.task-detail.completed": [],
-    "tasks.task-detail.created-by": [],
     "tasks.task-detail.delete": [],
     "tasks.task-detail.delete-cancel": [],
     "tasks.task-detail.delete-confirm": [],
@@ -3818,27 +3919,43 @@
     "tasks.task-detail.deleted": [],
     "tasks.task-detail.details": [],
     "tasks.task-detail.due": [],
-    "tasks.task-detail.edit-title": [],
+    "tasks.task-detail.due-date": [],
+    "tasks.task-detail.due-days-ago.one": [
+      "count"
+    ],
+    "tasks.task-detail.due-days-ago.other": [
+      "count"
+    ],
+    "tasks.task-detail.due-in-days.one": [
+      "count"
+    ],
+    "tasks.task-detail.due-in-days.other": [
+      "count"
+    ],
+    "tasks.task-detail.due-time": [],
+    "tasks.task-detail.due-today": [],
     "tasks.task-detail.event": [],
     "tasks.task-detail.history-by": [
       "name"
     ],
-    "tasks.task-detail.linked-sop": [],
+    "tasks.task-detail.managers-others.one": [
+      "count"
+    ],
+    "tasks.task-detail.managers-others.other": [
+      "count"
+    ],
+    "tasks.task-detail.more": [],
     "tasks.task-detail.no-assignments-yet": [],
+    "tasks.task-detail.no-notes": [],
     "tasks.task-detail.notes": [],
     "tasks.task-detail.open-sop": [],
     "tasks.task-detail.overseer": [],
-    "tasks.task-detail.position": [],
-    "tasks.task-detail.priority": [
-      "taskPriorityLabels",
-      "taskTypeLabels"
-    ],
     "tasks.task-detail.removed": [],
-    "tasks.task-detail.save-notes": [],
-    "tasks.task-detail.save-title": [],
     "tasks.task-detail.status": [],
+    "tasks.task-detail.status-since": [
+      "date"
+    ],
     "tasks.task-detail.system": [],
-    "tasks.task-detail.task": [],
     "tasks.task-detail.title": [],
     "tasks.task-detail.undo": [],
     "tasks.task-detail.write-a-comment.placeholder": [],
@@ -4015,6 +4132,8 @@
       "dataCount"
     ],
     "vendors.vendor-list.vendors-4": [],
+    "venues.glance.none-booked": [],
+    "venues.venue-detail.address": [],
     "venues.venue-detail.all-venues": [],
     "venues.venue-detail.archive": [],
     "venues.venue-detail.archive-this-venue": [],
@@ -4230,6 +4349,7 @@
     },
     "clients.detail": {
       "blocks": [
+        "at-a-glance",
         "client-facts",
         "communications",
         "contacts",
@@ -4440,6 +4560,7 @@
     "inventory.detail": {
       "blocks": [
         "associated-items",
+        "at-a-glance",
         "cost-history",
         "included-items",
         "item-facts",
@@ -4471,6 +4592,9 @@
     },
     "inventory.order-detail": {
       "blocks": [
+        "approval",
+        "at-a-glance",
+        "history",
         "vendors"
       ],
       "fieldCards": []
@@ -4575,6 +4699,8 @@
     },
     "notes.doc": {
       "blocks": [
+        "history",
+        "linked-records",
         "note"
       ],
       "fieldCards": []
@@ -4639,6 +4765,7 @@
     "recipes.detail": {
       "blocks": [
         "associated-items",
+        "at-a-glance",
         "dish",
         "ingredients",
         "method",
@@ -4676,7 +4803,14 @@
     },
     "sales.invoice": {
       "blocks": [
-        "document"
+        "adjustments",
+        "at-a-glance",
+        "client",
+        "document",
+        "event",
+        "history",
+        "payment-instructions",
+        "payments"
       ],
       "fieldCards": []
     },
@@ -4842,10 +4976,10 @@
     },
     "sops.detail": {
       "blocks": [
+        "at-a-glance",
         "attachments",
         "edit-history",
-        "procedure",
-        "sop-header-facts"
+        "procedure"
       ],
       "fieldCards": []
     },
@@ -4858,6 +4992,7 @@
     },
     "staff.detail": {
       "blocks": [
+        "at-a-glance",
         "staff-details",
         "staff-facts",
         "staff-notes",
@@ -4908,8 +5043,8 @@
     "tasks.detail": {
       "blocks": [
         "assignments",
+        "at-a-glance",
         "attachments",
-        "checklist",
         "comments",
         "details",
         "notes"
@@ -4924,6 +5059,8 @@
     },
     "vendors.detail": {
       "blocks": [
+        "at-a-glance",
+        "ordering-instructions",
         "vendor-contacts",
         "vendor-facts",
         "vendor-items"
@@ -4941,6 +5078,7 @@
     "venues.detail": {
       "blocks": [
         "aerial-images",
+        "at-a-glance",
         "event-history",
         "floor-plans",
         "venue-contacts",

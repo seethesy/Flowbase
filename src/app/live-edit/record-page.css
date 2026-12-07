@@ -1,0 +1,15 @@
+/* Option A record pages (FLOW-601, FLOW-607): At a glance across the top, a
+   wide column and a 320px rail, the last card in each column stretched to the
+   bottom. Saved Admin arrangements use their own grid. */
+.record-page-layout { container-type: inline-size; }
+.record-default-layout .page-grid > .grid-row:has(> .grid-stack:nth-child(2)) { grid-template-columns: minmax(0, 1fr) 320px !important; }
+.record-default-layout .page-grid > .grid-row > .grid-stack { display: flex; flex-direction: column; }
+.record-default-layout .page-grid > .grid-row > .grid-stack > .grid-subrow { flex: 0 0 auto; }
+.record-default-layout .page-grid > .grid-row > .grid-stack > .grid-subrow:last-child { flex: 1 0 auto; }
+@container (max-width: 680px) {
+  .record-default-layout .page-grid > .grid-row:has(> .grid-stack:nth-child(2)) { grid-template-columns: minmax(0, 1fr) !important; }
+  .record-default-layout .page-grid > .grid-row > .grid-stack { grid-column: 1 !important; }
+}
+/* A card's own edit form (card edit, FLOW-607): Cancel and Save under it. */
+.card-edit-form { display: grid; gap: 12px; }
+.card-edit-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: var(--hairline); }

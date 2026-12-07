@@ -370,6 +370,7 @@ export async function createTask(
         by,
         now,
       ),
+      statusChangedAt: now,
       createdBy: by,
       updatedBy: by,
     })
@@ -498,6 +499,7 @@ export async function updateTask(
         dueAt: patch.dueAt ? new Date(patch.dueAt) : null,
       }),
       ...(status !== undefined && completion(row, status, by, now)),
+      ...(status !== undefined && status !== row.status && { statusChangedAt: now }),
       updatedBy: by,
     })
     .where(eq(tasks.id, id));
@@ -802,10 +804,10 @@ async function toSummaries(
     eventIds.length
       ? (
           await db
-            .select({ id: events.id, title: events.title })
+            .select({ id: events.id, title: events.title, startsAt: events.startsAt, dateTbd: events.dateTbd })
             .from(events)
             .where(and(inArray(events.id, eventIds), visibleEvents(actor)))
-        ).map((row) => [row.id, row.title])
+        ).map((row) => [row.id, row])
       : [],
   );
   const person = await peopleOf(db, [
@@ -831,7 +833,8 @@ async function toSummaries(
       managers: (managersBy.get(row.id) ?? []).map((m) => person(m.userId)!),
       creator: person(row.createdBy),
       eventId: row.eventId,
-      eventTitle: row.eventId ? (titles.get(row.eventId) ?? null) : null,
+      eventTitle: row.eventId ? (titles.get(row.eventId)?.title ?? null) : null,
+      eventDate: eventDateOf(row.eventId ? titles.get(row.eventId) : undefined),
       clientId: row.clientId,
       inventoryItemId: row.inventoryItemId,
       beoId: row.beoId,
@@ -842,10 +845,16 @@ async function toSummaries(
       checklistTotal: tally?.total ?? 0,
       completedAt: row.completedAt?.toISOString() ?? null,
       completedBy: person(row.completedBy),
+      statusChangedAt: (row.statusChangedAt ?? row.createdAt).toISOString(),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
   });
+}
+
+// The event's business date (YYYY-MM-DD), or null with no date yet (FLOW-609).
+function eventDateOf(event: { startsAt: Date; dateTbd: boolean } | undefined) {
+  return event && !event.dateTbd ? utcToBusinessTime(event.startsAt).date : null;
 }
 
 // Summaries of the given tasks the actor can see, in the given order.

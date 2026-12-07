@@ -7,7 +7,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { FieldCard, useShownFields } from "../../app/live-edit/field-card";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import { useState, type ReactNode } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Plus, Archive, RotateCcw } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -35,7 +35,10 @@ import {
   FormDrawer,
   InfoItem,
 } from "../../components/shared";
-import { RecordEditActions, useRecordEdit } from "../../components/shared/record-edit";
+import { CardEditActions, useRecordEdit } from "../../components/shared/record-edit";
+import { AtAGlance } from "../../app/live-edit/glance";
+import { RecordPageLayout } from "../../app/live-edit/record-page";
+import { businessToday, formatBusinessDate } from "../../../shared/time";
 import { EventTable } from "../events/event-list";
 import { Attachments } from "../common/attachments";
 import { RoundCheck } from "../../components/ui/round-check";
@@ -564,19 +567,28 @@ export function VenueDetail() {
         updatedAt: null,
       }
     : {};
-  // FLOW-413: Edit mode keeps the page's layout; each shown field box (in
-  // Venue details or a "This record" card) becomes its input.
+  // FLOW-607: card edit. Venue facts' Edit turns its field boxes and areas
+  // into inputs; Contacts' Edit the contact rows. One draft, one save.
   const editor = draft ? recordFieldEditor({ source: "venues", inputs }) : null;
   const setDraft = edit.setDraft;
+  const cardActions = (card: string) => (
+    <Allowed action="venues.write">
+      <CardEditActions edit={edit} card={card} onSave={() => void edit.submit(venueDraftProblem)} />
+    </Allowed>
+  );
+  const row = v as unknown as Record<string, unknown>;
+  // FLOW-607: held = dated before today; next = the first on or after it.
+  const today = businessToday();
+  const dated = (events.data ?? []).filter((event) => event.date).sort((a, b) => a.date.localeCompare(b.date));
+  const next = dated.find((event) => event.date >= today);
+  const editingFacts = draft && edit.editingCard("venue-facts");
   return (
     <>
       {back}
       <div className="record-heading record-page-heading">
-      <PageHeader pageKey="venues.detail" title={v.name}><div className="page-actions">
-          <Allowed action="venues.write">
-            <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
-              onEdit={edit.start} onCancel={edit.cancel} onSave={() => void edit.submit(venueDraftProblem)} />
-          </Allowed>
+      <PageHeader pageKey="venues.detail" title={v.name}
+        titleAside={v.archivedAt && <span className="badge error"><T id="venues.venue-detail.archived">Archived</T></span>}>
+        <div className="page-actions">
           {!edit.editing && (v.archivedAt ? (
             <Allowed action="venues.write">
               <Button
@@ -598,27 +610,27 @@ export function VenueDetail() {
             </Allowed>
           ))}
         </div></PageHeader>
-      <div className="record-summary"><div>
-
-          <p>
-            {v.jurisdiction && (
-              <span className="badge neutral">{v.jurisdiction}</span>
-            )}
-            {v.archivedAt && <span className="badge error"><T id="venues.venue-detail.archived">Archived</T></span>}
-            <span>{v.address}</span>
-          </p>
-        </div></div>
       </div>
       <ErrorText message={edit.error} />
-      <div className="detail-grid">
-        <RecordEditing source="venues" editor={editor}>
-        <PageGrid pageKey="venues.detail" record={{ source: "venues", id: v.id, row: v as unknown as Record<string, unknown> }}>
-        <Block id="venue-facts" name="Venue details" w={6} h={10}>
-        <FieldCard cardKey="venue-facts" source="venues" row={v as unknown as Record<string, unknown>}
-          title={<T id="venues.venue-detail.venue-details">Venue details</T>}
+      <RecordPageLayout pageKey="venues.detail">
+        <RecordEditing source="venues" editor={null}>
+        <PageGrid pageKey="venues.detail" record={{ source: "venues", id: v.id, row }}
+          columns={{ above: ["at-a-glance"], columns: [["venue-facts", "floor-plans", "aerial-images"], ["venue-contacts", "event-history"]], weights: [2, 1] }}>
+        <Block id="at-a-glance" name="At a glance" h={4}>
+          <AtAGlance source="venues" row={row} values={{
+            jurisdiction: v.jurisdiction ?? "—",
+            eventsHeld: events.data ? dated.filter((event) => event.date < today).length : "—",
+            nextEvent: next ? <Link to={`/events/${next.id}`}>{next.title}</Link> : events.data ? <T id="venues.glance.none-booked">None booked</T> : "—",
+          }} sublines={{ nextEvent: next && formatBusinessDate(next.date) }} />
+        </Block>
+        <Block id="venue-facts" name="Venue facts" w={6} h={10}>
+        <RecordEditing source="venues" editor={editingFacts ? editor : null}>
+        <FieldCard cardKey="venue-facts" source="venues" row={row}
+          title={<T id="venues.venue-detail.venue-details">Venue facts</T>}
+          action={cardActions("venue-facts")}
           fields={["name", "address", "jurisdiction", "loadInNotes", "parkingNotes"]}>
-        <Section title={<T id="venues.venue-detail.venue-details">Venue details</T>}>
-          {draft ? (
+        <Section title={<T id="venues.venue-detail.venue-details">Venue facts</T>} action={cardActions("venue-facts")}>
+          {editingFacts ? (
             <>
               <div className="info-grid">
                 <InfoItem label={<T id="venues.venue-form-fields.name">Name *</T>} editing input={inputs.name}>{v.name}</InfoItem>
@@ -632,6 +644,8 @@ export function VenueDetail() {
                 setAreas={(change) => setDraft((current) => (current ? { ...current, areas: change(current.areas) } : current))} />
             </>
           ) : (<>
+          <small><T id="venues.venue-detail.address">Address</T></small>
+          <p>{v.address || "—"}</p>
           <small><T id="venues.venue-detail.areas">Areas</T></small>
           <p>{v.areas.map((area) => area.name).join(", ") || <T id="venues.venue-detail.no-areas-yet">No areas yet.</T>}</p>
           <small><T id="venues.venue-detail.load-in">Load-in</T></small>
@@ -641,10 +655,11 @@ export function VenueDetail() {
           </>)}
         </Section>
         </FieldCard>
+        </RecordEditing>
         </Block>
-        <Block id="venue-contacts" name="Venue contacts" w={6} h={10}>
-        <Section title={<T id="venues.venue-detail.venue-contacts">Venue contacts</T>}>
-          {draft ? (
+        <Block id="venue-contacts" name="Contacts" w={6} h={10}>
+        <Section title={<T id="venues.venue-detail.venue-contacts">Contacts</T>} action={v.contacts === null ? undefined : cardActions("venue-contacts")}>
+          {draft && edit.editingCard("venue-contacts") ? (
             <VenueContactRows contacts={draft.contacts}
               setContacts={(change) => setDraft((current) => (current ? { ...current, contacts: change(current.contacts) } : current))} />
           ) : v.contacts === null ? (
@@ -691,7 +706,7 @@ export function VenueDetail() {
         </Block>
         </PageGrid>
         </RecordEditing>
-      </div>
+      </RecordPageLayout>
       <ConfirmationDialog
         open={archive}
         onClose={() => setArchive(false)}

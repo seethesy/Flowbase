@@ -457,7 +457,11 @@ export function responseSchema(
     return noteDocSchema;
   }
   // Settings › Templates (FLOW-515).
-  if (resource === "invoices") return !id && method === "GET" ? invoiceSchema.array() : invoiceSchema;
+  if (resource === "invoices") {
+    // The invoice page's History card (FLOW-610).
+    if (action === "history") return historyEntrySchema.array();
+    return !id && method === "GET" ? invoiceSchema.array() : invoiceSchema;
+  }
   if (resource === "document-templates") return !id && method === "GET" ? templateSummarySchema.array() : documentTemplateSchema;
   throw new Error(`Missing shared response contract for ${method} ${path}`);
 }

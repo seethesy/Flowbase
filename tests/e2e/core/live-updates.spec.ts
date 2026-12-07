@@ -24,11 +24,12 @@ test("an open venue page shows another session's saved change", async ({
     const editor = await other.newPage();
     await mockBrowserAuth(editor);
     await editor.goto(`/#/venues/${seedId(5, 1)}`);
-    await editor.getByRole("button", { name: "Edit", exact: true }).click();
-    // Edit mode is in place (FLOW-413).
-    await editor.getByLabel("Parking notes", { exact: true }).fill(note);
-    await editor.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(editor.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    // Card edit (FLOW-607): Venue facts' own Edit turns only that card into a form.
+    const venueFacts = editor.locator('[data-block-id="venue-facts"]');
+    await venueFacts.getByRole("button", { name: "Edit", exact: true }).first().click();
+    await venueFacts.getByLabel("Parking notes", { exact: true }).fill(note);
+    await venueFacts.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(venueFacts.getByRole("button", { name: "Edit", exact: true }).first()).toBeVisible();
     await expect(editor.getByText(note, { exact: true })).toBeVisible();
   } finally {
     await other.close();

@@ -8,7 +8,7 @@ import { asLatest, gridProblems, REFERENCE_SCREEN_PX, SHARE_TOTAL } from "./page
 import { MAX_TABLE_FILTERS, tableFilterItemSchema } from "./table-filters";
 import { conditionProblem, showWhenSchema, type Condition } from "./show-when";
 import { pageDefaultsProblems, pageDefaultsSchema } from "./page-defaults";
-import { glanceFieldsSchema } from "./glance";
+import { glanceFieldsSchema, glancePages } from "./glance";
 
 // Saved page layouts (FLOW-253): one LayoutDoc per page, shared by everyone, live
 // on Save through the same live-edit session as wording (FLOW-240). Table column
@@ -747,7 +747,7 @@ export const settingsFieldCards: Record<string, string[]> = {
 // files, photos, planning) have no entry and keep Style, Hide and move only.
 export const builtinCards: Record<string, CardConfig> = {
   "dashboard.home/working-staff": {"title": "Working Staff", "source": {"type": "list", "list": "working-staff"}, "filters": [], "sort": {"field": "since", "dir": "asc"}, "limit": 20, "display": {"type": "table", "columns": [{"key": "name"}, {"key": "position"}, {"key": "since"}]}},
-  "vendors.detail/vendor-items": {"title": "Items they supply", "source": {"type": "related", "relation": "items"}, "filters": [], "sort": {"field": "name", "dir": "asc"}, "limit": 20, "display": {"type": "table", "columns": [{"key": "name"}, {"key": "code"}, {"key": "kind"}, {"key": "subtype"}]}},
+  "vendors.detail/vendor-items": {"title": "Items", "source": {"type": "related", "relation": "items"}, "filters": [], "sort": {"field": "name", "dir": "asc"}, "limit": 20, "display": {"type": "table", "columns": [{"key": "name"}, {"key": "code"}, {"key": "kind"}, {"key": "subtype"}]}},
   "venues.detail/event-history": {"title": "Event history", "source": {"type": "related", "relation": "events"}, "filters": [], "sort": {"field": "date", "dir": "asc"}, "limit": 20, "display": {"type": "table", "columns": [{"key": "title"}, {"key": "date"}, {"key": "status"}, {"key": "guestCount"}]}},
 
   "dashboard.home/my-leads": {
@@ -870,8 +870,9 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
   // FLOW-593: a page's own defaults never set the Page title's size.
   for (const message of pageDefaultsProblems(doc.defaults)) problems.push({ path: "defaults.texts.pageTitle", message });
   const recordSource = recordPages[pageKey]?.source ?? null;
+  const glanceSource = recordSource ?? glancePages[pageKey] ?? null;
   if (doc.glance) for (const field of doc.glance) {
-    if (!recordSource || !fieldDef(recordSource, field)) problems.push({ path: "glance", message: `Unknown glance field "${field}".` });
+    if (!glanceSource || !fieldDef(glanceSource, field)) problems.push({ path: "glance", message: `Unknown glance field "${field}".` });
   }
   const ids = new Set<string>();
   let cards = 0;

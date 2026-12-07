@@ -79,11 +79,12 @@ for (const role of ["admin", "salesperson"] as const) {
     await expect(
       page.getByRole("heading", { name: "The Glasshouse", level: 1 }),
     ).toBeVisible();
-    // Edit mode is in place (FLOW-413).
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByLabel("Parking notes", { exact: true }).fill(`Verified by ${role}`);
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    // Card edit (FLOW-607): Venue facts' own Edit turns only that card into a form.
+    const venueFacts = page.locator('[data-block-id="venue-facts"]');
+    await venueFacts.getByRole("button", { name: "Edit", exact: true }).first().click();
+    await venueFacts.getByLabel("Parking notes", { exact: true }).fill(`Verified by ${role}`);
+    await venueFacts.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(venueFacts.getByRole("button", { name: "Edit", exact: true }).first()).toBeVisible();
     await page.reload();
     await expect(
       page.getByText(`Verified by ${role}`, { exact: true }),
@@ -151,7 +152,8 @@ for (const role of ["admin", "salesperson"] as const) {
     ).toBeVisible();
     await expect(
       page
-        .locator(".stock-table")
+        // The Stock card (FLOW-607 rearranged the item page's cards).
+        .locator('[data-block-id="stock"] .stock-table')
         .first()
         .getByRole("row", { name: /^Warehouse / }),
     ).toBeVisible();

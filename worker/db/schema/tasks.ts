@@ -58,6 +58,8 @@ export const tasks = pgTable(
     sopId: uuid("sop_id").references(() => sops.id),
     completedAt: timestamptz("completed_at"),
     completedBy: uuid("completed_by"),
+    // When the status last changed: the Task page's "since {date}" (FLOW-609).
+    statusChangedAt: timestamptz("status_changed_at"),
     // The staff position expected to do it (FLOW-62).
     position: text("position"),
     // The template item it came from (FLOW-62). One task per item and event, even

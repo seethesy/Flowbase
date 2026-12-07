@@ -107,6 +107,9 @@ export function useRecordEdit<R extends { id: string }, D>({
   what: string;
 }) {
   const [draft, setDraft] = useState<D | null>(null);
+  // Card edit (FLOW-607): the card whose own Edit started editing; null when
+  // the page's Edit did.
+  const [card, setCard] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   // A different record (same page component) leaves Edit mode.
@@ -120,9 +123,10 @@ export function useRecordEdit<R extends { id: string }, D>({
   const dirty = editing && record !== undefined && JSON.stringify(draft) !== JSON.stringify(draftOf(record));
   const set = <K extends keyof D>(key: K, value: D[K]) =>
     setDraft((current) => (current ? { ...current, [key]: value } : current));
-  const start = () => {
+  const start = (which?: string) => {
     if (!record) return;
     setError("");
+    setCard(typeof which === "string" ? which : null);
     setDraft(draftOf(record));
   };
   const cancel = async () => {
@@ -154,7 +158,35 @@ export function useRecordEdit<R extends { id: string }, D>({
       setSaving(false);
     }
   };
-  return { draft, setDraft, editing, dirty, set, start, cancel, submit, error, setError, saving };
+  // Is this card a form now? With card edit only the card whose Edit was
+  // pressed is (FLOW-607).
+  const editingCard = (which: string) => editing && card === which;
+  return { draft, setDraft, editing, card, editingCard, dirty, set, start, cancel, submit, error, setError, saving };
+}
+
+// Card edit (FLOW-607, as on the Event page, FLOW-601): a fact card's own
+// Edit turns only that card into a form, with Cancel and Save in its heading.
+// While one card is editing, the other cards hide their Edit.
+export function CardEditActions({
+  edit,
+  card,
+  onSave,
+  onEdit,
+}: {
+  edit: { editing: boolean; card: string | null; dirty: boolean; saving: boolean; start: (card?: string) => void; cancel: () => void | Promise<void> };
+  card: string;
+  onSave: () => void;
+  onEdit?: () => void;
+}) {
+  if (edit.editing && edit.card !== card) return null;
+  return recordEditActions({
+    editing: edit.editing,
+    dirty: edit.dirty,
+    saving: edit.saving,
+    onEdit: () => { onEdit?.(); edit.start(card); },
+    onSave,
+    onCancel: () => void edit.cancel(),
+  });
 }
 
 // The heading's Edit, or Save and Cancel while editing, with the leave guard.

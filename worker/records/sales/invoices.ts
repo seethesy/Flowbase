@@ -10,7 +10,8 @@ import { utcToBusinessTime } from "../../../shared/time";
 import { invoices, events, proposals, proposalVersions, payments } from "../../db/schema";
 import type { Db, DbLike } from "../../db/client";
 import { ApiError, forbidden, notFound } from "../../hono";
-import { writeAudit } from "../../audit/log";
+import { listHistoryPage, writeAudit } from "../../audit/log";
+import type { PageRequest } from "../core/paging";
 import { enqueueJob } from "../../jobs/queue";
 import { defaultPublishedTemplate, publishedTemplateVersion } from "../settings/document-templates";
 import { getSettings } from "../settings/settings";
@@ -94,6 +95,12 @@ export async function getInvoice(db: DbLike, actor: Actor, id: string) {
   if (!row) throw notFound("Invoice");
   await authorize(db, actor, row.eventId);
   return presentInvoice(row, await receivedForInvoice(db, row.eventId));
+}
+// The invoice's own history (FLOW-610): made, and each edit of its lines, fees
+// and payment instructions. Same access as the invoice.
+export async function invoiceHistory(db: DbLike, actor: Actor, id: string, page: PageRequest = {}) {
+  await getInvoice(db, actor, id);
+  return listHistoryPage(db, "invoice", id, (changes) => changes, page);
 }
 export async function listInvoices(db: DbLike, actor: Actor, eventId?: string) {
   if (!can(actor, "payments.record")) throw forbidden();

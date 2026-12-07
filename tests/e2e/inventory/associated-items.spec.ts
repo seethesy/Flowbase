@@ -14,9 +14,12 @@ test("edits a Master Subitem and keeps its generated name", async ({ page }) => 
   const table = master("Round Table – 5 foot", "Round Table", "5 foot");
   await seedInventory({ items: [table] });
   await page.goto(`/#/inventory/${table.id}`);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // FLOW-607: the Item facts card's own Edit.
+  const facts = page.locator('[data-block-id="item-facts"]');
+  await facts.getByRole("button", { name: "Edit", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Subitem", exact: true }).fill("6 foot");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await facts.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(facts.getByRole("button", { name: "Edit", exact: true }).first()).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Round Table – 6 foot" })).toBeVisible();
   await expect(page.getByText("6 foot", { exact: true })).toBeVisible();

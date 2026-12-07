@@ -1,4 +1,4 @@
-import type { Invoice } from "../../../../shared/invoices";
+import { invoiceBalance, invoiceTotal, type Invoice, type InvoiceContent } from "../../../../shared/invoices";
 import { fieldLabels, fillTokens, pricedSectionLabels, type RichNode } from "../../../../shared/document-template";
 import { formatCents } from "../../../../shared/payments";
 import { paragraph, table, text, type DocModel } from "../../documents/export/doc-model";
@@ -57,4 +57,16 @@ export function buildInvoiceModel(invoice: Invoice): DocModel {
   if (invoice.needsLines) model.body.push(paragraph("Needs lines"));
   for (const line of content.paymentText.split("\n")) model.body.push(paragraph([text(line)], { align: "right", spaceBefore: 6 }));
   return model;
+}
+
+// FLOW-610: the Invoice page edits one card's part of the content at a time.
+export type InvoicePart = "lines" | "adjustments" | "paymentText";
+export const withInvoicePart = (content: InvoiceContent, part: InvoicePart, draft: InvoiceContent): InvoiceContent =>
+  ({ ...content, [part]: draft[part] });
+// Subtotal (the lines), Total (with fees, discounts and taxes) and Balance due
+// (after what was paid), as the page's cards and At a glance show them.
+export function invoiceFigures(content: InvoiceContent, paidToDate: number) {
+  const subtotal = content.lines.reduce((sum, line) => sum + line.amountCents, 0);
+  const total = invoiceTotal(content);
+  return { subtotal, total, balanceDue: invoiceBalance(total, paidToDate) };
 }

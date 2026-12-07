@@ -24,12 +24,21 @@ test("pending invoices, disabled sending, full payment and review at 1280 with e
   await expectNoCrowding(page.locator(".invoice-actions").first());
   await cancelEditing(page);
   await page.getByRole("link", { name: "Review", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Description", exact: true })).toHaveValue("Garden salad");
+  // FLOW-610: no Review screen or "Save invoice"; the Line items card has its
+  // own Edit, with Save at the card's foot.
+  const lineItems = page.locator('[data-block-id="document"]');
+  await expect(lineItems.getByRole("table", { name: "Line items" })).toContainText("Garden salad");
+  await expect(page.getByRole("button", { name: "Save invoice", exact: true })).toHaveCount(0);
+  await lineItems.getByRole("button", { name: "Edit", exact: true }).click();
+  const description = lineItems.getByRole("textbox", { name: "Description", exact: true });
+  await expect(description).toHaveValue("Garden salad");
   await startEditing(page);
-  await expectNoCrowding(page.locator(".invoice-edit-line").first());
+  await expectNoCrowding(lineItems.getByRole("table", { name: "Line items" }).locator("tbody tr").first());
   await cancelEditing(page);
-  await page.getByRole("textbox", { name: "Description", exact: true }).fill("Garden salad and soup");
-  await page.getByRole("button", { name: "Save invoice", exact: true }).click();
+  await description.fill("Garden salad and soup");
+  await lineItems.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(description).toHaveCount(0);
+  await expect(lineItems.getByRole("table", { name: "Line items" })).toContainText("Garden salad and soup");
   await expect.poll(async () => (await browserDb((db) => db.select().from(invoices)))[0].content.lines[0].description).toBe("Garden salad and soup");
   await page.goto("/#/sales/invoices");
   await page.getByRole("button", { name: "Mark paid", exact: true }).click();

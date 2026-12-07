@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { invoiceEditSchema } from "../../../shared/invoices";
 import { requirePermission } from "../../auth";
-import { idParam, queryParam, parseBody, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
-import { editInvoice, getInvoice, listInvoices } from "../../records/sales/invoices";
+import { historyRoute, idParam, queryParam, parseBody, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
+import { editInvoice, getInvoice, invoiceHistory, listInvoices } from "../../records/sales/invoices";
 export function invoiceRoutes(options: { withDb?: RunWithDb }) {
   const routes = new Hono<AppEnv>();
   const record = recordRunner(options.withDb);
@@ -11,6 +11,7 @@ export function invoiceRoutes(options: { withDb?: RunWithDb }) {
     const id = idParam(c, "Invoice");
     return c.json(await record(c, (db, actor) => getInvoice(db, actor, id)));
   });
+  historyRoute(routes, record, { path: "/:id", what: "Invoice", guard: requirePermission("payments.record"), read: invoiceHistory });
   routes.put("/:id", requirePermission("payments.record"), async (c) => {
     const id = idParam(c, "Invoice");
     const input = await parseBody(c, invoiceEditSchema);

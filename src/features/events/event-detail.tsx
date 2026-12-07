@@ -1,4 +1,4 @@
-import { usePageLayout } from "../../app/live-edit/layout-state";
+import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { EventGlance } from "./event-glance";
 import { EventSalesperson } from "./event-salesperson";
 import "./event-detail.css";
@@ -127,7 +127,6 @@ const openByDefault: ReadonlySet<HubSection> = new Set(["client", "proposal", "p
 // exist yet is never listed.
 export function EventDetail() {
   const { id = "" } = useParams();
-  const pageLayout = usePageLayout("events.detail", [], null);
   const hub = useResource(
     ["event-hub", id],
     () => eventsApi.hub(id),
@@ -518,7 +517,7 @@ export function EventDetail() {
       <ErrorText message={editError} />
       {editing && <UnsavedLeaveGuard dirty={dirty} />}
       <RecordEditing source="events" editor={null}>
-      <div className={pageLayout.doc ? "event-page-layout" : "event-page-layout event-default-layout"}>
+      <RecordPageLayout pageKey="events.detail">
       <PageGrid
         pageKey="events.detail"
         columns={{ columns: [["event-details", "proposal", "kitchen-menu", "drinks", "production", "payments"], ["client", "event-notes", "venue", "staff", "rental-pull-list", "bar-pull-list", "misc-pull-list"]], above: ["at-a-glance"], weights: [2, 1] }}
@@ -568,7 +567,7 @@ export function EventDetail() {
             ] : []),
           ] : [])}
       </PageGrid>
-      </div>
+      </RecordPageLayout>
       </RecordEditing>
 
     </>

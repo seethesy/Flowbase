@@ -106,20 +106,31 @@ test("creates, costs, scales and edits a recipe", async ({ page, isMobile }) => 
     scaled.getByRole("row", { name: "Heavy Cream 1.2 cup 0.05 case" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await dialog
+  // FLOW-607: each card has its own Edit, which turns only that card into an
+  // inline form with Cancel and Save.
+  const tagsBlock = page.locator('[data-block-id="tags"]');
+  await tagsBlock.getByRole("button", { name: "Edit", exact: true }).click();
+  const tagsForm = tagsBlock.locator('form[aria-label="Edit recipe"]');
+  await tagsForm
     .getByRole("group", { name: "Allergens" })
     .getByLabel("Tree nuts", { exact: true })
     .check();
-  const dietary = dialog.getByRole("group", { name: "Dietary tags" });
+  const dietary = tagsForm.getByRole("group", { name: "Dietary tags" });
   await expect(dietary.getByText("No ingredient contains meat.")).toBeVisible();
   await dietary.getByLabel("Gluten-free", { exact: true }).check();
-  // FLOW-93 AC2: a recipe saves without a yield.
-  await dialog.getByLabel(/^Yield/).fill("");
-  await dialog.getByRole("button", { name: "Save recipe" }).click();
-  await expect(dialog).toHaveCount(0);
+  await tagsForm.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(tagsForm).toHaveCount(0);
   await expect(tags).toContainText("Milk, Tree nuts");
   await expect(tags).toContainText("Gluten-free");
+
+  // FLOW-93 AC2: a recipe saves without a yield.
+  const dishBlock = page.locator('[data-block-id="dish"]');
+  await dishBlock.getByRole("button", { name: "Edit", exact: true }).click();
+  const dishForm = dishBlock.locator('form[aria-label="Edit recipe"]');
+  await dishForm.getByLabel(/^Yield/).fill("");
+  await dishForm.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dishForm).toHaveCount(0);
+  await expect(tags).toContainText("Milk, Tree nuts");
   await expect(page.getByRole("row", { name: /^Per serving Needs a yield/ })).toBeVisible();
 
   // FLOW-98 AC2: no yield, no quantities.
@@ -163,7 +174,8 @@ test("an allergen and a category added in Settings are used on a recipe", async 
   await expect(
     page.getByRole("heading", { name: "Coconut Pancakes", level: 1 }),
   ).toBeVisible();
-  await expect(page.locator(".badge.neutral", { hasText: "Brunch" })).toBeVisible();
+  // The category shows in the header and in At a glance (FLOW-607).
+  await expect(page.locator(".badge.neutral", { hasText: "Brunch" }).first()).toBeVisible();
   const tags = page.locator("section", {
     has: page.getByRole("heading", { name: "Allergens and dietary tags" }),
   });

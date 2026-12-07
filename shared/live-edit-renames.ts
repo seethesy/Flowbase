@@ -111,6 +111,8 @@ export const liveEditRenames: LiveEditRenames = {
 
     // FLOW-489: the pull list is three cards; the Rental Pull List keeps its place.
     "events.detail/pull-list": "rental-pull-list",
+    // FLOW-607: the SOP page's header facts are its At a glance.
+    "sops.detail/sop-header-facts": "at-a-glance",
     // FLOW-611: the proposal's Stage history is part of its Change log.
     "proposals.detail/history": "change-log",
   },
@@ -121,6 +123,30 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-607 to 610: record pages in Option A. The SOP header facts and the
+      // Task page's Priority, Checklist, Created by, Position, Completed, Linked
+      // SOP, title editor and Save buttons went; so did the Review invoice
+      // screen's title and Save, and the eyebrows the page header now names.
+      "invoices.adjustment",
+      "invoices.review-title",
+      "invoices.save",
+      "sops.sop-detail.standard-procedure",
+      "sops.sop-detail.version",
+      "tasks.reassign.save-assignment",
+      "tasks.task-detail.add",
+      "tasks.task-detail.add-a-checklist-item.placeholder",
+      "tasks.task-detail.by",
+      "tasks.task-detail.cancel-title",
+      "tasks.task-detail.checklist",
+      "tasks.task-detail.completed",
+      "tasks.task-detail.created-by",
+      "tasks.task-detail.edit-title",
+      "tasks.task-detail.linked-sop",
+      "tasks.task-detail.position",
+      "tasks.task-detail.priority",
+      "tasks.task-detail.save-notes",
+      "tasks.task-detail.save-title",
+      "tasks.task-detail.task",
       // FLOW-611: the proposal page's Stage and booking, Review and Stage
       // history cards are gone; Stage is called Status.
       "event-proposals.proposal-drawer.addendum",
@@ -718,6 +744,8 @@ export const liveEditRenames: LiveEditRenames = {
       "purchasing.page.all-statuses",
     ],
     blocks: [
+      // FLOW-609: the Task page has no Checklist card (the items stay stored).
+      "tasks.detail/checklist",
       // FLOW-611: their actions live in the Status dropdown and More.
       "proposals.detail/review",
       "proposals.detail/workflow",
