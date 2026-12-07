@@ -28,8 +28,8 @@ test("sales tracker filters, saved views, export and live proposal stages", asyn
   // FLOW-419: the proposal's own page.
   await expect(page).toHaveURL(new RegExp(`#/proposals/${proposalId}$`));
   const drawer = page.locator("#main-content");
-  await choose(drawer.getByLabel("Move to stage"), { label: "Negotiation" });
-  await expect(drawer.getByRole("list", { name: "Stage history" })).toContainText("P Creation → Negotiation");
+  await choose(page.getByRole("combobox", { name: "Proposal status" }), { label: "Negotiation" });
+  await expect(drawer.getByRole("list", { name: "Change log" })).toContainText("P Creation → Negotiation");
   await page.goto("/#/sales");
   await expect(page.getByRole("table").getByText("Negotiation")).toBeVisible();
 });

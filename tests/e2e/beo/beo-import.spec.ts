@@ -58,7 +58,7 @@ test("import → review → confirm: the BEO page shows the values and the file 
   await review.getByRole("button", { name: "Import BEO" }).click();
 
   await expect(page).toHaveURL(new RegExp(`#/events/${fallGala().id}/beo/`));
-  await expect(page.getByText("Toasts and speeches")).toBeVisible();
+  await expect(page.getByText("Toasts and speeches").first()).toBeVisible();
   await expect(page.getByText("Leave Warehouse")).toHaveCount(0);
   expect(started).toEqual([expect.objectContaining({ docType: "beo", recordType: "event", recordId: fallGala().id, fileName: "synthetic-beo.docx" })]);
 });

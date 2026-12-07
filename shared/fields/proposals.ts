@@ -1,4 +1,5 @@
 import { proposalPath, proposalStageLabels } from "../proposals";
+import { can } from "../policy";
 import { type SourceDef } from "./types";
 
 export const proposalFields: SourceDef = {
@@ -36,6 +37,11 @@ export const proposalFields: SourceDef = {
       filterable: true,
     },
     { key: "notes", label: "Notes", type: "text" },
+    // FLOW-611/634: At a glance tiles on the proposal page (the page fills them in).
+    { key: "event", label: "Event", type: "text" },
+    { key: "client", label: "Client", type: "text" },
+    { key: "total", label: "Total", type: "money" },
+    { key: "beo", label: "BEO", type: "text", read: (actor) => can(actor, "beos.read") },
     { key: "sentAt", label: "Sent", type: "datetime", sortable: true, filterable: true },
     { key: "createdAt", label: "Created", type: "datetime", sortable: true, filterable: true },
     { key: "updatedAt", label: "Last updated", type: "datetime", sortable: true, filterable: true },

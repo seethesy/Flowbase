@@ -27,7 +27,9 @@ test("reviews a Word proposal, suggests a recipe and blocks an unmatched rental"
   await page.getByRole("listitem", { name: "Gala proposal" }).getByRole("button", { name: "Gala proposal", exact: true }).click();
   // FLOW-419 AC1: the event's Proposals card opens the proposal's page.
   await expect(page).toHaveURL(new RegExp(`#/proposals/${proposalId}$`));
-  const dialog = page.locator("#main-content");
+  // FLOW-611: the review opens from More › Request approval.
+  await choose(page.getByRole("combobox", { name: "More" }), { label: "Request approval" });
+  const dialog = page.getByRole("dialog", { name: "Review the proposal for approval" });
   await expect(dialog.getByRole("heading", { name: "Review and map" })).toBeVisible();
   await dialog.getByLabel("Proposal total (USD) *").fill("1250.00");
   await expect(dialog.getByText("Not extracted").first()).toBeVisible();
@@ -50,7 +52,8 @@ test("reviews a Word proposal, suggests a recipe and blocks an unmatched rental"
   await dialog.getByRole("button", { name: "Add payment schedule line" }).click();
   await dialog.getByLabel("Payment schedule 1").fill("Deposit $500 due at signing");
   await dialog.getByRole("button", { name: "Submit for approval" }).click();
-  await expect(dialog.getByText("Current version approval: pending")).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("proposal-approval")).toHaveText("Awaiting approval");
   // FLOW-419: the proposal is its own page; the plan shows on the event.
   await page.goto(`/#/events/${fallGala().id}`);
   await expect(page.getByRole("region", { name: "Gala proposal plan" })).toContainText("Tuscan Chicken");
@@ -60,14 +63,20 @@ test("reviews a Word proposal, suggests a recipe and blocks an unmatched rental"
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
   await page.goto(`/#/proposals/${proposalId}`);
-  const approved = page.locator("#main-content");
-  await expect(approved.getByText("Current version approval: approved")).toBeVisible();
-  await approved.getByRole("button", { name: "Record as sent" }).click();
-  await expect(approved.getByRole("button", { name: "Record booking" })).toBeVisible();
-  await approved.getByLabel("Client signer").fill("Juniper Client");
-  await approved.getByLabel("Salesperson signer").fill("Test Admin");
-  await approved.getByLabel("Card on file").check();
-  await approved.getByLabel("Card last 4").fill("1234");
-  await approved.getByRole("button", { name: "Record booking" }).click();
-  await expect(approved.getByText("Closed", { exact: true }).first()).toBeVisible();
+  await expect(page.getByTestId("proposal-approval")).toHaveText("Approved");
+  // FLOW-611 AC3: P Sent asks the date and method; Closed the signed contract.
+  const status = page.getByRole("combobox", { name: "Proposal status" });
+  await choose(status, "p_sent");
+  const sent = page.getByRole("dialog", { name: "Record the proposal as sent" });
+  await sent.getByRole("button", { name: "Save" }).click();
+  await expect(sent).toBeHidden();
+  await expect(status).toHaveAttribute("data-value", "p_sent");
+  await choose(status, "closed");
+  const signed = page.getByRole("dialog", { name: "Record signed contract" });
+  await signed.getByLabel("Client signer").fill("Juniper Client");
+  await signed.getByLabel("Salesperson signer").fill("Test Admin");
+  await signed.getByLabel("Card on file").check();
+  await signed.getByLabel("Card last 4").fill("1234");
+  await signed.getByRole("button", { name: "Record booking" }).click();
+  await expect(page.getByTestId("proposal-status")).toHaveText("Closed");
 });

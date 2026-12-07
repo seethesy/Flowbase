@@ -28,13 +28,14 @@ test("tracks proposal stages independently of the event", async ({
   await expect(page).toHaveURL(/#\/proposals\/[0-9a-f-]{36}$/);
   const drawer = page.locator("#main-content");
   await expect(drawer.getByRole("heading", { name: "Gala dinner", level: 1 })).toBeVisible();
-  const history = drawer.getByRole("list", { name: "Stage history" });
+  // FLOW-611: Stage history is part of the Change log; Status is the header's bubble.
+  const history = drawer.getByRole("list", { name: "Change log" });
   await expect(history).toContainText("Created in P Creation");
 
-  // Inquiry, Pitching, P Sent and Closed are never offered by hand.
-  const stage = drawer.getByLabel("Move to stage");
+  // Inquiry and Pitching are never offered; P Sent and Closed open their forms.
+  const stage = page.getByRole("combobox", { name: "Proposal status" });
   const stages = await optionTexts(stage);
-  for (const name of ["Inquiry", "Pitching", "P Sent", "Closed"]) expect(stages).not.toContain(name);
+  for (const name of ["Inquiry", "Pitching"]) expect(stages).not.toContain(name);
   await choose(stage, { label: "Negotiation" });
   await expect(history).toContainText("P Creation → Negotiation");
   // FLOW-418 AC5: Closing asks only for an optional payment method.
@@ -63,15 +64,16 @@ test("tracks proposal stages independently of the event", async ({
 
   // Lost needs a reason and leaves the event in its existing stage.
   await choose(stage, { label: "Lost" });
-  await drawer.getByRole("button", { name: "Mark lost" }).click();
-  await expect(drawer.getByRole("alert")).toHaveText(
+  const lost = page.getByRole("dialog", { name: "Mark this proposal Lost?" });
+  await lost.getByRole("button", { name: "Mark lost" }).click();
+  await expect(lost.getByRole("alert")).toHaveText(
     "Enter why the proposal was lost.",
   );
-  await drawer.getByLabel("Why was it lost? *").fill("Booked another caterer");
-  await drawer.getByRole("button", { name: "Mark lost" }).click();
+  await lost.getByLabel("Why was it lost? *").fill("Booked another caterer");
+  await lost.getByRole("button", { name: "Mark lost" }).click();
   await expect(drawer.getByText("Lost: Booked another caterer")).toBeVisible();
   await expect(history).toContainText("Closing → Lost");
-  await expect(drawer.getByLabel("Move to stage")).toHaveCount(0);
+  await expect(stage).toHaveCount(0);
   await page.goto(`/#/events/${fallGala().id}`);
 
   const row = page.getByRole("listitem", { name: "Gala dinner" });

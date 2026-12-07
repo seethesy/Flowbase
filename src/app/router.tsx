@@ -39,8 +39,12 @@ const EventDetail = lazy(() =>
   import("../features/events/event-detail").then((module) => ({ default: module.EventDetail })),
 );
 const EventOperationsPage = lazy(() => import("../features/events/event-operations").then((module) => ({ default: module.EventOperationsPage })));
-const EventBeoPage = lazy(() =>
-  import("../features/beo/event-beo").then((module) => ({ default: module.EventBeoPage })),
+const EventBeoEditorPage = lazy(() =>
+  import("../features/beo/event-beo").then((module) => ({ default: module.EventBeoEditorPage })),
+);
+// FLOW-612: the BEO's page, in the Proposal page's layout.
+const BeoPage = lazy(() =>
+  import("../features/beo/beo-page").then((module) => ({ default: module.BeoPage })),
 );
 const OfflineBeoList = lazy(() =>
   import("../features/beo/offline-beos").then((module) => ({ default: module.OfflineBeoList })),
@@ -342,7 +346,8 @@ export const getRouter = () =>
         { path: "/events/overview", element: <CalendarPage /> },
         { path: "/events/:id", element: <EventDetail /> },
         { path: "/events/:id/operations", element: <EventOperationsPage /> },
-        { path: "/events/:id/beo/:beoId", element: <EventBeoPage /> },
+        { path: "/events/:id/beo/:beoId", element: <BeoPage /> },
+        { path: "/events/:id/beo/:beoId/edit", element: <EventBeoEditorPage /> },
         { path: "/calendar", element: <LegacyRoute to="/events/overview" /> },
         { path: "/beos", element: <BeoListPage /> },
         { path: "/events/beos", element: <BeoLibrary /> },
