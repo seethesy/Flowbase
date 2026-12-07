@@ -3,6 +3,9 @@ import { test, expect, type Page } from "../auth-fixture";
 import { browserDb } from "../database";
 import { uiLayout } from "../../../worker/db/schema";
 import type { LayoutDoc } from "../../../shared/layout";
+import { seedUsers } from "../../../worker/db/seed";
+import { createTask } from "../../../worker/records/tasks/tasks";
+import { taskInputSchema } from "../../../shared/tasks";
 import { builtin, editBlock, editGrid, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
 import { addCard, inspectorTab, saveAndExit, startEditing, tableSettings } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
@@ -69,9 +72,12 @@ test("FLOW-698 AC3: Show header off hides a Note's bar; on brings it back with t
 });
 
 test("FLOW-698 AC2: the task tables are named: the dashboard's cards and the All tasks list", async ({ page }) => {
+  // Each list draws its table (and so its bar) once it has a task.
+  await browserDb((db) => createTask(db, null, taskInputSchema.parse({ managerIds: [], title: "Stack chairs", assigneeIds: [seedUsers[0].id] })));
   await page.goto("/#/tasks");
   for (const name of ["All tasks", "My tasks", "Managing", "Needs approval"])
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Stack chairs/ }).first()).toBeVisible();
   // Each dashboard card's heading is its table's name: no second bar inside it.
   await expect(page.locator(".layout-table-title")).toHaveCount(0);
   await page.goto("/#/tasks/all");
@@ -89,7 +95,7 @@ test("FLOW-698 AC4: a built-in table is renamed, its column header row hides on 
   await content.getByLabel("Table name").fill("Our team");
   await content.getByRole("checkbox", { name: "Show the header row" }).uncheck();
   await expect(bar).toHaveText("Our team");
-  await expectNoCrowding(page.locator(".layout-table-header").first());
+  await expectNoCrowding(page.locator(".layout-table-bar").first());
   await expectNoCrowding(content.getByRole("region", { name: "Header" }));
   await saveAndExit(page);
   await expect(page.locator("table thead").first()).toHaveClass(/sr-only/);

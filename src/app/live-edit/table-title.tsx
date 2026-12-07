@@ -25,7 +25,7 @@ export function useTableTitle(tableKey: string, config: TableConfig | undefined,
   const titled = (node: ReactNode): ReactNode =>
     !known ? node : shown ? (
       <div className="layout-table-titled" role="group" aria-labelledby={id}>
-        <div className="layout-table-header">
+        <div className="layout-table-bar">
           <span className="layout-table-title" id={id}>{name}</span>
         </div>
         {node}

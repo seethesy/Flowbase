@@ -68,6 +68,6 @@ test("FLOW-701: the Source bubble fits its cell at 1280 × 800 with the editor o
   await startEditing(page);
   const bubble = leadRow(page, "Jordan Example").getByRole("link", { name: "Open in Thumbtack", exact: true });
   await expect(bubble).toBeVisible();
-  await expectNoCrowding(leadRow(page, "Jordan Example").getByRole("cell").filter({ has: bubble }));
+  await expectNoCrowding(leadRow(page, "Jordan Example").getByRole("cell").filter({ has: page.getByRole("link", { name: "Open in Thumbtack", exact: true }) }));
   await cancelEditing(page);
 });

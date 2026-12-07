@@ -1044,7 +1044,8 @@ export default function PageGridEditor({
                     // FLOW-533: the selected organizer's inner grid, with the page grid's guides.
                     <OrganizerCanvas
                       name={name}
-                      title={organizerShown(block, item.selected, name)!.card.title}
+                      // FLOW-698: Show header off hides the title here too.
+                      title={block.style?.titleHidden ? "" : organizerShown(block, item.selected, name)!.card.title}
                       container={organizerShown(block, item.selected, name)!.container}
                       source={organizerShown(block, item.selected, name)!.source!}
                       onChange={(next) => saveBoxes(block, next)}
