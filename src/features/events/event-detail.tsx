@@ -46,7 +46,6 @@ import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { statusLabels, when } from "./event-list";
 import { countOf, draftOf, type EventDraft } from "./event-form";
 import { QuickClient } from "./quick-client";
-import { formatBusinessDate } from "../../../shared/time";
 
 // The client and point of contact in the event page's Edit mode (FLOW-335), as
 // the event form picks them: a search of the server as you type, the chosen
@@ -107,7 +106,6 @@ const hubSectionNames: Record<HubSection, string> = {
   booking: "Booking",
   payments: "Payments",
   beo: "BEO",
-  planning: "Planning progress",
   pull_list: "Pull list",
   kitchen_menu: "Menu",
   inventory: "Inventory",
@@ -277,8 +275,8 @@ export function EventDetail() {
   );
   // Each fact: its label, its value, the field box it belongs to (Edit shows
   // only what the card shows, FLOW-255) and, for a stored field, its input in
-  // Edit mode. Status changes in the Status panel; Planning outputs is
-  // calculated: neither has an input.
+  // Edit mode. Status changes in the Status panel, so it has
+  // no input.
   type Fact = { label: string; value: ReactNode; field?: string; input?: ReactNode };
   const facts: Fact[] = [
     // FLOW-434 (A1: C): real start and end times, with a free-text note beside them.
@@ -326,7 +324,6 @@ export function EventDetail() {
     ) },
     { label: "Documents", value: <EventDocsRow eventId={e.id} />, field: "documents" },
     { label: "Status", value: <LabelT id="labels.pipeline-status" value={e.status}>{statusLabels[e.status]}</LabelT> },
-    ...(e.planningStaleAt ? [{ label: "Planning outputs", value: <T id="events.event-detail.needs-refresh-since" values={{ date: formatBusinessDate(e.planningStaleAt) }}>{"Needs refresh since {date}"}</T> }] : []),
   ];
   // FLOW-388: Edit mode keeps the page's layout; each shown field box (in this
   // card or a "This record" card) becomes its input, from the facts above.

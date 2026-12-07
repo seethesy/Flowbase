@@ -45,6 +45,8 @@ export const kitchenLineSchema = z.object({
   scalable: z.boolean(),
   generated: z.boolean(),
   edited: z.boolean(),
+  // FLOW-605: who added a dish by hand (its Added tag); null for a generated one.
+  addedBy: z.string().nullable().default(null),
 });
 export type KitchenLine = z.infer<typeof kitchenLineSchema>;
 
@@ -69,6 +71,10 @@ export const kitchenMenuSchema = z.object({
   // Kitchen tasks on this event, newest first.
   tasks: z.array(kitchenTaskSchema),
   generatedAt: timestamp.nullable(),
+  // FLOW-605: the version of the proposal the dishes come from, and the event's
+  // food service style (the Kitchen's view).
+  proposalVersion: z.number().int().nullable().default(null),
+  serviceStyle: z.string().default(""),
   canEdit: z.boolean(),
   // The Kitchen Lead and managers hand out prep tasks.
   canAssign: z.boolean(),

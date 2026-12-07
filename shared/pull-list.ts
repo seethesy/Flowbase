@@ -139,11 +139,14 @@ export const pullLineSchema = z.object({
   generated: z.boolean(),
   // Changed by hand since it was generated.
   edited: z.boolean(),
+  // FLOW-605: who added a line by hand (shown on its Added tag); null for a
+  // generated line.
+  addedBy: z.string().nullable().default(null),
   // Who moved it to its current status, and when.
   statusBy: z.string().nullable(),
   statusAt: timestamp.nullable(),
-  // FLOW-479: the viewer may remove it (the Admin any line; anyone else a line
-  // they added by hand that is still To pull).
+  // The viewer may remove it (FLOW-605: the Admin, the Sales Manager and the
+  // Salesperson remove any line).
   canRemove: z.boolean(),
   // FLOW-493: an associated Item set to "Each event picks": its Subitems to
   // pick from (the Admin, in the line's ⋯ menu). Unpicked while itemId is null.
@@ -177,10 +180,11 @@ export const pullListSchema = z.object({
       lines: z.array(pullLineSchema),
     }),
   ),
-  // What the viewer may do (FLOW-479). manage: the Admin's tools (pullers,
-  // schedule, regenerate, line details, quantity and notes). add and check:
-  // anyone who can see the event.
-  can: z.object({ manage: z.boolean(), add: z.boolean(), check: z.boolean() }),
+  // What the viewer may do. manage: the Admin's tools (pullers, schedule, line
+  // details, quantity and notes; FLOW-479). edit (FLOW-605): add and remove lines
+  // and regenerate (Admin, Sales Manager, Salesperson); add is the same. check:
+  // anyone who can see the list.
+  can: z.object({ manage: z.boolean(), edit: z.boolean(), add: z.boolean(), check: z.boolean() }),
 });
 export type PullList = z.infer<typeof pullListSchema>;
 

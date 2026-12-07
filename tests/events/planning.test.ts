@@ -59,6 +59,23 @@ describe("planRegeneration", () => {
     expect(plan.kept).toEqual([]);
   });
 
+  // FLOW-605: the Event page's Regenerate restores removed generated lines, updates
+  // automatic quantities and keeps hand edits; hand-added lines (no source key)
+  // never reach the planner.
+  it("restores removed lines and updates quantities while keeping edits (restoreRemoved)", () => {
+    const plan = planRegeneration(
+      [row("a", 9, { edited: true }), row("b", 2, { removed: true }), row("c", 4), row("d", 1)],
+      [gen("a", 1), gen("b", 2), gen("c", 6), gen("e", 3)],
+      same,
+      false,
+      true,
+    );
+    expect(plan.add.map((l) => l.sourceKey)).toEqual(["e"]);
+    expect(plan.update.map((l) => [l.sourceKey, l.value.qty, l.restore])).toEqual([["b", 2, true], ["c", 6, false]]);
+    expect(plan.kept.map((l) => [l.sourceKey, l.reason])).toEqual([["a", "edited"]]);
+    expect(plan.remove.map((l) => l.sourceKey)).toEqual(["d"]);
+  });
+
   it("leaves removed lines the proposal no longer has alone", () => {
     const plan = planRegeneration([row("z", 1, { removed: true })], [], same, false);
     expect(plan).toEqual({ add: [], update: [], remove: [], kept: [] });

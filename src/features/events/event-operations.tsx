@@ -30,7 +30,7 @@ import { EventBeoSection } from "../beo/event-beo";
 import { EventPaymentsSection } from "./event-payments";
 import { EventStaffSection } from "./event-staff";
 import { EventTimelineSection } from "./event-timeline";
-import { EventKitchenMenuSection, EventPlanningProgressSection } from "./event-preparation";
+import { EventKitchenMenuSection } from "./event-preparation";
 import { EventProposalsSection } from "./event-proposals";
 import { EventDocsRow } from "./event-docs";
 import { EventTasksSection } from "../tasks/task-lists";
@@ -51,7 +51,6 @@ import { statusLabels, when } from "./event-list";
 import { countOf, draftOf, type EventDraft } from "./event-form";
 import { QuickClient } from "./quick-client";
 import { useEventLeadCards } from "./event-lead";
-import { formatBusinessDate } from "../../../shared/time";
 
 // The client and point of contact in the event page's Edit mode (FLOW-335), as
 // the event form picks them: a search of the server as you type, the chosen
@@ -112,7 +111,6 @@ const hubSectionNames: Record<HubSection, string> = {
   booking: "Booking",
   payments: "Payments",
   beo: "BEO",
-  planning: "Planning progress",
   pull_list: "Pull list",
   kitchen_menu: "Kitchen menu",
   inventory: "Inventory",
@@ -278,8 +276,8 @@ export function EventOperationsPage() {
   );
   // Each fact: its label, its value, the field box it belongs to (Edit shows
   // only what the card shows, FLOW-255) and, for a stored field, its input in
-  // Edit mode. Status changes in the Status panel; Planning outputs is
-  // calculated: neither has an input.
+  // Edit mode. Status changes in the Status panel, so it has
+  // no input.
   type Fact = { label: string; value: ReactNode; field?: string; input?: ReactNode };
   const facts: Fact[] = [
     // FLOW-434 (A1: C): real start and end times, with a free-text note beside them.
@@ -327,7 +325,6 @@ export function EventOperationsPage() {
     ) },
     { label: "Documents", value: <EventDocsRow eventId={e.id} />, field: "documents" },
     { label: "Status", value: <LabelT id="labels.pipeline-status" value={e.status}>{statusLabels[e.status]}</LabelT> },
-    ...(e.planningStaleAt ? [{ label: "Planning outputs", value: <T id="events.event-detail.needs-refresh-since" values={{ date: formatBusinessDate(e.planningStaleAt) }}>{"Needs refresh since {date}"}</T> }] : []),
   ];
   // FLOW-388: Edit mode keeps the page's layout; each shown field box (in this
   // card or a "This record" card) becomes its input, from the facts above.
@@ -470,13 +467,6 @@ export function EventOperationsPage() {
       />
     ),
     timeline: () => <EventTimelineSection key={`timeline:${e.id}`} event={e} />,
-    planning: () => (
-      <EventPlanningProgressSection
-        key={`planning-progress:${e.id}`}
-        event={e}
-        onStarted={() => hub.reload()}
-      />
-    ),
     trucks: () => <EventTruckSection key={`trucks:${e.id}`} event={e} />,
     closeout: () => <EventCloseoutSection key={`closeout:${e.id}`} event={e} />,
     kitchen_menu: () => (
@@ -589,7 +579,7 @@ export function EventOperationsPage() {
         pageKey="events.operations"
         record={{ source: "events", id: e.id, row: e as unknown as Record<string, unknown> }}
         // The hub's sections, as block ids (FLOW-277 key manifest).
-        blockIds={["event-notes", "event-details", "lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "communication-log", "booking", "beo", "planning", "equipment-holds", "rental-requests", "consumable-needs", "tasks", "timeline", "trucks", "closeout", "files", "history"]}
+        blockIds={["event-notes", "event-details", "lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "communication-log", "booking", "beo", "equipment-holds", "rental-requests", "consumable-needs", "tasks", "timeline", "trucks", "closeout", "files", "history"]}
         hiddenHere={new Set()}
       >
         {/* FLOW-386: the lead cards, for those who may see leads. */}

@@ -1,10 +1,9 @@
 import { z } from "zod";
 import { id, timestamp } from "./schema-primitives";
 
-// "Start planning" (FLOW-133): one confirmation moves a Closed event to
-// Preparation and queues one small job per step. Steps whose module isn't built
-// yet are recorded as skipped, so the hub shows the whole workflow from the start
-// and each later ticket only has to register its step.
+// An event's preparation steps (FLOW-133). FLOW-606: they run once, on their
+// own, when the event first reaches Closed. Steps whose module isn't built yet are
+// recorded as skipped.
 export const planningSteps = [
   "holds",
   "pull_list",
@@ -60,15 +59,8 @@ export const planningProgressSchema = z.object({
   steps: z.array(planningStepProgressSchema),
   // Every step has finished (done or skipped).
   complete: z.boolean(),
-  // The event is Closed (or in Preparation without a run) and the viewer may
-  // start planning: Admin, Sales Manager or the event's salesperson.
-  canStart: z.boolean(),
-  // The viewer may regenerate the pull list and the kitchen menu.
-  canRegenerate: z.boolean(),
-  staleOutputs: z.array(z.object({
-    kind: z.enum(["pull_list", "requirements", "order_list", "kitchen_menu", "beo", "truck_log"]),
-    cause: z.string(), staleAt: timestamp,
-  })),
+  // FLOW-606: the Admin may retry a step that failed.
+  canRetry: z.boolean(),
 });
 export type PlanningProgress = z.infer<typeof planningProgressSchema>;
 export const refreshableOutputSchema = z.enum(["requirements", "order_list", "beo", "truck_log"]);
@@ -78,7 +70,8 @@ export const refreshOutputInputSchema = z.object({ expectedStaleAt: timestamp })
 // A generated list (pull list, kitchen menu) is rebuilt from the mapped proposal.
 // Lines are matched by their source key. Lines added by hand have none and are
 // never touched. A generated line someone edited or removed is kept as it is,
-// unless the user chooses to discard those edits.
+// unless the user chooses to discard those edits. FLOW-605: the Event page's
+// Regenerate restores removed generated lines (restoreRemoved) and keeps edits.
 
 export type RegenRow<V> = {
   id: string;
@@ -108,6 +101,7 @@ export function planRegeneration<V>(
   generated: readonly { sourceKey: string; value: V }[],
   same: (a: V, b: V) => boolean,
   discardEdits: boolean,
+  restoreRemoved = false,
 ): RegenPlan<V> {
   const plan: RegenPlan<V> = { add: [], update: [], remove: [], kept: [] };
   const rows = new Map(existing.map((row) => [row.sourceKey, row]));
@@ -117,7 +111,7 @@ export function planRegeneration<V>(
     if (!row) {
       plan.add.push({ sourceKey, value });
     } else if (row.removed) {
-      if (discardEdits)
+      if (discardEdits || restoreRemoved)
         plan.update.push({ id: row.id, sourceKey, before: row.value, value, restore: true });
       else
         plan.kept.push({ id: row.id, sourceKey, reason: "removed", before: row.value, generated: value });
@@ -143,6 +137,8 @@ export function planRegeneration<V>(
 export const regenerateInputSchema = z.object({
   // Throw away manual edits and removals of generated lines.
   discardEdits: z.boolean().default(false),
+  // FLOW-605: bring back generated lines someone removed, keeping hand edits.
+  restoreRemoved: z.boolean().default(false),
 });
 export type RegenerateInput = z.input<typeof regenerateInputSchema>;
 
