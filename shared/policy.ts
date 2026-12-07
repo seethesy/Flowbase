@@ -334,6 +334,9 @@ export const mayEditKitchenMenu = (actor: Actor) =>
 // unchecked ones.
 export const managesPullList = (actor: Actor) => actor.role === "admin";
 
+// FLOW-606: only the Admin retries a failed preparation step.
+export const mayRetryPreparationStep = (actor: Actor) => actor.role === "admin";
+
 // FLOW-605: the Admin, the Sales Manager and the Salesperson add and remove pull
 // list lines and regenerate the lists; everyone else who pulls checks lines off.
 export const editsPullList = (actor: Actor) =>

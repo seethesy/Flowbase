@@ -1,5 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
+import { mayRetryPreparationStep } from "../../../shared/policy";
 import {
   planningStepLabels,
   planningStepSchema,
@@ -108,7 +109,7 @@ export async function getPlanningProgress(
     startedBy: run?.startedBy ?? null,
     steps,
     complete: steps.length > 0 && steps.every((s) => s.status === "done" || s.status === "skipped"),
-    canRetry: actor.role === "admin",
+    canRetry: mayRetryPreparationStep(actor),
   };
 }
 
@@ -155,7 +156,7 @@ export async function startEventPreparation(tx: DbLike, eventId: string, actor: 
 
 // Retry for the Admin on a step that failed (FLOW-606).
 export async function retryPreparationStep(db: Db, actor: Actor, eventId: string, rawStep: string) {
-  if (actor.role !== "admin") throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
+  if (!mayRetryPreparationStep(actor)) throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
   const parsed = planningStepSchema.safeParse(rawStep);
   if (!parsed.success) throw new ApiError(404, "NOT_FOUND", "Step not found.");
   const step = parsed.data;
