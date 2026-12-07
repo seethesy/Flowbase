@@ -42,7 +42,8 @@ Worktrees sit beside the main checkout (`Flowbase`) in the same parent folder, o
 
 Never:
 - merge a PR, or commit to `main` or your base branch;
-- run the full suite, the DB tests or `npm run build` locally (`npm run verify` and `npm run verify:e2e`, §4.5, run what they need themselves);
+- run Playwright locally: no `npm run verify:e2e`, `npx playwright test` or `npm run test:e2e*`, not even one spec. CI runs every Playwright spec the change affects; read its result (§4.6);
+- run the full suite, the DB tests or `npm run build` locally (`npm run verify`, §4.5, runs what it needs itself);
 - run `git reset --hard`, `git clean`, `git stash`, `git checkout -- <path>`, `git rebase`, or `git push --force*`;
 - discard, overwrite, or commit changes you did not make;
 - invent product decisions, file paths, APIs, or issue keys;
@@ -111,7 +112,7 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 - Write or update tests for every delivered AC and for edge cases and regressions the change risks: Vitest in `tests/`, Playwright in `tests/e2e/`.
 - **Stale tests** (FLOW-557): before committing a behavior or wording change, grep `tests/` and `tests/e2e/` for the old label, role name, `<T id>`, route, `Block` id or error text, and update every hit in the same commit.
 - **UI changes**: for every screen the change touches, add a Playwright check at **1280×800 with the editor open** (`startEditing`, the inspector docked) that the changed controls are visible and `expectNoCrowding` passes on them. Narrow screens hide crowding that wide ones don't.
-- While coding you may run single checks (`npm run typecheck`, `npx eslint <files>`, `npx vitest run <test files>`). Before a push, run the pre-push checks in §4.5; CI remains the authority.
+- While coding you may run single checks (`npm run typecheck`, `npx eslint <files>`, `npx vitest run <test files>`), never Playwright (§3). Before a push, run the pre-push check in §4.5; CI remains the authority.
 - **Background work** (FLOW-555): independent jobs, such as running the next spec group or researching the next ticket of a batch, may run as background subagents (Claude Code) while you write code. The code for one batch is never split across subagents. Codex runs the same jobs itself, one after another.
 - Exclude generated files when reading diffs: `git diff origin/main... -- . ':!drizzle/meta' ':!package-lock.json' ':!shared/generated'`. Filter `gh pr diff` the same way; never read a snapshot diff.
 - Commit message: `FLOW-123: <imperative summary>`. Stage only files you changed for this ticket.
@@ -122,11 +123,11 @@ Start only when the developer prompts you with a ticket key (or several keys, se
 3. List manual checks the developer must do for anything automated tests cannot cover.
 
 ### 4.5 Open the PR
-**Pre-push checks** (FLOW-553, FLOW-554). Before every push, including a push that only merges `main` (§4.6 step 3), both must pass:
-1. `npm run verify`: what CI's `static` and `unit` jobs would run for the branch's diff from `origin/main` (both typechecks, ESLint on the changed files, docs links, the live-edit keys manifest, and Vitest on CI's affected selection from `scripts/select-tests.mjs`, including source-scanning tests). A docs-only branch runs only the docs link check. One line per check; full output only for a failure, with the whole log under `.git/flowbase-verify/`.
-2. `npm run verify:e2e`: Playwright `desktop` on the specs CI's affected tier selects (smoke plus the changed areas, `scripts/select-e2e.mjs`), when the selection is not empty. It needs a local Postgres (`docs/development.md`, "Local Playwright before a push"); a cloud thread starts its own. When CI would run every spec (a shared foundation or an unmapped file changed), it runs the smoke specs and mapped areas and leaves the rest to CI. The full suite, the DB suite and `webkit-offline` stay CI-only.
+**Pre-push check** (FLOW-553). Before every push, including a push that only merges `main` (§4.6 step 3), `npm run verify` must pass: what CI's `static` and `unit` jobs would run for the branch's diff from `origin/main` (both typechecks, ESLint on the changed files, docs links, the live-edit keys manifest, and Vitest on CI's affected selection from `scripts/select-tests.mjs`, including source-scanning tests). A docs-only branch runs only the docs link check. One line per check; full output only for a failure, with the whole log under `.git/flowbase-verify/`.
 
-Claude Code: run step 2 through the **`e2e-runner`** subagent, which returns only the failures. A `PreToolUse` hook (`.claude/settings.json`, `scripts/verify-hook.mjs`) runs both before any `git push` and blocks the push when either fails; a commit that already passed is not run again. Codex has no such hook: run `npm run verify` and then `npm run verify:e2e` yourself before every push, and push only when both pass. Fix a failure before pushing; never bypass the checks.
+Playwright does not run before a push: write and update the specs (§4.3), push, and let CI run them. Fix a Playwright failure from CI's result (§4.6).
+
+Claude Code: a `PreToolUse` hook (`.claude/settings.json`, `scripts/verify-hook.mjs`) runs `npm run verify` before any `git push` and blocks the push when it fails; a commit that already passed is not run again. Codex has no such hook: run `npm run verify` yourself before every push, and push only when it passes. Fix a failure before pushing; never bypass the check.
 
 Push once, when all commits are ready. Every push to an open PR re-runs CI. Open it **ready for review**, not as a draft: since FLOW-548 draft and ready PRs run the same CI, the tests your change affects; the full suite runs after merge.
 ```sh
@@ -156,8 +157,8 @@ Jira: [FLOW-123](https://sybertechlabs.atlassian.net/browse/FLOW-123)
 
 ### 4.6 CI and hand-off
 1. `gh pr checks <pr> --watch`
-2. On failure: Claude Code asks the **`ci-triage`** subagent (PR number or run id), including for CI auto-fix events, and works from the list it returns; never read `--log-failed` or job logs in the main conversation. Codex runs `node scripts/ci-failures.mjs --pr <number>` (or `--run <run id>`), which prints the same list. Fix, commit, run the pre-push checks (§4.5), push once. After 5 failed fix attempts, stop and report. When the developer has turned on CI auto-fix for the PR, the same limit applies to fixes you push on its events.
-3. To bring the branch up to date with `main`, `git merge origin/main` and push that merge on its own, with no other changes, so CI runs only the essentials (§2). The pre-push checks (§4.5) run for this push too. Never rebase.
+2. On failure: Claude Code asks the **`ci-triage`** subagent (PR number or run id), including for CI auto-fix events, and works from the list it returns; never read `--log-failed` or job logs in the main conversation. Codex runs `node scripts/ci-failures.mjs --pr <number>` (or `--run <run id>`), which prints the same list. Fix, commit, run the pre-push check (§4.5), push once. After 5 failed fix attempts, stop and report. When the developer has turned on CI auto-fix for the PR, the same limit applies to fixes you push on its events.
+3. To bring the branch up to date with `main`, `git merge origin/main` and push that merge on its own, with no other changes, so CI runs only the essentials (§2). The pre-push check (§4.5) runs for this push too. Never rebase.
 4. When CI passes, report to the developer: PR link, CI result (affected tests), follow-up tickets, manual checks. Then stop.
 
 ### 4.7 After hand-off
@@ -189,7 +190,7 @@ Allowed. Before opening the PR:
 
 - Run independent commands and file reads together in one step, not one per step.
 - Grep first, then read only the line range you need. Never re-read a file you just edited.
-- Use quiet reporters that print only failures: `npx vitest run --reporter=dot <files>`, `npx playwright test --reporter=line <specs>`.
+- Use quiet reporters that print only failures: `npx vitest run --reporter=dot <files>`.
 - Read CI logs only through the `ci-triage` subagent (Codex: `node scripts/ci-failures.mjs`), or filtered to the error lines; never a whole job log.
 - Run `npm run verify` instead of separate typecheck, lint, link and test commands.
 

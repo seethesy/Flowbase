@@ -19,7 +19,11 @@
       "Bash(git push * +*)",
       "Bash(gh pr merge*)",
       "Bash(gh api *pulls/*/merge*)",
-      "Bash(gh api *auto_merge*)"
+      "Bash(gh api *auto_merge*)",
+      "Bash(npm run verify:e2e*)",
+      "Bash(npm run test:e2e*)",
+      "Bash(npx playwright test*)",
+      "Bash(npx playwright install*)"
     ],
     "allow": [
       "Bash(git status*)",
@@ -40,7 +44,6 @@
       "Bash(npm run live-edit:keys*)",
       "Bash(npx eslint *)",
       "Bash(npx vitest *)",
-      "Bash(npx playwright test *)",
       "Bash(gh api *)",
       "Bash(node scripts/select-tests.mjs*)",
       "Bash(node scripts/select-e2e.mjs*)",
