@@ -49,6 +49,7 @@ import {
 import { defineImportModule, type ImportModule } from "../settings/imports";
 import { ensureVendor } from "./vendors";
 import { eventsImporter } from "../settings/import-events";
+import { eventOwnersImporter } from "../settings/import-event-owners";
 import { recipesImporter } from "../kitchen/import-recipes";
 
 // The Master Inventory (FLOW-78), Bar Inventory (FLOW-91) and Kitchen Inventory
@@ -485,12 +486,13 @@ export const kitchenInventoryImporter = inventoryImporter<KitchenRow>({
   }),
 });
 
-// Registered importers (FLOW-78, FLOW-91, FLOW-89, FLOW-299, FLOW-99; FLOW-101
-// and FLOW-239 add theirs).
+// Registered importers (FLOW-78, FLOW-91, FLOW-89, FLOW-299, FLOW-99, FLOW-686;
+// FLOW-101 and FLOW-239 add theirs).
 export const registeredImportModules: ImportModule[] = [
   masterInventoryImporter,
   barInventoryImporter,
   kitchenInventoryImporter,
   eventsImporter,
+  eventOwnersImporter,
   recipesImporter,
 ];

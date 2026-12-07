@@ -12,7 +12,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { z } from "zod";
-import type { Actor } from "../../../shared/access";
+import { roleKeysBasedOn, salespersonRoles, type Actor } from "../../../shared/access";
 import {
   isOpenLeadStatus,
   leadChannelSchema,
@@ -558,6 +558,11 @@ const requireOpen = (row: { status: LeadRow["status"] }) => {
     );
 };
 
+// Who can own an Events record: the roles that can be a client's Salesperson
+// (FLOW-372: Admin, Sales Manager, Salesperson, Marketing) and custom roles based
+// on them (FLOW-686).
+export const leadOwnerRoleKeys = () => roleKeysBasedOn(salespersonRoles);
+
 // Assigns a salesperson to the leads, all or nothing. Admin only (FLOW-111). Each
 // lead whose salesperson changes emits lead.assigned, which is how the salesperson
 // is notified.
@@ -569,10 +574,10 @@ export async function bulkAssignLeads(
 ): Promise<Lead[]> {
   requireAssign(actor);
   const [owner] = await db.select({ id: users.id }).from(users).where(and(
-    eq(users.id, salespersonId), inArray(users.role, ["salesperson", "sales_manager", "admin"]),
+    eq(users.id, salespersonId), inArray(users.role, leadOwnerRoleKeys()),
     eq(users.status, "active"), isNull(users.archivedAt),
   ));
-  if (!owner) throw new ApiError(400, "INVALID_OWNER", "Choose an active Salesperson, Sales Manager or Admin.");
+  if (!owner) throw new ApiError(400, "INVALID_OWNER", "Choose an active Salesperson, Sales Manager, Marketing or Admin.");
   const ids = [...new Set(leadIds)];
   const updated = await db.transaction(async (tx) => {
     // Locked in id order (FLOW-199), so a status change that commits first is
@@ -623,7 +628,7 @@ export async function bulkAssignLeads(
 
 export async function listLeadOwners(db: DbLike) {
   return db.select({ id: users.id, name: users.name, role: users.role }).from(users)
-    .where(and(inArray(users.role, ["salesperson", "sales_manager", "admin"]),
+    .where(and(inArray(users.role, leadOwnerRoleKeys()),
       eq(users.status, "active"), isNull(users.archivedAt)))
     .orderBy(asc(users.name));
 }
