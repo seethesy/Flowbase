@@ -117,7 +117,8 @@ test("FLOW-612: the BEO page's header, glance, document, details and rail; appro
   // AC5: Open BEO editor opens the parts editor.
   await main.getByRole("link", { name: "Open BEO editor" }).click();
   await expect(page).toHaveURL(new RegExp(`/events/${fallGala().id}/beo/${beo.id}/edit$`));
-  await page.getByRole("link", { name: "← Back to BEO" }).click();
+  // The back link names the page it came from (the navigation trail).
+  await page.locator(".back-link").click();
   await expect(page).toHaveURL(new RegExp(`/events/${fallGala().id}/beo/${beo.id}$`));
 });
 
