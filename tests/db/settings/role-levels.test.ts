@@ -201,8 +201,9 @@ describe("FLOW-688: Part Time Staff is an ordinary role", () => {
     // A staff member without an account is never offered.
     await db.update(schema.users).set({ hasAccount: false }).where(eq(schema.users.id, people.casey));
     expect(await owners()).not.toContain(people.casey);
-    // Saved as an event's salesperson.
-    const event = await newEvent();
+    // Saved as an event's salesperson (read back: the status was stored directly).
+    const created = await newEvent();
+    const event = await admin.send<FlowEvent>("GET", `/api/events/${created.id}`);
     const saved = await admin.send<FlowEvent>("PUT", `/api/events/${event.id}`, {
       title: "Fall gala",
       date: "2026-09-17",
