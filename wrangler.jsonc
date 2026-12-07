@@ -50,18 +50,16 @@
       "hyperdrive": [
         { "binding": "HYPERDRIVE", "id": "d6486e8ab1314d8ca1dbf5addf1036d0" },
       ],
-      // File storage (FLOW-42): the Worker signs short-lived R2 URLs with the
-      // R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY Worker secrets, and uses the FILES
-      // binding only to confirm uploads. Other environments have no file storage,
-      // so their attachment routes answer 503.
-      // FILE_STORAGE_PROVIDER stays unset (R2) until the cutover (FLOW-504) sets
-      // it to "supabase"; the Supabase bucket settings below are then used with
-      // the SUPABASE_S3_* Worker secrets (FLOW-498, FLOW-499).
+      // File storage (FLOW-504): files live in Supabase Storage, bucket `files`,
+      // signed with the SUPABASE_S3_* Worker secrets (FLOW-498, FLOW-499). The R2
+      // settings, R2_* secrets and FILES binding stay until FLOW-505 removes them,
+      // so setting FILE_STORAGE_PROVIDER back to "r2" is the rollback.
       // Usage figures (FLOW-305): with the CF_ANALYTICS_TOKEN Worker secret, the
       // hourly cron reads today's requests and Hyperdrive queries from Cloudflare.
       "vars": {
         "R2_ACCOUNT_ID": "198f242b0d80d010bf3ba7a2b2b351c2",
         "R2_BUCKET": "flowbase-files",
+        "FILE_STORAGE_PROVIDER": "supabase",
         "STORAGE_BUCKET": "files",
         "SUPABASE_S3_ENDPOINT": "https://lfsznrmrzxiohzydetbd.storage.supabase.co/storage/v1/s3",
         "SUPABASE_S3_REGION": "us-east-1",
