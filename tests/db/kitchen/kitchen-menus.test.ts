@@ -16,14 +16,15 @@ if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres
 const client = postgres(url, { max: 1 });
 const db = drizzle(client, { schema });
 const withDb: RunWithDb = (_env, run) => run(db);
-// Stands in for the R2 binding: the objects in the bucket.
+// Stands in for the file store: the objects in the bucket.
 const bucket = new Map<string, { body: ArrayBuffer; contentType: string }>();
 const env = {
   ASSETS: { fetch },
-  R2_ACCOUNT_ID: "acct",
-  R2_BUCKET: "flowbase-files",
-  R2_ACCESS_KEY_ID: "key",
-  R2_SECRET_ACCESS_KEY: "secret",
+  STORAGE_BUCKET: "files",
+  SUPABASE_S3_ENDPOINT: "https://test.storage.supabase.co/storage/v1/s3",
+  SUPABASE_S3_REGION: "us-east-1",
+  SUPABASE_S3_ACCESS_KEY_ID: "key",
+  SUPABASE_S3_SECRET_ACCESS_KEY: "secret",
   FILES: {
     head: async (key: string) => (bucket.has(key) ? { size: bucket.get(key)!.body.byteLength } : null),
     delete: async (keys: string | string[]) => { for (const key of [keys].flat()) bucket.delete(key); },

@@ -3,8 +3,8 @@ import type { Bindings } from "../bindings";
 import type { Db } from "../db/client";
 import { attachments } from "../db/schema";
 
-// Removes files nobody can reach any more (FLOW-188), so R2's 10 GB of free storage
-// doesn't fill with orphans:
+// Removes files nobody can reach any more (FLOW-188), so the files bucket doesn't
+// fill with orphans:
 //  - uploads that were started but never completed (status stays "pending");
 //  - archived attachments, kept for a year so a mistaken archive can be undone
 //    (Q1 answer).
@@ -26,7 +26,7 @@ export async function cleanupAttachments(
   now = new Date(),
 ): Promise<AttachmentCleanupSummary> {
   const summary = { abandonedUploadsRemoved: 0, archivedAttachmentsRemoved: 0 };
-  // Without the R2 binding (every environment except production) there are no
+  // Without the file store (Supabase Storage not configured) there are no
   // objects to delete, and deleting rows alone would orphan them.
   if (!env.FILES) return summary;
   const abandonedBefore = new Date(now.getTime() - PENDING_UPLOAD_MAX_AGE_MS);

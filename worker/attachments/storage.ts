@@ -2,54 +2,24 @@ import type { Bindings } from "../bindings";
 import { ApiError } from "../hono";
 import { contentDisposition, downloadFileName, type FileOpenMode } from "../../shared/file-names";
 import { encodePath, presignUrl } from "./presign";
-import { fileStorageProvider, supabaseStorageTarget } from "./s3";
+import { supabaseStorageTarget } from "./s3";
 
-type SigningTarget = {
-  host: string;
-  // Path before "/<bucket>/<key>": empty for R2, "/storage/v1/s3" for Supabase.
-  basePath: string;
-  bucket: string;
-  region: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-};
-
-// R2 (default) or Supabase Storage (FILE_STORAGE_PROVIDER=supabase, FLOW-500).
-function signingTarget(env: Partial<Bindings>): SigningTarget | null {
-  if (fileStorageProvider(env) === "supabase") {
-    const target = supabaseStorageTarget(env);
-    if (!target) return null;
-    const endpoint = new URL(target.endpoint);
-    return {
-      host: endpoint.host,
-      basePath: endpoint.pathname.replace(/\/+$/, ""),
-      bucket: target.bucket,
-      region: target.region,
-      accessKeyId: target.accessKeyId,
-      secretAccessKey: target.secretAccessKey,
-    };
-  }
-  const {
-    R2_ACCOUNT_ID: account,
-    R2_BUCKET: bucket,
-    R2_ACCESS_KEY_ID: accessKeyId,
-    R2_SECRET_ACCESS_KEY: secretAccessKey,
-  } = env;
-  if (!account || !bucket || !accessKeyId || !secretAccessKey) return null;
-  return { host: `${account}.r2.cloudflarestorage.com`, basePath: "", bucket, region: "auto", accessKeyId, secretAccessKey };
-}
-
-// Signed URLs for one bucket, on R2 or Supabase Storage. Without the provider's
-// endpoint, bucket and key pair the attachment routes answer 503.
+// Signed URLs for the Supabase Storage files bucket (FLOW-500, FLOW-505).
+// Without the endpoint, region, bucket and key pair the attachment routes
+// answer 503.
 export function fileStorage(env: Partial<Bindings>) {
-  const target = signingTarget(env);
+  const target = supabaseStorageTarget(env);
   if (!target)
     throw new ApiError(
       503,
       "STORAGE_NOT_CONFIGURED",
       "File storage is not configured.",
     );
-  const { host, basePath, bucket, region, accessKeyId, secretAccessKey } = target;
+  const { bucket, region, accessKeyId, secretAccessKey } = target;
+  const endpoint = new URL(target.endpoint);
+  const host = endpoint.host;
+  // The path before "/<bucket>/<key>", e.g. "/storage/v1/s3".
+  const basePath = endpoint.pathname.replace(/\/+$/, "");
   const sign = (
     method: "GET" | "PUT",
     key: string,

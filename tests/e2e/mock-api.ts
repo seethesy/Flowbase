@@ -8,7 +8,7 @@ import {
 } from "../../shared/attachments";
 import { apiErrorSchema } from "../../shared/api";
 
-// Only unavailable external R2 transport is mocked. Validate every API response.
+// Only unavailable external storage transport is mocked. Validate every API response.
 function fulfill(route: Route, options: { json: unknown; status?: number }) {
   const status = options.status ?? 200;
   const body = options.json;
@@ -23,17 +23,17 @@ function fulfill(route: Route, options: { json: unknown; status?: number }) {
   return route.fulfill({ status, json: schema.parse(body) });
 }
 
-// Attachments (FLOW-42) with R2 mocked: signed URLs point at /r2-mock/ on the
-// app's own origin, where the browser's PUTs are recorded and served back.
+// Attachments (FLOW-42) with storage mocked: signed URLs point at /storage-mock/
+// on the app's own origin, where the browser's PUTs are recorded and served back.
 export async function mockAttachmentsApi(page: Page) {
   const objects = new Map<string, { body: Buffer; type: string }>();
   const puts: { key: string; size: number; type: string }[] = [];
   const attachments = new Map<string, Attachment>();
   const keysOf = new Map<string, string[]>();
   let starts = 0;
-  await page.route(/\/r2-mock\//, async (route) => {
+  await page.route(/\/storage-mock\//, async (route) => {
     const request = route.request();
-    const key = new URL(request.url()).pathname.replace("/r2-mock/", "");
+    const key = new URL(request.url()).pathname.replace("/storage-mock/", "");
     if (request.method() === "PUT") {
       const body = request.postDataBuffer() ?? Buffer.alloc(0);
       const type = request.headers()["content-type"] ?? "";
@@ -55,7 +55,7 @@ export async function mockAttachmentsApi(page: Page) {
     const url = new URL(request.url());
     const id = url.pathname.split("/")[3];
     const action = url.pathname.split("/")[4];
-    const signed = (key: string) => `${url.origin}/r2-mock/${key}`;
+    const signed = (key: string) => `${url.origin}/storage-mock/${key}`;
     if (!id && request.method() === "GET")
       return fulfill(route, {
         json: [...attachments.values()].filter(

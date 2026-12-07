@@ -7,7 +7,7 @@ import { DOCX_TYPE } from "../../shared/proposals";
 // as Documents (FLOW-331).
 const proposalId = "00000000-0000-4000-8000-0000000000b1";
 const versionId = "00000000-0000-4000-8000-0000000000b2";
-const storage = "https://acct.r2.cloudflarestorage.com/flowbase-files/proposal";
+const storage = "https://project.storage.supabase.co/storage/v1/s3/files/proposal";
 const ticket = {
   versionId,
   uploads: [
@@ -46,7 +46,7 @@ it("a network or CORS failure shows the storage message and removes the pending 
   expect((error as Error).message).toBe(STORAGE_UNREACHABLE);
   expect(calls).toEqual([
     `POST /api/proposals/${proposalId}/versions`,
-    "PUT /flowbase-files/proposal/proposal.docx",
+    "PUT /storage/v1/s3/files/proposal/proposal.docx",
     `POST /api/proposals/${proposalId}/versions/${versionId}/cancel`,
   ]);
 });

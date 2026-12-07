@@ -17,7 +17,7 @@ export type FilesBackupReport = {
 };
 
 // A plain single-part upload's ETag is the MD5 of its bytes, on Supabase Storage
-// and R2 alike. A multipart ETag ("<md5>-<parts>") or none at all can't be
+// and the off-site bucket alike. A multipart ETag ("<md5>-<parts>") or none at all can't be
 // compared across the two, so size alone decides then.
 const MD5_ETAG = /^[0-9a-f]{32}$/i;
 export function unchanged(source: S3ListEntry, backup: S3ListEntry | undefined) {

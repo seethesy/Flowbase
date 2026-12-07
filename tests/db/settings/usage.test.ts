@@ -125,7 +125,7 @@ it("still raises the 70% and 90% alerts from counts the isolate flushed (FLOW-30
     .toEqual(["Worker API requests reached 70%", "Worker API requests reached 90%"]);
 });
 
-// FLOW-503: migration 0123 moves the R2 figure, its alerts and the saved limits
+// FLOW-503: migration 0123 moves the old r2_bytes figure, its alerts and the saved limits
 // to Supabase Storage and the Pro plan, without losing history or re-alerting.
 it("keeps the storage history and alerts under the new metric, with Pro limits (FLOW-503 AC3, AC4)", async () => {
   const now = new Date();

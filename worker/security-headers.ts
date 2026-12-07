@@ -12,10 +12,7 @@ const INQUIRY_PATHS = new Set(["/inquiry.html", "/inquiry"]);
 
 export function securityHeaders(url: URL, env: Partial<Bindings> = {}) {
   const auth = originOf(env.SUPABASE_URL);
-  const storage = [originOf(env.SUPABASE_S3_ENDPOINT),
-    env.R2_ACCOUNT_ID ? `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com` : undefined,
-    env.R2_ACCOUNT_ID && env.R2_BUCKET ? `https://${env.R2_BUCKET}.${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com` : undefined,
-  ].filter(Boolean);
+  const storage = [originOf(env.SUPABASE_S3_ENDPOINT)].filter(Boolean);
   const connect = ["'self'", auth, auth?.replace("https:", "wss:"), ...storage,
     originOf(env.SENTRY_DSN), "blob:"].filter(Boolean).join(" ");
   // Static assets answer /inquiry.html with a redirect to /inquiry (html_handling

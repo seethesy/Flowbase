@@ -20,7 +20,7 @@ import { syntheticBulletedProposal } from "../../fixtures/documents/synthetic-pr
 
 async function mockProposalStorage(page: Page) {
   let next = 0;
-  await page.route("**/r2-mock/**", (route) => route.fulfill({ status: 200 }));
+  await page.route("**/storage-mock/**", (route) => route.fulfill({ status: 200 }));
   await page.route(/\/api\/proposals\/[^/]+\/versions/, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -29,7 +29,7 @@ async function mockProposalStorage(page: Page) {
       next += 1;
       const id = `00000000-0000-4000-8000-0000000051${String(next).padStart(2, "0")}`;
       return route.fulfill({ status: 201, json: { versionId: id, expiresAt: new Date(Date.now() + 300_000).toISOString(),
-        uploads: [{ name: "pdf", url: `${url.origin}/r2-mock/${proposalId}.pdf`, headers: { "Content-Type": PDF_TYPE } }] } });
+        uploads: [{ name: "pdf", url: `${url.origin}/storage-mock/${proposalId}.pdf`, headers: { "Content-Type": PDF_TYPE } }] } });
     }
     if (action === "complete") {
       await browserDb(async (db) => {

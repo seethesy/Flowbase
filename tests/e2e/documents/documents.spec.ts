@@ -42,7 +42,7 @@ test("uploads a document, opens its page from the list, deletes and restores it"
   const now = new Date().toISOString();
   let downloads = 0;
   page.on("download", () => { downloads += 1; });
-  await page.route("**/r2-mock/**", (route) => route.fulfill({ status: 200, body: onePagePdf, contentType: "application/pdf" }));
+  await page.route("**/storage-mock/**", (route) => route.fulfill({ status: 200, body: onePagePdf, contentType: "application/pdf" }));
   await page.route("**/api/documents**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -56,14 +56,14 @@ test("uploads a document, opens its page from the list, deletes and restores it"
       const input = request.postDataJSON() as { name: string; docType: string; fileName: string; size: number };
       const uploadId = randomUUID();
       pending.set(uploadId, { id: randomUUID(), ...input });
-      return route.fulfill({ status: 201, json: { id: uploadId, url: `${url.origin}/r2-mock/file.pdf`, headers: { "Content-Type": "application/pdf" } } });
+      return route.fulfill({ status: 201, json: { id: uploadId, url: `${url.origin}/storage-mock/file.pdf`, headers: { "Content-Type": "application/pdf" } } });
     }
     if (action === "complete") {
       const upload = pending.get(id)!;
       const document = { id: upload.id, name: upload.name, docType: upload.docType,
         recordType: "document", recordId: upload.id, protected: false, updatedAt: now,
         versions: [{ id, number: 1, fileName: upload.fileName, size: upload.size,
-          contentType: "application/pdf", url: `${url.origin}/r2-mock/file.pdf`, downloadUrl: `${url.origin}/r2-mock/file.pdf?download`, createdAt: now,
+          contentType: "application/pdf", url: `${url.origin}/storage-mock/file.pdf`, downloadUrl: `${url.origin}/storage-mock/file.pdf?download`, createdAt: now,
           uploadedBy: null, uploaderName: null }] };
       documents.push(document);
       return route.fulfill({ json: document });
@@ -151,14 +151,14 @@ test("an upload that can't reach storage shows why and leaves no document (FLOW-
   const cancelled: string[] = [];
   const uploadId = randomUUID();
   // The browser's "Failed to fetch": a missing CORS rule or no network.
-  await page.route("**/r2-mock/**", (route) => route.abort("failed"));
+  await page.route("**/storage-mock/**", (route) => route.abort("failed"));
   await page.route("**/api/documents**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const [, , , id, action] = url.pathname.split("/");
     if (request.method() === "GET" && !id) return route.fulfill({ json: [] });
     if (request.method() === "POST" && !id)
-      return route.fulfill({ status: 201, json: { id: uploadId, url: `${url.origin}/r2-mock/file.pdf`, headers: { "Content-Type": "application/pdf" } } });
+      return route.fulfill({ status: 201, json: { id: uploadId, url: `${url.origin}/storage-mock/file.pdf`, headers: { "Content-Type": "application/pdf" } } });
     if (action === "cancel") {
       cancelled.push(id);
       return route.fulfill({ json: { id, cancelled: true } });

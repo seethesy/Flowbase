@@ -1,14 +1,14 @@
-import type { Bindings } from "../bindings";
+import type { Bindings, FileStore } from "../bindings";
 // Imports name the .ts file: the nightly file backup (scripts/backup-files.mjs,
 // FLOW-651) runs this module directly under Node.
 import { encodePath, sha256Hex, signRequest } from "./presign.ts";
 
 // A minimal S3 client over fetch (FLOW-499): the object operations Flowbase
 // needs, signed with SigV4. Used for Supabase Storage's S3 endpoint by the
-// Worker and by the R2 ↔ Supabase copy script (FLOW-501).
+// Worker and for the nightly file backup's off-site copy (FLOW-651).
 export type S3Target = {
   // Endpoint URL including any base path, e.g.
-  // https://<ref>.storage.supabase.co/storage/v1/s3 or https://<account>.r2.cloudflarestorage.com
+  // https://<ref>.storage.supabase.co/storage/v1/s3
   endpoint: string;
   region: string;
   bucket: string;
@@ -157,13 +157,6 @@ export function s3Client(target: S3Target, fetcher: typeof fetch = (input, init)
 }
 export type S3Client = ReturnType<typeof s3Client>;
 
-// FLOW-499: which storage holds Flowbase's files. "r2" (the default, also when
-// unset) keeps the FILES R2 binding; "supabase" uses Supabase Storage's S3
-// endpoint with the SUPABASE_S3_* settings.
-export type FileStorageProvider = "r2" | "supabase";
-export const fileStorageProvider = (env: Partial<Bindings> | undefined): FileStorageProvider =>
-  env?.FILE_STORAGE_PROVIDER?.trim().toLowerCase() === "supabase" ? "supabase" : "r2";
-
 // The Supabase bucket settings, or null when any is missing (dev without the
 // secrets, CI, local): callers then behave as "storage not configured".
 export function supabaseStorageTarget(env: Partial<Bindings>): S3Target | null {
@@ -178,9 +171,8 @@ export function supabaseStorageTarget(env: Partial<Bindings>): S3Target | null {
   return { endpoint, region, bucket, accessKeyId, secretAccessKey };
 }
 
-// The FILES shape (worker/bindings.ts) backed by Supabase Storage, so every
-// call site keeps working unchanged.
-export function supabaseFiles(target: S3Target, fetcher?: typeof fetch): NonNullable<Bindings["FILES"]> {
+// The Worker's file store (FileStore, worker/bindings.ts) on Supabase Storage.
+export function supabaseFiles(target: S3Target, fetcher?: typeof fetch): FileStore {
   const client = s3Client(target, fetcher);
   return {
     head: (key) => client.head(key).then((object) => (object ? { size: object.size } : null)),
@@ -195,11 +187,9 @@ export function supabaseFiles(target: S3Target, fetcher?: typeof fetch): NonNull
   };
 }
 
-// Applied to the Worker's env on every request and cron run: with the supabase
-// provider, FILES is the Supabase backend (or absent when it isn't configured),
-// never the R2 binding.
+// Applied to the Worker's env on every request and cron run: FILES is the
+// Supabase Storage file store, or absent when it isn't configured (FLOW-505).
 export function withFileStorage<Env extends Partial<Bindings>>(env: Env, fetcher?: typeof fetch): Env {
-  if (fileStorageProvider(env) !== "supabase") return env;
   const target = supabaseStorageTarget(env);
   return { ...env, FILES: target ? supabaseFiles(target, fetcher) : undefined };
 }
