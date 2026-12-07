@@ -104,6 +104,9 @@ export function toCalendarEntries(
       title: event.title,
       start: event.start,
       end: event.end ?? undefined,
+      // FLOW-614: a real link to the event page (the app's hash address), so
+      // Ctrl/Cmd-click and a middle-click open it in a new tab.
+      url: `#/events/${event.id}`,
       // A chip in the status color (FLOW-251), with its time and name (FLOW-265):
       // filled when confirmed, a dot and no fill while pending (FLOW-294). The
       // color is the calendar status's (FLOW-354: Pending, Confirmed,

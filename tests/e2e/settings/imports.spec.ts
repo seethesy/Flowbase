@@ -172,3 +172,26 @@ test("Settings › Imports offers Leads as not available yet (FLOW-290)", async 
   await expect(leads).toContainText("Importer not available yet");
   await expect(leads.getByRole("link")).toHaveCount(0);
 });
+
+// FLOW-614 AC6: each import has its own page with its record; a row opens it.
+test("a row of Recent imports opens that import's page with its record (FLOW-614 AC6)", async ({ page }) => {
+  const [log] = await browserDb((db) => db.insert(s.importLogs).values({
+    module: "test_rentals", fileName: "synthetic-rentals.csv", status: "completed",
+    rowCount: 4, created: 2, updated: 1, skipped: 0, failed: 1, completedAt: new Date(),
+  }).returning());
+  await page.goto("/#/settings?view=records");
+  const row = page.getByRole("table", { name: "Recent imports" }).getByRole("row", { name: /synthetic-rentals\.csv/ });
+  await expect(page.getByText("Click opens the page · Ctrl or middle-click opens it in a new tab")).toBeVisible();
+  // The date is a real link, so Ctrl or middle-click opens a new tab.
+  await expect(row.getByRole("link")).toHaveAttribute("href", `#/settings/imports/log/${log.id}`);
+  await row.getByRole("cell").nth(2).click();
+  await expect(page).toHaveURL(new RegExp(`#/settings/imports/log/${log.id}$`));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "synthetic-rentals.csv", level: 1 })).toBeVisible();
+  const record = page.getByRole("definition").locator("xpath=ancestor::dl[1]");
+  await expect(record).toContainText("Rows4");
+  await expect(record).toContainText("Errors1");
+  await expect(record).toContainText("Done");
+  await page.getByRole("link", { name: "All imports" }).click();
+  await expect(page).toHaveURL(/#\/settings\?view=records$/);
+});

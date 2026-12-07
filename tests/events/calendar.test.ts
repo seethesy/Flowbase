@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { calendarRange, calendarWhen, entryTooltip, toCalendarEntries } from "../../src/features/events/calendar-entries";
 import { eventStatuses } from "../../shared/core-records";
-import { entriesThatFit } from "../../src/features/events/calendar-square";
+import { entriesThatFit, maxEntries, monthCellHeight } from "../../src/features/events/calendar-month";
 import {
   builtInCalendarView,
   calendarEventStatuses,
@@ -25,7 +25,7 @@ import {
 } from "../../shared/calendar";
 
 // Basic calendar (FLOW-63), overview mode (FLOW-64), layers (FLOW-67,
-// FLOW-408), filters and default views (FLOW-66) and the square month (FLOW-412).
+// FLOW-408), filters and default views (FLOW-66) and the 4:3 month (FLOW-613).
 
 const noLayers = { production: [], shifts: [], kitchen: [], tasks: [] };
 const galaId = "e0000000-0000-4000-8000-000000000001";
@@ -377,12 +377,27 @@ describe("calendar filters (FLOW-66)", () => {
   });
 });
 
-// FLOW-412: square month cells show what fits, then "+N more".
-describe("the square month grid (FLOW-412)", () => {
-  it("fits more entries in bigger cells and always at least one", () => {
+// FLOW-613: 4:3 month cells (square before, FLOW-412) show what fits, then
+// "+N more"; Week and Day show every entry in their time grid.
+describe("the month grid's 4:3 cells (FLOW-613)", () => {
+  it("fits more entries in taller cells and always at least one", () => {
     expect(entriesThatFit(40)).toBe(1);
     expect(entriesThatFit(150)).toBe(5);
     expect(entriesThatFit(260)).toBeGreaterThan(entriesThatFit(150));
+  });
+
+  it("makes a month cell three quarters as tall as it is wide", () => {
+    expect(monthCellHeight(160)).toBe(120);
+    expect(monthCellHeight(200)).toBe(150);
+  });
+
+  it("limits entries in Month only (AC3, AC4)", () => {
+    // A 1120 px grid: 160 px columns, 120 px cells.
+    expect(maxEntries("month", 1120)).toBe(entriesThatFit(120));
+    expect(maxEntries("month", 1120)).toBeLessThan(entriesThatFit(160));
+    expect(maxEntries("month", 0)).toBe(true);
+    expect(maxEntries("week", 1120)).toBe(false);
+    expect(maxEntries("day", 1120)).toBe(false);
   });
 });
 
