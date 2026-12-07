@@ -1,18 +1,17 @@
 .dashboard-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "leads mine" "events all" "staff all"; gap: 16px; align-items: stretch; }
-/* FLOW-526: a dashboard card has the card defaults: hairline, radius, shadow, and a title rule. */
-.dashboard-card { min-width: 0; padding: 18px; background: var(--surface); border: var(--hairline); border-radius: var(--radius); box-shadow: var(--shadow-card); }
+/* FLOW-526, FLOW-597: a dashboard card has the shared card look (globals.css). */
+.dashboard-card { min-width: 0; padding: 18px; }
 .dashboard-card--leads { grid-area: leads; }.dashboard-card--my-tasks { grid-area: mine; }.dashboard-card--all-tasks { grid-area: all; }.dashboard-card--events { grid-area: events; }.dashboard-card--staff { grid-area: staff; }
 .dashboard-cards--no-leads { grid-template-areas: "mine events" "all staff"; }
 .dashboard-cards--no-all { grid-template-areas: "leads mine" "events staff"; }
 .dashboard-cards--no-leads.dashboard-cards--no-all { grid-template-areas: "mine events" "staff staff"; }
-.dashboard-card header { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-items); margin-bottom: var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--title-rule); }
+.dashboard-card header { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-items); margin-bottom: var(--space-3); padding-bottom: var(--space-2); }
 .dashboard-card h2 { margin: 0; font-size: 16px; }.dashboard-card h2 span { color: var(--muted); font-size: 12px; }
 .dashboard-card header a { color: var(--primary); white-space: nowrap; }
 /* FLOW-368: cards grow to fit their rows. */
 .dashboard-card__scroll { overflow-x: auto; }
 .dashboard-card table { width: 100%; border-collapse: collapse; text-align: left; }
-.dashboard-card th, .dashboard-card td { padding: 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.dashboard-card th { color: var(--muted); font-size: 12px; font-weight: 500; }
+.dashboard-card th, .dashboard-card td { padding: 8px; white-space: nowrap; }
 .dashboard-card tbody a:hover, .dashboard-task-list a:hover { color: var(--primary); text-decoration: underline; }
 .dashboard-task-list { list-style: none; margin: 0; padding: 0; }
 .dashboard-task-list li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); }

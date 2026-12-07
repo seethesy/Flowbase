@@ -10,7 +10,7 @@ import "./active-proposal.css";
 // "Active" pill; the event's other proposals offer "Make active" in their row
 // actions and on their proposal page.
 export function ActiveProposalBadge() {
-  return <span className="badge proposal-active"><T id="proposals.active.badge">Active</T></span>;
+  return <span className="status-pill status-pill--success proposal-active"><T id="proposals.active.badge">Active</T></span>;
 }
 
 export function MakeActiveButton({ proposal, onChanged, header = false }: {

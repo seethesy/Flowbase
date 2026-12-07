@@ -7,7 +7,8 @@ import { StatusPill } from "../../components/ui/status-pill";
 import { pipelineLabels, pipelineStatusSchema } from "../../../shared/pipeline";
 import { filterSalesRows, salesCsv, salesFilterSchema, type SalesFilter, type SalesRow } from "../../../shared/sales";
 import { useResource } from "../../app/useResource";
-import { Button, EditableCell, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
+import { Button, DataTable, EditableCell, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
+import type { ColumnDef } from "@tanstack/react-table";
 import { salesApi } from "../../services/sales";
 import { proposalsApi } from "../../services/proposals";
 import { staffApi } from "../../services/staff";
@@ -103,17 +104,10 @@ export function SalesTracker() {
     </div>
     </Block>
     <Block id="table" name="Sales table" h={24}>
-    <Section title={<T id="sales.sales-tracker.rows" values={{ rowsCount: rows.length }}>{"{rowsCount} rows"}</T>}><div className="sales-table-wrap"><table className="sales-table"><thead><tr><th><T id="sales.sales-tracker.type-2">Type</T></th><th><T id="sales.sales-tracker.client-record">Client / record</T></th><th><T id="sales.sales-tracker.event-date">Event date</T></th><th><T id="sales.sales-tracker.event-type">Event type</T></th><th><T id="sales.sales-tracker.stage-2">Stage</T></th><th><T id="sales.sales-tracker.salesperson-2">Salesperson</T></th><th><T id="sales.sales-tracker.source">Source</T></th><th><T id="sales.sales-tracker.total">Total</T></th><th><T id="sales.sales-tracker.balance-due">Balance due</T></th><th><T id="sales.sales-tracker.last-activity">Last activity</T></th><th><T id="sales.sales-tracker.next-follow-up">Next follow-up</T></th></tr></thead>
-      <tbody>{rows.map((row) => <tr key={`${row.kind}:${row.id}`}><td>{row.kind}</td><td>{row.kind === "proposal" && edits.canEdit
-        ? <><Link to={path(row)}>{row.client}</Link>{" · "}<EditableCell label="Proposal title" row={row} edit="text" value={row.title}
-          save={(_row, value) => edits.save(row.id, { title: value })} /></>
-        : <Link to={path(row)}>{row.client} · {row.title}</Link>}</td><td>{day(row.eventDate)}</td><td>{row.eventType || "—"}</td><td>{row.proposalStage ? <StatusPill status={row.proposalStage} /> : row.eventStatus ? <StatusPill status={row.eventStatus} /> : row.leadStatus ? <StatusPill status={row.leadStatus} /> : row.stage}{row.approvalStatus && <span className={`badge ${row.approvalStatus === "approved" ? "success" : "neutral"}`}>{row.approvalStatus}</span>}</td><td>{row.kind === "proposal" && edits.canAssign
-        ? <EditableCell label="Salesperson" row={row} edit="select" value={row.ownerId ?? ""}
-          options={[{ value: "", label: "Unassigned" }, ...edits.people,
-            ...(row.ownerId && !edits.people.some((person) => person.value === row.ownerId) ? [{ value: row.ownerId, label: row.owner ?? "" }] : [])]}
-          save={(_row, value) => edits.save(row.id, { assignedSalespersonId: value || null })} />
-        : row.owner ?? "—"}</td><td>{row.source ?? "—"}</td><td>{dollars(row.totalCents)}</td><td>{dollars(row.balanceCents)}</td><td>{day(row.lastActivity)}</td><td>{day(row.nextFollowUp)}</td></tr>)}</tbody>
-    </table></div></Section>
+    {/* FLOW-596: the Data table look, sorting and the pager. */}
+    <Section title={<T id="sales.sales-tracker.rows" values={{ rowsCount: rows.length }}>{"{rowsCount} rows"}</T>}>
+      <DataTable data={rows} columns={salesColumns(edits)} copyKey="sales.sales-tracker.table" label={<T id="sales.sales-tracker.rows-label">rows</T>} />
+    </Section>
     </Block>
     </PageGrid>
   </>;
@@ -171,4 +165,41 @@ export function SalesReports() {
     </Block>
     </PageGrid>
   </>;
+}
+
+// FLOW-596: the Sales tracker's columns for DataTable. Each sorts on its value;
+// the client cell links to the record and, for a proposal the viewer may edit,
+// edits its title in place; Salesperson assigns a proposal in place.
+function salesColumns(edits: ReturnType<typeof useProposalEdits>): ColumnDef<SalesRow, unknown>[] {
+  return [
+    { id: "kind", header: "Type", accessorFn: (row) => row.kind },
+    {
+      id: "client", header: "Client / record", accessorFn: (row) => `${row.client} ${row.title}`,
+      cell: ({ row: { original: row } }) => row.kind === "proposal" && edits.canEdit
+        ? <><Link to={path(row)}>{row.client}</Link>{" · "}<EditableCell label="Proposal title" row={row} edit="text" value={row.title}
+          save={(_row, value) => edits.save(row.id, { title: value })} /></>
+        : <Link to={path(row)}>{row.client} · {row.title}</Link>,
+    },
+    { id: "eventDate", header: "Event date", accessorFn: (row) => row.eventDate ?? "", cell: ({ row }) => day(row.original.eventDate) },
+    { id: "eventType", header: "Event type", accessorFn: (row) => row.eventType || "—" },
+    {
+      id: "stage", header: "Stage", accessorFn: (row) => row.stage,
+      cell: ({ row: { original: row } }) => <>{row.proposalStage ? <StatusPill status={row.proposalStage} /> : row.eventStatus ? <StatusPill status={row.eventStatus} /> : row.leadStatus ? <StatusPill status={row.leadStatus} /> : row.stage}
+        {row.approvalStatus && <span className={`badge ${row.approvalStatus === "approved" ? "success" : "neutral"}`}>{row.approvalStatus}</span>}</>,
+    },
+    {
+      id: "owner", header: "Salesperson", accessorFn: (row) => row.owner ?? "",
+      cell: ({ row: { original: row } }) => row.kind === "proposal" && edits.canAssign
+        ? <EditableCell label="Salesperson" row={row} edit="select" value={row.ownerId ?? ""}
+          options={[{ value: "", label: "Unassigned" }, ...edits.people,
+            ...(row.ownerId && !edits.people.some((person) => person.value === row.ownerId) ? [{ value: row.ownerId, label: row.owner ?? "" }] : [])]}
+          save={(_row, value) => edits.save(row.id, { assignedSalespersonId: value || null })} />
+        : row.owner ?? "—",
+    },
+    { id: "source", header: "Source", accessorFn: (row) => row.source ?? "—" },
+    { id: "total", header: "Total", accessorFn: (row) => row.totalCents, cell: ({ row }) => dollars(row.original.totalCents), meta: { numeric: true } },
+    { id: "balance", header: "Balance due", accessorFn: (row) => row.balanceCents, cell: ({ row }) => dollars(row.original.balanceCents), meta: { numeric: true } },
+    { id: "lastActivity", header: "Last activity", accessorFn: (row) => row.lastActivity ?? "", cell: ({ row }) => day(row.original.lastActivity) },
+    { id: "nextFollowUp", header: "Next follow-up", accessorFn: (row) => row.nextFollowUp ?? "", cell: ({ row }) => day(row.original.nextFollowUp) },
+  ];
 }

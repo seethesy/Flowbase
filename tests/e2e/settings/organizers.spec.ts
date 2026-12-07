@@ -152,7 +152,7 @@ test("FLOW-583: a Note is as tall in the editor as in view mode, folded and unfo
   // In CSS px: the editor draws the page at its fit-to-screen zoom (FLOW-490).
   const measure = async (editing: boolean, folded: boolean) => {
     const block = editing ? editBlock(page, KEY, "note-bar") : viewBlock(page, KEY, "note-bar");
-    const fold = block.locator(".layout-notes-fold").first();
+    const fold = block.locator(".organizer-fold").first();
     // Folded, the Note is its header alone.
     const note = folded ? fold : card(block);
     await expect(note).toBeVisible();
@@ -172,7 +172,7 @@ test("FLOW-583: a Note is as tall in the editor as in view mode, folded and unfo
     expect(Math.abs(edit.note - view.note), `note, folded ${folded}`).toBeLessThanOrEqual(1);
     expect(Math.abs(edit.row - view.row), `row, folded ${folded}`).toBeLessThanOrEqual(1);
     // The fold header and title row; the notes toolbar is the shared rich-text one.
-    await expectNoCrowding(editBlock(page, KEY, "note-bar").locator(".layout-notes-fold__head"));
+    await expectNoCrowding(editBlock(page, KEY, "note-bar").locator(".organizer-fold__head"));
     await cancelEditing(page);
   }
 });

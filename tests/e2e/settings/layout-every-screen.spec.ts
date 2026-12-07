@@ -68,7 +68,7 @@ test("moves a card on an event tab without moving the tab (FLOW-278 AC1)", async
   await expect(block(page, "events.closeout", "finish")).toHaveAttribute("style", halfWidth);
   await page.reload();
   await expect(block(page, "events.closeout", "finish")).toHaveAttribute("style", halfWidth);
-  await expect(page.getByLabel("Final notes")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Final notes" })).toBeVisible();
 });
 
 test("saves the new style options and Default look restores the card (FLOW-278 AC3, FLOW-547)", async ({ page, browser }) => {

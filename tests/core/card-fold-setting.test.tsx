@@ -4,20 +4,33 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, it } from "vitest";
 import { TestAuth } from "../auth-provider";
 import { FoldableSections, Section } from "../../src/components/shared";
-import { BlockFoldConfigContext, FoldAllButton, FoldAllProvider, readFolded } from "../../src/components/shared/card-fold";
+import { BlockFoldConfigContext, BlockFoldContext, FoldAllButton, FoldAllProvider, readFolded } from "../../src/components/shared/card-fold";
 import type { CardFoldConfig } from "../../shared/layout";
 
-// FLOW-463: the Admin chooses which cards can collapse and how each starts.
+// FLOW-463: the Admin chooses how each card starts. FLOW-595: on a page grid
+// (the block's fold reporter) every card folds, whatever was saved.
 
 const mount = (node: ReactNode) => render(<TestAuth>{node}</TestAuth>);
 const inBlock = (fold: CardFoldConfig | null, node: ReactNode) => <BlockFoldConfigContext.Provider value={fold}>{node}</BlockFoldConfigContext.Provider>;
+// A page grid's block: the grid hands its outermost card a fold reporter.
+const onGrid = (fold: CardFoldConfig | null, node: ReactNode) => <BlockFoldContext.Provider value={() => {}}>{inBlock(fold, node)}</BlockFoldContext.Provider>;
 
 beforeEach(() => window.localStorage.clear());
 
-it("shows no arrow on a card set to can't collapse, even on a screen that folds its cards (AC1)", () => {
-  mount(<FoldableSections defaultOpen={false}>{inBlock({ allowed: false, start: "open" }, <Section title="Event details"><p>Venue</p></Section>)}</FoldableSections>);
-  expect(screen.queryByRole("button", { name: /fold event details/i })).not.toBeInTheDocument();
+it("on a page grid, a card saved as can't collapse still folds and starts as set (FLOW-595)", () => {
+  mount(<FoldableSections defaultOpen={false}>{onGrid({ allowed: false, start: "open" }, <Section title="Event details"><p>Venue</p></Section>)}</FoldableSections>);
+  expect(screen.getByRole("button", { name: "Fold Event details" })).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByText("Venue")).toBeVisible();
+});
+
+it("on a page grid, a card with no setting and no fold of its own in the code still folds (FLOW-595)", () => {
+  mount(onGrid(null, <Section title="Totals"><p>12</p></Section>));
+  expect(screen.getByRole("button", { name: "Fold Totals" })).toHaveAttribute("aria-expanded", "true");
+});
+
+it("off the page grid, the code decides as before", () => {
+  mount(inBlock({ allowed: false, start: "open" }, <Section title="Event details"><p>Venue</p></Section>));
+  expect(screen.queryByRole("button", { name: /fold event details/i })).not.toBeInTheDocument();
 });
 
 it("starts collapsed for someone who never folded it (AC2)", () => {
@@ -45,17 +58,17 @@ it("resets a remembered choice once when the Admin changes how it starts, then r
   expect(screen.getByText("Deposit")).toBeVisible();
 });
 
-it("Collapse all leaves cards that can't collapse open, and hides when no card can fold (AC4)", async () => {
+it("Collapse all folds every card on a page grid, and hides when no card can fold (AC4, FLOW-595)", async () => {
   const user = userEvent.setup();
   const view = mount(
     <FoldAllProvider>
       <FoldAllButton />
-      {inBlock({ allowed: false, start: "open" }, <Section title="Event details" collapsible><p>Venue</p></Section>)}
-      {inBlock({ allowed: true, start: "open", stamp: "s1" }, <Section title="Payments"><p>Deposit</p></Section>)}
+      {onGrid({ allowed: false, start: "open" }, <Section title="Event details" collapsible><p>Venue</p></Section>)}
+      {onGrid({ allowed: true, start: "open", stamp: "s1" }, <Section title="Payments"><p>Deposit</p></Section>)}
     </FoldAllProvider>,
   );
   await user.click(await screen.findByRole("button", { name: "Collapse" }));
-  expect(screen.getByText("Venue")).toBeVisible();
+  expect(screen.getByText("Venue")).not.toBeVisible();
   expect(screen.getByText("Deposit")).not.toBeVisible();
   view.unmount();
   mount(

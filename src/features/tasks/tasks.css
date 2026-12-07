@@ -6,9 +6,6 @@
   gap: 6px 16px;
   margin: 12px 0;
 }
-.task-detail dt {
-  color: var(--muted);
-}
 .task-detail dd {
   margin: 0;
   overflow-wrap: anywhere;
@@ -52,9 +49,6 @@
   flex: 1 1 220px;
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font: inherit;
 }
 button.back-link {
   padding: 0;
@@ -167,14 +161,12 @@ button.back-link {
 }
 
 /* The task tables (FLOW-345): pastel rows for overdue, due today and done (the
-   title struck through), and the colored Pick up / Drop buttons (FLOW-346). */
+   title struck through). Pick up and Drop are ordinary buttons (FLOW-597). */
 .table-card tr.task-row--overdue > td { background: var(--task-overdue-bg); }
 .table-card tr.task-row--today > td { background: var(--task-today-bg); }
 .table-card tr.task-row--done > td { background: var(--task-done-bg); }
 .task-row--done .task-title { text-decoration: line-through; }
 .task-title-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.btn.task-drop { background: var(--task-drop-bg); border-color: var(--task-drop-bg); color: #fff; }
-.btn.task-drop:hover:not(:disabled) { background: #78350f; border-color: #78350f; }
 .task-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .task-history { margin: 0; padding-left: 18px; }
 .task-deleted { display: flex; flex-direction: column; gap: 8px; }

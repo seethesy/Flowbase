@@ -199,7 +199,7 @@ test("marks the Active proposal of an event with two and tags an unfinished gene
   await expect(page.getByText(/more than one proposal|it should only have one/)).toHaveCount(0);
   const first = table.getByRole("row", { name: "Open Brunch proposal", exact: true });
   const other = table.getByRole("row", { name: "Open Brunch second proposal", exact: true });
-  await expect(first.getByText("Active", { exact: true })).toHaveCSS("background-color", "rgb(227, 246, 232)");
+  await expect(first.getByText("Active", { exact: true })).toHaveCSS("background-color", "rgb(220, 252, 231)");
   await expect(other.getByText("Active", { exact: true })).toHaveCount(0);
   await expect(first.getByRole("button", { name: /Make .* the active proposal/ })).toHaveCount(0);
   // AC3: Make active moves the mark, without opening the proposal.
