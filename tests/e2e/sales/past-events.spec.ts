@@ -29,8 +29,9 @@ test("Past Events splits past events into Past and Lost, newest first", async ({
     ],
   });
   await page.goto("/#/sales/past-events");
+  // FLOW-662: each title is an event bubble (a link to the event).
   await expect(page.getByRole("tab", { name: "Past" })).toHaveAttribute("aria-selected", "true");
-  const titles = page.locator("tbody tr").getByRole("button", { name: /^(Older finished|Newer closed|Never closed|Marked lost|Upcoming closed)$/ });
+  const titles = page.locator("tbody tr").getByRole("link", { name: /^(Older finished|Newer closed|Never closed|Marked lost|Upcoming closed)$/ });
   await expect(titles).toHaveText(["Newer closed", "Older finished"]);
 
   await page.getByRole("tab", { name: "Lost" }).click();
