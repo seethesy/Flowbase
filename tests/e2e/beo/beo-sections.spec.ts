@@ -7,7 +7,7 @@ import { mockAttachmentsApi } from "../mock-api";
 
 // Browser coverage for the BEO's schedule, setup photos, cleanup checklist, layout
 // images and the calendar's detail mode (FLOW-237, follow-up to FLOW-145, 146, 147
-// and 65). The data is seeded in the database; uploads go to the mocked R2.
+// and 65). The data is seeded in the database; uploads go to the mocked storage.
 const gala = () => ({ ...fallGala(), date: "2026-09-17", startTime: "17:00", endTime: "22:00" });
 
 async function seedBeo() {
@@ -66,7 +66,7 @@ test("the schedule and run-of-show tables list their rows in order", async ({ pa
 test("on a phone, setup photos can be added and the cleanup checklist checked off", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedBeo();
-  const r2 = await mockAttachmentsApi(page);
+  const bucket = await mockAttachmentsApi(page);
   // FLOW-601: the event's BEO card is on its Operations page.
   await page.goto(`/#/events/${gala().id}/operations`);
   const area = page.getByTestId("beo-setup-area").filter({ hasText: "Cocktail hour" });
@@ -76,7 +76,7 @@ test("on a phone, setup photos can be added and the cleanup checklist checked of
     buffer: Buffer.from(await png(page), "base64"),
   });
   await expect(area.getByRole("img", { name: /setup\.png/ })).toBeVisible();
-  expect(r2.starts()).toBe(1);
+  expect(bucket.starts()).toBe(1);
 
   const item = page.getByRole("checkbox", { name: "Strip linens" });
   await item.click();

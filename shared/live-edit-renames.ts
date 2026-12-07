@@ -736,7 +736,7 @@ export const liveEditRenames: LiveEditRenames = {
       "lead-detail.lead-detail.view-client",
       "lead-detail.lead-detail.view-event",
       "lead-detail.lead-facts.title",
-      // FLOW-503: the usage sources line no longer describes an R2 figure.
+      // FLOW-503: the usage sources line no longer describes the old storage figure.
       "usage.usage-page.worker-and-query-counts-are",
       // FLOW-523: the Word editor is read-only, so its Save, toolbar and
       // simplification warning are gone.

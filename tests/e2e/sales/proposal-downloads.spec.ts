@@ -34,7 +34,7 @@ function outsideRequests(page: Page) {
     const url = new URL(request.url());
     if (["data:", "blob:"].includes(url.protocol)) return;
     if (url.origin === new URL(page.url()).origin) return;
-    if (url.hostname.endsWith(".r2.cloudflarestorage.com") && url.pathname.includes("/proposal/gala/v1/")) return;
+    if (url.hostname.endsWith(".storage.supabase.co") && url.pathname.includes("/proposal/gala/v1/")) return;
     seen.push(request.url());
   });
   return seen;
@@ -44,7 +44,7 @@ test("downloads a .docx-only proposal version as Word and as a browser-made PDF"
   // Laying the .docx out and drawing its pages takes longer than a usual step.
   test.setTimeout(120_000);
   await seedProposal();
-  await page.route(/\.r2\.cloudflarestorage\.com\/.*proposal\/gala\/v1\/proposal\.docx/, (route) =>
+  await page.route(/\.storage\.supabase\.co\/.*proposal\/gala\/v1\/proposal\.docx/, (route) =>
     route.fulfill({ body: template, contentType: DOCX_TYPE, headers: { "Access-Control-Allow-Origin": "*" } }));
   await page.goto(`/#/proposals/${gala.proposal}`);
   const drawer = page.locator("#main-content");

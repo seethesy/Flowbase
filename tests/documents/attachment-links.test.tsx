@@ -39,10 +39,10 @@ const attachment = (
   urls:
     kind === "photo"
       ? {
-          thumb: `https://r2.example/${id}/thumb?sig=${signed}`,
-          display: `https://r2.example/${id}/display?sig=${signed}`,
+          thumb: `https://storage.example/${id}/thumb?sig=${signed}`,
+          display: `https://storage.example/${id}/display?sig=${signed}`,
         }
-      : { original: `https://r2.example/${id}/original?sig=${signed}` },
+      : { original: `https://storage.example/${id}/original?sig=${signed}` },
   urlsExpireAt: new Date(Date.now() + FIVE_MINUTES).toISOString(),
   createdAt: "2026-10-22T09:00:00.000Z",
 });

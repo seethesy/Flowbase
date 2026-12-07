@@ -26,10 +26,11 @@ const withDb: RunWithDb = (_env, run) => run(db);
 const objects = new Map<string, Uint8Array>();
 const env = {
   ASSETS: { fetch },
-  R2_ACCOUNT_ID: "acct",
-  R2_BUCKET: "flowbase-files",
-  R2_ACCESS_KEY_ID: "key",
-  R2_SECRET_ACCESS_KEY: "secret",
+  STORAGE_BUCKET: "files",
+  SUPABASE_S3_ENDPOINT: "https://test.storage.supabase.co/storage/v1/s3",
+  SUPABASE_S3_REGION: "us-east-1",
+  SUPABASE_S3_ACCESS_KEY_ID: "key",
+  SUPABASE_S3_SECRET_ACCESS_KEY: "secret",
   FILES: {
     head: async (key: string) => (objects.has(key) ? { size: objects.get(key)!.length } : null),
     get: async (key: string) => (objects.has(key) ? { arrayBuffer: async () => objects.get(key)!.slice().buffer } : null),

@@ -32,17 +32,17 @@ const brightside = event("4036", "Brightside Retreat", "2027-03-03", "p_creation
 const word = (name: string) => ({ name, mimeType: DOCX_TYPE, buffer: Buffer.from("PK synthetic proposal") });
 const pdf = (name: string) => ({ name, mimeType: PDF_TYPE, buffer: Buffer.from("%PDF-1.4 synthetic") });
 
-// The proposal version upload: the ticket points at /r2-mock/, the PUT succeeds
+// The proposal version upload: the ticket points at /storage-mock/, the PUT succeeds
 // and completing answers with the proposal as the API has it.
 async function mockProposalStorage(page: Page) {
-  await page.route("**/r2-mock/**", (route) => route.fulfill({ status: 200 }));
+  await page.route("**/storage-mock/**", (route) => route.fulfill({ status: 200 }));
   await page.route(/\/api\/proposals\/[^/]+\/versions/, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const [, , , proposalId, , versionId, action] = url.pathname.split("/");
     if (!versionId)
       return route.fulfill({ status: 201, json: { versionId: "00000000-0000-4000-8000-000000004030", expiresAt: new Date(Date.now() + 300_000).toISOString(),
-        uploads: [{ name: "docx", url: `${url.origin}/r2-mock/${proposalId}.docx`, headers: { "Content-Type": DOCX_TYPE } }] } });
+        uploads: [{ name: "docx", url: `${url.origin}/storage-mock/${proposalId}.docx`, headers: { "Content-Type": DOCX_TYPE } }] } });
     if (action === "complete") {
       const response = await page.request.get(`${url.origin}/api/proposals/${proposalId}`, { headers: { authorization: request.headers().authorization ?? "" } });
       return route.fulfill({ response });
@@ -115,13 +115,13 @@ test("five BEOs, Word and PDF, land on their events after review (AC2)", async (
   await seedRecords({ clients: [juniper()], events: [fallGala(), harbor, brunch, lunch, picnic] });
   await browserDb((db) => db.insert(s.beos).values({ eventId: fallGala().id }));
   const stored: string[] = [];
-  await page.route("**/r2-mock/**", (route) => route.fulfill({ status: 200 }));
+  await page.route("**/storage-mock/**", (route) => route.fulfill({ status: 200 }));
   await page.route("**/api/documents**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (request.method() === "POST" && url.pathname === "/api/documents") {
       stored.push(request.postDataJSON().recordId);
-      return route.fulfill({ json: { id: "d0000000-0000-4000-8000-000000004030", url: `${url.origin}/r2-mock/beo.docx`, headers: {} } });
+      return route.fulfill({ json: { id: "d0000000-0000-4000-8000-000000004030", url: `${url.origin}/storage-mock/beo.docx`, headers: {} } });
     }
     if (request.method() === "POST" && url.pathname.endsWith("/complete"))
       return route.fulfill({ json: { id: "d0000000-0000-4000-8000-000000004030", name: "BEO", docType: "beo", recordType: "event",

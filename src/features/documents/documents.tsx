@@ -223,7 +223,7 @@ export function DocumentsPage({ onlyType }: { onlyType?: DocumentType } = {}) {
   </>;
 }
 
-// A storage upload that never reached R2 shows the editable message (FLOW-331).
+// A storage upload that never reached storage shows the editable message (FLOW-331).
 const uploadError = (cause: unknown, unreachable: string) =>
   cause instanceof StorageUnreachableError ? unreachable : cause instanceof Error ? cause.message : String(cause);
 

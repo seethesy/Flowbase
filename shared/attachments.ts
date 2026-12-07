@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { localDate } from "./schema-primitives";
 
-// Attachments and photos (FLOW-42, ADR-08). The browser resizes photos to a
+// Attachments and photos (FLOW-42, ADR-28). The browser resizes photos to a
 // thumbnail and a display size and uploads only those; documents upload as-is.
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
 export const DOCUMENT_TYPES = [

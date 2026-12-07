@@ -13,8 +13,8 @@ const pdf = { name: "Gala menu.pdf", mimeType: "application/pdf", buffer: Buffer
 
 test("uploads a PDF proposal from Documents and marks one Active proposal per event", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  // The browser's PUT straight to storage (R2 isn't reachable in tests).
-  await page.route(/r2\.cloudflarestorage\.com/, (route) => route.fulfill({ status: 200, body: "" }));
+  // The browser's PUT straight to storage (Supabase Storage isn't reachable in tests).
+  await page.route(/\.storage\.supabase\.co\//, (route) => route.fulfill({ status: 200, body: "" }));
 
   // AC1: Documents › Upload, typed Proposal, asks for the event.
   await page.goto("/#/documents");

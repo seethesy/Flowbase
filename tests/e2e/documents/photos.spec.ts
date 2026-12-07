@@ -4,7 +4,7 @@ import { test, expect } from "../auth-fixture";
 import { choose } from "../dropdown";
 import type { Photo } from "../../../shared/photos";
 
-// Photo galleries (FLOW-271, FLOW-298). R2 transport and the photo API are
+// Photo galleries (FLOW-271, FLOW-298). Storage transport and the photo API are
 // mocked with synthetic photos; the app's own screens and upload code run as is.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
@@ -16,8 +16,8 @@ const blake = "71000000-0000-4000-8000-0000000000a2";
 
 // The mock serves each photo's links from the app's own origin.
 const links = (origin: string, id: string) => ({
-  thumb: `${origin}/r2-mock/${id}/thumb.jpg`,
-  display: `${origin}/r2-mock/${id}/display.jpg`,
+  thumb: `${origin}/storage-mock/${id}/thumb.jpg`,
+  display: `${origin}/storage-mock/${id}/display.jpg`,
 });
 function synthetic(overrides: Partial<Photo> & { id: string; title: string }): Photo {
   return {
@@ -47,7 +47,7 @@ async function mockPhotos(page: Page, photos: Photo[]) {
   const archived = new Map<string, Photo>();
   const folders: { id: string; name: string; createdAt: string }[] = [];
   const pending = new Map<string, { group: string; caption: string; photoDate?: string; photoFolderId?: string; fileName: string; recordId: string }>();
-  await page.route("**/r2-mock/**", (route) =>
+  await page.route("**/storage-mock/**", (route) =>
     route.fulfill({ status: 200, body: PNG, contentType: "image/png", headers: { "Access-Control-Allow-Origin": "*" } }));
   await page.route("**/api/photos**", async (route) => {
     const request = route.request();
@@ -109,7 +109,7 @@ async function mockPhotos(page: Page, photos: Photo[]) {
         json: {
           attachment: attachment(attachmentId, input),
           uploads: ["thumb", "display"].map((name) => ({
-            name, url: `${url.origin}/r2-mock/${attachmentId}/${name}.jpg`, headers: { "Content-Type": "image/jpeg" },
+            name, url: `${url.origin}/storage-mock/${attachmentId}/${name}.jpg`, headers: { "Content-Type": "image/jpeg" },
           })),
           expiresAt: "2099-01-01T00:00:00.000Z",
         },

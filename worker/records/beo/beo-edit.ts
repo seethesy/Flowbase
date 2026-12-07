@@ -176,15 +176,15 @@ export async function getAreaScene(db: Db, actor: Actor, eventId: string, areaId
 // Adds the layout areas of the venue, or of a past event at the same venue, that
 // this BEO doesn't have yet (FLOW-147). Names, notes and annotations come across;
 // the images (and the annotated PNG) of a past event's layout are copied to new
-// R2 keys, so the copy never shares objects with the area it came from, whose keys
-// are deleted when it is archived (FLOW-237). Without the R2 binding with get/put
-// (every environment but production) no images are copied.
+// storage keys, so the copy never shares objects with the area it came from, whose keys
+// are deleted when it is archived (FLOW-237). Without a file store with get/put
+// (Supabase Storage not configured) no images are copied.
 export async function copyLayout(db: Db, actor: Actor, env: Partial<Bindings>, eventId: string, input: LayoutCopyInput) {
   const copiedKeys: string[] = [];
   try {
     return await copyLayoutIn(db, actor, env, eventId, input, copiedKeys);
   } catch (error) {
-    // R2 isn't transactional: remove objects copied before the failure.
+    // Storage isn't transactional: remove objects copied before the failure.
     if (copiedKeys.length) await env.FILES?.delete(copiedKeys).catch(() => undefined);
     throw error;
   }

@@ -22,7 +22,7 @@ async function seedProposal() {
 
 async function storage(page: Page) {
   const uploads: Buffer[] = [];
-  await page.route(/\.r2\.cloudflarestorage\.com\//, async (route) => {
+  await page.route(/\.storage\.supabase\.co\//, async (route) => {
     if (route.request().method() === "PUT") {
       uploads.push(route.request().postDataBuffer() ?? Buffer.alloc(0));
       return route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*" } });
@@ -115,7 +115,7 @@ const png = async (page: Page) => Buffer.from(await page.evaluate(() => {
 
 test("three photos are added with captions, reordered, saved and reopened in that order (FLOW-517 AC5)", async ({ page }) => {
   await seedProposal();
-  const r2 = await mockAttachmentsApi(page);
+  const bucket = await mockAttachmentsApi(page);
   await storage(page);
   await page.goto(`/#/proposals/${gala.proposal}/edit?new=template`);
   await expect(page.getByText("0 of 12 photos")).toBeVisible();
@@ -123,7 +123,7 @@ test("three photos are added with captions, reordered, saved and reopened in tha
   await page.locator('input[type="file"][aria-label="Upload photos"]').setInputFiles(
     ["arch", "table", "dessert"].map((name) => ({ name: `${name}.png`, mimeType: "image/png", buffer: picture })));
   await expect(page.getByText("3 of 12 photos")).toBeVisible();
-  expect(r2.starts()).toBe(3);
+  expect(bucket.starts()).toBe(3);
 
   const captions = ["Ceremony arch", "Head table", "Dessert bar"];
   for (const [index, caption] of captions.entries()) await page.getByRole("textbox", { name: `Caption for photo ${index + 1}` }).fill(caption);

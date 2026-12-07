@@ -35,14 +35,15 @@ if (!url)
 const client = postgres(url, { max: 1 });
 const db = drizzle(client, { schema });
 const withDb: RunWithDb = (_env, run) => run(db);
-// What has "arrived" in the bucket, standing in for the R2 binding.
+// What has "arrived" in the bucket, standing in for the file store.
 const stored = new Map<string, number>();
 const env = {
   ASSETS: { fetch },
-  R2_ACCOUNT_ID: "acct",
-  R2_BUCKET: "flowbase-files",
-  R2_ACCESS_KEY_ID: "key",
-  R2_SECRET_ACCESS_KEY: "secret",
+  STORAGE_BUCKET: "files",
+  SUPABASE_S3_ENDPOINT: "https://test.storage.supabase.co/storage/v1/s3",
+  SUPABASE_S3_REGION: "us-east-1",
+  SUPABASE_S3_ACCESS_KEY_ID: "key",
+  SUPABASE_S3_SECRET_ACCESS_KEY: "secret",
   FILES: {
     head: async (key: string) =>
       stored.has(key) ? { size: stored.get(key) ?? 0 } : null,
@@ -313,7 +314,7 @@ const pdf = (fileName = "Gala proposal.pdf", size = 120_000) => ({
 const arrive = (ticket: ProposalUploadTicket, sizes: Record<string, number>) => {
   for (const upload of ticket.uploads) {
     const key = decodeURIComponent(
-      new URL(upload.url).pathname.replace("/flowbase-files/", ""),
+      new URL(upload.url).pathname.replace("/storage/v1/s3/files/", ""),
     );
     stored.set(key, sizes[upload.name]);
   }

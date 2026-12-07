@@ -3,7 +3,7 @@ import { putToStorage, STORAGE_UNREACHABLE, StorageUnreachableError } from "../.
 import { uploadDocument } from "../../src/services/documents";
 
 // Documents › Upload (FLOW-331): the storage PUT and its failures.
-const ticket = { id: "00000000-0000-4000-8000-0000000000a1", url: "https://acct.r2.cloudflarestorage.com/flowbase-files/documents/x/original.pdf?X-Amz-Signature=s", headers: { "Content-Type": "application/pdf" } };
+const ticket = { id: "00000000-0000-4000-8000-0000000000a1", url: "https://project.storage.supabase.co/storage/v1/s3/files/documents/x/original.pdf?X-Amz-Signature=s", headers: { "Content-Type": "application/pdf" } };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -31,7 +31,7 @@ it("removes the pending upload when the file can't reach storage, so no document
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push(`${init?.method ?? "GET"} ${url.replace(/\?.*/, "")}`);
-    if (url.startsWith("https://acct.r2")) throw new TypeError("Failed to fetch");
+    if (url.startsWith("https://project.storage.supabase.co")) throw new TypeError("Failed to fetch");
     if (url.endsWith("/api/documents")) return json(ticket, 201);
     if (url.endsWith(`/api/documents/${ticket.id}/cancel`)) return json({ id: ticket.id, cancelled: true });
     return json({ error: { code: "NOT_FOUND", message: "Not found" } }, 404);
@@ -40,7 +40,7 @@ it("removes the pending upload when the file can't reach storage, so no document
   await expect(uploadDocument(file, { name: "Synthetic", docType: "contract", recordType: "document" })).rejects.toBeInstanceOf(StorageUnreachableError);
   expect(calls.map((call) => call.replace(/^(\w+) https?:\/\/[^/]+/, "$1 "))).toEqual([
     "POST /api/documents",
-    "PUT /flowbase-files/documents/x/original.pdf",
+    "PUT /storage/v1/s3/files/documents/x/original.pdf",
     `POST /api/documents/${ticket.id}/cancel`,
   ]);
 });

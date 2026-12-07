@@ -33,7 +33,7 @@ async function seed() {
 }
 
 async function storage(page: Page) {
-  await page.route(/\.r2\.cloudflarestorage\.com\//, (route) =>
+  await page.route(/\.storage\.supabase\.co\//, (route) =>
     route.fulfill({ status: route.request().method() === "PUT" ? 200 : 404, headers: { "Access-Control-Allow-Origin": "*" } }));
 }
 

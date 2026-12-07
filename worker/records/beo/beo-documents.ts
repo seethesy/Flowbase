@@ -17,7 +17,7 @@ export function registerBeoDocuments(registry: JobRegistry) {
     const [structured] = await db.select({ id: beos.id }).from(beos)
       .where(and(eq(beos.eventId, eventId), isNull(beos.archivedAt), isNotNull(beos.document))).limit(1);
     if (structured) return;
-    if (!env?.FILES?.put) throw new Error("R2 binding is required to store approved BEO PDFs.");
+    if (!env?.FILES?.put) throw new Error("File storage is required to store approved BEO PDFs.");
     const bytes = await renderBeoPdf(content);
     const key = `beo/${eventId}/${approvalId}/beo.pdf`;
     await env.FILES.put(key, Uint8Array.from(bytes).buffer, { httpMetadata: { contentType: "application/pdf" } });

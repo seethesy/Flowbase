@@ -106,7 +106,7 @@ export const proposalsApi = {
     ),
 };
 
-// Checks the picked files, uploads the .docx and/or the PDF straight to R2
+// Checks the picked files, uploads the .docx and/or the PDF straight to storage
 // with their signed URLs, then completes the version. A file that can't reach
 // storage raises StorageUnreachableError (FLOW-381) and the pending version is
 // removed, so no half-uploaded version is left.

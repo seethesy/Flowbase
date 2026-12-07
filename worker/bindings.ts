@@ -18,17 +18,10 @@ export type Bindings = {
   INGEST_TOKEN_THUMBTACK?: string;
   // Nightly backup job reports (FLOW-652); only this token opens backup-runs.
   INGEST_TOKEN_BACKUP?: string;
-  // File storage (FLOW-42). Account id and bucket are vars in wrangler.jsonc; the
-  // R2 API token's key pair are Worker secrets used to sign upload/download URLs.
-  R2_ACCOUNT_ID?: string;
-  R2_BUCKET?: string;
-  R2_ACCESS_KEY_ID?: string;
-  R2_SECRET_ACCESS_KEY?: string;
-  // Storage provider (FLOW-499): "r2" (default when unset) or "supabase". With
-  // "supabase", files live in the STORAGE_BUCKET bucket on the project's
-  // Supabase Storage S3 endpoint (SUPABASE_S3_ENDPOINT and SUPABASE_S3_REGION
-  // are vars per environment; the key pair are Worker secrets, FLOW-498).
-  FILE_STORAGE_PROVIDER?: string;
+  // File storage (FLOW-499, FLOW-505): files live in the STORAGE_BUCKET bucket
+  // on the project's Supabase Storage S3 endpoint. SUPABASE_S3_ENDPOINT and
+  // SUPABASE_S3_REGION are vars per environment; the key pair are Worker
+  // secrets (FLOW-498) used to sign upload/download URLs.
   STORAGE_BUCKET?: string;
   SUPABASE_S3_ENDPOINT?: string;
   SUPABASE_S3_REGION?: string;
@@ -53,22 +46,26 @@ export type Bindings = {
   CF_ACCOUNT_ID?: string;
   CF_WORKER_NAME?: string;
   CF_HYPERDRIVE_ID?: string;
-  // Optional R2 binding to the same bucket: confirms uploads arrived and removes
-  // abandoned or long-archived files (FLOW-188). With the supabase provider the
-  // Worker replaces it with the Supabase backend (withFileStorage, FLOW-499).
-  FILES?: {
-    head: (key: string) => Promise<{ size: number } | null>;
-    delete: (keys: string | string[]) => Promise<void>;
-    // Used to copy a layout's images to new keys (FLOW-237). Absent in tests that
-    // don't exercise copying; without them images are not copied.
-    get?: (key: string) => Promise<{
-      arrayBuffer: () => Promise<ArrayBuffer>;
-      httpMetadata?: { contentType?: string };
-    } | null>;
-    put?: (
-      key: string,
-      value: ArrayBuffer,
-      options?: { httpMetadata?: { contentType?: string } },
-    ) => Promise<unknown>;
-  };
+  // The file store (withFileStorage, worker/attachments/s3.ts): confirms uploads
+  // arrived and removes abandoned or long-archived files (FLOW-188). Absent when
+  // Supabase Storage isn't configured, and in tests that don't need it.
+  FILES?: FileStore;
+};
+
+// Server-side operations on the files bucket (FLOW-499), backed by Supabase
+// Storage's S3 endpoint (supabaseFiles in worker/attachments/s3.ts).
+export type FileStore = {
+  head: (key: string) => Promise<{ size: number } | null>;
+  delete: (keys: string | string[]) => Promise<void>;
+  // Used to copy a layout's images to new keys (FLOW-237). Absent in tests that
+  // don't exercise copying; without them images are not copied.
+  get?: (key: string) => Promise<{
+    arrayBuffer: () => Promise<ArrayBuffer>;
+    httpMetadata?: { contentType?: string };
+  } | null>;
+  put?: (
+    key: string,
+    value: ArrayBuffer,
+    options?: { httpMetadata?: { contentType?: string } },
+  ) => Promise<unknown>;
 };

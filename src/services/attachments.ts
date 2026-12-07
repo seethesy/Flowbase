@@ -94,7 +94,7 @@ async function prepare(file: File) {
   }
 }
 
-// Validates, resizes, uploads each variant straight to R2 with its signed URL,
+// Validates, resizes, uploads each variant straight to storage with its signed URL,
 // then marks the attachment complete.
 export async function uploadAttachment(
   file: File,
@@ -138,7 +138,7 @@ export class StorageUnreachableError extends Error {
   }
 }
 
-// PUTs a file to its signed R2 URL. Only PUT and the ticket's headers (just
+// PUTs a file to its signed storage URL. Only PUT and the ticket's headers (just
 // Content-Type), which the bucket's CORS rule allows (docs/features/attachments.md);
 // no credentials, so the rule needs no Allow-Credentials.
 export async function putToStorage(url: string, headers: Record<string, string>, body: Blob | undefined) {

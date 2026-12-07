@@ -4,8 +4,8 @@ import type { Db, DbLike } from "../../db/client";
 import { attachments, notifications, proposalVersions, settings, smsOutbox, usageCounters, users } from "../../db/schema";
 import { enqueueJob } from "../../jobs/queue";
 
-// FLOW-503: storage_bytes (Supabase Storage) replaced r2_bytes; migration 0123
-// renamed its saved figure and alerts.
+// FLOW-503: storage_bytes (Supabase Storage) replaced the old file store's
+// metric; migration 0123 renamed its saved figure and alerts.
 export const usageMetrics = ["worker_requests", "db_queries", "storage_bytes",
   "supabase_bytes", "github_minutes", "sms_messages"] as const;
 export type UsageMetric = typeof usageMetrics[number];

@@ -19,7 +19,7 @@ test("a large phone photo is resized in the browser and only the resized copies 
   page,
 }) => {
   await seedRecords();
-  const r2 = await mockAttachmentsApi(page);
+  const bucket = await mockAttachmentsApi(page);
   await openNewVenue(page);
   // A noisy 2400×1500 PNG compresses badly, like a ~10 MB phone photo.
   const base64 = await page.evaluate(() => {
@@ -41,11 +41,11 @@ test("a large phone photo is resized in the browser and only the resized copies 
     buffer: original,
   });
   await expect(page.getByRole("img", { name: "IMG_0042.png" })).toBeVisible();
-  expect(r2.puts.map((put) => put.key.split("/")[1]).sort()).toEqual([
+  expect(bucket.puts.map((put) => put.key.split("/")[1]).sort()).toEqual([
     "display",
     "thumb",
   ]);
-  for (const put of r2.puts) {
+  for (const put of bucket.puts) {
     expect(put.type).toBe("image/jpeg");
     expect(put.size).toBeLessThan(original.length / 4);
   }
@@ -55,7 +55,7 @@ test("unsupported files are rejected before anything uploads", async ({
   page,
 }) => {
   await seedRecords();
-  const r2 = await mockAttachmentsApi(page);
+  const bucket = await mockAttachmentsApi(page);
   await openNewVenue(page);
   await page.getByLabel("Add to Aerial images").setInputFiles({
     name: "notes.txt",
@@ -63,6 +63,6 @@ test("unsupported files are rejected before anything uploads", async ({
     buffer: Buffer.from("not a photo"),
   });
   await expect(page.getByRole("alert")).toContainText("Only photos");
-  expect(r2.starts()).toBe(0);
-  expect(r2.puts).toEqual([]);
+  expect(bucket.starts()).toBe(0);
+  expect(bucket.puts).toEqual([]);
 });

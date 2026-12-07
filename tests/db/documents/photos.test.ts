@@ -19,10 +19,11 @@ const withDb: RunWithDb = (_env, run) => run(db);
 const stored = new Map<string, number>();
 const env = {
   ASSETS: { fetch },
-  R2_ACCOUNT_ID: "acct",
-  R2_BUCKET: "flowbase-files",
-  R2_ACCESS_KEY_ID: "key",
-  R2_SECRET_ACCESS_KEY: "secret",
+  STORAGE_BUCKET: "files",
+  SUPABASE_S3_ENDPOINT: "https://test.storage.supabase.co/storage/v1/s3",
+  SUPABASE_S3_REGION: "us-east-1",
+  SUPABASE_S3_ACCESS_KEY_ID: "key",
+  SUPABASE_S3_SECRET_ACCESS_KEY: "secret",
   FILES: { head: async (key: string) => (stored.has(key) ? { size: stored.get(key) ?? 0 } : null) },
 };
 const signedIn = (userId: string, role: Role) => {
@@ -102,7 +103,7 @@ async function upload(
   const ticket = (await started.json()) as UploadTicket;
   for (const entry of ticket.uploads)
     stored.set(
-      decodeURIComponent(new URL(entry.url).pathname.replace("/flowbase-files/", "")),
+      decodeURIComponent(new URL(entry.url).pathname.replace("/storage/v1/s3/files/", "")),
       entry.name === "thumb" ? 18_000 : 240_000,
     );
   const done = await caller("POST", `/api/attachments/${ticket.attachment.id}/complete`);

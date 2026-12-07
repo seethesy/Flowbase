@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly Flowbase backup (FLOW-30, ADR-22). Runs from the private ops repo
+# Nightly Flowbase backup (FLOW-30, ADR-28). Runs from the private ops repo
 # (ops-templates/backup.yml); see docs/restore.md. Never run it with secrets in
 # this repo. In order:
 #   1. pg_dump the public and drizzle schemas.
