@@ -272,16 +272,19 @@ export async function dragPoint(frame: Locator) {
 export async function pressFrame(frame: Locator, shift = false) {
   const page = frame.page();
   // No clear spot (a small element its content fills): its corner, as before.
-  const at = await dragPoint(frame).catch(async () => {
+  const point = () => dragPoint(frame).catch(async () => {
     const box = (await frame.boundingBox())!;
     return { x: box.x + 3, y: box.y + 3 };
   });
+  const at = await point();
   if (shift) await page.keyboard.down("Shift");
   await page.mouse.click(at.x, at.y);
   if (shift) await page.keyboard.up("Shift");
   // FLOW-578: an element in a nested grid takes a press per organizer around it.
+  // Measured again each time: a card that is still loading can move or grow.
   for (let more = 0; !shift && more < 3 && (await frame.getAttribute("data-selected")) !== "true"; more += 1) {
     await page.waitForTimeout(550);
-    await page.mouse.click(at.x, at.y);
+    const again = await point();
+    await page.mouse.click(again.x, again.y);
   }
 }
