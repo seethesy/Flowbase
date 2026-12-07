@@ -43,15 +43,17 @@ test("the status changes in the dropdown under the title; the Status card is gon
   const saved = page.waitForResponse((response) =>
     response.url().endsWith(`/api/events/${fallGala().id}/status`) && response.request().method() === "POST");
   await status.click();
-  await page.getByRole("listbox").last().getByRole("option", { name: "Preparation", exact: true }).click();
+  // FLOW-692 AC2: Preparation is no longer offered.
+  await expect(page.getByRole("listbox").last().getByRole("option", { name: "Preparation", exact: true })).toHaveCount(0);
+  await page.getByRole("listbox").last().getByRole("option", { name: "Finished", exact: true }).click();
   expect((await saved).ok()).toBeTruthy();
-  await expect(status).toHaveAttribute("data-value", "preparation");
+  await expect(status).toHaveAttribute("data-value", "finished");
   await page.reload();
-  await expect(status).toHaveAttribute("data-value", "preparation");
+  await expect(status).toHaveAttribute("data-value", "finished");
   // Event history remains reachable on Operations.
   await page.goto(`/#/events/${fallGala().id}/operations`);
   await card(page, "History").getByRole("button", { name: "Unfold History" }).click();
-  await expect(page.getByRole("list", { name: "Status history" }).getByText("Closed → Preparation")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Status history" }).getByText("Closed → Finished")).toBeVisible();
 });
 
 databaseTest("a viewer who may not change the status sees the plain pill (AC2)", async ({ page }) => {

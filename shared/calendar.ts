@@ -32,30 +32,29 @@ const wallClock = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 
 // FLOW-265 AC1: the calendar shows events at Negotiation or later. Lost events
 // and earlier pipeline stages stay on the Sales screens.
-export const calendarEventStatuses = ["negotiation", "closing", "closed", "preparation", "finished"] as const satisfies readonly EventStatus[];
+export const calendarEventStatuses = ["negotiation", "closing", "closed", "finished"] as const satisfies readonly EventStatus[];
 export type CalendarEventStatus = (typeof calendarEventStatuses)[number];
 
 // FLOW-354: the calendar groups those statuses into four plain ones, in this
 // order. The events keep their real status; only the calendar's legend, chips
 // and status filter use these. The events table keeps the pipeline status.
-// FLOW-373: Pending, Confirmed, Prep, Done and Lost. FLOW-380: Pending is
+// FLOW-373: Pending, Confirmed, Done and Lost (FLOW-692: Prep went with the
+// Preparation status; a filter saved with it reads as Confirmed). FLOW-380: Pending is
 // Negotiation and Closing only; Inquiry to Proposal Sent never show anywhere in
 // the Events tab (they stay on Leads, Sales and Event Details). The upcoming-
 // events table also lists Lost events (calendarListStatuses); the calendar grid
 // keeps its statuses.
-export const calendarStatusGroups = ["pending", "confirmed", "preparation", "done", "lost"] as const;
+export const calendarStatusGroups = ["pending", "confirmed", "done", "lost"] as const;
 export type CalendarStatusGroup = (typeof calendarStatusGroups)[number];
 export const calendarStatusGroupLabels: Record<CalendarStatusGroup, string> = {
   pending: "Pending",
   confirmed: "Confirmed",
-  preparation: "Prep",
   done: "Done",
   lost: "Lost",
 };
 export const calendarGroupStatuses: Record<CalendarStatusGroup, readonly EventStatus[]> = {
   pending: ["negotiation", "closing"],
   confirmed: ["closed"],
-  preparation: ["preparation"],
   done: ["finished"],
   lost: ["lost"],
 };
@@ -171,7 +170,11 @@ export const calendarFilterKeys = ["status", "type", "owner", "staff", "venue", 
 export type CalendarFilterKey = (typeof calendarFilterKeys)[number];
 const filterList = z.array(z.string().max(200)).max(100).default([]);
 export const calendarFilterSchema = z.object({
-  status: z.array(z.enum(calendarStatusGroups)).max(20).default([]),
+  // FLOW-692: a filter saved with the old Prep group reads as Confirmed.
+  status: z.preprocess(
+    (value) => (Array.isArray(value) ? [...new Set(value.map((group) => (group === "preparation" ? "confirmed" : group)))] : value),
+    z.array(z.enum(calendarStatusGroups)).max(20),
+  ).default([]),
   type: filterList,
   owner: filterList,
   staff: filterList,
@@ -204,7 +207,8 @@ export function matchesCalendarFilter(
 }
 
 // The filters as address parameters (comma-separated) and back. An older link's
-// single pipeline status filters by its calendar status (FLOW-354). Layers are
+// single pipeline status filters by its calendar status (FLOW-354), and the old
+// Prep group by Confirmed (FLOW-692). Layers are
 // "none" when the viewer turned every one off, so the default doesn't come back.
 export function calendarFilterToParams(filter: CalendarFilter): Record<CalendarFilterKey, string> {
   return {
@@ -219,7 +223,8 @@ export function calendarFilterToParams(filter: CalendarFilter): Record<CalendarF
 export function calendarFilterFromParams(params: { get(key: string): string | null }): CalendarFilter {
   const list = (key: CalendarFilterKey) => [...new Set((params.get(key) ?? "").split(",").filter(Boolean))];
   const status = [...new Set(list("status").map((value) =>
-    calendarStatusGroups.includes(value as CalendarStatusGroup) ? (value as CalendarStatusGroup) : calendarStatusGroup(value),
+    calendarStatusGroups.includes(value as CalendarStatusGroup) ? (value as CalendarStatusGroup)
+      : value === "preparation" ? "confirmed" : calendarStatusGroup(value),
   ).filter((value): value is CalendarStatusGroup => value !== null))];
   return {
     status,

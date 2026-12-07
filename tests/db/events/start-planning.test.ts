@@ -315,22 +315,21 @@ describe("preparation steps (FLOW-133, FLOW-606)", () => {
     expect((await sam.call("POST", `/api/events/${event.id}/planning/start`)).status).toBe(404);
   });
 
-  it("makes no second set when the event is reopened and closed again, and Preparation starts nothing", async () => {
+  it("makes no second set when the event is reopened and closed again, and Finished starts nothing", async () => {
     const { event } = await seed("negotiation");
     await close(event.id);
     await runJobs();
     await sam.send("POST", `/api/events/${event.id}/status`, { status: "negotiation" });
     await sam.send("POST", `/api/events/${event.id}/status`, { status: "closed" });
-    await sam.send("POST", `/api/events/${event.id}/status`, { status: "preparation" });
     await runJobs();
     expect(await db.select().from(schema.jobs).where(eq(schema.jobs.type, "planning.step"))).toHaveLength(7);
     expect((await db.select().from(schema.beos).where(eq(schema.beos.eventId, event.id)))).toHaveLength(1);
     expect((await db.select().from(schema.eventPlanningSteps).where(eq(schema.eventPlanningSteps.eventId, event.id)))).toHaveLength(7);
     expect(names(await pullList(event.id))).toHaveLength(4);
 
-    // Choosing Preparation on an event that never reached Closed starts nothing.
+    // Choosing Finished on an event that never reached Closed starts nothing.
     const other = await seed("negotiation");
-    await sam.send("POST", `/api/events/${other.event.id}/status`, { status: "preparation" });
+    await sam.send("POST", `/api/events/${other.event.id}/status`, { status: "finished" });
     expect((await admin.send<PlanningProgress>("GET", `/api/events/${other.event.id}/planning`)).started).toBe(false);
   });
 

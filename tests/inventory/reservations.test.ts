@@ -35,7 +35,6 @@ describe("FLOW-76 hold windows and status", () => {
     expect(holdStatusForEvent("p_creation")).toBe("tentative");
     expect(holdStatusForEvent("closing")).toBe("tentative");
     expect(holdStatusForEvent("closed")).toBe("confirmed");
-    expect(holdStatusForEvent("preparation")).toBe("confirmed");
     expect(holdStatusForEvent("lost")).toBe("released");
   });
 

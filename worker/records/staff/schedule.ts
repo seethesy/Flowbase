@@ -51,7 +51,7 @@ const clock = (instant: Date) => formatBusinessTime(utcToBusinessTime(instant).t
 
 // The sheet shows booked events (Closed onward) and internal shifts, plus any
 // other event that already has roles (FLOW-617: the staffing plan of booked jobs).
-const BOOKED = ["closed", "preparation", "finished"] as const;
+const BOOKED = ["closed", "finished"] as const;
 // How far back "Show past" reaches.
 const PAST_DAYS = 90;
 

@@ -35,7 +35,7 @@ afterAll(async () => {
 
 async function event(values: Partial<typeof schema.events.$inferInsert> = {}) {
   const [row] = await db.insert(schema.events).values({
-    title: "Docs gala", startsAt: new Date("2026-12-31T18:00:00Z"), status: "preparation",
+    title: "Docs gala", startsAt: new Date("2026-12-31T18:00:00Z"), status: "closed",
     contactName: "Alex Example", contactEmail: "alex@example.com", paymentMethod: "zelle", guestCount: 40, ...values,
   }).returning();
   return row;

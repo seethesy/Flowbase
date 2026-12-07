@@ -53,7 +53,7 @@ describe("Events importer (FLOW-299)", () => {
     expect(describeEventRow(at(4)).summary).not.toContain("client");
     expect(at(8).status).toBe("finished");
     expect(describeEventRow(at(8)).summary).toContain("event and client (unless one matches)");
-    expect(at(9).status).toBe("preparation");
+    expect(at(9).status).toBe("closed"); // FLOW-692: "Preparation" imports as Closed.
     expect(describeEventRow(at(4)).notes).toEqual(["No start time; set to 12:00 PM."]);
   });
 

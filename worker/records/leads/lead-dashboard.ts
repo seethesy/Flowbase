@@ -17,8 +17,8 @@ import { visibleLeads } from "./leads";
 const DEFAULT_DAYS = 30;
 
 // Events at Closed (paid and signed) or a later stage count as closed business.
-const isClosed = sql`${events.status} in ('closed', 'preparation', 'finished')`;
-const isConverted = sql`${events.status} in ('closing', 'closed', 'preparation', 'finished')`;
+const isClosed = sql`${events.status} in ('closed', 'finished')`;
+const isConverted = sql`${events.status} in ('closing', 'closed', 'finished')`;
 const count = (condition?: SQL) =>
   condition
     ? sql<number>`(count(*) filter (where ${condition}))::int`

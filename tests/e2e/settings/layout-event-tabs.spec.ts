@@ -17,7 +17,7 @@ const sections = [
 for (const [pageKey, id, name] of sections) {
   test(`FLOW-280: ${pageKey} saves independently for another user`, async ({ page, browser }) => {
     await seedRecords({ clients: [juniper()], events: [fallGala()] });
-    await browserDb((db) => db.update(s.events).set({ status: "preparation" }).where(eq(s.events.id, fallGala().id)));
+    await browserDb((db) => db.update(s.events).set({ status: "closed" }).where(eq(s.events.id, fallGala().id)));
     const path = `/#/events/${fallGala().id}${pageKey === "events.payments" ? "" : "/operations"}`;
     await page.goto(path);
     await startEditing(page);

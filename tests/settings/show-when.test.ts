@@ -13,9 +13,9 @@ const docWith = (block: Record<string, unknown>): LayoutDoc =>
 
 describe("pipeline status (AC1)", () => {
   const atOrAfterClosing: Condition = { field: "status", op: "at_or_after", value: "closing" };
-  it("orders the pipeline Inquiry → … → Closed, Preparation, Finished, with Lost apart", () => {
+  it("orders the pipeline Inquiry → … → Closed, Finished, with Lost apart", () => {
     expect(pipelineOrder(fieldDef("events", "status")!)).toEqual([
-      "inquiry", "pitching", "p_creation", "p_sent", "negotiation", "closing", "closed", "preparation", "finished",
+      "inquiry", "pitching", "p_creation", "p_sent", "negotiation", "closing", "closed", "finished",
     ]);
     expect(conditionKind(fieldDef("events", "status")!)).toBe("pipeline");
   });

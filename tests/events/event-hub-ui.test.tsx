@@ -182,16 +182,16 @@ it("changes the status from the dropdown under the title (FLOW-350 AC2)", async 
   const base = fetched.getMockImplementation()!;
   fetched.mockImplementation(async (input, init) =>
     String(input) === `/api/events/${eventId}/status` && init?.method === "POST"
-      ? Response.json({ ...event, status: "preparation" })
+      ? Response.json({ ...event, status: "finished" })
       : base(input, init));
   const status = await screen.findByRole("combobox", { name: "Event status" });
   expect(status).toHaveAttribute("data-value", "closed");
   expect(screen.queryByRole("button", { name: "Change status" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Status" })).not.toBeInTheDocument();
-  await choose(user, status, "preparation");
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "Event status" })).toHaveAttribute("data-value", "preparation"));
+  await choose(user, status, "finished");
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Event status" })).toHaveAttribute("data-value", "finished"));
   const post = fetched.mock.calls.find(([url, init]) => String(url) === `/api/events/${eventId}/status` && init?.method === "POST");
-  expect(JSON.parse(String(post![1]!.body))).toEqual({ status: "preparation", reason: "" });
+  expect(JSON.parse(String(post![1]!.body))).toEqual({ status: "finished", reason: "" });
 });
 
 it("shows a plain status pill to everyone else (FLOW-350 AC2)", async () => {

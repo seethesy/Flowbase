@@ -95,7 +95,6 @@ describe("pairing and the summary", () => {
     expect(importedProposalStage("p_sent")).toBe("p_sent");
     expect(importedProposalStage("inquiry")).toBe("inquiry");
     expect(importedProposalStage("finished")).toBe("closed");
-    expect(importedProposalStage("preparation")).toBe("closed");
     expect(importedProposalStage(null)).toBe("p_creation");
   });
 });

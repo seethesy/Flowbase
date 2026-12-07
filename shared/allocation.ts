@@ -10,8 +10,8 @@ import { addLocalDays } from "./time";
 // and orders and stores the result (worker/records/inventory/allocations.ts).
 
 // Events at Closed or later whose requirements become allocations (FLOW-85, FLOW-56):
-// Closed and Preparation. A Finished or Lost event no longer needs stock set aside.
-export const allocatedEventStatuses = ["closed", "preparation"] as const satisfies readonly EventStatus[];
+// Closed. A Finished or Lost event no longer needs stock set aside.
+export const allocatedEventStatuses = ["closed"] as const satisfies readonly EventStatus[];
 
 export const requirementBases = ["fixed", "per_guest"] as const;
 export const requirementBasisSchema = z.enum(requirementBases);

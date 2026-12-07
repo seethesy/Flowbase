@@ -87,9 +87,9 @@ afterAll(async () => {
   await client.end();
 });
 
-// A gala in Preparation with 100 plates and 10 napkin packs pulled, and a stocked
+// A Closed gala (FLOW-692: closeout is offered on any Closed event) with 100 plates and 10 napkin packs pulled, and a stocked
 // Warehouse and Pantry.
-async function setup(status: "preparation" | "closed" = "preparation") {
+async function setup(status: "closed" | "negotiation" = "closed") {
   const { id: clientId } = await sam.send<Client>(
     "POST", "/api/clients", { name: `Juniper ${crypto.randomUUID().slice(0, 6)}`, kind: "organization", contacts: [] }, 201,
   );
@@ -174,11 +174,11 @@ describe("closeout and returns (FLOW-157)", () => {
     expect(await db.select().from(schema.eventCloseouts)).toEqual([]);
   });
 
-  it("needs every line, an event in Preparation and a manager", async () => {
+  it("needs every line, a Closed event and a manager (FLOW-692 AC3)", async () => {
     const { gala, plateLine } = await setup();
     expect((await manager.call("POST", `/api/events/${gala.id}/closeout`, { lines: [{ lineId: plateLine.id, returned: 100 }] })).status).toBe(409);
     expect((await jamie.call("POST", `/api/events/${gala.id}/closeout`, { lines: [] })).status).toBe(403);
-    const early = await setup("closed");
+    const early = await setup("negotiation");
     expect((await manager.call("POST", `/api/events/${early.gala.id}/closeout`, {
       lines: [{ lineId: early.plateLine.id, returned: 100 }, { lineId: early.napkinLine.id, used: 0 }],
     })).status).toBe(409);

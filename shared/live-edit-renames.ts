@@ -348,8 +348,10 @@ export const liveEditRenames: LiveEditRenames = {
       // card loads under its own title now).
       "event-planning.event-planning-section.equipment-stock",
       "event-planning.planning-sections.equipment-stock",
-      // FLOW-434: a time is one typed box; emptying it clears the time.
-      "shared.time-input.clear",
+      // FLOW-691: a time is hour, minute and AM | PM; the one typed box's
+      // placeholder and "Use a time like 7:30 PM" message went with it.
+      "shared.time-input.placeholder",
+      "shared.time-input.use-a-time-like",
       // FLOW-447: the Documents row's "None yet" text and "+N" proposals link
       // (each type is now a button, greyed out when nothing is attached).
       "events.docs.none-yet",

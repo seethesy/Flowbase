@@ -7,11 +7,12 @@ import * as s from "../../../worker/db/schema";
 // Post-event closeout and returns (FLOW-157) on a phone.
 test.use({ viewport: { width: 390, height: 844 } });
 
+// FLOW-692 AC1/AC3: a Closed event (the fixture's status) can be closed out at
+// any time; closing out sets Finished.
 test("returns 38 of 40 chairs with 2 damaged and finishes the event", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await seedInventory({ items: [chairs()] });
   await browserDb(async (db) => {
-    await db.update(s.events).set({ status: "preparation" }).where(eq(s.events.id, fallGala().id));
     const [list] = await db.insert(s.pullLists).values({ eventId: fallGala().id }).returning();
     await db.insert(s.pullListLines).values({
       pullListId: list.id,

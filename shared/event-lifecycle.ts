@@ -2,7 +2,8 @@ import { eventStatusSchema, type EventStatus } from "./core-records";
 
 // Event lifecycle (FLOW-56):
 // inquiry → pitching → P Creation → P Sent → negotiation → closing →
-// closed → preparation → finished | lost.
+// closed → finished | lost. FLOW-692: there is no Preparation; closeout
+// moves a Closed event to Finished.
 // The system moves an event along the forward chain automatically (A1); those
 // moves are the only ones it may make. A person may override to any other status
 // at any time, and only Admin or the event's salesperson may do that (A2).
