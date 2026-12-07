@@ -15,6 +15,7 @@ import {
   Section,
   ErrorText,
   FormDrawer,
+  RecordBubble,
   rowOpenProps,
 } from "../../components/shared";
 import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
@@ -90,7 +91,7 @@ export function EventProposalsSection({
         <EventProposalPlan key={proposal.id} proposal={proposal} />
       ))}
       {contracts.data && contracts.data.length > 0 && <section><h3><T id="event-proposals.event-proposals-section.signed-contracts">Signed contracts</T></h3><ul>{contracts.data.map((contract) => <li key={contract.id}><T id="event-proposals.event-proposals-section.and" values={{ stamp: stamp(contract.signedAt), clientSigner: contract.clientSigner, salespersonSigner: contract.salespersonSigner }}>{"{stamp} · {clientSigner} and {salespersonSigner}"}</T></li>)}</ul></section>}
-      {addendums.data && addendums.data.length > 0 && <section aria-label="Addendums"><h3><T id="event-proposals.event-proposals-section.addendums">Addendums</T></h3><ul>{addendums.data.map((addendum) => <li key={addendum.id}>{addendum.signedAt ? <T id="event-proposals.event-proposals-section.signed" values={{ stamp: stamp(addendum.signedAt) }}>{"Signed {stamp}"}</T> : <T id="event-proposals.event-proposals-section.open-sent" values={{ stamp: stamp(addendum.sentAt) }}>{"Open · sent {stamp}"}</T>} · <Link to={proposalPath(addendum.proposalId)}><T id="event-proposals.event-proposals-section.proposal-version" values={{ proposalVersionId: addendum.proposalVersionId }}>{"Proposal version {proposalVersionId}"}</T></Link><T id="event-proposals.event-proposals-section.change-log-entries" values={{ count: addendum.changeIds.length }}>{" · {count} change log entries "}</T>{can("addendums.record") && !addendum.signedAt && <SignAddendum eventId={event.id} addendumId={addendum.id} onSigned={() => addendums.reload()} />}</li>)}</ul></section>}
+      {addendums.data && addendums.data.length > 0 && <section aria-label="Addendums"><h3><T id="event-proposals.event-proposals-section.addendums">Addendums</T></h3><ul>{addendums.data.map((addendum) => <li key={addendum.id}>{addendum.signedAt ? <T id="event-proposals.event-proposals-section.signed" values={{ stamp: stamp(addendum.signedAt) }}>{"Signed {stamp}"}</T> : <T id="event-proposals.event-proposals-section.open-sent" values={{ stamp: stamp(addendum.sentAt) }}>{"Open · sent {stamp}"}</T>} · <RecordBubble kind="proposal" id={addendum.proposalId}><T id="event-proposals.event-proposals-section.proposal-version" values={{ proposalVersionId: addendum.proposalVersionId }}>{"Proposal version {proposalVersionId}"}</T></RecordBubble><T id="event-proposals.event-proposals-section.change-log-entries" values={{ count: addendum.changeIds.length }}>{" · {count} change log entries "}</T>{can("addendums.record") && !addendum.signedAt && <SignAddendum eventId={event.id} addendumId={addendum.id} onSigned={() => addendums.reload()} />}</li>)}</ul></section>}
       {creating && (
         <ProposalForm
           heading={<T id="event-proposals.event-proposals-section.new-proposal">New proposal</T>}

@@ -1,0 +1,47 @@
+/* FLOW-662: one look for every record name that opens its page. The name wraps
+   inside the bubble instead of spilling out of its cell. */
+.record-bubble {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 9px;
+  border: 1px solid var(--record-bubble-border);
+  border-radius: var(--record-bubble-radius);
+  background: var(--record-bubble-bg);
+  color: var(--record-bubble-fg);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.record-bubble:hover {
+  background: var(--record-bubble-bg-hover);
+  border-color: var(--record-bubble-border-hover);
+  color: var(--record-bubble-fg);
+  text-decoration: none;
+}
+.record-bubble:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.record-bubble__icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+}
+.record-bubble__name { min-width: 0; }
+/* Two or more bubbles in one cell (several assignees) sit on a wrapping row. */
+.record-bubbles {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}

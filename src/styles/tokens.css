@@ -14,6 +14,14 @@
   --warning: #92400e;
   --error: #a91e34;
   --info: #1d4ed8;
+  /* Record bubble (FLOW-662): a record's name that opens its page. Pale green
+     with a thin green edge, so it never reads as a solid Status bubble. */
+  --record-bubble-bg: #eef6f0;
+  --record-bubble-bg-hover: #dcece1;
+  --record-bubble-border: #c9dfd0;
+  --record-bubble-border-hover: #327459;
+  --record-bubble-fg: #1f5a40;
+  --record-bubble-radius: 999px;
   /* Structured proposal editor's colour key (FLOW-517). */
   --doc-locked: #8a918d;
   --doc-field: #0f766e;

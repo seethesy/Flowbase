@@ -3,11 +3,11 @@ import { useNavigate } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { editsSchedule, type ShiftRow, type TimeOff } from "../../../shared/schedule";
 import { formatBusinessDate, formatBusinessInstant, utcToBusinessTime } from "../../../shared/time";
-import { Plural, T, useCopy } from "../../app/copy";
+import { T, useCopy } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { DataTable, ErrorText, FormField, LoadingSkeleton, PageHeader, Section } from "../../components/shared";
+import { DataTable, ErrorText, FormField, LoadingSkeleton, PageHeader, RecordBubble, Section } from "../../components/shared";
 import { Button } from "../../components/ui/button";
 import { SegmentedControl } from "../../components/ui/segmented-control";
 import { queryClient } from "../../app/queryClient";
@@ -23,10 +23,11 @@ import { ScheduleGrid } from "./schedule-grid";
 import { StaffingSheet } from "./staffing-sheet";
 
 // Staffing › Schedule. Admin and Sales Manager plan the crew in the staffing
-// sheet (List, FLOW-617) or the week Grid (FLOW-618), then Publish (FLOW-620).
-// Everyone has My shifts (FLOW-410: published shifts only; a row opens the
-// event's Staff section) and their own availability and time off (FLOW-619),
-// and the pinned Notes card (FLOW-355).
+// sheet (List, FLOW-617: a read-only View until Edit, FLOW-663) or the week Grid
+// (FLOW-618). An assignment is live once saved, and the person is told
+// automatically (FLOW-665). Everyone has My shifts (FLOW-410; a row opens the
+// event's Staff section), their own availability and time off (FLOW-619), and
+// the pinned Notes card (FLOW-355).
 
 const dateLabel = formatBusinessDate;
 const today = () => utcToBusinessTime(new Date()).date;
@@ -37,7 +38,9 @@ function shiftColumns(): ColumnDef<ShiftRow, unknown>[] {
   return [
     { id: "date", header: "Date", accessorFn: (shift) => shift.date, cell: ({ row }) => dateLabel(row.original.date),
       meta: { csv: (shift) => formatBusinessDate(shift.date) } },
-    { id: "event", header: "Event", accessorFn: (shift) => shift.eventName },
+    // FLOW-662: the event is a record bubble; the rest of the row opens its Staff section.
+    { id: "event", header: "Event", accessorFn: (shift) => shift.eventName,
+      cell: ({ row }) => <RecordBubble kind="event" id={row.original.eventId}>{row.original.eventName}</RecordBubble> },
     { id: "position", header: "Position", accessorFn: (shift) => shift.position },
     // FLOW-617: the role's time as typed on the staffing sheet.
     { id: "time", header: "Time", accessorFn: (shift) => shift.time, cell: ({ row }) => row.original.time || "—" },
@@ -163,54 +166,33 @@ function MyTimeOff() {
 
 type View = "list" | "grid";
 
-function PublishButton() {
-  const sheet = useResource(["schedule", "unpublished"], async () => (await scheduleApi.unpublished()).count);
-  const [message, setMessage] = useState<"" | "published" | "nothing">("");
-  const [notified, setNotified] = useState(0);
-  const [error, setError] = useState("");
-  const count = sheet.data ?? 0;
-  const publish = async () => {
-    setError("");
-    try {
-      const result = await scheduleApi.publish();
-      setNotified(result.notified);
-      setMessage(result.published ? "published" : "nothing");
-      void queryClient.invalidateQueries({ queryKey: ["schedule"] });
-    } catch (cause) {
-      setError((cause as Error).message);
-    }
-  };
-  return (
-    <span className="schedule-publish">
-      <Button disabled={!count} onClick={() => void publish()}>
-        <T id="schedule.publish.button" values={{ count }}>{"Publish ({count})"}</T>
-      </Button>
-      {message === "published" && <span role="status"><Plural id="schedule.publish.done" count={notified} one="Published. {count} person notified." other="Published. {count} people notified." /></span>}
-      {message === "nothing" && <span role="status"><T id="schedule.publish.nothing">Nothing to publish.</T></span>}
-      {error && <ErrorText message={error} />}
-    </span>
-  );
-}
-
 export function StaffingSchedulePage() {
   const { actor } = usePermissions();
   const editor = editsSchedule(actor);
   const [view, setView] = useState<View>("list");
+  // FLOW-663: the List opens in View every time; Edit isn't remembered.
+  const [editing, setEditing] = useState(false);
   const listLabel = useCopy("schedule.view.list", "List");
   const gridLabel = useCopy("schedule.view.grid", "Grid");
+  const editLabel = useCopy("schedule.edit.label", "Edit the schedule");
+  const doneLabel = useCopy("schedule.edit.done-label", "Done editing the schedule");
   return (
     <>
       <PageHeader pageKey="staffing.schedule" eyebrow={<T id="notes.schedule.eyebrow">Staffing</T>} title={<T id="notes.schedule.title">Schedule</T>}>
         {editor && <LayoutItem id="schedule.view" name="List / Grid">
-          <SegmentedControl label="View" value={view} onChange={setView}
+          <SegmentedControl label="View" value={view} onChange={(next) => { setView(next); setEditing(false); }}
             options={[{ value: "list", label: listLabel }, { value: "grid", label: gridLabel }]} />
         </LayoutItem>}
-        {editor && <LayoutItem id="schedule.publish" name="Publish"><PublishButton /></LayoutItem>}
+        {editor && view === "list" && <LayoutItem id="schedule.edit" name="Edit / Done">
+          {editing
+            ? <Button aria-label={doneLabel} onClick={() => setEditing(false)}><T id="schedule.edit.done">Done</T></Button>
+            : <Button variant="outline" aria-label={editLabel} onClick={() => setEditing(true)}><T id="schedule.edit.button">Edit</T></Button>}
+        </LayoutItem>}
       </PageHeader>
       <PageGrid pageKey="staffing.schedule">
         {editor && <Block id="staffing" name="Staffing" h={24}>
           <Section title={view === "list" ? <T id="schedule.staffing.title">Staffing sheet</T> : <T id="schedule.week.title">Week</T>}>
-            {view === "list" ? <StaffingSheet /> : <ScheduleGrid />}
+            {view === "list" ? <StaffingSheet editing={editing} /> : <ScheduleGrid />}
           </Section>
         </Block>}
         <Block id="my-shifts" name="My shifts" h={14}><MyShifts /></Block>

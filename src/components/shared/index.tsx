@@ -42,6 +42,8 @@ import { RowNavigator, rowLinkProps } from "./row-link";
 import { useBackState } from "../../app/back-state";
 import { Link, type NavigateFunction } from "react-router-dom";
 export { DateTimeCell, dateTimeSortKey, instantLabels, instantParts } from "./date-time-cell";
+export { AutoGrowTextarea, autoGrowHeight } from "./auto-grow-textarea";
+export { InsideRecordLink, RecordBubble, recordHref, recordKindOf, recordKinds, type RecordKind } from "./record-bubble";
 export { fromRowControl, rowOpenProps, ROW_CONTROLS } from "./row-open";
 import { ErrorText } from "./error-text";
 export { ErrorText };
@@ -70,6 +72,7 @@ import { fieldAvailable } from "../../../shared/field-availability";
 import { useTableWidths } from "./table-widths";
 import type { SourceKey } from "../../../shared/fields/types";
 import { BlockFoldClaimContext, BlockFoldConfigContext, BlockFoldContext, FoldAllContext, SectionFoldContext, useCardFold } from "./card-fold";
+import { InsideRecordLink } from "./record-bubble";
 export { Button };
 
 // List export (FLOW-48). A column's CSV value is its accessor's value unless meta.csv
@@ -728,7 +731,7 @@ function DataTableView<Row>({
                       /* FLOW-614: a real link, so the browser opens it in a new
                          tab on Ctrl/Cmd-click or a middle-click. */
                       <Link className="table-link" to={rowHref(row.original)}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        <InsideRecordLink>{flexRender(cell.column.columnDef.cell, cell.getContext())}</InsideRecordLink>
                       </Link>
                     ) : i === 0 && onRow && !cell.column.columnDef.meta?.opensRecord ? (
                       /* FLOW-369: with no Open column a first cell that isn't an
@@ -737,10 +740,10 @@ function DataTableView<Row>({
                         className="table-link"
                         onClick={(event) => { if (!fromRowControl(event)) onRow(row.original); }}
                       >
-                        {flexRender(
+                        <InsideRecordLink>{flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext(),
-                        )}
+                        )}</InsideRecordLink>
                       </button>
                     ) : (
                       flexRender(cell.column.columnDef.cell, cell.getContext())

@@ -5,7 +5,6 @@ import {
   sheetEventUpdateSchema,
   sheetRoleCreateSchema,
   sheetRoleUpdateSchema,
-  editsSchedule,
   timeOffInputSchema,
 } from "../../../shared/schedule";
 import { requirePermission } from "../../auth";
@@ -16,18 +15,16 @@ import {
   addTimeOff,
   listMyShifts,
   listTimeOff,
-  publishSchedule,
   removeRole,
   removeTimeOff,
   scheduleWeek,
   staffingSheet,
   updateRole,
-  unpublishedCount,
   updateSheetEvent,
 } from "../../records/staff/schedule";
 
 // Staffing › Schedule, mounted at /api/schedule. My shifts and one's own time
-// off for everyone who can see the directory; the sheet, the Grid and Publish
+// off for everyone who can see the directory; the sheet and the Grid
 // for Admin and Sales Manager (the record functions refuse everyone else).
 export function scheduleRoutes(options: { withDb?: RunWithDb }) {
   const routes = new Hono<AppEnv>();
@@ -69,15 +66,6 @@ export function scheduleRoutes(options: { withDb?: RunWithDb }) {
     if (from !== undefined && !localDate.safeParse(from).success) throw new ApiError(400, "INVALID_REQUEST", "Choose a valid week.");
     return c.json(await record(c, (db, actor) => scheduleWeek(db, actor, from)));
   });
-
-  // Publish (FLOW-620): how many roles changed since the last one, and Publish.
-  routes.get("/unpublished", requirePermission("staff.read"), async (c) =>
-    c.json(await record(c, async (db, actor) => {
-      if (!editsSchedule(actor)) throw new ApiError(403, "FORBIDDEN", "Only Admins and Sales Managers publish the schedule.");
-      return { count: await unpublishedCount(db) };
-    })));
-  routes.post("/publish", requirePermission("events.write"), async (c) =>
-    c.json(await record(c, (db, actor) => publishSchedule(db, actor))));
 
   // Availability and time off (FLOW-619). ?all=1: everyone's (Admin, Sales Manager).
   routes.get("/time-off", requirePermission("staff.read"), async (c) =>

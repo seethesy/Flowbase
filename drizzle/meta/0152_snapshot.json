@@ -1,6 +1,6 @@
 {
-  "id": "bed93df6-f8d7-482e-a3ec-257af2b74674",
-  "prevId": "b46841ac-4eea-417d-aab6-74e2ac3135ab",
+  "id": "0d2e69bc-77d5-466b-b3ce-d4618e474cf1",
+  "prevId": "71aaf056-6a58-4968-862d-36af04ae05fc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8336,6 +8336,18 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "notified_assignee_id": {
+          "name": "notified_assignee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notified_detail": {
+          "name": "notified_detail",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -8359,6 +8371,21 @@
           "columns": [
             {
               "expression": "published_assignee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "event_staff_slots_notified_idx": {
+          "name": "event_staff_slots_notified_idx",
+          "columns": [
+            {
+              "expression": "notified_assignee_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -8452,6 +8479,19 @@
           "tableFrom": "event_staff_slots",
           "columnsFrom": [
             "published_assignee_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "event_staff_slots_notified_assignee_id_users_id_fk": {
+          "name": "event_staff_slots_notified_assignee_id_users_id_fk",
+          "tableFrom": "event_staff_slots",
+          "columnsFrom": [
+            "notified_assignee_id"
           ],
           "tableTo": "users",
           "columnsTo": [

@@ -19,6 +19,7 @@ import { cleanupAttachments } from "../attachments/cleanup";
 import { cleanupJobs } from "./cleanup";
 import { emitAddendumReminders } from "../records/sales/contracts";
 import { scanProductionAlerts } from "../records/events/production-alerts";
+import { sendScheduleNotices } from "../records/staff/schedule";
 import { registerGoogleCalendar, sweepGoogleCalendars } from "../records/events/google-calendar";
 import { JobRegistry, runDueJobs, type RunOptions } from "./queue";
 
@@ -45,7 +46,7 @@ export function createJobRegistry(options: NotificationOptions = {}) {
 }
 
 // Which sweeps a tick runs (FLOW-307), from the tick's scheduled time, never the
-// clock: every 5 minutes the due-task sweeps, the job batch and the Google
+// clock: every 5 minutes the due-task sweeps, the schedule notices, the job batch and the Google
 // Calendar sweep; at :00, :15, :30 and :45 also the full production-alert scan;
 // at :00 also reminders, collector health, usage and cleanup. Every sweep is
 // state-based and idempotent, so a slower cadence only delays it. `everything`
@@ -104,6 +105,8 @@ export async function runScheduledJobs(
     };
     const tasksDue = await sweep("tasks_due", () => emitDueTaskEvents(db, now));
     const tasksDueSoon = await sweep("tasks_due_soon", () => emitDueSoonTaskEvents(db, now));
+    // FLOW-665: staff whose roles have been quiet for 10 minutes hear about them.
+    const scheduleNotices = await sweep("schedule_notices", () => sendScheduleNotices(db, now));
     const ran = await sweep("jobs", () => runDueJobs(db, registry, { ...options, env }));
     const googleSyncs = await sweep("google_calendar", () => sweepGoogleCalendars(db, now));
     const productionAlerts = work.productionScan
@@ -127,7 +130,7 @@ export async function runScheduledJobs(
     }
     // Every run ends by writing the isolate's pending counts (FLOW-305).
     if (!provider) await sweep("usage_flush", () => flushUsage(db));
-    return { tasksDue, tasksDueSoon, googleSyncs, productionAlerts, ...hourly, ...ran,
+    return { tasksDue, tasksDueSoon, scheduleNotices, googleSyncs, productionAlerts, ...hourly, ...ran,
       ...(failedSweeps.length ? { failedSweeps } : {}) };
   });
   console.log(JSON.stringify({ event: "jobs_run", ...work, ...summary }));
