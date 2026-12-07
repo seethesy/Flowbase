@@ -86,10 +86,10 @@ describe("Thumbtack webhook intake (FLOW-108)", () => {
     expect(await db.select().from(ingestReceipts)).toHaveLength(2);
   });
 
-  // FLOW-660: leads stored by the first mapper had only their id. Migration 0149
+  // FLOW-660: leads stored by the first mapper had only their id. Migration 0150
   // re-runs the Thumbtack receipts; the lead fills in and keeps its status and
   // received time.
-  it("fills in a stored blank lead when migration 0149 re-runs its receipt", async () => {
+  it("fills in a stored blank lead when migration 0150 re-runs its receipt", async () => {
     await thumbtack(fixture("lead-v4"));
     await runDueJobs(db, registry);
     const [stored] = await selectLeads(db);
@@ -106,7 +106,7 @@ describe("Thumbtack webhook intake (FLOW-108)", () => {
       })
       .where(eq(events.id, stored.id));
     await db.execute(
-      sql.raw(readFileSync("drizzle/0149_flow_660_reparse_thumbtack.sql", "utf8")),
+      sql.raw(readFileSync("drizzle/0150_flow_660_reparse_thumbtack.sql", "utf8")),
     );
     expect(await db.select().from(ingestReceipts)).toEqual([
       expect.objectContaining({ processedAt: null }),
