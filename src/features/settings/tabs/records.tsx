@@ -19,28 +19,47 @@ import { LayoutRow } from "../../../app/live-edit/layout-row";
 import { SettingsFieldBox, SettingsFields } from "../settings-fields";
 import { EventCardsSettingsCard } from "../event-cards-settings";
 import { DrinkPackagesCard } from "../drink-packages";
+import { settingsCardLink } from "../../../../shared/settings-tabs";
 import "../event-records-settings.css";
 
-// Lists, per-guest ratios, pull-list buffer and event cards on the left; fields, categories and
-// locations on the right; drink packages and imports full width below
-// (FLOW-472, FLOW-483, FLOW-484).
-const columns: CodeColumns = {
-  columns: [["lists", "ratio-defaults", "pull-list-buffer", "event-cards"], ["fields", "categories", "locations"]],
-  below: ["drink-packages", "imports"],
+// Settings › Records split into four tabs (FLOW-626): Lists, Events,
+// Inventory and Imports, each its own page layout. The cards are those of the
+// Records tab (FLOW-472, FLOW-483, FLOW-484) with the same permissions;
+// shared/settings-tabs.ts lists which card each tab holds.
+const inventoryColumns: CodeColumns = {
+  columns: [["categories", "locations"], ["ratio-defaults", "pull-list-buffer"]],
+  below: ["drink-packages"],
 };
+const eventsColumns: CodeColumns = { columns: [["fields"], ["event-cards"]] };
 
-export function RecordsTab() {
-  const permissions = usePermissions();
-  const manage = permissions.can("settings.manage");
-  return <PageGrid pageKey="settings.records" columns={columns}>
+export function ListsTab() {
+  return <PageGrid pageKey="settings.lists">
     <Block id="lists" name="Lists" h={20}><ListSettings /></Block>
-    {manage && <Block id="ratio-defaults" name="Per-guest ratio defaults" h={10}><RatioDefaultsCard /></Block>}
-    {manage && <Block id="pull-list-buffer" name="Pull list buffer" h={5}><PullListBufferCard /></Block>}
-    {manage && <Block id="event-cards" name="Event cards" h={14}><EventCardsSettingsCard /></Block>}
+  </PageGrid>;
+}
+
+export function EventsSettingsTab() {
+  const manage = usePermissions().can("settings.manage");
+  return <PageGrid pageKey="settings.events" columns={eventsColumns}>
     <Block id="fields" name="Fields" h={14}><FieldsCard /></Block>
+    {manage && <Block id="event-cards" name="Event cards" h={14}><EventCardsSettingsCard /></Block>}
+  </PageGrid>;
+}
+
+export function InventorySettingsTab() {
+  const manage = usePermissions().can("settings.manage");
+  return <PageGrid pageKey="settings.inventory" columns={inventoryColumns}>
     <Block id="categories" name="Categories and types" h={12}><CategoriesCard /></Block>
     <Block id="locations" name="Locations" h={12}><LocationsCard /></Block>
+    {manage && <Block id="ratio-defaults" name="Per-guest ratio defaults" h={10}><RatioDefaultsCard /></Block>}
+    {manage && <Block id="pull-list-buffer" name="Pull list buffer" h={5}><PullListBufferCard /></Block>}
     {manage && <Block id="drink-packages" name="Drink packages" h={16}><DrinkPackagesCard /></Block>}
+  </PageGrid>;
+}
+
+export function ImportsTab() {
+  const permissions = usePermissions();
+  return <PageGrid pageKey="settings.imports">
     {permissions.can("imports.run") && <Block id="imports" name="Imports" h={14}><ImportsCard /></Block>}
   </PageGrid>;
 }
@@ -90,7 +109,7 @@ function ListSettings() {
   return (
     <Section title={<T id="settings.list-settings.lists">Lists</T>} collapsible>
       <LayoutRow rowKey="lists.hint"><p className="settings-hint">
-        <T id="settings.list-settings.the-choices-offered-in-forms">{"The choices offered in forms. Archived values stay on records that already use them but can't be picked for new ones. Inventory locations are managed on "}</T><Link to="/settings?view=records"><T id="settings.list-settings.inventory-locations">Locations</T></Link><T id="settings.list-settings.bar-categories-are-built-in">; bar categories are built in.</T>
+        <T id="settings.list-settings.the-choices-offered-in-forms">{"The choices offered in forms. Archived values stay on records that already use them but can't be picked for new ones. Inventory locations are managed on "}</T><Link to={settingsCardLink("locations")}><T id="settings.list-settings.inventory-locations">Locations</T></Link><T id="settings.list-settings.bar-categories-are-built-in">; bar categories are built in.</T>
       </p></LayoutRow>
       <SaveMessages error={save.error} notice={save.notice} />
       <LayoutRow rowKey="lists.picker"><FormField label={<T id="settings.list-settings.list">List</T>}>

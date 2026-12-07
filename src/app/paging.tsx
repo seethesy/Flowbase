@@ -39,6 +39,9 @@ export async function loadEveryPage<T>(
 // sends; a new key loads its first page and loadMore appends the next. The rows
 // for the previous filters stay on screen while the new first page loads, and a
 // response for filters that have since changed never replaces the newer list.
+// FLOW-636: `loading` is only the first load (no rows yet); a re-fetch with rows
+// on screen (other filters, a search, a reload) is `refreshing`, which tables
+// show by dimming their rows under a thin bar instead of a spinner.
 export function usePagedList<T>(
   key: QueryKey,
   load: (cursor?: string) => Promise<Page<T>>,
@@ -57,7 +60,8 @@ export function usePagedList<T>(
     data: isRefused(query.error)
       ? undefined
       : query.data?.pages.flatMap((page) => page.rows),
-    loading: query.isFetching && !query.isFetchingNextPage,
+    loading: query.isFetching && !query.isFetchingNextPage && query.data === undefined,
+    refreshing: query.isFetching && !query.isFetchingNextPage && query.data !== undefined,
     loadingMore: query.isFetchingNextPage,
     error: query.error?.message,
     hasMore: query.hasNextPage,

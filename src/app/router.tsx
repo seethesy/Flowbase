@@ -328,7 +328,7 @@ export const getRouter = () =>
         { path: "/inventory/supplies", element: <Navigate to="/inventory" replace /> },
         { path: "/inventory/counts", element: <Navigate to="/inventory" replace /> },
         { path: "/inventory/counts/:id", element: <CountMode /> },
-        { path: "/inventory/sections", element: <Navigate to="/settings?view=records" replace /> },
+        { path: "/inventory/sections", element: <Navigate to="/settings?view=inventory" replace /> },
         { path: "/inventory/:id", element: <InventoryDetail /> },
         { path: "/recipes", element: <RecipeList /> },
         { path: "/kitchen/overview", element: <KitchenOverviewPage /> },
@@ -380,20 +380,22 @@ export const getRouter = () =>
         { path: "/reports", element: <Navigate to="/sales/time-tracking" replace /> },
         { path: "/reports/operations", element: <Navigate to="/sales/time-tracking" replace /> },
         // Imports left the Inventory heading for Settings (FLOW-290/291); its
-        // list is the Records tab's Imports card since FLOW-472, and old
-        // /imports links land there.
-        { path: "/settings/imports", element: <Navigate to="/settings?view=records" replace /> },
+        // list is the Imports tab's card since FLOW-626 (FLOW-472 put it on
+        // Records), and old /imports links land there.
+        { path: "/settings/imports", element: <Navigate to="/settings?view=imports" replace /> },
         { path: "/settings/imports/files/proposals", element: <ProposalFileImport /> },
         { path: "/settings/imports/files/beos", element: <BeoFileImport /> },
         // FLOW-614: one import's page, with its record.
         { path: "/settings/imports/log/:id", element: <ImportLogPage /> },
         { path: "/settings/imports/:module", element: <ImportPage /> },
-        { path: "/imports", element: <Navigate to="/settings?view=records" replace /> },
+        { path: "/imports", element: <Navigate to="/settings?view=imports" replace /> },
         { path: "/imports/:id", element: <LegacyRoute to="/settings/imports" /> },
         { path: "/settings", element: <SettingsPage /> },
-        // FLOW-471/472/475: former Settings pages, now cards on its tabs.
-        ...["/settings/fields", "/settings/inventory-categories", "/settings/locations"].map((path) => ({
-          path, element: <Navigate to="/settings?view=records" replace />,
+        // FLOW-471/472/475: former Settings pages, now cards on its tabs
+        // (FLOW-626: the tab that holds each card).
+        { path: "/settings/fields", element: <Navigate to="/settings?view=events" replace /> },
+        ...["/settings/inventory-categories", "/settings/locations"].map((path) => ({
+          path, element: <Navigate to="/settings?view=inventory" replace />,
         })),
         ...["/settings/users", "/settings/permissions"].map((path) => ({
           path, element: <Navigate to="/settings?view=staff" replace />,

@@ -733,7 +733,7 @@ export const recordPages: Record<string, { source: SourceKey; fieldCards: string
 export const settingsFieldCards: Record<string, string[]> = {
   "settings.company": ["company", "defaults", "sms-settings"],
   "settings.staff": ["invite"],
-  "settings.records": ["ratio-defaults", "pull-list-buffer"],
+  "settings.inventory": ["ratio-defaults", "pull-list-buffer"],
 };
 
 // Built-in cards whose values the Admin can edit (FLOW-279), keyed

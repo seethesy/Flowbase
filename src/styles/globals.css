@@ -3752,6 +3752,16 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   display: flex;
   gap: 6px;
 }
+/* FLOW-635: the Flowbase colors in named groups, the pointed or focused
+   swatch's name under them (a line kept even when empty, so nothing moves). */
+.layout-palette-group .layout-swatches { margin-bottom: 4px; }
+.layout-palette-name {
+  display: block;
+  min-height: 16px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: var(--text);
+}
 /* FLOW-456: Your colors under the Flowbase colors, each with a small ✕. */
 .layout-palette-custom {
   margin-bottom: 6px;

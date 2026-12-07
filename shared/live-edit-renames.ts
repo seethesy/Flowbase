@@ -101,6 +101,8 @@ export const liveEditRenames: LiveEditRenames = {
       "production.overview.cancel",
       "production.overview.readiness-questions",
       "production.overview.save-answer",
+      // FLOW-626: Settings › Records became the Lists, Events, Inventory and Imports tabs.
+      "settings.records.title",
       // FLOW-613: the calendar's personal saved views.
       "calendar.calendar-page.clear-my-view",
       "calendar.calendar-page.save-my-view",
@@ -677,6 +679,18 @@ export const liveEditRenames: LiveEditRenames = {
       "events.detail/timeline",
       "events.detail/trucks",
 
+      // FLOW-626: Records' cards moved to the Lists, Events, Inventory and
+      // Imports tabs (shared/settings-tabs.ts); migration 0136 moved their
+      // saved layout with them.
+      "settings.records/categories",
+      "settings.records/drink-packages",
+      "settings.records/event-cards",
+      "settings.records/fields",
+      "settings.records/imports",
+      "settings.records/lists",
+      "settings.records/locations",
+      "settings.records/pull-list-buffer",
+      "settings.records/ratio-defaults",
       // FLOW-487: the Bar plan card, replaced by the Drinks card.
       "events.detail/bar-plan",
       // FLOW-471/472/475: blocks of the retired Settings sub-pages.

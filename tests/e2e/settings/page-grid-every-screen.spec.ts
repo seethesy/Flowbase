@@ -24,12 +24,14 @@ const screens = [
   "/recipes", "/kitchen/overview", "/kitchen/menus", "/recipes/client", "/events", "/events/overview", "/calendar",
   "/beos", "/day-of", "/production", "/venues", "/vendors", "/staff", "/staffing/schedule", "/staffing/payroll",
   "/marketing", "/kitchen/photos", "/documents", "/profile", "/tasks", "/tasks/all", "/tasks/templates", "/sops",
-  "/reports", "/settings", "/settings?view=staff", "/settings?view=records", "/settings?view=history",
+  "/reports", "/settings", "/settings?view=staff", "/settings?view=lists", "/settings?view=events", "/settings?view=inventory",
+  "/settings?view=imports", "/settings?view=connections", "/settings?view=history",
   // Not /settings/collector or /reports/operations (which shows the collector's
   // health): their SMS outbox endpoint has no shared response contract yet,
   // which the fixture rejects on any visit.
   // FLOW-471/472/475: Users, Roles & permissions, Fields, Locations, Categories,
-  // Imports and Archived are cards on the Staff, Records and History tabs.
+  // Imports and Archived are cards on the Staff, History and (FLOW-626) Lists,
+  // Events, Inventory and Imports tabs.
   "/settings/usage", "/settings/operations",
 ];
 

@@ -63,16 +63,16 @@ describe("live-edit editability coverage (FLOW-392)", () => {
     for (const [page, block, card] of [
       ["settings.company", "company", "company"], ["settings.company", "defaults", "defaults"],
       ["settings.company", "sms-settings", "sms-settings"], ["settings.staff", "invite", "invite"],
-      ["settings.records", "ratio-defaults", "ratio-defaults"],
+      ["settings.inventory", "ratio-defaults", "ratio-defaults"],
     ]) {
       expect(blockParts[`${page}/${block}`]?.fieldCards).toContain(card);
       expect(fixedBlocks[`${page}/${block}`]).toBeUndefined();
     }
     for (const [page, block, table] of [
       ["settings.staff", "staff-access", "settings.staff-access"],
-      ["settings.records", "locations", "settings.locations"],
-      ["settings.records", "categories", "settings.categories"],
-      ["settings.records", "imports", "settings.import-log"],
+      ["settings.inventory", "locations", "settings.locations"],
+      ["settings.inventory", "categories", "settings.categories"],
+      ["settings.imports", "imports", "settings.import-log"],
       ["settings.history", "deleted-records", "settings.deleted-records"],
       ["settings.history", "history", "settings.settings-history"],
     ]) {
@@ -136,7 +136,7 @@ describe("live-edit editability coverage (FLOW-392)", () => {
   });
 
   it("makes the Settings, list, library and report cards cards of parts (FLOW-530 AC3)", () => {
-    for (const key of ["settings.company/email-settings", "settings.staff/roles", "settings.records/event-cards", "settings.records/lists",
+    for (const key of ["settings.company/email-settings", "settings.staff/roles", "settings.events/event-cards", "settings.lists/lists",
       "settings.history/roles", "settings.usage/limits", "settings.collector/sites", "settings.operations/jobs", "notifications.settings/preferences",
       "imports.detail/columns", "imports.files/files", "documents.detail/preview",
       "reports.operations/leads", "sales.reports/pipeline", "sales.tracker/table", "sales.time-tracking/time",

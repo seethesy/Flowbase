@@ -158,3 +158,13 @@
 .settings-category h3 { margin: 0; font-size: 0.95rem; }
 /* Recent changes' Changes cell: one line per field. */
 .settings-changes { margin: 0; padding-left: 1rem; }
+
+/* Settings › Connections (FLOW-627): one card per outside service. */
+.connection-card { display: grid; gap: var(--space-2); }
+.connection-card p { margin: 0; }
+.connection-status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--muted); }
+.connection-status--connected { color: var(--success); }
+.connection-status--problem { color: var(--warning); }
+.connection-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.connection-detail { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+.connection-setup ol { margin: 8px 0; padding-left: 20px; }

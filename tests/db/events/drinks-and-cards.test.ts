@@ -290,7 +290,7 @@ it("FLOW-601: deployment replaces only Event layouts, and subsequent saves survi
   const keys = ["events.detail", "events.operations"];
   await db.delete(schema.uiLayout).where(inArray(schema.uiLayout.pageKey, keys));
   await db.insert(schema.uiLayout).values(keys.map((pageKey) => ({ pageKey, layout })));
-  const reset = readFileSync("drizzle/0137_flow_601_reset_event_layout.sql", "utf8");
+  const reset = readFileSync("drizzle/0138_flow_601_reset_event_layout.sql", "utf8");
   await db.execute(sql.raw(reset));
   expect((await db.select().from(schema.uiLayout).where(inArray(schema.uiLayout.pageKey, keys))).map((row) => row.pageKey)).toEqual(["events.operations"]);
   await db.insert(schema.uiLayout).values({ pageKey: "events.detail", layout });

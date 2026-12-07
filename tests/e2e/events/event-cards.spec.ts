@@ -48,7 +48,7 @@ databaseTest("shows the event's choice to everyone; a user without Events write 
 
 test("Settings › Records › Event cards sets which cards an event shows until the event says otherwise (AC4)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto("/#/settings?view=records");
+  await page.goto("/#/settings?view=events");
   const settings = page.locator("section.panel", { has: heading(page, "Event cards") });
   await settings.scrollIntoViewIfNeeded();
   // Defaults: everything on except Drinks, Bar Pull List and Misc Pull List.
