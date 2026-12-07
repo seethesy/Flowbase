@@ -73,33 +73,62 @@ async function checkEditMode(
   expect(writes).toHaveLength(1);
 }
 
-test("inventory item Edit mode follows the layout (FLOW-415 AC1, AC2, AC4)", async ({ page }) => {
+// FLOW-607/608: the inventory item and staff pages have no page-wide Edit; a
+// fact card's own Edit turns only that card into a form, so a field moved into
+// a "This record" card stays text there. Save is one request; Cancel discards.
+async function checkCardEdit(
+  page: Page,
+  { api, factsCard, moved, facts, factsValue, hidden }: { api: RegExp; factsCard: string; moved: string; facts: string; factsValue: string; hidden?: string },
+) {
+  const block = page.locator(`[data-block-id="${factsCard}"]`);
+  const factsLocator = page.locator(`[data-field-card="${factsCard}"]`);
+  const card = page.locator('[data-card-id="card-1"]');
+  await expect(card).toBeVisible();
+  await expect(page.locator(".page-heading").getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await block.getByRole("button", { name: "Edit", exact: true }).first().click();
+  await expect(factsLocator.getByLabel(facts, { exact: true })).toBeVisible();
+  await expect(card.getByLabel(moved, { exact: true })).toHaveCount(0);
+  if (hidden) await expect(page.getByLabel(hidden, { exact: true })).toHaveCount(0);
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (api.test(request.url()) && ["PUT", "PATCH"].includes(request.method())) writes.push(request.url());
+  });
+  await factsLocator.getByLabel(facts, { exact: true }).fill(factsValue);
+  await block.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(factsLocator.getByText(factsValue, { exact: true })).toBeVisible();
+  expect(writes).toHaveLength(1);
+  await block.getByRole("button", { name: "Edit", exact: true }).first().click();
+  await factsLocator.getByLabel(facts, { exact: true }).fill("Discarded");
+  await block.getByRole("button", { name: "Cancel", exact: true }).click();
+  await answerDialog(page, "Discard");
+  await expect(factsLocator.getByText(factsValue, { exact: true })).toBeVisible();
+  expect(writes).toHaveLength(1);
+}
+
+test("inventory item fact card edits in place and follows the layout (FLOW-415, FLOW-607)", async ({ page }) => {
   await seedInventory({ items: [chairs()] });
   await page.goto(`/#/inventory/${chairs().id}`);
   expect((await putLayout(page, "inventory.detail", layoutWith("item-facts", ["name", "code"], "description"))).status).toBe(200);
   await page.reload();
-  await checkEditMode(page, page, {
+  await checkCardEdit(page, {
     api: /\/api\/inventory\/items\/[^/]+$/,
     factsCard: "item-facts",
     moved: "Description",
-    movedValue: "Gold frame, ivory cushion",
     facts: "Code",
     factsValue: "CH-415",
     hidden: "Group",
   });
 });
 
-test("staff Edit mode follows the layout (FLOW-415 AC1, AC2, AC4)", async ({ page }) => {
+test("staff fact card edits in place and follows the layout (FLOW-415, FLOW-608)", async ({ page }) => {
   const member = seedUsers.find((user) => user.role === "staff")!;
   await page.goto(`/#/staff/${member.id}`);
   expect((await putLayout(page, "staff.detail", layoutWith("staff-facts", ["name", "email"], "mobile"))).status).toBe(200);
   await page.reload();
-  await checkEditMode(page, page, {
+  await checkCardEdit(page, {
     api: /\/api\/staff\/[^/]+$/,
     factsCard: "staff-facts",
     moved: "Mobile",
-    movedValue: "202-555-0415",
-    movedShown: "(202) 555-0415",
     facts: "Name",
     factsValue: "Jordan Example",
     hidden: "Secondary email (optional)",

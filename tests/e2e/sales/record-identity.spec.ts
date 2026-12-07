@@ -38,6 +38,9 @@ function recordPuts(page: Page) {
   });
   return puts;
 }
+// FLOW-607: the Client facts card's own Edit and Save.
+const facts = (page: Page) => page.locator('[data-block-id="client-facts"]');
+const editFacts = (page: Page) => facts(page).getByRole("button", { name: "Edit", exact: true }).first().click();
 const heading = (page: Page, name: string) =>
   page.getByRole("heading", { name, level: 1 });
 
@@ -57,11 +60,11 @@ test("a delayed record never offers the previous record's data to edit (AC1)", a
 
   releaseBeta();
   await expect(heading(page, beta.name)).toBeVisible();
-  // Edit mode is in place on the page (FLOW-413).
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // The card edits in place (FLOW-413, FLOW-607).
+  await editFacts(page);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(beta.name);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await facts(page).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(facts(page).getByRole("button", { name: "Edit", exact: true }).first()).toBeVisible();
   expect(puts).toHaveLength(1);
   expect(puts[0].url).toMatch(exactly(beta.id));
   expect(puts[0].body.name).toBe(beta.name);
@@ -73,7 +76,7 @@ test("navigating away closes an open draft without saving it (AC2)", async ({
   await seedRecords({ clients: [alpha, beta] });
   const puts = recordPuts(page);
   await page.goto(`/#/clients/${alpha.id}`);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editFacts(page);
   await page.getByLabel("Name", { exact: true }).fill("Alpha draft");
 
   // A hash typed into the address bar is a browser move the router can't hold
@@ -81,7 +84,7 @@ test("navigating away closes an open draft without saving it (AC2)", async ({
   await goTo(page, `#/clients/${beta.id}`);
   await expect(heading(page, beta.name)).toBeVisible();
   await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editFacts(page);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(beta.name);
   expect(puts).toEqual([]);
 });
@@ -92,10 +95,10 @@ test("a save that finishes after navigating away doesn't replace the record on s
   await seedRecords({ clients: [alpha, beta] });
   const puts = recordPuts(page);
   await page.goto(`/#/clients/${alpha.id}`);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editFacts(page);
   await page.getByLabel("Name", { exact: true }).fill("Juniper Events");
   const releaseSave = await hold(page, exactly(alpha.id), "PUT");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await facts(page).getByRole("button", { name: "Save", exact: true }).click();
 
   // The save is still in flight while the address changes.
   await goTo(page, `#/clients/${beta.id}`);

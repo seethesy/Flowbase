@@ -313,8 +313,16 @@ test.describe("FLOW-599: field labels and values", () => {
       });
     });
     await page.goto(`/#/sales/invoices/${id}`);
-    await expect(page.getByRole("textbox", { name: "Description", exact: true })).toBeVisible();
+    // FLOW-610: Line items read until the card's own Edit; At a glance labels
+    // show from the start.
+    const lines = page.locator('[data-block-id="document"]');
+    await expect(lines.getByRole("table", { name: "Line items" })).toContainText("Garden salad");
+    await expect(page.locator('.at-a-glance [data-glance="total"]')).toBeVisible();
     await expectLabelsAndValues(page, "invoice", false);
+    // AC2: the Line items card in card edit.
+    await lines.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(lines.getByRole("textbox", { name: "Description", exact: true })).toBeVisible();
+    await expectLabelsAndValues(page, "invoice in card edit", false);
   });
 
   test("Field labels Plain in Page defaults changes every label on that page only (AC3), uncrowded with the editor open", async ({ page }) => {

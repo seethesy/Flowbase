@@ -37,7 +37,8 @@ layout a page renders exactly as its code does.
 | Style tab (`StylePanel`) and how a style renders (`styleClass`, `styleVars`) | `src/app/live-edit/layout-style.tsx`, `layout-style-view.ts` |
 | Inspector tabs; Layout tab | `src/app/live-edit/inspector-tabs.tsx`; `layout-panel.tsx` |
 | Card Content tab, custom cards | `src/app/live-edit/card-builder.tsx`, `src/components/custom-card.tsx` |
-| Field boxes on record pages; record Edit mode in boxes | `src/app/live-edit/field-card.tsx`; `record-editing.tsx`, `src/components/layout-boxes.tsx` |
+| Field boxes on record pages; a card's edit form in boxes | `src/app/live-edit/field-card.tsx`; `record-editing.tsx`, `src/components/layout-boxes.tsx` |
+| Record pages (Option A layout, At a glance, card edit; FLOW-600, FLOW-601, FLOW-607 to 610) | `src/app/live-edit/record-page.tsx` (`RecordPageLayout`, `GlanceTiles`), `glance.tsx` (`AtAGlance`), `shared/glance.ts`; `src/components/shared/record-edit.tsx` (`useRecordEdit`, `CardEditActions`) |
 | Which blocks and tables are editable, and how (FLOW-392, FLOW-530 to 532) | `shared/layout-editability.ts` |
 | Parts of a built-in card (`CardParts`, FLOW-530 to 532) | `src/app/live-edit/layout-row.tsx`, `card-parts.tsx` |
 | Confirm dialogs (`confirmDialog`, FLOW-537) | `src/components/shared/dialog.tsx` |
@@ -247,6 +248,28 @@ Reserved keys in `ui_layout`: `app.palette` (Your colors, FLOW-456) and
 - **Record pages** (FLOW-358): the record heading and tab bar stay above and
   the grid spans the content area's full width (`.detail-grid`). Their toolbar
   says the layout applies to every record of that type.
+- **Option A record pages** (FLOW-601 for the event; FLOW-607 for client,
+  venue, vendor, inventory item, recipe, SOP, order list and note; FLOW-608
+  staff; FLOW-609 task; FLOW-610 invoice): the page's code default is
+  `PageGrid` `columns` with At a glance in a full-width row above
+  (`above: ["at-a-glance"]`, none on the note page), then a wide column and a
+  rail (`weights: [2, 1]`). `RecordPageLayout` (`record-page.tsx`) wraps the
+  grid: with no saved layout (`.record-default-layout`) the two columns draw
+  as `minmax(0, 1fr) 320px`, the last card in each column stretches to the
+  column's foot, and below 680 px of content width the rail drops under the
+  wide column. A saved layout keeps its own grid. Which card sits in which
+  column is in each page's notes (`docs/features/`).
+- **At a glance** (FLOW-600, FLOW-607 to 610): a row of tiles (section
+  "At a glance", one `.glance-tile` per fact with `data-glance="<field>"`, a
+  label, a value and an optional line under it). On a page whose record has
+  a field source (`recordPages`, or `glancePages` in `shared/glance.ts` for
+  the task, recipe and SOP pages) the tiles are `AtAGlance`: the Admin picks
+  and orders up to six fields in its Content tab (saved as the layout's
+  `glance`), and the code default is `glanceDefaults[source]`. A field the
+  viewer can't read, or one the record doesn't have (the page passes `null`,
+  as for a consumable's rental price), leaves its tile out and the rest share
+  the row. The invoice and order list pages have no field source: their
+  tiles are `GlanceTiles`, a fixed list in code.
 
 ### Who sees an element
 
@@ -372,21 +395,29 @@ in cards.
   `venue-facts`, `vendor-facts`, `staff-facts`, `item-facts`,
   `proposal-facts`, `event-facts`). Hiding a box only hides it; stored data
   never changes. Every field box has Hide and Delete, `required` fields
-  included (FLOW-431): the record's Edit mode then doesn't show it and saving
+  included (FLOW-431): the card's edit form then doesn't show it and saving
   keeps its value, while New forms still ask for it. A box's label hides with
   "Show the field's label" (`labelHidden`).
-- **Edit mode follows the layout** (FLOW-388, FLOW-413, FLOW-415): a record page
-  in Edit mode keeps its layout; every shown field box (in the field card or a
-  "This record" card) becomes that field's input where it shows, a field shown
-  twice edits one draft, and a field shown nowhere has no input. One Save sends
-  one request with the loaded `updatedAt` where the record has one (a stale save
-  reloads and says so); Cancel discards everything. Shared by the event, lead,
-  client, venue, vendor, inventory item and staff pages
-  (`useRecordEdit`, `RecordEditActions` in `src/components/shared/record-edit.tsx`),
-  and by the proposal facts.
-  The item page puts its other details in "More details" and purchasing in
-  Purchasing while editing; a non-Admin's change to a Master item is submitted
-  for approval.
+- **Card edit** (FLOW-601 on the event page; FLOW-607 to 610 on the client,
+  venue, vendor, inventory item, recipe, SOP, staff, task and invoice pages):
+  a record page has no page-wide Edit in its header. Each fact card has its
+  own **Edit** in its heading (shown only to whoever may change that card);
+  it turns only that card into a form, with **Cancel** and **Save** in the
+  card's heading (`CardEditActions`; the recipe, SOP and invoice cards put
+  them at the card's foot, `.card-edit-actions`). While one card is a form
+  the other cards hide their Edit. The card keeps its layout: every field box
+  it shows becomes that field's input where it shows, and a field shown
+  nowhere in it has no input. Save sends one request through the record's own
+  update with the loaded `updatedAt` where the record has one. The client,
+  venue, vendor, item, staff and task pages keep one draft of the record in
+  `useRecordEdit` (`start(card)`, `editingCard(card)`), and so do the
+  proposal facts: a stale save reloads and says so, Cancel asks before
+  dropping changes, and leaving the page with unsaved changes asks first
+  (`UnsavedLeaveGuard`). The event, recipe, SOP and invoice pages keep their
+  own form state (the invoice asks the same way and refuses a stale save
+  with 409). On the item page, Item facts' Edit also shows the kind's details in "More details" under the card, and
+  Purchasing's Edit its buying facts; a non-Admin's change to a Master item
+  is submitted for approval.
 
 ## Tables
 
@@ -473,7 +504,7 @@ Their elements can be reordered, styled, hidden and deleted independently.
   **Restore** keeps position, size, style and roles; **Delete forever** removes
   custom items and keeps a tombstone (`removed`) for built-ins, which only
   "Reset this page to the original…" brings back.
-- Deleted field boxes suppress their fields in record Edit mode. Stored record
+- Deleted field boxes suppress their fields in a card's edit form. Stored record
   values, SOP content and table data never change. Layout audit snapshots
   record delete, restore and permanent delete.
 
@@ -833,7 +864,7 @@ Each page grid registers its `PageTools` (nested grids too).
   a list row (a proposal row) wraps its pills, amount and actions onto a
   second line; a wide table scrolls inside its card (`.table-scroll`).
 - **Field labels and values** (FLOW-599): every field label (field boxes,
-  At a glance tiles, record Edit mode, `InfoItem`'s `.field-label`, form fields in cards, dialogs
+  At a glance tiles, card edit forms, `InfoItem`'s `.field-label`, form fields in cards, dialogs
   and Settings, `dl` key-value lists) is small caps: 10.5 px, weight 600,
   uppercase, 0.6 px letter-spacing, `--field-label` (#7a877f); its value is
   14 px, weight 500, `--field-value` (#202c27), 4 px below. Page defaults'

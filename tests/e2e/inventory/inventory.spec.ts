@@ -1,8 +1,16 @@
 import { choose } from "../dropdown";
 import type { Locator } from "@playwright/test";
-import { test, expect } from "../auth-fixture";
+import { test, expect, type Page } from "../auth-fixture";
 import { chairs } from "../fixtures";
 import { seedInventory } from "../database";
+
+// FLOW-607: the item page has no page-wide Edit; each card has its own.
+const card = (page: Page, id: string) => page.locator(`[data-block-id="${id}"]`);
+const editCard = (page: Page, id: string) => card(page, id).getByRole("button", { name: "Edit", exact: true }).first().click();
+const saveCard = async (page: Page, id: string) => {
+  await card(page, id).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card(page, id).getByRole("button", { name: "Edit", exact: true }).first()).toBeVisible();
+};
 
 // FLOW-353: these tables have no Open column; a click on a plain cell opens the row.
 async function cellUnder(row: Locator, header: string) {
@@ -18,8 +26,8 @@ test("edits rental details and maintains separate color stock on one item", asyn
 }) => {
   await seedInventory({ items: [chairs()] });
   await page.goto(`/#/inventory/${chairs().id}`);
-  // FLOW-415: the item page edits in place.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // FLOW-415: the item page edits in place, in the Item facts card (FLOW-607).
+  await editCard(page, "item-facts");
   const dialog = page.getByRole("dialog");
   await page
     .getByLabel("Dimensions", { exact: true })
@@ -34,8 +42,7 @@ test("edits rental details and maintains separate color stock on one item", asyn
   await expect(
     page.getByLabel("Price ($ per unit)", { exact: true }),
   ).toBeEnabled();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await saveCard(page, "item-facts");
   await page.reload();
   await expect(
     page.getByText("18 × 18 × 36 inches", { exact: true }),
@@ -110,12 +117,11 @@ test("creates and edits fixed, per-person and quoted services with includes and 
     await expect(
       page.getByRole("link", { name: "Chiavari Chair", exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await editCard(page, "item-facts");
     await page
       .getByLabel("Description", { exact: true })
       .fill("Updated offering");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    await saveCard(page, "item-facts");
     await page.reload();
     await expect(
       page.getByText("Updated offering", { exact: true }),
@@ -282,10 +288,10 @@ test("creates, edits and filters ingredients", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Heavy Cream", level: 1 }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // The preferred vendor is edited in the Purchasing card (FLOW-607).
+  await editCard(page, "purchasing");
   await page.getByLabel("Preferred vendor", { exact: true }).fill("Sysco");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await saveCard(page, "purchasing");
   await expect(page.getByText("Sysco", { exact: true })).toBeVisible();
   await expect(page.getByText("Fridge", { exact: true })).toBeVisible();
   await expect(page.getByText("$24.00 per case")).toBeVisible();
@@ -356,15 +362,15 @@ test("explains that an item with stock history can't change its stock unit", asy
   await dialog.getByRole("button", { name: "Record", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editCard(page, "item-facts");
   await choose(page.getByLabel("Stock unit", { exact: true }), "dozen");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await card(page, "item-facts").getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "stock history is recorded in each, so its stock unit can't change",
   );
   // Nothing was saved. (Other edits still saving is covered in
   // tests/db/core/concurrency.test.ts.)
   await page.reload();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editCard(page, "item-facts");
   await expect(page.getByLabel("Stock unit", { exact: true })).toHaveAttribute("data-value", "each");
 });

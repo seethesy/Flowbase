@@ -14,6 +14,11 @@ test("the Notes tabs list the same docs, and the pinned one fills every Notes ca
   await title.fill("Kitchen rules");
   await page.getByRole("button", { name: "New note" }).click();
   await expect(page).toHaveURL(/#\/notes\/[0-9a-f-]+$/);
+  const kitchenNote = page.url();
+  // FLOW-607: the note page keeps Linked records and History in its rail.
+  await expect(page.locator('[data-block-id="linked-records"]')).toContainText("Not placed on a page.");
+  await expect(page.locator('[data-block-id="history"]')).toContainText("Last edited by");
+  await expect(page.locator(".page-heading").getByText("Pinned", { exact: true })).toHaveCount(0);
   await page.goto("/#/documents/notes");
   await title.fill("Bar rules");
   await page.getByRole("button", { name: "New note" }).click();
@@ -31,6 +36,10 @@ test("the Notes tabs list the same docs, and the pinned one fills every Notes ca
     await page.goto(path);
     await expect(page.locator(".note-doc-heading h3")).toHaveText("Kitchen rules");
   }
+  // Its page shows Pinned beside the title, and Linked records says where it shows.
+  await page.goto(kitchenNote);
+  await expect(page.locator(".page-heading").getByText("Pinned", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-block-id="linked-records"]')).toContainText("Shows in the Notes cards (pinned)");
 
   // Pinning another swaps it (AC3), seen from Staffing.
   await page.goto("/#/staffing/notes");

@@ -64,4 +64,4 @@ controls. Existing layout documents and Add choices stay compatible. See
 [Page layouts](../page-layouts.md#selecting-and-the-inspector)
 for the registry, and "Looks: the Style tab" there for the shared controls.
 
-- **Invoice instructions (FLOW-540):** Company includes the address printed on invoices and an Invoices section with payment instructions for Card, Zelle, ACH, Wire, Check and Cash. Card starts with “Pay online through the Square link in your email.” Each newly generated invoice snapshots the current company profile and its event payment method's text; Pending invoice review can edit that text before delivery.
+- **Invoice instructions (FLOW-540):** Company includes the address printed on invoices and an Invoices section with payment instructions for Card, Zelle, ACH, Wire, Check and Cash. Card starts with “Pay online through the Square link in your email.” Each newly generated invoice snapshots the current company profile and its event payment method's text; the Invoice page's Payment instructions card edits that text on a Pending invoice before delivery (FLOW-610).
