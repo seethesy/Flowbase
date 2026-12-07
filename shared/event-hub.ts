@@ -45,13 +45,21 @@ export type EventHub = z.infer<typeof eventHubSchema>;
 // document type for this event. allowed is false when the viewer may not see
 // that type; url is null when there is nothing to open yet. Each url is an app
 // path (FLOW-447 never links a file directly), so external is false.
-export const eventDocTypes = ["proposal", "contract", "payment", "beo"] as const;
+// FLOW-681: the Documents menu adds the Invoice, and a missing Proposal, BEO or
+// Invoice is creatable when the viewer may make it (one click makes it from its
+// default template and opens it).
+export const eventDocTypes = ["proposal", "contract", "payment", "beo", "invoice"] as const;
 export type EventDocType = (typeof eventDocTypes)[number];
+export const creatableEventDocTypes = ["proposal", "beo", "invoice"] as const;
+export type CreatableEventDocType = (typeof creatableEventDocTypes)[number];
+export const creatableEventDocTypeSchema = z.enum(creatableEventDocTypes);
 export const eventDocLinkSchema = z.object({
   allowed: z.boolean(),
   url: z.string().nullable(),
   external: z.boolean(),
   more: z.number().int().nonnegative().optional(),
+  // FLOW-681: nothing yet, and the viewer may create it from the menu.
+  creatable: z.boolean().optional(),
 });
 export type EventDocLink = z.infer<typeof eventDocLinkSchema>;
 export const eventDocsSchema = z.object({
@@ -59,5 +67,6 @@ export const eventDocsSchema = z.object({
   contract: eventDocLinkSchema,
   payment: eventDocLinkSchema,
   beo: eventDocLinkSchema,
+  invoice: eventDocLinkSchema,
 });
 export type EventDocs = z.infer<typeof eventDocsSchema>;
