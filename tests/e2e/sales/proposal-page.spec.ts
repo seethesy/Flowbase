@@ -55,7 +55,7 @@ test("a proposal opens on its own page with the PDF, More and its rail; old link
   expect(download.suggestedFilename()).toBe("Fall gala - Proposal v1.pdf");
   // The versions list and the Change log are in the rail.
   await expect(main.getByRole("list", { name: "Versions" })).toContainText("Version 1 (current)");
-  await expect(main.getByRole("list", { name: "Change log" })).toBeAttached();
+  await expect(main.locator('[data-block-id="change-log"]')).toContainText("No changes yet.");
 
   // AC1: the event's Proposals card opens the page.
   await page.goto(`/#/events/${fallGala().id}`);
