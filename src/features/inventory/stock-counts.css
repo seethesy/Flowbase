@@ -82,7 +82,7 @@
   align-items: center;
   margin-bottom: 8px;
 }
-.count-show { display: inline-flex; gap: 4px; }
+.count-show { display: inline-flex; gap: 8px; }
 .count-show button { min-height: 44px; }
 .count-summary { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
 .count-summary th,

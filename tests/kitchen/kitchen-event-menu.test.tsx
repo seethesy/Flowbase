@@ -86,18 +86,20 @@ describe("FLOW-621: the kitchen menu page", () => {
 });
 
 describe("FLOW-621: the kitchen's drinks", () => {
-  const row = (itemName: string, quantity: number, unit = "each") => ({ itemName, quantity, unit });
+  const row = (itemName: string, quantity: number, unit = "each", shortfall = 0) => ({ itemName, quantity, unit, shortfall });
   it("keeps the non-alcoholic packages' drinks only", () => {
     expect(kitchenDrinks([
-      { type: "non_alcoholic", rows: [row("Synthetic cola", 24), row("Synthetic tonic", 0)], menuItems: [{ name: "Synthetic lemonade" }], customDrinks: ["House iced tea"] },
-      { type: "alcoholic", rows: [row("Synthetic vodka", 4, "bottle")], menuItems: [{ name: "Synthetic sangria" }], customDrinks: ["Signature cocktail"] },
+      { type: "non_alcoholic", rows: [row("Synthetic cola", 20, "each", 4), row("Synthetic tonic", 0), row("Synthetic ginger ale", 0, "each", 6)], menuItems: [{ name: "Synthetic lemonade" }], customDrinks: ["House iced tea"] },
+      { type: "alcoholic", rows: [row("Synthetic vodka", 4, "each")], menuItems: [{ name: "Synthetic sangria" }], customDrinks: ["Signature cocktail"] },
     ])).toEqual([
+      // Out of stock or short, the drink is still served: its whole amount shows.
       { name: "Synthetic cola", amount: "24 each" },
+      { name: "Synthetic ginger ale", amount: "6 each" },
       { name: "Synthetic lemonade", amount: "" },
       { name: "House iced tea", amount: "" },
     ]);
   });
   it("is empty when the event has only alcoholic drinks", () => {
-    expect(kitchenDrinks([{ type: "alcoholic", rows: [row("Synthetic wine", 6, "bottle")], menuItems: [], customDrinks: [] }])).toEqual([]);
+    expect(kitchenDrinks([{ type: "alcoholic", rows: [row("Synthetic wine", 6, "each")], menuItems: [], customDrinks: [] }])).toEqual([]);
   });
 });

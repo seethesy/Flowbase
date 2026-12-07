@@ -84,7 +84,8 @@ export type KitchenEventMenu = z.infer<typeof kitchenEventMenuSchema>;
 // out.
 type DrinkPackageForKitchen = {
   type: DrinkType;
-  rows: readonly { itemName: string; quantity: number; unit: string }[];
+  // A primary's shortfall is what no stock covers: still served, so counted.
+  rows: readonly { itemName: string; quantity: number; unit: string; shortfall: number }[];
   menuItems: readonly { name: string }[];
   customDrinks: readonly string[];
 };
@@ -93,8 +94,9 @@ export function kitchenDrinks(packages: readonly DrinkPackageForKitchen[]): Kitc
     .filter((pack) => pack.type === "non_alcoholic")
     .flatMap((pack) => [
       ...pack.rows
+        .map((row) => ({ name: row.itemName, quantity: row.quantity + row.shortfall, unit: row.unit }))
         .filter((row) => row.quantity > 0)
-        .map((row) => ({ name: row.itemName, amount: [row.quantity, row.unit in units ? unitLabel(row.unit as Unit) : row.unit].filter(Boolean).join(" ") })),
+        .map((row) => ({ name: row.name, amount: [row.quantity, row.unit in units ? unitLabel(row.unit as Unit) : row.unit].filter(Boolean).join(" ") })),
       ...[...pack.menuItems.map((item) => item.name), ...pack.customDrinks].map((name) => ({ name, amount: "" })),
     ]);
 }

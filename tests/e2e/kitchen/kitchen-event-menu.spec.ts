@@ -6,7 +6,7 @@ import { insertItems } from "../../fixtures/inventory-tables";
 import { seedUsers } from "../../../worker/db/seed";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import * as s from "../../../worker/db/schema";
-import { startEditing } from "../live-edit";
+import { editorBar, startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 
 // FLOW-621: Kitchen › Overview lists the upcoming events; a row opens the
@@ -32,7 +32,7 @@ async function seed() {
     const [menu] = await db.insert(s.kitchenMenus).values({ eventId: fallGala().id, leavesKitchenAt: businessTimeToUtc(today, "16:30") }).returning();
     await db.insert(s.kitchenMenuLines).values({ menuId: menu.id, recipeId: rib.id, course: "Mains", plannedQuantity: 75, notes: "Sauce on the side", display: "plated" });
     const [cola] = await insertItems(db, { kind: "consumable", subtype: "bar", name: "Synthetic cola", unit: "each" });
-    const [vodka] = await insertItems(db, { kind: "consumable", subtype: "bar", name: "Synthetic vodka", unit: "bottle" });
+    const [vodka] = await insertItems(db, { kind: "consumable", subtype: "bar", name: "Synthetic vodka", unit: "each" });
     const [soft, bar] = await db.insert(s.drinkPackages).values([
       { name: "Synthetic sodas", type: "non_alcoholic", lines: [{ itemId: cola.id, backups: [], amount: { type: "fixed", value: 24 } }] },
       { name: "Synthetic bar", type: "alcoholic", lines: [{ itemId: vodka.id, backups: [], amount: { type: "fixed", value: 4 } }] },
@@ -151,8 +151,9 @@ test("the kitchen menu page with the editor open at 1280×800 is uncrowded (FLOW
   await expect(page.locator(".kitchen-allergies").first()).toBeVisible();
   await expectNoCrowding(page.locator(".page-header-right").first());
   await expectNoCrowding(page.locator(".at-a-glance .glance-tiles"));
+  // The editor stays open on the next page.
   await page.goto("/#/kitchen/overview");
-  await startEditing(page);
+  await expect(editorBar(page)).toBeVisible();
   await expect(page.getByPlaceholder("Search events")).toBeVisible();
   await expectNoCrowding(page.locator(".kitchen-overview-search"));
 });
