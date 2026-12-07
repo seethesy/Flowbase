@@ -122,7 +122,8 @@ test("FLOW-602: salesperson search saves the person and audit history, then Unas
   await page.getByRole("searchbox", { name: "Search options" }).fill("jor");
   await page.getByRole("option", { name: "Jordan Ellis", exact: true }).click();
   await expect(field).toContainText("Jordan Ellis");
-  await expect(field.locator(".avatar")).toHaveText("JE");
+  // FLOW-662: the salesperson is a person bubble to their staff page.
+  await expect(field.locator('.record-bubble[data-record-kind="person"]')).toHaveAttribute("href", new RegExp(`/staff/${salesperson.id}$`));
   await expect(page.locator('[data-block-id="proposal"] .event-salesperson-name')).toContainText("Jordan Ellis");
   await expect.poll(() => browserDb(async (db) => (await db.select().from(s.events).where(eq(s.events.id, fallGala().id)))[0].assignedSalespersonId)).toBe(salesperson.id);
   const history = await browserDb((db) => db.select().from(s.auditLog).where(eq(s.auditLog.entityId, fallGala().id)));
