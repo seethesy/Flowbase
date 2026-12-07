@@ -688,6 +688,7 @@ function CalendarList({
         owners={owners}
         exportName="events"
         paging={list}
+        onSaved={() => list.reload()}
       />
     </div>
   );

@@ -41,6 +41,7 @@ import {
 import { useListLabels } from "../common/list-fields";
 import "./leads.css";
 import { NewLeadForm } from "./lead-entry";
+import { confirmLost } from "../events/record-confirm";
 import {
   AssignForm,
   businessDate,
@@ -142,8 +143,9 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
   };
   const changeStatus = async (lead: Lead, next: Lead["status"]) => {
     if (next === "lost") {
-      const reason = window.prompt("Why was this lead lost?");
-      if (!reason?.trim()) return;
+      // FLOW-667: it asks to confirm; the reason is optional.
+      const reason = await confirmLost({ name: leadTitle(lead) });
+      if (reason === null) return;
       try { await leadsApi.setStatus(lead.id, { status: next, reason }); leads.reload(); }
       catch (cause) { setError((cause as Error).message); }
       return;
@@ -167,9 +169,9 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
       <Dropdown variant="dark" aria-label="Change selected status" value="" onChange={async (event) => {
         const next = event.target.value as Lead["status"];
         if (!next) return;
-        const reason = next === "lost" ? window.prompt("Why were these leads lost?") : "";
-        if (next === "lost" && !reason?.trim()) return;
-        try { await Promise.all(ids.map((id) => leadsApi.setStatus(id, { status: next, reason: reason ?? "" }))); clear(); leads.reload(); }
+        const reason = next === "lost" ? await confirmLost({ count: ids.length }) : "";
+        if (reason === null) return;
+        try { await Promise.all(ids.map((id) => leadsApi.setStatus(id, { status: next, reason }))); clear(); leads.reload(); }
         catch (cause) { setError((cause as Error).message); }
       }}><option value="">Change status</option>{leadStatusSchema.options.filter((value) => value !== "closed" && value !== "preparation" && value !== "finished")
         .map((value) => <option key={value} value={value}>{leadStatusLabels[value]}</option>)}</Dropdown>

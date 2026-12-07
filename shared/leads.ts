@@ -73,8 +73,6 @@ export const budgetFromCents = (cents: number) =>
 export const intakeBudget = (lead: { budget?: string; budgetCents?: number | null }) =>
   lead.budget || (lead.budgetCents === null || lead.budgetCents === undefined ? "" : budgetFromCents(lead.budgetCents));
 
-export const lostReasonRequired = "A reason is required when marking a lead lost.";
-
 // The inbox's "needs review" view (F-09-01): no event date, or no way to reach them.
 // Each is a cause of the record's Needs review warning (FLOW-436).
 export const needsReviewCauses = ["no_date", "no_contact"] as const;
@@ -282,18 +280,13 @@ export const leadSchema = z.object({
 });
 export type Lead = z.infer<typeof leadSchema>;
 
-export const leadStatusChangeSchema = z
-  .object({
-    status: leadStatusSchema,
-    reason: text(1000).default(""),
-    // FLOW-418: as on POST /api/events/<id>/status.
-    paymentMethod: paymentMethodSchema.nullable().optional(),
-  })
-  .superRefine((value, ctx) => {
-    if (value.status === "lost" && value.reason === "") {
-      ctx.addIssue({ code: "custom", path: ["reason"], message: lostReasonRequired });
-    }
-  });
+// FLOW-667: a reason is optional, for leads as for events (Art, 2026-12-07).
+export const leadStatusChangeSchema = z.object({
+  status: leadStatusSchema,
+  reason: text(1000).default(""),
+  // FLOW-418: as on POST /api/events/<id>/status.
+  paymentMethod: paymentMethodSchema.nullable().optional(),
+});
 export type LeadStatusChange = z.input<typeof leadStatusChangeSchema>;
 
 // Manual entry (FLOW-101): a phone call, referral or walk-in typed in by a user.
