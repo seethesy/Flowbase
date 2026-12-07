@@ -100,6 +100,10 @@ test("count mode with the editor open at 1280×800 is uncrowded (FLOW-622)", asy
   await seed();
   await page.goto("/#/kitchen/ingredients");
   await choose(page.getByRole("combobox", { name: "Start stock count" }), fridge.id);
+  // Starting the count saves it and then opens its page. Wait for that page:
+  // while editing, a move to another page is blocked (FLOW-538), so clicking
+  // Edit page before the count opens leaves the editor on the ingredients list.
+  await expect(page.getByRole("heading", { name: `Count: ${fridge.name}` })).toBeVisible();
   await startEditing(page);
   await expect(page.getByRole("button", { name: "Increase Heavy Cream" })).toBeVisible();
   await expectNoCrowding(page.locator(".count-controls"));
