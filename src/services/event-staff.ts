@@ -3,17 +3,16 @@ import {
   eventRosterSchema,
   type ProductionLeadsInput,
   type ShiftInput,
-  type SlotInput,
-  type SlotUpdate,
 } from "../../shared/event-staff";
+import type { EventRoleCreate, SheetRoleUpdate } from "../../shared/schedule";
 import { at, request } from "./core";
 
 // Staff roster and Production Leads (FLOW-140). Every roster call answers with the
 // whole roster.
 const shift = (eventId: string, shiftId: string, action = "") =>
   `${at("events", eventId, "shifts")}/${encodeURIComponent(shiftId)}${action && `/${action}`}`;
-const slot = (eventId: string, slotId: string, action = "") =>
-  `${at("events", eventId, "slots")}/${encodeURIComponent(slotId)}${action && `/${action}`}`;
+const role = (eventId: string, roleId: string, action = "") =>
+  `${at("events", eventId, "staffing")}/roles/${encodeURIComponent(roleId)}${action && `/${action}`}`;
 export const eventStaffApi = {
   roster: (eventId: string) =>
     request(eventRosterSchema, at("events", eventId, "roster")),
@@ -23,12 +22,15 @@ export const eventStaffApi = {
     request(eventRosterSchema, shift(eventId, shiftId), "PUT", input),
   archiveShift: (eventId: string, shiftId: string, notifyRemovedStaff = false) =>
     request(eventRosterSchema, shift(eventId, shiftId, "archive"), "POST", { notifyRemovedStaff }),
-  addSlots: (eventId: string, input: SlotInput) =>
-    request(eventRosterSchema, at("events", eventId, "slots"), "POST", input),
-  updateSlot: (eventId: string, slotId: string, input: SlotUpdate) =>
-    request(eventRosterSchema, slot(eventId, slotId), "PATCH", input),
-  archiveSlot: (eventId: string, slotId: string, notifyRemovedStaff = false) =>
-    request(eventRosterSchema, slot(eventId, slotId, "archive"), "POST", { notifyRemovedStaff }),
+  // The Staffing card (FLOW-668): the Schedule's roles and Notes for the event.
+  addRole: (eventId: string, input: EventRoleCreate) =>
+    request(eventRosterSchema, `${at("events", eventId, "staffing")}/roles`, "POST", input),
+  updateRole: (eventId: string, roleId: string, input: SheetRoleUpdate) =>
+    request(eventRosterSchema, role(eventId, roleId), "PATCH", input),
+  removeRole: (eventId: string, roleId: string) =>
+    request(eventRosterSchema, role(eventId, roleId, "archive"), "POST", {}),
+  setNotes: (eventId: string, notes: string) =>
+    request(eventRosterSchema, `${at("events", eventId, "staffing")}/notes`, "PUT", { notes }),
   setProductionLeads: (eventId: string, input: ProductionLeadsInput) =>
     request(
       eventSchema,

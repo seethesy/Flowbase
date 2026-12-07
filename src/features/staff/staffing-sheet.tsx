@@ -37,7 +37,7 @@ const ALL = "all";
 // A text box that saves when it loses focus (or on Enter, for one line). A
 // growing box (FLOW-661) wraps its text and grows instead of cutting it off or
 // scrolling; `fillRow` also makes it as tall as its row.
-function SaveOnBlur({ value, onSave, multiline, grow, fillRow, autoFocus, list, ...props }: {
+export function SaveOnBlur({ value, onSave, multiline, grow, fillRow, autoFocus, list, ...props }: {
   value: string;
   onSave: (value: string) => void;
   multiline?: boolean;
@@ -73,14 +73,14 @@ function SaveOnBlur({ value, onSave, multiline, grow, fillRow, autoFocus, list, 
       onChange={(event) => setText(event.target.value)} onBlur={save} onKeyDown={onKeyDown} />;
 }
 
-function PeopleList({ id, staff, timeOff, date }: { id: string; staff: SchedulePerson[]; timeOff: TimeOff[]; date: string }) {
+export function PeopleList({ id, staff, timeOff, date }: { id: string; staff: SchedulePerson[]; timeOff: TimeOff[]; date: string }) {
   const off = useCopy("staffing-sheet.people.off", "(off)");
   return <datalist id={id}>
     {staff.map((person) => <option key={person.id} value={person.name} label={isOff(timeOff, person.id, date) ? `${person.name} ${off}` : undefined} />)}
   </datalist>;
 }
 
-function RoleLine({ role, positions, roleChars, listId, highlighted, onSave, onRemove }: {
+export function RoleLine({ role, positions, roleChars, listId, highlighted, onSave, onRemove }: {
   role: SheetRole;
   positions: { value: string; label: string }[];
   // The longest role name, so every role box shows it in full (FLOW-661).
@@ -207,16 +207,16 @@ function SheetRow({ event, index, sameDay, selected, focus, staff, timeOff, pers
 // View (FLOW-663): the same rows with no inputs. Text wraps, notes show in full,
 // phases are plain lines; events and people linked to a user are bubbles.
 
-function PersonOnRole({ role }: { role: SheetRole }) {
+export function PersonOnRole({ role }: { role: SheetRole }) {
   if (role.assigneeId) return <RecordBubble kind="person" id={role.assigneeId}>{role.name}</RecordBubble>;
   if (role.personName) return <span className="sheet-view-typed">{role.personName}</span>;
   return <span className="sheet-no-one"><T id="staffing-sheet.role.no-one">No one yet</T></span>;
 }
 
-function ViewRow({ event, sameDay }: { event: SheetEvent; sameDay: boolean }) {
+function ViewRow({ event, sameDay, focused }: { event: SheetEvent; sameDay: boolean; focused: boolean }) {
   const filled = event.roles.filter((role) => role.name).length;
   return (
-    <tr data-event-id={event.id}>
+    <tr data-event-id={event.id} className={focused ? "is-focused" : undefined}>
       <td className="sheet-date">
         <span className="sheet-view-date">{sameDay ? <T id="staffing-sheet.date.same-day">same day</T> : formatBusinessWeekdayDate(event.date)}</span>
       </td>
@@ -246,7 +246,7 @@ function ViewRow({ event, sameDay }: { event: SheetEvent; sameDay: boolean }) {
   );
 }
 
-function ViewTable({ rows }: { rows: SheetEvent[] }) {
+function ViewTable({ rows, focusedId }: { rows: SheetEvent[]; focusedId: string | null }) {
   return (
     <table className="sheet-table sheet-table--view" aria-label="Staffing sheet">
       <thead>
@@ -258,7 +258,7 @@ function ViewTable({ rows }: { rows: SheetEvent[] }) {
         </tr>
       </thead>
       <tbody>
-        {rows.map((event, index) => <ViewRow key={event.id} event={event} sameDay={index > 0 && rows[index - 1].date === event.date} />)}
+        {rows.map((event, index) => <ViewRow key={event.id} event={event} sameDay={index > 0 && rows[index - 1].date === event.date} focused={event.id === focusedId} />)}
       </tbody>
     </table>
   );
@@ -319,9 +319,25 @@ function EditingBar({ children }: { children: ReactNode }) {
   );
 }
 
-export function StaffingSheet({ editing = false }: { editing?: boolean }) {
+// `focusEventId` (FLOW-668: the event page's Open in Schedule) scrolls that
+// event's row into view and marks it; a past event turns on Show past first.
+export function StaffingSheet({ editing = false, focusEventId }: { editing?: boolean; focusEventId?: string }) {
   const [past, setPast] = useState(false);
   const sheet = useResource(["schedule", "sheet", past], () => scheduleApi.sheet(past));
+  const focused = useRef<string | null>(null);
+  const [focusedRow, setFocusedRow] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusEventId || focused.current === focusEventId || !sheet.data) return;
+    if (!sheet.data.events.some((event) => event.id === focusEventId)) {
+      if (!past) setPast(true);
+      return;
+    }
+    const row = document.querySelector<HTMLElement>(`.staffing-sheet tr[data-event-id="${CSS.escape(focusEventId)}"]`);
+    if (!row) return;
+    focused.current = focusEventId;
+    row.scrollIntoView({ block: "center" });
+    setFocusedRow(focusEventId);
+  }, [focusEventId, sheet.data, past]);
   const [personId, setPersonId] = useState(ALL);
   const [selected, setSelected] = useState<string[]>([]);
   const anchor = useRef<number | null>(null);
@@ -462,7 +478,7 @@ export function StaffingSheet({ editing = false }: { editing?: boolean }) {
       ) : mine ? (
         <PersonTable shifts={mine} />
       ) : !editing ? (
-        <ViewTable rows={rows} />
+        <ViewTable rows={rows} focusedId={focusedRow} />
       ) : (
         <table className="sheet-table sheet-table--edit">
           <thead>

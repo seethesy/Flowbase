@@ -142,6 +142,9 @@
 .sheet-view-typed { color: var(--text); }
 .sheet-no-one { color: var(--warning); font-style: italic; }
 .sheet-view-notes { margin: 0; white-space: pre-wrap; }
+/* FLOW-668: the row an event page's Open in Schedule points at. */
+.sheet-table tr.is-focused td { background: var(--table-row-hover); }
+.sheet-table tr.is-focused td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
 /* FLOW-664: one person's shifts. */
 .sheet-table--person th:nth-child(3) { width: 22%; }
 .sheet-person-role {
