@@ -8,6 +8,8 @@ const originOf = (value?: string) => {
   } catch { return undefined; }
 };
 
+const INQUIRY_PATHS = new Set(["/inquiry.html", "/inquiry"]);
+
 export function securityHeaders(url: URL, env: Partial<Bindings> = {}) {
   const auth = originOf(env.SUPABASE_URL);
   const storage = [originOf(env.SUPABASE_S3_ENDPOINT),
@@ -16,7 +18,9 @@ export function securityHeaders(url: URL, env: Partial<Bindings> = {}) {
   ].filter(Boolean);
   const connect = ["'self'", auth, auth?.replace("https:", "wss:"), ...storage,
     originOf(env.SENTRY_DSN), "blob:"].filter(Boolean).join(" ");
-  const inquiry = url.pathname === "/inquiry.html";
+  // Static assets answer /inquiry.html with a redirect to /inquiry (html_handling
+  // "auto-trailing-slash"), so both paths are the public, embeddable form.
+  const inquiry = INQUIRY_PATHS.has(url.pathname);
   const policy = [
     "default-src 'self'", "base-uri 'self'", "form-action 'self'",
     `script-src 'self'${inquiry ? " https://challenges.cloudflare.com" : ""}`,

@@ -25,8 +25,8 @@ it.each(["/", "/index.html", "/assets/app-abc123.js", "/api/health", "/api/demo/
   expect(csp).not.toContain("unsafe-eval");
   expect(csp).not.toContain("public-key");
 });
-it("allows only the inquiry page to be embedded and load Turnstile", async () => {
-  const response = await app.request("https://acecrm.cloud/inquiry.html", {}, env);
+it.each(["/inquiry.html", "/inquiry"])("allows only the inquiry page (%s) to be embedded and load Turnstile", async (path) => {
+  const response = await app.request(`https://acecrm.cloud${path}`, {}, env);
   expect(response.headers.has("X-Frame-Options")).toBe(false);
   expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors *");
   expect(response.headers.get("Content-Security-Policy")).toContain("https://challenges.cloudflare.com");

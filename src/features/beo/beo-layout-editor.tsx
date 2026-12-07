@@ -13,11 +13,6 @@ import { T } from "../../app/copy";
 // a JSON scene (elements only: the plan itself is re-read from its attachment),
 // and a rendered PNG is uploaded to the area, which is what the BEO and print show.
 
-// FLOW-640: Vite emits the package fonts here; no external font host is needed.
-if (import.meta.env.PROD)
-  (window as Window & { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH =
-    new URL("/excalidraw/", window.location.origin).href;
-
 const PLAN_FILE_ID = "layout-plan";
 
 // The few members of Excalidraw's imperative API this screen uses.
