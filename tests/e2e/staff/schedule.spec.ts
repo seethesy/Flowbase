@@ -1,4 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
+import type { Locator } from "@playwright/test";
 import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { browserDb } from "../database";
 import { choose } from "../dropdown";
@@ -22,6 +23,15 @@ const on = (days: number, time: string) => businessTimeToUtc(addLocalDays(today,
 const sectionOf = (page: Page, title: string) =>
   page.locator("section", { has: page.getByRole("heading", { name: title, exact: true }) }).last();
 const rowOf = (page: Page, id: string) => page.locator(`tr[data-event-id="${id}"]`);
+
+// A Grid role dragged onto a cell: one DataTransfer carries it from dragstart
+// to the drop.
+async function dragRole(page: Page, role: Locator, cell: Locator) {
+  const transfer = await page.evaluateHandle(() => new DataTransfer());
+  await role.dispatchEvent("dragstart", { dataTransfer: transfer });
+  await cell.dispatchEvent("dragover", { dataTransfer: transfer });
+  await cell.dispatchEvent("drop", { dataTransfer: transfer });
+}
 
 async function seedShifts() {
   await browserDb(async (db) => {
@@ -76,37 +86,37 @@ test("the Admin plans the crew on the staffing sheet: phases, a role with its de
   await expect(row).toBeVisible();
   // Phases.
   await row.getByRole("button", { name: "+ Add phase" }).click();
-  await row.getByLabel("Phase").last().fill("7AM–10AM Early load-in");
-  await row.getByLabel("Phase").last().press("Enter");
+  await row.getByLabel("Phase", { exact: true }).last().fill("7AM–10AM Early load-in");
+  await row.getByLabel("Phase", { exact: true }).last().press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await row.getByRole("button", { name: "+ Add phase" }).click();
-  await row.getByLabel("Phase").last().fill("2PM–3PM Breakdown");
-  await row.getByLabel("Phase").last().press("Enter");
-  await expect(row.getByLabel("Phase")).toHaveCount(2);
+  await row.getByLabel("Phase", { exact: true }).last().fill("2PM–3PM Breakdown");
+  await row.getByLabel("Phase", { exact: true }).last().press("Enter");
+  await expect(row.getByLabel("Phase", { exact: true })).toHaveCount(2);
   // A role takes the phases' first and last times.
   await choose(row.getByLabel("+ Add role"), "Server");
-  await expect(row.getByLabel("Time")).toHaveValue("7AM–3PM");
+  await expect(row.getByLabel("Time", { exact: true })).toHaveValue("7AM–3PM");
   // The person field keeps free text and links an exact name.
-  await row.getByLabel("Person").fill("Ian or John");
-  await row.getByLabel("Person").press("Enter");
-  await expect(row.getByLabel("Person")).toHaveValue("Ian or John");
-  await row.getByLabel("Person").fill(staffUser.name);
-  await row.getByLabel("Person").press("Enter");
+  await row.getByLabel("Person", { exact: true }).fill("Ian or John");
+  await row.getByLabel("Person", { exact: true }).press("Enter");
+  await expect(row.getByLabel("Person", { exact: true })).toHaveValue("Ian or John");
+  await row.getByLabel("Person", { exact: true }).fill(staffUser.name);
+  await row.getByLabel("Person", { exact: true }).press("Enter");
   await expect(row).toContainText("1 of 1 roles filled");
-  await row.getByLabel("Notes").fill("Bring the long tables");
-  await row.getByLabel("Notes").blur();
+  await row.getByLabel("Notes", { exact: true }).fill("Bring the long tables");
+  await row.getByLabel("Notes", { exact: true }).blur();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   // The same person on Fall gala at an overlapping time: no warning (AC8).
   const galaRow = rowOf(page, gala);
-  await galaRow.getByLabel("Person").nth(1).fill(staffUser.name);
-  await galaRow.getByLabel("Person").nth(1).press("Enter");
+  await galaRow.getByLabel("Person", { exact: true }).nth(1).fill(staffUser.name);
+  await galaRow.getByLabel("Person", { exact: true }).nth(1).press("Enter");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.reload();
   const again = rowOf(page, lunch);
-  await expect(again.getByLabel("Phase")).toHaveCount(2);
-  await expect(again.getByLabel("Time")).toHaveValue("7AM–3PM");
-  await expect(again.getByLabel("Person")).toHaveValue(staffUser.name);
-  await expect(again.getByLabel("Notes")).toHaveValue("Bring the long tables");
+  await expect(again.getByLabel("Phase", { exact: true })).toHaveCount(2);
+  await expect(again.getByLabel("Time", { exact: true })).toHaveValue("7AM–3PM");
+  await expect(again.getByLabel("Person", { exact: true })).toHaveValue(staffUser.name);
+  await expect(again.getByLabel("Notes", { exact: true })).toHaveValue("Bring the long tables");
   // 1280×800 with the editor open: the toolbar and a row aren't crowded.
   await startEditing(page);
   await expect(page.getByRole("button", { name: "+ Add event" })).toBeVisible();
@@ -147,14 +157,14 @@ test("dragging over date cells selects rows; Delete rows asks, then moves the ev
   await dates[2].hover();
   await page.mouse.up();
   await page.getByRole("button", { name: "Delete 3 rows" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Fall gala");
   await expect(dialog).toContainText("Winter lunch");
   await expect(dialog).toContainText("Spring brunch");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(rowOf(page, gala)).toBeVisible();
   await page.getByRole("button", { name: "Delete 3 rows" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(rowOf(page, gala)).toHaveCount(0);
   await expect(rowOf(page, brunch)).toHaveCount(0);
   const deleted = await browserDb(async (db) =>
@@ -170,24 +180,25 @@ test("the Grid shows the week; a role is assigned by drag or by picking, and una
   await expect(page.getByRole("heading", { name: "Week" })).toBeVisible();
   // Fall gala is three days out: this week or next.
   const open = page.locator('.grid-role.is-open', { hasText: "Fall gala" });
+  await expect(page.getByTestId("grid-week")).toBeVisible();
   if (!(await open.count())) await page.getByRole("button", { name: "Next week" }).click();
   await expect(open).toBeVisible();
   const day = addLocalDays(today, 3);
   const cell = page.locator(`tr[data-person="${kitchenStaff.id}"] td[data-day="${day}"]`);
-  await open.dragTo(cell);
+  await dragRole(page, open, cell);
   await expect(cell.locator(".grid-role", { hasText: "Bartender" })).toBeVisible();
   // The sheet and the event's Staff section show the same person.
   await page.getByRole("radio", { name: "List" }).click();
-  await expect(rowOf(page, gala).getByLabel("Person").nth(1)).toHaveValue(kitchenStaff.name);
+  await expect(rowOf(page, gala).getByLabel("Person", { exact: true }).nth(1)).toHaveValue(kitchenStaff.name);
   await page.getByRole("radio", { name: "Grid" }).click();
   if (!(await cell.count()) || !(await cell.isVisible())) await page.getByRole("button", { name: "Next week" }).click();
   // Unassign by dragging back to Open shifts.
-  await cell.locator(".grid-role", { hasText: "Bartender" }).dragTo(page.locator(`tr[data-person="open"] td[data-day="${day}"]`));
+  await dragRole(page, cell.locator(".grid-role", { hasText: "Bartender" }), page.locator(`tr[data-person="open"] td[data-day="${day}"]`));
   await expect(open).toBeVisible();
   // Click and pick, from the keyboard.
   await open.focus();
   await page.keyboard.press("Enter");
-  await choose(page.getByRole("group", { name: "Assign role" }).getByLabel("Person"), staffUser.id);
+  await choose(page.getByRole("group", { name: "Assign role" }).getByLabel("Person", { exact: true }), staffUser.id);
   await expect(page.locator(`tr[data-person="${staffUser.id}"] td[data-day="${day}"] .grid-role`, { hasText: "Bartender" })).toBeVisible();
   // The position filter narrows the grid; the count follows it.
   await choose(page.getByLabel("Role filter"), "Bartender");
@@ -214,11 +225,11 @@ test("a staff member marks a day off and the Grid greys it; assigned roles wait 
   await page.goto("/#/staffing/schedule");
   await page.getByRole("radio", { name: "Grid" }).click();
   const cell = page.locator(`tr[data-person="${kitchenStaff.id}"] td[data-day="${day}"]`);
+  await expect(page.getByTestId("grid-week")).toBeVisible();
   if (!(await cell.count())) await page.getByRole("button", { name: "Next week" }).click();
   await expect(cell).toHaveClass(/is-off/);
   // Assigning someone who is off is allowed, with no warning (AC4).
-  await cell.scrollIntoViewIfNeeded();
-  await page.locator(".grid-role.is-open", { hasText: "Fall gala" }).dragTo(cell);
+  await dragRole(page, page.locator(".grid-role.is-open", { hasText: "Fall gala" }), cell);
   await expect(cell.locator(".grid-role .schedule-pending")).toBeVisible();
   await expect(page.getByRole("button", { name: "Publish (1)" })).toBeEnabled();
 
