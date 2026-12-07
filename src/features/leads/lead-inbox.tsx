@@ -4,7 +4,7 @@ import { proposalPath } from "../../../shared/proposals";
 import { formatPhone } from "../../../shared/phone";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { Allowed } from "../../app/permissions";
-import { Fragment, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { formatBusinessDate, utcToBusinessTime } from "../../../shared/time";
 import { usePageSize } from "../../components/shared/page-size";
 import { TablePager } from "../../components/shared/table-pager";
@@ -36,6 +36,7 @@ import {
   DateTimeCell,
   fromRowControl,
   ErrorText,
+  TableRefreshBar,
 } from "../../components/shared";
 import { useListLabels } from "../common/list-fields";
 import "./leads.css";
@@ -53,7 +54,7 @@ import { usePageLayout } from "../../app/live-edit/layout-state";
 import { FilterItem } from "../../components/table-filters";
 import { MultiFilter, TableActions, paramFilters } from "../../components/filter-row";
 import { FieldLabel, FieldValue } from "../../components/layout-fields";
-import type { JSONContent } from "@tiptap/core";
+import { notesText, sortLeads } from "./lead-sort";
 
 // A lead's one-line summary, with its labels editable (FLOW-257).
 export function SummaryLine({ lead }: { lead: LeadSummary }) {
@@ -67,12 +68,6 @@ export function SummaryLine({ lead }: { lead: LeadSummary }) {
       ].map((part, index) => <Fragment key={index}>{index > 0 && " · "}{part}</Fragment>)}
     </>
   );
-}
-
-// Notes are edited on the lead page; the table shows the start of the text.
-function notesText(node: JSONContent | null | undefined): string {
-  if (!node) return "";
-  return [node.text ?? "", ...(node.content ?? []).map(notesText)].join(node.type === "paragraph" ? " " : "").trim();
 }
 
 // The shared pipeline table. Each row is an Events record (FLOW-375) and opens
@@ -119,14 +114,16 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
   const term = useDebounced(search.trim());
   const owners = useResource(["lead-owners"], leadsApi.owners);
   const listed = status || shownByDefault.join(",");
-  const leads = useResource(["leads", "table", heading, listed, source, owner, term, sort, direction],
+  // FLOW-636: every matching lead is loaded, so the sort runs in the browser
+  // (lead-sort.ts), and other filters keep the rows on screen, dimmed, until
+  // the new ones arrive.
+  const leads = useResource(["leads", "table", heading, listed, source, owner, term],
     () => loadEveryPage((cursor) =>
       leadsApi.list({
         status: listed, heading, source: source || undefined, assigned: owner || undefined,
-        sort: sort === "receivedAt" && direction === "desc" ? undefined : sort,
-        direction: sort === "receivedAt" && direction === "desc" ? undefined : direction,
-        search: term || undefined }, cursor)));
-  const data = leads.data ?? [];
+        search: term || undefined }, cursor)),
+    { keepPrevious: true });
+  const data = useMemo(() => sortLeads(leads.data ?? [], sort, direction), [leads.data, sort, direction]);
   const shown = data.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
   const listedSources = useListLabels("lead_source");
   const sources = [...new Set([...listedSources, ...data.map((lead) => lead.source), ...source.split(",")].filter((value) => value && value !== "none"))];
@@ -238,7 +235,8 @@ export function useLeadTable({ heading, statuses, shownByDefault = statuses }: L
             const code = (key: string) => leadColumns.find((column) => column.key === key);
             return <>
               {layout.editor && <TableActions table="leads.inbox.table">{layout.editor}</TableActions>}
-              <div className={["table-card", selection.dragging ? "is-selecting" : ""].filter(Boolean).join(" ")} tabIndex={0} onKeyDown={selection.onKeyDown}><div className="table-scroll"><table className="lead-pipeline-table table-with-resize">
+              <div className={["table-card", selection.dragging ? "is-selecting" : ""].filter(Boolean).join(" ")} tabIndex={0} onKeyDown={selection.onKeyDown}
+                aria-busy={leads.refreshing || undefined}>{leads.refreshing && <TableRefreshBar />}<div className="table-scroll"><table className="lead-pipeline-table table-with-resize">
                 <thead className={layout.headerHidden ? "sr-only" : undefined}><tr>{visible.map((column) => {
                   const heading = code(column.key)?.heading;
                   const width = layout.personalWidths[column.key] ?? column.width;

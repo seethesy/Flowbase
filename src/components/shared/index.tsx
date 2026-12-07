@@ -3,7 +3,7 @@ import { LayoutHeader, useLayoutBlockId } from "../../app/live-edit/layout-delet
 import { CardParts, FilterRow, LayoutRow, splitHeadingActions, useInPartsCard } from "../../app/live-edit/layout-row";
 import { isValidElement } from "react";
 import { Dropdown } from "../ui/Dropdown";
-import { LoadingIndicator } from "./loading";
+import { LoadingIndicator, TableRefreshBar } from "./loading";
 import { createContext, lazy, Suspense, useContext, useId, useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent, type ReactNode } from "react";
 
 import * as Dialog from "@radix-ui/react-dialog";
@@ -384,7 +384,7 @@ export function EmptyState({
 export function LoadingSkeleton({ label, compact }: { label?: ReactNode; compact?: boolean } = {}) {
   return <LoadingIndicator label={label} compact={compact} />;
 }
-export { LoadingIndicator, TopLoadingBar, useDelayedFlag, LOADING_DELAY_MS } from "./loading";
+export { LoadingIndicator, TableRefreshBar, TopLoadingBar, useDelayedFlag, LOADING_DELAY_MS } from "./loading";
 // A column header given as text is editable like any other built-in string.
 function headerText(header: unknown, copyKey: string): ReactNode | null {
   if (typeof header !== "string" || !/[A-Za-z]/.test(header)) return null;
@@ -423,11 +423,15 @@ type DataTableProps<Row> = {
   // A list paged from the API (usePagedList, FLOW-424): the pager fetches the
   // next API page when a page needs rows not loaded yet, in place of Load more.
   paging?: TablePaging;
+  // FLOW-636: loading again with these rows on screen (a usePagedList's or
+  // useResource's `refreshing`): the rows dim under a thin bar. A paged table
+  // takes it from `paging`.
+  refreshing?: boolean;
   // A record page's own table (FLOW-424 A1): every row, no pager, so a
   // record's lines are never hidden on page 2.
   allRows?: boolean;
 };
-export type TablePaging = { hasMore: boolean; loadingMore: boolean; loadMore: () => void };
+export type TablePaging = { hasMore: boolean; loadingMore: boolean; loadMore: () => void; refreshing?: boolean };
 // A row's own Delete button (FLOW-345): deletes through the table's selection
 // onDelete, with the same Undo toast and Ctrl/Cmd+Z as the bulk bar (FLOW-260).
 // Null outside a table, or when the table has no onDelete.
@@ -526,6 +530,7 @@ function DataTableView<Row>({
   rowClassName,
   tableKey = copyKey,
   paging,
+  refreshing = paging?.refreshing ?? false,
   allRows = false,
   defaultPageSize,
   headerHidden = false,
@@ -631,7 +636,9 @@ function DataTableView<Row>({
       className={["table-card", selecting.dragging ? "is-selecting" : ""].filter(Boolean).join(" ")}
       tabIndex={selection ? 0 : undefined}
       onKeyDown={selecting.onKeyDown}
+      aria-busy={refreshing || undefined}
     >
+      {refreshing && <TableRefreshBar />}
       {rowHref && <RowNavigator target={navigator} />}
       {selection && selecting.bar}
       {(exportName || editor) && (

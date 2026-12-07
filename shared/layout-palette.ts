@@ -45,6 +45,24 @@ export const flowbaseColors: readonly PaletteColor[] = [
   { name: "Complete pastel", hex: "#e0f2e4" },
 ];
 
+// FLOW-635 (option A, Art 2026-12-06): the picker shows the Flowbase colors in
+// these named groups, in this order. Same colors and values as above; each is
+// in exactly one group (tests/settings/layout-palette.test.ts).
+export type PaletteGroup = { name: string; colors: readonly PaletteColor[] };
+const colorsNamed = (...names: string[]) =>
+  names.map((name) => {
+    const color = flowbaseColors.find((entry) => entry.name === name);
+    if (!color) throw new Error(`No Flowbase color named ${name}.`);
+    return color;
+  });
+export const flowbaseColorGroups: readonly PaletteGroup[] = [
+  { name: "Brand", colors: colorsNamed("Flowbase green", "Dark green", "Sidebar", "Soft green", "Background") },
+  { name: "Neutrals and text", colors: colorsNamed("White", "Muted", "Lost", "Inquiry") },
+  { name: "Accents", colors: colorsNamed("Blue", "Amber", "Red") },
+  { name: "Status backgrounds", colors: colorsNamed("Pitching", "P Creation", "P Sent", "Negotiation", "Closing", "Closed") },
+  { name: "Pastels", colors: colorsNamed("Overdue pastel", "Due today pastel", "Complete pastel") },
+];
+
 const hexPattern = /^#[0-9a-fA-F]{6}$/;
 export const isHexColor = (value: string) => hexPattern.test(value);
 
