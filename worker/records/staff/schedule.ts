@@ -365,6 +365,7 @@ async function insertRole(tx: DbLike, actor: Actor, eventId: string, position: s
     createdBy: actor.userId, updatedBy: actor.userId,
   }).returning();
   await writeAudit(tx, actor, { entityType: "event_staff_slot", entityId: row.id, action: "create", before: null, after: slotSnapshot(row) });
+  return row.id;
 }
 
 export async function addSheetRole(db: Db, actor: Actor, eventId: string, position: string) {
@@ -442,7 +443,13 @@ export async function removeRole(db: Db, actor: Actor, roleId: string) {
 // events.write). Each answers with the event's roster.
 
 export async function addEventRole(db: Db, actor: Actor, eventId: string, input: EventRoleCreate) {
-  await db.transaction((tx) => insertRole(tx, actor, eventId, input.position, input.shiftId));
+  await db.transaction(async (tx) => {
+    const roleId = await insertRole(tx, actor, eventId, input.position, input.shiftId);
+    // FLOW-694: the add row's person and notes, saved with the role.
+    const person = input.person?.trim() ?? "";
+    const time = input.time?.trim() ?? "";
+    if (person || time) await changeRole(tx, actor, roleId, { ...(person ? { person } : {}), ...(time ? { time } : {}) }, eventId);
+  });
   return getRoster(db, actor, eventId);
 }
 

@@ -352,6 +352,31 @@ export const liveEditRenames: LiveEditRenames = {
       // placeholder and "Use a time like 7:30 PM" message went with it.
       "shared.time-input.placeholder",
       "shared.time-input.use-a-time-like",
+      // FLOW-692: Preparation is gone, so these named it and were reworded
+      // under new keys (a saved edit would bring "Preparation" back).
+      "event-closeout.event-closeout-section.an-event-can-be-closed",
+      "imports.files.beos-subtitle-2",
+      // FLOW-693: the New event form is Required and Optional only, and Edit
+      // happens on the event page, so the old form's fields and buttons went.
+      "events.event-form-fields.areas",
+      "events.event-form-fields.dress-code",
+      "events.event-form-fields.edit-event",
+      "events.event-form-fields.find-client",
+      "events.event-form-fields.leave-empty-to-use-the",
+      "events.event-form-fields.one-per-line-left-unchanged",
+      "events.event-form-fields.only-title-date-and-start-time",
+      "events.event-form-fields.pick-a-preset-or-type",
+      "events.event-form-fields.point-of-contact",
+      "events.event-form-fields.save-event",
+      "events.event-form-fields.status",
+      "events.event-form-fields.title",
+      // FLOW-694: one Edit for the whole event page; Staffing has no Edit or
+      // Done of its own, and an empty pull list is an empty box.
+      "event-staffing.done",
+      "event-staffing.edit",
+      "event-preparation.event-pull-list-section.no-pull-list-yet-start",
+      // FLOW-695: a row that can be made has a "+ Create" button instead.
+      "events.docs.click-to-create",
       // FLOW-447: the Documents row's "None yet" text and "+N" proposals link
       // (each type is now a button, greyed out when nothing is attached).
       "events.docs.none-yet",

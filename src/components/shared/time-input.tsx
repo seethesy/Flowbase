@@ -117,7 +117,7 @@ export function TimeInput({ value = "", onChange, onBlur, onKeyDown, "aria-label
       onChange={(event) => update({ ...parts, minute: event.target.value.replace(/\D/g, "").slice(0, 2) })} onKeyDown={keys}
       // A one-digit minute is padded on leaving the box: 5 → 05.
       onBlur={() => { if (/^\d$/.test(parts.minute)) setParts({ ...parts, minute: parts.minute.padStart(2, "0") }); }} />
-    <span className="time-input__period" role="group" aria-label={`${label} AM or PM`}>
+    <span className="time-input__period" role="group" aria-label={`${label} AM or PM`} data-joined="">
       {(["AM", "PM"] as const).map((period) => <button key={period} type="button" disabled={disabled}
         aria-pressed={parts.period === period} data-missing={period === "AM" ? isMissing("period") : undefined}
         onClick={() => update({ ...parts, period })} onKeyDown={keys}>{period}</button>)}

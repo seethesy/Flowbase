@@ -4,6 +4,7 @@ import { fallGala, juniper } from "../fixtures";
 import { seedRecords } from "../database";
 import { utcToBusinessTime } from "../../../shared/time";
 import { answerDialog } from "../dialog";
+import { cancelEvent, editEvent, eventBasics, saveEvent } from "../event-page";
 
 // The event hub (FLOW-57), reached from the client page and the event list. The
 // calendar's way in is in calendar.spec.ts (FLOW-166).
@@ -58,41 +59,37 @@ test("All events and archiving open Events › Overview (FLOW-349)", async ({ pa
   await expect(page).toHaveURL(/#\/events\/overview$/);
 });
 
-// FLOW-335: Edit turns the event's own fields into inputs in place, in their
-// cards, saved with one Save; Status (its own panel) and calculated values stay text.
-test("edits the event's fields in place in each card and keeps them after a reload (FLOW-335)", async ({ page }) => {
+// FLOW-335, FLOW-694: the page's one Edit turns the event's own fields into
+// inputs in place, saved with one Save changes; Status and calculated values stay text.
+test("edits the event's fields in place from the page's Edit and keeps them after a reload (FLOW-335, FLOW-694)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   const card = (name: string) => page.locator("section.panel", { has: page.getByRole("heading", { name, exact: true }) });
-  const details = card("Event details");
-  await details.getByRole("button", { name: "Edit", exact: true }).click();
-  await setTime(details, "End time", "22:30");
-  await details.getByRole("textbox", { name: "Address" }).fill("1 Elm St, Arlington, VA");
-  await details.getByRole("spinbutton", { name: "Guests" }).fill("150");
-  await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(details.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
-  await card("Notes").getByRole("button", { name: "Edit", exact: true }).click();
-  // FLOW-678: Notes is one rich-text block now (no separate Internal field).
+  await editEvent(page);
+  const basics = eventBasics(page);
+  await setTime(basics, "End time", "22:30");
+  await basics.getByRole("textbox", { name: "Address" }).fill("1 Elm St, Arlington, VA");
+  await basics.getByRole("spinbutton", { name: "Guests" }).fill("150");
+  // FLOW-678: Notes is one rich-text block, edited with the page.
   await card("Notes").getByRole("textbox", { name: "Event notes" }).click();
   await page.keyboard.type("Loading dock on the left.");
-  await card("Notes").getByRole("button", { name: "Save", exact: true }).click();
+  await saveEvent(page);
   await page.reload();
-  await expect(details).toContainText("10:30 PM");
-  await expect(details).toContainText("1 Elm St, Arlington, VA");
-  await expect(details).toContainText("150");
+  await expect(eventBasics(page)).toContainText("10:30 PM");
+  await expect(eventBasics(page)).toContainText("1 Elm St, Arlington, VA");
+  await expect(eventBasics(page)).toContainText("150 guests");
   await expect(card("Notes")).toContainText("Loading dock on the left.");
 });
 
-test("Cancel on the event page discards the changes in every card (FLOW-335 AC3)", async ({ page }) => {
+test("Cancel on the event page discards the changes (FLOW-335 AC3, FLOW-694 AC5)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  const details = page.locator('[data-block-id="event-details"]');
-  await details.getByRole("button", { name: "Edit", exact: true }).click();
-  await details.getByRole("textbox", { name: "Address" }).fill("Elsewhere");
-  await details.getByRole("button", { name: "Cancel", exact: true }).click();
+  await editEvent(page);
+  await eventBasics(page).getByRole("textbox", { name: "Address" }).fill("Elsewhere");
+  await cancelEvent(page);
   await answerDialog(page, "Discard");
-  await expect(details).toContainText("100 Garden Way, Arlington, VA");
+  await expect(eventBasics(page)).toContainText("100 Garden Way, Arlington, VA");
   await expect(page.getByText("Elsewhere")).toHaveCount(0);
   await page.reload();
-  await expect(details).toContainText("100 Garden Way, Arlington, VA");
+  await expect(eventBasics(page)).toContainText("100 Garden Way, Arlington, VA");
 });

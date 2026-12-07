@@ -99,7 +99,13 @@ export const sheetEventUpdateSchema = z.object({
 export type SheetEventUpdate = z.input<typeof sheetEventUpdateSchema>;
 export const sheetRoleCreateSchema = z.object({ position: text(100).min(1, "Choose a role.") });
 // The event page's Staffing card adds a role to one of the event's days (FLOW-668).
-export const eventRoleCreateSchema = sheetRoleCreateSchema.extend({ shiftId: id.optional() }).strict();
+// FLOW-694: its add row can name the person and the role's free text (the
+// Notes box, the text the Schedule shows beside the role) in the same call.
+export const eventRoleCreateSchema = sheetRoleCreateSchema.extend({
+  shiftId: id.optional(),
+  person: text(200).optional(),
+  time: text(100).optional(),
+}).strict();
 export type EventRoleCreate = z.input<typeof eventRoleCreateSchema>;
 export const eventStaffingNotesSchema = z.object({ notes: text(5000) }).strict();
 export const sheetRoleUpdateSchema = z.object({

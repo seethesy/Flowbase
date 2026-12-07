@@ -216,10 +216,11 @@ it("links the client's name to the client's page outside Edit mode (FLOW-350 AC1
     canEdit: true,
     canChangeStatus: false,
   });
-  const links = await screen.findAllByRole("link", { name: "Juniper & Co." });
   // Event details and the Client card.
-  expect(links).toHaveLength(2);
-  for (const link of links) expect(link).toHaveAttribute("href", `/clients/${clientId}`);
+  for (const title of ["Event details", "Client"]) {
+    const card = (await screen.findByRole("heading", { name: title })).closest("section")!;
+    expect(within(card).getByRole("link", { name: "Juniper & Co." })).toHaveAttribute("href", `/clients/${clientId}`);
+  }
 });
 
 it("opens Event details, Notes and Client and folds the other cards (FLOW-350 AC3)", async () => {
@@ -232,12 +233,12 @@ it("opens Event details, Notes and Client and folds the other cards (FLOW-350 AC
     canEdit: true,
     canChangeStatus: false,
   });
-  for (const title of ["Event details", "Client"])
+  // FLOW-694: Notes starts open too, so its empty box says what to do.
+  for (const title of ["Event details", "Notes", "Client"])
     expect(await screen.findByRole("button", { name: `Fold ${title}` })).toHaveAttribute("aria-expanded", "true");
-  for (const title of ["Notes", "Venue"])
-    expect(await screen.findByRole("button", { name: `Unfold ${title}` })).toHaveAttribute("aria-expanded", "false");
-  await user.click(screen.getByRole("button", { name: "Unfold Notes" }));
-  expect(screen.getByRole("button", { name: "Fold Notes" })).toHaveAttribute("aria-expanded", "true");
+  expect(await screen.findByRole("button", { name: "Unfold Venue" })).toHaveAttribute("aria-expanded", "false");
+  await user.click(screen.getByRole("button", { name: "Unfold Venue" }));
+  expect(screen.getByRole("button", { name: "Fold Venue" })).toHaveAttribute("aria-expanded", "true");
 });
 
 it("loads the history section from the API (FLOW-166)", async () => {
@@ -302,7 +303,9 @@ function mountHubForEdit(hub: EventHub, saved: unknown[] = []) {
   render(<QueryClientProvider client={queryClient}><TestAuth><RouterProvider router={router} /></TestAuth></QueryClientProvider>);
 }
 
-it("edits the event's own fields in place and keeps Status and calculated values read-only (FLOW-335)", async () => {
+// FLOW-694: one Edit for the page, left of Documents: it turns the name, the
+// line under it, Event details and Notes into one form; no card has its own.
+it("edits the name, the header line, Event details and Notes from the page's one Edit (FLOW-694 AC1, AC5)", async () => {
   const user = userEvent.setup();
   const saved: unknown[] = [];
   mountHubForEdit({
@@ -312,40 +315,69 @@ it("edits the event's own fields in place and keeps Status and calculated values
     canEdit: true,
     canChangeStatus: false,
   }, saved);
-  await user.click(within((await screen.findByRole("heading", { name: "Event details" })).closest("section")!).getByRole("button", { name: "Edit" }));
-  // No drawer: the inputs are on the page, in the details and notes cards.
+  await screen.findByRole("heading", { name: "Fall gala", level: 1 });
+  // AC1: one Edit, in the header, before Documents; no card has its own.
+  const edit = screen.getByRole("button", { name: "Edit" });
+  expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
+  expect(edit.closest("[data-page-header]")).not.toBeNull();
+  const actions = [...document.querySelectorAll("[data-header-action]")].map((action) => action.getAttribute("data-header-action"));
+  expect(actions.indexOf("events.detail.edit")).toBeLessThan(actions.indexOf("events.docs.menu"));
+  for (const title of ["Event details", "Notes", "Client"])
+    expect(within(screen.getByRole("heading", { name: title }).closest("section")!).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  // The line under the name, and "Not set" for an empty field (AC4).
+  const basics = screen.getByRole("list", { name: "Event basics" });
+  expect(basics).toHaveTextContent("6:00 PM");
+  expect(basics).toHaveTextContent("100 Garden Way");
+  expect(basics).toHaveTextContent("120 guests");
+  const details = screen.getByRole("heading", { name: "Event details" }).closest("section")!;
+  expect(within(details).getAllByText("Not set").length).toBeGreaterThan(0);
+  expect(within(details).getByText("Olivia Bennett")).toBeInTheDocument();
+
+  await user.click(edit);
+  // No drawer: the inputs are on the page.
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.queryByRole("textbox", { name: "Title" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Event name" })).toHaveValue("Fall gala");
   expect(screen.getByLabelText("Date")).toHaveValue("2026-11-14");
-  // FLOW-434: the start time is a typed text box.
-  expect(screen.getByRole("combobox", { name: "Start time" })).toHaveValue("6:00 PM");
+  // FLOW-691: hour and minute boxes with AM/PM.
+  const start = screen.getByRole("group", { name: "Start time" });
+  expect(within(start).getByRole("combobox", { name: "Start time hour" })).toHaveValue("6");
+  expect(within(start).getByRole("combobox", { name: "Start time minute" })).toHaveValue("00");
+  expect(within(start).getByRole("button", { name: "PM" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("textbox", { name: "Address" })).toHaveValue("100 Garden Way");
   expect(screen.getByRole("spinbutton", { name: "Guests" })).toHaveValue(120);
-  expect(screen.queryByRole("combobox", { name: "Client" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("combobox", { name: "Venue" })).not.toBeInTheDocument();
-  // The Notes card stays in view mode: its own Edit opens its editor (FLOW-678).
-  expect(screen.queryByRole("textbox", { name: "Event notes" })).not.toBeInTheDocument();
+  // Event details: client, point of contact and the rest as inputs.
+  expect(within(details).getByRole("combobox", { name: "Client" })).toBeInTheDocument();
+  expect(within(details).getByRole("combobox", { name: "Point of contact" })).toBeInTheDocument();
+  expect(within(details).getByRole("combobox", { name: "Dress code" })).toBeInTheDocument();
+  // Notes edits with the page too (FLOW-678's rich text).
+  expect(screen.getByRole("textbox", { name: "Event notes" })).toBeInTheDocument();
   // Status stays in the header; other cards remain read-only.
   expect(document.querySelector(".record-heading-meta")).toHaveTextContent("Closed");
   expect(screen.queryByText("Planning outputs")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
 
-  // AC3: Cancel puts every card back as it was, without saving.
+  // AC5: Cancel puts the page back as it was, without saving.
+  await user.clear(screen.getByRole("textbox", { name: "Event name" }));
+  await user.type(screen.getByRole("textbox", { name: "Event name" }), "Winter gala");
   await user.clear(screen.getByRole("textbox", { name: "Address" }));
   await user.type(screen.getByRole("textbox", { name: "Address" }), "1 Elm St");
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   // FLOW-537: asked in the app's dialog.
   await user.click(within(await screen.findByRole("alertdialog", { name: "Discard your unsaved changes?" })).getByRole("button", { name: "Discard" }));
   await waitFor(() => expect(screen.queryByRole("textbox", { name: "Address" })).not.toBeInTheDocument());
-  expect(screen.getAllByText("100 Garden Way").length).toBeGreaterThan(0);
+  expect(screen.getByRole("heading", { name: "Fall gala", level: 1 })).toBeInTheDocument();
+  expect(screen.getAllByText(/100 Garden Way/).length).toBeGreaterThan(0);
   expect(saved).toEqual([]);
 
-  // AC1: Save sends the changes with the version it loaded.
-  await user.click(within(screen.getByRole("heading", { name: "Event details" }).closest("section")!).getByRole("button", { name: "Edit" }));
+  // One Save changes sends the name and the header line with the version it loaded.
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  await user.clear(screen.getByRole("textbox", { name: "Event name" }));
+  await user.type(screen.getByRole("textbox", { name: "Event name" }), "Winter gala");
   await user.clear(screen.getByRole("spinbutton", { name: "Guests" }));
   await user.type(screen.getByRole("spinbutton", { name: "Guests" }), "150");
-  await user.click(screen.getByRole("button", { name: "Save" }));
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(saved).toHaveLength(1));
-  expect(saved[0]).toMatchObject({ guestCount: 150, title: "Fall gala", address: "100 Garden Way", updatedAt: now });
+  expect(saved[0]).toMatchObject({ guestCount: 150, title: "Winter gala", address: "100 Garden Way", updatedAt: now });
   expect(saved[0]).not.toHaveProperty("areas");
 });
 

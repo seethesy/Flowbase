@@ -1,3 +1,69 @@
 .event-salesperson, .event-salesperson-name { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .event-salesperson-name .avatar { width: 24px; height: 24px; font-size: 10px; }
 [data-page-layout="events.detail"] .info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* FLOW-694: the event page's default look. Low in specificity (:where) so the
+   page's defaults and each element's own look in live edit still win. */
+.event-page-heading .record-title-line h1 { font-size: 28px; line-height: 1.2; }
+.event-page-heading .record-title-line { align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.record-title-input {
+  width: min(560px, 100%);
+  font: inherit;
+  font-weight: 700;
+  padding: 6px 12px;
+  border: 1px solid var(--primary, #2f6b4f);
+  border-radius: 10px;
+  box-shadow: 0 0 0 3px rgb(47 107 79 / 12%);
+}
+/* The line under the name: each part with its icon, dots between them. */
+.event-header-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 0;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text, inherit);
+  font-size: 14px;
+}
+.event-header-line > li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.event-header-line > li > svg { flex: 0 0 auto; color: var(--muted); }
+.event-header-line > li + li::before { content: "·"; margin: 0 10px; color: var(--muted); }
+/* In Edit: the same fields as labeled inputs, wrapping in rows. */
+.event-header-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  margin-top: 12px;
+}
+.event-header-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 0 1 auto; }
+.event-header-field--wide { flex: 1 1 200px; max-width: 320px; }
+.event-header-field--narrow > input { width: 88px; }
+.event-header-field > input,
+.event-header-field > .fb-select { min-width: 0; }
+.event-page-heading .event-header-field > .field-label {
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--field-label);
+}
+
+/* Cards: 15px semibold headers; labels in sentence case, 12px grey; values 14px. */
+:where(.page-grid[data-page-layout="events.detail"]) :is(.panel, .layout-card) > .section-heading :is(h2, h3) { font-size: 15px; font-weight: 600; }
+:where(.page-grid[data-page-layout="events.detail"]) :is(.layout-box > small, .layout-box-input > small, .field-label) {
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--field-label);
+}
+:where(.page-grid[data-page-layout="events.detail"]) .field-value { font-size: 14px; }
+:where(.page-grid[data-page-layout="events.detail"]) .section-heading .btn-outline { background: transparent; }
+.event-facts { row-gap: 16px; }
+
+/* An empty value. */
+.not-set { color: var(--muted); font-weight: 400; }
+.event-header-readonly { min-height: 36px; display: inline-flex; align-items: center; }

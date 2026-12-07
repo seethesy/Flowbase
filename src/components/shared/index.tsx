@@ -48,6 +48,7 @@ export { fromRowControl, rowOpenProps, ROW_CONTROLS } from "./row-open";
 import { ErrorText } from "./error-text";
 export { ErrorText };
 export { InfoItem, UnsavedLeaveGuard } from "./record-edit";
+export { EmptyBox } from "./empty-box";
 import { Dialog as AppDialog } from "./dialog";
 export { Dialog as AppDialog, confirmDialog, discardChanges, type ConfirmOptions, type DialogSize, type DialogTone } from "./dialog";
 import { canSeeField, type FieldGroup } from "../../../shared/visibility";

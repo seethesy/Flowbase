@@ -26,7 +26,7 @@ import { EventProductionSection } from "./production";
 import { EventPaymentsSection } from "./event-payments";
 import { EventStaffSection } from "./event-staff";
 import { EventKitchenMenuSection, EventPullListSection } from "./event-preparation";
-import { EventCardsMenu } from "./event-cards-menu";
+import { cardCounts, EventCardsMenu } from "./event-cards-menu";
 import { EventDrinksSection } from "./event-drinks";
 import { pullListCards, pullListKeys, pullListLabels } from "../../../shared/pull-list";
 import { EventProposalsSection } from "./event-proposals";
@@ -37,7 +37,7 @@ import { fieldAvailable } from "../../../shared/field-availability";
 import { useUnsentCheck } from "./unsent-check";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import { refreshCards } from "../../components/custom-card";
-import { T, LabelT, useCopy } from "../../app/copy";
+import { T, LabelT, Plural, useCopy } from "../../app/copy";
 import { LayoutItem } from "../../app/live-edit/layout-row";
 import { copySlug } from "../../../shared/copy";
 import { legacyProposalRedirect } from "../../../shared/proposals";
@@ -53,52 +53,70 @@ import { eventScope } from "../../../shared/policy";
 import { staffApi } from "../../services/staff";
 import { eventStaffApi } from "../../services/event-staff";
 import { baseRole } from "../../../shared/access";
+import { formatBusinessWeekdayDate } from "../../../shared/time";
+import { Calendar, Clock, MapPin, Pencil, Users } from "lucide-react";
 
-// The client and point of contact in the event page's Edit mode (FLOW-335), as
-// the event form picks them: a search of the server as you type, the chosen
-// client kept selectable, and that client's contacts.
+// The client and point of contact in the event page's Edit mode (FLOW-335),
+// as the New event form picks them (FLOW-693): the Client box searches clients
+// and their contacts on the server as you type, the chosen client stays
+// selectable, and the Point of contact lists that client's contacts.
+// FLOW-694: the event page shows each in its own box (`only`); the proposal
+// page shows both together.
 export function EventClientInput({
   clientId,
   pocContactId,
   onChange,
+  only,
 }: {
   clientId: string;
   pocContactId: string | null;
   onChange: (change: { clientId: string; pocContactId: string | null }) => void;
+  only?: "client" | "contact";
 }) {
-  const searchPlaceholder = useCopy("events.event-form-fields.type-a-client-or-contact.placeholder", "Type a client or contact name");
+  const searchPlaceholder = useCopy("events.new-event.client.placeholder", "Search clients or contacts");
   const [search, setSearch] = useState("");
   const term = useDebounced(search.trim());
   const clients = useResource(
     ["clients", "search", term],
     async () => (await clientsApi.list({ search: term || undefined })).rows,
-    { reference: true, keepPrevious: true },
+    { reference: true, keepPrevious: true, enabled: only !== "contact" },
   );
   const listed = clients.data?.find((client) => client.id === clientId);
   const fetched = useResource(["clients", clientId], () => clientsApi.get(clientId), { enabled: Boolean(clientId && !listed) });
-  // A client made with Create client (FLOW-370) before the search list has it.
-  const [created, setCreated] = useState<Client | null>(null);
-  const chosen = listed ?? (fetched.data?.id === clientId ? fetched.data : created?.id === clientId ? created : undefined);
+  // A client picked from a search, or made with + New client (FLOW-370),
+  // before the list or the fetch has it.
+  const [picked, setPicked] = useState<Client | null>(null);
+  const chosen = listed ?? (fetched.data?.id === clientId ? fetched.data : picked?.id === clientId ? picked : undefined);
   const options = [...(chosen && !listed ? [chosen] : []), ...(clients.data ?? [])];
+  const clientBox = (
+    <Dropdown aria-label="Client" variant="field" searchable value={clientId} placeholder={searchPlaceholder}
+      onQueryChange={setSearch}
+      options={[
+        { value: "", label: <T id="events.event-detail.no-client">No client</T>, text: "No client" },
+        ...options.map((client) => ({
+          value: client.id,
+          label: client.name,
+          // A contact's name finds their client.
+          text: [client.name, ...client.contacts.map((contact) => contact.name)].join(" · "),
+        })),
+      ]}
+      onValueChange={(value) => {
+        setPicked(options.find((client) => client.id === value) ?? null);
+        onChange({ clientId: value, pocContactId: null });
+      }} />
+  );
+  const contactBox = (
+    <Dropdown aria-label="Point of contact" variant="field" value={pocContactId ?? ""} onChange={(event) => onChange({ clientId, pocContactId: event.target.value || null })}>
+      <option value="">No point of contact</option>
+      {(chosen?.contacts ?? []).map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
+    </Dropdown>
+  );
+  if (only === "contact") return contactBox;
   return (
     <span className="info-item-inputs">
-      <input
-        type="search"
-        aria-label="Find client"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder={searchPlaceholder}
-        data-copy-id="events.event-form-fields.type-a-client-or-contact.placeholder"
-      />
-      <Dropdown aria-label="Client" value={clientId} onChange={(event) => onChange({ clientId: event.target.value, pocContactId: null })}>
-        <option value="">No client</option>
-        {options.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
-      </Dropdown>
-      <Dropdown aria-label="Point of contact" value={pocContactId ?? ""} onChange={(event) => onChange({ clientId, pocContactId: event.target.value || null })}>
-        <option value="">No point of contact</option>
-        {(chosen?.contacts ?? []).map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
-      </Dropdown>
-      <QuickClient onCreated={(client) => { setCreated(client); onChange({ clientId: client.id, pocContactId: client.contacts[0]?.id ?? null }); }} />
+      {clientBox}
+      {only !== "client" && contactBox}
+      <QuickClient link onCreated={(client) => { setPicked(client); onChange({ clientId: client.id, pocContactId: client.contacts[0]?.id ?? null }); }} />
       <ErrorText message={clients.error ?? ""} />
     </span>
   );
@@ -147,9 +165,11 @@ export function EventDetail() {
     enabled: Boolean(hub.data?.sections.includes("pull_list")),
   });
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
-  // Edit mode (FLOW-335): the event's own fields as inputs in place, saved
-  // together. Null when not editing.
-  const [editingCard, setEditingCard] = useState("event-details");
+  // FLOW-694: the Cards menu, opened from More.
+  const [cardsOpen, setCardsOpen] = useState(false);
+  // Edit mode (FLOW-335, FLOW-694): one Edit for the page turns the name, the
+  // line under it, Event details and Notes into one form, saved together.
+  // Null when not editing.
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const [draftVersion, setDraftVersion] = useState<string>();
   const [areas, setAreas] = useState<string | undefined>(undefined);
@@ -163,6 +183,7 @@ export function EventDetail() {
   const unsent = useUnsentCheck();
   const requiredText = useCopy("events.event-detail.required", "Required.");
   const noLead = useCopy("events.event-detail.no-production-lead", "Not named");
+  const searchVenues = useCopy("events.new-event.venue.placeholder", "Search venues");
   // Edit shows the fields the page shows (FLOW-255): every one with the code
   // default, else the card's visible boxes.
   const shows = useShownFields("events.detail", "event-facts");
@@ -223,8 +244,7 @@ export function EventDetail() {
   const dirty = editing && (JSON.stringify(draft) !== JSON.stringify(draftOf(e)) || (areas !== undefined && areas !== areaText) || leadsChanged);
   const set = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) =>
     setDraft((current) => (current ? { ...current, [key]: value } : current));
-  const startEditing = (card = "event-details") => {
-    setEditingCard(card);
+  const startEditing = () => {
     setEditError("");
     setAreas(undefined);
     setDraftVersion(e.updatedAt);
@@ -294,11 +314,13 @@ export function EventDetail() {
       setSaving(false);
     }
   };
+  // FLOW-694: an empty value reads "Not set", in grey.
+  const notSet = <span className="not-set"><T id="events.event-detail.not-set">Not set</T></span>;
   const textInput = (key: "address" | "dressCode", label: string) => (
     <input aria-label={label} value={draft?.[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
   );
   const timeInput = (key: "startTime" | "endTime" | "arrivalTime", label: string) => (
-    <TimeInput aria-label={label} value={draft?.[key] ?? ""}
+    <TimeInput aria-label={label} value={draft?.[key] ?? ""} required={key === "startTime"}
       onChange={(event) => set(key, (event.target.value || (key === "startTime" ? "" : null)) as never)} />
   );
   const countInput = (key: "guestCount" | "servingsCount", label: string) => (
@@ -307,64 +329,65 @@ export function EventDetail() {
   const listInput = (key: "eventType" | "serviceType" | "foodServiceStyle", label: string, list: ListKey) => (
     <ListSelect label={label} list={list} value={draft?.[key] ?? ""} onChange={(value) => set(key, value)} />
   );
+  const venueInput = draft && (
+    <Dropdown aria-label="Venue" variant="field" searchable value={draft.venueId ?? ""} placeholder={searchVenues}
+      options={[{ value: "", label: <T id="events.event-detail.no-venue-use-address">No venue (use an address)</T>, text: "No venue" },
+        ...(venues.data ?? []).map((venue) => ({ value: venue.id, label: venue.name, text: venue.name }))]}
+      onValueChange={(value) => set("venueId", value || null)} />
+  );
+  // Only managers whose scope is every event pick the salesperson (FLOW-666);
+  // for anyone else the API keeps it, so they see it read-only.
+  const picksSalesperson = Boolean(actor && eventScope(actor) === "all");
+  const salespersonInput = draft && picksSalesperson ? (
+    <SalespersonPicker allowNone value={draft.assignedSalespersonId ?? null} onChange={(value) => set("assignedSalespersonId", value)} />
+  ) : undefined;
+  const pocName = client?.contacts.find((contact) => contact.id === e.pocContactId)?.name;
   // Each fact: its label, its value, the field box it belongs to (Edit shows
   // only what the card shows, FLOW-255) and, for a stored field, its input in
-  // Edit mode. Status changes in the Status panel, so it has
-  // no input.
+  // Edit mode. Status changes beside the name, so it has no input.
   type Fact = { label: string; value: ReactNode; field?: string; input?: ReactNode };
   const facts: Fact[] = [
     // FLOW-434 (A1: C): real start and end times, with a free-text note beside them.
     { label: "Date & time", value: <>{when(e)}{e.timeNote && <span className="event-time-note"> · {e.timeNote}</span>}</>, field: "date", input: draft && (
-      <span className="info-item-inputs">
-        <input aria-label="Date" type="date" value={draft.date} onChange={(event) => set("date", event.target.value)} />
-        {timeInput("startTime", "Start time")}
-        {timeInput("endTime", "End time")}
-        <input aria-label="Time note" maxLength={200} value={draft.timeNote ?? ""} onChange={(event) => set("timeNote", event.target.value)} />
-      </span>
+      <input aria-label="Date" type="date" value={draft.date} onChange={(event) => set("date", event.target.value)} />
     ) },
     // FLOW-350: outside Edit mode the client's name opens the client's page
     // (a record bubble, FLOW-662).
-    { label: "Client", value: e.client ? <RecordBubble kind="client" id={e.client.id}>{e.client.name}</RecordBubble> : <T id="events.event-detail.no-client">No client</T>, field: "client", input: draft && (
-      <EventClientInput clientId={draft.clientId} pocContactId={draft.pocContactId ?? null}
+    { label: "Client", value: e.client ? <RecordBubble kind="client" id={e.client.id}>{e.client.name}</RecordBubble> : notSet, field: "client", input: draft && (
+      <EventClientInput only="client" clientId={draft.clientId} pocContactId={draft.pocContactId ?? null}
         onChange={(change) => setDraft((current) => (current ? { ...current, ...change } : current))} />
     ) },
-    { label: "Venue", value: e.venue ? <RecordBubble kind="venue" id={e.venue.id}>{e.venue.name}</RecordBubble> : <T id="events.event-detail.no-venue">No venue</T>, field: "venue", input: draft && (
-      <Dropdown aria-label="Venue" value={draft.venueId ?? ""} onChange={(event) => set("venueId", event.target.value || null)}>
-        <option value="">No venue (use an address)</option>
-        {venues.data?.map((venue) => <option key={venue.id} value={venue.id}>{venue.name}</option>)}
-      </Dropdown>
+    // FLOW-694: the point of contact beside the client (not a field box of its own).
+    { label: "Point of contact", value: pocName ?? notSet, input: draft && (
+      <EventClientInput only="contact" clientId={draft.clientId} pocContactId={draft.pocContactId ?? null}
+        onChange={(change) => setDraft((current) => (current ? { ...current, ...change } : current))} />
     ) },
-    { label: "Address", value: e.address || "—", field: "address", input: draft && textInput("address", "Address") },
-    { label: "Areas", value: e.areas.map((area) => area.name).join(", ") || "—", input: draft && (
+    { label: "Venue", value: e.venue ? <RecordBubble kind="venue" id={e.venue.id}>{e.venue.name}</RecordBubble> : notSet, field: "venue", input: venueInput },
+    { label: "Address", value: e.address || notSet, field: "address", input: draft && textInput("address", "Address") },
+    { label: "Areas", value: e.areas.map((area) => area.name).join(", ") || notSet, input: draft && (
       <textarea aria-label="Areas, one per line" rows={3} value={areas ?? areaText} onChange={(event) => setAreas(event.target.value)} />
     ) },
-    { label: "Event type", value: e.eventType || "—", field: "eventType", input: draft && listInput("eventType", "Event type", "event_type") },
-    { label: "Service type", value: e.serviceType || "—", field: "serviceType", input: draft && listInput("serviceType", "Service type", "service_type") },
-    { label: "Food service style", value: e.foodServiceStyle || "—", field: "foodServiceStyle", input: draft && listInput("foodServiceStyle", "Food service style", "food_service_style") },
-    { label: "Guests", value: e.guestCount?.toString() ?? "—", field: "guestCount", input: draft && countInput("guestCount", "Guests") },
-    { label: "Servings", value: e.servingsCount?.toString() ?? "—", field: "servingsCount", input: draft && countInput("servingsCount", "Servings") },
-    { label: "Dress code", value: e.dressCode || "—", field: "dressCode", input: draft && (
+    { label: "Event type", value: e.eventType || notSet, field: "eventType", input: draft && listInput("eventType", "Event type", "event_type") },
+    { label: "Service type", value: e.serviceType || notSet, field: "serviceType", input: draft && listInput("serviceType", "Service type", "service_type") },
+    { label: "Food service style", value: e.foodServiceStyle || notSet, field: "foodServiceStyle", input: draft && listInput("foodServiceStyle", "Food service style", "food_service_style") },
+    { label: "Guests", value: e.guestCount?.toString() ?? notSet, field: "guestCount", input: draft && countInput("guestCount", "Guests") },
+    { label: "Servings", value: e.servingsCount?.toString() ?? notSet, field: "servingsCount", input: draft && countInput("servingsCount", "Servings") },
+    { label: "Arrival at venue", value: e.arrivalTime ? time(e.arrivalTime) : notSet, field: "arrivalTime", input: draft && timeInput("arrivalTime", "Arrival at venue") },
+    { label: "Dress code", value: e.dressCode || notSet, field: "dressCode", input: draft && (
       <>
         <input aria-label="Dress code" list="dress-code-presets" value={draft.dressCode ?? ""} onChange={(event) => set("dressCode", event.target.value)} />
         <ListSuggestions id="dress-code-presets" list="dress_code" />
       </>
     ) },
-    { label: "Arrival at venue", value: e.arrivalTime ? time(e.arrivalTime) : "—", field: "arrivalTime", input: draft && timeInput("arrivalTime", "Arrival at venue") },
     // FLOW-418: picked when the record moved to Closing; editable here.
-    { label: "Payment method", value: e.paymentMethod ? <LabelT id="labels.payment-method" value={e.paymentMethod}>{paymentMethodLabels[e.paymentMethod]}</LabelT> : "—", field: "paymentMethod", input: draft && (
+    { label: "Payment method", value: e.paymentMethod ? <LabelT id="labels.payment-method" value={e.paymentMethod}>{paymentMethodLabels[e.paymentMethod]}</LabelT> : notSet, field: "paymentMethod", input: draft && (
       <Dropdown aria-label="Payment method" value={draft.paymentMethod ?? ""} onChange={(event) => set("paymentMethod", (event.target.value || null) as PaymentMethod | null)}>
         <option value="">—</option>
         {paymentMethods.map((method) => <option key={method} value={method}>{paymentMethodLabels[method]}</option>)}
       </Dropdown>
     ) },
     { label: "Documents", value: <EventDocsRow eventId={e.id} />, field: "documents" },
-    // FLOW-666: the salesperson is changed in Edit, like every other field.
-    // Only managers whose scope is every event pick one; for anyone else the
-    // API keeps it, so they see it read-only.
-    { label: "Salesperson", field: "assignedSalespersonId", value: <SalespersonName id={e.assignedSalespersonId} />,
-      input: draft && actor && eventScope(actor) === "all" ? (
-        <SalespersonPicker allowNone value={draft.assignedSalespersonId ?? null} onChange={(value) => set("assignedSalespersonId", value)} />
-      ) : undefined },
+    { label: "Salesperson", field: "assignedSalespersonId", value: <SalespersonName id={e.assignedSalespersonId} />, input: salespersonInput },
     // FLOW-666: Production Lead and Assistants moved here from the Staffing card.
     { label: "Production Lead", field: "productionLeadId", value: <SalespersonName id={e.productionLeadId} empty={<T id="events.event-detail.no-production-lead">Not named</T>} />,
       input: leads && can("events.production_leads") ? (
@@ -379,7 +402,7 @@ export function EventDetail() {
           onValueChange={(value) => setLeads({ ...leads, productionLeadId: value === "none" ? null : value })} />
       ) : undefined },
     { label: "Assistants", field: "assistantLeadIds", value: e.assistantLeadIds.length
-      ? <span className="event-assistants">{e.assistantLeadIds.map((lead) => <SalespersonName key={lead} id={lead} />)}</span> : "—",
+      ? <span className="event-assistants">{e.assistantLeadIds.map((lead) => <SalespersonName key={lead} id={lead} />)}</span> : notSet,
       input: leads && can("events.production_leads") ? (
         <Dropdown multiple checkboxes searchable aria-label="Assistants" value={leads.assistantLeadIds}
           options={(staff.data ?? []).filter((member) => member.active && member.id !== leads.productionLeadId)
@@ -395,31 +418,36 @@ export function EventDetail() {
         source: "events",
         inputs: {
           ...Object.fromEntries(facts.flatMap((fact) => (fact.field ? [[fact.field, fact.input ?? null]] : []))),
-          title: <input aria-label="Event" value={draft.title} onChange={(event) => set("title", event.target.value)} />,
-          startsAt: timeInput("startTime", "Start time"),
-          endsAt: timeInput("endTime", "End time"),
+          // FLOW-694: the name and times are edited in the page's header.
+          title: null,
+          startsAt: null,
+          endsAt: null,
+          date: null,
+          venue: null,
+          address: null,
+          guestCount: null,
+          assignedSalespersonId: null,
           // FLOW-678: the notes as a field box edit as rich text too.
           eventNotes: <EventNotesBody notes={draft.eventNotes} editing onChange={(notes) => set("eventNotes", notes)} />,
-          // The status changes in the Status panel (FLOW-388 AC6).
+          // The status changes beside the name (FLOW-388 AC6).
           status: null,
         },
-        errors: editError && (!draft.title.trim() || !draft.date || !draft.startTime)
-          ? { title: draft.title.trim() ? undefined : requiredText, date: draft.date && draft.startTime ? undefined : requiredText }
-          : {},
+        errors: {},
       })
     : null;
-  const editActions = (card: string) => canEdit && (!editing || editingCard === card) ? <div className="page-actions">
-    {editing ? <><Button variant="outline" onClick={cancelEditing}><T id="events.event-detail.cancel">Cancel</T></Button><Button disabled={saving} onClick={() => void saveEditing()}><T id="events.event-detail.save">Save</T></Button></>
-      : <Button variant="outline" onClick={() => startEditing(card)}><T id="events.event-detail.edit">Edit</T></Button>}
-  </div> : null;
-  const detailsOrder = ["date", "guestCount", "address", "serviceType", "assignedSalespersonId", "productionLeadId", "assistantLeadIds"];
-  const shownFacts = detailsOrder.flatMap((field) => facts.filter((fact) => fact.field === field));
+  // FLOW-694: Event details lists the event's own details; the date, times,
+  // venue, address, guests and salesperson are in the line under the name.
+  const detailsOrder = ["client", "pocContactId", "serviceType", "foodServiceStyle", "arrivalTime", "dressCode", "productionLeadId", "assistantLeadIds"];
+  const factOf = (field: string) => field === "pocContactId" ? facts.find((fact) => fact.label === "Point of contact") : facts.find((fact) => fact.field === field);
+  const shownFacts = detailsOrder.flatMap((field) => {
+    const fact = factOf(field);
+    return fact ? [fact] : [];
+  });
   const factGrid = (
-    <div className="info-grid">
+    <div className="info-grid event-facts">
       {shownFacts.filter((fact) => !fact.field || (fieldAvailable("events", fact.field) && (!editing || shows(fact.field)))).map((fact) => (
-        fact.field === "documents" ? <div key={fact.label} className="info-item">{fact.value}</div> :
         <InfoItem key={fact.label} label={<T id={`events.event-detail.${copySlug(fact.label)}`}>{fact.label}</T>}
-          editing={editing && editingCard === "event-details"} input={fact.input ?? undefined}>
+          editing={editing} input={fact.input ?? undefined}>
           {fact.value}
         </InfoItem>
       ))}
@@ -428,30 +456,26 @@ export function EventDetail() {
   // FLOW-429: the hub's Details section is three cards, each its own block
   // (moved, resized, styled and folded on its own): Event details, Notes and
   // the Communication log. Never combine cards into one block.
-  // FLOW-350: Event details and Notes start open, the Communication log closed.
+  // FLOW-350: Event details starts open; FLOW-694: Notes too, so its empty
+  // box says what to do.
   const detailBlocks: { id: string; name: string; h: number; open: boolean; render: () => ReactNode }[] = [
     { id: "event-details", name: "Event details", h: 8, open: true, render: () => (
           // Edit mode shows the card as view mode does (FLOW-388): its saved
           // boxes become inputs; with none, the facts show their inputs.
-          <RecordEditing source="events" editor={editingCard === "event-details" ? editor : null}><FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
-            title={<T id="events.event-detail.event-details">Event details</T>} action={editActions("event-details")}
-            fields={detailsOrder}>
-          <Section title={<T id="events.event-detail.event-details">Event details</T>} action={editActions("event-details")}>
+          <RecordEditing source="events" editor={editor}><FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
+            title={<T id="events.event-detail.event-details">Event details</T>}
+            fields={detailsOrder.filter((field) => field !== "pocContactId")}>
+          <Section title={<T id="events.event-detail.event-details">Event details</T>}>
             {factGrid}
-            {e.venue && (
-              <p>
-                <Link to={`/venues/${e.venue.id}`}><T id="events.event-detail.open-venue">Open venue</T></Link>
-              </p>
-            )}
           </Section>
           </FieldCard></RecordEditing>
     ) },
-    { id: "event-notes", name: "Notes", h: 2, open: false, render: () => (
-          <Section title={<T id="events.event-detail.notes">Notes</T>} action={editActions("event-notes")}>
+    { id: "event-notes", name: "Notes", h: 2, open: true, render: () => (
+          <Section title={<T id="events.event-detail.notes">Notes</T>}>
             {/* FLOW-531: the notes are one part of the card, restyled or moved as one. */}
             <LayoutItem id="events.event-detail.notes-body" name="Notes body"><div className="event-notes-body">
             {/* FLOW-678: one rich-text block, no built-in headings. */}
-            {draft && editingCard === "event-notes"
+            {draft
               ? <EventNotesBody notes={draft.eventNotes} editing onChange={(notes) => set("eventNotes", notes)} />
               : <EventNotesBody notes={e.eventNotes} editing={false} onChange={() => undefined} />}
             </div></LayoutItem>
@@ -463,12 +487,7 @@ export function EventDetail() {
   const render: Partial<Record<HubSection, () => ReactNode>> = {
     client: () =>
       client && (
-        <Section
-          key="client"
-          title={<T id="events.event-detail.client">Client</T>}
-          action={editActions("client")}
-        >
-          {draft && editingCard === "client" && facts.find((fact) => fact.field === "client")?.input}
+        <Section key="client" title={<T id="events.event-detail.client">Client</T>}>
           <div className="contact-profile">
             <span className="avatar">{initials(client.name)}</span>
             <div>
@@ -503,8 +522,9 @@ export function EventDetail() {
       />
     ),
     production: () => <EventProductionSection key={`production:${e.id}`} eventId={e.id} />,
+    // FLOW-694: the page's Edit shows the role rows; the add row needs no Edit.
     staff: () => (
-      <EventStaffSection key={`staff:${e.id}`} event={e} />
+      <EventStaffSection key={`staff:${e.id}`} event={e} editing={editing} />
     ),
     kitchen_menu: () => (
       <EventKitchenMenuSection key={`kitchen-menu:${e.id}`} event={e} />
@@ -514,7 +534,8 @@ export function EventDetail() {
   const statusBand = (      <div className="record-summary"><div>
           <div className="record-heading-meta">
             {/* FLOW-350: the status changes here, for Admin or the event's
-                salesperson (any status, FLOW-56); others see the pill. */}
+                salesperson (any status, FLOW-56); others see the pill.
+                FLOW-694: it works with or without Edit. */}
             {canChangeStatus ? (
               <StatusSelect
                 label="Event status"
@@ -537,7 +558,10 @@ export function EventDetail() {
                   // FLOW-418: Closing asks for an optional payment method.
                   await unsent.check(e.id, status, async ({ paymentMethod }) => {
                     try {
-                      setEvent(await eventsApi.setStatus(e.id, { status, reason, paymentMethod }));
+                      const saved = await eventsApi.setStatus(e.id, { status, reason, paymentMethod });
+                      setEvent(saved);
+                      // A save from Edit after this starts from the new version.
+                      if (draft) setDraftVersion(saved.updatedAt);
                     } catch (cause) {
                       setStatusError((cause as Error).message);
                     }
@@ -553,27 +577,88 @@ export function EventDetail() {
           {unsent.alert}
         </div></div>
   );
+  // FLOW-694: the line under the name: date, start–end, venue and address,
+  // guests and the salesperson, each with a small icon. Edit turns it into
+  // their inputs.
+  const headerLine = draft ? (
+    <div className="event-header-fields" role="group" aria-label="Event basics">
+      <label className="event-header-field"><span className="field-label"><T id="events.event-detail.date">Date</T></span>
+        <input aria-label="Date" type="date" required value={draft.date} onChange={(event) => set("date", event.target.value)} /></label>
+      <div className="event-header-field"><span className="field-label"><T id="events.event-detail.start">Start</T></span>{timeInput("startTime", "Start time")}</div>
+      <div className="event-header-field"><span className="field-label"><T id="events.event-detail.end">End</T></span>{timeInput("endTime", "End time")}</div>
+      {shows("venue") && <div className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.venue">Venue</T></span>{venueInput}</div>}
+      {shows("address") && <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.address">Address</T></span>{textInput("address", "Address")}</label>}
+      {shows("guestCount") && <label className="event-header-field event-header-field--narrow"><span className="field-label"><T id="events.event-detail.guests">Guests</T></span>{countInput("guestCount", "Guests")}</label>}
+      {/* Someone who may not pick the salesperson sees it read-only (FLOW-666 AC3). */}
+      {shows("assignedSalespersonId") && (salespersonInput || e.assignedSalespersonId) && <div className="event-header-field"><span className="field-label"><T id="events.event-detail.salesperson">Salesperson</T></span>
+        {salespersonInput ?? <span className="event-header-readonly"><SalespersonName id={e.assignedSalespersonId} /></span>}</div>}
+      <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.time-note">Time note</T></span>
+        <input aria-label="Time note" maxLength={200} value={draft.timeNote ?? ""} onChange={(event) => set("timeNote", event.target.value)} /></label>
+    </div>
+  ) : (
+    <ul className="event-header-line" aria-label="Event basics">
+      <li><Calendar size={15} aria-hidden />{e.dateTbd ? <T id="events.event-detail.no-date-yet">No date yet</T> : formatBusinessWeekdayDate(e.date)}</li>
+      {!e.dateTbd && <li><Clock size={15} aria-hidden />{time(e.startTime)}{e.endTime && <>{" – "}{time(e.endTime)}</>}{e.timeNote && <span className="event-time-note"> · {e.timeNote}</span>}</li>}
+      {(e.venue || e.address) && <li><MapPin size={15} aria-hidden />{[e.venue?.name, e.address].filter(Boolean).join(", ")}</li>}
+      {e.guestCount !== null && <li><Users size={15} aria-hidden /><Plural id="events.event-detail.guests-count" count={e.guestCount} one="{count} guest" other="{count} guests" /></li>}
+      {e.assignedSalespersonId && <li><SalespersonName id={e.assignedSalespersonId} /></li>}
+    </ul>
+  );
+  const editErrors = editError && draft && (!draft.title.trim() || !draft.date || !draft.startTime);
+  const counts = cards.data ? cardCounts(cards.data, visibleIds) : null;
+  const showCards = Boolean(cards.data?.canEdit && counts?.cards.length);
+  const canArchive = canEdit && can("events.write");
   return (
     <>
       {back}
-      <div className="record-heading record-page-heading">
-      <PageHeader pageKey="events.detail" title={e.title} titleAside={<>{statusBand}{cards.data && <EventCardsMenu eventId={e.id} state={cards.data} visibleIds={visibleIds} onChange={(next) => cards.replace(next)} />}</>}>
+      <div className="record-heading record-page-heading event-page-heading" data-editing={editing || undefined}>
+      <PageHeader pageKey="events.detail"
+        eyebrowAside={editing && <T id="events.event-detail.editing">{" · Editing"}</T>}
+        title={draft
+          ? <input className="record-title-input" aria-label="Event name" value={draft.title} maxLength={200} required
+              aria-invalid={Boolean(editErrors && !draft.title.trim()) || undefined}
+              onChange={(event) => set("title", event.target.value)} />
+          : e.title}
+        titleAside={statusBand}
+        belowTitle={<>{headerLine}{editErrors && <p className="error-message" role="alert">{requiredText}</p>}</>}>
+        {/* FLOW-694: one Edit for the page, left of Documents; Cancel and Save
+            changes take its place while editing. */}
+        {canEdit && <LayoutItem id="events.detail.edit" name="Edit">
+          {editing ? (
+            <span className="page-actions">
+              <Button variant="outline" onClick={() => void cancelEditing()}><T id="events.event-detail.cancel">Cancel</T></Button>
+              <Button disabled={saving} onClick={() => void saveEditing()}><T id="events.event-detail.save-changes">Save changes</T></Button>
+            </span>
+          ) : (
+            <Button onClick={startEditing}><Pencil size={14} aria-hidden /><T id="events.event-detail.edit">Edit</T></Button>
+          )}
+        </LayoutItem>}
         <LayoutItem id="events.docs.menu" name="Documents"><EventDocsMenu eventId={e.id} /></LayoutItem>
-        {/* FLOW-667: Archive (Restore once archived) is back on the event page. */}
-        {canEdit && can("events.write") && <LayoutItem id="events.detail.more" name="More">
-          <Dropdown aria-label="More" value="" summary={<T id="events.event-detail.more">More</T>}
-            options={[e.archivedAt
-              ? { value: "restore", label: <T id="events.event-detail.restore">Restore</T>, text: "Restore" }
-              : { value: "archive", label: <T id="events.event-detail.archive">Archive</T>, text: "Archive" }]}
-            onValueChange={(choice) => void (async () => {
-              setStatusError("");
-              try {
-                if (choice === "archive" && await confirmArchive(e.title)) setEvent(await eventsApi.setArchived(e.id, true));
-                if (choice === "restore") setEvent(await eventsApi.setArchived(e.id, false));
-              } catch (cause) {
-                setStatusError((cause as Error).message);
-              }
-            })()} />
+        {/* FLOW-667: Archive (Restore once archived) is back on the event page.
+            FLOW-694: the Cards menu is in More too. */}
+        {(canArchive || showCards) && <LayoutItem id="events.detail.more" name="More">
+          <span className="event-more">
+            <Dropdown aria-label="More" value="" summary={<T id="events.event-detail.more">More</T>}
+              options={[
+                ...(showCards && counts ? [{ value: "cards", text: `Cards · ${counts.shown.length} of ${counts.cards.length}`,
+                  label: <T id="events.event-cards-menu.summary" values={{ shown: counts.shown.length, total: counts.cards.length }}>{"Cards · {shown} of {total}"}</T> }] : []),
+                ...(canArchive ? [e.archivedAt
+                  ? { value: "restore", label: <T id="events.event-detail.restore">Restore</T>, text: "Restore" }
+                  : { value: "archive", label: <T id="events.event-detail.archive">Archive</T>, text: "Archive" }] : []),
+              ]}
+              onValueChange={(choice) => void (async () => {
+                setStatusError("");
+                if (choice === "cards") return setCardsOpen(true);
+                try {
+                  if (choice === "archive" && await confirmArchive(e.title)) setEvent(await eventsApi.setArchived(e.id, true));
+                  if (choice === "restore") setEvent(await eventsApi.setArchived(e.id, false));
+                } catch (cause) {
+                  setStatusError((cause as Error).message);
+                }
+              })()} />
+            {cardsOpen && cards.data && <EventCardsMenu eventId={e.id} state={cards.data} visibleIds={visibleIds}
+              onChange={(next) => cards.replace(next)} onClose={() => setCardsOpen(false)} />}
+          </span>
         </LayoutItem>}
       </PageHeader>
 
@@ -592,9 +677,9 @@ export function EventDetail() {
         onVisibleIds={setVisibleIds}
       >
         {<Block id="at-a-glance" name="At a glance" h={4}><EventGlance event={e} /></Block>}
-        {<Block id="venue" name="Venue" h={2}><FoldableSections defaultOpen={false}><Section title={<T id="events.event-detail.venue">Venue</T>} action={editActions("venue")}>
-          {draft && editingCard === "venue" ? facts.find((fact) => fact.field === "venue")?.input : e.venue ? <RecordBubble kind="venue" id={e.venue.id}>{e.venue.name}</RecordBubble> : <T id="events.event-detail.no-venue">No venue</T>}
-          <p>{e.address || "—"}</p>
+        {<Block id="venue" name="Venue" h={2}><FoldableSections defaultOpen={false}><Section title={<T id="events.event-detail.venue">Venue</T>}>
+          {e.venue ? <RecordBubble kind="venue" id={e.venue.id}>{e.venue.name}</RecordBubble> : <T id="events.event-detail.no-venue">No venue</T>}
+          <p>{e.address || notSet}</p>
         </Section></FoldableSections></Block>}
         {sections.filter((section) => ["details", "client", "proposal", "payments", "pull_list", "kitchen_menu", "production", "staff"].includes(section)).flatMap((section) => section === "details"
           ? detailBlocks.map((block) => (

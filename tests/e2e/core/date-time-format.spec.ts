@@ -13,8 +13,11 @@ const card = (page: import("@playwright/test").Page, name: string) =>
 test("the event page, the events table and its CSV show Nov 14, 2026 (FLOW-433 AC1, AC3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  await expect(card(page, "Event details")).toContainText("Nov 14, 2026, 6:00 PM");
-  await expect(card(page, "Event details")).not.toContainText("2026-11-14");
+  // FLOW-694: the date and time are in the line under the name.
+  const basics = page.locator(".record-heading").getByRole("list", { name: "Event basics" });
+  await expect(basics).toContainText("Sat, Nov 14, 2026");
+  await expect(basics).toContainText("6:00 PM");
+  await expect(basics).not.toContainText("2026-11-14");
 
   await page.goto("/#/events/overview?date=2026-11-14");
   const row = page.locator(".calendar-events-table").getByRole("row", { name: /Fall gala/ });
