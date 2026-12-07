@@ -1,3 +1,4 @@
+import { setTime } from "../time-input";
 import { eq } from "drizzle-orm";
 import type { Page } from "@playwright/test";
 import { test, expect } from "../auth-fixture";
@@ -159,7 +160,7 @@ test("a timeline row added in the BEO is on the event's timeline, the BEO's Sche
   await expect(timeline.getByLabel("Who or notes for timeline row 2")).toHaveValue("Synthetic captain");
 
   await timeline.getByRole("button", { name: "Add timeline row" }).click();
-  await timeline.getByLabel("Time for timeline row 3").fill("9:15 PM");
+  await setTime(timeline, "Time for timeline row 3", "21:15");
   await timeline.getByLabel("What happens in timeline row 3").fill("Synthetic sparkler send-off");
   await timeline.getByLabel("Who or notes for timeline row 3").fill("Synthetic floor lead");
   await timeline.getByLabel("Who or notes for timeline row 3").blur();

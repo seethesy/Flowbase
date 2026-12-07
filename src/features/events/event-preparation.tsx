@@ -695,7 +695,7 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
             />
           </FormField>
           <FormField label={<T id="event-preparation.event-pull-list-section.start-pulling-time">Start pulling (time)</T>}>
-            <TimeInput
+            <TimeInput aria-label="Start pulling time"
               value={data.scheduledTime ?? ""}
               onChange={(e) =>
                 void change(() =>
@@ -1049,7 +1049,7 @@ function KitchenMenuView({ event }: { event: FlowEvent }) {
       </p>
       {data.canEdit ? (
         <FormField label={<T id="event-preparation.event-kitchen-menu-section.food-leaves-the-kitchen">Food leaves the kitchen</T>}>
-          <TimeInput
+          <TimeInput aria-label="Food leaves the kitchen"
             value={data.leavesKitchenTime ?? ""}
             onChange={(e) =>
               void change(() => preparationApi.setLeavesKitchen(event.id, e.target.value || null))

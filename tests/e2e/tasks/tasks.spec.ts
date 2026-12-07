@@ -1,4 +1,4 @@
-import { setTime } from "../time-input";
+import { setTime, shownTime } from "../time-input";
 import { choose } from "../dropdown";
 import { test, expect, databaseTest, mockBrowserAuth } from "../auth-fixture";
 import { browserDb, seedRecords } from "../database";
@@ -118,7 +118,7 @@ test("FLOW-366: new tasks default to me, then FLOW-324's saved managers for othe
   await expect(drawer.getByLabel("Type")).toHaveAttribute("data-value", "none");
   await expect(drawer.getByLabel("Event")).toHaveAttribute("data-value", "");
   await expect(drawer.getByLabel("Due date")).toHaveValue("");
-  await expect(drawer.getByRole("combobox", { name: "Due time", exact: true })).toHaveValue("");
+  expect(await shownTime(drawer, "Due time")).toBe("");
   await expect(drawer.getByLabel("SOP")).toHaveCount(0);
   await drawer.getByRole("button", { name: "Cancel" }).click();
 
