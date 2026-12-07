@@ -35,7 +35,8 @@ async function threeChanges(page: Page) {
   await page.keyboard.press("Enter");
   await expect(editBlock(page, KEY, "filters")).toHaveAttribute("aria-label", /row 1, column 2/);
   await rename(page, "Upload photos", "Add photos");
-  await rename(page, "Photos for the inventory team.", "Stockroom");
+  // FLOW-587: the header hides its subheading by default; rename the page title.
+  await rename(page, "Inventory photos", "Stockroom");
   await expect(editorBar(page).getByText("3 unsaved changes")).toBeVisible();
   // Kept a second after the last change.
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("flowbase.live-edit-draft.")))).toBe(true);
