@@ -88,7 +88,7 @@ async function versionsOf(db: DbLike, templateIds: string[]) {
   return found;
 }
 
-async function present(db: DbLike, row: Row, env: Partial<Bindings> = {}): Promise<DocumentTemplate> {
+async function present(db: DbLike, actor: Actor, row: Row, env: Partial<Bindings> = {}): Promise<DocumentTemplate> {
   const versions = (await versionsOf(db, [row.id])).get(row.id) ?? [];
   const live = versions.find((version) => version.id === row.liveVersionId) ?? null;
   const draft = templateContentSchema.parse(row.draft);
@@ -102,7 +102,7 @@ async function present(db: DbLike, row: Row, env: Partial<Bindings> = {}): Promi
     liveVersion: live && { id: live.id, number: live.number, publishedAt: live.publishedAt, publishedBy: live.publishedBy, usedBy: live.usedBy },
     versions: versions.map(({ id, number, publishedAt, publishedBy, usedBy }) => ({ id, number, publishedAt, publishedBy, usedBy })),
     updatedAt: row.updatedAt.toISOString(),
-    pictures: await pictureUrls(db, env, [draft.style.logo, draft.style.watermark].flatMap((one) => (one ? [one.attachmentId] : []))),
+    pictures: await pictureUrls(db, actor, env, [draft.style.logo, draft.style.watermark].flatMap((one) => (one ? [one.attachmentId] : []))),
   };
 }
 
@@ -124,9 +124,9 @@ export async function listTemplates(db: Db): Promise<TemplateSummary[]> {
   });
 }
 
-export async function getTemplate(db: Db, id: string, env: Partial<Bindings> = {}) {
+export async function getTemplate(db: Db, actor: Actor, id: string, env: Partial<Bindings> = {}) {
   await ensureBaseTemplates(db);
-  return present(db, await findTemplate(db, id), env);
+  return present(db, actor, await findTemplate(db, id), env);
 }
 
 export async function createTemplate(db: Db, actor: Actor, input: z.output<typeof templateCreateSchema>, env: Partial<Bindings> = {}) {
@@ -145,7 +145,7 @@ export async function createTemplate(db: Db, actor: Actor, input: z.output<typeo
     await writeAudit(tx, actor, { entityType: "document_template", entityId: made.id, action: "create", before: null, after: { name: made.name, documentType: made.documentType } });
     return made;
   });
-  return present(db, row, env);
+  return present(db, actor, row, env);
 }
 
 export async function saveTemplateDraft(db: Db, actor: Actor, id: string, input: z.output<typeof templateDraftSchema>, env: Partial<Bindings> = {}) {
@@ -163,7 +163,7 @@ export async function saveTemplateDraft(db: Db, actor: Actor, id: string, input:
     });
     return after;
   });
-  return present(db, row, env);
+  return present(db, actor, row, env);
 }
 
 // Publish (AC2): the draft becomes the next version and the live one.
@@ -185,7 +185,7 @@ export async function publishTemplate(db: Db, actor: Actor, id: string, env: Par
     });
     return after;
   });
-  return present(db, row, env);
+  return present(db, actor, row, env);
 }
 
 // AC5: a type always has exactly one default.
@@ -202,7 +202,7 @@ export async function setDefaultTemplate(db: Db, actor: Actor, id: string, env: 
     await writeAudit(tx, actor, { entityType: "document_template", entityId: id, action: "update", before: { isDefault: false }, after: { isDefault: true } });
     return after;
   });
-  return present(db, row, env);
+  return present(db, actor, row, env);
 }
 
 // The default template's live version for a document type (FLOW-517's New

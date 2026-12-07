@@ -4,11 +4,13 @@ import {
   onDataChanged,
   sessionRechecks,
   startLiveUpdates,
+  supabaseTransport,
   type ChangeTransport,
 } from "../../src/app/liveUpdates";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { useResource } from "../../src/app/useResource";
 import { ApiRequestError } from "../../src/services/core";
-import { POLL_FALLBACK_MS, type ChangeArea } from "../../shared/realtime";
+import { CHANGED_EVENT, CHANGES_CHANNEL, POLL_FALLBACK_MS, type ChangeArea } from "../../shared/realtime";
 import { affectedBy } from "../../src/app/queryAreas";
 
 // FLOW-206: one shared "changed" ping subscription (ADR-11) makes visible
@@ -337,4 +339,64 @@ it("maps query keys to areas, refetching unknown keys on any change", () => {
   expect(affectedBy(["some-new-screen"], ["kitchen"])).toBe(true);
   expect(affectedBy(["layout-card", "leads", "card-1", "/api/leads"], ["leads"])).toBe(true);
   expect(affectedBy(["layout-card", "leads", "card-1", "/api/leads"], ["kitchen"])).toBe(false);
+});
+
+// FLOW-644: the changes channel is private, so the socket takes the session's
+// access token before joining, and a refused join leaves polling on.
+function fakeSupabase(subscribeStatus: string) {
+  const order: string[] = [];
+  let ping: ((message: unknown) => void) | undefined;
+  const channel = {
+    on: vi.fn((_type: string, _filter: unknown, handler: (message: unknown) => void) => {
+      ping = handler;
+      return channel;
+    }),
+    subscribe: vi.fn((callback: (status: string) => void) => {
+      order.push("subscribe");
+      callback(subscribeStatus);
+      return channel;
+    }),
+  };
+  const client = {
+    realtime: { setAuth: vi.fn(async () => { order.push("setAuth"); }) },
+    channel: vi.fn((name: string, options: unknown) => {
+      order.push(`channel ${name} ${JSON.stringify(options)}`);
+      return channel;
+    }),
+    removeChannel: vi.fn(async () => "ok"),
+  };
+  return { client: client as unknown as SupabaseClient, raw: client, order, ping: (message: unknown) => ping?.(message) };
+}
+
+it("joins the private changes channel with the session's token (FLOW-644 AC1)", async () => {
+  const fake = fakeSupabase("SUBSCRIBED");
+  const onPing = vi.fn();
+  const onConnected = vi.fn();
+  const stop = supabaseTransport(fake.client)({ onPing, onConnected });
+  await waitFor(() => expect(onConnected).toHaveBeenCalledWith(true));
+  expect(fake.order).toEqual(["setAuth", `channel ${CHANGES_CHANNEL} {"config":{"private":true}}`, "subscribe"]);
+  expect(fake.raw.channel.mock.results[0].value.on).toHaveBeenCalledWith("broadcast", { event: CHANGED_EVENT }, expect.any(Function));
+  fake.ping({ payload: { at: "2026-12-07T00:00:00Z", areas: ["leads"] } });
+  expect(onPing).toHaveBeenCalledWith(["leads"]);
+  stop();
+  expect(fake.raw.removeChannel).toHaveBeenCalledTimes(1);
+  expect(onConnected).toHaveBeenLastCalledWith(false);
+});
+
+it("reports a refused join as not connected, so screens keep polling (FLOW-644 AC3, AC4)", async () => {
+  const fake = fakeSupabase("CHANNEL_ERROR");
+  const onConnected = vi.fn();
+  const stop = supabaseTransport(fake.client)({ onPing: vi.fn(), onConnected });
+  await waitFor(() => expect(onConnected).toHaveBeenCalledWith(false));
+  expect(onConnected).not.toHaveBeenCalledWith(true);
+  stop();
+});
+
+it("never joins when stopped before the token is set", async () => {
+  const fake = fakeSupabase("SUBSCRIBED");
+  const stop = supabaseTransport(fake.client)({ onPing: vi.fn(), onConnected: vi.fn() });
+  stop();
+  await waitFor(() => expect(fake.raw.realtime.setAuth).toHaveBeenCalled());
+  await Promise.resolve();
+  expect(fake.raw.channel).not.toHaveBeenCalled();
 });
