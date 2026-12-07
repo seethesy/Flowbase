@@ -202,9 +202,9 @@ test("dragging over date cells selects rows; Delete rows asks, then moves the ev
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(rowOf(page, gala)).toHaveCount(0);
   await expect(rowOf(page, brunch)).toHaveCount(0);
-  const deleted = await browserDb(async (db) =>
-    db.select().from(s.deletions).where(and(eq(s.deletions.entityType, "event"), inArray(s.deletions.entityId, [gala, lunch, brunch]))));
-  expect(deleted).toHaveLength(3);
+  // FLOW-669: the rows leave the screen at once, before the server has moved them.
+  await expect.poll(async () => (await browserDb(async (db) =>
+    db.select().from(s.deletions).where(and(eq(s.deletions.entityType, "event"), inArray(s.deletions.entityId, [gala, lunch, brunch]))))).length).toBe(3);
 });
 
 test("the Grid shows the week; a role is assigned by drag or by picking, and unassigned again (FLOW-618)", async ({ page }) => {

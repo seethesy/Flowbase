@@ -72,7 +72,9 @@ test("edits the event's fields in place in each card and keeps them after a relo
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(details.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   await card("Notes").getByRole("button", { name: "Edit", exact: true }).click();
-  await card("Notes").getByRole("textbox", { name: "Internal" }).fill("Loading dock on the left.");
+  // FLOW-678: Notes is one rich-text block now (no separate Internal field).
+  await card("Notes").getByRole("textbox", { name: "Event notes" }).click();
+  await page.keyboard.type("Loading dock on the left.");
   await card("Notes").getByRole("button", { name: "Save", exact: true }).click();
   await page.reload();
   await expect(details).toContainText("10:30 PM");

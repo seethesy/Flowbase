@@ -23,7 +23,7 @@ import {
   eventSchema,
   eventStatusChangeSchema,
 } from "../../shared/core-records";
-import { eventDocsSchema, eventHubSchema } from "../../shared/event-hub";
+import { eventDocLinkSchema, eventDocsSchema, eventHubSchema } from "../../shared/event-hub";
 import { itemAllocationSchema, requirementSchema } from "../../shared/allocation";
 import { drinkPackageSchema, eventDrinksSchema } from "../../shared/drinks";
 import { eventCardStateSchema } from "../../shared/event-cards";
@@ -300,9 +300,12 @@ export function responseSchema(
     if (action === "status-history") return eventStatusChangeSchema.array();
     if (action === "hub") return eventHubSchema;
     // The Event Details "Docs" card (FLOW-379).
-    if (resource === "events" && action === "docs") return eventDocsSchema;
-    // Staff roster (FLOW-140): every roster call answers with the whole roster.
-    if (["roster", "shifts", "slots"].includes(action)) return eventRosterSchema;
+    if (resource === "events" && action === "docs") {
+      // The Documents menu's "Not created yet" (FLOW-681) answers with the one document's link.
+      return path.split("/")[6] === "ensure" ? eventDocLinkSchema : eventDocsSchema;
+    }
+    // Staff roster (FLOW-140) and the event Staffing card (FLOW-668): every call answers with the whole roster.
+    if (["roster", "shifts", "slots", "staffing"].includes(action)) return eventRosterSchema;
     // Timeline (FLOW-126) and payments (FLOW-131): whole-page answers.
     if (action === "timeline") return eventTimelineSchema;
     if (action === "payments") return eventPaymentsSchema;

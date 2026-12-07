@@ -41,6 +41,19 @@ describe("optimistic", () => {
     expect(doneOf(client, "b")).toBe(false);
   });
 
+  it("commits the server's answer even when the change shows nothing at once", async () => {
+    const client = setup();
+    await optimistic({
+      client,
+      queries: { queryKey: ["list"], exact: true },
+      apply: (data) => data,
+      save: async () => ({ id: "c", done: true }),
+      commit: (data, row) => ({ lines: [...(data as { lines: Row[] }).lines, row] }),
+      queue: "row:c",
+    });
+    expect(doneOf(client, "c")).toBe(true);
+  });
+
   it("puts the old data back and throws when the save fails", async () => {
     const client = setup();
     const before = client.getQueryData(["list"]);

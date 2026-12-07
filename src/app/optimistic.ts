@@ -101,10 +101,16 @@ export async function optimistic<R>({
   const last = settled();
   const again = [...stopped];
   if (last) {
+    // Every query `queries` picked, not only those `apply` changed: a save that
+    // shows nothing at once (adding a record that needs the server's id) still
+    // puts the server's answer on screen.
     if (commit)
-      for (const entry of touched) {
-        const now = client.getQueryData(entry.key);
-        if (usable(now)) client.setQueryData(entry.key, commit(now, result, entry.key));
+      for (const query of matching) {
+        const now = client.getQueryData(query.queryKey);
+        if (!usable(now)) continue;
+        // Left alone when the answer changes nothing there (keeps it marked stale).
+        const next = commit(now, result, query.queryKey);
+        if (next !== now) client.setQueryData(query.queryKey, next);
       }
     if (reconcile) again.push(...touched.map((entry) => entry.key));
   }
