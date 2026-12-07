@@ -272,7 +272,8 @@ it("FLOW-601: Drinks follows the active proposal package and explicit event choi
   const path = `/api/events/${event.id}/cards`;
   const [proposal] = await db.insert(schema.proposals).values({ eventId: event.id, title: "Synthetic bar proposal", active: true }).returning();
   const document = structuredDocumentSchema.parse({ templateId: proposal.id, templateVersionId: proposal.id, templateVersion: 1 });
-  const [version] = await db.insert(schema.proposalVersions).values({ proposalId: proposal.id, number: 1, status: "ready", document }).returning();
+  const [version] = await db.insert(schema.proposalVersions).values({ proposalId: proposal.id, number: 1, status: "ready", completedAt: new Date(),
+    docx: { key: "synthetic.docx", fileName: "synthetic.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size: 10 }, document }).returning();
   await db.update(schema.proposals).set({ currentVersionId: version.id }).where(eq(schema.proposals.id, proposal.id));
   expect((await admin.send<EventCardState>("GET", path)).hidden).toContain("drinks");
   const withBar = structuredDocumentSchema.parse({ ...document, drinks: [{ id: "bar", name: "Synthetic bar", alcoholic: true, lines: [], priceCents: 1000 }] });
