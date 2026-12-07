@@ -488,8 +488,9 @@ describe("event menu and pull list edits (FLOW-605)", () => {
     for (const [method, url, body] of refused)
       expect((await crew.call(method, url, body)).status, `${method} ${url}`).toBe(403);
     // Pullers keep checking lines off.
-    const checked = await crew.send<PullList>("POST", `${path}/lines/${chair.id}/status`, { status: "pulled" });
-    expect(lineNamed(checked, "Gold chair")?.status).toBe("pulled");
+    // FLOW-670: the check answers with that line.
+    const checked = await crew.send<PullLine>("POST", `${path}/lines/${chair.id}/status`, { status: "pulled" });
+    expect(checked).toMatchObject({ name: "Gold chair", status: "pulled" });
     const menu = await crew.send<KitchenMenu>("GET", `/api/events/${event.id}/kitchen-menu`);
     expect(menu.canEdit).toBe(false);
     expect((await crew.call("POST", `/api/events/${event.id}/kitchen-menu/regenerate`, regenerate)).status).toBe(403);
@@ -643,8 +644,8 @@ describe("pull list pullers' access (FLOW-492)", () => {
     expect(row.status).toBe("to_pull");
     const added = await admin.send<PullList>("POST", `${path}/lines`, { list: "bar", name: "Synthetic ice bins", quantity: 2 }, 201);
     const bins = added.lists.flatMap((g) => g.lines).find((l) => l.name === "Synthetic ice bins")!;
-    const checked = await crew.send<PullList>("POST", `${path}/lines/${bins.id}/status`, { status: "pulled" });
-    expect(checked.lists.flatMap((g) => g.lines).find((l) => l.id === bins.id)?.status).toBe("pulled");
+    const checked = await crew.send<PullLine>("POST", `${path}/lines/${bins.id}/status`, { status: "pulled" });
+    expect(checked).toMatchObject({ id: bins.id, status: "pulled" });
     // The Admin and the Salesperson work on every list without being pullers.
     await admin.send("POST", `${path}/lines/${chair.id}/status`, { status: "pulled" });
     await sam.send("POST", `${path}/lines/${chair.id}/status`, { status: "to_pull" });
@@ -674,13 +675,14 @@ describe("pull lists (FLOW-489)", () => {
   it("moves a line to another list, keeps it there on regenerate, and leaves a hidden list off the BEO", async () => {
     const { event } = await planned();
     const path = `/api/events/${event.id}/pull-list`;
-    let list = await pullList(event.id);
+    const list = await pullList(event.id);
     expect(list.lists.map((each) => [each.list, each.label, each.hidden])).toEqual([
       ["rental", "Rental Pull List", false], ["bar", "Bar Pull List", false], ["misc", "Misc Pull List", false],
     ]);
     const glass = lineNamed(list, "Coupe glass");
-    list = await admin.send<PullList>("PATCH", `${path}/lines/${glass.id}`, { list: "bar" });
-    expect(lineNamed(list, "Coupe glass").list).toBe("bar");
+    // FLOW-670: the edit answers with that line.
+    expect((await admin.send<PullLine>("PATCH", `${path}/lines/${glass.id}`, { list: "bar" })).list).toBe("bar");
+    expect(lineNamed(await pullList(event.id), "Coupe glass").list).toBe("bar");
     await admin.send("POST", `${path}/regenerate`, {});
     expect(lineNamed(await pullList(event.id), "Coupe glass").list).toBe("bar");
 

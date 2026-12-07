@@ -155,10 +155,11 @@ describe("service API", () => {
   });
   // FLOW-670: a table's Delete is one request and one transaction; Undo too.
   it("FLOW-670: archives and restores many tasks in one request, skipping those the caller may not delete", async () => {
-    const mine = await newTask({ title: "Fold napkins", managerIds: [people.lead] });
-    const also = await newTask({ title: "Count forks", managerIds: [people.lead] });
-    const theirs = await newTask({ title: "Polish urns", managerIds: [people.admin] }, admin);
-    const result = await lead.send<{ done: string[]; skipped: { id: string; name: string; reason: string }[] }>(
+    // Pat (part-time, no tasks.delegate) may delete only tasks Pat created or manages.
+    const mine = await newTask({ title: "Fold napkins", assigneeIds: [people.pat] }, pat);
+    const also = await newTask({ title: "Count forks", assigneeIds: [people.pat] }, pat);
+    const theirs = await newTask({ title: "Polish urns", assigneeIds: [people.pat], managerIds: [people.admin] }, admin);
+    const result = await pat.send<{ done: string[]; skipped: { id: string; name: string; reason: string }[] }>(
       "POST", "/api/tasks/archive", { ids: [mine.id, also.id, theirs.id] }, 200);
     expect(result.done.sort()).toEqual([mine.id, also.id].sort());
     expect(result.skipped).toMatchObject([{ id: theirs.id, name: "Polish urns" }]);
@@ -169,7 +170,7 @@ describe("service API", () => {
     expect(archived.map((row) => row.entityId).sort()).toEqual([mine.id, also.id].sort());
     expect(archived.every((row) => Object.keys(row.changes).join() === "archivedAt")).toBe(true);
 
-    const undone = await lead.send<{ done: string[] }>("POST", "/api/tasks/restore", { ids: [mine.id, also.id] }, 200);
+    const undone = await pat.send<{ done: string[] }>("POST", "/api/tasks/restore", { ids: [mine.id, also.id] }, 200);
     expect(undone.done.sort()).toEqual([mine.id, also.id].sort());
     expect((await admin.send<Task>("GET", `/api/tasks/${mine.id}`)).title).toBe("Fold napkins");
     expect((await lead.call("POST", "/api/tasks/archive", { ids: [] })).status).toBe(400);
