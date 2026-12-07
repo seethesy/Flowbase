@@ -167,7 +167,11 @@ test("an Admin gives a card row its own columns, sets one to 30%, merges two cel
   await other.goto(`/#/events/${record.id}/operations`);
   const card = other.locator('[data-field-card="event-facts"] .layout-boxes').first();
   await expect(card.locator("[data-box-id]").filter({ hasText: "Channel" })).toBeVisible();
-  const cols = await card.locator("> .grid-row").first().evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").map(parseFloat));
+  // The viewer's card re-renders as its permissions and layout settle; read the
+  // columns once the saved row is drawn (on main it raced: one column, "none").
+  const columns = () => card.locator("> .grid-row").first().evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").map(parseFloat));
+  await expect.poll(async () => (await columns()).length).toBe(3);
+  const cols = await columns();
   expect(cols).toHaveLength(3);
   const total = cols.reduce((a, b) => a + b, 0);
   expect(Math.abs(cols[2] / total - 0.3)).toBeLessThan(0.01);

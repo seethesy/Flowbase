@@ -1,3 +1,4 @@
+import { verifyTurnstile } from "../../ingest/turnstile";
 import { Hono } from "hono";
 import {
   fail,
@@ -6,7 +7,7 @@ import {
   type AppEnv,
   type RunWithDb,
 } from "../../hono";
-import { recentReceiptCounts, storeReceipt } from "../../ingest/receipts";
+import { storeReceipt } from "../../ingest/receipts";
 import {
   INGEST_MAX_BYTES,
   ingestSources,
@@ -30,6 +31,10 @@ export function ingestRoutes(options: {
   sources?: Map<string, IngestSource>;
 }) {
   const ingest = new Hono<AppEnv>();
+  ingest.get("/website/config", (c) => c.json({
+    enabled: Boolean(c.env?.TURNSTILE_SECRET_KEY),
+    siteKey: c.env?.TURNSTILE_SECRET_KEY ? c.env.TURNSTILE_SITE_KEY ?? null : null,
+  }));
   // POST /api/ingest/<source>/<token> carries the token in the path, for senders
   // that can't set headers; only sources that accept it (Thumbtack) do.
   const handle = async (c: AppContext) => {
@@ -105,23 +110,22 @@ export function ingestRoutes(options: {
       : undefined;
     if (typeof honeypot === "string" && honeypot.trim() !== "")
       return c.json({ receiptId: null, duplicate: false }, 202);
+    if (name === "website" && !(await verifyTurnstile(json, c.env ?? {}, c.req.raw.headers)))
+      return fail(c, 400, "INVALID_REQUEST", "Please complete the check above.");
+    // Verification tokens are single-use credentials, never stored in receipts.
+    if (name === "website") {
+      const { turnstileToken: _token, ...payload } = json as Record<string, unknown>;
+      void _token;
+      json = payload;
+      body = JSON.stringify(payload);
+    }
     let clientKey = "";
     if (limit) {
       clientKey = await clientKeyOf(c.req.raw.headers);
       body = JSON.stringify({ ...(json as object), clientKey });
     }
-    const stored = await runDb(options.withDb, c, async (db) => {
-      if (limit) {
-        const counts = await recentReceiptCounts(db, {
-          source: name,
-          clientKey,
-          windowSeconds: limit.windowSeconds,
-        });
-        if (counts.client >= limit.perClient || counts.total >= limit.total)
-          return undefined;
-      }
-      return storeReceipt(db, { source: name, sourceRecordId, body });
-    });
+    const stored = await runDb(options.withDb, c, (db) =>
+      storeReceipt(db, { source: name, sourceRecordId, body }, limit ? { ...limit, clientKey } : undefined));
     if (!stored)
       return fail(c, 429, "RATE_LIMITED", "Too many submissions. Try again later.");
     return c.json(stored, stored.duplicate ? 200 : 202);

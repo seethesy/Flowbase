@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -183,4 +183,54 @@ it("retries a failed job from the admin API", async () => {
   );
   expect(retried.status).toBe(200);
   expect(await retried.json()).toMatchObject({ status: "pending", attempts: 0 });
+});
+
+
+// Multiple physical connections exercise the race, rather than serializing it
+// accidentally through the file's ordinary max:1 fixture (FLOW-641 AC3).
+it("atomically enforces sender and global caps under concurrent intake", async () => {
+  const concurrent = postgres(url!, { max: 10 });
+  const concurrentDb = drizzle(concurrent, { schema });
+  const parallelApp = createApp({ withDb: (_env, run) => run(concurrentDb) });
+  const submit = (id: string, ip: string) => parallelApp.request("/api/ingest/website", {
+    method: "POST", headers: { "CF-Connecting-IP": ip },
+    body: JSON.stringify({ submissionId: id, name: "Test sender", email: "sender@example.test" }),
+  }, env);
+  try {
+    const responses = await Promise.all(Array.from({ length: 16 }, (_, i) =>
+      submit(`parallel-${i}`, i < 10 ? "203.0.113.1" : `198.51.100.${i}`)));
+    expect(responses.slice(0, 10).filter((r) => r.status === 202)).toHaveLength(5);
+    expect(responses.slice(0, 10).filter((r) => r.status === 429)).toHaveLength(5);
+    expect(responses.slice(10).every((r) => r.status === 202)).toBe(true);
+    expect(await db.select().from(ingestReceipts)).toHaveLength(11);
+    expect(await db.select().from(jobs)).toHaveLength(11);
+    await db.execute(sql`truncate table ingest_receipts, jobs`);
+    await db.insert(ingestReceipts).values(Array.from({ length: 99 }, (_, i) => ({
+      source: "website", sourceRecordId: `seed-${i}`, body: JSON.stringify({ clientKey: `seed-${i}` }),
+    })));
+    const global = await Promise.all(Array.from({ length: 8 }, (_, i) => submit(`global-${i}`, `192.0.2.${i}`)));
+    expect(global.filter((r) => r.status === 202)).toHaveLength(1);
+    expect(global.filter((r) => r.status === 429)).toHaveLength(7);
+    expect(await db.select().from(ingestReceipts)).toHaveLength(100);
+    expect(await db.select().from(jobs)).toHaveLength(1);
+  } finally { await concurrent.end(); }
+});
+
+afterEach(() => vi.unstubAllGlobals());
+it("stores only verified inquiries, omits the token, and works without configuration", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (_url, init) => Response.json({
+    success: JSON.parse(String(init?.body)).response === "valid-test-token",
+  })));
+  const submit = (turnstileToken: string | undefined, configured = true) => app.request("/api/ingest/website", {
+    method: "POST", body: JSON.stringify({ submissionId: crypto.randomUUID(), name: "Test", email: "test@example.test", turnstileToken }),
+  }, { ...env, ...(configured ? { TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA" } : {}) });
+  expect((await submit(undefined)).status).toBe(400);
+  expect((await submit("invalid-test-token")).status).toBe(400);
+  expect(await db.select().from(ingestReceipts)).toHaveLength(0);
+  expect(await db.select().from(jobs)).toHaveLength(0);
+  expect((await submit("valid-test-token")).status).toBe(202);
+  expect((await submit(undefined, false)).status).toBe(202);
+  const receipts = await db.select().from(ingestReceipts);
+  expect(receipts).toHaveLength(2);
+  expect(receipts.every((r) => !r.body.includes("turnstileToken"))).toBe(true);
 });
