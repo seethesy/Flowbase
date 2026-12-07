@@ -19,7 +19,7 @@
 .structured-editor-rail h3 { margin: 0 0 6px; font-size: 0.875rem; }
 .structured-editor-rail ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; }
 .structured-rail-item::marker { color: var(--kind-color); }
-.structured-rail-custom li { display: flex; align-items: center; gap: 2px; }
+.structured-rail-custom li { display: flex; align-items: center; gap: 6px; }
 .structured-rail-custom li[draggable="true"] { cursor: grab; border-radius: 4px; }
 .structured-rail-custom li:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .structured-rail-custom li.structured-rail-drop { box-shadow: inset 0 2px 0 var(--primary); }

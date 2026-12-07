@@ -234,15 +234,15 @@ export function calendarFilterFromParams(params: { get(key: string): string | nu
 export const hasCalendarFilterParams = (params: { has(key: string): boolean }) =>
   calendarFilterKeys.some((key) => params.has(key));
 
-// Default views (FLOW-66): the Admin sets one per role; anyone may save their
-// own, which wins. Without either, a role starts from its built-in default: the
-// kitchen sees its menus, everyone their tasks.
+// Default views (FLOW-66): the Admin sets one per role (personal saved views
+// went with FLOW-613). Without one, a role starts from its built-in default:
+// the kitchen sees its menus, everyone their tasks.
 export function builtInCalendarView(role: Role): CalendarFilter {
   const filter = emptyCalendarFilter();
   filter.layers = role === "kitchen_lead" || role === "kitchen_staff" ? ["kitchen", "tasks"] : ["tasks"];
   return filter;
 }
-export const calendarViewSourceSchema = z.enum(["mine", "role", "built_in"]);
+export const calendarViewSourceSchema = z.enum(["role", "built_in"]);
 export const calendarViewsSchema = z.object({
   // The view the calendar opens with, and where it came from.
   view: calendarFilterSchema,

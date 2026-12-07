@@ -43,3 +43,30 @@ describe("codeColumnsGrid (FLOW-472)", () => {
     expect(doc.blocks.find((block) => block.id === "extra")).toMatchObject({ x: 0, y: 2 });
   });
 });
+
+// FLOW-613: Events › Overview: the calendar full width, This week and Next week
+// side by side, then the events table.
+describe("codeColumnsGrid with rows above (FLOW-613)", () => {
+  const calendar = [{ id: "calendar", h: 30 }, { id: "this-week", h: 10 }, { id: "next-week", h: 10 }, { id: "events", h: 20 }];
+  const overview = { above: ["calendar"], columns: [["this-week"], ["next-week"]], below: ["events"] };
+
+  it("puts the week cards side by side in one row between the calendar and the table (AC5)", () => {
+    const doc = codeColumnsGrid(calendar, overview);
+    expect(gridProblems(doc)).toEqual([]);
+    expect(doc.grid.rows.map((row) => row.cols.length)).toEqual([1, 2, 1]);
+    const place = Object.fromEntries(doc.blocks.map((block) => [block.id, block]));
+    expect(place.calendar).toMatchObject({ x: 0, y: 0 });
+    expect(place["this-week"]).toMatchObject({ x: 0, y: 1 });
+    expect(place["next-week"]).toMatchObject({ x: 1, y: 1 });
+    expect(place.events).toMatchObject({ x: 0, y: 2 });
+  });
+
+  it("keeps stacked columns on the row below the rows above", () => {
+    const doc = codeColumnsGrid([{ id: "head", h: 4 }, ...builtins], { ...spec, above: ["head"] });
+    expect(gridProblems(doc)).toEqual([]);
+    const place = Object.fromEntries(doc.blocks.map((block) => [block.id, block]));
+    expect(place.head).toMatchObject({ y: 0 });
+    expect(place.lists).toMatchObject({ y: 1, at: 0, sub: 0 });
+    expect(place.imports).toMatchObject({ y: 2 });
+  });
+});

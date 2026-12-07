@@ -14,6 +14,7 @@ import { AppShell } from "../components/layout/AppShell";
 import { arrangedGroups, useNavigationVersion } from "./navigation";
 import { customTabPageKey } from "../../shared/navigation-layout";
 import { RouteError } from "../components/RouteError";
+import { keyHistoryEntry } from "./back-state";
 const InvoicesPage = lazy(() => import("../features/sales/invoices/invoices").then((module) => ({ default: module.InvoicesPage })));
 const InvoicePage = lazy(() => import("../features/sales/invoices/invoices").then((module) => ({ default: module.InvoicePage })));
 const Dashboard = lazy(() =>
@@ -132,6 +133,7 @@ const CountMode = lazy(() =>
 const ProposalFileImport = lazy(() => import("../features/settings/file-imports").then((module) => ({ default: module.ProposalFileImport })));
 const BeoFileImport = lazy(() => import("../features/settings/file-imports").then((module) => ({ default: module.BeoFileImport })));
 const ImportPage = lazy(() => import("../features/settings/imports").then((module) => ({ default: module.ImportPage })));
+const ImportLogPage = lazy(() => import("../features/settings/imports").then((module) => ({ default: module.ImportLogPage })));
 const RecipeList = lazy(() => import("../features/kitchen/recipe-list").then((module) => ({ default: module.RecipeList })));
 const RecipeDetail = lazy(() => import("../features/kitchen/recipe-detail").then((module) => ({ default: module.RecipeDetail })));
 const ClientRecipeBook = lazy(() => import("../features/kitchen/recipe-books").then((module) => ({ default: module.ClientRecipeBook })));
@@ -246,10 +248,11 @@ function LegacyRoute({ to, view }: { to: string; view?: string }) {
   );
 }
 // OAuth restores the hash before this is called. Reuse the instance across
-// StrictMode renders so only one browser-history listener is installed.
+// StrictMode renders so only one browser-history listener is installed. The
+// first entry gets its own key first, for Back's restored lists (FLOW-614).
 let router: ReturnType<typeof createHashRouter> | undefined;
 export const getRouter = () =>
-  (router ??= createHashRouter([
+  (router ??= (keyHistoryEntry(), createHashRouter([
     // Printable documents render without the app shell.
     { path: "/print/sample", element: <Suspense fallback={<LoadingIndicator label="Loading document…" />}><PrintSample /></Suspense>, errorElement: <RouteError /> },
     { path: "/print/recipes/client", element: <Suspense fallback={<LoadingIndicator label="Loading document…" />}><ClientRecipePrint /></Suspense>, errorElement: <RouteError /> },
@@ -380,6 +383,8 @@ export const getRouter = () =>
         { path: "/settings/imports", element: <Navigate to="/settings?view=records" replace /> },
         { path: "/settings/imports/files/proposals", element: <ProposalFileImport /> },
         { path: "/settings/imports/files/beos", element: <BeoFileImport /> },
+        // FLOW-614: one import's page, with its record.
+        { path: "/settings/imports/log/:id", element: <ImportLogPage /> },
         { path: "/settings/imports/:module", element: <ImportPage /> },
         { path: "/imports", element: <Navigate to="/settings?view=records" replace /> },
         { path: "/imports/:id", element: <LegacyRoute to="/settings/imports" /> },
@@ -403,4 +408,4 @@ export const getRouter = () =>
         })),
       ],
     },
-  ]));
+  ])));

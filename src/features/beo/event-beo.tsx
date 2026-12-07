@@ -124,6 +124,8 @@ export function EventBeoSection({
   };
   // FLOW-521: a BEO built from a structured proposal: its editor on the BEO's
   // page (online), its saved PDF everywhere else; approval as before.
+  // FLOW-615: on its page the editor's toolbar holds Request approval.
+  const editorOpen = Boolean(standalone && !offline);
   if (data.structured)
     return (
       <Section
@@ -137,7 +139,7 @@ export function EventBeoSection({
               </Button>
             )}
             <SavedPdfLink eventId={event.id} url={data.savedPdf?.url ?? null} />
-            {data.canRequestApproval && !data.canApprove && (
+            {data.canRequestApproval && !data.canApprove && !editorOpen && (
               <Button variant="outline" onClick={() => void run(() => beoApi.requestApproval(event.id))}>
                 <Send size={14} />
                 <T id="event-beo.event-beo-section.request-approval">Request approval</T>
@@ -160,12 +162,12 @@ export function EventBeoSection({
             {data.approvedBy && <T id="event-beo.event-beo-section.by" values={{ name: data.approvedBy.name }}>{" by {name}"}</T>}.
           </p>
         )}
-        {data.source && (
+        {data.source && !editorOpen && (
           <p className="muted">
             <T id="event-beo.structured.built-from" values={{ title: data.source.title, version: data.source.version ?? "–" }}>{"Built from Proposal v{version} ({title})"}</T>
           </p>
         )}
-        {standalone && !offline ? <StructuredBeoEditor eventId={event.id} />
+        {editorOpen ? <StructuredBeoEditor eventId={event.id} approval={{ canRequest: data.canRequestApproval && !data.canApprove && data.status !== "approved", onRequest: () => run(() => beoApi.requestApproval(event.id)) }} />
           : !data.savedPdf && <p className="muted"><T id="event-beo.structured.no-pdf">Not saved as a PDF yet. Open the BEO editor and save it.</T></p>}
       </Section>
     );

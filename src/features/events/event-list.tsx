@@ -56,7 +56,6 @@ export function EventTable({
   onSaved,
   variant = "list",
   owners = [],
-  onOpen,
   paging,
   allRows,
 }: {
@@ -73,9 +72,6 @@ export function EventTable({
   // Every matching event when the list is paged (FLOW-216).
   exportAll?: (onProgress: (rows: number) => void) => Promise<FlowEvent[]>;
   onSaved?: () => void;
-  // FLOW-409: what a row click does in place of opening the event page (the
-  // calendar opens its side panel).
-  onOpen?: (event: FlowEvent) => void;
   // An API-paged list (FLOW-424): the pager fetches more in place of Load more.
   paging?: TablePaging;
   // On a record page (a client's or venue's events): every row, no pager (FLOW-424 A1).
@@ -192,7 +188,11 @@ export function EventTable({
     <DataTable copyKey="events.event-table"
       data={events}
       columns={columns}
-      onRow={(event) => (onOpen ? onOpen(event) : navigate(`/events/${event.id}`))}
+      /* FLOW-614: the calendar's rows are links to the event page (a new tab on
+         Ctrl or middle-click); the events list keeps its Ctrl-click selection. */
+      {...(variant === "calendar"
+        ? { rowHref: (event: FlowEvent) => `/events/${event.id}` }
+        : { onRow: (event: FlowEvent) => navigate(`/events/${event.id}`) })}
       label={<T id="events.event-table.events">events</T>}
       exportName={exportName}
       exportAll={exportAll}

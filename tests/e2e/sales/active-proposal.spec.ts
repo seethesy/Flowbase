@@ -28,12 +28,11 @@ test("uploads a PDF proposal from Documents and marks one Active proposal per ev
   await drawer.getByRole("button", { name: "Upload", exact: true }).click();
   await expect(drawer).toHaveCount(0);
 
-  // Listed once in Documents; Open goes to the proposal page.
+  // Listed once in Documents; the row opens the proposal page (FLOW-614).
   const row = page.getByRole("row", { name: /Gala menu/ });
   await expect(row).toHaveCount(1);
   await expect(row.getByText("Proposals", { exact: true })).toBeVisible();
   await row.getByRole("cell").nth(2).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(/#\/proposals\/[0-9a-f-]{36}$/);
   const firstUrl = page.url();
   await expect(page.getByRole("heading", { name: "Gala menu", level: 1 })).toBeVisible();

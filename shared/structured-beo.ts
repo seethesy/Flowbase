@@ -7,11 +7,14 @@ import {
   structuredContextSchema,
   structuredDocumentSchema,
   type BeoProposalPart,
+  type BeoTimelineRow,
   type DrinkPackageCopy,
   type RentalLine,
   type StructuredDocument,
 } from "./structured-document";
 import { id } from "./schema-primitives";
+import { formatBusinessDate, formatBusinessTime } from "./time";
+import { timelineWhoLabel, type TimelineWho } from "./event-timeline";
 
 // FLOW-521: a BEO on the structured model. It is built from the event and the
 // proposal's current structured version with the default BEO template: Menu
@@ -165,7 +168,13 @@ export const structuredBeoSchema = z.object({
   status: z.enum(["working_on", "pending_approval", "approved"]),
   approvedAt: z.string().nullable(),
   // A newer structured version of the proposal than the one it was built from.
-  proposalChanged: z.object({ versionNumber: z.number().int(), changes: z.array(z.object({ key: z.string(), label: z.string(), from: z.string(), to: z.string() })) }).nullable(),
+  // FLOW-615: who saved that version and when, for the notice.
+  proposalChanged: z.object({
+    versionNumber: z.number().int(),
+    changes: z.array(z.object({ key: z.string(), label: z.string(), from: z.string(), to: z.string() })),
+    savedBy: z.string(),
+    savedAt: z.string(),
+  }).nullable(),
   // Changes since the last approval, marked (FLOW-144).
   changedSinceApproval: z.array(z.object({ key: z.string(), label: z.string(), section: z.enum(beoSections), from: z.string(), to: z.string(), changedAt: z.string(), changedBy: z.string() })),
   // The last saved PDF (Documents), a short-lived link.
@@ -179,3 +188,21 @@ export type StructuredBeo = z.infer<typeof structuredBeoSchema>;
 export const structuredBeoSaveStartSchema = z.object({ fileName: z.string().trim().min(1).max(200), size: z.number().int().positive().max(50_000_000) }).strict();
 export const structuredBeoSaveTicketSchema = z.object({ attachmentId: id, url: z.string(), headers: z.record(z.string(), z.string()) });
 export const structuredBeoSaveCompleteSchema = z.object({ attachmentId: id, document: structuredDocumentSchema }).strict();
+
+// FLOW-615: the BEO's timeline is the event's timeline (FLOW-126), edited in
+// the BEO editor's Timeline section. Its rows, in date and start order: the
+// time (with the date for a day other than the event's), what happens, and who
+// with the notes.
+type TimelineDayLike = {
+  date: string;
+  isEventDay: boolean;
+  entries: { id: string; startTime: string; activity: string; who: TimelineWho | null; notes: string }[];
+};
+export function beoTimelineRows(days: TimelineDayLike[]): BeoTimelineRow[] {
+  return days.flatMap((day) => day.entries.map((entry) => ({
+    id: entry.id,
+    time: day.isEventDay ? formatBusinessTime(entry.startTime) : `${formatBusinessDate(day.date)}, ${formatBusinessTime(entry.startTime)}`,
+    what: entry.activity,
+    who: [timelineWhoLabel(entry.who), entry.notes].filter(Boolean).join(" · "),
+  })));
+}

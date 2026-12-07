@@ -34,6 +34,9 @@ export type SelectionOptions = {
   // Given only to users who can edit the records (anyone who can edit can delete).
   onDelete?: (ids: string[]) => Promise<DeleteResult>;
   onRestore?: (ids: string[]) => Promise<void>;
+  // FLOW-614: rows that open their page take Ctrl/Cmd-click to open it in a
+  // new tab, so only Shift-click and drag select there.
+  ctrlOpens?: boolean;
 };
 export const MAX_BULK_DELETE = 100;
 const UNDO_MS = 10_000;
@@ -145,7 +148,8 @@ export function useTableSelection(options: SelectionOptions | undefined, ids: st
     ? {
         onClickCapture: (event) => {
           // A drag, or a Shift/Ctrl/Cmd click, selects: it never edits or navigates.
-          if (justDragged.current || event.shiftKey || event.ctrlKey || event.metaKey) {
+          const ctrl = (event.ctrlKey || event.metaKey) && !options.ctrlOpens;
+          if (justDragged.current || event.shiftKey || ctrl) {
             if ((event.target as HTMLElement).closest(OWN_POINTER)) return;
             event.preventDefault();
             event.stopPropagation();
@@ -168,6 +172,7 @@ export function useTableSelection(options: SelectionOptions | undefined, ids: st
         // renders in a portal (FLOW-296), never starts a selection.
         if (event.button !== 0 || fromRowControl(event)) return;
         const ctrl = event.ctrlKey || event.metaKey;
+        if (ctrl && options.ctrlOpens) return;
         // Modifier clicks select; stop the browser selecting text or following links.
         if (event.shiftKey || ctrl) event.preventDefault();
         dispatch({ type: "down", ids: idsRef.current, index, shift: event.shiftKey, ctrl });

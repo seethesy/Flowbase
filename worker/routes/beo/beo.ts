@@ -19,6 +19,8 @@ import { approveBeo, createBeo, getBeo, offlineBeos, requestBeoApproval, updateB
 import { completeStructuredBeoSave, getStructuredBeo, resyncStructuredBeo, startStructuredBeoSave } from "../../records/beo/beo-structured";
 import { structuredBeoSaveCompleteSchema, structuredBeoSaveStartSchema } from "../../../shared/structured-beo";
 import { structuredDocumentSchema } from "../../../shared/structured-document";
+import { proposalEditLockInputSchema } from "../../../shared/proposals";
+import { releaseBeoEditLock, takeBeoEditLock } from "../../records/beo/beo-edit-locks";
 import { z } from "zod";
 import {
   archiveArea,
@@ -67,6 +69,16 @@ export function beoRoutes(options: { withDb?: RunWithDb }) {
     const id = eventId(c);
     const input = await parseBody(c, structuredBeoSaveCompleteSchema);
     return c.json(await record(c, (db, actor) => completeStructuredBeoSave(db, actor, c.env ?? {}, id, input)));
+  });
+  // FLOW-615: the BEO editor's lock, one editor at a time (events.write edits).
+  routes.post("/:id/beo/structured/edit-lock", read, async (c) => {
+    const id = eventId(c);
+    const input = await parseBody(c, proposalEditLockInputSchema);
+    return c.json(await record(c, (db, actor) => takeBeoEditLock(db, actor, id, input)));
+  });
+  routes.delete("/:id/beo/structured/edit-lock", read, async (c) => {
+    const id = eventId(c);
+    return c.json(await record(c, (db, actor) => releaseBeoEditLock(db, actor, id)));
   });
   routes.post("/:id/beo", read, async (c) => {
     const id = eventId(c);

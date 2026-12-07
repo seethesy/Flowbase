@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -13,6 +13,7 @@ import {
   calendarGroupStatuses,
   calendarLayerLabels,
   calendarLayers,
+  calendarStatusGroup,
   calendarStatusGroupLabels,
   calendarStatusGroups,
   emptyCalendarFilter,
@@ -22,7 +23,7 @@ import {
   type CalendarFilter,
 } from "../../../shared/calendar";
 import { roles, type Role } from "../../../shared/access";
-import type { FlowEvent } from "../../../shared/core-records";
+import { addLocalDays } from "../../../shared/time";
 import { utcToBusinessTime } from "../../../shared/time";
 import { calendarApi, eventsApi } from "../../services/core";
 import { roleLabel } from "../../services/users";
@@ -32,14 +33,15 @@ import { leadsApi } from "../../services/leads";
 import { useResource } from "../../app/useResource";
 import { usePagedList } from "../../app/paging";
 import { usePermissions } from "../../app/permissions";
-import { Button, FilterBar, ErrorText } from "../../components/shared";
+import { Button, FilterBar, ErrorText, Section } from "../../components/shared";
+import type { CodeColumns } from "../../app/live-edit/layout-state";
+import { openInNewTab, rowLinkProps } from "../../components/shared/row-link";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { T, LabelT, Plural } from "../../app/copy";
-import { CalendarEventPanel } from "./calendar-panel";
-import { calendarRange, toCalendarEntries, type CalendarView } from "./calendar-entries";
-import { useSquareMonth } from "./calendar-square";
+import { calendarRange, calendarWhenParts, toCalendarEntries, type CalendarView } from "./calendar-entries";
+import { useMonthCells } from "./calendar-month";
 import { useEntryTooltip } from "./calendar-tooltip";
-import { useWeekRange, weekRange, type WeekRange } from "./calendar-week";
+import { weekRange, type WeekRange } from "./calendar-week";
 import { EventTable } from "./event-list";
 import { EventsHeading } from "./events-heading";
 import { NewEventButton } from "./new-event";
@@ -59,13 +61,14 @@ import "./calendar.css";
 // Filters (FLOW-66: status, event type, owner, staff, venue and layers, each a
 // searchable multi-select; OR within a filter, AND across), the view and the
 // date are kept in the address, so a reload or a shared link keeps them. With
-// no filter in the address the viewer's default view applies: their own saved
-// one, else the Admin's default for their role, else the built-in one. The
-// events table follows the same filters. Clicking an event, on the calendar or
-// in the table, opens its side panel (FLOW-409). Hovering or tabbing to an entry
-// shows its full name and time (FLOW-437). The month grid shows only the weeks
-// holding a day of the month (FLOW-438). This Week and Next Week narrow the
-// events table to the next 0–7 or 8–14 days (FLOW-439).
+// no filter in the address the Admin's default for the viewer's role applies,
+// else the built-in one (personal saved views went with FLOW-613). The events
+// table follows the same filters. Clicking an event, on the calendar or in the
+// table, opens its page (FLOW-614; Ctrl or middle-click a new tab). Hovering
+// or tabbing to an entry shows its full name and time (FLOW-437). The month
+// grid shows only the weeks holding a day of the month (FLOW-438), in 4:3 day
+// cells (FLOW-613). This week and Next week are two cards side by side above
+// the events table, listing the next 0–7 and 8–14 days (FLOW-613).
 
 const fullCalendarViews: Record<CalendarView, string> = { month: "dayGridMonth", week: "timeGridWeek", day: "timeGridDay" };
 // Older links used FullCalendar's view names, or the removed List view.
@@ -183,8 +186,8 @@ export function CalendarPage() {
   const view = viewOf(params.get("view"));
   const range = calendarRange(view, date);
   // Default views (FLOW-66): with no filter in the address, the calendar shows
-  // the viewer's own saved view, else their role's default, else the built-in
-  // one, without writing it into the address. Changing any filter then writes
+  // the Admin's default for the viewer's role, else the built-in one, without
+  // writing it into the address. Changing any filter then writes
   // the whole set there, so the link reproduces what is shown.
   const views = useResource(["calendar-views"], calendarApi.views);
   const explicit = hasCalendarFilterParams(params);
@@ -220,7 +223,7 @@ export function CalendarPage() {
   const setFilter = (key: Exclude<keyof CalendarFilter, "layers">, values: string[]) =>
     set({ ...calendarFilterToParams(current), [key]: values.join(",") });
   // FLOW-586: Clear empties the filters (layers stay), written to the address
-  // so the saved default view doesn't come back.
+  // so the role's default view doesn't come back.
   const filterKeys = ["status", "type", "owner", "staff", "venue"] as const;
   const filters: FilterState = {
     value: Object.fromEntries(filterKeys.map((key) => [key, filter[key]])),
@@ -281,14 +284,6 @@ export function CalendarPage() {
     ...(calendar.data ? toCalendarEntries({ ...calendar.data, events: shown }, layers) : []),
     ...(googleShown && googleEvents.data ? toGoogleEntries(googleEvents.data.events) : []),
   ];
-  // The side panel (FLOW-409): an event on the calendar, or a row of the table
-  // (loaded on its own when the calendar doesn't have it, e.g. a Lost event).
-  const [selected, setSelected] = useState<string | null>(null);
-  const inView = events.find((event) => event.id === selected);
-  const fetched = useResource(["calendar", "event", selected ?? ""], () => calendarApi.event(selected ?? ""), {
-    enabled: Boolean(selected) && !inView,
-  });
-  const panelEvent: CalendarEvent | undefined = inView ?? (fetched.data?.id === selected ? fetched.data : undefined);
 
   const meOption = { value: CALENDAR_ME, label: <T id="calendar.calendar-page.me">Me</T>, text: "Me" };
   const typeOptions = filterOptions(events.map((event) => ({ value: event.eventType, label: event.eventType })), filter.type);
@@ -301,13 +296,9 @@ export function CalendarPage() {
     filter.staff,
   );
 
-  // The month grid's square day cells (FLOW-412).
-  const square = useSquareMonth(view === "month");
+  // The month grid's 4:3 day cells (FLOW-613); Week keeps its taller cells.
+  const cells = useMonthCells(view);
   const tooltip = useEntryTooltip();
-  // This Week / Next Week (FLOW-439): while one is on, the table lists its days
-  // instead of the calendar's.
-  const [week, toggleWeek] = useWeekRange(userId);
-  const tableRange = week ? weekRange(week, today) : range.table;
 
   // The calendar follows the address.
   const calendarRef = useRef<FullCalendar>(null);
@@ -317,27 +308,25 @@ export function CalendarPage() {
     if (api.view.type !== fullCalendarViews[view]) api.changeView(fullCalendarViews[view], date);
     else api.gotoDate(date);
   }, [date, view]);
+  // FLOW-614: an event opens its page (Ctrl/Cmd-click a new tab; a
+  // middle-click follows the chip's own link).
   const open = (click: EventClickArg) => {
     click.jsEvent.preventDefault();
     const eventId = click.event.extendedProps.eventId as string | undefined;
     const href = click.event.extendedProps.href as string | null | undefined;
-    if (eventId) setSelected(eventId);
-    else if (click.event.extendedProps.layer === "google") {
+    if (eventId) {
+      const path = `/events/${eventId}`;
+      if (click.jsEvent.ctrlKey || click.jsEvent.metaKey) openInNewTab(path);
+      else navigate(path);
+    } else if (click.event.extendedProps.layer === "google") {
       if (href) window.open(href, "_blank", "noopener");
     } else navigate(String(click.event.extendedProps.path));
   };
+  // The Admin's role defaults (FLOW-66); personal saved views went with FLOW-613.
   const roleDefaults = views.data?.roles ?? null;
-  const viewControls = (
+  const viewControls = roleDefaults && (
       <div className="calendar-views" data-testid="calendar-views">
-        <Button variant="ghost" onClick={() => void saveView(() => calendarApi.saveMine(current), "Saved as your default view.")}>
-          <T id="calendar.calendar-page.save-my-view">Save as my default view</T>
-        </Button>
-        {views.data?.source === "mine" && (
-          <Button variant="ghost" onClick={() => void saveView(() => calendarApi.saveMine(null), "Your saved view is cleared.")}>
-            <T id="calendar.calendar-page.clear-my-view">Clear my view</T>
-          </Button>
-        )}
-        {roleDefaults && (
+        {(
           <Dropdown
             variant="filter"
             aria-label="Save as role default"
@@ -368,9 +357,10 @@ export function CalendarPage() {
   return (
     <>
       <EventsHeading tab="overview"><LayoutItem id="events-screen.calendar.new-event" name="New event"><NewEventButton /></LayoutItem></EventsHeading>
-      <PageGrid pageKey="calendar.page">
-      {/* FLOW-586: the filters and layers head the Calendar organizer; the
-          calendar's own default views sit on the right of its filter row. */}
+      <PageGrid pageKey="calendar.page" columns={pageColumns}>
+      {/* FLOW-586, FLOW-613: the filters and layers head the Calendar
+          organizer, above the month toolbar; the Admin's role defaults sit on
+          the right of its filter row. */}
       <Block id="calendar" name="Calendar" h={30}>
       <FilterBar table="events.event-table" actionsOf="calendar.page.calendar" state={filters} views={false} actions={viewControls}>
         <Dropdown
@@ -513,8 +503,8 @@ export function CalendarPage() {
       </div>
       <ErrorText message={calendar.error} />
       <div
-        ref={square.ref}
-        className={view === "month" ? `calendar-panel calendar-month${square.small ? " calendar-month-small" : ""}` : "calendar-panel"}
+        ref={cells.ref}
+        className={view === "month" ? `calendar-panel calendar-month${cells.small ? " calendar-month-small" : ""}` : "calendar-panel"}
       >
         <FullCalendar
           ref={calendarRef}
@@ -527,8 +517,8 @@ export function CalendarPage() {
           eventTimeFormat={eventTimeFormat}
           height="auto"
           fixedWeekCount={false}
-          dayMaxEvents={view === "month" ? square.maxEvents : false}
-          moreLinkContent={(arg: { num: number }) => (square.small ? `+${arg.num}` : `+${arg.num} more`)}
+          dayMaxEvents={cells.maxEvents}
+          moreLinkContent={(arg: { num: number }) => (cells.small ? `+${arg.num}` : `+${arg.num} more`)}
           events={entries}
           eventContent={renderEntry}
           eventDidMount={tooltip.didMount}
@@ -536,53 +526,113 @@ export function CalendarPage() {
           eventClick={open}
         />
       </div>
+      {/* The status legend under the month grid (FLOW-613). */}
+      {view === "month" && (
+        <p className="calendar-legend" data-testid="calendar-legend">
+          {calendarStatusGroups.filter((group) => group !== "lost").map((group) => (
+            <span key={group} className={`status-pill status-pill--calendar-${group}`}>
+              <LabelT id="labels.calendar-status" value={group}>{calendarStatusGroupLabels[group]}</LabelT>
+            </span>
+          ))}
+        </p>
+      )}
       {tooltip.element}
       </Block>
-      <Block id="this-week" name="This Week button" h={2}>
-      <WeekButton which="this-week" on={week === "this-week"} onToggle={toggleWeek}>
-        <T id="calendar.calendar-page.this-week">This Week</T>
-      </WeekButton>
+      <Block id="this-week" name="This week" h={10}>
+        <WeekCard which="this-week" today={today} filter={filter} userId={userId} />
       </Block>
-      <Block id="next-week" name="Next Week button" h={2}>
-      <WeekButton which="next-week" on={week === "next-week"} onToggle={toggleWeek}>
-        <T id="calendar.calendar-page.next-week">Next Week</T>
-      </WeekButton>
+      <Block id="next-week" name="Next week" h={10}>
+        <WeekCard which="next-week" today={today} filter={filter} userId={userId} />
       </Block>
       <Block id="events" name="Events" h={20}>
       <CalendarList
-        from={tableRange.from}
-        to={tableRange.to}
+        from={range.table.from}
+        to={range.table.to}
         filter={filter}
         userId={userId}
         staffOf={events}
         owners={owners}
-        onOpen={(event) => setSelected(event.id)}
       />
       </Block>
       </PageGrid>
-      {panelEvent && <CalendarEventPanel event={panelEvent} onClose={() => setSelected(null)} />}
-      {selected && !panelEvent && fetched.error && <ErrorText message={fetched.error} />}
     </>
   );
 }
 
-// A toggle for the events table's range (FLOW-439): pressed while on.
-function WeekButton({
-  which,
-  on,
-  onToggle,
-  children,
-}: {
-  which: WeekRange;
-  on: boolean;
-  onToggle: (which: WeekRange) => void;
-  children: ReactNode;
-}) {
+// The calendar full width, This week and Next week side by side in one row,
+// then the events table (FLOW-613).
+const pageColumns: CodeColumns = { above: ["calendar"], columns: [["this-week"], ["next-week"]], below: ["events"] };
+
+// This week or Next week (FLOW-613): a card with its date range, its count
+// and a Day, Time, Event, Status, Guests table of the calendar's events in it,
+// following the calendar's filters. A row opens the event's page (FLOW-614).
+const weekTitles: Record<WeekRange, ReactNode> = {
+  "this-week": <T id="calendar.week-card.this-week">This week</T>,
+  "next-week": <T id="calendar.week-card.next-week">Next week</T>,
+};
+function WeekCard({ which, today, filter, userId }: { which: WeekRange; today: string; filter: CalendarFilter; userId: string }) {
+  const navigate = useNavigate();
+  // Both cards read the same two weeks, fetched once.
+  const to = addLocalDays(today, 14);
+  const weeks = useResource(["calendar", today, to], () => calendarApi.get(today, to), { keepPrevious: true });
+  const { from, to: until } = weekRange(which, today);
+  const rows = (weeks.data?.events ?? [])
+    .filter((event) => event.start.slice(0, 10) >= from && event.start.slice(0, 10) <= until)
+    .filter((event) => matchesCalendarFilter(event, filter, userId))
+    .sort((a, b) => a.start.localeCompare(b.start));
   return (
-    <div className="calendar-week-button" data-testid={`calendar-${which}`}>
-      <Button variant={on ? "default" : "outline"} aria-pressed={on} onClick={() => onToggle(which)}>
-        {children}
-      </Button>
+    <div className="calendar-week-card" data-testid={`calendar-${which}`}>
+      <Section
+        title={weekTitles[which]}
+        action={
+          <span className="calendar-week-meta muted">
+            <T id="calendar.week-card.range" values={{ from: calendarWhenParts({ start: from }).date, to: calendarWhenParts({ start: until }).date }}>{"{from} – {to}"}</T>
+            {" · "}
+            <Plural id="calendar.week-card.count" count={rows.length} one="{count} event" other="{count} events" />
+          </span>
+        }
+      >
+        <ErrorText message={weeks.error} />
+        {weeks.data && !rows.length ? (
+          <p className="muted"><T id="calendar.week-card.none">No events.</T></p>
+        ) : (
+          <div className="table-scroll">
+            <table className="calendar-week-table">
+              <thead>
+                <tr>
+                  <th><T id="calendar.week-card.day">Day</T></th>
+                  <th><T id="calendar.week-card.time">Time</T></th>
+                  <th><T id="calendar.week-card.event">Event</T></th>
+                  <th><T id="calendar.week-card.status">Status</T></th>
+                  <th><T id="calendar.week-card.guests">Guests</T></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((event) => {
+                  const path = `/events/${event.id}`;
+                  const when = calendarWhenParts(event);
+                  const group = calendarStatusGroup(event.status);
+                  return (
+                    <tr key={event.id} className="table-row-openable" tabIndex={0} {...rowLinkProps(path, () => navigate(path))}>
+                      <td>{when.date}</td>
+                      <td>{when.time}</td>
+                      <td><Link className="table-link" to={path}>{event.title}</Link></td>
+                      <td>
+                        {group && (
+                          <span className={`status-pill status-pill--calendar-${group}`}>
+                            <LabelT id="labels.calendar-status" value={group}>{calendarStatusGroupLabels[group]}</LabelT>
+                          </span>
+                        )}
+                      </td>
+                      <td>{event.guestCount ?? "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
     </div>
   );
 }
@@ -591,7 +641,7 @@ function WeekButton({
 // calendar shows, as FLOW-265's List view had them, in a fixed-height scroll with
 // a sticky header. It follows the calendar's filters (FLOW-66); the Staff filter
 // reads who works each event from the calendar's events, so it matches only
-// those (never a Lost event). A row opens the side panel (FLOW-409).
+// those (never a Lost event). A row opens the event's page (FLOW-614).
 function CalendarList({
   from,
   to,
@@ -599,7 +649,6 @@ function CalendarList({
   userId,
   staffOf,
   owners,
-  onOpen,
 }: {
   from: string;
   to: string;
@@ -607,7 +656,6 @@ function CalendarList({
   userId: string;
   staffOf: CalendarEvent[];
   owners: { id: string; name: string }[];
-  onOpen: (event: FlowEvent) => void;
 }) {
   // A calendar status filters by the pipeline statuses it groups (FLOW-354).
   const statuses = filter.status.length
@@ -630,7 +678,7 @@ function CalendarList({
       userId,
     ),
   );
-  // FLOW-373: read-only; a row opens the side panel, and from it the event.
+  // FLOW-373: read-only; a row opens the event's page (FLOW-614).
   return (
     <div className="calendar-events-table">
       <EventTable
@@ -639,7 +687,6 @@ function CalendarList({
         error={list.error}
         owners={owners}
         exportName="events"
-        onOpen={onOpen}
         paging={list}
       />
     </div>

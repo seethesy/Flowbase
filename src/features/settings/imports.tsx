@@ -2,7 +2,7 @@ import { Dropdown } from "../../components/ui/Dropdown";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useMemo, useState, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   applyTransformsWithNotes,
   autoMap,
@@ -18,16 +18,15 @@ import {
 import { useResource } from "../../app/useResource";
 import {
   Button,
-  DetailDrawer,
   LoadingSkeleton,
   PageHeader,
   Section,
   ErrorText,
-  rowOpenProps,
   DataTable,
   FilterBar,
 } from "../../components/shared";
 import { usePageLayoutContext } from "../../app/live-edit/layout-state";
+import { RowLinkHint, rowLinkProps } from "../../components/shared/row-link";
 import { LayoutRow } from "../../app/live-edit/layout-row";
 import { readImportFile, type NamedSheet } from "../../services/import-files";
 import { usePermissions } from "../../app/permissions";
@@ -68,6 +67,8 @@ const fileImporters = [
     description: <T id="imports.import-list.beo-files-description">{"Many BEO .docx and PDF files, each read into its event's BEO."}</T> },
 ];
 const importPath = (key: string) => `/settings/imports/${encodeURIComponent(key)}`;
+// One import's own page (FLOW-614), under Settings.
+export const importLogPath = (id: string) => `/settings/imports/log/${encodeURIComponent(id)}`;
 
 const adminOnly = <p role="alert"><T id="imports.import-list.admin-only">Only an Admin can import spreadsheets.</T></p>;
 
@@ -647,7 +648,8 @@ function RowTable({
 
 // The import log (FLOW-47): who imported which file, when, and the row counts.
 // FLOW-300: the preview's columns (Open, Date, Importer, File, New, Updated,
-// Errors, By). Records are a history: Open shows one, read-only; none is deleted.
+// Errors, By). Records are a history: a row opens the import's page (FLOW-614),
+// read-only; none is deleted.
 const importerLabel = (key: string, modules: ImportModuleInfo[] | undefined) =>
   modules?.find((module) => module.key === key)?.label
     ?? plannedImporters.find((planned) => planned.key === key)?.label ?? key;
@@ -667,9 +669,9 @@ function ImportLogTable({
   const modules = useResource(["imports", "modules"], () => importsApi.modules());
   const layout = usePageLayoutContext();
   const tableMode = layout?.pageKey === "settings.records" && Boolean(layout.editing || layout.doc?.tables["settings.import-log"]);
-  const [open, setOpen] = useState<ImportLog | null>(null);
+  const navigate = useNavigate();
   const columns: ColumnDef<ImportLog, unknown>[] = [
-    { accessorKey: "createdAt", header: "Date", cell: ({ row }) => <button type="button" className="table-link" onClick={() => setOpen(row.original)}>{dateTimeLabel(row.original.createdAt)}</button> },
+    { accessorKey: "createdAt", header: "Date", cell: ({ row }) => dateTimeLabel(row.original.createdAt) },
     { accessorKey: "module", header: "Importer", cell: ({ row }) => importerLabel(row.original.module, modules.data) },
     { accessorKey: "fileName", header: "File" },
     { accessorKey: "created", header: "New" },
@@ -686,7 +688,7 @@ function ImportLogTable({
       ) : !logs.data.length && !tableMode ? (
         <p className="muted"><T id="imports.import-log-table.no-imports-yet">No imports yet.</T></p>
       ) : tableMode ? <><FilterBar table="settings.import-log">{null}</FilterBar>
-        <DataTable copyKey="settings.import-log" data={logs.data} columns={columns} label={<T id="imports.import-log-table.recent-imports">Recent imports</T>} /></> : (
+        <DataTable copyKey="settings.import-log" data={logs.data} columns={columns} rowHref={(log) => importLogPath(log.id)} label={<T id="imports.import-log-table.recent-imports">Recent imports</T>} /></> : (
         <div className="table-scroll">
           <table className="stock-table" aria-label="Recent imports">
             <thead>
@@ -702,12 +704,10 @@ function ImportLogTable({
             </thead>
             <tbody>
               {logs.data.map((log) => (
-                // FLOW-369: no Open column; the row (or its date) opens the record.
-                <tr key={log.id} className="table-row-openable" {...rowOpenProps(() => setOpen(log))}>
+                // FLOW-614: the row (or its date, a link) opens the import's page.
+                <tr key={log.id} className="table-row-openable" {...rowLinkProps(importLogPath(log.id), () => navigate(importLogPath(log.id)))}>
                   <td>
-                    <button type="button" className="table-link" onClick={() => setOpen(log)}>
-                      {dateTimeLabel(log.createdAt)}
-                    </button>
+                    <Link className="table-link" to={importLogPath(log.id)}>{dateTimeLabel(log.createdAt)}</Link>
                   </td>
                   <td>{importerLabel(log.module, modules.data)}</td>
                   <td>{log.fileName}</td>
@@ -721,14 +721,43 @@ function ImportLogTable({
           </table>
         </div>
       )}
-      {open && <ImportLogDetail log={open} importer={importerLabel(open.module, modules.data)} onClose={() => setOpen(null)} />}
+      {Boolean(logs.data?.length) && <RowLinkHint />}
     </Section>
   );
 }
 
-// One import record, read-only (FLOW-300).
-function ImportLogDetail({ log, importer, onClose }: { log: ImportLog; importer: string; onClose: () => void }) {
-  const rows: [ReactNode, ReactNode][] = [
+// One import's page (FLOW-614; a side panel before, FLOW-300), Admin only:
+// the record of the run, read-only.
+export function ImportLogPage() {
+  return usePermissions().can("imports.run") ? <ImportLogRecord /> : adminOnly;
+}
+function ImportLogRecord() {
+  const { id = "" } = useParams();
+  const log = useResource(["imports", "log", id], () => importsApi.get(id));
+  const modules = useResource(["imports", "modules"], () => importsApi.modules());
+  return (
+    <>
+      <PageHeader pageKey="imports.log"
+        eyebrow={<T id="imports.import-log-page.imports">Imports</T>}
+        title={log.data?.fileName ?? <T id="imports.import-log-page.import">Import</T>}
+        subtitle={<T id="imports.import-log-detail.read-only">Import records are kept as history and can't be edited or deleted.</T>}
+      >
+        <Button asChild variant="outline">
+          <Link to="/settings?view=records"><T id="imports.import-page.all-imports">All imports</T></Link>
+        </Button>
+      </PageHeader>
+      <PageGrid pageKey="imports.log">
+        <Block id="record" name="Import record" h={10}>
+          {log.error ? <ErrorText message={log.error} /> : !log.data ? <LoadingSkeleton /> : (
+            <ImportLogDetail log={log.data} importer={importerLabel(log.data.module, modules.data)} />
+          )}
+        </Block>
+      </PageGrid>
+    </>
+  );
+}
+
+function ImportLogDetail({ log, importer }: { log: ImportLog; importer: string }) {  const rows: [ReactNode, ReactNode][] = [
     [<T id="imports.import-log-detail.importer">Importer</T>, importer],
     [<T id="imports.import-log-detail.date">Date</T>, dateTimeLabel(log.createdAt)],
     [<T id="imports.import-log-detail.by">By</T>, log.createdByName ?? "—"],
@@ -741,13 +770,12 @@ function ImportLogDetail({ log, importer, onClose }: { log: ImportLog; importer:
       ? <T id="imports.import-log-table.done">Done</T> : <T id="imports.import-log-table.not-finished">Not finished</T>],
   ];
   return (
-    <DetailDrawer open onClose={onClose} title={log.fileName}
-      description={<T id="imports.import-log-detail.read-only">Import records are kept as history and can't be edited or deleted.</T>}>
+    <Section title={<T id="imports.import-log-page.record">Import record</T>}>
       <dl className="import-log-detail" aria-label="Import record">
         {rows.map(([label, value], index) => (
           <div key={index}><dt>{label}</dt><dd>{value}</dd></div>
         ))}
       </dl>
-    </DetailDrawer>
+    </Section>
   );
 }

@@ -83,9 +83,12 @@ test("without a back arrow it is right-aligned on the top row; without folding c
   await page.goto("/#/settings");
   const control = collapse(page);
   await expect(control).toBeVisible();
-  const heading = await boxOf(page.locator("#main-content .page-heading"));
+  const headingBox = page.locator("#main-content .page-heading");
+  const heading = await boxOf(headingBox);
+  // FLOW-587: the page header has inner padding; the control sits at its content edge.
+  const inset = await headingBox.evaluate((element) => parseFloat(getComputedStyle(element).paddingRight));
   const own = await boxOf(control);
-  expect(Math.abs(own.x + own.width - (heading.x + heading.width))).toBeLessThanOrEqual(1);
+  expect(Math.abs(own.x + own.width - (heading.x + heading.width - inset))).toBeLessThanOrEqual(1);
   expect(own.y).toBeGreaterThanOrEqual(heading.y - 1);
   expect(own.y + own.height).toBeLessThanOrEqual(heading.y + heading.height + 1);
 

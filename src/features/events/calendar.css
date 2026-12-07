@@ -119,7 +119,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin: 0 0 12px;
+  margin: 8px 0 0;
   font-size: 12px;
   color: var(--muted);
 }
@@ -196,22 +196,22 @@
   gap: 8px;
   margin-top: 8px;
 }
-/* The month grid (FLOW-412): full width, square day cells; entries beyond what
-   fits show as "+N more". Week and day views are unchanged. */
+/* The month grid (FLOW-613): full width, 4:3 day cells; entries beyond what
+   fits show as "+N more". Week view keeps its taller cells; Day is unchanged. */
 .calendar-panel.calendar-month .fc-daygrid-body,
 .calendar-panel.calendar-month .fc-scrollgrid-sync-table,
 .calendar-panel.calendar-month .fc-col-header {
   width: 100% !important;
 }
 .calendar-panel.calendar-month .fc-daygrid-day-frame {
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 4 / 3;
   min-height: 0;
   overflow: hidden;
 }
 .calendar-panel.calendar-month .fc-daygrid-more-link {
   font-size: 12px;
 }
-/* A phone: seven small squares; entries are dots, the link "+N". */
+/* A phone: seven small cells; entries are dots, the link "+N". */
 .calendar-panel.calendar-month-small .fc-daygrid-event-harness .calendar-chip .fc-event-time,
 .calendar-panel.calendar-month-small .fc-daygrid-event-harness .calendar-chip .fc-event-title,
 .calendar-panel.calendar-month-small .fc-daygrid-event-harness .fc-event-main {
@@ -254,10 +254,30 @@
 .calendar-tooltip--below {
   transform: translate(-50%, 0);
 }
-/* The events table's This Week and Next Week buttons (FLOW-439), each its own
-   block. */
-.calendar-week-button {
-  display: flex;
-  align-items: center;
+/* This week and Next week (FLOW-613): two cards side by side, each with its
+   range and count and a compact table. */
+.calendar-week-card {
   height: 100%;
+}
+.calendar-week-card > .panel {
+  height: 100%;
+}
+.calendar-week-meta {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.calendar-week-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.calendar-week-table th,
+.calendar-week-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.calendar-week-table th {
+  color: var(--muted);
+  font-weight: 600;
 }

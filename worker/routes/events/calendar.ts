@@ -5,7 +5,7 @@ import { calendarFilterSchema, calendarRangeSchema } from "../../../shared/calen
 import { requirePermission } from "../../auth";
 import { ApiError, idParam, notFound, parseBody, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
 import { getCalendar, getCalendarEvent } from "../../records/events/calendar";
-import { getCalendarViews, saveMyCalendarView, saveRoleCalendarView } from "../../records/events/calendar-views";
+import { getCalendarViews, saveRoleCalendarView } from "../../records/events/calendar-views";
 
 // Basic calendar (FLOW-63), mounted at /api/calendar. Default views (FLOW-66)
 // under /views; one event for the side panel (FLOW-409) under /events/:id.
@@ -35,11 +35,6 @@ export function calendarRoutes(options: { withDb?: RunWithDb }) {
   routes.get("/views", requirePermission("events.read"), async (c) =>
     c.json(await record(c, (db, actor) => getCalendarViews(db, actor))),
   );
-  // The viewer's own default; a null filter forgets it.
-  routes.put("/views/mine", requirePermission("events.read"), async (c) => {
-    const { filter } = await parseBody(c, viewBody);
-    return c.json(await record(c, (db, actor) => saveMyCalendarView(db, actor, filter)));
-  });
   // A role's default, set by the Admin; a null filter clears it.
   routes.put("/views/roles/:role", requirePermission("settings.manage"), async (c) => {
     const role = roleSchema.safeParse(c.req.param("role"));
