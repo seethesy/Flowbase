@@ -124,11 +124,12 @@ Confirm this with a dedicated test account before enabling that module.
 Every site sends its budget as text, as the site states it (FLOW-435): `budget` is
 "$15 - $25 / person" or "Flexible" for Eventective, the budget field for the others.
 A collector built before FLOW-435 still sends `budgetCents`; Flowbase stores it as
-"$3,000" until the tag below moves.
+"$3,000" until the ops repo runs a newer commit (below).
 
-The workflow checks out Flowbase at the tag `ops-v1`, not `main` (FLOW-175), so a
-merged change to `collector/`, or to a `shared/` file it imports, runs with these
-secrets only after you review it and move the tag. Steps: [Update the scripts the ops repo runs](../docs/restore.md#update-the-scripts-the-ops-repo-runs).
+The workflow checks out Flowbase at a full commit SHA written in the ops repo's
+`collector.yml`, never a tag or `main` (FLOW-649), so a merged change to `collector/`,
+or to a `shared/` file it imports, runs with these secrets only after you review it
+and commit its SHA in the ops repo. Steps: [Update the scripts the ops repo runs](../docs/restore.md#update-the-scripts-the-ops-repo-runs).
 
 ## Tests
 

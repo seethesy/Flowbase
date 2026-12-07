@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { ingestReceipts, jobs } from "../db/schema";
+import { backupRuns, ingestReceipts, jobs } from "../db/schema";
 
 // Retention for the jobs outbox and ingest bodies (FLOW-184), so they don't fill
 // Supabase Free's 500 MB. Each run handles one bounded batch; the cron's next run
@@ -9,6 +9,9 @@ export const JOB_RETENTION_DAYS = 30;
 // Raw payloads hold client contact details: long enough to debug a bad import,
 // short enough to limit stored personal data (Q1 answer).
 export const RECEIPT_BODY_RETENTION_DAYS = 90;
+// Nightly backup results (FLOW-652): three months of history for the alerts and
+// the System status card (FLOW-654, FLOW-655).
+export const BACKUP_RUN_RETENTION_DAYS = 90;
 export const CLEANUP_BATCH_SIZE = 500;
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -17,6 +20,7 @@ const daysBefore = (now: Date, days: number) => new Date(now.getTime() - days * 
 export type JobCleanupSummary = {
   jobsPruned: number;
   receiptBodiesCleared: number;
+  backupRunsPruned: number;
 };
 
 // Deletes succeeded jobs that finished more than JOB_RETENTION_DAYS ago. Pending,
@@ -85,9 +89,20 @@ export async function clearProcessedReceiptBodies(
   return cleared.length;
 }
 
+// Deletes backup runs that finished more than BACKUP_RUN_RETENTION_DAYS ago (FLOW-652).
+export async function pruneBackupRuns(db: Db, now = new Date()): Promise<number> {
+  const cutoff = daysBefore(now, BACKUP_RUN_RETENTION_DAYS);
+  const pruned = await db
+    .delete(backupRuns)
+    .where(lt(backupRuns.finishedAt, cutoff))
+    .returning({ id: backupRuns.id });
+  return pruned.length;
+}
+
 export async function cleanupJobs(db: Db, now = new Date()): Promise<JobCleanupSummary> {
   return {
     jobsPruned: await pruneSucceededJobs(db, now),
     receiptBodiesCleared: await clearProcessedReceiptBodies(db, now),
+    backupRunsPruned: await pruneBackupRuns(db, now),
   };
 }

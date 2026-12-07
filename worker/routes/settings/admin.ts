@@ -7,7 +7,7 @@ import { requireActor, requirePermission, type ResolveActor } from "../../auth";
 import { fail, runDb, type AppEnv, type RunWithDb } from "../../hono";
 import { listReceipts, replayReceipt } from "../../ingest/receipts";
 import { listJobs, retryFailedJob } from "../../jobs/queue";
-import { collectorSites, smsOutbox } from "../../db/schema";
+import { backupRuns, collectorSites, smsOutbox } from "../../db/schema";
 import { collectorSiteNames, listCollectorHealth } from "../../records/home/collector-health";
 import { flushUsage, providerMetricsConfigured, refreshUsage } from "../../records/settings/usage";
 import { readConnectionActivity } from "../../records/settings/connections";
@@ -42,6 +42,12 @@ export function adminRoutes(options: {
     const activity = await runDb(options.withDb, c, readConnectionActivity);
     return c.json(connectionStatuses(c.env ?? {}, activity));
   });
+  // Nightly backup results (FLOW-652), newest first: Admin only (ingest.manage),
+  // for the backup alerts and the System status card (FLOW-654, FLOW-655).
+  admin.get("/backup-runs", requirePermission("ingest.manage"), async (c) =>
+    c.json(await runDb(options.withDb, c, (db) => db.select().from(backupRuns)
+      .orderBy(desc(backupRuns.finishedAt)).limit(100))),
+  );
   admin.get("/collector-health", requirePermission("operations.read"), async (c) =>
     c.json(await runDb(options.withDb, c, listCollectorHealth)),
   );
