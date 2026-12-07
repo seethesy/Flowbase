@@ -47,7 +47,7 @@ it("fills event notes from the three old fields and strips them from saved layou
       blocks: [{ id: "details", fields: ["title", "internalNotes", "guestCount"], sort: { field: "transportationNotes", dir: "asc" },
         columns: [{ key: "guestRestrictions" }, { key: "title" }], filters: [{ field: "internalNotes", op: "contains", value: "x" }] }],
     })}::jsonb)`;
-    await client`insert into field_availability (record_type, unavailable) values ('events', ${JSON.stringify(["guestRestrictions", "dressCode"])}::jsonb)`;
+    await client`insert into field_availability (record_type, unavailable) values ('event', ${JSON.stringify(["guestRestrictions", "dressCode"])}::jsonb)`;
 
     await migrate(db, { migrationsFolder: "drizzle" });
 
