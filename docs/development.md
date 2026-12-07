@@ -166,7 +166,7 @@ Cloudflare Workers Builds deploys from the `production` branch (FLOW-548). CI's 
 2. `npm test` and `npm run test:worker`: the frontend and Worker unit tests (FLOW-173). The database (`test:db`) and browser (`test:e2e`) suites run only in CI, so a PR still has to be green before it merges.
 3. `npm run deploy:migrate`: refuses to run without `DATABASE_URL`, then applies committed Drizzle migrations to the production database with `drizzle-kit migrate`.
 4. `wrangler deploy --env production`: uploads and activates the new Worker version.
-5. `npm run deploy:verify` (`scripts/check-health.mjs`): calls `https://flowbase.sybertechlabs.workers.dev/api/health` and passes only when the body says `"database":"reachable"`. It retries 8 times, 5 seconds apart, while the new version activates. `HEALTH_URL`, `HEALTH_ATTEMPTS` and `HEALTH_RETRY_MS` override the defaults.
+5. `npm run deploy:verify` (`scripts/check-health.mjs`): calls `https://acecrm.cloud/api/health` (FLOW-638) and passes only when the body says `"database":"reachable"`. It retries 8 times, 5 seconds apart, while the new version activates. `HEALTH_URL`, `HEALTH_ATTEMPTS` and `HEALTH_RETRY_MS` override the defaults.
 
 If the build, a test or a migration fails, nothing is deployed and the previous version keeps serving. **A failed health check is different: the new version is already live** but cannot reach its database (`unreachable`, `not_configured` or no answer), and the Workers Builds log shows "Deploy verification failed". Check the `HYPERDRIVE` binding and the production database, or roll back (below). Drizzle applies the pending migrations in one transaction, so a failing migration leaves the schema as it was. Migrations run before the new code goes live, so they must stay compatible with the version currently serving (add columns and tables first; remove them in a later release).
 
@@ -198,6 +198,24 @@ npx wrangler rollback --env production
 To pick a specific version, list deployments with `npx wrangler deployments list --env production` and pass its version ID: `npx wrangler rollback <version-id> --env production`. Rollback does not undo migrations; fix forward with a new migration if the schema must change back.
 
 **Manual verification.** Merge a trivial change, then in the Cloudflare dashboard confirm the build log shows the build, the two test runs, migrate, deploy and the health check in that order, and that the new version is active. A failing step before `wrangler deploy` ends the build, so the active version in the dashboard stays the same.
+
+### Custom domain
+
+Production answers on three hosts (FLOW-638): `acecrm.cloud` and `www.acecrm.cloud`, the two Worker custom domains in `wrangler.jsonc`, and the old `flowbase.sybertechlabs.workers.dev`, which stays on for good (`workers_dev: true`). Dev is unchanged.
+
+- **Where the app lives** is the host of the `APP_URL` Worker secret, the same address email links and the Google Calendar callback use. Page requests (anything but `/api/*`) on the other two hosts answer `301` to the same path and query there; the browser keeps the `#/…` part. With `APP_URL` unset or naming another host, nothing redirects. The cutover (FLOW-639) sets `APP_URL` to `https://acecrm.cloud`; putting the old address back undoes it without a deploy.
+- **`/api/*` is never redirected** on any host: webhooks and the inquiry form POST there, and a 301 would turn a POST into a GET. Outside services can keep calling the old address.
+- **Old offline copies.** A browser that used the old address has its service worker, which answers page loads from its cache. On a redirecting host `/sw.js` answers with a replacement worker that clears those caches and unregisters once the open app applies it like any new version (never over unsaved edits, FLOW-325); the app's reload then reaches the Worker and lands on the new address.
+- The rules live in `worker/canonical-host.ts`. The Worker runs first for every request except the hashed build files (`run_worker_first: ["/*", "!/assets/*"]`), so it also sets `Cache-Control: no-cache` on `/`, `/index.html`, `/sw.js` and other HTML itself, matching `public/_headers`.
+
+Check after a deploy (PowerShell, any folder; `curl.exe`, not `curl`):
+
+```powershell
+curl.exe -s https://acecrm.cloud/api/health
+curl.exe -sI https://flowbase.sybertechlabs.workers.dev/settings?x=1
+```
+
+The first prints `"database":"reachable"`. Once `APP_URL` is `https://acecrm.cloud`, the second starts with `HTTP/1.1 301` and has `location: https://acecrm.cloud/settings?x=1`.
 
 ## Observability
 
