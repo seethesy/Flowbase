@@ -8,8 +8,8 @@ import type { SiteContext, SiteModule } from "./types.ts";
 // passes a secret that does not exist as an empty string, so blank means unset.
 export type Env = Record<string, string | undefined>;
 
-// The production Worker. Not a secret; FLOWBASE_URL overrides it.
-export const DEFAULT_FLOWBASE_URL = "https://flowbase.sybertechlabs.workers.dev";
+// The production address (FLOW-638). Not a secret; FLOWBASE_URL overrides it.
+export const DEFAULT_FLOWBASE_URL = "https://acecrm.cloud";
 
 // A COLLECTOR_<SITE>_BASE_URL with one of these values turns that site off.
 const OFF = new Set(["off", "false", "disabled", "none", "0"]);
