@@ -1488,6 +1488,17 @@ tbody tr.table-row-openable {
 }
 .app-dialog-body > p:first-child { margin-top: 0; }
 .app-dialog-body > p:last-child { margin-bottom: 0; }
+/* FLOW-667: promptDialog's optional text box. */
+.app-dialog-field {
+  display: grid;
+  gap: var(--space-1);
+  font-size: 13px;
+}
+.app-dialog-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
 .app-dialog-actions {
   display: flex;
   flex-wrap: wrap;

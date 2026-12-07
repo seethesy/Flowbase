@@ -27,7 +27,7 @@ export const beos = pgTable(
     setupDetails: text("setup_details").notNull().default(""),
     // FLOW-678: the BEO's own Setup & cleanup transportation notes. A new BEO
     // starts empty (the event has no transportation field any more); BEOs made
-    // before kept the event's text (migration 0152).
+    // before kept the event's text (migration 0154).
     transportationNotes: text("transportation_notes").notNull().default(""),
     cleanupChecklist: jsonb("cleanup_checklist").$type<string[]>().notNull().default([]),
     additionalNotes: text("additional_notes").notNull().default(""),

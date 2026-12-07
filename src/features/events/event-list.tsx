@@ -6,7 +6,7 @@ import { type ColumnDef } from "@tanstack/react-table";
 import { eventStatusLabels, eventStatusSchema, type EventInput, type FlowEvent } from "../../../shared/core-records";
 import { allPages, clientsApi, eventsApi, venuesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
-import { DataTable, DateTimeCell, dateTimeSortKey, type TablePaging, type TableSelection, ErrorText } from "../../components/shared";
+import { DataTable, DateTimeCell, dateTimeSortKey, RecordBubble, type TablePaging, type TableSelection, ErrorText } from "../../components/shared";
 import { date, time } from "./event-format";
 import { calendarWhen, calendarWhenParts } from "./calendar-entries";
 import { LabelT, T } from "../../app/copy";
@@ -14,6 +14,9 @@ import { calendarStatusGroup, calendarStatusGroupLabels } from "../../../shared/
 import { StatusPill, StatusSelect } from "../../components/ui/status-pill";
 import { mayOverrideStatus } from "../../../shared/policy";
 import { formatBusinessDate } from "../../../shared/time";
+import { confirmArchive, confirmLost } from "./record-confirm";
+import { Button } from "../../components/ui/button";
+import { Archive } from "lucide-react";
 
 // The shared events table (FLOW-25/265), with inline field saves. Events ›
 // Overview lists it under the calendar; the old events list page is gone
@@ -45,6 +48,10 @@ export async function saveEventFields(eventId: string, change: EventFieldChange)
     ...change,
   });
 }
+
+const eventBubble = (event: FlowEvent) => <RecordBubble kind="event" id={event.id}>{event.title}</RecordBubble>;
+const clientBubble = (event: FlowEvent) => event.client ? <RecordBubble kind="client" id={event.client.id}>{event.client.name}</RecordBubble> : "—";
+const venueBubble = (event: FlowEvent) => event.venue ? <RecordBubble kind="venue" id={event.venue.id}>{event.venue.name}</RecordBubble> : "—";
 
 export function EventTable({
   events,
@@ -87,9 +94,32 @@ export function EventTable({
     onSaved?.();
   };
   if (error) return <ErrorText message={error} />;
+  // FLOW-667: an Archive button per row, left out until the Admin adds the
+  // column from live edit's Columns list. It asks first; the archived row
+  // leaves the list (restore it from the event page or Settings › History).
+  const archiveColumn: ColumnDef<FlowEvent, unknown> = {
+    id: "archive",
+    header: "Archive",
+    enableSorting: false,
+    cell: ({ row }) => can("events.write") && !row.original.archivedAt ? (
+      <span data-row-control onClick={(event) => event.stopPropagation()}>
+        <Button variant="ghost" aria-label={`Archive ${row.original.title}`}
+          onClick={async () => {
+            if (!(await confirmArchive(row.original.title))) return;
+            setStatusError("");
+            try { await eventsApi.setArchived(row.original.id, true); onSaved?.(); }
+            catch (cause) { setStatusError((cause as Error).message); }
+          }}>
+          <Archive size={14} /><T id="events.event-table.archive">Archive</T>
+        </Button>
+      </span>
+    ) : null,
+    meta: { defaultHidden: true, exportable: false, opensRecord: true },
+  };
   const listColumns: ColumnDef<FlowEvent, unknown>[] = [
     // FLOW-369: with no Open column the name opens the record; rename it there.
-    { accessorKey: "title", header: "Event" },
+    // FLOW-662: the name is the event's record bubble.
+    { accessorKey: "title", header: "Event", cell: ({ row }) => eventBubble(row.original), meta: { opensRecord: true } },
     // FLOW-296: the date with the start time beneath it, sorted by both and
     // edited together.
     { id: "date", header: "Date", accessorFn: (row) => dateTimeSortKey(row.date, row.startTime),
@@ -106,6 +136,8 @@ export function EventTable({
       id: "client",
       header: "Client",
       accessorFn: (event) => event.client?.name ?? "—",
+      // FLOW-662: a bubble for whoever can't edit it here.
+      cell: ({ row }) => clientBubble(row.original),
       meta: { field: { source: "events", key: "client" }, edit: "select", canEdit: () => can("events.write"), editValue: (row) => row.client?.id ?? "",
         editOptions: (clientOptions.data ?? []).map((row) => ({ value: row.id, label: row.name })),
         onEdit: (row, value) => edit(row, { clientId: value }) },
@@ -114,6 +146,7 @@ export function EventTable({
       id: "venue",
       header: "Venue",
       accessorFn: (event) => event.venue?.name ?? event.address,
+      cell: ({ row }) => row.original.venue ? venueBubble(row.original) : row.original.address || "—",
       meta: { field: { source: "events", key: "venue" }, edit: "select", canEdit: () => can("events.write"), editValue: (row) => row.venue?.id ?? "",
         editOptions: [{ value: "", label: "None" }, ...(venueOptions.data ?? []).map((row) => ({ value: row.id, label: row.name }))],
         onEdit: (row, value) => edit(row, { venueId: value || null }) },
@@ -135,18 +168,27 @@ export function EventTable({
           options={eventStatusSchema.options}
           onChange={async (value) => {
             const status = eventStatusSchema.parse(value);
+            // FLOW-667: Lost asks to confirm, with an optional reason.
+            const reason = status === "lost" ? await confirmLost({ name: row.original.title }) : "";
+            if (reason === null) return;
             // FLOW-395: asks first when the proposal isn't sent or signed.
             // FLOW-418: Closing asks for an optional payment method.
             await unsent.check(row.original.id, status, async ({ paymentMethod }) => {
-              try { await eventsApi.setStatus(row.original.id, { status, reason: "", paymentMethod }); onSaved?.(); }
+              try { await eventsApi.setStatus(row.original.id, { status, reason, paymentMethod }); onSaved?.(); }
               catch (cause) { setStatusError((cause as Error).message); }
             });
           }} />
         : <StatusPill status={row.original.status} />,
     },
+    archiveColumn,
   ];
   const ownerName = (event: FlowEvent) =>
     owners.find((owner) => owner.id === event.assignedSalespersonId)?.name ?? "—";
+  // FLOW-662: the salesperson's bubble opens their staff page.
+  const ownerBubble = (event: FlowEvent) => {
+    const owner = owners.find((person) => person.id === event.assignedSalespersonId);
+    return owner ? <RecordBubble kind="person" id={owner.id}>{owner.name}</RecordBubble> : "—";
+  };
   // Events › Calendar's upcoming events (FLOW-373): read-only (edits happen on
   // the event page), Status as the calendar's plain status, then Date & Time,
   // Event Type, the event, client, Address, guests and owner.
@@ -174,11 +216,20 @@ export function EventTable({
       meta: { csv: (row) => calendarWhen({ start: `${row.date}T${row.startTime}` }) },
     },
     { id: "eventType", header: "Event Type", accessorFn: (event) => event.eventType || "—", meta: { field: { source: "events", key: "eventType" } } },
-    { accessorKey: "title", header: "Event" },
-    { id: "client", header: "Client", accessorFn: (event) => event.client?.name ?? "—", meta: { field: { source: "events", key: "client" } } },
-    { id: "address", header: "Address", accessorFn: (event) => event.address || event.venue?.name || "—", meta: { field: { source: "events", key: "address" } } },
+    // FLOW-662: the event, its client, venue and salesperson are record bubbles;
+    // a click elsewhere on the row still opens the event (FLOW-614).
+    { accessorKey: "title", header: "Event", cell: ({ row }) => eventBubble(row.original) },
+    { id: "client", header: "Client", accessorFn: (event) => event.client?.name ?? "—", cell: ({ row }) => clientBubble(row.original),
+      meta: { field: { source: "events", key: "client" } } },
+    // FLOW-373: Address instead of Venue; a venue shows as its bubble (FLOW-662).
+    { id: "address", header: "Address", accessorFn: (event) => event.address || event.venue?.name || "—",
+      cell: ({ row }) => row.original.venue
+        ? <span className="record-bubbles">{venueBubble(row.original)}{row.original.address && <span>{row.original.address}</span>}</span>
+        : row.original.address || "—",
+      meta: { field: { source: "events", key: "address" } } },
     { id: "guests", header: "Guests", accessorFn: (event) => event.guestCount ?? "", meta: { field: { source: "events", key: "guestCount" } } },
-    { id: "owner", header: "Owner", accessorFn: ownerName, meta: { field: { source: "events", key: "assignedSalespersonId" } } },
+    { id: "owner", header: "Owner", accessorFn: ownerName, cell: ({ row }) => ownerBubble(row.original), meta: { field: { source: "events", key: "assignedSalespersonId" } } },
+    archiveColumn,
   ];
   return (
     <>

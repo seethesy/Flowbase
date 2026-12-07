@@ -53,7 +53,8 @@ test("All events and archiving open Events › Overview (FLOW-349)", async ({ pa
   // AC3: archiving from Operations returns to the Overview.
   await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.locator(".record-heading").getByRole("button", { name: "Archive", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Confirm" }).click();
+  // FLOW-667: the shared Archive question.
+  await page.getByRole("alertdialog", { name: "Archive Fall gala?" }).getByRole("button", { name: "Archive", exact: true }).click();
   await expect(page).toHaveURL(/#\/events\/overview$/);
 });
 

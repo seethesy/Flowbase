@@ -1122,6 +1122,21 @@
     "events.closing-confirm.confirm": [],
     "events.closing-confirm.payment-method": [],
     "events.closing-confirm.title": [],
+    "events.confirm-archive.archive": [],
+    "events.confirm-archive.body": [],
+    "events.confirm-archive.cancel": [],
+    "events.confirm-archive.title": [
+      "name"
+    ],
+    "events.confirm-lost.cancel": [],
+    "events.confirm-lost.mark-lost": [],
+    "events.confirm-lost.reason": [],
+    "events.confirm-lost.title": [
+      "name"
+    ],
+    "events.confirm-lost.title-many": [
+      "count"
+    ],
     "events.docs.active-proposal": [],
     "events.docs.beo": [],
     "events.docs.click-to-create": [],
@@ -1145,14 +1160,15 @@
     ],
     "events.event-detail.all-events": [],
     "events.event-detail.archive": [],
-    "events.event-detail.archive-this-event": [],
     "events.event-detail.archived": [],
     "events.event-detail.cancel": [],
     "events.event-detail.client": [],
     "events.event-detail.edit": [],
     "events.event-detail.event-details": [],
+    "events.event-detail.more": [],
     "events.event-detail.no-client": [],
     "events.event-detail.no-notes": [],
+    "events.event-detail.no-production-lead": [],
     "events.event-detail.no-venue": [],
     "events.event-detail.notes": [],
     "events.event-detail.open-client": [],
@@ -1168,9 +1184,6 @@
     "events.event-detail.restore": [],
     "events.event-detail.save": [],
     "events.event-detail.venue": [],
-    "events.event-detail.will-be-hidden-from-the": [
-      "title"
-    ],
     "events.event-form-fields.address": [],
     "events.event-form-fields.areas": [],
     "events.event-form-fields.cancel": [],
@@ -1199,6 +1212,7 @@
     ],
     "events.event-status-panel.show-older-changes": [],
     "events.event-status-panel.status-history": [],
+    "events.event-table.archive": [],
     "events.event-table.events": [],
     "events.glance.readiness": [
       "count"
@@ -1230,8 +1244,8 @@
     "events.record-warnings.warnings": [
       "count"
     ],
-    "events.salesperson.change": [],
-    "events.salesperson.unassign": [],
+    "events.salesperson.choose": [],
+    "events.salesperson.none": [],
     "events.salesperson.unassigned": [],
     "events.salesperson.unknown": [],
     "events.unsent-alert.already-sent": [],
@@ -2029,8 +2043,7 @@
     "lead-dashboard.lead-dashboard-page.which-lead-sources-are-worth": [],
     "lead-dashboard.lead-dashboard-page.your-leads-by-source-channel": [],
     "lead-detail.lead-detail.all-leads": [],
-    "lead-detail.lead-detail.assign": [],
-    "lead-detail.lead-detail.assign-to-user-id": [],
+    "lead-detail.lead-detail.assign-to": [],
     "lead-detail.lead-detail.assignment": [],
     "lead-detail.lead-detail.budget": [],
     "lead-detail.lead-detail.channel": [],
@@ -2059,7 +2072,7 @@
     "lead-detail.lead-detail.possible-duplicates": [],
     "lead-detail.lead-detail.purchased": [],
     "lead-detail.lead-detail.raw-payload": [],
-    "lead-detail.lead-detail.reassign": [],
+    "lead-detail.lead-detail.reassign-to": [],
     "lead-detail.lead-detail.received": [],
     "lead-detail.lead-detail.received-2": [
       "businessDate"
@@ -2070,7 +2083,6 @@
     "lead-detail.lead-detail.source-lead": [],
     "lead-detail.lead-detail.source-lead-link": [],
     "lead-detail.lead-detail.source-links": [],
-    "lead-detail.lead-detail.unassigned": [],
     "lead-detail.lead-detail.unnamed-lead": [],
     "lead-detail.notes.cancel": [],
     "lead-detail.notes.edit": [],
@@ -3116,21 +3128,15 @@
     "schedule-grid.week-of": [
       "date"
     ],
+    "schedule.edit.button": [],
+    "schedule.edit.done": [],
+    "schedule.edit.done-label": [],
+    "schedule.edit.label": [],
     "schedule.my-shifts.label": [],
     "schedule.my-shifts.no-past": [],
     "schedule.my-shifts.none": [],
     "schedule.my-shifts.show-past": [],
     "schedule.my-shifts.title": [],
-    "schedule.publish.button": [
-      "count"
-    ],
-    "schedule.publish.done.one": [
-      "count"
-    ],
-    "schedule.publish.done.other": [
-      "count"
-    ],
-    "schedule.publish.nothing": [],
     "schedule.staffing.title": [],
     "schedule.time-off.from": [],
     "schedule.time-off.mark-unavailable": [],
@@ -3587,6 +3593,7 @@
     "staffing-sheet.column.date": [],
     "staffing-sheet.column.event": [],
     "staffing-sheet.column.notes": [],
+    "staffing-sheet.column.role-and-time": [],
     "staffing-sheet.column.staff": [],
     "staffing-sheet.date.same-day": [],
     "staffing-sheet.delete.body": [],
@@ -3604,6 +3611,8 @@
     "staffing-sheet.delete.title.other": [
       "count"
     ],
+    "staffing-sheet.editing.body": [],
+    "staffing-sheet.editing.title": [],
     "staffing-sheet.event.internal": [],
     "staffing-sheet.none": [],
     "staffing-sheet.none-for-person": [],

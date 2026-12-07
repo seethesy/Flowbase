@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import { defaultDepartment } from "../../../shared/event-staff";
 import {
@@ -7,9 +7,10 @@ import {
   defaultRoleTime,
   editsSchedule,
   matchPerson,
+  NOTICE_QUIET_MS,
+  peopleToNotify,
   roleChanges,
   TIME_OFF_SUBJECT,
-  type PublishResult,
   type RoleState,
   type ScheduleWeek,
   type SchedulePerson,
@@ -35,11 +36,11 @@ import { registerApprovalSubject, requestApproval, withdrawApproval } from "../i
 import { assertListLabels } from "../settings/settings";
 
 // Staffing › Schedule. My shifts (FLOW-410) for everyone; the staffing sheet
-// (FLOW-617), the week Grid (FLOW-618) and Publish (FLOW-620) for Admin and
-// Sales Manager; availability and time off (FLOW-619) for everyone, their own.
-// Roles are the events' roster slots (event_staff_slots), so the event's Staff
-// section, the sheet, the Grid and My shifts all show the same assignments.
-// An assignment is a draft until Publish: My shifts reads the published one.
+// (FLOW-617) and the week Grid (FLOW-618) for Admin and Sales Manager;
+// availability and time off (FLOW-619) for everyone, their own. Roles are the
+// events' roster slots (event_staff_slots), so the event's Staff section, the
+// sheet, the Grid and My shifts all show the same assignments. An assignment is
+// live once saved (FLOW-665): the notice sweep tells each person later.
 
 const startOfDay = (date: string) => businessTimeToUtc(date, "00:00");
 const today = () => utcToBusinessTime(new Date()).date;
@@ -57,7 +58,7 @@ function requireEditor(actor: Actor) {
 }
 
 // ---------------------------------------------------------------------------
-// My shifts (FLOW-410): the signed-in person's published shifts.
+// My shifts (FLOW-410): the signed-in person's shifts, as assigned now (FLOW-665).
 
 async function shiftRows(db: DbLike, where: SQL | undefined, newestFirst = false): Promise<ShiftRow[]> {
   const rows = await db
@@ -73,23 +74,19 @@ async function shiftRows(db: DbLike, where: SQL | undefined, newestFirst = false
       venue: venues.name,
       address: events.address,
       position: eventStaffSlots.position,
-      assigneeId: eventStaffSlots.publishedAssigneeId,
+      assigneeId: eventStaffSlots.assigneeId,
       assigneeName: users.name,
       time: eventStaffSlots.timeText,
-      detail: eventStaffSlots.publishedDetail,
     })
     .from(eventStaffSlots)
     .innerJoin(eventShifts, eq(eventShifts.id, eventStaffSlots.shiftId))
     .innerJoin(events, eq(events.id, eventShifts.eventId))
     .leftJoin(venues, eq(venues.id, events.venueId))
-    .leftJoin(users, eq(users.id, eventStaffSlots.publishedAssigneeId))
-    .where(and(isNull(events.archivedAt), where))
+    .leftJoin(users, eq(users.id, eventStaffSlots.assigneeId))
+    .where(and(isNull(events.archivedAt), isNull(eventShifts.archivedAt), isNull(eventStaffSlots.archivedAt), where))
     .orderBy(newestFirst ? desc(eventShifts.startsAt) : asc(eventShifts.startsAt), asc(events.title), asc(eventStaffSlots.sortOrder));
-  // Until the next Publish, a person sees the position and time they were told.
-  return rows.map(({ detail, ...row }) => ({
+  return rows.map((row) => ({
     ...row,
-    position: detail?.position ?? row.position,
-    time: detail ? (row.time ? detail.time : "") : row.time,
     date: dateOf(row.startsAt),
     startsAt: row.startsAt.toISOString(),
     endsAt: row.endsAt.toISOString(),
@@ -99,46 +96,49 @@ async function shiftRows(db: DbLike, where: SQL | undefined, newestFirst = false
   }));
 }
 
-// From today on (by when the shift ends), or the past ones, newest first. A
-// role removed since the last Publish still shows until the next one.
+// From today on (by when the shift ends), or the past ones, newest first.
 export function listMyShifts(db: DbLike, actor: Actor, options: { past?: boolean } = {}) {
   const dayStart = startOfDay(today());
   return shiftRows(
     db,
-    and(eq(eventStaffSlots.publishedAssigneeId, actor.userId), options.past ? lt(eventShifts.endsAt, dayStart) : gte(eventShifts.endsAt, dayStart)),
+    and(eq(eventStaffSlots.assigneeId, actor.userId), ne(events.status, "lost"),
+      options.past ? lt(eventShifts.endsAt, dayStart) : gte(eventShifts.endsAt, dayStart)),
     options.past,
   );
 }
 
 // ---------------------------------------------------------------------------
-// Roles: read, with their published state.
+// Roles: read, with what their person was last told (FLOW-665).
 
 type RoleRow = {
   slot: typeof eventStaffSlots.$inferSelect;
   shift: typeof eventShifts.$inferSelect;
-  event: Pick<typeof events.$inferSelect, "id" | "title" | "status" | "archivedAt">;
+  event: Pick<typeof events.$inferSelect, "id" | "title" | "status" | "archivedAt" | "updatedAt">;
 };
 
 const timeLabel = ({ slot, shift }: Pick<RoleRow, "slot" | "shift">) =>
   slot.timeText || `${clock(shift.startsAt)}–${clock(shift.endsAt)}`;
 
-// Who holds the role now, as Publish would tell them; null when no user does or
-// the role is gone (removed, its event deleted or Lost).
+// Who holds the role now, as a notice would tell them; null when no user does
+// or the role is gone (removed, its event deleted or Lost).
 export function currentState(row: RoleRow): RoleState {
   const gone = row.slot.archivedAt || row.shift.archivedAt || row.event.archivedAt || row.event.status === "lost";
   if (gone || !row.slot.assigneeId) return null;
   return { userId: row.slot.assigneeId, detail: { date: dateOf(row.shift.startsAt), position: row.slot.position, time: timeLabel(row), eventTitle: row.event.title } };
 }
-const publishedState = (row: RoleRow): RoleState =>
-  row.slot.publishedAssigneeId && row.slot.publishedDetail
-    ? { userId: row.slot.publishedAssigneeId, detail: row.slot.publishedDetail }
+const toldState = (row: RoleRow): RoleState =>
+  row.slot.notifiedAssigneeId && row.slot.notifiedDetail
+    ? { userId: row.slot.notifiedAssigneeId, detail: row.slot.notifiedDetail }
     : null;
-const isPending = (row: RoleRow) => roleChanges(publishedState(row), currentState(row)).length > 0;
+const isPending = (row: RoleRow) => roleChanges(toldState(row), currentState(row)).length > 0;
+// The role's last change: to the role, its shift (times) or its event (name, status).
+const changedAt = (row: RoleRow) =>
+  new Date(Math.max(row.slot.updatedAt.getTime(), row.shift.updatedAt.getTime(), row.event.updatedAt.getTime()));
 
 const roleSelect = {
   slot: eventStaffSlots,
   shift: eventShifts,
-  event: { id: events.id, title: events.title, status: events.status, archivedAt: events.archivedAt },
+  event: { id: events.id, title: events.title, status: events.status, archivedAt: events.archivedAt, updatedAt: events.updatedAt },
 };
 
 async function staffList(db: DbLike): Promise<SchedulePerson[]> {
@@ -165,26 +165,21 @@ function toRole(row: RoleRow, names: Map<string, string>): SheetRole {
     name: slot.assigneeId ? (names.get(slot.assigneeId) ?? "") : slot.personName,
     time: slot.timeText,
     date: dateOf(shift.startsAt),
-    pending: isPending(row),
   };
 }
 
-// Roles that Publish has to look at: upcoming ones that someone holds now or
-// held when last published.
-async function publishCandidates(db: DbLike, forUpdate = false) {
+// Roles the notice sweep looks at: upcoming ones that someone holds now or was
+// last told about.
+async function noticeCandidates(db: DbLike, forUpdate = false) {
   const query = db.select(roleSelect).from(eventStaffSlots)
     .innerJoin(eventShifts, eq(eventShifts.id, eventStaffSlots.shiftId))
     .innerJoin(events, eq(events.id, eventShifts.eventId))
     .where(and(
       gte(eventShifts.endsAt, startOfDay(today())),
-      or(isNotNull(eventStaffSlots.publishedAssigneeId),
+      or(isNotNull(eventStaffSlots.notifiedAssigneeId),
         and(isNotNull(eventStaffSlots.assigneeId), isNull(eventStaffSlots.archivedAt))),
     ));
   return forUpdate ? query.for("update", { of: eventStaffSlots }) : query;
-}
-
-export async function unpublishedCount(db: DbLike) {
-  return (await publishCandidates(db)).filter(isPending).length;
 }
 
 async function timeOffBetween(db: DbLike, from: string, to: string, userId?: string): Promise<TimeOff[]> {
@@ -235,7 +230,6 @@ export async function staffingSheet(db: DbLike, actor: Actor, options: { past?: 
     staff: await staffList(db),
     events: shown,
     timeOff: (await timeOffBetween(db, from, last)).filter((entry) => entry.status === "approved"),
-    unpublished: await unpublishedCount(db),
   };
 }
 
@@ -372,7 +366,7 @@ async function lockRole(tx: DbLike, roleId: string) {
 }
 
 // Edits a role from the sheet or the Grid. No double-booking check (Art,
-// 2026-12-06), and no notice: the change waits for Publish (FLOW-620).
+// 2026-12-06); the person hears about it from the notice sweep (FLOW-665).
 export async function updateRole(db: Db, actor: Actor, roleId: string, input: SheetRoleUpdate) {
   requireEditor(actor);
   const eventId = await db.transaction(async (tx) => {
@@ -444,42 +438,40 @@ export async function scheduleWeek(db: DbLike, actor: Actor, from?: string): Pro
     staff: await staffList(db),
     roles: rows.map((row) => ({ ...toRole(row, names), eventTitle: row.event.title })),
     timeOff: (await timeOffBetween(db, start, days[6])).filter((entry) => entry.status === "approved"),
-    unpublished: await unpublishedCount(db),
   };
 }
 
 // ---------------------------------------------------------------------------
-// Publish (FLOW-620): each affected person gets one notification listing their
-// new, changed and removed shifts; then what they were told is the published
-// state. Nothing changed: nobody is notified.
+// Schedule notices (FLOW-665). Run by the cron every 5 minutes: each person
+// whose roles changed, and have stayed unchanged for 10 minutes, gets one
+// event.staff_assigned listing their new, changed and removed shifts; then what
+// they were told is the roles' notified state. A change undone in the meantime
+// sends nothing, and free-text people are never told.
 
-export async function publishSchedule(db: Db, actor: Actor): Promise<PublishResult> {
-  requireEditor(actor);
+export async function sendScheduleNotices(db: Db, now = new Date()) {
+  const quiet = (rows: RoleRow[]) => peopleToNotify(
+    rows.filter(isPending).map((row) => ({ told: toldState(row), current: currentState(row), changedAt: changedAt(row) })), now, NOTICE_QUIET_MS);
+  // Most runs find nobody to tell: check without locks first.
+  if (!quiet(await noticeCandidates(db)).size) return 0;
   return db.transaction(async (tx) => {
-    const rows = (await publishCandidates(tx, true)).filter(isPending);
-    const byPerson = changesByPerson(rows.map((row) => ({ published: publishedState(row), current: currentState(row) })));
+    const rows = (await noticeCandidates(tx, true)).filter(isPending);
+    const due = quiet(rows);
+    const told = rows.filter((row) => roleChanges(toldState(row), currentState(row)).some(([userId]) => due.has(userId)));
+    const byPerson = changesByPerson(told.map((row) => ({ told: toldState(row), current: currentState(row) })));
     for (const [userId, changes] of byPerson)
       await emitDomainEvent(tx, {
         name: "event.staff_assigned",
         entityId: userId,
-        data: { userId, published: true, lines: changeLines(changes), actorId: actor.userId },
+        data: { userId, grouped: true, lines: changeLines(changes) },
       });
-    for (const row of rows) {
+    for (const row of told) {
       const current = currentState(row);
-      await tx.update(eventStaffSlots).set({
-        publishedAssigneeId: current?.userId ?? null,
-        publishedDetail: current?.detail ?? null,
-      }).where(eq(eventStaffSlots.id, row.slot.id));
+      // A raw update: telling someone is not a change to the role.
+      await tx.execute(sql`update ${eventStaffSlots} set notified_assignee_id = ${current?.userId ?? null},
+        notified_detail = ${current ? JSON.stringify(current.detail) : null}::jsonb where id = ${row.slot.id}`);
     }
-    return { notified: byPerson.size, published: rows.length };
+    return byPerson.size;
   });
-}
-
-// The roster's "notify removed staff" sends its notice at once; the removal is
-// then published for that role, so Publish doesn't repeat it.
-export async function markRemovalPublished(tx: DbLike, slotIds: string[]) {
-  if (!slotIds.length) return;
-  await tx.update(eventStaffSlots).set({ publishedAssigneeId: null, publishedDetail: null }).where(inArray(eventStaffSlots.id, slotIds));
 }
 
 // ---------------------------------------------------------------------------

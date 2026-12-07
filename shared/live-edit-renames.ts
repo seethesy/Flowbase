@@ -130,6 +130,15 @@ export const liveEditRenames: LiveEditRenames = {
       "events.event-detail.guest-restrictions", "events.event-detail.internal", "events.event-detail.transportation",
       "events.event-form-fields.internal-notes", "events.event-form-fields.transportation-notes",
       "kitchen-event-menu.allergies.none-noted", "kitchen-event-menu.allergies.title",
+      // FLOW-665: assignments are live at once; Staffing › Schedule has no Publish.
+      "schedule.publish.button", "schedule.publish.done.one", "schedule.publish.done.other", "schedule.publish.nothing",
+      // FLOW-666: the salesperson changes in Event details' Edit (no Change
+      // button), and the Operations lead section uses the salesperson picker.
+      "events.salesperson.change", "events.salesperson.unassign",
+      "lead-detail.lead-detail.assign", "lead-detail.lead-detail.assign-to-user-id",
+      "lead-detail.lead-detail.reassign", "lead-detail.lead-detail.unassigned",
+      // FLOW-667: Archive asks the shared question (events.confirm-archive.*).
+      "events.event-detail.archive-this-event", "events.event-detail.will-be-hidden-from-the",
       // FLOW-618: the week Grid replaced Staffing › Schedule's All shifts table.
       "schedule.all-shifts.event", "schedule.all-shifts.from", "schedule.all-shifts.label", "schedule.all-shifts.none",
       "schedule.all-shifts.position", "schedule.all-shifts.staff", "schedule.all-shifts.title", "schedule.all-shifts.to",

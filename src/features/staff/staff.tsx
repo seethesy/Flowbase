@@ -29,6 +29,7 @@ import {
   FormField,
   LoadingSkeleton,
   PageHeader,
+  RecordBubble,
   RoleText,
   SearchInput,
   Section,
@@ -145,7 +146,9 @@ export function StaffDirectory() {
       cell: ({ row }) => row.original.role ? <RoleText role={row.original.role} /> : "",
   };
   const columns: ColumnDef<StaffMember, unknown>[] = [
-    { accessorKey: "name", header: "Name" },
+    // FLOW-662: the name is the person's bubble; the rest of the row opens the page too.
+    { accessorKey: "name", header: "Name", cell: ({ row }) => <RecordBubble kind="person" id={row.original.id}>{row.original.name}</RecordBubble>,
+      meta: { opensRecord: true } },
     {
       // Positions show as chips.
       id: "positions",

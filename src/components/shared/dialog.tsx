@@ -91,8 +91,11 @@ export type ConfirmOptions = {
   cancelLabel?: ReactNode;
   // "danger" paints the confirm button in the danger color and ignores the scrim.
   tone?: DialogTone;
+  // FLOW-667: an optional text box under the body (promptDialog). Its label
+  // names it; it may be left empty.
+  input?: { label: ReactNode; ariaLabel: string; maxLength?: number };
 };
-type Question = { id: number; options: ConfirmOptions; answer: (ok: boolean) => void };
+type Question = { id: number; options: ConfirmOptions; answer: (ok: boolean, text: string) => void };
 
 let questions: Question[] = [];
 let nextId = 0;
@@ -106,22 +109,32 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
+function ask(options: ConfirmOptions): Promise<{ ok: boolean; text: string }> {
   return new Promise((resolve) => {
     const id = (nextId += 1);
     questions = [...questions, {
       id,
       options,
-      answer: (ok) => {
+      answer: (ok, text) => {
         questions = questions.filter((question) => question.id !== id);
         emit();
-        resolve(ok);
+        resolve({ ok, text });
       },
     }];
     // Outside the app (a screen rendered on its own) a host is made on demand.
     if (!hosts && typeof document !== "undefined") mountStandaloneHost();
     emit();
   });
+}
+
+export function confirmDialog(options: Omit<ConfirmOptions, "input">): Promise<boolean> {
+  return ask(options).then((result) => result.ok);
+}
+
+// FLOW-667: a confirm with a text box, in place of window.prompt: the trimmed
+// text (possibly "") for the confirm button, null for Cancel, Esc or the scrim.
+export function promptDialog(options: ConfirmOptions & { input: NonNullable<ConfirmOptions["input"]> }): Promise<string | null> {
+  return ask(options).then((result) => (result.ok ? result.text.trim() : null));
 }
 
 let standalone: HTMLElement | null = null;
@@ -145,12 +158,16 @@ export function ConfirmHost() {
   const question = list[0];
   // The question stays drawn while it closes, so its words don't blank out.
   const [shown, setShown] = useState<Question | undefined>(question);
-  if (question && question !== shown) setShown(question);
+  const [text, setText] = useState("");
+  if (question && question !== shown) {
+    setShown(question);
+    setText("");
+  }
   const current = question ?? shown;
   if (!current) return null;
   const { options } = current;
   const answer = (ok: boolean) => {
-    if (question === current) current.answer(ok);
+    if (question === current) current.answer(ok, text);
   };
   return (
     <Dialog
@@ -164,12 +181,19 @@ export function ConfirmHost() {
         <Button variant="outline" onClick={() => answer(false)}>
           {options.cancelLabel ?? <T id="shared.confirmation-dialog.cancel">Cancel</T>}
         </Button>
-        <Button variant={options.tone === "danger" ? "destructive" : "default"} autoFocus onClick={() => answer(true)}>
+        <Button variant={options.tone === "danger" ? "destructive" : "default"} autoFocus={!options.input} onClick={() => answer(true)}>
           {options.confirmLabel ?? <T id="shared.confirmation-dialog.confirm">Confirm</T>}
         </Button>
       </>}
     >
       {options.body}
+      {options.input && (
+        <label className="app-dialog-field">
+          <span>{options.input.label}</span>
+          <textarea aria-label={options.input.ariaLabel} rows={3} maxLength={options.input.maxLength} autoFocus
+            value={text} onChange={(event) => setText(event.target.value)} />
+        </label>
+      )}
     </Dialog>
   );
 }

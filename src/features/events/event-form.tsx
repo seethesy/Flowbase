@@ -46,6 +46,9 @@ export const draftOf = (event?: FlowEvent, clientId = ""): Draft => ({
   // FLOW-678: edited in the Notes card, as rich text.
   eventNotes: event?.eventNotes ?? null,
   paymentMethod: event?.paymentMethod ?? null,
+  // FLOW-666: edited in the event page's Edit. A new event leaves it out, so
+  // the API takes the client's salesperson.
+  ...(event ? { assignedSalespersonId: event.assignedSalespersonId } : {}),
   status: event?.status ?? "inquiry",
 });
 
