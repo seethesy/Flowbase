@@ -26,7 +26,7 @@ test("returns 38 of 40 chairs with 2 damaged and finishes the event", async ({ p
   await page.getByRole("heading", { name: "Closeout and returns" }).scrollIntoViewIfNeeded();
   await page.getByLabel("Chiavari Chair returned").fill("38");
   await page.getByLabel("Chiavari Chair damaged").fill("2");
-  await page.getByLabel("Final notes").fill("Two chairs cracked at the venue.");
+  await page.getByRole("textbox", { name: "Final notes" }).fill("Two chairs cracked at the venue.");
   await page.getByRole("button", { name: "Close out event" }).click();
   await expect(page.getByText("Returned 38, damaged 2, missing 0")).toBeVisible();
 

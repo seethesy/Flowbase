@@ -3179,6 +3179,19 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   display: flex;
   flex-direction: column;
 }
+/* The editor's selectable wrapper around a table (FLOW-460) passes the fill
+   on, so selecting a table doesn't change its card's height. */
+:is(.page-grid-block, .layout-block-body, .organizer-fold__body) > .layout-table-selectable:last-child {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+.layout-table-selectable > .table-card {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
 /* A table's card: an empty message takes the space under the header row and
    the pager sits at the card's bottom. A wrapper with its own class around
    just the table's card (the Events list) passes the fill on too. */

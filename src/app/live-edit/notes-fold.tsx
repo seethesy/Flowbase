@@ -7,9 +7,8 @@ import { Plural } from "../copy";
 // folds. A block whose content has a card that folds (a Section, a custom
 // organizer) lets that card fold it: the card claims the block. A block with
 // nothing that folds (a table under its filter row, a Note's doc, a row of
-// tiles) folds here instead: a head with the organizer's title at the top left
-// (read by screen readers while open, shown while folded), a one-line summary
-// while folded, and the fold arrow at the top right. Remembered per person
+// tiles) folds here instead: the fold arrow at the top right ("Fold <title>")
+// and, while folded, the organizer's title and a one-line summary. Remembered per person
 // (FLOW-347/422); the Admin's "Starts" setting (FLOW-463) says how it starts.
 // A card that mounts later (after its data loads) still claims the block, and
 // the head goes away.
@@ -29,9 +28,11 @@ export function OrganizerFold({ label, foldKey, children }: { label: string; fol
   const content = <BlockFoldClaimContext.Provider value={claim}>{children}</BlockFoldClaimContext.Provider>;
   if (!own) return content;
   return (
-    <section className={fold.folded ? "organizer-fold is-folded" : "organizer-fold"} aria-label={label}>
+    <section className={fold.folded ? "organizer-fold is-folded" : "organizer-fold"}>
       <div className="organizer-fold__head">
-        <span className={fold.folded ? "organizer-fold__title" : "organizer-fold__title sr-only"}>{label}</span>
+        {/* Open, the arrow ("Fold <title>") names it; the title would only
+            repeat words already on the card. */}
+        {fold.folded && <span className="organizer-fold__title">{label}</span>}
         {fold.folded && summary && <span className="organizer-fold__summary">{summary}</span>}
         {fold.arrow}
       </div>
