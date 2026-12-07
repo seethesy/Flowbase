@@ -15,7 +15,7 @@ REVOKE ALL ON SCHEMA flowbase_private FROM PUBLIC;
 -- Whether a Supabase auth user is an active Flowbase staff member with an
 -- account (as the Worker's sign-in check): deactivated, archived, pending and
 -- unknown users are refused.
-CREATE FUNCTION flowbase_private.is_active_staff(auth_user uuid)
+CREATE OR REPLACE FUNCTION flowbase_private.is_active_staff(auth_user uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT auth_user IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.users
@@ -28,7 +28,7 @@ REVOKE ALL ON FUNCTION flowbase_private.is_active_staff(uuid) FROM PUBLIC;
 -- Grants the signed-in role the staff check and installs the receive policy on
 -- realtime.messages for the changes topic. Idempotent; run by this migration on
 -- Supabase, and by tests/db/core/realtime-policies.test.ts against stand-ins.
-CREATE FUNCTION flowbase_private.install_realtime_policies()
+CREATE OR REPLACE FUNCTION flowbase_private.install_realtime_policies()
 RETURNS void LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
   GRANT USAGE ON SCHEMA flowbase_private TO authenticated;

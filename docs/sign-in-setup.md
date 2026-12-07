@@ -23,7 +23,9 @@ disabled (FLOW-176).
 1. Apply the committed Drizzle migrations to the intended database. Production
    Workers Builds does this before deployment; dev migrations remain manual.
    `0017` adds the RLS-protected `users` table; the custom Drizzle migration `0018`
-   installs `public.flowbase_before_user_created(jsonb)`. Do not paste schema SQL
+   installs `public.flowbase_before_user_created(jsonb)`; `0143` (FLOW-645) leaves
+   EXECUTE on it to `supabase_auth_admin` only, so `anon` and `authenticated` can't
+   call it through `/rest/v1/rpc`. Do not paste schema SQL
    into the Supabase editor or change generated migrations.
 2. In Supabase Authentication → Hooks, enable **Before User Created** and select
    `public.flowbase_before_user_created`. The hook rejects creation unless the
