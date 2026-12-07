@@ -77,7 +77,7 @@ const sam = signedInAs("sam");
 const jamie = signedInAs("jamie");
 const kit = signedInAs("kit");
 
-const tables = sql`truncate table invoices, event_inventory_links, event_card_choices, event_drinks, pull_list_pullers, closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, event_staff_slots, event_shifts, lead_duplicates, leads, audit_log, event_status_history, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs, users`;
+const tables = sql`truncate table invoices, event_inventory_links, event_card_choices, event_drinks, pull_list_pullers, closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, event_staff_slots, event_shifts, lead_duplicates, leads, audit_log, event_status_history, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, ingest_receipts, jobs, staff_time_off, users`;
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
@@ -308,7 +308,7 @@ describe("roster", () => {
     ]);
   });
 
-  it("notifies the assignee and lets assigned staff open the event", async () => {
+  it("doesn't notify the assignee until Publish (FLOW-620) and lets assigned staff open the event", async () => {
     const gala = await newEvent("Fall gala");
     const roster = await addShift(gala, eventDay());
     const slot = (await addSlots(gala, roster.shifts[0].id, "Server")).shifts[0]
@@ -319,14 +319,7 @@ describe("roster", () => {
       .select()
       .from(schema.jobs)
       .where(eq(schema.jobs.type, "event:event.staff_assigned"));
-    expect(jobs.map((job) => job.payload)).toEqual([
-      expect.objectContaining({
-        entityId: gala.id,
-        slotId: slot.id,
-        userId: people.jamie,
-        previousUserId: null,
-      }),
-    ]);
+    expect(jobs).toEqual([]);
     expect((await jamie.call("GET", `/api/events/${gala.id}`)).status).toBe(200);
     const seen = await jamie.send<EventRoster>(
       "GET",

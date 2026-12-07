@@ -800,7 +800,7 @@ export async function startProposalUpload(
   };
 }
 
-// Completes the upload: with the R2 binding, each file must exist at its declared
+// Completes the upload: with the file store, each file must exist at its declared
 // size first. The version takes the next number and becomes current, and the
 // proposal moves to Finalized. A ready version is never changed again (AC2).
 export async function completeProposalUpload(

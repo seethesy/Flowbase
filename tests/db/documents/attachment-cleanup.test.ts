@@ -12,7 +12,7 @@ import {
 import { supabaseFiles } from "../../../worker/attachments/s3";
 import { fakeS3, mapStore, type StoredObject } from "../../worker/fake-s3";
 
-// Abandoned uploads and long-archived files leave R2 (FLOW-188).
+// Abandoned uploads and long-archived files leave storage (FLOW-188).
 const url = process.env.DATABASE_URL;
 if (!url)
   throw new Error(
@@ -109,12 +109,12 @@ it("removes an attachment archived more than 365 days ago, and keeps a more rece
 
 it("keeps the row when the objects can't be deleted, so the next run retries", async () => {
   await add("abandoned", { status: "pending", createdAt: hoursAgo(30) });
-  const env = { FILES: { head: async () => null, delete: async () => { throw new Error("R2 down"); } } };
-  await expect(cleanupAttachments(db, env, NOW)).rejects.toThrow("R2 down");
+  const env = { FILES: { head: async () => null, delete: async () => { throw new Error("storage down"); } } };
+  await expect(cleanupAttachments(db, env, NOW)).rejects.toThrow("storage down");
   expect(await names()).toEqual(["abandoned"]);
 });
 
-it("does nothing without the R2 binding", async () => {
+it("does nothing without the file store", async () => {
   await add("abandoned", { status: "pending", createdAt: hoursAgo(30) });
   expect(await cleanupAttachments(db, {}, NOW)).toEqual({
     abandonedUploadsRemoved: 0,

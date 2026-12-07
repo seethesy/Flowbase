@@ -1,7 +1,9 @@
 // Activity sessions and staff pay.
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, date, index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { payTypes, rateUnitValues } from "../../../shared/staff-pay";
+import { timeOffKinds, timeOffStatuses } from "../../../shared/schedule";
+import { users } from "./access";
 import { baseColumns, moneyCents, oneOf, timestamptz } from "../conventions";
 
 const activityRecordTypes = ["lead", "client", "proposal", "event", "beo", "task"] as const;
@@ -72,5 +74,29 @@ export const staffPayExceptions = pgTable(
       "staff_pay_exceptions_target_check",
       sql`(${table.eventId} is null) <> (${table.project} is null)`,
     ),
+  ],
+).enableRLS();
+
+// Staff availability and time off (FLOW-619): days a person can't work. An
+// "unavailable" mark counts at once; a "request" goes to the approvals engine
+// (subject staff_time_off) and counts once approved. Dates are New York days,
+// from and to inclusive.
+export const staffTimeOff = pgTable(
+  "staff_time_off",
+  {
+    ...baseColumns(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    kind: text("kind", { enum: timeOffKinds }).notNull(),
+    fromDate: date("from_date", { mode: "string" }).notNull(),
+    toDate: date("to_date", { mode: "string" }).notNull(),
+    note: text("note").notNull().default(""),
+    status: text("status", { enum: timeOffStatuses }).notNull(),
+    approvalId: uuid("approval_id"),
+  },
+  (table) => [
+    index("staff_time_off_user_idx").on(table.userId, table.fromDate),
+    oneOf("staff_time_off_kind_check", table.kind, timeOffKinds),
+    oneOf("staff_time_off_status_check", table.status, timeOffStatuses),
+    check("staff_time_off_range_check", sql`${table.toDate} >= ${table.fromDate}`),
   ],
 ).enableRLS();

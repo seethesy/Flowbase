@@ -122,7 +122,7 @@ const fileNameFor = (title: string) => `${title.replace(/[^A-Za-z0-9 _-]/g, "").
 
 // Makes the drafts the given proposals need: a first draft for one with no
 // uploaded file, and a fresh one when the event's details changed under a draft
-// that is still current. Does nothing without R2 read/write or a template.
+// that is still current. Does nothing without storage read/write or a template.
 export async function ensureProposalDrafts(db: Db, env: Partial<Bindings>, proposalIds: string[]) {
   const files = env.FILES;
   if (!files?.get || !files.put || !proposalIds.length) return;

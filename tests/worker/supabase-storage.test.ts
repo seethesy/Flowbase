@@ -1,20 +1,19 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { signRequest } from "../../worker/attachments/presign";
 import {
-  fileStorageProvider,
   S3Error,
   s3Client,
   supabaseFiles,
   supabaseStorageTarget,
   withFileStorage,
 } from "../../worker/attachments/s3";
+import type { Bindings } from "../../worker/bindings";
 import { fakeS3, mapStore, type StoredObject } from "./fake-s3";
 
 // FLOW-499: server-side file operations against Supabase Storage's S3 endpoint.
 const SECRET = "supabase-secret-access-key-value";
 const settings = {
-  FILE_STORAGE_PROVIDER: "supabase",
   STORAGE_BUCKET: "files",
   SUPABASE_S3_ENDPOINT: "https://project.storage.supabase.co/storage/v1/s3",
   SUPABASE_S3_REGION: "us-east-1",
@@ -49,26 +48,12 @@ it("signs a request the way AWS's published header-auth example does", async () 
   );
 });
 
-describe("the storage provider setting", () => {
-  it("defaults to R2 and only switches for supabase", () => {
-    expect(fileStorageProvider({})).toBe("r2");
-    expect(fileStorageProvider({ FILE_STORAGE_PROVIDER: "r2" })).toBe("r2");
-    expect(fileStorageProvider({ FILE_STORAGE_PROVIDER: "supabase" })).toBe("supabase");
-  });
-
-  it("keeps the R2 binding when the provider is unset or r2 (AC3)", () => {
-    const r2 = { head: vi.fn(), delete: vi.fn() };
-    const env = { FILES: r2 };
-    expect(withFileStorage(env)).toBe(env);
-    expect(withFileStorage({ ...env, ...settings, FILE_STORAGE_PROVIDER: "r2" }).FILES).toBe(r2);
-  });
-
-  it("replaces the R2 binding with Supabase, and leaves no FILES when Supabase isn't configured", () => {
-    const r2 = { head: vi.fn(), delete: vi.fn() };
-    const swapped = withFileStorage({ FILES: r2, ...settings });
-    expect(swapped.FILES).toBeDefined();
-    expect(swapped.FILES).not.toBe(r2);
-    expect(withFileStorage({ FILES: r2, ...settings, SUPABASE_S3_SECRET_ACCESS_KEY: undefined }).FILES).toBeUndefined();
+describe("the Worker's file store (FLOW-505)", () => {
+  it("is always Supabase Storage, and absent when a setting is missing", () => {
+    const env: Partial<Bindings> = settings;
+    expect(withFileStorage(env).FILES).toBeDefined();
+    for (const name of Object.keys(settings))
+      expect(withFileStorage({ ...env, [name]: undefined }).FILES).toBeUndefined();
   });
 });
 

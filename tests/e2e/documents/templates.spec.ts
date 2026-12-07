@@ -13,12 +13,12 @@ const doc = (name: string, docType: string): Doc => {
   const id = randomUUID();
   return { id, name, docType, recordType: "document", recordId: id, protected: false, updatedAt: now,
     versions: [{ id: randomUUID(), number: 1, fileName: `${name}.pdf`, size: 2048, contentType: "application/pdf",
-      url: "http://localhost/r2-mock/file.pdf", createdAt: now, uploadedBy: null, uploaderName: null }] };
+      url: "http://localhost/storage-mock/file.pdf", createdAt: now, uploadedBy: null, uploaderName: null }] };
 };
 
 async function mockLibrary(page: Page, documents: Doc[]) {
   const pending = new Map<string, { name: string; docType: string; fileName: string; size: number }>();
-  await page.route("**/r2-mock/**", (route) => route.fulfill({ status: 200, body: "%PDF-1.4\n%%EOF", contentType: "application/pdf" }));
+  await page.route("**/storage-mock/**", (route) => route.fulfill({ status: 200, body: "%PDF-1.4\n%%EOF", contentType: "application/pdf" }));
   await page.route("**/api/documents**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -27,7 +27,7 @@ async function mockLibrary(page: Page, documents: Doc[]) {
     if (request.method() === "POST" && !id) {
       const uploadId = randomUUID();
       pending.set(uploadId, request.postDataJSON());
-      return route.fulfill({ status: 201, json: { id: uploadId, url: `${url.origin}/r2-mock/file.pdf`, headers: { "Content-Type": "application/pdf" } } });
+      return route.fulfill({ status: 201, json: { id: uploadId, url: `${url.origin}/storage-mock/file.pdf`, headers: { "Content-Type": "application/pdf" } } });
     }
     if (action === "complete") {
       const upload = pending.get(id)!;

@@ -16,8 +16,8 @@ const textOf = (blob: Blob) => typeof blob.text === "function" ? blob.text() : n
   reader.onload = () => resolve(String(reader.result));
   reader.readAsText(blob);
 });
-const DOCX_URL = "https://acct.r2.cloudflarestorage.com/flowbase-files/proposal/p/v/proposal.docx?X-Amz-Signature=1";
-const PDF_URL = "https://acct.r2.cloudflarestorage.com/flowbase-files/proposal/p/v/proposal.pdf?X-Amz-Signature=2";
+const DOCX_URL = "https://project.storage.supabase.co/storage/v1/s3/files/proposal/p/v/proposal.docx?X-Amz-Signature=1";
+const PDF_URL = "https://project.storage.supabase.co/storage/v1/s3/files/proposal/p/v/proposal.pdf?X-Amz-Signature=2";
 
 describe("FLOW-402 file names (AC3)", () => {
   it("follows the pattern with unsafe characters removed", () => {

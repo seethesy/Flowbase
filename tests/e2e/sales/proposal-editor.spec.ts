@@ -29,7 +29,7 @@ async function seedProposal() {
 // Storage: the current version's file; nothing may be uploaded.
 async function storage(page: Page) {
   const uploads: Buffer[] = [];
-  await page.route(/\.r2\.cloudflarestorage\.com\//, async (route) => {
+  await page.route(/\.storage\.supabase\.co\//, async (route) => {
     const request = route.request();
     if (request.method() === "PUT") {
       uploads.push(request.postDataBuffer() ?? Buffer.alloc(0));

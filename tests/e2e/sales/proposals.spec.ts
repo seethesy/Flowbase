@@ -88,19 +88,19 @@ test("tracks proposal stages independently of the event", async ({
 
 // FLOW-381 AC4: a new version that can't reach storage shows the storage message
 // on the event's Proposals, and its pending version is cancelled. E2E has no file
-// storage, so the version routes and the R2 PUT are mocked.
+// storage, so the version routes and the storage PUT are mocked.
 test("a version upload that can't reach storage shows the storage message", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   const versionId = "00000000-0000-4000-8000-0000000003a2";
   const calls: string[] = [];
-  await page.route("**/r2-mock/**", (route) => route.abort("failed"));
+  await page.route("**/storage-mock/**", (route) => route.abort("failed"));
   await page.route(/\/api\/proposals\/[^/]+\/versions/, (route) => {
     const url = new URL(route.request().url());
     const action = url.pathname.split("/")[6];
     calls.push(action ?? "start");
     if (!action)
       return route.fulfill({ status: 201, json: { versionId, expiresAt: new Date(Date.now() + 300_000).toISOString(),
-        uploads: [{ name: "docx", url: `${url.origin}/r2-mock/proposal.docx`, headers: { "Content-Type": DOCX_TYPE } }] } });
+        uploads: [{ name: "docx", url: `${url.origin}/storage-mock/proposal.docx`, headers: { "Content-Type": DOCX_TYPE } }] } });
     return route.fulfill({ json: { id: versionId, cancelled: true } });
   });
   await page.goto(`/#/events/${fallGala().id}`);

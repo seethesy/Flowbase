@@ -1,4 +1,4 @@
-# Nightly Flowbase production backup (FLOW-30, ADR-22, ADR-26): an encrypted
+# Nightly Flowbase production backup (FLOW-30, ADR-28, ADR-26): an encrypted
 # database dump in Supabase Storage and off-site in R2 (FLOW-650), a restore
 # check (FLOW-652) and a copy of new and changed uploaded files (FLOW-651).
 # TEMPLATE: copy this file to .github/workflows/backup.yml in the private ops

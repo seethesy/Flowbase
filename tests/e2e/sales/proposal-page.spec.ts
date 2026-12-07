@@ -34,7 +34,7 @@ test("a proposal opens on its own page with the PDF, More and its rail; old link
   // Laying the .docx out and drawing its pages takes longer than a usual step.
   test.setTimeout(120_000);
   await seedProposal();
-  await page.route(/\.r2\.cloudflarestorage\.com\/.*proposal\/gala\/v1\/proposal\.docx/, (route) =>
+  await page.route(/\.storage\.supabase\.co\/.*proposal\/gala\/v1\/proposal\.docx/, (route) =>
     route.fulfill({ body: template, contentType: DOCX_TYPE, headers: { "Access-Control-Allow-Origin": "*" } }));
   // AC1: an old drawer link lands on the page.
   await page.goto(`/#/events/${fallGala().id}?proposal=${gala.proposal}`);
@@ -255,7 +255,7 @@ test("shows the loading indicator until the proposal's PDF is drawn (FLOW-450)",
   await seedProposal();
   let release: () => void = () => {};
   const held = new Promise<void>((done) => { release = done; });
-  await page.route(/\.r2\.cloudflarestorage\.com\/.*proposal\/gala\/v1\/proposal\.docx/, async (route) => {
+  await page.route(/\.storage\.supabase\.co\/.*proposal\/gala\/v1\/proposal\.docx/, async (route) => {
     await held;
     await route.fulfill({ body: template, contentType: DOCX_TYPE, headers: { "Access-Control-Allow-Origin": "*" } });
   });

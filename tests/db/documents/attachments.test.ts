@@ -21,11 +21,12 @@ const withDb: RunWithDb = (_env, run) => run(db);
 const stored = new Map<string, number>();
 const env = {
   ASSETS: { fetch },
-  R2_ACCOUNT_ID: "acct",
-  R2_BUCKET: "flowbase-files",
-  R2_ACCESS_KEY_ID: "key",
-  R2_SECRET_ACCESS_KEY: "secret",
-  // Stands in for the R2 binding: what has "arrived" in the bucket.
+  STORAGE_BUCKET: "files",
+  SUPABASE_S3_ENDPOINT: "https://test.storage.supabase.co/storage/v1/s3",
+  SUPABASE_S3_REGION: "us-east-1",
+  SUPABASE_S3_ACCESS_KEY_ID: "key",
+  SUPABASE_S3_SECRET_ACCESS_KEY: "secret",
+  // Stands in for the file store: what has "arrived" in the bucket.
   FILES: {
     head: async (key: string) =>
       stored.has(key) ? { size: stored.get(key) ?? 0 } : null,
@@ -62,7 +63,7 @@ const photo = (recordType: string, recordId: string, group = "") => ({
 const arrive = (ticket: UploadTicket) => {
   for (const upload of ticket.uploads) {
     const key = decodeURIComponent(
-      new URL(upload.url).pathname.replace("/flowbase-files/", ""),
+      new URL(upload.url).pathname.replace("/storage/v1/s3/files/", ""),
     );
     stored.set(key, upload.name === "thumb" ? 18_000 : 240_000);
   }
@@ -188,7 +189,7 @@ it("lists only visible documents, keeps upload versions and blocks BEO deletion"
   const started = await sue("POST", "/api/documents", input);
   expect(started.status).toBe(201);
   const ticket = await started.json() as { id: string; url: string };
-  stored.set(decodeURIComponent(new URL(ticket.url).pathname.replace("/flowbase-files/", "")), 500);
+  stored.set(decodeURIComponent(new URL(ticket.url).pathname.replace("/storage/v1/s3/files/", "")), 500);
   expect((await sue("POST", `/api/documents/${ticket.id}/complete`)).status).toBe(200);
   const documents = await (await sue("GET", "/api/documents")).json() as { id: string; versions: { number: number }[] }[];
   const document = documents.find((row) => row.versions.some((version) => version.number === 1))!;
@@ -198,7 +199,7 @@ it("lists only visible documents, keeps upload versions and blocks BEO deletion"
 
   const second = await sue("POST", "/api/documents", { ...input, documentId: document.id, fileName: "contract-v2.pdf" });
   const next = await second.json() as { id: string; url: string };
-  stored.set(decodeURIComponent(new URL(next.url).pathname.replace("/flowbase-files/", "")), 500);
+  stored.set(decodeURIComponent(new URL(next.url).pathname.replace("/storage/v1/s3/files/", "")), 500);
   await sue("POST", `/api/documents/${next.id}/complete`);
   const renamed = await sue("PATCH", `/api/documents/${document.id}`, { name: "Revised contract", docType: "template" });
   expect((await renamed.json() as { name: string; docType: string; versions: unknown[] })).toMatchObject({ name: "Revised contract", docType: "template", versions: [{ number: 2 }, { number: 1 }] });
@@ -229,7 +230,7 @@ it("a cancelled upload leaves no document or version behind (FLOW-331)", async (
 
   // A failed new version: the document keeps only its uploaded version.
   const first = await (await admin("POST", "/api/documents", input)).json() as { id: string; url: string };
-  stored.set(decodeURIComponent(new URL(first.url).pathname.replace("/flowbase-files/", "")), 500);
+  stored.set(decodeURIComponent(new URL(first.url).pathname.replace("/storage/v1/s3/files/", "")), 500);
   const document = await (await admin("POST", `/api/documents/${first.id}/complete`)).json() as { id: string };
   const retry = await (await admin("POST", "/api/documents", { ...input, documentId: document.id, fileName: "menu-v2.pdf" })).json() as { id: string };
   // Before it is cancelled, the pending version isn't shown.

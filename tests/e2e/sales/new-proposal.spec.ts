@@ -30,21 +30,21 @@ test("New proposal for a chosen event creates it and it shows on the event", asy
 // FLOW-381: a first version whose file can't reach storage shows the storage
 // message, leaves no version, and a retry uploads to the proposal already made
 // instead of creating a second one. E2E has no file storage (its upload routes
-// answer 503), so the version routes and the R2 PUT are mocked here.
+// answer 503), so the version routes and the storage PUT are mocked here.
 test("a failed first-version upload shows the storage message and a retry makes no duplicate proposal", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   const versionId = "00000000-0000-4000-8000-0000000003a1";
   const calls: string[] = [];
   let storageUp = false;
-  await page.route("**/r2-mock/**", (route) => (storageUp ? route.fulfill({ status: 200 }) : route.abort("failed")));
+  await page.route("**/storage-mock/**", (route) => (storageUp ? route.fulfill({ status: 200 }) : route.abort("failed")));
   await page.route(/\/api\/proposals\/[^/]+\/versions/, async (route) => {
     const url = new URL(route.request().url());
     const [, , , id, , , action] = url.pathname.split("/");
     calls.push(action ?? "start");
     if (!action)
       return route.fulfill({ status: 201, json: { versionId, expiresAt: new Date(Date.now() + 300_000).toISOString(), uploads: [
-        { name: "docx", url: `${url.origin}/r2-mock/proposal.docx`, headers: { "Content-Type": DOCX_TYPE } },
-        { name: "pdf", url: `${url.origin}/r2-mock/proposal.pdf`, headers: { "Content-Type": "application/pdf" } },
+        { name: "docx", url: `${url.origin}/storage-mock/proposal.docx`, headers: { "Content-Type": DOCX_TYPE } },
+        { name: "pdf", url: `${url.origin}/storage-mock/proposal.pdf`, headers: { "Content-Type": "application/pdf" } },
       ] } });
     if (action === "cancel") return route.fulfill({ json: { id: versionId, cancelled: true } });
     // complete: the real proposal, as the Worker returns it.

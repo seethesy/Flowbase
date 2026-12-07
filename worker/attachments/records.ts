@@ -231,7 +231,7 @@ async function findAttachment(db: DbLike, actor: Actor, id: string, write: boole
   return row;
 }
 
-// Marks the upload ready. With the R2 binding, each object must exist at its
+// Marks the upload ready. With the file store, each object must exist at its
 // declared size first.
 export async function completeUpload(
   db: Db,

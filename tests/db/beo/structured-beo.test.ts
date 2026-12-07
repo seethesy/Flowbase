@@ -30,10 +30,11 @@ const withDb: RunWithDb = (_env, run) => run(db);
 const stored = new Map<string, number>();
 const env = {
   ASSETS: { fetch },
-  R2_ACCOUNT_ID: "acct",
-  R2_BUCKET: "flowbase-files",
-  R2_ACCESS_KEY_ID: "key",
-  R2_SECRET_ACCESS_KEY: "secret",
+  STORAGE_BUCKET: "files",
+  SUPABASE_S3_ENDPOINT: "https://test.storage.supabase.co/storage/v1/s3",
+  SUPABASE_S3_REGION: "us-east-1",
+  SUPABASE_S3_ACCESS_KEY_ID: "key",
+  SUPABASE_S3_SECRET_ACCESS_KEY: "secret",
   FILES: { head: async (key: string) => (stored.has(key) ? { size: stored.get(key) ?? 0 } : null) },
 };
 const adminId = "f5210000-0000-4000-8000-000000000001";
@@ -46,7 +47,7 @@ const send = async <T>(method: string, path: string, body?: unknown, status = 20
   expect(response.status, await response.clone().text()).toBe(status);
   return (await response.json()) as T;
 };
-const keyOf = (uploadUrl: string) => decodeURIComponent(new URL(uploadUrl).pathname.replace("/flowbase-files/", ""));
+const keyOf = (uploadUrl: string) => decodeURIComponent(new URL(uploadUrl).pathname.replace("/storage/v1/s3/files/", ""));
 
 // FLOW-550: the stock ledger goes with the stock cache; a ledger left behind
 // stops `seedDatabase` from re-creating opening stock in a later file.

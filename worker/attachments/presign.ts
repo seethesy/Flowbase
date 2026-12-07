@@ -1,6 +1,6 @@
-// AWS Signature V4 query-string presigning (S3-compatible), used for R2's
-// short-lived upload and download links (ADR-08). The Worker never handles file
-// bytes: it signs URLs and the browser talks to R2 directly.
+// AWS Signature V4 query-string presigning (S3-compatible), used for Supabase
+// Storage's short-lived upload and download links (ADR-28). The Worker never
+// handles file bytes: it signs URLs and the browser talks to storage directly.
 const encoder = new TextEncoder();
 
 const hex = (bytes: ArrayBuffer) =>

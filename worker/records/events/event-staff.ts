@@ -24,13 +24,21 @@ import { assertListLabels } from "../settings/settings";
 // The event's staff roster (FLOW-140). Anyone who can open the event reads it;
 // events.write adds shifts and slots and assigns staff. Assigning someone to a slot
 // whose shift overlaps another of their shifts is allowed, and the roster warns
-// about it on both slots (AC1). Each assignment emits event.staff_assigned, which
-// is how the assignee is notified (FLOW-43).
+// about it on both slots (AC1). Assignments are drafts until Staffing › Schedule's
+// Publish (FLOW-620), which notifies each affected person once.
 
 type ShiftRow = typeof eventShifts.$inferSelect;
 type SlotRow = typeof eventStaffSlots.$inferSelect;
 type ShiftInput = z.output<typeof shiftInputSchema>;
 type SlotInput = z.output<typeof slotInputSchema>;
+
+// The removal notice ("notify removed staff") goes at once, so the removal is
+// published for those slots and Publish doesn't repeat it (FLOW-620).
+async function removalPublished(tx: DbLike, slotIds: string[]) {
+  if (slotIds.length)
+    await tx.update(eventStaffSlots).set({ publishedAssigneeId: null, publishedDetail: null })
+      .where(inArray(eventStaffSlots.id, slotIds));
+}
 
 // Slots on shifts of events that still happen (not archived, not lost).
 const liveSlot = and(
@@ -180,6 +188,8 @@ async function rosterOf(
           number: numbers.get(slot.id) ?? null,
           department: slot.department,
           assignee: slot.assigneeId ? person(slot.assigneeId) : null,
+          personName: slot.personName,
+          time: slot.timeText,
           conflicts: conflicts.get(slot.id) ?? [],
         })),
       };
@@ -357,6 +367,7 @@ export async function archiveShift(
       before: shiftSnapshot(before),
       after: shiftSnapshot(after),
     });
+    await removalPublished(tx, assigned.filter((slot) => slot.assigneeId).map((slot) => slot.id));
     for (const slot of assigned)
       if (slot.assigneeId)
         await emitDomainEvent(tx, {
@@ -467,18 +478,16 @@ export async function updateSlot(
         previousUserId: before.assigneeId,
         notifyRemovedStaff: notifyRemovedStaff === true,
       };
-      if (after.assigneeId)
-        await emitDomainEvent(tx, {
-          name: "event.staff_assigned",
-          entityId: eventId,
-          data,
-        });
-      if (before.assigneeId && notifyRemovedStaff)
+      // An assignment is a draft until Publish (FLOW-620), which tells the
+      // person; only the explicit removal notice goes at once.
+      if (before.assigneeId && notifyRemovedStaff) {
         await emitDomainEvent(tx, {
           name: "event.staff_unassigned",
           entityId: eventId,
           data,
         });
+        await removalPublished(tx, [slotId]);
+      }
     }
   });
   return rosterOf(db, actor, eventId);
@@ -508,7 +517,7 @@ export async function archiveSlot(
       before: slotSnapshot(before),
       after: slotSnapshot(after),
     });
-    if (before.assigneeId && notifyRemovedStaff)
+    if (before.assigneeId && notifyRemovedStaff) {
       await emitDomainEvent(tx, {
         name: "event.staff_unassigned",
         entityId: eventId,
@@ -521,6 +530,8 @@ export async function archiveSlot(
           notifyRemovedStaff: true,
         },
       });
+      await removalPublished(tx, [slotId]);
+    }
   });
   return rosterOf(db, actor, eventId);
 }

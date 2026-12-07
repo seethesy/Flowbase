@@ -28,13 +28,13 @@ test("import → review → confirm: the BEO page shows the values and the file 
   // The e2e Worker has no reachable file storage: Documents' upload start and
   // complete are answered here, and the request says where the file goes.
   const started: Record<string, unknown>[] = [];
-  await page.route("**/r2-mock/**", (route) => route.fulfill({ status: 200 }));
+  await page.route("**/storage-mock/**", (route) => route.fulfill({ status: 200 }));
   await page.route("**/api/documents**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (request.method() === "POST" && url.pathname === "/api/documents") {
       started.push(request.postDataJSON());
-      return route.fulfill({ json: { id: "d0000000-0000-4000-8000-000000003380", url: `${url.origin}/r2-mock/beo.docx`, headers: {} } });
+      return route.fulfill({ json: { id: "d0000000-0000-4000-8000-000000003380", url: `${url.origin}/storage-mock/beo.docx`, headers: {} } });
     }
     if (request.method() === "POST" && url.pathname.endsWith("/complete")) {
       const upload = started[0];

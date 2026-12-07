@@ -24,20 +24,24 @@ it("matches the AWS Signature V4 presigned URL example", async () => {
   );
 });
 
-const storage = fileStorage({
-  R2_ACCOUNT_ID: "acct",
-  R2_BUCKET: "flowbase-files",
-  R2_ACCESS_KEY_ID: "key",
-  R2_SECRET_ACCESS_KEY: "secret",
-});
+// Supabase Storage's S3 endpoint, path-style under /storage/v1/s3 (FLOW-500).
+const settings = {
+  STORAGE_BUCKET: "files",
+  SUPABASE_S3_ENDPOINT: "https://project.storage.supabase.co/storage/v1/s3",
+  SUPABASE_S3_REGION: "us-east-2",
+  SUPABASE_S3_ACCESS_KEY_ID: "key",
+  SUPABASE_S3_SECRET_ACCESS_KEY: "secret",
+};
+const storage = fileStorage(settings);
 const now = new Date("2026-10-22T09:00:00Z");
 
 it("signs uploads for one exact type and size, expiring after 5 minutes", async () => {
   const url = new URL(
     await storage.uploadUrl("venue/v1/a1/display.jpg", "image/jpeg", 1234, 300, now),
   );
-  expect(url.host).toBe("acct.r2.cloudflarestorage.com");
-  expect(url.pathname).toBe("/flowbase-files/venue/v1/a1/display.jpg");
+  expect(url.host).toBe("project.storage.supabase.co");
+  expect(url.pathname).toBe("/storage/v1/s3/files/venue/v1/a1/display.jpg");
+  expect(url.searchParams.get("X-Amz-Credential")).toBe("key/20261022/us-east-2/s3/aws4_request");
   expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
   expect(url.searchParams.get("X-Amz-Date")).toBe("20261022T090000Z");
   expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe(
@@ -57,10 +61,9 @@ it("signs downloads that expire", async () => {
   expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("host");
 });
 
-it("refuses to sign without the R2 settings", () => {
-  expect(() => fileStorage({ R2_BUCKET: "flowbase-files" })).toThrow(
-    "File storage is not configured.",
-  );
+it("refuses to sign without every Supabase Storage setting", () => {
+  for (const name of Object.keys(settings))
+    expect(() => fileStorage({ ...settings, [name]: undefined })).toThrow("File storage is not configured.");
 });
 
 // FLOW-451: a signed link names the file itself, as a download or to open in the
@@ -90,25 +93,23 @@ describe("download names", () => {
     const viewed = new URL(await storage.downloadUrl(key, 300, now, { ...file, mode: "view" }));
     const signatures = [plain, named, viewed].map((url) => url.searchParams.get("X-Amz-Signature"));
     expect(new Set(signatures).size).toBe(3);
-    // Re-signing the parameters as they arrive at R2 gives the same signature,
-    // so R2 (which signs what it receives) accepts the link.
+    // Re-signing the parameters as they arrive at storage gives the same
+    // signature, so storage (which signs what it receives) accepts the link.
     const query = Object.fromEntries([...named.searchParams].filter(([name]) => name.startsWith("response-")));
     const again = new URL(await presignUrl({
-      method: "GET", host: named.host, path: named.pathname, region: "auto",
+      method: "GET", host: named.host, path: named.pathname, region: "us-east-2",
       accessKeyId: "key", secretAccessKey: "secret", expiresIn: 300, now, query,
     }));
     expect(again.searchParams.get("X-Amz-Signature")).toBe(named.searchParams.get("X-Amz-Signature"));
   });
 });
 
-const PINNED_R2_UPLOAD =
-  "https://acct.r2.cloudflarestorage.com/flowbase-files/venue/v1/a1/display.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=key%2F20261022%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261022T090000Z&X-Amz-Expires=300&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost&X-Amz-Signature=50bac1998ade8f1b0ab96fe0a6cdf276d50ddaf0bb3bd459a275ba0a43dc0b66";
+const PINNED_UPLOAD =
+  "https://project.storage.supabase.co/storage/v1/s3/files/venue/v1/a1/display.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=sb-key%2F20261022%2Fus-east-2%2Fs3%2Faws4_request&X-Amz-Date=20261022T090000Z&X-Amz-Expires=300&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost&X-Amz-Signature=beda45f8be8b2d9c73756e0801079002b0aebf163277d66627c75b256efedfd1";
 
-// FLOW-500: with FILE_STORAGE_PROVIDER=supabase the same links are signed for
-// Supabase Storage's S3 endpoint, path-style under /storage/v1/s3.
+// FLOW-500: links for Supabase Storage's S3 endpoint, path-style under /storage/v1/s3.
 describe("Supabase Storage links", () => {
   const supabase = {
-    FILE_STORAGE_PROVIDER: "supabase",
     STORAGE_BUCKET: "files",
     SUPABASE_S3_ENDPOINT: "https://project.storage.supabase.co/storage/v1/s3",
     SUPABASE_S3_REGION: "us-east-2",
@@ -146,22 +147,8 @@ describe("Supabase Storage links", () => {
     expect(viewed.searchParams.get("response-content-disposition")!.startsWith("inline;")).toBe(true);
   });
 
-  it("answers 503 when a Supabase setting is missing, even with R2 configured", () => {
-    expect(() => fileStorage({
-      ...supabase, SUPABASE_S3_ACCESS_KEY_ID: undefined,
-      R2_ACCOUNT_ID: "acct", R2_BUCKET: "flowbase-files", R2_ACCESS_KEY_ID: "key", R2_SECRET_ACCESS_KEY: "secret",
-    })).toThrow("File storage is not configured.");
-  });
-
-  it("signs exactly today's R2 links when the provider is unset or r2 (AC5)", async () => {
-    const r2 = { R2_ACCOUNT_ID: "acct", R2_BUCKET: "flowbase-files", R2_ACCESS_KEY_ID: "key", R2_SECRET_ACCESS_KEY: "secret" };
-    const file = { fileName: "Menu.pdf", contentType: "application/pdf", mode: "download" as const };
-    for (const env of [{ ...r2, ...supabase, FILE_STORAGE_PROVIDER: undefined }, { ...r2, ...supabase, FILE_STORAGE_PROVIDER: "r2" }]) {
-      expect(await fileStorage(env).uploadUrl("venue/v1/a1/display.jpg", "image/jpeg", 1234, 300, now))
-        .toBe(await storage.uploadUrl("venue/v1/a1/display.jpg", "image/jpeg", 1234, 300, now));
-      expect(await fileStorage(env).downloadUrl(key, 300, now, file)).toBe(await storage.downloadUrl(key, 300, now, file));
-    }
-    // Pinned from main before FLOW-500, so a change to R2 signing can't slip through.
-    expect(await storage.uploadUrl("venue/v1/a1/display.jpg", "image/jpeg", 1234, 300, now)).toBe(PINNED_R2_UPLOAD);
+  it("signs the same upload link as before FLOW-505", async () => {
+    // Pinned from main before FLOW-505, so a change to signing can't slip through.
+    expect(await links.uploadUrl("venue/v1/a1/display.jpg", "image/jpeg", 1234, 300, now)).toBe(PINNED_UPLOAD);
   });
 });

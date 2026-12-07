@@ -144,7 +144,8 @@ export const importKeys = pgTable(
     uniqueIndex("import_keys_module_key_idx").on(table.module, table.externalKey),
   ],
 ).enableRLS();
-// Attachments (FLOW-42): file metadata linked to any record; the bytes live in R2.
+// Attachments (FLOW-42): file metadata linked to any record; the bytes live in
+// Supabase Storage.
 // variants lists the stored objects: a photo's "thumb" and "display" sizes, or a
 // document's "original".
 export type AttachmentVariant = {

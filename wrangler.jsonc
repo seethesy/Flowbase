@@ -26,13 +26,11 @@
       "hyperdrive": [
         { "binding": "HYPERDRIVE", "id": "925a83ae72554fdd8e25e630cc7060d8" },
       ],
-      // File storage (FLOW-499, FLOW-500): dev has no R2, so it uses Supabase
-      // Storage in flowbase-dev once the SUPABASE_S3_ACCESS_KEY_ID and
-      // SUPABASE_S3_SECRET_ACCESS_KEY dev secrets are set (FLOW-498); without
-      // them the attachment routes answer 503 as before.
+      // File storage (FLOW-499, FLOW-505): Supabase Storage in flowbase-dev once
+      // the SUPABASE_S3_ACCESS_KEY_ID and SUPABASE_S3_SECRET_ACCESS_KEY dev
+      // secrets are set (FLOW-498); without them the attachment routes answer 503.
       "vars": {
         "DB_CHECK_ROUTE": "enabled",
-        "FILE_STORAGE_PROVIDER": "supabase",
         "STORAGE_BUCKET": "files",
         "SUPABASE_S3_ENDPOINT": "https://qlnjdckcrawrcgcoecpl.storage.supabase.co/storage/v1/s3",
         "SUPABASE_S3_REGION": "us-east-2",
@@ -52,16 +50,11 @@
       "hyperdrive": [
         { "binding": "HYPERDRIVE", "id": "d6486e8ab1314d8ca1dbf5addf1036d0" },
       ],
-      // File storage (FLOW-504): files live in Supabase Storage, bucket `files`,
-      // signed with the SUPABASE_S3_* Worker secrets (FLOW-498, FLOW-499). The R2
-      // settings, R2_* secrets and FILES binding stay until FLOW-505 removes them,
-      // so setting FILE_STORAGE_PROVIDER back to "r2" is the rollback.
+      // File storage (FLOW-504, FLOW-505): files live in Supabase Storage, bucket
+      // `files`, signed with the SUPABASE_S3_* Worker secrets (FLOW-498, FLOW-499).
       // Usage figures (FLOW-305): with the CF_ANALYTICS_TOKEN Worker secret, the
       // hourly cron reads today's requests and Hyperdrive queries from Cloudflare.
       "vars": {
-        "R2_ACCOUNT_ID": "198f242b0d80d010bf3ba7a2b2b351c2",
-        "R2_BUCKET": "flowbase-files",
-        "FILE_STORAGE_PROVIDER": "supabase",
         "STORAGE_BUCKET": "files",
         "SUPABASE_S3_ENDPOINT": "https://lfsznrmrzxiohzydetbd.storage.supabase.co/storage/v1/s3",
         "SUPABASE_S3_REGION": "us-east-1",
@@ -69,7 +62,6 @@
         "CF_WORKER_NAME": "flowbase",
         "CF_HYPERDRIVE_ID": "d6486e8ab1314d8ca1dbf5addf1036d0",
       },
-      "r2_buckets": [{ "binding": "FILES", "bucket_name": "flowbase-files" }],
     },
     // No preview environment (FLOW-176): non-production branches are not
     // deployed, so unmerged code never runs with the flowbase Worker's secrets.
