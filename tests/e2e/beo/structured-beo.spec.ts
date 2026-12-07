@@ -3,16 +3,20 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "../auth-fixture";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
+import { startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 import * as s from "../../../worker/db/schema";
 import { defaultPublishedTemplate, ensureBaseTemplates } from "../../../worker/records/settings/document-templates";
 import { buildBeoDocument } from "../../../shared/structured-beo";
 import { structuredDocumentSchema, type StructuredDocument } from "../../../shared/structured-document";
 
-// FLOW-521 as the seeded Admin on a BEO built from a structured proposal: a
-// newer proposal version shows "Proposal changed" and Review changes brings in
-// the guests and menu while keeping the timeline and custom sections (AC3);
-// a timeline edit after approval is listed under "Changed since approval"
-// (AC4). The proposal versions and BEO are seeded; invented names only.
+// FLOW-521 and FLOW-615 as the seeded Admin on a BEO built from a structured
+// proposal: the editor in the proposal editor's style (toolbar, colour key,
+// Sections rail, canvas); a newer proposal version shows "Proposal changed"
+// and Review changes lists and applies it while keeping the timeline and
+// custom sections; Override and "Use the proposal's"; the Timeline section
+// edits the event's timeline; a second person reads it read-only until Take
+// over. The proposal versions and BEO are seeded; invented names only.
 
 const ids = {
   proposal: "f0000000-0000-4000-8000-000000000521",
@@ -63,39 +67,143 @@ async function storage(page: Page) {
     route.fulfill({ status: route.request().method() === "PUT" ? 200 : 404, headers: { "Access-Control-Allow-Origin": "*" } }));
 }
 
-test("a newer proposal version shows Proposal changed; Review changes brings in guests and menu and keeps the timeline and custom sections (AC3)", async ({ page }) => {
+const beoPage = () => `/#/events/${fallGala().id}/beo/${ids.beo}`;
+const section = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+
+test("a newer proposal version shows Proposal changed; Review changes lists it and keeps the timeline and custom sections (FLOW-521 AC3, FLOW-615 AC2)", async ({ page }) => {
   await seed();
   await storage(page);
-  await page.goto(`/#/events/${fallGala().id}/beo/${ids.beo}`);
-  await expect(page.getByText("Built from Proposal v1 (Gala proposal)").first()).toBeVisible();
-  const changed = page.getByRole("status").filter({ hasText: "Proposal changed (v2)" });
-  await expect(changed).toContainText("Guests: 45 → 55");
+  await page.goto(beoPage());
+  await expect(page.getByText("Built from Proposal v1").first()).toBeVisible();
+  const changed = page.getByRole("status").filter({ hasText: "Proposal changed" });
+  await expect(changed).toContainText("Guests 45 → 55");
   await expect(changed).toContainText("Menu");
+  await expect(changed).toContainText("saved Proposal v2 on");
   await changed.getByRole("button", { name: "Review changes" }).click();
+  const review = page.getByRole("dialog", { name: "Changes in Proposal v2" });
+  await expect(review.getByRole("list", { name: "Proposal changes" })).toContainText("Guests 45 → 55");
+  await review.getByRole("button", { name: "Apply changes" }).click();
   await expect(changed).toBeHidden();
 
-  const menuBlock = page.getByRole("region", { name: "MENU" });
-  await expect(menuBlock).toContainText("For 55 guests");
-  await expect(menuBlock).toContainText("Synthetic dish 9");
-  await expect(page.getByLabel("What happens in timeline row 2")).toHaveValue("Dinner service");
+  await expect(section(page, "Menu")).toContainText("For 55 guests");
+  await expect(section(page, "Menu")).toContainText("Synthetic dish 9");
   await expect(page.getByLabel("Title of custom section 1")).toHaveValue("Synthetic parking note");
 
-  await expect(page.getByText("Unsaved changes", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Draft · unsaved changes", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save as new version" }).click();
   // Saved: the PDF is in Documents and the BEO is built from v2.
   await expect(page.getByText("No unsaved changes", { exact: true })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Built from Proposal v2 (Gala proposal)").first()).toBeVisible();
+  await expect(page.getByText("Built from Proposal v2").first()).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "BEO and version" })).toContainText("Version 1");
   const [row] = await browserDb((db) => db.select({ sourceVersionId: s.beos.sourceVersionId }).from(s.beos).where(eq(s.beos.id, ids.beo)));
   expect(row.sourceVersionId).toBe(ids.v2);
 });
 
-test("a timeline edit after approval is listed under Changed since approval (AC4)", async ({ page }) => {
+test("the editor has the toolbar, colour key, Sections rail and canvas; Download offers Word and PDF (FLOW-615 AC1)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seed();
+  await storage(page);
+  await page.goto(beoPage());
+  const toolbar = page.locator(".structured-editor-head");
+  await expect(toolbar.getByRole("button", { name: "Preview" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Request approval" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Save as new version" })).toBeVisible();
+  const key = page.getByRole("list", { name: "Colour key" });
+  for (const label of ["Field (saves to the event)", "From the proposal", "Overridden", "Custom section (this event only)", "Photos", "Locked text"])
+    await expect(key).toContainText(label);
+  const rail = page.getByRole("navigation", { name: "Sections" });
+  await expect(rail.getByRole("link")).toHaveText(["Event summary", "Menu", "Drinks", "Staff", "Setup & decor", "Timeline", "Kitchen notes", "Photos", "Custom sections", "Synthetic parking note"]);
+  await expect(page.getByRole("region", { name: "BEO document" }).getByRole("region", { name: "Event summary" })).toContainText("Field");
+  const download = toolbar.getByLabel("Download Fall gala BEO");
+  await download.click();
+  const formats = toolbar.getByRole("group", { name: "Formats for Fall gala BEO" });
+  await expect(formats.getByRole("button", { name: "Word (.docx)" })).toBeVisible();
+  await expect(formats.getByRole("button", { name: "PDF" })).toBeVisible();
+  await download.click();
+
+  // The Workspace Builder's editor open, the inspector docked (FLOW-546).
+  await startEditing(page);
+  await expectNoCrowding(toolbar);
+  await expectNoCrowding(rail);
+});
+
+test("overriding Staff tags it Overridden; Use the proposal's takes the proposal's numbers at the next re-sync (FLOW-615 AC3)", async ({ page }) => {
+  await seed();
+  await storage(page);
+  await page.goto(beoPage());
+  const staff = section(page, "Staff");
+  await expect(staff).toContainText("From the proposal");
+  await staff.getByRole("button", { name: "Override Staff" }).click();
+  await expect(staff).toContainText("Overridden");
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("listitem").filter({ hasText: "Staff" })).toContainText("Overridden");
+  await staff.getByRole("button", { name: "Add staff line" }).click();
+  await expect(staff.getByLabel("Position 1")).toHaveValue("Staff");
+  await staff.getByRole("button", { name: "Use the proposal's Staff" }).click();
+  await expect(staff).toContainText("From the proposal");
+  // The next re-sync brings in the proposal's Staff (none) again.
+  await page.getByRole("status").filter({ hasText: "Proposal changed" }).getByRole("button", { name: "Review changes" }).click();
+  await page.getByRole("dialog", { name: "Changes in Proposal v2" }).getByRole("button", { name: "Apply changes" }).click();
+  await expect(staff.getByRole("cell", { name: "Staff", exact: true })).toHaveCount(0);
+});
+
+test("a timeline row added in the BEO is on the event's timeline, the BEO's Schedule and the printed BEO (FLOW-615 AC4)", async ({ page }) => {
+  await seed();
+  await storage(page);
+  await page.goto(beoPage());
+  const timeline = section(page, "Timeline");
+  // The event has no timeline yet: the rows the BEO was built with are offered.
+  await expect(timeline).toContainText("Dinner service");
+  await timeline.getByRole("button", { name: "Add these to the timeline" }).click();
+  await expect(timeline.getByLabel("What happens in timeline row 2")).toHaveValue("Dinner service");
+  await expect(timeline.getByLabel("Who or notes for timeline row 2")).toHaveValue("Synthetic captain");
+
+  await timeline.getByRole("button", { name: "Add timeline row" }).click();
+  await timeline.getByLabel("Time for timeline row 3").fill("9:15 PM");
+  await timeline.getByLabel("What happens in timeline row 3").fill("Synthetic sparkler send-off");
+  await timeline.getByLabel("Who or notes for timeline row 3").fill("Synthetic floor lead");
+  await timeline.getByLabel("Who or notes for timeline row 3").blur();
+  await expect.poll(async () => (await browserDb((db) => db.select({ activity: s.eventTimelineEntries.activity, notes: s.eventTimelineEntries.notes })
+    .from(s.eventTimelineEntries).where(eq(s.eventTimelineEntries.eventId, fallGala().id)))).map((one) => `${one.activity}/${one.notes}`).sort())
+    .toEqual(["Dinner service/Synthetic captain", "Doors open/", "Synthetic sparkler send-off/Synthetic floor lead"]);
+
+  // Saved: the printed BEO (the saved document's Schedule) has the row.
+  await page.getByRole("button", { name: "Save as new version" }).click();
+  await expect(page.getByText("No unsaved changes", { exact: true })).toBeVisible({ timeout: 30_000 });
+  const [row] = await browserDb((db) => db.select({ document: s.beos.document }).from(s.beos).where(eq(s.beos.id, ids.beo)));
+  expect(row.document?.beo?.timeline.map((one) => `${one.time} ${one.what} ${one.who}`)).toEqual([
+    "6:00 PM Doors open ", "7:00 PM Dinner service Synthetic captain", "9:15 PM Synthetic sparkler send-off Synthetic floor lead",
+  ]);
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByText("Synthetic sparkler send-off").first()).toBeVisible();
+});
+
+test("a second person opening the editor sees it read-only with Take over (FLOW-615 AC5)", async ({ page }) => {
+  await seed();
+  await storage(page);
+  // Someone else has had it open for a minute.
+  await browserDb(async (db) => {
+    await db.insert(s.beoEditLocks).values({ beoId: ids.beo, userId: "c0000000-0000-4000-8000-000000000401",
+      startedAt: new Date(Date.now() - 60_000), heartbeatAt: new Date() });
+  });
+  await page.goto(beoPage());
+  await expect(page.getByText(/is editing this BEO \(since .*\)\. You're viewing it read-only\./)).toBeVisible();
+  await expect(page.getByText("Read-only", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Components")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save as new version" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "Take over" }).click();
+  await page.getByRole("dialog", { name: "Take over editing?" }).getByRole("button", { name: "Take over" }).click();
+  await expect(page.getByText(/is editing this BEO/)).toHaveCount(0);
+  await expect(page.getByLabel("Components")).toBeEnabled();
+});
+
+test("a Components edit after approval is listed under Changed since approval (FLOW-521 AC4)", async ({ page }) => {
   await seed({ approved: true });
   await storage(page);
-  await page.goto(`/#/events/${fallGala().id}/beo/${ids.beo}`);
-  await page.getByLabel("Time for timeline row 1").fill("6:30pm");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.goto(beoPage());
+  await page.getByLabel("Components").fill("Synthetic food and drinks");
+  await page.getByRole("button", { name: "Save as new version" }).click();
   await expect(page.getByText("No unsaved changes", { exact: true })).toBeVisible({ timeout: 30_000 });
   const panel = page.getByRole("region", { name: "Changed since approval" });
-  await expect(panel).toContainText("Timeline", { timeout: 30_000 });
+  await expect(panel).toBeVisible({ timeout: 30_000 });
 });

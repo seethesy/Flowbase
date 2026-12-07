@@ -53,8 +53,10 @@ test("FLOW-525 AC1: in edit mode a button and a link select and don't act; outsi
   await page.goto("/#/proposals");
   const newProposal = page.getByRole("button", { name: "New proposal", exact: true });
   await startEditing(page);
+  // FLOW-587: header buttons belong to the page header; a click selects the Header.
+  const header = page.locator("[data-selectable]").and(page.getByRole("group", { name: "Header", exact: true }));
   await newProposal.click();
-  await expect(page.getByRole("toolbar", { name: "New proposal tools" })).toBeVisible();
+  await expect(header).toHaveAttribute("data-selected", "true");
   await expect(page.getByRole("dialog", { name: "New proposal" })).toHaveCount(0);
   await cancelEditing(page);
   await newProposal.click();
@@ -65,7 +67,7 @@ test("FLOW-525 AC1: in edit mode a button and a link select and don't act; outsi
   await startEditing(page);
   await print.click();
   await expect(page).toHaveURL(/#\/recipes\/client$/);
-  await expect(page.getByRole("toolbar", { name: "Print tools" })).toBeVisible();
+  await expect(header).toHaveAttribute("data-selected", "true");
   await cancelEditing(page);
   await print.click();
   await expect(page).toHaveURL(/#\/print\/recipes\/client/);

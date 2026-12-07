@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { baseBeoContent, type PublishedTemplate } from "../../shared/document-template";
-import { beoSectionChanges, buildBeoDocument, changedBeoParts, proposalChanges, resyncBeoDocument, type BeoBuildInput } from "../../shared/structured-beo";
+import { beoSectionChanges, beoTimelineRows, buildBeoDocument, changedBeoParts, proposalChanges, resyncBeoDocument, type BeoBuildInput } from "../../shared/structured-beo";
 import { structuredDocumentSchema, type RentalLine, type StructuredDocument } from "../../shared/structured-document";
 import { plainText, type DocModel } from "../../src/features/documents/export/doc-model";
 import { readDocx } from "../../src/features/documents/export/docx-reader";
@@ -197,5 +197,19 @@ describe("FLOW-521 BEO output", () => {
     const { model: read } = await readDocx(await writeDocxBytes(model));
     const fromWord = allText(read);
     for (const expected of every) expect(fromWord).toContain(expected);
+  });
+});
+
+describe("FLOW-615 the BEO's timeline is the event's", () => {
+  const entry = (id: string, startTime: string, activity: string, notes = "", who: { type: "role"; label: string } | null = null) => ({ id, startTime, activity, notes, who });
+  it("lists the event's entries in order: time, what happens, who with notes; another day carries its date", () => {
+    expect(beoTimelineRows([
+      { date: "2026-12-04", isEventDay: false, entries: [entry("a", "15:00", "Synthetic load-in")] },
+      { date: "2026-12-05", isEventDay: true, entries: [entry("b", "13:30", "Synthetic crew arrives", "Truck B", { type: "role", label: "Captain" }), entry("c", "18:30", "Synthetic dinner")] },
+    ])).toEqual([
+      { id: "a", time: "Dec 4, 2026, 3:00 PM", what: "Synthetic load-in", who: "" },
+      { id: "b", time: "1:30 PM", what: "Synthetic crew arrives", who: "Captain · Truck B" },
+      { id: "c", time: "6:30 PM", what: "Synthetic dinner", who: "" },
+    ]);
   });
 });

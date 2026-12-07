@@ -195,6 +195,8 @@ export const eventTimelineEntries = pgTable(
     whoRole: text("who_role"),
     whoVendorId: uuid("who_vendor_id").references(() => vendors.id),
     areaName: text("area_name").notNull().default(""),
+    // FLOW-615: the BEO editor's "Who / notes" free text.
+    notes: text("notes").notNull().default(""),
     proposalId: uuid("proposal_id").references(() => proposals.id),
     sourceKey: text("source_key"),
   },

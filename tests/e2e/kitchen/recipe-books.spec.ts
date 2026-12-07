@@ -49,9 +49,10 @@ test("browses by category, ingredient, allergen and dietary tag and prints a kit
   await choose(page.getByLabel("Dietary tag", { exact: true }), ["Vegan"]);
   await expect(page.getByText("0 recipes", { exact: true })).toBeVisible();
   await choose(page.getByLabel("Dietary tag", { exact: true }), ["Gluten-free"]);
-  // A row click shows the kitchen card; Print kitchen card prints it.
+  // A row click opens the recipe's page (FLOW-614); its Kitchen card prints it.
   await (await cellUnder(page.getByRole("row", { name: /Tuscan Chicken/ }), "Updated")).click();
-  await page.getByRole("dialog", { name: /Tuscan Chicken/ }).getByRole("link", { name: "Print kitchen card" }).click();
+  await expect(page).toHaveURL(new RegExp(`#/recipes/${dish.id}$`));
+  await page.getByRole("link", { name: "Kitchen card" }).click();
   await expect(page).toHaveURL(new RegExp(`/print/recipes/${dish.id}`));
   await expect(page.locator(".print-document")).toContainText("Sear until golden.");
   await expect(page.locator(".print-document")).toContainText("Chicken Breast — 10 each");

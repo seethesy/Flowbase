@@ -50,7 +50,7 @@ const owns: Record<string, Link[]> = {
     { table: "contracts", column: "version_id" },
     { table: "addendums", column: "proposal_version_id" },
   ],
-  beos: ["beo_areas", "beo_changes", "beo_checklist_items", "beo_run_of_show"].map((table) => ({ table, column: "beo_id" })),
+  beos: ["beo_areas", "beo_changes", "beo_checklist_items", "beo_edit_locks", "beo_run_of_show"].map((table) => ({ table, column: "beo_id" })),
   tasks: ["task_assignees", "task_managers", "task_checklist_items", "task_comments"].map((table) => ({ table, column: "task_id" })),
   clients: [
     { table: "client_contacts", column: "client_id" },

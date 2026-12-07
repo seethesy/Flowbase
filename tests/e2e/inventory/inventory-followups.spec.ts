@@ -101,11 +101,14 @@ test("Imports shows the Recent imports table of the preview and opens a record r
   const row = table.getByRole("row", { name: /synthetic-rentals\.csv/ });
   await expect(row).toContainText("Test rentals");
   await expect(row).toContainText(adminName);
-  await row.getByRole("cell").first().click();
-  const record = page.getByRole("dialog", { name: "synthetic-rentals.csv" });
+  // FLOW-614 AC6: the row opens the import's own page, not a panel.
+  await row.getByRole("cell").nth(2).click();
+  await expect(page).toHaveURL(/#\/settings\/imports\/log\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "synthetic-rentals.csv", level: 1 })).toBeVisible();
+  const record = page.getByLabel("Import record", { exact: true });
   await expect(record.getByRole("definition")).toHaveCount(9);
-  await expect(record).toContainText("can't be edited or deleted");
   // Read-only: nothing to edit or delete.
-  await expect(record.getByRole("textbox")).toHaveCount(0);
-  await expect(record.getByRole("button", { name: /Delete/ })).toHaveCount(0);
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Delete/ })).toHaveCount(0);
 });

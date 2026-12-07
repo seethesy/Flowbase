@@ -5,6 +5,7 @@ import { DOWNLOAD_URL_SECONDS, UPLOAD_URL_SECONDS } from "../../../shared/attach
 import { beoSectionSchema } from "../../../shared/beo";
 import {
   beoSectionChanges,
+  beoTimelineRows,
   buildBeoDocument,
   proposalChanges,
   resyncBeoDocument,
@@ -25,6 +26,8 @@ import { defaultPublishedTemplate, publishedTemplateVersion } from "../settings/
 import { draftValuesFor } from "../sales/proposal-drafts";
 import { liveDrinks, rentalsFromLinked } from "../sales/proposal-structured";
 import { findVisibleEvent, lockVisibleEvent } from "../events/events";
+import { getTimeline } from "../events/event-timeline";
+import type { EventTimeline } from "../../../shared/event-timeline";
 import { ensureBeoDraft, findBeo } from "./beo";
 
 // FLOW-521: a BEO on the structured model (shared/structured-beo.ts). Built
@@ -34,6 +37,14 @@ import { ensureBeoDraft, findBeo } from "./beo";
 // the BEO's next file in Documents (docType "beo", document = the event), which
 // Print and offline reading open; changes saved after approval go to the
 // FLOW-144 change log, marked until the next approval.
+
+// FLOW-615: the BEO's timeline is the event's (FLOW-126), edited in the BEO
+// editor's Timeline section; a BEO whose event has no entries yet keeps the
+// rows it was built with (the proposal's schedule).
+function withEventTimeline(document: StructuredDocument, timeline: EventTimeline): StructuredDocument {
+  const rows = beoTimelineRows(timeline.days);
+  return rows.length && document.beo ? { ...document, beo: { ...document.beo, timeline: rows } } : document;
+}
 
 type Version = { id: string; number: number; proposalId: string; document: StructuredDocument };
 
@@ -131,7 +142,7 @@ export async function getStructuredBeo(db: Db, actor: Actor, env: Partial<Bindin
   const { beo, document: stored } = await structuredRow(db, eventId);
   const [event] = await db.select({ title: events.title, guestCount: events.guestCount }).from(events).where(eq(events.id, eventId));
   const values = ((await draftValuesFor(db, [eventId])).get(eventId) ?? {}) as Record<string, string>;
-  const document = { ...stored, values };
+  const document = { ...withEventTimeline(stored, await getTimeline(db, actor, eventId)), values };
   const template = await publishedTemplateVersion(db, document.templateVersionId);
   const builtFrom = document.beo?.builtFrom ?? null;
   const [proposal] = beo.sourceProposalId
@@ -142,8 +153,14 @@ export async function getStructuredBeo(db: Db, actor: Actor, env: Partial<Bindin
   if (builtFrom) {
     const latest = await currentStructuredVersion(db, builtFrom.proposalId);
     const built = await proposalVersion(db, builtFrom.versionId);
-    if (latest && built && latest.id !== built.id && latest.number > built.number)
-      proposalChanged = { versionNumber: latest.number, changes: proposalChanges(built.document, latest.document) };
+    if (latest && built && latest.id !== built.id && latest.number > built.number) {
+      const [saved] = await db.select({ at: proposalVersions.createdAt, name: users.name }).from(proposalVersions)
+        .leftJoin(users, eq(users.id, proposalVersions.createdBy)).where(eq(proposalVersions.id, latest.id));
+      proposalChanged = {
+        versionNumber: latest.number, changes: proposalChanges(built.document, latest.document),
+        savedBy: saved?.name ?? "", savedAt: (saved?.at ?? new Date()).toISOString(),
+      };
+    }
   }
   const rows = await db.select({ change: beoChanges, name: users.name }).from(beoChanges)
     .leftJoin(users, eq(users.id, beoChanges.changedBy))
@@ -234,6 +251,7 @@ export async function completeStructuredBeoSave(db: Db, actor: Actor, env: Parti
       if (object?.size !== variant.size) throw notFound(`Uploaded file ${file.fileName}`);
     }
   const document = input.document;
+  const timeline = await getTimeline(db, actor, eventId);
   if (document.documentType !== "beo" || !document.beo)
     throw new ApiError(400, "VALIDATION_ERROR", "This isn't a BEO document. Reload the editor and save again.");
   const template = await publishedTemplateVersion(db, document.templateVersionId).catch(() => null);
@@ -248,7 +266,7 @@ export async function completeStructuredBeoSave(db: Db, actor: Actor, env: Parti
       throw new ApiError(400, "VALIDATION_ERROR", "This BEO is built from another proposal. Reload the editor and save again.");
     // A BEO never carries a price (FLOW-143 AC2).
     const priceless: StructuredDocument = {
-      ...document,
+      ...withEventTimeline(document, timeline),
       catering: { ...document.catering, perGuestCents: null, customItems: document.catering.customItems.map((item) => ({ ...item, priceCents: 0 })) },
       drinks: document.drinks.map((pack) => ({ ...pack, priceCents: 0, pricing: null })),
       staffing: document.staffing.map((line) => ({ ...line, hourlyRateCents: 0 })),

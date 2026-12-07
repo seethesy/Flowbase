@@ -12,6 +12,3 @@ CREATE TABLE "readiness_questions" (
 --> statement-breakpoint
 ALTER TABLE "readiness_questions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE INDEX "readiness_questions_event_idx" ON "readiness_questions" USING btree ("event_id");
---> statement-breakpoint
--- FLOW-601: replace existing Event page arrangements once; later Admin saves remain.
-DELETE FROM "ui_layout" WHERE "page_key" = 'events.detail';

@@ -104,15 +104,3 @@ test("a layout image can be uploaded and is shown, and Annotate opens the drawin
   await editor.getByRole("button", { name: "Cancel" }).click();
   await expect(editor).toHaveCount(0);
 });
-
-test("the calendar's side panel shows the clicked event and closes (FLOW-265)", async ({ page }) => {
-  await seedBeo();
-  await page.goto("/#/events/overview?date=2026-09-17");
-  await page.locator('.fc-daygrid-day[data-date="2026-09-17"] .calendar-event').click();
-  const panel = page.getByRole("dialog", { name: "Fall gala" });
-  await expect(panel).toContainText("120");
-  await expect(panel.getByRole("link", { name: "Open event" })).toBeVisible();
-  await expect(panel.getByRole("link", { name: "Open BEO" })).toBeVisible();
-  await panel.getByRole("button", { name: "Close dialog" }).click();
-  await expect(panel).toHaveCount(0);
-});

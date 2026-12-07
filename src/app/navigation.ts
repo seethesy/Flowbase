@@ -322,12 +322,14 @@ const recordBases: Record<string, RecordKind | NavLabel> = {
   "/inventory/counts": { copyId: "stock-count", label: "Stock count" },
   "/inventory/orders": { copyId: "order-list", label: "Order list" },
   "/settings/imports": { copyId: "import", label: "Import" },
+  // FLOW-614: one import's own page.
+  "/settings/imports/log": { copyId: "import-record", label: "Import record" },
 };
 // Path segments with no page of their own: count mode (/inventory/counts/:id)
 // sits under Inventory now the Counts list is gone (FLOW-291); an importer's
 // page and the bulk file imports (FLOW-403) under Settings, whose Records tab
 // lists them (FLOW-472).
-const passThrough = new Set(["/inventory/counts", "/settings/imports", "/settings/imports/files"]);
+const passThrough = new Set(["/inventory/counts", "/settings/imports", "/settings/imports/files", "/settings/imports/log"]);
 // Pages below a record, e.g. an event's BEO.
 const recordChildren: Record<string, NavLabel> = { operations: { copyId: "operations", label: "Operations" }, beo: { copyId: "beo", label: "BEO" } };
 

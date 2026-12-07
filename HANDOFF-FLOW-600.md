@@ -33,7 +33,7 @@ Remaining priorities are browser failures and the print sweep, final visual insp
 - `/events/:id/operations` retains tools removed from Event: lead details, planning, inventory holds/requests/needs, tasks, timeline, trucks, closeout, files, history and BEO generation. Production links to it. Operations also retains full Event facts and notes so extended fields remain editable.
 - Salesperson name/initials and searchable assignment/unassignment; proposal rows reuse the name component.
 - Shared readiness rows, counts, inline answers/dismissals, reopening and manual questions. New readiness_questions table; task-based checks obtain task dueAt.
-- Migration `0135_overrated_speedball.sql` creates the table and deletes saved `events.detail` layouts once. Snapshot pruning removed 0134's snapshot normally.
+- Migrations `0136_lovely_vulture.sql` (table) and `0137_flow_601_reset_event_layout.sql` (deletes saved `events.detail` layouts once; renumbered after merging main). Snapshot pruning removed 0134's snapshot normally.
 - Drinks defaults based on active proposal/drinks data, with explicit event choices winning.
 - Partial feature docs and regression updates. Generated wording/layout manifest refreshed before checkpoint.
 
