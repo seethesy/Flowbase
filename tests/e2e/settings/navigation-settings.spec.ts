@@ -368,13 +368,20 @@ test("renaming a built-in tab changes only its label; its address stays (FLOW-67
 test("Settings › Navigation's rows fit at 1280×800 with the editor open (FLOW-671, FLOW-672)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openNavigation(page);
-  await addSalesTab(page, "Vendors list");
-  await page.getByRole("button", { name: "Hide Sales › Pricing" }).click();
+  // The new-tab field with a clash under it, at 1280 wide.
   await page.getByRole("button", { name: "Add tab under Sales" }).click();
   await page.getByRole("textbox", { name: "New tab under Sales" }).fill("Invoices");
-  await startEditing(page);
-  await expect(salesTabRow(page, "Vendors list").getByRole("button", { name: "Delete Sales › Vendors list" })).toBeVisible();
-  await expect(salesTabRow(page, "Pricing")).toContainText("Hidden for everyone");
-  for (const label of ["Vendors list", "Pricing"]) await expectNoCrowding(salesTabRow(page, label).locator(".nav-settings-row"));
+  await expect(page.getByRole("alert").filter({ hasText: "already exists" })).toBeVisible();
   await expectNoCrowding(page.locator(".nav-settings-new"));
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  // Saved first: opening the editor draws the page again, so unsaved rows go.
+  await addSalesTab(page, "Vendors list");
+  await page.getByRole("button", { name: "Hide Sales › Pricing" }).click();
+  await saveNavigation(page);
+  await startEditing(page);
+  // By attribute: the editor may take the page's controls out of the accessibility tree.
+  const row = (label: string) => page.locator(".nav-settings-row", { has: page.locator(`input[aria-label="Name of Sales › ${label}"]`) });
+  await expect(row("Vendors list").locator('button[aria-label="Delete Sales › Vendors list"]')).toBeVisible();
+  await expect(row("Pricing")).toContainText("Hidden for everyone");
+  for (const label of ["Vendors list", "Pricing"]) await expectNoCrowding(row(label));
 });
