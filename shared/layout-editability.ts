@@ -179,10 +179,17 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("marketing.socials", "notes", ["notes"]),
   ...parts("notifications.settings", "form", ["preferences"]),
   ...parts("production.overview", "planning", ["days", "readiness"]),
-  // FLOW-419: the proposal page (its facts card is a field card).
-  ...parts("proposals.detail", "form", ["document", "workflow", "review"]),
+  // FLOW-419: the proposal page (its facts card is a field card), laid out
+  // as Option A (FLOW-611).
+  ...parts("proposals.detail", "form", ["document"]),
   ...parts("proposals.detail", "files", ["versions"]),
-  ...parts("proposals.detail", "history", ["history"]),
+  ...parts("proposals.detail", "history", ["change-log"]),
+  ...parts("proposals.detail", "record", ["at-a-glance", "event", "client"]),
+  // FLOW-612: the BEO page, in the Proposal page's layout.
+  ...parts("beo.detail", "form", ["document"]),
+  ...parts("beo.detail", "files", ["versions"]),
+  ...parts("beo.detail", "history", ["change-log"]),
+  ...parts("beo.detail", "record", ["at-a-glance", "event", "client", "beo-facts"]),
   // FLOW-401: the proposal document editor.
   ...parts("proposals.editor", "form", ["document"]),
   // FLOW-515: Settings › Templates, the template list and the builder.

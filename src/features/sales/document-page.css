@@ -1,0 +1,25 @@
+/* The document pages in Option A (FLOW-611 Proposal, FLOW-612 BEO). */
+.document-page-layout { container-type: inline-size; }
+/* The initial Option A rail is 320px, as on the Event page (FLOW-601). Saved
+   Admin arrangements use their own grid. */
+.document-default-layout .page-grid > .grid-row:has(> .grid-stack:nth-child(2)) { grid-template-columns: minmax(0, 1fr) 320px !important; }
+.document-default-layout .page-grid > .grid-row > .grid-stack { display: flex; flex-direction: column; }
+.document-default-layout .page-grid > .grid-row > .grid-stack > .grid-subrow { flex: 0 0 auto; }
+@container (max-width: 680px) {
+  .document-default-layout .page-grid > .grid-row:has(> .grid-stack:nth-child(2)) { grid-template-columns: minmax(0, 1fr) !important; }
+  .document-default-layout .page-grid > .grid-row > .grid-stack { grid-column: 1 !important; }
+}
+.document-card-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.document-card-actions small { color: var(--muted); }
+.document-card-body { min-height: 320px; }
+.document-card-placeholder { height: 320px; border-radius: 8px; background: var(--surface-muted, #f3f4f6); }
+.document-rail-facts { grid-template-columns: minmax(0, 1fr); }
+.document-client small { display: block; }
+.document-change-log { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.document-change-log li { display: grid; gap: 2px; }
+.document-change-log small { color: var(--muted); }
+.document-print-frame { position: fixed; width: 0; height: 0; border: 0; visibility: hidden; }
+.document-header-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.document-beo-preview { max-height: calc(100vh - 220px); min-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.glance-other-document { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.document-beo-preview .print-toolbar { display: none; }

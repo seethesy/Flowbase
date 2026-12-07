@@ -1,10 +1,14 @@
 import { setTime } from "../time-input";
+import { choose } from "../dropdown";
+import { cancelEditing, startEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
 import { test, expect } from "../auth-fixture";
 import * as s from "../../../worker/db/schema";
 import { fallGala, juniper } from "../fixtures";
 import { browserDb, seedRecords } from "../database";
 
-// The BEO's own page (FLOW-221), where time is credited to the BEO.
+// The BEO's own page (FLOW-221), where time is credited to the BEO; FLOW-612
+// laid it out like the Proposal page, with the parts editor at /edit.
 test("the hub links to the BEO page, which refuses another BEO's id", async ({
   page,
 }) => {
@@ -17,9 +21,8 @@ test("the hub links to the BEO page, which refuses another BEO's id", async ({
   await page.getByRole("link", { name: "Open BEO page" }).click();
   await expect(page).toHaveURL(new RegExp(`/events/${fallGala().id}/beo/${beo.id}$`));
   await expect(
-    page.getByRole("heading", { name: "Fall gala", level: 1 }),
+    page.getByRole("heading", { name: "Fall gala · BEO", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByText("Banquet event order").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Open BEO page" })).toHaveCount(0);
 
   await page.goto(
@@ -42,6 +45,7 @@ test("the BEO page follows the team's layout and saves components and times (FLO
   // FLOW-601: the event's BEO card is on its Operations page.
   await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.getByRole("link", { name: "Open BEO page" }).click();
+  await page.getByRole("link", { name: "Open BEO editor" }).click();
   const parts = page.locator(".beo-section > h3");
   await expect(parts).toHaveText(["BEO", "Event summary", "Menu", "Drinks", "Staff", "Schedule", "Layout",
     "Setup/Decor list", "Inventory pull lists", "Photos of space", "Additional notes"]);
@@ -60,4 +64,122 @@ test("the BEO page follows the team's layout and saves components and times (FLO
   await expect(summary).toContainText("11:00 PM–11:59 PM");
   await page.reload();
   await expect(page.locator('.beo-section[data-section="summary"]')).toContainText("food, drinks, staffing");
+});
+
+const pdfVersion = (eventId: string) => ({
+  documentId: eventId, recordType: "event", recordId: eventId, group: "generated", fileName: "BEO-2026-11-14.pdf",
+  displayName: "BEO - Fall gala", docType: "beo", versionNumber: 1, protected: true, status: "ready" as const,
+  variants: [{ name: "original" as const, key: `beo/${eventId}/v1/beo.pdf`, contentType: "application/pdf", size: 10 }],
+});
+
+// FLOW-612: the BEO page in the Proposal page's layout.
+test("FLOW-612: the BEO page's header, glance, document, details and rail; approval flips Status and marks the version", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  const [beo] = await browserDb(async (db) => {
+    const rows = await db.insert(s.beos).values({ eventId: fallGala().id }).returning();
+    await db.insert(s.attachments).values(pdfVersion(fallGala().id));
+    return rows;
+  });
+  await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
+  const main = page.locator("#main-content");
+  await expect(main.getByRole("heading", { name: "Fall gala · BEO", level: 1 })).toBeVisible();
+  // AC1: the header's Status, Print, Open BEO editor and More.
+  const status = page.getByRole("combobox", { name: "BEO status" });
+  await expect(status).toHaveAttribute("data-value", "working_on");
+  await expect(main.getByRole("link", { name: "Print" })).toHaveAttribute("href", `#/print/events/${fallGala().id}/beo`);
+  await expect(main.getByRole("combobox", { name: "More" })).toBeVisible();
+  // AC2: the glance tiles.
+  await expect(main.locator(".glance-tile small")).toHaveText(["Event", "Client", "Status", "Guests", "Version", "Proposal"]);
+  // AC3: the printout in the Document card and BEO details beside the rail.
+  await expect(main.locator('[data-block-id="document"] .document-beo-preview')).toBeVisible();
+  await expect(main.locator('[data-block-id="beo-facts"]')).toContainText("Production lead");
+  const box = async (id: string) => (await main.locator(`[data-block-id="${id}"]`).first().boundingBox())!;
+  const [documentBox, event, client, versions, log] = await Promise.all(["document", "event", "client", "versions", "change-log"].map(box));
+  expect(event.x).toBeGreaterThan(documentBox.x + documentBox.width - 1);
+  expect(event.y).toBeLessThan(client.y);
+  expect(client.y).toBeLessThan(versions.y);
+  expect(versions.y).toBeLessThan(log.y);
+  const versionList = main.getByRole("list", { name: "Versions" });
+  await expect(versionList).toContainText("Version 1");
+  await expect(versionList.getByText("Approved")).toHaveCount(0);
+  await startEditing(page);
+  await expectNoCrowding(page.locator('[data-page-header="beo.detail"] .page-header-right'));
+  await expectNoCrowding(page.locator(".glance-tiles"));
+  await cancelEditing(page);
+
+  // AC4: approving from the Status dropdown flips it and marks the version.
+  await choose(status, { label: "Approved" });
+  await expect(page.getByTestId("beo-status")).toHaveText("Approved");
+  await expect(main.locator('[data-glance="status"] .status-pill--beo-approved')).toBeVisible();
+  await expect(versionList.getByText("Approved")).toBeVisible();
+
+  // AC5: Open BEO editor opens the parts editor.
+  await main.getByRole("link", { name: "Open BEO editor" }).click();
+  await expect(page).toHaveURL(new RegExp(`/events/${fallGala().id}/beo/${beo.id}/edit$`));
+  await page.getByRole("link", { name: "← Back to BEO" }).click();
+  await expect(page).toHaveURL(new RegExp(`/events/${fallGala().id}/beo/${beo.id}$`));
+});
+
+test("FLOW-612: a guest count changed after approval shows on the Guests tile and in the Change log", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), guestCount: 150 }] });
+  const [beo] = await browserDb(async (db) => {
+    const rows = await db.insert(s.beos).values({ eventId: fallGala().id, status: "approved", approvedAt: new Date() }).returning();
+    await db.insert(s.beoChanges).values({ beoId: rows[0].id, eventId: fallGala().id, fieldKey: "guest_count", fieldLabel: "Guest count",
+      section: "summary", oldValue: "120", newValue: "150" });
+    return rows;
+  });
+  await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
+  const guests = page.locator('[data-glance="guests"]');
+  await expect(guests).toContainText("150");
+  await expect(guests).toContainText("was 120 at approval");
+  await expect(page.locator('[data-glance="status"]')).toContainText("1 changes since approval");
+  const log = page.getByRole("list", { name: "Change log" });
+  await expect(log).toContainText("Guest count");
+  await expect(log).toContainText("after approval");
+});
+
+// FLOW-634: the BEO page links to the proposal it was built from.
+const source = "f0000000-0000-4000-8000-000000000634";
+const other = "f0000000-0000-4000-8000-000000000635";
+async function seedLinked({ sourceActive = true, withSource = true } = {}) {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  return browserDb(async (db) => {
+    await db.insert(s.proposals).values([
+      { id: source, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal", stage: "closing", active: sourceActive },
+      { id: other, eventId: fallGala().id, clientId: juniper().id, title: "Buffet proposal", stage: "negotiation", active: !sourceActive },
+    ]);
+    const [beo] = await db.insert(s.beos).values({ eventId: fallGala().id, ...(withSource && { sourceProposalId: source }) }).returning();
+    return beo;
+  });
+}
+
+test("FLOW-634: Open proposal opens the source, which the Proposal tile stars when it is active", async ({ page }) => {
+  const beo = await seedLinked();
+  await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
+  const tile = page.locator('[data-glance="proposal"]');
+  await expect(tile.getByRole("link", { name: /Gala proposal/ })).toContainText("★");
+  await expect(tile.locator(".status-pill--closing")).toBeVisible();
+  await page.getByRole("link", { name: "Open proposal" }).click();
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${source}$`));
+});
+
+test("FLOW-634: a source that is no longer active says so and links to the active proposal", async ({ page }) => {
+  const beo = await seedLinked({ sourceActive: false });
+  await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
+  const tile = page.locator('[data-glance="proposal"]');
+  await expect(tile).toContainText("Gala proposal");
+  await expect(tile).not.toContainText("★");
+  await expect(tile).toContainText("No longer the active proposal.");
+  await tile.getByRole("link", { name: "Open the active proposal" }).click();
+  await expect(page).toHaveURL(new RegExp(`#/proposals/${other}$`));
+});
+
+test("FLOW-634: with no source the tile shows the active proposal, not the source", async ({ page }) => {
+  const beo = await seedLinked({ withSource: false });
+  await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
+  const tile = page.locator('[data-glance="proposal"]');
+  await expect(tile).toContainText("Gala proposal");
+  await expect(tile).toContainText("Active proposal · not the source");
+  await expect(page.getByRole("link", { name: "Open proposal" })).toHaveAttribute("href", `#/proposals/${source}`);
 });

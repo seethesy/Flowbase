@@ -37,6 +37,19 @@ async function loadPhotos(view: BeoView): Promise<BeoPhotos> {
 }
 
 export function BeoDownloadMenu({ view }: { view: BeoView }) {
+  const { download, drawer } = useBeoDownload(view);
+  return (
+    <>
+      <DownloadMenu label={`BEO ${view.content.event.title}`} onDownload={download}
+        note={<T id="beo.download.browser-pdf-note">The PDF is made in your browser from the print layout.</T>} />
+      {drawer}
+    </>
+  );
+}
+
+// The download itself, also behind the BEO page's More menu (FLOW-612):
+// download(format) and the off-screen printout it lays out (render `drawer`).
+export function useBeoDownload(view: BeoView) {
   const { company } = useBusinessSettings();
   // While a PDF is made, a copy of the printout is laid out off-screen.
   const [drawing, setDrawing] = useState<{ printedAt: string } | null>(null);
@@ -71,20 +84,15 @@ export function BeoDownloadMenu({ view }: { view: BeoView }) {
     saveBlob(format === "pdf" ? await pdf(printedAt) : await word(printedAt), beoFileName(title, format));
   };
 
-  return (
-    <>
-      <DownloadMenu label={`BEO ${title}`} onDownload={download}
-        note={<T id="beo.download.browser-pdf-note">The PDF is made in your browser from the print layout.</T>} />
-      {drawing && createPortal(
-        <div aria-hidden="true" className="beo-pdf-host" style={{ position: "fixed", left: -20000, top: 0, width: PRINT_WIDTH, background: "#fff" }}
-          ref={(node) => {
-            host.current = node;
-            if (node) mounted.current?.();
-          }}>
-          <BeoPrintDocument view={view} printedAt={drawing.printedAt} />
-        </div>,
-        document.body,
-      )}
-    </>
+  const drawer = drawing && createPortal(
+    <div aria-hidden="true" className="beo-pdf-host" style={{ position: "fixed", left: -20000, top: 0, width: PRINT_WIDTH, background: "#fff" }}
+      ref={(node) => {
+        host.current = node;
+        if (node) mounted.current?.();
+      }}>
+      <BeoPrintDocument view={view} printedAt={drawing.printedAt} />
+    </div>,
+    document.body,
   );
+  return { download, drawer };
 }

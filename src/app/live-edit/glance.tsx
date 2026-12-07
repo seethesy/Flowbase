@@ -17,13 +17,25 @@ export function AtAGlance({ source, row, values = {}, sublines = {} }: {
   const { actor } = usePermissions();
   const fields = glanceFields(source, layout?.doc?.glance)
     .filter((field) => actor && canReadField(actor, source, field));
+  return <GlanceTiles tiles={fields.map((field) => ({
+    key: field,
+    label: source === "events" && field === "date" ? <T id="glance.when">When</T> : <FieldLabel source={source} field={field} />,
+    value: values[field] ?? <FieldValue source={source} field={field} row={row} />,
+    subline: sublines[field],
+  }))} />;
+}
+
+// The tiles themselves, also for a page with no record source (the BEO page,
+// FLOW-612), which shows a fixed set.
+export type GlanceTile = { key: string; label: ReactNode; value: ReactNode; subline?: ReactNode };
+export function GlanceTiles({ tiles }: { tiles: readonly GlanceTile[] }) {
   return <section className="at-a-glance" aria-label="At a glance">
     <h2 className="sr-only"><T id="glance.title">At a glance</T></h2>
     <div className="glance-tiles">
-      {fields.map((field) => <div className="glance-tile" key={field}>
-        <small>{source === "events" && field === "date" ? <T id="glance.when">When</T> : <FieldLabel source={source} field={field} />}</small>
-        <strong>{values[field] ?? <FieldValue source={source} field={field} row={row} />}</strong>
-        {sublines[field] && <span>{sublines[field]}</span>}
+      {tiles.map((tile) => <div className="glance-tile" key={tile.key} data-glance={tile.key}>
+        <small>{tile.label}</small>
+        <strong>{tile.value}</strong>
+        {tile.subline && <span>{tile.subline}</span>}
       </div>)}
     </div>
   </section>;

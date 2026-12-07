@@ -45,8 +45,10 @@ export function useProposalPdf(eventTitle: string, version: ProposalVersion | un
 
 // FLOW-450: the loading indicator shows until the pages are drawn, not just
 // until the file arrives; a failed load replaces it with the error.
-export function ProposalPdfView({ pdf, error, loading, loadingLabel, label = "Proposal PDF" }: {
+export function ProposalPdfView({ pdf, error, loading, loadingLabel, label = "Proposal PDF", onPages }: {
   pdf: ProposalPdf | null;
+  // FLOW-611: the page count, for the Document card's "Page 1 of N".
+  onPages?: (pages: number) => void;
   error: string;
   loading: boolean;
   loadingLabel?: ReactNode;
@@ -58,6 +60,8 @@ export function ProposalPdfView({ pdf, error, loading, loadingLabel, label = "Pr
   const [pages, setPages] = useState(0);
   // The blob whose pages are on screen.
   const [drawn, setDrawn] = useState<ProposalPdf | null>(null);
+  const onPagesRef = useRef(onPages);
+  onPagesRef.current = onPages;
   useEffect(() => {
     const element = container.current;
     if (!element) return;
@@ -87,6 +91,7 @@ export function ProposalPdfView({ pdf, error, loading, loadingLabel, label = "Pr
       try {
         if (cancelled) return;
         setPages(document.numPages);
+        onPagesRef.current?.(document.numPages);
         const canvases: HTMLCanvasElement[] = [];
         const ratio = window.devicePixelRatio || 1;
         for (let number = 1; number <= document.numPages && !cancelled; number += 1) {

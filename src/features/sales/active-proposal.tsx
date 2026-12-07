@@ -9,8 +9,11 @@ import "./active-proposal.css";
 // status, its Event details Proposal button and its BEO. It wears a green
 // "Active" pill; the event's other proposals offer "Make active" in their row
 // actions and on their proposal page.
-export function ActiveProposalBadge() {
-  return <span className="badge proposal-active"><T id="proposals.active.badge">Active</T></span>;
+// FLOW-611: the proposal page's header says "Active proposal".
+export function ActiveProposalBadge({ header = false }: { header?: boolean }) {
+  return header
+    ? <span className="badge proposal-active" data-testid="active-proposal-badge"><T id="proposals.active.badge-header">Active proposal</T></span>
+    : <span className="badge proposal-active"><T id="proposals.active.badge">Active</T></span>;
 }
 
 export function MakeActiveButton({ proposal, onChanged, header = false }: {
