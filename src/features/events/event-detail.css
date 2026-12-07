@@ -53,7 +53,8 @@
 
 /* Cards: 15px semibold headers; labels in sentence case, 12px grey; values 14px. */
 :where(.page-grid[data-page-layout="events.detail"]) :is(.panel, .layout-card) > .section-heading :is(h2, h3) { font-size: 15px; font-weight: 600; }
-:where(.page-grid[data-page-layout="events.detail"]) :is(.layout-box > small, .layout-box-input > small, .field-label) {
+/* The same labels FLOW-599 styles (globals.css), on this page only. */
+:where(.page-grid[data-page-layout="events.detail"]) :is(.form-field > span, .layout-box > small, .layout-box-input > small, .panel-details dt, dl > dt, dl > div > dt, .field-label) {
   font-size: 12px;
   font-weight: 500;
   text-transform: none;
@@ -61,7 +62,6 @@
   color: var(--field-label);
 }
 :where(.page-grid[data-page-layout="events.detail"]) .field-value { font-size: 14px; }
-:where(.page-grid[data-page-layout="events.detail"]) .section-heading .btn-outline { background: transparent; }
 .event-facts { row-gap: 16px; }
 
 /* An empty value. */
