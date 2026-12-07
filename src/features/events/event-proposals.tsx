@@ -1,3 +1,4 @@
+import { SalespersonName } from "./event-salesperson";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -38,7 +39,9 @@ export function EventProposalsSection({
   // Losing the last open proposal moves the event to Lost (FLOW-122 AC2).
   onEventChanged: () => void;
 }) {
-  const list = useResource(["event-proposals", event.id], () =>
+  // Proposals follow the event's salesperson (FLOW-395 trigger): a change of
+  // salesperson (FLOW-602) loads the rows again.
+  const list = useResource(["event-proposals", event.id, event.assignedSalespersonId ?? ""], () =>
     proposalsApi.list(event.id),
   );
   const contracts = useResource(["event-contracts", event.id], () => proposalsApi.contracts(event.id));
@@ -155,7 +158,7 @@ function ProposalRow({
       <span className="proposal-row-title">
         <button type="button" className="table-link proposal-row-open" onClick={onOpen}><strong>{proposal.title}</strong></button>
         <small>
-          {proposal.assignedSalesperson?.name || <T id="event-proposals.proposal-row.no-salesperson">No salesperson</T>} ·{" "}
+          <SalespersonName id={proposal.assignedSalesperson?.id ?? null} name={proposal.assignedSalesperson?.name} /> ·{" "}
           {proposal.currentVersion
             ? <T id="event-proposals.proposal-row.version" values={{ currentVersion: proposal.currentVersion }}>{"Version {currentVersion}"}</T>
             : <T id="event-proposals.proposal-row.no-version-yet">No version yet</T>}

@@ -8,6 +8,7 @@ import { asLatest, gridProblems, REFERENCE_SCREEN_PX, SHARE_TOTAL } from "./page
 import { MAX_TABLE_FILTERS, tableFilterItemSchema } from "./table-filters";
 import { conditionProblem, showWhenSchema, type Condition } from "./show-when";
 import { pageDefaultsProblems, pageDefaultsSchema } from "./page-defaults";
+import { glanceFieldsSchema } from "./glance";
 
 // Saved page layouts (FLOW-253): one LayoutDoc per page, shared by everyone, live
 // on Save through the same live-edit session as wording (FLOW-240). Table column
@@ -523,6 +524,7 @@ function schemasFor<G extends z.ZodType>(grid: G) {
     .refine(insideGrid, gridMessage);
   const fieldBoxes = fieldBoxesFor(grid);
   const docShape = {
+    glance: glanceFieldsSchema.optional(),
     // FLOW-587: the fixed page band is outside the grid. It can only be hidden.
     pageHeader: z.object({
       hidden: z.boolean().optional(),
@@ -717,6 +719,7 @@ export const controlColumns = new Set(["actions"]);
 // field-box cards.
 export const recordPages: Record<string, { source: SourceKey; fieldCards: string[] }> = {
   "events.detail": { source: "events", fieldCards: ["event-facts"] },
+  "events.operations": { source: "events", fieldCards: ["event-facts"] },
   "clients.detail": { source: "clients", fieldCards: ["client-facts"] },
   "venues.detail": { source: "venues", fieldCards: ["venue-facts"] },
   "vendors.detail": { source: "vendors", fieldCards: ["vendor-facts"] },
@@ -777,7 +780,7 @@ export const builtinCards: Record<string, CardConfig> = {
     limit: 20,
     display: { type: "table", columns: [{ key: "title" }, { key: "assignees" }, { key: "dueAt" }, { key: "status" }] },
   },
-  "events.detail/tasks": {
+  "events.operations/tasks": {
     title: "Tasks",
     source: { type: "related", relation: "tasks" },
     filters: [],
@@ -864,6 +867,9 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
   // FLOW-593: a page's own defaults never set the Page title's size.
   for (const message of pageDefaultsProblems(doc.defaults)) problems.push({ path: "defaults.texts.pageTitle", message });
   const recordSource = recordPages[pageKey]?.source ?? null;
+  if (doc.glance) for (const field of doc.glance) {
+    if (!recordSource || !fieldDef(recordSource, field)) problems.push({ path: "glance", message: `Unknown glance field "${field}".` });
+  }
   const ids = new Set<string>();
   let cards = 0;
   const checkCard = (card: CardConfig, path: string) => {

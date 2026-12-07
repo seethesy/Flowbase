@@ -35,6 +35,7 @@ test("regenerating adds drinks and associated items, asks for a Subitem and offe
       { sourceType: "recipe", sourceId: dish.id, items: [row("Chafing Dish", null)] },
     ]);
   });
+  await browserDb((db) => db.insert(s.eventCardChoices).values({ eventId: fallGala().id, cardId: "bar-pull-list", shown: false }));
   await page.goto(`/#/events/${fallGala().id}`);
   const rental = page.locator('[data-pull-list="rental"]');
   await rental.getByRole("heading", { name: "Rental Pull List" }).scrollIntoViewIfNeeded();

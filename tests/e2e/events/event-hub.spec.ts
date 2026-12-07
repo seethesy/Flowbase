@@ -18,7 +18,7 @@ test("the event hub opens from the client page and the event list", async ({
   await expect(
     page.getByRole("heading", { name: "Fall gala", level: 1 }),
   ).toBeVisible();
-  for (const section of ["Event details", "Client", "Event files"])
+  for (const section of ["Event details", "Client", "Notes"])
     await expect(
       page.getByRole("heading", { name: section, exact: true }),
     ).toBeVisible();
@@ -26,7 +26,7 @@ test("the event hub opens from the client page and the event list", async ({
     page.getByText("Olivia Bennett (point of contact)", { exact: true }),
   ).toBeVisible();
 
-  await page.getByRole("link", { name: "Open client" }).click();
+  await page.locator('[data-block-id="client"]').getByRole("link", { name: "Juniper & Co.", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Juniper & Co.", level: 1 }),
   ).toBeVisible();
@@ -36,7 +36,7 @@ test("the event hub opens from the client page and the event list", async ({
   // A row opens the event's page (FLOW-614).
   await page.locator(".calendar-events-table").getByRole("row", { name: /Fall gala/ }).getByRole("cell").nth(3).click();
   await expect(
-    page.getByRole("heading", { name: "Event files", exact: true }),
+    page.getByRole("heading", { name: "Notes", exact: true }),
   ).toBeVisible();
 });
 
@@ -51,8 +51,8 @@ test("All events, the /events address and archiving open Events › Overview (FL
   await page.goto(`/#/events/${fallGala().id}`);
   await page.getByRole("link", { name: "← All events" }).click();
   await expect(page).toHaveURL(/#\/events\/overview$/);
-  // AC3: archiving returns to the Overview.
-  await page.goto(`/#/events/${fallGala().id}`);
+  // AC3: archiving from Operations returns to the Overview.
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.locator(".record-heading").getByRole("button", { name: "Archive", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Confirm" }).click();
   await expect(page).toHaveURL(/#\/events\/overview$/);
@@ -63,55 +63,34 @@ test("All events, the /events address and archiving open Events › Overview (FL
 test("edits the event's fields in place in each card and keeps them after a reload (FLOW-335)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  const heading = page.locator(".record-heading");
-  await heading.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
   const card = (name: string) => page.locator("section.panel", { has: page.getByRole("heading", { name, exact: true }) });
-  // AC2: Status has no input here.
-  await expect(card("Event details").locator("[data-readonly]", { hasText: "Status" })).toBeVisible();
-
-  await heading.getByRole("textbox", { name: "Title" }).fill("Fall gala dinner");
-  await setTime(card("Event details"), "End time", "22:30");
-  await card("Event details").getByRole("textbox", { name: "Address" }).fill("1 Elm St, Arlington, VA");
-  await card("Event details").getByRole("spinbutton", { name: "Guests" }).fill("150");
-  // An input with suggestions (a datalist) is a combobox.
-  await card("Event details").getByRole("combobox", { name: "Dress code" }).fill("Black tie");
-  await setTime(card("Event details"), "Arrival at venue", "15:00");
-  await card("Event details").getByRole("textbox", { name: "Areas, one per line" }).fill("Ballroom\nTerrace");
-  await card("Notes").getByRole("textbox", { name: "Internal" }).fill("Loading dock on the left.");
-  await heading.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(heading.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
-
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Fall gala dinner", level: 1 })).toBeVisible();
   const details = card("Event details");
+  await details.getByRole("button", { name: "Edit", exact: true }).click();
+  await setTime(details, "End time", "22:30");
+  await details.getByRole("textbox", { name: "Address" }).fill("1 Elm St, Arlington, VA");
+  await details.getByRole("spinbutton", { name: "Guests" }).fill("150");
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(details.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await card("Notes").getByRole("button", { name: "Edit", exact: true }).click();
+  await card("Notes").getByRole("textbox", { name: "Internal" }).fill("Loading dock on the left.");
+  await card("Notes").getByRole("button", { name: "Save", exact: true }).click();
+  await page.reload();
   await expect(details).toContainText("10:30 PM");
   await expect(details).toContainText("1 Elm St, Arlington, VA");
   await expect(details).toContainText("150");
-  await expect(details).toContainText("Black tie");
-  await expect(details).toContainText("3:00 PM");
-  await expect(details).toContainText("Ballroom, Terrace");
   await expect(card("Notes")).toContainText("Loading dock on the left.");
 });
 
 test("Cancel on the event page discards the changes in every card (FLOW-335 AC3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  const heading = page.locator(".record-heading");
-  await heading.getByRole("button", { name: "Edit", exact: true }).click();
-  await heading.getByRole("textbox", { name: "Title" }).fill("Renamed");
-  await page.getByRole("textbox", { name: "Address" }).fill("Elsewhere");
-  await page.getByRole("textbox", { name: "Transportation" }).fill("Truck");
-  await heading.getByRole("button", { name: "Cancel", exact: true }).click();
+  const details = page.locator('[data-block-id="event-details"]');
+  await details.getByRole("button", { name: "Edit", exact: true }).click();
+  await details.getByRole("textbox", { name: "Address" }).fill("Elsewhere");
+  await details.getByRole("button", { name: "Cancel", exact: true }).click();
   await answerDialog(page, "Discard");
-  await expect(page.getByRole("heading", { name: "Fall gala", level: 1 })).toBeVisible();
-  const details = page.locator("section.panel", { has: page.getByRole("heading", { name: "Event details", exact: true }) });
-  await expect(details.getByText("100 Garden Way, Arlington, VA", { exact: true })).toBeVisible();
+  await expect(details).toContainText("100 Garden Way, Arlington, VA");
   await expect(page.getByText("Elsewhere")).toHaveCount(0);
-  const notes = page.locator("section.panel", { has: page.getByRole("heading", { name: "Notes", exact: true }) });
-  await expect(notes.getByText("Truck", { exact: true })).toHaveCount(0);
-  await expect(notes.getByRole("textbox")).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Fall gala", level: 1 })).toBeVisible();
-  await expect(details.getByText("100 Garden Way, Arlington, VA", { exact: true })).toBeVisible();
+  await expect(details).toContainText("100 Garden Way, Arlington, VA");
 });

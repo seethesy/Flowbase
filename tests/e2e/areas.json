@@ -268,6 +268,7 @@
         "shared/live-edit-renames.ts",
         "shared/nav-visibility-schema.ts",
         "shared/nav-visibility.ts",
+        "shared/glance.ts",
         "shared/page-grid.ts",
         "shared/page-grid-v4.ts",
         "shared/grid-tracks.ts",

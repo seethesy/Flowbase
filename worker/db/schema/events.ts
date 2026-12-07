@@ -319,6 +319,13 @@ export const readinessResponses = pgTable("readiness_responses", {
   uniqueIndex("readiness_responses_event_key_idx").on(table.eventId, table.checkKey),
   oneOf("readiness_responses_state_check", table.state, ["answered", "dismissed"]),
 ]).enableRLS();
+// FLOW-603: questions asked by people alongside automatically generated checks.
+export const readinessQuestions = pgTable("readiness_questions", {
+  ...baseColumns(),
+  eventId: uuid("event_id").notNull(),
+  question: text("question").notNull(),
+  dueAt: timestamptz("due_at"),
+}, (table) => [index("readiness_questions_event_idx").on(table.eventId)]).enableRLS();
 // The pull list (FLOW-134): one per event, with a scheduled pull time. FLOW-489:
 // its lines sit on three lists (Rental, Bar, Misc), each with its own pullers
 // (pull_list_pullers); the schedule stays one per event.

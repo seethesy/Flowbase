@@ -59,6 +59,8 @@ export const eventFields: SourceDef = {
     { key: "serviceType", label: "Service type", type: "text", sortable: true, filterable: true },
     { key: "foodServiceStyle", label: "Food service style", type: "text", sortable: true, filterable: true },
     { key: "guestCount", label: "Guests", type: "number", sortable: true, filterable: true },
+    { key: "staff", label: "Staff", type: "text" },
+    { key: "readiness", label: "Readiness", type: "text" },
     { key: "servingsCount", label: "Servings", type: "number", sortable: true, filterable: true },
     { key: "assignedSalespersonId", label: "Salesperson", type: "person", sortable: true, filterable: true },
     { key: "productionLeadId", label: "Production Lead", type: "person", sortable: true, filterable: true },

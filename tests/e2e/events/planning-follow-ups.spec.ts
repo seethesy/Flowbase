@@ -9,7 +9,7 @@ import * as s from "../../../worker/db/schema";
 
 test("starting planning shows every step progress and creates a BEO", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.getByRole("button", { name: "Start planning", exact: true }).click();
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(page.getByText("Create the BEO draft")).toBeVisible();
@@ -35,7 +35,7 @@ test("pull lines can be checked off and given a section on a phone", async ({ pa
     ]);
   });
   await page.goto(`/#/events/${fallGala().id}`);
-  await expect(page.getByText("Readiness check: Missing schedule — set the pull date, time and pullers.")).toBeVisible();
+  await expect(page.locator('[data-pull-list="rental"]').getByText("Readiness check: Missing schedule — set the pull date, time and pullers.")).toBeVisible();
   // FLOW-478: the line's section and status are in its ⋯ menu.
   await page.getByRole("button", { name: "More for Lantern" }).click();
   await choose(page.getByRole("combobox", { name: "Section of Lantern" }), defaultSections[0].id);
@@ -43,6 +43,8 @@ test("pull lines can be checked off and given a section on a phone", async ({ pa
   await choose(page.getByRole("combobox", { name: "Status of Lantern" }), "pulled");
   await expect(page.getByRole("combobox", { name: "Status of Lantern" })).toHaveAttribute("data-value", "pulled");
   await expect(page.getByRole("button", { name: "Cross off Lantern" })).toHaveAttribute("aria-pressed", "true");
+  // FLOW-601: the event's Tasks card, which warns about TBD pull quantities, is on Operations.
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await expect(page.getByText("Production list: pull quantity TBD for Vase.")).toBeVisible();
 });
 

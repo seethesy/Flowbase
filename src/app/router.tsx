@@ -38,6 +38,7 @@ const LeadDashboardPage = lazy(() =>
 const EventDetail = lazy(() =>
   import("../features/events/event-detail").then((module) => ({ default: module.EventDetail })),
 );
+const EventOperationsPage = lazy(() => import("../features/events/event-operations").then((module) => ({ default: module.EventOperationsPage })));
 const EventBeoPage = lazy(() =>
   import("../features/beo/event-beo").then((module) => ({ default: module.EventBeoPage })),
 );
@@ -340,6 +341,7 @@ export const getRouter = () =>
         { path: "/events", element: <LegacyRoute to="/events/overview" /> },
         { path: "/events/overview", element: <CalendarPage /> },
         { path: "/events/:id", element: <EventDetail /> },
+        { path: "/events/:id/operations", element: <EventOperationsPage /> },
         { path: "/events/:id/beo/:beoId", element: <EventBeoPage /> },
         { path: "/calendar", element: <LegacyRoute to="/events/overview" /> },
         { path: "/beos", element: <BeoListPage /> },

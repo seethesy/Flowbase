@@ -81,30 +81,32 @@ test("event created at a venue picks up its address and areas, then edits", asyn
   await expect(
     page.getByRole("heading", { name: "Fall gala", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByText("100 Garden Way, Arlington, VA", { exact: true })).toBeVisible();
-  await expect(page.getByText("Inside Tent, Outside Tent", { exact: true })).toBeVisible();
+  // FLOW-601: Event details edits as its own card; areas live on Operations.
+  const details = page.locator('[data-block-id="event-details"]');
+  await expect(details.getByText("100 Garden Way, Arlington, VA", { exact: true })).toBeVisible();
 
-  // Edit mode edits the event in place (FLOW-335), not in a drawer.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // Card edit edits the event in place (FLOW-335, FLOW-601), not in a drawer.
+  await details.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("spinbutton", { name: "Guests" }).fill("120");
+  await details.getByRole("spinbutton", { name: "Guests" }).fill("120");
   // Status changes in the dropdown under the title, not in Edit mode (FLOW-56,
   // FLOW-350).
-  const details = page.locator("section.panel", { has: page.getByRole("heading", { name: "Event details" }) });
-  await expect(details.locator("[data-readonly]", { hasText: "Status" }).getByRole("combobox")).toHaveCount(0);
-  await page.locator(".record-heading").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(details.getByRole("combobox", { name: "Event status" })).toHaveCount(0);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("spinbutton", { name: "Guests" })).toHaveCount(0);
-  await expect(page.getByText("120", { exact: true })).toBeVisible();
+  await expect(details.getByText("120", { exact: true })).toBeVisible();
 
   // The status is a pill picker (FLOW-251) under the title (FLOW-350).
-  const status = page.locator(".record-heading").getByRole("combobox", { name: "Event status" });
+  const status = page.locator("#main-content").getByRole("combobox", { name: "Event status" });
   await status.click();
   // Lost asks why (FLOW-375: the lead's lost reason).
   page.once("dialog", (dialog) => void dialog.accept("Went with another caterer"));
   await page.getByRole("option", { name: "Lost" }).click();
   await expect(status).toHaveAttribute("data-value", "lost");
   await expect(page.getByRole("heading", { name: "Status", exact: true })).toHaveCount(0);
-  // Its history is in the History card (FLOW-350 A1).
+  // The areas and the History card (FLOW-350 A1) are on Operations (FLOW-601).
+  await page.goto(`${page.url().split("?")[0]}/operations`);
+  await expect(page.getByText("Inside Tent, Outside Tent", { exact: true })).toBeVisible();
   const history = page.getByRole("list", { name: "Status history" });
   await expect(history.getByText("Inquiry → Lost")).toBeVisible();
 });

@@ -22,7 +22,7 @@ test("returns 38 of 40 chairs with 2 damaged and finishes the event", async ({ p
       status: "loaded",
     });
   });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.getByRole("heading", { name: "Closeout and returns" }).scrollIntoViewIfNeeded();
   await page.getByLabel("Chiavari Chair returned").fill("38");
   await page.getByLabel("Chiavari Chair damaged").fill("2");

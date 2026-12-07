@@ -11,7 +11,7 @@ const card = (page: import("@playwright/test").Page, name: string) =>
 test("an unavailable field leaves the Event page and Edit mode, and comes back when re-enabled (FLOW-387 AC1-AC4)", async ({ page }) => {
   const seeded = lead({ name: "Maya Ortiz", source: "Bark", budget: "$12,000" });
   await seedLeads([seeded]);
-  await page.goto(`/#/events/${seeded.id}`);
+  await page.goto(`/#/events/${seeded.id}/operations`);
   await expect(card(page, "Lead contact")).toContainText("$12,000");
 
   await page.goto("/#/settings?view=events");
@@ -23,7 +23,7 @@ test("an unavailable field leaves the Event page and Edit mode, and comes back w
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 
   // AC1: gone from the Event page; AC2: no input in Edit mode.
-  await page.goto(`/#/events/${seeded.id}`);
+  await page.goto(`/#/events/${seeded.id}/operations`);
   await expect(card(page, "Lead contact")).toBeVisible();
   await expect(card(page, "Lead contact")).not.toContainText("Budget");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -35,6 +35,6 @@ test("an unavailable field leaves the Event page and Edit mode, and comes back w
   await page.getByRole("table", { name: "Event fields" }).getByRole("checkbox", { name: "Budget available", exact: true }).check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-  await page.goto(`/#/events/${seeded.id}`);
+  await page.goto(`/#/events/${seeded.id}/operations`);
   await expect(card(page, "Lead contact")).toContainText("$12,000");
 });

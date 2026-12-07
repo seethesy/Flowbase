@@ -3,11 +3,11 @@ import type { Actor } from "../../../shared/access";
 import { mayRespondToReadiness, mayViewAllProduction } from "../../../shared/policy";
 import type { ReadinessCheck } from "../../../shared/readiness";
 import type { z } from "zod";
-import type { readinessResponseSchema } from "../../../shared/readiness";
+import type { readinessResponseSchema, readinessQuestionSchema } from "../../../shared/readiness";
 import { addLocalDays, utcToBusinessTime } from "../../../shared/time";
 import { businessDefaultsSchema } from "../../../shared/settings";
 import type { Db, DbLike } from "../../db/client";
-import { eventShifts, eventStaffSlots, events, allInventoryItems, kitchenMenuLines, kitchenMenus, pullListLines, pullLists, readinessResponses, recipes, settings, taskAssignees, tasks, truckAssignments, trucks } from "../../db/schema";
+import { eventShifts, eventStaffSlots, events, allInventoryItems, kitchenMenuLines, kitchenMenus, pullListLines, pullLists, readinessResponses, readinessQuestions, users, recipes, settings, taskAssignees, tasks, truckAssignments, trucks } from "../../db/schema";
 import { ApiError, forbidden, notFound } from "../../hono";
 import { visibleEvents } from "./events";
 import { eventsProposalLines } from "./pull-list";
@@ -40,8 +40,8 @@ export async function getReadinessForEvents(db: DbLike, actor: Actor, eventIds: 
   }
   if (!eventRows.length) return result;
   const ids = eventRows.map((event) => event.id);
-  const [taskRows, pullRows, truckRows, slotRows, dishRows, proposalLines, responseRows, settingRows] = await Promise.all([
-    db.select({ id: tasks.id, eventId: tasks.eventId, title: tasks.title, assigneeId: taskAssignees.userId }).from(tasks)
+  const [taskRows, pullRows, truckRows, slotRows, dishRows, proposalLines, responseRows, settingRows, questionRows, peopleRows] = await Promise.all([
+    db.select({ id: tasks.id, eventId: tasks.eventId, title: tasks.title, dueAt: tasks.dueAt, askedAt: tasks.createdAt, assigneeId: taskAssignees.userId }).from(tasks)
       .leftJoin(taskAssignees, and(eq(taskAssignees.taskId, tasks.id), isNull(taskAssignees.archivedAt)))
       .where(and(inArray(tasks.eventId, ids), eq(tasks.type, "production"), isNull(tasks.archivedAt))),
     db.select().from(pullLists).where(and(inArray(pullLists.eventId, ids), isNull(pullLists.archivedAt))),
@@ -58,6 +58,8 @@ export async function getReadinessForEvents(db: DbLike, actor: Actor, eventIds: 
     eventsProposalLines(db, ids),
     db.select().from(readinessResponses).where(and(inArray(readinessResponses.eventId, ids), isNull(readinessResponses.archivedAt))),
     db.select({ value: settings.value }).from(settings).where(eq(settings.key, "defaults")),
+    db.select().from(readinessQuestions).where(and(inArray(readinessQuestions.eventId, ids), isNull(readinessQuestions.archivedAt))),
+    db.select({ id: users.id, name: users.name }).from(users),
   ]);
   const pullByEvent = new Map<string, typeof pullRows[number]>();
   for (const row of pullRows) if (!pullByEvent.has(row.eventId)) pullByEvent.set(row.eventId, row);
@@ -69,6 +71,7 @@ export async function getReadinessForEvents(db: DbLike, actor: Actor, eventIds: 
     .where(and(inArray(pullListLines.pullListId, pullIds), isNull(pullListLines.archivedAt))) : [];
   const defaults = businessDefaultsSchema.parse(settingRows[0]?.value ?? {});
   const today = utcToBusinessTime(now).date;
+  const names = new Map(peopleRows.map((person) => [person.id, person.name]));
   for (const event of eventRows) {
     const eventId = event.id;
     const pull = pullByEvent.get(eventId);
@@ -91,12 +94,21 @@ export async function getReadinessForEvents(db: DbLike, actor: Actor, eventIds: 
       proposalLines: proposalLines.get(eventId) ?? [] };
     const eventDate = utcToBusinessTime(event.startsAt).date;
     const responseByKey = new Map(responseRows.filter((row) => row.eventId === eventId).map((row) => [row.checkKey, row]));
-    result.set(eventId, [responsibility, schedule, resource, quantity, dataGaps].flatMap((rule) => rule(facts))
+    const automatic = [responsibility, schedule, resource, quantity, dataGaps].flatMap((rule) => rule(facts))
       .filter((finding) => today >= addLocalDays(eventDate, -defaults.readinessStartDays[finding.kind]))
       .map((finding) => {
+        const relatedTask = finding.key.startsWith("task:") ? taskRows.find((task) => task.eventId === eventId && finding.key === `task:${task.id}`) : undefined;
+        return { ...finding, dueAt: relatedTask?.dueAt?.toISOString() ?? null, askedAt: relatedTask?.askedAt.toISOString() ?? event.createdAt.toISOString(), askedByName: "System" };
+      });
+    const manual = questionRows.filter((question) => question.eventId === eventId).map((question) => ({
+      key: `manual:${question.id}`, kind: "data_gap" as const, question: question.question, signature: question.id,
+      dueAt: question.dueAt?.toISOString() ?? null, askedAt: question.createdAt.toISOString(), askedByName: names.get(question.createdBy ?? "") ?? "Unknown user",
+    }));
+    result.set(eventId, [...automatic, ...manual].map((finding) => {
         const response = responseByKey.get(finding.key);
         const current = response?.signature === finding.signature ? response : null;
         return { ...finding, state: current?.state ?? "open", response: current?.response ?? null,
+          respondedByName: current ? names.get(current.respondedBy) ?? "Unknown user" : null,
           respondedBy: current?.respondedBy ?? null, respondedAt: current?.respondedAt.toISOString() ?? null };
       }));
   }
@@ -113,6 +125,11 @@ export async function respondToReadiness(db: Db, actor: Actor, eventId: string, 
   const check = checks.find((row) => row.key === key);
   if (!check) throw notFound("Readiness check");
   if (check.signature !== input.signature) throw new ApiError(409, "STALE", "This check changed. Reload and respond again.");
+  if (input.state === "open") {
+    await db.delete(readinessResponses).where(and(eq(readinessResponses.eventId, eventId), eq(readinessResponses.checkKey, key)));
+    return getReadiness(db, actor, eventId, now);
+  }
+  if (input.state === "answered" && !input.response.trim()) throw new ApiError(400, "INVALID_INPUT", "Enter an answer.");
   await db.insert(readinessResponses).values({ eventId, checkKey: key, signature: input.signature,
     state: input.state, response: input.response, respondedBy: actor.userId, respondedAt: now,
     createdBy: actor.userId, updatedBy: actor.userId })
@@ -120,4 +137,12 @@ export async function respondToReadiness(db: Db, actor: Actor, eventId: string, 
       set: { signature: input.signature, state: input.state, response: input.response,
         respondedBy: actor.userId, respondedAt: now, updatedBy: actor.userId } });
   return getReadiness(db, actor, eventId, now);
+}
+
+export async function askReadinessQuestion(db: Db, actor: Actor, eventId: string, input: z.output<typeof readinessQuestionSchema>) {
+  await getReadiness(db, actor, eventId);
+  const [event] = await db.select({ productionLeadId: events.productionLeadId }).from(events).where(eq(events.id, eventId));
+  if (!event || !mayRespondToReadiness(actor, event.productionLeadId)) throw forbidden();
+  await db.insert(readinessQuestions).values({ eventId, question: input.question, dueAt: input.dueAt ? new Date(input.dueAt) : null, createdBy: actor.userId, updatedBy: actor.userId });
+  return getReadiness(db, actor, eventId);
 }

@@ -331,7 +331,7 @@ const recordBases: Record<string, RecordKind | NavLabel> = {
 // lists them (FLOW-472).
 const passThrough = new Set(["/inventory/counts", "/settings/imports", "/settings/imports/files", "/settings/imports/log"]);
 // Pages below a record, e.g. an event's BEO.
-const recordChildren: Record<string, NavLabel> = { beo: { copyId: "beo", label: "BEO" } };
+const recordChildren: Record<string, NavLabel> = { operations: { copyId: "operations", label: "Operations" }, beo: { copyId: "beo", label: "BEO" } };
 
 // The tab's own rule: its area permission or `visible` check.
 export function canSee(tab: NavTab, actor: Actor | null) {

@@ -949,7 +949,6 @@
     "event-proposals.proposal-row.approved": [],
     "event-proposals.proposal-row.awaiting-approval": [],
     "event-proposals.proposal-row.new-from-template": [],
-    "event-proposals.proposal-row.no-salesperson": [],
     "event-proposals.proposal-row.no-version-yet": [],
     "event-proposals.proposal-row.unfinished": [],
     "event-proposals.proposal-row.version": [
@@ -1063,12 +1062,14 @@
     "events.closing-confirm.confirm": [],
     "events.closing-confirm.payment-method": [],
     "events.closing-confirm.title": [],
+    "events.docs.active-proposal": [],
     "events.docs.beo": [],
     "events.docs.contract": [],
     "events.docs.missing.beo": [],
     "events.docs.missing.contract": [],
     "events.docs.missing.payment": [],
     "events.docs.missing.proposal": [],
+    "events.docs.none-yet": [],
     "events.docs.payment": [],
     "events.docs.proposal": [],
     "events.docs.title": [],
@@ -1106,6 +1107,7 @@
     "events.event-detail.restore": [],
     "events.event-detail.save": [],
     "events.event-detail.transportation": [],
+    "events.event-detail.venue": [],
     "events.event-detail.will-be-hidden-from-the": [
       "title"
     ],
@@ -1140,6 +1142,16 @@
     "events.event-status-panel.show-older-changes": [],
     "events.event-status-panel.status-history": [],
     "events.event-table.events": [],
+    "events.glance.readiness": [
+      "count"
+    ],
+    "events.glance.staff": [
+      "filled",
+      "total"
+    ],
+    "events.navigation.operations": [],
+    "events.operations.back": [],
+    "events.operations.open-event": [],
     "events.quick-client.add-anyway": [],
     "events.quick-client.add-client": [],
     "events.quick-client.cancel": [],
@@ -1160,6 +1172,10 @@
     "events.record-warnings.warnings": [
       "count"
     ],
+    "events.salesperson.change": [],
+    "events.salesperson.unassign": [],
+    "events.salesperson.unassigned": [],
+    "events.salesperson.unknown": [],
     "events.unsent-alert.already-sent": [],
     "events.unsent-alert.dismiss": [],
     "events.unsent-alert.payment": [],
@@ -1177,6 +1193,8 @@
     "forms.record-form.save": [
       "kind"
     ],
+    "glance.title": [],
+    "glance.when": [],
     "heading-overview.documents.eyebrow": [],
     "heading-overview.documents.title": [],
     "heading-overview.empty.admin": [],
@@ -2344,21 +2362,17 @@
     "photos.upload.title": [],
     "photos.upload.type-photo": [],
     "photos.upload.upload": [],
-    "production.event-production-section.answer": [],
     "production.event-production-section.complete": [
       "percent"
     ],
-    "production.event-production-section.dismiss": [],
     "production.event-production-section.no-assigned-production-items-yet": [],
     "production.event-production-section.of-items": [
       "complete",
       "total"
     ],
-    "production.event-production-section.open": [],
     "production.event-production-section.production-list": [],
-    "production.event-production-section.readiness-questions": [],
+    "production.operations": [],
     "production.overview.add-to-order-list": [],
-    "production.overview.cancel": [],
     "production.overview.items.one": [
       "count"
     ],
@@ -2368,10 +2382,6 @@
     "production.overview.next-days": [
       "days"
     ],
-    "production.overview.readiness-questions": [
-      "count"
-    ],
-    "production.overview.save-answer": [],
     "production.overview.today-date": [
       "date"
     ],
@@ -2576,6 +2586,30 @@
     "purchasing.page.order-lists": [],
     "purchasing.page.status-moves-through": [],
     "purchasing.table.order-lists": [],
+    "readiness.all": [],
+    "readiness.ask": [],
+    "readiness.asked-by": [
+      "name",
+      "time"
+    ],
+    "readiness.cancel": [],
+    "readiness.counts": [
+      "open",
+      "overdue"
+    ],
+    "readiness.dismiss": [],
+    "readiness.due": [
+      "date"
+    ],
+    "readiness.due-date": [],
+    "readiness.question": [],
+    "readiness.reopen": [],
+    "readiness.responded-by": [
+      "name",
+      "time"
+    ],
+    "readiness.save-question": [],
+    "readiness.title": [],
     "recipe-books.client-dish.allergen-note": [],
     "recipe-books.client-dish.allergens": [],
     "recipe-books.client-dish.dietary-tags": [],
@@ -4030,6 +4064,9 @@
     "payroll.pay.",
     "proposals.proposals.",
     "purchasing.table.",
+    "readiness.filter.",
+    "readiness.group.",
+    "readiness.state.",
     "recipes.recipe-list.",
     "recipes.tag-choices.",
     "sales.analytics.",
@@ -4180,34 +4217,45 @@
     },
     "events.detail": {
       "blocks": [
+        "at-a-glance",
         "bar-pull-list",
+        "client",
+        "drinks",
+        "event-details",
+        "event-notes",
+        "kitchen-menu",
+        "misc-pull-list",
+        "payments",
+        "production",
+        "proposal",
+        "rental-pull-list",
+        "staff",
+        "venue"
+      ],
+      "fieldCards": [
+        "event-facts"
+      ]
+    },
+    "events.operations": {
+      "blocks": [
         "beo",
         "booking",
-        "client",
         "closeout",
         "communication-log",
         "consumable-needs",
-        "drinks",
         "equipment-holds",
         "event-details",
         "event-notes",
         "files",
         "history",
-        "kitchen-menu",
         "lead-assignment",
         "lead-contact",
         "lead-duplicates",
         "lead-notes",
         "lead-payload",
         "lead-source",
-        "misc-pull-list",
-        "payments",
         "planning",
-        "production",
-        "proposal",
-        "rental-pull-list",
         "rental-requests",
-        "staff",
         "tasks",
         "timeline",
         "trucks"

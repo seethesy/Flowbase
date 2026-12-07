@@ -294,7 +294,8 @@ test("event table changes an event's status with the pill dropdown", async ({ pa
 test("an event's Tasks section changes a task's status in place", async ({ page }) => {
   const event = { ...fallGala(), date: "2026-09-17", startTime: "18:00" };
   await seedRecords({ clients: [juniper()], events: [event] });
-  await page.goto(`/#/events/${event.id}`);
+  // FLOW-601: the event's Tasks card is on Operations.
+  await page.goto(`/#/events/${event.id}/operations`);
   await page.getByRole("button", { name: "Add task", exact: true }).click();
   const drawer = page.getByRole("dialog");
   await drawer.getByLabel("Title").fill("Fold napkins");

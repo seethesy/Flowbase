@@ -1,9 +1,9 @@
 import { Hono } from "hono";
-import { readinessResponseSchema } from "../../../shared/readiness";
+import { readinessResponseSchema, readinessQuestionSchema } from "../../../shared/readiness";
 import { requirePermission } from "../../auth";
 import { idParam, parseBody, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
 import { getProductionList, getProductionOverview } from "../../records/events/production";
-import { getReadiness, respondToReadiness } from "../../records/events/readiness";
+import { askReadinessQuestion, getReadiness, respondToReadiness } from "../../records/events/readiness";
 
 export function productionRoutes(options: { withDb?: RunWithDb }) {
   const routes = new Hono<AppEnv>();
@@ -21,6 +21,11 @@ export function productionRoutes(options: { withDb?: RunWithDb }) {
   routes.get("/events/:id/readiness", requirePermission("production.read"), async (c) => {
     const eventId = idParam(c, "Event");
     return c.json(await record(c, (db, actor) => getReadiness(db, actor, eventId)));
+  });
+  routes.post("/events/:id/readiness", requirePermission("production.read"), async (c) => {
+    const eventId = idParam(c, "Event");
+    const input = await parseBody(c, readinessQuestionSchema);
+    return c.json(await record(c, (db, actor) => askReadinessQuestion(db, actor, eventId, input)));
   });
   routes.post("/events/:id/readiness/:key", requirePermission("production.read"), async (c) => {
     const eventId = idParam(c, "Event");

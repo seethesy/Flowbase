@@ -7,6 +7,21 @@ import { T, useCopy } from "../../app/copy";
 import { ErrorText } from "../../components/shared";
 import { eventsApi } from "../../services/core";
 import "./event-docs.css";
+import { Dropdown } from "../../components/ui/Dropdown";
+import { useNavigate } from "react-router-dom";
+
+export function EventDocsMenu({ eventId }: { eventId: string }) {
+  const docs = useResource(["event-docs", eventId], () => eventsApi.docs(eventId));
+  const navigate = useNavigate();
+  return <span><Dropdown aria-label="Documents" value="" summary={<T id="events.docs.title">Documents</T>}
+    options={(["contract", "proposal", "payment", "beo"] as const).flatMap((type) => {
+      const link = docs.data?.[type];
+      if (!link?.allowed) return [];
+      return [{ value: type, disabled: !link.url, label: <>{type === "proposal" ? <T id="events.docs.active-proposal">Active proposal</T> : labels[type]}{!link.url && <> · <T id="events.docs.none-yet">None yet</T></>}</> }];
+    })}
+    onValueChange={(type) => { const url = docs.data?.[type as EventDocType]?.url; if (url) navigate(url); }} />
+    <ErrorText message={docs.error} /></span>;
+}
 
 // The Event Details Documents row (FLOW-379, FLOW-447): Proposal, Contract,
 // Payment and BEO as four equal buttons. One with a document opens its page in

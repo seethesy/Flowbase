@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
 import {
   hiddenEventCards,
@@ -7,7 +7,7 @@ import {
   type EventCardState,
 } from "../../../shared/event-cards";
 import type { DbLike, Db } from "../../db/client";
-import { eventCardChoices } from "../../db/schema";
+import { eventCardChoices, proposals, proposalVersions, eventDrinks } from "../../db/schema";
 import { can } from "../../policy";
 import { businessDefaults } from "../beo/beo-parts";
 import { findVisibleEvent, lockVisibleEvent } from "./events";
@@ -24,15 +24,23 @@ export async function eventCardChoicesOf(db: DbLike, eventId: string): Promise<E
 // pull list printout leave these off.
 export async function hiddenCardsOf(db: DbLike, eventId: string): Promise<string[]> {
   const [choices, defaults] = await Promise.all([eventCardChoicesOf(db, eventId), businessDefaults(db)]);
+  // The event override always wins; otherwise Drinks follows the active proposal.
+  if (choices.drinks === undefined) {
+    const [active] = await db.select({ document: proposalVersions.document }).from(proposals)
+      .leftJoin(proposalVersions, eq(proposalVersions.id, proposals.currentVersionId))
+      .where(and(eq(proposals.eventId, eventId), eq(proposals.active, true), isNull(proposals.archivedAt)));
+    const [drinks] = active ? await db.select({ value: eventDrinks.value }).from(eventDrinks).where(eq(eventDrinks.eventId, eventId)) : [];
+    choices.drinks = Boolean(active && (active.document ? active.document.drinks.length : drinks?.value.packages.length || drinks?.value.custom?.length));
+  }
   return hiddenEventCards(choices, defaults.hiddenEventCards);
 }
 
 export async function getEventCards(db: Db, actor: Actor, eventId: string): Promise<EventCardState> {
   await findVisibleEvent(db, actor, eventId);
-  const [choices, defaults] = await Promise.all([eventCardChoicesOf(db, eventId), businessDefaults(db)]);
+  const [choices, hidden] = await Promise.all([eventCardChoicesOf(db, eventId), hiddenCardsOf(db, eventId)]);
   return {
     choices,
-    hidden: hiddenEventCards(choices, defaults.hiddenEventCards),
+    hidden,
     canEdit: can(actor, "events.write"),
   };
 }

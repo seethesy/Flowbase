@@ -20,7 +20,8 @@ for (const [pageKey, id, name] of sections) {
   test(`FLOW-280: ${pageKey} saves independently for another user`, async ({ page, browser }) => {
     await seedRecords({ clients: [juniper()], events: [fallGala()] });
     await browserDb((db) => db.update(s.events).set({ status: "preparation" }).where(eq(s.events.id, fallGala().id)));
-    await page.goto(`/#/events/${fallGala().id}`);
+    const path = `/#/events/${fallGala().id}${["events.staff", "events.payments"].includes(pageKey) ? "" : "/operations"}`;
+    await page.goto(path);
     await startEditing(page);
     // A second column in its row: the block is half width, then moves (FLOW-458).
     await halfWidthAndMove(page, pageKey, name);
@@ -31,10 +32,10 @@ for (const [pageKey, id, name] of sections) {
     const context = await browser.newContext();
     const other = await context.newPage();
     await mockBrowserAuth(other, { userId: seedUsers.find((u) => u.role === "sales_manager")!.id });
-    await other.goto(`/#/events/${fallGala().id}`);
+    await other.goto(path);
     await expect(other.locator(selector)).toHaveCSS("grid-column-end", "span 1");
     expect(await other.locator(selector).getAttribute("style")).toBe(placed);
-    await expect(other.locator('[data-page-layout="events.detail"]')).toHaveCount(0);
+    await expect(other.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
     await context.close();
   });
 }

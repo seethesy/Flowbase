@@ -77,24 +77,24 @@ test("adds lines from the type-ahead add row with the keyboard and flags a typed
   await openPullList(page);
   // FLOW-489: no Category; the line goes on the card's list.
   await expect(page.getByRole("combobox", { name: "Category" })).toHaveCount(0);
-  await page.getByLabel("New line quantity").fill("4");
+  await card(page, "Rental").getByLabel("New line quantity").fill("4");
   await page.keyboard.press("Tab");
   await page.keyboard.type("chaf");
   await expect(page.getByRole("listbox", { name: "Inventory items" }).getByRole("option")).toHaveText([/^Chafing dish/]);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("combobox", { name: "New line item" })).toHaveValue("Chafing dish");
+  await expect(card(page, "Rental").getByRole("combobox", { name: "New line item" })).toHaveValue("Chafing dish");
   await page.keyboard.press("Tab");
-  await expect(page.getByLabel("New line notes")).toBeFocused();
+  await expect(card(page, "Rental").getByLabel("New line notes")).toBeFocused();
   await page.keyboard.type("spare fuel");
   await page.keyboard.press("Enter");
   await expect(card(page, "Rental").locator(".pull-item")).toHaveText(["Chafing dish"]);
   await expect(page.getByLabel("Notes for Chafing dish")).toHaveValue("spare fuel");
   await expect(page.getByLabel("Quantity of Chafing dish")).toHaveValue("4");
-  await expect(page.getByLabel("New line quantity")).toBeFocused();
+  await expect(card(page, "Rental").getByLabel("New line quantity")).toBeFocused();
 
   // AC4: a typed name that isn't picked is added with a yellow warning.
-  await page.getByRole("combobox", { name: "New line item" }).fill("Balloon arch kit");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await card(page, "Rental").getByRole("combobox", { name: "New line item" }).fill("Balloon arch kit");
+  await card(page, "Rental").getByRole("button", { name: "Add", exact: true }).click();
   // A typed line with no quantity has two warnings: no quantity and not linked.
   const warning = row(page, "Balloon arch kit").locator('[data-warning="unlinked"] .pull-warn-icon');
   await expect(warning).toHaveCount(1);
@@ -153,8 +153,8 @@ test("shows the Rental, Bar and Misc Pull Lists as their own cards with pullers 
   await openPullList(page);
   await expect(page.getByRole("heading", { name: "Rental Pull List" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bar Pull List" })).toBeVisible();
-  // Misc is hidden by default on the event.
-  await expect(page.getByRole("heading", { name: "Misc Pull List" })).toHaveCount(0);
+  // Every pull list is shown by default.
+  await expect(page.getByRole("heading", { name: "Misc Pull List" })).toBeVisible();
   await expect(card(page, "Bar").locator(".pull-item")).toHaveText(["Synthetic ice bins"]);
   await expect(page.getByRole("combobox", { name: "Category" })).toHaveCount(0);
   await expect(page.getByLabel("New group name")).toHaveCount(0);
@@ -176,6 +176,7 @@ test("prints one sheet with a section per shown list and leaves a hidden list of
     { list: "bar", name: "Synthetic ice bins", quantity: 3 },
     { list: "misc", name: "Synthetic vases", quantity: 2 },
   ], ["bar-pull-list"]);
+  await browserDb((db) => db.insert(s.eventCardChoices).values({ eventId: fallGala().id, cardId: "misc-pull-list", shown: false }));
   await openPullList(page);
   await page.evaluate(() => { window.print = () => {}; });
   await card(page, "Rental").getByRole("button", { name: "Print" }).click();
@@ -189,9 +190,9 @@ test("prints one sheet with a section per shown list and leaves a hidden list of
 test("gives the Admin the pullers, schedule, Regenerate and ⋯ details", async ({ page }) => {
   await seedList([{ itemId: chairs().id, name: "Chiavari Chair", quantity: 40, createdBy: seedUsers[1].id }]);
   await openPullList(page);
-  await expect(page.getByRole("button", { name: "Regenerate pull list" })).toBeVisible();
+  await expect(card(page, "Rental").getByRole("button", { name: "Regenerate pull list" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Pullers for the Rental Pull List" })).toBeVisible();
-  await expect(page.getByText("Start pulling (date)")).toBeVisible();
+  await expect(card(page, "Rental").getByText("Start pulling (date)")).toBeVisible();
   await expect(page.getByLabel("Quantity of Chiavari Chair")).toBeEditable();
   await expect(page.getByLabel("Notes for Chiavari Chair")).toBeEditable();
   await page.getByRole("button", { name: "More for Chiavari Chair" }).click();
@@ -214,7 +215,7 @@ databaseTest("gives other staff the simple view: search, check, add and remove t
   await expect(page.getByRole("button", { name: /^More for / })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Regenerate pull list/ })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: /^Pullers for/ })).toHaveCount(0);
-  await expect(page.getByText("Start pulling (date)")).toHaveCount(0);
+  await expect(card(page, "Rental").getByText("Start pulling (date)")).toHaveCount(0);
   await expect(page.getByLabel("Quantity of Chiavari Chair")).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search the Rental Pull List" }).fill("vases");
   await expect(items(page)).toHaveText(["Synthetic vases"]);

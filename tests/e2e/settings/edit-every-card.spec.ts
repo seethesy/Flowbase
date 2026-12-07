@@ -38,7 +38,7 @@ const cardPages: Record<string, { path: () => string; name: string }> = {
   "dashboard.home/all-tasks": { path: () => "/#/", name: "All Tasks" },
   "vendors.detail/vendor-items": { path: () => `/#/vendors/${vendorId}`, name: "Items they supply" },
   "venues.detail/event-history": { path: () => `/#/venues/${venueId}`, name: "Event history" },
-  "events.detail/tasks": { path: () => `/#/events/${fallGala().id}`, name: "Tasks" },
+  "events.operations/tasks": { path: () => `/#/events/${fallGala().id}/operations`, name: "Tasks" },
   "events.detail/proposal": { path: () => `/#/events/${fallGala().id}`, name: "Proposals" },
   "clients.detail/events": { path: () => `/#/clients/${juniper().id}`, name: "Events" },
 };

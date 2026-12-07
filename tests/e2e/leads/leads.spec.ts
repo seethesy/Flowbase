@@ -144,7 +144,7 @@ const card = (page: import("@playwright/test").Page, name: string) =>
 test("edits a field in each lead card on the Event page and keeps it after a reload (FLOW-334/386)", async ({ page }) => {
   const seeded = lead({ name: "Maya Ortiz", source: "Bark", budget: "$12,000", message: "Plated dinner." });
   await seedLeads([seeded]);
-  await page.goto(`/#/events/${seeded.id}`);
+  await page.goto(`/#/events/${seeded.id}/operations`);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   // AC2: First response is calculated: text, no input.
   await expect(card(page, "Lead source").locator("[data-readonly]", { hasText: "First response" })).toBeVisible();
@@ -176,7 +176,7 @@ test("edits a field in each lead card on the Event page and keeps it after a rel
 test("Cancel on the lead cards discards the changes (FLOW-334 AC3)", async ({ page }) => {
   const seeded = lead({ name: "Maya Ortiz", source: "Bark" });
   await seedLeads([seeded]);
-  await page.goto(`/#/events/${seeded.id}`);
+  await page.goto(`/#/events/${seeded.id}/operations`);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await card(page, "Lead contact").getByRole("textbox", { name: "Name", exact: true }).fill("Someone else");
   await choose(page.getByRole("combobox", { name: "Channel" }), { label: "Import" });
@@ -208,7 +208,7 @@ test("edits lead details and requires a lost reason on the Event page", async ({
   // Each fixture call takes a new id, so keep the seeded one.
   const seeded = maya();
   await seedLeads([seeded]);
-  await page.goto(`/#/events/${seeded.id}`);
+  await page.goto(`/#/events/${seeded.id}/operations`);
   await expect(page.getByRole("heading", { name: "Maya Ortiz", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await card(page, "Lead contact").getByLabel("Phone").fill("2025550199");
@@ -237,7 +237,7 @@ test("possible duplicates can be merged from the Event page", async ({ page }) =
   const bark = lead({ name: "Maya Ortiz", source: "Bark", sourceLeadId: "bark-77" });
   const thumbtack = lead({ name: "Maya O.", source: "Thumbtack", sourceLeadId: "tt-88", email: bark.email });
   await seedLeads([bark, thumbtack], [{ leadId: thumbtack.id, matchedLeadId: bark.id, reason: "email" }]);
-  await page.goto(`/#/events/${bark.id}`);
+  await page.goto(`/#/events/${bark.id}/operations`);
   const section = page.locator("section", { hasText: "Possible duplicates" });
   await expect(section.getByRole("link", { name: "Maya O." })).toBeVisible();
   await section.getByRole("button", { name: "Merge into this lead" }).click();
@@ -257,6 +257,7 @@ test("logging a call with a follow-up shows it in the lead's log and creates a t
   await expect(
     page.getByRole("heading", { name: "Maya Ortiz", level: 1 }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Operations", exact: true }).first().click();
   await expect(page.getByText("Nothing logged yet.")).toBeVisible();
 
   await page.getByRole("button", { name: "Log conversation" }).click();

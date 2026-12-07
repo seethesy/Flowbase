@@ -12,7 +12,8 @@ test("the hub links to the BEO page, which refuses another BEO's id", async ({
   const [beo] = await browserDb((db) =>
     db.insert(s.beos).values({ eventId: fallGala().id }).returning(),
   );
-  await page.goto(`/#/events/${fallGala().id}`);
+  // FLOW-601: the event's BEO card is on its Operations page.
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.getByRole("link", { name: "Open BEO page" }).click();
   await expect(page).toHaveURL(new RegExp(`/events/${fallGala().id}/beo/${beo.id}$`));
   await expect(
@@ -38,7 +39,8 @@ test("the BEO page follows the team's layout and saves components and times (FLO
     await db.insert(s.truckAssignments).values({ truckId: truck.id, eventId: fallGala().id,
       departsAt: new Date("2026-11-14T18:00:00Z"), returnsAt: new Date("2026-11-15T05:00:00Z") });
   });
-  await page.goto(`/#/events/${fallGala().id}`);
+  // FLOW-601: the event's BEO card is on its Operations page.
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.getByRole("link", { name: "Open BEO page" }).click();
   const parts = page.locator(".beo-section > h3");
   await expect(parts).toHaveText(["BEO", "Event summary", "Menu", "Drinks", "Staff", "Schedule", "Layout",

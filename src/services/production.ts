@@ -5,8 +5,9 @@ import { readinessCheckSchema, type ReadinessCheck } from "../../shared/readines
 export const productionApi = {
   event: (eventId: string) => request(productionListSchema, `/api/production/events/${encodeURIComponent(eventId)}`),
   overview: (days: ProductionWindow) => request(productionOverviewSchema, `/api/production/overview?days=${days}`),
+  ask: (eventId: string, question: string, dueAt: string | null) => request(readinessCheckSchema.array(), `/api/production/events/${encodeURIComponent(eventId)}/readiness`, "POST", { question, dueAt }),
   readiness: (eventId: string) => request(readinessCheckSchema.array(), `/api/production/events/${encodeURIComponent(eventId)}/readiness`),
-  respond: (eventId: string, check: ReadinessCheck, state: "answered" | "dismissed", response: string) =>
+  respond: (eventId: string, check: ReadinessCheck, state: "open" | "answered" | "dismissed", response: string) =>
     request(readinessCheckSchema.array(), `/api/production/events/${encodeURIComponent(eventId)}/readiness/${encodeURIComponent(check.key)}`,
       "POST", { signature: check.signature, state, response }),
 };

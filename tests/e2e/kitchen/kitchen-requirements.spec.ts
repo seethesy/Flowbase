@@ -15,7 +15,8 @@ test("editing a planned dish quantity changes ingredient requirements", async ({
     await db.insert(s.kitchenMenuLines).values({ menuId: menu.id, recipeId: recipe.id, course: "Mains", plannedQuantity: 120 });
   });
   await page.goto(`/#/events/${fallGala().id}`);
-  await page.getByRole("heading", { name: "Kitchen menu" }).scrollIntoViewIfNeeded();
+  // FLOW-601: the kitchen menu is the Event page's Menu card.
+  await page.locator('[data-block-id="kitchen-menu"]').scrollIntoViewIfNeeded();
   const quantity = page.getByLabel("Planned quantity of Tuscan Chicken");
   await expect(quantity).toHaveValue("120");
   await quantity.fill("60");

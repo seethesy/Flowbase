@@ -8,7 +8,7 @@ import { scanProductionAlerts } from "../../../worker/records/events/production-
 import { createJobRegistry } from "../../../worker/jobs/cron";
 import { runDueJobs } from "../../../worker/jobs/queue";
 import { businessTimeToUtc } from "../../../shared/time";
-import { getReadiness, respondToReadiness } from "../../../worker/records/events/readiness";
+import { askReadinessQuestion, getReadiness, respondToReadiness } from "../../../worker/records/events/readiness";
 import { getProductionList } from "../../../worker/records/events/production";
 
 const url = process.env.DATABASE_URL;
@@ -20,7 +20,7 @@ const manager = "c1530000-0000-4000-8000-000000000002";
 const eventId = "e1530000-0000-4000-8000-000000000001";
 const taskId = "a1530000-0000-4000-8000-000000000001";
 const now = new Date("2026-11-12T16:00:00.000Z");
-const clear = sql`truncate table readiness_responses, sms_outbox, notifications, notification_preferences, task_assignees, task_managers, tasks, event_staff_slots, event_shifts, truck_assignments, pull_list_lines, pull_lists, kitchen_menu_lines, kitchen_menus, reservation_conflicts, consumable_allocations, beos, payment_schedule_items, payments, events, clients, jobs, users cascade`;
+const clear = sql`truncate table readiness_questions, readiness_responses, sms_outbox, notifications, notification_preferences, task_assignees, task_managers, tasks, event_staff_slots, event_shifts, truck_assignments, pull_list_lines, pull_lists, kitchen_menu_lines, kitchen_menus, reservation_conflicts, consumable_allocations, beos, payment_schedule_items, payments, events, clients, jobs, users cascade`;
 
 beforeAll(async () => { await migrate(db, { migrationsFolder: "drizzle" }); });
 beforeEach(async () => {
@@ -112,4 +112,33 @@ it("lets a primary lead and Sales Manager see every event list while staff see a
   const staffList = await getProductionList(db, { userId: staffId, role: "part_time_staff" }, otherId, now);
   expect(staffList.items.some((item) => item.title === "Set tables")).toBe(true);
   expect(staffList.items.some((item) => item.title === "Build dais")).toBe(false);
+});
+
+
+it("FLOW-603: task questions use the task deadline and reopen with their source", async () => {
+  const actor = { userId: lead, role: "staff" as const };
+  await db.delete(s.taskAssignees).where(eq(s.taskAssignees.taskId, taskId));
+  const check = (await getReadiness(db, actor, eventId, now)).find((row) => row.key === `task:${taskId}`)!;
+  expect(check).toMatchObject({ dueAt: businessTimeToUtc("2026-11-10", "09:00").toISOString(), askedByName: "System", state: "open" });
+  await db.update(s.tasks).set({ dueAt: businessTimeToUtc("2026-11-13", "10:00") }).where(eq(s.tasks.id, taskId));
+  expect((await getReadiness(db, actor, eventId, now)).find((row) => row.key === check.key)?.dueAt)
+    .toBe(businessTimeToUtc("2026-11-13", "10:00").toISOString());
+});
+
+it("FLOW-603: manual questions preserve names, deadlines, answers, dismissal and reopening", async () => {
+  const actor = { userId: lead, role: "staff" as const };
+  const deadline = businessTimeToUtc("2026-11-13", "16:00").toISOString();
+  const asked = await askReadinessQuestion(db, actor, eventId, { question: "Which entrance is available?", dueAt: deadline });
+  const check = asked.find((row) => row.key.startsWith("manual:"))!;
+  expect(check).toMatchObject({ question: "Which entrance is available?", askedByName: "Lead", dueAt: deadline, state: "open" });
+  await expect(respondToReadiness(db, actor, eventId, check.key, { signature: "old", state: "answered", response: "West" }, now)).rejects.toMatchObject({ status: 409 });
+  await expect(respondToReadiness(db, actor, eventId, check.key, { signature: check.signature, state: "answered", response: " " }, now)).rejects.toMatchObject({ status: 400 });
+  let changed = await respondToReadiness(db, actor, eventId, check.key, { signature: check.signature, state: "answered", response: "West entrance" }, now);
+  expect(changed.find((row) => row.key === check.key)).toMatchObject({ state: "answered", response: "West entrance", respondedByName: "Lead", respondedAt: now.toISOString() });
+  changed = await respondToReadiness(db, actor, eventId, check.key, { signature: check.signature, state: "dismissed", response: "" }, now);
+  expect(changed.find((row) => row.key === check.key)?.state).toBe("dismissed");
+  changed = await respondToReadiness(db, actor, eventId, check.key, { signature: check.signature, state: "open", response: "" }, now);
+  expect(changed.find((row) => row.key === check.key)).toMatchObject({ state: "open", response: null, respondedByName: null });
+  await db.update(s.events).set({ assignedSalespersonId: manager }).where(eq(s.events.id, eventId));
+  await expect(askReadinessQuestion(db, { userId: manager, role: "salesperson" }, eventId, { question: "Not allowed", dueAt: null })).rejects.toMatchObject({ status: 403 });
 });

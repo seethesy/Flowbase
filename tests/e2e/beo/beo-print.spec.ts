@@ -64,10 +64,11 @@ test("the printed BEO follows the team's layout and has a status and print-time 
   await expect(page.getByText("olivia@juniper.example").first()).toBeVisible();
 });
 
-test("a phone-sized print view does not overflow and the hub links to it", async ({ page }) => {
+test("a phone-sized print view does not overflow and the BEO page links to it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await approvedBeo();
-  await page.goto(`/#/events/${fallGala().id}`);
+  const beo = await approvedBeo();
+  // FLOW-604: Print is on the BEO page, not the Event page.
+  await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
   await page.getByRole("link", { name: "Print" }).first().click();
   await expect(page).toHaveURL(new RegExp(`/print/events/${fallGala().id}/beo$`));
   await expect(page.getByTestId("beo-print-footer")).toBeVisible();

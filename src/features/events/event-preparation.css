@@ -291,3 +291,16 @@
   }
   .pull-search, .pull-warn-tip { display: none !important; }
 }
+
+/* FLOW-601: the pull list's footer: progress, then Regenerate at the right. */
+.pull-list-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pull-list-footer > :last-child {
+  margin-left: auto;
+}

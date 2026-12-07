@@ -1,0 +1,14 @@
+.event-salesperson, .event-salesperson-name { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.event-salesperson-name .avatar { width: 24px; height: 24px; font-size: 10px; }
+[data-page-layout="events.detail"] .info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.event-page-layout { container-type: inline-size; }
+/* The initial Option A rail is 320px. Saved Admin arrangements use their own grid. */
+.event-default-layout .page-grid > .grid-row:has(> .grid-stack:nth-child(2)) { grid-template-columns: minmax(0, 1fr) 320px !important; }
+.event-default-layout .page-grid > .grid-row > .grid-stack { display: flex; flex-direction: column; }
+.event-default-layout .page-grid > .grid-row > .grid-stack > .grid-subrow { flex: 0 0 auto; }
+.event-default-layout .page-grid > .grid-row > .grid-stack > .grid-subrow:last-child { flex: 1 0 auto; }
+@container (max-width: 680px) {
+  .event-default-layout .page-grid > .grid-row:has(> .grid-stack:nth-child(2)) { grid-template-columns: minmax(0, 1fr) !important; }
+  .event-default-layout .page-grid > .grid-row > .grid-stack { grid-column: 1 !important; }
+}

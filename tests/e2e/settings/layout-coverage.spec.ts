@@ -131,7 +131,7 @@ test("a role that can't read a column never gets it, and Export CSV matches the 
 
 test("event page: hide a field with Edit mode matching, required fields can go too, text persists and deletes (AC4)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Dress code").first()).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).first().click();

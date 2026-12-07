@@ -24,7 +24,7 @@ export type BuiltinBlock = { id: string; name: string; w: number; h: number };
 // code order, each row 22.5 px per unit of its height (FLOW-528).
 // A page may lay its default out in columns instead (CodeColumns, FLOW-472),
 // with full-width rows above (FLOW-613) and below them.
-export type CodeColumns = { above?: string[]; columns: string[][]; below?: string[] };
+export type CodeColumns = { above?: string[]; columns: string[][]; below?: string[]; weights?: number[] };
 export const codeDefault = (builtins: BuiltinBlock[], columns?: CodeColumns): LayoutDoc =>
   ({ ...emptyLayout(), ...(columns ? codeColumnsGrid(builtins, columns) : codeDefaultGrid(builtins)) });
 

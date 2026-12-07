@@ -1,3 +1,6 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "../../src/app/queryClient";
+import { EventOperationsPage } from "../../src/features/events/event-operations";
 import { TestAuth } from "../auth-provider";
 import { choose } from "../dropdown-helpers";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -95,7 +98,7 @@ const history: HistoryEntry[] = [
   },
 ];
 
-function mountHub(hub: EventHub) {
+function mountHub(hub: EventHub, operations = false) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const path = String(input);
     if (path === `/api/events/${eventId}/hub`) return Response.json(hub);
@@ -103,18 +106,20 @@ function mountHub(hub: EventHub) {
     if (path.startsWith("/api/attachments?")) return Response.json([]);
     if (path.startsWith("/api/communications?")) return Response.json([]);
     if (path === `/api/events/${eventId}/status-history`) return Response.json([]);
-    throw new Error(`Unexpected request ${path}`);
+    if (path.startsWith("/api/layout/")) return Response.json(null);
+    if (path === "/api/layout-palette") return Response.json({ palette: null });
+    return Response.json([]);
   });
   render(
-    <TestAuth><MemoryRouter initialEntries={[`/events/${eventId}`]}>
+    <QueryClientProvider client={queryClient}><TestAuth><MemoryRouter initialEntries={[`/events/${eventId}`]}>
       <Routes>
-        <Route path="/events/:id" element={<EventDetail />} />
+        <Route path="/events/:id" element={operations ? <EventOperationsPage /> : <EventDetail />} />
       </Routes>
-    </MemoryRouter></TestAuth>,
+    </MemoryRouter></TestAuth></QueryClientProvider>,
   );
 }
 
-it("loads the details, client and files sections from the API", async () => {
+it("loads details and client and omits the relocated files card", async () => {
   mountHub({
     event,
     client: client("olivia@juniper.example"),
@@ -127,14 +132,10 @@ it("loads the details, client and files sections from the API", async () => {
   ).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Event details" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Client" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open client" })).toHaveAttribute(
-    "href",
-    `/clients/${clientId}`,
-  );
   expect(screen.getByText("Olivia Bennett (point of contact)")).toBeInTheDocument();
   expect(screen.getByText(/olivia@juniper\.example/)).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Event files" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Event files" })).not.toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Edit" }).length).toBeGreaterThan(0);
 });
 
 it("shows a part-time user only the sections and fields the API allows", async () => {
@@ -232,12 +233,12 @@ it("opens Event details, Notes and Client and folds the other cards (FLOW-350 AC
     canEdit: true,
     canChangeStatus: false,
   });
-  for (const title of ["Event details", "Notes", "Client"])
+  for (const title of ["Event details", "Client"])
     expect(await screen.findByRole("button", { name: `Fold ${title}` })).toHaveAttribute("aria-expanded", "true");
-  for (const title of ["Communication log", "Event files", "History"])
+  for (const title of ["Notes", "Venue"])
     expect(await screen.findByRole("button", { name: `Unfold ${title}` })).toHaveAttribute("aria-expanded", "false");
-  await user.click(screen.getByRole("button", { name: "Unfold Event files" }));
-  expect(screen.getByRole("button", { name: "Fold Event files" })).toHaveAttribute("aria-expanded", "true");
+  await user.click(screen.getByRole("button", { name: "Unfold Notes" }));
+  expect(screen.getByRole("button", { name: "Fold Notes" })).toHaveAttribute("aria-expanded", "true");
 });
 
 it("loads the history section from the API (FLOW-166)", async () => {
@@ -248,7 +249,7 @@ it("loads the history section from the API (FLOW-166)", async () => {
     sections: ["details", "files", "history"],
     canEdit: false,
     canChangeStatus: false,
-  });
+  }, true);
   // The History card starts folded (FLOW-350).
   await userEvent.setup().click(await screen.findByRole("button", { name: "Unfold History" }));
   const changes = await screen.findByRole("list", { name: "Event history" });
@@ -290,6 +291,8 @@ function mountHubForEdit(hub: EventHub, saved: unknown[] = []) {
     }
     if (path.startsWith("/api/clients?")) return Response.json([hub.client]);
     if (path.startsWith("/api/venues")) return Response.json([]);
+    if (path.startsWith("/api/layout/")) return Response.json(null);
+    if (path === "/api/layout-palette") return Response.json({ palette: null });
     if (path.startsWith("/api/settings")) return Response.json({}, { status: 404 });
     if (path.startsWith("/api/attachments?")) return Response.json([]);
     if (path.startsWith("/api/communications?")) return Response.json([]);
@@ -297,7 +300,7 @@ function mountHubForEdit(hub: EventHub, saved: unknown[] = []) {
     return Response.json([]);
   });
   const router = createMemoryRouter([{ path: "/events/:id", element: <EventDetail /> }], { initialEntries: [`/events/${eventId}`] });
-  render(<TestAuth><RouterProvider router={router} /></TestAuth>);
+  render(<QueryClientProvider client={queryClient}><TestAuth><RouterProvider router={router} /></TestAuth></QueryClientProvider>);
 }
 
 it("edits the event's own fields in place and keeps Status and calculated values read-only (FLOW-335)", async () => {
@@ -310,24 +313,21 @@ it("edits the event's own fields in place and keeps Status and calculated values
     canEdit: true,
     canChangeStatus: false,
   }, saved);
-  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  await user.click(within((await screen.findByRole("heading", { name: "Event details" })).closest("section")!).getByRole("button", { name: "Edit" }));
   // No drawer: the inputs are on the page, in the details and notes cards.
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Fall gala");
+  expect(screen.queryByRole("textbox", { name: "Title" })).not.toBeInTheDocument();
   expect(screen.getByLabelText("Date")).toHaveValue("2026-11-14");
   // FLOW-434: the start time is a typed text box.
   expect(screen.getByRole("combobox", { name: "Start time" })).toHaveValue("6:00 PM");
   expect(screen.getByRole("textbox", { name: "Address" })).toHaveValue("100 Garden Way");
   expect(screen.getByRole("spinbutton", { name: "Guests" })).toHaveValue(120);
-  expect(screen.getByRole("combobox", { name: "Client" })).toBeInTheDocument();
-  expect(screen.getByRole("combobox", { name: "Venue" })).toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "Transportation" })).toHaveValue("Van at 3");
-  // AC2: Status (its own panel) and Planning outputs (calculated) have no input.
-  const details = screen.getByRole("heading", { name: "Event details" }).closest("section")!;
-  const status = within(details).getByText("Status").closest("[data-readonly]");
-  expect(status).not.toBeNull();
-  expect(within(status as HTMLElement).queryByRole("combobox")).toBeNull();
-  expect(within(details).getByText("Planning outputs").closest("[data-readonly]")).not.toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Client" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("combobox", { name: "Venue" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "Transportation" })).not.toBeInTheDocument();
+  // Status stays in the header; other cards remain read-only.
+  expect(document.querySelector(".record-heading-meta")).toHaveTextContent("Closed");
+  expect(screen.queryByText("Planning outputs")).not.toBeInTheDocument();
 
   // AC3: Cancel puts every card back as it was, without saving.
   await user.clear(screen.getByRole("textbox", { name: "Address" }));
@@ -336,11 +336,11 @@ it("edits the event's own fields in place and keeps Status and calculated values
   // FLOW-537: asked in the app's dialog.
   await user.click(within(await screen.findByRole("alertdialog", { name: "Discard your unsaved changes?" })).getByRole("button", { name: "Discard" }));
   await waitFor(() => expect(screen.queryByRole("textbox", { name: "Address" })).not.toBeInTheDocument());
-  expect(screen.getByText("100 Garden Way")).toBeInTheDocument();
+  expect(screen.getAllByText("100 Garden Way").length).toBeGreaterThan(0);
   expect(saved).toEqual([]);
 
   // AC1: Save sends the changes with the version it loaded.
-  await user.click(screen.getByRole("button", { name: "Edit" }));
+  await user.click(within(screen.getByRole("heading", { name: "Event details" }).closest("section")!).getByRole("button", { name: "Edit" }));
   await user.clear(screen.getByRole("spinbutton", { name: "Guests" }));
   await user.type(screen.getByRole("spinbutton", { name: "Guests" }), "150");
   await user.click(screen.getByRole("button", { name: "Save" }));

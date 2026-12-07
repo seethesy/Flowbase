@@ -37,7 +37,8 @@ test("holds a decor kit and names the short part in its conflict", async ({ page
   ]);
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await seedInventory({ items: [hurricane, candle, kit] });
-  await page.goto(`/#/events/${fallGala().id}`);
+  // FLOW-601: Equipment holds are on the event's Operations page.
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   // The planning sections load when they scroll into view.
   await page.getByRole("heading", { name: "Equipment holds" }).scrollIntoViewIfNeeded();
   const form = page.getByRole("form", { name: "Hold equipment" });

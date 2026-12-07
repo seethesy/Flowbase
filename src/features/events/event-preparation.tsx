@@ -723,20 +723,6 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
             <Printer size={14} />
             <T id="event-preparation.event-pull-list-section.print">Print</T>
           </Button>
-          {manage && (
-            <RegenerateButton
-              label={<T id="event-preparation.event-pull-list-section.regenerate-pull-list">Regenerate pull list</T>}
-              preview={(discard) => preparationApi.previewPull(event.id, discard)}
-              apply={(discard) => change(async () => {
-                const before = new Set(data.lists.flatMap((each) => each.lines.map((line) => line.id)));
-                const after = await preparationApi.regeneratePull(event.id, discard);
-                setHiddenAdded(after.lists.filter((each) => each.hidden)
-                  .map((each) => ({ list: each.list, count: each.lines.filter((line) => !before.has(line.id)).length }))
-                  .filter((each) => each.count > 0));
-                return after;
-              })}
-            />
-          )}
         </span>
       }
     >
@@ -842,10 +828,29 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
         </ul>
       )}
       {data.can.add && <PullAddRow list={key} inventory={inventory} onAdd={addLine} />}
-      {lines.length > 0 && (
-        <small className="muted">
-          {lines.filter((line) => line.status !== "to_pull").length}<T id="event-preparation.event-pull-list-section.of-lines-pulled-or-further" values={{ linesCount: lines.length }}>{" of {linesCount} lines pulled or further along."}</T>
-        </small>
+      {/* FLOW-601: Regenerate sits under the list, so the header fits the 320 px rail. */}
+      {(lines.length > 0 || manage) && (
+        <div className="pull-list-footer">
+          {lines.length > 0 && (
+            <small className="muted">
+              {lines.filter((line) => line.status !== "to_pull").length}<T id="event-preparation.event-pull-list-section.of-lines-pulled-or-further" values={{ linesCount: lines.length }}>{" of {linesCount} lines pulled or further along."}</T>
+            </small>
+          )}
+          {manage && (
+            <RegenerateButton
+              label={<T id="event-preparation.event-pull-list-section.regenerate-pull-list">Regenerate pull list</T>}
+              preview={(discard) => preparationApi.previewPull(event.id, discard)}
+              apply={(discard) => change(async () => {
+                const before = new Set(data.lists.flatMap((each) => each.lines.map((line) => line.id)));
+                const after = await preparationApi.regeneratePull(event.id, discard);
+                setHiddenAdded(after.lists.filter((each) => each.hidden)
+                  .map((each) => ({ list: each.list, count: each.lines.filter((line) => !before.has(line.id)).length }))
+                  .filter((each) => each.count > 0));
+                return after;
+              })}
+            />
+          )}
+        </div>
       )}
       {printing && <PullPrintSheet event={event} data={data} />}
     </Section>
@@ -916,7 +921,7 @@ export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
   }, [printing]);
   if (menu.error)
     return (
-      <Section title={<T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Kitchen menu</T>}>
+      <Section title={<T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Menu</T>}>
         <ErrorText message={menu.error} />
       </Section>
     );
@@ -925,7 +930,7 @@ export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
   const change = (action: () => Promise<KitchenMenu>) => run(async () => menu.replace(await action()));
   return (
     <Section
-      title={<T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Kitchen menu</T>}
+      title={<T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Menu</T>}
       action={
         <span className="page-actions">
           <Button variant="outline" onClick={() => setPrinting(true)}>

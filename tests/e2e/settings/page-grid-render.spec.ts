@@ -55,7 +55,7 @@ async function seed(page: import("@playwright/test").Page, doc: unknown, path = 
   await page.reload();
   // The event's lead cards render once the lead loads, each in a new row above
   // Event details; measure rows only after that.
-  if (key === "events.detail") await expect(viewBlock(page, key, "lead-contact")).toBeVisible();
+  if (key === "events.detail") await expect(viewBlock(page, key, "client")).toBeVisible();
 }
 const rowOf = (page: import("@playwright/test").Page, key: string, id: string) =>
   viewBlock(page, key, id).evaluate((element) => Number(element.closest(".grid-row")?.getAttribute("data-row")));
@@ -90,15 +90,15 @@ test("rows with different columns save and render exactly: 40/30/30 above 45/55,
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   const doc = rowsDoc([row([4000, 3000, 3000], 4000), row([4500, 5500], 3000)], [
     // Row 2's second cell stays empty (an empty cell keeps its column).
-    builtin("event-details", 0, 0), builtin("client", 1, 0), builtin("event-notes", 2, 0), builtin("communication-log", 0, 1),
+    builtin("event-details", 0, 0), builtin("client", 1, 0), builtin("event-notes", 2, 0), builtin("venue", 0, 1),
   ]);
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     await seed(page, doc, `/#/events/${fallGala().id}`, "events.detail");
-    await expect(viewBlock(page, "events.detail", "communication-log")).toBeVisible();
+    await expect(viewBlock(page, "events.detail", "venue")).toBeVisible();
     const m = await measure(viewGrid(page, "events.detail"));
     const first = await rowOf(page, "events.detail", "event-details");
-    const second = await rowOf(page, "events.detail", "communication-log");
+    const second = await rowOf(page, "events.detail", "venue");
     const label = `${viewport.width}px`;
     expect(m.rowCols[first].map((_, k) => share(m.rowCols[first], k)).map((v) => Math.round(v * 100)), label).toEqual([40, 30, 30]);
     expect(m.rowCols[second].map((_, k) => share(m.rowCols[second], k)).map((v) => Math.round(v * 100)), label).toEqual([45, 55]);
@@ -225,7 +225,7 @@ test("lead and event pages' grids span the full content width (FLOW-358 AC2)", a
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const [path, key, id] of [
-    [`/#/events/${picked.id}`, "events.detail", "lead-contact"],
+    [`/#/events/${picked.id}/operations`, "events.operations", "lead-contact"],
     [`/#/events/${fallGala().id}`, "events.detail", "event-details"],
   ] as const) {
     await seed(page, rowsDoc([row([10000], 4000)], [builtin(id, 0, 0)]), path, key);
