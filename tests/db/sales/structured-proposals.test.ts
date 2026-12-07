@@ -289,12 +289,16 @@ describe("FLOW-643 picture links", () => {
       const many = [...one];
       for (let index = 0; index < 5; index += 1) many.push(await picture("event", event.id));
       const storageEnv = env as unknown as Parameters<typeof pictureUrls>[2];
+      // The connection's own first-use queries (type lookup) aren't the picture check's.
+      await counting`select 1`;
       queries = 0;
       expect(Object.keys(await pictureUrls(countingDb, actor, storageEnv, one))).toHaveLength(1);
       const forOne = queries;
       queries = 0;
       expect(Object.keys(await pictureUrls(countingDb, actor, storageEnv, many))).toHaveLength(6);
       expect(queries).toBe(forOne);
+      // One load of the pictures and one check of their event.
+      expect(forOne).toBe(2);
     } finally {
       await counting.end();
     }
