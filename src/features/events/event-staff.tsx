@@ -110,7 +110,7 @@ export function EventStaffSection({ event }: { event: FlowEvent }) {
       )}
       <div className="event-staffing-frame"><div className="event-staffing" data-mode={editable ? "edit" : "view"}>
         <section className="event-staffing-part event-staffing-staff" aria-label="Staff">
-          <h3 className="event-staffing-label"><T id="event-staffing.staff">Staff</T></h3>
+          <p className="event-staffing-label"><T id="event-staffing.staff">Staff</T></p>
           {data.shifts.length === 0 && !editable && (
             <p className="muted"><T id="event-staffing.no-roles">No roles yet.</T></p>
           )}
@@ -137,7 +137,7 @@ export function EventStaffSection({ event }: { event: FlowEvent }) {
           )}
         </section>
         <section className="event-staffing-part event-staffing-notes" aria-label="Notes">
-          <h3 className="event-staffing-label"><T id="event-staffing.notes">Notes</T></h3>
+          <p className="event-staffing-label"><T id="event-staffing.notes">Notes</T></p>
           {editable
             ? <NotesBox value={data.notes} onSave={(notes) => void change(() => eventStaffApi.setNotes(event.id, notes))} />
             : <p className="event-staffing-notes-text">{data.notes || <span className="muted">—</span>}</p>}
