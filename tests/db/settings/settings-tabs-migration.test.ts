@@ -41,8 +41,10 @@ describe("Settings › Records split migration (FLOW-626)", () => {
         updated_at timestamptz not null default now(), created_by uuid, updated_by uuid, archived_at timestamptz,
         page_key text not null unique, layout jsonb not null)`);
       await tx.unsafe(`create table notes_docs (id uuid primary key default gen_random_uuid(), updated_at timestamptz not null default now(), source text unique)`);
-      await tx.unsafe(`insert into ui_layout (page_key, layout) values ('settings.records', $1::jsonb), ('settings.company', '{"version":8,"blocks":[]}'::jsonb)`,
-        [JSON.stringify(records)]);
+      // Inline, so the document is stored as a JSON object (a bound string
+      // parameter would be stored as a JSON string). Synthetic data only.
+      await tx.unsafe(`insert into ui_layout (page_key, layout) values ('settings.records', '${JSON.stringify(records).replace(/'/g, "''")}'::jsonb),
+        ('settings.company', '{"version":8,"blocks":[]}'::jsonb)`);
       await tx.unsafe(`insert into notes_docs (source) values ('settings.records:note-1'), ('settings.company:note-9')`);
       for (const statement of statements) await tx.unsafe(statement);
       const layouts = await tx.unsafe(`select page_key, layout from ui_layout order by page_key`);
