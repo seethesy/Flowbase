@@ -63,7 +63,8 @@ test("on an Event page it sits at the right end of the back arrow's row and swit
 
 test("it is reachable and operable by keyboard with a visible focus ring (AC4)", async ({ page }) => {
   await openEvent(page);
-  await page.locator("#main-content .back-link").focus();
+  // FLOW-601: the Operations link sits between the back arrow and the control.
+  await page.locator("#main-content .page-top-row").getByRole("link", { name: "Operations", exact: true }).focus();
   await page.keyboard.press("Tab");
   const control = page.locator("#main-content button.fold-all");
   await expect(control).toBeFocused();

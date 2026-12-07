@@ -43,6 +43,8 @@ test("pull lines can be checked off and given a section on a phone", async ({ pa
   await choose(page.getByRole("combobox", { name: "Status of Lantern" }), "pulled");
   await expect(page.getByRole("combobox", { name: "Status of Lantern" })).toHaveAttribute("data-value", "pulled");
   await expect(page.getByRole("button", { name: "Cross off Lantern" })).toHaveAttribute("aria-pressed", "true");
+  // FLOW-601: the event's Tasks card, which warns about TBD pull quantities, is on Operations.
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await expect(page.getByText("Production list: pull quantity TBD for Vase.")).toBeVisible();
 });
 

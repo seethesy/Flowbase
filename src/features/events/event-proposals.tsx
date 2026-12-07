@@ -39,7 +39,9 @@ export function EventProposalsSection({
   // Losing the last open proposal moves the event to Lost (FLOW-122 AC2).
   onEventChanged: () => void;
 }) {
-  const list = useResource(["event-proposals", event.id], () =>
+  // Proposals follow the event's salesperson (FLOW-395 trigger): a change of
+  // salesperson (FLOW-602) loads the rows again.
+  const list = useResource(["event-proposals", event.id, event.assignedSalespersonId ?? ""], () =>
     proposalsApi.list(event.id),
   );
   const contracts = useResource(["event-contracts", event.id], () => proposalsApi.contracts(event.id));

@@ -28,7 +28,8 @@ test("the event page, the events table and its CSV show Nov 14, 2026 (FLOW-433 A
 
 test("typing 7pm as the start time saves 7:00 PM, with a time note beside it, and the calendar shows it at 7 PM (FLOW-434 AC2, AC3, A1: C)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
+  // FLOW-601: the time note and the page-wide Edit are on Operations.
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   const heading = page.locator(".record-heading");
   await heading.getByRole("button", { name: "Edit", exact: true }).click();
   const start = card(page, "Event details").getByRole("combobox", { name: "Start time", exact: true });
@@ -68,7 +69,7 @@ test("a time box suggests times every 15 minutes, and Admin settings changes the
   const suggestions = (box: import("@playwright/test").Locator) =>
     box.evaluate((input) => [...(input as HTMLInputElement).list!.options].map((option) => option.value));
   const startBox = async () => {
-    await page.goto(`/#/events/${fallGala().id}`);
+    await page.goto(`/#/events/${fallGala().id}/operations`);
     await page.locator(".record-heading").getByRole("button", { name: "Edit", exact: true }).click();
     return card(page, "Event details").getByRole("combobox", { name: "Start time", exact: true });
   };

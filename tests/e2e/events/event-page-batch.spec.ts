@@ -8,6 +8,8 @@ import { startEditing, select, inspector, inspectorTab, saveAndExit } from "../l
 import { expectNoCrowding } from "../no-crowding";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import * as s from "../../../worker/db/schema";
+import { createTask } from "../../../worker/records/tasks/tasks";
+import { taskInputSchema } from "../../../shared/tasks";
 
 test.use({ openCards: false });
 
@@ -95,9 +97,13 @@ test("FLOW-603: answers, overdue dates and closed groups are shared with Product
   await questions.getByRole("button", { name: "Answered 2" }).click();
   await expect(questions).toContainText("Use the east entrance");
   await row.getByRole("button", { name: "Edit answer" }).click();
+  await expect(row.getByRole("textbox", { name: "Answer", exact: true })).toBeVisible();
+  await expectNoCrowding(row);
+  // Edit mode re-mounts the panel (filter back to All, closed groups folded),
+  // and clicks then select rather than act: check the open rows there.
   await startEditing(page);
   await select(page, page.locator('[data-block-id="readiness"]').first(), "Readiness questions");
-  await expectNoCrowding(row);
+  await expectNoCrowding(questions.locator("article", { hasText: "Loading question 2" }));
 });
 
 
@@ -129,4 +135,25 @@ test("FLOW-602: salesperson search saves the person and audit history, then Unas
   await startEditing(page);
   await select(page, page.locator('[data-block-id="event-details"]').first(), "Event details");
   await expectNoCrowding(page.locator('[data-block-id="event-details"]').first());
+});
+
+test("FLOW-604: record pages show Print only on the Menu and pull list cards", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  const taskId = await browserDb((db) => createTask(db, null, taskInputSchema.parse({ title: "Polish chafing dishes" })));
+  const print = page.getByRole("button", { name: /Print/ }).or(page.getByRole("link", { name: /Print/ }));
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(page.locator('[data-block-id="event-details"]')).toBeVisible();
+  for (const card of ["kitchen-menu", "rental-pull-list", "bar-pull-list", "misc-pull-list"])
+    await page.locator(`[data-block-id="${card}"]`).getByRole("button", { name: /^Unfold/ }).first().click();
+  // Print may appear only inside the Menu card and the three pull list cards.
+  const allowed = '[data-block-id="kitchen-menu"], [data-block-id$="-pull-list"]';
+  await expect.poll(() => page.locator("button, a").evaluateAll((nodes, inside) =>
+    nodes.filter((node) => /Print/.test(node.textContent ?? "") && !node.closest(inside)).length, allowed)).toBe(0);
+  for (const [path, title] of [[`/#/clients/${juniper().id}`, juniper().name], [`/#/tasks/${taskId}`, "Polish chafing dishes"]]) {
+    await page.goto(path);
+    await expect(page.getByText(title).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(print).toHaveCount(0);
+  }
 });
