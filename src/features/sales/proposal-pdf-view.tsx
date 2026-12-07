@@ -87,7 +87,7 @@ export function ProposalPdfView({ pdf, error, loading, loadingLabel, label = "Pr
         const { default: workerUrl } = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
         pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
       }
-      const document = await pdfjs.getDocument({ data: new Uint8Array(await pdf.blob.arrayBuffer()) }).promise;
+      const document = await pdfjs.getDocument({ data: new Uint8Array(await pdf.blob.arrayBuffer()), isEvalSupported: false }).promise;
       try {
         if (cancelled) return;
         setPages(document.numPages);

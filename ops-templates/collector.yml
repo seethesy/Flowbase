@@ -39,10 +39,10 @@ jobs:
         env:
           GH_BILLING_TOKEN: ${{ secrets.GH_BILLING_TOKEN }}
           FLOWBASE_URL: ${{ secrets.FLOWBASE_URL }}
-          INGEST_TOKEN_LEADS: ${{ secrets.INGEST_TOKEN_LEADS }}
+          INGEST_TOKEN_USAGE: ${{ secrets.INGEST_TOKEN_USAGE || secrets.INGEST_TOKEN_LEADS }}
         run: |
-          if [ -z "$GH_BILLING_TOKEN" ] || [ -z "$INGEST_TOKEN_LEADS" ]; then
-            echo "GH_BILLING_TOKEN or INGEST_TOKEN_LEADS is not configured; skipping usage report."
+          if [ -z "$GH_BILLING_TOKEN" ] || [ -z "$INGEST_TOKEN_USAGE" ]; then
+            echo "GH_BILLING_TOKEN or INGEST_TOKEN_USAGE is not configured; skipping usage report."
             exit 0
           fi
           # The production address (FLOW-638) unless the FLOWBASE_URL secret overrides it.
@@ -57,7 +57,7 @@ jobs:
           minutes=$(jq -e '[.usageItems[] | select(.product == "Actions" and .unitType == "minutes") | .grossQuantity] | add // 0' <<< "$report")
           jq -n --arg period "$period" --argjson minutes "$minutes" \
             '{sourceRecordId: ($period + ":" + ($minutes | tostring)), period: $period, minutes: $minutes}' \
-            | curl -fsS -X POST -H "Authorization: Bearer $INGEST_TOKEN_LEADS" \
+            | curl -fsS -X POST -H "Authorization: Bearer $INGEST_TOKEN_USAGE" \
               -H "Content-Type: application/json" --data-binary @- \
               "$FLOWBASE_URL/api/ingest/actions-usage"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -103,6 +103,7 @@ jobs:
         env:
           FLOWBASE_URL: ${{ secrets.FLOWBASE_URL }}
           INGEST_TOKEN_LEADS: ${{ secrets.INGEST_TOKEN_LEADS }}
+          INGEST_TOKEN_COLLECTOR: ${{ secrets.INGEST_TOKEN_COLLECTOR || secrets.INGEST_TOKEN_LEADS }}
           COLLECTOR_STATE_KEY: ${{ secrets.COLLECTOR_STATE_KEY }}
           # The lead mailbox (FLOW-427).
           COLLECTOR_GMAIL_CLIENT_ID: ${{ secrets.COLLECTOR_GMAIL_CLIENT_ID }}

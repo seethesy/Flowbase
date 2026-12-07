@@ -22,15 +22,17 @@ export function leadRecordId(site: string, sourceLeadId: string, details: unknow
 export function httpIngest(options: {
   baseUrl: string;
   token: string;
+  collectorToken?: string;
   fetch?: typeof fetch;
 }): Ingest {
   const send = options.fetch ?? fetch;
+  const tokenFor = (path: string) => path.endsWith("/collector-runs") ? options.collectorToken || options.token : options.token;
   const post = async (path: string, body: unknown) => {
     for (let attempt = 1; ; attempt += 1) {
       const response = await send(new URL(path, options.baseUrl), {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${options.token}`,
+          Authorization: `Bearer ${tokenFor(path)}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify(body),
@@ -53,7 +55,7 @@ export function httpIngest(options: {
           const response = await send(new URL(path, options.baseUrl), {
             method: "POST",
             headers: {
-              Authorization: `Bearer ${options.token}`,
+              Authorization: `Bearer ${tokenFor(path)}`,
               "Content-Type": "application/json",
             },
             body: "{}",
@@ -70,7 +72,7 @@ export function httpIngest(options: {
         if (status === 400 || (status >= 200 && status < 300)) return;
         if (status === 401 || status === 403)
           throw new Error(
-            "Flowbase rejected INGEST_TOKEN_LEADS. It must equal the Worker secret INGEST_TOKEN_LEADS.",
+            "Flowbase rejected INGEST_TOKEN_COLLECTOR (or fallback INGEST_TOKEN_LEADS). It must match the corresponding Worker secret.",
           );
         if (status >= 500 && attempt < 2) continue;
         throw new Error(

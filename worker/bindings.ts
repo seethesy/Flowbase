@@ -11,6 +11,10 @@ export type Bindings = {
   DB_CHECK_ROUTE?: string;
   // Ingestion secrets (Worker secrets, FLOW-28). Comma-separate several to rotate.
   INGEST_TOKEN_LEADS?: string;
+  INGEST_TOKEN_COLLECTOR?: string;
+  INGEST_TOKEN_USAGE?: string;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   INGEST_TOKEN_THUMBTACK?: string;
   // File storage (FLOW-42). Account id and bucket are vars in wrangler.jsonc; the
   // R2 API token's key pair are Worker secrets used to sign upload/download URLs.

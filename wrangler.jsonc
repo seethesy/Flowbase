@@ -4,7 +4,9 @@
   "name": "flowbase",
   "main": "worker/index.ts",
   "compatibility_date": "2026-10-19",
-  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // FLOW-641: invocation logs include the full URL (and Thumbtack path token).
+  // Retain application logs, whose intake paths are masked in worker/app.ts.
+  "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "invocation_logs": false } },
   "compatibility_flags": ["nodejs_compat"],
   // The one Cron Trigger (FLOW-27): each run processes a small batch of due jobs.
   "triggers": { "crons": ["*/5 * * * *"] },
@@ -12,9 +14,9 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    // The Worker sees every request except the hashed build files, so pages on
+    // The Worker sets security headers on every response, including hashed files; pages on
     // the old hosts can redirect to the app's address (FLOW-638, worker/canonical-host.ts).
-    "run_worker_first": ["/*", "!/assets/*"],
+    "run_worker_first": true,
   },
   // No top-level Hyperdrive binding: plain `wrangler dev` and CI run without a
   // database and report "not_configured". Bindings are per environment.

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page } from "./security-fixture";
 import { SignJWT } from "jose";
 import { seedUsers } from "../../worker/db/seed";
 import { userSchema } from "../../shared/users";

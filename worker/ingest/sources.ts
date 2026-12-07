@@ -102,7 +102,7 @@ export const ingestSources = new Map<string, IngestSource>([
   [
     "collector-runs",
     {
-      authenticate: bearerToken((env) => env.INGEST_TOKEN_LEADS),
+      authenticate: bearerToken((env) => env.INGEST_TOKEN_COLLECTOR || env.INGEST_TOKEN_LEADS),
       authenticateBeforeBody: true,
       recordId: (_request, json) => stringField(json, "sourceRecordId"),
     },
@@ -110,7 +110,7 @@ export const ingestSources = new Map<string, IngestSource>([
   [
     "actions-usage",
     {
-      authenticate: bearerToken((env) => env.INGEST_TOKEN_LEADS),
+      authenticate: bearerToken((env) => env.INGEST_TOKEN_USAGE || env.INGEST_TOKEN_LEADS),
       authenticateBeforeBody: true,
       recordId: (_request, json) => stringField(json, "sourceRecordId"),
     },

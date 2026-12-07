@@ -1,4 +1,5 @@
 import { invoiceRoutes } from "./routes/sales/invoices";
+import { securityHeaders } from "./security-headers";
 import { canonicalOrigin, canonicalRedirect, retiredServiceWorker, withPageCaching } from "./canonical-host";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -112,6 +113,10 @@ type Options = {
 };
 export function createApp(options: Options = {}) {
   const app = new Hono<AppEnv>();
+  app.use("*", async (c, next) => {
+    await next();
+    securityHeaders(new URL(c.req.url), c.env).forEach((value, name) => c.header(name, value));
+  });
   app.use("/api/*", async (c, next) => {
     const requestId = crypto.randomUUID();
     c.set("requestId", requestId);
@@ -426,7 +431,7 @@ export function createApp(options: Options = {}) {
     ),
   );
   // Every other request is a page or a static file (run_worker_first in
-  // wrangler.jsonc sends all but /assets/* here): the old hosts redirect to the
+  // wrangler.jsonc sends all requests here): the old hosts redirect to the
   // app's address (FLOW-638), the rest is served from the build.
   app.all("*", async (c) => {
     const url = new URL(c.req.url);

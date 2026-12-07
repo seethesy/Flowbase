@@ -33,6 +33,7 @@ export type EmailConfig = {
 export type CollectorConfig = {
   flowbaseUrl: string;
   ingestToken: string;
+  collectorToken?: string;
   // Empty when no browser site runs.
   stateKey: string;
   email: EmailConfig | null;
@@ -213,6 +214,7 @@ export function readCollectorConfig(
   return {
     flowbaseUrl,
     ingestToken,
+    collectorToken: read(env, "INGEST_TOKEN_COLLECTOR") || ingestToken,
     stateKey,
     email,
     stateDir: read(env, "COLLECTOR_STATE_DIR") || ".collector-state",

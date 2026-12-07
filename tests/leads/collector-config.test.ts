@@ -212,7 +212,7 @@ describe("ingest preflight", () => {
 
   it("names the token when the Worker rejects it", async () => {
     await expect(checkWith(() => new Response(null, { status: 401 })).check()).rejects.toThrow(
-      "Flowbase rejected INGEST_TOKEN_LEADS",
+      "Flowbase rejected INGEST_TOKEN_COLLECTOR",
     );
   });
 

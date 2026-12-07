@@ -135,3 +135,5 @@ secrets only after you review it and move the tag. Steps: [Update the scripts th
 Flowbase CI tests the framework against sanitized fixture pages in
 `collector/fixtures/<site>/` only (`tests/e2e/leads/collector.spec.ts`,
 `tests/leads/collector.test.ts`); it never signs in to a live site or uses a secret.
+
+Run reports use `INGEST_TOKEN_COLLECTOR`; Actions usage reports use `INGEST_TOKEN_USAGE` (FLOW-641). Each falls back to `INGEST_TOKEN_LEADS` until its own secret is configured. Set matching values in the Worker and ops repository; after a source-specific Worker secret is set, the lead token no longer opens that endpoint. Worker secrets accept comma-separated tokens during rotation.

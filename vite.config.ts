@@ -1,9 +1,24 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
   plugins: [
+    // FLOW-640: Excalidraw fonts are served by us, not its default CDN.
+    {
+      name: "excalidraw-local-fonts",
+      generateBundle() {
+        const root = resolve("node_modules/@excalidraw/excalidraw/dist/prod/fonts");
+        for (const path of readdirSync(root, { recursive: true, withFileTypes: true })) {
+          if (!path.isFile()) continue;
+          const absolute = resolve(path.parentPath, path.name);
+          const relative = absolute.slice(root.length + 1).replaceAll("\\", "/");
+          this.emitFile({ type: "asset", fileName: `excalidraw/fonts/${relative}`, source: readFileSync(absolute) });
+        }
+      },
+    },
     react(),
     tailwindcss(),
     // Offline BEO access (FLOW-150, ADR-18): the service worker keeps the app
@@ -27,6 +42,7 @@ export default defineConfig({
         globIgnores: [
           // FLOW-411: the full-size logo source is kept in the repo, not precached.
           "brand/*-original.png",
+          "excalidraw/**",
           "**/*Diagram-*.js",
           "**/[a-z][a-z]-[A-Z][A-Z]-*.js",
           "**/{cytoscape,cose-bilkent,katex,cynefin,percentages,subset-shared,swimlanes,image-blob-reduce,pica,timeline-definition,mermaid}*.js",
