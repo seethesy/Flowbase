@@ -74,11 +74,11 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "settings.company/sms-settings": { fieldCards: ["sms-settings"] },
   "settings.staff/invite": { fieldCards: ["invite"] },
   "settings.staff/staff-access": { tables: ["settings.staff-access"] },
-  "settings.records/ratio-defaults": { fieldCards: ["ratio-defaults"] },
-  "settings.records/pull-list-buffer": { fieldCards: ["pull-list-buffer"] },
-  "settings.records/locations": { tables: ["settings.locations"] },
-  "settings.records/categories": { tables: ["settings.categories"] },
-  "settings.records/imports": { tables: ["settings.import-log"] },
+  "settings.inventory/ratio-defaults": { fieldCards: ["ratio-defaults"] },
+  "settings.inventory/pull-list-buffer": { fieldCards: ["pull-list-buffer"] },
+  "settings.inventory/locations": { tables: ["settings.locations"] },
+  "settings.inventory/categories": { tables: ["settings.categories"] },
+  "settings.imports/imports": { tables: ["settings.import-log"] },
   "settings.history/deleted-records": { tables: ["settings.deleted-records"] },
   "settings.history/history": { tables: ["settings.settings-history"] },
   "sops.library/procedures": { tables: ["sops.library"] },
@@ -216,8 +216,11 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("settings.operations", "history", ["jobs", "receipts"]),
   ...parts("settings.company", "controls", ["email-settings"]),
   ...parts("settings.staff", "controls", ["roles", "areas", "cards", "navigation", "time-tracking"]),
-  // FLOW-483 Event cards and FLOW-484 Drink packages: editors with their own controls.
-  ...parts("settings.records", "controls", ["lists", "fields", "event-cards", "drink-packages"]),
+  // FLOW-483 Event cards and FLOW-484 Drink packages: editors with their own
+  // controls, on the tabs that replaced Records (FLOW-626).
+  ...parts("settings.lists", "controls", ["lists"]),
+  ...parts("settings.events", "controls", ["fields", "event-cards"]),
+  ...parts("settings.inventory", "controls", ["drink-packages"]),
   ...parts("settings.history", "controls", ["roles"]),
   // FLOW-539: Settings › Navigation, an editor with its own Save.
   ...parts("settings.navigation", "controls", ["navigation"]),

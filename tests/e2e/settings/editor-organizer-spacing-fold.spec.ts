@@ -65,26 +65,26 @@ test("FLOW-534: hovering a card's Spacing shows its margin, border and padding, 
   await expect(overlay.getByText("padding 16")).toBeVisible();
 });
 
-test("FLOW-534: on Settings › Records a short card is only as tall as its content; a stretched card says so in edit mode (AC3, AC4)", async ({ page }) => {
+test("FLOW-534: on Settings › Inventory a short card is only as tall as its content; a stretched card says so in edit mode (AC3, AC4)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/#/settings?view=records");
-  const KEY = "settings.records";
-  const doc = rowsDoc([row([5000, 5000], 2000)], [builtin("pull-list-buffer", 0, 0), builtin("event-cards", 1, 0)]);
+  await page.goto("/#/settings?view=inventory");
+  const KEY = "settings.inventory";
+  const doc = rowsDoc([row([5000, 5000], 2000)], [builtin("pull-list-buffer", 0, 0), builtin("drink-packages", 1, 0)]);
   expect((await putLayout(page, KEY, doc)).status).toBe(200);
   await page.reload({ waitUntil: "networkidle" });
   const short = viewBlock(page, KEY, "pull-list-buffer");
-  const tall = viewBlock(page, KEY, "event-cards");
+  const tall = viewBlock(page, KEY, "drink-packages");
   await expect(short).toBeVisible();
   await expect(tall).toBeVisible();
   const [a, b] = [await boxOf(short), await boxOf(tall)];
   expect(a.height).toBeLessThan(b.height - 40);
   // Fill turned on for the short card: in edit mode its extra space is labelled.
-  const filled = rowsDoc([row([5000, 5000], 2000)], [builtin("pull-list-buffer", 0, 0, 1, 1, { fill: true }), builtin("event-cards", 1, 0)]);
+  const filled = rowsDoc([row([5000, 5000], 2000)], [builtin("pull-list-buffer", 0, 0, 1, 1, { fill: true }), builtin("drink-packages", 1, 0)]);
   expect((await putLayout(page, KEY, filled)).status).toBe(200);
   await page.reload({ waitUntil: "networkidle" });
   await startEditing(page);
   await expect(editBlock(page, KEY, "pull-list-buffer").getByText("Stretched to match row")).toBeVisible();
-  await expect(editBlock(page, KEY, "event-cards").getByText("Stretched to match row")).toBeHidden();
+  await expect(editBlock(page, KEY, "drink-packages").getByText("Stretched to match row")).toBeHidden();
 });
 
 // Row 1: Company over columns 1–2 and Defaults in column 3; row 2: Email

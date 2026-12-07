@@ -1,0 +1,53 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { recordsTabs, settingsCardLink, settingsView } from "../../shared/settings-tabs";
+import { settingsFieldCards } from "../../shared/layout";
+import manifest from "../../shared/generated/live-edit-keys.json";
+
+// FLOW-626: Settings › Records split into Lists, Events, Inventory and Imports.
+const recordsCards = ["categories", "drink-packages", "event-cards", "fields", "imports", "lists", "locations", "pull-list-buffer", "ratio-defaults"];
+
+describe("Records tabs", () => {
+  it("puts every Records card on exactly one tab (AC4)", () => {
+    const placed = recordsTabs.flatMap((tab) => tab.blocks);
+    expect([...placed].sort()).toEqual(recordsCards);
+    expect(new Set(placed).size).toBe(placed.length);
+  });
+
+  it("holds the cards the ticket lists on each tab (AC1)", () => {
+    expect(Object.fromEntries(recordsTabs.map((tab) => [tab.view, [...tab.blocks].sort()]))).toEqual({
+      lists: ["lists"],
+      events: ["event-cards", "fields"],
+      inventory: ["categories", "drink-packages", "locations", "pull-list-buffer", "ratio-defaults"],
+      imports: ["imports"],
+    });
+  });
+
+  it("matches the blocks each tab's code renders", () => {
+    const layout = (manifest as { layout: Record<string, { blocks: string[] }> }).layout;
+    expect(layout["settings.records"]).toBeUndefined();
+    for (const tab of recordsTabs) expect([...layout[tab.pageKey].blocks].sort(), tab.pageKey).toEqual([...tab.blocks].sort());
+    expect(settingsFieldCards["settings.inventory"]).toEqual(["ratio-defaults", "pull-list-buffer"]);
+  });
+
+  it("opens Lists for ?view=records and a card's tab for its link (AC3)", () => {
+    expect(settingsView("records")).toBe("lists");
+    expect(settingsView("records", "imports")).toBe("imports");
+    expect(settingsView("records", "event-cards")).toBe("events");
+    expect(settingsView("records", "unknown")).toBe("lists");
+    expect(settingsView("staff", "imports")).toBe("staff");
+    expect(settingsView(null)).toBeNull();
+    expect(settingsCardLink("locations")).toBe("/settings?view=inventory");
+  });
+
+  // The carry-over migration (AC2) lists the same cards, field cards and tables per tab.
+  it("is the mapping migration 0136 carries saved layouts over with", () => {
+    const sql = readFileSync("drizzle/0136_flow_626_settings_tabs.sql", "utf8");
+    const arrays = (text: string) => [...text.matchAll(/ARRAY\[([^\]]*)\]/g)].map((m) => [...m[1].matchAll(/'([^']+)'/g)].map((v) => v[1]));
+    for (const tab of recordsTabs) {
+      const row = sql.split("\n").find((line) => line.trim().startsWith(`('${tab.pageKey}'`));
+      expect(row, tab.pageKey).toBeDefined();
+      expect(arrays(row!), tab.pageKey).toEqual([[...tab.blocks], [...tab.fieldCards], [...tab.tables]]);
+    }
+  });
+});

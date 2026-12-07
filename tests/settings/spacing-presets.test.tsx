@@ -77,9 +77,9 @@ describe("spacing quick actions", () => {
 describe("Settings cards", () => {
   it("default to Fill the whole space off on Settings pages only (Q2, AC3)", () => {
     const grid = { rows: [{ height: 180, cols: [10000], merges: [], stacks: [] }] };
-    expect(pageFillDefault("settings.records")).toBe(false);
+    expect(pageFillDefault("settings.inventory")).toBe(false);
     expect(pageFillDefault("events.detail")).toBe(true);
-    expect(fillStyle({}, grid, { y: 0 }, false, pageFillDefault("settings.records"))).toEqual({ alignSelf: "start", minHeight: 180 });
+    expect(fillStyle({}, grid, { y: 0 }, false, pageFillDefault("settings.inventory"))).toEqual({ alignSelf: "start", minHeight: 180 });
     expect(fillStyle({}, grid, { y: 0 }, false, pageFillDefault("events.detail"))).toEqual({ alignSelf: "stretch" });
     // An Admin's own choice still wins.
     expect(fillStyle({ fill: true }, grid, { y: 0 }, false, false)).toEqual({ alignSelf: "stretch" });

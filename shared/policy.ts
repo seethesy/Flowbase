@@ -91,6 +91,9 @@ const adminOnly = [
   // Settings › Imports (FLOW-290): every spreadsheet importer. Outside the Roles &
   // permissions areas, so the matrix can't grant it to another role.
   "imports.run",
+  // Settings › Connections (FLOW-627): outside services' status. Outside the
+  // Roles & permissions areas too: Admin only.
+  "connections.read",
 ] as const;
 // Staff pay (FLOW-269 area, FLOW-270 A1): the Payroll tab and every pay field.
 // Admin and Technical read and edit it; other roles only when an Admin grants it.

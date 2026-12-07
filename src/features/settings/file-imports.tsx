@@ -212,7 +212,7 @@ function Page({ title, subtitle, children }: { title: ReactNode; subtitle: React
     <>
       <PageHeader pageKey="imports.files" eyebrow={<T id="imports.files.imports">Imports</T>} title={title} subtitle={subtitle}>
         <Button asChild variant="outline">
-          <Link to="/settings?view=records"><T id="imports.files.all-imports">All imports</T></Link>
+          <Link to="/settings?view=imports"><T id="imports.files.all-imports">All imports</T></Link>
         </Button>
       </PageHeader>
       {children}

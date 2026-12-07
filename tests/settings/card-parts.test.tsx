@@ -14,7 +14,7 @@ import { TestAuth } from "../auth-provider";
 // Records' Event cards (a parts block) and the dashboard's My Leads (a card
 // builder card, not one of parts) stand in for the real pages.
 const deleted = { at: "2026-12-04T09:00:00.000Z", by: "Admin", name: "Save event cards" };
-const layoutOf = (doc: LayoutDoc | null, editing = false, update = vi.fn(), pageKey = "settings.records"): PageLayout =>
+const layoutOf = (doc: LayoutDoc | null, editing = false, update = vi.fn(), pageKey = "settings.events"): PageLayout =>
   ({ pageKey, record: null, saved: doc, doc, editing, update, reset: vi.fn(), dirty: false });
 
 // A card whose body is one <form>, like the Event cards card.
