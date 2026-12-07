@@ -33,7 +33,7 @@ jobs:
       db_shards: ${{ steps.select.outputs.db_shards }}
       related: ${{ steps.select.outputs.related }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       # FLOW-548: a push that only merges other branches in runs the essentials
@@ -68,8 +68,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -82,6 +82,11 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: npm run docs:check-links
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      # FLOW-648: a high or critical advisory in a production dependency fails
+      # the job unless scripts/audit-allowlist.json covers it with a reason.
+      - name: Audit production dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/check-audit.mjs
       # FLOW-507: the migration drift check needs no database, so it runs here
       # instead of lengthening a DB job.
       - run: npm run db:check
@@ -103,8 +108,8 @@ jobs:
     env:
       RELATED: ${{ needs.changes.outputs.related }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -159,8 +164,8 @@ jobs:
       # migrated and seeded database (vitest.db.config.ts).
       DB_TEST_WORKERS: 4
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -211,14 +216,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         id: node
         with:
           node-version-file: .node-version
       - name: Restore node_modules
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: node-modules-host-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
@@ -226,7 +231,7 @@ jobs:
         run: npm ci
       - name: Build the SPA for the test Worker
         run: npx vite build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: spa-dist
           path: dist/
@@ -268,14 +273,14 @@ jobs:
     env:
       DATABASE_URL: postgres://flowbase:flowbase@postgres:5432/flowbase_ci
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         id: node
         with:
           node-version-file: .node-version
       - name: Restore node_modules
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: node-modules-playwright-image-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
@@ -283,7 +288,7 @@ jobs:
         run: npm ci
       - name: Check the container's browsers match @playwright/test
         run: node scripts/check-playwright-image.mjs
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: spa-dist
           path: dist
@@ -301,14 +306,14 @@ jobs:
         run: npm run test:e2e:ci -- --pass-with-no-tests $SPECS
       # FLOW-494: per-spec durations, on success and failure, one artifact per
       # shard and run. Aggregate with `node scripts/e2e-timings.mjs summary`.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
           name: e2e-timings-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
           path: e2e-timings/
           if-no-files-found: warn
           retention-days: 30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: browser-failure-artifacts-${{ matrix.shard }}
@@ -326,10 +331,10 @@ jobs:
       # FLOW-497: after a full-suite run, each shard's predicted and actual
       # minutes go to the job summary, with a warning annotation (never a
       # failure) when the slowest shard is more than 25% slower than the fastest.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: needs.changes.outputs.mode == 'full' && needs.e2e.result != 'skipped'
         continue-on-error: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: needs.changes.outputs.mode == 'full' && needs.e2e.result != 'skipped'
         continue-on-error: true
         with:
