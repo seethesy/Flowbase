@@ -57,8 +57,8 @@ async function context(db: Db, actor: Actor, id: string) {
   };
 }
 
-const pictures = (db: Db, env: Partial<Bindings>, template: PublishedTemplate, document: StructuredDocument) =>
-  pictureUrls(db, env, [
+const pictures = (db: Db, actor: Actor, env: Partial<Bindings>, template: PublishedTemplate, document: StructuredDocument) =>
+  pictureUrls(db, actor, env, [
     ...[template.content.style.logo, template.content.style.watermark].flatMap((one) => (one ? [one.attachmentId] : [])),
     ...document.photos.map((photo) => photo.attachmentId),
   ]);
@@ -81,7 +81,7 @@ export async function getStructuredProposal(db: Db, actor: Actor, env: Partial<B
     team: proposal.sentAt ? stored.team : await liveTeam(db, stored.team),
   };
   const template = await publishedTemplateVersion(db, document.templateVersionId);
-  return { ...base, versionId: version.id, versionNumber: version.number, template, document, pictures: await pictures(db, env, template, document) };
+  return { ...base, versionId: version.id, versionNumber: version.number, template, document, pictures: await pictures(db, actor, env, template, document) };
 }
 
 export async function newStructuredProposal(db: Db, actor: Actor, env: Partial<Bindings>, id: string): Promise<StructuredContext> {
@@ -105,7 +105,7 @@ export async function newStructuredProposal(db: Db, actor: Actor, env: Partial<B
     ...(await liveDrinks(db, proposal.eventId)),
     team: await startingTeam(db, proposal.eventId),
   });
-  return { ...base, versionId: null, versionNumber: null, template, document, pictures: await pictures(db, env, template, document) };
+  return { ...base, versionId: null, versionNumber: null, template, document, pictures: await pictures(db, actor, env, template, document) };
 }
 
 async function lastPerGuest(db: Db, proposalId: string): Promise<number | null> {
