@@ -445,6 +445,7 @@ describe("contextForPath", () => {
   const beoId = "b0000000-0000-4000-8000-000000000001";
   it.each([
     [`/events/${eventId}/beo/${beoId}`, "beo_editing", "beo", beoId],
+    [`/events/${eventId}/beo/${beoId}/edit`, "beo_editing", "beo", beoId],
     [`/events/${eventId}/beo/${beoId.toUpperCase()}`, "beo_editing", "beo", beoId],
     [`/events/${eventId}/beo/draft`, "beo_editing", null, null],
     ["/events/not-an-id/beo/" + beoId, "event_planning", null, null],

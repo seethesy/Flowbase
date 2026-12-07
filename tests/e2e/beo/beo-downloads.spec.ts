@@ -1,3 +1,4 @@
+import { choose } from "../dropdown";
 import { readFile } from "node:fs/promises";
 import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
@@ -58,15 +59,13 @@ test("the print view downloads the BEO as a PDF and as Word", async ({ page }) =
   expect(outside).toEqual([]);
 });
 
-test("the BEO page has the same Download menu", async ({ page }) => {
+test("the BEO page's More downloads Word and PDF (FLOW-612)", async ({ page }) => {
   test.setTimeout(120_000);
   const beo = await seedBeo();
   await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
-  const menu = page.locator(".download-menu").first();
-  await menu.getByLabel("Download BEO Fall gala", { exact: true }).click();
-  const [word] = await Promise.all([page.waitForEvent("download"), menu.getByRole("button", { name: "Word (.docx)" }).click()]);
+  const more = page.locator("#main-content").getByRole("combobox", { name: "More" });
+  const [word] = await Promise.all([page.waitForEvent("download"), choose(more, { label: "Download Word" })]);
   expect(word.suggestedFilename()).toBe("Fall gala - BEO.docx");
-  await menu.getByLabel("Download BEO Fall gala", { exact: true }).click();
-  const [pdf] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), menu.getByRole("button", { name: "PDF" }).click()]);
+  const [pdf] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), choose(more, { label: "Download PDF" })]);
   expect(pdf.suggestedFilename()).toBe("Fall gala - BEO.pdf");
 });

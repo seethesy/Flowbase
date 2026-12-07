@@ -26,7 +26,7 @@ jobs:
       # ops-v1 is a tag the developer moves after reviewing script changes
       # (FLOW-175); see collector/README.md → Ops repo setup.
       - name: Check out Flowbase ops-v1 (read-only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: seethesy/Flowbase
           ref: ops-v1
@@ -60,7 +60,7 @@ jobs:
             | curl -fsS -X POST -H "Authorization: Bearer $INGEST_TOKEN_LEADS" \
               -H "Content-Type: application/json" --data-binary @- \
               "$FLOWBASE_URL/api/ingest/actions-usage"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           # Node 24 runs the collector's TypeScript directly.
           node-version: 24
@@ -92,7 +92,7 @@ jobs:
           esac
       - name: Restore saved sessions
         if: steps.window.outputs.run == 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: flowbase/.collector-state
           key: collector-state-${{ github.run_id }}
@@ -127,12 +127,12 @@ jobs:
         run: node collector/src/main.ts ${{ github.event_name == 'workflow_dispatch' && '--any-time' || '' }}
       - name: Save sessions
         if: always() && steps.window.outputs.run == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: flowbase/.collector-state
           key: collector-state-${{ github.run_id }}
       # Screenshots and HTML hold client details: kept 3 days, only on failure.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure() && steps.window.outputs.run == 'true'
         with:
           name: collector-failures

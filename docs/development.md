@@ -21,7 +21,7 @@ The workflow is split into parallel jobs (FLOW-285), so a PR takes about as long
 | Job | Runs | Postgres |
 |---|---|---|
 | `changes` | the tier, each suite's mode and the specs per shard (`scripts/select-tests.mjs`, `scripts/select-e2e.mjs`); its output gates `unit`, `db` and `e2e` | no |
-| `static` | `lint`, docs links, `db:check` (migration drift, no database needed), `build` (type-checks app and Worker, then bundles), chunk budget; each step runs even when an earlier one failed (FLOW-551) | no |
+| `static` | `lint`, docs links, the production dependency audit (`scripts/check-audit.mjs`, FLOW-648), `db:check` (migration drift, no database needed), `build` (type-checks app and Worker, then bundles), chunk budget; each step runs even when an earlier one failed (FLOW-551) | no |
 | `unit` | `npm test`, `npm run test:worker`, or `vitest related` for both configs; Worker Vitest runs even when frontend Vitest failed (FLOW-551) | no |
 | `db (1..2)` | full: about half of the DB test time each (`scripts/db-shards.mjs`), twice (second shuffled); `db (2)` then runs `db:seed`. Affected (a `shared/`, `drizzle/` or `worker/db/` change counts as full): one job, related DB tests, twice. Files run four at a time, each worker on its own database copy | one per job, in memory, durability off |
 | `spa` | `vite build` once per run, uploaded as the `spa-dist` artifact for the e2e shards (FLOW-552); starts with `changes` | no |
@@ -56,6 +56,10 @@ npm run test:e2e:ci -- <spec files of shard N>   # from scripts/select-e2e.mjs
 
 `npm run typecheck` and `npm run typecheck:worker` remain for local use.
 
+**Pinned actions and Dependabot (FLOW-646).** Every `uses:` in `.github/workflows/ci.yml` and `ops-templates/*.yml` names a full 40-character commit SHA, with its version as a comment (`actions/checkout@<sha> # v4.4.0`), so a moved or compromised tag can't change what runs in CI or in the ops workflows that hold production secrets. Never pin by tag (`@v4`). `.github/dependabot.yml` opens weekly update PRs: npm minor and patch updates grouped into one PR, each npm major update on its own, and all GitHub Actions updates grouped, with a small open-PR limit so CI isn't flooded. Dependabot keeps the SHA pins and their version comments current. Review a Dependabot PR like any other: read the release notes it links, let CI run, and squash merge it yourself. For an Actions update, also copy the new pins into the workflows of the `flowbase-ops` repo that came from `ops-templates/`.
+
+**Dependency audit (FLOW-648).** The `static` job runs `node scripts/check-audit.mjs`, which runs `npm audit --omit=dev` and fails on any high or critical advisory in a production dependency that isn't on the allowlist, `scripts/audit-allowlist.json`. Fix an advisory by upgrading the package, or with an entry under `overrides` in `package.json` when its parent hasn't released a fix. Allowlist it only when it can't be fixed yet and doesn't apply to Flowbase: an entry names the advisory `id` (GHSA), the `package`, its dependency `path`, the `reason` it doesn't apply, and a `review` date (YYYY-MM-DD). After the review date the entry stops counting and CI fails until someone reviews it again. The script prints a notice for an entry that no longer matches any advisory; remove it. To check locally: `node scripts/check-audit.mjs`.
+
 Manual workflow verification: push two commits to a PR while the first run is active and confirm cancellation; check the `node_modules` cache hits in `spa` and `e2e` on a subsequent run; open a Markdown-only PR and confirm the `e2e` shards are skipped and `ci-ok` passes. Flowbase is public, so its Actions runs on standard runners use no billed minutes; the account's 2,000 monthly free minutes apply to the private `flowbase-ops` repo and its schedules. Cloud setup and production deploy verification remain developer tasks.
 
 ## Local Playwright
@@ -88,10 +92,13 @@ After a restart, `brew services start postgresql@17` again if it is not set to s
 
 [Tokmizer](https://tokmizer.com/) shortens command output (test runs, builds, `git log`) before it reaches an agent; agents follow the rule in the [agent workflow](agents-workflow.md) §1.
 
-- **Claude Code, local:** `.claude/settings.json` turns it on for this repo from the `norwelltw/Tokmizer` GitHub marketplace; trust the folder and accept the plugin install once.
-- **Claude Code, cloud:** the cloud environment's setup script installs it as `tokmizer@tokmizer-local` from a local marketplace, because GitHub's marketplace is unreachable from cloud sessions.
-- **Codex:** one-time setup per machine: `npm install -g @tokmizer/plugin && tkr setup-codex && tkr telemetry off`, then approve the hook in `/hooks` and restart Codex.
+- **Version:** pinned to **1.2.8** everywhere (FLOW-647). No setting or install command here resolves to the latest release, so a new Tokmizer release never runs in a session until it has been reviewed.
+- **Claude Code, local:** `.claude/settings.json` turns it on for this repo from an inline `tokmizer` marketplace that names the npm package `@tokmizer/plugin` at exactly `1.2.8`. (The `norwelltw/Tokmizer` GitHub marketplace is not used: even pinned to a commit, its entry installs the npm package's latest release.) Trust the folder and accept the plugin install once.
+- **Claude Code, cloud:** the cloud environment's setup script installs it as `tokmizer@tokmizer-local` from a local marketplace, because GitHub's marketplace is unreachable from cloud sessions. Its install line names the same version: `npm install -g @tokmizer/plugin@1.2.8`. `tkr --version` in a fresh cloud session prints `1.2.8`.
+- **Codex:** one-time setup per machine: `npm install -g @tokmizer/plugin@1.2.8 && tkr setup-codex && tkr telemetry off`, then approve the hook in `/hooks` and restart Codex.
 - **Usage stats** are never sent from this repo. Tokmizer has no repo-level switch for stats alone, so the settings set `TOKMIZER_NETWORK=0` for Claude Code (no network at all, built-in rules only). On a machine where `tkr telemetry off` has been run, a developer may set `TOKMIZER_NETWORK` to `1` in `.claude/settings.local.json` to get rule updates. Savings stay on the machine; `tkr gain` shows them.
+
+**Updating Tokmizer.** Read the new release's changes (the `norwelltw/Tokmizer` release notes and the diff since `1.2.8`). If nothing in it is a concern, bump the version in one PR: `.claude/settings.json` (the plugin entry's `version` and its npm `version`) and every command in this section. After that PR merges, the developer updates the install line in the cloud environment's setup script to the same version (FLOW-657), and each machine re-runs its install command.
 
 ## Design tokens
 

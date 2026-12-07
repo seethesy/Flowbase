@@ -1,58 +1,54 @@
 import { discardChanges } from "../../components/shared/dialog";
 import { focusInvalidTime } from "../../components/shared/time-input";
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Download, ExternalLink, FilePenLine, FilePlus2, Pencil, Upload } from "lucide-react";
-import { formatBusinessDateTime } from "../../../shared/time";
+import { FilePenLine, FileText, Pencil, Printer, Upload } from "lucide-react";
+import { formatBusinessDate, formatBusinessDateTime } from "../../../shared/time";
 import {
-  manualProposalTargets,
   proposalStageLabels,
   proposalUploadRefusal,
   uploadableProposalStages,
-  type ManualProposalTarget,
   type ProposalDetail,
   type ProposalStage,
 } from "../../../shared/proposals";
-import { pricedFromMapping } from "../../../shared/proposal-pricing";
+import { formatCents, pricedFromMapping } from "../../../shared/proposal-pricing";
 import type { FlowEvent } from "../../../shared/core-records";
-import type { PaymentMethod } from "../../../shared/payments";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { T, LabelT } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
-import { LayoutItem, LayoutRow } from "../../app/live-edit/layout-row";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 import { usePageLayout } from "../../app/live-edit/layout-state";
 import { FieldCard } from "../../app/live-edit/field-card";
+import { AtAGlance } from "../../app/live-edit/glance";
 import { recordFieldEditor, RecordEditing } from "../../app/live-edit/record-editing";
 import {
   Button,
   ConfirmationDialog,
   ErrorText,
-  FormField,
   InfoItem,
   LoadingSkeleton,
   PageHeader,
+  Section,
   UnsavedLeaveGuard,
 } from "../../components/shared";
 import { refreshCards } from "../../components/custom-card";
-import { Dropdown } from "../../components/ui/Dropdown";
 import { StatusPill } from "../../components/ui/status-pill";
 import { ActiveProposalBadge, MakeActiveButton } from "./active-proposal";
-import { RoundCheck } from "../../components/ui/round-check";
 import { allPages, eventsApi, venuesApi } from "../../services/core";
 import { leadsApi } from "../../services/leads";
 import { proposalsApi, uploadProposalVersion } from "../../services/proposals";
-import { uploadAttachment } from "../../services/attachments";
+import { beoApi } from "../../services/beo";
 import { useUploadError } from "../common/upload-error";
 import { GenerateBeoButton } from "../beo/generate-from-proposal";
+import { BeoStatusPill } from "../beo/beo-status";
 import { countOf, draftOf, type EventDraft } from "../events/event-form";
-import { ClosingConfirm } from "../events/unsent-check";
-import { saveBlob } from "../documents/export/download";
-import { DeleteProposalButton } from "./delete-proposal";
 import { ProposalDownloadMenu } from "./proposal-download";
-import { ProposalReview } from "./proposal-review";
 import { ProposalPdfView, useProposalPdf } from "./proposal-pdf-view";
+import { ProposalStatusControl } from "./proposal-status";
+import { ProposalMoreMenu } from "./proposal-more";
+import { ChangeLogCard, DocumentCard, DocumentClientCard, DocumentEventCard, clientKindText, printPdf, useClientSummary } from "./document-page";
 import {
   EventDetailsEditor,
   PricedLinesEditor,
@@ -66,11 +62,12 @@ import {
 import "../events/event-proposals.css";
 import "./proposal-page.css";
 
-// FLOW-419: a proposal's own page (/proposals/:id), replacing the drawer on the
-// event page. The current version shows as a scrollable PDF; the toolbar holds
-// Open, Edit, Upload New Version, Download and Delete. Everything the drawer
-// showed besides the document (stage, approval, sending, booking, addendums,
-// versions, review, Generate BEO, history) follows below.
+// FLOW-419: a proposal's own page (/proposals/:id). FLOW-611 lays it out as
+// Option A, like the Event page (FLOW-601): the header (Status bubble, Active
+// proposal or Make active, Print, Edit document, More), At a glance, the
+// Document preview and Proposal details, and a rail of Event, Client, Versions
+// and the Change log. The Review, Stage history and Stage and booking cards
+// are gone: their actions live in the Status dropdown and More.
 // FLOW-420: Edit shows the proposal as fields: its own title and notes, the
 // record's details (synced: they write the lead/event) and priced line items
 // whose totals calculate as they are typed. Save makes a new version from the
@@ -107,11 +104,27 @@ export function ProposalPage() {
   const event = useResource(["event", eventId], () => eventsApi.get(eventId), { enabled: Boolean(eventId) });
   const eventTitle = event.data?.title ?? detail.data?.title ?? "Proposal";
   const currentVersion = detail.data?.versions.find((version) => version.current);
-  const pdf = useProposalPdf(eventTitle, currentVersion);
+  // The Document preview loads once it scrolls into view, or for Print.
+  const [wantPdf, setWantPdf] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [pages, setPages] = useState(0);
+  const pdf = useProposalPdf(eventTitle, wantPdf ? currentVersion : undefined);
+  // The rail and glance: the event's documents (FLOW-634: its BEO, when the
+  // viewer may see BEOs), this proposal's signed contract and addendums.
+  const docs = useResource(["event-docs", eventId], () => eventsApi.docs(eventId), { enabled: Boolean(eventId) });
+  const contracts = useResource(["proposal-contracts", eventId], () => proposalsApi.contracts(eventId), { enabled: Boolean(eventId) });
+  const addendums = useResource(["proposal-addendums", eventId], () => proposalsApi.addendums(eventId), { enabled: Boolean(eventId) });
+  const beoAllowed = Boolean(docs.data?.beo.allowed);
+  const beo = useResource(["event-beo", eventId], () => beoApi.get(eventId), { enabled: Boolean(eventId) && beoAllowed });
+  const client = useClientSummary(event.data?.client?.id);
+  useEffect(() => {
+    if (!printing || !pdf.pdf) return;
+    setPrinting(false);
+    printPdf(pdf.pdf.url);
+  }, [printing, pdf.pdf]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const uploadError = useUploadError();
-  const fileInput = useRef<HTMLInputElement>(null);
   // Edit mode (FLOW-420).
   const [draft, setDraft] = useState<EditDraft | null>(null);
   const [base, setBase] = useState<EditDraft | null>(null);
@@ -122,8 +135,9 @@ export function ProposalPage() {
   const owners = useResource(["lead-owners"], leadsApi.owners, { enabled: editing });
   // A different proposal (same page component) leaves Edit mode.
   const [draftFor, setDraftFor] = useState(id);
-  // FLOW-481: the toolbar's Delete is a row item, so the Admin can recolor, move or hide it.
-  const toolbarLayout = usePageLayout("proposals.detail", [], null);
+  const versionInput = useRef<HTMLInputElement>(null);
+  const showPdf = useCallback(() => setWantPdf(true), []);
+  const pageLayout = usePageLayout("proposals.detail", [], null);
   if (draftFor !== id) {
     setDraftFor(id);
     setDraft(null);
@@ -137,6 +151,8 @@ export function ProposalPage() {
     try {
       detail.replace(await change());
       event.reload();
+      contracts.reload();
+      addendums.reload();
       return true;
     } catch (cause) {
       setError(uploadError(cause));
@@ -242,102 +258,68 @@ export function ProposalPage() {
     : {};
   const editor = draft ? recordFieldEditor({ source: "proposals", inputs }) : null;
 
-  const toolbar = (
-    <div className="proposal-toolbar" role="toolbar" aria-label="Proposal actions">
-      <div className="proposal-toolbar__start">
-        {editing ? (
-          <>
-            <Button onClick={() => void save(false)} disabled={busy || !dirty}>
-              <T id="proposal-page.toolbar.save">Save</T>
-            </Button>
-            <Button variant="outline" onClick={cancelEditing} disabled={busy}>
-              <T id="proposal-page.toolbar.cancel">Cancel</T>
-            </Button>
-          </>
-        ) : (
-          <>
-            {pdf.pdf ? (
-              <Button variant="outline" size="icon" asChild>
-                <a href={pdf.pdf.url} target="_blank" rel="noreferrer" aria-label="Open the PDF in a new tab" title="Open the PDF in a new tab">
-                  <ExternalLink size={16} aria-hidden />
-                </a>
-              </Button>
-            ) : (
-              <Button variant="outline" size="icon" disabled aria-label="Open the PDF in a new tab"><ExternalLink size={16} aria-hidden /></Button>
-            )}
-            {canWrite && (
-              <Button variant="outline" onClick={() => void startEditing()} disabled={busy}>
-                <Pencil size={14} aria-hidden /><T id="proposal-page.toolbar.edit">Edit</T>
-              </Button>
-            )}
-            {canWrite && (
-              <>
-                <Button variant="outline" disabled={busy} onClick={() => {
-                  if (!mayUpload) return setError(proposalUploadRefusal(p.stage));
-                  fileInput.current?.click();
-                }}>
-                  <Upload size={14} aria-hidden /><T id="proposal-page.toolbar.upload">Upload New Version</T>
-                </Button>
-                <input ref={fileInput} type="file" multiple hidden aria-label="Upload version (.docx or PDF)"
-                  accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
-                  onChange={(e) => {
-                    const files = [...(e.target.files ?? [])];
-                    e.target.value = "";
-                    if (files.length) void run(() => uploadProposalVersion(p.id, files));
-                  }} />
-              </>
-            )}
-            {currentVersion && (
-              <Button variant="outline" disabled={!pdf.pdf} onClick={() => pdf.pdf && saveBlob(pdf.pdf.blob, pdf.pdf.fileName)}>
-                <Download size={14} aria-hidden /><T id="proposal-page.toolbar.download">Download</T>
-              </Button>
-            )}
-            {/* FLOW-420: the document editor (FLOW-401) for wording changes;
-                FLOW-517: the structured editor for a version made from a template. */}
-            {canWrite && mayUpload && (currentVersion?.docx || currentVersion?.structured) && (
-              <Button variant="ghost" asChild>
-                <Link to={`/proposals/${p.id}/edit`}><FilePenLine size={14} aria-hidden /><T id="event-proposals.proposal-drawer.edit-document">Edit document</T></Link>
-              </Button>
-            )}
-            {/* FLOW-517: a new structured version from the default template. */}
-            {canWrite && mayUpload && (
-              <Button variant="ghost" asChild>
-                <Link to={`/proposals/${p.id}/edit?new=template`}><FilePlus2 size={14} aria-hidden /><T id="proposal-page.toolbar.new-from-template">New from template</T></Link>
-              </Button>
-            )}
-          </>
-        )}
-      </div>
-      {!editing && (
-        <div className="proposal-toolbar__end">
-          {/* FLOW-400: the Admin and the record's salesperson. */}
-          <LayoutRow layout={toolbarLayout} rowKey="proposal-toolbar.end">
-            <LayoutItem id="proposals.delete" name="Delete proposal"><DeleteProposalButton proposal={p} onDeleted={leave} /></LayoutItem>
-          </LayoutRow>
-        </div>
-      )}
-    </div>
-  );
+
+  const reloadAll = () => { detail.reload(); event.reload(); contracts.reload(); addendums.reload(); beo.reload(); };
+  const e = event.data;
+  const contract = contracts.data?.filter((each) => each.proposalId === p.id).sort((a, b) => Date.parse(b.signedAt) - Date.parse(a.signedAt))[0];
+  const addendum = addendums.data?.filter((each) => each.proposalId === p.id).sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt))[0];
+  const beoView = beo.data;
+  const beoUrl = docs.data?.beo.url ?? null;
+  // Edit document: the document editor (FLOW-401, FLOW-517) for a version it
+  // can edit, else the page's own Edit mode (FLOW-420).
+  const editDocument = canWrite && mayUpload
+    ? (currentVersion?.docx || currentVersion?.structured
+      ? <Button variant="outline" asChild><Link to={`/proposals/${p.id}/edit`}><FilePenLine size={14} aria-hidden /><T id="event-proposals.proposal-drawer.edit-document">Edit document</T></Link></Button>
+      : <Button variant="outline" disabled={busy || editing} onClick={() => void startEditing()}><FilePenLine size={14} aria-hidden /><T id="event-proposals.proposal-drawer.edit-document">Edit document</T></Button>)
+    : null;
+  const statusDate = p.history[0]?.at;
+  // The Proposal details card's Edit: the page's Edit mode (FLOW-420).
+  const factsAction = canWrite && (
+                <span className="page-actions">
+                  {editing ? <>
+                    <Button variant="outline" onClick={cancelEditing} disabled={busy}><T id="proposal-page.toolbar.cancel">Cancel</T></Button>
+                    <Button onClick={() => void save(false)} disabled={busy || !dirty}><T id="proposal-page.toolbar.save">Save</T></Button>
+                  </> : <Button variant="outline" onClick={() => void startEditing()} disabled={busy}><Pencil size={14} aria-hidden /><T id="proposal-page.toolbar.edit">Edit</T></Button>}
+                </span>);
+
+  // FLOW-634: the event's BEO, beside this proposal.
+  const beoTile = !beoAllowed ? null : beoView?.exists && beoView.status ? (
+    <span className="glance-other-document">
+      {beoUrl ? <Link to={beoUrl} aria-label="Open the BEO"><BeoStatusPill status={beoView.status} /></Link> : <BeoStatusPill status={beoView.status} />}
+    </span>
+  ) : beoView ? <T id="proposal-page.glance.no-beo">No BEO yet</T> : "—";
+  const beoSubline = !beoAllowed ? null : beoView?.exists
+    ? (beoView.source?.version ? <T id="proposal-page.glance.built-from" values={{ version: beoView.source.version }}>{"built from v{version}"}</T> : null)
+    : beoView && <GenerateBeoButton proposal={p} onNeedsReview={() => setError("Review the current version first: More › Request approval.")} />;
 
   return (
     <>
       {back}
-      <PageHeader pageKey="proposals.detail"
-        title={p.title}
-        subtitle={<T id="event-proposals.proposal-drawer.stages-after-revisions-are-set">Stages after Revisions are set by uploading, approving, sending and booking the proposal.</T>}>
-        {/* FLOW-443: the event's Active proposal, or the action to make it so. */}
-        {p.active && <LayoutItem id="proposal-page.active" name="Active"><ActiveProposalBadge /></LayoutItem>}
-        <LayoutItem id="proposal-page.stage" name="Stage"><StatusPill status={p.stage} /></LayoutItem>
-        {p.unfinished && <span className="badge proposal-file-unfinished"><T id="event-proposals.proposal-row.unfinished">Unfinished</T></span>}
-        <LayoutItem id="proposal-page.make-active" name="Make active"><MakeActiveButton header proposal={p} onChanged={() => { detail.reload(); event.reload(); }} /></LayoutItem>
-        {p.approvalStatus && <span className="badge neutral">{p.approvalStatus === "pending" ? <T id="event-proposals.proposal-row.awaiting-approval">Awaiting approval</T> : p.approvalStatus === "approved" ? <T id="event-proposals.proposal-row.approved">Approved</T> : p.approvalStatus}</span>}
+      <PageHeader pageKey="proposals.detail" title={p.title} titleAside={
+        <span className="document-header-badges">
+          {/* FLOW-611: Status (the stage) as a bubble; choosing one opens its form. */}
+          <ProposalStatusControl proposal={p} canWrite={canWrite} run={run} onChanged={reloadAll} />
+          {/* FLOW-443: the event's Active proposal, or the action to make it so. */}
+          {p.active ? <ActiveProposalBadge header /> : <MakeActiveButton header proposal={p} onChanged={reloadAll} />}
+          {p.unfinished && <span className="badge proposal-file-unfinished"><T id="event-proposals.proposal-row.unfinished">Unfinished</T></span>}
+          {p.approvalStatus && <span className="badge neutral" data-testid="proposal-approval">{p.approvalStatus === "pending" ? <T id="event-proposals.proposal-row.awaiting-approval">Awaiting approval</T> : p.approvalStatus === "approved" ? <T id="event-proposals.proposal-row.approved">Approved</T> : p.approvalStatus}</span>}
+        </span>
+      }>
+        {beoAllowed && beoUrl && (
+          <LayoutItem id="proposal-page.open-beo" name="Open BEO">
+            <Button variant="outline" asChild><Link to={beoUrl}><FileText size={14} aria-hidden /><T id="proposal-page.header.open-beo">Open BEO</T></Link></Button>
+          </LayoutItem>
+        )}
+        <LayoutItem id="proposal-page.print" name="Print">
+          <Button variant="outline" disabled={!currentVersion || printing} onClick={() => { setWantPdf(true); setPrinting(true); }}>
+            <Printer size={14} aria-hidden /><T id="proposal-page.header.print">Print</T>
+          </Button>
+        </LayoutItem>
+        {editDocument && <LayoutItem id="proposal-page.edit-document" name="Edit document">{editDocument}</LayoutItem>}
+        <LayoutItem id="proposal-page.more" name="More">
+          <ProposalMoreMenu proposal={p} eventTitle={eventTitle} run={run} onChanged={reloadAll} onDeleted={leave} setError={setError} />
+        </LayoutItem>
       </PageHeader>
-      {event.data && (
-        <p className="proposal-page-event">
-          <T id="proposal-page.for-event">For</T>{" "}<Link to={`/events/${p.eventId}`}>{event.data.title}</Link>
-        </p>
-      )}
-      {toolbar}
       <ErrorText message={error} />
       <ErrorText message={editError} />
       {confirmReplace && (
@@ -350,8 +332,32 @@ export function ProposalPage() {
       )}
       {editing && <UnsavedLeaveGuard dirty={dirty} />}
       <RecordEditing source="proposals" editor={editor}>
-        <PageGrid pageKey="proposals.detail" record={{ source: "proposals", id: p.id, row: p as unknown as Record<string, unknown> }}>
-          <Block id="document" name="Document" w={12} h={30}>
+        <div className={pageLayout.doc ? "document-page-layout" : "document-page-layout document-default-layout"}>
+        <PageGrid pageKey="proposals.detail"
+          record={{ source: "proposals", id: p.id, row: p as unknown as Record<string, unknown> }}
+          columns={{ columns: [["document", "proposal-facts"], ["event", "client", "versions", "change-log"]], above: ["at-a-glance"], weights: [2, 1] }}
+          blockIds={["at-a-glance", "document", "proposal-facts", "event", "client", "versions", "change-log"]}>
+          <Block id="at-a-glance" name="At a glance" h={4}>
+            {/* FLOW-611: Event, Client, Status, Total, Version; FLOW-634: BEO. */}
+            <AtAGlance source="proposals" row={p as unknown as Record<string, unknown>} values={{
+              event: e ? <Link to={`/events/${e.id}`}>{e.title}</Link> : "—",
+              client: e?.client ? <Link to={`/clients/${e.client.id}`}>{e.client.name}</Link> : "—",
+              stage: <StatusPill status={p.stage} />,
+              total: p.pricing ? formatCents(p.pricing.totalCents) : "—",
+              currentVersion: p.currentVersion ? <T id="proposal-page.glance.version" values={{ number: p.currentVersion }}>{"v{number}"}</T> : <T id="event-proposals.proposal-drawer.none-yet">None yet</T>,
+              ...(beoTile !== null ? { beo: beoTile } : {}),
+            }} sublines={{
+              event: e ? formatBusinessDate(e.date) : null,
+              client: client.client.data ? clientKindText(client.client.data.kind) : null,
+              stage: addendum
+                ? <T id="proposal-page.glance.addendum-sent" values={{ date: formatBusinessDate(addendum.sentAt) }}>{"Addendum sent {date}"}</T>
+                : statusDate ? <T id="proposal-page.glance.since" values={{ date: formatBusinessDate(statusDate) }}>{"since {date}"}</T> : null,
+              total: e?.guestCount != null ? <T id="proposal-page.glance.guests" values={{ count: e.guestCount }}>{"{count} guests"}</T> : null,
+              currentVersion: p.active ? <T id="proposal-page.glance.active">★ Active proposal</T> : null,
+              beo: beoSubline,
+            }} />
+          </Block>
+          <Block id="document" name="Document" h={30}>
             {editing && draft ? (
               <div className="proposal-edit-fields">
                 {draft.event && event.data ? (
@@ -363,46 +369,58 @@ export function ProposalPage() {
                   onChange={(lines) => setDraft({ ...draft, lines })}
                   onChangePercentRows={(percentRows) => setDraft({ ...draft, percentRows })} />
               </div>
-            ) : currentVersion ? (
-              <ProposalPdfView pdf={pdf.pdf} error={pdf.error} loading={pdf.loading} />
             ) : (
-              <p className="muted"><T id="proposal-page.no-pdf-yet">Upload a version to see its PDF here.</T></p>
+              <DocumentCard openUrl={pdf.pdf?.url ?? null} pages={pages} onSeen={showPdf}>
+                {() => currentVersion
+                  ? <ProposalPdfView pdf={pdf.pdf} error={pdf.error} loading={pdf.loading} onPages={setPages} />
+                  : <p className="muted"><T id="proposal-page.no-pdf-yet">Upload a version to see its PDF here.</T></p>}
+              </DocumentCard>
             )}
           </Block>
-          <Block id="proposal-facts" name="Proposal details" w={12} h={6}>
+          <Block id="proposal-facts" name="Proposal details" h={8}>
             <FieldCard cardKey="proposal-facts" source="proposals" row={p as unknown as Record<string, unknown>}
               title={<T id="event-proposals.proposal-drawer.proposal-details">Proposal details</T>}
-              fields={["title", "stage", "assignedSalesperson", "currentVersion", "notes"]}>
+              fields={["title", "stage", "assignedSalesperson", "sentAt", "notes"]} action={factsAction}>
+              <Section title={<T id="event-proposals.proposal-drawer.proposal-details">Proposal details</T>} action={factsAction}>
               <div className="info-grid">
-                {draft && (
-                  <InfoItem label={<T id="event-proposals.proposal-form.title">Title *</T>} editing input={inputs.title ?? undefined}>{p.title}</InfoItem>
-                )}
-                <div>
-                  <small><T id="event-proposals.proposal-drawer.stage">Stage</T></small>
-                  <strong><LabelT id="labels.proposal-stage" value={p.stage}>{proposalStageLabels[p.stage]}</LabelT></strong>
-                </div>
-                <div>
-                  <small><T id="event-proposals.proposal-drawer.salesperson">Salesperson</T></small>
-                  <strong>{p.assignedSalesperson?.name || "—"}</strong>
-                </div>
-                <div>
-                  <small><T id="event-proposals.proposal-drawer.current-version">Current version</T></small>
-                  <strong>
-                    {p.currentVersion ? <T id="event-proposals.proposal-drawer.version" values={{ currentVersion: p.currentVersion }}>{"Version {currentVersion}"}</T> : <T id="event-proposals.proposal-drawer.none-yet">None yet</T>}
-                  </strong>
-                </div>
-                <InfoItem wide label={<T id="event-proposals.proposal-drawer.notes">Notes</T>} editing={Boolean(draft)} input={inputs.notes ?? undefined}>{p.notes || "—"}</InfoItem>
+                <InfoItem label={<T id="event-proposals.proposal-form.title">Title *</T>} editing={editing} input={inputs.title ?? undefined}>{p.title}</InfoItem>
+                <InfoItem label={<T id="proposal-page.details.status">Status</T>} editing={editing}><StatusPill status={p.stage} /></InfoItem>
+                <InfoItem label={<T id="event-proposals.proposal-drawer.salesperson">Salesperson</T>} editing={editing}>{p.assignedSalesperson?.name || "—"}</InfoItem>
+                <InfoItem label={<T id="proposal-page.details.active">Active proposal</T>} editing={editing}>
+                  {p.active ? <T id="proposal-page.details.active-yes">Yes</T> : <T id="proposal-page.details.active-no">No</T>}
+                </InfoItem>
+                <InfoItem label={<T id="proposal-page.details.sent">Sent</T>} editing={editing}>
+                  {p.sentAt ? <T id="proposal-page.details.sent-on" values={{ date: formatBusinessDate(p.sentAt), method: sentMethodLabel(p.sentMethod) }}>{"{date} by {method}"}</T> : "—"}
+                </InfoItem>
+                <InfoItem label={<T id="proposal-page.details.signed-contract">Signed contract</T>} editing={editing}>
+                  {contract ? <T id="proposal-page.details.signed-on" values={{ date: formatBusinessDate(contract.signedAt), signer: contract.clientSigner }}>{"Signed {date} by {signer}"}</T> : "—"}
+                </InfoItem>
+                <InfoItem wide label={<T id="event-proposals.proposal-drawer.notes">Notes</T>} editing={editing} input={inputs.notes ?? undefined}>{p.notes || "—"}</InfoItem>
               </div>
+              {p.stage === "lost" && p.lostReason && (
+                <p className="muted"><T id="event-proposals.proposal-drawer.lost" values={{ lostReason: p.lostReason }}>{"Lost: {lostReason}"}</T></p>
+              )}
+              </Section>
             </FieldCard>
           </Block>
-          <Block id="workflow" name="Stage and booking" w={12} h={10}>
-            <ProposalWorkflow proposal={p} canWrite={canWrite} busy={busy} run={run}
-              onChanged={() => { detail.reload(); event.reload(); }} setError={setError} />
-          </Block>
-          <Block id="versions" name="Versions" w={12} h={8}>
-            <h3 className="spaced">
-              <Upload size={14} aria-hidden /><T id="event-proposals.proposal-drawer.versions">{" Versions"}</T>
-            </h3>
+          <Block id="event" name="Event" h={6}><DocumentEventCard event={e} /></Block>
+          <Block id="client" name="Client" h={5}><DocumentClientCard event={e} /></Block>
+          <Block id="versions" name="Versions" h={8}>
+            <Section title={<T id="event-proposals.proposal-drawer.versions">{" Versions"}</T>} action={canWrite && (
+                <Button variant="outline" disabled={busy} onClick={() => {
+                  if (!mayUpload) return setError(proposalUploadRefusal(p.stage));
+                  versionInput.current?.click();
+                }}>
+                  <Upload size={14} aria-hidden /><T id="proposal-page.versions.upload">Upload</T>
+                </Button>
+            )}>
+            {canWrite && <input ref={versionInput} type="file" multiple hidden aria-label="Upload a new version (.docx or PDF)"
+                    accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
+                    onChange={(change) => {
+                      const files = [...(change.target.files ?? [])];
+                      change.target.value = "";
+                      if (files.length) void run(() => uploadProposalVersion(p.id, files));
+                    }} />}
             {p.versions.length ? (
               <ul className="proposal-versions" aria-label="Versions">
                 {p.versions.map((version) => (
@@ -424,191 +442,30 @@ export function ProposalPage() {
             ) : (
               <p className="muted"><T id="event-proposals.proposal-drawer.no-versions-uploaded-yet">No versions uploaded yet.</T></p>
             )}
+            </Section>
           </Block>
-          <Block id="review" name="Review" w={12} h={12}>
-            {currentVersion ? (
-              <div id={`proposal-review-${p.id}`}>
-                <ProposalReview key={currentVersion.id} id={p.id} version={currentVersion}
-                  canWrite={canWrite && Boolean(p.currentVersion) && p.approval?.status !== "approved"}
-                  guestCount={event.data?.guestCount ?? null}
-                  onSubmitted={() => detail.reload()} />
-              </div>
-            ) : null}
-          </Block>
-          <Block id="history" name="Stage history" w={12} h={6}>
-            <h3 className="spaced"><T id="event-proposals.proposal-drawer.stage-history">Stage history</T></h3>
-            <ul className="proposal-history" aria-label="Stage history">
-              {p.history.map((change) => (
-                <li key={change.id}>
-                  <strong>
-                    {change.from
-                      ? <><StageText stage={change.from} /> → <StageText stage={change.to} /></>
-                      : <T id="event-proposals.proposal-drawer.created-in" values={{ proposalStageLabels: <StageText stage={change.to} /> }}>{"Created in {proposalStageLabels}"}</T>}
-                  </strong>
-                  <small>
-                    {change.actor?.name || <T id="event-proposals.proposal-drawer.system">System</T>} · {stamp(change.at)}
-                    {change.reason && ` · ${change.reason}`}
-                  </small>
-                </li>
-              ))}
-            </ul>
+          <Block id="change-log" name="Change log" h={8}>
+            {/* FLOW-611: what the Stage history card showed, with the
+                proposal's field changes, in one list. */}
+            <ChangeLogCard entries={[
+              ...p.history.map((change) => ({
+                id: change.id, at: change.at, who: change.actor?.name ?? null,
+                text: change.from
+                  ? <><T id="proposal-page.change-log.status">{"Status: "}</T><StageText stage={change.from} /> → <StageText stage={change.to} />{change.reason && ` · ${change.reason}`}</>
+                  : <T id="event-proposals.proposal-drawer.created-in" values={{ proposalStageLabels: <StageText stage={change.to} /> }}>{"Created in {proposalStageLabels}"}</T>,
+              })),
+              ...p.changeLog.map((change) => ({
+                id: change.id, at: change.at, who: change.actor?.name ?? null,
+                text: <><T id="event-proposals.proposal-drawer.version-2">{"Version "}</T>{p.versions.find((version) => version.id === change.versionId)?.number}: {change.path}: {JSON.stringify(change.oldValue)} → {JSON.stringify(change.newValue)}</>,
+              })),
+            ]} />
           </Block>
         </PageGrid>
+        </div>
       </RecordEditing>
     </>
   );
 }
 
-// The drawer's stage, approval, sending, booking and addendum controls, as they
-// were (FLOW-122/123/126, FLOW-337); a move to Closing asks for the payment
-// method (FLOW-418 AC5).
-function ProposalWorkflow({
-  proposal: p,
-  canWrite,
-  busy,
-  run,
-  onChanged,
-  setError,
-}: {
-  proposal: ProposalDetail;
-  canWrite: boolean;
-  busy: boolean;
-  run: (change: () => Promise<ProposalDetail>) => Promise<boolean>;
-  onChanged: () => void;
-  setError: (message: string) => void;
-}) {
-  const uploadError = useUploadError();
-  const [losing, setLosing] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const [reason, setReason] = useState("");
-  const [working, setWorking] = useState(false);
-  const [sentAt, setSentAt] = useState(() => new Date().toISOString().slice(0, 10));
-  const [sentMethod, setSentMethod] = useState<"email" | "google_docs" | "other">("email");
-  const [contractDate, setContractDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [clientSigner, setClientSigner] = useState("");
-  const [salespersonSigner, setSalespersonSigner] = useState("");
-  const [cardOnFile, setCardOnFile] = useState(false);
-  const [cardLast4, setCardLast4] = useState("");
-  const [contractFile, setContractFile] = useState<File | null>(null);
-  const [noFullCard, setNoFullCard] = useState(false);
-  const [addendumDate, setAddendumDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [addendumChanges, setAddendumChanges] = useState<string[]>([]);
-  const [newAddendum, setNewAddendum] = useState(false);
-  const targets = manualProposalTargets(p.stage);
-  const currentVersion = p.versions.find((version) => version.current);
-  const disabled = busy || working;
-  const moveTo = (stage: ManualProposalTarget, paymentMethod?: PaymentMethod | null) =>
-    run(() => proposalsApi.changeStage(p.id, { stage, reason: "", paymentMethod }));
-  return (
-    <div className="proposal-detail">
-      {p.stage === "lost" && (
-        <p className="demo-callout"><T id="event-proposals.proposal-drawer.lost" values={{ lostReason: p.lostReason }}>{"Lost: {lostReason}"}</T></p>
-      )}
-      {/* FLOW-337: at Closing or Closed; an unreviewed version goes to its review first. */}
-      <GenerateBeoButton proposal={p}
-        onNeedsReview={() => document.getElementById(`proposal-review-${p.id}`)?.scrollIntoView({ block: "start" })} />
-      {p.approval && <p><T id="event-proposals.proposal-drawer.current-version-approval" values={{ status: p.approval.status }}>{"Current version approval: {status}"}</T></p>}
-      {p.sentAt && <p><T id="event-proposals.proposal-drawer.sent-by" values={{ stamp: stamp(p.sentAt), sentMethod: p.sentMethod }}>{"Sent {stamp} by {sentMethod}"}</T></p>}
-      {p.changeLog.length > 0 && <section aria-label="Proposal change log"><h3><T id="event-proposals.proposal-drawer.change-log">Change log</T></h3><ul>{p.changeLog.map((change) => <li key={change.id}><T id="event-proposals.proposal-drawer.version-2">{"Version "}</T>{p.versions.find((version) => version.id === change.versionId)?.number}: {change.path}: {JSON.stringify(change.oldValue)} → {JSON.stringify(change.newValue)} · {change.actor?.name || <T id="event-proposals.proposal-drawer.someone">Someone</T>} · {stamp(change.at)}</li>)}</ul></section>}
-      {canWrite && !p.sentAt && p.approval?.status === "approved" && (
-        <form onSubmit={(e) => { e.preventDefault(); void run(() => proposalsApi.recordSent(p.id, { sentAt: new Date(`${sentAt}T12:00:00`).toISOString(), method: sentMethod })); }}>
-          <FormField label={<T id="event-proposals.proposal-drawer.sent-date">Sent date</T>}><input type="date" required value={sentAt} onChange={(e) => setSentAt(e.target.value)} /></FormField>
-          <FormField label={<T id="event-proposals.proposal-drawer.method">Method</T>}><Dropdown value={sentMethod} onChange={(e) => setSentMethod(e.target.value as typeof sentMethod)}><option value="email">Email</option><option value="google_docs">Google Docs</option><option value="other">Other</option></Dropdown></FormField>
-          <Button type="submit" disabled={disabled}><T id="event-proposals.proposal-drawer.record-as-sent">Record as sent</T></Button>
-        </form>
-      )}
-      {canWrite && p.sentAt && p.stage !== "closed" && <form onSubmit={async (e) => {
-        e.preventDefault();
-        if (contractFile && !noFullCard) return setError("Confirm the PDF shows no full card number.");
-        if (cardLast4 && !/^\d{4}$/.test(cardLast4)) return setError("Enter exactly four digits.");
-        setError(""); setWorking(true);
-        try {
-          const attachment = contractFile ? await uploadAttachment(contractFile, { recordType: "event", recordId: p.eventId, group: "contract" }) : null;
-          await proposalsApi.recordContract(p.id, {
-            signedAt: new Date(`${contractDate}T12:00:00Z`).toISOString(), clientSigner, salespersonSigner,
-            cardOnFile, cardLast4: cardLast4 || null, attachmentId: attachment?.id ?? null,
-            noFullCardNumberConfirmed: noFullCard,
-          });
-          onChanged();
-        } catch (cause) { setError(uploadError(cause)); }
-        finally { setWorking(false); }
-      }}><h3><T id="event-proposals.proposal-drawer.record-signed-contract">Record signed contract</T></h3>
-        <FormField label={<T id="event-proposals.proposal-drawer.client-signed-date">Client signed date</T>}><input type="date" required value={contractDate} onChange={(e) => setContractDate(e.target.value)} /></FormField>
-        <FormField label={<T id="event-proposals.proposal-drawer.client-signer">Client signer</T>}><input required value={clientSigner} onChange={(e) => setClientSigner(e.target.value)} /></FormField>
-        <FormField label={<T id="event-proposals.proposal-drawer.salesperson-signer">Salesperson signer</T>}><input required value={salespersonSigner} onChange={(e) => setSalespersonSigner(e.target.value)} /></FormField>
-        <label><RoundCheck checked={cardOnFile} onChange={(e) => { setCardOnFile(e.target.checked); if (!e.target.checked) setCardLast4(""); }} /><T id="event-proposals.proposal-drawer.card-on-file">{" Card on file"}</T></label>
-        {cardOnFile && <FormField label={<T id="event-proposals.proposal-drawer.card-last-4">Card last 4</T>}><input inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={cardLast4} onChange={(e) => setCardLast4(e.target.value)} /></FormField>}
-        <FormField label={<T id="event-proposals.proposal-drawer.signed-contract-pdf-optional">Signed contract PDF (optional)</T>}><input type="file" accept=".pdf,application/pdf" onChange={(e) => setContractFile(e.target.files?.[0] ?? null)} /></FormField>
-        {contractFile && <label><RoundCheck checked={noFullCard} onChange={(e) => setNoFullCard(e.target.checked)} /><T id="event-proposals.proposal-drawer.i-confirm-the-pdf-shows">{" I confirm the PDF shows no full card number"}</T></label>}
-        <Button type="submit" disabled={disabled || Boolean(contractFile && !noFullCard)}><T id="event-proposals.proposal-drawer.record-booking">Record booking</T></Button>
-      </form>}
-      {canWrite && p.approval?.status === "approved" && p.sentAt && p.currentVersion && p.changeLog.some((change) => change.versionId === currentVersion?.id) && <section><h3><T id="event-proposals.proposal-drawer.addendum">Addendum</T></h3>
-        <Button variant="outline" onClick={() => setNewAddendum(!newAddendum)}><T id="event-proposals.proposal-drawer.record-addendum-sent">Record addendum sent</T></Button>
-        {newAddendum && <form onSubmit={async (e) => {
-          e.preventDefault(); setError(""); setWorking(true);
-          try { await proposalsApi.recordAddendum(p.eventId, { proposalVersionId: currentVersion!.id, changeIds: addendumChanges, sentAt: new Date(`${addendumDate}T12:00:00Z`).toISOString() }); setNewAddendum(false); onChanged(); }
-          catch (cause) { setError((cause as Error).message); }
-          finally { setWorking(false); }
-        }}><FormField label={<T id="event-proposals.proposal-drawer.sent-date">Sent date</T>}><input type="date" required value={addendumDate} onChange={(e) => setAddendumDate(e.target.value)} /></FormField>
-          {p.changeLog.filter((change) => change.versionId === currentVersion?.id).map((change) => <label key={change.id}><RoundCheck checked={addendumChanges.includes(change.id)} onChange={(e) => setAddendumChanges(e.target.checked ? [...addendumChanges, change.id] : addendumChanges.filter((id) => id !== change.id))} /> {change.path}: {JSON.stringify(change.oldValue)} → {JSON.stringify(change.newValue)}</label>)}
-          <Button type="submit" disabled={disabled || !addendumChanges.length}><T id="event-proposals.proposal-drawer.save-addendum">Save addendum</T></Button>
-        </form>}
-      </section>}
-      {canWrite && targets.length > 0 && (
-        <div className="proposal-actions">
-          <FormField label={<T id="event-proposals.proposal-drawer.move-to-stage">Move to stage</T>}>
-            <Dropdown
-              value=""
-              disabled={disabled}
-              onChange={(e) => {
-                const stage = e.target.value as ManualProposalTarget | "";
-                if (!stage) return;
-                if (stage === "lost") return setLosing(true);
-                // FLOW-418 AC5: Closing asks for an optional payment method.
-                if (stage === "closing") return setClosing(true);
-                void moveTo(stage);
-              }}
-            >
-              <option value="">Choose a stage…</option>
-              {targets.map((stage) => (
-                <option key={stage} value={stage}>{proposalStageLabels[stage]}</option>
-              ))}
-            </Dropdown>
-          </FormField>
-        </div>
-      )}
-      {closing && (
-        <ClosingConfirm onCancel={() => setClosing(false)}
-          onConfirm={(paymentMethod) => { setClosing(false); void moveTo("closing", paymentMethod); }} />
-      )}
-      {losing && (
-        <form
-          className="proposal-lost"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!reason.trim()) return setError("Enter why the proposal was lost.");
-            if (await run(() => proposalsApi.changeStage(p.id, { stage: "lost", reason }))) {
-              setLosing(false);
-              setReason("");
-            }
-          }}
-        >
-          <p className="demo-callout">
-            <T id="event-proposals.proposal-drawer.marking-this-proposal-lost-is">Marking this proposal Lost is final. If the event has no other open or signed proposal, the event moves to Lost too.</T>
-          </p>
-          <FormField label={<T id="event-proposals.proposal-drawer.why-was-it-lost">Why was it lost? *</T>}>
-            <textarea value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
-          </FormField>
-          <div className="form-actions">
-            <Button variant="outline" type="button" onClick={() => setLosing(false)}>
-              <T id="event-proposals.proposal-drawer.cancel">Cancel</T>
-            </Button>
-            <Button variant="destructive" disabled={disabled}>
-              <T id="event-proposals.proposal-drawer.mark-lost">Mark lost</T>
-            </Button>
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
+const sentMethodLabel = (method: string | null) =>
+  method === "google_docs" ? "Google Docs" : method === "email" ? "email" : method || "other";
