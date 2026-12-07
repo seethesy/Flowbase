@@ -99,6 +99,8 @@ export const liveEditRenames: LiveEditRenames = {
     "stock-counts.count-list.all-inventory": "stock-counts.count-mode.all-inventory",
     // FLOW-372: the client page's Client information card is Account info.
     "clients.client-detail.client-information": "clients.client-detail.account-info",
+    // FLOW-611: Upload New Version moved into the proposal page's More menu.
+    "proposal-page.toolbar.upload": "proposal-page.toolbar.upload-new-version",
   },
   blocks: {
     "documents.library/list": "documents-table",
@@ -109,6 +111,8 @@ export const liveEditRenames: LiveEditRenames = {
 
     // FLOW-489: the pull list is three cards; the Rental Pull List keeps its place.
     "events.detail/pull-list": "rental-pull-list",
+    // FLOW-611: the proposal's Stage history is part of its Change log.
+    "proposals.detail/history": "change-log",
   },
   removed: {
     // FLOW-265: wording of the replaced calendar detail mode, day-of board and
@@ -117,6 +121,22 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-611: the proposal page's Stage and booking, Review and Stage
+      // history cards are gone; Stage is called Status.
+      "event-proposals.proposal-drawer.addendum",
+      "event-proposals.proposal-drawer.cancel",
+      "event-proposals.proposal-drawer.change-log",
+      "event-proposals.proposal-drawer.current-version",
+      "event-proposals.proposal-drawer.current-version-approval",
+      "event-proposals.proposal-drawer.method",
+      "event-proposals.proposal-drawer.move-to-stage",
+      "event-proposals.proposal-drawer.record-as-sent",
+      "event-proposals.proposal-drawer.stage",
+      "event-proposals.proposal-drawer.stage-history",
+      "event-proposals.proposal-drawer.stages-after-revisions-are-set",
+      "event-proposals.proposal-drawer.system",
+      "event-proposals.proposal-drawer.version",
+      "proposal-page.for-event",
       // FLOW-606: Planning is gone (Start planning, its card and the review notice);
       // FLOW-605: the pull list foot says "Pull {date} · All N".
       "event-preparation.event-planning-progress-section.planning",
@@ -698,6 +718,9 @@ export const liveEditRenames: LiveEditRenames = {
       "purchasing.page.all-statuses",
     ],
     blocks: [
+      // FLOW-611: their actions live in the Status dropdown and More.
+      "proposals.detail/review",
+      "proposals.detail/workflow",
       // FLOW-606: the Planning card and its page are gone.
       "events.preparation/progress",
       "events.preparation/review",

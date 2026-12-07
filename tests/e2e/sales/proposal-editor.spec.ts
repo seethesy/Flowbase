@@ -46,7 +46,7 @@ test("Edit document on a Word version shows it read-only, with no Save as new ve
   const uploads = await storage(page);
   await page.goto(`/#/proposals/${gala.proposal}`);
   const main = page.locator("#main-content");
-  await expect(main.getByText("Current version approval: approved")).toBeVisible();
+  await expect(page.getByTestId("proposal-approval")).toHaveText("Approved");
   await main.getByRole("link", { name: "Edit document" }).click();
   await expect(page).toHaveURL(new RegExp(`#/proposals/${gala.proposal}/edit$`));
 

@@ -27,6 +27,7 @@ test("the event's client and the BEO's guest count reach every place that shows 
   // FLOW-601: the event's BEO card is on its Operations page.
   await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.getByRole("link", { name: "Open BEO page" }).click();
+  await page.getByRole("link", { name: "Open BEO editor" }).click();
   const summary = page.locator('.beo-section[data-section="summary"]');
   await expect(summary).toContainText("Maple Studio");
 

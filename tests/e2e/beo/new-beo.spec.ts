@@ -26,7 +26,7 @@ test("New BEO creates the event's BEO and opens it; an event with a BEO can't be
   await drawer.getByRole("button", { name: "Create BEO" }).click();
 
   await expect(page).toHaveURL(new RegExp(`#/events/${open.id}/beo/`));
-  await expect(page.getByRole("heading", { name: "Fall gala", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fall gala · BEO", level: 1 })).toBeVisible();
   const rows = await browserDb((db) => db.select().from(s.beos));
   expect(rows.map((row) => row.eventId).sort()).toEqual([open.id, done.id].sort());
 });
