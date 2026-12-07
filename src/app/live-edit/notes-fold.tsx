@@ -10,8 +10,8 @@ import { Plural } from "../copy";
 // tiles) folds here instead: the fold arrow at the top right ("Fold <title>")
 // and, while folded, the organizer's title and a one-line summary. Remembered per person
 // (FLOW-347/422); the Admin's "Starts" setting (FLOW-463) says how it starts.
-// A card that mounts later (after its data loads) still claims the block, and
-// the head goes away.
+// A card that mounts later (after its data loads) still claims the block: the
+// head goes away and the wrapper stays, so nothing in the block remounts.
 export function OrganizerFold({ label, foldKey, children }: { label: string; foldKey: string; children: ReactNode }) {
   const [claimed, setClaimed] = useState(false);
   const claim = useCallback(() => setClaimed(true), []);
@@ -20,22 +20,28 @@ export function OrganizerFold({ label, foldKey, children }: { label: string; fol
   const [settled, setSettled] = useState(false);
   useLayoutEffect(() => setSettled(true), []);
   const own = settled && !claimed;
+  // Once wrapped, it stays wrapped, so a card that claims the block later
+  // doesn't remount everything in it; only the head goes.
+  const [wrapped, setWrapped] = useState(false);
+  useLayoutEffect(() => {
+    if (own) setWrapped(true);
+  }, [own]);
   // FLOW-583: an organizer is as tall in the editor as on the page, folded
   // too, so it doesn't keep its folded body's space while editing.
   const fold = { ...useCardFolding({ label, cardKey: foldKey, own }), keepSpace: false };
   const body = useRef<HTMLDivElement>(null);
   const summary = useFoldSummary(body, own && fold.folded);
   const content = <BlockFoldClaimContext.Provider value={claim}>{children}</BlockFoldClaimContext.Provider>;
-  if (!own) return content;
+  if (!own && !wrapped) return content;
   return (
     <div className={fold.folded ? "organizer-fold is-folded" : "organizer-fold"}>
-      <div className="organizer-fold__head">
+      {own && <div className="organizer-fold__head">
         {/* Open, the arrow ("Fold <title>") names it; the title would only
             repeat words already on the card. */}
         {fold.folded && <span className="organizer-fold__title">{label}</span>}
         {fold.folded && summary && <span className="organizer-fold__summary">{summary}</span>}
         {fold.arrow}
-      </div>
+      </div>}
       <div ref={body} id={fold.bodyId} className="organizer-fold__body" hidden={fold.folded}>
         {content}
       </div>

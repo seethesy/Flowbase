@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { liftOffsets, lineKey, type LineBox, type PlacedBox } from "../../shared/fold-placement";
@@ -109,6 +110,24 @@ describe("Notes collapsible", () => {
     expect(screen.queryByRole("button", { name: "Fold Lead notes" })).toBeNull();
     expect(screen.getAllByRole("button", { name: /^Fold / })).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Fold Comments" })).toBeInTheDocument();
+  });
+
+  it("a card that mounts later claims the block without remounting what is already there (FLOW-595)", () => {
+    let load: () => void = () => {};
+    function Later() {
+      const [loaded, setLoaded] = useState(false);
+      load = () => setLoaded(true);
+      return <div data-testid="kept">{loaded && <Section title="Drinks"><p>Packages</p></Section>}</div>;
+    }
+    render(<TestAuth><BlockFoldConfigContext.Provider value={{ allowed: true, start: "open" }}><NotesFold label="Drinks" foldKey="drinks.block"><Later /></NotesFold></BlockFoldConfigContext.Provider></TestAuth>);
+    const kept = screen.getByTestId("kept");
+    // Nothing inside folds yet: the block folds as a whole.
+    expect(screen.getByRole("button", { name: "Fold Drinks" })).toBeInTheDocument();
+    act(() => load());
+    // The Section claims the block: one arrow, its own, and the same element.
+    expect(screen.getAllByRole("button", { name: "Fold Drinks" })).toHaveLength(1);
+    expect(screen.getByText("Packages")).toBeVisible();
+    expect(screen.getByTestId("kept")).toBe(kept);
   });
 
   it("labels a note without a title by its first line", () => {

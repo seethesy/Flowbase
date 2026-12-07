@@ -3259,7 +3259,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   /* Above the card under it, which may be positioned itself. */
   z-index: var(--z-page);
 }
-.organizer-fold:not(.is-folded) > .organizer-fold__body > :first-child:not(.panel, .dashboard-card) {
+.organizer-fold:not(.is-folded):has(> .organizer-fold__head) > .organizer-fold__body > :first-child:not(.panel, .dashboard-card) {
   padding-right: 36px;
   box-sizing: border-box;
 }
@@ -3267,7 +3267,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   top: 14px;
   right: 14px;
 }
-.organizer-fold:not(.is-folded) > .organizer-fold__body > :is(.panel, .dashboard-card):first-child > :first-child {
+.organizer-fold:not(.is-folded):has(> .organizer-fold__head) > .organizer-fold__body > :is(.panel, .dashboard-card):first-child > :first-child {
   padding-right: 28px;
   box-sizing: border-box;
 }
