@@ -375,7 +375,7 @@ function BeoSectionView({ section, props, parts, setParts, eventId, onTimeline }
   const overridden = Boolean(section.part && parts.overridden.includes(section.part));
   const kind = overridden ? "overridden" : sectionKinds[section.key];
   const tag = (
-    <span className={`structured-beo-tag structured-kind-${kind}`}>
+    <span className={`pill pill--outline structured-beo-tag structured-kind-${kind}`}>
       {overridden ? <T id="structured-beo.part.overridden">Overridden</T>
         : section.part ? <T id="structured-beo.part.from-proposal">From the proposal</T>
           : section.key === "photos" ? <T id="structured-beo.tag.photos">Photos</T>

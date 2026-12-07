@@ -12,8 +12,8 @@ import "./active-proposal.css";
 // FLOW-611: the proposal page's header says "Active proposal".
 export function ActiveProposalBadge({ header = false }: { header?: boolean }) {
   return header
-    ? <span className="badge proposal-active" data-testid="active-proposal-badge"><T id="proposals.active.badge-header">Active proposal</T></span>
-    : <span className="badge proposal-active"><T id="proposals.active.badge">Active</T></span>;
+    ? <span className="status-pill status-pill--success proposal-active" data-testid="active-proposal-badge"><T id="proposals.active.badge-header">Active proposal</T></span>
+    : <span className="status-pill status-pill--success proposal-active"><T id="proposals.active.badge">Active</T></span>;
 }
 
 export function MakeActiveButton({ proposal, onChanged, header = false }: {

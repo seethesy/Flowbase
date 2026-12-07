@@ -299,8 +299,9 @@ export function responseSchema(
     if (action === "timeline") return eventTimelineSchema;
     if (action === "payments") return eventPaymentsSchema;
     if (action === "rental-requests") return rentalRequestSchema.array();
-    // Start planning, pull list and kitchen menu (FLOW-133/134/137). The path is
-    // /api/events/<id>/<action>/..., so the regenerate preview is told apart by its tail.
+    // Preparation progress (FLOW-606: retry a failed step), pull list and kitchen menu
+    // (FLOW-133/134/137). The path is /api/events/<id>/<action>/..., so the
+    // regenerate preview is told apart by its tail.
     if (action === "planning") return path.includes("/planning/outputs/") ? regeneratePreviewSchema : planningProgressSchema;
     if (action === "trucks") return truckLogSchema;
     if (action === "closeout") return closeoutSchema;

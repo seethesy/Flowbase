@@ -198,8 +198,10 @@ export function withoutOwnLook(style: BlockStyle | undefined): BlockStyle | unde
 const textTargets: Record<Exclude<DefaultTextKind, "pageTitle">, string> = {
   organizerTitle: ":is(.panel, .layout-card) > .section-heading :is(h2, h3)",
   body: ":is(.layout-box-text, .layout-box-note, .layout-box-input, .layout-text-input--text, .layout-box--text p, .panel p)",
-  label: ":is(.layout-box small, .layout-box-input small, .field-label)",
-  table: ":is(.layout-card table, .panel table)",
+  // FLOW-599: every field label on the page (field boxes, Edit mode, forms, key-value lists).
+  label: ":is(.layout-box > small, .layout-box-input > small, .form-field > span, dl > dt, dl > div > dt, .field-label)",
+  // FLOW-596: every table on the page, its cells (the header keeps its own size).
+  table: "td",
 };
 const declarations = (look: DefaultText | undefined, color?: string) => {
   const out: string[] = [];
@@ -226,10 +228,10 @@ export function pageDefaultsCss(pageKey: string, defaults: PageDefaults): string
   for (const kind of ["organizerTitle", "body", "label", "table"] as const) {
     const look = declarations(defaults.texts?.[kind], kind === "label" ? defaults.labelColor : undefined);
     if (kind === "label" && defaults.labels === "plain") look.push("text-transform: none", "letter-spacing: normal", "font-variant: normal");
-    if (kind === "label" && defaults.labels === "caps") look.push("text-transform: uppercase", "letter-spacing: 0.03em");
+    if (kind === "label" && defaults.labels === "caps") look.push("text-transform: uppercase", "letter-spacing: 0.6px");
     if (look.length) rules.push(`${scope} ${textTargets[kind]} { ${look.join("; ")}; }`);
   }
-  if (defaults.tableRows === "compact") rules.push(`${scope} :is(.layout-card, .panel) :is(td, th) { padding-top: 4px; padding-bottom: 4px; }`);
+  if (defaults.tableRows === "compact") rules.push(`${scope} :is(td, th) { padding-top: 4px; padding-bottom: 4px; }`);
   return rules.join("\n");
 }
 // The page heading's title, from the app defaults only (every header the same).

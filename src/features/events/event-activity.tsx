@@ -3,10 +3,12 @@ import type { HistoryEntry } from "../../../shared/audit";
 import { eventStatusDetailLabels, type EventStatus } from "../../../shared/core-records";
 import { formatBusinessDateTime } from "../../../shared/time";
 import { LoadMore, usePagedList } from "../../app/paging";
-import { LoadingSkeleton, Section, ErrorText } from "../../components/shared";
+import { Button, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
+import { useResource } from "../../app/useResource";
+import { preparationApi } from "../../services/preparation";
 import { eventsApi } from "../../services/core";
 import { LabelT, T } from "../../app/copy";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import "./event-activity.css";
 
 // The event hub's history section (FLOW-166): the event's status history
@@ -69,6 +71,40 @@ function shown(field: string, value: unknown): ReactNode {
 }
 const byId = (field: string) => field.endsWith("Id") || field.endsWith("Ids");
 
+// FLOW-606: an event's preparation steps run on their own when it is booked. A
+// step that failed shows here, with Retry for the Admin.
+function FailedPreparationSteps({ eventId }: { eventId: string }) {
+  const progress = useResource(["event-planning-progress", eventId], () => preparationApi.progress(eventId));
+  const [error, setError] = useState("");
+  const failed = progress.data?.steps.filter((step) => step.status === "failed") ?? [];
+  if (!failed.length) return null;
+  return (
+    <div role="status" className="warning-message prep-failures">
+      <ErrorText message={error} />
+      <ul aria-label="Steps that failed">
+        {failed.map((step) => (
+          <li key={step.step}>
+            <T id="event-activity.failed-preparation-steps.failed" values={{ step: step.label.charAt(0).toLowerCase() + step.label.slice(1) }}>{"Couldn't {step}."}</T>
+            {step.detail && <small> {step.detail}</small>}
+            {progress.data?.canRetry && (
+              <Button variant="outline" onClick={() => void (async () => {
+                setError("");
+                try {
+                  progress.replace(await preparationApi.retryStep(eventId, step.step));
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              })()}>
+                <T id="event-activity.failed-preparation-steps.retry">Retry</T>
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function EventHistorySection({
   eventId,
   version,
@@ -92,6 +128,7 @@ export function EventHistorySection({
   if (!list.data) return <LoadingSkeleton />;
   return (
     <Section title={<T id="event-activity.event-history-section.history">History</T>}>
+      <FailedPreparationSteps eventId={eventId} />
       <PageGrid pageKey="events.activity">
       {/* FLOW-350 A1: the status history, moved here from the removed Status card. */}
       <Block id="status-history" name="Status history" h={8}>

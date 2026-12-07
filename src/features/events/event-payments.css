@@ -6,13 +6,8 @@
   gap: 12px 32px;
   margin: 0 0 12px;
 }
-.payments-summary dt {
-  color: var(--muted);
-  font-size: 12px;
-}
 .payments-summary dd {
   margin: 0;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .payments-overdue {
@@ -30,7 +25,6 @@
 .payments-table td {
   text-align: left;
   padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
 .payments-table tr.overdue td {

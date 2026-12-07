@@ -104,8 +104,8 @@ function AccountInfo({ client, onSaved, edit }: { client: Client; onSaved: (clie
     onSaved(await saveClientChange(client, change(value)));
   const field = (label: ReactNode, value: ReactNode, editor: ReactNode | false) => (
     <div>
-      <small>{label}</small>
-      <strong>{editor || value}</strong>
+      <small className="field-label">{label}</small>
+      <strong className="field-value">{editor || value}</strong>
     </div>
   );
   // Edit mode (FLOW-413): each field is its input where the value was; one

@@ -35,14 +35,15 @@ export function InfoItem({
   if (editing && input !== undefined)
     return (
       <label className={clsx("info-item info-item--editing", wide && "info-item--wide")}>
-        <small>{label}</small>
+        <small className="field-label">{label}</small>
         {input}
       </label>
     );
   return (
     <div className={clsx(editing && "info-item info-item--readonly", wide && "info-item--wide") || undefined} data-readonly={editing || undefined}>
-      <small>{label}</small>
-      <strong>{children}</strong>
+      {/* FLOW-599: labels read as labels, values as values. */}
+      <small className="field-label">{label}</small>
+      <strong className="field-value">{children}</strong>
     </div>
   );
 }

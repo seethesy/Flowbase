@@ -304,3 +304,65 @@
 .pull-list-footer > :last-child {
   margin-left: auto;
 }
+
+/* FLOW-605: a line or dish added by hand, the remove ×, and the Menu card. */
+.prep-added {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-muted, #f1f5f9);
+  color: var(--muted, #64748b);
+  font-size: 11px;
+  line-height: 18px;
+  vertical-align: middle;
+}
+.prep-remove {
+  flex: none;
+}
+.menu-card-head {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.menu-card-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.menu-card-table th,
+.menu-card-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+.menu-card-table th:last-child,
+.menu-card-table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}
+.menu-card-table .pull-quantity {
+  width: 64px;
+}
+.menu-card-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.menu-card-add > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.pull-list-count {
+  min-width: 0;
+}
+.prep-failures ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.prep-failures li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

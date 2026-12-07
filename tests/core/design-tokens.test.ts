@@ -67,6 +67,7 @@ describe("design tokens", () => {
     expect(styleClass({ shadow: "none" })).toContain("layout-shadow-none");
     expect(styleClass({ shadow: "large" })).toContain("layout-shadow-large");
     const globals = readFileSync(join("src", "styles", "globals.css"), "utf8");
-    expect(globals).toMatch(/:is\(\.layout-shadow-small, \.layout-shadow-large, \.layout-shadow-none\) > :is\(\.panel, \.dashboard-card, section\) \{ box-shadow: none; \}/);
+    // The card, also inside the block's own fold (FLOW-595).
+    expect(globals).toMatch(/:is\(\.layout-shadow-small, \.layout-shadow-large, \.layout-shadow-none\) > :is\(\.panel, \.dashboard-card, section\),\n:is\(\.layout-shadow-small, \.layout-shadow-large, \.layout-shadow-none\) > \.organizer-fold > \.organizer-fold__body > :is\(\.panel, \.dashboard-card, section\) \{ box-shadow: none; \}/);
   });
 });

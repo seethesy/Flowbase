@@ -428,7 +428,7 @@ export function InventoryDetail() {
         </Section>
       )}
         </Block>
-        <Block id="planning" name="Planning" w={12} h={12}>
+        <Block id="planning" name="Availability" w={12} h={12}>
           <ItemPlanning item={i} />
         </Block>
         {i.kind !== "service" && (
@@ -507,7 +507,7 @@ function ServiceTaskTemplates({ itemId }: { itemId: string }) {
         <ul>
           {linked.map((template) => (
             <li key={template.id}>
-              <Link to="/tasks/templates">{template.name}</Link><T id="inventory-detail.service-task-templates.applied-when-planning-starts">: applied when planning starts</T>
+              <Link to="/tasks/templates">{template.name}</Link><T id="inventory-detail.service-task-templates.applied-when-planning-starts">: applied when the event is booked</T>
             </li>
           ))}
         </ul>

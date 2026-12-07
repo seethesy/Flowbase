@@ -55,8 +55,6 @@
   --progress-in_progress-fg: #5c4813;
   --progress-done-bg: #e0f2e4;
   --progress-done-fg: #1f5130;
-  /* The Drop button (FLOW-345/346), white text on it. */
-  --task-drop-bg: #92400e;
   /* FLOW-526: app-wide visual defaults. Saved Admin styles (live edit) still
      win: they sit on the card's wrapper and switch these off (globals.css). */
   --hairline: 1px solid var(--border);
@@ -64,6 +62,11 @@
   --shadow-button: 0 1px 2px rgb(20 37 28 / 14%);
   --title-rule: #cfe2d5;
   --table-head-bg: #f2f7f3;
+  /* FLOW-599: a field's label and its value. */
+  --field-label: #7a877f;
+  --field-value: #202c27;
+  /* FLOW-596: the line under every table row. */
+  --table-divider: #eef2ec;
   --table-row-hover: #f5faf6;
   /* Spacing scale: 4, 8, 12, 16, 24, 32 px. --gap-control sits between an icon
      or check and its label; --gap-items between items in a row. */

@@ -520,7 +520,6 @@ describe("event hub tasks and history (FLOW-166)", () => {
       "production",
       "staff",
       "timeline",
-      "planning",
       "pull_list",
       "trucks",
       "kitchen_menu",

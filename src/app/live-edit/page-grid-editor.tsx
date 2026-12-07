@@ -1031,8 +1031,10 @@ export default function PageGridEditor({
                     />
                   ) : (
                     <BlockFoldConfigContext.Provider value={block.fold ?? null}>
-                      {/* FLOW-583: a folded Note is as short here as on the page. */}
-                      <BlockFoldContext.Provider value={isNoteOrganizer(block) ? folds.reporter(block.id) : null}>
+                      {/* FLOW-583: a folded Note is as short here as on the page.
+                          FLOW-595: every other organizer folds here too, keeping
+                          its space, so it reports to no one. */}
+                      <BlockFoldContext.Provider value={isNoteOrganizer(block) ? folds.reporter(block.id) : ignoreFold}>
                         <BlockContent pageKey={layout.pageKey} block={block} content={content} record={layout.record} builtinName={name} />
                       </BlockFoldContext.Provider>
                     </BlockFoldConfigContext.Provider>
@@ -1053,4 +1055,7 @@ export default function PageGridEditor({
 }
 
 // FLOW-583: a Note organizer folds to its header in the editor as on the page.
+// FLOW-595: a fold reporter that keeps nothing, so a card in the editor still
+// knows it is a block's outermost card.
+const ignoreFold = () => {};
 const isNoteOrganizer = (block: LayoutBlock) => block.kind === "card" && block.card.organizer === "note";

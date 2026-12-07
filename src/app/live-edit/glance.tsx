@@ -33,8 +33,9 @@ export function GlanceTiles({ tiles }: { tiles: readonly GlanceTile[] }) {
     <h2 className="sr-only"><T id="glance.title">At a glance</T></h2>
     <div className="glance-tiles">
       {tiles.map((tile) => <div className="glance-tile" key={tile.key} data-glance={tile.key}>
-        <small>{tile.label}</small>
-        <strong>{tile.value}</strong>
+        {/* FLOW-599: the shared label and value looks; a status is its bubble (FLOW-597). */}
+        <small className="field-label">{tile.label}</small>
+        <strong className="field-value">{tile.value}</strong>
         {tile.subline && <span>{tile.subline}</span>}
       </div>)}
     </div>

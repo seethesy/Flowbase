@@ -11,7 +11,8 @@ import { queryClient } from "../../../app/queryClient";
 import { InvoiceStatus } from "./invoice-status";
 import { T, useCopy } from "../../../app/copy";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
-import { Button, ErrorText, FormField, PageHeader } from "../../../components/shared";
+import { Button, DataTable, ErrorText, FormField, PageHeader } from "../../../components/shared";
+import type { ColumnDef } from "@tanstack/react-table";
 import { invoicesApi } from "../../../services/invoices";
 import { documentsApi } from "../../../services/documents";
 import { paymentsApi } from "../../../services/payments";
@@ -48,15 +49,9 @@ export function InvoicesPage() {
       </div>
       <p><T id="invoices.send-unavailable">Sending is unavailable until email and Square invoice delivery are connected.</T></p>
       <ErrorText message={error || resource.error} />
-      <div className="invoice-table-scroll"><table className="invoice-table"><thead><tr>
-        <th><T id="invoices.number">Number</T></th><th><T id="invoices.client">Client</T></th><th><T id="invoices.event">Event</T></th><th><T id="invoices.event-date">Event date</T></th><th><T id="invoices.method">Method</T></th><th><T id="invoices.total">Total</T></th><th><T id="invoices.balance">Balance due</T></th><th><T id="invoices.status-label">Status</T></th><th><T id="invoices.sent-on">Sent on</T></th><th><T id="invoices.paid-on">Paid on</T></th><th><T id="invoices.actions">Actions</T></th>
-      </tr></thead><tbody>{rows.map((invoice) => <tr key={invoice.id}>
-        <td>{invoice.number}{invoice.needsLines && <div><T id="invoices.needs-lines">Needs lines</T></div>}</td><td>{invoice.clientName}</td><td><Link to={`/events/${invoice.eventId}`}>{invoice.eventTitle}</Link></td><td>{invoice.eventDate}</td><td>{invoice.method ? paymentMethodLabels[invoice.method] : "—"}</td><td>{formatCents(invoice.amountTotal)}</td><td>{formatCents(invoice.balanceDue)}</td><td><InvoiceStatus status={invoice.status} /></td><td>{invoice.sentAt?.slice(0, 10) ?? "—"}</td><td>{invoice.paidAt?.slice(0, 10) ?? "—"}</td>
-        <td><div className="invoice-actions">{invoice.status === "pending" ? <Link to={`/sales/invoices/${invoice.id}`}><T id="invoices.review">Review</T></Link> : <Button variant="outline" onClick={() => void viewPdf(invoice)}><T id="invoices.view-pdf">View PDF</T></Button>}
-          {invoice.status !== "paid" && <><Button disabled>{invoice.status === "sent" ? <T id="invoices.resend">Resend</T> : <T id="invoices.send">Send</T>}</Button><Button variant="outline" disabled={invoice.needsLines || invoice.balanceDue <= 0} onClick={() => setPay(invoice)}><T id="invoices.mark-paid">Mark paid</T></Button></>}
-        </div></td>
-      </tr>)}</tbody></table></div>
-      {!rows.length && <p><T id="invoices.empty">No invoices match.</T></p>}
+      {/* FLOW-596: the Data table look, sorting and the pager. */}
+      <DataTable data={rows} columns={invoiceColumns(viewPdf, setPay)} copyKey="invoices.table" label={<T id="invoices.label">invoices</T>}
+        empty={<T id="invoices.empty">No invoices match.</T>} />
       {pay && <PayInvoice invoice={pay} onClose={() => setPay(null)} onPaid={() => { setPay(null); resource.reload(); void queryClient.invalidateQueries({ queryKey: ["invoices"] }); void queryClient.invalidateQueries({ queryKey: ["event-payments", pay.eventId] }); }} />}
     </>}
   </Block></PageGrid></>;
@@ -117,4 +112,29 @@ function InvoiceEditor({ invoice, onSaved }: { invoice: Invoice; onSaved: () => 
       <p><T id="invoices.pdf-refresh">The stored PDF refreshes after saving.</T></p>
     </div><DocumentPreview model={model} />
   </div>;
+}
+
+// FLOW-596: the invoice list's columns for DataTable, each sorting on its value.
+function invoiceColumns(viewPdf: (invoice: Invoice) => Promise<void>, pay: (invoice: Invoice) => void): ColumnDef<Invoice, unknown>[] {
+  return [
+    {
+      id: "number", header: "Number", accessorFn: (invoice) => invoice.number,
+      cell: ({ row: { original: invoice } }) => <>{invoice.number}{invoice.needsLines && <div><T id="invoices.needs-lines">Needs lines</T></div>}</>,
+    },
+    { id: "client", header: "Client", accessorFn: (invoice) => invoice.clientName },
+    { id: "event", header: "Event", accessorFn: (invoice) => invoice.eventTitle, cell: ({ row: { original: invoice } }) => <Link to={`/events/${invoice.eventId}`}>{invoice.eventTitle}</Link> },
+    { id: "eventDate", header: "Event date", accessorFn: (invoice) => invoice.eventDate },
+    { id: "method", header: "Method", accessorFn: (invoice) => (invoice.method ? paymentMethodLabels[invoice.method] : "—") },
+    { id: "total", header: "Total", accessorFn: (invoice) => invoice.amountTotal, cell: ({ row }) => formatCents(row.original.amountTotal), meta: { numeric: true } },
+    { id: "balance", header: "Balance due", accessorFn: (invoice) => invoice.balanceDue, cell: ({ row }) => formatCents(row.original.balanceDue), meta: { numeric: true } },
+    { id: "status", header: "Status", accessorFn: (invoice) => invoice.status, cell: ({ row }) => <InvoiceStatus status={row.original.status} /> },
+    { id: "sentOn", header: "Sent on", accessorFn: (invoice) => invoice.sentAt?.slice(0, 10) ?? "—" },
+    { id: "paidOn", header: "Paid on", accessorFn: (invoice) => invoice.paidAt?.slice(0, 10) ?? "—" },
+    {
+      id: "actions", header: "Actions", enableSorting: false,
+      cell: ({ row: { original: invoice } }) => <div className="invoice-actions">{invoice.status === "pending" ? <Link to={`/sales/invoices/${invoice.id}`}><T id="invoices.review">Review</T></Link> : <Button variant="outline" onClick={() => void viewPdf(invoice)}><T id="invoices.view-pdf">View PDF</T></Button>}
+        {invoice.status !== "paid" && <><Button disabled>{invoice.status === "sent" ? <T id="invoices.resend">Resend</T> : <T id="invoices.send">Send</T>}</Button><Button variant="outline" disabled={invoice.needsLines || invoice.balanceDue <= 0} onClick={() => pay(invoice)}><T id="invoices.mark-paid">Mark paid</T></Button></>}
+      </div>,
+    },
+  ];
 }

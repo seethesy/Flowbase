@@ -22,6 +22,30 @@ export type LiveEditRenames = {
 
 export const liveEditRenames: LiveEditRenames = {
   copy: {
+    // FLOW-605: the pull list cards' button is just Regenerate.
+    "event-preparation.event-pull-list-section.regenerate-pull-list": "event-preparation.event-pull-list-section.regenerate",
+    // FLOW-596: the Sales tracker and Invoices tables moved onto DataTable.
+    "invoices.actions": "invoices.table.column.actions",
+    "invoices.balance": "invoices.table.column.balance-due",
+    "invoices.client": "invoices.table.column.client",
+    "invoices.event": "invoices.table.column.event",
+    "invoices.event-date": "invoices.table.column.event-date",
+    "invoices.number": "invoices.table.column.number",
+    "invoices.paid-on": "invoices.table.column.paid-on",
+    "invoices.sent-on": "invoices.table.column.sent-on",
+    "invoices.status-label": "invoices.table.column.status",
+    "invoices.total": "invoices.table.column.total",
+    "sales.sales-tracker.balance-due": "sales.sales-tracker.table.column.balance-due",
+    "sales.sales-tracker.client-record": "sales.sales-tracker.table.column.client-record",
+    "sales.sales-tracker.event-date": "sales.sales-tracker.table.column.event-date",
+    "sales.sales-tracker.event-type": "sales.sales-tracker.table.column.event-type",
+    "sales.sales-tracker.last-activity": "sales.sales-tracker.table.column.last-activity",
+    "sales.sales-tracker.next-follow-up": "sales.sales-tracker.table.column.next-follow-up",
+    "sales.sales-tracker.salesperson-2": "sales.sales-tracker.table.column.salesperson",
+    "sales.sales-tracker.source": "sales.sales-tracker.table.column.source",
+    "sales.sales-tracker.stage-2": "sales.sales-tracker.table.column.stage",
+    "sales.sales-tracker.total": "sales.sales-tracker.table.column.total",
+    "sales.sales-tracker.type-2": "sales.sales-tracker.table.column.type",
     // FLOW-613: This Week and Next Week are card titles, not buttons.
     "calendar.calendar-page.this-week": "calendar.week-card.this-week",
     "calendar.calendar-page.next-week": "calendar.week-card.next-week",
@@ -113,6 +137,23 @@ export const liveEditRenames: LiveEditRenames = {
       "event-proposals.proposal-drawer.system",
       "event-proposals.proposal-drawer.version",
       "proposal-page.for-event",
+      // FLOW-606: Planning is gone (Start planning, its card and the review notice);
+      // FLOW-605: the pull list foot says "Pull {date} · All N".
+      "event-preparation.event-planning-progress-section.planning",
+      "event-preparation.event-planning-progress-section.planning-hasn-t-started-starting",
+      "event-preparation.event-planning-progress-section.planning-is-complete",
+      "event-preparation.event-planning-progress-section.planning-outputs-need-review",
+      "event-preparation.event-planning-progress-section.refresh-progress",
+      "event-preparation.event-planning-progress-section.start-planning",
+      "event-preparation.event-planning-progress-section.start-planning-2",
+      "event-preparation.event-planning-progress-section.use-the-regenerate-button-in",
+      "event-preparation.event-planning-progress-section.will-move-to-preparation-and",
+      "event-preparation.event-pull-list-section.of-lines-pulled-or-further",
+      "event-preparation.refresh-planning-output.cancel",
+      "event-preparation.refresh-planning-output.no-derived-values-changed-manual",
+      "event-preparation.refresh-planning-output.preview-regeneration",
+      "event-preparation.refresh-planning-output.regenerate",
+      "events.event-detail.needs-refresh-since",
       "event-proposals.proposal-row.no-salesperson",
       "production.event-production-section.answer",
       "production.event-production-section.dismiss",
@@ -680,6 +721,10 @@ export const liveEditRenames: LiveEditRenames = {
       // FLOW-611: their actions live in the Status dropdown and More.
       "proposals.detail/review",
       "proposals.detail/workflow",
+      // FLOW-606: the Planning card and its page are gone.
+      "events.preparation/progress",
+      "events.preparation/review",
+      "events.operations/planning",
       "events.detail/inventory",
       // FLOW-601: these tools moved to Event operations.
       "events.detail/beo",
