@@ -261,6 +261,8 @@ export const taskSummarySchema = z.object({
   eventId: id.nullable(),
   // Null when the event is gone or the viewer can't open it.
   eventTitle: z.string().nullable(),
+  // The event's business date, when it has one (FLOW-609 glance sub-line).
+  eventDate: z.string().nullable(),
   clientId: id.nullable(),
   inventoryItemId: id.nullable(),
   beoId: id.nullable(),
@@ -273,6 +275,8 @@ export const taskSummarySchema = z.object({
   // Who marked the task done, and when (null until it is done).
   completedAt: timestamp.nullable(),
   completedBy: person.nullable(),
+  // When the status last changed (FLOW-609).
+  statusChangedAt: timestamp,
   createdAt: timestamp,
   updatedAt: timestamp,
 });

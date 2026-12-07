@@ -332,6 +332,17 @@ describe("status rules", () => {
     expect(reopened).toMatchObject({ status: "blocked", completedAt: null, completedBy: null });
   });
 
+  it("FLOW-609: keeps when the status last changed, and only a status change moves it", async () => {
+    const task = await newTask({ title: "Fold napkins", assigneeIds: [people.pat] });
+    expect(Math.abs(Date.parse(task.statusChangedAt) - Date.parse(task.createdAt))).toBeLessThan(60_000);
+    const started = await pat.send<Task>("PATCH", `/api/tasks/${task.id}`, { status: "in_progress" });
+    expect(Date.parse(started.statusChangedAt)).toBeGreaterThanOrEqual(Date.parse(task.statusChangedAt));
+    const noted = await pat.send<Task>("PATCH", `/api/tasks/${task.id}`, { notes: "Linen only." });
+    expect(noted.statusChangedAt).toBe(started.statusChangedAt);
+    const same = await pat.send<Task>("PATCH", `/api/tasks/${task.id}`, { status: "in_progress" });
+    expect(same.statusChangedAt).toBe(started.statusChangedAt);
+  });
+
   it("applies the same rule as a pure function", () => {
     const now = new Date("2026-10-27T12:00:00.000Z");
     const open = { status: "todo" as const, completedAt: null, completedBy: null };
