@@ -115,8 +115,10 @@ An open screen shows another user's committed change without navigating.
 
 - **Ping.** `announceChanges` (`worker/realtime.ts`) runs on every `/api/*` request.
   After a write (any method but GET/HEAD/OPTIONS) answers 2xx, which means its
-  transaction committed, it broadcasts one `changed` event on the Supabase Realtime
-  channel `flowbase-changes` (`shared/realtime.ts`). A failed or rolled-back write
+  transaction committed, it broadcasts one `changed` event on the private Supabase
+  Realtime channel `flowbase-changes` (`shared/realtime.ts`). Only active staff
+  sessions may join it and only the Worker's secret key sends (FLOW-644: policy on
+  `realtime.messages` in `drizzle/0142`, browsers join with their access token). A failed or rolled-back write
   answers with an error and sends nothing. Demo, dev, sign-in and a person's own
   notification writes are skipped, and so are writes that change nothing shared
   (FLOW-304): the activity tracker's `POST /api/time/sessions`, the read-only

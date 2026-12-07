@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import { actorFor, type Actor } from "../../../shared/access";
 import { calendarEventStatuses, type CalendarRange } from "../../../shared/calendar";
 import { eventStatuses } from "../../../shared/core-records";
@@ -14,8 +14,8 @@ import { setPolicyMatrix } from "../../../shared/role-permissions";
 import { addLocalDays, BUSINESS_TIME_ZONE, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import type { Bindings } from "../../bindings";
 import type { Db, DbLike } from "../../db/client";
-import { events, googleCalendarConnections, googleCalendarEventLinks, users, venues } from "../../db/schema";
-import { decryptToken, encryptToken, fingerprint, signState, verifyState } from "../../google/crypto";
+import { events, googleCalendarConnections, googleCalendarEventLinks, googleOauthStates, users, venues } from "../../db/schema";
+import { decryptToken, encryptToken, fingerprint, newBrowserBinding, signState, verifyState } from "../../google/crypto";
 import {
   authorizationUrl,
   createCalendar,
@@ -41,7 +41,9 @@ import { loadMatrix } from "../settings/permissions";
 //
 // Connect: OAuth 2.0 authorization code through the Worker. The state is signed
 // with GOOGLE_TOKEN_KEY and names the user, so the callback (a plain browser
-// redirect without our bearer token) knows whose account it is. The refresh
+// redirect without our bearer token) knows whose account it is. The state is
+// also bound to the starting browser by an HttpOnly cookie and works once
+// (FLOW-642), so a consent link sent to someone else links nothing. The refresh
 // token is stored encrypted and never leaves the Worker (AC4).
 //
 // Read: the overlay asks Google for the user's primary calendar in the visible
@@ -140,10 +142,24 @@ export async function googleStatus(db: DbLike, env: Bindings | undefined, actor:
   };
 }
 
-// Where "Connect Google Calendar" sends the browser.
+// Where "Connect Google Calendar" sends the browser, and the browser binding
+// the route sets as a cookie for the callback (FLOW-642).
 export async function startConnect(env: Bindings | undefined, actor: Actor) {
   const client = required(env);
-  return { url: authorizationUrl(client, googleCalendarScopes, await signState(client.tokenKey, actor.userId)) };
+  const browser = newBrowserBinding();
+  const state = await signState(client.tokenKey, actor.userId, browser);
+  return { url: authorizationUrl(client, googleCalendarScopes, state), browser };
+}
+
+// Spends a state's nonce; false when it was already spent (a replay).
+async function spendState(db: Db, nonce: string, expiresAt: Date): Promise<boolean> {
+  await db.delete(googleOauthStates).where(lt(googleOauthStates.expiresAt, new Date()));
+  const spent = await db
+    .insert(googleOauthStates)
+    .values({ nonce, expiresAt })
+    .onConflictDoNothing({ target: googleOauthStates.nonce })
+    .returning({ id: googleOauthStates.id });
+  return spent.length === 1;
 }
 
 // The OAuth callback: exchange the code, store the refresh token encrypted,
@@ -152,11 +168,12 @@ export async function startConnect(env: Bindings | undefined, actor: Actor) {
 export async function completeConnect(
   db: Db,
   env: Bindings | undefined,
-  query: { code?: string; state?: string; error?: string },
+  query: { code?: string; state?: string; error?: string; browser?: string },
 ): Promise<string> {
   const client = required(env);
-  const userId = query.state ? await verifyState(client.tokenKey, query.state) : null;
-  if (!userId) return "/#/calendar?google=failed";
+  const verified = query.state ? await verifyState(client.tokenKey, query.state, query.browser) : null;
+  if (!verified || !(await spendState(db, verified.nonce, verified.expiresAt))) return "/#/calendar?google=failed";
+  const { userId } = verified;
   if (query.error || !query.code) return "/#/calendar?google=cancelled";
   const [user] = await db
     .select({ id: users.id })

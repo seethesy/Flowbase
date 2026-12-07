@@ -32,18 +32,30 @@ export type ChangeTransport = (handlers: {
 }) => () => void;
 
 // The Supabase Realtime broadcast channel the Worker pings (worker/realtime.ts).
+// It is private (FLOW-644): the socket first takes the signed-in session's
+// access token (supabase-js keeps it current on refresh), so Realtime checks
+// the staff policies on join; a publishable key alone can't join.
 export const supabaseTransport =
   (client: SupabaseClient): ChangeTransport =>
   ({ onPing, onConnected }) => {
-    const channel = client
-      .channel(CHANGES_CHANNEL)
-      .on("broadcast", { event: CHANGED_EVENT }, (message) =>
-        onPing(parseAreas((message as { payload?: { areas?: unknown } }).payload?.areas)),
-      )
-      .subscribe((status) => onConnected(status === "SUBSCRIBED"));
+    let stopped = false;
+    let channel: ReturnType<SupabaseClient["channel"]> | undefined;
+    void client.realtime
+      .setAuth()
+      .catch(() => undefined)
+      .then(() => {
+        if (stopped) return;
+        channel = client
+          .channel(CHANGES_CHANNEL, { config: { private: true } })
+          .on("broadcast", { event: CHANGED_EVENT }, (message) =>
+            onPing(parseAreas((message as { payload?: { areas?: unknown } }).payload?.areas)),
+          )
+          .subscribe((status) => onConnected(status === "SUBSCRIBED"));
+      });
     return () => {
+      stopped = true;
       onConnected(false);
-      void client.removeChannel(channel);
+      if (channel) void client.removeChannel(channel);
     };
   };
 

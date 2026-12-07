@@ -6,12 +6,12 @@
 //
 // Usage: node scripts/check-health.mjs
 // Environment (all optional):
-//   HEALTH_URL       base URL to check (default: the production Worker)
+//   HEALTH_URL       base URL to check (default: the production address, FLOW-638)
 //   HEALTH_ATTEMPTS  tries before giving up (default 8)
 //   HEALTH_RETRY_MS  wait between tries, while the new version activates (default 5000)
 import { pathToFileURL } from "node:url";
 
-export const DEFAULT_URL = "https://flowbase.sybertechlabs.workers.dev";
+export const DEFAULT_URL = "https://acecrm.cloud";
 const REQUEST_TIMEOUT_MS = 10_000;
 
 // Returns { ok, attempts, status } where status describes the last try.
