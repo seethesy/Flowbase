@@ -174,7 +174,8 @@ test("an allergen and a category added in Settings are used on a recipe", async 
   await expect(
     page.getByRole("heading", { name: "Coconut Pancakes", level: 1 }),
   ).toBeVisible();
-  await expect(page.locator(".badge.neutral", { hasText: "Brunch" })).toBeVisible();
+  // The category shows in the header and in At a glance (FLOW-607).
+  await expect(page.locator(".badge.neutral", { hasText: "Brunch" }).first()).toBeVisible();
   const tags = page.locator("section", {
     has: page.getByRole("heading", { name: "Allergens and dietary tags" }),
   });

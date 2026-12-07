@@ -176,10 +176,10 @@ test("a track whose only blocks are absent collapses; the other rows keep their 
   await expect(viewBlock(page, "clients.detail", "client-facts")).toBeVisible();
   const screen = await screenHeight(page);
   // The hidden block's row collapses; 40% and 40% hold. The page's other cards
-  // (Events, Communications), missing from the saved layout, take rows of
-  // their own.
+  // (At a glance, Events, Communications), missing from the saved layout, take
+  // rows of their own.
   const m = await measure(grid);
-  expect(m.rows).toHaveLength(4);
+  expect(m.rows).toHaveLength(5);
   for (const id of ["client-facts", "contacts"])
     expect((await boxOf(viewBlock(page, "clients.detail", id))).height, id).toBeGreaterThanOrEqual(screen * 0.4 - 1);
   await expect(viewBlock(page, "clients.detail", "files")).toHaveCount(0);
@@ -191,7 +191,7 @@ test("a track whose only blocks are absent collapses; the other rows keep their 
   await other.goto(`/#/clients/${juniper().id}`);
   await expect(viewBlock(other, "clients.detail", "client-facts")).toBeVisible();
   await expect(viewBlock(other, "clients.detail", "contacts")).toHaveCount(0);
-  expect((await measure(viewGrid(other, "clients.detail"))).rows).toHaveLength(3);
+  expect((await measure(viewGrid(other, "clients.detail"))).rows).toHaveLength(4);
   await context.close();
 });
 
@@ -213,9 +213,10 @@ test("a client page's grid spans the full content width, in view and edit mode (
   await edit(page);
   const frame = await measure(editGrid(page, "clients.detail"));
   expect(Math.abs(frame.box.width - (await contentWidth(page)))).toBeLessThanOrEqual(1);
-  // The authored rows, then the page's other cards in rows of their own.
-  expect(frame.rows).toHaveLength(5);
-  expectRowsAtLeast(frame.rows.slice(0, 3), [30, 30, 30], await screenHeight(page), "edit");
+  // At a glance (FLOW-607) in a row of its own above the authored rows, then
+  // the page's other cards in rows of their own.
+  expect(frame.rows).toHaveLength(6);
+  expectRowsAtLeast(frame.rows.slice(1, 4), [30, 30, 30], await screenHeight(page), "edit");
 });
 
 test("lead and event pages' grids span the full content width (FLOW-358 AC2)", async ({ page }) => {

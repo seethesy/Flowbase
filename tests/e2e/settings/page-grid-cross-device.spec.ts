@@ -229,11 +229,12 @@ test("layouts saved before the page grid convert, keep hidden and deleted items,
   const client = viewGrid(page, "clients.detail");
   await expect(viewBlock(page, "clients.detail", "client-facts")).toBeVisible();
   m = await measure(client);
-  expect(m.cols).toHaveLength(2);
-  // The saved three rows, plus Communications, which the old layout didn't have.
-  expect(m.rows).toHaveLength(4);
+  // The saved three rows, plus At a glance (FLOW-607) in a row of its own
+  // above them and Communications, which the old layout didn't have.
+  expect(m.rows).toHaveLength(5);
+  expect(m.rowCols[1]).toHaveLength(2);
   // Events fills its cell (FLOW-461).
-  expectFills(await boxOf(viewBlock(page, "clients.detail", "events")), cellBox(m, { x: 1, y: 0, w: 1 }), "client events");
+  expectFills(await boxOf(viewBlock(page, "clients.detail", "events")), cellBox(m, { x: 1, y: 1, w: 1 }), "client events");
   await expect(viewBlock(page, "clients.detail", "files")).toBeVisible();
   await edit(page);
   await selectBlock(page, "clients.detail", "Files");

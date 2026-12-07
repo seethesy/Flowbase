@@ -871,7 +871,7 @@ export function ClientDetail() {
             <CommunicationLog target={{ clientId: c.id }} />
           </Block>
           <Block id="files" name="Files" w={12} h={12}>
-            <Attachments recordType="client" recordId={c.id} title="Files" />
+            <Attachments recordType="client" recordId={c.id} title="Client files" />
           </Block>
         </PageGrid>
         </RecordEditing>
