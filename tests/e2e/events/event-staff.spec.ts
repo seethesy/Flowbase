@@ -78,8 +78,8 @@ test("FLOW-668 AC2: a person changed in the card shows on the Schedule, and the 
   await staffing.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(staffing.getByText("Every change saves on its own.")).toBeVisible();
   const saved = page.waitForResponse((response) => /\/staffing\/roles\/[^/]+$/.test(response.url()) && response.request().method() === "PATCH");
-  await roleRow(page, "Bartender").getByRole("textbox", { name: "Person" }).fill(staffUser.name);
-  await roleRow(page, "Bartender").getByRole("textbox", { name: "Person" }).press("Enter");
+  await roleRow(page, "Bartender").getByLabel("Person", { exact: true }).fill(staffUser.name);
+  await roleRow(page, "Bartender").getByLabel("Person", { exact: true }).press("Enter");
   expect((await saved).status()).toBe(200);
   await expect(staffing.getByTestId("staffing-filled")).toHaveText("2 of 3 roles filled");
   // Notes grow and save on their own too.
@@ -99,8 +99,8 @@ test("FLOW-668 AC2: a person changed in the card shows on the Schedule, and the 
   await page.getByRole("button", { name: "Edit the schedule" }).click();
   const sous = page.locator(`tr[data-event-id="${dinner}"] li.sheet-role`).filter({ has: page.locator('[data-value="Sous Chef"]') });
   const sheetSaved = page.waitForResponse((response) => response.url().includes("/api/schedule/sheet/roles/") && response.request().method() === "PATCH");
-  await sous.getByRole("textbox", { name: "Person" }).fill("Ian from the farm");
-  await sous.getByRole("textbox", { name: "Person" }).press("Enter");
+  await sous.getByLabel("Person", { exact: true }).fill("Ian from the farm");
+  await sous.getByLabel("Person", { exact: true }).press("Enter");
   expect((await sheetSaved).status()).toBe(200);
   await page.goto(`/#/events/${dinner}`);
   await expect(card(page).locator(".event-staffing-day").nth(0)).toContainText("Ian from the farm");
