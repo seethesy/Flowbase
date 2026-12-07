@@ -309,7 +309,7 @@ function ShiftBlock({
           return (
             <li key={slot.id} className={slot.assignee ? "" : "open"}>
               <span className="staff-slot-label">
-                <strong>{label}</strong> – {slot.assignee?.name ?? <T id="event-staff.shift-block.open">open</T>}
+                <strong>{label}</strong> – {slot.assignee?.name ?? (slot.personName || <T id="event-staff.shift-block.open">open</T>)}{slot.time && <> · {slot.time}</>}
               </span>
               <span className="badge neutral">
                 <LabelT id="labels.department" value={slot.department}>{departmentLabels[slot.department]}</LabelT>

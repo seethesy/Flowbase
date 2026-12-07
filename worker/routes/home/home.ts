@@ -18,8 +18,9 @@ export function homeRoutes(options: { withDb?: RunWithDb; resolveActor?: Resolve
     const [row] = await db.select({ count: sql<number>`count(distinct ${eventShifts.id})::int` })
       .from(eventStaffSlots).innerJoin(eventShifts, eq(eventShifts.id, eventStaffSlots.shiftId))
       .innerJoin(events, eq(events.id, eventShifts.eventId))
-      .where(and(eq(eventStaffSlots.assigneeId, actor.userId), isNull(eventStaffSlots.archivedAt),
-        isNull(eventShifts.archivedAt), isNull(events.archivedAt), gte(eventShifts.endsAt, new Date())));
+      // Published shifts only (FLOW-620), as My shifts shows them.
+      .where(and(eq(eventStaffSlots.publishedAssigneeId, actor.userId),
+        isNull(events.archivedAt), gte(eventShifts.endsAt, new Date())));
     return { count: row?.count ?? 0 };
   })));
   routes.get("/kitchen", requirePermission("home.kitchen"), async (c) => c.json(await record(c, async (db, actor) => {

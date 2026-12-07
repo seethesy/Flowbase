@@ -76,7 +76,7 @@ export const notificationCatalog: Record<NotificationType, NotificationTypeInfo>
   },
   staff_assigned: {
     label: "Event staff assignment",
-    description: "You're assigned to a shift on an event's staff roster.",
+    description: "The schedule is published with new, changed or removed shifts of yours.",
     event: "event.staff_assigned",
   },
   staff_unassigned: {

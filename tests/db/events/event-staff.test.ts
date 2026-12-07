@@ -308,7 +308,7 @@ describe("roster", () => {
     ]);
   });
 
-  it("notifies the assignee and lets assigned staff open the event", async () => {
+  it("doesn't notify the assignee until Publish (FLOW-620) and lets assigned staff open the event", async () => {
     const gala = await newEvent("Fall gala");
     const roster = await addShift(gala, eventDay());
     const slot = (await addSlots(gala, roster.shifts[0].id, "Server")).shifts[0]
@@ -319,14 +319,7 @@ describe("roster", () => {
       .select()
       .from(schema.jobs)
       .where(eq(schema.jobs.type, "event:event.staff_assigned"));
-    expect(jobs.map((job) => job.payload)).toEqual([
-      expect.objectContaining({
-        entityId: gala.id,
-        slotId: slot.id,
-        userId: people.jamie,
-        previousUserId: null,
-      }),
-    ]);
+    expect(jobs).toEqual([]);
     expect((await jamie.call("GET", `/api/events/${gala.id}`)).status).toBe(200);
     const seen = await jamie.send<EventRoster>(
       "GET",

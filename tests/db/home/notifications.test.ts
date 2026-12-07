@@ -212,7 +212,7 @@ describe("fan-out", () => {
     expect(due[0]).toMatchObject({ title: "Task overdue: Confirm rentals", link: `/tasks/${task.id}` });
   });
 
-  it("tells a person they were put on an event's staff roster", async () => {
+  it("tells a person about their shifts when the schedule is published, once (FLOW-620)", async () => {
     const juniper = await sam.send<Client>("POST", "/api/clients", {
       name: "Juniper & Co.",
       kind: "organization",
@@ -220,14 +220,14 @@ describe("fan-out", () => {
     });
     const gala = await sam.send<FlowEvent>("POST", "/api/events", {
       title: "Autumn gala",
-      date: "2026-11-14",
+      date: "2099-11-14",
       startTime: "18:00",
       endTime: "23:00",
       clientId: juniper.id,
     });
     const roster = await sam.send<EventRoster>("POST", `/api/events/${gala.id}/shifts`, {
       kind: "event_day",
-      date: "2026-11-14",
+      date: "2099-11-14",
       startTime: "16:00",
       endTime: "23:30",
     });
@@ -238,62 +238,48 @@ describe("fan-out", () => {
       department: "service",
     });
     const slotId = withSlot.shifts[0].slots[0].id;
-    await sam.send<EventRoster>(
-      "PATCH",
-      `/api/events/${gala.id}/slots/${slotId}`,
-      { assigneeId: people.casey },
-    );
+    // Assigning is a draft: nobody is told until Publish (AC1).
+    await sam.send<EventRoster>("PATCH", `/api/events/${gala.id}/slots/${slotId}`, { assigneeId: people.casey });
+    await drain();
+    expect(await notificationsOf("casey")).toEqual([]);
+    expect((await sam.call("POST", "/api/schedule/publish")).status).toBe(403);
+    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish")).toMatchObject({ notified: 1 });
     await drain();
     expect(await notificationsOf("casey")).toMatchObject([
       {
         type: "staff_assigned",
-        title: "You're on the staff roster: Autumn gala",
-        body: "Server · Event day 2026-11-14 16:00–2026-11-14 23:30",
-        link: `/events/${gala.id}`,
+        title: "Your schedule changed",
+        body: "New: Autumn gala, 2099-11-14, Server, 4PM–11:30PM",
+        link: "/staffing/schedule",
       },
     ]);
     expect((await casey.call("GET", `/api/events/${gala.id}/roster`)).status).toBe(200);
-    await sam.send<EventRoster>("PATCH", `/api/events/${gala.id}/slots/${slotId}`, {
-      assigneeId: people.casey,
-    });
+    // A second Publish with no changes sends nothing (AC2).
+    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish")).toMatchObject({ notified: 0 });
     await drain();
     expect(await notificationsOf("casey")).toHaveLength(1);
+    // "Notify removed staff" tells Casey at once; Publish then tells only Drew.
     await manager.send<EventRoster>("PATCH", `/api/events/${gala.id}/slots/${slotId}`, {
       assigneeId: people.drew,
       notifyRemovedStaff: true,
     });
     await drain();
-    expect(await notificationsOf("drew")).toMatchObject([{ type: "staff_assigned" }]);
-    expect(await notificationsOf("casey")).toHaveLength(2);
     expect((await notificationsOf("casey")).filter((row) => row.type === "staff_unassigned")).toHaveLength(1);
-    await manager.send<EventRoster>("PATCH", `/api/events/${gala.id}/slots/${slotId}`, {
-      assigneeId: people.casey,
-    });
+    expect(await notificationsOf("drew")).toEqual([]);
+    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish")).toMatchObject({ notified: 1 });
     await drain();
+    expect(await notificationsOf("drew")).toMatchObject([{ type: "staff_assigned", body: "New: Autumn gala, 2099-11-14, Server, 4PM–11:30PM" }]);
+    expect(await notificationsOf("casey")).toHaveLength(2);
+    // Retrying a publish job cannot create another notification.
+    const published = await db.select().from(schema.jobs).where(eq(schema.jobs.type, "event:event.staff_assigned"));
+    for (const job of published) await registry.get(job.type)!(job, { db });
     expect(await notificationsOf("drew")).toHaveLength(1);
-    // Retrying the assignment job cannot create another notification.
-    const [assignment] = await db.select().from(schema.jobs)
-      .where(eq(schema.jobs.type, "event:event.staff_assigned"));
-    await registry.get(assignment.type)!(assignment, { db });
-    expect(await notificationsOf("casey")).toHaveLength(3);
     await manager.send<EventRoster>("POST", `/api/events/${gala.id}/slots/${slotId}/archive`, {
-      notifyRemovedStaff: false,
-    }, 200);
-    await drain();
-    expect(await notificationsOf("casey")).toHaveLength(3);
-    const next = await sam.send<EventRoster>("POST", `/api/events/${gala.id}/slots`, {
-      shiftId, position: "Server", department: "service",
-    });
-    const nextSlotId = next.shifts[0].slots[0].id;
-    await sam.send<EventRoster>("PATCH", `/api/events/${gala.id}/slots/${nextSlotId}`, {
-      assigneeId: people.drew,
-    });
-    await drain();
-    await manager.send<EventRoster>("POST", `/api/events/${gala.id}/slots/${nextSlotId}/archive`, {
       notifyRemovedStaff: true,
     }, 200);
     await drain();
     expect((await notificationsOf("drew")).filter((row) => row.type === "staff_unassigned")).toHaveLength(1);
+    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish")).toMatchObject({ notified: 0 });
     const denied = await sam.call("POST", `/api/events/${gala.id}/shifts/${shiftId}/archive`, {
       notifyRemovedStaff: true,
     });
@@ -304,12 +290,14 @@ describe("fan-out", () => {
     await sam.send<EventRoster>("PATCH", `/api/events/${gala.id}/slots/${forShift.shifts[0].slots[0].id}`, {
       assigneeId: people.drew,
     });
+    await manager.send<EventRoster>("POST", "/api/schedule/publish");
     await drain();
     await manager.send<EventRoster>("POST", `/api/events/${gala.id}/shifts/${shiftId}/archive`, {
       notifyRemovedStaff: true,
     }, 200);
     await drain();
     expect((await notificationsOf("drew")).filter((row) => row.type === "staff_unassigned")).toHaveLength(2);
+    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish")).toMatchObject({ notified: 0 });
   });
 
   it("notifies only the newly assigned salesperson about a lead", async () => {

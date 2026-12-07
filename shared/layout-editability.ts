@@ -84,7 +84,6 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "settings.history/history": { tables: ["settings.settings-history"] },
   "sops.library/procedures": { tables: ["sops.library"] },
   "staff.list/list": { tables: ["staff.staff-directory"] },
-  "staffing.schedule/all-shifts": { tables: ["staffing.schedule.all-shifts"] },
   "staffing.schedule/my-shifts": { tables: ["staffing.schedule.my-shifts"] },
   "staff.payroll/exceptions": { tables: ["payroll.exceptions"] },
   "staff.payroll/pay": { tables: ["payroll.pay"] },
@@ -185,6 +184,10 @@ export const partBlocks: Record<string, PartKind> = {
   // Notes docs (FLOW-355/356): rich text, and the Notes tab's list and controls.
   ...parts("documents.overview", "notes", ["pinned-note"]),
   ...parts("staffing.schedule", "notes", ["pinned-note"]),
+  // FLOW-617/618: the staffing sheet and week Grid are the page's own editor;
+  // FLOW-619: the person's availability form.
+  ...parts("staffing.schedule", "planning", ["staffing"]),
+  ...parts("staffing.schedule", "form", ["time-off"]),
   ...parts("notes.doc", "notes", ["note"]),
   ...parts("notes.list", "mixed", ["notes-list"]),
   // Settings › Fields (FLOW-387): one Available toggle per field.

@@ -135,6 +135,9 @@ export const staffSlotSchema = z.object({
   number: z.number().int().nullable(),
   department: departmentSchema,
   assignee: person.nullable(),
+  // FLOW-617: a free-text person and time typed on the staffing sheet.
+  personName: z.string().default(""),
+  time: z.string().default(""),
   // Double-booking warnings (AC1).
   conflicts: z.array(shiftConflictSchema),
 });

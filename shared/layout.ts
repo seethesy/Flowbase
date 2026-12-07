@@ -708,7 +708,6 @@ export const layoutTables: Record<string, LayoutTable> = {
   "tasks.all.table": { source: "tasks", locked: [], code: [] },
   // FLOW-410: Staffing › Schedule's shift tables (columns choosable in live edit).
   "staffing.schedule.my-shifts": { source: null, locked: [], code: [] },
-  "staffing.schedule.all-shifts": { source: null, locked: [], code: [] },
   // FLOW-404: its columns can be picked; Serving size, Special requests and
   // Allergies left the default set (meta.defaultHidden).
   "kitchen-overview.table": { source: null, locked: [], code: [], codePicker: true },

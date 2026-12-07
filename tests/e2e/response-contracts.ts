@@ -13,7 +13,7 @@ import { savedLayoutSchema } from "../../shared/layout";
 import { permissionsSchema } from "../../shared/role-permissions";
 import { navLayoutSchema } from "../../shared/navigation-layout-schema";
 import { paletteSchema } from "../../shared/layout-palette";
-import { shiftRowSchema } from "../../shared/schedule";
+import { publishResultSchema, scheduleWeekSchema, sheetEventSchema, shiftRowSchema, staffingSheetSchema, timeOffSchema } from "../../shared/schedule";
 import { navVisibilitySchema } from "../../shared/nav-visibility-schema";
 import { authConfigSchema, userSchema } from "../../shared/users";
 import { recordSchemas } from "../../shared/records";
@@ -165,8 +165,17 @@ export function responseSchema(
   if (resource === "permissions" && id === "navigation-layout") return z.object({ layout: navLayoutSchema.nullable() });
   // Roles and permissions (FLOW-269): GET and PUT answer with the matrix.
   if (resource === "permissions") return permissionsSchema;
-  // Staffing › Schedule (FLOW-410): My shifts and All shifts.
-  if (resource === "schedule") return shiftRowSchema.array();
+  // Staffing › Schedule: My shifts (FLOW-410), the sheet (FLOW-617; its edits
+  // answer with the event's row), the Grid (FLOW-618), Publish (FLOW-620) and
+  // time off (FLOW-619).
+  if (resource === "schedule") {
+    if (id === "sheet") return action ? sheetEventSchema : staffingSheetSchema;
+    if (id === "week") return scheduleWeekSchema;
+    if (id === "publish") return publishResultSchema;
+    if (id === "unpublished") return z.object({ count: z.number().int() });
+    if (id === "time-off") return method === "GET" ? timeOffSchema.array() : action ? z.unknown() : timeOffSchema;
+    return shiftRowSchema.array();
+  }
   if (resource === "home" && id === "dashboard") return homeDashboardSchema;
   if (resource === "home" && id === "my-shifts") return z.object({ count: z.number().int() });
   if (resource === "home" && id === "kitchen") return z.object({ menus: z.number().int(), openOrderLists: z.number().int() });

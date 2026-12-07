@@ -3,3 +3,197 @@
   font-weight: 600;
   color: var(--muted);
 }
+
+/* The staffing sheet (FLOW-617). */
+.sheet-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.sheet-toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.sheet-count,
+.sheet-saved,
+.sheet-filled,
+.grid-week {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.sheet-table th,
+.sheet-table td {
+  border-bottom: 1px solid var(--table-divider);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.sheet-table th:nth-child(1) { width: 9rem; }
+.sheet-table th:nth-child(2) { width: 24%; }
+.sheet-table th:nth-child(4) { width: 28%; }
+.sheet-table tr.is-selected td { background: var(--table-row-hover); }
+.sheet-date {
+  cursor: pointer;
+  user-select: none;
+}
+.sheet-day {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.sheet-date input { width: 100%; }
+.sheet-title { width: 100%; font-weight: 600; }
+.sheet-internal {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.sheet-phases,
+.sheet-roles {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.sheet-phases li,
+.sheet-role {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sheet-phases input { flex: 1; min-width: 0; }
+.sheet-role > * { min-width: 0; }
+.sheet-person { flex: 1 1 8rem; }
+.sheet-time { flex: 0 1 7rem; }
+.sheet-role.is-highlighted {
+  outline: 2px solid var(--primary);
+  border-radius: var(--radius);
+}
+.sheet-remove {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 4px;
+}
+.sheet-role-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sheet-notes textarea { width: 100%; min-height: 4.5rem; }
+.sheet-delete-list { margin: 8px 0 0; padding-left: 1.2rem; }
+/* FLOW-620: a role whose assignment isn't published yet. */
+.schedule-pending {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--warning);
+}
+.schedule-publish {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Phone width: each row becomes a card (Date, Event, Staff, Notes). */
+@media (max-width: 720px) {
+  .sheet-table,
+  .sheet-table tbody,
+  .sheet-table tr,
+  .sheet-table td {
+    display: block;
+    width: 100%;
+  }
+  .sheet-table thead { display: none; }
+  .sheet-table tr {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 8px;
+  }
+  .sheet-table td { border-bottom: 0; }
+  .sheet-role { flex-wrap: wrap; }
+}
+
+/* The week Grid (FLOW-618). */
+.grid-scroll { overflow-x: auto; }
+.grid-table {
+  width: 100%;
+  min-width: 56rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.grid-table th,
+.grid-table td {
+  border: 1px solid var(--table-divider);
+  padding: 4px;
+  vertical-align: top;
+  text-align: left;
+}
+.grid-table thead th:first-child { width: 10rem; }
+.grid-table td { min-height: 3rem; }
+.grid-open-row th,
+.grid-open-row td { background: var(--soft); }
+.grid-table td.is-off { background: var(--table-head-bg); color: var(--muted); }
+.grid-off { display: block; font-size: 0.75rem; color: var(--muted); }
+.grid-person-count { color: var(--muted); }
+.grid-role {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: grab;
+}
+.grid-role.is-open { border-style: dashed; }
+.grid-typed { color: var(--muted); }
+.grid-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* Time off (FLOW-619). */
+.time-off-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.time-off-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.time-off-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.time-off-note { color: var(--muted); }
