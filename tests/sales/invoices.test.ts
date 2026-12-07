@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { invoiceBalance, invoiceEditSchema, invoiceNumber, invoiceSchema, invoiceTotal } from "../../shared/invoices";
 import { baseInvoiceContent, templateContentSchema } from "../../shared/document-template";
 import { companyProfileSchema } from "../../shared/settings";
-import { buildInvoiceModel } from "../../src/features/sales/invoices/invoice-model";
+import { buildInvoiceModel, invoiceFigures, withInvoicePart } from "../../src/features/sales/invoices/invoice-model";
 import { plainText } from "../../src/features/documents/export/doc-model";
 import { renderPdf } from "../../src/features/documents/render/pdf";
 
@@ -41,5 +41,25 @@ describe("invoice totals and output", () => {
     expect(plainText(model.body)).toContain(sample.clientName);
     const { bytes } = await renderPdf(model, async () => { throw new Error("Standard font needs no network"); }, sample.number);
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+  });
+});
+
+// FLOW-610: the Invoice page's Line items and Fees cards each save only their
+// part; Subtotal, Total and Balance due follow the edit.
+describe("Invoice page totals after card edits", () => {
+  it("adds a line: Subtotal, Total and Balance due go up by its amount", () => {
+    const draft = { ...content, lines: [...content.lines, { id: "bar", section: "Bar", description: "Full bar, 5 hours", amountCents: 29400 }] };
+    expect(invoiceFigures(content, 50000)).toEqual({ subtotal: 100000, total: 116000, balanceDue: 66000 });
+    expect(invoiceFigures(withInvoicePart(content, "lines", draft), 50000)).toEqual({ subtotal: 129400, total: 145400, balanceDue: 95400 });
+  });
+  it("edits fees: Subtotal stays, Total and Balance due follow, and a discount lowers them", () => {
+    const draft = { ...content, adjustments: [...content.adjustments, { label: "Discount", amountCents: -20000 }] };
+    expect(invoiceFigures(withInvoicePart(content, "adjustments", draft), 50000)).toEqual({ subtotal: 100000, total: 96000, balanceDue: 46000 });
+  });
+  it("saves only the edited card's part, and never shows a negative balance", () => {
+    const draft = { lines: [], adjustments: [], paymentText: "Changed" };
+    expect(withInvoicePart(content, "paymentText", draft)).toEqual({ ...content, paymentText: "Changed" });
+    expect(withInvoicePart(content, "lines", draft).adjustments).toEqual(content.adjustments);
+    expect(invoiceFigures(content, 200000).balanceDue).toBe(0);
   });
 });
