@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
-import { collectorRuns, ingestReceipts } from "../../../worker/db/schema";
+import { collectorRuns, events, ingestReceipts } from "../../../worker/db/schema";
 // A lead is an Events record (FLOW-375), read under the lead's field names.
 import { selectLeads } from "../../../worker/records/leads/lead-columns";
 import { createApp } from "../../../worker/app";
@@ -84,6 +84,48 @@ describe("Thumbtack webhook intake (FLOW-108)", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ guestCount: 95, email: "sample.customer@example.com" });
     expect(await db.select().from(ingestReceipts)).toHaveLength(2);
+  });
+
+  // FLOW-660: leads stored by the first mapper had only their id. Migration 0149
+  // re-runs the Thumbtack receipts; the lead fills in and keeps its status and
+  // received time.
+  it("fills in a stored blank lead when migration 0149 re-runs its receipt", async () => {
+    await thumbtack(fixture("lead-v4"));
+    await runDueJobs(db, registry);
+    const [stored] = await selectLeads(db);
+    await db
+      .update(events)
+      .set({
+        contactName: "",
+        contactPhone: "",
+        eventType: "",
+        address: "",
+        message: "",
+        title: "New inquiry",
+        status: "pitching",
+      })
+      .where(eq(events.id, stored.id));
+    await db.execute(
+      sql.raw(readFileSync("drizzle/0149_flow_660_reparse_thumbtack.sql", "utf8")),
+    );
+    expect(await db.select().from(ingestReceipts)).toEqual([
+      expect.objectContaining({ processedAt: null }),
+    ]);
+    await runDueJobs(db, registry);
+    const rows = await selectLeads(db);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      name: "Sample Client",
+      eventName: "Sample Client",
+      eventType: "Event Catering",
+      location: "100 Sample St, Arlington, VA 22201",
+      eventDate: "2027-01-16",
+      status: "pitching",
+      receivedAt: stored.receivedAt,
+    });
+    expect(rows[0].message).toContain("Buffet for a backyard birthday party.");
+    const [receipt] = await db.select().from(ingestReceipts);
+    expect(receipt.processedAt).not.toBeNull();
   });
 
   it("stores nothing for a request without the token (AC3)", async () => {

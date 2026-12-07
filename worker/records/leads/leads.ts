@@ -149,7 +149,13 @@ function updatedFromSource(lead: ParsedIntake, current: LeadRow) {
     guestCount: given(lead.guestCount),
     address: given(lead.location),
     eventType: given(lead.eventType),
-    title: given(lead.eventName),
+    // A title made from the person's name (or the placeholder) follows a name the
+    // source now gives (FLOW-660: Thumbtack leads first arrived without one).
+    title:
+      given(lead.eventName) ??
+      (lead.name && current.eventName === leadTitle("", current.name)
+        ? leadTitle("", lead.name)
+        : undefined),
     notes: lead.notes ?? undefined,
     budget: given(intakeBudget(lead)),
     message: given(lead.message),
