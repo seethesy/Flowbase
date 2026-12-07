@@ -122,6 +122,7 @@
         "shared/production.ts",
         "shared/pull-list.ts",
         "shared/readiness.ts",
+        "shared/rich-text-plain.ts",
         "shared/trucks.ts"
       ],
       "specs": [

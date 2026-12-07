@@ -9,6 +9,7 @@ import { fieldDef, type FieldDef, type SourceKey } from "../../shared/fields";
 import { pipelineStatusSchema } from "../../shared/pipeline";
 import { formatBusinessDate, formatBusinessDateTime, formatBusinessInstant } from "../../shared/time";
 import { formatPhone } from "../../shared/phone";
+import { isRichTextDoc, isRichTextEmpty, richTextExcerpt } from "../../shared/rich-text-plain";
 import { staffApi } from "../services/staff";
 import { StatusPill } from "./ui/status-pill";
 import { DateTimeCell, instantLabels } from "./shared/date-time-cell";
@@ -37,6 +38,8 @@ const money = (cents: number) =>
 const day = (value: string) => formatBusinessDate(value);
 const stamp = (value: string) => formatBusinessDateTime(value) || value;
 const named = (value: unknown): string => {
+  // FLOW-678: rich text (an event's notes) shows as a plain-text excerpt.
+  if (isRichTextDoc(value)) return richTextExcerpt(value);
   if (value && typeof value === "object") {
     const record = value as { name?: unknown; title?: unknown };
     return String(record.name ?? record.title ?? "");
@@ -44,7 +47,8 @@ const named = (value: unknown): string => {
   return value === null || value === undefined ? "" : String(value);
 };
 const isEmpty = (value: unknown) =>
-  value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
+  value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0) ||
+  (isRichTextDoc(value) && isRichTextEmpty(value));
 
 function statusValue(def: FieldDef, value: string): ReactNode {
   if (def.options?.pill && pipelineStatusSchema.safeParse(value).success)

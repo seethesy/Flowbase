@@ -57,6 +57,8 @@ export const beoNotesInputSchema = z
   .object({
     // Room for a whole imported BEO's notes (FLOW-338).
     setupDetails: text(20_000),
+    // FLOW-678: the BEO's own transportation notes. Omitted keeps them.
+    transportationNotes: text(5000).optional(),
     additionalNotes: text(20_000),
     // FLOW-361: the Event summary's Components (e.g. food, drinks, staffing,
     // rentals) and the Set Up and Breakdown times around the event's own times.

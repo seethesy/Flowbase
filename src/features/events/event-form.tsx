@@ -42,10 +42,9 @@ export const draftOf = (event?: FlowEvent, clientId = ""): Draft => ({
   servingsCount: event?.servingsCount?.toString() ?? "",
   dressCode: event?.dressCode ?? "",
   timeNote: event?.timeNote ?? "",
-  guestRestrictions: event?.guestRestrictions ?? "",
   arrivalTime: event?.arrivalTime ?? null,
-  transportationNotes: event?.transportationNotes ?? "",
-  internalNotes: event?.internalNotes ?? "",
+  // FLOW-678: edited in the Notes card, as rich text.
+  eventNotes: event?.eventNotes ?? null,
   paymentMethod: event?.paymentMethod ?? null,
   status: event?.status ?? "inquiry",
 });
@@ -319,20 +318,6 @@ function EventFormFields({
           onChange={(e) => setAreas(e.target.value)}
         />
       </FormField>
-      {shows("transportationNotes") && <FormField label={<T id="events.event-form-fields.transportation-notes">Transportation notes</T>}>
-        <textarea
-          rows={2}
-          value={draft.transportationNotes}
-          onChange={(e) => set("transportationNotes", e.target.value)}
-        />
-      </FormField>}
-      {shows("internalNotes") && <FormField label={<T id="events.event-form-fields.internal-notes">Internal notes</T>}>
-        <textarea
-          rows={3}
-          value={draft.internalNotes}
-          onChange={(e) => set("internalNotes", e.target.value)}
-        />
-      </FormField>}
     </FormDrawer>
   );
 }

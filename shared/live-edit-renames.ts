@@ -125,6 +125,11 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-678: the event's Notes are one rich-text block; the Transportation,
+      // Internal notes and Guest allergies fields and the kitchen allergies box are gone.
+      "events.event-detail.guest-restrictions", "events.event-detail.internal", "events.event-detail.transportation",
+      "events.event-form-fields.internal-notes", "events.event-form-fields.transportation-notes",
+      "kitchen-event-menu.allergies.none-noted", "kitchen-event-menu.allergies.title",
       // FLOW-618: the week Grid replaced Staffing › Schedule's All shifts table.
       "schedule.all-shifts.event", "schedule.all-shifts.from", "schedule.all-shifts.label", "schedule.all-shifts.none",
       "schedule.all-shifts.position", "schedule.all-shifts.staff", "schedule.all-shifts.title", "schedule.all-shifts.to",

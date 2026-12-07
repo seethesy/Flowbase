@@ -103,7 +103,7 @@ export function EventBeoSection({
   const componentsPlaceholder = useCopy("event-beo.event-beo-section.components.placeholder", "food, drinks, staffing, rentals");
   const beo = useResource(["event-beo", event.id], () => beoApi.get(event.id));
   const [error, setError] = useState("");
-  const [notes, setNotes] = useState<{ setup: string; extra: string; components: string; setupStart: string; setupEnd: string; breakdownStart: string; breakdownEnd: string; guests: string } | null>(null);
+  const [notes, setNotes] = useState<{ setup: string; transportation: string; extra: string; components: string; setupStart: string; setupEnd: string; breakdownStart: string; breakdownEnd: string; guests: string } | null>(null);
   if (beo.error)
     return (
       <Section title={<T id="event-beo.event-beo-section.banquet-event-order">Banquet event order</T>}>
@@ -471,6 +471,7 @@ export function EventBeoSection({
                 void run(() =>
                   beoApi.saveNotes(event.id, {
                     setupDetails: notes.setup,
+                    transportationNotes: notes.transportation,
                     additionalNotes: notes.extra,
                     components: notes.components,
                     setupStart: notes.setupStart || null,
@@ -512,6 +513,11 @@ export function EventBeoSection({
                 <span><T id="event-beo.event-beo-section.setup-details">Setup details</T></span>
                 <textarea value={notes.setup} onChange={(e) => setNotes({ ...notes, setup: e.target.value })} />
               </label>
+              {/* FLOW-678: the BEO's own; a new BEO starts empty. */}
+              <label className="form-field">
+                <span><T id="event-beo.event-beo-section.transportation-notes">Transportation notes</T></span>
+                <textarea maxLength={5000} value={notes.transportation} onChange={(e) => setNotes({ ...notes, transportation: e.target.value })} />
+              </label>
               <label className="form-field">
                 <span><T id="event-beo.event-beo-section.additional-notes">Additional notes</T></span>
                 <textarea value={notes.extra} onChange={(e) => setNotes({ ...notes, extra: e.target.value })} />
@@ -527,6 +533,7 @@ export function EventBeoSection({
               onClick={() =>
                 setNotes({
                   setup: content.setupCleanup.setupDetails,
+                  transportation: content.setupCleanup.transportationNotes,
                   extra: content.notes.additionalNotes,
                   components: content.summary.components ?? "",
                   setupStart: content.summary.setupStart ?? "",

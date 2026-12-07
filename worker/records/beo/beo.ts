@@ -82,7 +82,7 @@ export async function assembleBeo(
   tx: DbLike,
   actor: Actor,
   eventId: string,
-  stored?: Pick<BeoRow, "id" | "setupDetails" | "additionalNotes" | "runOfShowMode" | "components" | "setupStart" | "setupEnd" | "breakdownStart" | "breakdownEnd"> | null,
+  stored?: Pick<BeoRow, "id" | "setupDetails" | "transportationNotes" | "additionalNotes" | "runOfShowMode" | "components" | "setupStart" | "setupEnd" | "breakdownStart" | "breakdownEnd"> | null,
 ): Promise<BeoContent> {
   const all = reader(actor);
   const db = asDb(tx);
@@ -247,7 +247,7 @@ export async function assembleBeo(
       parkingNotes: venue?.parkingNotes ?? "",
     },
     setupCleanup: {
-      transportationNotes: event.transportationNotes,
+      transportationNotes: found?.transportationNotes ?? "",
       setupDetails: found?.setupDetails ?? "",
       areas: extra.setupAreas,
       cleanup: extra.cleanup,
@@ -509,6 +509,7 @@ export async function updateBeoNotes(
       .update(beos)
       .set({
         ...(input.setupDetails !== undefined && { setupDetails: input.setupDetails }),
+        ...(input.transportationNotes !== undefined && { transportationNotes: input.transportationNotes }),
         ...(input.additionalNotes !== undefined && { additionalNotes: input.additionalNotes }),
         ...(input.components !== undefined && { components: input.components }),
         ...(input.setupStart !== undefined && { setupStart: input.setupStart }),

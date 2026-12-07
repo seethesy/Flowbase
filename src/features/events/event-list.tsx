@@ -39,7 +39,6 @@ export async function saveEventFields(eventId: string, change: EventFieldChange)
     foodServiceStyle: current.foodServiceStyle, guestCount: current.guestCount,
     servingsCount: current.servingsCount, assignedSalespersonId: current.assignedSalespersonId,
     dressCode: current.dressCode, arrivalTime: current.arrivalTime,
-    transportationNotes: current.transportationNotes, internalNotes: current.internalNotes,
     status: current.status, updatedAt: current.updatedAt,
     ...(change.clientId !== undefined && change.clientId !== (current.client?.id ?? null) && { pocContactId: null }),
     ...(change.venueId && change.venueId !== current.venue?.id && { address: "" }),

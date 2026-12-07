@@ -12,6 +12,7 @@ import {
   List,
   ListChecks,
   ListOrdered,
+  Underline,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { emptyRichText, isAllowedLink, richTextExtensions, type RichTextDoc } from "./extensions";
@@ -86,6 +87,7 @@ export function RichTextEditor({ label, value, onChange }: Props) {
         h3: editor.isActive("heading", { level: 3 }),
         bold: editor.isActive("bold"),
         italic: editor.isActive("italic"),
+        underline: editor.isActive("underline"),
         bulletList: editor.isActive("bulletList"),
         orderedList: editor.isActive("orderedList"),
         taskList: editor.isActive("taskList"),
@@ -124,6 +126,9 @@ export function RichTextEditor({ label, value, onChange }: Props) {
         </ToolbarButton>
         <ToolbarButton label="Italic" active={state.italic} onClick={() => chain().toggleItalic().run()}>
           <Italic size={16} />
+        </ToolbarButton>
+        <ToolbarButton label="Underline" active={state.underline} onClick={() => chain().toggleUnderline().run()}>
+          <Underline size={16} />
         </ToolbarButton>
         <ToolbarButton label="Bulleted list" active={state.bulletList} onClick={() => chain().toggleBulletList().run()}>
           <List size={16} />

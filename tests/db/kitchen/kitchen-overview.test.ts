@@ -8,6 +8,7 @@ import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, Role } from "../../../shared/access";
 import type { KitchenEventMenu, KitchenOverview } from "../../../shared/kitchen-overview";
+import { paragraphsDoc } from "../../../shared/rich-text-plain";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 
 // Kitchen › Overview (FLOW-293, FLOW-404, FLOW-621) through the real API and
@@ -138,12 +139,12 @@ describe("FLOW-293, FLOW-621: Kitchen › Overview", () => {
     expect(overview.rows[4].salesManager).toBe("Server");
   });
 
-  it("FLOW-621 AC2, AC3, AC6: the kitchen menu page has the tiles, restrictions, dishes and non-alcoholic drinks", async () => {
+  it("FLOW-621 AC2, AC3, AC6: the kitchen menu page has the tiles, event notes, dishes and non-alcoholic drinks", async () => {
     const rib = await dish("Short rib", ["Milk"]);
     const { event, menu } = await eventWithMenu("Gala", 4, { leaves: "16:30" });
     await db.update(schema.events).set({
       servingsCount: 55, assignedSalespersonId: people.server,
-      guestRestrictions: "Severe nut allergy: pack items separately",
+      eventNotes: paragraphsDoc("Severe nut allergy: pack items separately"),
     }).where(eq(schema.events.id, event.id));
     await db.insert(schema.kitchenMenuLines).values([
       { menuId: menu.id, recipeId: rib.id, course: "Mains", notes: "Sauce on the side", display: "plated" },
@@ -158,7 +159,8 @@ describe("FLOW-293, FLOW-621: Kitchen › Overview", () => {
       foodReadyTime: "16:30",
       servings: 55,
       salesManager: "Server",
-      guestRestrictions: "Severe nut allergy: pack items separately",
+      // FLOW-678: the event's notes block, where the allergies now live.
+      eventNotes: paragraphsDoc("Severe nut allergy: pack items separately"),
       drinks: [],
     });
     expect(page.dishes).toEqual([{
@@ -168,7 +170,7 @@ describe("FLOW-293, FLOW-621: Kitchen › Overview", () => {
 
     // AC3: none entered.
     const other = await eventWithMenu("Picnic", 5);
-    expect((await admin<KitchenEventMenu>("GET", `/api/kitchen/events/${other.event.id}`)).guestRestrictions).toBe("");
+    expect((await admin<KitchenEventMenu>("GET", `/api/kitchen/events/${other.event.id}`)).eventNotes).toBeNull();
     await admin("GET", "/api/kitchen/events/00000000-0000-4000-8000-000000000000", undefined, 404);
   });
 

@@ -14,27 +14,31 @@ import { Button, ErrorText, LoadingSkeleton, PageHeader } from "../../components
 import { PrintLayout } from "../../components/print/PrintLayout";
 import { kitchenApi } from "../../services/kitchen";
 import { time } from "../events/event-format";
+import { RichTextView } from "../../components/rich-text/RichTextView";
+import { isRichTextEmpty } from "../../../shared/rich-text-plain";
 import "./kitchen-event-menu.css";
 
 // The kitchen menu page of one event (FLOW-621), opened from Kitchen › Overview:
-// Food ready by, # Servings and Sales manager, the guests' allergies and
-// dietary restrictions (as Sales entered them on the event), the Menu (Dish
+// Food ready by, # Servings and Sales manager, the event's notes (FLOW-678:
+// read-only; the guests' allergies and dietary restrictions live there), the Menu (Dish
 // with its category, Display, Allergens, Dietary, Notes, Recipe link) and the
 // non-alcoholic drinks. Read-only. Print prints only the page content on Letter
-// portrait with the guest restrictions at the top; Print preview opens that
+// portrait with the event notes at the top; Print preview opens that
 // layout on its own page (/print/kitchen/events/:id), without the app around it.
 
 export const kitchenEventPrintPath = (eventId: string) => `/print/kitchen/events/${eventId}`;
 const subtitleOf = (data: KitchenEventMenu) =>
   [formatBusinessWeekdayDate(data.date), data.venue].filter(Boolean).join(" · ");
 
-function GuestRestrictions({ text }: { text: string }) {
+// FLOW-678: the event's notes, read-only, where the guest allergies and
+// dietary restrictions now live.
+function EventNotes({ notes }: { notes: KitchenEventMenu["eventNotes"] }) {
   return (
-    <section className="kitchen-allergies" aria-labelledby="kitchen-allergies-title">
-      <h2 id="kitchen-allergies-title"><T id="kitchen-event-menu.allergies.title">Guest allergies & dietary restrictions</T></h2>
-      {text.trim()
-        ? <p className="kitchen-allergies-text">{text}</p>
-        : <p className="kitchen-allergies-text muted"><T id="kitchen-event-menu.allergies.none-noted">None noted</T></p>}
+    <section className="kitchen-allergies" aria-labelledby="kitchen-notes-title">
+      <h2 id="kitchen-notes-title"><T id="kitchen-event-menu.notes.title">Event notes</T></h2>
+      {isRichTextEmpty(notes)
+        ? <p className="kitchen-allergies-text muted"><T id="kitchen-event-menu.notes.none">No notes yet</T></p>
+        : <RichTextView doc={notes} className="kitchen-allergies-text" />}
     </section>
   );
 }
@@ -112,13 +116,13 @@ const tilesOf = (data: KitchenEventMenu) => [
   { key: "sales", label: <T id="kitchen-event-menu.glance.sales-manager">Sales manager</T>, value: data.salesManager ?? "—" },
 ];
 
-// The printed page (and Print preview): the guest restrictions first, then the
+// The printed page (and Print preview): the event notes first, then the
 // glance facts, the Menu and the drinks.
 function KitchenEventDocument({ data, toolbar }: { data: KitchenEventMenu; toolbar?: ReactNode }) {
   return (
     <PrintLayout title={data.title} subtitle={subtitleOf(data)} toolbar={toolbar}>
       <div className="kitchen-event-document">
-        <GuestRestrictions text={data.guestRestrictions} />
+        <EventNotes notes={data.eventNotes} />
         <dl className="kitchen-event-facts">
           {tilesOf(data).map((tile) => (
             <div key={tile.key}><dt>{tile.label}</dt><dd>{tile.value}</dd></div>
@@ -176,8 +180,8 @@ export function KitchenEventMenuPage() {
         </Button>
       </PageHeader>
       <PageGrid pageKey="kitchen.event-menu">
-        <Block id="allergies" name="Guest allergies & dietary restrictions" h={4}>
-          <GuestRestrictions text={data.guestRestrictions} />
+        <Block id="allergies" name="Event notes" h={4}>
+          <EventNotes notes={data.eventNotes} />
         </Block>
         <Block id="at-a-glance" name="At a glance" h={3}>
           <GlanceTiles tiles={tilesOf(data)} />

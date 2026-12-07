@@ -69,10 +69,9 @@ export const eventFields: SourceDef = {
     { key: "documents", label: "Documents", type: "link" },
     // FLOW-512: hidden by default (no card lists it); an Admin can add it to a layout.
     { key: "linkedInventory", label: "Linked inventory items", type: "text" },
-    { key: "transportationNotes", label: "Transportation notes", type: "text" },
-    { key: "internalNotes", label: "Internal notes", type: "text" },
-    // FLOW-621: shown read-only on the event's kitchen menu page.
-    { key: "guestRestrictions", label: "Guest allergies & dietary restrictions", type: "text" },
+    // FLOW-678: the Notes card's rich text; a column or field box shows a
+    // plain-text excerpt. Also shown read-only on the kitchen menu page.
+    { key: "eventNotes", label: "Notes", type: "text" },
     // FLOW-418: picked when the record moves to Closing, or in Edit mode.
     {
       key: "paymentMethod",

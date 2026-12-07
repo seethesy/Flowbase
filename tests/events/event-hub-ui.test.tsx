@@ -39,8 +39,7 @@ const event: FlowEvent = {
   assistantLeadIds: [],
   dressCode: "",
   arrivalTime: null,
-  transportationNotes: "",
-  internalNotes: "",
+  eventNotes: null,
   status: "closed",
   bookedAt: now,
   planningStaleAt: null,
@@ -307,7 +306,7 @@ it("edits the event's own fields in place and keeps Status and calculated values
   const user = userEvent.setup();
   const saved: unknown[] = [];
   mountHubForEdit({
-    event: { ...event, planningStaleAt: now, transportationNotes: "Van at 3" },
+    event: { ...event, planningStaleAt: now, eventNotes: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Van at 3" }] }] } },
     client: client("olivia@juniper.example"),
     sections: ["details", "client"],
     canEdit: true,
@@ -324,7 +323,8 @@ it("edits the event's own fields in place and keeps Status and calculated values
   expect(screen.getByRole("spinbutton", { name: "Guests" })).toHaveValue(120);
   expect(screen.queryByRole("combobox", { name: "Client" })).not.toBeInTheDocument();
   expect(screen.queryByRole("combobox", { name: "Venue" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("textbox", { name: "Transportation" })).not.toBeInTheDocument();
+  // The Notes card stays in view mode: its own Edit opens its editor (FLOW-678).
+  expect(screen.queryByRole("textbox", { name: "Event notes" })).not.toBeInTheDocument();
   // Status stays in the header; other cards remain read-only.
   expect(document.querySelector(".record-heading-meta")).toHaveTextContent("Closed");
   expect(screen.queryByText("Planning outputs")).not.toBeInTheDocument();

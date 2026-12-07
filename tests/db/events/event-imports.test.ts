@@ -20,6 +20,7 @@ import {
   type ImportRowPlan,
 } from "../../../shared/imports";
 import { utcToBusinessTime } from "../../../shared/time";
+import { paragraphsDoc } from "../../../shared/rich-text-plain";
 import { parseCsv } from "../../../src/services/import-files";
 import { eventsCsv } from "../../fixtures/events-sheet";
 
@@ -133,7 +134,9 @@ describe("Events importer (FLOW-299)", () => {
       guestCount: 80,
       clientId: null,
     });
-    expect(social.event).toMatchObject({ status: "pitching", guestCount: 80, address: "Sample Hall", eventType: "Social", internalNotes: "Wants a taco bar", clientId: null });
+    expect(social.event).toMatchObject({ status: "pitching", guestCount: 80, address: "Sample Hall", eventType: "Social", clientId: null });
+    // FLOW-678: the sheet's notes land in the event's Notes as paragraphs.
+    expect(social.event.eventNotes).toEqual(paragraphsDoc("Wants a taco bar"));
     expect(utcToBusinessTime(social.event.startsAt)).toEqual({ date: "2027-04-10", time: "18:30" });
 
     const gala = await leadOf("Sample Gala");

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { id } from "./schema-primitives";
+import { sopContentSchema } from "./sops";
 import type { DrinkType } from "./drinks";
 import { kitchenDisplaySchema } from "./kitchen-menu";
 import { units, unitLabel, type Unit } from "./units";
@@ -70,8 +71,9 @@ export const kitchenEventMenuSchema = z.object({
   // The event's servings count, falling back to its guest count.
   servings: z.number().int().nullable(),
   salesManager: z.string().nullable(),
-  // The event's free-text guest allergies and dietary restrictions, as entered.
-  guestRestrictions: z.string(),
+  // FLOW-678: the event's notes (rich text, read-only here), which hold the
+  // guests' allergies and dietary restrictions. Null when none were written.
+  eventNotes: sopContentSchema.nullable(),
   dishes: z.array(kitchenEventDishSchema),
   // Non-alcoholic drinks only.
   drinks: z.array(kitchenEventDrinkSchema),

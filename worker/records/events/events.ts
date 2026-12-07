@@ -187,10 +187,8 @@ async function toEvents(db: DbLike, rows: EventRow[]): Promise<FlowEvent[]> {
       assistantLeadIds: row.assistantLeadIds,
       dressCode: row.dressCode,
       timeNote: row.timeNote,
-      guestRestrictions: row.guestRestrictions,
       arrivalTime: row.arrivesAt ? utcToBusinessTime(row.arrivesAt).time : null,
-      transportationNotes: row.transportationNotes,
-      internalNotes: row.internalNotes,
+      eventNotes: row.eventNotes ?? null,
       paymentMethod: row.paymentMethod,
       status: row.status,
       bookedAt: row.bookedAt?.toISOString() ?? null,
@@ -454,13 +452,11 @@ const eventValues = (input: EventInput, actor: Actor) => ({
   dressCode: input.dressCode,
   // FLOW-434: omitted keeps the saved note.
   ...(input.timeNote !== undefined && { timeNote: input.timeNote }),
-  // FLOW-621: omitted keeps the saved restrictions.
-  ...(input.guestRestrictions !== undefined && { guestRestrictions: input.guestRestrictions.trim() }),
   arrivesAt: input.arrivalTime
     ? businessInstant(input.date, input.arrivalTime)
     : null,
-  transportationNotes: input.transportationNotes,
-  internalNotes: input.internalNotes,
+  // FLOW-678: omitted keeps the saved notes.
+  ...(input.eventNotes !== undefined && { eventNotes: input.eventNotes }),
   // FLOW-418: omitted keeps the saved method.
   ...(input.paymentMethod !== undefined && { paymentMethod: input.paymentMethod }),
   // Status is set on create and then only by the status changes below.

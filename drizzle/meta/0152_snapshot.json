@@ -1,6 +1,6 @@
 {
-  "id": "bed93df6-f8d7-482e-a3ec-257af2b74674",
-  "prevId": "b46841ac-4eea-417d-aab6-74e2ac3135ab",
+  "id": "0ae4f5fe-a882-47d6-9f86-dc85c3b4ec21",
+  "prevId": "8707e1fd-b073-4b64-8892-c9988901d55a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9047,6 +9047,12 @@
           "notNull": true,
           "default": "''"
         },
+        "event_notes": {
+          "name": "event_notes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -11575,6 +11581,13 @@
         },
         "setup_details": {
           "name": "setup_details",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "transportation_notes": {
+          "name": "transportation_notes",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

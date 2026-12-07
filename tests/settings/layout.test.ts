@@ -161,8 +161,8 @@ describe("layout document (FLOW-253)", () => {
     expect(problems({})).toEqual([]);
     expect(problems({ display: { type: "table", columns: [{ key: "nope" }] } })[0]).toMatch(/Unknown field/);
     expect(problems({ filters: [{ field: "title", op: "before" }] })[0]).toMatch(/doesn't apply/);
-    expect(problems({ filters: [{ field: "internalNotes", op: "contains", value: "x" }] })[0]).toMatch(/Can't filter/);
-    expect(problems({ sort: { field: "internalNotes", dir: "asc" } })[0]).toMatch(/Can't sort/);
+    expect(problems({ filters: [{ field: "eventNotes", op: "contains", value: "x" }] })[0]).toMatch(/Can't filter/);
+    expect(problems({ sort: { field: "eventNotes", dir: "asc" } })[0]).toMatch(/Can't sort/);
     expect(problems({ source: { type: "related", relation: "nope" } })[0]).toMatch(/Unknown related list/);
     expect(problems({ source: { type: "related", relation: "tasks" }, display: { type: "table", columns: [{ key: "title" }] } })).toEqual([]);
     expect(problems({ source: { type: "record" } }, "dashboard.home")[0]).toMatch(/no record/);
@@ -271,7 +271,7 @@ describe("card queries (FLOW-256)", () => {
       { where: JSON.stringify([{ field: "nope", op: "is" }]) },
       { where: JSON.stringify([{ field: "title", op: "before" }]) },
       { where: "{not json" },
-      { orderBy: "internalNotes:asc" },
+      { orderBy: "eventNotes:asc" },
       { orderBy: "title:up" },
       { take: "0" },
       { take: "101" },

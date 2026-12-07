@@ -14,8 +14,8 @@ export function isAllowedLink(url: string) {
 }
 
 // Shared by the editor and the renderer so both accept exactly the same
-// content. Anything outside this schema (underline, colours, fonts, tables,
-// code) is dropped when pasted.
+// content. Anything outside this schema (colours, fonts, tables, code) is
+// dropped when pasted. FLOW-678: underline is on (StarterKit's free Underline).
 export const richTextExtensions: Extensions = [
   StarterKit.configure({
     heading: { levels: [1, 2, 3] },
@@ -24,7 +24,6 @@ export const richTextExtensions: Extensions = [
     codeBlock: false,
     horizontalRule: false,
     strike: false,
-    underline: false,
     link: {
       openOnClick: false,
       autolink: true,
