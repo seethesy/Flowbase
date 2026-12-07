@@ -7,8 +7,8 @@ import * as schema from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Bindings } from "../../../worker/bindings";
-import { roleIn, roleKeysBasedOn, roles, salespersonRoles, setRoles, type Actor } from "../../../shared/access";
-import { areas, setPolicyMatrix } from "../../../shared/role-permissions";
+import { roles, setRoles, type Actor } from "../../../shared/access";
+import { areas, canBeSalesperson, salespersonRoleKeys, setPolicyMatrix } from "../../../shared/role-permissions";
 import { clientScope, eventScope, leadScope, can } from "../../../shared/policy";
 import { invalidatePolicy, loadMatrix } from "../../../worker/records/settings/permissions";
 import { resolveUser } from "../../../worker/records/settings/users";
@@ -131,9 +131,10 @@ describe("custom roles", () => {
     // Assignable, and the Salesperson picker's query accepts them.
     await addPerson("account_rep");
     await loadMatrix(db);
-    // The Salesperson picker and its server check take roles based on Salesperson.
-    expect(roleKeysBasedOn(salespersonRoles)).toContain("account_rep");
-    expect(roleIn("account_rep", salespersonRoles)).toBe(true);
+    // The Salesperson picker and its server check take a custom role by its
+    // levels (FLOW-688): a copy of Salesperson owns Leads and Events.
+    expect(salespersonRoleKeys()).toContain("account_rep");
+    expect(canBeSalesperson("account_rep")).toBe(true);
     // Everyone reads the roles; the audit log has the create.
     const list = (await (await staff("GET", "/api/roles")).json()) as { key: string; label: string }[];
     expect(list.find((role) => role.key === "account_rep")?.label).toBe("Account Rep");

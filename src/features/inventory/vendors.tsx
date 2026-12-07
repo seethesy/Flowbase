@@ -58,7 +58,7 @@ const DaysText = ({ days }: { days: Weekday[] }) =>
   days.length ? <>{joined(days.map((day) => <LabelT id="labels.weekday" value={day}>{weekdayLabels[day]}</LabelT>), ", ")}</> : <>—</>;
 const leadTimeLabel = (days: number | null) =>
   days === null ? "—" : `${days} day${days === 1 ? "" : "s"}`;
-const hiddenNote = "Visible to full-time staff only.";
+const hiddenNote = "Hidden for your role.";
 
 // Vendor and distributor directory (FLOW-84): distributors, rental vendors and
 // event partners, with how to order from each.

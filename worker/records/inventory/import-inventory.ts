@@ -382,10 +382,10 @@ export const masterInventoryImporter = inventoryImporter<MasterRow>({
       : row.kind === "rental"
         ? canSeeRentalCosts(actor)
           ? null
-          : "Only full-time staff can import costs."
+          : "Your role can't import costs."
         : canSeeField(actor, "internal_cost")
           ? null
-          : "Only full-time staff can import costs.",
+          : "Your role can't import costs.",
   draft: (row, targets) => ({
     costCents: row.costCents,
     item: {
@@ -463,7 +463,7 @@ export const kitchenInventoryImporter = inventoryImporter<KitchenRow>({
   costError: (actor, row) =>
     row.costCents === null || canSeeField(actor, "internal_cost")
       ? null
-      : "Only full-time staff can import costs.",
+      : "Your role can't import costs.",
   duplicateFilter: () =>
     and(eq(allInventoryItems.kind, "consumable"), eq(allInventoryItems.subtype, "ingredient")),
   draft: (row, targets) => ({

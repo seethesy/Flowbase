@@ -63,7 +63,7 @@ import { initials, hidden } from "../../components/record-display";
 import { RoundCheck } from "../../components/ui/round-check";
 import { useTableWhere } from "../../components/table-filters";
 import { T, useCopy, LabelT } from "../../app/copy";
-import { roleIn, salespersonRoles } from "../../../shared/access";
+import { canBeSalesperson } from "../../../shared/role-permissions";
 import { clientScope } from "../../../shared/policy";
 import { useActiveStaff } from "../tasks/task-form";
 
@@ -94,15 +94,15 @@ const splitTags = (value: string) => value.split(",").map((tag) => tag.trim()).f
 
 // The client page's Account info card (FLOW-372): every field edits in place.
 // A Person client's name is its Primary POC's (FLOW-352), so editing it renames
-// that contact. Only managers reassign the Salesperson, to an active Admin,
-// Sales Manager, Salesperson or Marketing user.
+// that contact. Only managers reassign the Salesperson, to an active person
+// whose role can own Leads or Events (FLOW-688).
 function AccountInfo({ client, onSaved, edit }: { client: Client; onSaved: (client: Client) => void; edit?: ClientEdit | null }) {
   const { actor, can } = usePermissions();
   const staff = useActiveStaff();
   const writable = can("clients.write");
   const reassigns = writable && actor !== null && clientScope(actor) === "all";
   const salespeople = staff
-    .filter((member) => member.role !== null && roleIn(member.role, salespersonRoles))
+    .filter((member) => member.role !== null && member.hasAccount && canBeSalesperson(member.role))
     .map((member) => ({ value: member.id, label: member.name }));
   const owner = staff.find((member) => member.id === client.assignedSalespersonId);
   const save = (change: (value: string) => ClientChange) => async (_row: Client, value: string) =>
@@ -628,7 +628,7 @@ function ContactRows({ contacts, setContacts }: { contacts: ContactDraft[]; setC
               </FormField>
               {contact.hiddenDetails ? (
                 <p className="muted">
-                  <T id="clients.client-form-fields.email-and-phone-are-visible">Email and phone are visible to full-time staff only.</T>
+                  <T id="clients.client-form-fields.email-and-phone-are-visible">Your role can't see email and phone.</T>
                 </p>
               ) : (
                 <>
@@ -726,7 +726,7 @@ export function ClientDetail() {
   const { draft, set } = edit;
   const reassigns = can("clients.write") && actor !== null && clientScope(actor) === "all";
   const salespeople = staff
-    .filter((member) => member.role !== null && (salespersonRoles as readonly string[]).includes(member.role))
+    .filter((member) => member.role !== null && member.hasAccount && canBeSalesperson(member.role))
     .map((member) => ({ value: member.id, label: member.name }));
   // Each field's input; a Person client's name is its Primary POC's, edited
   // in Contacts. Created is calculated.

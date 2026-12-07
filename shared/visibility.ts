@@ -1,5 +1,10 @@
-import { isFtPlus, type Actor } from "./access";
-import { clientScope, leadScope } from "./policy";
+import type { Actor } from "./access";
+import { can, clientScope, leadScope } from "./policy";
+
+// FLOW-688: contact details and costs follow the Roles & permissions areas of
+// the same names, not the role's name.
+const seesContacts = (actor: Actor) => can(actor, "contacts.read");
+const seesCosts = (actor: Actor) => can(actor, "costs.read");
 
 export const fieldGroups = [
   "client_contact",
@@ -22,21 +27,19 @@ const fieldRules: Record<
   FieldGroup,
   (actor: Actor, context: ViewContext) => boolean
 > = {
-  client_contact: isFtPlus,
-  venue_contact: isFtPlus,
-  vendor_contact: isFtPlus,
+  client_contact: seesContacts,
+  venue_contact: seesContacts,
+  vendor_contact: seesContacts,
   lead_contact: (actor) => leadScope(actor) !== "none",
-  internal_cost: (actor) =>
-    isFtPlus(actor) ||
-    actor.role === "kitchen_lead" ||
-    actor.role === "kitchen_staff",
+  internal_cost: seesCosts,
   financials: (actor, context) =>
     ["admin", "technical", "sales_manager"].includes(actor.role) ||
     (actor.role === "salesperson" &&
       context.assignedSalespersonId === actor.userId),
-  // A staff member's phone number: FT+ and the person themselves (FLOW-40 AC3).
+  // A staff member's phone number: Contact details, and the person themselves
+  // (FLOW-40 AC3).
   staff_contact: (actor, context) =>
-    isFtPlus(actor) ||
+    seesContacts(actor) ||
     (Boolean(context.subjectUserId) && context.subjectUserId === actor.userId),
 };
 export function canSeeField(
@@ -51,20 +54,18 @@ export function canSeeField(
     return false;
   if (context.view === "client_recipe" && group === "internal_cost")
     return false;
-  // FLOW-96: recipe costs are FT+ only, even for part-time kitchen roles.
+  // FLOW-96: recipe costs follow the Costs area.
   if (context.view === "internal_recipe" && group === "internal_cost")
-    return isFtPlus(actor);
+    return seesCosts(actor);
   return fieldRules[group](actor, context);
 }
 
-// An event's payment schedule and log (FLOW-131 AC3): full-time staff who may see
-// the event's financials. A part-time user, even the event's own salesperson,
-// never sees an amount.
+// An event's payment schedule and log (FLOW-131 AC3): whoever may see the
+// event's financials.
 export const canSeePayments = (
   actor: Actor,
   context: ViewContext = {},
-): boolean =>
-  isFtPlus(actor) && canSeeField(actor, "financials", context);
+): boolean => canSeeField(actor, "financials", context);
 
 // These paths describe the existing API shapes. Nested values and historical
 // before/after snapshots pass through the very same projection.
@@ -113,8 +114,9 @@ function visible(actor: Actor, rule: string, context: ViewContext): boolean {
   if (rule === "duplicate_match") return clientScope(actor) === "all";
   // Catalog selling prices are public to staff; BEOs omit all pricing.
   if (rule === "pricing") return context.view !== "beo";
-  // Notes about a staff member: FT+ only; being the person doesn't grant them.
-  if (rule === "staff_notes") return isFtPlus(actor);
+  // Notes about a staff member: Contact details; being the person doesn't
+  // grant them.
+  if (rule === "staff_notes") return seesContacts(actor);
   return canSeeField(actor, rule as FieldGroup, context);
 }
 export const canSeeRentalCosts = (actor: Actor, context: ViewContext = {}) =>

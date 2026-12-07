@@ -91,7 +91,7 @@ databaseTest("a part-time user's printout has no client or venue contact details
   await mockBrowserAuth(page, { userId: staff.id });
   await page.goto(`/#/print/events/${fallGala().id}/beo`);
   await expect(page.getByTestId("beo-print-footer")).toBeVisible();
-  await expect(page.getByText("Phone numbers and emails are for full-time staff.")).toBeVisible();
+  await expect(page.getByText("Your role can't see phone numbers and emails.")).toBeVisible();
   const text = await page.locator(".print-document").innerText();
   expect(text).not.toContain("olivia@juniper.example");
   expect(text).not.toContain("202-555-0101");

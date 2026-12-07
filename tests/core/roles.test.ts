@@ -8,7 +8,6 @@ import {
   roleKeysBasedOn,
   roleLabelOf,
   roles,
-  salespersonRoles,
   setRoles,
   taskManagerRoles,
   type RoleInfo,
@@ -41,9 +40,9 @@ describe("stored roles", () => {
     expect(baseRole("account_rep")).toBe("salesperson");
     expect(baseRole("kitchen_lead")).toBe("kitchen_lead");
     expect(roleLabelOf("account_rep")).toBe("Account Rep");
-    expect(roleIn("account_rep", salespersonRoles)).toBe(true);
+    expect(roleIn("account_rep", ["salesperson"])).toBe(true);
     expect(roleIn("old_role", taskManagerRoles)).toBe(false);
-    expect(roleKeysBasedOn(salespersonRoles)).toContain("account_rep");
+    expect(roleKeysBasedOn(["salesperson"])).toContain("account_rep");
     const actor = actorFor("00000000-0000-4000-8000-000000000001", "account_rep");
     expect(actor).toEqual({ userId: "00000000-0000-4000-8000-000000000001", role: "salesperson", roleKey: "account_rep" });
     expect(roleKeyOf(actor)).toBe("account_rep");

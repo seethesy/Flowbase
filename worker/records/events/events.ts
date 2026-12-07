@@ -17,7 +17,7 @@ import { syncDrinkRequirements } from "./drinks";
 import type { z } from "zod";
 import type { Version } from "../../../shared/schema-primitives";
 import type { PaymentMethod } from "../../../shared/payments";
-import { baseRole, type Actor } from "../../../shared/access";
+import { actorFor, type Actor } from "../../../shared/access";
 import { canSeePayments } from "../../../shared/visibility";
 import {
   eventStatusDetailLabels,
@@ -852,8 +852,8 @@ export async function eventStatusChanges(
   );
 }
 
-// Names the event's Production Leads (FLOW-140, Q-40): one primary, who must be
-// full-time (AC4), and optional assistants, who need a primary (AC3; checked by
+// Names the event's Production Leads (FLOW-140, Q-40): one primary, whose role
+// must read Contact details (AC4; FLOW-688 made it a level, not a role name), and optional assistants, who need a primary (AC3; checked by
 // productionLeadsInputSchema). Everyone named must be active staff. Emits
 // event.production_leads_changed, which production alerts (FLOW-153) follow.
 export async function setProductionLeads(
@@ -887,11 +887,11 @@ export async function setProductionLeads(
       "Production Leads must be active staff members.",
     );
   const primary = people.find((person) => person.id === input.productionLeadId);
-  if (primary && baseRole(primary.role) === "part_time_staff")
+  if (primary && !can(actorFor(primary.id, primary.role), "contacts.read"))
     throw new ApiError(
       400,
       "INVALID_REQUEST",
-      "Part-time Staff cannot be the primary Production Lead.",
+      "The primary Production Lead's role must be able to see contact details.",
     );
   await db.transaction(async (tx) => {
     const current = await lockEvent(tx, id);

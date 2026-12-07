@@ -49,10 +49,10 @@ import { EventNotesBody } from "./event-notes";
 import { QuickClient } from "./quick-client";
 import { confirmArchive, confirmLost } from "./record-confirm";
 import { usePermissions } from "../../app/permissions";
-import { eventScope } from "../../../shared/policy";
+import { can as roleCan, eventScope } from "../../../shared/policy";
 import { staffApi } from "../../services/staff";
 import { eventStaffApi } from "../../services/event-staff";
-import { baseRole } from "../../../shared/access";
+import { actorFor } from "../../../shared/access";
 
 // The client and point of contact in the event page's Edit mode (FLOW-335), as
 // the event form picks them: a search of the server as you type, the chosen
@@ -370,9 +370,9 @@ export function EventDetail() {
       input: leads && can("events.production_leads") ? (
         <Dropdown searchable aria-label="Production Lead" value={leads.productionLeadId ?? "none"}
           options={[
-            // Part-time Staff can't be the primary, and staff without an
-            // account can't receive its alerts (FLOW-270 A3).
-            ...(staff.data ?? []).filter((member) => member.active && member.hasAccount && baseRole(member.role) !== "part_time_staff")
+            // The primary's role must see contact details (FLOW-688), and staff
+            // without an account can't receive its alerts (FLOW-270 A3).
+            ...(staff.data ?? []).filter((member) => member.active && member.hasAccount && member.role !== null && roleCan(actorFor(member.id, member.role), "contacts.read"))
               .map((member) => ({ value: member.id, label: member.name })),
             { value: "none", label: noLead, text: noLead },
           ]}

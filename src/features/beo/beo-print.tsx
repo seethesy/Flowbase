@@ -125,7 +125,7 @@ export function BeoPrintDocument({ view, printedAt, toolbar }: { view: BeoView; 
               {content.event.clientContacts.map((c, i) => <Contact key={`c${i}`} contact={c} hidden={hidden} />)}
               {content.event.venueContacts.map((c, i) => <Contact key={`v${i}`} contact={c} hidden={hidden} />)}
             </ul>
-            {hidden && <p>Phone numbers and emails are for full-time staff.</p>}
+            {hidden && <p>Your role can't see phone numbers and emails.</p>}
           </>
         )}
       </>

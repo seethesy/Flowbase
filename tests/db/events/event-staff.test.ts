@@ -396,7 +396,7 @@ describe("Production Leads", () => {
     });
     expect(partTime.status).toBe(400);
     expect((await partTime.json()).error.message).toBe(
-      "Part-time Staff cannot be the primary Production Lead.",
+      "The primary Production Lead's role must be able to see contact details.",
     );
     const inactive = await setLeads(manager, gala, {
       productionLeadId: people.gone,
