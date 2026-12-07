@@ -84,7 +84,10 @@ test("kitchen dishes open their method and scaled ingredients and prep can be as
     await db.insert(s.eventStaffSlots).values({ shiftId: shift.id, position: "Chef", department: "kitchen", assigneeId: lead.id });
   });
   await page.goto(`/#/events/${fallGala().id}`);
-  await unfold(page.locator('[data-block-id="kitchen-menu"]'));
+  const block = page.locator('[data-block-id="kitchen-menu"]');
+  await unfold(block);
+  // The kitchen's own view: Service style, the courses and the prep tasks.
+  await expect(block).toContainText("Kitchen tasks");
   await page.getByRole("textbox", { name: "Kitchen task title" }).fill("Prep chicken");
   await page.getByRole("button", { name: "Assign prep" }).click();
   await expect(page.locator(".kitchen-tasks li").filter({ hasText: "Prep chicken" })).toBeVisible();

@@ -46,10 +46,11 @@ test("the Menu card is one Dish, Dietary and Servings table a Sales Manager adds
   await menu.scrollIntoViewIfNeeded();
   await unfold(menu);
   await expect(menu.getByRole("columnheader")).toHaveText(["Dish", "Dietary", "Servings", "Remove"]);
-  // AC6: no Service style, Food leaves the kitchen or course headings.
-  await expect(menu.getByText("Service style")).toHaveCount(0);
-  await expect(menu.getByText("Plated")).toHaveCount(0);
-  await expect(menu.getByText(/Food leaves the kitchen/)).toHaveCount(0);
+  // AC6: no Service style, Food leaves the kitchen or course headings on the
+  // card (the hidden kitchen print sheet keeps them).
+  await expect(menu.getByText("Service style").filter({ visible: true })).toHaveCount(0);
+  await expect(menu.getByText("Plated").filter({ visible: true })).toHaveCount(0);
+  await expect(menu.getByText(/Food leaves the kitchen/).filter({ visible: true })).toHaveCount(0);
   await expect(menu.getByRole("heading", { name: "Mains" })).toHaveCount(0);
   await expect(menu.getByLabel("Servings of Mushroom risotto")).toHaveValue("120");
 

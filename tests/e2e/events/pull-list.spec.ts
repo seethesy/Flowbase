@@ -214,12 +214,13 @@ databaseTest("gives other pullers the simple view: search and check lines off, n
 
   await expect(page.getByRole("button", { name: "Cross off Chiavari Chair" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^More for / })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Regenerate", exact: true })).toHaveCount(0);
+  // The Menu card's Regenerate is the kitchen menu's (Events write), not the pull list's.
+  await expect(card(page, "Rental").getByRole("button", { name: "Regenerate", exact: true })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: /^Pullers for/ })).toHaveCount(0);
   await expect(card(page, "Rental").getByText("Start pulling (date)")).toHaveCount(0);
   await expect(page.getByLabel("Quantity of Chiavari Chair")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "New line item" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+  await expect(card(page, "Rental").getByRole("button", { name: /^Remove / })).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search the Rental Pull List" }).fill("vases");
   await expect(items(page)).toHaveText(["Synthetic vases"]);
   await page.getByRole("searchbox", { name: "Search the Rental Pull List" }).fill("");
