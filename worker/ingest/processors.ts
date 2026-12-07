@@ -1,5 +1,6 @@
 import { collectedLeadSchema, collectorRunSchema } from "../../shared/collector";
-import { collectorRuns } from "../db/schema";
+import { backupRuns, collectorRuns } from "../db/schema";
+import { backupRunSchema } from "../../shared/backup-runs";
 import { createLead } from "../records/leads/leads";
 import { registerCollectorSite, scanCollectorHealth } from "../records/home/collector-health";
 import type { IngestProcessor } from "./receipts";
@@ -60,6 +61,17 @@ export const ingestProcessors = new Map<string, IngestProcessor>([
         receivedAt: receipt.createdAt.toISOString(),
         rawPayload: inquiry,
       });
+    },
+  ],
+  // Nightly backup results (FLOW-652): one row per run; the same run again is ignored.
+  [
+    "backup-runs",
+    async (receipt, { db }) => {
+      const { runId, startedAt, finishedAt, ...run } = backupRunSchema.parse(JSON.parse(receipt.body));
+      await db
+        .insert(backupRuns)
+        .values({ runId, startedAt: new Date(startedAt), finishedAt: new Date(finishedAt), ...run })
+        .onConflictDoNothing();
     },
   ],
   [

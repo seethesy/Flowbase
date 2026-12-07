@@ -1,6 +1,6 @@
 // App-wide tables: settings and lists, jobs, audit, imports, notifications, usage, live-edit wording and layouts, deletions and attachments.
 import { sql } from "drizzle-orm";
-import { boolean, date, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { type StoredLayoutDoc } from "../../../shared/layout";
 import { listKeys, settingKeys } from "../../../shared/settings";
 import { importStatuses } from "../../../shared/imports";
@@ -8,6 +8,7 @@ import { notificationTypes } from "../../../shared/notifications";
 import { deletableEntities } from "../../../shared/deletions";
 import { areaNoteKeys } from "../../../shared/area-notes";
 import { fieldRecordTypes } from "../../../shared/field-availability";
+import { backupRestoreResults, backupRunStatuses } from "../../../shared/backup-runs";
 import { type JSONContent } from "@tiptap/core";
 import { baseColumns, oneOf, timestamptz } from "../conventions";
 
@@ -344,5 +345,33 @@ export const notesDocs = pgTable(
   },
   (table) => [
     uniqueIndex("notes_docs_one_pinned_idx").on(table.pinned).where(sql`${table.pinned} and ${table.archivedAt} is null`),
+  ],
+).enableRLS();
+
+// Nightly backup results (FLOW-652), one row per run, posted by the ops backup
+// job to POST /api/ingest/backup-runs. Counts and timings only, no business
+// data. Kept 90 days (worker/jobs/cleanup.ts); Admin-only to read.
+export const backupRuns = pgTable(
+  "backup_runs",
+  {
+    ...baseColumns(),
+    runId: uuid("run_id").notNull().unique(),
+    startedAt: timestamptz("started_at").notNull(),
+    finishedAt: timestamptz("finished_at").notNull(),
+    status: text("status", { enum: backupRunStatuses }).notNull(),
+    dumpBytes: bigint("dump_bytes", { mode: "number" }).notNull().default(0),
+    restore: text("restore", { enum: backupRestoreResults }).notNull(),
+    tables: integer("tables"),
+    expectedTables: integer("expected_tables"),
+    migrations: integer("migrations"),
+    expectedMigrations: integer("expected_migrations"),
+    filesCopied: integer("files_copied").notNull().default(0),
+    filesFailed: integer("files_failed").notNull().default(0),
+    error: text("error").notNull().default(""),
+  },
+  (table) => [
+    index("backup_runs_finished_idx").on(table.finishedAt),
+    oneOf("backup_runs_status_check", table.status, backupRunStatuses),
+    oneOf("backup_runs_restore_check", table.restore, backupRestoreResults),
   ],
 ).enableRLS();

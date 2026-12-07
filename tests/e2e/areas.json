@@ -258,6 +258,7 @@
         "shared/layout-editability.ts",
         "shared/settings-tabs.ts",
         "shared/connections.ts",
+        "shared/backup-runs.ts",
         "shared/navigation-layout.ts",
         "shared/navigation-layout-schema.ts",
         "shared/layout-palette.ts",
