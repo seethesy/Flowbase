@@ -73,25 +73,33 @@ test("FLOW-431: the Event box deletes and restores, and the event still saves wi
   await expect(card.getByText(fallGala().title, { exact: true })).toBeVisible();
 });
 
-test("FLOW-432: Events › Overview loses New event and swaps the view switch, then restores (AC1)", async ({ page, browser }) => {
+// FLOW-587: New event now sits in the fixed page header, whose buttons can't be
+// deleted (only the whole header hides), so it stays for everyone.
+test("FLOW-432: Events › Overview swaps the view switch, keeps the header's New event, then restores (AC1)", async ({ page, browser }) => {
   await page.goto("/#/events/overview");
   await expect(page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
   await edit(page);
-  await remove(page, "New event", true);
   await selectElement(page, "Month/Week/Day");
   await page.getByRole("button", { name: "Move Month/Week/Day left", exact: true }).click();
   await save(page);
-  const x = async (p: Page, selector: string) => (await p.locator(selector).boundingBox())!.x;
+  // The saved layout can land after the first paint and redraw the toolbar, so
+  // the order is read until it settles: switch left of the date controls is < 0.
+  const switchSide = async (p: Page) => {
+    const [view, nav] = await Promise.all([p.locator(".calendar-view-switch").boundingBox(), p.locator(".calendar-toolbar-nav").boundingBox()]);
+    return view && nav ? Math.sign(view.x - nav.x) : NaN;
+  };
   const other = await asUser(browser, salesperson.id);
   await other.page.goto("/#/events/overview");
   await expect(other.page.locator(".calendar-view-switch")).toBeVisible();
-  await expect(other.page.getByRole("button", { name: "New event", exact: true })).toHaveCount(0);
-  expect(await x(other.page, ".calendar-view-switch")).toBeLessThan(await x(other.page, ".calendar-toolbar-nav"));
+  await expect(other.page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
+  await expect.poll(() => switchSide(other.page)).toBe(-1);
   await other.close();
   await edit(page);
-  await restoreOnly(page);
+  await selectElement(page, "Month/Week/Day");
+  await page.getByRole("button", { name: "Move Month/Week/Day right", exact: true }).click();
   await save(page);
-  await expect(page.getByRole("button", { name: "New event", exact: true })).toBeVisible();
+  await page.reload();
+  await expect.poll(() => switchSide(page)).toBe(1);
 });
 
 test("FLOW-432: the Notes heading on an event page restyles and deletes (AC2)", async ({ page }) => {
