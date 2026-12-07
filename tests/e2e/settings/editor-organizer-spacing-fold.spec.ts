@@ -14,7 +14,7 @@ const open = { allowed: true, start: "open" as const, stamp: "s1" };
 
 test("FLOW-533, FLOW-589 AC4: a Fields organizer's grid is set in its Grid tab and its Content tab has one + Add (AC1, AC3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await startEditing(page);
   await addTile(page, "Fields");
   const content = inspector(page).getByRole("group", { name: "Card content" });
@@ -46,7 +46,7 @@ test("FLOW-533, FLOW-589 AC4: a Fields organizer's grid is set in its Grid tab a
 });
 
 test("FLOW-534: hovering a card's Spacing shows its margin, border and padding, updated on each press (AC1)", async ({ page }) => {
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await startEditing(page);
   await addTile(page, "Table");
   const layout = await inspectorTab(page, "Layout");

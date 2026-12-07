@@ -37,12 +37,12 @@ test("Worker health and SPA share an origin", async ({ page, request }) => {
   ).toBeVisible();
 });
 
-test("legacy routes redirect and retain proposal filters", async ({ page }) => {
-  await page.goto("/#/crm/cus-1");
-  await expect(page).toHaveURL(/#\/clients\/cli-1$/);
+test("a client page and the Sales tracker's filters open from their own addresses", async ({ page }) => {
+  // The old /crm and /contracts addresses are gone (FLOW-616): tests/e2e/core/old-addresses.spec.ts.
+  await page.goto("/#/clients/cli-1");
   // Prototype ids aren't real client ids, so the page explains it can't load one.
   await expect(page.getByRole("link", { name: "← All clients" })).toBeVisible();
-  await page.goto("/#/contracts?view=table&stage=Sent");
+  await page.goto("/#/sales/analytics?view=table&stage=Sent");
   // The Sales tracker is under Sales › Analytics (FLOW-276, FLOW-340).
   await expect(page).toHaveURL(/#\/sales\/analytics\?view=table&stage=Sent$/);
   await expect(

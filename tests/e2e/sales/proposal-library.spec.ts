@@ -115,11 +115,9 @@ test("the Sales tracker and its reports are Sales › Analytics", async ({ page 
   await expect(page).toHaveURL(/#\/sales\/analytics$/);
   await page.getByRole("link", { name: "Sales reports" }).click();
   await expect(page.getByRole("heading", { name: "Sales reports", exact: true })).toBeVisible();
-  // The old addresses open the tab on the matching view (AC5).
-  await page.goto("/#/sales");
-  await expect(page).toHaveURL(/#\/sales\/analytics$/);
-  await page.goto("/#/sales/reports");
-  await expect(page).toHaveURL(/#\/sales\/analytics\?view=reports$/);
+  // The view is in the address, so it opens directly (AC5; the old /sales
+  // addresses are gone, FLOW-616).
+  await page.goto("/#/sales/analytics?view=reports");
   await expect(page.getByRole("heading", { name: "Sales reports", exact: true })).toBeVisible();
 });
 

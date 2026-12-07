@@ -5,18 +5,18 @@ import { pressFrame } from "./page-grid-helpers";
 // batch-default-styling (FLOW-594 to FLOW-599): the routed pages the sweeps
 // visit, and saving each page's code layout so it draws on its page grid, as
 // pages with a saved layout do (a page with none renders its code as is).
-// Not /settings/collector or /reports/operations: their SMS outbox endpoint has
-// no shared response contract yet (as in page-grid-every-screen.spec.ts).
+// Not /settings/collector: its SMS outbox endpoint has no shared response
+// contract yet (as in page-grid-every-screen.spec.ts).
 export const sweepScreens = [
-  "/", "/leads", "/leads/dashboard", "/leads/contracts", "/leads/payment", "/clients", "/contracts", "/proposals", "/sales",
-  "/sales/reports", "/sales/overview", "/sales/time-tracking", "/marketing/overview", "/documents/overview", "/reports/overview",
-  "/sales/past-events", "/sales/network", "/sales/analytics", "/marketing/socials", "/marketing/seo",
-  "/inventory", "/inventory/order", "/inventory/orders", "/purchasing", "/inventory/low-stock", "/kitchen/orders",
-  "/approvals", "/kitchen/ingredients", "/inventory/bar", "/inventory/master", "/inventory/counts",
-  "/recipes", "/kitchen/overview", "/kitchen/menus", "/events", "/events/overview", "/calendar",
-  "/beos", "/day-of", "/production", "/venues", "/vendors", "/staff", "/staffing/schedule", "/staffing/payroll",
+  "/", "/leads", "/leads/dashboard", "/leads/contracts", "/leads/payment", "/proposals", 
+  "/sales/overview", "/sales/time-tracking", "/marketing/overview", "/documents/overview", 
+  "/sales/past-events", "/sales/network", "/sales/network?view=venues", "/sales/analytics", "/marketing/socials", "/marketing/seo",
+  "/inventory", "/inventory/order", 
+  "/approvals", "/kitchen/ingredients", "/inventory/bar", 
+  "/recipes", "/kitchen/overview", "/kitchen/menus", "/events/overview", 
+  "/beos", "/production", "/vendors", "/staff", "/staffing/schedule", "/staffing/payroll",
   "/documents", "/profile", "/tasks", "/tasks/all", "/tasks/templates", "/sops",
-  "/reports", "/settings", "/settings?view=staff", "/settings?view=records", "/settings/usage",
+  "/settings", "/settings?view=staff", "/settings?view=records", "/settings/usage",
 ];
 
 // Saves the page's layout as the code lays it out: one change (Show on phones

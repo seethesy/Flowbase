@@ -45,7 +45,7 @@ export function TimeTrackingSettings() {
         <strong><T id="time-tracking.time-tracking-settings.time-tracking-is-on">Time tracking is on.</T></strong> {trackingNoticeText(idleMinutes)}
       </p></LayoutRow>
       <LayoutRow rowKey="time-tracking.hint"><p>
-        <T id="time-tracking.time-tracking-settings.time-is-credited-to-the">{"Time is credited to the lead, client, event, proposal or task on screen and to the kind of work the screen is for. Admin and Sales Managers see everyone's time in "}</T><Link to="/reports"><T id="time-tracking.time-tracking-settings.reports">Reports</T></Link><T id="time-tracking.time-tracking-settings.everyone-else-sees-only-their">; everyone else sees only their own.</T>
+        <T id="time-tracking.time-tracking-settings.time-is-credited-to-the">{"Time is credited to the lead, client, event, proposal or task on screen and to the kind of work the screen is for. Admin and Sales Managers see everyone's time in "}</T><Link to="/sales/time-tracking"><T id="time-tracking.time-tracking-settings.reports">Reports</T></Link><T id="time-tracking.time-tracking-settings.everyone-else-sees-only-their">; everyone else sees only their own.</T>
       </p></LayoutRow>
     </Section>
   );

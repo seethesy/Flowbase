@@ -9,7 +9,7 @@ import { Dashboard } from "../../src/features/home/dashboard";
 import { useDemo } from "../../src/app/store";
 import { juniper, chairs } from "../e2e/fixtures";
 
-it.each(["/clients", "/inventory", "/venues", "/events", "/leads"])("renders %s without demo requests or quick create", async (path) => {
+it.each(["/sales/network", "/inventory", "/events/overview", "/leads"])("renders %s without demo requests or quick create", async (path) => {
   render(<TestAuth><DemoProvider><MemoryRouter initialEntries={[path]}><Routes><Route element={<AppShell />}><Route path={path} element={<p>Real screen</p>} /></Route></Routes></MemoryRouter></DemoProvider></TestAuth>);
   expect(screen.getByText("Real screen")).toBeInTheDocument();
   await waitFor(() => expect(screen.getByText("Real screen")).toBeInTheDocument());

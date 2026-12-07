@@ -9,7 +9,7 @@ test("sales tracker filters, saved views, export and live proposal stages", asyn
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   const proposalId = "f0000000-0000-4000-8000-000000000001";
   await browserDb(async (db) => { await db.insert(proposals).values({ id: proposalId, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal" }); });
-  await page.goto("/#/sales");
+  await page.goto("/#/sales/analytics");
   await expect(page.getByRole("heading", { name: "Sales tracker" })).toBeVisible();
   await choose(page.getByRole("combobox", { name: "Type" }), "proposal");
   await expect(page.getByRole("table").getByText("Gala proposal")).toBeVisible();
@@ -30,7 +30,7 @@ test("sales tracker filters, saved views, export and live proposal stages", asyn
   const drawer = page.locator("#main-content");
   await choose(page.getByRole("combobox", { name: "Proposal status" }), { label: "Negotiation" });
   await expect(drawer.getByRole("list", { name: "Change log" })).toContainText("P Creation → Negotiation");
-  await page.goto("/#/sales");
+  await page.goto("/#/sales/analytics");
   await expect(page.getByRole("table").getByText("Negotiation")).toBeVisible();
 });
 
@@ -60,7 +60,7 @@ test("client tracker includes finished and preparation events with balances", as
   await page.goto(`/#/clients/${juniper().id}`);
   await expect(page.getByRole("heading", { name: juniper().name, level: 1 })).toBeVisible();
   await expect(page.getByText("Proposal tracker")).toHaveCount(0);
-  await page.goto("/#/sales/reports");
+  await page.goto("/#/sales/analytics?view=reports");
   await expect(page.getByRole("heading", { name: "Sales reports" })).toBeVisible();
   await expect(page.getByRole("table").first().getByText("Closed")).toBeVisible();
 });

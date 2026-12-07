@@ -13,7 +13,7 @@ const startEditing = async (page: Page) => {
 // Navigation (FLOW-539, settings/navigation-settings.spec.ts).
 
 test("saves page wording for everyone (AC2)", async ({ page, browser }) => {
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await expect(page.getByText("No records found")).toBeVisible();
   await startEditing(page);
   await page.getByText("No records found").dblclick();
@@ -24,14 +24,14 @@ test("saves page wording for everyone (AC2)", async ({ page, browser }) => {
   const context = await browser.newContext();
   const other = await context.newPage();
   await mockBrowserAuth(other, { userId: salesperson.id });
-  await other.goto("/#/venues");
+  await other.goto("/#/sales/network?view=venues");
   await expect(other.getByText("<b>Nothing here yet</b>")).toBeVisible();
   await expect(editPage(other)).toHaveCount(0);
   await context.close();
 });
 
 test("Cancel discards every pending edit (AC3)", async ({ page }) => {
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await startEditing(page);
   await page.getByText("No records found").dblclick();
   await editor(page).getByRole("textbox", { name: "Text" }).fill("Nothing yet");
@@ -46,7 +46,7 @@ test("Cancel discards every pending edit (AC3)", async ({ page }) => {
 // FLOW-457: live values show as chips; removing one is allowed, Insert value
 // puts it back, and a value the text can't show is refused.
 test("live values are chips that can be removed and put back (FLOW-457 AC1-AC3)", async ({ page }) => {
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await startEditing(page);
   // The left edge: the list label ("venues") is its own string at the end.
   await page.getByText(/^0–0 of 0/).dblclick({ position: { x: 2, y: 4 } });
@@ -82,7 +82,7 @@ test("live values are chips that can be removed and put back (FLOW-457 AC1-AC3)"
 });
 
 test("resets a saved string to its default (AC6)", async ({ page }) => {
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await startEditing(page);
   await page.getByText("No records found").dblclick();
   await editor(page).getByRole("textbox", { name: "Text" }).fill("Nothing to list");

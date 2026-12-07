@@ -40,12 +40,11 @@ test("the event hub opens from the client page and the event list", async ({
   ).toBeVisible();
 });
 
-// FLOW-349: every way back to "all events" lands on Events › Overview.
-test("All events, the /events address and archiving open Events › Overview (FLOW-349)", async ({ page }) => {
+// FLOW-349: every way back to "all events" lands on Events › Overview. The
+// old /events address is gone (FLOW-616).
+test("All events and archiving open Events › Overview (FLOW-349)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  // AC2: the old address redirects.
-  await page.goto("/#/events");
-  await expect(page).toHaveURL(/#\/events\/overview$/);
+  await page.goto("/#/events/overview");
   await expect(page.locator(".fc-dayGridMonth-view")).toBeVisible();
   // AC1: the event page's back link.
   await page.goto(`/#/events/${fallGala().id}`);

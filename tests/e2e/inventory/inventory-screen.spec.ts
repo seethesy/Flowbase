@@ -19,25 +19,6 @@ test("the tabs read Inventory | Bar Inventory | Order | Vendors | Photos, each u
   await expect(page.getByText("Stock & Supplies", { exact: false })).toHaveCount(0);
 });
 
-test("the old addresses lead to their new places (FLOW-291, FLOW-292)", async ({ page }) => {
-  for (const [from, to] of [
-    ["/inventory/master", /#\/inventory$/],
-    ["/inventory/supplies", /#\/inventory$/],
-    ["/inventory/counts", /#\/inventory$/],
-    ["/inventory/ingredients", /#\/kitchen\/ingredients$/],
-    // FLOW-626: Locations is on Settings › Inventory and Imports on its own tab.
-    ["/inventory/sections", /#\/settings\?view=inventory$/],
-    ["/imports", /#\/settings\?view=imports$/],
-    ["/imports/master_inventory", /#\/settings\/imports\/master_inventory$/],
-    ["/purchasing", /#\/inventory\/order$/],
-    ["/inventory/low-stock", /#\/inventory\/order$/],
-    ["/inventory/orders", /#\/inventory\/order$/],
-  ] as const) {
-    await page.goto(`/#${from}`);
-    await expect(page).toHaveURL(to);
-  }
-});
-
 test("bar items appear only on the Bar Inventory tab, with no location (FLOW-289 AC2)", async ({ page }) => {
   await seedInventory({ items: [chairs(), spirit()] });
   await page.goto("/#/inventory");

@@ -65,12 +65,11 @@ test("the sidebar opens the calendar", async ({ page, isMobile }) => {
   await expect(tabs.getByRole("link")).toHaveText(["Overview", "Production", "BEOs"]);
 });
 
-// FLOW-294 AC1, AC4: Month, Week and Day only; no List, no Day-of tab; the old
-// addresses land on the Overview.
-test("offers Month, Week and Day, and the old Calendar and Day-of addresses open the Overview", async ({ page }) => {
+// FLOW-294 AC1, AC4: Month, Week and Day only; no List, no Day-of tab. The
+// old Calendar and Day-of addresses are gone (FLOW-616).
+test("offers Month, Week and Day, and no Day-of tab", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [gala()] });
-  await page.goto("/#/calendar?date=2026-09-17");
-  await expect(page).toHaveURL(/#\/events\/overview\?date=2026-09-17$/);
+  await page.goto("/#/events/overview?date=2026-09-17");
   const views = page.getByRole("group", { name: "View" });
   await expect(views.getByRole("button")).toHaveText(["Month", "Week", "Day"]);
 
@@ -87,9 +86,6 @@ test("offers Month, Week and Day, and the old Calendar and Day-of addresses open
   await page.getByRole("button", { name: "Previous day" }).click();
   await expect(page.getByRole("heading", { name: "Wed, Sep 23, 2026" })).toBeVisible();
 
-  await page.goto("/#/day-of");
-  await expect(page).toHaveURL(/#\/events\/overview$/);
-  await expect(page.locator(".fc-dayGridMonth-view")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Events pages" })).not.toContainText("Day-of");
 });
 

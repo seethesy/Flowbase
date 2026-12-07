@@ -6,7 +6,7 @@ import { expectNoCrowding } from "../no-crowding";
 // saved colors) and the app's red #a91e34, against the real Worker and database.
 
 const openHeadingStyle = async (page: Page) => {
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await startEditing(page);
   await addTile(page, "Heading");
   // FLOW-525: a canvas text opens for typing on a double click.
@@ -37,7 +37,7 @@ test("an Admin's saved color shows in every Style control after reload, and remo
   const context = await browser.newContext();
   const other = await context.newPage();
   await mockBrowserAuth(other);
-  await other.goto("/#/venues");
+  await other.goto("/#/sales/network?view=venues");
   await startEditing(other);
   const otherStyle = await blockTab(other, "Card", "Style");
   await otherStyle.getByRole("button", { name: "Pick border color", exact: true }).click();

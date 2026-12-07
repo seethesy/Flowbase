@@ -532,7 +532,7 @@ export function VenueDetail() {
     what: "venue",
   });
   const back = (
-    <TrailBackLink to="/venues">
+    <TrailBackLink to="/sales/network?view=venues">
       <T id="venues.venue-detail.all-venues">← All venues</T>
     </TrailBackLink>
   );

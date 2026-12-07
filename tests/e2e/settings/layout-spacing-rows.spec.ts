@@ -33,7 +33,7 @@ async function asUser(browser: import("@playwright/test").Browser, userId: strin
 }
 
 test("FLOW-430: 24px padding and a 16px left margin on a card, seen by everyone after reload (AC1)", async ({ page, browser }) => {
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await edit(page);
   // FLOW-534: spacing is in the Layout tab, with Custom and "Link sides".
   const style = await blockTab(page, "List", "Layout");
@@ -43,7 +43,7 @@ test("FLOW-430: 24px padding and a 16px left margin on a card, seen by everyone 
   await style.getByRole("spinbutton", { name: "Margin left px" }).fill("16");
   await save(page);
   const other = await asUser(browser, salesperson.id);
-  await other.page.goto("/#/venues");
+  await other.page.goto("/#/sales/network?view=venues");
   const block = other.page.locator('.page-grid[data-page-layout="venues.list"] > .grid-line > [data-block-id="list"]');
   await expect(block).toHaveCSS("margin-left", "16px");
   await expect(block).toHaveAttribute("style", /--layout-pad: min\(24px, 8vw\)/);

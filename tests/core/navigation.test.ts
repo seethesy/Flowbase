@@ -120,12 +120,27 @@ describe("navigation groups", () => {
     expect(at("/marketing")).toBe("Marketing › Photos");
     expect(at("/documents/overview")).toBe("Documents › Overview");
     expect(at("/documents")).toBe("Documents › Documents");
-    expect(at("/reports/overview")).toBeNull();
-    expect(at("/reports")).toBeNull();
     expect(at("/settings")).toBeNull();
-    // The Day-of board is gone (FLOW-294); /day-of only redirects.
-    expect(at("/day-of")).toBeNull();
-    expect(at("/calendar")).toBeNull();
+  });
+
+  // FLOW-616 AC3: the record pages under an `also` prefix keep their tab, but
+  // the removed list address itself (/clients, /venues, /events,
+  // /inventory/orders) belongs to no tab.
+  it("highlights Network and Overview for record pages, not for the removed list addresses", () => {
+    const at = (path: string) => {
+      const match = matchNavigation(path);
+      return match ? `${match.group.name} › ${match.tab.name}` : null;
+    };
+    expect(at("/clients/cli-1")).toBe("Sales › Network");
+    expect(at("/venues/v-1")).toBe("Sales › Network");
+    expect(at("/events/e-1")).toBe("Events › Overview");
+    expect(at("/events/e-1/operations")).toBe("Events › Overview");
+    expect(at("/inventory/orders/o-1")).toBe("Inventory › Order");
+    for (const removed of ["/clients", "/venues", "/events", "/calendar", "/day-of", "/reports", "/reports/overview", "/purchasing", "/kitchen/orders", "/crm/cus-1"])
+      expect(at(removed)).toBeNull();
+    expect(trail("/events")).toEqual(["Workspace>/", "Page not found"]);
+    // An old address below /inventory reads as an item id, like any unknown item.
+    expect(trail("/inventory/orders")).toEqual(["Workspace>/", "Inventory>/inventory", "Inventory>/inventory", "Item"]);
   });
 });
 
@@ -177,8 +192,6 @@ describe("breadcrumb trail", () => {
       "Workspace>/", "Inventory>/inventory", "Inventory>/inventory", "Stock count",
     ]);
     expect(trail("/sops/new").at(-1)).toBe("New SOP");
-    // /events redirects to Events › Overview (FLOW-349); it has no crumb of its own.
-    expect(trail("/events").at(-1)).not.toBe("All events");
     expect(trail("/settings/operations")).toEqual(["Workspace>/", "Settings>/settings", "Operations"]);
     // An importer, opened from Settings › Records › Imports (FLOW-290, FLOW-472).
     expect(trail("/settings/imports/kitchen_inventory")).toEqual(["Workspace>/", "Settings>/settings", "Import"]);

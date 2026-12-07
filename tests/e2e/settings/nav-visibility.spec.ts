@@ -35,27 +35,27 @@ test("Admin hides Sales › Network, Past Events and Time Tracking from Part-tim
   const context = await browser.newContext();
   const other = await context.newPage();
   await mockBrowserAuth(other, { userId: partTime.id });
-  await other.goto("/#/calendar");
+  await other.goto("/#/events/overview");
   const sidebar = other.getByRole("navigation", { name: "Main" });
   await expect(sidebar.getByRole("link", { name: "Events" })).toBeVisible();
   // Every available Sales tab is hidden, so the heading goes with them.
   await expect(sidebar.getByRole("link", { name: "Sales" })).toHaveCount(0);
 
   // A direct link to a hidden tab (AC2).
-  await other.goto("/#/venues");
+  await other.goto("/#/sales/network?view=venues");
   await expect(other.getByRole("heading", { name: "Not available for your role" })).toBeVisible();
   await expect(other.getByRole("navigation", { name: "Breadcrumb" })).not.toContainText("Venues");
   await expect(other.getByRole("navigation", { name: "Breadcrumb" })).not.toContainText("Network");
   await expect(other.getByRole("navigation", { name: "Sales pages" })).toHaveCount(0);
   await other.getByRole("link", { name: "Go to your first page" }).click();
   await expect(other).toHaveURL(/#\/$/);
-  await other.goto("/#/reports");
+  await other.goto("/#/sales/time-tracking");
   await expect(other.getByRole("heading", { name: "Not available for your role" })).toBeVisible();
   // The API still answers by area permissions: tests/db/settings/permissions.test.ts.
   await context.close();
 
   // Admin still sees everything.
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sales" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Not available for your role" })).toHaveCount(0);
 });
