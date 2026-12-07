@@ -17,7 +17,7 @@ test("a client beyond the first page is found by searching", async ({ page }) =>
     `),
   );
 
-  await page.goto("/#/clients");
+  await page.goto("/#/sales/network");
   await expect(page.getByText("100+ clients", { exact: true })).toBeVisible();
   await expect(page.getByText("Zinnia Hall", { exact: true })).toHaveCount(0);
   await page.getByPlaceholder("Search clients or contacts…").fill("Zinnia");
@@ -47,7 +47,7 @@ test("the clients list loads further pages as the pager needs them", async ({ pa
       from generate_series(1, 150) as n
     `),
   );
-  await page.goto("/#/clients");
+  await page.goto("/#/sales/network");
   await expect(page.getByText("100+ clients", { exact: true })).toBeVisible();
   await choose(page.getByRole("combobox", { name: "Rows per page" }), "100");
   await page.getByRole("button", { name: "Next page" }).click();
@@ -71,7 +71,7 @@ test("exports every matching client, not just the loaded page, in the current so
       from generate_series(1, 50) as n
     `),
   );
-  await page.goto("/#/clients");
+  await page.goto("/#/sales/network");
   // The non-matching clients sort first, so the unfiltered first page shows them.
   await expect(page.getByText("Aster 001", { exact: true })).toBeVisible();
   // The search is debounced: wait until the filtered list is on screen, since

@@ -8,7 +8,7 @@ test("real record routes make no demo requests and inventory has no demo quick c
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.startsWith("/api/demo/")) demoRequests.push(request.url());
   });
-  await page.goto("/#/clients");
+  await page.goto("/#/sales/network");
   await expect(page.getByRole("heading", { name: "Clients", exact: true })).toBeVisible();
   await page.goto(`/#/clients/${seedId(3, 1)}`);
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Juniper & Co.");

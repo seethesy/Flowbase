@@ -99,7 +99,7 @@ test("the Ingredients tab filters by storage (FLOW-301 AC3)", async ({ page }) =
     consumable("Synthetic flour", { details: { storageSectionId: pantry.id } }),
     consumable("Synthetic cream"),
   ] });
-  await page.goto("/#/inventory/ingredients");
+  await page.goto("/#/kitchen/ingredients");
   await expect(page.getByRole("row", { name: /Synthetic cream/ })).toBeVisible();
   await choose(page.getByRole("combobox", { name: /^Storage area/ }), ["Pantry"]);
   await expect(page.getByRole("row", { name: /Synthetic flour/ })).toBeVisible();

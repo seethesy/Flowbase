@@ -35,7 +35,7 @@ async function pickInline(page: Page, trigger: Locator, option: string, path: st
 
 test("client table saves an inline field; the name opens the client (FLOW-369)", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
-  await page.goto("/#/clients");
+  await page.goto("/#/sales/network");
   const row = page.getByRole("row", { name: /Juniper & Co\./ });
   await expect(page.getByRole("columnheader", { name: "Open" })).toHaveCount(0);
   await row.getByRole("cell").last().getByRole("button").click();
@@ -61,13 +61,13 @@ test("event table saves an inline field on the client page (FLOW-373: the calend
 });
 
 test("venue table saves an inline address", async ({ page }) => {
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await page.getByRole("button", { name: "New Venue", exact: true }).click();
   const drawer = page.getByRole("dialog");
   await drawer.getByLabel("Name *", { exact: true }).fill("Synthetic venue");
   await drawer.getByRole("button", { name: "Save venue" }).click();
   await expect(page).toHaveURL(/#\/venues\/[^/]+$/);
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   const row = page.getByRole("row", { name: /Synthetic venue/ });
   // FLOW-369: no Open column, so Address is the second cell.
   await row.getByRole("cell").nth(1).getByRole("button").click();

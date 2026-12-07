@@ -763,6 +763,8 @@ export const liveEditRenames: LiveEditRenames = {
       "production.overview.all-teams",
       "production.overview.all-types",
       "purchasing.page.all-statuses",
+      // FLOW-616: the breadcrumb name of the removed /inventory/orders address.
+      "nav.order-lists",
     ],
     blocks: [
       // FLOW-609: the Task page has no Checklist card (the items stay stored).

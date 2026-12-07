@@ -27,7 +27,7 @@ async function asUser(browser: import("@playwright/test").Browser, userId: strin
 }
 
 test("an Admin moves and resizes a built-in card, saves, and another user sees it (AC1)", async ({ page, browser }) => {
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await edit(page);
   // Page grid (FLOW-321, FLOW-458): a second column in List's row halves it;
   // List then moves into the new column by dragging it.
@@ -54,7 +54,7 @@ test("an Admin moves and resizes a built-in card, saves, and another user sees i
   const saved = page.locator('[data-block-id="list"]');
   await expect(saved).toHaveAttribute("style", /grid-column: 2 \/ span 1;/);
   const other = await asUser(browser, salesperson.id);
-  await other.page.goto("/#/venues");
+  await other.page.goto("/#/sales/network?view=venues");
   await expect(other.page.locator('[data-block-id="list"]')).toHaveAttribute("style", /grid-column: 2 \/ span 1;/);
   await other.close();
 });

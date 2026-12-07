@@ -177,7 +177,7 @@ export function LeadDashboardPage() {
               value={money(data.totals.estimatedClosedCents)}
               icon={<CircleDollarSign size={19} />}
               comparison={<T id="lead-dashboard.lead-dashboard-page.from-proposal-totals">From proposal totals</T>}
-              onClick={() => navigate("/events")}
+              onClick={() => navigate("/events/overview")}
             />
             <KpiCard
               label={<T id="lead-dashboard.lead-dashboard-page.median-first-response">Median first response</T>}

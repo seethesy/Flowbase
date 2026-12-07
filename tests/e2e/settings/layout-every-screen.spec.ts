@@ -33,7 +33,7 @@ const screens = [
   { title: "Recipes", path: "/#/recipes", pageKey: "recipes.list", id: "list", name: "List" },
   // /proposals is the file library (FLOW-276); the Sales tracker moved to /sales.
   { title: "Proposals list", path: "/#/proposals", pageKey: "proposals.library", id: "files", name: "Proposal files" },
-  { title: "Sales tracker", path: "/#/sales", pageKey: "sales.tracker", id: "table", name: "Sales table" },
+  { title: "Sales tracker", path: "/#/sales/analytics", pageKey: "sales.tracker", id: "table", name: "Sales table" },
 ];
 
 for (const screen of screens)

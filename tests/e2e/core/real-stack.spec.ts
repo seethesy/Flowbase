@@ -57,7 +57,7 @@ for (const role of ["admin", "salesperson"] as const) {
     const clientsLoaded = page.waitForResponse(
       (r) => new URL(r.url()).pathname === "/api/clients",
     );
-    await page.goto("/#/clients");
+    await page.goto("/#/sales/network");
     await clientsLoaded;
     await page
       .getByPlaceholder("Search clients or contacts…")
@@ -117,7 +117,7 @@ for (const role of ["admin", "salesperson"] as const) {
     await page.clock.runFor(61_000);
     expect((await recorded).status()).toBe(200);
     await page.clock.resume();
-    await page.goto("/#/reports");
+    await page.goto("/#/sales/time-tracking");
     await expect(
       page.getByRole("link", {
         name: "Autumn leadership retreat",
@@ -205,7 +205,7 @@ test("browser contract validation detects a malformed real-route response", asyn
   page,
 }) => {
   await mockBrowserAuth(page);
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await expect(
     page.getByRole("heading", { name: "Venues", exact: true }),
   ).toBeVisible();

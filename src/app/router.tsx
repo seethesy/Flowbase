@@ -6,8 +6,6 @@ import { LoadingIndicator } from "../components/shared/loading";
 import {
   createHashRouter,
   Link,
-  Navigate,
-  useLocation,
   useParams,
 } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
@@ -239,21 +237,6 @@ function Profile() {
     </>
   );
 }
-// An old address: keeps its record id and query. `view` picks the view of a page
-// that now holds two former pages (FLOW-340, e.g. /venues → Sales › Network).
-function LegacyRoute({ to, view }: { to: string; view?: string }) {
-  const location = useLocation();
-  const { id } = useParams();
-  const search = new URLSearchParams(location.search);
-  if (view) search.set("view", view);
-  const query = search.toString();
-  return (
-    <Navigate
-      replace
-      to={`${to}${id ? `/${encodeURIComponent(id.replace(/^cus-/, "cli-"))}` : ""}${query ? `?${query}` : ""}`}
-    />
-  );
-}
 // OAuth restores the hash before this is called. Reuse the instance across
 // StrictMode renders so only one browser-history listener is installed. The
 // first entry gets its own key first, for Back's restored lists (FLOW-614).
@@ -281,15 +264,7 @@ export const getRouter = () =>
         { path: "/leads/payment", element: <PaymentPage /> },
         { path: "/leads/dashboard", element: <LeadDashboardPage /> },
         { path: "/leads/:id", element: <LeadRedirect /> },
-        // FLOW-340: the Clients and Venues lists are Sales › Network, the Sales
-        // tracker and its reports Sales › Analytics. Record pages stay put.
-        { path: "/clients", element: <LegacyRoute to="/sales/network" /> },
         { path: "/clients/:id", element: <ClientDetail /> },
-        { path: "/crm", element: <LegacyRoute to="/clients" /> },
-        { path: "/crm/:id", element: <LegacyRoute to="/clients" /> },
-        { path: "/customers", element: <LegacyRoute to="/clients" /> },
-        { path: "/customers/:id", element: <LegacyRoute to="/clients" /> },
-        { path: "/contracts", element: <LegacyRoute to="/sales" /> },
         { path: "/proposals", element: <ProposalLibrary /> },
         // FLOW-401: edit the proposal's current .docx and save it as a new version.
         { path: "/proposals/:id/edit", element: <ProposalEditorPage /> },
@@ -306,9 +281,6 @@ export const getRouter = () =>
         { path: "/marketing/website", element: <MarketingWebsite /> },
         { path: "/marketing/analytics", element: <MarketingAnalytics /> },
         { path: "/documents/overview", element: <DocumentsOverview /> },
-        { path: "/reports/overview", element: <Navigate to="/sales/time-tracking" replace /> },
-        { path: "/sales", element: <LegacyRoute to="/sales/analytics" /> },
-        { path: "/sales/reports", element: <LegacyRoute to="/sales/analytics" view="reports" /> },
         { path: "/sales/past-events", element: <PastEventsPage /> },
         { path: "/sales/invoices", element: <InvoicesPage /> },
         { path: "/sales/invoices/:id", element: <InvoicePage /> },
@@ -317,26 +289,14 @@ export const getRouter = () =>
         { path: "/sales/pricing", element: <PricingPage /> },
         { path: "/sales/time-tracking", element: <SalesTimeTrackingPage /> },
         { path: "/inventory", element: <InventoryList /> },
-        // FLOW-292: ordering is Inventory › Order. Purchasing, the order lists'
-        // old address, Low stock and Kitchen orders land there.
+        // FLOW-292: ordering is Inventory › Order.
         { path: "/inventory/order", element: <OrderTab /> },
-        { path: "/inventory/orders", element: <Navigate to="/inventory/order" replace /> },
-        { path: "/purchasing", element: <Navigate to="/inventory/order" replace /> },
-        { path: "/inventory/low-stock", element: <Navigate to="/inventory/order" replace /> },
-        { path: "/kitchen/orders", element: <Navigate to="/inventory/order#kitchen" replace /> },
         { path: "/inventory/orders/:id", element: <OrderListDetail /> },
         { path: "/approvals", element: <ApprovalQueue /> },
-        // FLOW-291: Ingredients live only under Kitchen; the removed Master
-        // sheet, Supplies and Counts pages land on the Inventory tab, Sections on
-        // Settings › Locations.
+        // FLOW-291: Ingredients live only under Kitchen.
         { path: "/kitchen/ingredients", element: <IngredientList /> },
-        { path: "/inventory/ingredients", element: <Navigate to="/kitchen/ingredients" replace /> },
         { path: "/inventory/bar", element: <BarList /> },
-        { path: "/inventory/master", element: <Navigate to="/inventory" replace /> },
-        { path: "/inventory/supplies", element: <Navigate to="/inventory" replace /> },
-        { path: "/inventory/counts", element: <Navigate to="/inventory" replace /> },
         { path: "/inventory/counts/:id", element: <CountMode /> },
-        { path: "/inventory/sections", element: <Navigate to="/settings?view=inventory" replace /> },
         { path: "/inventory/:id", element: <InventoryDetail /> },
         { path: "/recipes", element: <RecipeList /> },
         { path: "/kitchen/overview", element: <KitchenOverviewPage /> },
@@ -344,21 +304,15 @@ export const getRouter = () =>
         { path: "/kitchen/menus", element: <MenusPage /> },
         { path: "/recipes/client", element: <ClientRecipeBook /> },
         { path: "/recipes/:id", element: <RecipeDetail /> },
-        // Events › Overview (FLOW-294): the calendar with its events table. The
-        // old Calendar tab, the removed Day-of board and the retired events
-        // list (/events, FLOW-349) land here, keeping their ?date= and filters.
-        { path: "/events", element: <LegacyRoute to="/events/overview" /> },
+        // Events › Overview (FLOW-294): the calendar with its events table.
         { path: "/events/overview", element: <CalendarPage /> },
         { path: "/events/:id", element: <EventDetail /> },
         { path: "/events/:id/operations", element: <EventOperationsPage /> },
         { path: "/events/:id/beo/:beoId", element: <BeoPage /> },
         { path: "/events/:id/beo/:beoId/edit", element: <EventBeoEditorPage /> },
-        { path: "/calendar", element: <LegacyRoute to="/events/overview" /> },
         { path: "/beos", element: <BeoListPage /> },
         { path: "/events/beos", element: <BeoLibrary /> },
-        { path: "/day-of", element: <LegacyRoute to="/events/overview" /> },
         { path: "/production", element: <ProductionOverviewPage /> },
-        { path: "/venues", element: <LegacyRoute to="/sales/network" view="venues" /> },
         { path: "/venues/:id", element: <VenueDetail /> },
         { path: "/vendors", element: <VendorList /> },
         { path: "/vendors/:id", element: <VendorDetail /> },
@@ -387,35 +341,21 @@ export const getRouter = () =>
         { path: "/tasks/:id", element: <TaskDetail /> },
         { path: "/sops", element: <SopLibrary /> },
         { path: "/sops/:id", element: <SopDetail /> },
-        { path: "/reports", element: <Navigate to="/sales/time-tracking" replace /> },
-        { path: "/reports/operations", element: <Navigate to="/sales/time-tracking" replace /> },
-        // Imports left the Inventory heading for Settings (FLOW-290/291); its
-        // list is the Imports tab's card since FLOW-626 (FLOW-472 put it on
-        // Records), and old /imports links land there.
-        { path: "/settings/imports", element: <Navigate to="/settings?view=imports" replace /> },
+        // Imports are on Settings (FLOW-290/291); their list is the Imports
+        // tab's card (FLOW-626).
         { path: "/settings/imports/files/proposals", element: <ProposalFileImport /> },
         { path: "/settings/imports/files/beos", element: <BeoFileImport /> },
         // FLOW-614: one import's page, with its record.
         { path: "/settings/imports/log/:id", element: <ImportLogPage /> },
         { path: "/settings/imports/:module", element: <ImportPage /> },
-        { path: "/imports", element: <Navigate to="/settings?view=imports" replace /> },
-        { path: "/imports/:id", element: <LegacyRoute to="/settings/imports" /> },
         { path: "/settings", element: <SettingsPage /> },
-        // FLOW-471/472/475: former Settings pages, now cards on its tabs
-        // (FLOW-626: the tab that holds each card).
-        { path: "/settings/fields", element: <Navigate to="/settings?view=events" replace /> },
-        ...["/settings/inventory-categories", "/settings/locations"].map((path) => ({
-          path, element: <Navigate to="/settings?view=inventory" replace />,
-        })),
-        ...["/settings/users", "/settings/permissions"].map((path) => ({
-          path, element: <Navigate to="/settings?view=staff" replace />,
-        })),
-        { path: "/settings/archived", element: <Navigate to="/settings?view=history" replace /> },
         { path: "/settings/collector", element: <CollectorHealthPage /> },
         { path: "/settings/usage", element: <UsagePage /> },
         { path: "/settings/operations", element: <OperationsPage /> },
         // FLOW-405: the Admin's own tabs.
         { path: "/:group/p/:tab", element: <CustomTabPage /> },
+        // FLOW-616: no old address forwards any more; an unknown one, old or
+        // new, shows the not-found placeholder.
         ...["help", "*"].map((path) => ({
           path,
           element: <Placeholder />,

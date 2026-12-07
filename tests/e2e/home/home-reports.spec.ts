@@ -28,8 +28,7 @@ for (const [role, labels] of Object.entries(expected) as [Role, string[]][]) {
 test("manager can filter and export operational reports", async ({ page }) => {
   const user = seedUsers.find((candidate) => candidate.role === "sales_manager")!;
   await mockBrowserAuth(page, { userId: user.id });
-  await page.goto("/#/reports/operations");
-  await expect(page).toHaveURL(/#\/sales\/time-tracking$/);
+  await page.goto("/#/sales/time-tracking");
   await expect(page.getByRole("heading", { name: "Time Tracking", level: 1 })).toBeVisible();
   await expect(page.getByText("Rental utilization")).toBeVisible();
   await page.getByLabel("Report from").fill("2026-10-01");

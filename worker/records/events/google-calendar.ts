@@ -172,16 +172,16 @@ export async function completeConnect(
 ): Promise<string> {
   const client = required(env);
   const verified = query.state ? await verifyState(client.tokenKey, query.state, query.browser) : null;
-  if (!verified || !(await spendState(db, verified.nonce, verified.expiresAt))) return "/#/calendar?google=failed";
+  if (!verified || !(await spendState(db, verified.nonce, verified.expiresAt))) return "/#/events/overview?google=failed";
   const { userId } = verified;
-  if (query.error || !query.code) return "/#/calendar?google=cancelled";
+  if (query.error || !query.code) return "/#/events/overview?google=cancelled";
   const [user] = await db
     .select({ id: users.id })
     .from(users)
     .where(and(eq(users.id, userId), eq(users.status, "active"), isNull(users.archivedAt)));
-  if (!user) return "/#/calendar?google=failed";
+  if (!user) return "/#/events/overview?google=failed";
   const tokens = await exchangeCode(client, query.code);
-  if (!tokens.refreshToken) return "/#/calendar?google=failed";
+  if (!tokens.refreshToken) return "/#/events/overview?google=failed";
   const existing = await connectionOf(db, userId);
   // Reconnecting keeps the calendar made the first time.
   const calendarId = existing?.calendarId ?? (await createCalendar(tokens.accessToken, FLOWBASE_CALENDAR_NAME, BUSINESS_TIME_ZONE));
@@ -200,7 +200,7 @@ export async function completeConnect(
   });
   forget(userId);
   accessTokens.set(userId, { token: tokens.accessToken, until: Date.now() + (tokens.expiresIn - 60) * 1000 });
-  return "/#/calendar?google=connected";
+  return "/#/events/overview?google=connected";
 }
 
 // Disconnect (AC3): revoke the token at Google, delete it here and stop

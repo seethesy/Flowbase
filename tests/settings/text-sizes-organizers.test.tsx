@@ -104,7 +104,7 @@ describe("the text size control (FLOW-525)", () => {
 
 describe("Button and List content (FLOW-529)", () => {
   it("accepts a Flowbase page or a web link, nothing else (Q1 A)", () => {
-    expect(buttonLinkSchema.safeParse({ page: "/sales" }).success).toBe(true);
+    expect(buttonLinkSchema.safeParse({ page: "/sales/overview" }).success).toBe(true);
     expect(buttonLinkSchema.safeParse({ url: "https://example.com/menu" }).success).toBe(true);
     for (const bad of [{ page: "//example.com" }, { page: "sales" }, { url: "javascript:alert(1)" }, { url: "ftp://x" }, { action: "archive" }])
       expect(buttonLinkSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
@@ -121,12 +121,12 @@ describe("Button and List content (FLOW-529)", () => {
   it("renders a Button as a link and a List as its lines", () => {
     render(
       <MemoryRouter>
-        <ContentButton text="Open sales" link={{ page: "/sales" }} />
+        <ContentButton text="Open sales" link={{ page: "/sales/overview" }} />
         <ContentButton text="Menu" link={{ url: "https://example.com/menu" }} />
         <ContentList text={"Linens\n\nChairs"} listStyle="number" />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("link", { name: "Open sales" })).toHaveAttribute("href", "/sales");
+    expect(screen.getByRole("link", { name: "Open sales" })).toHaveAttribute("href", "/sales/overview");
     expect(screen.getByRole("link", { name: "Menu" })).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("list").tagName).toBe("OL");
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Linens", "Chairs"]);

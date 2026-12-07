@@ -715,7 +715,7 @@ export function ClientDetail() {
   if (client.error)
     return (
       <>
-        <TrailBackLink to="/clients">
+        <TrailBackLink to="/sales/network">
           <T id="clients.client-detail.all-clients">← All clients</T>
         </TrailBackLink>
         <ErrorText message={client.error} />
@@ -766,7 +766,7 @@ export function ClientDetail() {
   const row = c as unknown as Record<string, unknown>;
   return (
     <>
-      <TrailBackLink to="/clients">
+      <TrailBackLink to="/sales/network">
         <T id="clients.client-detail.all-clients">← All clients</T>
       </TrailBackLink>
       <div className="record-heading record-page-heading">
