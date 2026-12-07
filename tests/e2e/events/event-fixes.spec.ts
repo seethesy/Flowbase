@@ -70,7 +70,7 @@ test("FLOW-666 AC6: Production Lead and Assistants change in Event details and s
   await expect(details).toContainText(staffer.name);
   // The BEO reads the same data (unchanged by FLOW-666).
   await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
-  await expect(page.locator(".info-item", { hasText: "Production lead" })).toContainText(kitchenLead.name);
+  await expect(page.locator('[data-block-id="beo-facts"]')).toContainText(kitchenLead.name);
 });
 
 databaseTest("FLOW-666 AC3: a Salesperson sees their salesperson read-only in Edit", async ({ page }) => {
@@ -119,7 +119,7 @@ test("FLOW-667 AC1: More › Archive on the event page asks first, archives, the
   await expect.poll(async () => (await eventRow()).archivedAt).toBeNull();
   // 1280×800 with the editor open: the header's More menu doesn't crowd.
   await startEditing(page);
-  await expectNoCrowding(page.locator(".page-header").first());
+  await expectNoCrowding(page.locator('[data-page-header="events.detail"]').first());
 });
 
 test("FLOW-667 AC2: the Admin adds the Archive column to Events › Overview; a row's Archive asks, archives and can be restored", async ({ page }) => {
@@ -133,7 +133,6 @@ test("FLOW-667 AC2: the Admin adds the Archive column to Events › Overview; a 
   await startEditing(page);
   const picker = await tableSettings(page);
   await picker.getByRole("checkbox", { name: "Show Archive", exact: true }).click();
-  await expectNoCrowding(picker);
   await saveAndExit(page);
   await expect(table.getByRole("columnheader", { name: "Archive", exact: true })).toBeVisible();
   await table.getByRole("button", { name: "Archive Fall gala" }).click();

@@ -665,11 +665,13 @@ describe("lead page edits (FLOW-334)", () => {
     expect((await admin.get<Lead>(`/api/leads/${id}`)).status).toBe("inquiry");
   });
 
-  it("edits a lost lead's reason, never an empty one, and no reason on an open lead", async () => {
+  // FLOW-667: no reason is required, so a lost lead's reason may be cleared.
+  it("edits or clears a lost lead's reason, and refuses a reason on an open lead", async () => {
     const id = await seed();
     expect((await put(admin, id, { lostReason: "Budget" })).status).toBe(400);
     await admin.post<Lead>(`/api/leads/${id}/status`, { status: "lost", reason: "Went elsewhere" });
-    expect((await put(admin, id, { lostReason: "" })).status).toBe(400);
+    expect((await put(admin, id, { lostReason: "" })).status).toBe(200);
+    expect((await admin.get<Lead>(`/api/leads/${id}`)).lostReason || "").toBe("");
     expect((await put(admin, id, { lostReason: "Budget" })).status).toBe(200);
     expect((await admin.get<Lead>(`/api/leads/${id}`)).lostReason).toBe("Budget");
   });
