@@ -43,11 +43,11 @@ it("fills event notes from the three old fields and strips them from saved layou
       (${ids.some}, 'Guests only', now(), '', '  ', 'Vegan x4'),
       (${ids.empty}, 'Nothing', now(), '', '', '')`;
     await client`insert into beos (event_id) values (${ids.all})`;
-    await client`insert into ui_layout (page_key, layout) values ('events.detail', ${client.json({
+    await client`insert into ui_layout (page_key, layout) values ('events.detail', ${JSON.stringify({
       blocks: [{ id: "details", fields: ["title", "internalNotes", "guestCount"], sort: { field: "transportationNotes", dir: "asc" },
         columns: [{ key: "guestRestrictions" }, { key: "title" }], filters: [{ field: "internalNotes", op: "contains", value: "x" }] }],
-    })})`;
-    await client`insert into field_availability (record_type, unavailable) values ('events', ${client.json(["guestRestrictions", "dressCode"])})`;
+    })}::jsonb)`;
+    await client`insert into field_availability (record_type, unavailable) values ('events', ${JSON.stringify(["guestRestrictions", "dressCode"])}::jsonb)`;
 
     await migrate(db, { migrationsFolder: "drizzle" });
 
