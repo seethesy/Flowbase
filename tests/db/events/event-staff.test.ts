@@ -308,7 +308,7 @@ describe("roster", () => {
     ]);
   });
 
-  it("doesn't notify the assignee until Publish (FLOW-620) and lets assigned staff open the event", async () => {
+  it("doesn't notify the assignee at once (the schedule notice sweep does, FLOW-665) and lets assigned staff open the event", async () => {
     const gala = await newEvent("Fall gala");
     const roster = await addShift(gala, eventDay());
     const slot = (await addSlots(gala, roster.shifts[0].id, "Server")).shifts[0]

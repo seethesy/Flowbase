@@ -5,13 +5,16 @@ import {
   defaultRoleTime,
   isOff,
   matchPerson,
+  NOTICE_QUIET_MS,
+  peopleToNotify,
   roleChanges,
   roleIsFor,
-  type PublishedDetail,
+  type ShiftDetail,
 } from "../../shared/schedule";
 
 // Staffing › Schedule's pure rules: a new role's default time (FLOW-617 AC4),
-// the Person filter (AC5), off days (FLOW-619) and Publish's diff (FLOW-620).
+// the Person filter (AC5), off days (FLOW-619) and the schedule notices' diff and
+// quiet period (FLOW-665).
 
 describe("defaultRoleTime (FLOW-617 AC4)", () => {
   it("runs from the first phase's first time to the last phase's last time", () => {
@@ -79,8 +82,8 @@ describe("off days (FLOW-619)", () => {
   });
 });
 
-describe("Publish's diff (FLOW-620)", () => {
-  const detail = (time: string): PublishedDetail => ({ date: "2026-12-12", position: "Server", time, eventTitle: "Fall gala" });
+describe("Schedule notices' diff (FLOW-665)", () => {
+  const detail = (time: string): ShiftDetail => ({ date: "2026-12-12", position: "Server", time, eventTitle: "Fall gala" });
   it("is a new shift for the person assigned since", () => {
     expect(roleChanges(null, { userId: ian.id, detail: detail("4PM–11PM") }))
       .toEqual([[ian.id, { kind: "new", detail: detail("4PM–11PM") }]]);
@@ -94,12 +97,47 @@ describe("Publish's diff (FLOW-620)", () => {
       .toEqual([[ian.id, { kind: "changed", detail: detail("5PM"), before: detail("4PM") }]]);
   });
   it("is a removal for the old person and a new shift for the new one", () => {
-    const changes = changesByPerson([{ published: { userId: ian.id, detail: detail("4PM") }, current: { userId: john.id, detail: detail("4PM") } }]);
+    const changes = changesByPerson([{ told: { userId: ian.id, detail: detail("4PM") }, current: { userId: john.id, detail: detail("4PM") } }]);
     expect(changes.get(ian.id)).toEqual([{ kind: "removed", detail: detail("4PM") }]);
     expect(changes.get(john.id)).toEqual([{ kind: "new", detail: detail("4PM") }]);
   });
   it("lists each change as a line", () => {
     expect(changeLines([{ kind: "new", detail: detail("4PM–11PM") }, { kind: "removed", detail: detail("") }]))
       .toEqual(["New: Fall gala, 2026-12-12, Server, 4PM–11PM", "Removed: Fall gala, 2026-12-12, Server"]);
+  });
+});
+
+describe("Schedule notices' quiet period (FLOW-665 AC3, AC4)", () => {
+  const detail = (time: string, position = "Server"): ShiftDetail => ({ date: "2026-12-12", position, time, eventTitle: "Fall gala" });
+  const now = new Date("2026-12-07T12:00:00Z");
+  const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
+  it("waits 10 minutes after the person's last change", () => {
+    expect(NOTICE_QUIET_MS).toBe(10 * 60_000);
+    const roles = [
+      { told: null, current: { userId: ian.id, detail: detail("4PM") }, changedAt: ago(15) },
+      { told: null, current: { userId: ian.id, detail: detail("5PM", "Captain") }, changedAt: ago(3) },
+    ];
+    expect([...peopleToNotify(roles, now)]).toEqual([]);
+    expect([...peopleToNotify(roles, ago(-7))]).toEqual([ian.id]);
+  });
+  it("groups every change of one person into one notice once they're quiet (AC3)", () => {
+    const roles = [
+      { told: null, current: { userId: ian.id, detail: detail("4PM–11PM") }, changedAt: ago(12) },
+      { told: null, current: { userId: ian.id, detail: detail("5PM", "Captain") }, changedAt: ago(11) },
+    ];
+    expect([...peopleToNotify(roles, now)]).toEqual([ian.id]);
+    expect(changesByPerson(roles).get(ian.id)).toHaveLength(2);
+  });
+  it("finds nothing to tell when a change was undone (AC4)", () => {
+    expect([...peopleToNotify([{ told: null, current: null, changedAt: ago(20) }], now)]).toEqual([]);
+    const same = { userId: ian.id, detail: detail("4PM") };
+    expect([...peopleToNotify([{ told: same, current: same, changedAt: ago(20) }], now)]).toEqual([]);
+  });
+  it("tells someone handed a role together with the person who had it", () => {
+    const handed = { told: { userId: ian.id, detail: detail("4PM") }, current: { userId: john.id, detail: detail("4PM") }, changedAt: ago(20) };
+    // John has another change from a minute ago: Ian waits with him.
+    const recent = { told: null, current: { userId: john.id, detail: detail("6PM", "Captain") }, changedAt: ago(1) };
+    expect([...peopleToNotify([handed, recent], now)]).toEqual([]);
+    expect(new Set(peopleToNotify([handed], now))).toEqual(new Set([ian.id, john.id]));
   });
 });

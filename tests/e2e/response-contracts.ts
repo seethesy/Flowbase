@@ -13,7 +13,7 @@ import { savedLayoutSchema } from "../../shared/layout";
 import { permissionsSchema } from "../../shared/role-permissions";
 import { navLayoutSchema } from "../../shared/navigation-layout-schema";
 import { paletteSchema } from "../../shared/layout-palette";
-import { publishResultSchema, scheduleWeekSchema, sheetEventSchema, shiftRowSchema, staffingSheetSchema, timeOffSchema } from "../../shared/schedule";
+import { scheduleWeekSchema, sheetEventSchema, shiftRowSchema, staffingSheetSchema, timeOffSchema } from "../../shared/schedule";
 import { navVisibilitySchema } from "../../shared/nav-visibility-schema";
 import { authConfigSchema, userSchema } from "../../shared/users";
 import { recordSchemas } from "../../shared/records";
@@ -168,13 +168,10 @@ export function responseSchema(
   // Roles and permissions (FLOW-269): GET and PUT answer with the matrix.
   if (resource === "permissions") return permissionsSchema;
   // Staffing › Schedule: My shifts (FLOW-410), the sheet (FLOW-617; its edits
-  // answer with the event's row), the Grid (FLOW-618), Publish (FLOW-620) and
-  // time off (FLOW-619).
+  // answer with the event's row), the Grid (FLOW-618) and time off (FLOW-619).
   if (resource === "schedule") {
     if (id === "sheet") return action ? sheetEventSchema : staffingSheetSchema;
     if (id === "week") return scheduleWeekSchema;
-    if (id === "publish") return publishResultSchema;
-    if (id === "unpublished") return z.object({ count: z.number().int() });
     if (id === "time-off") return method === "GET" ? timeOffSchema.array() : action ? z.unknown() : timeOffSchema;
     return shiftRowSchema.array();
   }

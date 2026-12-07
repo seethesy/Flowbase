@@ -127,7 +127,9 @@ test("FLOW-602/666: Event details' Edit searches and saves the salesperson with 
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(details.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   await expect(details.locator(".event-salesperson-name").first()).toContainText("Jordan Ellis");
-  await expect(details.locator(".event-salesperson-name .avatar").first()).toHaveText("JE");
+  // FLOW-662: the salesperson is a person bubble to their staff page.
+  await expect(details.locator('.event-salesperson-name .record-bubble[data-record-kind="person"]').first())
+    .toHaveAttribute("href", new RegExp(`/staff/${salesperson.id}$`));
   await expect.poll(() => browserDb(async (db) => (await db.select().from(s.events).where(eq(s.events.id, fallGala().id)))[0].assignedSalespersonId)).toBe(salesperson.id);
   // The proposals follow the record's salesperson (migration 0106).
   await page.reload();

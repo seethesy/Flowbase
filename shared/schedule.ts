@@ -30,7 +30,7 @@ export const shiftRowSchema = z.object({
 });
 export type ShiftRow = z.infer<typeof shiftRowSchema>;
 
-// Who edits the schedule (the staffing sheet, the Grid, Publish) and sees
+// Who edits the schedule (the staffing sheet and the Grid) and sees
 // everyone's time off: Admin and Sales Manager (FLOW-410 A1, FLOW-617 Q3 A).
 // Everyone else keeps My shifts. A custom role acts as its based-on role (FLOW-393).
 export const SCHEDULE_EDITOR_ROLES = ["admin", "sales_manager"] as const;
@@ -54,8 +54,6 @@ export const sheetRoleSchema = z.object({
   time: z.string(),
   // The role's day (New York), from its shift.
   date: localDate,
-  // FLOW-620: the assignment differs from what was last published.
-  pending: z.boolean(),
 });
 export type SheetRole = z.infer<typeof sheetRoleSchema>;
 
@@ -81,8 +79,6 @@ export const staffingSheetSchema = z.object({
   // FLOW-619: everyone's approved time off and unavailable days over the rows'
   // dates, so the person field can mark "(off)".
   timeOff: z.lazy(() => z.array(timeOffSchema)),
-  // FLOW-620: how many roles changed since the last Publish.
-  unpublished: z.number().int(),
 });
 export type StaffingSheet = z.infer<typeof staffingSheetSchema>;
 
@@ -121,7 +117,6 @@ export const scheduleWeekSchema = z.object({
   staff: z.array(schedulePersonSchema),
   roles: z.array(sheetRoleSchema.extend({ eventTitle: z.string() })),
   timeOff: z.lazy(() => z.array(timeOffSchema)),
-  unpublished: z.number().int(),
 });
 export type ScheduleWeek = z.infer<typeof scheduleWeekSchema>;
 export type WeekRole = ScheduleWeek["roles"][number];
@@ -156,39 +151,68 @@ export const isOff = (entries: Pick<TimeOff, "userId" | "from" | "to" | "status"
   entries.some((entry) => entry.userId === userId && entry.status === "approved" && entry.from <= date && date <= entry.to);
 
 // ---------------------------------------------------------------------------
-// Publish (FLOW-620).
-export const publishResultSchema = z.object({ notified: z.number().int(), published: z.number().int() });
-export type PublishResult = z.infer<typeof publishResultSchema>;
+// Schedule notices (FLOW-665, replacing FLOW-620's Publish). An assignment is
+// live once saved; each person hears about their new, changed and removed
+// shifts in one notice, once their roles have been quiet for 10 minutes.
 
-export type PublishedDetail = { date: string; position: string; time: string; eventTitle: string };
-export type RoleState = { userId: string; detail: PublishedDetail } | null;
-export type ShiftChange = { kind: "new" | "changed" | "removed"; detail: PublishedDetail; before?: PublishedDetail };
+export type ShiftDetail = { date: string; position: string; time: string; eventTitle: string };
+export type RoleState = { userId: string; detail: ShiftDetail } | null;
+export type ShiftChange = { kind: "new" | "changed" | "removed"; detail: ShiftDetail; before?: ShiftDetail };
 
-const sameDetail = (a: PublishedDetail, b: PublishedDetail) =>
+// How long a person's roles must stay unchanged before they are told.
+export const NOTICE_QUIET_MS = 10 * 60_000;
+
+const sameDetail = (a: ShiftDetail, b: ShiftDetail) =>
   a.date === b.date && a.position === b.position && a.time === b.time && a.eventTitle === b.eventTitle;
 
-// One role's change between what was published and what it is now, per person.
-// Free-text people have no user, so they never appear here.
-export function roleChanges(published: RoleState, current: RoleState): [string, ShiftChange][] {
-  if (published && current && published.userId === current.userId)
-    return sameDetail(published.detail, current.detail) ? []
-      : [[current.userId, { kind: "changed", detail: current.detail, before: published.detail }]];
+// One role's change between what its person was last told and what it is now,
+// per person. Free-text people have no user, so they never appear here.
+export function roleChanges(told: RoleState, current: RoleState): [string, ShiftChange][] {
+  if (told && current && told.userId === current.userId)
+    return sameDetail(told.detail, current.detail) ? []
+      : [[current.userId, { kind: "changed", detail: current.detail, before: told.detail }]];
   return [
-    ...(published ? [[published.userId, { kind: "removed", detail: published.detail }] as [string, ShiftChange]] : []),
+    ...(told ? [[told.userId, { kind: "removed", detail: told.detail }] as [string, ShiftChange]] : []),
     ...(current ? [[current.userId, { kind: "new", detail: current.detail }] as [string, ShiftChange]] : []),
   ];
 }
 
 // Each person's new, changed and removed shifts across every role.
-export function changesByPerson(roles: { published: RoleState; current: RoleState }[]) {
+export function changesByPerson(roles: { told: RoleState; current: RoleState }[]) {
   const byPerson = new Map<string, ShiftChange[]>();
   for (const role of roles)
-    for (const [userId, change] of roleChanges(role.published, role.current))
+    for (const [userId, change] of roleChanges(role.told, role.current))
       byPerson.set(userId, [...(byPerson.get(userId) ?? []), change]);
   return byPerson;
 }
 
-const describe = (detail: PublishedDetail) => `${detail.eventTitle}, ${detail.date}, ${detail.position}${detail.time ? `, ${detail.time}` : ""}`;
+// The people to tell now: everyone whose changed roles were all last touched
+// at least `quietMs` ago. A role handed from one person to another tells both
+// in the same sweep, so while either still has a recent change both wait.
+// A change undone before then is no change, so it never reaches here.
+export function peopleToNotify(
+  roles: { told: RoleState; current: RoleState; changedAt: Date }[],
+  now: Date,
+  quietMs = NOTICE_QUIET_MS,
+) {
+  const changed = roles.map((role) => ({ ...role, people: roleChanges(role.told, role.current).map(([userId]) => userId) }))
+    .filter((role) => role.people.length);
+  const due = new Set(changed.flatMap((role) => role.people));
+  for (const role of changed)
+    if (now.getTime() - role.changedAt.getTime() < quietMs) for (const userId of role.people) due.delete(userId);
+  // A role shared with someone who waits makes everyone on it wait.
+  for (let settled = false; !settled;) {
+    settled = true;
+    for (const role of changed)
+      if (role.people.some((userId) => !due.has(userId)) && role.people.some((userId) => due.has(userId))) {
+        for (const userId of role.people) due.delete(userId);
+        settled = false;
+      }
+  }
+  return due;
+}
+
+const describe = (detail: ShiftDetail) => `${detail.eventTitle}, ${detail.date}, ${detail.position}${detail.time ? `, ${detail.time}` : ""}`;
 // The notification's lines, e.g. "New: Fall gala, 2026-12-12, Server, 4PM–11PM".
 export function changeLines(changes: ShiftChange[]) {
   const label = { new: "New", changed: "Changed", removed: "Removed" } as const;

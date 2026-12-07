@@ -4,7 +4,7 @@ import { addLocalDays, formatBusinessWeekdayDate, utcToBusinessTime } from "../.
 import { Plural, T, useCopy } from "../../app/copy";
 import { queryClient } from "../../app/queryClient";
 import { useResource } from "../../app/useResource";
-import { ErrorText, LoadingSkeleton } from "../../components/shared";
+import { ErrorText, LoadingSkeleton, RecordBubble } from "../../components/shared";
 import { Button } from "../../components/ui/button";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { scheduleApi } from "../../services/schedule";
@@ -19,16 +19,18 @@ const ALL = "all";
 const OPEN = "open";
 const today = () => utcToBusinessTime(new Date()).date;
 
+// A shift card: the event is a bubble that opens it (FLOW-663); a click
+// anywhere else on the card (or Enter on its role line) opens the assign picker.
+// Text wraps inside the card (FLOW-661).
 function RoleChip({ role, onPick }: { role: WeekRole; onPick: (role: WeekRole) => void }) {
   return (
-    <button type="button" className={`grid-role${role.assigneeId ? "" : " is-open"}`} draggable data-role-id={role.id}
+    <div className={`grid-role${role.assigneeId ? "" : " is-open"}`} draggable data-role-id={role.id}
       onDragStart={(event) => { event.dataTransfer.setData("text/plain", role.id); event.dataTransfer.effectAllowed = "move"; }}
-      onClick={() => onPick(role)}>
-      <strong>{role.eventTitle}</strong>
-      <span>{role.position}{role.time && <> · {role.time}</>}</span>
+      onClick={(event) => { if (!(event.target as Element).closest("a")) onPick(role); }}>
+      <RecordBubble kind="event" id={role.eventId}>{role.eventTitle}</RecordBubble>
+      <button type="button" className="grid-role-line">{role.position}{role.time && <> · {role.time}</>}</button>
       {!role.assigneeId && role.personName && <em className="grid-typed">{role.personName}</em>}
-      {role.pending && <span className="schedule-pending" title="Not published yet" aria-label="Not published yet" />}
-    </button>
+    </div>
   );
 }
 
@@ -116,7 +118,7 @@ export function ScheduleGrid() {
               return (
                 <tr key={person.id} data-person={person.id}>
                   <th scope="row">
-                    <span>{person.name}</span>{" "}
+                    <RecordBubble kind="person" id={person.id}>{person.name}</RecordBubble>{" "}
                     <small className="grid-person-count"><Plural id="schedule-grid.person.roles" count={count} one="{count} role" other="{count} roles" /></small>
                   </th>
                   {data.days.map((day) => (

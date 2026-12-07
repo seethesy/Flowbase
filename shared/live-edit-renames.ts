@@ -125,6 +125,8 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-665: assignments are live at once; Staffing › Schedule has no Publish.
+      "schedule.publish.button", "schedule.publish.done.one", "schedule.publish.done.other", "schedule.publish.nothing",
       // FLOW-666: the salesperson changes in Event details' Edit (no Change
       // button), and the Operations lead section uses the salesperson picker.
       "events.salesperson.change", "events.salesperson.unassign",

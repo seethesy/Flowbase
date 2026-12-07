@@ -10,8 +10,10 @@ import { seedUsers } from "../../../worker/db/seed";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 
 // Staffing › Schedule on the real Worker and database: My shifts (FLOW-410),
-// the staffing sheet (FLOW-617), the week Grid (FLOW-618), time off (FLOW-619)
-// and Publish (FLOW-620).
+// the staffing sheet (FLOW-617) in View and Edit (FLOW-663), the week Grid
+// (FLOW-618), time off (FLOW-619), wrapped cells (FLOW-661), record bubbles
+// (FLOW-662), the person filter's shift table (FLOW-664) and live assignments
+// with no Publish (FLOW-665).
 const staffUser = seedUsers.find((user) => user.role === "staff")!;
 const kitchenStaff = seedUsers.find((user) => user.role === "kitchen_staff")!;
 const gala = "c4100000-0000-4000-8000-0000000000f1";
@@ -23,6 +25,12 @@ const on = (days: number, time: string) => businessTimeToUtc(addLocalDays(today,
 const sectionOf = (page: Page, title: string) =>
   page.locator("section", { has: page.getByRole("heading", { name: title, exact: true }) }).last();
 const rowOf = (page: Page, id: string) => page.locator(`tr[data-event-id="${id}"]`);
+const editButton = (page: Page) => page.getByRole("button", { name: "Edit the schedule" });
+const doneButton = (page: Page) => page.getByRole("button", { name: "Done editing the schedule" });
+async function edit(page: Page) {
+  await editButton(page).click();
+  await expect(page.getByRole("region", { name: "Editing the schedule" })).toBeVisible();
+}
 
 // A Grid role dragged onto a cell: one DataTransfer carries it from dragstart
 // to the drop.
@@ -44,8 +52,9 @@ async function seedShifts() {
       { eventId: gala, kind: "event_day", startsAt: on(3, "16:00"), endsAt: on(3, "23:00") },
       { eventId: brunch, kind: "event_day", startsAt: on(10, "08:30"), endsAt: on(10, "13:00") },
     ]).returning({ id: s.eventShifts.id });
-    const told = (days: number, eventTitle: string, time: string) => ({ publishedAssigneeId: staffUser.id,
-      publishedDetail: { date: addLocalDays(today, days), position: "Server", time, eventTitle } });
+    // Already told (FLOW-665), so the notice sweep has nothing to send.
+    const told = (days: number, eventTitle: string, time: string) => ({ notifiedAssigneeId: staffUser.id,
+      notifiedDetail: { date: addLocalDays(today, days), position: "Server", time, eventTitle } });
     await db.insert(s.eventStaffSlots).values([
       { shiftId: galaShift.id, position: "Server", department: "service", assigneeId: staffUser.id, ...told(3, "Fall gala", "4PM–11PM") },
       { shiftId: galaShift.id, position: "Bartender", department: "bar", assigneeId: null, sortOrder: 1 },
@@ -54,7 +63,7 @@ async function seedShifts() {
   });
 }
 
-test("a staff member sees their published shifts and their availability, not the staffing sheet, and the API refuses it (FLOW-410 AC1, FLOW-617 AC9)", async ({ browser }) => {
+test("a staff member sees their shifts and their availability, not the staffing sheet, and the API refuses it (FLOW-410 AC1, FLOW-617 AC9)", async ({ browser }) => {
   await seedShifts();
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -70,6 +79,7 @@ test("a staff member sees their published shifts and their availability, not the
   await expect(mine.getByRole("row", { name: /Spring brunch/ })).toContainText("8:30 AM");
   await expect(page.getByRole("heading", { name: "Staffing sheet" })).toHaveCount(0);
   await expect(page.getByRole("radiogroup", { name: "View" })).toHaveCount(0);
+  await expect(editButton(page)).toHaveCount(0);
   const refused = await page.request.get("/api/schedule/sheet", { headers: { authorization } });
   expect(refused.status()).toBe(403);
   const write = await page.request.patch(`/api/schedule/sheet/events/${gala}`, { headers: { authorization }, data: { notes: "x" } });
@@ -82,6 +92,7 @@ test("the Admin plans the crew on the staffing sheet: phases, a role with its de
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/staffing/schedule");
   await expect(page.getByRole("heading", { name: "Staffing sheet" })).toBeVisible();
+  await edit(page);
   const row = rowOf(page, lunch);
   await expect(row).toBeVisible();
   // Phases.
@@ -111,7 +122,12 @@ test("the Admin plans the crew on the staffing sheet: phases, a role with its de
   await galaRow.getByLabel("Person", { exact: true }).nth(1).fill(staffUser.name);
   await galaRow.getByLabel("Person", { exact: true }).nth(1).press("Enter");
   await expect(page.getByRole("alert")).toHaveCount(0);
+  // The page opens in View again: Edit isn't remembered (FLOW-663 AC5).
   await page.reload();
+  await expect(editButton(page)).toBeVisible();
+  await expect(rowOf(page, lunch).locator("input, textarea")).toHaveCount(0);
+  await expect(rowOf(page, lunch)).toContainText("Bring the long tables");
+  await edit(page);
   const again = rowOf(page, lunch);
   await expect(again.getByLabel("Phase", { exact: true })).toHaveCount(2);
   await expect(again.getByLabel("Time", { exact: true })).toHaveValue("7AM–3PM");
@@ -120,26 +136,45 @@ test("the Admin plans the crew on the staffing sheet: phases, a role with its de
   // 1280×800 with the editor open: the toolbar and a row aren't crowded.
   await startEditing(page);
   await expect(page.getByRole("button", { name: "+ Add event" })).toBeVisible();
+  await expectNoCrowding(page.locator(".schedule-editing-bar"));
   await expectNoCrowding(page.locator(".sheet-toolbar").first());
   await expectNoCrowding(rowOf(page, lunch).locator(".sheet-role").first());
 });
 
-test("the Person filter shows one person's events and counts their shifts; All staff shows every event (FLOW-617 AC5)", async ({ page }) => {
+test("the Person filter shows one person's shifts as Date, Event, Role and time, Notes; Edit keeps the full rows; All staff shows every event (FLOW-617 AC5, FLOW-664)", async ({ page }) => {
   await seedShifts();
+  await browserDb((db) => db.update(s.events).set({ staffingNotes: "Load in by the side door" }).where(eq(s.events.id, gala)));
   await page.goto("/#/staffing/schedule");
   await expect(rowOf(page, lunch)).toBeVisible();
   await expect(page.getByTestId("sheet-count")).toHaveText("3 roles");
   await choose(page.getByLabel("Person filter"), staffUser.id);
+  // View: one row per event the person works, and nothing about anyone else.
+  const shifts = page.getByRole("table", { name: "Person's shifts" });
+  await expect(shifts.getByRole("columnheader")).toHaveText(["Date", "Event", "Role and time", "Notes"]);
   await expect(page.getByTestId("sheet-count")).toHaveText("2 shifts");
+  await expect(shifts.locator("tbody tr")).toHaveCount(2);
   await expect(rowOf(page, lunch)).toHaveCount(0);
+  await expect(rowOf(page, gala)).toContainText("Server");
+  await expect(rowOf(page, gala)).not.toContainText("Bartender");
+  await expect(rowOf(page, gala)).toContainText("Load in by the side door");
+  await expect(rowOf(page, gala).locator('.record-bubble[data-record-kind="event"]')).toHaveAttribute("href", new RegExp(`/events/${gala}$`));
+  await expect(page.locator('.sheet-toolbar .record-bubble[data-record-kind="person"]')).toHaveText(staffUser.name);
+  // Edit: the person's events in full, their roles highlighted.
+  await edit(page);
   await expect(rowOf(page, gala).locator(".sheet-role.is-highlighted")).toHaveCount(1);
+  await expect(rowOf(page, gala).locator(".sheet-role")).toHaveCount(2);
+  await doneButton(page).click();
   await choose(page.getByLabel("Person filter"), "all");
   await expect(rowOf(page, lunch)).toBeVisible();
+  await expect(page.getByRole("table", { name: "Staffing sheet" })).toBeVisible();
 });
 
 test("dragging over date cells selects rows; Delete rows asks, then moves the events to Deleted records (FLOW-617 AC6, AC7)", async ({ page }) => {
   await seedShifts();
   await page.goto("/#/staffing/schedule");
+  // + Add event and Delete rows live on the editing bar (FLOW-663).
+  await expect(page.getByRole("button", { name: "+ Add event" })).toHaveCount(0);
+  await edit(page);
   // + Add event makes a booked event, named in place.
   await page.getByRole("button", { name: "+ Add event" }).click();
   const name = page.getByLabel("Event name").and(page.locator(":focus"));
@@ -187,16 +222,21 @@ test("the Grid shows the week; a role is assigned by drag or by picking, and una
   const cell = page.locator(`tr[data-person="${kitchenStaff.id}"] td[data-day="${day}"]`);
   await dragRole(page, open, cell);
   await expect(cell.locator(".grid-role", { hasText: "Bartender" })).toBeVisible();
-  // The sheet and the event's Staff section show the same person.
+  // The sheet shows the same person, as a bubble in View.
   await page.getByRole("radio", { name: "List" }).click();
-  await expect(rowOf(page, gala).getByLabel("Person", { exact: true }).nth(1)).toHaveValue(kitchenStaff.name);
+  await expect(rowOf(page, gala).locator(".sheet-view-role", { hasText: "Bartender" }).locator('.record-bubble[data-record-kind="person"]'))
+    .toHaveText(kitchenStaff.name);
   await page.getByRole("radio", { name: "Grid" }).click();
   if (!(await cell.count()) || !(await cell.isVisible())) await page.getByRole("button", { name: "Next week" }).click();
   // Unassign by dragging back to Open shifts.
   await dragRole(page, cell.locator(".grid-role", { hasText: "Bartender" }), page.locator(`tr[data-person="open"] td[data-day="${day}"]`));
   await expect(open).toBeVisible();
+  // The event name is a link to the event; the role line opens the picker
+  // (FLOW-662, FLOW-663).
+  await expect(open.locator('.record-bubble[data-record-kind="event"]')).toHaveAttribute("href", new RegExp(`/events/${gala}$`));
+  await expect(page.locator(`tr[data-person="${kitchenStaff.id}"] th .record-bubble[data-record-kind="person"]`)).toHaveText(kitchenStaff.name);
   // Click and pick, from the keyboard.
-  await open.focus();
+  await open.locator(".grid-role-line").focus();
   await page.keyboard.press("Enter");
   await choose(page.getByRole("group", { name: "Assign role" }).getByLabel("Person", { exact: true }), staffUser.id);
   await expect(page.locator(`tr[data-person="${staffUser.id}"] td[data-day="${day}"] .grid-role`, { hasText: "Bartender" })).toBeVisible();
@@ -209,7 +249,7 @@ test("the Grid shows the week; a role is assigned by drag or by picking, and una
   await expectNoCrowding(page.locator(".schedule-grid .sheet-toolbar"));
 });
 
-test("a staff member marks a day off and the Grid greys it; assigned roles wait for Publish (FLOW-619 AC1, FLOW-620 AC1)", async ({ page, browser }) => {
+test("a staff member marks a day off and the Grid greys it; an assignment is live at once, with no Publish (FLOW-619 AC1, FLOW-665)", async ({ page, browser }) => {
   await seedShifts();
   const day = addLocalDays(today, 3);
   const context = await browser.newContext();
@@ -230,15 +270,150 @@ test("a staff member marks a day off and the Grid greys it; assigned roles wait 
   await expect(cell).toHaveClass(/is-off/);
   // Assigning someone who is off is allowed, with no warning (AC4).
   await dragRole(page, page.locator(".grid-role.is-open", { hasText: "Fall gala" }), cell);
-  await expect(cell.locator(".grid-role .schedule-pending")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Publish (1)" })).toBeEnabled();
+  await expect(cell.locator(".grid-role", { hasText: "Bartender" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Publish/ })).toHaveCount(0);
+  await expect(page.locator(".schedule-pending")).toHaveCount(0);
 
+  // My shifts shows the role straight away (FLOW-665 AC1).
   await staff.reload();
-  await expect(sectionOf(staff, "My shifts").getByRole("row", { name: /Fall gala/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Publish (1)" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Published. 1 person notified." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Publish (0)" })).toBeDisabled();
-  await staff.reload();
-  await expect(sectionOf(staff, "My shifts").getByRole("row", { name: /Fall gala/ })).toBeVisible();
+  await expect(sectionOf(staff, "My shifts").getByRole("row", { name: /Fall gala/ })).toContainText("Bartender");
+  // Nothing is told yet: the notice waits for 10 quiet minutes (AC2).
+  const slot = await browserDb(async (db) => db.select({ told: s.eventStaffSlots.notifiedAssigneeId }).from(s.eventStaffSlots)
+    .where(and(eq(s.eventStaffSlots.position, "Bartender"), eq(s.eventStaffSlots.assigneeId, kitchenStaff.id))));
+  expect(slot).toEqual([{ told: null }]);
   await context.close();
+});
+
+test("the sheet opens read-only in View; Edit shows the editing bar and inputs, Done goes back; bubbles open their record (FLOW-663, FLOW-662)", async ({ page }) => {
+  await seedShifts();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/staffing/schedule");
+  const sheet = page.getByRole("table", { name: "Staffing sheet" });
+  await expect(sheet).toBeVisible();
+  // View: plain text, no inputs, and no editing bar.
+  await expect(sheet.locator("input, textarea, select, [role='combobox']")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Editing the schedule" })).toHaveCount(0);
+  await expect(rowOf(page, gala).locator(".sheet-view-role", { hasText: "Bartender" })).toContainText("No one yet");
+  await expect(rowOf(page, gala).locator(".sheet-view-role", { hasText: "Server" }).locator('.record-bubble[data-record-kind="person"]'))
+    .toHaveText(staffUser.name);
+  await expectNoCrowding(page.locator(".sheet-toolbar").first());
+  // Edit: the editing bar and the inputs; Done goes back to View.
+  await edit(page);
+  await expect(rowOf(page, gala).getByLabel("Event name")).toHaveValue("Fall gala");
+  await expect(page.getByRole("button", { name: "+ Add event" })).toBeVisible();
+  // A change made in Edit shows in View without a reload (AC2).
+  await rowOf(page, gala).getByLabel("Notes", { exact: true }).fill("Coats go in the back room");
+  await rowOf(page, gala).getByLabel("Notes", { exact: true }).blur();
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await doneButton(page).click();
+  await expect(page.getByRole("region", { name: "Editing the schedule" })).toHaveCount(0);
+  await expect(sheet.locator("input, textarea")).toHaveCount(0);
+  await expect(rowOf(page, gala)).toContainText("Coats go in the back room");
+  // Switching to the Grid and back leaves Edit.
+  await edit(page);
+  await page.getByRole("radio", { name: "Grid" }).click();
+  await expect(editButton(page)).toHaveCount(0);
+  await page.getByRole("radio", { name: "List" }).click();
+  await expect(editButton(page)).toBeVisible();
+  // A typed person is plain text; a linked person opens their staff page (AC4).
+  await browserDb((db) => db.update(s.eventStaffSlots).set({ personName: "Dana or Leo" }).where(eq(s.eventStaffSlots.position, "Bartender")));
+  await page.reload();
+  const typed = rowOf(page, gala).locator(".sheet-view-role", { hasText: "Bartender" });
+  await expect(typed).toContainText("Dana or Leo");
+  await expect(typed.getByRole("link")).toHaveCount(0);
+  await rowOf(page, gala).locator(".sheet-view-role", { hasText: "Server" }).getByRole("link", { name: staffUser.name }).click();
+  await expect(page).toHaveURL(new RegExp(`#/staff/${staffUser.id}`));
+  await page.goBack();
+  // 1280×800 with the page editor open, in View (Edit: the planning test).
+  await startEditing(page);
+  await expectNoCrowding(page.locator(".sheet-toolbar").first());
+  await expectNoCrowding(rowOf(page, gala).locator(".sheet-view-role").first());
+});
+
+test("an event bubble on the sheet opens the event's page", async ({ page }) => {
+  await seedShifts();
+  await page.goto("/#/staffing/schedule");
+  const bubble = rowOf(page, gala).locator('.record-bubble[data-record-kind="event"]');
+  await expect(bubble).toHaveText("Fall gala");
+  await bubble.focus();
+  await expect(bubble).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`#/events/${gala}`));
+});
+
+test("long names and notes wrap: two-line event names, roles without ellipsis, Notes as tall as the row and growing (FLOW-661)", async ({ page }) => {
+  await seedShifts();
+  const longTitle = "Harborview autumn fundraiser dinner and silent auction night";
+  await browserDb((db) => db.update(s.events).set({ title: longTitle }).where(eq(s.events.id, gala)));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/staffing/schedule");
+  // View: the long name wraps inside its cell.
+  const viewName = rowOf(page, gala).locator('.record-bubble[data-record-kind="event"]');
+  await expect(viewName).toHaveText(longTitle);
+  const fits = (locator: Locator) => locator.evaluate((element) => {
+    const cell = element.closest("td, th")!.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return box.left >= cell.left - 1 && box.right <= cell.right + 1;
+  });
+  expect(await fits(viewName)).toBe(true);
+  await edit(page);
+  const row = rowOf(page, gala);
+  // Edit: the name box shows every word on two or more lines, nothing hidden.
+  const name = row.getByLabel("Event name");
+  const nameBox = await name.evaluate((element) => ({
+    lines: Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)),
+    hidden: element.scrollHeight - element.clientHeight,
+  }));
+  expect(nameBox.lines).toBeGreaterThanOrEqual(2);
+  expect(nameBox.hidden).toBeLessThanOrEqual(1);
+  // Role names show in full.
+  for (const pick of await row.locator(".sheet-role-pick").all()) {
+    const clipped = await pick.evaluate((element) =>
+      [element, ...element.querySelectorAll("*")].some((node) => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflow !== "visible"));
+    expect(clipped).toBe(false);
+  }
+  // Notes fill the row's height, grow with the text and shrink again.
+  const notes = row.getByLabel("Notes", { exact: true });
+  const heights = async () => notes.evaluate((element) => {
+    const cell = element.closest("td")!;
+    const style = getComputedStyle(cell);
+    return { notes: element.getBoundingClientRect().height,
+      room: cell.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) };
+  });
+  const empty = await heights();
+  expect(empty.notes).toBeGreaterThanOrEqual(empty.room - 2);
+  await notes.fill(Array.from({ length: 20 }, (_, i) => `Line ${i + 1} of the load-in plan`).join("\n"));
+  const full = await heights();
+  expect(full.notes).toBeGreaterThan(empty.notes);
+  expect(await notes.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+  await notes.blur();
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await notes.fill("Short");
+  expect((await heights()).notes).toBeLessThan(full.notes);
+
+  // Grid: a long event name wraps inside its card without spilling over.
+  await doneButton(page).click();
+  await page.getByRole("radio", { name: "Grid" }).click();
+  await expect(page.getByTestId("grid-week")).toBeVisible();
+  const card = page.locator(".grid-role", { hasText: "Harborview" }).first();
+  if (!(await card.count())) await page.getByRole("button", { name: "Next week" }).click();
+  await expect(card).toBeVisible();
+  expect(await card.evaluate((element) => {
+    const cell = element.closest("td")!.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return box.left >= cell.left - 1 && box.right <= cell.right + 1 && element.scrollWidth <= element.clientWidth + 1;
+  })).toBe(true);
+});
+
+test("on a phone the sheet stays readable in View and the Edit button is in reach (FLOW-663)", async ({ page }) => {
+  await seedShifts();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/staffing/schedule");
+  await expect(page.getByRole("table", { name: "Staffing sheet" })).toBeVisible();
+  await expect(editButton(page)).toBeInViewport();
+  await expectNoCrowding(page.locator(".sheet-toolbar").first());
+  // The page itself doesn't scroll sideways; a wide sheet scrolls in its block.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  await edit(page);
+  await expect(rowOf(page, gala).getByLabel("Event name")).toBeVisible();
 });

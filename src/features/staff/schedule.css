@@ -37,9 +37,14 @@
   text-align: left;
   vertical-align: top;
 }
-.sheet-table th:nth-child(1) { width: 9rem; }
-.sheet-table th:nth-child(2) { width: 24%; }
-.sheet-table th:nth-child(4) { width: 28%; }
+/* FLOW-661: text wraps inside its cell instead of spilling into the next. */
+.sheet-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sheet-table th:nth-child(1) { width: 8.5rem; }
+.sheet-table th:nth-child(2) { width: 21%; }
+.sheet-table th:nth-child(4) { width: 25%; }
 .sheet-table tr.is-selected td { background: var(--table-row-hover); }
 .sheet-date {
   cursor: pointer;
@@ -51,6 +56,7 @@
   color: var(--muted);
 }
 .sheet-date input { width: 100%; }
+/* FLOW-661: the event name wraps onto more lines instead of being cut off. */
 .sheet-title { width: 100%; font-weight: 600; }
 .sheet-internal {
   display: inline-flex;
@@ -73,10 +79,20 @@
   align-items: center;
   gap: 8px;
 }
+/* A narrow Staff column moves the time under the role instead of squeezing it. */
+.sheet-role { flex-wrap: wrap; }
 .sheet-phases input { flex: 1; min-width: 0; }
 .sheet-role > * { min-width: 0; }
-.sheet-person { flex: 1 1 8rem; }
-.sheet-time { flex: 0 1 7rem; }
+/* FLOW-661: every role box is wide enough for the longest role name; the
+   person box takes the rest and the time box keeps its size. */
+.sheet-role > .sheet-role-pick {
+  flex: none;
+  min-width: calc(var(--role-chars, 8) * 0.62em + 46px);
+  font-size: 12px;
+}
+.sheet-role-pick .fb-select { width: 100%; }
+.sheet-person { flex: 1 1 6rem; }
+.sheet-time { flex: 0 0 7rem; }
 .sheet-role.is-highlighted {
   outline: 2px solid var(--primary);
   border-radius: var(--radius);
@@ -93,21 +109,57 @@
   align-items: center;
   gap: 8px;
 }
+/* FLOW-661: Notes fills its row and grows with its text (AutoGrowTextarea). */
 .sheet-notes textarea { width: 100%; min-height: 4.5rem; }
 .sheet-delete-list { margin: 8px 0 0; padding-left: 1.2rem; }
-/* FLOW-620: a role whose assignment isn't published yet. */
-.schedule-pending {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--warning);
+
+/* View (FLOW-663): the same rows, read-only, like a printed staffing sheet. */
+.sheet-view-date { font-weight: 600; }
+.sheet-table--view .sheet-event > .record-bubble { margin-bottom: 4px; }
+.sheet-view-internal { margin-left: 6px; }
+.sheet-view-phases {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
 }
-.schedule-publish {
-  display: inline-flex;
+.sheet-view-roles {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.sheet-view-role {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
+}
+.sheet-view-time { color: var(--muted); white-space: nowrap; }
+.sheet-view-typed { color: var(--text); }
+.sheet-no-one { color: var(--warning); font-style: italic; }
+.sheet-view-notes { margin: 0; white-space: pre-wrap; }
+/* FLOW-664: one person's shifts. */
+.sheet-table--person th:nth-child(3) { width: 22%; }
+.sheet-person-role {
+  display: flex;
+  flex-direction: column;
+}
+/* The bar above the sheet while editing (FLOW-663). */
+.schedule-editing-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid #f3d48b;
+  border-radius: var(--radius);
+  background: #fffbeb;
+  font-size: 0.85rem;
 }
 
 /* Phone width: each row becomes a card (Date, Event, Staff, Notes). */
@@ -144,18 +196,28 @@
   vertical-align: top;
   text-align: left;
 }
+/* FLOW-661: names, event names and role lines wrap inside their column; the
+   card and its row grow taller instead of drawing over the next day. */
+.grid-table tbody th,
+.grid-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.grid-table tbody th .record-bubble { margin-bottom: 2px; }
 .grid-table thead th:first-child { width: 10rem; }
 .grid-table td { min-height: 3rem; }
 .grid-open-row th,
 .grid-open-row td { background: var(--soft); }
 .grid-table td.is-off { background: var(--table-head-bg); color: var(--muted); }
 .grid-off { display: block; font-size: 0.75rem; color: var(--muted); }
-.grid-person-count { color: var(--muted); }
+.grid-person-count { display: block; color: var(--muted); }
 .grid-role {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 2px;
   width: 100%;
+  min-width: 0;
   margin-bottom: 4px;
   padding: 4px 6px;
   border: 1px solid var(--border);
@@ -164,6 +226,18 @@
   font-size: 0.78rem;
   text-align: left;
   cursor: grab;
+}
+.grid-role-line {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 .grid-role.is-open { border-style: dashed; }
 .grid-typed { color: var(--muted); }

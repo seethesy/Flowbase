@@ -178,14 +178,20 @@ export const eventStaffSlots = pgTable(
     // and a free-text time ("7AM–3PM"); empty uses the shift's times.
     personName: text("person_name").notNull().default(""),
     timeText: text("time_text").notNull().default(""),
-    // FLOW-620: the assignment as last published. My shifts reads these, so an
-    // assignment is a draft until Publish; null when nobody was published.
+    // FLOW-620's published assignment. Unread since FLOW-665 removed Publish;
+    // dropped in a later release (migrations stay compatible with the serving version).
     publishedAssigneeId: uuid("published_assignee_id").references(() => users.id),
     publishedDetail: jsonb("published_detail").$type<{ date: string; position: string; time: string; eventTitle: string }>(),
+    // FLOW-665: what the person on the role was last told (null: nobody). The
+    // schedule notice sweep compares it with the role now and tells each person
+    // once their roles have been quiet for 10 minutes.
+    notifiedAssigneeId: uuid("notified_assignee_id").references(() => users.id),
+    notifiedDetail: jsonb("notified_detail").$type<{ date: string; position: string; time: string; eventTitle: string }>(),
   },
   (table) => [
     index("event_staff_slots_shift_idx").on(table.shiftId),
     index("event_staff_slots_published_idx").on(table.publishedAssigneeId),
+    index("event_staff_slots_notified_idx").on(table.notifiedAssigneeId),
     index("event_staff_slots_assignee_idx").on(table.assigneeId),
     uniqueIndex("event_staff_slots_proposal_key_idx")
       .on(table.proposalId, table.proposalSlotKey)
