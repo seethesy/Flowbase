@@ -136,7 +136,9 @@ for (const [index, role] of roles.entries()) {
     const all = ["admin", "technical", "sales_manager"].includes(role);
     const owned = role === "salesperson";
     expect([clientScope(who), leadScope(who), eventScope(who)]).toEqual(
-      all ? ["all", "all", "all"] : owned ? ["own", "own", "own"] : ["none", "none", "staffed"],
+      all ? ["all", "all", "all"] : owned ? ["own", "own", "own"]
+        // FLOW-689: Marketing reads every event.
+        : role === "marketing" ? ["none", "none", "all"] : ["none", "none", "staffed"],
     );
     expect(taskScope(who)).toBe(role === "part_time_staff" ? "own" : "all");
     expect(canCountItem(who, { kind: "consumable", subtype: "ingredient" })).toBe(
