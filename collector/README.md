@@ -104,7 +104,7 @@ repo and add these Actions secrets (names only here; values never enter Flowbase
 | Secret | What it is |
 | --- | --- |
 | `FLOWBASE_READ_TOKEN` | Fine-grained PAT with read-only access to `seethesy/Flowbase` contents |
-| `FLOWBASE_URL` | Optional. The Worker URL; defaults to the production Worker |
+| `FLOWBASE_URL` | Optional. The Worker URL; defaults to the production address, `https://acecrm.cloud` (FLOW-638) |
 | `INGEST_TOKEN_LEADS` | Same value as the Worker secret `INGEST_TOKEN_LEADS` |
 | `COLLECTOR_GMAIL_CLIENT_ID`, `COLLECTOR_GMAIL_CLIENT_SECRET` | The Google Cloud OAuth client (Desktop app) for the lead mailbox |
 | `COLLECTOR_GMAIL_REFRESH_TOKEN` | Printed by `src/email/authorize.ts` for the lead mailbox |
@@ -113,7 +113,7 @@ repo and add these Actions secrets (names only here; values never enter Flowbase
 | `COLLECTOR_STATE_KEY` | A long random string that encrypts saved sessions; needed only with browser sites |
 | `COLLECTOR_<SITE>_USERNAME`, `COLLECTOR_<SITE>_PASSWORD` | Each site's login, for `BARK`, `PERFECT_VENUE`, `WEDDINGPRO`, `EVENTECTIVE` (added as each site module lands) |
 | `COLLECTOR_<SITE>_BASE_URL` | Optional. Overrides a site's built-in origin; `off` turns the site off |
-| `GITHUB_BILLING_TOKEN` | Fine-grained PAT for the account's billing usage summary with Plan (read) permission. The ops workflow posts account-wide Actions minutes to Flowbase; without it, the usage metric is unavailable. |
+| `GH_BILLING_TOKEN` | Fine-grained PAT for the account's billing usage summary with Plan (read) permission. The ops workflow posts account-wide Actions minutes to Flowbase; without it, the usage metric is unavailable. Not `GITHUB_BILLING_TOKEN`: GitHub refuses secret names that start with `GITHUB_`. |
 
 The saved fixtures contain signed-in pages, not login forms. On an expired session,
 the modules submit credentials only when a conventional login form is visible. An

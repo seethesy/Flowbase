@@ -12,7 +12,9 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    // The Worker sees every request except the hashed build files, so pages on
+    // the old hosts can redirect to the app's address (FLOW-638, worker/canonical-host.ts).
+    "run_worker_first": ["/*", "!/assets/*"],
   },
   // No top-level Hyperdrive binding: plain `wrangler dev` and CI run without a
   // database and report "not_configured". Bindings are per environment.
@@ -37,6 +39,14 @@
     // Production database. Workers Builds deploys it from main (npm run deploy).
     "production": {
       "name": "flowbase",
+      // Custom domain (FLOW-638): the app's address is acecrm.cloud, www is a second
+      // host. The workers.dev address stays on forever: its pages redirect once
+      // APP_URL names acecrm.cloud, and /api/* (webhooks) keeps answering there.
+      "routes": [
+        { "pattern": "acecrm.cloud", "custom_domain": true },
+        { "pattern": "www.acecrm.cloud", "custom_domain": true },
+      ],
+      "workers_dev": true,
       "hyperdrive": [
         { "binding": "HYPERDRIVE", "id": "d6486e8ab1314d8ca1dbf5addf1036d0" },
       ],

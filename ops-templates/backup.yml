@@ -22,14 +22,14 @@ jobs:
       # ops-v1 is a tag the developer moves after reviewing script changes
       # (FLOW-175); see docs/restore.md → Update the scripts the ops repo runs.
       - name: Check out Flowbase ops-v1 (read-only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: seethesy/Flowbase
           ref: ops-v1
           path: flowbase
           token: ${{ secrets.FLOWBASE_READ_TOKEN }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: Install pg_dump 17 (matches the Supabase server version)

@@ -21,7 +21,7 @@ The workflow is split into parallel jobs (FLOW-285), so a PR takes about as long
 | Job | Runs | Postgres |
 |---|---|---|
 | `changes` | the tier, each suite's mode and the specs per shard (`scripts/select-tests.mjs`, `scripts/select-e2e.mjs`); its output gates `unit`, `db` and `e2e` | no |
-| `static` | `lint`, docs links, `db:check` (migration drift, no database needed), `build` (type-checks app and Worker, then bundles), chunk budget; each step runs even when an earlier one failed (FLOW-551) | no |
+| `static` | `lint`, docs links, the production dependency audit (`scripts/check-audit.mjs`, FLOW-648), `db:check` (migration drift, no database needed), `build` (type-checks app and Worker, then bundles), chunk budget; each step runs even when an earlier one failed (FLOW-551) | no |
 | `unit` | `npm test`, `npm run test:worker`, or `vitest related` for both configs; Worker Vitest runs even when frontend Vitest failed (FLOW-551) | no |
 | `db (1..2)` | full: about half of the DB test time each (`scripts/db-shards.mjs`), twice (second shuffled); `db (2)` then runs `db:seed`. Affected (a `shared/`, `drizzle/` or `worker/db/` change counts as full): one job, related DB tests, twice. Files run four at a time, each worker on its own database copy | one per job, in memory, durability off |
 | `spa` | `vite build` once per run, uploaded as the `spa-dist` artifact for the e2e shards (FLOW-552); starts with `changes` | no |
@@ -56,6 +56,10 @@ npm run test:e2e:ci -- <spec files of shard N>   # from scripts/select-e2e.mjs
 
 `npm run typecheck` and `npm run typecheck:worker` remain for local use.
 
+**Pinned actions and Dependabot (FLOW-646).** Every `uses:` in `.github/workflows/ci.yml` and `ops-templates/*.yml` names a full 40-character commit SHA, with its version as a comment (`actions/checkout@<sha> # v4.4.0`), so a moved or compromised tag can't change what runs in CI or in the ops workflows that hold production secrets. Never pin by tag (`@v4`). `.github/dependabot.yml` opens weekly update PRs: npm minor and patch updates grouped into one PR, each npm major update on its own, and all GitHub Actions updates grouped, with a small open-PR limit so CI isn't flooded. Dependabot keeps the SHA pins and their version comments current. Review a Dependabot PR like any other: read the release notes it links, let CI run, and squash merge it yourself. For an Actions update, also copy the new pins into the workflows of the `flowbase-ops` repo that came from `ops-templates/`.
+
+**Dependency audit (FLOW-648).** The `static` job runs `node scripts/check-audit.mjs`, which runs `npm audit --omit=dev` and fails on any high or critical advisory in a production dependency that isn't on the allowlist, `scripts/audit-allowlist.json`. Fix an advisory by upgrading the package, or with an entry under `overrides` in `package.json` when its parent hasn't released a fix. Allowlist it only when it can't be fixed yet and doesn't apply to Flowbase: an entry names the advisory `id` (GHSA), the `package`, its dependency `path`, the `reason` it doesn't apply, and a `review` date (YYYY-MM-DD). After the review date the entry stops counting and CI fails until someone reviews it again. The script prints a notice for an entry that no longer matches any advisory; remove it. To check locally: `node scripts/check-audit.mjs`.
+
 Manual workflow verification: push two commits to a PR while the first run is active and confirm cancellation; check the `node_modules` cache hits in `spa` and `e2e` on a subsequent run; open a Markdown-only PR and confirm the `e2e` shards are skipped and `ci-ok` passes. Flowbase is public, so its Actions runs on standard runners use no billed minutes; the account's 2,000 monthly free minutes apply to the private `flowbase-ops` repo and its schedules. Cloud setup and production deploy verification remain developer tasks.
 
 ## Local Playwright
@@ -88,10 +92,13 @@ After a restart, `brew services start postgresql@17` again if it is not set to s
 
 [Tokmizer](https://tokmizer.com/) shortens command output (test runs, builds, `git log`) before it reaches an agent; agents follow the rule in the [agent workflow](agents-workflow.md) §1.
 
-- **Claude Code, local:** `.claude/settings.json` turns it on for this repo from the `norwelltw/Tokmizer` GitHub marketplace; trust the folder and accept the plugin install once.
-- **Claude Code, cloud:** the cloud environment's setup script installs it as `tokmizer@tokmizer-local` from a local marketplace, because GitHub's marketplace is unreachable from cloud sessions.
-- **Codex:** one-time setup per machine: `npm install -g @tokmizer/plugin && tkr setup-codex && tkr telemetry off`, then approve the hook in `/hooks` and restart Codex.
+- **Version:** pinned to **1.2.8** everywhere (FLOW-647). No setting or install command here resolves to the latest release, so a new Tokmizer release never runs in a session until it has been reviewed.
+- **Claude Code, local:** `.claude/settings.json` turns it on for this repo from an inline `tokmizer` marketplace that names the npm package `@tokmizer/plugin` at exactly `1.2.8`. (The `norwelltw/Tokmizer` GitHub marketplace is not used: even pinned to a commit, its entry installs the npm package's latest release.) Trust the folder and accept the plugin install once.
+- **Claude Code, cloud:** the cloud environment's setup script installs it as `tokmizer@tokmizer-local` from a local marketplace, because GitHub's marketplace is unreachable from cloud sessions. Its install line names the same version: `npm install -g @tokmizer/plugin@1.2.8`. `tkr --version` in a fresh cloud session prints `1.2.8`.
+- **Codex:** one-time setup per machine: `npm install -g @tokmizer/plugin@1.2.8 && tkr setup-codex && tkr telemetry off`, then approve the hook in `/hooks` and restart Codex.
 - **Usage stats** are never sent from this repo. Tokmizer has no repo-level switch for stats alone, so the settings set `TOKMIZER_NETWORK=0` for Claude Code (no network at all, built-in rules only). On a machine where `tkr telemetry off` has been run, a developer may set `TOKMIZER_NETWORK` to `1` in `.claude/settings.local.json` to get rule updates. Savings stay on the machine; `tkr gain` shows them.
+
+**Updating Tokmizer.** Read the new release's changes (the `norwelltw/Tokmizer` release notes and the diff since `1.2.8`). If nothing in it is a concern, bump the version in one PR: `.claude/settings.json` (the plugin entry's `version` and its npm `version`) and every command in this section. After that PR merges, the developer updates the install line in the cloud environment's setup script to the same version (FLOW-657), and each machine re-runs its install command.
 
 ## Design tokens
 
@@ -166,7 +173,7 @@ Cloudflare Workers Builds deploys from the `production` branch (FLOW-548). CI's 
 2. `npm test` and `npm run test:worker`: the frontend and Worker unit tests (FLOW-173). The database (`test:db`) and browser (`test:e2e`) suites run only in CI, so a PR still has to be green before it merges.
 3. `npm run deploy:migrate`: refuses to run without `DATABASE_URL`, then applies committed Drizzle migrations to the production database with `drizzle-kit migrate`.
 4. `wrangler deploy --env production`: uploads and activates the new Worker version.
-5. `npm run deploy:verify` (`scripts/check-health.mjs`): calls `https://flowbase.sybertechlabs.workers.dev/api/health` and passes only when the body says `"database":"reachable"`. It retries 8 times, 5 seconds apart, while the new version activates. `HEALTH_URL`, `HEALTH_ATTEMPTS` and `HEALTH_RETRY_MS` override the defaults.
+5. `npm run deploy:verify` (`scripts/check-health.mjs`): calls `https://acecrm.cloud/api/health` (FLOW-638) and passes only when the body says `"database":"reachable"`. It retries 8 times, 5 seconds apart, while the new version activates. `HEALTH_URL`, `HEALTH_ATTEMPTS` and `HEALTH_RETRY_MS` override the defaults.
 
 If the build, a test or a migration fails, nothing is deployed and the previous version keeps serving. **A failed health check is different: the new version is already live** but cannot reach its database (`unreachable`, `not_configured` or no answer), and the Workers Builds log shows "Deploy verification failed". Check the `HYPERDRIVE` binding and the production database, or roll back (below). Drizzle applies the pending migrations in one transaction, so a failing migration leaves the schema as it was. Migrations run before the new code goes live, so they must stay compatible with the version currently serving (add columns and tables first; remove them in a later release).
 
@@ -198,6 +205,24 @@ npx wrangler rollback --env production
 To pick a specific version, list deployments with `npx wrangler deployments list --env production` and pass its version ID: `npx wrangler rollback <version-id> --env production`. Rollback does not undo migrations; fix forward with a new migration if the schema must change back.
 
 **Manual verification.** Merge a trivial change, then in the Cloudflare dashboard confirm the build log shows the build, the two test runs, migrate, deploy and the health check in that order, and that the new version is active. A failing step before `wrangler deploy` ends the build, so the active version in the dashboard stays the same.
+
+### Custom domain
+
+Production answers on three hosts (FLOW-638): `acecrm.cloud` and `www.acecrm.cloud`, the two Worker custom domains in `wrangler.jsonc`, and the old `flowbase.sybertechlabs.workers.dev`, which stays on for good (`workers_dev: true`). Dev is unchanged.
+
+- **Where the app lives** is the host of the `APP_URL` Worker secret, the same address email links and the Google Calendar callback use. Page requests (anything but `/api/*`) on the other two hosts answer `301` to the same path and query there; the browser keeps the `#/…` part. With `APP_URL` unset or naming another host, nothing redirects. The cutover (FLOW-639) sets `APP_URL` to `https://acecrm.cloud`; putting the old address back undoes it without a deploy.
+- **`/api/*` is never redirected** on any host: webhooks and the inquiry form POST there, and a 301 would turn a POST into a GET. Outside services can keep calling the old address.
+- **Old offline copies.** A browser that used the old address has its service worker, which answers page loads from its cache. On a redirecting host `/sw.js` answers with a replacement worker that clears those caches and unregisters once the open app applies it like any new version (never over unsaved edits, FLOW-325); the app's reload then reaches the Worker and lands on the new address.
+- The rules live in `worker/canonical-host.ts`. The Worker runs first for every request except the hashed build files (`run_worker_first: ["/*", "!/assets/*"]`), so it also sets `Cache-Control: no-cache` on `/`, `/index.html`, `/sw.js` and other HTML itself, matching `public/_headers`.
+
+Check after a deploy (PowerShell, any folder; `curl.exe`, not `curl`):
+
+```powershell
+curl.exe -s https://acecrm.cloud/api/health
+curl.exe -sI https://flowbase.sybertechlabs.workers.dev/settings?x=1
+```
+
+The first prints `"database":"reachable"`. Once `APP_URL` is `https://acecrm.cloud`, the second starts with `HTTP/1.1 301` and has `location: https://acecrm.cloud/settings?x=1`.
 
 ## Observability
 
