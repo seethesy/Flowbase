@@ -63,6 +63,29 @@ export async function afterResponse(c: AppContext, task: Promise<unknown>) {
   else await task;
 }
 
+// Database work after the response (FLOW-670): the BEO check and the production
+// scan's queueing, which the person who saved doesn't wait for. In Workers it runs
+// on a client of its own, because the request's shared client (FLOW-306) closes
+// with the response; where there is no execution context (tests, local requests)
+// it is awaited on the request's client. A failure goes to `failed`, never to the
+// response.
+export async function afterResponseDb(
+  c: AppContext,
+  withDb: RunWithDb,
+  run: (db: Db) => Promise<unknown>,
+  failed: (error: unknown) => void,
+) {
+  let ctx: { waitUntil: (promise: Promise<unknown>) => void } | undefined;
+  try {
+    ctx = c.executionCtx;
+  } catch {
+    // No execution context outside the Workers runtime.
+  }
+  const task = (ctx ? withDb : (c.get("db") ?? withDb))(c.env, run).then(() => undefined, failed);
+  if (ctx) ctx.waitUntil(task);
+  else await task;
+}
+
 // Runs a record function with the database and the signed-in actor (FLOW-192).
 // Each router makes one from its withDb option and uses it behind requireActor:
 //   const record = recordRunner(options.withDb);

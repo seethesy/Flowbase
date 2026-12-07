@@ -1,6 +1,7 @@
 import { kitchenMenuSchema, type KitchenLineInput, type KitchenLineUpdate } from "../../shared/kitchen-menu";
 import { planningProgressSchema, regeneratePreviewSchema } from "../../shared/planning";
 import {
+  pullLineSchema,
   pullListSchema,
   type PullLineInput,
   type PullLineUpdate,
@@ -13,7 +14,8 @@ import { rentalRequestSchema, type RentalRequestSettings } from "../../shared/re
 import { truckLogSchema, truckStatuses, type TruckAssignmentInput } from "../../shared/trucks";
 
 // Preparation steps, the pull list and the kitchen menu (FLOW-133/134/137). Every
-// change answers with the whole list or menu. FLOW-605: Regenerate always brings
+// change answers with the whole list or menu, except a pull line's edit and
+// check, which answer with that line (FLOW-670; withPullLine puts it in the list). FLOW-605: Regenerate always brings
 // back generated lines someone removed (restoreRemoved).
 const pull = (eventId: string, rest = "") => at("events", eventId, `pull-list${rest}`);
 const kitchen = (eventId: string, rest = "") => at("events", eventId, `kitchen-menu${rest}`);
@@ -43,9 +45,9 @@ export const preparationApi = {
   addPullLine: (eventId: string, input: PullLineInput) =>
     request(pullListSchema, pull(eventId, "/lines"), "POST", input),
   updatePullLine: (eventId: string, lineId: string, input: PullLineUpdate) =>
-    request(pullListSchema, pull(eventId, `/lines/${encodeURIComponent(lineId)}`), "PATCH", input),
+    request(pullLineSchema, pull(eventId, `/lines/${encodeURIComponent(lineId)}`), "PATCH", input),
   setPullStatus: (eventId: string, lineId: string, status: PullStatus) =>
-    request(pullListSchema, pull(eventId, `/lines/${encodeURIComponent(lineId)}/status`), "POST", { status }),
+    request(pullLineSchema, pull(eventId, `/lines/${encodeURIComponent(lineId)}/status`), "POST", { status }),
   removePullLine: (eventId: string, lineId: string) =>
     request(pullListSchema, pull(eventId, `/lines/${encodeURIComponent(lineId)}/archive`), "POST", {}),
   // FLOW-493: the Subitem for an "Each event picks" line.

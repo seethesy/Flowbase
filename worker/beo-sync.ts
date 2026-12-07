@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from "hono";
-import type { AppEnv, RunWithDb } from "./hono";
+import { afterResponseDb, type AppEnv, type RunWithDb } from "./hono";
+import type { Publish } from "./realtime";
 import { syncBeo } from "./records/beo/beo";
 
 // FLOW-144: after any successful write under /api/events/<id> (the event itself,
@@ -8,10 +9,14 @@ import { syncBeo } from "./records/beo/beo";
 // staff. The BEO's own routes check themselves. A failed check is logged and
 // never fails the edit that was already saved: the next check compares against
 // the same snapshot, so nothing is lost. Events without a BEO cost one query.
+//
+// FLOW-670: the check runs after the response (it assembles the whole BEO, which
+// a pull list check shouldn't wait for). When it records a change, a second
+// "changed" ping tells open BEO screens to show it.
 const eventPath = /^\/api\/events\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/(.*))?$/i;
 
 export const beoSync =
-  (withDb: RunWithDb | undefined): MiddlewareHandler<AppEnv> =>
+  (withDb: RunWithDb | undefined, publish?: Publish): MiddlewareHandler<AppEnv> =>
   async (c, next) => {
     await next();
     if (!withDb || ["GET", "HEAD", "OPTIONS"].includes(c.req.method) || c.res.status >= 400) return;
@@ -19,15 +24,21 @@ export const beoSync =
     if (!match || /^beo(\/|$)/.test(match[2] ?? "")) return;
     const actor = c.get("actor");
     if (!actor) return;
-    try {
-      await (c.get("db") ?? withDb)(c.env, (db) => db.transaction((tx) => syncBeo(tx, actor, match[1])));
-    } catch (error) {
-      console.error(
-        JSON.stringify({
-          event: "beo_sync_failed",
-          eventId: match[1],
-          message: error instanceof Error ? error.message : String(error),
-        }),
-      );
-    }
+    const eventId = match[1];
+    await afterResponseDb(
+      c,
+      withDb,
+      async (db) => {
+        const synced = await db.transaction((tx) => syncBeo(tx, actor, eventId));
+        if (synced?.changed) await publish?.(c.env, ["events"]);
+      },
+      (error) =>
+        console.error(
+          JSON.stringify({
+            event: "beo_sync_failed",
+            eventId,
+            message: error instanceof Error ? error.message : String(error),
+          }),
+        ),
+    );
   };

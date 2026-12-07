@@ -68,7 +68,7 @@ function ApprovalActions({ task, onChanged, onError }: { task: TaskSummary; onCh
     setBusy(true);
     onError("");
     try {
-      await tasksApi.update(task.id, { status });
+      await tasksApi.updateSummary(task.id, { status });
       onChanged();
     } catch (err) {
       onError((err as Error).message);
@@ -112,7 +112,7 @@ function QuickAssign({
         setBusy(true);
         onError("");
         try {
-          await tasksApi.update(task.id, {
+          await tasksApi.updateSummary(task.id, {
             assigneeIds: [person],
             ...(task.managers.length ? {} : { managerIds: [actor.userId] }),
           });

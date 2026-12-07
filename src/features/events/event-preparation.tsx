@@ -7,6 +7,7 @@ import type { FlowEvent } from "../../../shared/core-records";
 import type { RegeneratePreview } from "../../../shared/planning";
 import {
   isPullLineChecked,
+  mapPullLine,
   pullItemSuggestions,
   pullListCards,
   pullListKeys,
@@ -16,6 +17,7 @@ import {
   pullSuggestionLabels,
   searchPullLines,
   toggledPullStatus,
+  withPullLine,
   type PullLine,
   type PullListKey,
   type PullLineInput,
@@ -30,6 +32,7 @@ import { Button, FormField, LoadingSkeleton, Section, ErrorText } from "../../co
 import { preparationApi } from "../../services/preparation";
 import { allPages, eventsApi, inventoryApi, recipesApi, sectionsApi } from "../../services/core";
 import { queryClient } from "../../app/queryClient";
+import { mapRecords, optimistic } from "../../app/optimistic";
 import { staffApi } from "../../services/staff";
 import { tasksApi } from "../../services/tasks";
 import { utcToBusinessTime } from "../../../shared/time";
@@ -346,18 +349,35 @@ export function PullAddRow({
   );
 }
 
+// FLOW-669: a removed menu line leaves at once and comes back if the save fails.
+const removeKitchenLine = (eventId: string, lineId: string) => optimistic({
+  queries: { queryKey: ["event-kitchen-menu", eventId], exact: true },
+  apply: (cached) => mapRecords(cached, new Set([lineId]), () => null),
+  save: () => preparationApi.removeKitchenLine(eventId, lineId),
+  commit: (_cached, answer) => answer,
+  queue: `kitchen-line:${lineId}`,
+});
+
+// FLOW-669: a line's check, status and details show at once (lineChange); the
+// server's answer is that line (FLOW-670), and a failed save puts it back.
+type LineChange = (line: PullLine, expect: (line: PullLine) => PullLine, save: () => Promise<PullLine>) => Promise<void>;
+
 function PullLineRow({
   eventId,
   line,
   list,
   sections,
   change,
+  lineChange,
+  remove,
 }: {
   eventId: string;
   line: PullLine;
   list: PullList;
   sections: { id: string; name: string; archivedAt: string | null }[];
   change: (action: () => Promise<PullList>) => Promise<void>;
+  lineChange: LineChange;
+  remove: (line: PullLine) => Promise<void>;
 }) {
   const tbdPlaceholder = useCopy("event-preparation.event-pull-list-section.tbd.placeholder", "TBD");
   const unloadPlaceholder = useCopy("event-preparation.event-pull-list-section.unload.placeholder", "Unload at (buffet, bar…)");
@@ -369,7 +389,15 @@ function PullLineRow({
   const checkedBy = checked && line.statusBy && stamped
     ? `${pullStatusLabels[line.status]} by ${line.statusBy}, ${date(stamped.date)} ${time(stamped.time)}`
     : undefined;
-  const update = (input: PullLineUpdate) => void change(() => preparationApi.updatePullLine(eventId, line.id, input));
+  const update = (input: PullLineUpdate) => void lineChange(line, (current) => ({
+    ...current,
+    ...input,
+    ...(input.quantity !== undefined && { tbd: input.quantity === null }),
+    ...(input.sectionId !== undefined && { sectionName: sections.find((section) => section.id === input.sectionId)?.name ?? null }),
+  }), () => preparationApi.updatePullLine(eventId, line.id, input));
+  const setStatus = (status: PullStatus) => void lineChange(line,
+    (current) => ({ ...current, status, statusBy: null, statusAt: new Date().toISOString() }),
+    () => preparationApi.setPullStatus(eventId, line.id, status));
   return (
     <li data-status={line.status} data-checked={checked || undefined} data-tbd={line.tbd || undefined}>
       <button
@@ -379,7 +407,7 @@ function PullLineRow({
         aria-label={`Cross off ${line.name}`}
         title={checkedBy}
         disabled={!list.can.check}
-        onClick={() => void change(() => preparationApi.setPullStatus(eventId, line.id, toggledPullStatus(line.status)))}
+        onClick={() => setStatus(toggledPullStatus(line.status))}
       >
         {checked && <Check size={14} aria-hidden />}
       </button>
@@ -446,7 +474,7 @@ function PullLineRow({
         </Button>
       )}
       {/* FLOW-605: a remove × on each line; Regenerate brings a generated one back. */}
-      {line.canRemove && <RemoveButton name={line.name} onRemove={() => void change(() => preparationApi.removePullLine(eventId, line.id))} />}
+      {line.canRemove && <RemoveButton name={line.name} onRemove={() => void remove(line)} />}
       {manage && details && (
         <div className="pull-line-details" role="group" aria-label={`Details of ${line.name}`}>
           <Dropdown
@@ -481,7 +509,7 @@ function PullLineRow({
           <Dropdown
             aria-label={`Status of ${line.name}`}
             value={line.status}
-            onChange={(e) => void change(() => preparationApi.setPullStatus(eventId, line.id, e.target.value as PullStatus))}
+            onChange={(e) => setStatus(e.target.value as PullStatus)}
           >
             {pullStatuses.map((status) => (
               <option key={status} value={status}>
@@ -572,6 +600,26 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
   const manage = data.can.manage;
   const edit = data.can.edit;
   const change = (action: () => Promise<PullList>) => run(async () => list.replace(await action()));
+  // FLOW-669: one line's change, shown at once; saves for the same line wait
+  // for each other.
+  const queryKey = ["event-pull-list", event.id];
+  const lineChange: LineChange = (line, expect, save) => run(() => optimistic({
+    queries: { queryKey, exact: true },
+    apply: (cached) => mapPullLine(cached as PullList, line.id, expect),
+    save,
+    commit: (cached, answer) => withPullLine(cached as PullList, answer),
+    queue: `pull-line:${line.id}`,
+  }));
+  const removeLine = (line: PullLine) => run(() => optimistic({
+    queries: { queryKey, exact: true },
+    apply: (cached) => {
+      const current = cached as PullList;
+      return { ...current, lists: current.lists.map((each) => ({ ...each, lines: each.lines.filter((entry) => entry.id !== line.id) })) };
+    },
+    save: () => preparationApi.removePullLine(event.id, line.id),
+    commit: (_cached, answer) => answer,
+    queue: `pull-line:${line.id}`,
+  }));
   const found = data.lists.find((each) => each.list === key);
   // FLOW-492: a list the viewer doesn't pull isn't sent; its card isn't shown.
   if (!found) return null;
@@ -701,6 +749,8 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
               list={data}
               sections={sections.data ?? []}
               change={change}
+              lineChange={lineChange}
+              remove={removeLine}
             />
           ))}
         </ul>
@@ -928,7 +978,7 @@ function EventMenuCard({ event }: { event: FlowEvent }) {
                 </td>
                 {data.canEdit && (
                   <td>
-                    <RemoveButton name={line.name} onRemove={() => void change(() => preparationApi.removeKitchenLine(event.id, line.id))} />
+                    <RemoveButton name={line.name} onRemove={() => void run(() => removeKitchenLine(event.id, line.id))} />
                   </td>
                 )}
               </tr>
@@ -1072,7 +1122,7 @@ function KitchenMenuView({ event }: { event: FlowEvent }) {
                   <Button
                     variant="destructive-ghost"
                     aria-label={`Remove ${line.name}`}
-                    onClick={() => void change(() => preparationApi.removeKitchenLine(event.id, line.id))}
+                    onClick={() => void run(() => removeKitchenLine(event.id, line.id))}
                   >
                     <Trash2 size={14} />
                   </Button>

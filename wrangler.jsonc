@@ -8,6 +8,11 @@
   // Retain application logs, whose intake paths are masked in worker/app.ts.
   "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "invocation_logs": false } },
   "compatibility_flags": ["nodejs_compat"],
+  // FLOW-670: Smart Placement runs the Worker near the database (each save makes
+  // several round trips to it) instead of near the person. Every environment
+  // inherits it. With run_worker_first, page and asset requests go to the placed
+  // Worker too; hashed assets are cached by the browser after the first load.
+  "placement": { "mode": "smart" },
   // The one Cron Trigger (FLOW-27): each run processes a small batch of due jobs.
   "triggers": { "crons": ["*/5 * * * *"] },
   "assets": {

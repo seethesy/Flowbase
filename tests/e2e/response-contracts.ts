@@ -37,7 +37,7 @@ import { eventTimelineSchema } from "../../shared/event-timeline";
 import { kitchenMenuSchema } from "../../shared/kitchen-menu";
 import { planningProgressSchema, regeneratePreviewSchema } from "../../shared/planning";
 import { productionListSchema, productionOverviewSchema } from "../../shared/production";
-import { pullListSchema } from "../../shared/pull-list";
+import { pullLineSchema, pullListSchema } from "../../shared/pull-list";
 import { readinessCheckSchema } from "../../shared/readiness";
 import { rentalRequestSchema } from "../../shared/rental-requests";
 import { truckLogSchema } from "../../shared/trucks";
@@ -109,6 +109,7 @@ import {
   applyTemplateResultSchema,
   taskDashboardSchema,
   taskAssignmentSchema,
+  taskBulkArchiveResultSchema,
   taskSchema,
   taskSummarySchema,
   taskTemplateSchema,
@@ -140,6 +141,7 @@ export function responseSchema(
   path: string,
   method: string,
   status: number,
+  query: URLSearchParams = new URLSearchParams(),
 ): z.ZodType {
   if (status >= 400) return apiErrorSchema;
   const [, , resource, id, action] = path.split("/");
@@ -311,6 +313,9 @@ export function responseSchema(
     if (action === "planning") return path.includes("/planning/outputs/") ? regeneratePreviewSchema : planningProgressSchema;
     if (action === "trucks") return truckLogSchema;
     if (action === "closeout") return closeoutSchema;
+    // FLOW-670: a pull line's edit and check answer with that line.
+    if (action === "pull-list" && /\/pull-list\/lines\/[^/]+(\/status)?$/.test(path) && ["PATCH", "POST"].includes(method))
+      return pullLineSchema;
     if (action === "pull-list" || action === "kitchen-menu")
       return path.endsWith("/regenerate/preview")
         ? regeneratePreviewSchema
@@ -426,7 +431,11 @@ export function responseSchema(
       return !action && method === "GET" ? taskTemplateSchema.array() : taskTemplateSchema;
     }
     if (action === "assignments") return taskAssignmentSchema.array();
+    // FLOW-670: many tasks archived or restored in one request.
+    if ((id === "archive" || id === "restore") && !action) return taskBulkArchiveResultSchema;
     if (action === "archive" || action === "restore") return z.object({ id: z.string(), archived: z.boolean() });
+    // FLOW-670: a list's edit asks for the row it shows.
+    if (!action && method === "PATCH" && query.get("view") === "summary") return taskSummarySchema;
     return !id && method === "GET" ? taskSummarySchema.array() : taskSchema;
   }
   if (resource === "sops")

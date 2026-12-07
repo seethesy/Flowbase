@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   isPullLineChecked,
+  mapPullLine,
+  pullListFlags,
+  withPullLine,
+  type PullLine,
+  type PullList,
   pullItemSuggestions,
   pullLineInputSchema,
   pullListCards,
@@ -77,5 +82,50 @@ describe("pull list card (FLOW-478)", () => {
     expect(pullItemSuggestions(items, "chaf").map((i) => i.name)).toEqual(["Chafing dish", "Gold chafer"]);
     expect(pullItemSuggestions(items, "")).toEqual([]);
     expect(pullItemSuggestions(items, "a", 2)).toHaveLength(2);
+  });
+});
+
+// FLOW-670: a line's edit or check answers with that line; the browser puts it
+// into the list it shows and works out the list's flags the way the API does.
+describe("withPullLine (FLOW-670)", () => {
+  const line = (id: string, name: string, list: "rental" | "bar" | "misc", extra: Partial<PullLine> = {}): PullLine => ({
+    id, truckId: null, list, itemId: null, name, sectionId: null, sectionName: null, quantity: 1, tbd: false, notes: "",
+    unload: "", status: "to_pull", setupDay: false, generated: false, edited: false, addedBy: null, statusBy: null,
+    statusAt: null, canRemove: true, subitemChoices: null, shortfall: null, suggestions: [], ...extra,
+  });
+  const ids = ["e0000000-0000-4000-8000-000000000001", "e0000000-0000-4000-8000-000000000002", "e0000000-0000-4000-8000-000000000003"];
+  const data = (): PullList => ({
+    eventId: itemId, exists: true, scheduledAt: "2026-12-10T14:00:00.000Z", scheduledDate: "2026-12-10", scheduledTime: "09:00",
+    missingSchedule: false, tbdCount: 0, generatedAt: null,
+    lists: [
+      { list: "rental", label: "Rental", hidden: false, pullers: [{ id: ids[2], name: "Pat" }], lines: [line(ids[0], "Chairs", "rental"), line(ids[1], "Tables", "rental")] },
+      { list: "bar", label: "Bar", hidden: false, pullers: [], lines: [] },
+      { list: "misc", label: "Misc", hidden: false, pullers: [{ id: ids[2], name: "Pat" }], lines: [] },
+    ],
+    can: { manage: true, edit: true, add: true, check: true },
+  });
+
+  it("replaces the line in place", () => {
+    const next = withPullLine(data(), line(ids[0], "Chairs", "rental", { status: "pulled" }));
+    expect(next.lists[0].lines.map((entry) => [entry.name, entry.status])).toEqual([["Chairs", "pulled"], ["Tables", "to_pull"]]);
+  });
+
+  it("moves a line to its new list by name and recomputes the flags", () => {
+    const next = withPullLine(data(), line(ids[1], "Tables", "bar", { quantity: null, tbd: true }));
+    expect(next.lists[0].lines.map((entry) => entry.name)).toEqual(["Chairs"]);
+    expect(next.lists[1].lines.map((entry) => entry.name)).toEqual(["Tables"]);
+    // The Bar list now has a line and no puller; one line has no quantity.
+    expect(next).toMatchObject({ missingSchedule: true, tbdCount: 1 });
+  });
+
+  it("changes a line as the person expects while its save is under way", () => {
+    const next = mapPullLine(data(), ids[1], (entry) => ({ ...entry, status: "pulled" }));
+    expect(next.lists[0].lines[1].status).toBe("pulled");
+    expect(mapPullLine(data(), "e0000000-0000-4000-8000-000000000099", (entry) => entry)).toEqual(data());
+  });
+
+  it("works out the flags as the API does", () => {
+    expect(pullListFlags(null, data().lists)).toEqual({ missingSchedule: true, tbdCount: 0 });
+    expect(pullListFlags("2026-12-10T14:00:00.000Z", data().lists)).toEqual({ missingSchedule: false, tbdCount: 0 });
   });
 });

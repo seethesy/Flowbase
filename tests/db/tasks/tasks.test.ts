@@ -153,6 +153,49 @@ describe("service API", () => {
     expect((await lead.call("POST", `/api/tasks/${task.id}/restore`)).status).toBe(200);
     expect((await admin.send<Task>("GET", `/api/tasks/${task.id}`)).assignees.map((person) => person.id)).toEqual([people.pat]);
   });
+  // FLOW-670: a table's Delete is one request and one transaction; Undo too.
+  it("FLOW-670: archives and restores many tasks in one request, skipping those the caller may not delete", async () => {
+    // Pat (part-time, no tasks.delegate) may delete only tasks Pat created or manages.
+    const mine = await newTask({ title: "Fold napkins", assigneeIds: [people.pat] }, pat);
+    const also = await newTask({ title: "Count forks", assigneeIds: [people.pat] }, pat);
+    const theirs = await newTask({ title: "Polish urns", assigneeIds: [people.pat], managerIds: [people.admin] }, admin);
+    const result = await pat.send<{ done: string[]; skipped: { id: string; name: string; reason: string }[] }>(
+      "POST", "/api/tasks/archive", { ids: [mine.id, also.id, theirs.id] }, 200);
+    expect(result.done.sort()).toEqual([mine.id, also.id].sort());
+    expect(result.skipped).toMatchObject([{ id: theirs.id, name: "Polish urns" }]);
+    expect((await admin.call("GET", `/api/tasks/${mine.id}`)).status).toBe(404);
+    expect((await admin.call("GET", `/api/tasks/${theirs.id}`)).status).toBe(200);
+    const archived = await db.select().from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityType, "task"), eq(schema.auditLog.action, "archive")));
+    expect(archived.map((row) => row.entityId).sort()).toEqual([mine.id, also.id].sort());
+    expect(archived.every((row) => Object.keys(row.changes).join() === "archivedAt")).toBe(true);
+
+    const undone = await pat.send<{ done: string[] }>("POST", "/api/tasks/restore", { ids: [mine.id, also.id] }, 200);
+    expect(undone.done.sort()).toEqual([mine.id, also.id].sort());
+    expect((await admin.send<Task>("GET", `/api/tasks/${mine.id}`)).title).toBe("Fold napkins");
+    expect((await lead.call("POST", "/api/tasks/archive", { ids: [] })).status).toBe(400);
+  });
+
+  // FLOW-670: a list's edit answers with the row it shows, not the whole task.
+  it("FLOW-670: answers a list's edit with the task summary, and audits the change once", async () => {
+    const task = await newTask({ title: "Stack chairs", assigneeIds: [people.casey], checklist: ["Rows of ten"] });
+    await casey.send<Task>("POST", `/api/tasks/${task.id}/comments`, { body: "On it." });
+    const summary = await casey.send<TaskSummary & { comments?: unknown }>("PATCH", `/api/tasks/${task.id}?view=summary`, { status: "done" }, 200);
+    expect(summary).toMatchObject({ id: task.id, status: "done", checklistTotal: 1, completedBy: { id: people.casey } });
+    expect(summary.comments).toBeUndefined();
+    const [update] = await db.select().from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, task.id), eq(schema.auditLog.action, "update")));
+    expect(Object.keys(update.changes).sort()).toEqual(["completedAt", "completedBy", "status"]);
+    // A change of people records the people as saved.
+    await admin.send<Task>("PATCH", `/api/tasks/${task.id}?view=summary`, { assigneeIds: [people.pat, people.casey] }, 200);
+    const rows = await db.select().from(schema.auditLog)
+      .where(and(eq(schema.auditLog.entityId, task.id), eq(schema.auditLog.action, "update")))
+      .orderBy(asc(schema.auditLog.createdAt));
+    expect(rows.at(-1)?.changes).toEqual({
+      assigneeIds: { before: [people.casey], after: [people.casey, people.pat].sort() },
+    });
+  });
+
   it("FLOW-324: copies active Admins or configured people onto each new task", async () => {
     const first = await pat.send<Task>("POST", "/api/tasks", { title: "Set out glasses" });
     expect(first.managers.map((person) => person.id).sort()).toEqual([people.admin, people.lead].sort());
