@@ -189,8 +189,7 @@ test("a Person client takes its POC's name, and renaming the POC renames it (FLO
 });
 
 // FLOW-372: one page of cards, no tabs or Proposal tracker; Client facts (FLOW-607) edits
-// in place; the Salesperson picker lists Admin, Sales Manager, Salesperson and
-// Marketing users only.
+// in place; the Salesperson picker lists people by their role's levels (FLOW-688).
 test("client page: cards on one page, Client facts edits in place", async ({ page }) => {
   await seedRecords({ clients: [juniper()] });
   await page.goto(`/#/clients/${juniper().id}`);
@@ -207,11 +206,10 @@ test("client page: cards on one page, Client facts edits in place", async ({ pag
 
   await page.getByTitle("Salesperson", { exact: true }).click();
   const options = await page.getByRole("listbox").last().getByRole("option").allTextContents();
-  const named = seedUsers.filter((user) => user.role !== "admin");
-  for (const user of named) {
-    const offered = ["sales_manager", "salesperson", "marketing"].includes(user.role);
-    expect(options.some((text) => text.includes(user.name)), `${user.role} ${user.name}`).toBe(offered);
-  }
+  // FLOW-688: the picker follows each role's Leads and Events levels; seeded,
+  // every role can own events, so every active person with an account is offered.
+  for (const user of seedUsers.filter((user) => user.role !== "admin"))
+    expect(options.some((text) => text.includes(user.name)), `${user.role} ${user.name}`).toBe(true);
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.getByTitle("Tags", { exact: true })).toHaveText("vip, gala");
