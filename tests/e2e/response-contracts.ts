@@ -6,6 +6,7 @@ import { z } from "zod";
 import { operationalReportSchema } from "../../shared/operational-reports";
 import { homeDashboardSchema } from "../../shared/home-dashboard";
 import { apiErrorSchema, healthSchema } from "../../shared/api";
+import { connectionsSchema } from "../../shared/connections";
 import { copyOverridesSchema } from "../../shared/copy";
 import { orphansSchema } from "../../shared/live-edit-orphans";
 import { savedLayoutSchema } from "../../shared/layout";
@@ -173,6 +174,8 @@ export function responseSchema(
   if (resource === "operational-reports") return operationalReportSchema;
   if (resource === "admin" && id === "usage") return z.array(z.object({ percent: z.number().nullable() }));
   if (resource === "admin" && id === "collector-health") return z.array(z.object({ status: z.string() }));
+  // Settings › Connections (FLOW-627).
+  if (resource === "admin" && id === "connections") return connectionsSchema;
   if (resource === "admin" && id === "sms-outbox") return z.array(z.object({ id: z.string(), status: z.string() }));
   if (resource === "admin" && ["jobs", "ingest-receipts"].includes(id ?? "")) return z.array(z.unknown());
   if (resource === "auth")

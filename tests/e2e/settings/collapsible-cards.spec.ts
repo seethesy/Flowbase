@@ -12,7 +12,11 @@ test("every Settings card folds to its title bar and back, by mouse and keyboard
   for (const [view, titles] of [
     ["Company", ["Company profile", "Email settings", "Defaults", "SMS settings"]],
     ["Staff", ["Invite a user", "Staff access", "Roles", "Areas", "Time tracking"]],
-    ["Records", ["Lists", "Per-guest ratio defaults", "Fields", "Categories and types", "Locations", "Imports"]],
+    // FLOW-626: Records' cards on their new tabs.
+    ["Lists", ["Lists"]],
+    ["Events", ["Fields"]],
+    ["Inventory", ["Per-guest ratio defaults", "Categories and types", "Locations"]],
+    ["Imports", ["Imports"]],
     ["History", ["Deleted records", "Archived roles", "Recent changes"]],
   ] as const) {
     await page.getByRole("tab", { name: view, exact: true }).click();

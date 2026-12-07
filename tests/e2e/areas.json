@@ -256,6 +256,8 @@
         "shared/imports.ts",
         "shared/layout-deletion.ts",
         "shared/layout-editability.ts",
+        "shared/settings-tabs.ts",
+        "shared/connections.ts",
         "shared/navigation-layout.ts",
         "shared/navigation-layout-schema.ts",
         "shared/layout-palette.ts",

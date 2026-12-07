@@ -43,3 +43,28 @@ export const collectorRunSchema = z.object({
   message: z.string().max(1000).default(""),
 });
 export type CollectorRun = z.input<typeof collectorRunSchema>;
+
+// The email run's counts (FLOW-627 shows them on Settings › Connections).
+export type EmailRunCounts = { read: number; imported: number; unrecognized: number };
+// The lead collector's Gmail run (collector/src/email/run.ts) reports its
+// counts in its message: "12 emails read, 3 leads, 2 not recognized (bark: 2)."
+export function emailRunSummary(counts: { emails: number; leads: number; invalid: number }, unrecognized: Record<string, number>): string {
+  const unrecognizedTotal = Object.values(unrecognized).reduce((sum, n) => sum + n, 0);
+  return (
+    `${counts.emails} emails read, ${counts.leads} leads` +
+    (unrecognizedTotal
+      ? `, ${unrecognizedTotal} not recognized (${Object.entries(unrecognized)
+          .map(([site, n]) => `${site}: ${n}`)
+          .join(", ")})`
+      : "") +
+    (counts.invalid ? `, ${counts.invalid} invalid` : "") +
+    "."
+  );
+}
+// Those counts read back from a run's message; null when it holds none (a run
+// that stopped before reading).
+export function emailRunCounts(message: string): EmailRunCounts | null {
+  const match = /(\d+) emails read, (\d+) leads(?:, (\d+) not recognized)?/.exec(message);
+  if (!match) return null;
+  return { read: Number(match[1]), imported: Number(match[2]), unrecognized: Number(match[3] ?? 0) };
+}

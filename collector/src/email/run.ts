@@ -4,6 +4,7 @@ import {
   type CollectedLead,
   type CollectorRun,
   type CollectorRunStatus,
+  emailRunSummary,
 } from "../../../shared/collector.ts";
 import { leadRecordId, type Ingest } from "../ingest.ts";
 import { GmailAuthError, type Mailbox } from "./gmail.ts";
@@ -84,15 +85,7 @@ export async function runEmailCollector(options: EmailRunOptions): Promise<Colle
     message = error instanceof Error ? error.message : "The mailbox could not be read.";
   }
   const unrecognizedTotal = Object.values(unrecognized).reduce((sum, n) => sum + n, 0);
-  const summary =
-    `${counts.emails} emails read, ${counts.leads} leads` +
-    (unrecognizedTotal
-      ? `, ${unrecognizedTotal} not recognized (${Object.entries(unrecognized)
-          .map(([site, n]) => `${site}: ${n}`)
-          .join(", ")})`
-      : "") +
-    (counts.invalid ? `, ${counts.invalid} invalid` : "") +
-    ".";
+  const summary = emailRunSummary(counts, unrecognized);
   if (unrecognizedTotal) log({ event: "collector_email_unrecognized", ...unrecognized });
   const run: CollectorRun = {
     sourceRecordId: `${runId}:${EMAIL_SITE}`,

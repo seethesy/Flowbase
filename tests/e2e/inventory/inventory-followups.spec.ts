@@ -92,7 +92,7 @@ test("Imports shows the Recent imports table of the preview and opens a record r
   await browserDb((db) => db.insert(importLogs).values({ module: "test_rentals", fileName: "synthetic-rentals.csv",
     status: "completed", rowCount: 4, created: 2, updated: 1, skipped: 0, failed: 1,
     createdBy: admin.id, updatedBy: admin.id }));
-  await page.goto("/#/settings?view=records");
+  await page.goto("/#/settings?view=imports");
   const cards = page.getByRole("list", { name: "Importers" });
   await expect(cards.getByRole("listitem").filter({ hasText: "Test rentals" })).toContainText(`by ${adminName}`);
 

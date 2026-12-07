@@ -10,7 +10,7 @@ import * as s from "../../../worker/db/schema";
 const bar = (name: string, onHand: number) => consumable(name, { subtype: "bar", unit: "each", onHand });
 
 async function openRecords(page: Page) {
-  await page.goto("/#/settings?view=records");
+  await page.goto("/#/settings?view=inventory");
   await page.getByRole("heading", { name: "Drink packages" }).scrollIntoViewIfNeeded();
 }
 

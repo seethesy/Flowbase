@@ -150,7 +150,7 @@ function ImportModulePage() {
         subtitle={<T id="imports.import-page.choose-a-csv-or-excel">Choose a CSV or Excel (.xlsx) file. Nothing is saved until you import.</T>}
       >
         <Button asChild variant="outline">
-          <Link to="/settings?view=records"><T id="imports.import-page.all-imports">All imports</T></Link>
+          <Link to="/settings?view=imports"><T id="imports.import-page.all-imports">All imports</T></Link>
         </Button>
       </PageHeader>
       {module.error ? (
@@ -668,7 +668,7 @@ function ImportLogTable({
   );
   const modules = useResource(["imports", "modules"], () => importsApi.modules());
   const layout = usePageLayoutContext();
-  const tableMode = layout?.pageKey === "settings.records" && Boolean(layout.editing || layout.doc?.tables["settings.import-log"]);
+  const tableMode = layout?.pageKey === "settings.imports" && Boolean(layout.editing || layout.doc?.tables["settings.import-log"]);
   const navigate = useNavigate();
   const columns: ColumnDef<ImportLog, unknown>[] = [
     { accessorKey: "createdAt", header: "Date", cell: ({ row }) => dateTimeLabel(row.original.createdAt) },
@@ -743,7 +743,7 @@ function ImportLogRecord() {
         subtitle={<T id="imports.import-log-detail.read-only">Import records are kept as history and can't be edited or deleted.</T>}
       >
         <Button asChild variant="outline">
-          <Link to="/settings?view=records"><T id="imports.import-page.all-imports">All imports</T></Link>
+          <Link to="/settings?view=imports"><T id="imports.import-page.all-imports">All imports</T></Link>
         </Button>
       </PageHeader>
       <PageGrid pageKey="imports.log">
