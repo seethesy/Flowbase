@@ -10,11 +10,25 @@ export type ReceiptRow = typeof ingestReceipts.$inferSelect;
 
 // Stores the raw payload once per source record and queues its processing job in
 // the same transaction. A repeat of the same record returns the first receipt.
+type ReceiptInput = { source: string; sourceRecordId: string; body: string };
+type ReceiptLimit = { clientKey: string; windowSeconds: number; perClient: number; total: number };
+type StoredReceipt = { receiptId: string; duplicate: boolean };
+export function storeReceipt(db: Db, input: ReceiptInput): Promise<StoredReceipt>;
+export function storeReceipt(db: Db, input: ReceiptInput, limit: ReceiptLimit | undefined): Promise<StoredReceipt | undefined>;
 export function storeReceipt(
   db: Db,
-  input: { source: string; sourceRecordId: string; body: string },
-): Promise<{ receiptId: string; duplicate: boolean }> {
+  input: ReceiptInput,
+  limit?: ReceiptLimit,
+): Promise<{ receiptId: string; duplicate: boolean } | undefined> {
   return db.transaction(async (tx) => {
+    if (limit) {
+      // Serialize this public source across connections and isolates. The lock,
+      // counts, receipt and outbox write share one transaction (FLOW-641).
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ingest:${input.source}`}, 0))`);
+      const counts = await recentReceiptCounts(tx, { source: input.source, ...limit });
+      if (counts.client >= limit.perClient) return undefined;
+      if (counts.total >= limit.total) return undefined;
+    }
     const [created] = await tx
       .insert(ingestReceipts)
       .values(input)
@@ -51,7 +65,7 @@ export function storeReceipt(
 // client (its hashed key sits in the stored body as "clientKey"). The rate limit
 // of a public form (FLOW-109) reads this before storing the next submission.
 export async function recentReceiptCounts(
-  db: Db,
+  db: DbLike,
   input: { source: string; clientKey: string; windowSeconds: number },
 ): Promise<{ total: number; client: number }> {
   const since = new Date(Date.now() - input.windowSeconds * 1000);

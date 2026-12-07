@@ -172,6 +172,9 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("inventory.order-lists", "no-source", ["lists"]),
   ...parts("inventory.photos", "controls", ["filters"]),
   ...parts("inventory.photos", "photos", ["gallery"]),
+  // FLOW-621: an event's kitchen menu page.
+  ...parts("kitchen.event-menu", "record", ["allergies", "at-a-glance"]),
+  ...parts("kitchen.event-menu", "no-source", ["menu", "drinks"]),
   ...parts("kitchen.menus", "no-source", ["menus"]),
   ...parts("kitchen.photos", "controls", ["filters"]),
   ...parts("kitchen.photos", "photos", ["gallery"]),

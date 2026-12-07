@@ -1,9 +1,39 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
+let excalidrawFallbackFound = false;
 export default defineConfig({
   plugins: [
+    // FLOW-640: Excalidraw fonts are served by us, not its default CDN. Each of
+    // its font faces lists the CDN (esm.sh) as a source, and Chromium reports a
+    // CSP violation for every listed source it may not load, even when an
+    // earlier one works. So the build points that source at our own copy, and
+    // fails if a new Excalidraw version no longer matches.
+    {
+      name: "excalidraw-local-fonts",
+      apply: "build",
+      transform(code, id) {
+        if (!/@excalidraw[\\/]excalidraw[\\/]dist[\\/]prod[\\/]/.test(id) || !code.includes("https://esm.sh/")) return;
+        const fallback = /("ASSETS_FALLBACK_URL",)`https:\/\/esm\.sh\/.*?\/dist\/prod\/`/;
+        if (!fallback.test(code)) this.error(`Excalidraw's font fallback changed in ${id}; update vite.config.ts (FLOW-640).`);
+        excalidrawFallbackFound = true;
+        return { code: code.replace(fallback, "$1`${window.location.origin}/excalidraw/`"), map: null };
+      },
+      generateBundle() {
+        if (!excalidrawFallbackFound && [...this.getModuleIds()].some((id) => id.includes("@excalidraw")))
+          this.error("Excalidraw's esm.sh font fallback was not found; update vite.config.ts (FLOW-640).");
+        const root = resolve("node_modules/@excalidraw/excalidraw/dist/prod/fonts");
+        for (const path of readdirSync(root, { recursive: true, withFileTypes: true })) {
+          if (!path.isFile()) continue;
+          const absolute = resolve(path.parentPath, path.name);
+          const relative = absolute.slice(root.length + 1).replaceAll("\\", "/");
+          this.emitFile({ type: "asset", fileName: `excalidraw/fonts/${relative}`, source: readFileSync(absolute) });
+        }
+      },
+    },
     react(),
     tailwindcss(),
     // Offline BEO access (FLOW-150, ADR-18): the service worker keeps the app
@@ -27,6 +57,7 @@ export default defineConfig({
         globIgnores: [
           // FLOW-411: the full-size logo source is kept in the repo, not precached.
           "brand/*-original.png",
+          "excalidraw/**",
           "**/*Diagram-*.js",
           "**/[a-z][a-z]-[A-Z][A-Z]-*.js",
           "**/{cytoscape,cose-bilkent,katex,cynefin,percentages,subset-shared,swimlanes,image-blob-reduce,pica,timeline-definition,mermaid}*.js",

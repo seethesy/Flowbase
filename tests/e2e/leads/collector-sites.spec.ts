@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "../security-fixture";
 import { barkModule, barkReadSelectors } from "../../../collector/src/sites/bark.ts";
 import { perfectVenueModule, perfectVenueReadSelectors } from "../../../collector/src/sites/perfect-venue.ts";
 import { weddingProModule, weddingProReadSelectors } from "../../../collector/src/sites/weddingpro.ts";

@@ -15,7 +15,7 @@ async function renderCover(url: string): Promise<MenuCover> {
     const { default: workerUrl } = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
     pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
   }
-  const pdf = await pdfjs.getDocument({ url }).promise;
+  const pdf = await pdfjs.getDocument({ url, isEvalSupported: false }).promise;
   try {
     const page = await pdf.getPage(1);
     const viewport = page.getViewport({ scale: coverWidth / page.getViewport({ scale: 1 }).width });

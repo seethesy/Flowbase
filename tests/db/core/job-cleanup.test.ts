@@ -36,7 +36,7 @@ beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
 });
 beforeEach(async () => {
-  await db.execute(sql`truncate table ingest_receipts, jobs`);
+  await db.execute(sql`truncate table ingest_receipts, jobs, backup_runs`);
 });
 afterAll(async () => {
   await client.end();
@@ -203,6 +203,6 @@ it("reports what a cleanup run removed", async () => {
     body: "{}",
     processedAt: daysAgo(100),
   });
-  expect(await cleanupJobs(db, NOW)).toEqual({ jobsPruned: 1, receiptBodiesCleared: 1 });
-  expect(await cleanupJobs(db, NOW)).toEqual({ jobsPruned: 0, receiptBodiesCleared: 0 });
+  expect(await cleanupJobs(db, NOW)).toEqual({ jobsPruned: 1, receiptBodiesCleared: 1, backupRunsPruned: 0 });
+  expect(await cleanupJobs(db, NOW)).toEqual({ jobsPruned: 0, receiptBodiesCleared: 0, backupRunsPruned: 0 });
 });

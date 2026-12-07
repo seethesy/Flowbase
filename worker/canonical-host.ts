@@ -83,6 +83,12 @@ export function retiredServiceWorker(): Response {
 const NO_CACHE_PATHS = new Set(["/", "/index.html", "/sw.js"]);
 
 export function withPageCaching(path: string, response: Response): Response {
+  if (path.startsWith("/assets/") && response.ok &&
+      !(response.headers.get("Content-Type") ?? "").startsWith("text/html")) {
+    const copy = new Response(response.body, response);
+    copy.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    return copy;
+  }
   const html = (response.headers.get("Content-Type") ?? "").startsWith("text/html");
   if (!NO_CACHE_PATHS.has(path) && !html) return response;
   const copy = new Response(response.body, response);

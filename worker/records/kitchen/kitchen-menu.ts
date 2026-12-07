@@ -10,6 +10,7 @@ import {
   kitchenValueLabel,
   kitchenValueSummary,
   sameKitchenValue,
+  type KitchenDisplay,
   type KitchenLine,
   type KitchenLineInput,
   type KitchenLineUpdate,
@@ -180,6 +181,7 @@ const snapshot = (row: LineRow, name: string) => ({
   course: row.course,
   plannedQuantity: row.plannedQuantity,
   notes: row.notes,
+  display: row.display,
   removed: row.archivedAt !== null,
 });
 
@@ -357,6 +359,7 @@ export async function getKitchenMenu(db: Db, actor: Actor, eventId: string): Pro
       plannedQuantity: line.plannedQuantity,
       tbd: line.plannedQuantity === null,
       notes: line.notes,
+      display: line.display as KitchenDisplay,
       allergens: recipe.allergens,
       dietaryTags: recipe.dietaryTags,
       scalable: recipe.yieldServings !== null && recipe.yieldServings > 0,
@@ -429,6 +432,9 @@ export async function addKitchenLine(db: Db, actor: Actor, eventId: string, inpu
   return getKitchenMenu(db, actor, eventId);
 }
 
+const planningChange = (input: KitchenLineUpdate) =>
+  Object.keys(input).some((key) => key !== "display");
+
 export async function updateKitchenLine(
   db: Db,
   actor: Actor,
@@ -442,7 +448,9 @@ export async function updateKitchenLine(
     const { line: before, name } = await findLine(tx, eventId, lineId);
     const [row] = await tx
       .update(kitchenMenuLines)
-      .set({ ...input, edited: before.sourceKey !== null ? true : before.edited, updatedBy: actor.userId })
+      // FLOW-621: Display is how the dish is served, not a planning change, so
+      // it alone doesn't mark a generated line edited.
+      .set({ ...input, edited: before.sourceKey !== null && planningChange(input) ? true : before.edited, updatedBy: actor.userId })
       .where(eq(kitchenMenuLines.id, lineId))
       .returning();
     await writeAudit(tx, actor, {

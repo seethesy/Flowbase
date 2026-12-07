@@ -842,6 +842,7 @@
     "event-preparation.event-menu-card.add-dish": [],
     "event-preparation.event-menu-card.dietary": [],
     "event-preparation.event-menu-card.dish": [],
+    "event-preparation.event-menu-card.display": [],
     "event-preparation.event-menu-card.from-proposal": [
       "version"
     ],
@@ -1145,6 +1146,7 @@
     "events.event-detail.client": [],
     "events.event-detail.edit": [],
     "events.event-detail.event-details": [],
+    "events.event-detail.guest-restrictions": [],
     "events.event-detail.internal": [],
     "events.event-detail.no-client": [],
     "events.event-detail.no-venue": [],
@@ -1926,9 +1928,32 @@
     "invoices.total": [],
     "invoices.venue": [],
     "invoices.view-pdf": [],
-    "kitchen-overview.table.hide-done": [],
-    "kitchen-overview.table.menu-items": [],
-    "kitchen-overview.table.no-menu-items": [],
+    "kitchen-event-menu.allergies.none-noted": [],
+    "kitchen-event-menu.allergies.title": [],
+    "kitchen-event-menu.back": [],
+    "kitchen-event-menu.drinks.amount": [],
+    "kitchen-event-menu.drinks.drink": [],
+    "kitchen-event-menu.drinks.none": [],
+    "kitchen-event-menu.drinks.title": [],
+    "kitchen-event-menu.glance.food-ready-by": [],
+    "kitchen-event-menu.glance.sales-manager": [],
+    "kitchen-event-menu.glance.servings": [],
+    "kitchen-event-menu.menu.allergens": [],
+    "kitchen-event-menu.menu.dietary": [],
+    "kitchen-event-menu.menu.dish": [],
+    "kitchen-event-menu.menu.display": [],
+    "kitchen-event-menu.menu.no-dishes": [],
+    "kitchen-event-menu.menu.notes": [],
+    "kitchen-event-menu.menu.open-recipe": [],
+    "kitchen-event-menu.menu.recipe": [],
+    "kitchen-event-menu.menu.title": [],
+    "kitchen-event-menu.print": [],
+    "kitchen-event-menu.print-preview": [],
+    "kitchen-event-menu.print-preview.back": [],
+    "kitchen-overview.search.placeholder": [],
+    "kitchen-overview.table.events": [],
+    "kitchen-overview.table.no-events": [],
+    "kitchen-overview.table.today": [],
     "kitchen-screen.bulk.move-to-storage": [],
     "kitchen-screen.bulk.set-vendor": [],
     "kitchen-screen.ingredients.kitchen-ingredients-what-is": [],
@@ -3606,28 +3631,14 @@
     ],
     "staffing-sheet.saved": [],
     "staffing-sheet.show-past": [],
-    "stock-counts.count-line-row.below-par": [],
-    "stock-counts.count-line-row.counted": [
-      "changeLabel",
-      "quantityLabel"
-    ],
-    "stock-counts.count-line-row.counted-2": [
-      "unit"
-    ],
-    "stock-counts.count-line-row.in-system": [
-      "quantityLabel"
-    ],
     "stock-counts.count-line-row.nearest": [
       "step"
     ],
-    "stock-counts.count-line-row.optional.placeholder": [],
-    "stock-counts.count-line-row.par": [
-      "quantityLabel"
-    ],
     "stock-counts.count-line-row.reason": [],
-    "stock-counts.count-line-row.recount": [],
-    "stock-counts.count-line-row.save": [],
+    "stock-counts.count-line-row.saved": [],
+    "stock-counts.count-line-row.saving": [],
     "stock-counts.count-line-row.you-can-t-count-this": [],
+    "stock-counts.count-mode.all": [],
     "stock-counts.count-mode.all-inventory": [],
     "stock-counts.count-mode.completed": [
       "dateTimeLabel"
@@ -3636,18 +3647,26 @@
       "sectionName"
     ],
     "stock-counts.count-mode.count-mode": [],
+    "stock-counts.count-mode.count-what-you-see": [],
     "stock-counts.count-mode.every-item-has-been-counted": [],
-    "stock-counts.count-mode.finish-count": [],
+    "stock-counts.count-mode.finish": [],
     "stock-counts.count-mode.finish-this-count": [],
     "stock-counts.count-mode.items-weren-t-counted-their": [
       "value"
     ],
+    "stock-counts.count-mode.not-counted": [],
     "stock-counts.count-mode.nothing-is-kept-at-this": [],
+    "stock-counts.count-mode.nothing-to-show": [],
     "stock-counts.count-mode.of-counted": [
       "count",
       "counted"
     ],
-    "stock-counts.count-mode.type-what-s-on-the": [],
+    "stock-counts.count-mode.search.placeholder": [],
+    "stock-counts.count-summary.counted": [],
+    "stock-counts.count-summary.difference": [],
+    "stock-counts.count-summary.in-system": [],
+    "stock-counts.count-summary.item": [],
+    "stock-counts.count-summary.nothing-counted": [],
     "stock-counts.start-count.start-stock-count": [],
     "structured-beo.approval.title": [],
     "structured-beo.drinks.add-line": [],
@@ -4310,9 +4329,8 @@
     "labels.import-new-lead.",
     "labels.import-outcome.",
     "labels.item-kind.",
-    "labels.item-subtype.",
     "labels.jurisdiction.",
-    "labels.kitchen-progress.",
+    "labels.kitchen-display.",
     "labels.lead-channel.",
     "labels.lead-duplicate-reason.",
     "labels.lead-warning.",
@@ -4693,6 +4711,15 @@
       "blocks": [
         "filters",
         "gallery"
+      ],
+      "fieldCards": []
+    },
+    "kitchen.event-menu": {
+      "blocks": [
+        "allergies",
+        "at-a-glance",
+        "drinks",
+        "menu"
       ],
       "fieldCards": []
     },

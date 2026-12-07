@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createApp } from "../../worker/app";
 import type { RunWithDb } from "../../worker/hono";
 import { INGEST_MAX_BYTES } from "../../worker/ingest/sources";
@@ -184,4 +184,54 @@ it("answers 429 and stores nothing when the rate limit is reached", async () => 
   const response = await postWebsite(inquiry);
   expect(response.status).toBe(429);
   expect((await response.json()).error.code).toBe("RATE_LIMITED");
+});
+
+
+afterEach(() => vi.unstubAllGlobals());
+
+it.each(["collector-runs", "actions-usage"])("separates %s credentials, with fallback and rotation (FLOW-641)", async (source) => {
+  const key = source === "collector-runs" ? "INGEST_TOKEN_COLLECTOR" : "INGEST_TOKEN_USAGE";
+  const post = (token: string, separate = false) => app.request(`/api/ingest/${source}`, {
+    method: "POST", body: lead, headers: { Authorization: `Bearer ${token}` },
+  }, { ...env, ...(separate ? { [key]: "source-old, source-new" } : {}) });
+  expect((await post("new-lead-token")).status).toBe(202);
+  withDb.mockClear();
+  expect((await post("new-lead-token", true)).status).toBe(401);
+  expect(withDb).not.toHaveBeenCalled();
+  expect((await post("source-old", true)).status).toBe(202);
+  expect((await post("source-new", true)).status).toBe(202);
+  expect((await post("guessed", true)).status).toBe(401);
+});
+
+it.each([undefined, "", "bad", "good", "unavailable"])("verifies Turnstile %s before touching storage (FLOW-641)", async (token) => {
+  const verify = vi.fn(async () => {
+    if (token === "unavailable") throw new Error("network");
+    return Response.json({ success: token === "good" });
+  });
+  vi.stubGlobal("fetch", verify);
+  const response = await app.request("/api/ingest/website", {
+    method: "POST", body: JSON.stringify({ ...inquiry, turnstileToken: token }),
+  }, { ...env, TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA" });
+  expect(response.status).toBe(token === "good" ? 202 : 400);
+  if (token !== "good") {
+    expect(withDb).not.toHaveBeenCalled();
+    expect((await response.json()).error.message).toBe("Please complete the check above.");
+  } else {
+    expect(withDb).toHaveBeenCalledOnce();
+    expect(verify).toHaveBeenCalledOnce();
+  }
+});
+
+it("skips verification without a secret and exposes only public runtime configuration", async () => {
+  const verify = vi.fn();
+  vi.stubGlobal("fetch", verify);
+  expect((await postWebsite(inquiry)).status).toBe(202);
+  expect(verify).not.toHaveBeenCalled();
+  expect(await (await app.request("/api/ingest/website/config", {}, env)).json())
+    .toEqual({ enabled: false, siteKey: null });
+  const response = await app.request("/api/ingest/website/config", {}, {
+    ...env, TURNSTILE_SECRET_KEY: "secret-never-exposed", TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+  });
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(await response.json()).toEqual({ enabled: true, siteKey: "1x00000000000000000000AA" });
 });

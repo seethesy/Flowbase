@@ -42,6 +42,7 @@ export const draftOf = (event?: FlowEvent, clientId = ""): Draft => ({
   servingsCount: event?.servingsCount?.toString() ?? "",
   dressCode: event?.dressCode ?? "",
   timeNote: event?.timeNote ?? "",
+  guestRestrictions: event?.guestRestrictions ?? "",
   arrivalTime: event?.arrivalTime ?? null,
   transportationNotes: event?.transportationNotes ?? "",
   internalNotes: event?.internalNotes ?? "",

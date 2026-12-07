@@ -64,7 +64,8 @@ describe("production deploy (FLOW-25)", () => {
     ]);
     expect(wrangler.env.production.workers_dev).toBe(true);
     expect(wrangler.env.dev.routes).toBeUndefined();
-    expect(wrangler.assets.run_worker_first).toEqual(["/*", "!/assets/*"]);
+    expect(wrangler.assets.run_worker_first).toBe(true);
+    expect(wrangler.observability.logs.invocation_logs).toBe(false);
   });
 
   // FLOW-548: CI runs the full suite on a push to `main` and then moves the
