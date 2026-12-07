@@ -1,10 +1,10 @@
-// FLOW-553/554: Claude Code PreToolUse hook (.claude/settings.json). Before a
-// Bash command that runs `git push`, it runs `npm run verify` and then
-// `npm run verify:e2e`, and blocks the push (exit 2, reason on stderr, which
-// Claude Code shows the agent) when either fails. A push that only merges
-// `main` in is checked the same way. Deleting a remote branch is not checked.
-// Each command records a pass for HEAD, so a run the agent already did (for
-// example through the e2e-runner subagent) is not repeated here.
+// FLOW-553: Claude Code PreToolUse hook (.claude/settings.json). Before a
+// Bash command that runs `git push`, it runs `npm run verify` and blocks the
+// push (exit 2, reason on stderr, which Claude Code shows the agent) when it
+// fails. Playwright is left to CI: agents do not run it locally. A push that
+// only merges `main` in is checked the same way. Deleting a remote branch is not checked.
+// verify records a pass for HEAD, so a run the agent already did is not
+// repeated here.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -19,7 +19,6 @@ export function isPush(command) {
 
 const STEPS = [
   { name: "npm run verify", script: "scripts/verify.mjs" },
-  { name: "npm run verify:e2e", script: "scripts/verify-e2e.mjs" },
 ];
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
