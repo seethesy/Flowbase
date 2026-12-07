@@ -2,21 +2,23 @@ import { PageHeader } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Allowed } from "../../app/permissions";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Archive, Pencil, RotateCcw } from "lucide-react";
 import { lineCostSourceLabels, menuCategoryLabel, type Recipe, type ScaledRecipe } from "../../../shared/recipes";
 import { recipesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
 import { queryClient } from "../../app/queryClient";
-import { useOpenFor } from "../../app/useOpenFor";
+import { useOpenFor, useStateFor } from "../../app/useOpenFor";
+import { AtAGlance } from "../../app/live-edit/glance";
+import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { Button, ConfirmationDialog, FormField, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
 import { Attachments } from "../common/attachments";
 import { centsLabel, quantityLabel } from "../inventory/inventory-labels";
 import { useArchivedMarks } from "../common/list-fields";
 import { Plural, T, LabelT } from "../../app/copy";
-import { RecipeFlags, lineQuantity, markedList, yieldLabel } from "./recipe-list";
-import { RecipeForm } from "./recipe-form";
+import { RecipeFlags, lineQuantity, markedList } from "./recipe-list";
+import { RecipeForm, type RecipePart } from "./recipe-form";
 import "../inventory/inventory.css";
 import { AssociatedItemsSection } from "../inventory/associated-items-section";
 
@@ -30,11 +32,12 @@ function CategoryBadge({ category }: { category: string }) {
   return <span className="badge neutral">{mark(category)}</span>;
 }
 
-function TagsSection({ recipe }: { recipe: Recipe }) {
+function TagsSection({ recipe, action, form }: { recipe: Recipe; action?: ReactNode; form?: ReactNode }) {
   const markAllergen = useArchivedMarks("allergen");
   const markDietaryTag = useArchivedMarks("dietary_tag");
   return (
-    <Section title={<T id="recipes.tags-section.allergens-and-dietary-tags">Allergens and dietary tags</T>}>
+    <Section title={<T id="recipes.tags-section.allergens-and-dietary-tags">Allergens and dietary tags</T>} action={action}>
+      {form ?? <>
       <small><T id="recipes.tags-section.allergens">Allergens</T></small>
       <p>{markedList(recipe.allergens, markAllergen) || <T id="recipes.tags-section.none">None</T>}</p>
       {/* FLOW-426: the note beside the allergen tags. */}
@@ -44,13 +47,15 @@ function TagsSection({ recipe }: { recipe: Recipe }) {
       </>}
       <small><T id="recipes.tags-section.dietary-tags">Dietary tags</T></small>
       <p>{markedList(recipe.dietaryTags, markDietaryTag) || <T id="recipes.tags-section.none">None</T>}</p>
+      </>}
     </Section>
   );
 }
 
-function IngredientsSection({ recipe }: { recipe: Recipe }) {
+function IngredientsSection({ recipe, action, form }: { recipe: Recipe; action?: ReactNode; form?: ReactNode }) {
   return (
-    <Section title={<T id="recipes.ingredients-section.ingredients">Ingredients</T>}>
+    <Section title={<T id="recipes.ingredients-section.ingredients">Ingredients</T>} action={action}>
+      {form ?? <>
       {recipe.lines.length ? (
         <table className="stock-table">
           <thead>
@@ -121,6 +126,7 @@ function IngredientsSection({ recipe }: { recipe: Recipe }) {
       {recipe.costHidden && (
         <p className="muted"><T id="recipes.ingredients-section.costs-are-visible-to-full">Costs are visible to full-time staff only.</T></p>
       )}
+      </>}
     </Section>
   );
 }
@@ -209,8 +215,9 @@ export function RecipeDetail() {
   const requestedServings = Number.isFinite(requested) && requested > 0 && searchParams.has("servings") ? requested : null;
   const navigate = useNavigate();
   const recipe = useResource(["recipes", id], () => recipesApi.get(id));
-  // Dialogs belong to the recipe they were opened on (FLOW-197).
-  const [edit, setEdit] = useOpenFor(id);
+  // FLOW-607: card edit. The card being edited, if any (it belongs to the
+  // recipe it was opened on, FLOW-197); editing no longer opens a drawer.
+  const [editing, setEditing] = useStateFor<RecipePart | null>(id, null);
   const [archive, setArchive] = useOpenFor(id);
   const back = (
     <TrailBackLink to="/recipes">
@@ -226,17 +233,27 @@ export function RecipeDetail() {
     );
   const r = recipe.data;
   if (!r) return <LoadingSkeleton />;
+  const editButton = (part: RecipePart) => editing ? null : (
+    <Allowed action="recipes.write">
+      <Button variant="outline" onClick={() => setEditing(part)}>
+        <Pencil size={14} />
+        <T id="recipes.recipe-detail.edit">Edit</T>
+      </Button>
+    </Allowed>
+  );
+  const form = (part: RecipePart) => editing === part
+    ? <RecipeForm recipe={r} part={part} onClose={() => setEditing(null)} onSaved={recipe.replace} />
+    : null;
   return (
     <>
       {back}
       <div className="record-heading record-page-heading">
-      <PageHeader pageKey="recipes.detail" title={r.name}><div className="page-actions">
+      <PageHeader pageKey="recipes.detail" title={r.name} titleAside={<>
+        {r.archivedAt && <span className="badge error"><T id="recipes.recipe-detail.archived">Archived</T></span>}
+        <RecipeFlags recipe={r} />
+      </>}><div className="page-actions">
           <Button asChild variant="outline"><Link to={`/print/recipes/${r.id}`}><T id="recipes.recipe-detail.kitchen-card">Kitchen card</T></Link></Button>
           <Allowed action="recipes.write">
-            <Button variant="outline" onClick={() => setEdit(true)}>
-              <Pencil size={14} />
-              <T id="recipes.recipe-detail.edit">Edit</T>
-            </Button>
             {r.archivedAt ? (
               <Button
                 variant="outline"
@@ -256,20 +273,6 @@ export function RecipeDetail() {
             )}
           </Allowed>
         </div></PageHeader>
-      <div className="record-summary"><div>
-
-          <p>
-            <CategoryBadge category={r.category} />
-            {/* FLOW-426: the subcategory and every other menu category. */}
-            {r.subcategory && <span className="badge neutral">{r.subcategory}</span>}
-            {r.otherCategories.length > 0 && <span className="recipe-other-categories">
-              <T id="recipes.recipe-detail.also-listed-under" values={{ categories: r.otherCategories.map(menuCategoryLabel).join(", ") }}>{"Also listed under {categories}"}</T>
-            </span>}
-            {r.archivedAt && <span className="badge error"><T id="recipes.recipe-detail.archived">Archived</T></span>}
-            <RecipeFlags recipe={r} />
-            <span>{yieldLabel(r)}</span>
-          </p>
-        </div></div>
       </div>
       {r.duplicates.length > 0 && (
         <p role="status" className="error-message">
@@ -282,22 +285,51 @@ export function RecipeDetail() {
           ))}
         </p>
       )}
-      <PageGrid pageKey="recipes.detail">
+      <RecordPageLayout pageKey="recipes.detail">
+      <PageGrid pageKey="recipes.detail"
+        columns={{ above: ["at-a-glance"], columns: [["ingredients", "method"], ["dish", "tags", "scale", "associated-items", "photos"]], weights: [2, 1] }}>
+      <Block id="at-a-glance" name="At a glance" h={4}>
+        <AtAGlance source="recipes" row={r as unknown as Record<string, unknown>}
+          labels={{ category: <T id="recipes.glance.course">Course</T> }}
+          values={{
+            category: <CategoryBadge category={r.category} />,
+            yield: r.yield ? <T id="recipes.recipe-detail.servings" values={{ Number: Number(r.yield.servings) }}>{"{Number} servings"}</T> : <T id="recipes.recipe-detail.not-set">Not set</T>,
+            // Costs are full-time staff only (F-01-04): no tile without one.
+            costPerServing: r.costHidden || !r.cost ? null : r.cost.perServingCents === null ? <T id="recipes.ingredients-section.needs-a-yield">Needs a yield</T> : centsLabel(r.cost.perServingCents),
+          }}
+          sublines={{
+            category: r.subcategory || undefined,
+            yield: r.yield?.portionSize || undefined,
+            costPerServing: r.cost && !r.costHidden && <T id="recipes.glance.batch" values={{ cost: centsLabel(r.cost.batchCents) }}>{"Batch {cost}"}</T>,
+          }} />
+      </Block>
       <Block id="dish" name="Dish" w={6} h={10}>
-        <Section title={<T id="recipes.recipe-detail.dish">Dish</T>}>
+        <Section title={<T id="recipes.recipe-detail.dish">Dish</T>} action={editButton("dish")}>
+          {form("dish") ?? <>
           <small><T id="recipes.recipe-detail.description">Description</T></small>
           <p>{r.description || "—"}</p>
+          {/* FLOW-426: the subcategory and every other menu category. */}
+          <small><T id="recipes.recipe-detail.category">Category</T></small>
+          <p>
+            <CategoryBadge category={r.category} />
+            {r.subcategory && <span className="badge neutral">{r.subcategory}</span>}
+          </p>
+          {r.otherCategories.length > 0 && <p className="recipe-other-categories">
+            <T id="recipes.recipe-detail.also-listed-under" values={{ categories: r.otherCategories.map(menuCategoryLabel).join(", ") }}>{"Also listed under {categories}"}</T>
+          </p>}
           <small><T id="recipes.recipe-detail.yield">Yield</T></small>
           <p>{r.yield ? <T id="recipes.recipe-detail.servings" values={{ Number: Number(r.yield.servings) }}>{"{Number} servings"}</T> : <T id="recipes.recipe-detail.not-set">Not set</T>}</p>
           <small><T id="recipes.recipe-detail.portion-size">Portion size</T></small>
           <p>{r.yield?.portionSize || "—"}</p>
+          </>}
         </Section>
       </Block>
-      <Block id="tags" name="Allergens and dietary tags" w={6} h={10}><TagsSection recipe={r} /></Block>
-      <Block id="ingredients" name="Ingredients" h={16}><IngredientsSection recipe={r} /></Block>
+      <Block id="tags" name="Allergens and dietary tags" w={6} h={10}><TagsSection recipe={r} action={editButton("tags")} form={form("tags")} /></Block>
+      <Block id="ingredients" name="Ingredients" h={16}><IngredientsSection recipe={r} action={editButton("ingredients")} form={form("ingredients")} /></Block>
       <Block id="associated-items" name="Associated items" h={18}><AssociatedItemsSection source="recipe" id={r.id} /></Block>
       <Block id="method" name="Method" h={12}>
-      <Section title={<T id="recipes.recipe-detail.method">Method</T>}>
+      <Section title={<T id="recipes.recipe-detail.method">Method</T>} action={editButton("method")}>
+        {form("method") ?? <>
         {r.steps.length ? (
           <ol>
             {r.steps.map((step, index) => (
@@ -312,6 +344,7 @@ export function RecipeDetail() {
             <strong><T id="recipes.recipe-detail.finish">Finish:</T></strong> {r.finishingNote}
           </p>
         )}
+        </>}
       </Section>
       </Block>
       <Block id="scale" name="Scale" h={12}>
@@ -319,13 +352,7 @@ export function RecipeDetail() {
       </Block>
       <Block id="photos" name="Photos" h={8}><Attachments recordType="recipe" recordId={r.id} title="Photos" /></Block>
       </PageGrid>
-      {edit && (
-        <RecipeForm
-          recipe={r}
-          onClose={() => setEdit(false)}
-          onSaved={recipe.replace}
-        />
-      )}
+      </RecordPageLayout>
       <ConfirmationDialog
         open={archive}
         onClose={() => setArchive(false)}

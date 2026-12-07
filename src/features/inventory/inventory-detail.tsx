@@ -33,7 +33,9 @@ import {
   ErrorText,
   InfoItem,
 } from "../../components/shared";
-import { RecordEditActions } from "../../components/shared/record-edit";
+import { CardEditActions } from "../../components/shared/record-edit";
+import { RecordPageLayout } from "../../app/live-edit/record-page";
+import { ItemGlance } from "./inventory-glance";
 import { Attachments } from "../common/attachments";
 import { CostHistory, MovementHistory } from "./inventory-histories";
 import { ItemEditDetails, ItemPurchasingEdit, itemDraftProblem, itemFieldInputs, itemFormOf, useItemEdit } from "./inventory-item-edit";
@@ -41,10 +43,8 @@ import { ItemPlanning } from "./inventory-planning";
 import { AssociatedItemsSection } from "./associated-items-section";
 import {
   centsLabel,
-  kindLabels,
   purchaseLabel,
   quantityLabel,
-  subtypeLabel,
   variantLabel,
 } from "./inventory-labels";
 import { MovementForm, StockForm } from "./inventory-stock-forms";
@@ -52,7 +52,7 @@ import "./inventory.css";
 import { effectiveRatio } from "../../../shared/inventory-requirements";
 import { useBusinessSettings } from "../../services/settings";
 import { canSeeRentalCosts } from "../../../shared/visibility";
-import { Plural, T, LabelT, joined } from "../../app/copy";
+import { Plural, T, LabelT } from "../../app/copy";
 
 export function InventoryDetail() {
   const { id = "" } = useParams();
@@ -115,16 +115,24 @@ export function InventoryDetail() {
   const inputs = draft ? itemFieldInputs(draft, itemFormOf(draft, setDraft)) : {};
   const editor = draft ? recordFieldEditor({ source: "inventory", inputs }) : null;
   const factInput = (field: string) => (field in inputs ? (inputs[field] ?? undefined) : undefined);
+  // FLOW-607: card edit. Item facts' Edit edits the item's facts and its
+  // kind's details; Purchasing's Edit its buying facts. One draft, one save
+  // (or one change sent for approval).
+  const editingFacts = Boolean(draft) && edit.editingCard("item-facts");
+  const cardActions = (card: string) => (
+    <CardEditActions edit={edit} card={card} onEdit={() => setChangeNotice("")} onSave={() => void edit.submit(itemDraftProblem)} />
+  );
+  const row = i as unknown as Record<string, unknown>;
   return (
     <>
       {back}
       <div className="record-heading record-page-heading">
-      <PageHeader pageKey="inventory.detail" title={i.name}><div className="page-actions">
-          {mayEdit && (
-            <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
-              onEdit={() => { setChangeNotice(""); edit.start(); }} onCancel={edit.cancel}
-              onSave={() => void edit.submit(itemDraftProblem)} />
-          )}
+      <PageHeader pageKey="inventory.detail" title={i.name} titleAside={<>
+            {!i.active && <span className="badge error"><T id="inventory-detail.inventory-detail.inactive">Inactive</T></span>}
+            {i.archivedAt && <span className="badge error"><T id="inventory-detail.inventory-detail.archived">Archived</T></span>}
+            {i.belowPar && <span className="badge warning"><T id="inventory-detail.inventory-detail.below-par">Below par</T></span>}
+            {(pending.data?.length ?? 0) > 0 && <span className="badge warning"><T id="inventory-detail.inventory-detail.pending-changes">Pending changes</T></span>}
+        </>}><div className="page-actions">
           {edit.editing ? null : i.archivedAt ? (
             actor && (can("inventory.write") || isFtPlus(actor)) && (
               <Button
@@ -149,22 +157,6 @@ export function InventoryDetail() {
             )
           )}
         </div></PageHeader>
-      <div className="record-summary"><div>
-
-          <p>
-            <span className="badge neutral">
-              {/* Every Master item reads "Rental" (FLOW-289). */}
-              {i.list === "master"
-                ? <T id="inventory-detail.inventory-detail.rental">Rental</T>
-                : joined([<LabelT id="labels.item-kind" value={i.kind}>{kindLabels[i.kind]}</LabelT>, subtypeLabel(i.subtype)])}
-            </span>
-            {i.code && <span className="sku">{i.code}</span>}
-            {!i.active && <span className="badge error"><T id="inventory-detail.inventory-detail.inactive">Inactive</T></span>}
-            {i.archivedAt && <span className="badge error"><T id="inventory-detail.inventory-detail.archived">Archived</T></span>}
-            {i.belowPar && <span className="badge warning"><T id="inventory-detail.inventory-detail.below-par">Below par</T></span>}
-            {(pending.data?.length ?? 0) > 0 && <span className="badge warning"><T id="inventory-detail.inventory-detail.pending-changes">Pending changes</T></span>}
-          </p>
-        </div></div>
       </div>
       <ErrorText message={edit.error} />
       {changeNotice && <p role="status">{changeNotice}</p>}
@@ -173,15 +165,21 @@ export function InventoryDetail() {
           <T id="inventory-detail.inventory-detail.proposed-by-on" values={{ field: change.field, proposedBy: change.proposedBy, toLocaleString: formatBusinessDateTime(change.proposedAt) }}>{"{field} proposed by {proposedBy} on {toLocaleString}"}</T>
         </li>
       ))}</ul></Section>}
-      <div className="detail-grid">
-        <RecordEditing source="inventory" editor={editor}>
-        <PageGrid pageKey="inventory.detail" record={{ source: "inventory", id: i.id, row: i as unknown as Record<string, unknown> }}>
-        <Block id="item-facts" name="Item details" w={6} h={16}>
-        <FieldCard cardKey="item-facts" source="inventory" row={i as unknown as Record<string, unknown>}
-          title={<T id="inventory-detail.inventory-detail.item-details">Item details</T>}
+      <RecordPageLayout pageKey="inventory.detail">
+        <RecordEditing source="inventory" editor={null}>
+        <PageGrid pageKey="inventory.detail" record={{ source: "inventory", id: i.id, row }}
+          columns={{ above: ["at-a-glance"], columns: [["item-facts", "stock", "planning", "movement-history"], ["purchasing", "cost-history", "included-items", "associated-items", "task-templates", "photos"]], weights: [2, 1] }}>
+        <Block id="at-a-glance" name="At a glance" h={4}>
+          <ItemGlance item={i} />
+        </Block>
+        <Block id="item-facts" name="Item facts" w={6} h={16}>
+        <RecordEditing source="inventory" editor={editingFacts ? editor : null}>
+        <FieldCard cardKey="item-facts" source="inventory" row={row}
+          title={<T id="inventory-detail.inventory-detail.item-details">Item facts</T>}
+          action={mayEdit && cardActions("item-facts")}
           fields={["name", "item", "subitem", "code", "category", "group", "unit", "description"]}>
-        <Section title={<T id="inventory-detail.inventory-detail.item-details">Item details</T>}>
-          {draft ? (
+        <Section title={<T id="inventory-detail.inventory-detail.item-details">Item facts</T>} action={mayEdit && cardActions("item-facts")}>
+          {editingFacts ? (
             <div className="info-grid">
               <InfoItem label={<T id="inventory-item-form.item-form-fields.name">Name *</T>} editing input={factInput("name")}>{i.name}</InfoItem>
               {i.list === "master" && <InfoItem label={<T id="inventory-item-form.item-form-fields.item">Item *</T>} editing input={factInput("item")}>{i.item}</InfoItem>}
@@ -281,12 +279,13 @@ export function InventoryDetail() {
           </>)}
         </Section>
         </FieldCard>
-        {draft && <ItemEditDetails item={i} draft={draft} setDraft={setDraft} />}
+        {draft && editingFacts && <ItemEditDetails item={i} draft={draft} setDraft={setDraft} />}
+        </RecordEditing>
         </Block>
         {c && (
           <Block id="purchasing" name="Purchasing" w={6} h={14}>
-          {draft ? <ItemPurchasingEdit item={i} draft={draft} setDraft={setDraft} /> : (
-          <Section title={<T id="inventory-detail.inventory-detail.purchasing">Purchasing</T>}>
+          {draft && edit.editingCard("purchasing") ? <ItemPurchasingEdit item={i} draft={draft} setDraft={setDraft} action={cardActions("purchasing")} /> : (
+          <Section title={<T id="inventory-detail.inventory-detail.purchasing">Purchasing</T>} action={mayEdit && cardActions("purchasing")}>
             <small><T id="inventory-detail.inventory-detail.bought-as">Bought as</T></small>
             <p>{purchaseLabel(c)}</p>
             <small><T id="inventory-detail.inventory-detail.recipe-unit">Recipe unit</T></small>
@@ -428,7 +427,7 @@ export function InventoryDetail() {
         </Section>
       )}
         </Block>
-        <Block id="planning" name="Planning" w={12} h={12}>
+        <Block id="planning" name="Availability" w={12} h={12}>
           <ItemPlanning item={i} />
         </Block>
         {i.kind !== "service" && (
@@ -453,7 +452,7 @@ export function InventoryDetail() {
         </Block>
         </PageGrid>
         </RecordEditing>
-      </div>
+      </RecordPageLayout>
       {stockForm === "movement" && (
         <MovementForm
           item={i}
@@ -498,7 +497,7 @@ function ServiceTaskTemplates({ itemId }: { itemId: string }) {
   const templates = useResource(["tasks", "templates"], () => tasksApi.templates());
   const linked = templates.data?.filter((template) => template.matchCatalogId === itemId) ?? [];
   return (
-    <Section title={<T id="inventory-detail.service-task-templates.task-templates">Task templates</T>}>
+    <Section defaultOpen={false} title={<T id="inventory-detail.service-task-templates.task-templates">Task templates</T>}>
       {templates.error ? (
         <ErrorText message={templates.error} />
       ) : !templates.data ? (

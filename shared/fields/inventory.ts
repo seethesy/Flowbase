@@ -1,4 +1,5 @@
 import { type SourceDef } from "./types";
+import { canSeeRentalCosts } from "../visibility";
 
 export const inventoryFields: SourceDef = {
   key: "inventory",
@@ -36,5 +37,11 @@ export const inventoryFields: SourceDef = {
     { key: "belowPar", label: "Below par", type: "boolean", filterable: true },
     { key: "active", label: "Active", type: "boolean", filterable: true },
     { key: "updatedAt", label: "Last updated", type: "datetime", sortable: true, filterable: true },
+    // FLOW-607: At a glance facts the item page works out (no stored column).
+    { key: "freeThisMonth", label: "Free this month", type: "number" },
+    { key: "outOnEvents", label: "Out on events", type: "number" },
+    { key: "rentalPrice", label: "Rental price", type: "money" },
+    { key: "replacementCost", label: "Replacement", type: "money", read: (actor) => canSeeRentalCosts(actor) },
+    { key: "itemType", label: "Type", type: "text" },
   ],
 };

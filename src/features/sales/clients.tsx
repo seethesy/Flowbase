@@ -47,7 +47,12 @@ import {
   FormDrawer,
   InfoItem,
 } from "../../components/shared";
-import { RecordEditActions, useRecordEdit } from "../../components/shared/record-edit";
+import { CardEditActions, useRecordEdit } from "../../components/shared/record-edit";
+import { AtAGlance } from "../../app/live-edit/glance";
+import { RecordPageLayout } from "../../app/live-edit/record-page";
+import { communicationsApi } from "../../services/communications";
+import { communicationKindLabels } from "../../../shared/communications";
+import { formatBusinessDate } from "../../../shared/time";
 import { EventTable } from "../events/event-list";
 import { Attachments } from "../common/attachments";
 import { CommunicationLog } from "../common/communications";
@@ -694,6 +699,8 @@ export function ClientDetail() {
     ["events", { clientId: id }, "all"],
     () => allPages((cursor) => eventsApi.list({ clientId: id }, cursor)),
   );
+  // FLOW-607: the glance's Last contact, the newest communication.
+  const lastContact = useResource(["communications", "clientId", id, "last"], async () => (await communicationsApi.list({ clientId: id })).rows[0] ?? null);
   const [archive, setArchive] = useOpenFor(id);
   const { actor, can } = usePermissions();
   const staff = useActiveStaff();
@@ -746,20 +753,26 @@ export function ClientDetail() {
         createdAt: null,
       }
     : {};
-  // FLOW-413: Edit mode keeps the page's layout; each shown field box (in
-  // Account info or a "This record" card) becomes its input.
+  // FLOW-607: card edit. Client facts' Edit turns only that card's field
+  // boxes into inputs; Contacts' Edit only the contact rows. One draft, saved
+  // through the client's own update.
   const editor = draft ? recordFieldEditor({ source: "clients", inputs }) : null;
+  const cardActions = (card: string) => (
+    <Allowed action="clients.write">
+      <CardEditActions edit={edit} card={card} onSave={() => void edit.submit(clientDraftProblem)} />
+    </Allowed>
+  );
+  const owner = staff.find((member) => member.id === c.assignedSalespersonId);
+  const row = c as unknown as Record<string, unknown>;
   return (
     <>
       <TrailBackLink to="/clients">
         <T id="clients.client-detail.all-clients">← All clients</T>
       </TrailBackLink>
       <div className="record-heading record-page-heading">
-      <PageHeader pageKey="clients.detail" title={c.name}><div className="page-actions">
-          <Allowed action="clients.write">
-            <RecordEditActions editing={edit.editing} dirty={edit.dirty} saving={edit.saving}
-              onEdit={edit.start} onCancel={edit.cancel} onSave={() => void edit.submit(clientDraftProblem)} />
-          </Allowed>
+      <PageHeader pageKey="clients.detail" title={c.name}
+        titleAside={c.archivedAt && <span className="badge error"><T id="clients.client-detail.archived">Archived</T></span>}>
+        <div className="page-actions">
           {!edit.editing && (c.archivedAt ? (
             <Allowed action="clients.write">
               <Button
@@ -781,15 +794,6 @@ export function ClientDetail() {
             </Allowed>
           ))}
         </div></PageHeader>
-      <div className="record-summary"><span className="company-avatar large">{initials(c.name)}</span><div>
-
-          <p>
-            <span className="badge neutral">
-              {c.kind === "person" ? <T id="clients.client-detail.person">Person</T> : <T id="clients.client-detail.organization">Organization</T>}
-            </span>
-            {c.archivedAt && <span className="badge error"><T id="clients.client-detail.archived">Archived</T></span>}
-          </p>
-        </div></div>
       </div>
       <ErrorText message={edit.error} />
       {c.possibleDuplicateOf && (
@@ -801,22 +805,40 @@ export function ClientDetail() {
           <T id="clients.client-detail.created-by-a-salesperson-who">{", created by a salesperson who can't see that client."}</T>
         </p>
       )}
-      {/* FLOW-372: one overview page of cards, no tabs and no proposal tracker. */}
-      <div className="detail-grid">
-        <RecordEditing source="clients" editor={editor}>
-        <PageGrid pageKey="clients.detail" record={{ source: "clients", id: c.id, row: c as unknown as Record<string, unknown> }}>
-          <Block id="client-facts" name="Account info" w={6} h={12}>
-            <FieldCard cardKey="client-facts" source="clients" row={c as unknown as Record<string, unknown>}
-              title={<T id="clients.client-detail.account-info">Account info</T>}
+      {/* FLOW-372: one overview page of cards, no tabs and no proposal tracker.
+          FLOW-607: Option A, the glance above a wide column and a rail. */}
+      <RecordPageLayout pageKey="clients.detail">
+        <RecordEditing source="clients" editor={null}>
+        <PageGrid pageKey="clients.detail" record={{ source: "clients", id: c.id, row }}
+          columns={{ above: ["at-a-glance"], columns: [["contacts", "events", "communications"], ["client-facts", "files"]], weights: [2, 1] }}>
+          <Block id="at-a-glance" name="At a glance" h={4}>
+            <AtAGlance source="clients" row={row} values={{
+              assignedSalespersonId: owner?.name ?? <T id="clients.client-detail.none">None</T>,
+              eventCount: events.data ? events.data.length : "—",
+              lastContactAt: lastContact.data === undefined ? "—" : lastContact.data ? formatBusinessDate(lastContact.data.occurredAt) : <T id="clients.glance.no-contact-yet">None yet</T>,
+            }} sublines={{
+              lastContactAt: lastContact.data && <LabelT id="labels.communication-kind" value={lastContact.data.kind}>{communicationKindLabels[lastContact.data.kind]}</LabelT>,
+            }} />
+          </Block>
+          <Block id="client-facts" name="Client facts" w={6} h={12}>
+            <RecordEditing source="clients" editor={edit.editingCard("client-facts") ? editor : null}>
+            <FieldCard cardKey="client-facts" source="clients" row={row}
+              title={<T id="clients.client-detail.account-info">Client facts</T>}
+              action={cardActions("client-facts")}
               fields={["name", "kind", "assignedSalespersonId", "notes", "createdAt"]}>
-              <Section title={<T id="clients.client-detail.account-info">Account info</T>}>
-                <AccountInfo client={c} onSaved={client.replace} edit={draft ? { draft, inputs } : null} />
+              <Section title={<T id="clients.client-detail.account-info">Client facts</T>} action={cardActions("client-facts")}>
+                <div className="contact-profile client-facts-avatar">
+                  <span className="company-avatar large">{initials(c.name)}</span>
+                  <strong>{c.name}</strong>
+                </div>
+                <AccountInfo client={c} onSaved={client.replace} edit={draft && edit.editingCard("client-facts") ? { draft, inputs } : null} />
               </Section>
             </FieldCard>
+            </RecordEditing>
           </Block>
           <Block id="contacts" name="Contacts" w={6} h={12}>
-            <Section title={<T id="clients.client-detail.contacts">Contacts</T>}>
-              {draft ? (
+            <Section title={<T id="clients.client-detail.contacts">Contacts</T>} action={cardActions("contacts")}>
+              {draft && edit.editingCard("contacts") ? (
                 <ContactRows contacts={draft.contacts}
                   setContacts={(change) => edit.setDraft((current) => (current ? { ...current, contacts: change(current.contacts) } : current))} />
               ) : c.contacts.length ? (
@@ -835,7 +857,7 @@ export function ClientDetail() {
               ) : (
                 <EmptyState
                   title={<T id="clients.client-detail.no-contacts">No contacts</T>}
-                  description={<T id="clients.client-detail.add-contacts-from-edit">Add contacts from Edit.</T>}
+                  description={<T id="clients.client-detail.add-contacts-from-edit">{"Add contacts with this card's Edit."}</T>}
                 />
               )}
             </Section>
@@ -849,11 +871,11 @@ export function ClientDetail() {
             <CommunicationLog target={{ clientId: c.id }} />
           </Block>
           <Block id="files" name="Files" w={12} h={12}>
-            <Attachments recordType="client" recordId={c.id} title="Client files" />
+            <Attachments recordType="client" recordId={c.id} title="Files" />
           </Block>
         </PageGrid>
         </RecordEditing>
-      </div>
+      </RecordPageLayout>
       <ConfirmationDialog
         open={archive}
         onClose={() => setArchive(false)}

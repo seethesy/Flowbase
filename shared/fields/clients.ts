@@ -31,5 +31,8 @@ export const clientFields: SourceDef = {
     { key: "notes", label: "Notes", type: "text", filterable: true },
     { key: "createdAt", label: "Created", type: "datetime", sortable: true, filterable: true },
     { key: "updatedAt", label: "Last updated", type: "datetime", sortable: true, filterable: true },
+    // FLOW-607: At a glance facts the client page works out (no stored column).
+    { key: "eventCount", label: "Events", type: "number" },
+    { key: "lastContactAt", label: "Last contact", type: "datetime" },
   ],
 };

@@ -4,11 +4,12 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { Button, LoadingSkeleton, PageHeader, ErrorText } from "../../components/shared";
+import { Button, LoadingSkeleton, PageHeader, ErrorText, Section } from "../../components/shared";
+import { GlanceTiles, RecordPageLayout } from "../../app/live-edit/record-page";
 import { orderListsApi } from "../../services/order-lists";
 import { isPlaced, outstanding, type OrderLine, type OrderList, type VendorOrder } from "../../../shared/order-lists";
 import { canSeeField } from "../../../shared/visibility";
-import { utcToBusinessTime, addLocalDays } from "../../../shared/time";
+import { utcToBusinessTime, addLocalDays, formatBusinessDate, formatBusinessDateTime } from "../../../shared/time";
 import "./order-lists.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { T, useCopy } from "../../app/copy";
@@ -85,22 +86,43 @@ export function OrderListDetail() {
       setMessage("Submitted for Admin approval.");
     } catch (cause) { setError((cause as Error).message); }
   };
+  // FLOW-607: the list's history, oldest first: built, each vendor order
+  // placed (or cancelled) and each delivery.
+  const history = [
+    { at: data.createdAt, text: data.createdBy
+      ? <T id="order-lists.history.built-by" values={{ name: data.createdBy.name }}>{"Built by {name}"}</T>
+      : <T id="order-lists.history.built">Built</T> },
+    ...data.orders.flatMap((order) => [
+      { at: order.createdAt, text: <T id="order-lists.history.ordered" values={{ vendor: order.vendorName, number: order.portalOrderNumber }}>{"{vendor} order {number} placed"}</T> },
+      ...order.receipts.map((receipt) => ({ at: receipt.at, text: <T id="order-lists.history.delivery" values={{ vendor: order.vendorName }}>{"{vendor} delivery received"}</T> })),
+    ]),
+  ].sort((a, b) => a.at.localeCompare(b.at));
   return <div className="order-list-page">
     <TrailBackLink to="/inventory/order"><T id="order-lists.order-list-detail.order-lists">← Order lists</T></TrailBackLink>
     <PageHeader pageKey="inventory.order-detail" title={<T id="order-lists.order-list-detail.order-list" values={{ from: data.from, to: data.to }}>{"Order list {from} – {to}"}</T>} subtitle={<T id="order-lists.order-list-detail.lines" values={{ statusLabel: statusLabel(data.status), linesCount: lines.length }}>{"{statusLabel} · {linesCount} lines"}</T>}>
-      <Button variant="outline" onClick={() => window.print()}><T id="order-lists.order-list-detail.print-list">Print list</T></Button>
       {editing && <Button variant="outline" onClick={() => void save()}><T id="order-lists.order-list-detail.save-edits">Save edits</T></Button>}
       {editing && data.status !== "approved" && <Button onClick={() => void submit()}><T id="order-lists.order-list-detail.submit-for-approval">Submit for approval</T></Button>}
       {cancellable && <Button variant="outline" onClick={() => void cancelList()}><T id="order-lists.order-list-detail.cancel-list">Cancel list</T></Button>}
+      <Button variant="outline" onClick={() => window.print()}><T id="order-lists.order-list-detail.print-list">Print list</T></Button>
     </PageHeader>
     <ErrorText message={error} />
     {message && <p role="status">{message}</p>}
-    {data.status === "submitted" && <p role="status"><T id="order-lists.order-list-detail.edits-are-locked-until-admin">Edits are locked until Admin approves or rejects this list.</T></p>}
-    {data.status === "approved" && !data.orders.length && <p role="status"><T id="order-lists.order-list-detail.approved-place-each-vendor-s">{"Approved. Place each vendor's order on its portal, then record it below."}</T></p>}
-    <PageGrid pageKey="inventory.order-detail">
+    {/* FLOW-607: Option A. The glance, one card per vendor in the wide column,
+        Approval and History in the rail. */}
+    <RecordPageLayout pageKey="inventory.order-detail">
+    <PageGrid pageKey="inventory.order-detail"
+      columns={{ above: ["at-a-glance"], columns: [["vendors"], ["approval", "history"]], weights: [2, 1] }}>
+    <Block id="at-a-glance" name="At a glance" h={4}>
+      <GlanceTiles tiles={[
+        { key: "status", label: <T id="order-lists.glance.status">Status</T>, value: <span className="status-pill">{statusLabel(data.status)}</span> },
+        { key: "dates", label: <T id="order-lists.glance.dates">Dates</T>, value: <T id="order-lists.glance.date-range" values={{ from: formatBusinessDate(data.from), to: formatBusinessDate(data.to) }}>{"{from} – {to}"}</T> },
+        { key: "lines", label: <T id="order-lists.glance.lines">Lines</T>, value: lines.length },
+        { key: "vendors", label: <T id="order-lists.glance.vendors">Vendors</T>, value: groups.length },
+        ...(data.estTotalCents === null ? [] : [{ key: "estimate", label: <T id="order-lists.glance.estimate">Estimated total</T>, value: dollars(data.estTotalCents) }]),
+      ]} />
+    </Block>
     <Block id="vendors" name="Vendor orders" h={24}>
-    {groups.map((vendor) => <section key={vendor} className="order-vendor">
-      <h2>{vendor}</h2>
+    {groups.map((vendor) => <div key={vendor} className="order-vendor"><Section title={vendor}>
       <p>{lines.find((line) => line.vendorName === vendor)?.orderingInstructions || <T id="order-lists.order-list-detail.no-ordering-instructions-provided">No ordering instructions provided.</T>}</p>
       <div className="table-scroll"><table><thead><tr><th><T id="order-lists.order-list-detail.item">Item</T></th><th><T id="order-lists.order-list-detail.purchase-qty">Purchase qty</T></th><th><T id="order-lists.order-list-detail.order-by">Order by</T></th><th><T id="order-lists.order-list-detail.events">Events</T></th><th><T id="order-lists.order-list-detail.note">Note</T></th><th className="order-screen-only"> </th></tr></thead>
         <tbody>{lines.map((line, index) => line.vendorName !== vendor ? null : <tr key={line.itemId}>
@@ -120,9 +142,26 @@ export function OrderListDetail() {
         canRecord={can("order_lists.approve")} canReceive={can("order_lists.write")}
         onChange={(next, note) => { list.replace(next); setMessage(note); setError(""); }}
         onError={(note) => { setError(note); setMessage(""); }} />}
-    </section>)}
+    </Section></div>)}
+    </Block>
+    <Block id="approval" name="Approval" h={8}>
+      <Section title={<T id="order-lists.approval.title">Approval</T>}>
+        <p><span className="status-pill">{statusLabel(data.status)}</span></p>
+        {data.status === "draft" && <p className="muted"><T id="order-lists.approval.draft">Not submitted yet. Submit for approval when the list is ready.</T></p>}
+        {data.status === "submitted" && <p role="status"><T id="order-lists.order-list-detail.edits-are-locked-until-admin">Edits are locked until Admin approves or rejects this list.</T></p>}
+        {data.status === "approved" && !data.orders.length && <p role="status"><T id="order-lists.order-list-detail.approved-place-each-vendor-s">{"Approved. Place each vendor's order on its portal, then record it below."}</T></p>}
+        {data.approvalId && can("order_lists.approve") && <p><Link to="/approvals"><T id="order-lists.approval.open-approvals">Open approvals</T></Link></p>}
+      </Section>
+    </Block>
+    <Block id="history" name="History" h={8}>
+      <Section title={<T id="order-lists.history.title">History</T>}>
+        <ol className="order-list-history">{history.map((entry, index) => <li key={index}>
+          {entry.text}<small className="muted"> · {formatBusinessDateTime(entry.at)}</small>
+        </li>)}</ol>
+      </Section>
     </Block>
     </PageGrid>
+    </RecordPageLayout>
   </div>;
 }
 

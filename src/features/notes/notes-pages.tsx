@@ -10,6 +10,7 @@ import { queryClient } from "../../app/queryClient";
 import { Button, EmptyState, ErrorText, LoadingSkeleton, PageHeader, Section } from "../../components/shared";
 import { notesApi } from "../../services/notes";
 import { NoteBody, PinnedNotesCard } from "./note-doc";
+import { RecordPageLayout } from "../../app/live-edit/record-page";
 
 // Notes (FLOW-355/356): the Notes tab on Staffing, Marketing and Documents
 // (the same list of every notes doc, pinned first), a doc's full page, and the
@@ -173,26 +174,41 @@ export function NotesListPage({ heading }: { heading: NotesHeading }) {
 }
 
 // A doc's full page (FLOW-355), with the same permissions as on its page.
+// FLOW-607: Option A with no glance (a note has no key facts): the Note in the
+// wide column, Linked records and History in the rail.
 export function NoteDocPage() {
   const { id = "" } = useParams();
   const note = useResource(["notes", "doc", id], () => notesApi.get(id));
+  const doc = note.data;
   return (
     <>
-      <PageHeader pageKey="notes.doc" eyebrow={<T id="notes.doc.eyebrow">Notes</T>} title={note.data?.title ?? <T id="notes.doc.loading">Note</T>} />
-      <PageGrid pageKey="notes.doc">
+      <PageHeader pageKey="notes.doc" eyebrow={<T id="notes.doc.eyebrow">Notes</T>} title={doc?.title ?? <T id="notes.doc.loading">Note</T>}
+        titleAside={doc?.pinned && <span className="status-pill"><T id="notes.list.pinned">Pinned</T></span>} />
+      <RecordPageLayout pageKey="notes.doc">
+      <PageGrid pageKey="notes.doc" columns={{ columns: [["note"], ["linked-records", "history"]], weights: [2, 1] }}>
         <Block id="note" name="Note" h={24}>
           <section className="panel note-doc-page">
             <ErrorText message={note.error} />
-            {!note.data && !note.error && <LoadingSkeleton />}
-            {note.data && (
-              <>
-                {note.data.pinned && <span className="status-pill"><T id="notes.list.pinned">Pinned</T></span>}
-                <NoteBody doc={note.data} onSaved={note.replace} />
-              </>
-            )}
+            {!doc && !note.error && <LoadingSkeleton />}
+            {doc && <NoteBody doc={doc} onSaved={note.replace} />}
           </section>
         </Block>
+        <Block id="linked-records" name="Linked records" h={6}>
+          <Section title={<T id="notes.doc.linked-records">Linked records</T>}>
+            {doc && <ul className="note-doc-links">
+              {doc.source && <li><T id="notes.doc.placed-on" values={{ page: doc.source.split(":")[0] }}>{"Placed on the {page} page"}</T></li>}
+              {doc.pinned && <li><T id="notes.doc.pinned-cards">Shows in the Notes cards (pinned)</T></li>}
+              {!doc.source && !doc.pinned && <li className="muted"><T id="notes.doc.no-links">Not placed on a page.</T></li>}
+            </ul>}
+          </Section>
+        </Block>
+        <Block id="history" name="History" h={6}>
+          <Section title={<T id="notes.doc.history">History</T>}>
+            {doc && <p><T id="notes.list.edited" values={{ name: doc.updatedBy ?? "—", when: formatBusinessDateTime(doc.updatedAt) }}>{"Last edited by {name}, {when}"}</T></p>}
+          </Section>
+        </Block>
       </PageGrid>
+      </RecordPageLayout>
     </>
   );
 }

@@ -16,6 +16,9 @@ import { sopsApi } from "../../services/sops";
 import { Attachments } from "../common/attachments";
 import { T, useCopy } from "../../app/copy";
 import { useDeletable } from "../../app/live-edit/deletable";
+import { AtAGlance } from "../../app/live-edit/glance";
+import { RecordPageLayout } from "../../app/live-edit/record-page";
+import { Pencil } from "lucide-react";
 
 export function SopLibrary() {
   const allCategoriesPlaceholder = useCopy("sops.sop-library.all-categories.placeholder", "All categories");
@@ -112,25 +115,41 @@ function SopRecord({ id }: { id: string }) {
   const selected = data?.history.find((version) => version.version === shownVersion);
   return <>
     <TrailBackLink to="/sops"><T id="sops.sop-detail.sop-library">← SOP library</T></TrailBackLink>
-    <PageHeader pageKey="sops.detail" title={creating ? <T id="sops.sop-detail.new-sop">New SOP</T> : data?.title ?? <T id="sops.sop-detail.sop">SOP</T>}>
-      {data && can("sops.write") && !editing && <Button onClick={beginEdit}><T id="sops.sop-detail.edit-sop">Edit SOP</T></Button>}
-    </PageHeader>
+    <PageHeader pageKey="sops.detail" title={creating ? <T id="sops.sop-detail.new-sop">New SOP</T> : data?.title ?? <T id="sops.sop-detail.sop">SOP</T>} />
     <ErrorText message={error} />
-    <PageGrid pageKey="sops.detail">
-    <Block id="sop-header-facts" name="SOP facts" h={3}><p>{data ? <T id="sops.sop-detail.version" values={{ category: data.category, version: data.version }}>{"{category} · Version {version}"}</T> : <T id="sops.sop-detail.standard-procedure">Standard procedure</T>}</p></Block>
+    {/* FLOW-607: Option A. Procedure's Edit edits in the card; the page keeps
+        its glance, attachments and history while it does. */}
+    <RecordPageLayout pageKey="sops.detail">
+    <PageGrid pageKey="sops.detail"
+      columns={{ above: ["at-a-glance"], columns: [["procedure"], ["attachments", "edit-history"]], weights: [2, 1] }}>
+    {data && <Block id="at-a-glance" name="At a glance" h={4}>
+      <AtAGlance source="sops" row={data as unknown as Record<string, unknown>} values={{
+        owner: data.owner ?? "—",
+        version: <T id="sops.glance.version" values={{ version: data.version }}>{"Version {version}"}</T>,
+        updatedAt: formatBusinessDate(data.updatedAt),
+      }} sublines={{
+        owner: data.category,
+        updatedAt: data.history[0]?.editorName ?? undefined,
+      }} />
+    </Block>}
     <Block id="procedure" name="Procedure" h={18}>
     {editing ? <Section title={<T id="sops.sop-detail.procedure">Procedure</T>}>
-      <form onSubmit={save}>
+      <form className="card-edit-form" onSubmit={save}>
         <FormField label={<T id="sops.sop-detail.title">Title</T>}><input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></FormField>
         <FormField label={<T id="sops.sop-detail.category">Category</T>}><input required maxLength={100} value={category} onChange={(e) => setCategory(e.target.value)} /></FormField>
         <RichTextEditor label="SOP content" value={content} onChange={setContent} />
-        <Button type="submit" disabled={busy}>{busy ? <T id="sops.sop-detail.saving">Saving…</T> : <T id="sops.sop-detail.save-sop">Save SOP</T>}</Button>
-        {data && <Button type="button" variant="outline" onClick={() => setEditing(false)}><T id="sops.sop-detail.cancel">Cancel</T></Button>}
+        <div className="card-edit-actions">
+          {data && <Button type="button" variant="ghost" onClick={() => setEditing(false)}><T id="sops.sop-detail.cancel">Cancel</T></Button>}
+          <Button type="submit" disabled={busy}>{busy ? <T id="sops.sop-detail.saving">Saving…</T> : <T id="sops.sop-detail.save-sop">Save SOP</T>}</Button>
+        </div>
       </form>
-    </Section> : data && <Section title={<T id="sops.sop-detail.procedure">Procedure</T>}><RichTextView doc={data.content} /></Section>}
+    </Section> : data && <Section title={<T id="sops.sop-detail.procedure">Procedure</T>}
+      action={can("sops.write") && <Button variant="outline" onClick={beginEdit}><Pencil size={14} /><T id="sops.sop-detail.edit-sop">Edit</T></Button>}>
+      <RichTextView doc={data.content} />
+    </Section>}
     </Block>
-    {data && !editing && <Block id="attachments" name="SOP attachments" h={8}><Attachments recordType="sop" recordId={id} /></Block>}
-    {data && !editing && <Block id="edit-history" name="Edit history" h={12}>
+    {data && <Block id="attachments" name="Attachments" h={8}><Attachments recordType="sop" recordId={id} /></Block>}
+    {data && <Block id="edit-history" name="Edit history" h={12}>
       <Section title={<T id="sops.sop-detail.edit-history">Edit history</T>}>
         <ol>{data.history.map((version) => <li key={version.id}>
           <button type="button" onClick={() => setShownVersion(version.version)}>
@@ -141,5 +160,6 @@ function SopRecord({ id }: { id: string }) {
       </Section>
     </Block>}
     </PageGrid>
+    </RecordPageLayout>
   </>;
 }
