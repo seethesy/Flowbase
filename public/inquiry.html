@@ -15,6 +15,7 @@
       button { font: inherit; font-weight: 600; padding: 12px; border: 0; border-radius: 6px; background: #1f5f4a; color: #fff; cursor: pointer; }
       button:disabled { opacity: 0.6; cursor: default; }
       .hint { font-weight: 400; color: #52606d; font-size: 0.8rem; margin: 0; }
+      .check { display: grid; gap: 6px; }
       .error { color: #b42318; margin: 0; }
       .thanks { max-width: 560px; margin: 24px auto; text-align: center; }
       /* The honeypot: off-screen for people, still in the page for bots. */
@@ -44,14 +45,17 @@
       <div class="trap" aria-hidden="true">
         <label>Company<input name="company" tabindex="-1" autocomplete="off" /></label>
       </div>
-      <div id="turnstile" hidden></div>
+      <div id="check" class="check" hidden>
+        <div id="turnstile"></div>
+        <p class="hint">The check above runs by itself for most people; a few are asked to tick a box.</p>
+      </div>
       <button type="submit" id="send">Send inquiry</button>
     </form>
     <div id="thanks" class="thanks" role="status" hidden>
       <h1>Thank you</h1>
       <p>We received your inquiry and will be in touch soon.</p>
     </div>
+    <!-- FLOW-640: no inline script, so the page runs under the enforced CSP. -->
     <script src="/inquiry.js" defer></script>
-
   </body>
 </html>
