@@ -138,6 +138,7 @@ export async function seedRecords(
           dressCode: row.dressCode,
           transportationNotes: row.transportationNotes,
           internalNotes: row.internalNotes,
+          guestRestrictions: row.guestRestrictions ?? "",
           status: row.status,
         });
       for (const [sortOrder, area] of row.areas.entries())

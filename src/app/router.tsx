@@ -144,6 +144,8 @@ const RecipeDetail = lazy(() => import("../features/kitchen/recipe-detail").then
 const ClientRecipeBook = lazy(() => import("../features/kitchen/recipe-books").then((module) => ({ default: module.ClientRecipeBook })));
 const ClientRecipePrint = lazy(() => import("../features/kitchen/recipe-books").then((module) => ({ default: module.ClientRecipePrint })));
 const KitchenOverviewPage = lazy(() => import("../features/kitchen/kitchen-overview").then((module) => ({ default: module.KitchenOverviewPage })));
+const KitchenEventMenuPage = lazy(() => import("../features/kitchen/kitchen-event-menu").then((module) => ({ default: module.KitchenEventMenuPage })));
+const KitchenEventMenuPrint = lazy(() => import("../features/kitchen/kitchen-event-menu").then((module) => ({ default: module.KitchenEventMenuPrint })));
 const MenusPage = lazy(() => import("../features/kitchen/kitchen-screen").then((module) => ({ default: module.MenusPage })));
 const KitchenRecipePrint = lazy(() => import("../features/kitchen/recipe-books").then((module) => ({ default: module.KitchenRecipePrint })));
 import { Button, PageHeader, Section } from "../components/shared";
@@ -265,6 +267,8 @@ export const getRouter = () =>
     { path: "/offline", element: <Suspense fallback={<LoadingIndicator />}><OfflineBeoList /></Suspense>, errorElement: <RouteError /> },
     { path: "/offline/events/:id", element: <Suspense fallback={<LoadingIndicator />}><OfflineBeoPage /></Suspense>, errorElement: <RouteError /> },
     { path: "/print/events/:id/beo", element: <Suspense fallback={<LoadingIndicator label="Loading document…" />}><BeoPrint /></Suspense>, errorElement: <RouteError /> },
+    // FLOW-621: a kitchen menu page's Print preview.
+    { path: "/print/kitchen/events/:id", element: <Suspense fallback={<LoadingIndicator label="Loading document…" />}><KitchenEventMenuPrint /></Suspense>, errorElement: <RouteError /> },
     { path: "/print/recipes/:id", element: <Suspense fallback={<LoadingIndicator label="Loading document…" />}><KitchenRecipePrint /></Suspense>, errorElement: <RouteError /> },
     {
       element: <AppShell />,
@@ -336,6 +340,7 @@ export const getRouter = () =>
         { path: "/inventory/:id", element: <InventoryDetail /> },
         { path: "/recipes", element: <RecipeList /> },
         { path: "/kitchen/overview", element: <KitchenOverviewPage /> },
+        { path: "/kitchen/events/:id", element: <KitchenEventMenuPage /> },
         { path: "/kitchen/menus", element: <MenusPage /> },
         { path: "/recipes/client", element: <ClientRecipeBook /> },
         { path: "/recipes/:id", element: <RecipeDetail /> },

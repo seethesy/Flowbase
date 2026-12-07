@@ -1,9 +1,10 @@
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
-import type {
-  InventoryItem,
-  StockCount,
-  StockCountSummary,
+import {
+  countReason,
+  type InventoryItem,
+  type StockCount,
+  type StockCountSummary,
 } from "../../../shared/inventory";
 import type { Db, DbLike } from "../../db/client";
 import {
@@ -273,11 +274,11 @@ export async function recordCountLine(
       item,
       lockedCount.sectionId,
       input.quantity,
-      input.reason,
+      countReason(input.reason),
     );
     const values = {
       quantity: round(input.quantity),
-      reason: input.reason,
+      reason: countReason(input.reason),
       movementId,
       updatedBy: actor.userId,
     };

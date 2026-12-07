@@ -71,6 +71,8 @@ export const eventFields: SourceDef = {
     { key: "linkedInventory", label: "Linked inventory items", type: "text" },
     { key: "transportationNotes", label: "Transportation notes", type: "text" },
     { key: "internalNotes", label: "Internal notes", type: "text" },
+    // FLOW-621: shown read-only on the event's kitchen menu page.
+    { key: "guestRestrictions", label: "Guest allergies & dietary restrictions", type: "text" },
     // FLOW-418: picked when the record moves to Closing, or in Edit mode.
     {
       key: "paymentMethod",

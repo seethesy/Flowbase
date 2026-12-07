@@ -45,7 +45,7 @@ databaseTest("the Menu card is one Dish, Dietary and Servings table a Sales Mana
   const menu = page.locator('[data-block-id="kitchen-menu"]');
   await menu.scrollIntoViewIfNeeded();
   await unfold(menu);
-  await expect(menu.getByRole("columnheader")).toHaveText(["Dish", "Dietary", "Servings", "Remove"]);
+  await expect(menu.getByRole("columnheader")).toHaveText(["Dish", "Dietary", "Display", "Servings", "Remove"]);
   // AC6: no Service style, Food leaves the kitchen or course headings on the
   // card (the hidden kitchen print sheet keeps them).
   await expect(menu.getByText("Service style").filter({ visible: true })).toHaveCount(0);

@@ -123,6 +123,21 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-621: Kitchen › Overview lists events, not menu lines; FLOW-622:
+      // count mode's rows save on their own, In system and par wait for Finish.
+      "kitchen-overview.table.hide-done",
+      "kitchen-overview.table.menu-items",
+      "kitchen-overview.table.no-menu-items",
+      "stock-counts.count-line-row.below-par",
+      "stock-counts.count-line-row.counted",
+      "stock-counts.count-line-row.counted-2",
+      "stock-counts.count-line-row.in-system",
+      "stock-counts.count-line-row.optional.placeholder",
+      "stock-counts.count-line-row.par",
+      "stock-counts.count-line-row.recount",
+      "stock-counts.count-line-row.save",
+      "stock-counts.count-mode.finish-count",
+      "stock-counts.count-mode.type-what-s-on-the",
       // FLOW-607 to 610: record pages in Option A. The SOP header facts and the
       // Task page's Priority, Checklist, Created by, Position, Completed, Linked
       // SOP, title editor and Save buttons went; so did the Review invoice
