@@ -426,6 +426,10 @@
     "event-activity.event-history-section.show-older-changes": [],
     "event-activity.event-history-section.someone": [],
     "event-activity.event-history-section.yes": [],
+    "event-activity.failed-preparation-steps.failed": [
+      "step"
+    ],
+    "event-activity.failed-preparation-steps.retry": [],
     "event-beo.event-beo-page.back-to-event": [],
     "event-beo.event-beo-section.additional-notes": [],
     "event-beo.event-beo-section.address": [],
@@ -723,6 +727,10 @@
     ],
     "event-planning.rental-requests-section.status": [],
     "event-planning.rental-requests-section.vendor-rental-requests": [],
+    "event-preparation.added-tag.added": [],
+    "event-preparation.added-tag.title": [
+      "name"
+    ],
     "event-preparation.event-kitchen-menu-section.add-dish": [],
     "event-preparation.event-kitchen-menu-section.allergens": [
       "join"
@@ -753,6 +761,9 @@
     "event-preparation.event-kitchen-menu-section.print": [],
     "event-preparation.event-kitchen-menu-section.qty.placeholder": [],
     "event-preparation.event-kitchen-menu-section.regenerate-kitchen-menu": [],
+    "event-preparation.event-kitchen-menu-section.service-style": [
+      "style"
+    ],
     "event-preparation.event-kitchen-menu-section.servings": [
       "servings"
     ],
@@ -762,16 +773,17 @@
     "event-preparation.event-kitchen-menu-section.tbd.placeholder": [],
     "event-preparation.event-kitchen-menu-section.unassigned": [],
     "event-preparation.event-kitchen-menu-section.venue-arrival": [],
-    "event-preparation.event-planning-progress-section.planning": [],
-    "event-preparation.event-planning-progress-section.planning-hasn-t-started-starting": [],
-    "event-preparation.event-planning-progress-section.planning-is-complete": [],
-    "event-preparation.event-planning-progress-section.planning-outputs-need-review": [],
-    "event-preparation.event-planning-progress-section.refresh-progress": [],
-    "event-preparation.event-planning-progress-section.start-planning": [],
-    "event-preparation.event-planning-progress-section.start-planning-2": [],
-    "event-preparation.event-planning-progress-section.use-the-regenerate-button-in": [],
-    "event-preparation.event-planning-progress-section.will-move-to-preparation-and": [
-      "title"
+    "event-preparation.event-menu-card.add-dish": [],
+    "event-preparation.event-menu-card.dietary": [],
+    "event-preparation.event-menu-card.dish": [],
+    "event-preparation.event-menu-card.from-proposal": [
+      "version"
+    ],
+    "event-preparation.event-menu-card.regenerate": [],
+    "event-preparation.event-menu-card.remove": [],
+    "event-preparation.event-menu-card.servings": [],
+    "event-preparation.event-pull-list-section.all-count": [
+      "count"
     ],
     "event-preparation.event-pull-list-section.lines-added-hidden.one": [
       "count",
@@ -791,10 +803,10 @@
     "event-preparation.event-pull-list-section.no-pull-list-yet-start": [],
     "event-preparation.event-pull-list-section.nobody": [],
     "event-preparation.event-pull-list-section.nothing-to-pull": [],
-    "event-preparation.event-pull-list-section.of-lines-pulled-or-further": [
-      "linesCount"
-    ],
     "event-preparation.event-pull-list-section.print": [],
+    "event-preparation.event-pull-list-section.pull-date": [
+      "date"
+    ],
     "event-preparation.event-pull-list-section.pullers": [],
     "event-preparation.event-pull-list-section.pulling-starts-at": [
       "date",
@@ -803,7 +815,7 @@
     ],
     "event-preparation.event-pull-list-section.qty.placeholder": [],
     "event-preparation.event-pull-list-section.readiness-check-missing-schedule-pullers": [],
-    "event-preparation.event-pull-list-section.regenerate-pull-list": [],
+    "event-preparation.event-pull-list-section.regenerate": [],
     "event-preparation.event-pull-list-section.search.placeholder": [],
     "event-preparation.event-pull-list-section.setup-day": [],
     "event-preparation.event-pull-list-section.short": [
@@ -819,6 +831,9 @@
     "event-preparation.event-pull-list-section.tbd": [],
     "event-preparation.event-pull-list-section.tbd.placeholder": [],
     "event-preparation.event-pull-list-section.unload.placeholder": [],
+    "event-preparation.kitchen-print-sheet.service-style": [
+      "style"
+    ],
     "event-preparation.pull-add-row.add": [],
     "event-preparation.pull-add-row.item.placeholder": [],
     "event-preparation.pull-add-row.notes.placeholder": [],
@@ -836,12 +851,6 @@
     "event-preparation.pull-print-sheet.title": [
       "title"
     ],
-    "event-preparation.refresh-planning-output.cancel": [],
-    "event-preparation.refresh-planning-output.no-derived-values-changed-manual": [],
-    "event-preparation.refresh-planning-output.preview-regeneration": [
-      "replaceAll"
-    ],
-    "event-preparation.refresh-planning-output.regenerate": [],
     "event-preparation.regenerate-button.already-up-to-date-nothing": [],
     "event-preparation.regenerate-button.cancel": [],
     "event-preparation.regenerate-button.checking": [],
@@ -1088,9 +1097,6 @@
     "events.event-detail.edit": [],
     "events.event-detail.event-details": [],
     "events.event-detail.internal": [],
-    "events.event-detail.needs-refresh-since": [
-      "date"
-    ],
     "events.event-detail.no-client": [],
     "events.event-detail.no-venue": [],
     "events.event-detail.notes": [],
@@ -4033,8 +4039,6 @@
     "labels.pay-type.",
     "labels.payment-method.",
     "labels.pipeline-status.",
-    "labels.planning-output-kind.",
-    "labels.planning-step-status.",
     "labels.production-type.",
     "labels.proposal-stage.",
     "labels.pull-list.",
@@ -4254,7 +4258,6 @@
         "lead-notes",
         "lead-payload",
         "lead-source",
-        "planning",
         "rental-requests",
         "tasks",
         "timeline",
@@ -4270,13 +4273,6 @@
         "schedule",
         "suggestions",
         "summary"
-      ],
-      "fieldCards": []
-    },
-    "events.preparation": {
-      "blocks": [
-        "progress",
-        "review"
       ],
       "fieldCards": []
     },

@@ -351,7 +351,7 @@ export function EventBeoSection({
     ),
     pull_lists: (
       <>
-        {(content.pullLists ?? []).length === 0 && <p className="muted"><T id="event-beo.event-beo-section.no-pull-list-yet">No pull list yet. It is built when planning starts.</T></p>}
+        {(content.pullLists ?? []).length === 0 && <p className="muted"><T id="event-beo.event-beo-section.no-pull-list-yet">No pull list yet. It is built when the event is booked.</T></p>}
         {(content.pullLists ?? []).map((list) => (
           <div key={list.location} className="table-scroll">
             <h4>{list.location}</h4>

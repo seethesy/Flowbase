@@ -1,7 +1,5 @@
 import { kitchenMenuSchema, type KitchenLineInput, type KitchenLineUpdate } from "../../shared/kitchen-menu";
 import { planningProgressSchema, regeneratePreviewSchema } from "../../shared/planning";
-import type { z } from "zod";
-import { refreshableOutputSchema } from "../../shared/planning";
 import {
   pullListSchema,
   type PullLineInput,
@@ -14,16 +12,13 @@ import { at, request } from "./core";
 import { rentalRequestSchema, type RentalRequestSettings } from "../../shared/rental-requests";
 import { truckLogSchema, truckStatuses, type TruckAssignmentInput } from "../../shared/trucks";
 
-// Start planning, the pull list and the kitchen menu (FLOW-133/134/137). Every
-// change answers with the whole list or menu.
+// Preparation steps, the pull list and the kitchen menu (FLOW-133/134/137). Every
+// change answers with the whole list or menu. FLOW-605: Regenerate always brings
+// back generated lines someone removed (restoreRemoved).
 const pull = (eventId: string, rest = "") => at("events", eventId, `pull-list${rest}`);
 const kitchen = (eventId: string, rest = "") => at("events", eventId, `kitchen-menu${rest}`);
 
 export const preparationApi = {
-  previewPlanningOutput: (eventId: string, kind: z.infer<typeof refreshableOutputSchema>) =>
-    request(regeneratePreviewSchema, at("events", eventId, `planning/outputs/${kind}/preview`), "POST", {}),
-  regeneratePlanningOutput: (eventId: string, kind: z.infer<typeof refreshableOutputSchema>, expectedStaleAt: string) =>
-    request(regeneratePreviewSchema, at("events", eventId, `planning/outputs/${kind}/regenerate`), "POST", { expectedStaleAt }),
   truckLog: (eventId: string) => request(truckLogSchema, at("events", eventId, "trucks")),
   addTruck: (eventId: string, name: string) => request(truckLogSchema, at("events", eventId, "trucks"), "POST", { name }),
   setTruckStatus: (eventId: string, truckId: string, status: typeof truckStatuses[number]) =>
@@ -40,8 +35,9 @@ export const preparationApi = {
     request(rentalRequestSchema.array(), at("events", eventId, `rental-requests/${encodeURIComponent(vendorId)}`), "PUT", input),
   progress: (eventId: string) =>
     request(planningProgressSchema, at("events", eventId, "planning")),
-  start: (eventId: string) =>
-    request(planningProgressSchema, at("events", eventId, "planning/start"), "POST", {}),
+  // FLOW-606: the Admin retries a preparation step that failed.
+  retryStep: (eventId: string, step: string) =>
+    request(planningProgressSchema, at("events", eventId, `planning/steps/${encodeURIComponent(step)}/retry`), "POST", {}),
 
   pullList: (eventId: string) => request(pullListSchema, pull(eventId)),
   addPullLine: (eventId: string, input: PullLineInput) =>
@@ -60,9 +56,9 @@ export const preparationApi = {
   schedulePull: (eventId: string, input: PullScheduleInput) =>
     request(pullListSchema, pull(eventId, "/schedule"), "PUT", input),
   previewPull: (eventId: string, discardEdits: boolean) =>
-    request(regeneratePreviewSchema, pull(eventId, "/regenerate/preview"), "POST", { discardEdits }),
+    request(regeneratePreviewSchema, pull(eventId, "/regenerate/preview"), "POST", { discardEdits, restoreRemoved: true }),
   regeneratePull: (eventId: string, discardEdits: boolean) =>
-    request(pullListSchema, pull(eventId, "/regenerate"), "POST", { discardEdits }),
+    request(pullListSchema, pull(eventId, "/regenerate"), "POST", { discardEdits, restoreRemoved: true }),
 
   kitchenMenu: (eventId: string) => request(kitchenMenuSchema, kitchen(eventId)),
   addKitchenLine: (eventId: string, input: KitchenLineInput) =>
@@ -74,7 +70,7 @@ export const preparationApi = {
   setLeavesKitchen: (eventId: string, leavesKitchenTime: string | null) =>
     request(kitchenMenuSchema, kitchen(eventId, "/times"), "PUT", { leavesKitchenTime }),
   previewKitchen: (eventId: string, discardEdits: boolean) =>
-    request(regeneratePreviewSchema, kitchen(eventId, "/regenerate/preview"), "POST", { discardEdits }),
+    request(regeneratePreviewSchema, kitchen(eventId, "/regenerate/preview"), "POST", { discardEdits, restoreRemoved: true }),
   regenerateKitchen: (eventId: string, discardEdits: boolean) =>
-    request(kitchenMenuSchema, kitchen(eventId, "/regenerate"), "POST", { discardEdits }),
+    request(kitchenMenuSchema, kitchen(eventId, "/regenerate"), "POST", { discardEdits, restoreRemoved: true }),
 };

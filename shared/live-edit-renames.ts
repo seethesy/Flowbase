@@ -22,6 +22,8 @@ export type LiveEditRenames = {
 
 export const liveEditRenames: LiveEditRenames = {
   copy: {
+    // FLOW-605: the pull list cards' button is just Regenerate.
+    "event-preparation.event-pull-list-section.regenerate-pull-list": "event-preparation.event-pull-list-section.regenerate",
     // FLOW-613: This Week and Next Week are card titles, not buttons.
     "calendar.calendar-page.this-week": "calendar.week-card.this-week",
     "calendar.calendar-page.next-week": "calendar.week-card.next-week",
@@ -93,6 +95,23 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-606: Planning is gone (Start planning, its card and the review notice);
+      // FLOW-605: the pull list foot says "Pull {date} · All N".
+      "event-preparation.event-planning-progress-section.planning",
+      "event-preparation.event-planning-progress-section.planning-hasn-t-started-starting",
+      "event-preparation.event-planning-progress-section.planning-is-complete",
+      "event-preparation.event-planning-progress-section.planning-outputs-need-review",
+      "event-preparation.event-planning-progress-section.refresh-progress",
+      "event-preparation.event-planning-progress-section.start-planning",
+      "event-preparation.event-planning-progress-section.start-planning-2",
+      "event-preparation.event-planning-progress-section.use-the-regenerate-button-in",
+      "event-preparation.event-planning-progress-section.will-move-to-preparation-and",
+      "event-preparation.event-pull-list-section.of-lines-pulled-or-further",
+      "event-preparation.refresh-planning-output.cancel",
+      "event-preparation.refresh-planning-output.no-derived-values-changed-manual",
+      "event-preparation.refresh-planning-output.preview-regeneration",
+      "event-preparation.refresh-planning-output.regenerate",
+      "events.event-detail.needs-refresh-since",
       "event-proposals.proposal-row.no-salesperson",
       "production.event-production-section.answer",
       "production.event-production-section.dismiss",
@@ -657,6 +676,10 @@ export const liveEditRenames: LiveEditRenames = {
       "purchasing.page.all-statuses",
     ],
     blocks: [
+      // FLOW-606: the Planning card and its page are gone.
+      "events.preparation/progress",
+      "events.preparation/review",
+      "events.operations/planning",
       "events.detail/inventory",
       // FLOW-601: these tools moved to Event operations.
       "events.detail/beo",

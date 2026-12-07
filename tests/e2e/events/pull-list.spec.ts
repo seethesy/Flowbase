@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { databaseTest, test, expect, mockBrowserAuth, signedInUser } from "../auth-fixture";
+import { databaseTest, test, expect, mockBrowserAuth } from "../auth-fixture";
 import { chairs, fallGala, juniper } from "../fixtures";
 import { browserDb, seedInventory, seedRecords } from "../database";
 import { choose } from "../dropdown";
@@ -136,9 +136,8 @@ test("flags a line with no quantity with the yellow icon and edits details from 
     const line = (await db.select().from(s.pullListLines)).find((l) => l.name === "Chiavari Chair")!;
     return { unload: line.unload, setupDay: line.setupDay, status: line.status, list: line.list, section: line.sectionId !== null };
   })).toEqual({ unload: "Buffet", setupDay: true, status: "loaded", list: "misc", section: true });
-  // The row remounted on its new card, so the menu starts closed.
-  await page.getByRole("button", { name: "More for Chiavari Chair" }).click();
-  await page.getByRole("group", { name: "Details of Chiavari Chair" }).getByRole("button", { name: "Remove Chiavari Chair" }).click();
+  // FLOW-605: the row's × removes it.
+  await row(page, "Chiavari Chair").getByRole("button", { name: "Remove Chiavari Chair" }).click();
   await expect(row(page, "Chiavari Chair")).toHaveCount(0);
 });
 
@@ -190,62 +189,48 @@ test("prints one sheet with a section per shown list and leaves a hidden list of
 test("gives the Admin the pullers, schedule, Regenerate and ⋯ details", async ({ page }) => {
   await seedList([{ itemId: chairs().id, name: "Chiavari Chair", quantity: 40, createdBy: seedUsers[1].id }]);
   await openPullList(page);
-  await expect(card(page, "Rental").getByRole("button", { name: "Regenerate pull list" })).toBeVisible();
+  await expect(card(page, "Rental").getByRole("button", { name: "Regenerate", exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Pullers for the Rental Pull List" })).toBeVisible();
   await expect(card(page, "Rental").getByText("Start pulling (date)")).toBeVisible();
   await expect(page.getByLabel("Quantity of Chiavari Chair")).toBeEditable();
   await expect(page.getByLabel("Notes for Chiavari Chair")).toBeEditable();
   await page.getByRole("button", { name: "More for Chiavari Chair" }).click();
-  await expect(page.getByRole("button", { name: "Remove Chiavari Chair" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Details of Chiavari Chair" })).toBeVisible();
+  // FLOW-605: remove is the row's ×, not in the details.
+  await expect(row(page, "Chiavari Chair").getByRole("button", { name: "Remove Chiavari Chair" })).toHaveCount(1);
 });
 
-// FLOW-479 AC1, AC2 and AC4: a Sales Manager with Events write gets the Staff
-// view: search, check and add lines, and remove only their own unchecked lines.
+// FLOW-479 AC1 and FLOW-605 AC5: a puller who isn't an Admin, Sales Manager or
+// Salesperson gets the simple view: search and check lines off, nothing else.
 // FLOW-492: only on a list they pull.
-databaseTest("gives other staff the simple view: search, check, add and remove their own unchecked lines", async ({ page }) => {
-  const manager = seedUsers.find((u) => u.role === "sales_manager")!;
+databaseTest("gives other pullers the simple view: search and check lines off, no add or remove", async ({ page }) => {
+  const puller = seedUsers.find((u) => u.role === "technical")!;
   await seedList([
     { itemId: chairs().id, name: "Chiavari Chair", quantity: 40, sourceKey: "line:chairs" },
-    { name: "Synthetic vases", quantity: 2, createdBy: signedInUser.id },
-  ], [], [{ list: "rental", userId: manager.id }]);
-  await mockBrowserAuth(page, { userId: manager.id });
+    { name: "Synthetic vases", quantity: 2, createdBy: puller.id },
+  ], [], [{ list: "rental", userId: puller.id }]);
+  await mockBrowserAuth(page, { userId: puller.id });
   await openPullList(page);
 
   await expect(page.getByRole("button", { name: "Cross off Chiavari Chair" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^More for / })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Regenerate pull list/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Regenerate", exact: true })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: /^Pullers for/ })).toHaveCount(0);
   await expect(card(page, "Rental").getByText("Start pulling (date)")).toHaveCount(0);
   await expect(page.getByLabel("Quantity of Chiavari Chair")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "New line item" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search the Rental Pull List" }).fill("vases");
   await expect(items(page)).toHaveText(["Synthetic vases"]);
   await page.getByRole("searchbox", { name: "Search the Rental Pull List" }).fill("");
 
-  // Check a line; add a picked item and a typed name.
   await page.getByRole("button", { name: "Cross off Chiavari Chair" }).click();
   await expect(page.getByRole("button", { name: "Cross off Chiavari Chair" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("combobox", { name: "New line item" }).fill("chaf");
-  await expect(page.getByRole("option", { name: /Chafing dish/ })).toBeVisible();
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Enter");
-  await expect(row(page, "Chafing dish")).toHaveCount(1);
-  await page.getByRole("combobox", { name: "New line item" }).fill("Balloon arch kit");
-  await page.keyboard.press("Enter");
-  await expect(row(page, "Balloon arch kit").locator('[data-warning="unlinked"]')).toHaveCount(1);
-
-  // AC2: their checked line and others' lines have no remove control; their
-  // unchecked line does.
-  await page.getByRole("button", { name: "Cross off Chafing dish" }).click();
-  await expect(page.getByRole("button", { name: "Cross off Chafing dish" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Remove Chafing dish" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Remove Chiavari Chair" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Remove Synthetic vases" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Remove Balloon arch kit" }).click();
-  await expect(row(page, "Balloon arch kit")).toHaveCount(0);
 });
 
-// FLOW-492 AC1, AC2 and AC4: a non-Admin sees only the lists they pull; the Admin sees every list.
-const barPuller = () => seedUsers.find((u) => u.role === "sales_manager")!;
+// FLOW-492 AC1, AC2 and AC4: a puller who doesn't edit pull lists (FLOW-605) sees
+// only the lists they pull; the Admin sees every list.
+const barPuller = () => seedUsers.find((u) => u.role === "technical")!;
 const seedThreeLists = () => seedList([
   { itemId: chairs().id, name: "Chiavari Chair", quantity: 40 },
   { list: "bar", name: "Synthetic ice bins", quantity: 2 },
@@ -271,10 +256,10 @@ databaseTest("shows a puller only the list they pull, where they check lines off
   await expect(page.getByRole("button", { name: "Cross off Synthetic ice bins" })).toHaveAttribute("aria-pressed", "true");
 });
 
-databaseTest("shows no pull list to a non-Admin who pulls none (FLOW-492 AC2)", async ({ page }) => {
+databaseTest("shows no pull list to a non-editor who pulls none (FLOW-492 AC2)", async ({ page }) => {
   await seedThreeLists();
-  // Another Sales Manager, who pulls no list.
-  await mockBrowserAuth(page, { userId: seedUsers.filter((u) => u.role === "sales_manager")[1].id });
+  // Another Technical user, who pulls no list.
+  await mockBrowserAuth(page, { userId: seedUsers.filter((u) => u.role === "technical")[1].id });
   const loaded = page.waitForResponse((response) => response.url().endsWith(`/api/events/${fallGala().id}/pull-list`));
   await page.goto(`/#/events/${fallGala().id}`);
   expect((await (await loaded).json()).lists).toEqual([]);

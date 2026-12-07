@@ -34,7 +34,7 @@ import {
 } from "../../db/schema";
 import { ApiError, notFound } from "../../hono";
 import { findVisibleEvent } from "../events/events";
-import { eventProposalLines } from "../events/pull-list";
+import { eventProposalLines, eventProposalVersion } from "../events/pull-list";
 import { replaceRequirements, requestEventRecompute } from "../inventory/allocations";
 import { scaleRecipeFor } from "./recipes";
 import { clearPlanningStale } from "../events/planning-stale";
@@ -142,22 +142,24 @@ async function generatedRows(db: DbLike, menuId: string) {
   );
 }
 
-async function planFor(db: DbLike, eventId: string, discardEdits: boolean) {
+type RegenMode = { discardEdits: boolean; restoreRemoved?: boolean };
+
+async function planFor(db: DbLike, eventId: string, mode: RegenMode) {
   const generated = await generatedKitchenLines(db, eventId);
   const [menu] = await db.select().from(kitchenMenus).where(eq(kitchenMenus.eventId, eventId));
   const existing = menu ? await generatedRows(db, menu.id) : [];
-  return planRegeneration(existing, generated, sameKitchenValue, discardEdits);
+  return planRegeneration(existing, generated, sameKitchenValue, mode.discardEdits, mode.restoreRemoved);
 }
 
 export async function previewKitchenRegeneration(
   db: Db,
   actor: Actor,
   eventId: string,
-  discardEdits: boolean,
+  mode: RegenMode,
 ): Promise<RegeneratePreview> {
   await findVisibleEvent(db, actor, eventId);
   return describeRegeneration(
-    await planFor(db, eventId, discardEdits),
+    await planFor(db, eventId, mode),
     kitchenValueLabel,
     kitchenValueSummary,
   );
@@ -184,11 +186,13 @@ const snapshot = (row: LineRow, name: string) => ({
 export type KitchenGenerationSummary = { added: number; changed: number; removed: number; kept: number };
 
 // Builds or rebuilds the menu inside the caller's transaction. Safe to repeat.
+// restoreRemoved (FLOW-605) brings back generated dishes someone removed.
 export async function generateKitchenMenu(
   tx: DbLike,
   actor: Actor | null,
   eventId: string,
   discardEdits = false,
+  restoreRemoved = false,
 ): Promise<KitchenGenerationSummary> {
   const menu = await ensureMenu(tx, actor, eventId);
   const generated = await generatedKitchenLines(tx, eventId);
@@ -197,6 +201,7 @@ export async function generateKitchenMenu(
     generated,
     sameKitchenValue,
     discardEdits,
+    restoreRemoved,
   );
   const by = actor?.userId ?? null;
   const now = new Date();
@@ -272,12 +277,12 @@ export async function regenerateKitchenMenu(
   db: Db,
   actor: Actor,
   eventId: string,
-  discardEdits: boolean,
+  mode: RegenMode,
 ) {
   if (!mayEditKitchenMenu(actor)) throw forbidden();
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
-    await generateKitchenMenu(tx, actor, eventId, discardEdits);
+    await generateKitchenMenu(tx, actor, eventId, mode.discardEdits, mode.restoreRemoved);
     await clearPlanningStale(tx, eventId, "kitchen_menu");
   });
   return getKitchenMenu(db, actor, eventId);
@@ -326,19 +331,24 @@ export async function getKitchenMenu(db: Db, actor: Actor, eventId: string): Pro
     leavesKitchenTime: leaves ? utcToBusinessTime(leaves).time : null,
     venueArrivalAt: event.arrivesAt?.toISOString() ?? null,
     tasks: kitchenTasks,
+    // FLOW-605: the Menu card's "From proposal vN" and the Service style the
+    // Kitchen's view shows.
+    proposalVersion: await eventProposalVersion(db, eventId),
+    serviceStyle: event.foodServiceStyle,
     canEdit,
     canAssign,
   };
   if (!menu) return { ...base, exists: false, courses: [], generatedAt: null };
 
   const rows = await db
-    .select({ line: kitchenMenuLines, recipe: recipes })
+    .select({ line: kitchenMenuLines, recipe: recipes, addedBy: users.name })
     .from(kitchenMenuLines)
     .innerJoin(recipes, eq(recipes.id, kitchenMenuLines.recipeId))
+    .leftJoin(users, eq(users.id, kitchenMenuLines.createdBy))
     .where(and(eq(kitchenMenuLines.menuId, menu.id), isNull(kitchenMenuLines.archivedAt)))
     .orderBy(asc(kitchenMenuLines.course), asc(kitchenMenuLines.createdAt));
   const courses: KitchenMenu["courses"] = [];
-  for (const { line, recipe } of rows) {
+  for (const { line, recipe, addedBy } of rows) {
     const entry: KitchenLine = {
       id: line.id,
       recipeId: recipe.id,
@@ -352,6 +362,7 @@ export async function getKitchenMenu(db: Db, actor: Actor, eventId: string): Pro
       scalable: recipe.yieldServings !== null && recipe.yieldServings > 0,
       generated: line.sourceKey !== null,
       edited: line.edited,
+      addedBy: line.sourceKey === null ? (addedBy ?? null) : null,
     };
     const course = courses.find((group) => group.course === line.course);
     if (course) course.lines.push(entry);

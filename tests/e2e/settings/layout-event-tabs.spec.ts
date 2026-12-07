@@ -12,7 +12,6 @@ const sections = [
   ["events.trucks", "assignments", "Truck assignments"],
   ["events.payments", "summary", "Payment summary"],
   ["events.timeline", "timeline", "Event timeline"],
-  ["events.preparation", "progress", "Planning progress"],
   ["events.activity", "history", "Event history"],
   ["events.beo", "summary", "Event summary"],
 ] as const;

@@ -17,7 +17,7 @@ test("editing a planned dish quantity changes ingredient requirements", async ({
   await page.goto(`/#/events/${fallGala().id}`);
   // FLOW-601: the kitchen menu is the Event page's Menu card.
   await page.locator('[data-block-id="kitchen-menu"]').scrollIntoViewIfNeeded();
-  const quantity = page.getByLabel("Planned quantity of Tuscan Chicken");
+  const quantity = page.getByLabel("Servings of Tuscan Chicken");
   await expect(quantity).toHaveValue("120");
   await quantity.fill("60");
   await quantity.blur();

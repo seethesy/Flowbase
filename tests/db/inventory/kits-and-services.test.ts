@@ -175,8 +175,10 @@ const runJobs = async () => {
   await runDueJobs(db, registry, { maxAttempts: 1 });
   await runDueJobs(db, registry, { maxAttempts: 1 });
 };
+// FLOW-606: booking the event (Closed) runs its preparation steps.
 const startPlanning = async (eventId: string) => {
-  await sam.send("POST", `/api/events/${eventId}/planning/start`);
+  await db.update(schema.events).set({ status: "negotiation" }).where(eq(schema.events.id, eventId));
+  await sam.send("POST", `/api/events/${eventId}/status`, { status: "closed" });
   await runJobs();
 };
 const pullLines = async (eventId: string) =>
@@ -298,7 +300,7 @@ describe("decor kits (FLOW-212)", () => {
 });
 
 describe("service offerings in event planning (FLOW-213)", () => {
-  it("holds a service's rentals and pulls its rentals and consumables after planning starts (AC1)", async () => {
+  it("holds a service's rentals and pulls its rentals and consumables once the event is booked (AC1)", async () => {
     const chair = await rental("Chiavari chair", "furniture", 200);
     const napkin = await consumable("Linen napkin", 500);
     const lounge = await service("Lounge Package", [

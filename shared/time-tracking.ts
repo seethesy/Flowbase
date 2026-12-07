@@ -32,7 +32,7 @@ export const activityLabels: Record<ActivityType, string> = {
   lead_follow_up: "Lead follow-up",
   client_work: "Client work",
   proposal_work: "Proposal work",
-  event_planning: "Event planning",
+  event_planning: "Event prep",
   beo_editing: "BEO editing",
   prep: "Prep",
   assigning: "Assigning",

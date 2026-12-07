@@ -1,0 +1,85 @@
+import { eq } from "drizzle-orm";
+import { test, expect, mockBrowserAuth } from "../auth-fixture";
+import { chairs, fallGala, juniper } from "../fixtures";
+import { browserDb, seedInventory, seedRecords } from "../database";
+import { choose } from "../dropdown";
+import { startEditing, cancelEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
+import { seedUsers } from "../../../worker/db/seed";
+import * as s from "../../../worker/db/schema";
+
+// FLOW-605: the Sales Manager (like the Admin and the Salesperson) adds and
+// removes dishes and pull list items; hand-added ones say Added.
+const manager = () => seedUsers.find((u) => u.role === "sales_manager")!;
+
+async function seed() {
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), foodServiceStyle: "Plated" }] });
+  await seedInventory({ items: [chairs()] });
+  await browserDb(async (db) => {
+    const [risotto] = await db.insert(s.recipes).values([
+      { name: "Mushroom risotto", category: "Mains", yieldServings: 10 },
+      { name: "Garden salad", category: "Starters", yieldServings: 10 },
+    ]).returning();
+    const [menu] = await db.insert(s.kitchenMenus).values({ eventId: fallGala().id }).returning();
+    await db.insert(s.kitchenMenuLines).values({ menuId: menu.id, recipeId: risotto.id, course: "Mains", plannedQuantity: 120,
+      sourceKey: `recipe:${risotto.id}` });
+    const [list] = await db.insert(s.pullLists).values({ eventId: fallGala().id }).returning();
+    await db.insert(s.pullListLines).values({ pullListId: list.id, list: "rental", itemId: chairs().id, name: "Chiavari Chair",
+      quantity: 40, sourceKey: "line:chairs" });
+  });
+}
+
+test("the Menu card is one Dish, Dietary and Servings table a Sales Manager adds to and removes from (FLOW-605 AC1, AC2, AC6)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockBrowserAuth(page, { userId: manager().id });
+  await seed();
+  await page.goto(`/#/events/${fallGala().id}`);
+  const menu = page.locator('[data-block-id="kitchen-menu"]');
+  await menu.scrollIntoViewIfNeeded();
+  await expect(menu.getByRole("columnheader")).toHaveText(["Dish", "Dietary", "Servings", "Remove"]);
+  // AC6: no Service style, Food leaves the kitchen or course headings.
+  await expect(menu.getByText("Service style")).toHaveCount(0);
+  await expect(menu.getByText("Plated")).toHaveCount(0);
+  await expect(menu.getByText(/Food leaves the kitchen/)).toHaveCount(0);
+  await expect(menu.getByRole("heading", { name: "Mains" })).toHaveCount(0);
+  await expect(menu.getByLabel("Servings of Mushroom risotto")).toHaveValue("120");
+
+  await choose(menu.getByRole("combobox", { name: "Add a dish from the recipe book" }), { label: "Garden salad" });
+  const salad = menu.getByRole("row").filter({ hasText: "Garden salad" });
+  await expect(salad.locator(".prep-added")).toHaveText("Added");
+  await expect(salad.locator(".prep-added")).toHaveAttribute("title", `Added by ${manager().name}`);
+  await expect(menu.getByRole("row").filter({ hasText: "Mushroom risotto" }).locator(".prep-added")).toHaveCount(0);
+
+  await startEditing(page);
+  await expectNoCrowding(menu);
+  await cancelEditing(page);
+
+  await menu.getByRole("button", { name: "Remove Mushroom risotto" }).click();
+  await expect(menu.getByRole("row").filter({ hasText: "Mushroom risotto" })).toHaveCount(0);
+  await expect.poll(() => browserDb(async (db) =>
+    (await db.select().from(s.kitchenMenuLines)).filter((line) => line.archivedAt === null).length)).toBe(1);
+});
+
+test("a Sales Manager adds and removes pull list items and Regenerate shows under the lines (FLOW-605 AC3, AC4)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockBrowserAuth(page, { userId: manager().id });
+  await seed();
+  await page.goto(`/#/events/${fallGala().id}`);
+  const rental = page.locator('[data-pull-list="rental"]');
+  await rental.scrollIntoViewIfNeeded();
+  await expect(rental.getByRole("button", { name: "Regenerate", exact: true })).toBeVisible();
+  await rental.getByRole("combobox", { name: "New line item" }).fill("Balloon arch kit");
+  await page.keyboard.press("Enter");
+  const added = rental.locator(".pull-lines > li", { hasText: "Balloon arch kit" });
+  await expect(added.locator(".prep-added")).toHaveText("Added");
+
+  await startEditing(page);
+  await expectNoCrowding(rental);
+  await cancelEditing(page);
+
+  // Any line, generated or added, has its ×.
+  await rental.getByRole("button", { name: "Remove Chiavari Chair" }).click();
+  await expect(rental.locator(".pull-item", { hasText: "Chiavari Chair" })).toHaveCount(0);
+  await expect.poll(() => browserDb(async (db) =>
+    (await db.select().from(s.pullListLines).where(eq(s.pullListLines.name, "Chiavari Chair")))[0]?.archivedAt !== null)).toBe(true);
+});
