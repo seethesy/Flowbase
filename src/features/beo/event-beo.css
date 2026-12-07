@@ -50,12 +50,10 @@
 .beo-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
 }
 .beo-table th,
 .beo-table td {
   padding: 4px 8px;
-  border-bottom: 1px solid var(--border, #e4e7ec);
   text-align: left;
   vertical-align: top;
 }
@@ -132,7 +130,7 @@
 
 /* FLOW-361: the pull lists by location and the photos of the space. */
 .beo-pull-table { width: 100%; border-collapse: collapse; }
-.beo-pull-table th, .beo-pull-table td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+.beo-pull-table th, .beo-pull-table td { padding: 4px 8px; text-align: left; }
 .beo-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .beo-photos figure { margin: 0; }
 .beo-photos figcaption { font-weight: 600; margin-bottom: 4px; }

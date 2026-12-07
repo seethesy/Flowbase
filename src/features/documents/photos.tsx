@@ -403,7 +403,7 @@ function PhotoGallery({ area, title, subtitle }: { area: PhotoArea; title: React
                       <button
                         key={tag}
                         type="button"
-                        className={clsx("photo-tag", on && "is-on")}
+                        className={clsx("pill photo-tag", on && "is-on")}
                         aria-pressed={on}
                         disabled={busy}
                         onClick={() => void setTags(current, on ? current.tags.filter((entry) => entry !== tag) : [...current.tags, tag])}

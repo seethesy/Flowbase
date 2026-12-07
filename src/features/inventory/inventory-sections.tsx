@@ -146,6 +146,8 @@ export function LocationsCard() {
           return (
           <div className="settings-category" key={group}>
             <h3><LabelT id="labels.section-kind" value={group}>{sectionKindLabels[group]}</LabelT></h3>
+            {/* FLOW-598: a long row scrolls inside the card, never past its edge. */}
+            <div className="table-scroll">
             <table className="stock-table">
               <tbody>
                 {rows.map((section, index) => (
@@ -244,6 +246,7 @@ export function LocationsCard() {
                   ))}
               </tbody>
             </table>
+            </div>
           </div>
           );
         })

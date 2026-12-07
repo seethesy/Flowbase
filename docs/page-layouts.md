@@ -206,15 +206,30 @@ Reserved keys in `ui_layout`: `app.palette` (Your colors, FLOW-456) and
   included: phones keep every row's arrangement, FLOW-320), each row
   `minmax(<px>, auto)`, so it grows to fit its tallest element (FLOW-368) and
   pushes the rows below down. A stack's sub-rows share the row's height.
-- **Fill** (FLOW-461): every element stretches to its cell and the card inside
-  fills it, so backgrounds, borders and corners cover the cell; content stays
-  at the top. "Fill the whole space" off (`fill: false`) keeps the element its
+- **Fill** (FLOW-461, FLOW-594): every element stretches to its cell and the
+  card inside fills it, so backgrounds, borders and corners cover the cell;
+  content stays at the top. A wrapper with no look of its own (a plain `<div>`
+  or `<form>`, a region around a card, the event page's section wrapper)
+  passes the fill on; a table's card grows under its filter row with the pager
+  at its foot; an empty table's or card's message (`.empty`, `.task-empty`,
+  `.layout-card-empty`) centers in the space. A row too tall for its content
+  is fixed with Fit content, never by shrinking organizers. "Fill the whole space" off (`fill: false`) keeps the element its
   own height, at least its row's. On `settings.*` pages cards don't fill
   unless set to (`pageFillDefault`, FLOW-534).
 - **Absent elements** (a role that can't see it, another tab, a condition): a
   row, column or stack row holding only absent elements collapses (FLOW-320
   A3); otherwise the cell stays empty so neighbours stay put. "Hide on phone"
   (`hidePhone`) drops an element below 900 px and leaves its cell empty.
+- **Every organizer folds** (FLOW-595): on a page grid a block's outermost
+  card (a `Section`, a custom organizer) always has the fold arrow; a block
+  with no card that folds (a table under its filter row, a Note, a row of
+  tiles) folds as a whole (`OrganizerFold`, `notes-fold.tsx`): open, its arrow
+  sits in the top right corner over the first row, which keeps room for it;
+  folded, a title bar with its title and a one-line summary (its table's row
+  count, else its first line of text). A card that mounts later (after its
+  data loads) takes the fold over. Remembered per person and organizer
+  (`flowbase.card-fold.<user>.<page>.<card>`); the Admin's Starts says how it
+  starts. Off the page grid the screen decides.
 - **Folded cards** (FLOW-422, FLOW-535): a block whose foldable cards are all
   folded is header height (`data-folded`). A row whose present blocks are all
   folded drops its minimum. A block moves up into space freed by folded cards
@@ -286,7 +301,8 @@ in cards.
   taken); a numbered one says so and puts the cursor in its Title field. An
   empty title shows an error and Save changes is off (`layoutTitleProblems`);
   the server refuses it too. **Show title** off (`style.titleHidden`) hides it
-  on the page only. A built-in card's block heading (`BlockHeading`, key
+  on the page and in the editor alike, so the organizer is as tall in both
+  (FLOW-583); its frame and its Title field keep the name. A built-in card's block heading (`BlockHeading`, key
   `layout.block-heading.<page>.<block>`) shows only where the Admin renamed it.
 - **Record picker** (FLOW-585, `shared/record-picker.ts`): a Fields organizer
   over a main list (`source.type: "list"`, boxes) has no record to show off
@@ -374,6 +390,15 @@ in cards.
 
 ## Tables
 
+- **One look** (FLOW-596): every table in the app has the Data table look: a
+  `--table-head-bg` (#f2f7f3) header row, 11 px header text, 12 px cells and a
+  `--table-divider` line under each row (base `th`/`td` in `globals.css`);
+  feature stylesheets set only spacing and behaviour. Print sheets and tables
+  inside documents keep their own. The Sales tracker (`sales.sales-tracker.table`)
+  and Invoices (`invoices.table`) are `DataTable`s with sorting and the pager;
+  `DataTable` takes `empty` (its empty message) and `stickyFirstColumn`
+  (`.table-sticky-first`, also on the permission grids). Page defaults' table
+  text and Compact rows apply to every table on the page.
 - **Columns** (FLOW-254): show, hide, drag to reorder, "+ Add column" from the
   source's registry fields, Reset columns; locked columns are marked and a
   built-in table's required column stays. Widths are dragged at the header's
@@ -628,8 +653,8 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   "+ Add"; for Card and Note: its content; a text's words; a
   Note's title and edit roles; a button's link; a table's Columns, Filters and
   Rows), **Layout** (Snap to grid / Free, width and row height, Fill the whole
-  space, Show on phones, Locked, spacing, an organizer's inner grid, and "People
-  can collapse this card" / Starts, FLOW-463), **Style** (above) and
+  space, Show on phones, Locked, spacing, an organizer's inner grid, and
+  Starts: Open / Collapsed, FLOW-463, FLOW-595), **Style** (above) and
   **Visibility** (roles, "Not a security setting", Show only when…, Hide,
   Delete). Settings that aren't complete say "Not applied yet: …".
 - **Select several** (FLOW-467): Shift-click adds or removes a block on the same
@@ -639,9 +664,10 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   "(Mixed)" and a change sets that option on all; a preset keeps each element's
   own spacing) and Visibility. Each is one undo step; locked blocks are skipped
   and counted.
-- **Card folding** (FLOW-463): `fold: { allowed, start, stamp? }` on a block
-  overrides the code; a person's remembered choice counts only while its stamp
-  matches, so a changed Starts shows once to everyone.
+- **Card folding** (FLOW-463, FLOW-595): `fold: { allowed, start, stamp? }` on
+  a block sets how it starts (`allowed` is always saved true and no longer
+  stops a card folding); a person's remembered choice counts only while its
+  stamp matches, so a changed Starts shows once to everyone.
 
 ### The canvas and the Grid panel
 
@@ -682,8 +708,9 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   labels), Spacing and corners (Between and Inside organizers Tight / Normal /
   Roomy; Corners 0 / 6 / 10 / 16), Text sizes (S / M / L per kind with the
   px: Page title 24, Organizer titles 13, Body text 13, Field labels 10.5,
-  Table text 12), Field labels (Small caps or Plain, with a sample), Tables
-  (header fill, striped rows, Compact / Normal rows), Buttons (shape, size,
+  Table text 12), Field labels (Small caps, the default, or Plain, with a
+  sample; FLOW-599), Tables (header fill, striped rows, Compact / Normal rows,
+  for every table on the page, FLOW-596), Buttons (shape, size,
   style) and, folded, **Advanced** per kind of text. The canvas updates live;
   Cancel and Save changes cover it. Saved as the layout's `defaults`. Each
   page's set starts from the **app defaults**, stored with Your colors in
@@ -792,6 +819,32 @@ Each page grid registers its `PageTools` (nested grids too).
   `variant="destructive"`, an icon or row Delete `destructive-ghost`; disabled
   red buttons don't fade. Removing a filter in live edit is neutral.
   `tests/core/red-delete-buttons.test.ts` guards it.
+- **One look per element** (FLOW-597): buttons, dropdowns, inputs, pills,
+  badges, filter bars and cards each have one look, set only by the shared
+  styles (`globals.css`, `tokens.css`, `src/components`); the two variants
+  are the danger button and the segmented control (a Button keeps its shared
+  `variant` and `size`). A feature may set only what a pill or status says,
+  its colors (`--pill-bg`/`-fg` or a `pill--<tone>`, `--status-bg`/`-fg` or a
+  `status-pill--<tone>`); `tests/core/one-look.test.ts` fails on a stylesheet
+  outside the shared ones that sets a background or border on `.btn`, a pill,
+  `.badge` or a card. Inputs are 12 px with 7 px corners.
+- **Nothing runs past a card** (FLOW-598): a card's head wraps, its actions
+  going under the title (`.section-heading`, `.section-heading-actions`);
+  a list row (a proposal row) wraps its pills, amount and actions onto a
+  second line; a wide table scrolls inside its card (`.table-scroll`).
+- **Field labels and values** (FLOW-599): every field label (field boxes,
+  At a glance tiles, record Edit mode, `InfoItem`'s `.field-label`, form fields in cards, dialogs
+  and Settings, `dl` key-value lists) is small caps: 10.5 px, weight 600,
+  uppercase, 0.6 px letter-spacing, `--field-label` (#7a877f); its value is
+  14 px, weight 500, `--field-value` (#202c27), 4 px below. Page defaults'
+  Field labels Plain turns the caps off on that page. A document's own fields
+  (the structured proposal editor) keep the document's text.
+- **Status is a colored bubble** (FLOW-597): every status (an event's, an
+  invoice's, an order list's, a planning hold's, `StatusBadge`, the active
+  proposal, an At a glance Status tile) is `.status-pill`: a dot and the label on the status's tint, one
+  color per status across the app, in the page header's Status control, fields,
+  tables, lists and the calendar alike. Pick up and Drop on task rows are
+  ordinary buttons.
 - **Loading** (FLOW-450): one `LoadingIndicator` (spinner and "Loading …" line,
   `role="status"`) where something loads and the `TopLoadingBar` while a page's
   first data or an indicator is on screen; neither shows for loads under
@@ -824,7 +877,9 @@ Each page grid registers its `PageTools` (nested grids too).
   `multi-select.spec.ts`, `show-when.spec.ts`, `editor-panels.spec.ts`,
   `edit-mode-content.spec.ts`, `editor-organizer-spacing-fold.spec.ts`,
   `organizers.spec.ts` (FLOW-580 to 583), `grid-tab-batch.spec.ts` (FLOW-589
-  to 593),
+  to 593), `default-styling.spec.ts` (FLOW-594 to 599: fill, folding, the
+  table look, element looks, wrapping and field labels, with a sweep of every
+  routed page),
   `style-presets.spec.ts`, `color-palette.spec.ts`, `layout-every-screen.spec.ts`,
   `layout-coverage.spec.ts`, `layout-deletion.spec.ts`, `edit-every-card.spec.ts`
   (every built-in card's and table's inspector), `nav-layout.spec.ts`. Specs use

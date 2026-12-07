@@ -133,7 +133,7 @@ test("FLOW-532 AC4: Closeout's Close out event, moved above Final notes and enla
   // First in the card now: before the Final notes field.
   const first = await finish.locator("[data-row-item], .form-field").first().getAttribute("data-row-item");
   expect(first).toBe(CLOSE);
-  await page.getByLabel("Final notes").fill("All returned.");
+  await page.getByRole("textbox", { name: "Final notes" }).fill("All returned.");
   const posted = page.waitForResponse((response) => response.url().includes("/closeout") && response.request().method() === "POST");
   await close.getByRole("button", { name: "Close out event" }).click();
   expect((await posted).ok()).toBe(true);

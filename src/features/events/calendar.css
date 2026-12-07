@@ -132,7 +132,6 @@
   position: sticky;
   top: 0;
   z-index: var(--z-page);
-  background: var(--surface);
 }
 .calendar-list-hint {
   margin-top: 12px;

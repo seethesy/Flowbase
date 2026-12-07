@@ -28,7 +28,7 @@
 .proposal-lines-scroll { overflow-x: auto; }
 .proposal-lines-table { width: 100%; border-collapse: collapse; }
 .proposal-lines-table th,
-.proposal-lines-table td { padding: 4px 6px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.proposal-lines-table td { padding: 4px 6px; text-align: left; vertical-align: top; }
 .proposal-lines-table .numeric { text-align: right; white-space: nowrap; }
 .proposal-lines-table input { width: 100%; min-width: 72px; }
 .proposal-lines-table td.numeric input { max-width: 110px; text-align: right; }
@@ -37,10 +37,8 @@
 .proposal-line-flag { display: block; color: var(--warning, #a15c00); }
 .proposal-totals { display: grid; justify-content: end; gap: 4px; margin: 12px 0 0; }
 .proposal-totals div { display: flex; gap: 24px; justify-content: space-between; }
-.proposal-totals dt { color: var(--muted); }
 .proposal-totals dd { margin: 0; font-variant-numeric: tabular-nums; }
-.proposal-totals__grand dt,
-.proposal-totals__grand dd { font-weight: 600; color: inherit; }
+.proposal-totals__grand dd { font-weight: 600; }
 .closing-confirm__method { display: grid; gap: 4px; }
 .proposal-lines-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .proposal-percent-row dt { display: flex; align-items: center; gap: 6px; }

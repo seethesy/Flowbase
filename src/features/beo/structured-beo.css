@@ -26,8 +26,9 @@
 .structured-beo-section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .structured-beo-section-head h3 { margin: 0; font-size: 1rem; }
 .structured-beo-section-action { margin-left: auto; }
-.structured-beo-tag { padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; border: 1px solid var(--kind-color, var(--border)); color: var(--kind-color, var(--muted)); }
-.structured-beo-tag.structured-kind-overridden { background: var(--doc-proposal); color: var(--surface); }
+/* FLOW-597: the shared pill; a section's kind sets only its colors. */
+.structured-beo-tag { --pill-fg: var(--kind-color, var(--muted)); }
+.structured-beo-tag.structured-kind-overridden { --pill-bg: var(--doc-proposal); --pill-fg: var(--surface); border-color: var(--doc-proposal); }
 .structured-beo-part { display: flex; flex-direction: column; gap: 8px; }
 .structured-beo-group h4 { margin: 4px 0; }
 .structured-beo-kitchen-list { display: flex; flex-direction: column; gap: 6px; }

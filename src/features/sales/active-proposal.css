@@ -1,6 +1,3 @@
-/* FLOW-443: the Active proposal's green pill and the "Make active" action. */
-.badge.proposal-active { background: #e3f6e8; color: #17773a; font-weight: 600; }
+/* FLOW-443: the "Make active" action, an ordinary button (FLOW-597). */
 .proposal-make-active-wrap { display: inline-flex; flex-direction: column; gap: 4px; }
 .proposal-make-active { white-space: nowrap; }
-.proposal-make-active--header { border-color: #2a9d55; color: #17773a; }
-.proposal-make-active--header:hover:not(:disabled) { background: #eef9f1; }

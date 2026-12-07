@@ -54,7 +54,7 @@ import { usePageDefaults } from "./app-defaults";
 const PageGridEditor = lazy(() => import("./page-grid-editor"));
 import { LazyPageNote } from "../../features/notes/lazy-page-note";
 import { ContentButton, ContentList, contentTextKind } from "../../components/content-view";
-import { NotesFold, noteLabel } from "./notes-fold";
+import { NotesFold, noteLabel, OrganizerFold } from "./notes-fold";
 import { blockPartKind } from "../../../shared/layout-editability";
 import { blockOrganizerKind } from "./element-kinds";
 import type { OrganizerKind } from "../../../shared/organizers";
@@ -532,24 +532,30 @@ export function BlockContent({
     if (!edited) {
       // FLOW-530 to 532: what the page puts straight in a built-in card is its parts.
       const body = <LayoutBlockContext.Provider value={block.id}><BlockHeading blockId={block.id}><CardParts rowKey={`${block.id}.parts`}>{content.get(block.id)}</CardParts></BlockHeading></LayoutBlockContext.Provider>;
-      // FLOW-535: a Notes block folds like other cards, even when its content
-      // has no card of its own that folds.
-      return blockPartKind(pageKey, block.id) === "notes" ? <NotesFold label={builtinName ?? "Notes"} foldKey={`${block.id}.notes`}>{body}</NotesFold> : body;
+      // FLOW-595 (FLOW-535 for Notes): every built-in organizer folds; one
+      // with no card of its own that folds folds as a whole.
+      const notes = blockPartKind(pageKey, block.id) === "notes";
+      return <OrganizerFold label={builtinName ?? (notes ? "Notes" : block.id)} foldKey={`${block.id}.${notes ? "notes" : "block"}`}>{body}</OrganizerFold>;
     }
-    return <CustomCard card={edited} cardId={block.id} pageKey={pageKey} record={record ? { source: record.source, id: record.id } : null} />;
+    return <OrganizerFold label={builtinName ?? block.id} foldKey={`${block.id}.block`}><CustomCard card={edited} cardId={block.id} pageKey={pageKey} record={record ? { source: record.source, id: record.id } : null} /></OrganizerFold>;
   }
   if (block.kind === "card") {
     const titleHidden = Boolean(block.style?.titleHidden);
     const card = <CustomCard card={block.card} cardId={block.id} pageKey={pageKey} organizer titleHidden={titleHidden} record={record ? { source: record.source, id: record.id } : null} />;
     if (!titleHidden) return card;
-    // A hidden title has nowhere for the fold arrow (FLOW-582). A Note then
-    // folds by its doc, as before FLOW-580 (FLOW-535); other organizers don't fold.
+    // FLOW-595: a hidden title (FLOW-582) leaves the card no heading for the
+    // arrow, so the organizer folds as a whole, labelled by its title (a
+    // Note's by its doc's title or first line, FLOW-535).
     const note = block.card.organizer === "note" && block.card.display.type === "boxes"
       ? block.card.display.boxes.find((box) => box.kind === "note" && !layoutItemGone(box)) : undefined;
-    const unfolding = <BlockFoldConfigContext.Provider value={null}>{card}</BlockFoldConfigContext.Provider>;
-    return note
-      ? <NotesFold label={noteLabel(note.noteTitle, note.text ?? "", block.card.title || "Note")} foldKey={`${block.id}.note`}>{unfolding}</NotesFold>
-      : unfolding;
+    const title = block.card.title || organizerTitleBase[cardOrganizerKind(block.card)];
+    return (
+      <OrganizerFold label={note ? noteLabel(note.noteTitle, note.text ?? "", title) : title} foldKey={`${block.id}.${note ? "note" : "block"}`}>
+        <BlockFoldContext.Provider value={null}>
+          <BlockFoldConfigContext.Provider value={null}>{card}</BlockFoldConfigContext.Provider>
+        </BlockFoldContext.Provider>
+      </OrganizerFold>
+    );
   }
   return <TextBlock pageKey={pageKey} block={block} />;
 }

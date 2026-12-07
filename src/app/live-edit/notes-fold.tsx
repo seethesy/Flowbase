@@ -1,41 +1,75 @@
-import { useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { BlockFoldClaimContext, BlockFoldConfigContext } from "../../components/shared/card-fold";
-import { FoldBody, useCardFolding } from "../../components/shared";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { BlockFoldClaimContext } from "../../components/shared/card-fold";
+import { useCardFolding } from "../../components/shared";
+import { Plural } from "../copy";
 
-// FLOW-535: a Notes organizer folds like other cards. With the Admin's
-// "People can collapse this card" on (FLOW-463) it shows a fold chevron and
-// folds to its header, remembered per person (FLOW-422/347). A note without a
-// heading uses its first line as the folded label. A Notes block whose own
-// card already folds (a Section) claims the setting, so it gets one chevron.
-export function NotesFold({ label, foldKey, children }: { label: string; foldKey: string; children: ReactNode }) {
-  const config = useContext(BlockFoldConfigContext);
-  const claimed = useRef(false);
-  const claim = useCallback(() => {
-    claimed.current = true;
-  }, []);
-  const [own, setOwn] = useState(false);
-  // Children's layout effects run first: a card inside that took the setting
-  // has claimed it by now. Otherwise this block folds itself, before paint.
+// FLOW-595 (generalizing FLOW-535's Notes fold): every organizer on a page grid
+// folds. A block whose content has a card that folds (a Section, a custom
+// organizer) lets that card fold it: the card claims the block. A block with
+// nothing that folds (a table under its filter row, a Note's doc, a row of
+// tiles) folds here instead: the fold arrow at the top right ("Fold <title>")
+// and, while folded, the organizer's title and a one-line summary. Remembered per person
+// (FLOW-347/422); the Admin's "Starts" setting (FLOW-463) says how it starts.
+// A card that mounts later (after its data loads) still claims the block: the
+// head goes away and the wrapper stays, so nothing in the block remounts.
+export function OrganizerFold({ label, foldKey, children }: { label: string; foldKey: string; children: ReactNode }) {
+  const [claimed, setClaimed] = useState(false);
+  const claim = useCallback(() => setClaimed(true), []);
+  // Children's layout effects run first: a card inside that claims has done so
+  // by the time this one runs, before paint.
+  const [settled, setSettled] = useState(false);
+  useLayoutEffect(() => setSettled(true), []);
+  const own = settled && !claimed;
+  // Once wrapped, it stays wrapped, so a card that claims the block later
+  // doesn't remount everything in it; only the head goes.
+  const [wrapped, setWrapped] = useState(false);
   useLayoutEffect(() => {
-    setOwn(Boolean(config?.allowed) && !claimed.current);
-  }, [config?.allowed]);
-  if (!own) return <BlockFoldClaimContext.Provider value={claim}>{children}</BlockFoldClaimContext.Provider>;
-  return <OwnFold label={label} foldKey={foldKey}>{children}</OwnFold>;
+    if (own) setWrapped(true);
+  }, [own]);
+  // FLOW-583: an organizer is as tall in the editor as on the page, folded
+  // too, so it doesn't keep its folded body's space while editing.
+  const fold = { ...useCardFolding({ label, cardKey: foldKey, own }), keepSpace: false };
+  const body = useRef<HTMLDivElement>(null);
+  const summary = useFoldSummary(body, own && fold.folded);
+  const content = <BlockFoldClaimContext.Provider value={claim}>{children}</BlockFoldClaimContext.Provider>;
+  if (!own && !wrapped) return content;
+  return (
+    <div className={fold.folded ? "organizer-fold is-folded" : "organizer-fold"}>
+      {own && <div className="organizer-fold__head">
+        {/* Open, the arrow ("Fold <title>") names it; the title would only
+            repeat words already on the card. */}
+        {fold.folded && <span className="organizer-fold__title">{label}</span>}
+        {fold.folded && summary && <span className="organizer-fold__summary">{summary}</span>}
+        {fold.arrow}
+      </div>}
+      <div ref={body} id={fold.bodyId} className="organizer-fold__body" hidden={fold.folded}>
+        {content}
+      </div>
+    </div>
+  );
 }
 
-function OwnFold({ label, foldKey, children }: { label: string; foldKey: string; children: ReactNode }) {
-  // FLOW-583: a Note is as tall in the editor as on the page, folded too, so
-  // it doesn't keep its folded body's space while editing (FLOW-422 AC4).
-  const fold = { ...useCardFolding({ label, cardKey: foldKey, collapsible: false }), keepSpace: false };
-  return (
-    <section className={fold.folded ? "layout-notes-fold is-folded" : "layout-notes-fold"} aria-label={label}>
-      <div className="layout-notes-fold__head">
-        <span className="layout-notes-fold__label">{label}</span>
-        {fold.arrow}
-      </div>
-      <FoldBody fold={fold}>{children}</FoldBody>
-    </section>
-  );
+// Kept for the Notes callers (FLOW-535): a Notes block folds like every other.
+export const NotesFold = OrganizerFold;
+
+// FLOW-595: what a folded organizer says beside its title: how many rows its
+// table has, else its first line of text (80 characters at most).
+export function foldSummaryOf(element: HTMLElement | null): { rows: number } | { text: string } | null {
+  if (!element) return null;
+  const table = element.querySelector("table");
+  if (table) return { rows: table.querySelectorAll("tbody tr").length };
+  const line = (element.textContent ?? "").split("\n").map((part) => part.replace(/\s+/g, " ").trim()).find(Boolean);
+  return line ? { text: line.length > 80 ? `${line.slice(0, 79)}…` : line } : null;
+}
+
+function useFoldSummary(body: RefObject<HTMLDivElement | null>, folded: boolean): ReactNode {
+  const [found, setFound] = useState<ReturnType<typeof foldSummaryOf>>(null);
+  useLayoutEffect(() => {
+    if (folded) setFound(foldSummaryOf(body.current));
+  }, [folded, body]);
+  if (!found) return null;
+  if ("text" in found) return found.text;
+  return <Plural id="layout.organizer-fold.rows" count={found.rows} one="{count} row" other="{count} rows" />;
 }
 
 // The folded label: the note's title, else its first line.

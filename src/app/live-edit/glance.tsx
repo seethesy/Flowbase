@@ -21,8 +21,9 @@ export function AtAGlance({ source, row, values = {}, sublines = {} }: {
     <h2 className="sr-only"><T id="glance.title">At a glance</T></h2>
     <div className="glance-tiles">
       {fields.map((field) => <div className="glance-tile" key={field}>
-        <small>{source === "events" && field === "date" ? <T id="glance.when">When</T> : <FieldLabel source={source} field={field} />}</small>
-        <strong>{values[field] ?? <FieldValue source={source} field={field} row={row} />}</strong>
+        {/* FLOW-599: the shared label and value looks; a status is its bubble (FLOW-597). */}
+        <small className="field-label">{source === "events" && field === "date" ? <T id="glance.when">When</T> : <FieldLabel source={source} field={field} />}</small>
+        <strong className="field-value">{values[field] ?? <FieldValue source={source} field={field} row={row} />}</strong>
         {sublines[field] && <span>{sublines[field]}</span>}
       </div>)}
     </div>
