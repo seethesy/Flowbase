@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReadinessCheck } from "../../../shared/readiness";
-import { businessTimeToUtc, formatBusinessDate, formatBusinessDateTime, utcToBusinessTime } from "../../../shared/time";
+import { businessTimeToUtc, formatBusinessWeekdayDate, formatBusinessDateTime, utcToBusinessTime } from "../../../shared/time";
 import { T } from "../../app/copy";
 import { Button, ErrorText, FormField } from "../../components/shared";
 import { productionApi } from "../../services/production";
@@ -14,7 +14,7 @@ export function readinessDue(dueAt: string | null | undefined, now = new Date())
   const due = utcToBusinessTime(new Date(dueAt)).date;
   const today = utcToBusinessTime(now).date;
   const days = Math.round((Date.parse(due) - Date.parse(today)) / 86400000);
-  return { days, overdue: new Date(dueAt).getTime() < now.getTime(), date: formatBusinessDate(due) };
+  return { days, overdue: new Date(dueAt).getTime() < now.getTime(), date: formatBusinessWeekdayDate(due) };
 }
 
 export function ReadinessQuestions({ questions, eventId, events = [], onChanged }: {

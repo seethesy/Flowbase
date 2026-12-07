@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { structuredDocumentSchema } from "../../../shared/structured-document";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -262,4 +264,38 @@ describe("drink package pricing and custom packages (FLOW-514)", () => {
     expect(drinks.packages[0].menuItems).toEqual([{ recipeId: lemonade.id, name: "Synthetic lavender lemonade" }]);
     expect(await barNeeds(event.id)).toEqual([]);
   });
+});
+
+
+it("FLOW-601: Drinks follows the active proposal package and explicit event choices win", async () => {
+  const event = await newEvent(40);
+  const path = `/api/events/${event.id}/cards`;
+  const [proposal] = await db.insert(schema.proposals).values({ eventId: event.id, title: "Synthetic bar proposal", active: true }).returning();
+  const document = structuredDocumentSchema.parse({ templateId: proposal.id, templateVersionId: proposal.id, templateVersion: 1 });
+  const [version] = await db.insert(schema.proposalVersions).values({ proposalId: proposal.id, number: 1, status: "ready", document }).returning();
+  await db.update(schema.proposals).set({ currentVersionId: version.id }).where(eq(schema.proposals.id, proposal.id));
+  expect((await admin.send<EventCardState>("GET", path)).hidden).toContain("drinks");
+  const withBar = structuredDocumentSchema.parse({ ...document, drinks: [{ id: "bar", name: "Synthetic bar", alcoholic: true, lines: [], priceCents: 1000 }] });
+  await db.update(schema.proposalVersions).set({ document: withBar }).where(eq(schema.proposalVersions.id, version.id));
+  expect((await admin.send<EventCardState>("GET", path)).hidden).not.toContain("drinks");
+  expect((await admin.send<EventCardState>("PUT", path, { cards: { drinks: false } })).hidden).toContain("drinks");
+  await db.delete(schema.eventCardChoices).where(eq(schema.eventCardChoices.eventId, event.id));
+  await db.update(schema.proposals).set({ active: false }).where(eq(schema.proposals.id, proposal.id));
+  expect((await admin.send<EventCardState>("GET", path)).hidden).toContain("drinks");
+  expect((await admin.send<EventCardState>("PUT", path, { cards: { drinks: true } })).hidden).not.toContain("drinks");
+});
+
+it("FLOW-601: deployment replaces only Event layouts, and subsequent saves survive", async () => {
+  const layout = { version: 1 as const, blocks: [], tables: {}, fieldBoxes: {} };
+  const keys = ["events.detail", "events.operations"];
+  await db.delete(schema.uiLayout).where(inArray(schema.uiLayout.pageKey, keys));
+  await db.insert(schema.uiLayout).values(keys.map((pageKey) => ({ pageKey, layout })));
+  const reset = readFileSync("drizzle/0135_overrated_speedball.sql", "utf8").split("--> statement-breakpoint").at(-1)!;
+  await db.execute(sql.raw(reset));
+  expect((await db.select().from(schema.uiLayout).where(inArray(schema.uiLayout.pageKey, keys))).map((row) => row.pageKey)).toEqual(["events.operations"]);
+  await db.insert(schema.uiLayout).values({ pageKey: "events.detail", layout });
+  // Migrations already applied are not replayed on the next startup.
+  await migrate(db, { migrationsFolder: "drizzle" });
+  expect((await db.select().from(schema.uiLayout).where(eq(schema.uiLayout.pageKey, "events.detail")))).toHaveLength(1);
+  await db.delete(schema.uiLayout).where(inArray(schema.uiLayout.pageKey, keys));
 });

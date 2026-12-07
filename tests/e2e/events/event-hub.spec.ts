@@ -26,7 +26,7 @@ test("the event hub opens from the client page and the event list", async ({
     page.getByText("Olivia Bennett (point of contact)", { exact: true }),
   ).toBeVisible();
 
-  await page.getByRole("link", { name: "Open client" }).click();
+  await page.locator('[data-block-id="client"]').getByRole("link", { name: "Juniper & Co.", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Juniper & Co.", level: 1 }),
   ).toBeVisible();

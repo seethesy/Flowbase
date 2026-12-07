@@ -53,7 +53,7 @@ test("FLOW-430: 24px padding and a 16px left margin on a card, seen by everyone 
 
 test("FLOW-431: the Event box deletes and restores, and the event still saves without it (AC1-3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await edit(page);
   await remove(page, "Event");
   await save(page);

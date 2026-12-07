@@ -97,3 +97,16 @@ databaseTest("a viewer who can't see payments doesn't get a Payment button", asy
   await expect(button(page, "beo")).toBeVisible();
   await expect(button(page, "payment")).toHaveCount(0);
 });
+
+
+test("FLOW-601: Payment opens a folded Payments card even when Cards hid it", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await seedDocuments({ contract: true });
+  await browserDb((db) => db.insert(s.eventCardChoices).values({ eventId: fallGala().id, cardId: "payments", shown: false }));
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(page.locator('[data-block-id="payments"]')).toHaveCount(0);
+  await openDocs(page);
+  await button(page, "payment").click();
+  await expect(page.locator('[data-block-id="payments"]')).toBeVisible();
+  await expect(page.getByRole("button", { name: "Fold Payments", exact: true })).toBeVisible();
+});

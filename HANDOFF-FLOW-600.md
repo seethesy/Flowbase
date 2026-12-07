@@ -2,6 +2,22 @@
 
 This branch is **not ready for review or merge**. The user requested a push and handoff when usage remaining reached 10%; the account usage tool reported the five-hour allowance exhausted. This checkpoint push follows that explicit instruction despite incomplete verification. Do not mark any ticket Done or describe the batch as delivered.
 
+## Latest continuation (2026-12-07)
+
+The user resumed autonomous work with the same 10%-remaining handoff threshold. Changes after the initial checkpoint:
+
+- Fixed a save race: saving Event details now installs the returned event immediately before another card can open; drafts retain their original updatedAt for stale-write protection.
+- Scoped the record-edit context to Event details so unrelated custom cards do not become forms with it.
+- Added Operations navigation beside the back link, an Open event link on Operations, an Operations breadcrumb, and legacy removed-card `?tab=` redirects. Operations no longer has the Event Cards menu. Its fallback back link goes to Production.
+- Updated more lead, inventory, pull-list, nested-layout and card-edit regressions to the correct page. Pull-list tests now explicitly hide lists where exclusion is the subject; default visibility is all three lists.
+- Added tests for second-viewer glance persistence, salesperson search/assignment/unassignment/audit, Payment opening a hidden card, readiness task deadlines and response lifecycle, Drinks active-proposal choices, and one-time layout reset. The DB tests are authored for CI and have NOT run locally.
+- Structured active proposal documents now determine Drinks visibility without falling back to stale event drinks when their package list is empty. Staff glance shows assigned slots out of total slots. Readiness dates include weekday.
+- Rewrote the contradictory Inventory and Production feature notes.
+
+Two `npm run verify` runs passed during this continuation, including the affected frontend/Worker tests. The third verify passed docs links, manifest, ESLint and both typechecks. It was stopped during frontend Vitest when usage reached 9% remaining; the chained verify:e2e never started. Thus latest source changes have not had a fresh browser build/run. Two earlier verify runs passed, but neither covers every final edit. No PR is open and no AC checklist is signed off.
+
+Remaining priorities are browser failures and the print sweep, final visual inspection, Operations cleanup/access review, and verification of the newly added DB tests in CI. The original task list below includes items partially addressed above: do not redo them blindly. In particular, check the readiness browser test's editor remount/filter state, layout tests that exercise old page-wide Edit, and unconnected-looking baseline failures before changing assertions. The Operations layout still contains full Event facts/notes and some unused renderers, and its nav ownership is still Events Overview even though Production links to it.
+
 ## Resume
 
 - Branch: `codex/FLOW-600-event-page`; base: `6e0f9ba5` from `origin/main`.
@@ -64,5 +80,5 @@ PostgreSQL 17.12 portable binaries were downloaded from the official EDB link an
 - Binaries: `pgsql\bin`; data: `data-flowbase`; log: `flowbase.log`.
 - Listening only on 127.0.0.1:5432, dedicated disposable `flowbase_ci` database, local role `flowbase`, trust authentication. No production or existing database was touched.
 - Verification: `$env:DATABASE_URL='postgres://flowbase:flowbase@127.0.0.1:5432/flowbase_ci'; npm run verify:e2e`.
-- PostgreSQL was left running for takeover. `Start-Process pg_ctl -Wait` left command session 65982 waiting for server descendants; do not terminate that session's tree casually. Use pg_ctl stop/start normally, without `Start-Process -Wait` for the long-lived server tree. No browser verification processes remain after handoff.
+- PostgreSQL was restarted during the continuation with hidden `Start-Process pg_ctl` without `-Wait`; pg_isready confirmed 127.0.0.1:5432 accepts connections. It is left running. No verification processes remain after handoff; prior command session IDs are obsolete. Use pg_ctl stop/start normally.
 - No database credentials or binaries were added to the repository. All fixtures are synthetic.

@@ -147,6 +147,7 @@ export function EventDetail() {
   // together. Null when not editing.
   const [editingCard, setEditingCard] = useState("event-details");
   const [draft, setDraft] = useState<EventDraft | null>(null);
+  const [draftVersion, setDraftVersion] = useState<string>();
   const [areas, setAreas] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState("");
@@ -182,7 +183,7 @@ export function EventDetail() {
   // FLOW-436: the page's Edit edits the lead's fields too.
 
   const back = (
-    <TrailBackLink to="/events/overview">
+    <TrailBackLink to="/events/overview" actions={<Link to={`/events/${id}/operations`}><T id="events.navigation.operations">Operations</T></Link>}>
       <T id="events.event-detail.all-events">← All events</T>
     </TrailBackLink>
   );
@@ -190,6 +191,8 @@ export function EventDetail() {
   // the proposal's own page.
   const legacyProposal = legacyProposalRedirect(`?${params.toString()}`);
   if (legacyProposal) return <Navigate to={legacyProposal} replace />;
+  if (tab && ["timeline", "trucks", "closeout", "files", "history", "activity", "tasks", "inventory", "planning", "preparation", "beo", "booking", "communication-log"].includes(tab))
+    return <Navigate to={`/events/${id}/operations?${params}`} replace />;
   if (hub.error)
     return (
       <>
@@ -211,6 +214,7 @@ export function EventDetail() {
     setEditingCard(card);
     setEditError("");
     setAreas(undefined);
+    setDraftVersion(e.updatedAt);
     setDraft(draftOf(e));
   };
   const cancelEditing = async () => {
@@ -225,15 +229,16 @@ export function EventDetail() {
     setSaving(true);
     setEditError("");
     try {
-      await eventsApi.update(e.id, {
+      const saved = await eventsApi.update(e.id, {
         ...draft,
         clientId: draft.clientId || null,
         guestCount: countOf(draft.guestCount),
         servingsCount: countOf(draft.servingsCount),
         // Left untouched, areas follow a newly picked venue (the API copies its).
         areas: areas === undefined ? undefined : areas.split("\n").map((area) => area.trim()).filter(Boolean),
-        updatedAt: e.updatedAt,
+        updatedAt: draftVersion ?? e.updatedAt,
       });
+      setEvent(saved);
       setDraft(null);
       // The client may have changed, so reload the whole hub, and the page's
       // "This record" cards (FLOW-388).
@@ -246,6 +251,7 @@ export function EventDetail() {
           const current = await eventsApi.get(e.id);
           setEvent(current);
           setDraft(draftOf(current));
+          setDraftVersion(current.updatedAt);
           setAreas(undefined);
           setEditError("This event changed since you opened it, so your changes weren't saved. The page now shows the current version: make your changes again and save.");
         } catch (reload) {
@@ -368,7 +374,7 @@ export function EventDetail() {
     { id: "event-details", name: "Event details", h: 8, open: true, render: () => (
           // Edit mode shows the card as view mode does (FLOW-388): its saved
           // boxes become inputs; with none, the facts show their inputs.
-          <FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
+          <RecordEditing source="events" editor={editingCard === "event-details" ? editor : null}><FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
             title={<T id="events.event-detail.event-details">Event details</T>} action={editActions("event-details")}
             fields={detailsOrder}>
           <Section title={<T id="events.event-detail.event-details">Event details</T>} action={editActions("event-details")}>
@@ -379,7 +385,7 @@ export function EventDetail() {
               </p>
             )}
           </Section>
-          </FieldCard>
+          </FieldCard></RecordEditing>
     ) },
     { id: "event-notes", name: "Notes", h: 2, open: false, render: () => (
           <Section title={<T id="events.event-detail.notes">Notes</T>} action={editActions("event-notes")}>
@@ -514,7 +520,7 @@ export function EventDetail() {
       </div>
       <ErrorText message={editError} />
       {editing && <UnsavedLeaveGuard dirty={dirty} />}
-      <RecordEditing source="events" editor={editingCard === "event-details" ? editor : null}>
+      <RecordEditing source="events" editor={null}>
       <div className={pageLayout.doc ? "event-page-layout" : "event-page-layout event-default-layout"}>
       <PageGrid
         pageKey="events.detail"

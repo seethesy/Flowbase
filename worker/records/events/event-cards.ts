@@ -30,7 +30,7 @@ export async function hiddenCardsOf(db: DbLike, eventId: string): Promise<string
       .leftJoin(proposalVersions, eq(proposalVersions.id, proposals.currentVersionId))
       .where(and(eq(proposals.eventId, eventId), eq(proposals.active, true), isNull(proposals.archivedAt)));
     const [drinks] = active ? await db.select({ value: eventDrinks.value }).from(eventDrinks).where(eq(eventDrinks.eventId, eventId)) : [];
-    choices.drinks = Boolean(active && (active.document?.drinks.length || drinks?.value.packages.length || drinks?.value.custom?.length));
+    choices.drinks = Boolean(active && (active.document ? active.document.drinks.length : drinks?.value.packages.length || drinks?.value.custom?.length));
   }
   return hiddenEventCards(choices, defaults.hiddenEventCards);
 }

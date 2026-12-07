@@ -16,7 +16,7 @@ test("warns about an overlapping truck assignment and records acknowledgement", 
       departsAt: new Date("2026-11-14T18:00:00.000Z"), returnsAt: new Date("2026-11-14T22:00:00.000Z") });
     return row;
   });
-  await page.goto(`/#/events/${second.id}`);
+  await page.goto(`/#/events/${second.id}/operations`);
   await page.getByRole("heading", { name: "Truck log" }).scrollIntoViewIfNeeded();
   await choose(page.getByRole("combobox", { name: "Truck", exact: true }), truck.id);
   await setDateTime(page, "Departure", "2026-11-14T15:00");
@@ -36,7 +36,7 @@ test("shows unassigned production work on the event hub", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await browserDb((db) => db.insert(s.tasks).values({ eventId: fallGala().id,
     title: "Build balloon arch", type: "production", dueAt: new Date("2026-11-12T14:00:00.000Z") }));
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toContainText("Who is building the balloon arch?");
   await expect(page.getByRole("link", { name: "Build balloon arch" })).toBeVisible();

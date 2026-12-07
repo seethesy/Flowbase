@@ -31,7 +31,6 @@ import { EventPaymentsSection } from "./event-payments";
 import { EventStaffSection } from "./event-staff";
 import { EventTimelineSection } from "./event-timeline";
 import { EventKitchenMenuSection, EventPlanningProgressSection } from "./event-preparation";
-import { EventCardsMenu } from "./event-cards-menu";
 import { EventProposalsSection } from "./event-proposals";
 import { EventDocsRow } from "./event-docs";
 import { EventTasksSection } from "../tasks/task-lists";
@@ -143,10 +142,8 @@ export function EventOperationsPage() {
   );
   // FLOW-483: the cards this event shows or hides, and the ones this viewer
   // could see on the page (for the Cards menu).
-  const cards = useResource(["event-cards", id], () => eventsApi.cards(id));
   // FLOW-492: a non-Admin is sent only the pull lists they pull, so only those
   // cards are on the page (and in the Cards menu). Shared with each card's load.
-  const [visibleIds, setVisibleIds] = useState<string[]>([]);
   // Edit mode (FLOW-335): the event's own fields as inputs in place, saved
   // together. Null when not editing.
   const [draft, setDraft] = useState<EventDraft | null>(null);
@@ -178,14 +175,16 @@ export function EventOperationsPage() {
   const loaded = Boolean(hub.data);
   useEffect(() => {
     if (!tab || !loaded) return;
-    document.querySelector(`[data-hub-section="${CSS.escape(tab.replace(/-/g, "_"))}"]`)?.scrollIntoView({ block: "start" });
+    const section = document.querySelector(`[data-hub-section="${CSS.escape(tab.replace(/-/g, "_"))}"]`);
+    section?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
+    section?.scrollIntoView({ block: "start" });
   }, [tab, loaded]);
   // FLOW-386: a lead is this record (FLOW-375), so its lead cards are here.
   // FLOW-436: the page's Edit edits the lead's fields too.
   const lead = useEventLeadCards(id, hub.data ? `${hub.data.event.updatedAt}:${hub.data.event.status}` : "", () => hub.reload(), draft !== null);
   const back = (
-    <TrailBackLink to="/events/overview">
-      <T id="events.event-detail.all-events">← All events</T>
+    <TrailBackLink to="/production" actions={<Link to={`/events/${id}`}><T id="events.operations.open-event">Open event</T></Link>}>
+      <T id="events.operations.back">← Production</T>
     </TrailBackLink>
   );
   // FLOW-419: an old link to the proposal drawer (?proposal=<id>) lands on
@@ -507,7 +506,6 @@ export function EventOperationsPage() {
       {back}
       <div className="record-heading record-page-heading">
       <PageHeader pageKey="events.operations" titleAside={<>
-        {cards.data && <EventCardsMenu eventId={e.id} state={cards.data} visibleIds={visibleIds} onChange={(next) => cards.replace(next)} />}
         {lead?.warnings}
       </>} title={draft ? <input aria-label="Title" className="record-title-input" value={draft.title} onChange={(event) => set("title", event.target.value)} /> : e.title}>{canEdit && editing && (
           <div className="page-actions">
@@ -593,7 +591,6 @@ export function EventOperationsPage() {
         // The hub's sections, as block ids (FLOW-277 key manifest).
         blockIds={["event-notes", "event-details", "lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload", "communication-log", "booking", "beo", "planning", "equipment-holds", "rental-requests", "consumable-needs", "tasks", "timeline", "trucks", "closeout", "files", "history"]}
         hiddenHere={new Set()}
-        onVisibleIds={setVisibleIds}
       >
         {/* FLOW-386: the lead cards, for those who may see leads. */}
         {lead?.duplicates && <Block id="lead-duplicates" name="Possible duplicates" h={8}>{lead.duplicates}</Block>}

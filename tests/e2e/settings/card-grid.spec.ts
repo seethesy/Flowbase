@@ -61,7 +61,7 @@ const sideBySide = (fieldBoxes: unknown) => ({
 async function seedLead(page: Page, doc: unknown, overrides = {}) {
   const record = lead({ name: "Synthetic Couple Wedding", location: "Barn at Synthetic Farms, Long Road, VA", eventName: "Synthetic Couple Wedding", ...overrides });
   await seedLeads([record]);
-  await page.goto(`/#/leads/${record.id}`);
+  await page.goto(`/#/events/${record.id}/operations`);
   const result = await putLayout(page, LEAD_KEY, doc);
   expect(result.status, JSON.stringify(result.body)).toBe(200);
   await page.reload();
@@ -164,7 +164,7 @@ test("an Admin gives a card row its own columns, sets one to 30%, merges two cel
   const other = await context.newPage();
   await mockBrowserAuth(other, { userId: manager.id });
   await other.setViewportSize({ width: 1440, height: 900 });
-  await other.goto(`/#/leads/${record.id}`);
+  await other.goto(`/#/events/${record.id}/operations`);
   const card = other.locator('[data-field-card="event-facts"] .layout-boxes').first();
   await expect(card.locator("[data-box-id]").filter({ hasText: "Channel" })).toBeVisible();
   const cols = await card.locator("> .grid-row").first().evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").map(parseFloat));
@@ -196,7 +196,7 @@ test("a phone keeps the card's columns (FLOW-390 AC5)", async ({ page }) => {
 
 test("event Edit mode: a field moved into a This record card is edited there, a hidden one has no input, both cards save in one request (FLOW-388 AC1, AC2, AC5)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   const doc = {
     ...gridDoc([10000], [4000, 2000], [builtin("event-details", 0, 0)]),
     blocks: [
@@ -210,7 +210,7 @@ test("event Edit mode: a field moved into a This record card is edited there, a 
       { id: "field-3", kind: "field", field: "address", x: 0, y: 1, w: 1, h: 1 },
     ] } },
   };
-  expect((await putLayout(page, "events.detail", doc)).status).toBe(200);
+  expect((await putLayout(page, "events.operations", doc)).status).toBe(200);
   await page.reload();
   const facts = page.locator('[data-field-card="event-facts"]');
   const clientCard = page.locator('[data-card-id="card-1"]');

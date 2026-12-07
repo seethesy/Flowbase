@@ -1162,8 +1162,12 @@
       "count"
     ],
     "events.glance.staff": [
-      "count"
+      "filled",
+      "total"
     ],
+    "events.navigation.operations": [],
+    "events.operations.back": [],
+    "events.operations.open-event": [],
     "events.quick-client.add-anyway": [],
     "events.quick-client.add-client": [],
     "events.quick-client.cancel": [],

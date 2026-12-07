@@ -1,5 +1,7 @@
+import { eq } from "drizzle-orm";
+import { seedUsers } from "../../../worker/db/seed";
 import { randomUUID } from "node:crypto";
-import { test, expect, signedInUser } from "../auth-fixture";
+import { test, expect, signedInUser, mockBrowserAuth } from "../auth-fixture";
 import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
 import { startEditing, select, inspector, inspectorTab, saveAndExit } from "../live-edit";
@@ -9,7 +11,7 @@ import * as s from "../../../worker/db/schema";
 
 test.use({ openCards: false });
 
-test("FLOW-600: glance fields have a shared saved order and refuse a seventh", async ({ page }) => {
+test("FLOW-600: glance fields have a shared saved order and refuse a seventh", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
@@ -27,6 +29,12 @@ test("FLOW-600: glance fields have a shared saved order and refuse a seventh", a
   await saveAndExit(page);
   await page.reload();
   await expect(page.locator(".glance-tile small")).toHaveText(["When", "Client", "Address", "Guests", "Venue", "Staff"]);
+  const context = await browser.newContext();
+  const viewer = await context.newPage();
+  await mockBrowserAuth(viewer, { userId: seedUsers.find((user) => user.role === "sales_manager")!.id });
+  await viewer.goto(`/#/events/${fallGala().id}`);
+  await expect(viewer.locator(".glance-tile small")).toHaveText(["When", "Client", "Address", "Guests", "Venue", "Staff"]);
+  await context.close();
 });
 
 test("FLOW-601/604: the Event layout removes old tools, keeps card edit scoped, and has no page Print", async ({ page }) => {
@@ -90,4 +98,35 @@ test("FLOW-603: answers, overdue dates and closed groups are shared with Product
   await startEditing(page);
   await select(page, page.locator('[data-block-id="readiness"]').first(), "Readiness questions");
   await expectNoCrowding(row);
+});
+
+
+test("FLOW-602: salesperson search saves the person and audit history, then Unassign clears it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const salesperson = seedUsers.find((user) => user.role === "salesperson")!;
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await browserDb(async (db) => {
+    await db.update(s.users).set({ name: "Jordan Ellis" }).where(eq(s.users.id, salesperson.id));
+    await db.insert(s.proposals).values({ eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal", assignedSalespersonId: salesperson.id });
+  });
+  await page.goto(`/#/events/${fallGala().id}`);
+  const field = page.locator(".event-salesperson");
+  await field.getByRole("button", { name: "Change", exact: true }).click();
+  await field.getByRole("combobox", { name: "Choose salesperson" }).click();
+  await page.getByRole("searchbox", { name: "Search options" }).fill("jor");
+  await page.getByRole("option", { name: "Jordan Ellis", exact: true }).click();
+  await expect(field).toContainText("Jordan Ellis");
+  await expect(field.locator(".avatar")).toHaveText("JE");
+  await expect(page.locator('[data-block-id="proposal"] .event-salesperson-name')).toContainText("Jordan Ellis");
+  await expect.poll(() => browserDb(async (db) => (await db.select().from(s.events).where(eq(s.events.id, fallGala().id)))[0].assignedSalespersonId)).toBe(salesperson.id);
+  const history = await browserDb((db) => db.select().from(s.auditLog).where(eq(s.auditLog.entityId, fallGala().id)));
+  expect(history.some((entry) => JSON.stringify(entry.changes).includes(salesperson.id))).toBe(true);
+  await field.getByRole("button", { name: "Change", exact: true }).click();
+  await field.getByRole("combobox", { name: "Choose salesperson" }).click();
+  await page.getByRole("option", { name: "Unassign", exact: true }).click();
+  await expect(field).toContainText("Unassigned");
+  await expect.poll(() => browserDb(async (db) => (await db.select().from(s.events).where(eq(s.events.id, fallGala().id)))[0].assignedSalespersonId)).toBeNull();
+  await startEditing(page);
+  await select(page, page.locator('[data-block-id="event-details"]').first(), "Event details");
+  await expectNoCrowding(page.locator('[data-block-id="event-details"]').first());
 });

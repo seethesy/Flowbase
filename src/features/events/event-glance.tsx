@@ -16,7 +16,7 @@ export function EventGlance({ event }: { event: FlowEvent }) {
     date: when(event),
     client: event.client ? <Link to={`/clients/${event.client.id}`}>{event.client.name}</Link> : "—",
     venue: event.venue ? <Link to={`/venues/${event.venue.id}`}>{event.venue.name}</Link> : "—",
-    staff: roster.data ? <T id="events.glance.staff" values={{ count: roster.data.shifts.length }}>{"{count} shifts"}</T> : "—",
+    staff: roster.data ? <T id="events.glance.staff" values={{ filled: roster.data.shifts.flatMap((shift) => shift.slots).filter((slot) => slot.assignee).length, total: roster.data.shifts.flatMap((shift) => shift.slots).length }}>{"{filled} of {total} assigned"}</T> : "—",
     readiness: readiness.data ? <T id="events.glance.readiness" values={{ count: readiness.data.filter((check) => check.state === "open").length }}>{"{count} open questions"}</T> : "—",
   }} />;
 }

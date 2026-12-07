@@ -11,7 +11,7 @@ const card = (page: import("@playwright/test").Page, name: string) =>
 test("the page's Edit changes the lead's email and phone; the Lead contact card has no Edit lead (AC1)", async ({ page }) => {
   const seeded = lead({ name: "Maya Ortiz", email: "maya@example.com", phone: "" });
   await seedLeads([seeded]);
-  await page.goto(`/#/events/${seeded.id}`);
+  await page.goto(`/#/events/${seeded.id}/operations`);
   await expect(card(page, "Lead contact")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit lead" })).toHaveCount(0);
   await page.locator(".record-heading").getByRole("button", { name: "Edit", exact: true }).click();
@@ -31,7 +31,7 @@ test("a lead with no date shows Needs review beside the title; Dismiss hides it 
   const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Noah Kim", exact: true }) });
   await expect(row.getByText("Needs review")).toBeVisible();
 
-  await page.goto(`/#/events/${seeded.id}`);
+  await page.goto(`/#/events/${seeded.id}/operations`);
   const badge = page.locator(".record-heading").getByRole("button", { name: /Needs review/ });
   await expect(badge).toBeVisible();
   // Not inside any card.
