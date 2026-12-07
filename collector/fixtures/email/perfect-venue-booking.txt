@@ -1,4 +1,4 @@
-( https://u000000.ct.sendgrid.example/ls/click?upn=header-logo-token )
+( https://u000000.ct.sendgrid.net/ls/click?upn=header-logo-token )
 
 Hi Events by Example Caterer,
 You have a new booking request! 🎉
@@ -9,7 +9,7 @@ two acres.
 
 - Robin Example
 
-Reply ( https://u000000.ct.sendgrid.example/ls/click?upn=reply-token )
+Reply ( https://u000000.ct.sendgrid.net/ls/click?upn=reply-token )
 
 Desired Date
 Saturday, June 12, 2027
@@ -29,13 +29,13 @@ Venue
 Events by Example Caterer
 100 Example Rd, Exampletown, VA 00000, USA
 
-Perfect Venue ( https://u000000.ct.sendgrid.example/ls/click?upn=footer-token )
+Perfect Venue ( https://u000000.ct.sendgrid.net/ls/click?upn=footer-token )
 
 Refer a Restaurant & Earn $300 🎁
-( https://u000000.ct.sendgrid.example/ls/click?upn=refer-token )
+( https://u000000.ct.sendgrid.net/ls/click?upn=refer-token )
 
 Perfect Venue, San Francisco
 
 Unsubscribe
-( https://u000000.ct.sendgrid.example/ls/click?upn=unsubscribe-token ) Manage
-Preferences ( https://u000000.ct.sendgrid.example/ls/click?upn=prefs-token )
+( https://u000000.ct.sendgrid.net/ls/click?upn=unsubscribe-token ) Manage
+Preferences ( https://u000000.ct.sendgrid.net/ls/click?upn=prefs-token )

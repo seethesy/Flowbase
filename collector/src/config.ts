@@ -28,6 +28,9 @@ export type EmailConfig = {
   // COLLECTOR_GMAIL_QUERY; empty uses the built-in lead-site senders.
   query: string;
   lookbackDays: number;
+  // FLOW-625: set only for the one-time import of past lead emails
+  // (COLLECTOR_GMAIL_IMPORT=on): the first day to import, YYYY-MM-DD.
+  importSince: string | null;
 };
 
 export type CollectorConfig = {
@@ -128,7 +131,7 @@ function configureSite(
 
 const ON = new Set(["on", "true", "enabled", "yes", "1"]);
 
-function configureEmail(env: Env, problems: string[]): EmailConfig | null {
+function configureEmail(env: Env, problems: string[], now: Date): EmailConfig | null {
   const names = [
     "COLLECTOR_GMAIL_CLIENT_ID",
     "COLLECTOR_GMAIL_CLIENT_SECRET",
@@ -150,16 +153,40 @@ function configureEmail(env: Env, problems: string[]): EmailConfig | null {
     problems.push("COLLECTOR_GMAIL_LOOKBACK_DAYS must be a whole number of days from 1 to 365.");
     return null;
   }
+  let importSince: string | null = null;
+  if (ON.has(read(env, "COLLECTOR_GMAIL_IMPORT").toLowerCase())) {
+    const sinceText = read(env, "COLLECTOR_GMAIL_IMPORT_SINCE");
+    importSince = sinceText || defaultImportSince(now);
+    const parsed = new Date(`${importSince}T00:00:00Z`);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(importSince) ||
+      Number.isNaN(parsed.getTime()) ||
+      parsed.toISOString().slice(0, 10) !== importSince ||
+      parsed.getTime() > now.getTime()
+    ) {
+      problems.push("COLLECTOR_GMAIL_IMPORT_SINCE must be a past date written YYYY-MM-DD (empty: two years back).");
+      return null;
+    }
+  }
   return {
     credentials: { clientId, clientSecret, refreshToken },
     query: read(env, "COLLECTOR_GMAIL_QUERY"),
     lookbackDays,
+    importSince,
   };
+}
+
+// FLOW-625 Q9 B: the past-email import starts two years back unless told otherwise.
+export function defaultImportSince(now: Date) {
+  const since = new Date(now);
+  since.setUTCFullYear(since.getUTCFullYear() - 2);
+  return since.toISOString().slice(0, 10);
 }
 
 export function readCollectorConfig(
   env: Env,
   definitions: SiteDefinition[] = siteDefinitions,
+  now = new Date(),
 ): CollectorConfig {
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -179,7 +206,7 @@ export function readCollectorConfig(
     }
   }
   const ingestToken = required("INGEST_TOKEN_LEADS");
-  const email = configureEmail(env, problems);
+  const email = configureEmail(env, problems, now);
 
   // The browser scrapers (FLOW-102) are blocked by every site (FLOW-427), so they
   // run only when COLLECTOR_BROWSER_SITES=on; saved logins alone no longer start them.

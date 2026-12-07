@@ -18,7 +18,7 @@ Source: [FLOW-1](https://sybertechlabs.atlassian.net/browse/FLOW-1).
 | ADR-10 | Scheduled jobs: Workers Cron Triggers (max 5 per account) + a `jobs` outbox table. |
 | ADR-11 | Realtime: Supabase Realtime broadcast "changed" pings (no data, only the names of the areas changed); clients refetch the affected screens via the API; 30 s polling fallback. |
 | ADR-12 | Outbound email: a free provider (decided in the notifications ticket). |
-| ADR-13 | Lead intake: official channels where they exist (Thumbtack lead webhooks, Shopify webhooks); Playwright collector for Bark, Perfect Venue, WeddingPro and Eventective. No email intake. No AI. |
+| ADR-13 | Lead intake: official channels where they exist (Thumbtack lead webhooks, Shopify webhooks, the website form). For Bark, Perfect Venue, WeddingPro and Eventective the collector reads the sites' new-lead notification emails from the lead mailbox through the Gmail API, read-only (FLOW-427, FLOW-623); the Playwright scrapers stay in the code but are off unless `COLLECTOR_BROWSER_SITES=on`. Clients' own email conversations are not read. No AI. |
 | ADR-14 | Lead collector: Node + Playwright code in `collector/` (Flowbase repo). It runs on a schedule in the **ops repo** (every 2 h, 8am–8pm ET, ≤5 min per run): the ops workflow checks out Flowbase `main` read-only and posts to the Worker ingestion endpoint with a service token. Read-only; stops and alerts on 2FA/CAPTCHA/blocks and never tries to bypass them. |
 | ADR-15 | SMS: provider interface with a stub provider (dev outbox) now; Twilio adapter is deferred (it costs money). |
 | ADR-16 | Proposal intake: the Google Docs proposal exported as .docx, parsed in the browser + template rules + manual review/mapping. Optional PDF stored for reference. No AI. |
