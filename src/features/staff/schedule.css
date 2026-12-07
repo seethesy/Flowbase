@@ -65,13 +65,13 @@
   margin: 4px 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: 8px;
 }
 .sheet-phases li,
 .sheet-role {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 .sheet-phases input { flex: 1; min-width: 0; }
 .sheet-role > * { min-width: 0; }

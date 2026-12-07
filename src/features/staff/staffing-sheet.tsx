@@ -42,15 +42,17 @@ function SaveOnBlur({ value, onSave, multiline, autoFocus, ...props }: {
   "data-copy-id"?: string;
 }) {
   const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
+  const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  // A saved value arriving while the person is typing doesn't overwrite them.
+  useEffect(() => { if (document.activeElement !== field.current) setText(value); }, [value]);
   const save = () => { if (text.trim() !== value.trim()) onSave(text.trim()); };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !multiline) (event.target as HTMLInputElement).blur();
     if (event.key === "Escape") { setText(value); }
   };
   return multiline
-    ? <textarea {...props} value={text} rows={3} onChange={(event) => setText(event.target.value)} onBlur={save} onKeyDown={onKeyDown} />
-    : <input {...props} autoFocus={autoFocus} onFocus={(event) => autoFocus && event.target.select()} value={text}
+    ? <textarea {...props} ref={field} value={text} rows={3} onChange={(event) => setText(event.target.value)} onBlur={save} onKeyDown={onKeyDown} />
+    : <input {...props} ref={field} autoFocus={autoFocus} onFocus={(event) => autoFocus && event.target.select()} value={text}
       onChange={(event) => setText(event.target.value)} onBlur={save} onKeyDown={onKeyDown} />;
 }
 
