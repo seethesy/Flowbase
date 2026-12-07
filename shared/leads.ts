@@ -1,4 +1,4 @@
-import { roleKeySchema } from "./access";
+import { roleKeySchema } from "./access.ts";
 import { z } from "zod";
 import { paymentMethodSchema } from "./payments.ts";
 import { email, id, localDate, text, timestamp } from "./schema-primitives.ts";
