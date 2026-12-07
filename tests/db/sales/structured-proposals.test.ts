@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { eq, sql } from "drizzle-orm";
+import { pictureUrls } from "../../../worker/attachments/records";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
@@ -15,6 +16,7 @@ import type { StructuredContext } from "../../../shared/structured-document";
 // FLOW-515 (templates, their versions and the default per type) and FLOW-517
 // (a structured proposal generated from the default template and saved as a
 // new version with its files and document), through the real API and database.
+// FLOW-643: picture links only for files on records the viewer can open.
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
@@ -34,6 +36,7 @@ const people = {
   admin: "f5150000-0000-4000-8000-000000000001",
   sam: "f5150000-0000-4000-8000-000000000002",
   kit: "f5150000-0000-4000-8000-000000000003",
+  sue: "f5150000-0000-4000-8000-000000000004",
 };
 const signedInAs = (userId: string, role: Role) => {
   const actor: Actor = { userId, role, employmentType: "full_time" };
@@ -50,6 +53,7 @@ const signedInAs = (userId: string, role: Role) => {
 const admin = signedInAs(people.admin, "admin");
 const sam = signedInAs(people.sam, "salesperson");
 const kit = signedInAs(people.kit, "kitchen_staff");
+const sue = signedInAs(people.sue, "salesperson");
 
 const tables = sql`truncate table consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, approval_requests, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_edit_locks, proposal_versions, proposal_stage_history, proposals, document_template_versions, document_templates, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, event_areas, event_timeline_entries, payment_schedule_items, payments, events, venue_contacts, venue_areas, venues, client_contacts, clients, attachments, ingest_receipts, jobs cascade`;
 beforeAll(async () => {
@@ -228,5 +232,71 @@ describe("FLOW-517 structured proposals", () => {
     expect((await kit.call("POST", `/api/proposals/${proposal.id}/structured/new`, {})).status).toBe(403);
     // A proposal with no structured version has nothing to open.
     expect((await sam.call("GET", `/api/proposals/${proposal.id}/structured`)).status).toBe(409);
+  });
+});
+
+// --- FLOW-643 ------------------------------------------------------------------
+
+// A ready picture on a record, as the photo upload leaves it.
+const picture = async (recordType: string, recordId: string, group = "") => {
+  const [row] = await db.insert(schema.attachments).values({
+    recordType, recordId, group, fileName: "synthetic.jpg", status: "ready",
+    variants: [{ name: "display", key: `${recordType}/${recordId}/${crypto.randomUUID()}-display.jpg`, contentType: "image/jpeg", size: 1000 }],
+  }).returning();
+  return row.id;
+};
+const photosOf = (ids: string[]) => ids.map((attachmentId, index) => ({ id: `p${index}`, attachmentId, caption: "" }));
+
+describe("FLOW-643 picture links", () => {
+  it("links only pictures on records the viewer can open; the proposal still loads (AC1, AC2)", async () => {
+    await templates();
+    const event = await newEvent();
+    const proposal = await newProposal(event);
+    // Sue's event: Sam (Own events) can't open it, the Admin can.
+    const suesClient = await sue.send<Client>("POST", "/api/clients", { name: "Synthetic Sue Co.", kind: "organization", contacts: [] }, 201);
+    const suesEvent = await sue.send<FlowEvent>("POST", "/api/events", { title: "Sue's launch", date: "2026-12-06", startTime: "18:00", endTime: "21:00", guestCount: 20, clientId: suesClient.id }, 201);
+    const own = await picture("event", event.id);
+    const foreign = await picture("event", suesEvent.id);
+    const fresh = await sam.send<StructuredContext>("POST", `/api/proposals/${proposal.id}/structured/new`, {});
+    await saveVersion(proposal.id, { ...fresh.document, values: fresh.values, photos: photosOf([own, foreign]) });
+
+    const asSam = await sam.send<StructuredContext>("GET", `/api/proposals/${proposal.id}/structured`);
+    expect(asSam.document.photos.map((photo) => photo.attachmentId)).toEqual([own, foreign]);
+    expect(Object.keys(asSam.pictures)).toEqual([own]);
+    const asAdmin = await admin.send<StructuredContext>("GET", `/api/proposals/${proposal.id}/structured`);
+    expect(Object.keys(asAdmin.pictures).sort()).toEqual([own, foreign].sort());
+  });
+
+  it("keeps the template's logo for everyone who can open the document (AC2, template)", async () => {
+    const base = await defaultProposal();
+    const logo = await picture("document", base.id, "template");
+    await admin.send("PUT", `/api/document-templates/${base.id}`, { name: base.name, content: { ...base.draft, style: { ...base.draft.style, logo: { attachmentId: logo, fileName: "logo.png" } } } });
+    await admin.send("POST", `/api/document-templates/${base.id}/publish`, {});
+    expect(Object.keys((await admin.send<DocumentTemplate>("GET", `/api/document-templates/${base.id}`)).pictures)).toEqual([logo]);
+    const proposal = await newProposal(await newEvent());
+    const fresh = await sam.send<StructuredContext>("POST", `/api/proposals/${proposal.id}/structured/new`, {});
+    expect(Object.keys(fresh.pictures)).toEqual([logo]);
+  });
+
+  it("checks each parent record once, not each picture (AC3)", async () => {
+    const event = await newEvent();
+    let queries = 0;
+    const counting = postgres(url, { max: 1, debug: () => { queries += 1; } });
+    try {
+      const countingDb = drizzle(counting, { schema });
+      const actor: Actor = { userId: people.sam, role: "salesperson", employmentType: "full_time" };
+      const one = [await picture("event", event.id)];
+      const many = [...one];
+      for (let index = 0; index < 5; index += 1) many.push(await picture("event", event.id));
+      const storageEnv = env as unknown as Parameters<typeof pictureUrls>[2];
+      queries = 0;
+      expect(Object.keys(await pictureUrls(countingDb, actor, storageEnv, one))).toHaveLength(1);
+      const forOne = queries;
+      queries = 0;
+      expect(Object.keys(await pictureUrls(countingDb, actor, storageEnv, many))).toHaveLength(6);
+      expect(queries).toBe(forOne);
+    } finally {
+      await counting.end();
+    }
   });
 });
