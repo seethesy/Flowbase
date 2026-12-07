@@ -9,7 +9,7 @@ In-app and email notifications (FLOW-43, ADR-12; catalog in `shared/notification
 | `task_due_soon` | `task.due_soon` (FLOW-60) | The task's assignees, while it is still open |
 | `task_due` | `task.due` | "Task overdue": the task's assignees and active managers, while it is still open |
 | `task_completed` | `task.completed` (FLOW-60) | The task's active managers and creator, except whoever completed it |
-| `staff_assigned` | `event.staff_assigned` (FLOW-140) | The person put on the roster slot |
+| `staff_assigned` | `event.staff_assigned` (FLOW-620: from Staffing › Schedule's Publish) | Each person with new, changed or removed shifts: one notice listing them |
 | `approval_requested`, `approval_decided`, `inventory_conflict`, `production_alert`, `proposal_approved`, `payment_due`, `payment_overdue`, `collector_failure` | `approval.requested`, `approval.decided`, `inventory.conflict_detected`, `production.alert_raised`, `proposal.approved`, `payment.due`, `payment.overdue`, `collector.failed` | The producing module decides: its event's data carries `recipientIds`, `title`, `body` and an in-app `link` (`notifyPayloadSchema`). A payload without them fails the job so an admin sees it |
 
 - **Exactly once (AC1):** each notification stores its event job's idempotency key, and `(source_key, user_id)` is unique, so a retried or reclaimed job notifies nobody twice. Only active staff are notified.

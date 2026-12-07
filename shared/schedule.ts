@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Actor } from "./access";
 import { eventStatuses } from "./core-records";
-import { id, localDate, timestamp } from "./schema-primitives";
+import { id, localDate, text, timestamp } from "./schema-primitives";
 
 // Staffing › Schedule (FLOW-410): shifts from event staff assignments
 // (event_shifts and their event_staff_slots). My shifts are the signed-in
@@ -25,15 +25,255 @@ export const shiftRowSchema = z.object({
   // Null: the slot is open.
   assigneeId: id.nullable(),
   assigneeName: z.string().nullable(),
+  // FLOW-617: the role's free-text time ("7AM–3PM"); empty uses the shift's times.
+  time: z.string().default(""),
 });
 export type ShiftRow = z.infer<typeof shiftRowSchema>;
 
-// All shifts: Admin and Sales Manager (A1); other roles through role
-// permissions later. A custom role acts as its based-on role (FLOW-393).
-export const ALL_SHIFTS_ROLES = ["admin", "sales_manager"] as const;
-export const seesAllShifts = (actor: Pick<Actor, "role"> | null | undefined) =>
-  actor != null && (ALL_SHIFTS_ROLES as readonly string[]).includes(actor.role);
+// Who edits the schedule (the staffing sheet, the Grid, Publish) and sees
+// everyone's time off: Admin and Sales Manager (FLOW-410 A1, FLOW-617 Q3 A).
+// Everyone else keeps My shifts. A custom role acts as its based-on role (FLOW-393).
+export const SCHEDULE_EDITOR_ROLES = ["admin", "sales_manager"] as const;
+export const editsSchedule = (actor: Pick<Actor, "role"> | null | undefined) =>
+  actor != null && (SCHEDULE_EDITOR_ROLES as readonly string[]).includes(actor.role);
 
-// The All shifts range: today to 30 days out unless asked; at most 400 days.
-export const ALL_SHIFTS_DEFAULT_DAYS = 30;
-export const ALL_SHIFTS_MAX_DAYS = 400;
+// ---------------------------------------------------------------------------
+// The staffing sheet (FLOW-617): one row per event with its phases, roles and
+// notes. Roles are the event's roster slots (event_staff_slots), so the event's
+// Staff section, My shifts and the Grid show the same assignments.
+
+export const sheetRoleSchema = z.object({
+  id,
+  eventId: id,
+  position: z.string(),
+  // A user fills the role, or a free-text person ("Ian or John"), or no one.
+  assigneeId: id.nullable(),
+  personName: z.string(),
+  // Shown in the person field: the user's name, else the typed name.
+  name: z.string(),
+  time: z.string(),
+  // The role's day (New York), from its shift.
+  date: localDate,
+  // FLOW-620: the assignment differs from what was last published.
+  pending: z.boolean(),
+});
+export type SheetRole = z.infer<typeof sheetRoleSchema>;
+
+export const sheetEventSchema = z.object({
+  id,
+  title: z.string(),
+  date: localDate,
+  status: z.enum(eventStatuses),
+  internal: z.boolean(),
+  phases: z.array(z.string()),
+  notes: z.string(),
+  roles: z.array(sheetRoleSchema),
+});
+export type SheetEvent = z.infer<typeof sheetEventSchema>;
+
+export const schedulePersonSchema = z.object({ id, name: z.string() });
+export type SchedulePerson = z.infer<typeof schedulePersonSchema>;
+
+export const staffingSheetSchema = z.object({
+  canEdit: z.boolean(),
+  staff: z.array(schedulePersonSchema),
+  events: z.array(sheetEventSchema),
+  // FLOW-619: everyone's approved time off and unavailable days over the rows'
+  // dates, so the person field can mark "(off)".
+  timeOff: z.lazy(() => z.array(timeOffSchema)),
+  // FLOW-620: how many roles changed since the last Publish.
+  unpublished: z.number().int(),
+});
+export type StaffingSheet = z.infer<typeof staffingSheetSchema>;
+
+const phase = text(200).min(1, "Write the phase.");
+export const sheetEventCreateSchema = z.object({
+  title: text(200).min(1, "Name the event."),
+  date: localDate,
+  internal: z.boolean().default(false),
+});
+export type SheetEventCreate = z.input<typeof sheetEventCreateSchema>;
+export const sheetEventUpdateSchema = z.object({
+  title: text(200).min(1, "Name the event.").optional(),
+  date: localDate.optional(),
+  internal: z.boolean().optional(),
+  phases: z.array(phase).max(30).optional(),
+  notes: text(5000).optional(),
+}).strict();
+export type SheetEventUpdate = z.input<typeof sheetEventUpdateSchema>;
+export const sheetRoleCreateSchema = z.object({ position: text(100).min(1, "Choose a role.") });
+export const sheetRoleUpdateSchema = z.object({
+  position: text(100).min(1, "Choose a role.").optional(),
+  // The person field's text: a name that matches an active staff member exactly
+  // links to them; anything else is kept as typed; empty is "No one yet".
+  person: text(200).optional(),
+  // Assign a user directly (the Grid); null opens the role.
+  assigneeId: id.nullable().optional(),
+  time: text(100).optional(),
+}).strict();
+export type SheetRoleUpdate = z.input<typeof sheetRoleUpdateSchema>;
+
+// The Grid (FLOW-618): a week of the same roles, by person and day.
+export const scheduleWeekSchema = z.object({
+  canEdit: z.boolean(),
+  from: localDate,
+  days: z.array(localDate),
+  staff: z.array(schedulePersonSchema),
+  roles: z.array(sheetRoleSchema.extend({ eventTitle: z.string() })),
+  timeOff: z.lazy(() => z.array(timeOffSchema)),
+  unpublished: z.number().int(),
+});
+export type ScheduleWeek = z.infer<typeof scheduleWeekSchema>;
+export type WeekRole = ScheduleWeek["roles"][number];
+
+// ---------------------------------------------------------------------------
+// Availability and time off (FLOW-619).
+export const timeOffKinds = ["unavailable", "request"] as const;
+export const timeOffStatuses = ["pending", "approved", "declined", "withdrawn"] as const;
+export const timeOffSchema = z.object({
+  id,
+  userId: id,
+  userName: z.string(),
+  kind: z.enum(timeOffKinds),
+  from: localDate,
+  to: localDate,
+  note: z.string(),
+  status: z.enum(timeOffStatuses),
+});
+export type TimeOff = z.infer<typeof timeOffSchema>;
+export const timeOffInputSchema = z.object({
+  kind: z.enum(timeOffKinds),
+  from: localDate,
+  to: localDate,
+  note: text(500).default(""),
+}).refine((input) => input.to >= input.from, { message: "End on or after the first day.", path: ["to"] });
+export type TimeOffInput = z.input<typeof timeOffInputSchema>;
+export const TIME_OFF_SUBJECT = "staff_time_off";
+
+// A day counts as off when an unavailable mark or an approved request covers it;
+// pending, declined and withdrawn requests don't.
+export const isOff = (entries: Pick<TimeOff, "userId" | "from" | "to" | "status">[], userId: string, date: string) =>
+  entries.some((entry) => entry.userId === userId && entry.status === "approved" && entry.from <= date && date <= entry.to);
+
+// ---------------------------------------------------------------------------
+// Publish (FLOW-620).
+export const publishResultSchema = z.object({ notified: z.number().int(), published: z.number().int() });
+export type PublishResult = z.infer<typeof publishResultSchema>;
+
+export type PublishedDetail = { date: string; position: string; time: string; eventTitle: string };
+export type RoleState = { userId: string; detail: PublishedDetail } | null;
+export type ShiftChange = { kind: "new" | "changed" | "removed"; detail: PublishedDetail; before?: PublishedDetail };
+
+const sameDetail = (a: PublishedDetail, b: PublishedDetail) =>
+  a.date === b.date && a.position === b.position && a.time === b.time && a.eventTitle === b.eventTitle;
+
+// One role's change between what was published and what it is now, per person.
+// Free-text people have no user, so they never appear here.
+export function roleChanges(published: RoleState, current: RoleState): [string, ShiftChange][] {
+  if (published && current && published.userId === current.userId)
+    return sameDetail(published.detail, current.detail) ? []
+      : [[current.userId, { kind: "changed", detail: current.detail, before: published.detail }]];
+  return [
+    ...(published ? [[published.userId, { kind: "removed", detail: published.detail }] as [string, ShiftChange]] : []),
+    ...(current ? [[current.userId, { kind: "new", detail: current.detail }] as [string, ShiftChange]] : []),
+  ];
+}
+
+// Each person's new, changed and removed shifts across every role.
+export function changesByPerson(roles: { published: RoleState; current: RoleState }[]) {
+  const byPerson = new Map<string, ShiftChange[]>();
+  for (const role of roles)
+    for (const [userId, change] of roleChanges(role.published, role.current))
+      byPerson.set(userId, [...(byPerson.get(userId) ?? []), change]);
+  return byPerson;
+}
+
+const describe = (detail: PublishedDetail) => `${detail.eventTitle}, ${detail.date}, ${detail.position}${detail.time ? `, ${detail.time}` : ""}`;
+// The notification's lines, e.g. "New: Fall gala, 2026-12-12, Server, 4PM–11PM".
+export function changeLines(changes: ShiftChange[]) {
+  const label = { new: "New", changed: "Changed", removed: "Removed" } as const;
+  return changes.map((change) => `${label[change.kind]}: ${describe(change.detail)}`);
+}
+
+// ---------------------------------------------------------------------------
+// Times and names typed on the sheet.
+
+type ReadTime = { hour: number; minute: number; meridiem: "AM" | "PM" | null };
+const TIME = /(\d{1,2})(?::([0-5]\d))?\s*([ap])?\.?\s?(m)?\.?/gi;
+const DASH = /^\s*(?:[–—-]|to\b)/i;
+
+// The times written in one phase: "7AM–10AM", "7–10am", "10:30 to 2". A bare
+// number counts only beside a dash ("7–10AM"), so "Set up 2 tables" has none.
+export function readTimes(textValue: string): ReadTime[] {
+  const found: (ReadTime & { bare: boolean; start: number; end: number })[] = [];
+  for (const match of textValue.matchAll(TIME)) {
+    const [whole, h, m, ap, mm] = match;
+    const start = match.index ?? 0;
+    // "a" or "p" alone counts only before a non-letter ("7a", not "7 apples").
+    const after = textValue.slice(start + whole.length);
+    const meridiem = ap && (mm || !/^[a-z]/i.test(after)) ? (ap.toLowerCase() === "a" ? "AM" : "PM") : null;
+    const hour = Number(h);
+    if (hour > 23 || (meridiem && (hour < 1 || hour > 12))) continue;
+    const length = meridiem ? whole.length : whole.replace(/\s*[ap]?\.?\s?m?\.?$/i, "").length;
+    found.push({ hour, minute: m ? Number(m) : 0, meridiem, bare: !meridiem && !m, start, end: start + length });
+  }
+  return found.filter((time) => {
+    if (!time.bare) return true;
+    const before = textValue.slice(0, time.start);
+    const after = textValue.slice(time.end);
+    return DASH.test(after) || /(?:[–—-]|\bto)\s*$/i.test(before);
+  }).map(({ hour, minute, meridiem }) => ({ hour, minute, meridiem }));
+}
+
+function withMeridiem(time: ReadTime, other: ReadTime | undefined, isStart: boolean): ReadTime {
+  if (time.meridiem || time.hour > 12 || time.hour === 0) return time;
+  if (!other?.meridiem) return time;
+  // "11–2PM": the start before a PM end that is earlier on the clock is AM.
+  if (isStart && other.meridiem === "PM" && time.hour !== 12 && other.hour !== 12 && time.hour > other.hour)
+    return { ...time, meridiem: "AM" };
+  return { ...time, meridiem: other.meridiem };
+}
+
+export function formatReadTime(time: ReadTime) {
+  let { hour, meridiem } = time;
+  if (!meridiem && hour > 12) { meridiem = "PM"; hour -= 12; }
+  if (!meridiem && hour === 0) { meridiem = "AM"; hour = 12; }
+  return `${hour}${time.minute ? `:${String(time.minute).padStart(2, "0")}` : ""}${meridiem ?? ""}`;
+}
+
+// A new role's time: the first time in the first phase through the last time in
+// the last phase ("7AM–10AM Early load-in" … "2PM–3PM Breakdown" → "7AM–3PM").
+// Empty when either has no time.
+export function defaultRoleTime(phases: string[]): string {
+  const lines = phases.map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return "";
+  const first = readTimes(lines[0]);
+  const last = readTimes(lines[lines.length - 1]);
+  if (!first.length || !last.length) return "";
+  const start = withMeridiem(first[0], first.find((time) => time.meridiem), true);
+  const end = withMeridiem(last[last.length - 1], [...last].reverse().find((time) => time.meridiem), false);
+  if (lines.length === 1 && first.length === 1) return formatReadTime(start);
+  return `${formatReadTime(start)}–${formatReadTime(end)}`;
+}
+
+// The names in a typed person: "Ian or John", "Seb?", "Ana / Bo".
+export const typedNames = (value: string) =>
+  value.split(/\s*(?:,|\/|&|\+|\bor\b|\band\b)\s*/i).map((name) => name.replace(/\?+/g, "").trim().toLowerCase()).filter(Boolean);
+
+// Whether a role counts for a person in the Person filter: they fill it, or the
+// typed person names them by full or first name ("Ian or John" counts for Ian).
+export function roleIsFor(role: Pick<SheetRole, "assigneeId" | "personName">, person: SchedulePerson) {
+  if (role.assigneeId) return role.assigneeId === person.id;
+  const full = person.name.trim().toLowerCase();
+  const first = full.split(/\s+/)[0];
+  return typedNames(role.personName).some((name) => name === full || name === first);
+}
+
+// The staff member a typed person links to: an exact (case-insensitive) match
+// of one active person's name.
+export function matchPerson(value: string, staff: SchedulePerson[]) {
+  const typed = value.trim().toLowerCase();
+  if (!typed) return null;
+  const matches = staff.filter((person) => person.name.trim().toLowerCase() === typed);
+  return matches.length === 1 ? matches[0] : null;
+}

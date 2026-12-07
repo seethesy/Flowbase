@@ -49,6 +49,12 @@ export const events = pgTable(
       .notNull()
       .default([]),
     dressCode: text("dress_code").notNull().default(""),
+    // Staffing › Schedule's sheet (FLOW-617): an internal shift with no client
+    // (a prep day), the phases as free-text lines ("7AM–10AM Early load-in") and
+    // the staffing notes.
+    internal: boolean("internal").notNull().default(false),
+    staffingPhases: jsonb("staffing_phases").$type<string[]>().notNull().default([]),
+    staffingNotes: text("staffing_notes").notNull().default(""),
     // A free-text note beside the start and end times, e.g. "guests 6:30, band
     // until 11" (FLOW-434 A1: C). The times themselves stay real times.
     timeNote: text("time_note").notNull().default(""),
@@ -168,9 +174,18 @@ export const eventStaffSlots = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     proposalId: uuid("proposal_id").references(() => proposals.id),
     proposalSlotKey: text("proposal_slot_key"),
+    // FLOW-617: a free-text person when no user fills the role ("Ian or John"),
+    // and a free-text time ("7AM–3PM"); empty uses the shift's times.
+    personName: text("person_name").notNull().default(""),
+    timeText: text("time_text").notNull().default(""),
+    // FLOW-620: the assignment as last published. My shifts reads these, so an
+    // assignment is a draft until Publish; null when nobody was published.
+    publishedAssigneeId: uuid("published_assignee_id").references(() => users.id),
+    publishedDetail: jsonb("published_detail").$type<{ date: string; position: string; time: string; eventTitle: string }>(),
   },
   (table) => [
     index("event_staff_slots_shift_idx").on(table.shiftId),
+    index("event_staff_slots_published_idx").on(table.publishedAssigneeId),
     index("event_staff_slots_assignee_idx").on(table.assigneeId),
     uniqueIndex("event_staff_slots_proposal_key_idx")
       .on(table.proposalId, table.proposalSlotKey)

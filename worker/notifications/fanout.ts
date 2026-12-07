@@ -286,11 +286,25 @@ const leadAssigned: Subscriber = async (job, db) => {
   }];
 };
 
-// event.staff_assigned (FLOW-140): the person assigned to the roster slot.
+// event.staff_assigned: since FLOW-620 Staffing › Schedule's Publish emits one per
+// affected person, listing their new, changed and removed shifts; by SMS where
+// they consented (the urgent-types and consent rules of routeSms), otherwise in-app.
+// Jobs queued before FLOW-620 name one roster slot (FLOW-140).
 const staffAssigned: Subscriber = async (job, db) => {
   const payload = payloadOf(job);
   if (typeof payload.userId !== "string" || typeof payload.entityId !== "string")
     return [];
+  if (payload.published === true) {
+    const lines = Array.isArray(payload.lines) ? payload.lines.filter((line): line is string => typeof line === "string") : [];
+    if (!lines.length) return [];
+    return [{
+      userId: payload.userId,
+      title: "Your schedule changed",
+      body: lines.join("\n"),
+      link: "/staffing/schedule",
+      smsEligible: true,
+    }];
+  }
   const [event] = await db
     .select({ id: events.id, title: events.title })
     .from(events)
