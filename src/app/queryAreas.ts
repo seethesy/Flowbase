@@ -70,6 +70,7 @@ export const QUERY_AREAS: Record<string, readonly ChangeArea[]> = {
   "inventory-items": ["inventory", "vendors"],
   "inventory-pending": ["inventory"],
   "inventory-sections": ["inventory"],
+  "kitchen-event-menu": ["kitchen", "events", "inventory"],
   "kitchen-overview": ["kitchen", "events", "inventory", "tasks"],
   "lead-beos": ["leads", "events"],
   "lead-dashboard": ["leads", "events", "proposals"],

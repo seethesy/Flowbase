@@ -38,20 +38,52 @@
   gap: 6px;
   margin: 8px 0 0;
 }
+/* FLOW-622: a large − / number / + stepper per item, thumb-sized on a phone. */
 .count-entry {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  align-items: end;
   margin-top: 8px;
 }
-.count-entry input {
-  width: 100%;
+.count-stepper {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+.count-stepper button {
+  min-width: 48px;
+  min-height: 48px;
+}
+.count-stepper input {
+  width: 6em;
+  min-width: 0;
+  min-height: 48px;
+  font-size: 20px;
+  text-align: center;
+}
+.count-more {
+  min-width: 44px;
   min-height: 44px;
-  font-size: 16px;
 }
-@media (max-width: 480px) {
-  .count-entry {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
+.count-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--success, #3f7d4e);
+  font-weight: 600;
 }
+.count-reason { flex-basis: 100%; }
+.count-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.count-show { display: inline-flex; gap: 4px; }
+.count-show button { min-height: 44px; }
+.count-summary { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+.count-summary th,
+.count-summary td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--border); }

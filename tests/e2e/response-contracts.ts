@@ -131,7 +131,7 @@ import {
   importRowPlanSchema,
 } from "../../shared/imports";
 
-import { kitchenLineResultSchema, kitchenOverviewSchema } from "../../shared/kitchen-overview";
+import { kitchenEventMenuSchema, kitchenLineResultSchema, kitchenOverviewSchema } from "../../shared/kitchen-overview";
 import { fieldAvailabilitySchema } from "../../shared/field-availability";
 import { roleHolderSchema, roleInfoSchema } from "../../shared/access";
 import { areaNoteSchema } from "../../shared/area-notes";
@@ -441,8 +441,10 @@ export function responseSchema(
   // Approval requests (FLOW-44): every decision answers with the whole request.
   if (resource === "approvals")
     return !id ? approvalRequestSchema.array() : approvalRequestSchema;
-  // Kitchen › Overview and its In charge dropdown (FLOW-293).
-  if (resource === "kitchen") return id === "overview" ? kitchenOverviewSchema : kitchenLineResultSchema;
+  // Kitchen › Overview (FLOW-293, FLOW-621), an event's kitchen menu page, and
+  // a line's Who, Progress and Notes (FLOW-404).
+  if (resource === "kitchen")
+    return id === "overview" ? kitchenOverviewSchema : id === "events" ? kitchenEventMenuSchema : kitchenLineResultSchema;
   if (resource === "order-lists")
     return !id && method === "GET" ? orderListSchema.array() : orderListSchema;
   // Shared Marketing notes (FLOW-341 A2).

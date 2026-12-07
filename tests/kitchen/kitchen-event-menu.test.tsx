@@ -1,0 +1,103 @@
+import { TestAuth } from "../auth-provider";
+import { render, screen, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { KitchenEventMenuPage, KitchenEventMenuPrint } from "../../src/features/kitchen/kitchen-event-menu";
+import { queryClient } from "../../src/app/queryClient";
+import { kitchenDrinks, type KitchenEventMenu } from "../../shared/kitchen-overview";
+
+// The kitchen menu page of one event (FLOW-621). Invented data only.
+const eventId = "62100000-0000-4000-8000-000000000011";
+const recipeId = "62100000-0000-4000-8000-000000000012";
+const restriction = "Severe nut allergy: pack items separately\nand be mindful of cross contamination";
+const menu = (guestRestrictions: string): KitchenEventMenu => ({
+  eventId,
+  title: "Synthetic gala",
+  date: "2026-12-11",
+  venue: "Synthetic hall",
+  foodReadyTime: "16:30",
+  servings: 75,
+  salesManager: "Sam Sales",
+  guestRestrictions,
+  dishes: [{
+    id: "62100000-0000-4000-8000-000000000013", recipeId, name: "Synthetic short rib", category: "Mains",
+    display: "plated", allergens: ["Milk"], dietaryTags: ["Gluten-free"], notes: "Sauce on the side",
+  }],
+  drinks: [{ name: "Synthetic lemonade", amount: "24 each" }],
+});
+
+beforeEach(() => queryClient.clear());
+
+function mount(data: KitchenEventMenu, path = `/kitchen/events/${eventId}`) {
+  vi.mocked(fetch).mockImplementation(async (input) => {
+    if (String(input) === `/api/kitchen/events/${eventId}`) return Response.json(data);
+    throw new Error(`Unexpected request ${String(input)}`);
+  });
+  render(
+    <TestAuth>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/kitchen/events/:id" element={<KitchenEventMenuPage />} />
+            <Route path="/print/kitchen/events/:id" element={<KitchenEventMenuPrint />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </TestAuth>,
+  );
+}
+
+describe("FLOW-621: the kitchen menu page", () => {
+  it("AC2, AC6: shows the tiles, the restrictions as entered, the Menu with its Recipe link and the drinks", async () => {
+    mount(menu(restriction));
+    await screen.findByRole("heading", { name: "Synthetic gala", level: 1 });
+    const glance = screen.getByRole("region", { name: "At a glance" });
+    expect(glance.textContent).toContain("Food ready by");
+    expect(glance.textContent).toContain("4:30 PM");
+    expect(glance.textContent).toContain("75");
+    expect(glance.textContent).toContain("Sam Sales");
+    const allergies = screen.getByRole("region", { name: "Guest allergies & dietary restrictions" });
+    expect(allergies.querySelector(".kitchen-allergies-text")?.textContent).toBe(restriction);
+    const table = screen.getByRole("table", { name: "Menu" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Dish", "Display", "Allergens", "Dietary", "Notes", "Recipe",
+    ]);
+    const row = within(table).getByRole("row", { name: /Synthetic short rib/ });
+    for (const text of ["Mains", "Plated", "Milk", "Gluten-free", "Sauce on the side"]) expect(row.textContent).toContain(text);
+    expect(within(row).getByRole("link", { name: "Recipe for Synthetic short rib" }).getAttribute("href")).toBe(`/recipes/${recipeId}`);
+    expect(screen.getByRole("table", { name: "Drinks (non-alcoholic)" }).textContent).toContain("24 each");
+    expect(screen.getByRole("link", { name: "Print preview" }).getAttribute("href")).toBe(`/print/kitchen/events/${eventId}`);
+  });
+
+  it("AC3: an event with no guest restrictions shows None noted", async () => {
+    mount(menu("  "));
+    const allergies = await screen.findByRole("region", { name: "Guest allergies & dietary restrictions" });
+    expect(allergies.textContent).toContain("None noted");
+  });
+
+  it("AC5: the print preview has no links, the restrictions first", async () => {
+    mount(menu(restriction), `/print/kitchen/events/${eventId}`);
+    const document = await screen.findByText("Food ready by").then((node) => node.closest(".kitchen-event-document")!);
+    expect(document.firstElementChild?.classList.contains("kitchen-allergies")).toBe(true);
+    expect(document.querySelectorAll("a")).toHaveLength(0);
+    expect(within(document as HTMLElement).queryByRole("columnheader", { name: "Recipe" })).toBeNull();
+  });
+});
+
+describe("FLOW-621: the kitchen's drinks", () => {
+  const row = (itemName: string, quantity: number, unit = "each") => ({ itemName, quantity, unit });
+  it("keeps the non-alcoholic packages' drinks only", () => {
+    expect(kitchenDrinks([
+      { type: "non_alcoholic", rows: [row("Synthetic cola", 24), row("Synthetic tonic", 0)], menuItems: [{ name: "Synthetic lemonade" }], customDrinks: ["House iced tea"] },
+      { type: "alcoholic", rows: [row("Synthetic vodka", 4, "bottle")], menuItems: [{ name: "Synthetic sangria" }], customDrinks: ["Signature cocktail"] },
+    ])).toEqual([
+      { name: "Synthetic cola", amount: "24 each" },
+      { name: "Synthetic lemonade", amount: "" },
+      { name: "House iced tea", amount: "" },
+    ]);
+  });
+  it("is empty when the event has only alcoholic drinks", () => {
+    expect(kitchenDrinks([{ type: "alcoholic", rows: [row("Synthetic wine", 6, "bottle")], menuItems: [], customDrinks: [] }])).toEqual([]);
+  });
+});

@@ -1,0 +1,55 @@
+/* The kitchen menu page of one event (FLOW-621). */
+.kitchen-allergies {
+  padding: 12px 16px;
+  border: 2px solid var(--progress-not_started-fg);
+  border-radius: var(--radius);
+  background: var(--progress-not_started-bg);
+}
+.kitchen-allergies h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+/* Shown exactly as entered, line breaks kept. */
+.kitchen-allergies-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.kitchen-allergies-text.muted { font-weight: 400; }
+.kitchen-event-section h2 { margin: 0 0 8px; font-size: 15px; }
+.kitchen-event-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.kitchen-event-table th,
+.kitchen-event-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.kitchen-event-category {
+  display: block;
+  color: var(--muted);
+}
+.kitchen-event-facts {
+  display: flex;
+  gap: 24px;
+  margin: 12px 0;
+}
+.kitchen-event-facts dt { font-size: 10pt; color: #444; }
+.kitchen-event-facts dd { margin: 0; font-weight: 700; }
+.kitchen-event-document h2 { margin: 16px 0 6px; font-size: 13pt; }
+.kitchen-event-document .kitchen-allergies { break-inside: avoid; }
+/* Print from the page: only the printout, drawn beside the app on <body>. */
+.kitchen-event-print { display: none; }
+@media print {
+  @page { size: letter portrait; margin: 0.5in; }
+  body.printing-kitchen-event > *:not(.kitchen-event-print) { display: none !important; }
+  body.printing-kitchen-event .kitchen-event-print { display: block; }
+  .kitchen-event-document .kitchen-event-table tr { break-inside: avoid; }
+  .kitchen-event-document .kitchen-event-table thead { display: table-header-group; }
+  .kitchen-event-document a::after { content: none !important; }
+  .kitchen-allergies { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

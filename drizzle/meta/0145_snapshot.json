@@ -1,6 +1,6 @@
 {
-  "id": "4f954da6-d1eb-4de7-a998-a08faaade4fc",
-  "prevId": "3519b789-97c8-4563-b08b-f92c343ee6ca",
+  "id": "fe7fef76-5a31-42f6-baf0-38888ef02ec1",
+  "prevId": "4f954da6-d1eb-4de7-a998-a08faaade4fc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8778,6 +8778,13 @@
           "notNull": true,
           "default": "''"
         },
+        "guest_restrictions": {
+          "name": "guest_restrictions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "arrives_at": {
           "name": "arrives_at",
           "type": "timestamp with time zone",
@@ -15960,6 +15967,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'not_started'"
+        },
+        "display": {
+          "name": "display",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         }
       },
       "indexes": {
@@ -16040,6 +16054,10 @@
         "kitchen_menu_lines_progress_check": {
           "name": "kitchen_menu_lines_progress_check",
           "value": "\"kitchen_menu_lines\".\"progress\" in ('not_started', 'in_progress', 'done')"
+        },
+        "kitchen_menu_lines_display_check": {
+          "name": "kitchen_menu_lines_display_check",
+          "value": "\"kitchen_menu_lines\".\"display\" in ('', 'passed', 'plated', 'buffet', 'stationed')"
         }
       },
       "isRLSEnabled": true
