@@ -268,7 +268,7 @@ export function StaffingSheet() {
         <label className="checkbox-filter"><RoundCheck checked={past} onChange={(event) => setPast(event.target.checked)} /><T id="staffing-sheet.show-past">Show past</T></label>
         <span className="sheet-toolbar-end">
           {saved && <span role="status" className="sheet-saved"><T id="staffing-sheet.saved">Saved</T></span>}
-          <Button variant="outline" disabled={!selected.length} onClick={() => void deleteRows()}>
+          <Button variant="destructive" disabled={!selected.length} onClick={() => void deleteRows()}>
             {selected.length
               ? <Plural id="staffing-sheet.delete.button" count={selected.length} one="Delete {count} row" other="Delete {count} rows" />
               : <T id="staffing-sheet.delete.rows">Delete rows</T>}
