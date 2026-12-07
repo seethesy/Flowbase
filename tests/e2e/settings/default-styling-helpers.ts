@@ -26,6 +26,8 @@ export async function saveCodeLayout(page: Page, path: string) {
   await startEditing(page);
   const block = page.locator(".page-grid-editing > .page-grid-frame > .grid-line > [data-block-id]").first();
   await block.waitFor({ timeout: 10_000 }).catch(() => {});
+  // Cards that are still loading move the first block's frame under the press.
+  await page.waitForLoadState("networkidle");
   if (await block.count()) {
     await pressFrame(block);
     const toggle = (await inspectorTab(page, "Layout")).getByRole("checkbox", { name: "Show on phones" });

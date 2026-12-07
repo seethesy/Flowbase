@@ -209,14 +209,16 @@ test("the event's History shows who made the document from the Documents menu (F
   await expect(page.getByRole("list", { name: "Event history" })).toContainText("Invoice: — → Created from the Documents menu");
 });
 
-// Temporarily skipped for the demo (main-green PR): the proposal row has no
-// "Not created yet" label on this event in CI. Restore and fix after the demo.
-test.fixme("the Documents menu's Not created yet rows at 1280×800 with the page editor open are uncrowded (FLOW-681)", async ({ page, isMobile }) => {
+test("the Documents menu's Not created yet rows at 1280×800 are uncrowded, and so is the Documents control with the page editor open (FLOW-681)", async ({ page, isMobile }) => {
   test.skip(isMobile, "The editor is desktop.");
   await page.setViewportSize({ width: 1280, height: 800 });
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  await startEditing(page);
   await openDocs(page);
   for (const type of ["proposal", "beo", "invoice"]) await expectNoCrowding(button(page, type).locator(".event-doc-create"));
+  await page.keyboard.press("Escape");
+  // In the page editor a click on the header selects it (FLOW-587), so the
+  // menu stays shut; the control itself must still fit beside the editor panel.
+  await startEditing(page);
+  await expectNoCrowding(page.getByRole("combobox", { name: "Documents", exact: true }));
 });
