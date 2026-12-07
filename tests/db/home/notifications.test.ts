@@ -243,7 +243,7 @@ describe("fan-out", () => {
     await drain();
     expect(await notificationsOf("casey")).toEqual([]);
     expect((await sam.call("POST", "/api/schedule/publish")).status).toBe(403);
-    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish")).toMatchObject({ notified: 1 });
+    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish", undefined, 200)).toMatchObject({ notified: 1 });
     await drain();
     expect(await notificationsOf("casey")).toMatchObject([
       {
@@ -255,7 +255,7 @@ describe("fan-out", () => {
     ]);
     expect((await casey.call("GET", `/api/events/${gala.id}/roster`)).status).toBe(200);
     // A second Publish with no changes sends nothing (AC2).
-    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish")).toMatchObject({ notified: 0 });
+    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish", undefined, 200)).toMatchObject({ notified: 0 });
     await drain();
     expect(await notificationsOf("casey")).toHaveLength(1);
     // "Notify removed staff" tells Casey at once; Publish then tells only Drew.
@@ -266,7 +266,7 @@ describe("fan-out", () => {
     await drain();
     expect((await notificationsOf("casey")).filter((row) => row.type === "staff_unassigned")).toHaveLength(1);
     expect(await notificationsOf("drew")).toEqual([]);
-    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish")).toMatchObject({ notified: 1 });
+    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish", undefined, 200)).toMatchObject({ notified: 1 });
     await drain();
     expect(await notificationsOf("drew")).toMatchObject([{ type: "staff_assigned", body: "New: Autumn gala, 2099-11-14, Server, 4PM–11:30PM" }]);
     expect(await notificationsOf("casey")).toHaveLength(2);
@@ -279,7 +279,7 @@ describe("fan-out", () => {
     }, 200);
     await drain();
     expect((await notificationsOf("drew")).filter((row) => row.type === "staff_unassigned")).toHaveLength(1);
-    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish")).toMatchObject({ notified: 0 });
+    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish", undefined, 200)).toMatchObject({ notified: 0 });
     const denied = await sam.call("POST", `/api/events/${gala.id}/shifts/${shiftId}/archive`, {
       notifyRemovedStaff: true,
     });
@@ -290,14 +290,14 @@ describe("fan-out", () => {
     await sam.send<EventRoster>("PATCH", `/api/events/${gala.id}/slots/${forShift.shifts[0].slots[0].id}`, {
       assigneeId: people.drew,
     });
-    await manager.send<EventRoster>("POST", "/api/schedule/publish");
+    await manager.send<EventRoster>("POST", "/api/schedule/publish", undefined, 200);
     await drain();
     await manager.send<EventRoster>("POST", `/api/events/${gala.id}/shifts/${shiftId}/archive`, {
       notifyRemovedStaff: true,
     }, 200);
     await drain();
     expect((await notificationsOf("drew")).filter((row) => row.type === "staff_unassigned")).toHaveLength(2);
-    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish")).toMatchObject({ notified: 0 });
+    expect(await manager.send<{ notified: number }>("POST", "/api/schedule/publish", undefined, 200)).toMatchObject({ notified: 0 });
   });
 
   it("notifies only the newly assigned salesperson about a lead", async () => {
