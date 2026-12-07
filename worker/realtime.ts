@@ -101,7 +101,9 @@ export async function publishChanged(
         }),
       },
       body: JSON.stringify({
-        messages: [{ topic: CHANGES_CHANNEL, event: CHANGED_EVENT, payload }],
+        // A private channel (FLOW-644): only signed-in staff may listen, and only
+        // this secret-key call may send.
+        messages: [{ topic: CHANGES_CHANNEL, event: CHANGED_EVENT, payload, private: true }],
       }),
     },
   );

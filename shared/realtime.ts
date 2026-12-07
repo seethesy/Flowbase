@@ -1,7 +1,10 @@
 // Shared freshness (ADR-11, FLOW-206). After a write commits, the Worker sends
 // a "changed" ping on one Supabase Realtime broadcast channel. The ping carries
 // no record data; each open screen refetches what it shows through the API,
-// which applies the reader's own access rules.
+// which applies the reader's own access rules. The channel is private
+// (FLOW-644): a browser joins it with its staff session's access token, the
+// policies on realtime.messages (drizzle/0142) let only active staff listen and
+// nobody send, and only the Worker's secret key broadcasts.
 export const CHANGES_CHANNEL = "flowbase-changes";
 export const CHANGED_EVENT = "changed";
 // While Realtime is unavailable, visible screens refetch on this interval.
@@ -35,8 +38,8 @@ export const isChangeArea = (value: unknown): value is ChangeArea =>
   typeof value === "string" && (changeAreas as readonly string[]).includes(value);
 
 // The only payload a ping may carry: when the write committed and the names of
-// the areas it changed. Never record ids, names or other fields — anyone with
-// the public key can join the channel. A ping without `areas` (an older Worker,
+// the areas it changed. Never record ids, names or other fields — every
+// signed-in staff member hears every ping, whatever they may read. A ping without `areas` (an older Worker,
 // or a write no area covers) means "anything may have changed".
 export type ChangedPing = { at: string; areas?: ChangeArea[] };
 

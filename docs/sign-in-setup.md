@@ -23,7 +23,9 @@ disabled (FLOW-176).
 1. Apply the committed Drizzle migrations to the intended database. Production
    Workers Builds does this before deployment; dev migrations remain manual.
    `0017` adds the RLS-protected `users` table; the custom Drizzle migration `0018`
-   installs `public.flowbase_before_user_created(jsonb)`. Do not paste schema SQL
+   installs `public.flowbase_before_user_created(jsonb)`; `0143` (FLOW-645) leaves
+   EXECUTE on it to `supabase_auth_admin` only, so `anon` and `authenticated` can't
+   call it through `/rest/v1/rpc`. Do not paste schema SQL
    into the Supabase editor or change generated migrations.
 2. In Supabase Authentication → Hooks, enable **Before User Created** and select
    `public.flowbase_before_user_created`. The hook rejects creation unless the
@@ -37,8 +39,9 @@ disabled (FLOW-176).
    so invited Google accounts can be created; the hook enforces the allowlist.
    Keep email auto-confirm disabled. The Worker requires a Google OAuth session,
    so invitation-confirmation email sessions cannot access the app.
-4. Configure Supabase's Site URL and Redirect URLs for the exact app origin (the
-   production Worker URL, and localhost for dev). Google consent and provider
+4. Configure Supabase's Site URL and Redirect URLs for the exact app origin
+   (production: Site URL `https://acecrm.cloud` and Redirect URL
+   `https://acecrm.cloud/**`, FLOW-638; localhost for dev). Google consent and provider
    credentials were configured in FLOW-160. No Google client secret is consumed
    by this app. Configure an asymmetric JWT signing key for cached JWKS
    verification; legacy HS256 keys are verified through Supabase's Auth server.
@@ -49,9 +52,9 @@ disabled (FLOW-176).
    | `SUPABASE_URL` | Text | Project URL for the same database bound by Hyperdrive |
    | `SUPABASE_PUBLISHABLE_KEY` | Text | Supabase publishable key (legacy anon key also works) |
    | `SUPABASE_SECRET_KEY` | Secret | Supabase secret key (legacy service-role key also works); server only, used to send Admin invitations and the Realtime "changed" pings (FLOW-206) |
-   | `APP_URL` | Text | This environment's app origin, with no route/query |
+   | `APP_URL` | Secret | This environment's app origin, with no route/query or trailing slash (production: `https://acecrm.cloud`). A secret, because a deploy removes plain dashboard variables that `wrangler.jsonc` doesn't list. In production it also decides which host the app lives at: pages on the other hosts redirect there (FLOW-638, [Custom domain](development.md#custom-domain)) |
 
-   The production Supabase project is `hzmgxkyitvlzcnecywai`; dev is
+   The production Supabase project is `lfsznrmrzxiohzydetbd`; dev is
    `qlnjdckcrawrcgcoecpl`. Keep the URL, keys and Hyperdrive database from the same
    project. For local development, use ignored `.dev.vars`.
 6. Configure invitation email delivery in Supabase Authentication. Its default
@@ -68,10 +71,15 @@ disabled (FLOW-176).
    then clear those shell variables. The script uses Drizzle for the data write
    and refuses if a pending/active Admin exists. It creates a pending allowlist
    entry only; sign in with Google to activate it. The script sends no email.
-8. Live updates (FLOW-206, ADR-11): in Supabase **Realtime → Settings**, keep
-   **Allow public access** on. Flowbase pings the public broadcast channel
-   `flowbase-changes` after each saved change; the ping carries no record data.
-   With public access off, open screens still update through the 30-second
+8. Live updates (FLOW-206, ADR-11, FLOW-644): in Supabase **Realtime → Settings**,
+   turn **Allow public access** off once migration `0142_flow_644_private_realtime`
+   has run on the project (FLOW-659). Flowbase pings the **private** broadcast
+   channel `flowbase-changes` after each saved change; the ping carries no record
+   data. A browser joins with the signed-in staff member's access token, and the
+   policy on `realtime.messages` lets only active staff listen; nobody but the
+   Worker (secret key) can send. The app works with the setting on or off; with
+   it off, a client holding only the publishable key can't join or send. If
+   Realtime is unreachable, open screens still update through the 30-second
    polling fallback, just more slowly.
 
 ## Manual completion check

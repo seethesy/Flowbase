@@ -11,7 +11,7 @@ import type { EventStatus } from "../../../shared/core-records";
 import type { GoogleCalendarStatus, GoogleEvents } from "../../../shared/google-calendar";
 import { googleCalendarScopes } from "../../../shared/google-calendar";
 import { setGoogleFetch } from "../../../worker/google/calendar-api";
-import { decryptToken } from "../../../worker/google/crypto";
+import { decryptToken, newBrowserBinding, signState, STATE_TTL_MS, verifyState } from "../../../worker/google/crypto";
 import { createJobRegistry } from "../../../worker/jobs/cron";
 import {
   GOOGLE_SYNC_JOB,
@@ -24,6 +24,7 @@ import { setPolicyMatrix } from "../../../shared/role-permissions";
 // Per-user Google Calendar sync (FLOW-268) against Postgres and a fake Google:
 // connect, overlay scoping (AC1), upsert and delete (AC2), disconnect (AC3),
 // encrypted tokens never sent to the browser (AC4) and a refused refresh.
+// The OAuth state only works once, in the browser that started it (FLOW-642).
 const url = process.env.DATABASE_URL;
 if (!url)
   throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
@@ -134,7 +135,7 @@ const copiesOf = (who: Who) =>
   [...google.calendars].filter(([, owner]) => owner === who).flatMap(([id]) => [...google.events.get(id)!.values()]);
 
 // ---- Data ------------------------------------------------------------------
-const tables = sql`truncate table google_calendar_event_links, google_calendar_connections, events, jobs cascade`;
+const tables = sql`truncate table google_calendar_event_links, google_calendar_connections, google_oauth_states, events, jobs cascade`;
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000);
 async function event(title: string, status: EventStatus, owner: Who, days = 7) {
   const [row] = await db
@@ -144,19 +145,30 @@ async function event(title: string, status: EventStatus, owner: Who, days = 7) {
   return row;
 }
 
+// "Connect Google Calendar": the consent URL's state and the browser binding
+// cookie the Worker set for the callback (FLOW-642).
+async function startConnect(who: Who) {
+  const response = await signedInAs(who).call("POST", "/api/google-calendar/connect");
+  expect(response.status).toBe(200);
+  const { url: consent } = (await response.json()) as { url: string };
+  const setCookie = response.headers.get("Set-Cookie") ?? "";
+  expect(setCookie).toMatch(/HttpOnly/i);
+  expect(setCookie).toMatch(/Path=\/api\/google-calendar\/callback/i);
+  expect(setCookie).toMatch(/SameSite=Lax/i);
+  return { consentUrl: new URL(consent), cookie: setCookie.split(";")[0] };
+}
+// Google's redirect back, from a browser holding `cookie` (or none).
+const callback = (query: string, cookie?: string) =>
+  anonymous.request(`/api/google-calendar/callback?${query}`, cookie ? { headers: { Cookie: cookie } } : {}, env);
+
 async function connect(who: Who) {
-  const { url: consent } = await signedInAs(who).send<{ url: string }>("POST", "/api/google-calendar/connect");
-  const consentUrl = new URL(consent);
+  const { consentUrl, cookie } = await startConnect(who);
   expect(consentUrl.origin).toBe("https://accounts.google.com");
   expect(consentUrl.searchParams.get("scope")).toBe(googleCalendarScopes.join(" "));
   expect(consentUrl.searchParams.get("redirect_uri")).toBe("https://flowbase.example/api/google-calendar/callback");
   const code = `code-${who}-${++counter}`;
   google.codes.set(code, who);
-  const response = await anonymous.request(
-    `/api/google-calendar/callback?code=${code}&state=${encodeURIComponent(consentUrl.searchParams.get("state")!)}`,
-    {},
-    env,
-  );
+  const response = await callback(`code=${code}&state=${encodeURIComponent(consentUrl.searchParams.get("state")!)}`, cookie);
   expect(response.status).toBe(302);
   return response.headers.get("Location");
 }
@@ -239,10 +251,55 @@ describe("Google Calendar sync (FLOW-268)", () => {
   it("refuses a forged or missing state", async () => {
     const forged = await anonymous.request("/api/google-calendar/callback?code=x&state=bad.state", {}, env);
     expect(forged.headers.get("Location")).toBe("https://flowbase.example/#/calendar?google=failed");
-    const cancelled = await signedInAs("sam").send<{ url: string }>("POST", "/api/google-calendar/connect");
-    const state = new URL(cancelled.url).searchParams.get("state")!;
-    const denied = await anonymous.request(`/api/google-calendar/callback?error=access_denied&state=${encodeURIComponent(state)}`, {}, env);
+    const { consentUrl, cookie } = await startConnect("sam");
+    const state = consentUrl.searchParams.get("state")!;
+    const denied = await callback(`error=access_denied&state=${encodeURIComponent(state)}`, cookie);
     expect(denied.headers.get("Location")).toBe("https://flowbase.example/#/calendar?google=cancelled");
+    expect(await db.select().from(schema.googleCalendarConnections)).toHaveLength(0);
+  });
+
+  it("refuses a state finished in another browser or by another person (FLOW-642 AC1)", async () => {
+    // Sam starts a connect and sends Sue the consent link.
+    const { consentUrl } = await startConnect("sam");
+    const state = encodeURIComponent(consentUrl.searchParams.get("state")!);
+    google.codes.set("code-sue-1", "sue");
+    // Sue finishes it in her own browser: no binding cookie, then her own.
+    const noCookie = await callback(`code=code-sue-1&state=${state}`);
+    expect(noCookie.headers.get("Location")).toBe("https://flowbase.example/#/calendar?google=failed");
+    const { cookie: suesCookie } = await startConnect("sue");
+    const otherBrowser = await callback(`code=code-sue-1&state=${state}`, suesCookie);
+    expect(otherBrowser.headers.get("Location")).toBe("https://flowbase.example/#/calendar?google=failed");
+    expect(await db.select().from(schema.googleCalendarConnections)).toHaveLength(0);
+    expect(google.calls).not.toContain("POST /calendar/v3/calendars");
+  });
+
+  it("refuses a replayed callback (FLOW-642 AC2)", async () => {
+    const { consentUrl, cookie } = await startConnect("sam");
+    const state = encodeURIComponent(consentUrl.searchParams.get("state")!);
+    google.codes.set("code-sam-a", "sam");
+    google.codes.set("code-sam-b", "sam");
+    const first = await callback(`code=code-sam-a&state=${state}`, cookie);
+    expect(first.headers.get("Location")).toBe("https://flowbase.example/#/calendar?google=connected");
+    // The callback clears the binding cookie.
+    expect(first.headers.get("Set-Cookie")).toMatch(/flowbase_google_connect=;.*Max-Age=0/i);
+    const before = await db.select().from(schema.googleCalendarConnections);
+    const replay = await callback(`code=code-sam-b&state=${state}`, cookie);
+    expect(replay.headers.get("Location")).toBe("https://flowbase.example/#/calendar?google=failed");
+    const after = await db.select().from(schema.googleCalendarConnections);
+    expect(after).toEqual(before);
+    expect(google.calls.filter((call) => call === "POST /calendar/v3/calendars")).toHaveLength(1);
+  });
+
+  it("refuses an expired state (FLOW-642 AC3)", async () => {
+    const browser = newBrowserBinding();
+    const stale = await signState(tokenKey, people.sam, browser, Date.now() - STATE_TTL_MS - 1000);
+    expect(await verifyState(tokenKey, stale, browser)).toBeNull();
+    google.codes.set("code-sam-old", "sam");
+    const expired = await callback(`code=code-sam-old&state=${encodeURIComponent(stale)}`, `flowbase_google_connect=${browser}`);
+    expect(expired.headers.get("Location")).toBe("https://flowbase.example/#/calendar?google=failed");
+    // The same state, fresh, is accepted by the same browser.
+    const fresh = await signState(tokenKey, people.sam, browser);
+    expect(await verifyState(tokenKey, fresh, browser)).toMatchObject({ userId: people.sam });
     expect(await db.select().from(schema.googleCalendarConnections)).toHaveLength(0);
   });
 

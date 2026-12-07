@@ -311,11 +311,35 @@ export async function updateAttachment(
   return toAttachment(row, env, now);
 }
 
+// Whether the actor may see the record an attachment belongs to (the same check
+// as requireParent, read only), memoized so each record is checked once however
+// many of its files are asked about.
+export function parentVisibility(db: DbLike, actor: Actor) {
+  const seen = new Map<string, Promise<boolean>>();
+  return (row: Pick<AttachmentRow, "recordType" | "recordId" | "group">) => {
+    const key = `${row.recordType}:${row.recordId}:${row.group}`;
+    if (!seen.has(key))
+      seen.set(
+        key,
+        requireParent(db, actor, row.recordType as AttachmentRecordType, row.recordId, false, row.group).then(
+          () => true,
+          (error) => {
+            if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return false;
+            throw error;
+          },
+        ),
+      );
+    return seen.get(key)!;
+  };
+}
+
 // FLOW-516/517: short-lived links to pictures by attachment id (a template's
 // logo and watermark, a structured proposal's photos), the display size where
 // there is one. Ids that aren't ready pictures are left out; without file
-// storage there are no links.
-export async function pictureUrls(db: DbLike, env: Partial<Bindings>, ids: string[], now = new Date()) {
+// storage there are no links. A picture on a record the viewer can't open is
+// left out too (FLOW-643): one query loads the pictures, then each parent
+// record is checked once, not each picture.
+export async function pictureUrls(db: DbLike, actor: Actor, env: Partial<Bindings>, ids: string[], now = new Date()) {
   const urls: Record<string, string> = {};
   const wanted = [...new Set(ids)];
   if (!wanted.length) return urls;
@@ -327,7 +351,10 @@ export async function pictureUrls(db: DbLike, env: Partial<Bindings>, ids: strin
   }
   const rows = await db.select().from(attachments)
     .where(and(inArray(attachments.id, wanted), eq(attachments.status, "ready"), isNull(attachments.archivedAt)));
-  for (const row of rows) {
+  const visible = parentVisibility(db, actor);
+  const allowed = await Promise.all(rows.map(visible));
+  for (const [index, row] of rows.entries()) {
+    if (!allowed[index]) continue;
     const variant = row.variants.find((one) => one.name === "display") ?? row.variants.find((one) => one.name === "original");
     if (variant?.contentType.startsWith("image/"))
       urls[row.id] = await storage.downloadUrl(variant.key, DOWNLOAD_URL_SECONDS, now);
