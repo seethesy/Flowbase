@@ -38,7 +38,7 @@ import {
 import { roles } from "../../../shared/access";
 import { fieldRegistry, type SourceKey } from "../../../shared/fields";
 import { roleLabel } from "../../services/users";
-import { blockFixedReason, blockPartKind, fixedReasonText } from "../../../shared/layout-editability";
+import { blockFixedReason, blockPartKind, blockParts, fixedReasonText } from "../../../shared/layout-editability";
 import { DeleteLayoutButton, useDeletion } from "./layout-deletion";
 import { addBox, defaultContentText, emptyBoxGrid, insertBoxRow, newBoxId, textBox, variantNames } from "./box-editor";
 import { cardOrganizerKind, CONTENT_ORGANIZER_SOURCE, nextTitle, organizerTitleBase, organizerTitles, titleTaken } from "../../../shared/organizers";
@@ -67,6 +67,14 @@ import { cardSourceKey } from "../../../shared/card-source";
 import { tableName } from "./table-layout";
 const CardPartsList = lazy(() => import("./card-parts").then((module) => ({ default: module.CardPartsList })));
 const CardContent = lazy(() => import("./card-builder").then((module) => ({ default: module.CardContent })));
+// Selects a card's table so its inspector shows the table's Columns.
+function selectTable(blockId: string, tableKey: string) {
+  const block = document.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
+  const table = block?.querySelector<HTMLElement>(`[data-layout-table="${CSS.escape(tableKey)}"]`);
+  if (!table) return;
+  table.scrollIntoView({ block: "nearest" });
+  table.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+}
 
 // The page grid editor (FLOW-321; Workspace Builder FLOW-455/458). The page's
 // grid is drawn exactly as view mode draws it (GridCanvas), with each row's
@@ -628,7 +636,15 @@ export default function PageGridEditor({
         // FLOW-530 to 532: what the card does stays in code; its parts are listed.
         <Suspense fallback={null}><CardPartsList key={block.id} blockId={block.id} name={name} kind={partKind} /></Suspense>
       ) : (
-        <p className="muted layout-fixed-reason">{fixed ? fixedReasonText(fixed) : "This card's content is set by the page."}</p>
+        <>
+          <p className="muted layout-fixed-reason">{fixed ? fixedReasonText(fixed) : "This card's content is set by the page."}</p>
+          {/* A card holding a table: its columns are the table's, one press away. */}
+          {block.kind === "builtin" && (blockParts[`${layout.pageKey}/${block.id}`]?.tables ?? []).map((tableKey) => (
+            <Button key={tableKey} variant="outline" className="layout-edit-columns" onClick={() => selectTable(block.id, tableKey)}>
+              Edit columns
+            </Button>
+          ))}
+        </>
       );
     return (
       <InspectorPortal kind={blockElementKind(block)} context="page"

@@ -19,6 +19,8 @@ import { FieldValue, fieldText } from "./layout-fields";
 const columnKey = <Row,>(column: ColumnDef<Row, unknown>) =>
   column.id ?? (column as { accessorKey?: string }).accessorKey ?? "";
 
+const pickerName = (key: string) => key.charAt(0).toUpperCase() + key.slice(1);
+
 export default function LayoutColumns<Row>({
   copyKey,
   columns,
@@ -37,7 +39,8 @@ export default function LayoutColumns<Row>({
   const target = layoutTables[copyKey];
   const codeColumns = columns.map((column) => ({
     key: columnKey(column),
-    header: typeof column.header === "string" ? column.header : columnKey(column),
+    // A control column with no header text (a task's Done check) is named by its key.
+    header: typeof column.header === "string" && column.header ? column.header : pickerName(columnKey(column)),
     hidden: Boolean(column.meta?.defaultHidden),
   }));
   const layout = useTableLayout(copyKey, codeColumns, true);

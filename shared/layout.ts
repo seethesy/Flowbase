@@ -684,7 +684,9 @@ export const layoutTables: Record<string, LayoutTable> = {
     deletable: "inventory_item",
   },
   // FLOW-296: every other data table, so an Admin can resize its columns.
-  "tasks.dashboard.table": { source: "tasks", locked: [], code: [] },
+  // The Done check, the title and the Pick up / Drop and Delete buttons always
+  // show (locked), whatever columns are saved; Managers is a code column.
+  "tasks.dashboard.table": { source: "tasks", locked: ["done", "title", "actions"], code: ["done", "managers"] },
   // Owner and Updated are Staffing › SOPs columns from code (FLOW-270).
   "sops.library": { source: "sops", locked: [], code: ["owner", "updated"], deletable: "sop" },
   "recipes.recipe-list": { source: "recipes", locked: [], code: ["yield", "dietary", "perServing", "updated", "flags"], deletable: "recipe" },
@@ -706,7 +708,7 @@ export const layoutTables: Record<string, LayoutTable> = {
   "inventory-order.reorder-bar": { source: null, locked: [], code: [] },
   "inventory-order.reorder-kitchen": { source: null, locked: [], code: [] },
   // FLOW-392: every other DataTable on a routed page.
-  "tasks.all.table": { source: "tasks", locked: [], code: [] },
+  "tasks.all.table": { source: "tasks", locked: ["done", "title", "actions"], code: ["done", "managers"] },
   // FLOW-410: Staffing › Schedule's shift tables (columns choosable in live edit).
   "staffing.schedule.my-shifts": { source: null, locked: [], code: [] },
   // FLOW-404: its columns can be picked; Serving size, Special requests and
@@ -977,9 +979,8 @@ export function layoutProblems(pageKey: string, doc: LayoutDoc): LayoutProblem[]
     });
     const keys = table.columns.map((column) => column.key);
     if (new Set(keys).size !== keys.length) problems.push({ path: `tables.${key}`, message: "A column is listed twice." });
-    for (const locked of target.locked)
-      if (!table.columns.some((column) => column.key === locked))
-        problems.push({ path: `tables.${key}`, message: `The "${locked}" column can't be hidden.` });
+    // Locked columns aren't required in a saved set: the table always shows
+    // them (withLocked), so a set saved before a column was locked still saves.
     for (const field of target.source ? fieldRegistry[target.source].fields.filter((f) => f.required) : [])
       if (!keys.includes(field.key))
         problems.push({ path: `tables.${key}`, message: `${field.label} can't be hidden.` });
