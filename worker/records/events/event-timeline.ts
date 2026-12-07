@@ -172,6 +172,7 @@ async function timelineOf(
       activity: row.activity,
       who: who(row),
       where: row.areaName,
+      notes: row.notes,
       fromProposal: row.proposalId !== null,
     };
   });
@@ -313,6 +314,7 @@ const snapshot = (row: EntryRow) => ({
   whoRole: row.whoRole,
   whoVendorId: row.whoVendorId,
   where: row.areaName,
+  notes: row.notes,
   proposalId: row.proposalId,
   sourceKey: row.sourceKey,
   archivedAt: row.archivedAt?.toISOString() ?? null,
@@ -355,6 +357,7 @@ export async function createTimelineEntry(
         activity: input.activity,
         ...who,
         areaName: input.where,
+        notes: input.notes,
         ...source,
         createdBy: actor.userId,
         updatedBy: actor.userId,
@@ -392,6 +395,7 @@ export async function updateTimelineEntry(
         activity: input.activity,
         ...who,
         areaName: input.where,
+        notes: input.notes,
         updatedBy: actor.userId,
       })
       .where(eq(eventTimelineEntries.id, entryId))
