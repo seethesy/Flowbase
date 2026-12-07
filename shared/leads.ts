@@ -144,7 +144,12 @@ export const leadIntakeSchema = z.object({
   budgetCents: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
   message: text(10_000).default(""),
   rawPayload: z.unknown().optional(),
+  // FLOW-625: sent by the one-time import of past lead emails. A new lead whose
+  // event date has passed arrives Lost with pastImportLostReason; one with a
+  // future (or no) event date arrives at Inquiry (New) as usual.
+  pastImport: z.boolean().optional(),
 });
+export const pastImportLostReason = "past date, imported";
 export type LeadIntake = z.input<typeof leadIntakeSchema>;
 
 // Duplicate detection and merge (FLOW-110). Matching order: same source and source

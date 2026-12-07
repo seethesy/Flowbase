@@ -488,6 +488,25 @@ describe("one record (FLOW-375)", () => {
     expect(event).toMatchObject({ id, title: "Ortiz wedding", date: "2026-11-14", status: "inquiry", dateTbd: false });
   });
 
+  it("files a past lead email import as Lost when its event date has passed, New otherwise (FLOW-625 AC4)", async () => {
+    const pastId = await seed({ channel: "collector", pastImport: true, eventDate: "2025-03-01", receivedAt: "2025-01-10T15:00:00.000Z" });
+    const futureId = await seed({ channel: "collector", pastImport: true, eventDate: "2099-06-12", receivedAt: "2025-01-03T15:00:00.000Z" });
+    // Only the import does this: a normal lead for a past date stays at Inquiry.
+    const normalId = await seed({ channel: "collector", eventDate: "2025-03-01" });
+    const [past] = await db.select().from(events).where(eq(events.id, pastId));
+    expect(past).toMatchObject({ status: "lost", lostReason: "past date, imported" });
+    expect(past.receivedAt.toISOString()).toBe("2025-01-10T15:00:00.000Z");
+    const history = await db.select().from(eventStatusHistory).where(eq(eventStatusHistory.eventId, pastId));
+    expect(history.map((row) => [row.fromStatus, row.toStatus])).toEqual(
+      expect.arrayContaining([[null, "inquiry"], ["inquiry", "lost"]]),
+    );
+    const [future] = await db.select().from(events).where(eq(events.id, futureId));
+    expect(future).toMatchObject({ status: "inquiry", lostReason: "" });
+    expect(future.receivedAt.toISOString()).toBe("2025-01-03T15:00:00.000Z");
+    const [normal] = await db.select().from(events).where(eq(events.id, normalId));
+    expect(normal.status).toBe("inquiry");
+  });
+
   it("keeps a lead with no event date as a record with no date yet", async () => {
     const id = await seed({ name: "Noah Kim", eventDate: null });
     const lead = await admin.get<Lead>(`/api/leads/${id}`);

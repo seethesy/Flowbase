@@ -23,13 +23,40 @@ therefore reads those notification emails through the Gmail API instead:
 - Parsed layouts: Perfect Venue "New Booking Request from …" (source lead id from
   the request's reply address) and The Knot / WeddingPro "… sent you a new
   message" (source lead id from the couple's relay address, so later messages
-  update the same lead). Perfect Venue account mail is ignored. Bark and
-  Eventective emails are counted as `not recognized` in the run message until a
-  parser exists for their layout; they never become guessed leads.
+  update the same lead). Perfect Venue account mail is ignored.
+- Bark and Eventective (FLOW-623) are parsed without a real sample (best-guess
+  layouts, Ash 2026-12-07): `labelledFields` reads "Label: value" lines and
+  question/answer pairs ("How many guests?" then "50 - 75"), and the site's lead
+  subject ("Sam is looking for a Caterer", "New Event Request from …") must be
+  there with at least one of event date, guests or event type. A lead subject
+  without those fields is counted as `not recognized`; other mail from the site
+  (newsletters, billing, account mail) is ignored. Lead fields carry
+  `raw.layout: "best-guess"`. When a real email shows up as not recognized, add
+  an invented copy of its layout to `fixtures/email/` and adjust the parser.
+- Every parser keeps the lead's "View / Respond" link as `sourceLeadUrl`
+  (FLOW-624, `leadLinkFrom`): the link after the site's label, only on the site's
+  own domain or its mail-tracking domain (`linkDomains`: Perfect Venue also
+  `sendgrid.net`), kept as given (never followed), always https.
 - One `CollectorRun` with site `gmail` per run. A revoked or expired grant is
   `needs_login`; the run log and record carry counts only, never client details.
 - Fixtures are synthetic emails in `fixtures/email/`
   (`tests/leads/collector-email.test.ts`).
+
+**Import past lead emails (FLOW-625, once):** in the ops repo, Actions → Flowbase
+lead collector → Run workflow, tick **Import past lead emails** and give a start
+date (`YYYY-MM-DD`; empty is two years back). Instead of the normal run it walks
+the mailbox from that date forward 14 days per search (`src/email/import.ts`),
+posts each window's leads oldest first with `pastImport`, and saves where it got
+to in `.collector-state/gmail-import.json` (cached like the browser sessions).
+It stops itself after 45 minutes (`COLLECTOR_GMAIL_IMPORT_MINUTES`); run it again
+with the same start date to continue. Already-imported emails have the same
+record id as the scheduled run gives them, so the Worker skips them and the run
+counts them as duplicates; a second complete run imports nothing. The Worker
+files a lead whose event date has passed as Lost ("past date, imported") and any
+other as New; both keep the email's received date. The job summary lists emails
+read, imported, skipped as duplicates and not recognized. It posts no
+`CollectorRun`, so collector health is unchanged. The scheduled run keeps its
+look-back (`COLLECTOR_GMAIL_LOOKBACK_DAYS`, 1–365).
 
 **Authorize the mailbox (once):** in Google Cloud, enable the Gmail API, set the
 OAuth consent screen to *Internal* (a Workspace account, so the grant does not
