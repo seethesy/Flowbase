@@ -60,7 +60,7 @@ test("moves a card on an event tab without moving the tab (FLOW-278 AC1)", async
   test.skip(isMobile, "The phone has its own 390px test (AC5).");
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await browserDb((db) => db.update(s.events).set({ status: "preparation" }).where(eq(s.events.id, fallGala().id)));
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await expect(page.getByRole("heading", { name: "Closeout and returns" })).toBeVisible();
   await startEditing(page);
   await halfWidthAndMove(page, "events.closeout", "Final notes");

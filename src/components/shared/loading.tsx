@@ -90,3 +90,17 @@ function TopLoadingBarShown() {
     </div>
   );
 }
+
+// FLOW-636: a table loading again with rows on screen (another sort, filter or
+// search) keeps its rows, dimmed (the table's aria-busy, loading.css), under
+// this thin bar across its top, instead of the spinner. After the delay, so a
+// fast refetch doesn't flash.
+export function TableRefreshBar() {
+  const shown = useDelayedFlag();
+  if (!shown) return null;
+  return (
+    <div className="table-refresh-bar" data-refreshing="" aria-hidden="true">
+      <span className="top-loading-bar__runner" />
+    </div>
+  );
+}

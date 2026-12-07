@@ -44,6 +44,7 @@ import { addBox, defaultContentText, emptyBoxGrid, insertBoxRow, newBoxId, textB
 import { cardOrganizerKind, CONTENT_ORGANIZER_SOURCE, nextTitle, organizerTitleBase, organizerTitles, titleTaken } from "../../../shared/organizers";
 import { addName } from "./text-variants";
 import { CanvasTextInput, ContentSettings } from "./content-settings";
+import { GlanceContent } from "./glance";
 import { textSizeActions } from "./inspector-controls";
 import type { BuiltinBlock, PageLayout } from "./layout-state";
 import { styleClass, styleVars } from "./layout-style-view";
@@ -346,7 +347,7 @@ export default function PageGridEditor({
     if (block.kind === "text" && block.variant === "divider") return { ...base, disabled: "A divider has no words." };
     if (block.kind === "text")
       return { ...base, label: "Edit words", onClick: () => document.querySelector<HTMLTextAreaElement>(`[data-block-id="${block.id}"] textarea`)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })) };
-    if (block.kind === "card" || builtinCard(layout.pageKey, block.id, block.data) || blockPartKind(layout.pageKey, block.id))
+    if (block.id === "at-a-glance" || block.kind === "card" || builtinCard(layout.pageKey, block.id, block.data) || blockPartKind(layout.pageKey, block.id))
       return { ...base, onClick: () => editor?.showInspector("content") };
     const reason = blockFixedReason(layout.pageKey, block.id);
     return { ...base, disabled: reason ? fixedReasonText(reason) : "This card's content is set by the page." };
@@ -593,7 +594,7 @@ export default function PageGridEditor({
     // FLOW-589: a Card, Note or Fields organizer, or a built-in card showing boxes, edits its own grid in its Grid tab.
     const organizer = organizerFor(block);
     const content =
-      block.kind === "card" ? (
+      block.kind === "builtin" && block.id === "at-a-glance" ? <GlanceContent layout={layout} /> : block.kind === "card" ? (
         <Suspense fallback={null}>
           <CardContent
             key={block.id}

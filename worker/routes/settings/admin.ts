@@ -10,6 +10,8 @@ import { listJobs, retryFailedJob } from "../../jobs/queue";
 import { collectorSites, smsOutbox } from "../../db/schema";
 import { collectorSiteNames, listCollectorHealth } from "../../records/home/collector-health";
 import { flushUsage, providerMetricsConfigured, refreshUsage } from "../../records/settings/usage";
+import { readConnectionActivity } from "../../records/settings/connections";
+import { connectionStatuses } from "../../../shared/connections";
 
 // Admin-only operations for background work (FLOW-27) and ingestion (FLOW-28).
 export function adminRoutes(options: {
@@ -33,6 +35,13 @@ export function adminRoutes(options: {
     c.json(await runDb(options.withDb, c, (db) => db.select().from(smsOutbox)
       .orderBy(desc(smsOutbox.createdAt)).limit(100))),
   );
+  // Settings › Connections (FLOW-627), Admin only: each service's status from
+  // which of its Worker secrets exist. Only the missing secrets' names are
+  // sent, never a value.
+  admin.get("/connections", requirePermission("connections.read"), async (c) => {
+    const activity = await runDb(options.withDb, c, readConnectionActivity);
+    return c.json(connectionStatuses(c.env ?? {}, activity));
+  });
   admin.get("/collector-health", requirePermission("operations.read"), async (c) =>
     c.json(await runDb(options.withDb, c, listCollectorHealth)),
   );

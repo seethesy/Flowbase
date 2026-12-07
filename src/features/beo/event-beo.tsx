@@ -411,12 +411,15 @@ export function EventBeoSection({
               <Link to={`/events/${event.id}/beo/${data.id}`}><T id="event-beo.event-beo-section.open-beo-page">Open BEO page</T></Link>
             </Button>
           )}
-          <Button variant="outline" asChild>
-            <Link to={`/print/events/${event.id}/beo`}>
-              <Printer size={14} />
-              <T id="event-beo.event-beo-section.print">Print</T>
-            </Link>
-          </Button>
+          {/* FLOW-604: Print on the BEO page only, not on the event's BEO card. */}
+          {standalone && (
+            <Button variant="outline" asChild>
+              <Link to={`/print/events/${event.id}/beo`}>
+                <Printer size={14} />
+                <T id="event-beo.event-beo-section.print">Print</T>
+              </Link>
+            </Button>
+          )}
           {/* FLOW-402: the print layout as a PDF, or the BEO as Word. */}
           <BeoDownloadMenu view={data} />
           {/* FLOW-338: a Word or PDF BEO into this event's BEO. */}

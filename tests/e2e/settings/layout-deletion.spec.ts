@@ -37,11 +37,11 @@ async function saved(pageKey: string) {
 for (const entry of [
   { key: "dashboard.home", path: "/#/", id: "my-tasks", name: "My Tasks" },
   // A lead's cards are on the Event page (FLOW-386).
-  { key: "events.detail", path: "lead", id: "lead-notes", name: "Lead notes" },
+  { key: "events.operations", path: "lead", id: "lead-notes", name: "Lead notes" },
   { key: "staff.list", path: "/#/staff", id: "list", name: "List" },
 ]) test(`FLOW-282: delete, restore, permanently remove, reset and cancel on ${entry.key} (AC1-6)`, async ({ page, browser }) => {
   const record = lead({ name: "Lifecycle record" }); await seedLeads([record]);
-  const path = entry.path === "lead" ? `/#/events/${record.id}` : entry.path;
+  const path = entry.path === "lead" ? `/#/events/${record.id}/operations` : entry.path;
   // Saved before the page grid (version 1); it reads as a page grid (FLOW-321).
   const doc: LayoutDocV1 = { version: 1, tables: {}, fieldBoxes: {}, blocks: [
     { kind: "builtin", id: entry.id, x: 0, y: 0, w: 6, h: 12, style: { background: "#ffffff" }, visibleTo: ["admin", "sales_manager"] },

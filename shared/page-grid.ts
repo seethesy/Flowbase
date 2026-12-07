@@ -351,7 +351,7 @@ export function codeDefaultGrid(builtins: CodeBlock[]): Pick<LayoutDoc, "grid" |
 // cells are the columns, equal widths, a column of several blocks a stack with a
 // sub-row each, then a full-width row per block in `below`. Blocks the spec
 // doesn't name, or the code didn't render, follow in the one-column default.
-export function codeColumnsGrid(builtins: CodeBlock[], spec: { above?: string[]; columns: string[][]; below?: string[] }): Pick<LayoutDoc, "grid" | "blocks"> {
+export function codeColumnsGrid(builtins: CodeBlock[], spec: { above?: string[]; columns: string[][]; below?: string[]; weights?: number[] }): Pick<LayoutDoc, "grid" | "blocks"> {
   const has = (id: string) => builtins.some((block) => block.id === id);
   const above = (spec.above ?? []).filter(has);
   const columns = spec.columns.map((ids) => ids.filter(has)).filter((ids) => ids.length);
@@ -360,7 +360,7 @@ export function codeColumnsGrid(builtins: CodeBlock[], spec: { above?: string[];
   const rest = codeDefaultGrid(builtins.filter((block) => !named.has(block.id)));
   if (!columns.length) return codeDefaultGrid(builtins);
   const heightOf = (id: string) => codeRow(builtins.find((block) => block.id === id)!.h);
-  const cols = apportion(columns.map(() => 1), SHARE_TOTAL);
+  const cols = apportion(spec.columns.flatMap((ids, index) => ids.some(has) ? [spec.weights?.[index] ?? 1] : []), SHARE_TOTAL);
   const height = clampRow(Math.max(...columns.map((ids) => sum(ids.map(heightOf)))));
   // Full-width rows above the columns (FLOW-613), then the columns' row.
   const rows: GridRow[] = above.map((id) => newRow([SHARE_TOTAL], heightOf(id)));

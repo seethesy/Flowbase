@@ -55,17 +55,17 @@ test("three free cards aligned top line up exactly (AC2)", async ({ page }) => {
   await open(page, rowsDoc([row([10000], 6000)], [
     builtin("event-details", 0, 0, 1, 1, { free: free(0, 0) }),
     builtin("event-notes", 0, 0, 1, 1, { free: { ...free(2000, 3400), z: 1 } }),
-    builtin("communication-log", 0, 0, 1, 1, { free: { ...free(4000, 6800), z: 2 } }),
+    builtin("venue", 0, 0, 1, 1, { free: { ...free(4000, 6800), z: 2 } }),
   ]));
   await select(page, block(page, "Event details"), "Event details");
   await shiftSelect(page, "Notes");
-  await shiftSelect(page, "Communication log");
+  await shiftSelect(page, "Venue");
   await expect(groupTools(page, 3)).toBeVisible();
   const layout = await inspectorTab(page, "Layout");
   await layout.getByRole("button", { name: "Align top" }).click();
   await expect(status(page)).toHaveText("Aligned top.");
   await saveAndExit(page);
-  const tops = (await stored())!.blocks.filter((each) => ["event-details", "event-notes", "communication-log"].includes(each.id)).map((each) => each.free?.y);
+  const tops = (await stored())!.blocks.filter((each) => ["event-details", "event-notes", "venue"].includes(each.id)).map((each) => each.free?.y);
   expect(tops).toEqual([0, 0, 0]);
 });
 

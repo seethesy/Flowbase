@@ -1,20 +1,27 @@
+import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { usePermissions } from "../../app/permissions";
 import { T, useLiveEdit } from "../../app/copy";
 import { PageHeader, Tabs } from "../../components/shared";
+import { settingsView } from "../../../shared/settings-tabs";
 import { CompanyTab } from "./tabs/company";
 import { StaffTab } from "./tabs/staff";
-import { RecordsTab } from "./tabs/records";
+import { EventsSettingsTab, ImportsTab, InventorySettingsTab, ListsTab } from "./tabs/records";
 import { HistoryTab } from "./tabs/history";
 import { TemplatesTab } from "./tabs/templates";
 import { NavigationTab } from "./tabs/navigation";
+import { ConnectionsTab } from "./tabs/connections";
 import "./settings.css";
 
 const titles: Record<string, React.ReactNode> = {
   company: <T id="settings.settings-page.settings">Business settings</T>,
   staff: <T id="settings.staff.title">Staff and roles</T>,
-  records: <T id="settings.records.title">Records</T>,
+  lists: <T id="settings.lists.title">Lists</T>,
+  events: <T id="settings.events.title">Events</T>,
+  inventory: <T id="settings.inventory.title">Inventory</T>,
+  imports: <T id="settings.imports.title">Imports</T>,
   templates: <T id="settings.templates.title">Templates</T>,
+  connections: <T id="settings.connections.title">Connections</T>,
   history: <T id="settings.history.title">History</T>,
   navigation: <T id="settings.navigation.title">Navigation</T>,
 };
@@ -28,14 +35,27 @@ export function SettingsPage() {
     { view: "company", name: "Company", page: <CompanyTab /> },
     { view: "staff", name: "Staff", page: <StaffTab /> },
     ...(manage ? [
-      { view: "records", name: "Records", page: <RecordsTab /> },
+      // FLOW-626: Records' cards, split into four tabs.
+      { view: "lists", name: "Lists", page: <ListsTab /> },
+      { view: "events", name: "Events", page: <EventsSettingsTab /> },
+      { view: "inventory", name: "Inventory", page: <InventorySettingsTab /> },
+      ...(permissions.can("imports.run") ? [{ view: "imports", name: "Imports", page: <ImportsTab /> }] : []),
       // FLOW-515: structured proposal and BEO templates (Admin).
       { view: "templates", name: "Templates", page: <TemplatesTab /> },
-      { view: "history", name: "History", page: <HistoryTab /> },
     ] : []),
+    // FLOW-627: outside services' status and setup steps (Admin).
+    ...(permissions.can("connections.read") ? [{ view: "connections", name: "Connections", page: <ConnectionsTab /> }] : []),
+    ...(manage ? [{ view: "history", name: "History", page: <HistoryTab /> }] : []),
     ...(arrange ? [{ view: "navigation", name: "Navigation", page: <NavigationTab /> }] : []),
   ];
-  const current = views.find((entry) => entry.view === params.get("view")) ?? views[0];
+  // FLOW-626: ?view=records (and ?view=records&card=<card>) open the tab that
+  // now holds that card, Lists by default.
+  const requested = params.get("view");
+  const view = settingsView(requested, params.get("card"));
+  useEffect(() => {
+    if (requested === "records") setParams({ view: view ?? "lists" }, { replace: true });
+  }, [requested, view, setParams]);
+  const current = views.find((entry) => entry.view === view) ?? views[0];
   return <>
     <PageHeader pageKey={`settings.${current.view}`} title={titles[current.view]}
       subtitle={manage

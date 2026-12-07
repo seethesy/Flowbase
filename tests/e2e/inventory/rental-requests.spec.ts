@@ -12,7 +12,8 @@ test("prints one vendor request with event, delivery and two rental lines", asyn
   const second = { ...chairs(), id: randomUUID(), code: "CH-002", name: "Coupe glass" };
   await seedInventory({ items: [first, second].map((item) => ({ ...item, stock: [], totalQuantity: 0,
     rental: { ...item.rental!, vendorId: vendor.id, vendorName: vendor.name } })) });
-  await page.goto(`/#/events/${fallGala().id}`);
+  // FLOW-601: Equipment holds and rental requests are on the event's Operations page.
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.getByRole("heading", { name: "Equipment holds" }).scrollIntoViewIfNeeded();
   const hold = page.getByRole("form", { name: "Hold equipment" });
   for (const name of ["Chiavari Chair", "Coupe glass"]) {

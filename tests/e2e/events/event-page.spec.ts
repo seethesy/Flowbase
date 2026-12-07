@@ -14,7 +14,7 @@ const card = (page: Page, title: string) =>
 test("the client's name opens the client's page (AC1)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  await card(page, "Event details").getByRole("link", { name: "Juniper & Co." }).click();
+  await page.locator(".glance-tiles").getByRole("link", { name: "Juniper & Co." }).click();
   await expect(page).toHaveURL(new RegExp(`#/clients/${juniper().id}$`));
   await expect(page.locator(".back-link")).toHaveText("← Fall gala");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Fall gala");
@@ -31,7 +31,7 @@ test("the event heading has no date or time; Event details keeps them", async ({
   await expect(page.locator(".back-link")).toHaveText("← All events");
   await expect(page.locator(".record-heading-meta")).not.toContainText(fallGala().date);
   await expect(page.locator(".record-heading-meta")).not.toContainText("2:30 PM");
-  await expect(card(page, "Event details")).toContainText("When");
+  await expect(card(page, "Event details")).toContainText("Date & time");
 });
 
 test("the status changes in the dropdown under the title; the Status card is gone (AC2)", async ({ page }) => {
@@ -48,7 +48,8 @@ test("the status changes in the dropdown under the title; the Status card is gon
   await expect(status).toHaveAttribute("data-value", "preparation");
   await page.reload();
   await expect(status).toHaveAttribute("data-value", "preparation");
-  // The history is in the History card (A1).
+  // Event history remains reachable on Operations.
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await card(page, "History").getByRole("button", { name: "Unfold History" }).click();
   await expect(page.getByRole("list", { name: "Status history" }).getByText("Closed → Preparation")).toBeVisible();
 });
@@ -67,15 +68,16 @@ databaseTest("a viewer who may not change the status sees the plain pill (AC2)",
 test("Event details, Notes, Client and Proposals start open; the other cards start folded (AC3)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  for (const title of ["Event details", "Notes", "Client", "Proposals"])
+  for (const title of ["Event details", "Client", "Proposals", "Payments"])
     await expect(card(page, title).getByRole("button", { name: `Fold ${title}` })).toHaveAttribute("aria-expanded", "true");
-  for (const title of ["Event files", "History"])
+  for (const title of ["Notes", "Venue"])
     await expect(card(page, title).getByRole("button", { name: `Unfold ${title}` })).toHaveAttribute("aria-expanded", "false");
   // Each folds and unfolds with its arrow.
+  await card(page, "Notes").getByRole("button", { name: "Unfold Notes" }).click();
   await card(page, "Notes").getByRole("button", { name: "Fold Notes" }).click();
   await expect(card(page, "Notes").getByText("Internal")).toBeHidden();
-  await card(page, "Event files").getByRole("button", { name: "Unfold Event files" }).click();
-  await expect(card(page, "Event files").getByRole("button", { name: "Fold Event files" })).toHaveAttribute("aria-expanded", "true");
+  await card(page, "Venue").getByRole("button", { name: "Unfold Venue" }).click();
+  await expect(card(page, "Venue").getByRole("button", { name: "Fold Venue" })).toHaveAttribute("aria-expanded", "true");
 });
 
 test("moving to P Sent before the proposal is sent asks first: Dismiss keeps the status, Already Sent moves it (FLOW-395, Ash 2026-12-01)", async ({ page }) => {

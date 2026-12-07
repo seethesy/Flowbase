@@ -24,7 +24,8 @@ test("the event's client and the BEO's guest count reach every place that shows 
   // AC1: the event's client changes; its proposal and BEO follow.
   await browserDb((db) => db.update(s.events).set({ clientId: maple.id, pocContactId: null }).where(eq(s.events.id, fallGala().id)));
   expect(await clientOf()).toBe(maple.id);
-  await page.goto(`/#/events/${fallGala().id}`);
+  // FLOW-601: the event's BEO card is on its Operations page.
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await page.getByRole("link", { name: "Open BEO page" }).click();
   const summary = page.locator('.beo-section[data-section="summary"]');
   await expect(summary).toContainText("Maple Studio");

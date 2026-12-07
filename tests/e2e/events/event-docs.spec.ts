@@ -9,8 +9,9 @@ import { DOCX_TYPE, PDF_TYPE } from "../../../shared/proposals";
 // FLOW-396: Documents lives in Event details as a field box. FLOW-447: its
 // Proposal, Contract, Payment and BEO are buttons, white when there is a
 // document and greyed out when there isn't.
-const docs = (page: import("@playwright/test").Page) => page.locator('[data-hub-section="details"] .event-docs');
-const button = (page: import("@playwright/test").Page, type: string) => docs(page).locator(`[data-doc="${type}"]`);
+const labels: Record<string, string> = { proposal: "Active proposal", contract: "Contract", payment: "Payment", beo: "BEO" };
+const button = (page: import("@playwright/test").Page, type: string) => page.getByRole("option", { name: new RegExp(`^${labels[type]}`) });
+const openDocs = (page: import("@playwright/test").Page) => page.getByRole("combobox", { name: "Documents", exact: true }).click();
 const ids = {
   proposal: "f0000000-0000-4000-8000-000000000379",
   version: "a0000000-0000-4000-8000-000000003791",
@@ -45,22 +46,21 @@ async function seedDocuments({ contract = false } = {}) {
 test("an event with no documents shows four grey buttons in Event details", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  await expect(docs(page)).toBeVisible();
-  await expect(page.locator('[data-hub-section="details"]')).toContainText("Documents");
-  await expect(docs(page).locator(".event-doc-button")).toHaveCount(4);
-  await expect(docs(page).locator('.event-doc-button[aria-disabled="true"]')).toHaveCount(4);
-  await expect(docs(page).locator("a")).toHaveCount(0);
-  await expect(docs(page)).not.toContainText("None yet");
+  await openDocs(page);
+  for (const type of Object.keys(labels)) {
+    await expect(button(page, type)).toHaveAttribute("aria-disabled", "true");
+    await expect(button(page, type)).toContainText("None yet");
+  }
 });
 
 test("Proposal and BEO are white, Contract and Payment grey; a grey button does nothing (FLOW-447 AC1, AC3, AC4)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  const beo = await seedDocuments();
+  await seedDocuments();
   await page.goto(`/#/events/${fallGala().id}`);
-  await expect(button(page, "proposal")).toHaveAttribute("href", `#/proposals/${ids.proposal}`);
-  await expect(button(page, "beo")).toHaveAttribute("href", `#/events/${fallGala().id}/beo/${beo.id}`);
+  await openDocs(page);
+  await expect(button(page, "beo")).not.toHaveAttribute("aria-disabled", "true");
   await expect(button(page, "contract")).toHaveAttribute("aria-disabled", "true");
-  await expect(button(page, "contract")).toHaveAttribute("title", "No contract attached yet");
+  await expect(button(page, "contract")).toContainText("None yet");
   await expect(button(page, "payment")).toHaveAttribute("aria-disabled", "true");
 
   // AC3: a grey button stays put (force: Playwright won't click an
@@ -77,7 +77,7 @@ test("Contract opens the signed contract in the document view, with no download 
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await seedDocuments({ contract: true });
   await page.goto(`/#/events/${fallGala().id}`);
-  await expect(button(page, "payment")).toHaveAttribute("href", `#/events/${fallGala().id}?tab=payments`);
+  await openDocs(page);
   let downloaded = false;
   page.on("download", () => { downloaded = true; });
   await button(page, "contract").click();
@@ -93,6 +93,20 @@ databaseTest("a viewer who can't see payments doesn't get a Payment button", asy
   await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), productionLeadId: lead.id }] });
   await seedDocuments({ contract: true });
   await page.goto(`/#/events/${fallGala().id}`);
+  await openDocs(page);
   await expect(button(page, "beo")).toBeVisible();
   await expect(button(page, "payment")).toHaveCount(0);
+});
+
+
+test("FLOW-601: Payment opens a folded Payments card even when Cards hid it", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [fallGala()] });
+  await seedDocuments({ contract: true });
+  await browserDb((db) => db.insert(s.eventCardChoices).values({ eventId: fallGala().id, cardId: "payments", shown: false }));
+  await page.goto(`/#/events/${fallGala().id}`);
+  await expect(page.locator('[data-block-id="payments"]')).toHaveCount(0);
+  await openDocs(page);
+  await button(page, "payment").click();
+  await expect(page.locator('[data-block-id="payments"]')).toBeVisible();
+  await expect(page.getByRole("button", { name: "Fold Payments", exact: true })).toBeVisible();
 });

@@ -127,7 +127,7 @@ it("moves an orphaned row to a key a screen renders, keeping placeholders right"
 it("deletes or moves an orphaned block in the saved layout", async () => {
   expect((await send("/api/copy/orphans", "POST", { action: "delete", type: "block", pageKey: "events.detail", id: "gone-section" })).status).toBe(204);
   expect(vi.mocked(saveLayout).mock.calls[0][3].blocks.map((block) => block.id)).toEqual(["old-details"]);
-  expect((await send("/api/copy/orphans", "POST", { action: "move", type: "block", pageKey: "events.detail", id: "gone-section", to: "timeline" })).status).toBe(204);
-  expect(vi.mocked(saveLayout).mock.calls[1][3].blocks.map((block) => block.id)).toEqual(["old-details", "timeline"]);
+  expect((await send("/api/copy/orphans", "POST", { action: "move", type: "block", pageKey: "events.detail", id: "gone-section", to: "production" })).status).toBe(204);
+  expect(vi.mocked(saveLayout).mock.calls[1][3].blocks.map((block) => block.id)).toEqual(["old-details", "production"]);
   expect((await send("/api/copy/orphans", "POST", { action: "move", type: "block", pageKey: "events.detail", id: "gone-section", to: "nowhere" })).status).toBe(400);
 });

@@ -38,7 +38,7 @@ const cardPages: Record<string, { path: () => string; name: string }> = {
   "dashboard.home/all-tasks": { path: () => "/#/", name: "All Tasks" },
   "vendors.detail/vendor-items": { path: () => `/#/vendors/${vendorId}`, name: "Items they supply" },
   "venues.detail/event-history": { path: () => `/#/venues/${venueId}`, name: "Event history" },
-  "events.detail/tasks": { path: () => `/#/events/${fallGala().id}`, name: "Tasks" },
+  "events.operations/tasks": { path: () => `/#/events/${fallGala().id}/operations`, name: "Tasks" },
   "events.detail/proposal": { path: () => `/#/events/${fallGala().id}`, name: "Proposals" },
   "clients.detail/events": { path: () => `/#/clients/${juniper().id}`, name: "Events" },
 };
@@ -62,9 +62,9 @@ const tablePages: Record<string, string> = {
   "settings.staff-access": "/#/settings?view=staff",
   "settings.deleted-records": "/#/settings?view=history",
   "settings.settings-history": "/#/settings?view=history",
-  "settings.locations": "/#/settings?view=records",
-  "settings.categories": "/#/settings?view=records",
-  "settings.import-log": "/#/settings?view=records",
+  "settings.locations": "/#/settings?view=inventory",
+  "settings.categories": "/#/settings?view=inventory",
+  "settings.import-log": "/#/settings?view=imports",
 };
 
 const fieldCardPages: Record<string, string> = {
@@ -72,8 +72,8 @@ const fieldCardPages: Record<string, string> = {
   "settings.company/defaults": "/#/settings?view=company",
   "settings.company/sms-settings": "/#/settings?view=company",
   "settings.staff/invite": "/#/settings?view=staff",
-  "settings.records/ratio-defaults": "/#/settings?view=records",
-  "settings.records/pull-list-buffer": "/#/settings?view=records",
+  "settings.inventory/ratio-defaults": "/#/settings?view=inventory",
+  "settings.inventory/pull-list-buffer": "/#/settings?view=inventory",
 };
 
 test("the sweep covers every built-in card and every table with a source", () => {

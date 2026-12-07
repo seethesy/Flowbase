@@ -247,7 +247,8 @@ test("builds a task template and applies it to an event once (FLOW-62)", async (
   await expect(page.getByRole("heading", { name: "Balloon arch (Large)" })).toBeVisible();
   await expect(page.getByText("T-14 days · Production")).toBeVisible();
 
-  await page.goto(`/#/events/${event.id}`);
+  // FLOW-601: the event's Tasks card is on Operations.
+  await page.goto(`/#/events/${event.id}/operations`);
   await choose(page.getByLabel("Task template"), { label: "Balloon arch (Large)" });
   await page.getByRole("button", { name: "Apply template" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Added 2 tasks." })).toBeVisible();

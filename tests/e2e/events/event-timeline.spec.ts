@@ -11,7 +11,7 @@ test("adds timeline entries on two days, shows them in order and edits one", asy
   page,
 }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}`);
+  await page.goto(`/#/events/${fallGala().id}/operations`);
   await expect(
     page.getByRole("heading", { name: "Timeline", exact: true }),
   ).toBeVisible();

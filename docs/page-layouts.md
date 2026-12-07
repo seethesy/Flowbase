@@ -538,10 +538,11 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   canvas or in its Content tab. Delete buttons start red (FLOW-449) and take the
   Admin's colors like any other.
 - **Colors** come only from `ColorField` (FLOW-456, FLOW-524): a swatch that
-  opens the picker with a spectrum and hue, the Flowbase colors in a fixed order
-  (`flowbaseColors`: White, Flowbase green, Dark green, Sidebar, Soft green,
-  Background, Muted, Blue, Amber, Red #a91e34, the pipeline backgrounds, the task
-  pastels), **Your colors** (the Admin's saved colors, shared by all Admins, up
+  opens the picker with a spectrum and hue, the Flowbase colors (`flowbaseColors`,
+  values unchanged) in named groups (FLOW-635, `flowbaseColorGroups`: Brand,
+  Neutrals and text, Accents with Red #a91e34, Status backgrounds, Pastels), each
+  swatch named on hover and focus and by screen readers, the groups one Tab stop
+  moved through with the arrow keys (Up/Down change group, Home/End), **Your colors** (the Admin's saved colors, shared by all Admins, up
   to 24, "+ Add color (hex)", ✕ to remove; staged and saved with Save changes
   via `PUT /api/layout-palette`), a hex box and Default. A hex box appears only
   inside the picker. Escape closes it and returns focus to the swatch.
@@ -848,7 +849,12 @@ Each page grid registers its `PageTools` (nested grids too).
   `role="status"`) where something loads and the `TopLoadingBar` while a page's
   first data or an indicator is on screen; neither shows for loads under
   200 ms; still under `prefers-reduced-motion`. PDF views keep it until pages
-  are drawn.
+  are drawn. Only a first load is `loading` (`usePagedList`, `useResource`,
+  FLOW-636): loading again with rows on screen (another filter or search, a
+  reload) is `refreshing`, and a `DataTable` keeps its rows, dimmed
+  (`aria-busy`), under a thin `TableRefreshBar` instead of the spinner, from its
+  `paging` or a `refreshing` prop. A `useResource` list whose key carries
+  filters passes `keepPrevious`. Tables sort the rows they hold in the browser.
 
 ## Tests
 

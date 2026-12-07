@@ -31,7 +31,7 @@ async function chooseFile(page: Page) {
 test("checks rows in a dry run, then imports them and skips the row with an error", async ({
   page,
 }) => {
-  await page.goto("/#/settings?view=records");
+  await page.goto("/#/settings?view=imports");
   await page.getByRole("link", { name: "Test rentals" }).click();
   await expect(page).toHaveURL(/#\/settings\/imports\/test_rentals$/);
   await expect(
@@ -167,7 +167,7 @@ test("a workbook with several sheets asks which one to import (FLOW-290 AC3)", a
 });
 
 test("Settings › Imports offers Leads as not available yet (FLOW-290)", async ({ page }) => {
-  await page.goto("/#/settings?view=records");
+  await page.goto("/#/settings?view=imports");
   const leads = page.getByRole("list", { name: "Importers" }).getByRole("listitem").filter({ hasText: "Leads" });
   await expect(leads).toContainText("Importer not available yet");
   await expect(leads.getByRole("link")).toHaveCount(0);
@@ -179,7 +179,7 @@ test("a row of Recent imports opens that import's page with its record (FLOW-614
     module: "test_rentals", fileName: "synthetic-rentals.csv", status: "completed",
     rowCount: 4, created: 2, updated: 1, skipped: 0, failed: 1, completedAt: new Date(),
   }).returning());
-  await page.goto("/#/settings?view=records");
+  await page.goto("/#/settings?view=imports");
   const row = page.getByRole("table", { name: "Recent imports" }).getByRole("row", { name: /synthetic-rentals\.csv/ });
   await expect(page.getByText("Click opens the page · Ctrl or middle-click opens it in a new tab")).toBeVisible();
   // The date is a real link, so Ctrl or middle-click opens a new tab.
@@ -193,5 +193,5 @@ test("a row of Recent imports opens that import's page with its record (FLOW-614
   await expect(record).toContainText("Errors1");
   await expect(record).toContainText("Done");
   await page.getByRole("link", { name: "All imports" }).click();
-  await expect(page).toHaveURL(/#\/settings\?view=records$/);
+  await expect(page).toHaveURL(/#\/settings\?view=imports$/);
 });

@@ -59,6 +59,7 @@ export function FieldCard({
   source,
   row,
   title,
+  action,
   fields,
   children,
 }: {
@@ -67,6 +68,7 @@ export function FieldCard({
   row: Record<string, unknown>;
   // The card's title once its boxes are customized.
   title: ReactNode;
+  action?: ReactNode;
   // The code's fields, in order, for the default boxes.
   fields: string[];
   // The page's own markup, shown while nothing is saved.
@@ -78,7 +80,7 @@ export function FieldCard({
   if (!layout?.editing) {
     if (!saved) return <>{children}</>;
     return (
-      <Section title={title}>
+      <Section title={title} action={action}>
         <div className="layout-field-card" data-field-card={cardKey}>
           <BoxesView boxes={saved} source={source} row={row} />
         </div>

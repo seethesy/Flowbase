@@ -145,7 +145,7 @@ test("a cell split into a stack of two holds two cards beside one tall card (AC3
   await edit(page);
   // The event's lead cards come in rows above once the lead loads; read
   // Client's row after that.
-  await expect(editBlock(page, key, "lead-contact")).toBeVisible();
+  await expect(editBlock(page, key, "client")).toBeVisible();
   // Selecting a card points the Grid panel at the page's grid (the page also
   // has card grids).
   const clientFrame = editBlock(page, key, "client");

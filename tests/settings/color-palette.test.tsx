@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { CopyProvider, useLiveEdit } from "../../src/app/copy";
 import { ColorField, ColorPalette } from "../../src/app/live-edit/color-palette";
-import { flowbaseColors } from "../../shared/layout-palette";
+import { flowbaseColorGroups } from "../../shared/layout-palette";
 import { EditorControls, saveAndExit, saveButton, startEditing } from "./editor-controls";
 
 // FLOW-456: every live-edit color control shows the Flowbase colors, then the
@@ -62,10 +62,10 @@ function mount(saved: string[] | null, compact = false) {
 const background = () => screen.getByRole("group", { name: "Background color: Flowbase colors" });
 const yours = (label = "Background color") => screen.getByRole("group", { name: `${label}: Your colors` });
 
-it("shows the Flowbase colors in order, named, then Your colors (AC2)", async () => {
+it("shows the Flowbase colors by group, named, then Your colors (AC2; FLOW-635 AC1)", async () => {
   mount(["#0f766e"]);
   const names = within(background()).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
-  expect(names).toEqual(flowbaseColors.map((color) => `Background color: ${color.name} ${color.hex}`));
+  expect(names).toEqual(flowbaseColorGroups.flatMap((group) => group.colors.map((color) => `Background color: ${color.name} ${color.hex}`)));
   expect(within(background()).getByRole("button", { name: "Background color: Flowbase green #327459" })).toHaveAttribute(
     "title",
     "Flowbase green #327459",
@@ -135,4 +135,52 @@ it("converts the spectrum's HSV values without losing black, white, gray or hue 
     expect(hsvHex(...toHsv(hex))).toBe(hex);
   }
   expect(hsvHex(360, 1, 1)).toBe("#ff0000");
+});
+
+// FLOW-635: the Flowbase colors in named groups, each swatch named on hover and
+// focus, and the groups usable with the arrow keys.
+it("labels each group and names the pointed or focused swatch (FLOW-635 AC1)", () => {
+  mount([]);
+  const groups = within(background()).getAllByRole("group").map((group) => group.getAttribute("aria-label"));
+  expect(groups).toEqual(["Brand", "Neutrals and text", "Accents", "Status backgrounds", "Pastels"]);
+  const brand = within(background()).getByRole("group", { name: "Brand" });
+  expect(within(brand).getByText("Brand")).toBeVisible();
+  expect(within(brand).getAllByRole("button").map((button) => button.getAttribute("title")))
+    .toEqual(["Flowbase green #327459", "Dark green #20543f", "Sidebar #202c27", "Soft green #edf3ee", "Background #f7faf6"]);
+  const name = () => background().querySelector(".layout-palette-name")!;
+  expect(name().textContent).toBe("\u00a0");
+  fireEvent.mouseEnter(within(background()).getByRole("button", { name: "Background color: Blue #1d4ed8" }));
+  expect(name()).toHaveTextContent("Blue #1d4ed8");
+  fireEvent.mouseLeave(within(background()).getByRole("button", { name: "Background color: Blue #1d4ed8" }));
+  expect(name().textContent).toBe("\u00a0");
+  fireEvent.focus(within(background()).getByRole("button", { name: "Background color: Red #a91e34" }));
+  expect(name()).toHaveTextContent("Red #a91e34");
+});
+
+it("moves between swatches with the arrow keys and picks with Enter (FLOW-635 AC4)", async () => {
+  mount(["#0f766e"]);
+  const user = userEvent.setup();
+  const swatch = (name: string) => within(background()).getByRole("button", { name: `Background color: ${name}` });
+  // One Tab stop for the groups: the first swatch until another is picked.
+  const stops = within(background()).getAllByRole("button").filter((button) => button.tabIndex === 0);
+  expect(stops).toEqual([swatch("Flowbase green #327459")]);
+  swatch("Flowbase green #327459").focus();
+  await user.keyboard("{ArrowRight}");
+  expect(swatch("Dark green #20543f")).toHaveFocus();
+  await user.keyboard("{ArrowDown}");
+  expect(swatch("Muted #64746b")).toHaveFocus();
+  await user.keyboard("{ArrowDown}{ArrowDown}");
+  expect(swatch("P Creation #c9d9df")).toHaveFocus();
+  await user.keyboard("{ArrowLeft}{ArrowUp}");
+  expect(swatch("Blue #1d4ed8")).toHaveFocus();
+  await user.keyboard("{End}");
+  expect(swatch("Complete pastel #e0f2e4")).toHaveFocus();
+  await user.keyboard("{ArrowRight}");
+  expect(swatch("Complete pastel #e0f2e4")).toHaveFocus();
+  await user.keyboard("{Home}{ArrowLeft}{ArrowRight}{Enter}");
+  expect(screen.getByTestId("picked")).toHaveTextContent("#20543f");
+  expect(swatch("Dark green #20543f")).toHaveAttribute("aria-pressed", "true");
+  // Tab leaves the groups for Your colors (AC3: unchanged).
+  await user.tab();
+  expect(await within(yours()).findByRole("button", { name: "Background color: Your color #0f766e" })).toHaveFocus();
 });

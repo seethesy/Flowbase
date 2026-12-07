@@ -43,6 +43,7 @@ export const elementKinds = {
   "card-organizer": entry("Card", "card", organizer, gridActions),
   "note-organizer": entry("Note", "card", organizer, gridActions),
   fields: entry("Fields", "card", organizer, gridActions),
+  glance: entry("At a glance", "card", ["content", "layout", "style", "visibility"], gridActions),
   "table-card": entry("Table", "card", full, gridActions),
   box: entry("Box", "box", full, gridActions),
   field: entry("Field box", "box", full, ["move", "lock", "hide", "forward", "back", "delete"]),
@@ -68,7 +69,7 @@ export function describeElement(kind: ElementKind, context?: ElementContext): El
 }
 export const elementName = (kind: ElementKind, label?: string) => label || elementKinds[kind].name;
 export const blockElementKind = (block: LayoutBlock): ElementKind =>
-  block.kind === "text" ? block.variant
+  block.kind === "builtin" && block.id === "at-a-glance" ? "glance" : block.kind === "text" ? block.variant
   : block.kind === "card" ? (block.card.organizer === "card" ? "card-organizer" : block.card.organizer === "note" ? "note-organizer" : block.card.display.type === "boxes" ? "fields" : "card")
   : "block";
 // The kind of text an element is (FLOW-525), or undefined when it has none.
@@ -80,6 +81,7 @@ export const boxElementKind = (box: LayoutBox): ElementKind => box.kind;
 // layout-aware tables and field cards in blockParts). Other built-ins are
 // Cards; a Divider is none.
 export function blockOrganizerKind(pageKey: string, block: LayoutBlock): OrganizerKind | null {
+  if (block.kind === "builtin" && block.id === "at-a-glance") return "fields";
   if (block.kind === "text") return null;
   if (block.kind === "card") return cardOrganizerKind(block.card);
   const display = block.data?.display ?? builtinCards[`${pageKey}/${block.id}`]?.display;

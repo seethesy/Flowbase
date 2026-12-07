@@ -47,6 +47,7 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "clients.list/list": { tables: ["clients.client-list"] },
   "documents.library/documents-table": { tables: ["documents.library"] },
   "documents.templates/documents-table": { tables: ["documents.library"] },
+  "events.operations/event-details": { fieldCards: ["event-facts"] },
   "events.detail/event-details": { fieldCards: ["event-facts"] },
   "inventory.bar/list": { tables: ["inventory-lists.bar-list"] },
   "inventory.consumables/list": { tables: ["inventory-lists.ingredient-list"] },
@@ -74,11 +75,11 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "settings.company/sms-settings": { fieldCards: ["sms-settings"] },
   "settings.staff/invite": { fieldCards: ["invite"] },
   "settings.staff/staff-access": { tables: ["settings.staff-access"] },
-  "settings.records/ratio-defaults": { fieldCards: ["ratio-defaults"] },
-  "settings.records/pull-list-buffer": { fieldCards: ["pull-list-buffer"] },
-  "settings.records/locations": { tables: ["settings.locations"] },
-  "settings.records/categories": { tables: ["settings.categories"] },
-  "settings.records/imports": { tables: ["settings.import-log"] },
+  "settings.inventory/ratio-defaults": { fieldCards: ["ratio-defaults"] },
+  "settings.inventory/pull-list-buffer": { fieldCards: ["pull-list-buffer"] },
+  "settings.inventory/locations": { tables: ["settings.locations"] },
+  "settings.inventory/categories": { tables: ["settings.categories"] },
+  "settings.imports/imports": { tables: ["settings.import-log"] },
   "settings.history/deleted-records": { tables: ["settings.deleted-records"] },
   "settings.history/history": { tables: ["settings.settings-history"] },
   "sops.library/procedures": { tables: ["sops.library"] },
@@ -117,22 +118,17 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("events.closeout", "form", ["finish"]),
   ...parts("events.closeout", "planning", ["pull-list"]),
   ...parts("events.closeout", "no-source", ["sub-rentals"]),
-  ...parts("events.detail", "beo", ["beo"]),
-  ...parts("events.detail", "record", ["booking", "client", "closeout", "lead-contact", "lead-source", "lead-payload"]),
-  // A lead is an Events record (FLOW-375): its cards on the Event page.
-  ...parts("events.detail", "form", ["lead-assignment"]),
-  ...parts("events.detail", "notes", ["lead-notes"]),
-  // FLOW-429: the Event page's Notes card (Transportation and Internal, edited
-  // in the page's Edit mode) and its Communication log.
-  ...parts("events.detail", "record", ["event-notes"]),
-  ...parts("events.detail", "history", ["communication-log"]),
-  ...parts("events.detail", "mixed", ["lead-duplicates"]),
-  ...parts("events.detail", "files", ["files"]),
-  ...parts("events.detail", "history", ["history"]),
-  // FLOW-452: the Inventory section's cards, each its own block; FLOW-487 Drinks
-  // and FLOW-489's three pull lists.
-  ...parts("events.detail", "planning", ["equipment-holds", "rental-requests", "consumable-needs", "drinks", "planning", "production", "rental-pull-list", "bar-pull-list", "misc-pull-list", "staff", "timeline", "trucks"]),
+  ...parts("events.detail", "record", ["client", "event-notes", "venue", "at-a-glance"]),
+  ...parts("events.detail", "planning", ["drinks", "production", "rental-pull-list", "bar-pull-list", "misc-pull-list", "staff"]),
   ...parts("events.detail", "no-source", ["kitchen-menu", "payments"]),
+  ...parts("events.operations", "beo", ["beo"]),
+  ...parts("events.operations", "record", ["event-notes", "booking", "closeout", "lead-contact", "lead-source", "lead-payload"]),
+  ...parts("events.operations", "form", ["lead-assignment"]),
+  ...parts("events.operations", "notes", ["lead-notes"]),
+  ...parts("events.operations", "history", ["communication-log", "history"]),
+  ...parts("events.operations", "mixed", ["lead-duplicates"]),
+  ...parts("events.operations", "files", ["files"]),
+  ...parts("events.operations", "planning", ["equipment-holds", "rental-requests", "consumable-needs", "planning", "timeline", "trucks"]),
   ...parts("events.payments", "no-source", ["received", "schedule", "suggestions"]),
   ...parts("events.payments", "report", ["summary"]),
   ...parts("events.preparation", "planning", ["progress", "review"]),
@@ -216,8 +212,13 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("settings.operations", "history", ["jobs", "receipts"]),
   ...parts("settings.company", "controls", ["email-settings"]),
   ...parts("settings.staff", "controls", ["roles", "areas", "cards", "navigation", "time-tracking"]),
-  // FLOW-483 Event cards and FLOW-484 Drink packages: editors with their own controls.
-  ...parts("settings.records", "controls", ["lists", "fields", "event-cards", "drink-packages"]),
+  // FLOW-483 Event cards and FLOW-484 Drink packages: editors with their own
+  // controls, on the tabs that replaced Records (FLOW-626).
+  ...parts("settings.lists", "controls", ["lists"]),
+  ...parts("settings.events", "controls", ["fields", "event-cards"]),
+  ...parts("settings.inventory", "controls", ["drink-packages"]),
+  // FLOW-627: each outside service's status and setup steps.
+  ...parts("settings.connections", "controls", ["docusign", "square", "eventbrite", "bark", "eventective", "zoominfo", "lead-mailbox"]),
   ...parts("settings.history", "controls", ["roles"]),
   // FLOW-539: Settings › Navigation, an editor with its own Save.
   ...parts("settings.navigation", "controls", ["navigation"]),

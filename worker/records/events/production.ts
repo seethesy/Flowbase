@@ -200,10 +200,8 @@ export async function getProductionOverview(db: DbLike, actor: Actor, days: Prod
   // Readiness questions show in the overview's panel, not among the day's work.
   const readiness: ProductionOverview["readiness"] = [];
   for (const list of lists) {
-    const keys = new Set(list.items.filter((entry) => entry.type === "readiness").map((entry) => entry.id.slice("readiness:".length)));
-    if (!keys.size) continue;
     for (const check of await getReadiness(db, actor, list.eventId, now))
-      if (keys.has(check.key)) readiness.push({ ...check, eventId: list.eventId, eventTitle: list.eventTitle });
+      readiness.push({ ...check, eventId: list.eventId, eventTitle: list.eventTitle });
   }
   for (const list of lists) for (const item of list.items) {
     if (item.type === "readiness") continue;

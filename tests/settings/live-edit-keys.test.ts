@@ -10,7 +10,6 @@ import {
   scanSource,
   type LiveEditManifest,
 } from "../../scripts/live-edit-keys.mjs";
-import { hubSectionSchema } from "../../shared/event-hub";
 import { liveEditRenames, type LiveEditRenames } from "../../shared/live-edit-renames";
 
 // FLOW-277: the Admin's saved wording and layouts are matched to the code by
@@ -61,13 +60,10 @@ describe("live-edit key manifest", () => {
     // FLOW-429: the Details section is three blocks, never one; FLOW-452: the
     // Inventory section is three (FLOW-487 moved bar quantities to Drinks, beside
     // the Kitchen menu); FLOW-489: the pull list is three cards.
-    const leadCards = ["lead-duplicates", "lead-contact", "lead-source", "lead-assignment", "lead-notes", "lead-payload"];
-    const detailCards = ["event-details", "event-notes", "communication-log"];
-    const inventoryCards = ["equipment-holds", "rental-requests", "consumable-needs"];
-    const pullListCards = ["rental-pull-list", "bar-pull-list", "misc-pull-list"];
-    expect(manifest.layout["events.detail"].blocks).toEqual(
-      [...hubSectionSchema.options.filter((section) => !["details", "inventory", "pull_list"].includes(section)).map((section) => section.replace(/_/g, "-")), ...detailCards, ...inventoryCards, ...pullListCards, "drinks", ...leadCards].sort(),
-    );
+    expect(manifest.layout["events.detail"].blocks).toEqual([
+      "at-a-glance", "bar-pull-list", "client", "drinks", "event-details", "event-notes", "kitchen-menu", "misc-pull-list", "payments", "production", "proposal", "rental-pull-list", "staff", "venue",
+    ]);
+    expect(manifest.layout["events.operations"].blocks).toContain("timeline");
   });
 
   it("keeps every key and block id the base branch had, or lists it in shared/live-edit-renames.ts", () => {

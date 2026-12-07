@@ -14,7 +14,7 @@ const collapse = (page: Page) => page.getByRole("button", { name: "Collapse", ex
 async function openEvent(page: Page) {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  for (const title of ["Event files", "History"])
+  for (const title of ["Notes", "Venue"])
     await expect(page.getByRole("button", { name: `Unfold ${title}`, exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
 }
@@ -54,7 +54,7 @@ test("on an Event page it sits at the right end of the back arrow's row and swit
 
   await control.click();
   await expect(collapse(page)).toBeVisible();
-  for (const title of ["Event files", "History"])
+  for (const title of ["Notes", "Venue"])
     await expect(page.getByRole("button", { name: `Fold ${title}`, exact: true })).toHaveAttribute("aria-expanded", "true");
   await collapse(page).click();
   await expect(expand(page)).toBeVisible();
@@ -63,7 +63,8 @@ test("on an Event page it sits at the right end of the back arrow's row and swit
 
 test("it is reachable and operable by keyboard with a visible focus ring (AC4)", async ({ page }) => {
   await openEvent(page);
-  await page.locator("#main-content .back-link").focus();
+  // FLOW-601: the Operations link sits between the back arrow and the control.
+  await page.locator("#main-content .page-top-row").getByRole("link", { name: "Operations", exact: true }).focus();
   await page.keyboard.press("Tab");
   const control = page.locator("#main-content button.fold-all");
   await expect(control).toBeFocused();
@@ -72,7 +73,7 @@ test("it is reachable and operable by keyboard with a visible focus ring (AC4)",
   await page.keyboard.press("Enter");
   await expect(control).toHaveText("Collapse");
   await expect(control).toBeFocused();
-  await expect(page.getByRole("button", { name: "Fold History", exact: true })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: "Fold Venue", exact: true })).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press(" ");
   await expect(control).toHaveText("Expand");
   await expect(control).toBeFocused();
