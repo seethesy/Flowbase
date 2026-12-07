@@ -693,6 +693,10 @@ export default function PageGridEditor({
               organizer={block.kind !== "text"}
               organizerKind={organizerKindOf(block)}
               table={organizerKindOf(block) === "table"}
+              header={block.kind === "card" ? {
+                shown: !block.style?.titleHidden,
+                onShown: (shown) => patch(block.id, { style: cleanStyle({ ...block.style, titleHidden: shown ? undefined : true }) }),
+              } : undefined}
               style={block.style}
               onChange={(style) => patch(block.id, { style })}
               spacing={block.kind === "text" && block.variant !== "note"}
@@ -799,7 +803,7 @@ export default function PageGridEditor({
     // FLOW-464: "Hide title bar" is now Delete heading; a block saved with it
     // lists here as a deleted heading.
     ...doc.blocks
-      // FLOW-582: an organizer's title is hidden (Show title), never deleted.
+      // FLOW-582: an organizer's title is hidden (Show header), never deleted.
       .filter((block) => !layoutItemGone(block) && block.kind !== "card" && block.style?.titleHidden)
       .map((block) => ({
         key: `title/${block.id}`,

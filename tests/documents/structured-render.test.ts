@@ -4,7 +4,7 @@ import { plainText, type DocParagraph, type DocTable } from "../../src/features/
 import { readDocx } from "../../src/features/documents/export/docx-reader";
 import { writeDocxBytes } from "../../src/features/documents/export/docx-writer";
 import { layoutText } from "../../src/features/documents/render/layout";
-import { buildProposalModel, compactTime } from "../../src/features/documents/render/proposal-model";
+import { buildProposalModel, compactTime, CUSTOM_ITEM_NOTES_COLOR, CUSTOM_ITEM_NOTES_SIZE } from "../../src/features/documents/render/proposal-model";
 import { prepare, renderPdf } from "../../src/features/documents/render/pdf";
 import { nodeFonts, sampleInput } from "../fixtures/proposals/structured-sample";
 
@@ -69,12 +69,28 @@ describe("FLOW-516 structured proposal model", () => {
     expect(texts(soft)).not.toContain("Alcohol package");
   });
 
-  it("prints a custom catering item's name, price and details line (AC4)", () => {
-    const lines = texts(buildProposalModel(sampleInput()));
-    const at = lines.indexOf("Hot Cocoa Bar $250.00");
-    expect(at).toBeGreaterThan(-1);
-    expect(lines[at + 1]).toBe("Marshmallows and peppermint sticks");
+  it("prints a custom catering item's name and price with its notes as a grey subtitle under it (AC4, FLOW-700 AC2/AC3)", () => {
+    const model = buildProposalModel(sampleInput());
+    const lines = texts(model);
+    expect(lines).toContain("Hot Cocoa Bar $250.00\nMarshmallows and peppermint sticks");
     expect(lines).toContain("$45.00 per guest");
+    // The notes sit on the item's own line block, smaller and grey.
+    const item = paragraphs(model.body).find((one) => plainText([one]).startsWith("Hot Cocoa Bar"))!;
+    const notes = item.content.at(-1)!;
+    expect(item.content.at(-2)?.kind).toBe("lineBreak");
+    expect(notes).toMatchObject({ kind: "text", text: "Marshmallows and peppermint sticks", size: CUSTOM_ITEM_NOTES_SIZE, color: CUSTOM_ITEM_NOTES_COLOR });
+  });
+
+  it("prints a custom item with no price as its name only, and a $0 one with its $0.00 (FLOW-700 AC1)", () => {
+    const base = sampleInput();
+    const catering = base.document.catering;
+    const lines = texts(buildProposalModel(sampleInput({ catering: { ...catering, customItems: [
+      { id: "n1", name: "Late-night sliders", priceCents: null, details: "" },
+      { id: "z1", name: "Welcome sign", priceCents: 0, details: "" },
+    ] } })));
+    expect(lines).toContain("Late-night sliders");
+    expect(lines.some((line) => line.startsWith("Late-night sliders $"))).toBe(false);
+    expect(lines).toContain("Welcome sign $0.00");
   });
 
   it("prints a team member with no title or bio as the name only (AC5)", () => {

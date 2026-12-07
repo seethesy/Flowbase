@@ -3203,7 +3203,8 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
   flex: 1 0 auto;
   min-width: 0;
 }
-.layout-table-selectable > .table-card {
+.layout-table-selectable > .table-card,
+.layout-table-selectable > .layout-table-titled > .table-card {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
@@ -6517,4 +6518,26 @@ button.layout-delete.layout-delete--words {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+
+/* FLOW-698: a built-in table's header bar (its name), above the table. The
+   wrapper adds no box of its own, so the table keeps its place and fill. */
+.layout-table-titled {
+  display: contents;
+}
+.layout-table-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-items);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--title-rule);
+}
+.layout-table-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  overflow-wrap: anywhere;
 }

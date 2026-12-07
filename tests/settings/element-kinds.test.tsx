@@ -26,10 +26,13 @@ it("registers every selectable kind and every saved text/box kind", () => {
 
 describe("registry consumers", () => {
   it("uses the kind's tab availability and keeps a record's own title", () => {
-    render(<InspectorTabs kind="table" name="Guest list" tabs={{ content: "Columns", style: "Unused", visibility: "Who sees it" }} />);
+    render(<InspectorTabs kind="subheading" name="Guest list" tabs={{ content: "Words", style: "Unused", visibility: "Who sees it" }} />);
     expect(screen.getByRole("tablist", { name: "Guest list settings" })).toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Content", "Visibility"]);
     expect(screen.queryByRole("tab", { name: "Style" })).toBeNull();
+  });
+  it("gives a table a Style tab for its header bar's Show header (FLOW-698)", () => {
+    expect(describeElement("table").tabs).toEqual(["content", "style", "visibility"]);
   });
   it("preserves all tabs for page text while inline text has only its existing tabs", () => {
     expect(describeElement("text", "page").tabs).toEqual(["content", "layout", "style", "visibility"]);

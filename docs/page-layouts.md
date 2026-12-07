@@ -323,7 +323,9 @@ in cards.
   (`nextTitle`, case-insensitive, the page's built-in card names counted as
   taken); a numbered one says so and puts the cursor in its Title field. An
   empty title shows an error and Save changes is off (`layoutTitleProblems`);
-  the server refuses it too. **Show title** off (`style.titleHidden`) hides it
+  the server refuses it too. Every organizer shows its title as a header bar
+  by default (FLOW-698). **Show header** off (`style.titleHidden`, in its
+  Content tab and at the top of its Style tab) hides it
   on the page and in the editor alike, so the organizer is as tall in both
   (FLOW-583); its frame and its Title field keep the name. A built-in card's block heading (`BlockHeading`, key
   `layout.block-heading.<page>.<block>`) shows only where the Admin renamed it.
@@ -455,6 +457,18 @@ in cards.
   doesn't filter for them (`rowMatches`). Paged lists send `tableWhere=<json>`
   (`tableWhereSql` for plain columns, the rest in memory per page).
 - **Header row**: "Show the header row" off saves `headerHidden`.
+- **Header bar** (FLOW-698, `src/app/live-edit/table-title.tsx`): every
+  built-in table shows its name in a bar above it: its saved `title`, else
+  the name the code passes (`TableLayout title`), else the heading of the
+  Section around it, else its `layoutTables` `title` (its page's list name:
+  "Leads", "Events", "All tasks"…). The bar is a group labelled by the name,
+  not a page heading. In a Section (or other card with its own heading) the
+  heading already names the table, so the bar starts hidden there (the Tasks
+  dashboard's cards). The table's Content tab has **Header**: Name (empty is
+  the default name; another organizer's or table's name on the page is
+  flagged) and **Show header**, also in its Style tab; `titleHidden` saves
+  the choice (absent: the default). Hidden, the name still labels the table.
+  The bar is separate from the column header row (`headerHidden`).
 - **Filter row** (FLOW-586, `src/components/filter-row.tsx`): a table's
   filters sit in one row inside its organizer (the `<Block>` that holds the
   table), never beside it, so they move, fold and style with it; folding the
@@ -679,11 +693,11 @@ the element's wrapper; the look reaches the card inside (`globals.css`).
   item Edit, Move left/right, Hide, Delete; a filter bar Edit, Hide; a table
   Edit, Hide, Delete.
 - **Inspector tabs** (`inspector-tabs.tsx`, the last chosen tab stays while the
-  next element has it): **Content** (an organizer's Title and Show title; for
+  next element has it): **Content** (an organizer's Title and Show header; for
   Fields and Table: Shows, Fields, filters, sort, Row limit, preview and one
   "+ Add"; for Card and Note: its content; a text's words; a
-  Note's title and edit roles; a button's link; a table's Columns, Filters and
-  Rows), **Layout** (Snap to grid / Free, width and row height, Fill the whole
+  Note's title and edit roles; a button's link; a table's Header, Columns,
+  Filters and Rows), **Layout** (Snap to grid / Free, width and row height, Fill the whole
   space, Show on phones, Locked, spacing, an organizer's inner grid, and
   Starts: Open / Collapsed, FLOW-463, FLOW-595), **Style** (above) and
   **Visibility** (roles, "Not a security setting", Show only when…, Hide,
@@ -810,7 +824,8 @@ Each page grid registers its `PageTools` (nested grids too).
   sidebar preview, with its own Save navigation / Discard changes. A built-in
   tab may sit under another heading: stored there with `from: <home heading>`,
   it keeps its address, wording key and "Who sees" key (`homeKey`), and the
-  breadcrumb follows. Headings fall back to their built-in icon; tabs show one
+  breadcrumb follows. Headings fall back to their built-in icon
+  (`defaultGroupIcons`; FLOW-699: Sales is Trending up, Leads the inbox); tabs show one
   only when chosen. Removing a built-in hides it for everyone; removing an
   Admin's own deletes it; both can be restored. An Admin's own tab is a blank
   grid page at `/<heading>/p/<tab>` (`custom.<heading>.<tab>`). Tests:

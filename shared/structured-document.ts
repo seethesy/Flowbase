@@ -47,7 +47,7 @@ export const cateringSchema = z.object({
   // FLOW-518: a menu item is a Recipe Book recipe (recipeId), which brings its
   // associated rentals (FLOW-488) into Rentals, never into the quote.
   menuItems: z.array(z.object({ id: lineId, recipeId: id.nullable().default(null), name: z.string().max(200), group: text(100) })).max(300).default([]),
-  customItems: z.array(z.object({ id: lineId, name: z.string().max(200), priceCents: cents, details: text(1000) })).max(100).default([]),
+  customItems: z.array(z.object({ id: lineId, name: z.string().max(200), priceCents: cents.nullable(), details: text(1000) })).max(100).default([]),
 });
 // Drinks (FLOW-519): the version's own copy of the event's drink packages as
 // the editor showed them, each non-alcoholic or alcohol. The editor reads and
@@ -153,9 +153,10 @@ type PricedParts = Pick<StructuredDocument, "catering" | "drinks" | "staffing" |
 export const staffingLineCents = (line: { hourlyRateCents: number; hours: number; count: number }) =>
   Math.round(line.hourlyRateCents * line.hours * line.count);
 export const rentalLineCents = (line: { unitPriceCents: number; quantity: number }) => Math.round(line.unitPriceCents * line.quantity);
-// Food = price per guest × guests + the custom items' prices (FLOW-518).
+// Food = price per guest × guests + the custom items' prices (FLOW-518); a
+// custom item with no price (FLOW-700) counts as $0.
 export const cateringCents = (catering: StructuredDocument["catering"], guestCount: number | null) =>
-  (catering.perGuestCents ?? 0) * (guestCount ?? 0) + catering.customItems.reduce((sum, item) => sum + item.priceCents, 0);
+  (catering.perGuestCents ?? 0) * (guestCount ?? 0) + catering.customItems.reduce((sum, item) => sum + (item.priceCents ?? 0), 0);
 
 export function sectionTotals(doc: PricedParts, guestCount: number | null) {
   const totals: Record<PricedSection, number> = {
@@ -237,7 +238,7 @@ export function structuredPricing(doc: StructuredDocument, adjustments: readonly
   if (doc.catering.perGuestCents !== null)
     add({ id: "catering:per-guest", kind: "menu", section: "Catering quote", name: "Price per guest", quantity: guestCount ?? 0, unitPriceCents: doc.catering.perGuestCents });
   for (const item of doc.catering.customItems)
-    add({ id: `catering:${item.id}`, kind: "menu", section: "Catering quote", name: item.name, notes: item.details, quantity: 1, unitPriceCents: item.priceCents });
+    add({ id: `catering:${item.id}`, kind: "menu", section: "Catering quote", name: item.name, notes: item.details, quantity: 1, unitPriceCents: item.priceCents ?? 0 });
   for (const pack of doc.drinks)
     add({ id: `drinks:${pack.id}`, kind: "drink", section: "Drinks", name: pack.name, quantity: 1, unitPriceCents: pack.priceCents });
   for (const line of doc.staffing)

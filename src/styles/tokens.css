@@ -22,6 +22,17 @@
   --record-bubble-border-hover: #327459;
   --record-bubble-fg: #1f5a40;
   --record-bubble-radius: 999px;
+  /* Lead source bubble (FLOW-701): a link back to the source site, or grey
+     when the lead has none. Thumbtack and The Knot get their own tint. */
+  --lead-source-bg: #e8f3fd;
+  --lead-source-border: #b9daf5;
+  --lead-source-fg: #0f5a99;
+  --lead-source-knot-bg: #fdeef3;
+  --lead-source-knot-border: #f4c6d6;
+  --lead-source-knot-fg: #9b1f4f;
+  --lead-source-plain-bg: #f0f2f1;
+  --lead-source-plain-border: #dfe4e1;
+  --lead-source-plain-fg: #3d4a43;
   /* Structured proposal editor's colour key (FLOW-517). */
   --doc-locked: #8a918d;
   --doc-field: #0f766e;
