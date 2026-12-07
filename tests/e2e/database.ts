@@ -32,9 +32,19 @@ export async function resetBrowserDatabase(sections: Section[]) {
     const tables = await client<
       { tablename: string }[]
     >`select tablename from pg_tables where schemaname = 'public'`;
-    await client.unsafe(
-      `truncate ${tables.map((t) => `public."${t.tablename.replaceAll('"', '""')}"`).join(", ")} cascade`,
-    );
+    const truncate = `truncate ${tables.map((t) => `public."${t.tablename.replaceAll('"', '""')}"`).join(", ")} cascade`;
+    // A request the previous test's page still had in flight (a nav count,
+    // say) can hold a table the truncate needs, and Postgres may then cancel
+    // either side as a deadlock (40P01). Try the truncate again when it was
+    // the one cancelled, so the next test doesn't fail before it starts.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await client.unsafe(truncate);
+        break;
+      } catch (error) {
+        if ((error as { code?: string }).code !== "40P01" || attempt === 3) throw error;
+      }
+    }
     const db = drizzle(client, { schema: s });
     // The truncate also clears the built-in roles migration 0101 seeds (FLOW-393).
     await db.insert(s.roleRecords).values(
