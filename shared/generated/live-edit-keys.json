@@ -2912,6 +2912,7 @@
     "settings.connections.eventective.name": [],
     "settings.connections.eventective.step-1": [],
     "settings.connections.eventective.step-2": [],
+    "settings.connections.hide-setup-steps": [],
     "settings.connections.instructions": [
       "ticket"
     ],
@@ -2938,7 +2939,7 @@
       "read",
       "unrecognized"
     ],
-    "settings.connections.setup-steps": [],
+    "settings.connections.show-setup-steps": [],
     "settings.connections.square.about": [],
     "settings.connections.square.name": [],
     "settings.connections.square.step-1": [],

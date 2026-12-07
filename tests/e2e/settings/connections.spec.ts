@@ -5,7 +5,8 @@ import { expectNoCrowding } from "../no-crowding";
 
 // Settings › Connections (FLOW-627). The test Worker has none of the services'
 // secrets, so every card reads Not set up.
-const services = ["DocuSign", "Square", "Eventbrite", "Bark", "Eventective", "ZoomInfo", "Gmail lead mailbox"];
+// In page order: three columns, read top to bottom.
+const services = ["DocuSign", "Bark", "Gmail lead mailbox", "Square", "Eventective", "Eventbrite", "ZoomInfo"];
 
 test("FLOW-627 AC1, AC2: an Admin sees a card per service with its status and setup steps", async ({ page }) => {
   await page.goto("/#/settings?view=connections");
@@ -16,12 +17,13 @@ test("FLOW-627 AC1, AC2: an Admin sees a card per service with its status and se
   const square = panel.locator("[data-connection='square']");
   await expect(square.getByRole("status")).toHaveText("Not set up");
   await expect(square).toContainText("No webhooks received yet.");
-  await square.getByText("Setup steps").click();
+  await square.getByRole("button", { name: "Show setup steps" }).click();
   await expect(square).toContainText("Worker secrets: SQUARE_ACCESS_TOKEN, SQUARE_LOCATION_ID, SQUARE_WEBHOOK_SIGNATURE_KEY, SQUARE_ENV");
   await expect(square.getByRole("link", { name: "Setup instructions (FLOW-543)" })).toHaveAttribute("href", /FLOW-543$/);
+  await expectNoCrowding(square);
   await expect(panel.locator("[data-connection='lead-mailbox']")).toContainText("No lead collector runs yet.");
   // No connect or disconnect buttons: setup stays in Cloudflare and GitHub.
-  await expect(panel.getByRole("button", { name: /connect/i })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: /^(Dis)?connect/i })).toHaveCount(0);
 });
 
 test("FLOW-627: the Connections cards fit at 1280×800 with the editor open", async ({ page }) => {
@@ -33,6 +35,7 @@ test("FLOW-627: the Connections cards fit at 1280×800 with the editor open", as
   for (const card of await panel.locator(".connection-card").all()) {
     await card.scrollIntoViewIfNeeded();
     await expect(card.getByRole("status")).toBeVisible();
+    await expect(card.getByRole("button", { name: "Show setup steps" })).toBeVisible();
     await expectNoCrowding(card);
   }
 });

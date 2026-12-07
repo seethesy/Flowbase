@@ -167,5 +167,4 @@
 .connection-status--problem { color: var(--warning); }
 .connection-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
 .connection-detail { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
-.connection-setup summary { cursor: pointer; }
 .connection-setup ol { margin: 8px 0; padding-left: 20px; }

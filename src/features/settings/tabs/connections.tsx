@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Block, PageGrid } from "../../../app/live-edit/page-grid";
 import type { CodeColumns } from "../../../app/live-edit/layout-state";
 import { useResource } from "../../../app/useResource";
 import { T } from "../../../app/copy";
-import { ErrorText, LoadingSkeleton, Section } from "../../../components/shared";
+import { Button, ErrorText, LoadingSkeleton, Section } from "../../../components/shared";
 import { request } from "../../../services/core";
 import { connectionSecrets, connectionsSchema, type Connection, type ConnectionService } from "../../../../shared/connections";
 import { formatBusinessDateTime } from "../../../../shared/time";
@@ -120,6 +120,7 @@ export function ConnectionsTab() {
 
 function ConnectionCard({ connection }: { connection: Connection }) {
   const service = services[connection.service];
+  const [open, setOpen] = useState(false);
   return <Section title={service.name}>
     <div className="connection-card" data-connection={connection.service} data-status={connection.status}>
       <p className="settings-hint">{service.about}</p>
@@ -132,14 +133,16 @@ function ConnectionCard({ connection }: { connection: Connection }) {
       {connection.status === "problem" && connection.missing.length > 0 &&
         <p className="connection-detail"><T id="settings.connections.missing" values={{ names: connection.missing.join(", ") }}>{"Missing Worker secrets: {names}"}</T></p>}
       <LastActivity connection={connection} kind={service.activity} />
-      <details className="connection-setup">
-        <summary><T id="settings.connections.setup-steps">Setup steps</T></summary>
+      <Button variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? <T id="settings.connections.hide-setup-steps">Hide setup steps</T> : <T id="settings.connections.show-setup-steps">Show setup steps</T>}
+      </Button>
+      {open && <div className="connection-setup">
         <ol>{service.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
         <p className="connection-detail"><T id="settings.connections.worker-secrets" values={{ names: connectionSecrets[connection.service].join(", ") }}>{"Worker secrets: {names}"}</T></p>
-        <a href={`${JIRA}${service.ticket}`} target="_blank" rel="noreferrer">
+        <p><a href={`${JIRA}${service.ticket}`} target="_blank" rel="noreferrer">
           <T id="settings.connections.instructions" values={{ ticket: service.ticket }}>{"Setup instructions ({ticket})"}</T>
-        </a>
-      </details>
+        </a></p>
+      </div>}
     </div>
   </Section>;
 }
