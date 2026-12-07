@@ -1,6 +1,7 @@
-# Thumbtack webhook fixtures (FLOW-108)
+# Thumbtack webhook fixtures (FLOW-108, FLOW-660)
 
-Hand-made from Thumbtack's documented lead (negotiation) fields, with made-up
-values. FLOW-115 replaces `lead.json` with a sanitized payload captured from the
-real webhook; if its shape differs, adjust `worker/ingest/thumbtack.ts` and these
-tests together.
+Made-up values only (ADR-27). `lead-v4.json` follows Thumbtack's documented lead
+layout (customer first/last name; category, location, description and details under
+`request`), whose field names were checked against real receipts' key paths.
+`lead.json` and `status-update.json` are the first hand-made layout, which the
+mapper still reads.

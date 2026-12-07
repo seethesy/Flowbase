@@ -36,6 +36,41 @@ it("maps the sample payload to a Thumbtack webhook lead", () => {
   );
 });
 
+// Thumbtack's lead layout, as real receipts carry it (customer first/last name;
+// category, location, details and proposed times under request): the first mapper
+// read none of it (FLOW-660).
+it("maps a lead in Thumbtack's request layout", () => {
+  const lead = thumbtackLead(fixture("lead-v4"));
+  expect(lead).toMatchObject({
+    sourceLeadId: "500000000000000003",
+    name: "Sample Client",
+    phone: "(202) 555-0101",
+    // The first proposed time, 9 PM in New York on Jan 16.
+    eventDate: "2027-01-16",
+    guestCount: 40,
+    location: "100 Sample St, Arlington, VA 22201",
+    eventType: "Event Catering",
+    budget: "$1,500 - $2,000",
+    receivedAt: "2026-12-03T14:35:00.000Z",
+  });
+  expect(lead?.message).toBe(
+    [
+      "Buffet for a backyard birthday party.",
+      "How many guests?: 40-50",
+      "What is your budget?: $1,500 - $2,000",
+    ].join("\n"),
+  );
+});
+
+it("prefers a date the customer answered over the proposed time", () => {
+  const payload = fixture("lead-v4") as { data: { request: { details: unknown[] } } };
+  payload.data.request.details.push({ question: "Event date", answer: "Feb 6, 2027" });
+  expect(thumbtackLead(payload)?.eventDate).toBe("2027-02-06");
+  expect(thumbtackRecordId(fixture("lead-v4"))).toBe(
+    "500000000000000003:NegotiationCreatedV4",
+  );
+});
+
 it("names each delivery by lead and event, and finds the lead in any envelope", () => {
   expect(thumbtackRecordId(fixture("lead"))).toBe("500000000000000001:evt-0001");
   expect(thumbtackRecordId(fixture("status-update"))).toBe("500000000000000001:evt-0002");
