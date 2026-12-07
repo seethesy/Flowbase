@@ -19,11 +19,12 @@ import {
 import { businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 import { leadsApi } from "../../services/leads";
 import { useResource } from "../../app/useResource";
-import { Button, Section, InfoItem, ErrorText } from "../../components/shared";
+import { Button, Section, InfoItem, ErrorText, FormField } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useListLabels } from "../common/list-fields";
 import { SummaryLine } from "../leads/lead-inbox";
-import { AssignForm, businessDate, duration } from "../leads/lead-shared";
+import { businessDate, duration } from "../leads/lead-shared";
+import { SalespersonName, SalespersonPicker } from "./event-salesperson";
 import { RecordWarnings } from "./record-warnings";
 import { T, LabelT } from "../../app/copy";
 import type { JSONContent } from "@tiptap/core";
@@ -114,6 +115,7 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
   const lead = useResource(["leads", eventId, version], () => leadsApi.get(eventId), { enabled: allowed, keepPrevious: true });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const [draft, setDraft] = useState<LeadDraft | null>(null);
   const [editingNotes, setEditingNotes] = useState(false);
   const [notes, setNotes] = useState<JSONContent>(emptyRichText);
@@ -331,16 +333,21 @@ export function useEventLeadCards(eventId: string, version: string, onChanged: (
       assignment: (
         <>
         <Section title={<T id="lead-detail.lead-detail.assignment">Salesperson</T>}>
-          <p>
+          {/* FLOW-666: the person's name, never their id, and the same
+              salesperson picker as the event page's Edit. */}
+          <p className="lead-salesperson">
             <T id="lead-detail.lead-detail.salesperson">{"Salesperson: "}</T>
-            <strong>{l.assignedSalespersonId ?? <T id="lead-detail.lead-detail.unassigned">Unassigned</T>}</strong>
+            <SalespersonName id={l.assignedSalespersonId} />
           </p>
           <Allowed action="leads.assign">
-            <AssignForm
-              label={<T id="lead-detail.lead-detail.assign-to-user-id">Assign to (user ID)</T>}
-              button={l.assignedSalespersonId ? <T id="lead-detail.lead-detail.reassign">Reassign</T> : <T id="lead-detail.lead-detail.assign">Assign</T>}
-              onAssign={async (salespersonId) => saved(await leadsApi.assign(l.id, salespersonId))}
-            />
+            <FormField label={l.assignedSalespersonId ? <T id="lead-detail.lead-detail.reassign-to">Reassign to</T> : <T id="lead-detail.lead-detail.assign-to">Assign to</T>}>
+              <SalespersonPicker value={l.assignedSalespersonId} disabled={assigning}
+                onChange={(salespersonId) => {
+                  if (!salespersonId || salespersonId === l.assignedSalespersonId) return;
+                  setAssigning(true); setError("");
+                  void leadsApi.assign(l.id, salespersonId).then(saved, (cause: Error) => setError(cause.message)).finally(() => setAssigning(false));
+                }} />
+            </FormField>
           </Allowed>
         </Section>
         </>

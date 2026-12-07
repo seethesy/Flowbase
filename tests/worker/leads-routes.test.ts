@@ -9,7 +9,6 @@ import {
   leadNeedsReview,
   leadStatusChangeSchema,
   leadStatusTransitions,
-  lostReasonRequired,
 } from "../../shared/leads";
 import { can, leadScope } from "../../worker/policy";
 
@@ -123,21 +122,12 @@ it("has no Convert step and no separate events for a lead (FLOW-375)", async () 
   expect((await app.request(`/api/leads/${id}/events`, post({}), env)).status).toBe(404);
 });
 
-it("requires a reason to mark a lead lost, before touching the database", async () => {
+it("takes Lost without a reason, and refuses other statuses before touching the database", async () => {
+  // FLOW-667: no reason is required to mark a lead lost.
+  for (const body of [{ status: "lost" }, { status: "lost", reason: "   " }])
+    expect(leadStatusChangeSchema.safeParse(body)).toMatchObject({ success: true, data: { status: "lost", reason: "" } });
   const { mock, withDb } = mockDb();
   const app = createApp({ withDb, resolveActor: async () => actor("admin") });
-  for (const body of [
-    { status: "lost" },
-    { status: "lost", reason: "   " },
-  ]) {
-    const response = await app.request(
-      `/api/leads/${id}/status`,
-      post(body),
-      env,
-    );
-    expect(response.status).toBe(400);
-    expect((await response.json()).error.message).toBe(lostReasonRequired);
-  }
   // Statuses outside the shared pipeline (FLOW-251) are refused.
   expect(
     (

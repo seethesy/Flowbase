@@ -24,7 +24,6 @@ import {
   leadStatusLabels,
   leadStatusSchema,
   leadStatusTransitions,
-  lostReasonRequired,
   openLeadStatuses,
   leadsHeadingStatuses,
   salesHeadingStatuses,
@@ -649,7 +648,6 @@ export async function updateLead(db: Db, actor: Actor, id: string, input: LeadUp
       !canSeeField(actor, "financials", { assignedSalespersonId: row.assignedSalespersonId })) throw forbidden();
     if (input.lostReason !== undefined) {
       if (row.status !== "lost") throw new ApiError(400, "INVALID_REQUEST", "Only a lost lead has a lost reason.");
-      if (!input.lostReason) throw new ApiError(400, "INVALID_REQUEST", lostReasonRequired);
     }
     const before = await leadSnapshot(tx, recordId);
     const { eventTime, receivedAt, eventDate, eventName, name, email, phone, location, ...same } = input;

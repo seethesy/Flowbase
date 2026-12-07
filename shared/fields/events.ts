@@ -64,6 +64,8 @@ export const eventFields: SourceDef = {
     { key: "servingsCount", label: "Servings", type: "number", sortable: true, filterable: true },
     { key: "assignedSalespersonId", label: "Salesperson", type: "person", sortable: true, filterable: true },
     { key: "productionLeadId", label: "Production Lead", type: "person", sortable: true, filterable: true },
+    // FLOW-666: edited in Event details' Edit (the Staffing card no longer shows them).
+    { key: "assistantLeadIds", label: "Assistants", type: "person" },
     { key: "dressCode", label: "Dress code", type: "text" },
     { key: "arrivalTime", label: "Arrival at venue", type: "text", sortable: true },
     { key: "documents", label: "Documents", type: "link" },

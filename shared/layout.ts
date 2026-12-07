@@ -650,7 +650,8 @@ export const DELETE_COLUMN = "delete";
 export const offersDeleteColumn = (tableKey: string) => Boolean(layoutTables[tableKey]?.deletable);
 export const layoutTables: Record<string, LayoutTable> = {
   "leads.inbox.table": { source: "leads", locked: [], code: ["notes", "latestBeo"], deletable: "lead" },
-  "events.event-table": { source: "events", locked: [], code: ["when", "guests"] },
+  // FLOW-667: "archive" is the Archive button column, added from the Columns list.
+  "events.event-table": { source: "events", locked: [], code: ["when", "guests", "archive"] },
   "clients.client-list": { source: "clients", locked: [], code: ["contact", "email", "phone", "tags"], deletable: "client" },
   "venues.venue-list": { source: "venues", locked: [], code: ["areas"], deletable: "venue" },
   "vendors.vendor-list": { source: "vendors", locked: [], code: ["leadTime"], deletable: "vendor" },

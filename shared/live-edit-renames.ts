@@ -125,6 +125,13 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-666: the salesperson changes in Event details' Edit (no Change
+      // button), and the Operations lead section uses the salesperson picker.
+      "events.salesperson.change", "events.salesperson.unassign",
+      "lead-detail.lead-detail.assign", "lead-detail.lead-detail.assign-to-user-id",
+      "lead-detail.lead-detail.reassign", "lead-detail.lead-detail.unassigned",
+      // FLOW-667: Archive asks the shared question (events.confirm-archive.*).
+      "events.event-detail.archive-this-event", "events.event-detail.will-be-hidden-from-the",
       // FLOW-618: the week Grid replaced Staffing › Schedule's All shifts table.
       "schedule.all-shifts.event", "schedule.all-shifts.from", "schedule.all-shifts.label", "schedule.all-shifts.none",
       "schedule.all-shifts.position", "schedule.all-shifts.staff", "schedule.all-shifts.title", "schedule.all-shifts.to",
