@@ -5,8 +5,11 @@ import type { RunWithDb } from "../../worker/hono";
 import { changeUser, inviteUser, listUsers } from "../../worker/records/settings/users";
 
 const sendInvite = vi.hoisted(() => vi.fn());
+const sendSignInLink = vi.hoisted(() => vi.fn());
 vi.mock("@supabase/supabase-js", () => ({
-  createClient: () => ({ auth: { admin: { inviteUserByEmail: sendInvite } } }),
+  createClient: () => ({
+    auth: { admin: { inviteUserByEmail: sendInvite }, signInWithOtp: sendSignInLink },
+  }),
 }));
 vi.mock("../../worker/records/settings/users", async (original) => ({
   ...(await original<typeof import("../../worker/records/settings/users")>()),
@@ -49,6 +52,7 @@ beforeEach(() => {
   vi.mocked(changeUser).mockResolvedValue(user);
   vi.mocked(listUsers).mockResolvedValue([user]);
   sendInvite.mockResolvedValue({ data: {}, error: null });
+  sendSignInLink.mockResolvedValue({ data: {}, error: null });
 });
 it("Admin creates a pending invitation and sends it through Supabase with the configured redirect", async () => {
   const response = await app.request(
@@ -60,6 +64,8 @@ it("Admin creates a pending invitation and sends it through Supabase with the co
     env,
   );
   expect(response.status).toBe(201);
+  expect((await response.json()).delivery).toBe("invite");
+  expect(sendSignInLink).not.toHaveBeenCalled();
   expect(inviteUser).toHaveBeenCalledWith(expect.anything(), actor, input);
   expect(sendInvite).toHaveBeenCalledWith(user.email, {
     redirectTo: env.APP_URL,
@@ -131,4 +137,73 @@ it("revocation and deactivation need no mail credentials and don't send email", 
       ).status,
     ).toBe(200);
   expect(sendInvite).not.toHaveBeenCalled();
+});
+
+// FLOW-687: the Admin sees why the email failed, and the log says what
+// Supabase answered (no address).
+it("explains a mail-settings failure and logs the Supabase error with the request id", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  sendInvite.mockResolvedValueOnce({
+    data: null,
+    error: { status: 500, code: "unexpected_failure", message: '535 "Invalid username"' },
+  });
+  const response = await app.request(
+    "/api/admin/users",
+    { method: "POST", body: JSON.stringify(input) },
+    env,
+  );
+  expect(response.status).toBe(502);
+  const body = await response.json();
+  expect(body.error.code).toBe("INVITE_MAIL_SETTINGS");
+  expect(body.error.message).toContain("mail settings");
+  expect(body.error.message).not.toContain("Resend invite");
+  const line = log.mock.calls.map((call) => String(call[0])).find((text) => text.includes("invite_delivery_failed"));
+  expect(line).toBeDefined();
+  expect(JSON.parse(line!)).toMatchObject({
+    requestId: body.error.requestId,
+    status: 500,
+    code: "unexpected_failure",
+    message: '535 "Invalid username"',
+  });
+  expect(line).not.toContain(user.email);
+  log.mockRestore();
+});
+it("sends a sign-in link when Resend invite finds an existing sign-in", async () => {
+  sendInvite.mockResolvedValueOnce({
+    data: null,
+    error: { status: 422, code: "email_exists", message: "A user with this email address has already been registered" },
+  });
+  const response = await app.request(`/api/admin/users/${id}/resend`, { method: "POST" }, env);
+  expect(response.status).toBe(200);
+  expect((await response.json()).delivery).toBe("sign_in_link");
+  expect(sendSignInLink).toHaveBeenCalledWith({
+    email: user.email,
+    options: { shouldCreateUser: false, emailRedirectTo: env.APP_URL },
+  });
+});
+it("sends the sign-in link through the app's email provider when it is set up", async () => {
+  sendInvite.mockResolvedValueOnce({ data: null, error: { status: 422, code: "email_exists", message: "exists" } });
+  const mail = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("{}", { status: 200 }));
+  const response = await app.request(
+    `/api/admin/users/${id}/resend`,
+    { method: "POST" },
+    { ...env, EMAIL_API_KEY: "re_test", EMAIL_FROM: "Flowbase <n@example.com>" },
+  );
+  expect(response.status).toBe(200);
+  expect((await response.json()).delivery).toBe("sign_in_link");
+  const [url, init] = mail.mock.calls[0];
+  expect(url).toBe("https://api.resend.com/emails");
+  const sent = JSON.parse(String((init as RequestInit).body));
+  expect(sent.to).toEqual([user.email]);
+  expect(sent.text).toContain("https://app.example/");
+  expect(sendSignInLink).not.toHaveBeenCalled();
+  mail.mockRestore();
+});
+it("keeps the retry message for other errors", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  sendInvite.mockResolvedValueOnce({ data: null, error: { status: 429, code: "over_email_send_rate_limit", message: "rate limited" } });
+  const response = await app.request(`/api/admin/users/${id}/resend`, { method: "POST" }, env);
+  expect(response.status).toBe(502);
+  expect((await response.json()).error.code).toBe("INVITE_DELIVERY_FAILED");
+  log.mockRestore();
 });

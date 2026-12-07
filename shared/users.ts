@@ -36,6 +36,11 @@ export const userSchema = inviteInputSchema.extend({
   activatedAt: z.iso.datetime().nullable(),
 });
 export type User = z.infer<typeof userSchema>;
+// An invite or Resend invite answers with how the email went out (FLOW-687):
+// a sign-in link when the person already has a sign-in.
+export const userDeliverySchema = userSchema.extend({
+  delivery: z.enum(["invite", "sign_in_link"]).optional(),
+});
 export const authConfigSchema = z.object({
   url: z.url(),
   publishableKey: z.string().min(1),
