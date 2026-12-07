@@ -23,20 +23,29 @@ export function DeleteProposalButton({
     <Button variant="destructive" aria-label={`Delete ${proposal.title}`} onClick={() => setConfirming(true)}>
       <Trash2 size={14} aria-hidden /><T id="proposals.delete.button">Delete</T>
     </Button>
-    {confirming && <ConfirmationDialog
-      open
-      onClose={() => setConfirming(false)}
-      title={<T id="proposals.delete.title">Delete proposal?</T>}
-      confirmLabel={<T id="proposals.delete.confirm">Delete proposal</T>}
-      onConfirm={async () => {
-        await proposalsApi.remove(proposal.id);
-        setConfirming(false);
-        onDeleted();
-      }}
-    >
-      <T id="proposals.delete.body" values={{ title: proposal.title }}>
-        {"\"{title}\" and all its versions will be deleted. An Admin can restore it from Settings › History."}
-      </T>
-    </ConfirmationDialog>}
+    {confirming && <DeleteProposalDialog proposal={proposal} onClose={() => setConfirming(false)} onDeleted={onDeleted} />}
   </span>;
+}
+
+// The confirm itself, also opened from the proposal page's More menu (FLOW-611).
+export function DeleteProposalDialog({ proposal, onClose, onDeleted }: {
+  proposal: { id: string; title: string };
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  return <ConfirmationDialog
+    open
+    onClose={onClose}
+    title={<T id="proposals.delete.title">Delete proposal?</T>}
+    confirmLabel={<T id="proposals.delete.confirm">Delete proposal</T>}
+    onConfirm={async () => {
+      await proposalsApi.remove(proposal.id);
+      onClose();
+      onDeleted();
+    }}
+  >
+    <T id="proposals.delete.body" values={{ title: proposal.title }}>
+      {"\"{title}\" and all its versions will be deleted. An Admin can restore it from Settings › History."}
+    </T>
+  </ConfirmationDialog>;
 }

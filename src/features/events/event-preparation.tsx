@@ -1,15 +1,10 @@
 import { TimeInput } from "../../components/shared/time-input";
-import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Check, Ellipsis, Plus, Printer, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Ellipsis, Plus, Printer, RefreshCw, Trash2, TriangleAlert, X } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import type { RegeneratePreview } from "../../../shared/planning";
-import type { PlanningProgress } from "../../../shared/planning";
-import {
-  planningStepStatusLabels,
-} from "../../../shared/planning";
 import {
   isPullLineChecked,
   pullItemSuggestions,
@@ -30,7 +25,8 @@ import {
 } from "../../../shared/pull-list";
 import type { KitchenMenu } from "../../../shared/kitchen-menu";
 import { useResource } from "../../app/useResource";
-import { Button, ConfirmationDialog, FormField, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
+import { usePermissions } from "../../app/permissions";
+import { Button, FormField, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
 import { preparationApi } from "../../services/preparation";
 import { allPages, eventsApi, inventoryApi, recipesApi, sectionsApi } from "../../services/core";
 import { queryClient } from "../../app/queryClient";
@@ -42,7 +38,7 @@ import "./event-preparation.css";
 import { RoundCheck } from "../../components/ui/round-check";
 import { Plural, T, useCopy, LabelT, joined } from "../../app/copy";
 
-// Start planning, the pull list and the kitchen menu (FLOW-133/134/137).
+// The pull list and the menu (FLOW-133/134/137, FLOW-605).
 
 const useAction = () => {
   const [error, setError] = useState("");
@@ -56,43 +52,6 @@ const useAction = () => {
   };
   return { error, run };
 };
-
-function RefreshPlanningOutput({ eventId, output, onChanged }: {
-  eventId: string;
-  output: PlanningProgress["staleOutputs"][number];
-  onChanged: () => void;
-}) {
-  const [preview, setPreview] = useState<RegeneratePreview | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  if (output.kind === "pull_list" || output.kind === "kitchen_menu") return null;
-  const kind = output.kind;
-  return <div className="regen-preview">
-    <Button variant="outline" disabled={busy} onClick={async () => {
-      setError(""); setBusy(true);
-      try { setPreview(await preparationApi.previewPlanningOutput(eventId, kind)); }
-      catch (cause) { setError((cause as Error).message); }
-      finally { setBusy(false); }
-    }}><T id="event-preparation.refresh-planning-output.preview-regeneration" values={{ replaceAll: <LabelT id="labels.planning-output-kind" value={kind}>{kind.replaceAll("_", " ")}</LabelT> }}>{"Preview {replaceAll} regeneration"}</T></Button>
-    <ErrorText message={error} />
-    {preview && <div role="region" aria-label={`${kind} regeneration preview`}>
-      {preview.upToDate ? <p><T id="event-preparation.refresh-planning-output.no-derived-values-changed-manual">No derived values changed. Manual entries will be kept.</T></p> : <ul>
-        {preview.changes.map((change, index) => <li key={`${change.label}:${index}`}>
-          {change.label}: {change.current ?? "—"} → {change.generated ?? "—"}
-        </li>)}
-      </ul>}
-      <Button disabled={busy} onClick={async () => {
-        setError(""); setBusy(true);
-        try {
-          await preparationApi.regeneratePlanningOutput(eventId, kind, output.staleAt);
-          setPreview(null); onChanged();
-        } catch (cause) { setError((cause as Error).message); }
-        finally { setBusy(false); }
-      }}><T id="event-preparation.refresh-planning-output.regenerate">Regenerate</T></Button>
-      <Button variant="outline" onClick={() => setPreview(null)}><T id="event-preparation.refresh-planning-output.cancel">Cancel</T></Button>
-    </div>}
-  </div>;
-}
 
 // The regenerate flow (FLOW-133 AC3): preview what would change, optionally discard
 // manual edits, then confirm.
@@ -195,95 +154,26 @@ function RegenerateButton({
   );
 }
 
-// --- Planning -------------------------------------------------------------------
+// --- Pull list ------------------------------------------------------------------
 
-export function EventPlanningProgressSection({
-  event,
-  onStarted,
-}: {
-  event: FlowEvent;
-  onStarted: () => void;
-}) {
-  const progress = useResource(["event-planning-progress", event.id], () =>
-    preparationApi.progress(event.id),
-  );
-  const { error, run } = useAction();
-  const [confirm, setConfirm] = useState(false);
-  if (progress.error)
-    return (
-      <Section title={<T id="event-preparation.event-planning-progress-section.planning">Planning</T>}>
-        <ErrorText message={progress.error} />
-      </Section>
-    );
-  if (!progress.data) return <LoadingSkeleton />;
-  const data: PlanningProgress = progress.data;
+// FLOW-605: a line or dish added by hand (Regenerate keeps it); who added it
+// shows on hover.
+export function AddedTag({ by }: { by: string | null }) {
+  const title = useCopy("event-preparation.added-tag.title", "Added by {name}", { name: by ?? "" });
   return (
-    <Section
-      title={<T id="event-preparation.event-planning-progress-section.planning">Planning</T>}
-      action={
-        data.canStart && (
-          <Button onClick={() => setConfirm(true)}><T id="event-preparation.event-planning-progress-section.start-planning">Start planning</T></Button>
-        )
-      }
-    >
-      <ErrorText message={error} />
-      <PageGrid pageKey="events.preparation">
-      <Block id="progress" name="Planning progress" h={12}>
-      {!data.started ? (
-        <p className="muted">
-          <T id="event-preparation.event-planning-progress-section.planning-hasn-t-started-starting">{"Planning hasn't started. Starting moves the event to Preparation and builds the pull list and kitchen menu from the mapped proposal."}</T>
-        </p>
-      ) : (
-        <>
-          <ul className="planning-steps">
-            {data.steps.map((step) => (
-              <li key={step.step} data-status={step.status}>
-                <span>{step.label}</span>
-                <span className="badge neutral"><LabelT id="labels.planning-step-status" value={step.status}>{planningStepStatusLabels[step.status]}</LabelT></span>
-                {step.detail && <small>{step.detail}</small>}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      </Block>
-      {data.started && <Block id="review" name="Planning output review" h={10}>
-          {data.staleOutputs.length > 0 && <div role="status" className="warning-message">
-            <strong><T id="event-preparation.event-planning-progress-section.planning-outputs-need-review">Planning outputs need review</T></strong>
-            <ul>{data.staleOutputs.map((output) => <li key={output.kind}>
-              <LabelT id="labels.planning-output-kind" value={output.kind}>{output.kind.replaceAll("_", " ")}</LabelT>: {output.cause}.
-              {(output.kind === "pull_list" || output.kind === "kitchen_menu") && <T id="event-preparation.event-planning-progress-section.use-the-regenerate-button-in">{" Use the Regenerate button in that section to preview the diff and keep manual edits."}</T>}
-            </li>)}</ul>
-            {data.canRegenerate && data.staleOutputs.map((output) => <RefreshPlanningOutput
-              key={output.kind} eventId={event.id} output={output} onChanged={progress.reload} />)}
-          </div>}
-          {data.complete ? (
-            <p><T id="event-preparation.event-planning-progress-section.planning-is-complete">Planning is complete.</T></p>
-          ) : (
-            <Button variant="outline" onClick={() => void run(async () => progress.replace(await preparationApi.progress(event.id)))}>
-              <RefreshCw size={14} />
-              <T id="event-preparation.event-planning-progress-section.refresh-progress">Refresh progress</T>
-            </Button>
-          )}
-      </Block>}
-      </PageGrid>
-      <ConfirmationDialog
-        open={confirm}
-        onClose={() => setConfirm(false)}
-        title={<T id="event-preparation.event-planning-progress-section.start-planning-2">Start planning?</T>}
-        onConfirm={async () => {
-          progress.replace(await preparationApi.start(event.id));
-          setConfirm(false);
-          onStarted();
-        }}
-      >
-        <T id="event-preparation.event-planning-progress-section.will-move-to-preparation-and" values={{ title: event.title }}>{"{title} will move to Preparation and its planning steps will run in the background."}</T>
-      </ConfirmationDialog>
-    </Section>
+    <span className="prep-added" title={by ? title : undefined}>
+      <T id="event-preparation.added-tag.added">Added</T>
+    </span>
   );
 }
 
-// --- Pull list ------------------------------------------------------------------
+function RemoveButton({ name, onRemove }: { name: string; onRemove: () => void }) {
+  return (
+    <Button variant="destructive-ghost" className="prep-remove" aria-label={`Remove ${name}`} onClick={onRemove}>
+      <X size={14} aria-hidden />
+    </Button>
+  );
+}
 
 // FLOW-478: every line or card warning is a yellow icon. Its reason shows on
 // hover or keyboard focus and names the icon for screen readers.
@@ -512,6 +402,7 @@ function PullLineRow({
       )}
       <span className="pull-name">
         <span className="pull-item">{line.name}</span>
+        {!line.generated && <AddedTag by={line.addedBy} />}
         {line.tbd && (
           <PullWarning kind="tbd"><T id="event-preparation.pull-line-row.no-quantity-yet-tbd">No quantity yet (TBD).</T></PullWarning>
         )}
@@ -544,7 +435,7 @@ function PullLineRow({
       ) : (
         <span className="pull-notes">{line.notes}</span>
       )}
-      {manage ? (
+      {manage && (
         <Button
           variant="ghost"
           aria-label={`More for ${line.name}`}
@@ -553,17 +444,9 @@ function PullLineRow({
         >
           <Ellipsis size={14} />
         </Button>
-      ) : (
-        line.canRemove && (
-          <Button
-            variant="destructive-ghost"
-            aria-label={`Remove ${line.name}`}
-            onClick={() => void change(() => preparationApi.removePullLine(eventId, line.id))}
-          >
-            <Trash2 size={14} />
-          </Button>
-        )
       )}
+      {/* FLOW-605: a remove × on each line; Regenerate brings a generated one back. */}
+      {line.canRemove && <RemoveButton name={line.name} onRemove={() => void change(() => preparationApi.removePullLine(eventId, line.id))} />}
       {manage && details && (
         <div className="pull-line-details" role="group" aria-label={`Details of ${line.name}`}>
           <Dropdown
@@ -631,13 +514,6 @@ function PullLineRow({
               {stamped && ` · ${date(stamped.date)} ${time(stamped.time)}`}
             </small>
           )}
-          <Button
-            variant="destructive-ghost"
-            aria-label={`Remove ${line.name}`}
-            onClick={() => void change(() => preparationApi.removePullLine(eventId, line.id))}
-          >
-            <Trash2 size={14} />
-          </Button>
         </div>
       )}
     </li>
@@ -645,9 +521,10 @@ function PullLineRow({
 }
 
 // FLOW-478: each card is a checklist (search, one row per line, the check
-// crosses a line off, the add row at the bottom). FLOW-479: only the Admin
-// gets Regenerate, the schedule, the pullers and the ⋯ details; everyone else
-// who can see the event searches, checks lines off and adds lines. FLOW-489:
+// crosses a line off, the add row at the bottom). FLOW-479: only the Admin gets
+// the schedule, the pullers and the ⋯ details. FLOW-605: the Admin, Sales Manager
+// and Salesperson add and remove lines and Regenerate; pullers check lines off.
+// FLOW-489:
 // the Rental, Bar and Misc Pull Lists are three cards over one pull list, with
 // one schedule for the event and pullers per list.
 export function EventPullListSection({ event, list: key }: { event: FlowEvent; list: PullListKey }) {
@@ -693,6 +570,7 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
   if (!list.data) return <LoadingSkeleton />;
   const data: PullList = list.data;
   const manage = data.can.manage;
+  const edit = data.can.edit;
   const change = (action: () => Promise<PullList>) => run(async () => list.replace(await action()));
   const found = data.lists.find((each) => each.list === key);
   // FLOW-492: a list the viewer doesn't pull isn't sent; its card isn't shown.
@@ -741,7 +619,7 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
           })}><T id="event-preparation.event-pull-list-section.show-hidden-list">Show</T></Button>
         </p>
       ))}
-      {!data.exists && <p className="muted"><T id="event-preparation.event-pull-list-section.no-pull-list-yet-start">No pull list yet. Start planning or add a line.</T></p>}
+      {!data.exists && <p className="muted"><T id="event-preparation.event-pull-list-section.no-pull-list-yet-start">No pull list yet. Add a line.</T></p>}
       {data.missingSchedule && (
         <PullCardWarning>
           <T id="event-preparation.event-pull-list-section.readiness-check-missing-schedule-pullers">Readiness check: Missing schedule — set the pull date, time and pullers.</T>
@@ -828,17 +706,17 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
         </ul>
       )}
       {data.can.add && <PullAddRow list={key} inventory={inventory} onAdd={addLine} />}
-      {/* FLOW-601: Regenerate sits under the list, so the header fits the 320 px rail. */}
-      {(lines.length > 0 || manage) && (
+      {/* FLOW-601: Regenerate sits under the list, so the header fits the 320 px rail.
+          FLOW-605: the foot says when the pull is and how many lines there are. */}
+      {(lines.length > 0 || edit) && (
         <div className="pull-list-footer">
-          {lines.length > 0 && (
-            <small className="muted">
-              {lines.filter((line) => line.status !== "to_pull").length}<T id="event-preparation.event-pull-list-section.of-lines-pulled-or-further" values={{ linesCount: lines.length }}>{" of {linesCount} lines pulled or further along."}</T>
-            </small>
-          )}
-          {manage && (
+          <small className="muted pull-list-count">
+            {data.scheduledDate && <T id="event-preparation.event-pull-list-section.pull-date" values={{ date: date(data.scheduledDate) }}>{"Pull {date} · "}</T>}
+            <T id="event-preparation.event-pull-list-section.all-count" values={{ count: lines.length }}>{"All {count}"}</T>
+          </small>
+          {edit && (
             <RegenerateButton
-              label={<T id="event-preparation.event-pull-list-section.regenerate-pull-list">Regenerate pull list</T>}
+              label={<T id="event-preparation.event-pull-list-section.regenerate">Regenerate</T>}
               preview={(discard) => preparationApi.previewPull(event.id, discard)}
               apply={(discard) => change(async () => {
                 const before = new Set(data.lists.flatMap((each) => each.lines.map((line) => line.id)));
@@ -899,7 +777,168 @@ function PullPrintSheet({ event, data }: { event: FlowEvent; data: PullList }) {
 
 // --- Kitchen menu ---------------------------------------------------------------
 
+// FLOW-605: the Event page's Menu card for most people; the Kitchen (Kitchen Lead
+// and Kitchen Staff) keeps its full view with Service style, Food leaves the
+// kitchen, the courses and prep.
 export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
+  const { actor } = usePermissions();
+  const kitchen = actor?.role === "kitchen_lead" || actor?.role === "kitchen_staff";
+  return kitchen ? <KitchenMenuView event={event} /> : <EventMenuCard event={event} />;
+}
+
+const usePrinting = (bodyClass: string) => {
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    if (!printing) return;
+    document.body.classList.add(bodyClass);
+    const clear = () => { document.body.classList.remove(bodyClass); setPrinting(false); };
+    window.addEventListener("afterprint", clear, { once: true });
+    const frame = requestAnimationFrame(() => window.print());
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("afterprint", clear); document.body.classList.remove(bodyClass); };
+  }, [printing, bodyClass]);
+  return () => setPrinting(true);
+};
+
+// The printed kitchen sheet (both views print it).
+function KitchenPrintSheet({ event, data }: { event: FlowEvent; data: KitchenMenu }) {
+  return (
+    <article className="kitchen-print-sheet" aria-label="Kitchen sheet">
+      <h2><T id="event-preparation.event-kitchen-menu-section.kitchen-sheet" values={{ title: event.title }}>{"{title} — kitchen sheet"}</T></h2>
+      <p>{date(event.date)}{data.serviceStyle && <T id="event-preparation.kitchen-print-sheet.service-style" values={{ style: data.serviceStyle }}>{" · Service style: {style}"}</T>} · {data.servings === null ? <T id="event-preparation.event-kitchen-menu-section.servings-tbd">Servings TBD</T> : <T id="event-preparation.event-kitchen-menu-section.servings" values={{ servings: data.servings }}>{"{servings} servings"}</T>}</p>
+      <p><T id="event-preparation.event-kitchen-menu-section.food-leaves-kitchen">{"Food leaves kitchen: "}</T>{data.leavesKitchenTime ? time(data.leavesKitchenTime) : <T id="event-preparation.event-kitchen-menu-section.tbd">TBD</T>}</p>
+      <p><T id="event-preparation.event-kitchen-menu-section.venue-arrival">{"Venue arrival: "}</T>{data.venueArrivalAt ? time(utcToBusinessTime(new Date(data.venueArrivalAt)).time) : <T id="event-preparation.event-kitchen-menu-section.tbd">TBD</T>}</p>
+      {data.courses.map((course) => <section key={course.course}>
+        <h3>{course.course}</h3>
+        <ul>{course.lines.map((line) => <li key={line.id}>
+          <strong>{line.name}</strong> — {line.plannedQuantity ?? <T id="event-preparation.event-kitchen-menu-section.tbd">TBD</T>}
+          {line.notes && ` · ${line.notes}`}
+          {line.allergens.length > 0 && <T id="event-preparation.event-kitchen-menu-section.allergens" values={{ join: line.allergens.join(", ") }}>{" · Allergens: {join}"}</T>}
+        </li>)}</ul>
+      </section>)}
+      <h3><T id="event-preparation.event-kitchen-menu-section.prep-assignments">Prep assignments</T></h3>
+      <ul>{data.tasks.map((task) => <li key={task.id}>{task.title} — {task.assignees.map((person) => person.name).join(", ") || <T id="event-preparation.event-kitchen-menu-section.unassigned">Unassigned</T>}</li>)}</ul>
+    </article>
+  );
+}
+
+// FLOW-605: the Menu card. One table (Dish, Dietary, Servings, ×), an add row
+// that searches the recipe book, and "From proposal vN", Regenerate and Print in
+// the head. Dishes added by hand show Added and Regenerate keeps them.
+function EventMenuCard({ event }: { event: FlowEvent }) {
+  const tbdPlaceholder = useCopy("event-preparation.event-kitchen-menu-section.tbd.placeholder", "TBD");
+  const menu = useResource(["event-kitchen-menu", event.id], () => preparationApi.kitchenMenu(event.id));
+  const canEdit = menu.data?.canEdit ?? false;
+  const dishes = useResource(["recipes", "active"], () => recipesApi.list(), { enabled: canEdit });
+  const { error, run } = useAction();
+  const print = usePrinting("printing-kitchen-sheet");
+  const title = <T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Menu</T>;
+  if (menu.error)
+    return (
+      <Section title={title}>
+        <ErrorText message={menu.error} />
+      </Section>
+    );
+  if (!menu.data) return <LoadingSkeleton />;
+  const data: KitchenMenu = menu.data;
+  const change = (action: () => Promise<KitchenMenu>) => run(async () => menu.replace(await action()));
+  const lines = data.courses.flatMap((course) => course.lines);
+  const onMenu = new Set(lines.map((line) => line.recipeId));
+  return (
+    <Section
+      title={title}
+      action={
+        <span className="page-actions menu-card-head">
+          {data.proposalVersion !== null && (
+            <small className="muted">
+              <T id="event-preparation.event-menu-card.from-proposal" values={{ version: data.proposalVersion }}>{"From proposal v{version}"}</T>
+            </small>
+          )}
+          {data.canEdit && (
+            <RegenerateButton
+              label={<T id="event-preparation.event-menu-card.regenerate">Regenerate</T>}
+              preview={(discard) => preparationApi.previewKitchen(event.id, discard)}
+              apply={(discard) => change(() => preparationApi.regenerateKitchen(event.id, discard))}
+            />
+          )}
+          <Button variant="outline" onClick={print}>
+            <Printer size={14} />
+            <T id="event-preparation.event-kitchen-menu-section.print">Print</T>
+          </Button>
+        </span>
+      }
+    >
+      <ErrorText message={error} />
+      <KitchenPrintSheet event={event} data={data} />
+      {!data.exists && <p className="muted"><T id="event-preparation.event-kitchen-menu-section.no-kitchen-menu-yet-start">No menu yet. Add a dish.</T></p>}
+      {lines.length > 0 && (
+        <table className="menu-card-table">
+          <thead>
+            <tr>
+              <th scope="col"><T id="event-preparation.event-menu-card.dish">Dish</T></th>
+              <th scope="col"><T id="event-preparation.event-menu-card.dietary">Dietary</T></th>
+              <th scope="col"><T id="event-preparation.event-menu-card.servings">Servings</T></th>
+              {data.canEdit && <th scope="col"><span className="sr-only"><T id="event-preparation.event-menu-card.remove">Remove</T></span></th>}
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((line) => (
+              <tr key={line.id} data-tbd={line.tbd || undefined}>
+                <td>
+                  <Link to={`/recipes/${line.recipeId}`}>{line.name}</Link>
+                  {!line.generated && <AddedTag by={line.addedBy} />}
+                </td>
+                <td>{line.dietaryTags.join(", ")}</td>
+                <td>
+                  {data.canEdit ? (
+                    <input
+                      className="pull-quantity"
+                      aria-label={`Servings of ${line.name}`}
+                      inputMode="decimal"
+                      placeholder={tbdPlaceholder} data-copy-id="event-preparation.event-kitchen-menu-section.tbd.placeholder"
+                      defaultValue={line.plannedQuantity ?? ""}
+                      onBlur={(e) => {
+                        const text = e.target.value.trim();
+                        const next = text === "" ? null : Number(text);
+                        if (next !== null && !Number.isFinite(next)) return;
+                        if (next !== line.plannedQuantity)
+                          void change(() => preparationApi.updateKitchenLine(event.id, line.id, { plannedQuantity: next }));
+                      }}
+                    />
+                  ) : (
+                    line.plannedQuantity ?? <T id="event-preparation.event-kitchen-menu-section.tbd">TBD</T>
+                  )}
+                </td>
+                {data.canEdit && (
+                  <td>
+                    <RemoveButton name={line.name} onRemove={() => void change(() => preparationApi.removeKitchenLine(event.id, line.id))} />
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {data.canEdit && (
+        <div className="menu-card-add">
+          <Plus size={14} aria-hidden />
+          <Dropdown
+            searchable
+            aria-label="Add a dish from the recipe book"
+            value=""
+            placeholder={<T id="event-preparation.event-menu-card.add-dish">Add a dish from the recipe book</T>}
+            options={(dishes.data ?? []).filter((dish) => !onMenu.has(dish.id)).map((dish) => ({ value: dish.id, label: dish.name }))}
+            onValueChange={(recipeId) => recipeId && void change(() =>
+              preparationApi.addKitchenLine(event.id, { recipeId, plannedQuantity: data.servings }))}
+          />
+        </div>
+      )}
+    </Section>
+  );
+}
+
+// The Kitchen's own view of the menu (FLOW-137): Service style, Food leaves the
+// kitchen, the courses, planned quantities and prep tasks.
+function KitchenMenuView({ event }: { event: FlowEvent }) {
   const tbdPlaceholder = useCopy("event-preparation.event-kitchen-menu-section.tbd.placeholder", "TBD");
   const coursePlaceholder = useCopy("event-preparation.event-kitchen-menu-section.course.placeholder", "Course");
   const qtyPlaceholder = useCopy("event-preparation.event-kitchen-menu-section.qty.placeholder", "Qty");
@@ -910,15 +949,7 @@ export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
   const { error, run } = useAction();
   const [draft, setDraft] = useState({ recipeId: "", course: "", quantity: "" });
   const [task, setTask] = useState({ title: "", assigneeId: "" });
-  const [printing, setPrinting] = useState(false);
-  useEffect(() => {
-    if (!printing) return;
-    document.body.classList.add("printing-kitchen-sheet");
-    const clear = () => { document.body.classList.remove("printing-kitchen-sheet"); setPrinting(false); };
-    window.addEventListener("afterprint", clear, { once: true });
-    const frame = requestAnimationFrame(() => window.print());
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("afterprint", clear); document.body.classList.remove("printing-kitchen-sheet"); };
-  }, [printing]);
+  const print = usePrinting("printing-kitchen-sheet");
   if (menu.error)
     return (
       <Section title={<T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Menu</T>}>
@@ -933,7 +964,7 @@ export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
       title={<T id="event-preparation.event-kitchen-menu-section.kitchen-menu">Menu</T>}
       action={
         <span className="page-actions">
-          <Button variant="outline" onClick={() => setPrinting(true)}>
+          <Button variant="outline" onClick={print}>
             <Printer size={14} />
             <T id="event-preparation.event-kitchen-menu-section.print">Print</T>
           </Button>
@@ -948,24 +979,10 @@ export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
       }
     >
       <ErrorText message={error} />
-      <article className="kitchen-print-sheet" aria-label="Kitchen sheet">
-        <h2><T id="event-preparation.event-kitchen-menu-section.kitchen-sheet" values={{ title: event.title }}>{"{title} — kitchen sheet"}</T></h2>
-        <p>{date(event.date)} · {data.servings === null ? <T id="event-preparation.event-kitchen-menu-section.servings-tbd">Servings TBD</T> : <T id="event-preparation.event-kitchen-menu-section.servings" values={{ servings: data.servings }}>{"{servings} servings"}</T>}</p>
-        <p><T id="event-preparation.event-kitchen-menu-section.food-leaves-kitchen">{"Food leaves kitchen: "}</T>{data.leavesKitchenTime ? time(data.leavesKitchenTime) : <T id="event-preparation.event-kitchen-menu-section.tbd">TBD</T>}</p>
-        <p><T id="event-preparation.event-kitchen-menu-section.venue-arrival">{"Venue arrival: "}</T>{data.venueArrivalAt ? time(utcToBusinessTime(new Date(data.venueArrivalAt)).time) : <T id="event-preparation.event-kitchen-menu-section.tbd">TBD</T>}</p>
-        {data.courses.map((course) => <section key={course.course}>
-          <h3>{course.course}</h3>
-          <ul>{course.lines.map((line) => <li key={line.id}>
-            <strong>{line.name}</strong> — {line.plannedQuantity ?? <T id="event-preparation.event-kitchen-menu-section.tbd">TBD</T>}
-            {line.notes && ` · ${line.notes}`}
-            {line.allergens.length > 0 && <T id="event-preparation.event-kitchen-menu-section.allergens" values={{ join: line.allergens.join(", ") }}>{" · Allergens: {join}"}</T>}
-          </li>)}</ul>
-        </section>)}
-        <h3><T id="event-preparation.event-kitchen-menu-section.prep-assignments">Prep assignments</T></h3>
-        <ul>{data.tasks.map((task) => <li key={task.id}>{task.title} — {task.assignees.map((person) => person.name).join(", ") || <T id="event-preparation.event-kitchen-menu-section.unassigned">Unassigned</T>}</li>)}</ul>
-      </article>
+      <KitchenPrintSheet event={event} data={data} />
       <p>
         {data.servings !== null ? <T id="event-preparation.event-kitchen-menu-section.servings" values={{ servings: data.servings }}>{"{servings} servings"}</T> : <T id="event-preparation.event-kitchen-menu-section.servings-not-set">Servings not set</T>}
+        {data.serviceStyle && <T id="event-preparation.event-kitchen-menu-section.service-style" values={{ style: data.serviceStyle }}>{" · Service style: {style}"}</T>}
         {data.venueArrivalAt && <T id="event-preparation.event-kitchen-menu-section.crew-arrives" values={{ time: time(utcToBusinessTime(new Date(data.venueArrivalAt)).time) }}>{" · Crew arrives {time}"}</T>}
       </p>
       {data.canEdit ? (
@@ -980,7 +997,7 @@ export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
       ) : (
         data.leavesKitchenTime && <p><T id="event-preparation.event-kitchen-menu-section.food-leaves-the-kitchen-at" values={{ leavesKitchenTime: time(data.leavesKitchenTime) }}>{"Food leaves the kitchen at {leavesKitchenTime}."}</T></p>
       )}
-      {!data.exists && <p className="muted"><T id="event-preparation.event-kitchen-menu-section.no-kitchen-menu-yet-start">No kitchen menu yet. Start planning or add a dish.</T></p>}
+      {!data.exists && <p className="muted"><T id="event-preparation.event-kitchen-menu-section.no-kitchen-menu-yet-start">No menu yet. Add a dish.</T></p>}
       {data.courses.flatMap((course) => course.lines).some((line) => !line.scalable) && (
         <div role="status" className="planning-conflict warning">
           <strong><T id="event-preparation.event-kitchen-menu-section.dishes-without-a-yield-excluded">Dishes without a yield — excluded from ingredient requirements:</T></strong>{" "}
@@ -996,6 +1013,7 @@ export function EventKitchenMenuSection({ event }: { event: FlowEvent }) {
               <li key={line.id} data-tbd={line.tbd || undefined}>
                 <span className="pull-name">
                   <strong><Link to={`/recipes/${line.recipeId}`}>{line.name}</Link></strong>
+                  {!line.generated && <AddedTag by={line.addedBy} />}
                   {line.plannedQuantity !== null && line.scalable && (
                     <small><Link to={`/recipes/${line.recipeId}?servings=${line.plannedQuantity}#scale`}><T id="event-preparation.event-kitchen-menu-section.method-and-ingredients-for-servings" values={{ plannedQuantity: line.plannedQuantity }}>{"Method and ingredients for {plannedQuantity} servings"}</T></Link></small>
                   )}

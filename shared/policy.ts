@@ -323,16 +323,6 @@ export const mayOverrideStatus = (
 export const mayCloseLead = (actor: Actor, assignedSalespersonId: string | null) =>
   actor.role === "admin" || assignedSalespersonId === actor.userId;
 
-// "Start planning" (FLOW-133): Admin, the Sales Manager or the event's salesperson.
-export const mayStartPlanning = (
-  actor: Actor,
-  event: { assignedSalespersonId: string | null },
-) =>
-  can(actor, "events.write") &&
-  (actor.role === "admin" ||
-    actor.role === "sales_manager" ||
-    event.assignedSalespersonId === actor.userId);
-
 // The kitchen menu (FLOW-137): managers who edit events, and the Kitchen Lead, who
 // plans the quantities (Q-47).
 export const mayEditKitchenMenu = (actor: Actor) =>
@@ -343,6 +333,14 @@ export const mayEditKitchenMenu = (actor: Actor) =>
 // see the event searches, checks lines off, adds lines and removes their own
 // unchecked ones.
 export const managesPullList = (actor: Actor) => actor.role === "admin";
+
+// FLOW-606: only the Admin retries a failed preparation step.
+export const mayRetryPreparationStep = (actor: Actor) => actor.role === "admin";
+
+// FLOW-605: the Admin, the Sales Manager and the Salesperson add and remove pull
+// list lines and regenerate the lists; everyone else who pulls checks lines off.
+export const editsPullList = (actor: Actor) =>
+  managesPullList(actor) || actor.role === "sales_manager" || actor.role === "salesperson";
 
 // Production leads can see their event's full list; operational managers can
 // see all lists and respond to readiness checks.

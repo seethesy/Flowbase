@@ -24,7 +24,7 @@ import {
   updateKitchenLine,
 } from "../../records/kitchen/kitchen-menu";
 import { closeOutEvent, getCloseout } from "../../records/events/closeout";
-import { getPlanningProgress, startPlanning } from "../../records/events/planning";
+import { getPlanningProgress, retryPreparationStep } from "../../records/events/planning";
 import { previewPlanningRefresh, regeneratePlanningOutput } from "../../records/events/planning-refresh";
 import { listRentalRequests, updateRentalRequest } from "../../records/inventory/rental-requests";
 import { assignTruck, createTruck, getTruckLog, movePullLineToTruck, removeTruckAssignment, setTruckStatus } from "../../records/events/trucks";
@@ -41,7 +41,7 @@ import {
   updatePullLine,
 } from "../../records/events/pull-list";
 
-// Start planning, the pull list and the kitchen menu (FLOW-133/134/137), mounted at
+// Preparation steps, the pull list and the kitchen menu (FLOW-133/134/137), mounted at
 // /api/events. Anyone who can open the event reads; the records check who may edit.
 export function preparationRoutes(options: { withDb?: RunWithDb }) {
   const routes = new Hono<AppEnv>();
@@ -108,9 +108,12 @@ export function preparationRoutes(options: { withDb?: RunWithDb }) {
     const id = idParam(c, "Event");
     return c.json(await record(c, (db, actor) => getPlanningProgress(db, actor, id)));
   });
-  routes.post("/:id/planning/start", read, async (c) => {
+  // FLOW-606: the steps start on their own when the event reaches Closed; the
+  // Admin retries one that failed (from the event's History).
+  routes.post("/:id/planning/steps/:step/retry", read, async (c) => {
     const id = idParam(c, "Event");
-    return c.json(await record(c, (db, actor) => startPlanning(db, actor, id)));
+    const step = c.req.param("step");
+    return c.json(await record(c, (db, actor) => retryPreparationStep(db, actor, id, step)));
   });
   routes.post("/:id/planning/outputs/:kind/preview", read, async (c) => {
     const id = idParam(c, "Event");
@@ -177,14 +180,14 @@ export function preparationRoutes(options: { withDb?: RunWithDb }) {
     const id = idParam(c, "Event");
     const input = await parseBody(c, regenerateInputSchema);
     return c.json(
-      await record(c, (db, actor) => previewPullRegeneration(db, actor, id, input.discardEdits)),
+      await record(c, (db, actor) => previewPullRegeneration(db, actor, id, input)),
     );
   });
   routes.post("/:id/pull-list/regenerate", read, async (c) => {
     const id = idParam(c, "Event");
     const input = await parseBody(c, regenerateInputSchema);
     return c.json(
-      await record(c, (db, actor) => regeneratePullList(db, actor, id, input.discardEdits)),
+      await record(c, (db, actor) => regeneratePullList(db, actor, id, input)),
     );
   });
 
@@ -220,14 +223,14 @@ export function preparationRoutes(options: { withDb?: RunWithDb }) {
     const id = idParam(c, "Event");
     const input = await parseBody(c, regenerateInputSchema);
     return c.json(
-      await record(c, (db, actor) => previewKitchenRegeneration(db, actor, id, input.discardEdits)),
+      await record(c, (db, actor) => previewKitchenRegeneration(db, actor, id, input)),
     );
   });
   routes.post("/:id/kitchen-menu/regenerate", read, async (c) => {
     const id = idParam(c, "Event");
     const input = await parseBody(c, regenerateInputSchema);
     return c.json(
-      await record(c, (db, actor) => regenerateKitchenMenu(db, actor, id, input.discardEdits)),
+      await record(c, (db, actor) => regenerateKitchenMenu(db, actor, id, input)),
     );
   });
   return routes;

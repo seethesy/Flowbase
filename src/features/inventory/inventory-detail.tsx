@@ -506,7 +506,7 @@ function ServiceTaskTemplates({ itemId }: { itemId: string }) {
         <ul>
           {linked.map((template) => (
             <li key={template.id}>
-              <Link to="/tasks/templates">{template.name}</Link><T id="inventory-detail.service-task-templates.applied-when-planning-starts">: applied when planning starts</T>
+              <Link to="/tasks/templates">{template.name}</Link><T id="inventory-detail.service-task-templates.applied-when-planning-starts">: applied when the event is booked</T>
             </li>
           ))}
         </ul>

@@ -135,6 +135,50 @@
     "beo-list.table.version": [
       "version"
     ],
+    "beo-page.change-log.after-approval": [],
+    "beo-page.details.generated-from": [],
+    "beo-page.details.last-approved": [],
+    "beo-page.details.notes": [],
+    "beo-page.details.production-lead": [],
+    "beo-page.details.status": [],
+    "beo-page.details.title": [],
+    "beo-page.document.loading": [],
+    "beo-page.glance.changes-since-approval": [
+      "count"
+    ],
+    "beo-page.glance.client": [],
+    "beo-page.glance.event": [],
+    "beo-page.glance.guests": [],
+    "beo-page.glance.no-proposal": [],
+    "beo-page.glance.not-active": [],
+    "beo-page.glance.not-saved": [],
+    "beo-page.glance.not-the-source": [],
+    "beo-page.glance.open-active": [],
+    "beo-page.glance.proposal": [],
+    "beo-page.glance.saved": [
+      "date"
+    ],
+    "beo-page.glance.status": [],
+    "beo-page.glance.version": [],
+    "beo-page.glance.version-number": [
+      "number"
+    ],
+    "beo-page.glance.was-at-approval": [
+      "count"
+    ],
+    "beo-page.header.open-proposal": [],
+    "beo-page.more.download-pdf": [],
+    "beo-page.more.download-word": [],
+    "beo-page.more.more": [],
+    "beo-page.title": [
+      "event"
+    ],
+    "beo-page.versions.approved": [],
+    "beo-page.versions.none": [],
+    "beo-page.versions.title": [],
+    "beo-page.versions.version": [
+      "number"
+    ],
     "beo-print.structured.no-pdf": [],
     "beo-print.structured.open-pdf": [],
     "beo-schedule.beo-schedule.activity": [],
@@ -370,6 +414,26 @@
     "dashboard.home.view-all-staff": [],
     "dashboard.home.view-all-tasks": [],
     "dashboard.home.working-staff": [],
+    "document-page.change-log.empty": [],
+    "document-page.change-log.someone": [],
+    "document-page.change-log.title": [],
+    "document-page.client.none": [],
+    "document-page.client.organization": [],
+    "document-page.client.past-events": [
+      "count"
+    ],
+    "document-page.client.person": [],
+    "document-page.client.title": [],
+    "document-page.document.open-pdf": [],
+    "document-page.document.pages": [
+      "pages"
+    ],
+    "document-page.document.title": [],
+    "document-page.event.date": [],
+    "document-page.event.event": [],
+    "document-page.event.guests": [],
+    "document-page.event.title": [],
+    "document-page.event.venue": [],
     "documents.delete-confirm.delete": [],
     "documents.delete-confirm.title": [],
     "documents.download-menu.download": [],
@@ -427,6 +491,11 @@
     "event-activity.event-history-section.show-older-changes": [],
     "event-activity.event-history-section.someone": [],
     "event-activity.event-history-section.yes": [],
+    "event-activity.failed-preparation-steps.failed": [
+      "step"
+    ],
+    "event-activity.failed-preparation-steps.retry": [],
+    "event-beo.event-beo-page.back-to-beo": [],
     "event-beo.event-beo-page.back-to-event": [],
     "event-beo.event-beo-section.additional-notes": [],
     "event-beo.event-beo-section.address": [],
@@ -724,6 +793,10 @@
     ],
     "event-planning.rental-requests-section.status": [],
     "event-planning.rental-requests-section.vendor-rental-requests": [],
+    "event-preparation.added-tag.added": [],
+    "event-preparation.added-tag.title": [
+      "name"
+    ],
     "event-preparation.event-kitchen-menu-section.add-dish": [],
     "event-preparation.event-kitchen-menu-section.allergens": [
       "join"
@@ -754,6 +827,9 @@
     "event-preparation.event-kitchen-menu-section.print": [],
     "event-preparation.event-kitchen-menu-section.qty.placeholder": [],
     "event-preparation.event-kitchen-menu-section.regenerate-kitchen-menu": [],
+    "event-preparation.event-kitchen-menu-section.service-style": [
+      "style"
+    ],
     "event-preparation.event-kitchen-menu-section.servings": [
       "servings"
     ],
@@ -763,16 +839,17 @@
     "event-preparation.event-kitchen-menu-section.tbd.placeholder": [],
     "event-preparation.event-kitchen-menu-section.unassigned": [],
     "event-preparation.event-kitchen-menu-section.venue-arrival": [],
-    "event-preparation.event-planning-progress-section.planning": [],
-    "event-preparation.event-planning-progress-section.planning-hasn-t-started-starting": [],
-    "event-preparation.event-planning-progress-section.planning-is-complete": [],
-    "event-preparation.event-planning-progress-section.planning-outputs-need-review": [],
-    "event-preparation.event-planning-progress-section.refresh-progress": [],
-    "event-preparation.event-planning-progress-section.start-planning": [],
-    "event-preparation.event-planning-progress-section.start-planning-2": [],
-    "event-preparation.event-planning-progress-section.use-the-regenerate-button-in": [],
-    "event-preparation.event-planning-progress-section.will-move-to-preparation-and": [
-      "title"
+    "event-preparation.event-menu-card.add-dish": [],
+    "event-preparation.event-menu-card.dietary": [],
+    "event-preparation.event-menu-card.dish": [],
+    "event-preparation.event-menu-card.from-proposal": [
+      "version"
+    ],
+    "event-preparation.event-menu-card.regenerate": [],
+    "event-preparation.event-menu-card.remove": [],
+    "event-preparation.event-menu-card.servings": [],
+    "event-preparation.event-pull-list-section.all-count": [
+      "count"
     ],
     "event-preparation.event-pull-list-section.lines-added-hidden.one": [
       "count",
@@ -792,10 +869,10 @@
     "event-preparation.event-pull-list-section.no-pull-list-yet-start": [],
     "event-preparation.event-pull-list-section.nobody": [],
     "event-preparation.event-pull-list-section.nothing-to-pull": [],
-    "event-preparation.event-pull-list-section.of-lines-pulled-or-further": [
-      "linesCount"
-    ],
     "event-preparation.event-pull-list-section.print": [],
+    "event-preparation.event-pull-list-section.pull-date": [
+      "date"
+    ],
     "event-preparation.event-pull-list-section.pullers": [],
     "event-preparation.event-pull-list-section.pulling-starts-at": [
       "date",
@@ -804,7 +881,7 @@
     ],
     "event-preparation.event-pull-list-section.qty.placeholder": [],
     "event-preparation.event-pull-list-section.readiness-check-missing-schedule-pullers": [],
-    "event-preparation.event-pull-list-section.regenerate-pull-list": [],
+    "event-preparation.event-pull-list-section.regenerate": [],
     "event-preparation.event-pull-list-section.search.placeholder": [],
     "event-preparation.event-pull-list-section.setup-day": [],
     "event-preparation.event-pull-list-section.short": [
@@ -820,6 +897,9 @@
     "event-preparation.event-pull-list-section.tbd": [],
     "event-preparation.event-pull-list-section.tbd.placeholder": [],
     "event-preparation.event-pull-list-section.unload.placeholder": [],
+    "event-preparation.kitchen-print-sheet.service-style": [
+      "style"
+    ],
     "event-preparation.pull-add-row.add": [],
     "event-preparation.pull-add-row.item.placeholder": [],
     "event-preparation.pull-add-row.notes.placeholder": [],
@@ -837,12 +917,6 @@
     "event-preparation.pull-print-sheet.title": [
       "title"
     ],
-    "event-preparation.refresh-planning-output.cancel": [],
-    "event-preparation.refresh-planning-output.no-derived-values-changed-manual": [],
-    "event-preparation.refresh-planning-output.preview-regeneration": [
-      "replaceAll"
-    ],
-    "event-preparation.refresh-planning-output.regenerate": [],
     "event-preparation.regenerate-button.already-up-to-date-nothing": [],
     "event-preparation.regenerate-button.cancel": [],
     "event-preparation.regenerate-button.checking": [],
@@ -885,21 +959,14 @@
       "stamp"
     ],
     "event-proposals.event-proposals-section.signed-contracts": [],
-    "event-proposals.proposal-drawer.addendum": [],
-    "event-proposals.proposal-drawer.cancel": [],
     "event-proposals.proposal-drawer.card-last-4": [],
     "event-proposals.proposal-drawer.card-on-file": [],
-    "event-proposals.proposal-drawer.change-log": [],
     "event-proposals.proposal-drawer.client-signed-date": [],
     "event-proposals.proposal-drawer.client-signer": [],
     "event-proposals.proposal-drawer.created-in": [
       "proposalStageLabels"
     ],
     "event-proposals.proposal-drawer.current": [],
-    "event-proposals.proposal-drawer.current-version": [],
-    "event-proposals.proposal-drawer.current-version-approval": [
-      "status"
-    ],
     "event-proposals.proposal-drawer.edit-document": [],
     "event-proposals.proposal-drawer.i-confirm-the-pdf-shows": [],
     "event-proposals.proposal-drawer.lost": [
@@ -907,14 +974,11 @@
     ],
     "event-proposals.proposal-drawer.mark-lost": [],
     "event-proposals.proposal-drawer.marking-this-proposal-lost-is": [],
-    "event-proposals.proposal-drawer.method": [],
-    "event-proposals.proposal-drawer.move-to-stage": [],
     "event-proposals.proposal-drawer.no-versions-uploaded-yet": [],
     "event-proposals.proposal-drawer.none-yet": [],
     "event-proposals.proposal-drawer.notes": [],
     "event-proposals.proposal-drawer.proposal-details": [],
     "event-proposals.proposal-drawer.record-addendum-sent": [],
-    "event-proposals.proposal-drawer.record-as-sent": [],
     "event-proposals.proposal-drawer.record-booking": [],
     "event-proposals.proposal-drawer.record-signed-contract": [],
     "event-proposals.proposal-drawer.salesperson": [],
@@ -927,13 +991,6 @@
     "event-proposals.proposal-drawer.sent-date": [],
     "event-proposals.proposal-drawer.signed-contract-pdf-optional": [],
     "event-proposals.proposal-drawer.someone": [],
-    "event-proposals.proposal-drawer.stage": [],
-    "event-proposals.proposal-drawer.stage-history": [],
-    "event-proposals.proposal-drawer.stages-after-revisions-are-set": [],
-    "event-proposals.proposal-drawer.system": [],
-    "event-proposals.proposal-drawer.version": [
-      "currentVersion"
-    ],
     "event-proposals.proposal-drawer.version-2": [],
     "event-proposals.proposal-drawer.version-3": [
       "number"
@@ -1089,9 +1146,6 @@
     "events.event-detail.edit": [],
     "events.event-detail.event-details": [],
     "events.event-detail.internal": [],
-    "events.event-detail.needs-refresh-since": [
-      "date"
-    ],
     "events.event-detail.no-client": [],
     "events.event-detail.no-venue": [],
     "events.event-detail.notes": [],
@@ -2516,7 +2570,28 @@
       "number"
     ],
     "proposal-editor.word.read-only": [],
+    "proposal-more.approve": [],
+    "proposal-more.awaiting-approval": [],
+    "proposal-more.more": [],
+    "proposal-more.request-approval": [],
+    "proposal-more.review.description": [],
+    "proposal-more.review.title": [],
     "proposal-page.back": [],
+    "proposal-page.change-log.status": [],
+    "proposal-page.details.active": [],
+    "proposal-page.details.active-no": [],
+    "proposal-page.details.active-yes": [],
+    "proposal-page.details.sent": [],
+    "proposal-page.details.sent-on": [
+      "date",
+      "method"
+    ],
+    "proposal-page.details.signed-contract": [],
+    "proposal-page.details.signed-on": [
+      "date",
+      "signer"
+    ],
+    "proposal-page.details.status": [],
     "proposal-page.event.client": [],
     "proposal-page.event.date-and-times": [],
     "proposal-page.event.guests": [],
@@ -2527,7 +2602,25 @@
     "proposal-page.event.title": [],
     "proposal-page.event.type": [],
     "proposal-page.event.venue": [],
-    "proposal-page.for-event": [],
+    "proposal-page.glance.active": [],
+    "proposal-page.glance.addendum-sent": [
+      "date"
+    ],
+    "proposal-page.glance.built-from": [
+      "version"
+    ],
+    "proposal-page.glance.guests": [
+      "count"
+    ],
+    "proposal-page.glance.no-beo": [],
+    "proposal-page.glance.since": [
+      "date"
+    ],
+    "proposal-page.glance.version": [
+      "number"
+    ],
+    "proposal-page.header.open-beo": [],
+    "proposal-page.header.print": [],
     "proposal-page.lines.actions": [],
     "proposal-page.lines.add": [],
     "proposal-page.lines.grand-total": [],
@@ -2559,7 +2652,8 @@
     "proposal-page.toolbar.edit": [],
     "proposal-page.toolbar.new-from-template": [],
     "proposal-page.toolbar.save": [],
-    "proposal-page.toolbar.upload": [],
+    "proposal-page.toolbar.upload-new-version": [],
+    "proposal-page.versions.upload": [],
     "proposal-review.list-section.add-line": [
       "title"
     ],
@@ -2589,7 +2683,14 @@
     "proposal-review.proposal-review.staffing": [],
     "proposal-review.proposal-review.submit-for-approval": [],
     "proposal-review.source-select.view-source": [],
+    "proposal-status.cancel": [],
+    "proposal-status.lost.title": [],
+    "proposal-status.sent.date": [],
+    "proposal-status.sent.method": [],
+    "proposal-status.sent.save": [],
+    "proposal-status.sent.title": [],
     "proposals.active.badge": [],
+    "proposals.active.badge-header": [],
     "proposals.active.make-active": [],
     "proposals.delete.body": [
       "title"
@@ -4140,8 +4241,6 @@
     "labels.pay-type.",
     "labels.payment-method.",
     "labels.pipeline-status.",
-    "labels.planning-output-kind.",
-    "labels.planning-step-status.",
     "labels.production-type.",
     "labels.proposal-stage.",
     "labels.pull-list.",
@@ -4204,6 +4303,18 @@
     "approvals.queue": {
       "blocks": [
         "queue"
+      ],
+      "fieldCards": []
+    },
+    "beo.detail": {
+      "blocks": [
+        "at-a-glance",
+        "beo-facts",
+        "change-log",
+        "client",
+        "document",
+        "event",
+        "versions"
       ],
       "fieldCards": []
     },
@@ -4363,7 +4474,6 @@
         "lead-notes",
         "lead-payload",
         "lead-source",
-        "planning",
         "rental-requests",
         "tasks",
         "timeline",
@@ -4379,13 +4489,6 @@
         "schedule",
         "suggestions",
         "summary"
-      ],
-      "fieldCards": []
-    },
-    "events.preparation": {
-      "blocks": [
-        "progress",
-        "review"
       ],
       "fieldCards": []
     },
@@ -4629,12 +4732,13 @@
     },
     "proposals.detail": {
       "blocks": [
+        "at-a-glance",
+        "change-log",
+        "client",
         "document",
-        "history",
+        "event",
         "proposal-facts",
-        "review",
-        "versions",
-        "workflow"
+        "versions"
       ],
       "fieldCards": [
         "proposal-facts"

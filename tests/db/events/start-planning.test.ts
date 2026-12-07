@@ -19,7 +19,8 @@ import type { TruckLog } from "../../../shared/trucks";
 import type { BeoView } from "../../../shared/beo";
 import { insertItems, deleteItems } from "../../fixtures/inventory-tables";
 
-// Start planning, the pull list and the kitchen menu (FLOW-133/134/137) against the
+// An event's preparation steps (FLOW-133; FLOW-606: they run when it reaches
+// Closed), the pull list and the kitchen menu (FLOW-134/137, FLOW-605) against the
 // real database.
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
@@ -34,6 +35,7 @@ const people = {
   sue: "c0000000-0000-4000-8000-000000000004",
   kitchen: "c0000000-0000-4000-8000-000000000006",
   manager: "c0000000-0000-4000-8000-000000000002",
+  crew: "c0000000-0000-4000-8000-000000000007",
 };
 const as = (userId: string, role: Role, employmentType: Actor["employmentType"] = "full_time") => {
   const actor: Actor = { userId, role: employmentType === "part_time" ? "part_time_staff" : role, employmentType };
@@ -61,7 +63,6 @@ const as = (userId: string, role: Role, employmentType: Actor["employmentType"] 
 };
 const admin = as(people.admin, "admin");
 const sam = as(people.sam, "salesperson");
-const sue = as(people.sue, "salesperson");
 
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
@@ -182,11 +183,24 @@ const runJobs = async () => {
   await runDueJobs(db, registry, { maxAttempts: 1 });
   await runDueJobs(db, registry, { maxAttempts: 1 });
 };
+// FLOW-606: the salesperson moves the event to Closed (booked), which queues its
+// preparation steps.
+const close = async (eventId: string, who = sam) => {
+  await db.update(schema.events).set({ status: "negotiation" }).where(eq(schema.events.id, eventId));
+  await who.send("POST", `/api/events/${eventId}/status`, { status: "closed" });
+};
 const planned = async () => {
   const world = await seed();
-  await sam.send<PlanningProgress>("POST", `/api/events/${world.event.id}/planning/start`);
+  await close(world.event.id);
   await runJobs();
   return world;
+};
+// A Staff user who works the event (sees it) but doesn't edit pull lists.
+const crew = as(people.crew, "staff");
+const staffOn = async (eventId: string, userId: string) => {
+  const [shift] = await db.insert(schema.eventShifts).values({ eventId, kind: "event_day",
+    startsAt: new Date("2026-12-12T21:00:00.000Z"), endsAt: new Date("2026-12-13T04:00:00.000Z") }).returning();
+  await db.insert(schema.eventStaffSlots).values({ shiftId: shift.id, position: "Server", department: "service", assigneeId: userId });
 };
 const pullList = (eventId: string) => admin.send<PullList>("GET", `/api/events/${eventId}/pull-list`);
 const kitchen = (eventId: string) => admin.send<KitchenMenu>("GET", `/api/events/${eventId}/kitchen-menu`);
@@ -233,25 +247,27 @@ describe("FLOW-141 change propagation", () => {
       foodServiceStyle: current.foodServiceStyle, dressCode: current.dressCode,
       updatedAt: current.updatedAt,
     });
-    const progress = await admin.send<PlanningProgress>("GET", `/api/events/${event.id}/planning`);
-    expect(progress.staleOutputs.map((output) => output.kind)).toEqual(expect.arrayContaining(["pull_list", "requirements", "beo"]));
-    expect(progress.staleOutputs.every((output) => output.cause.includes("Guest count changed"))).toBe(true);
-    expect(await db.select().from(schema.jobs).where(eq(schema.jobs.type, "event:event.details_changed"))).toHaveLength(1);
+    const stale = () => db.select().from(schema.eventPlanningOutputs)
+      .where(and(eq(schema.eventPlanningOutputs.eventId, event.id), isNull(schema.eventPlanningOutputs.archivedAt)));
+    const outputs = await stale();
+    expect(outputs.map((output) => output.kind)).toEqual(expect.arrayContaining(["pull_list", "requirements", "beo"]));
+    expect(outputs.every((output) => output.cause.includes("Guest count changed"))).toBe(true);
+    // FLOW-606: nobody is notified to review them any more.
+    expect(await db.select().from(schema.jobs).where(eq(schema.jobs.type, "event:event.details_changed"))).toHaveLength(0);
     await admin.send("POST", `/api/events/${event.id}/pull-list/regenerate`, {});
     await admin.send("POST", `/api/events/${event.id}/pull-list/regenerate`, {});
-    const after = await admin.send<PlanningProgress>("GET", `/api/events/${event.id}/planning`);
-    expect(after.staleOutputs.some((output) => output.kind === "pull_list")).toBe(false);
+    expect((await stale()).some((output) => output.kind === "pull_list")).toBe(false);
     expect((await admin.send<RegeneratePreview>("POST", `/api/events/${event.id}/pull-list/regenerate/preview`, {})).upToDate).toBe(true);
-    const requirements = progress.staleOutputs.find((output) => output.kind === "requirements")!;
+    const requirements = outputs.find((output) => output.kind === "requirements")!;
     const preview = await admin.send<RegeneratePreview>("POST", `/api/events/${event.id}/planning/outputs/requirements/preview`, {});
     expect(Array.isArray(preview.changes)).toBe(true);
-    await admin.send("POST", `/api/events/${event.id}/planning/outputs/requirements/regenerate`, { expectedStaleAt: requirements.staleAt });
+    await admin.send("POST", `/api/events/${event.id}/planning/outputs/requirements/regenerate`, { expectedStaleAt: requirements.staleAt.toISOString() });
     expect((await admin.send<RegeneratePreview>("POST", `/api/events/${event.id}/planning/outputs/requirements/preview`, {})).upToDate).toBe(true);
   });
 });
 
 describe("FLOW-138 production schedules", () => {
-  it("applies service-offering tasks on planning start with event-relative dates", async () => {
+  it("applies service-offering tasks when the event is booked, with event-relative dates", async () => {
     const { event, proposal, data } = await seed();
     const [offering] = await insertItems(db, { kind: "service", name: "Large Balloon Arch" });
     made.items.push(offering.id);
@@ -264,7 +280,7 @@ describe("FLOW-138 production schedules", () => {
       name: "Large Balloon Arch build", matchCatalogId: offering.id,
       items: [{ title: "Build balloon arch", type: "production", offsetDays: -2, time: "09:00" }],
     }, 201);
-    await sam.send("POST", `/api/events/${event.id}/planning/start`);
+    await close(event.id);
     await runJobs();
     const [task] = await db.select().from(schema.tasks).where(and(eq(schema.tasks.eventId, event.id), eq(schema.tasks.type, "production")));
     expect(task.title).toBe("Build balloon arch");
@@ -274,13 +290,14 @@ describe("FLOW-138 production schedules", () => {
   });
 });
 
-describe("start planning (FLOW-133)", () => {
-  it("moves a Closed event to Preparation and queues one job per runnable step", async () => {
-    const { event } = await seed();
+describe("preparation steps (FLOW-133, FLOW-606)", () => {
+  it("queues one job per runnable step when the event reaches Closed, and leaves the status there", async () => {
+    const { event } = await seed("negotiation");
     const before = await admin.send<PlanningProgress>("GET", `/api/events/${event.id}/planning`);
-    expect(before).toMatchObject({ started: false, canStart: true });
-    const progress = await sam.send<PlanningProgress>("POST", `/api/events/${event.id}/planning/start`);
-    expect(progress.started).toBe(true);
+    expect(before).toMatchObject({ started: false, steps: [] });
+    await close(event.id);
+    const progress = await admin.send<PlanningProgress>("GET", `/api/events/${event.id}/planning`);
+    expect(progress).toMatchObject({ started: true, startedBy: people.sam, canRetry: true });
     expect(progress.steps.map((step) => [step.step, step.status])).toEqual([
       ["holds", "pending"],
       ["pull_list", "pending"],
@@ -291,23 +308,47 @@ describe("start planning (FLOW-133)", () => {
       ["calendar", "pending"],
     ]);
     const [row] = await db.select().from(schema.events).where(eq(schema.events.id, event.id));
-    expect(row.status).toBe("preparation");
+    expect(row.status).toBe("closed");
     const queued = await db.select().from(schema.jobs).where(eq(schema.jobs.type, "planning.step"));
     expect(queued).toHaveLength(7);
+    // Start planning is gone.
+    expect((await sam.call("POST", `/api/events/${event.id}/planning/start`)).status).toBe(404);
   });
 
-  it("refuses a second start, an event that isn't Closed, and someone else's event", async () => {
-    const { event } = await seed();
-    await sue.send("POST", `/api/events/${event.id}/planning/start`, {}, 404);
-    await sam.send("POST", `/api/events/${event.id}/planning/start`);
-    const again = await sam.call("POST", `/api/events/${event.id}/planning/start`);
-    expect(again.status).toBe(409);
+  it("makes no second set when the event is reopened and closed again, and Preparation starts nothing", async () => {
+    const { event } = await seed("negotiation");
+    await close(event.id);
     await runJobs();
+    await sam.send("POST", `/api/events/${event.id}/status`, { status: "negotiation" });
+    await sam.send("POST", `/api/events/${event.id}/status`, { status: "closed" });
+    await sam.send("POST", `/api/events/${event.id}/status`, { status: "preparation" });
+    await runJobs();
+    expect(await db.select().from(schema.jobs).where(eq(schema.jobs.type, "planning.step"))).toHaveLength(7);
     expect((await db.select().from(schema.beos).where(eq(schema.beos.eventId, event.id)))).toHaveLength(1);
     expect((await db.select().from(schema.eventPlanningSteps).where(eq(schema.eventPlanningSteps.eventId, event.id)))).toHaveLength(7);
+    expect(names(await pullList(event.id))).toHaveLength(4);
+
+    // Choosing Preparation on an event that never reached Closed starts nothing.
     const other = await seed("negotiation");
-    const early = await admin.call("POST", `/api/events/${other.event.id}/planning/start`);
-    expect(early.status).toBe(409);
+    await sam.send("POST", `/api/events/${other.event.id}/status`, { status: "preparation" });
+    expect((await admin.send<PlanningProgress>("GET", `/api/events/${other.event.id}/planning`)).started).toBe(false);
+  });
+
+  it("lets the Admin retry a step that failed, and nobody else", async () => {
+    const { event } = await planned();
+    const where = and(eq(schema.eventPlanningSteps.eventId, event.id), eq(schema.eventPlanningSteps.step, "pull_list"));
+    await db.update(schema.eventPlanningSteps).set({ status: "failed", detail: "Synthetic failure." }).where(where);
+    const failed = await sam.send<PlanningProgress>("GET", `/api/events/${event.id}/planning`);
+    expect(failed.canRetry).toBe(false);
+    expect(failed.steps.find((step) => step.step === "pull_list")).toMatchObject({ status: "failed", detail: "Synthetic failure." });
+    expect((await sam.call("POST", `/api/events/${event.id}/planning/steps/pull_list/retry`)).status).toBe(403);
+    expect((await admin.call("POST", `/api/events/${event.id}/planning/steps/holds/retry`)).status).toBe(409);
+    expect((await admin.call("POST", `/api/events/${event.id}/planning/steps/nope/retry`)).status).toBe(404);
+    const retried = await admin.send<PlanningProgress>("POST", `/api/events/${event.id}/planning/steps/pull_list/retry`);
+    expect(retried.steps.find((step) => step.step === "pull_list")?.status).toBe("pending");
+    await runJobs();
+    const done = await admin.send<PlanningProgress>("GET", `/api/events/${event.id}/planning`);
+    expect(done.steps.find((step) => step.step === "pull_list")?.status).toBe("done");
   });
 
   it("generates the pull list and the kitchen menu from the mapped proposal and finishes every step", async () => {
@@ -378,6 +419,83 @@ describe("start planning (FLOW-133)", () => {
   });
 });
 
+// FLOW-605: salespeople add and remove dishes and pull list lines; Regenerate (the
+// Event page's, restoreRemoved) brings removed generated ones back and keeps hand
+// edits and hand-added lines.
+describe("event menu and pull list edits (FLOW-605)", () => {
+  const manager = as(people.manager, "sales_manager");
+  const lineNamed = (list: PullList, name: string) => list.lists.flatMap((g) => g.lines).find((l) => l.name === name);
+  const regenerate = { restoreRemoved: true };
+
+  it("lets a Salesperson remove a generated pull line that Regenerate brings back (AC3)", async () => {
+    const { event } = await planned();
+    const path = `/api/events/${event.id}/pull-list`;
+    const glass = lineNamed(await sam.send<PullList>("GET", path), "Coupe glass")!;
+    expect(glass).toMatchObject({ canRemove: true, generated: true, addedBy: null });
+    let list = await sam.send<PullList>("POST", `${path}/lines/${glass.id}/archive`, {});
+    expect(lineNamed(list, "Coupe glass")).toBeUndefined();
+    const preview = await sam.send<RegeneratePreview>("POST", `${path}/regenerate/preview`, regenerate);
+    expect(preview.changes.map((c) => [c.kind, c.label])).toContainEqual(["changed", "Coupe glass"]);
+    list = await sam.send<PullList>("POST", `${path}/regenerate`, regenerate);
+    expect(lineNamed(list, "Coupe glass")).toMatchObject({ quantity: 6, generated: true });
+  });
+
+  it("keeps a line a Salesperson added by hand, shows who added it, and updates automatic quantities (AC4)", async () => {
+    const { event, proposal, data } = await planned();
+    const path = `/api/events/${event.id}/pull-list`;
+    const games = await rental("Lawn games set", "decor");
+    let list = await sam.send<PullList>("POST", `${path}/lines`, { list: "rental", itemId: games.id, quantity: 1 }, 201);
+    expect(lineNamed(list, "Lawn games set")).toMatchObject({ generated: false, addedBy: "Synthetic sam", canRemove: true });
+    const lines = data.lines.map((l) => (l.id === "L1" ? { ...l, quantity: 14 } : l));
+    await db.update(schema.proposalMappings).set({ data: { ...data, lines } }).where(eq(schema.proposalMappings.proposalId, proposal.id));
+    list = await manager.send<PullList>("POST", `${path}/regenerate`, regenerate);
+    expect(lineNamed(list, "Lawn games set")).toMatchObject({ quantity: 1, generated: false });
+    expect(lineNamed(list, "Gold chair")?.quantity).toBe(14);
+  });
+
+  it("adds a dish from the recipe book that shows Added and survives Regenerate, and restores a removed one (AC2)", async () => {
+    const { event, dish } = await planned();
+    const [sliders] = await db.insert(schema.recipes).values({ name: "Late-night sliders", category: "Late night", dietaryTags: ["Halal"] }).returning();
+    made.recipes.push(sliders.id);
+    const path = `/api/events/${event.id}/kitchen-menu`;
+    let menu = await sam.send<KitchenMenu>("POST", `${path}/lines`, { recipeId: sliders.id, plannedQuantity: 80 }, 201);
+    const all = () => menu.courses.flatMap((course) => course.lines);
+    expect(all().find((line) => line.name === "Late-night sliders")).toMatchObject({ generated: false, addedBy: "Synthetic sam", dietaryTags: ["Halal"] });
+    expect(menu).toMatchObject({ proposalVersion: 1, canEdit: true });
+    const rib = all().find((line) => line.recipeId === dish.id)!;
+    menu = await sam.send<KitchenMenu>("POST", `${path}/lines/${rib.id}/archive`, {});
+    expect(all().some((line) => line.recipeId === dish.id)).toBe(false);
+    menu = await sam.send<KitchenMenu>("POST", `${path}/regenerate`, regenerate);
+    expect(all().map((line) => line.name).sort()).toEqual(["Late-night sliders", "Short rib"]);
+  });
+
+  it("gives a Staff user on the event no add, remove or Regenerate, enforced by the API (AC5)", async () => {
+    const { event } = await planned();
+    await staffOn(event.id, people.crew);
+    await setPullers(event.id, "rental", [people.crew]);
+    const path = `/api/events/${event.id}/pull-list`;
+    const view = await crew.send<PullList>("GET", path);
+    expect(view.can).toEqual({ manage: false, edit: false, add: false, check: true });
+    expect(view.lists.map((each) => each.list)).toEqual(["rental"]);
+    const chair = lineNamed(view, "Gold chair")!;
+    expect(chair.canRemove).toBe(false);
+    const refused: [string, string, unknown][] = [
+      ["POST", `${path}/lines`, { list: "rental", name: "Synthetic rug" }],
+      ["POST", `${path}/lines/${chair.id}/archive`, {}],
+      ["POST", `${path}/regenerate`, regenerate],
+      ["POST", `${path}/regenerate/preview`, regenerate],
+    ];
+    for (const [method, url, body] of refused)
+      expect((await crew.call(method, url, body)).status, `${method} ${url}`).toBe(403);
+    // Pullers keep checking lines off.
+    const checked = await crew.send<PullList>("POST", `${path}/lines/${chair.id}/status`, { status: "pulled" });
+    expect(lineNamed(checked, "Gold chair")?.status).toBe("pulled");
+    const menu = await crew.send<KitchenMenu>("GET", `/api/events/${event.id}/kitchen-menu`);
+    expect(menu.canEdit).toBe(false);
+    expect((await crew.call("POST", `/api/events/${event.id}/kitchen-menu/regenerate`, regenerate)).status).toBe(403);
+  });
+});
+
 describe("pull list (FLOW-134)", () => {
   it("records who moved a line along and when, for anyone on the event", async () => {
     const { event } = await planned();
@@ -444,72 +562,37 @@ describe("pull list (FLOW-134)", () => {
   });
 });
 
-// FLOW-479: only the Admin builds the pull list; anyone else who can see the
-// event adds lines, checks them off and removes their own unchecked lines.
-describe("pull list access (FLOW-479)", () => {
+// FLOW-479: only the Admin builds the pull list (schedule, pullers, line details).
+// FLOW-605: the Sales Manager and Salesperson add, remove and regenerate too.
+describe("pull list access (FLOW-479, FLOW-605)", () => {
   const manager = as(people.manager, "sales_manager");
   const lineNamed = (list: PullList, name: string) => list.lists.flatMap((g) => g.lines).find((l) => l.name === name)!;
 
-  it("gives the Admin every tool and a Sales Manager with Events write the staff view", async () => {
+  it("gives the Admin every tool and a Sales Manager the edit tools on every list", async () => {
     const { event } = await planned();
-    await setPullers(event.id, "rental", [people.manager]);
     const own = await pullList(event.id);
-    expect(own.can).toEqual({ manage: true, add: true, check: true });
+    expect(own.can).toEqual({ manage: true, edit: true, add: true, check: true });
     expect(own.lists.flatMap((g) => g.lines).every((l) => l.canRemove)).toBe(true);
     const view = await manager.send<PullList>("GET", `/api/events/${event.id}/pull-list`);
-    expect(view.can).toEqual({ manage: false, add: true, check: true });
-    // Generated lines count as added by nobody.
-    expect(view.lists.flatMap((g) => g.lines).some((l) => l.canRemove)).toBe(false);
+    expect(view.can).toEqual({ manage: false, edit: true, add: true, check: true });
+    expect(view.lists.map((each) => each.list)).toEqual(["rental", "bar", "misc"]);
+    expect(view.lists.flatMap((g) => g.lines).every((l) => l.canRemove)).toBe(true);
   });
 
-  it("lets staff add lines, check them off and remove their own line until it is checked", async () => {
-    const { event } = await planned();
-    await setPullers(event.id, "misc", [people.manager, people.sam]);
-    const path = `/api/events/${event.id}/pull-list`;
-    const candles = await rental("Candles", "decor");
-    await manager.send("POST", `${path}/lines`, { list: "misc", itemId: candles.id, quantity: 24 }, 201);
-    let list = await manager.send<PullList>("POST", `${path}/lines`, { list: "misc", name: "Balloon arch kit", quantity: 2, notes: "front door" }, 201);
-    const arch = lineNamed(list, "Balloon arch kit");
-    expect(arch).toMatchObject({ itemId: null, notes: "front door", canRemove: true });
-    expect(lineNamed(list, "Candles")).toMatchObject({ itemId: candles.id, canRemove: true });
-    const [row] = await db.select().from(schema.pullListLines).where(eq(schema.pullListLines.id, arch.id));
-    expect(row.createdBy).toBe(people.manager);
-
-    // Checked: no longer theirs to remove.
-    list = await manager.send<PullList>("POST", `${path}/lines/${arch.id}/status`, { status: "pulled" });
-    expect(lineNamed(list, "Balloon arch kit")).toMatchObject({ status: "pulled", canRemove: false });
-    expect((await manager.call("POST", `${path}/lines/${arch.id}/archive`, {})).status).toBe(403);
-    list = await manager.send<PullList>("POST", `${path}/lines/${arch.id}/status`, { status: "to_pull" });
-    expect(lineNamed(list, "Balloon arch kit").canRemove).toBe(true);
-
-    // Someone else's line: no remove control and 403; the Admin removes any line.
-    const samView = await sam.send<PullList>("GET", path);
-    expect(lineNamed(samView, "Balloon arch kit").canRemove).toBe(false);
-    expect((await sam.call("POST", `${path}/lines/${arch.id}/archive`, {})).status).toBe(403);
-    list = await manager.send<PullList>("POST", `${path}/lines/${arch.id}/archive`, {});
-    expect(list.lists.flatMap((g) => g.lines).some((l) => l.name === "Balloon arch kit")).toBe(false);
-    list = await admin.send<PullList>("POST", `${path}/lines/${lineNamed(list, "Candles").id}/archive`, {});
-    expect(list.lists.flatMap((g) => g.lines).some((l) => l.name === "Candles")).toBe(false);
-  });
-
-  it("refuses staff the Admin's actions (403) and changes nothing", async () => {
+  it("refuses a Sales Manager the Admin's actions (403) and changes nothing", async () => {
     const { event } = await planned();
     await setPullers(event.id, "rental", [people.manager]);
     await setPullers(event.id, "misc", [people.manager]);
     const path = `/api/events/${event.id}/pull-list`;
     const before = await pullList(event.id);
     const chair = lineNamed(before, "Gold chair");
-    const added = lineNamed(await admin.send<PullList>("POST", `${path}/lines`, { list: "misc", name: "Synthetic urn" }, 201), "Synthetic urn");
+    await admin.send<PullList>("POST", `${path}/lines`, { list: "misc", name: "Synthetic urn" }, 201);
     const refused: [string, string, unknown][] = [
       ["PUT", `${path}/pullers`, { list: "rental", userIds: [people.manager] }],
       ["PUT", `${path}/schedule`, { date: "2026-12-10", time: "09:30" }],
-      ["POST", `${path}/regenerate`, { discardEdits: true }],
-      ["POST", `${path}/regenerate/preview`, {}],
       ["PATCH", `${path}/lines/${chair.id}`, { quantity: 99 }],
       ["PATCH", `${path}/lines/${chair.id}`, { notes: "changed" }],
       ["PATCH", `${path}/lines/${chair.id}`, { list: "misc" }],
-      ["POST", `${path}/lines/${chair.id}/archive`, {}],
-      ["POST", `${path}/lines/${added.id}/archive`, {}],
       ["POST", `${path}/lines`, { list: "misc", name: "Rug", unload: "Bar" }],
       ["POST", `${path}/lines`, { list: "misc", name: "Rug", setupDay: true }],
     ];
@@ -524,46 +607,43 @@ describe("pull list access (FLOW-479)", () => {
   });
 });
 
-// FLOW-492: a non-Admin sees and works on only the lists they pull; the Admin on every list.
+// FLOW-492: anyone else sees and works on only the lists they pull; the Admin
+// (and, FLOW-605, the Sales Manager and Salesperson) on every list.
 describe("pull list pullers' access (FLOW-492)", () => {
   const manager = as(people.manager, "sales_manager");
   const lists = (list: PullList) => list.lists.map((each) => each.list);
 
-  it("sends a non-Admin only the lists they pull, and the Admin all three", async () => {
+  it("sends a puller only the lists they pull, and editors all three", async () => {
     const { event } = await planned();
+    await staffOn(event.id, people.crew);
     const path = `/api/events/${event.id}/pull-list`;
-    expect(lists(await manager.send<PullList>("GET", path))).toEqual([]);
-    await setPullers(event.id, "bar", [people.manager]);
-    const view = await manager.send<PullList>("GET", path);
+    expect(lists(await crew.send<PullList>("GET", path))).toEqual([]);
+    await setPullers(event.id, "bar", [people.crew]);
+    const view = await crew.send<PullList>("GET", path);
     expect(lists(view)).toEqual(["bar"]);
     expect(view.tbdCount).toBe(0);
-    expect(lists(await sam.send<PullList>("GET", path))).toEqual([]);
+    expect(lists(await sam.send<PullList>("GET", path))).toEqual(["rental", "bar", "misc"]);
+    expect(lists(await manager.send<PullList>("GET", path))).toEqual(["rental", "bar", "misc"]);
     expect(lists(await pullList(event.id))).toEqual(["rental", "bar", "misc"]);
   });
 
-  it("refuses a non-puller's line changes (403) and lets the puller work on their own list", async () => {
+  it("refuses a non-puller's check (403) and lets the puller check off lines on their own list", async () => {
     const { event } = await planned();
+    await staffOn(event.id, people.crew);
     const path = `/api/events/${event.id}/pull-list`;
     const chair = (await pullList(event.id)).lists.flatMap((g) => g.lines).find((l) => l.name === "Gold chair")!;
     expect(chair.list).toBe("rental");
-    await setPullers(event.id, "bar", [people.manager]);
-    const refused: [string, string, unknown][] = [
-      ["POST", `${path}/lines/${chair.id}/status`, { status: "pulled" }],
-      ["POST", `${path}/lines/${chair.id}/archive`, {}],
-      ["POST", `${path}/lines`, { list: "rental", name: "Synthetic rug" }],
-    ];
-    for (const [method, url, body] of refused) {
-      expect((await manager.call(method, url, body)).status, `${method} ${url}`).toBe(403);
-      expect((await sam.call(method, url, body)).status, `${method} ${url}`).toBe(403);
-    }
+    await setPullers(event.id, "bar", [people.crew]);
+    expect((await crew.call("POST", `${path}/lines/${chair.id}/status`, { status: "pulled" })).status).toBe(403);
     const [row] = await db.select().from(schema.pullListLines).where(eq(schema.pullListLines.id, chair.id));
     expect(row.status).toBe("to_pull");
-    const added = await manager.send<PullList>("POST", `${path}/lines`, { list: "bar", name: "Synthetic ice bins", quantity: 2 }, 201);
+    const added = await admin.send<PullList>("POST", `${path}/lines`, { list: "bar", name: "Synthetic ice bins", quantity: 2 }, 201);
     const bins = added.lists.flatMap((g) => g.lines).find((l) => l.name === "Synthetic ice bins")!;
-    const checked = await manager.send<PullList>("POST", `${path}/lines/${bins.id}/status`, { status: "pulled" });
+    const checked = await crew.send<PullList>("POST", `${path}/lines/${bins.id}/status`, { status: "pulled" });
     expect(checked.lists.flatMap((g) => g.lines).find((l) => l.id === bins.id)?.status).toBe("pulled");
-    // The Admin works on every list without being a puller.
+    // The Admin and the Salesperson work on every list without being pullers.
     await admin.send("POST", `${path}/lines/${chair.id}/status`, { status: "pulled" });
+    await sam.send("POST", `${path}/lines/${chair.id}/status`, { status: "to_pull" });
   });
 
   it("shows pull entries in Production only to the Admin and that list's pullers", async () => {
@@ -661,7 +741,7 @@ describe("event ingredient requirements (FLOW-135/225)", () => {
     made.items.push(chicken.id);
     await db.insert(schema.inventoryConsumableDetails).values({ itemId: chicken.id, purchaseUnit: "each" });
     await db.insert(schema.recipeLines).values({ recipeId: dish.id, itemId: chicken.id, quantity: 1, unit: "each" });
-    await sam.send("POST", `/api/events/${event.id}/planning/start`);
+    await close(event.id);
     await runJobs();
     const line = (await kitchen(event.id)).courses[0].lines[0];
     expect(line.plannedQuantity).toBe(120);
@@ -720,7 +800,7 @@ describe("event supply requirements (FLOW-135/225)", () => {
       id: "L7", kind: "supply", section: "Supplies", name: napkin.name, notes: "", quantity: null,
       sourceBlockId: null, catalogId: napkin.id, notTracked: false,
     }] } }).where(eq(schema.proposalMappings.proposalId, proposal.id));
-    await sam.send("POST", `/api/events/${event.id}/planning/start`);
+    await close(event.id);
     await runJobs();
     const rows = await db.select().from(schema.eventRequirements).where(and(
       eq(schema.eventRequirements.eventId, event.id), eq(schema.eventRequirements.source, "supply"),

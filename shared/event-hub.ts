@@ -13,8 +13,6 @@ export const hubSectionSchema = z.enum([
   // see the event's financials.
   "payments",
   "beo",
-  // Start-planning progress and regenerate (FLOW-133).
-  "planning",
   "pull_list",
   // The kitchen's view of the event (FLOW-137).
   "kitchen_menu",

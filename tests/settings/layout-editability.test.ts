@@ -158,10 +158,10 @@ describe("live-edit editability coverage (FLOW-392)", () => {
     expect(blockPartKind("notes.doc", "note")).toBe("notes");
   });
 
-  it("makes the event planning, BEO, closeout and payments cards cards of parts (FLOW-532 AC3)", () => {
-    for (const key of ["events.detail/rental-pull-list", "events.detail/bar-pull-list", "events.operations/planning", "events.operations/trucks",
-      "events.beo/summary", "events.beo/timeline", "events.closeout/finish", "events.closeout/pull-list", "events.preparation/progress",
-      "events.staff/shifts", "events.timeline/timeline", "events.trucks/assignments", "events.payments/summary", "events.payments/received",
+  it("makes the BEO, closeout and payments cards cards of parts (FLOW-532 AC3)", () => {
+    for (const key of ["events.detail/rental-pull-list", "events.detail/bar-pull-list", "events.operations/trucks",
+      "events.beo/summary", "events.beo/timeline", "events.closeout/finish", "events.closeout/pull-list", "events.staff/shifts",
+      "events.timeline/timeline", "events.trucks/assignments", "events.payments/summary", "events.payments/received",
       "inventory.detail/planning", "inventory.detail/stock", "calendar.page/calendar", "production.overview/days"])
       expect(partBlocks[key], key).toBeTruthy();
     expect(blockPartKind("placeholder.page", "content")).toBeNull();

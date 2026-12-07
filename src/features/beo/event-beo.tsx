@@ -135,7 +135,7 @@ export function EventBeoSection({
             {data.status && <span className={`badge ${data.status === "approved" ? "success" : "neutral"}`}><LabelT id="labels.beo-status" value={data.status}>{beoStatusLabels[data.status]}</LabelT></span>}
             {!standalone && data.id && (
               <Button variant="outline" asChild>
-                <Link to={`/events/${event.id}/beo/${data.id}`}><T id="event-beo.structured.open-editor">Open BEO editor</T></Link>
+                <Link to={`/events/${event.id}/beo/${data.id}/edit`}><T id="event-beo.structured.open-editor">Open BEO editor</T></Link>
               </Button>
             )}
             <SavedPdfLink eventId={event.id} url={data.savedPdf?.url ?? null} />
@@ -351,7 +351,7 @@ export function EventBeoSection({
     ),
     pull_lists: (
       <>
-        {(content.pullLists ?? []).length === 0 && <p className="muted"><T id="event-beo.event-beo-section.no-pull-list-yet">No pull list yet. It is built when planning starts.</T></p>}
+        {(content.pullLists ?? []).length === 0 && <p className="muted"><T id="event-beo.event-beo-section.no-pull-list-yet">No pull list yet. It is built when the event is booked.</T></p>}
         {(content.pullLists ?? []).map((list) => (
           <div key={list.location} className="table-scroll">
             <h4>{list.location}</h4>
@@ -565,10 +565,11 @@ export function EventBeoSection({
   );
 }
 
-// The BEO's own page, /events/<event id>/beo/<beo id> (FLOW-221): the same order as
-// the event hub shows, on a screen where time is credited to the BEO with the BEO
-// editing activity. The beo id in the address must belong to the event.
-export function EventBeoPage() {
+// The BEO editor, /events/<event id>/beo/<beo id>/edit (FLOW-612): the BEO
+// page's Open BEO editor lands here. A structured BEO opens FLOW-615's editor;
+// a classic or imported one its parts, as before. Time here is credited to the
+// BEO as BEO editing (FLOW-221). The beo id in the address must belong to the event.
+export function EventBeoEditorPage() {
   const { id = "", beoId = "" } = useParams();
   const event = useResource(["beo-page-event", id], async () => {
     try {
@@ -582,8 +583,8 @@ export function EventBeoPage() {
   });
   const beo = useResource(["event-beo", id], () => beoApi.get(id));
   const back = (
-    <TrailBackLink to={`/events/${id}`}>
-      <T id="event-beo.event-beo-page.back-to-event">← Back to event</T>
+    <TrailBackLink to={`/events/${id}/beo/${beoId}`}>
+      <T id="event-beo.event-beo-page.back-to-beo">← Back to BEO</T>
     </TrailBackLink>
   );
   if (event.error || beo.error)

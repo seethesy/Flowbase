@@ -22,14 +22,27 @@ export function AtAGlance({ source, row, values = {}, sublines = {}, labels = {}
   // rental price): its tile is left out and the others share the row (FLOW-607).
   const fields = glanceFields(source, layout?.doc?.glance)
     .filter((field) => actor && canReadField(actor, source, field) && values[field] !== null);
+  return <GlanceTiles tiles={fields.map((field) => ({
+    key: field,
+    label: source === "events" && field === "date" ? <T id="glance.when">When</T> : labels[field] ?? <FieldLabel source={source} field={field} />,
+    value: values[field] ?? <FieldValue source={source} field={field} row={row} />,
+    subline: sublines[field],
+  }))} />;
+}
+
+// The tiles themselves, also for a page with no record source (the BEO page,
+// FLOW-612; the invoice and order list pages, FLOW-607/610), which shows a
+// fixed set. A record with fewer facts shows fewer tiles, which share the row.
+export type GlanceTile = { key: string; label: ReactNode; value: ReactNode; subline?: ReactNode };
+export function GlanceTiles({ tiles }: { tiles: readonly GlanceTile[] }) {
   return <section className="at-a-glance" aria-label="At a glance">
     <h2 className="sr-only"><T id="glance.title">At a glance</T></h2>
     <div className="glance-tiles">
-      {fields.map((field) => <div className="glance-tile" key={field} data-glance={field}>
+      {tiles.map((tile) => <div className="glance-tile" key={tile.key} data-glance={tile.key}>
         {/* FLOW-599: the shared label and value looks; a status is its bubble (FLOW-597). */}
-        <small className="field-label">{source === "events" && field === "date" ? <T id="glance.when">When</T> : labels[field] ?? <FieldLabel source={source} field={field} />}</small>
-        <strong className="field-value">{values[field] ?? <FieldValue source={source} field={field} row={row} />}</strong>
-        {sublines[field] && <span>{sublines[field]}</span>}
+        <small className="field-label">{tile.label}</small>
+        <strong className="field-value">{tile.value}</strong>
+        {tile.subline && <span>{tile.subline}</span>}
       </div>)}
     </div>
   </section>;

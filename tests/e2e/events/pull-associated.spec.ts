@@ -39,7 +39,7 @@ test("regenerating adds drinks and associated items, asks for a Subitem and offe
   await page.goto(`/#/events/${fallGala().id}`);
   const rental = page.locator('[data-pull-list="rental"]');
   await rental.getByRole("heading", { name: "Rental Pull List" }).scrollIntoViewIfNeeded();
-  await rental.getByRole("button", { name: "Regenerate pull list" }).click();
+  await rental.getByRole("button", { name: "Regenerate", exact: true }).click();
   await expect(rental.getByRole("region", { name: "Regeneration preview" })).toContainText("Wine Glass – Stemless");
   await rental.getByRole("region", { name: "Regeneration preview" }).getByRole("button", { name: "Regenerate", exact: true }).click();
 
@@ -60,7 +60,7 @@ test("regenerating adds drinks and associated items, asks for a Subitem and offe
   await choose(rental.getByRole("combobox", { name: "Subitem of Chafing Dish" }), six.id);
   await expect(rental.getByLabel("Quantity of Chafing Dish – 6 foot")).toHaveValue("1");
   await expect(rental.locator('[data-warning="subitem"]')).toHaveCount(0);
-  await rental.getByRole("button", { name: "Regenerate pull list" }).click();
+  await rental.getByRole("button", { name: "Regenerate", exact: true }).click();
   await expect(rental.getByRole("region", { name: "Regeneration preview" })).toContainText("Already up to date");
   await page.reload();
   await expect(page.locator('[data-pull-list="rental"]').getByLabel("Quantity of Chafing Dish – 6 foot")).toHaveValue("1");

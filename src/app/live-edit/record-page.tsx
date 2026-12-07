@@ -12,18 +12,5 @@ export function RecordPageLayout({ pageKey, children }: { pageKey: string; child
 }
 
 // At a glance tiles for a record with no field registry source (an invoice,
-// an order list, FLOW-607/610): the same tiles as the At a glance organizer
-// (FLOW-600), in a fixed order. A record with fewer facts shows fewer tiles,
-// which share the row; no filler tiles.
-export type GlanceTile = { key: string; label: ReactNode; value: ReactNode; sub?: ReactNode };
-export function GlanceTiles({ tiles }: { tiles: GlanceTile[] }) {
-  return <section className="at-a-glance" aria-label="At a glance">
-    <div className="glance-tiles">
-      {tiles.map((tile) => <div className="glance-tile" key={tile.key} data-glance={tile.key}>
-        <small className="field-label">{tile.label}</small>
-        <strong className="field-value">{tile.value}</strong>
-        {tile.sub && <span>{tile.sub}</span>}
-      </div>)}
-    </div>
-  </section>;
-}
+// an order list, FLOW-607/610) are the shared GlanceTiles (FLOW-612).
+export { GlanceTiles, type GlanceTile } from "./glance";

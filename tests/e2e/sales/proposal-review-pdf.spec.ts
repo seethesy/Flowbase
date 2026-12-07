@@ -1,3 +1,4 @@
+import { choose } from "../dropdown";
 import { Buffer } from "node:buffer";
 import { eq } from "drizzle-orm";
 import { test, expect } from "../auth-fixture";
@@ -24,7 +25,9 @@ test("a PDF-only proposal version opens the review with its fields filled (FLOW-
   });
   await page.route(/proposal\.pdf\?/, (route) => route.fulfill({ status: 200, body: pdf, contentType: PDF_TYPE, headers: { "access-control-allow-origin": "*" } }));
   await page.goto(`/#/proposals/${proposalId}`);
-  const main = page.locator("#main-content");
+  // FLOW-611: the review opens from More › Request approval.
+  await choose(page.getByRole("combobox", { name: "More" }), { label: "Request approval" });
+  const main = page.getByRole("dialog", { name: "Review the proposal for approval" });
   await expect(main.getByRole("heading", { name: "Review and map" })).toBeVisible();
   await expect(main.getByLabel("Client", { exact: true })).toHaveValue("Morgan Testwell");
   await expect(main.getByLabel("Email", { exact: true })).toHaveValue("morgan@example.test");

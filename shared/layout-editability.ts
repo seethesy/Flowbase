@@ -21,7 +21,7 @@ export const partKinds = {
   notes: "It holds rich text, written on the record itself.",
   files: "It holds files, uploaded and managed on the record.",
   photos: "It shows photos, managed in their gallery.",
-  planning: "It is planning or scheduling, worked out from other records.",
+  planning: "It is scheduling, worked out from other records.",
   report: "It is a report: each row adds up several records.",
   history: "It is a history, written as changes happen.",
   controls: "It holds filters, buttons or settings, not a list of records.",
@@ -144,10 +144,9 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("events.operations", "history", ["communication-log", "history"]),
   ...parts("events.operations", "mixed", ["lead-duplicates"]),
   ...parts("events.operations", "files", ["files"]),
-  ...parts("events.operations", "planning", ["equipment-holds", "rental-requests", "consumable-needs", "planning", "timeline", "trucks"]),
+  ...parts("events.operations", "planning", ["equipment-holds", "rental-requests", "consumable-needs", "timeline", "trucks"]),
   ...parts("events.payments", "no-source", ["received", "schedule", "suggestions"]),
   ...parts("events.payments", "report", ["summary"]),
-  ...parts("events.preparation", "planning", ["progress", "review"]),
   ...parts("events.staff", "report", ["breakdown"]),
   ...parts("events.staff", "planning", ["leads", "shifts"]),
   ...parts("events.timeline", "planning", ["suggestions", "timeline"]),
@@ -195,10 +194,17 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("marketing.socials", "notes", ["notes"]),
   ...parts("notifications.settings", "form", ["preferences"]),
   ...parts("production.overview", "planning", ["days", "readiness"]),
-  // FLOW-419: the proposal page (its facts card is a field card).
-  ...parts("proposals.detail", "form", ["document", "workflow", "review"]),
+  // FLOW-419: the proposal page (its facts card is a field card), laid out
+  // as Option A (FLOW-611).
+  ...parts("proposals.detail", "form", ["document"]),
   ...parts("proposals.detail", "files", ["versions"]),
-  ...parts("proposals.detail", "history", ["history"]),
+  ...parts("proposals.detail", "history", ["change-log"]),
+  ...parts("proposals.detail", "record", ["at-a-glance", "event", "client"]),
+  // FLOW-612: the BEO page, in the Proposal page's layout.
+  ...parts("beo.detail", "form", ["document"]),
+  ...parts("beo.detail", "files", ["versions"]),
+  ...parts("beo.detail", "history", ["change-log"]),
+  ...parts("beo.detail", "record", ["at-a-glance", "event", "client", "beo-facts"]),
   // FLOW-401: the proposal document editor.
   ...parts("proposals.editor", "form", ["document"]),
   // FLOW-515: Settings › Templates, the template list and the builder.

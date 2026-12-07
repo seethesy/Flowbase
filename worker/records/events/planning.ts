@@ -1,18 +1,19 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { Actor } from "../../../shared/access";
+import { mayRetryPreparationStep } from "../../../shared/policy";
 import {
   planningStepLabels,
+  planningStepSchema,
   planningSteps,
   type PlanningProgress,
   type PlanningStep,
 } from "../../../shared/planning";
-import { mayEditKitchenMenu, mayStartPlanning, can } from "../../../shared/policy";
 import { writeAudit } from "../../audit/log";
 import type { Db, DbLike } from "../../db/client";
-import { eventPlanning, eventPlanningOutputs, eventPlanningSteps } from "../../db/schema";
+import { eventPlanning, eventPlanningSteps } from "../../db/schema";
 import { ApiError } from "../../hono";
 import { enqueueJob, type JobRegistry } from "../../jobs/queue";
-import { advanceEventStatus, findVisibleEvent, lockVisibleEvent } from "./events";
+import { findVisibleEvent } from "./events";
 import { syncEventHolds } from "./holds";
 import { generateKitchenMenu } from "../kitchen/kitchen-menu";
 import { generatePullList } from "./pull-list";
@@ -21,9 +22,10 @@ import { applyMatchingProductionTemplates } from "../tasks/task-templates";
 import { ensureBeoDraft } from "../beo/beo";
 import { events } from "../../db/schema";
 
-// "Start planning" (FLOW-133). One confirmation moves a Closed event to Preparation
-// and queues one small job per step, so each stays inside the cron's CPU budget.
-// Each step has its own retryable, idempotent job.
+// An event's preparation steps (FLOW-133). FLOW-606: they run on their own, once,
+// when the event first reaches Closed; nobody presses a button. One small job per
+// step keeps each inside the cron's CPU budget; each is retryable and idempotent.
+// A failed step shows on the event's History with Retry for the Admin.
 
 export const PLANNING_STEP_JOB = "planning.step";
 
@@ -51,10 +53,15 @@ const runners: Partial<
     return `${created} production tasks created.`;
   },
   beo_draft: async (tx, eventId) => {
-    const [planning] = await tx.select({ startedBy: eventPlanning.startedBy })
+    // The person who closed the event owns the draft; when the system closed it,
+    // the event's salesperson.
+    const [run] = await tx.select({ startedBy: eventPlanning.startedBy })
       .from(eventPlanning).where(eq(eventPlanning.eventId, eventId));
-    if (!planning?.startedBy) throw new Error("Planning starter is missing.");
-    const created = await ensureBeoDraft(tx, planning.startedBy, eventId);
+    const [event] = await tx.select({ salesperson: events.assignedSalespersonId, createdBy: events.createdBy })
+      .from(events).where(eq(events.id, eventId));
+    const owner = run?.startedBy ?? event?.salesperson ?? event?.createdBy ?? null;
+    if (!owner) throw new Error("The event has no salesperson to own its BEO draft.");
+    const created = await ensureBeoDraft(tx, owner, eventId);
     return created ? "BEO draft created." : "BEO draft already exists.";
   },
   calendar: async (tx, eventId) => {
@@ -68,19 +75,20 @@ const runners: Partial<
 
 export const startsAsSkipped = (step: PlanningStep) => !runners[step];
 
+// The steps' progress: the History section lists a failed step, with Retry for
+// the Admin.
 export async function getPlanningProgress(
   db: Db,
   actor: Actor,
   eventId: string,
 ): Promise<PlanningProgress> {
-  const event = await findVisibleEvent(db, actor, eventId);
+  await findVisibleEvent(db, actor, eventId);
   const [run] = await db.select().from(eventPlanning).where(eq(eventPlanning.eventId, eventId));
   const rows = await db
     .select()
     .from(eventPlanningSteps)
     .where(eq(eventPlanningSteps.eventId, eventId))
     .orderBy(asc(eventPlanningSteps.createdAt));
-  const stale = await db.select().from(eventPlanningOutputs).where(and(eq(eventPlanningOutputs.eventId, eventId), isNull(eventPlanningOutputs.archivedAt)));
   const steps = planningSteps.flatMap((step) => {
     const row = rows.find((candidate) => candidate.step === step);
     if (!row) return [];
@@ -101,52 +109,65 @@ export async function getPlanningProgress(
     startedBy: run?.startedBy ?? null,
     steps,
     complete: steps.length > 0 && steps.every((s) => s.status === "done" || s.status === "skipped"),
-    canStart: !run && event.status === "closed" && mayStartPlanning(actor, event),
-    canRegenerate: can(actor, "events.write") || mayEditKitchenMenu(actor),
-    staleOutputs: stale.map((row) => ({ kind: row.kind, cause: row.cause, staleAt: row.staleAt.toISOString() })),
+    canRetry: mayRetryPreparationStep(actor),
   };
 }
 
-export async function startPlanning(db: Db, actor: Actor, eventId: string) {
+const stepJob = (eventId: string, step: PlanningStep, attempt = "") => ({
+  type: PLANNING_STEP_JOB,
+  payload: { eventId, step },
+  idempotencyKey: `${PLANNING_STEP_JOB}:${eventId}:${step}${attempt}`,
+});
+
+// FLOW-606: called inside the status change that moves an event to Closed. The
+// first time, it records the run and queues one job per step; after that it does
+// nothing, so reopening and closing again makes no second set. actor is null
+// when the system closed the event.
+export async function startEventPreparation(tx: DbLike, eventId: string, actor: Actor | null) {
+  const by = actor?.userId ?? null;
+  const [created] = await tx
+    .insert(eventPlanning)
+    .values({ eventId, startedBy: by, createdBy: by, updatedBy: by })
+    .onConflictDoNothing({ target: eventPlanning.eventId })
+    .returning();
+  if (!created) return false;
+  for (const step of planningSteps) {
+    const skipped = startsAsSkipped(step);
+    await tx.insert(eventPlanningSteps).values({
+      eventId,
+      step,
+      status: skipped ? "skipped" : "pending",
+      detail: skipped ? "Not available yet." : "",
+      completedAt: skipped ? new Date() : null,
+      createdBy: by,
+      updatedBy: by,
+    });
+    if (!skipped) await enqueueJob(tx, stepJob(eventId, step));
+  }
+  await writeAudit(tx, actor, {
+    entityType: "event_planning",
+    entityId: created.id,
+    action: "create",
+    before: null,
+    after: { eventId, startedAt: created.startedAt.toISOString() },
+  });
+  return true;
+}
+
+// Retry for the Admin on a step that failed (FLOW-606).
+export async function retryPreparationStep(db: Db, actor: Actor, eventId: string, rawStep: string) {
+  if (!mayRetryPreparationStep(actor)) throw new ApiError(403, "FORBIDDEN", "You don't have access to this.");
+  const parsed = planningStepSchema.safeParse(rawStep);
+  if (!parsed.success) throw new ApiError(404, "NOT_FOUND", "Step not found.");
+  const step = parsed.data;
   await findVisibleEvent(db, actor, eventId);
   await db.transaction(async (tx) => {
-    const event = await lockVisibleEvent(tx, actor, eventId);
-    if (!mayStartPlanning(actor, event))
-      throw new ApiError(403, "FORBIDDEN", "Only an Admin, a Sales Manager or the event's salesperson can start planning.");
-    const [run] = await tx.select().from(eventPlanning).where(eq(eventPlanning.eventId, eventId));
-    if (run) throw new ApiError(409, "ALREADY_STARTED", "Planning has already started for this event.");
-    if (event.status !== "closed")
-      throw new ApiError(409, "INVALID_TRANSITION", "Planning starts from a Closed event.");
-    await advanceEventStatus(tx, eventId, "preparation", "Planning started");
-    const [created] = await tx
-      .insert(eventPlanning)
-      .values({ eventId, startedBy: actor.userId, createdBy: actor.userId, updatedBy: actor.userId })
-      .returning();
-    for (const step of planningSteps) {
-      const skipped = startsAsSkipped(step);
-      await tx.insert(eventPlanningSteps).values({
-        eventId,
-        step,
-        status: skipped ? "skipped" : "pending",
-        detail: skipped ? "Not available yet." : "",
-        completedAt: skipped ? new Date() : null,
-        createdBy: actor.userId,
-        updatedBy: actor.userId,
-      });
-      if (!skipped)
-        await enqueueJob(tx, {
-          type: PLANNING_STEP_JOB,
-          payload: { eventId, step },
-          idempotencyKey: `${PLANNING_STEP_JOB}:${eventId}:${step}`,
-        });
-    }
-    await writeAudit(tx, actor, {
-      entityType: "event_planning",
-      entityId: created.id,
-      action: "create",
-      before: null,
-      after: { eventId, startedAt: created.startedAt.toISOString() },
-    });
+    const where = and(eq(eventPlanningSteps.eventId, eventId), eq(eventPlanningSteps.step, step));
+    const [row] = await tx.select().from(eventPlanningSteps).where(where).for("update");
+    if (!row) throw new ApiError(404, "NOT_FOUND", "Step not found.");
+    if (row.status !== "failed") throw new ApiError(409, "NOT_FAILED", "Only a step that failed can be retried.");
+    await tx.update(eventPlanningSteps).set({ status: "pending", detail: "", updatedBy: actor.userId }).where(where);
+    await enqueueJob(tx, stepJob(eventId, step, `:retry:${Date.now()}`));
   });
   return getPlanningProgress(db, actor, eventId);
 }

@@ -216,14 +216,14 @@ function InvoiceRecord({ invoice, replace, reload }: { invoice: Invoice; replace
       columns={{ above: ["at-a-glance"], columns: [["document", "adjustments", "payment-instructions"], ["client", "event", "payments", "history"]], weights: [2, 1] }}>
       <Block id="at-a-glance" name="At a glance" h={4}>
         <GlanceTiles tiles={[
-          { key: "client", label: <T id="invoices.glance.client">Client</T>, value: linkToClient, sub: kind },
-          { key: "event", label: <T id="invoices.glance.event">Event</T>, value: linkToEvent, sub: venue },
-          { key: "eventDate", label: <T id="invoices.glance.event-date">Event date</T>, value: formatBusinessWeekdayDate(invoice.eventDate), sub: daysFromToday(invoice.eventDate) },
-          { key: "total", label: <T id="invoices.glance.total">Total</T>, value: formatCents(figures.total), sub: method },
+          { key: "client", label: <T id="invoices.glance.client">Client</T>, value: linkToClient, subline: kind },
+          { key: "event", label: <T id="invoices.glance.event">Event</T>, value: linkToEvent, subline: venue },
+          { key: "eventDate", label: <T id="invoices.glance.event-date">Event date</T>, value: formatBusinessWeekdayDate(invoice.eventDate), subline: daysFromToday(invoice.eventDate) },
+          { key: "total", label: <T id="invoices.glance.total">Total</T>, value: formatCents(figures.total), subline: method },
           { key: "balanceDue", label: <T id="invoices.glance.balance-due">Balance due</T>, value: formatCents(figures.balanceDue),
-            sub: invoice.paidToDate > 0 ? <T id="invoices.glance.after-paid" values={{ amount: formatCents(invoice.paidToDate) }}>{"after {amount} paid"}</T> : null },
+            subline: invoice.paidToDate > 0 ? <T id="invoices.glance.after-paid" values={{ amount: formatCents(invoice.paidToDate) }}>{"after {amount} paid"}</T> : null },
           { key: "status", label: <T id="invoices.glance.status">Status</T>, value: <InvoiceStatus status={invoice.status} />,
-            sub: invoice.sentAt ? <T id="invoices.glance.sent-on" values={{ date: formatBusinessWeekdayDate(invoice.sentAt) }}>{"Sent {date}"}</T> : <T id="invoices.glance.not-sent">Not sent yet</T> },
+            subline: invoice.sentAt ? <T id="invoices.glance.sent-on" values={{ date: formatBusinessWeekdayDate(invoice.sentAt) }}>{"Sent {date}"}</T> : <T id="invoices.glance.not-sent">Not sent yet</T> },
         ]} />
       </Block>
       {/* The block keeps its id ("document") so a saved arrangement keeps its place. */}

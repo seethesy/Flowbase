@@ -67,7 +67,8 @@ async function storage(page: Page) {
     route.fulfill({ status: route.request().method() === "PUT" ? 200 : 404, headers: { "Access-Control-Allow-Origin": "*" } }));
 }
 
-const beoPage = () => `/#/events/${fallGala().id}/beo/${ids.beo}`;
+// FLOW-612: the BEO page's Open BEO editor lands on /edit.
+const beoPage = () => `/#/events/${fallGala().id}/beo/${ids.beo}/edit`;
 const section = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 
 test("a newer proposal version shows Proposal changed; Review changes lists it and keeps the timeline and custom sections (FLOW-521 AC3, FLOW-615 AC2)", async ({ page }) => {
