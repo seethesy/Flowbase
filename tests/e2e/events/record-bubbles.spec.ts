@@ -59,7 +59,7 @@ test("the event page shows its client as a bubble, reachable from the keyboard (
 test("the staff directory shows each name as a person bubble that opens the profile (AC2)", async ({ page }) => {
   const person = seedUsers.find((user) => user.role === "staff")!;
   await page.goto("/#/staff");
-  const row = page.getByRole("row", { name: new RegExp(person.name) });
+  const row = page.getByRole("row", { name: new RegExp(person.name.replace(/[()]/g, "\\$&")) });
   const personBubble = bubble(row, "person");
   await expect(personBubble).toHaveText(person.name);
   await personBubble.click();
@@ -94,7 +94,13 @@ test("1280×800 with the editor open: the event page's Client and Venue bubbles 
   await startEditing(page);
   await expect(clientBubble).toBeVisible();
   await expectNoCrowding(clientBubble.locator("xpath=.."));
+});
+
+test("1280×800 with the editor open: the events table's Client bubble isn't crowded", async ({ page }) => {
+  await seedRecords({ clients: [client], events: [event] });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/#/events/overview?date=${event.date}`);
+  await expect(bubble(page.locator(".calendar-events-table"), "client").first()).toBeVisible();
   await startEditing(page);
   await expectNoCrowding(page.locator(".calendar-events-table").getByRole("row", { name: /Fall gala/ }).getByRole("cell").filter({ has: bubble(page, "client") }));
 });

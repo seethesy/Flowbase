@@ -193,9 +193,12 @@ export function EventTable({
     { accessorKey: "title", header: "Event", cell: ({ row }) => eventBubble(row.original) },
     { id: "client", header: "Client", accessorFn: (event) => event.client?.name ?? "—", cell: ({ row }) => clientBubble(row.original),
       meta: { field: { source: "events", key: "client" } } },
-    { id: "venue", header: "Venue", accessorFn: (event) => event.venue?.name ?? "—", cell: ({ row }) => venueBubble(row.original),
-      meta: { field: { source: "events", key: "venue" } } },
-    { id: "address", header: "Address", accessorFn: (event) => event.address || event.venue?.name || "—", meta: { field: { source: "events", key: "address" } } },
+    // FLOW-373: Address instead of Venue; a venue shows as its bubble (FLOW-662).
+    { id: "address", header: "Address", accessorFn: (event) => event.address || event.venue?.name || "—",
+      cell: ({ row }) => row.original.venue
+        ? <span className="record-bubbles">{venueBubble(row.original)}{row.original.address && <span>{row.original.address}</span>}</span>
+        : row.original.address || "—",
+      meta: { field: { source: "events", key: "address" } } },
     { id: "guests", header: "Guests", accessorFn: (event) => event.guestCount ?? "", meta: { field: { source: "events", key: "guestCount" } } },
     { id: "owner", header: "Owner", accessorFn: ownerName, cell: ({ row }) => ownerBubble(row.original), meta: { field: { source: "events", key: "assignedSalespersonId" } } },
   ];

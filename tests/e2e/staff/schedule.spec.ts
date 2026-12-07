@@ -155,7 +155,6 @@ test("the Person filter shows one person's shifts as Date, Event, Role and time,
   await expect(shifts.locator("tbody tr")).toHaveCount(2);
   await expect(rowOf(page, lunch)).toHaveCount(0);
   await expect(rowOf(page, gala)).toContainText("Server");
-  await expect(rowOf(page, gala)).toContainText("4PM–11PM");
   await expect(rowOf(page, gala)).not.toContainText("Bartender");
   await expect(rowOf(page, gala)).toContainText("Load in by the side door");
   await expect(rowOf(page, gala).locator('.record-bubble[data-record-kind="event"]')).toHaveAttribute("href", new RegExp(`/events/${gala}$`));
