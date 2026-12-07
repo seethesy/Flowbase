@@ -1,8 +1,9 @@
 import { ColorSpectrum } from "./color-spectrum";
-import { useId, useState } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import {
   addCustomColor,
+  flowbaseColorGroups,
   flowbaseColors,
   isHexColor,
   PALETTE_VERSION,
@@ -16,7 +17,9 @@ import { cleanDefaults, type PageDefaults } from "../../../shared/page-defaults"
 import { PALETTE_QUERY_KEY, paletteApi } from "./app-defaults";
 
 // The color palette every live-edit color control shows (FLOW-456): the
-// Flowbase colors in a fixed order, then "Your colors", the Admin's saved
+// Flowbase colors in named groups (FLOW-635: Brand, Neutrals and text, ...;
+// arrow keys move between them, the name of the swatch under the pointer or
+// focus shows under the groups), then "Your colors", the Admin's saved
 // colors shared by all Admins (added with "+ Add color (hex)", removed with ✕,
 // up to 24), then a hex input and Default. Changes to Your colors are staged
 // and saved with the live-edit Save. Edit chrome, so its wording isn't wrapped in <T>.
@@ -43,9 +46,46 @@ export function useCustomColors() {
   return { colors, stage };
 }
 
-function Swatch({ label, color, selected, onPick }: { label: string; color: PaletteColor; selected: boolean; onPick: () => void }) {
+type SwatchProps = {
+  label: string;
+  color: PaletteColor;
+  selected: boolean;
+  onPick: () => void;
+  // FLOW-635: a Flowbase swatch is one stop of the groups' arrow-key focus.
+  tabIndex?: number;
+  onShow?: (color: PaletteColor | null) => void;
+  onFocused?: () => void;
+};
+function Swatch({ label, color, selected, onPick, tabIndex, onShow, onFocused }: SwatchProps) {
   const name = swatchLabel(color);
-  return <button type="button" className="layout-swatch" style={{ background: color.hex }} aria-label={`${label}: ${name}`} aria-pressed={selected} title={name} onClick={onPick} />;
+  return <button type="button" className="layout-swatch" style={{ background: color.hex }} aria-label={`${label}: ${name}`} aria-pressed={selected} title={name}
+    data-swatch={tabIndex === undefined ? undefined : color.hex} tabIndex={tabIndex} onClick={onPick}
+    onMouseEnter={() => onShow?.(color)} onMouseLeave={() => onShow?.(null)} onFocus={() => { onShow?.(color); onFocused?.(); }} onBlur={() => onShow?.(null)} />;
+}
+
+// FLOW-635 AC4: Left/Right move to the previous/next Flowbase swatch, Up/Down to
+// the same place in the previous/next group, Home/End to the first/last; Enter
+// or Space picks. The groups are one Tab stop.
+function moveSwatchFocus(event: KeyboardEvent<HTMLElement>) {
+  const groups = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-swatch-group]")]
+    .map((group) => [...group.querySelectorAll<HTMLButtonElement>("[data-swatch]")]);
+  const all = groups.flat();
+  const current = all.indexOf(document.activeElement as HTMLButtonElement);
+  if (current < 0) return;
+  const row = groups.findIndex((group) => group.includes(all[current]));
+  const column = groups[row].indexOf(all[current]);
+  const inRow = (index: number) => groups[index][Math.min(column, groups[index].length - 1)];
+  const next = {
+    ArrowRight: all[Math.min(current + 1, all.length - 1)],
+    ArrowLeft: all[Math.max(current - 1, 0)],
+    ArrowDown: inRow(Math.min(row + 1, groups.length - 1)),
+    ArrowUp: inRow(Math.max(row - 1, 0)),
+    Home: all[0],
+    End: all[all.length - 1],
+  }[event.key];
+  if (!next) return;
+  event.preventDefault();
+  next.focus();
 }
 
 type ColorProps = { label: string; value: string | undefined; onChange: (value: string | undefined) => void };
@@ -69,6 +109,11 @@ export function ColorPalette({ label, value, onChange }: ColorProps) {
   const [adding, setAdding] = useState(false);
   const [newColor, setNewColor] = useState("");
   const [addError, setAddError] = useState("");
+  // FLOW-635: the swatch under the pointer or focus, named under the groups;
+  // the Flowbase swatch that takes the groups' one Tab stop.
+  const [shown, setShown] = useState<PaletteColor | null>(null);
+  const [focusStop, setFocusStop] = useState<string | null>(null);
+  const stop = focusStop ?? (value && flowbaseColors.some((color) => color.hex === value) ? value : flowbaseColorGroups[0].colors[0].hex);
   const pick = (hex: string | undefined) => { setDraft(hex ?? ""); onChange(hex); };
   const add = () => {
     const result = addCustomColor(custom.colors, newColor);
@@ -82,8 +127,17 @@ export function ColorPalette({ label, value, onChange }: ColorProps) {
     <fieldset className="layout-color">
       <legend>{label}</legend>
       <ColorSpectrum label={label} value={value} onChange={pick} />
-      <div className="layout-swatches" role="group" aria-label={`${label}: Flowbase colors`}>
-        {flowbaseColors.map((color) => <Swatch key={color.hex} label={label} color={color} selected={value === color.hex} onPick={() => pick(color.hex)} />)}
+      <div className="layout-palette-groups" role="group" aria-label={`${label}: Flowbase colors`} onKeyDown={moveSwatchFocus}>
+        {flowbaseColorGroups.map((group) => (
+          <div key={group.name} className="layout-palette-group" role="group" aria-label={group.name} data-swatch-group="">
+            <span className="layout-palette-heading" aria-hidden="true">{group.name}</span>
+            <div className="layout-swatches">
+              {group.colors.map((color) => <Swatch key={color.hex} label={label} color={color} selected={value === color.hex} onPick={() => pick(color.hex)}
+                tabIndex={color.hex === stop ? 0 : -1} onShow={setShown} onFocused={() => setFocusStop(color.hex)} />)}
+            </div>
+          </div>
+        ))}
+        <span className="layout-palette-name" aria-hidden="true">{shown ? swatchLabel(shown) : "\u00a0"}</span>
       </div>
       <div className="layout-palette-custom" role="group" aria-label={`${label}: Your colors`}>
         <span className="layout-palette-heading">Your colors</span>
