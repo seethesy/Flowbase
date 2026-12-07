@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { databaseTest, expect, mockBrowserAuth } from "../auth-fixture";
+import { databaseTest, test, expect, mockBrowserAuth } from "../auth-fixture";
 import { chairs, fallGala, juniper } from "../fixtures";
 import { browserDb, seedInventory, seedRecords } from "../database";
 import { choose } from "../dropdown";
@@ -60,9 +60,7 @@ databaseTest("the Menu card is one Dish, Dietary and Servings table a Sales Mana
   await expect(salad.locator(".prep-added")).toHaveAttribute("title", `Added by ${manager().name}`);
   await expect(menu.getByRole("row").filter({ hasText: "Mushroom risotto" }).locator(".prep-added")).toHaveCount(0);
 
-  await startEditing(page);
   await expectNoCrowding(menu);
-  await cancelEditing(page);
 
   await menu.getByRole("button", { name: "Remove Mushroom risotto" }).click();
   await expect(menu.getByRole("row").filter({ hasText: "Mushroom risotto" })).toHaveCount(0);
@@ -84,13 +82,26 @@ databaseTest("a Sales Manager adds and removes pull list items and Regenerate sh
   const added = rental.locator(".pull-lines > li", { hasText: "Balloon arch kit" });
   await expect(added.locator(".prep-added")).toHaveText("Added");
 
-  await startEditing(page);
   await expectNoCrowding(rental);
-  await cancelEditing(page);
 
   // Any line, generated or added, has its ×.
   await rental.getByRole("button", { name: "Remove Chiavari Chair" }).click();
   await expect(rental.locator(".pull-item", { hasText: "Chiavari Chair" })).toHaveCount(0);
   await expect.poll(() => browserDb(async (db) =>
     (await db.select().from(s.pullListLines).where(eq(s.pullListLines.name, "Chiavari Chair")))[0]?.archivedAt !== null)).toBe(true);
+});
+
+// The page editor is the Admin's: the Menu card and a pull list card stay
+// uncrowded with it open.
+test("the Menu card and the pull list cards aren't crowded with the editor open (FLOW-605)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seed();
+  await page.goto(`/#/events/${fallGala().id}`);
+  const menu = page.locator('[data-block-id="kitchen-menu"]');
+  await unfold(menu);
+  await unfold(page.locator('[data-block-id="rental-pull-list"]'));
+  await startEditing(page);
+  await expectNoCrowding(menu);
+  await expectNoCrowding(page.locator('[data-pull-list="rental"]'));
+  await cancelEditing(page);
 });
