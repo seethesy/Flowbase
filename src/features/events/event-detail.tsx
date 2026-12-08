@@ -1,3 +1,4 @@
+import { AddressInput } from "./address-input";
 import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { EventGlance } from "./event-glance";
 import { SalespersonName, SalespersonPicker } from "./event-salesperson";
@@ -316,9 +317,13 @@ export function EventDetail() {
   };
   // FLOW-694: an empty value reads "Not set", in grey.
   const notSet = <span className="not-set"><T id="events.event-detail.not-set">Not set</T></span>;
-  const textInput = (key: "address" | "dressCode", label: string) => (
-    <input aria-label={label} value={draft?.[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
-  );
+  // FLOW-696: the Address box suggests Google Maps places as you type.
+  const textInput = (key: "address" | "dressCode", label: string) =>
+    key === "address" ? (
+      <AddressInput aria-label={label} value={draft?.address ?? ""} onChange={(value) => set("address", value)} />
+    ) : (
+      <input aria-label={label} value={draft?.[key] ?? ""} onChange={(event) => set(key, event.target.value)} />
+    );
   const timeInput = (key: "startTime" | "endTime" | "arrivalTime", label: string) => (
     <TimeInput aria-label={label} value={draft?.[key] ?? ""} required={key === "startTime"}
       onChange={(event) => set(key, (event.target.value || (key === "startTime" ? "" : null)) as never)} />

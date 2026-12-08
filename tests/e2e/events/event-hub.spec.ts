@@ -68,7 +68,7 @@ test("edits the event's fields in place from the page's Edit and keeps them afte
   await editEvent(page);
   const basics = eventBasics(page);
   await setTime(basics, "End time", "22:30");
-  await basics.getByRole("textbox", { name: "Address" }).fill("1 Elm St, Arlington, VA");
+  await basics.getByRole("combobox", { name: "Address" }).fill("1 Elm St, Arlington, VA");
   await basics.getByRole("spinbutton", { name: "Guests" }).fill("150");
   // FLOW-678: Notes is one rich-text block, edited with the page.
   await card("Notes").getByRole("textbox", { name: "Event notes" }).click();
@@ -85,7 +85,7 @@ test("Cancel on the event page discards the changes (FLOW-335 AC3, FLOW-694 AC5)
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
   await editEvent(page);
-  await eventBasics(page).getByRole("textbox", { name: "Address" }).fill("Elsewhere");
+  await eventBasics(page).getByRole("combobox", { name: "Address" }).fill("Elsewhere");
   await cancelEvent(page);
   await answerDialog(page, "Discard");
   await expect(eventBasics(page)).toContainText("100 Garden Way, Arlington, VA");

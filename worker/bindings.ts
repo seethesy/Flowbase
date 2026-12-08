@@ -38,6 +38,10 @@ export type Bindings = {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_TOKEN_KEY?: string;
+  // Address autofill (FLOW-696, set up in FLOW-697): a Places API (New) key
+  // (Worker secret) the Worker uses to proxy /api/places. Without it, address
+  // boxes are plain text boxes.
+  GOOGLE_MAPS_API_KEY?: string;
   // Usage figures from Cloudflare (FLOW-305): an account-scoped API token with
   // Account Analytics: Read only (Worker secret), the account id, the Worker's
   // script name and the Hyperdrive config id (vars). Without the token and the

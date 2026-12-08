@@ -93,7 +93,7 @@ const fact607: {
     title: "The Glasshouse",
     glance: ["jurisdiction", "eventsHeld", "nextEvent"],
     card: "venue-facts", other: "venue-contacts",
-    input: (card) => card.getByRole("textbox", { name: "Address", exact: true }),
+    input: (card) => card.getByRole("combobox", { name: "Address", exact: true }),
     value: "200 Synthetic Way",
   },
   {
