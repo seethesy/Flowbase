@@ -50,7 +50,10 @@
       "Bash(node scripts/e2e-shards.mjs*)",
       "Bash(node scripts/db-shards.mjs*)",
       "Bash(node scripts/e2e-timings.mjs*)",
-      "Bash(node scripts/ci-failures.mjs*)"
+      "Bash(node scripts/ci-failures.mjs*)",
+      "mcp__linear__get_issue",
+      "mcp__linear__list_issues",
+      "mcp__linear__list_comments"
     ]
   },
   "env": {
