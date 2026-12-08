@@ -27,10 +27,11 @@ test("each heading opens on its Overview, and the old tabs keep their URLs (AC1,
     await expect(page).toHaveURL(new RegExp(`#${url}$`));
     await expect(tabs(page, heading)).toHaveText(["Overview", ...rest]);
     await expect(tabs(page, heading).filter({ hasText: "Overview" })).toHaveAttribute("aria-current", "page");
-    // Sales › Overview lists the late-stage leads (FLOW-328), Marketing's has the
-    // shared Notes card (FLOW-341 A2); Documents starts with the pinned Notes
-    // card (FLOW-355), empty until a doc is pinned.
-    if (heading === "Sales") await expect(page.getByLabel("Statuses", { exact: true })).toBeVisible();
+    // Sales › Overview shows its tiles (FLOW-708; the late-stage leads table is
+    // Sales › Pipeline), Marketing's has the shared Notes card (FLOW-341 A2);
+    // Documents starts with the pinned Notes card (FLOW-355), empty until a doc
+    // is pinned.
+    if (heading === "Sales") await expect(page.getByRole("button", { name: /^Booked this month/ })).toBeVisible();
     else if (heading === "Marketing") await expect(page.getByRole("textbox", { name: "Notes" })).toBeVisible();
     else await expect(page.getByText("No pinned note. Pin one from a Notes tab.")).toBeVisible();
   }
