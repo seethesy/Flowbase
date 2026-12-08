@@ -32,9 +32,10 @@ test("a client beyond the first page is found by searching", async ({ page }) =>
   const dialog = page.getByRole("dialog");
   const picker = dialog.getByLabel(/^Client(?! (name|type|email|phone)$)/);
   await expect.poll(() => optionTexts(picker)).not.toContain("Zinnia Hall");
-  await dialog.getByLabel("Find client", { exact: true }).fill("Zinnia");
-  await expect.poll(() => optionTexts(picker)).toContain("Zinnia Hall");
-  await choose(picker, { label: "Zinnia Hall" });
+  // FLOW-693: the Client box's own search asks the server as you type.
+  await picker.click();
+  await page.locator(".fb-select-search").last().fill("Zinnia");
+  await page.getByRole("listbox").last().getByRole("option", { name: "Zinnia Hall", exact: true }).click();
   await expect(picker).not.toHaveAttribute("data-value", "");
 });
 

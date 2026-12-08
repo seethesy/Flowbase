@@ -7,6 +7,7 @@ import { seedDatabase, seedId, seedUsers } from "../../../worker/db/seed";
 import { assertTestDatabaseUrl } from "../test-database";
 import { createApp } from "../../../worker/app";
 import { inventory } from "../../../src/data/mock/fixtures";
+import { eventStatuses } from "../../../shared/core-records";
 
 it("seeds repeatable counts, all roles and employment types, lifecycle stages and balanced opening stock", async () => {
   const url = assertTestDatabaseUrl(process.env.DATABASE_URL);
@@ -64,7 +65,8 @@ it("seeds repeatable counts, all roles and employment types, lifecycle stages an
     }
     const stages =
       await client`select distinct status from events where id::text like 'f026%'`;
-    expect(stages.length).toBe(10);
+    // Every lifecycle stage (FLOW-692: nine, with no Preparation).
+    expect(stages.length).toBe(eventStatuses.length);
     const sections =
       await client`select distinct s.name from inventory_stock x join inventory_locations s on s.id=x.section_id join all_inventory_items i on i.id=x.item_id where i.kind='rental' and i.id::text like 'f026%'`;
     expect(sections.map((s) => s.name).sort()).toEqual([

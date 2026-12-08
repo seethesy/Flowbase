@@ -34,11 +34,11 @@ test("sales tracker filters, saved views, export and live proposal stages", asyn
   await expect(page.getByRole("table").getByText("Negotiation")).toBeVisible();
 });
 
-test("client tracker includes finished and preparation events with balances", async ({ page }) => {
+test("client tracker includes finished and closed events with balances", async ({ page }) => {
   const events = [
     { ...fallGala(), status: "finished" as const },
     { ...fallGala(), id: "e0000000-0000-4000-8000-000000000002", title: "Winter gala", date: "2026-12-14", status: "finished" as const },
-    { ...fallGala(), id: "e0000000-0000-4000-8000-000000000003", title: "Spring gala", date: "2027-03-14", status: "preparation" as const },
+    { ...fallGala(), id: "e0000000-0000-4000-8000-000000000003", title: "Spring gala", date: "2027-03-14", status: "closed" as const },
   ];
   await seedRecords({ clients: [juniper()], events });
   await browserDb(async (db) => {

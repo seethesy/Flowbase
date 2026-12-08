@@ -103,7 +103,6 @@ button.pill[aria-pressed="true"], .pill.is-on { --pill-bg: var(--sidebar); --pil
 .status-pill--closing { --status-bg: var(--status-closing-bg); --status-fg: var(--status-closing-fg); }
 .status-pill--closed { --status-bg: var(--status-closed-bg); --status-fg: var(--status-closed-fg); }
 .status-pill--lost { --status-bg: var(--status-lost-bg); --status-fg: var(--status-lost-fg); }
-.status-pill--preparation { --status-bg: #edf3ee; --status-fg: #20543f; }
 .status-pill--finished { --status-bg: #e2e8e3; --status-fg: #202c27; }
 /* Kitchen › Overview Progress (FLOW-404). */
 .status-pill--progress-not_started { --status-bg: var(--progress-not_started-bg); --status-fg: var(--progress-not_started-fg); }
@@ -1551,9 +1550,18 @@ tbody tr.table-row-openable {
   margin-bottom: 17px;
 }
 .time-input, .date-time-input { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; max-width: 100%; }
-/* FLOW-434: one typed time box ("7:30 PM"). */
-.time-input > input { width: 9em; max-width: 100%; }
+/* FLOW-691: hour box : minute box, then an AM | PM toggle; fits a 320px column
+   (the boxes shrink to 52px). */
+.time-input { gap: 6px; }
+.time-input > input { width: 64px; min-width: 52px; flex: 0 1 64px; text-align: left; }
 .time-input > input[aria-invalid="true"] { border-color: var(--error); }
+.time-input__colon { color: var(--muted); font-weight: 600; }
+.time-input__period { display: inline-flex; border: 1px solid var(--border-dark); border-radius: var(--radius); overflow: hidden; flex: none; }
+.time-input__period > button { border: 0; border-radius: 0; background: var(--surface); color: var(--muted); font-weight: 600; min-width: 42px; padding: 0 10px; min-height: 36px; box-shadow: none; }
+.time-input__period > button + button { border-left: 1px solid var(--border-dark); }
+.time-input__period > button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+.time-input__period > button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.time-input__clear { border: 0; background: none; color: var(--muted); padding: 0 4px; min-height: 0; box-shadow: none; text-decoration: underline; }
 .time-input__error { flex-basis: 100%; color: var(--error); }
 .event-time-note { color: var(--muted); }
 /* FLOW-621: guest allergies and dietary restrictions keep their line breaks. */
@@ -6379,7 +6387,23 @@ button.layout-delete.layout-delete--words {
 .nav-settings-icon-choice[aria-pressed="true"],
 .nav-settings-default[aria-pressed="true"] { border-color: var(--editor, #4f46e5); background: var(--soft); }
 .nav-settings-fixed-name { font-weight: 600; }
-.nav-settings-new { display: flex; gap: var(--space-2); margin: var(--space-2) 0 0 var(--space-6); }
+.nav-settings-new { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 0 var(--space-6); }
+/* FLOW-671/672: who sees a row, a name that can't be taken, a stale save, hidden tabs. */
+.nav-settings-seen { flex-basis: 100%; padding-left: 58px; }
+.nav-settings-problem { flex-basis: 100%; margin: 0; }
+.nav-settings-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--danger, #dc2626);
+  border-radius: var(--radius);
+  background: var(--soft);
+}
+.nav-settings-stale p { flex: 1 1 280px; margin: 0; }
+.nav-settings-unlisted { margin-top: var(--space-3); }
+.nav-settings-unlisted ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .nav-settings-preview {
   position: sticky;
   top: var(--space-4);
@@ -6557,3 +6581,29 @@ button.layout-delete.layout-delete--words {
   letter-spacing: -0.2px;
   overflow-wrap: anywhere;
 }
+/* FLOW-694: chips in a card's header (amber "Needs a check", green "N of M
+   filled") and an empty card's dashed box. */
+.card-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.card-chip--warn { background: #fef3c7; color: #92400e; }
+.card-chip--good { background: #dcfce7; color: #166534; }
+.empty-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--text, inherit);
+}
+.empty-box__icon { flex: 0 0 auto; display: inline-flex; color: var(--muted); padding-top: 2px; }
+.empty-box__text { min-width: 0; overflow-wrap: anywhere; }
+.empty-box__title { display: block; font-size: 14px; font-weight: 600; }
+.empty-box__text p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }

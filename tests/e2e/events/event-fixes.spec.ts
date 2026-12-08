@@ -9,6 +9,7 @@ import { expectNoCrowding } from "../no-crowding";
 import { select, startEditing, saveAndExit, tableSettings } from "../live-edit";
 import { builtin, putLayout, row, rowsDoc, viewBlock } from "../settings/page-grid-helpers";
 import { defaultBoxGrid } from "../../../shared/page-grid";
+import { editEvent, eventBasics, saveEvent } from "../event-page";
 
 // batch-event-fixes on the real Worker and database:
 // - FLOW-666: Salesperson, Production Lead and Assistants change in Event
@@ -25,7 +26,7 @@ const eventRow = async (id = fallGala().id) => (await browserDb((db) => db.selec
 // The seeded salesperson, renamed so the pickers can be searched by name.
 const nameSalesperson = () => browserDb((db) => db.update(s.users).set({ name: "Jordan Ellis" }).where(eq(s.users.id, salesperson.id)));
 
-test("FLOW-666 AC2: a saved Event details layout edits the salesperson in its box", async ({ page }) => {
+test("FLOW-666 AC2, FLOW-694: with a saved Event details layout the page's Edit changes the salesperson, shown in its box", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await nameSalesperson();
@@ -39,9 +40,11 @@ test("FLOW-666 AC2: a saved Event details layout edits the salesperson in its bo
   await page.reload();
   const card = page.locator('[data-field-card="event-facts"]').first();
   await expect(card.locator('[data-box-id]')).toHaveCount(4);
-  await viewBlock(page, "events.detail", "event-details").getByRole("button", { name: "Edit", exact: true }).click();
-  await choose(card.getByRole("combobox", { name: "Choose salesperson" }), { label: "Jordan Ellis" });
-  await viewBlock(page, "events.detail", "event-details").getByRole("button", { name: "Save", exact: true }).click();
+  // FLOW-694: no card Edit; the salesperson is picked in the line under the name.
+  await expect(viewBlock(page, "events.detail", "event-details").getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await editEvent(page);
+  await choose(eventBasics(page).getByRole("combobox", { name: "Choose salesperson" }), { label: "Jordan Ellis" });
+  await saveEvent(page);
   await expect.poll(async () => (await eventRow()).assignedSalespersonId).toBe(salesperson.id);
   await page.reload();
   await expect(card).toContainText("Jordan Ellis");
@@ -54,14 +57,13 @@ test("FLOW-666 AC6: Production Lead and Assistants change in Event details and s
   await page.goto(`/#/events/${fallGala().id}`);
   const details = page.locator('[data-block-id="event-details"]').first();
   await expect(details).toContainText("Not named");
-  await details.getByRole("button", { name: "Edit", exact: true }).click();
+  await editEvent(page);
   await choose(details.getByRole("combobox", { name: "Production Lead" }), { label: kitchenLead.name });
   await choose(details.getByRole("combobox", { name: "Assistants" }), [staffer.id]);
   await page.keyboard.press("Escape");
   // 1280×800 with the card in Edit: the new inputs don't crowd.
   await expectNoCrowding(details);
-  await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(details.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await saveEvent(page);
   await expect.poll(async () => {
     const saved = await eventRow();
     return [saved.productionLeadId, saved.assistantLeadIds];
@@ -78,11 +80,10 @@ databaseTest("FLOW-666 AC3: a Salesperson sees their salesperson read-only in Ed
   await nameSalesperson();
   await mockBrowserAuth(page, { userId: salesperson.id });
   await page.goto(`/#/events/${fallGala().id}`);
-  const details = page.locator('[data-block-id="event-details"]').first();
-  await details.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(details.getByRole("spinbutton", { name: "Guests" })).toBeVisible();
-  await expect(details.getByRole("combobox", { name: "Choose salesperson" })).toHaveCount(0);
-  await expect(details).toContainText("Jordan Ellis");
+  await editEvent(page);
+  await expect(eventBasics(page).getByRole("spinbutton", { name: "Guests" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Choose salesperson" })).toHaveCount(0);
+  await expect(eventBasics(page)).toContainText("Jordan Ellis");
 });
 
 test("FLOW-666 AC5: the Operations lead section names the salesperson and assigns with the picker", async ({ page }) => {

@@ -1086,6 +1086,20 @@
       "when": 1796663385911,
       "tag": "0154_flow_678_fill_event_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796677975905,
+      "tag": "0155_flow_692_preparation_to_closed",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796677976762,
+      "tag": "0156_flow_692_drop_preparation",
+      "breakpoints": true
     }
   ]
 }

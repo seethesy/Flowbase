@@ -7,9 +7,25 @@
   align-items: center;
   gap: 8px 12px;
 }
-.event-staffing-filled {
-  color: var(--muted);
-  font-size: 0.8rem;
+/* FLOW-694: the add row under the roles, like the pull list's. Each box wraps
+   to its own line in the 320px rail. */
+.event-staffing-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.event-staffing-add > .fb-select,
+.event-staffing-add > input {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.event-staffing-add > .btn { flex: 0 0 auto; }
+.event-staffing-add > .error-message { flex: 1 1 100%; }
+@media (max-width: 640px) {
+  .event-staffing-add > .fb-select,
+  .event-staffing-add > input { flex-basis: 100%; min-height: 44px; }
 }
 .event-staffing-open {
   font-size: 0.8rem;

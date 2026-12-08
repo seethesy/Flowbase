@@ -2,7 +2,7 @@ import { TimeInput } from "../../components/shared/time-input";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Check, Ellipsis, Plus, Printer, RefreshCw, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, Ellipsis, Package, Plus, Printer, RefreshCw, Trash2, TriangleAlert, X } from "lucide-react";
 import type { FlowEvent } from "../../../shared/core-records";
 import type { RegeneratePreview } from "../../../shared/planning";
 import {
@@ -28,7 +28,7 @@ import {
 import { kitchenDisplayLabels, kitchenDisplays, type KitchenDisplay, type KitchenLine, type KitchenMenu } from "../../../shared/kitchen-menu";
 import { useResource } from "../../app/useResource";
 import { usePermissions } from "../../app/permissions";
-import { Button, FormField, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
+import { Button, EmptyBox, FormField, LoadingSkeleton, Section, ErrorText } from "../../components/shared";
 import { preparationApi } from "../../services/preparation";
 import { allPages, eventsApi, inventoryApi, recipesApi, sectionsApi } from "../../services/core";
 import { queryClient } from "../../app/queryClient";
@@ -645,6 +645,10 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
       title={title}
       action={
         <span className="page-actions">
+          {/* FLOW-694: a card with a warning says so in its header. */}
+          {(data.missingSchedule || tbdCount > 0) && (
+            <span className="card-chip card-chip--warn"><T id="event-preparation.event-pull-list-section.needs-a-check">Needs a check</T></span>
+          )}
           <Button variant="outline" onClick={() => setPrinting(true)}>
             <Printer size={14} />
             <T id="event-preparation.event-pull-list-section.print">Print</T>
@@ -667,7 +671,6 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
           })}><T id="event-preparation.event-pull-list-section.show-hidden-list">Show</T></Button>
         </p>
       ))}
-      {!data.exists && <p className="muted"><T id="event-preparation.event-pull-list-section.no-pull-list-yet-start">No pull list yet. Add a line.</T></p>}
       {data.missingSchedule && (
         <PullCardWarning>
           <T id="event-preparation.event-pull-list-section.readiness-check-missing-schedule-pullers">Readiness check: Missing schedule — set the pull date, time and pullers.</T>
@@ -695,7 +698,7 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
             />
           </FormField>
           <FormField label={<T id="event-preparation.event-pull-list-section.start-pulling-time">Start pulling (time)</T>}>
-            <TimeInput
+            <TimeInput aria-label="Start pulling time"
               value={data.scheduledTime ?? ""}
               onChange={(e) =>
                 void change(() =>
@@ -738,7 +741,12 @@ export function EventPullListSection({ event, list: key }: { event: FlowEvent; l
         <p className="muted"><T id="event-preparation.event-pull-list-section.no-lines-match">No lines match.</T></p>
       )}
       {!searching && lines.length === 0 ? (
-        <p className="muted"><T id="event-preparation.event-pull-list-section.nothing-to-pull">Nothing to pull.</T></p>
+        // FLOW-694: an empty card's dashed box says what to do.
+        !data.exists ? (
+          <EmptyBox icon={<Package size={18} />} title={<T id="event-preparation.event-pull-list-section.no-pull-list-yet">No pull list yet</T>}>
+            <T id="event-preparation.event-pull-list-section.no-pull-list-yet-hint">Regenerate builds it from the menu and rentals, or add lines below.</T>
+          </EmptyBox>
+        ) : <p className="muted"><T id="event-preparation.event-pull-list-section.nothing-to-pull">Nothing to pull.</T></p>
       ) : (
         <ul className="pull-lines" data-list={key}>
           {shownLines.map((line) => (
@@ -1049,7 +1057,7 @@ function KitchenMenuView({ event }: { event: FlowEvent }) {
       </p>
       {data.canEdit ? (
         <FormField label={<T id="event-preparation.event-kitchen-menu-section.food-leaves-the-kitchen">Food leaves the kitchen</T>}>
-          <TimeInput
+          <TimeInput aria-label="Food leaves the kitchen"
             value={data.leavesKitchenTime ?? ""}
             onChange={(e) =>
               void change(() => preparationApi.setLeavesKitchen(event.id, e.target.value || null))

@@ -400,9 +400,11 @@ in cards.
   included (FLOW-431): the card's edit form then doesn't show it and saving
   keeps its value, while New forms still ask for it. A box's label hides with
   "Show the field's label" (`labelHidden`).
-- **Card edit** (FLOW-601 on the event page; FLOW-607 to 610 on the client,
-  venue, vendor, inventory item, recipe, SOP, staff, task and invoice pages):
-  a record page has no page-wide Edit in its header. Each fact card has its
+- **Card edit** (FLOW-607 to 610 on the client, venue, vendor, inventory
+  item, recipe, SOP, staff, task and invoice pages; the event page had it
+  from FLOW-601 until FLOW-694 gave it one page-wide **Edit** left of
+  Documents, see core-records.md): these record pages have no page-wide
+  Edit in their header. Each fact card has its
   own **Edit** in its heading (shown only to whoever may change that card);
   it turns only that card into a form, with **Cancel** and **Save** in the
   card's heading (`CardEditActions`; the recipe, SOP and invoice cards put
@@ -415,7 +417,7 @@ in cards.
   `useRecordEdit` (`start(card)`, `editingCard(card)`), and so do the
   proposal facts: a stale save reloads and says so, Cancel asks before
   dropping changes, and leaving the page with unsaved changes asks first
-  (`UnsavedLeaveGuard`). The event, recipe, SOP and invoice pages keep their
+  (`UnsavedLeaveGuard`). The event (one draft for its page Edit), recipe, SOP and invoice pages keep their
   own form state (the invoice asks the same way and refuses a stale save
   with 409). On the item page, Item facts' Edit also shows the kind's details in "More details" under the card, and
   Purchasing's Edit its buying facts; a non-Admin's change to a Master item
@@ -826,11 +828,41 @@ Each page grid registers its `PageTools` (nested grids too).
   it keeps its address, wording key and "Who sees" key (`homeKey`), and the
   breadcrumb follows. Headings fall back to their built-in icon
   (`defaultGroupIcons`; FLOW-699: Sales is Trending up, Leads the inbox); tabs show one
-  only when chosen. Removing a built-in hides it for everyone; removing an
-  Admin's own deletes it; both can be restored. An Admin's own tab is a blank
-  grid page at `/<heading>/p/<tab>` (`custom.<heading>.<tab>`). Tests:
+  only when chosen. An Admin's own tab is a blank grid page at
+  `/<heading>/p/<tab>` (`custom.<heading>.<tab>`). Tests:
   `tests/settings/navigation-settings.test.ts`,
-  `tests/e2e/settings/navigation-settings.spec.ts`.
+  `tests/e2e/settings/navigation-settings.spec.ts`,
+  `tests/db/settings/navigation-tabs.test.ts`.
+- **Hidden** means one thing (FLOW-671): the "Who sees this" role lists. Hide
+  in Settings puts the key on every role's list and Show takes it off every
+  list, the same lists live edit's eye sets, so either place undoes the
+  other. A row hidden from some roles says who sees it ("Visible to Admin,
+  Sales Manager"); hidden from every role that could open it, it reads
+  "Hidden for everyone" and the preview leaves it out. The document's
+  `removed` flag is no longer set; a built-in removed before shows as hidden
+  for everyone until Show.
+- Settings › Navigation re-reads both settings when either changes (in live
+  edit, another tab or browser) while it has nothing unsaved (`setNavHidden`
+  bumps the navigation version). Save first runs `navLayoutProblem` in the
+  browser, then reads `GET /api/permissions` again: if the arrangement or
+  the role lists changed since the page loaded, nothing is written and a
+  notice offers Reload (FLOW-671).
+- A new tab's name, and a new name for an Admin's own tab, can't take a key a
+  tab already holds (`tabKeyClash`: built-in tabs keep their home key wherever
+  they sit) or a name already under that heading; the clash shows under the
+  field and Add stays disabled (FLOW-671).
+- **Delete and rename** (FLOW-672): only an Admin's own tabs have Delete (a
+  confirm; a heading of their own keeps one tab); built-ins can be hidden, not
+  deleted. Renaming an Admin's own tab gives it the new name's id: its
+  address, page layout, Notes docs, page header wording
+  (`page-header.custom.<heading>.<tab>.*`) and "Who sees" key move to it, and
+  the old address shows the not-found placeholder (no forwarding, FLOW-616).
+  Renaming a built-in changes its label only. Save sends deletes and renames
+  first, to `POST /api/permissions/navigation-layout/tabs` (`layout.edit`,
+  `changeNavTabs`, one transaction, audit-logged); a delete removes the page
+  layout row and wording, archives the page's Notes and takes the key off
+  every role's list. Tabs of their own removed with the old Hide are listed
+  under Hidden tabs, with Show and Delete.
 - **Who sees this**: per role, hidden nav keys in `role_nav_hidden`
   (`GET /api/permissions/navigation`, `PUT` Admin only). Keys are `copyId`s
   (`sales`, `sales.venues`). It only narrows a tab's own rule; hiding a heading

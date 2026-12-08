@@ -12,12 +12,21 @@ import { edit, editBlock } from "../settings/page-grid-helpers";
 const KEY = "events.detail";
 const cardsMenu = (page: Page) => page.getByRole("combobox", { name: "Cards", exact: true });
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
+const more = (page: Page) => page.getByRole("combobox", { name: "More", exact: true });
+// FLOW-694: the Cards menu is in More; its "Cards · N of M" item opens it.
+async function openCards(page: Page) {
+  await choose(more(page), "cards");
+  await expect(cardsMenu(page)).toHaveAttribute("aria-expanded", "true");
+}
 
 test("hides the Kitchen menu on this event from the Cards menu, for good (AC1)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await page.goto(`/#/events/${fallGala().id}`);
-  await expect(cardsMenu(page)).toContainText(/Cards · \d+ of \d+/);
   await expect(heading(page, "Menu").first()).toBeVisible();
+  // FLOW-694: More lists the Cards menu with its count; the header has no Cards menu of its own.
+  await expect(cardsMenu(page)).toHaveCount(0);
+  expect(await optionTexts(more(page))).toContainEqual(expect.stringMatching(/^Cards · \d+ of \d+$/));
+  await openCards(page);
   const before = (await cardsMenu(page).textContent()) ?? "";
   await choose(cardsMenu(page), { label: "Menu" });
   await expect(heading(page, "Menu")).toHaveCount(0);
@@ -64,6 +73,7 @@ test("Settings › Records › Event cards sets which cards an event shows until
   await expect(heading(page, "Event details")).toBeVisible();
   await expect(heading(page, "Menu")).toHaveCount(0);
   // The event's own choice wins over the default.
+  await openCards(page);
   await choose(cardsMenu(page), { label: "Menu" });
   await expect(heading(page, "Menu").first()).toBeVisible();
 });

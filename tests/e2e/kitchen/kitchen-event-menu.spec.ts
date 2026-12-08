@@ -9,6 +9,7 @@ import * as s from "../../../worker/db/schema";
 import { paragraphsDoc, richTextPlain } from "../../../shared/rich-text-plain";
 import { editorBar, startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
+import { editEvent, saveEvent } from "../event-page";
 
 // FLOW-621: Kitchen › Overview lists the upcoming events; a row opens the
 // event's kitchen menu page, which prints without the app around it. Invented
@@ -104,12 +105,13 @@ test("notes edited on the event show read-only on the kitchen page (FLOW-678 AC4
   await seed();
   await page.goto(`/#/events/${fallGala().id}`);
   const notes = page.locator("section.panel", { has: page.getByRole("heading", { name: "Notes", exact: true }) });
-  await notes.getByRole("button", { name: "Edit", exact: true }).click();
+  // FLOW-694: the page's one Edit.
+  await editEvent(page);
   const editor = notes.getByRole("textbox", { name: "Event notes" });
   await editor.click();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("Two vegan guests");
-  await notes.getByRole("button", { name: "Save", exact: true }).click();
+  await saveEvent(page);
   await expect(notes).toContainText("Two vegan guests");
   await page.goto(`/#/kitchen/events/${fallGala().id}`);
   await page.reload();

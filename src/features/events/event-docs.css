@@ -7,8 +7,37 @@
 .event-doc-button[aria-disabled="true"],
 .event-doc-button[aria-disabled="true"]:hover { background: #eef0ee; color: var(--muted, #8a8b91); border-color: #e2e5e2; cursor: not-allowed; }
 @media (max-width: 480px) { .event-docs-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* FLOW-681: a missing Proposal, BEO or Invoice in the Documents menu, made on click. */
-.event-doc-create { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.event-doc-create-icon { flex: none; }
+/* FLOW-695: each Documents menu row is one line, hovered or not: the name on
+   the left, its grey state on the right, then "+ Create" when one click makes
+   it. A divider sits above the rows that can't be made here. */
+.fb-select-option:has(> span > .event-doc-row) { padding-top: 0; padding-bottom: 0; min-height: 40px; }
+.fb-select-option:has(> span > .event-doc-row) > span { flex: 1 1 auto; min-width: 0; }
+.fb-select-option:has(> span > .event-doc-row--divider) { margin-top: 13px; position: relative; overflow: visible; }
+.fb-select-option:has(> span > .event-doc-row--divider)::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  top: -7px;
+  border-top: 1px solid var(--border);
+}
+.fb-select-option[aria-disabled="true"]:has(> span > .event-doc-row) { opacity: 1; }
+.event-doc-row { display: flex; align-items: center; gap: 12px; min-width: 260px; white-space: nowrap; }
+.event-doc-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.event-doc-row--none .event-doc-name { color: var(--muted); }
+.event-doc-state { flex: none; color: var(--muted); font-weight: 400; }
+.event-doc-create-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid var(--border-dark);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
 .event-docs-creating { display: inline-flex; align-items: center; gap: 6px; }
 .event-doc-spinner { width: 14px; height: 14px; border-width: 2px; }

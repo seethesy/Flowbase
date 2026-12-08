@@ -648,12 +648,12 @@ function BeoFileImportPage() {
       if (row.skip) { done.push({ ...base, outcome: "skipped", detail: "Skipped in the review." }); continue; }
       if (row.readError || !row.review) { done.push({ ...base, outcome: "failed", detail: row.readError || "The file couldn't be read." }); continue; }
       if (row.createNew) {
-        // FLOW-511: the record starts at Preparation, with the client read from the file.
+        // FLOW-511/692: the record starts at Closed, with the client read from the file.
         const input = leadInput(row.lead);
         try {
           const result = await beoApi.importFile({
             newEvent: { title: input.title, date: input.date, startTime: input.startTime ?? "12:00", endTime: input.endTime,
-              guestCount: input.guestCount, address: input.address, eventType: input.eventType, status: "preparation", client: input.client },
+              guestCount: input.guestCount, address: input.address, eventType: input.eventType, status: "closed", client: input.client },
             ...reviewedValues(row.review),
           });
           let detail = input.startTime ? "" : "The file gave no start time, so the event starts at noon.";
@@ -697,7 +697,7 @@ function BeoFileImportPage() {
   return (
     <Page
       title={<T id="imports.files.beos-title">Import BEOs</T>}
-      subtitle={<T id="imports.files.beos-subtitle-2">{"Many BEO files at once. Each is read like Import BEO, matched to its event (or creates it, at Preparation) and can be reviewed before importing."}</T>}
+      subtitle={<T id="imports.files.beos-subtitle-3">{"Many BEO files at once. Each is read like Import BEO, matched to its event (or creates it, at Closed) and can be reviewed before importing."}</T>}
     >
       {events.error || withBeo.error ? <ErrorText message={events.error ?? withBeo.error ?? ""} /> : !events.data || !withBeo.data ? <LoadingSkeleton /> : (
         <>

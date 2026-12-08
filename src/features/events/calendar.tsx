@@ -51,7 +51,7 @@ import "./calendar.css";
 
 // The Events screen's Overview tab (FLOW-294; FLOW-265, FLOW-63, ADR-19). Only
 // events at Negotiation or later (the API leaves out the rest). Confirmed events
-// (Closed, Preparation, Finished) are filled chips in the status color; pending
+// (Closed, Finished) are filled chips in the status color; pending
 // ones (Negotiation, Closing) are a colored dot before the time and name. Month,
 // Week and Day on FullCalendar's free day and time grids. Below the calendar,
 // the events table lists the events in the range it shows, with inline edits

@@ -51,7 +51,7 @@ export const showWhenSchema = conditionSchema.array().max(MAX_CONDITIONS);
 export type ConditionKind = "pipeline" | "choice" | "yes-no" | "number" | "date" | "text";
 
 // A pipeline status: a status field labelled with the pipeline statuses
-// (Inquiry → … → Closed, Preparation, Finished; Lost apart).
+// (Inquiry → … → Closed, Finished; Lost apart).
 const isPipeline = (def: FieldDef) => def.type === "status" && def.options?.copyId === "labels.pipeline-status";
 // The pipeline in order, Lost left out (it is neither at or after nor before anything).
 export const pipelineOrder = (def: FieldDef): string[] => Object.keys(def.options?.labels ?? {}).filter((value) => value !== "lost");

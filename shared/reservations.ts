@@ -53,7 +53,7 @@ export function windowDays(window: HoldWindow): string[] {
 // (paid and signed, FLOW-56 A2), confirmed from then on, released when it is Lost.
 export function holdStatusForEvent(status: EventStatus): HoldStatus {
   if (status === "lost") return "released";
-  if (status === "closed" || status === "preparation" || status === "finished")
+  if (status === "closed" || status === "finished")
     return "confirmed";
   return "tentative";
 }

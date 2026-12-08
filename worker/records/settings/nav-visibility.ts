@@ -22,27 +22,31 @@ export async function loadNavHidden(db: DbLike): Promise<NavHidden> {
 // Saves every role's list, audit-logged with the lists before and after.
 // Admin's list hides items from Admin's normal view only (FLOW-406).
 export async function saveNavHidden(db: Db, actor: Actor, next: NavHidden): Promise<NavHidden> {
+  return db.transaction((tx) => writeNavHidden(tx, actor, next));
+}
+
+// The same inside the caller's transaction (FLOW-672: a deleted or renamed
+// tab's keys change with the navigation document).
+export async function writeNavHidden(tx: DbLike, actor: Actor, next: NavHidden): Promise<NavHidden> {
   const saved = normalizeNavHidden(next);
-  return db.transaction(async (tx) => {
-    const before = await loadNavHidden(tx);
-    // Every stored role, custom ones too (FLOW-393); an unknown key is ignored.
-    const changed = allRoleKeys().filter((role) => JSON.stringify(before[role] ?? []) !== JSON.stringify(saved[role] ?? []));
-    if (!changed.length) return before;
-    for (const role of changed)
-      await tx
-        .insert(roleNavHidden)
-        .values({ role, hidden: saved[role] ?? [], createdBy: actor.userId, updatedBy: actor.userId })
-        .onConflictDoUpdate({
-          target: roleNavHidden.role,
-          set: { hidden: saved[role] ?? [], archivedAt: null, updatedBy: actor.userId, updatedAt: sql`now()` },
-        });
-    await writeAudit(tx, actor, {
-      entityType: "role_nav_hidden",
-      entityId: NAV_VISIBILITY_AUDIT_ID,
-      action: "update",
-      before: Object.fromEntries(changed.map((role) => [role, before[role]])),
-      after: Object.fromEntries(changed.map((role) => [role, saved[role]])),
-    });
-    return saved;
+  const before = await loadNavHidden(tx);
+  // Every stored role, custom ones too (FLOW-393); an unknown key is ignored.
+  const changed = allRoleKeys().filter((role) => JSON.stringify(before[role] ?? []) !== JSON.stringify(saved[role] ?? []));
+  if (!changed.length) return before;
+  for (const role of changed)
+    await tx
+      .insert(roleNavHidden)
+      .values({ role, hidden: saved[role] ?? [], createdBy: actor.userId, updatedBy: actor.userId })
+      .onConflictDoUpdate({
+        target: roleNavHidden.role,
+        set: { hidden: saved[role] ?? [], archivedAt: null, updatedBy: actor.userId, updatedAt: sql`now()` },
+      });
+  await writeAudit(tx, actor, {
+    entityType: "role_nav_hidden",
+    entityId: NAV_VISIBILITY_AUDIT_ID,
+    action: "update",
+    before: Object.fromEntries(changed.map((role) => [role, before[role]])),
+    after: Object.fromEntries(changed.map((role) => [role, saved[role]])),
   });
+  return saved;
 }

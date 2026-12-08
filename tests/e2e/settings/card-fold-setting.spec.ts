@@ -57,8 +57,9 @@ test("Collapse all folds every card, one saved as can't collapse included (AC4, 
   await open(page, { allowed: false, start: "open" }, { allowed: true, start: "open", stamp: "s1" });
   // Every event card has mounted and registered its fold first (as in
   // fold-all.spec.ts); some start folded, so the control reads Expand.
-  for (const title of ["Notes", "Venue"])
-    await expect(page.getByRole("button", { name: `Unfold ${title}`, exact: true })).toBeVisible();
+  // FLOW-694: Notes starts open, so it shows Fold.
+  await expect(page.getByRole("button", { name: "Fold Notes", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unfold Venue", exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Expand", exact: true }).click();
   await page.getByRole("button", { name: "Collapse", exact: true }).click();

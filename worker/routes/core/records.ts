@@ -221,7 +221,7 @@ export function recordRoutes(options: {
     const input = await parseBody(c, eventInputSchema);
     return c.json(
       await record(c, async (db, actor) => {
-        const event = await createEvent(db, actor, input);
+        const event = await createEvent(db, actor, input, { book: true });
         // FLOW-398: an event created at P Creation starts with its proposal.
         if (event.status === "p_creation") await draftEventProposals(db, c.env ?? {}, event.id);
         return event;

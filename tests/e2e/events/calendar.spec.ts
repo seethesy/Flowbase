@@ -42,7 +42,7 @@ test("draws events at Negotiation or later as chips at their New York times, mon
   await expect(page.locator(".calendar-events-table").getByRole("row", { name: /Lost dinner/ })).toContainText("Lost");
   // The Status filter offers the calendar's statuses (FLOW-354, FLOW-373).
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
-  await expect(page.getByRole("listbox").last().getByRole("option")).toHaveText(["Pending", "Confirmed", "Prep", "Done", "Lost"]);
+  await expect(page.getByRole("listbox").last().getByRole("option")).toHaveText(["Pending", "Confirmed", "Done", "Lost"]);
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Next month" }).click();
@@ -588,9 +588,10 @@ test("the filters sit inside the calendar organizer above the toolbar, uncrowded
   await expectNoCrowding(page.getByTestId("calendar-next-week"));
 });
 
-// FLOW-354: the calendar groups events as Pending, Confirmed, Prep, Done;
-// FLOW-373: the table shows those statuses (and Lost) and no status line.
-test("groups events into Pending, Confirmed, Prep, Done and Lost", async ({ page }) => {
+// FLOW-354: the calendar groups events as Pending, Confirmed, Done (FLOW-692:
+// Prep went with the Preparation status); FLOW-373: the table shows those
+// statuses (and Lost) and no status line.
+test("groups events into Pending, Confirmed, Done and Lost", async ({ page }) => {
   const at = (n: number, title: string, status: "inquiry" | "p_sent" | "negotiation" | "closing" | "finished" | "lost") =>
     ({ ...gala(), id: `e0000000-0000-4000-8000-0000000004f${n}`, title, status });
   await seedRecords({
@@ -604,7 +605,7 @@ test("groups events into Pending, Confirmed, Prep, Done and Lost", async ({ page
   await page.goto("/#/events/overview?date=2026-09-17");
   // FLOW-613: the status legend under the month grid.
   const legend = page.getByTestId("calendar-legend");
-  await expect(legend.locator(".status-pill")).toHaveText(["Pending", "Confirmed", "Prep", "Done"]);
+  await expect(legend.locator(".status-pill")).toHaveText(["Pending", "Confirmed", "Done"]);
   const grid = (await page.locator(".calendar-panel.calendar-month").boundingBox())!;
   expect((await legend.boundingBox())!.y).toBeGreaterThanOrEqual(grid.y + grid.height - 1);
   const statuses = page.locator(".calendar-events-table");

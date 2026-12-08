@@ -9,7 +9,9 @@ import { ApiRequestError, clientsApi } from "../../services/core";
 // "Create client" on the event form and the event page (FLOW-370): a name,
 // Person or Organization, and an email and phone for its Primary POC. The new
 // client is chosen for the event. A possible duplicate asks once before adding.
-export function QuickClient({ onCreated }: { onCreated: (client: Client) => void }) {
+// FLOW-693: `link` shows the opener as a small "+ New client" link (the New
+// event form) in place of the Create client button.
+export function QuickClient({ onCreated, link = false }: { onCreated: (client: Client) => void; link?: boolean }) {
   const namePlaceholder = useCopy("events.quick-client.name.placeholder", "Client name");
   const emailPlaceholder = useCopy("events.quick-client.email.placeholder", "Email");
   const phonePlaceholder = useCopy("events.quick-client.phone.placeholder", "Phone");
@@ -59,7 +61,9 @@ export function QuickClient({ onCreated }: { onCreated: (client: Client) => void
   return (
     <Allowed action="clients.write">
       {!open ? (
-        <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+        link ? <button type="button" className="link-button quick-client-link" onClick={() => setOpen(true)}>
+          <T id="events.quick-client.new-client">+ New client</T>
+        </button> : <Button type="button" variant="outline" onClick={() => setOpen(true)}>
           <T id="events.quick-client.create-client">Create client</T>
         </Button>
       ) : (

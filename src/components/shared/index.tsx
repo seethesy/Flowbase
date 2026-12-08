@@ -48,6 +48,7 @@ export { fromRowControl, rowOpenProps, ROW_CONTROLS } from "./row-open";
 import { ErrorText } from "./error-text";
 export { ErrorText };
 export { InfoItem, UnsavedLeaveGuard } from "./record-edit";
+export { EmptyBox } from "./empty-box";
 import { Dialog as AppDialog } from "./dialog";
 export { Dialog as AppDialog, confirmDialog, discardChanges, type ConfirmOptions, type DialogSize, type DialogTone } from "./dialog";
 import { canSeeField, type FieldGroup } from "../../../shared/visibility";
@@ -842,6 +843,7 @@ export function FormDrawer({
   cancelLabel,
   className,
   noValidate = true,
+  footerNote,
   children,
 }: {
   onClose: () => void;
@@ -857,6 +859,8 @@ export function FormDrawer({
   cancelLabel: ReactNode;
   className?: string;
   noValidate?: boolean;
+  // FLOW-693: a short line at the left of Cancel and Save (e.g. what is still required).
+  footerNote?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -873,6 +877,7 @@ export function FormDrawer({
         <ErrorText message={error} />
         {children}
         <div className="form-actions">
+          {footerNote && <span className="form-actions__note">{footerNote}</span>}
           <Button variant="outline" type="button" onClick={onClose}>
             {cancelLabel}
           </Button>

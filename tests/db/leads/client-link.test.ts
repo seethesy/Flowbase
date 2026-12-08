@@ -134,9 +134,9 @@ describe("match at intake (FLOW-417)", () => {
 });
 
 describe("no client until Finished (FLOW-417)", () => {
-  it("AC2, AC3: no client through Closing, Closed and Preparation; Finished creates one Person client from the contact, once", async () => {
+  it("AC2, AC3: no client through Closing and Closed; Finished creates one Person client from the contact, once", async () => {
     const id = await seed(intake(), people.sam);
-    for (const status of ["closing", "closed", "preparation"]) {
+    for (const status of ["closing", "closed"]) {
       await moveTo(id, status);
       expect((await recordOf(id)).clientId).toBeNull();
     }
@@ -150,7 +150,7 @@ describe("no client until Finished (FLOW-417)", () => {
       .toEqual([{ name: "Maya Ortiz", email: "maya@example.com", phone: "(202) 555-0142", role: "primary_poc" }]);
     expect(record.pocContactId).not.toBeNull();
     // Back and to Finished again: nothing new.
-    await moveTo(id, "preparation");
+    await moveTo(id, "closed");
     await moveTo(id, "finished");
     expect(await db.select().from(clients)).toHaveLength(1);
   });

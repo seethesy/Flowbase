@@ -63,7 +63,7 @@ const isEmpty = (value: unknown) =>
 function statusValue(def: FieldDef, value: string): ReactNode {
   if (def.options?.pill && pipelineStatusSchema.safeParse(value).success)
     return <StatusPill status={value as never} />;
-  if (def.options?.pill && (value === "preparation" || value === "finished")) return <StatusPill status={value} />;
+  if (def.options?.pill && value === "finished") return <StatusPill status={value} />;
   const label = def.options?.labels[value];
   return label ? <LabelT id={def.options!.copyId} value={value}>{label}</LabelT> : value;
 }
