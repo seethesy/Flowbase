@@ -85,6 +85,8 @@ describe("invoice statement PDF", () => {
     // Lines of one section are added together; a fee line is its own row.
     expect(statementRows({ ...sectioned, lines: [...sectioned.lines, { id: "extra", section: "staffing", description: "Bartender", amountCents: 5000 }, { id: "fees:setup", section: "Fees", description: "Setup fee\nnotes", amountCents: 2500 }] }).items.map((row) => [row.label, row.amountCents]))
       .toEqual([["Food", 200000], ["Beverages", 150000], ["Staffing", 85000], ["Rentals", 40000], ["Delivery fee", 15000], ["Setup fee", 2500], ["Service charge", 94000]]);
+    // An invoice made before FLOW-704 has one line for all the fees.
+    expect(statementRows({ ...sectioned, lines: [{ id: "fees", section: "Fees", description: "Delivery fee\nSetup fee", amountCents: 20000 }] }).items[0]).toEqual({ label: "Fees", amountCents: 20000 });
     const total = invoiceFigures(sectioned, 0).total;
     const [page] = await pdfText(buildInvoiceModel({ ...invoice(), content: sectioned, amountTotal: total, paidToDate: 0, balanceDue: total }, statement()));
     for (const text of ["Items", "Quantity", "Price", "Amount", "Food 1 $2,000.00 $2,000.00", "Beverages 1 $1,500.00 $1,500.00", "Staffing 1 $800.00 $800.00", "Rentals 1 $400.00 $400.00", "Delivery fee 1 $150.00 $150.00", "Service charge 1 $940.00 $940.00", "Subtotal $5,790.00", "Sales tax $319.00", "Total $6,109.00", "Balance due $6,109.00"])

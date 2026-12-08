@@ -29,7 +29,8 @@ export function statementRows(content: InvoiceContent) {
   const bySection = new Map<string, StatementRow>();
   for (const line of content.lines) {
     if (isFeeSection(line.section)) {
-      items.push({ label: line.description.split("\n")[0].trim() || "Fee", amountCents: line.amountCents });
+      // An invoice made before FLOW-704 has one "fees" line for all of them.
+      items.push({ label: line.id === "fees" ? pricedSectionLabels.fees : line.description.split("\n")[0].trim() || "Fee", amountCents: line.amountCents });
       continue;
     }
     const name = line.section.trim() || "Other";

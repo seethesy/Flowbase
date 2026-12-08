@@ -26,6 +26,6 @@ export const settingsFields: SourceDef = {
     ["monthly-sms-cap", "Monthly SMS cap"], ["ratio-rows", "Per-guest ratios"],
     ["pull-list-buffer-percent", "Pull list buffer"],
     ["invite-email", "Email"], ["invite-role", "Role"], ["invite-mobile", "Mobile number"],
-  ].map(([key, label]) => ({ key, label, type: key === "invite-mobile" ? "phone" as const : "text" as const,
+  ].map(([key, label]) => ({ key, label, type: key === "invite-mobile" || key === "company-phone" ? "phone" as const : "text" as const,
     ...(key === "company-name" && { required: true }) })),
 };
