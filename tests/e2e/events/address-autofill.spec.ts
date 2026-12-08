@@ -103,7 +103,7 @@ test("the event page's Edit Address box picks with the keyboard, and doesn't cro
 
 test("the New Venue form suggests places", async ({ page }) => {
   await mockPlaces(page);
-  await page.goto("/#/venues");
+  await page.goto("/#/sales/network?view=venues");
   await page.getByRole("button", { name: "New Venue", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: "Address" }).fill("120 Oak");
