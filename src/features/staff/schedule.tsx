@@ -1,16 +1,15 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
-import { editsSchedule, type ShiftRow, type TimeOff } from "../../../shared/schedule";
+import { editsSchedule, type ShiftRow } from "../../../shared/schedule";
 import { formatBusinessDate, formatBusinessInstant, utcToBusinessTime } from "../../../shared/time";
 import { T, useCopy } from "../../app/copy";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { DataTable, ErrorText, FormField, LoadingSkeleton, PageHeader, RecordBubble, Section } from "../../components/shared";
+import { DataTable, ErrorText, LoadingSkeleton, PageHeader, RecordBubble, Section } from "../../components/shared";
 import { Button } from "../../components/ui/button";
 import { SegmentedControl } from "../../components/ui/segmented-control";
-import { queryClient } from "../../app/queryClient";
 import { RoundCheck } from "../../components/ui/round-check";
 import { StatusPill } from "../../components/ui/status-pill";
 import { scheduleApi } from "../../services/schedule";
@@ -19,14 +18,17 @@ import { PinnedNoteBlock } from "../notes/notes-pages";
 import "../tasks/tasks.css";
 import "./schedule.css";
 import { LayoutItem } from "../../app/live-edit/layout-row";
+import { AvailabilityCard } from "./availability";
+import { ScheduleAvailability } from "./schedule-availability";
 import { ScheduleGrid } from "./schedule-grid";
 import { StaffingSheet } from "./staffing-sheet";
 
 // Staffing › Schedule. Admin and Sales Manager plan the crew in the staffing
 // sheet (List, FLOW-617: a read-only View until Edit, FLOW-663) or the week Grid
-// (FLOW-618). An assignment is live once saved, and the person is told
-// automatically (FLOW-665). Everyone has My shifts (FLOW-410; a row opens the
-// event's Staff section), their own availability and time off (FLOW-619), and
+// (FLOW-618), and see who can work in the Availability view (FLOW-675). An
+// assignment is live once saved, and the person is told automatically
+// (FLOW-665). Everyone has My shifts (FLOW-410; a row opens the event's Staff
+// section), My availability (FLOW-673: usual week and Unavailable entries) and
 // the pinned Notes card (FLOW-355).
 
 const dateLabel = formatBusinessDate;
@@ -85,86 +87,7 @@ function MyShifts() {
   );
 }
 
-const statusLabels: Record<TimeOff["status"], { id: string; text: string }> = {
-  pending: { id: "schedule.time-off.status.pending", text: "Waiting for approval" },
-  approved: { id: "schedule.time-off.status.approved", text: "Approved" },
-  declined: { id: "schedule.time-off.status.declined", text: "Declined" },
-  withdrawn: { id: "schedule.time-off.status.withdrawn", text: "Withdrawn" },
-};
-
-// FLOW-619: days the person can't work. Unavailable counts at once; a time off
-// request waits for the Admin's approval, and its outcome shows here.
-function MyTimeOff() {
-  const entries = useResource(["schedule", "time-off", "mine"], () => scheduleApi.timeOff());
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
-  const [note, setNote] = useState("");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const notePlaceholder = useCopy("schedule.time-off.note.placeholder", "Note (optional)");
-  const save = async (kind: TimeOff["kind"]) => {
-    setError("");
-    setSaving(true);
-    try {
-      await scheduleApi.addTimeOff({ kind, from, to: to < from ? from : to, note });
-      setNote("");
-      entries.reload();
-      void queryClient.invalidateQueries({ queryKey: ["schedule"] });
-    } catch (cause) {
-      setError((cause as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const remove = async (entry: TimeOff) => {
-    setError("");
-    try {
-      await scheduleApi.removeTimeOff(entry.id);
-      entries.reload();
-      void queryClient.invalidateQueries({ queryKey: ["schedule"] });
-    } catch (cause) {
-      setError((cause as Error).message);
-    }
-  };
-  const submit = (event: FormEvent) => { event.preventDefault(); void save("unavailable"); };
-  return (
-    <Section title={<T id="schedule.time-off.title">My availability</T>}>
-      <form className="time-off-form" onSubmit={submit}>
-        <FormField label={<T id="schedule.time-off.from">From</T>}>
-          <input type="date" aria-label="Off from" value={from} onChange={(event) => event.target.value && setFrom(event.target.value)} />
-        </FormField>
-        <FormField label={<T id="schedule.time-off.to">To</T>}>
-          <input type="date" aria-label="Off to" value={to} onChange={(event) => event.target.value && setTo(event.target.value)} />
-        </FormField>
-        <input aria-label="Note" value={note} placeholder={notePlaceholder} data-copy-id="schedule.time-off.note.placeholder"
-          onChange={(event) => setNote(event.target.value)} />
-        <Button type="submit" disabled={saving}><T id="schedule.time-off.mark-unavailable">Mark unavailable</T></Button>
-        <Button type="button" variant="outline" disabled={saving} onClick={() => void save("request")}>
-          <T id="schedule.time-off.request">Request time off</T>
-        </Button>
-      </form>
-      <ErrorText message={error} />
-      {entries.error ? <ErrorText message={entries.error} /> : !entries.data ? <LoadingSkeleton /> : entries.data.length ? (
-        <ul className="time-off-list">
-          {entries.data.map((entry) => (
-            <li key={entry.id} data-status={entry.status}>
-              <span>{formatBusinessDate(entry.from)}{entry.to !== entry.from && <> – {formatBusinessDate(entry.to)}</>}</span>
-              <span>{entry.kind === "unavailable"
-                ? <T id="schedule.time-off.unavailable">Unavailable</T>
-                : <T id={statusLabels[entry.status].id}>{statusLabels[entry.status].text}</T>}</span>
-              {entry.note && <span className="time-off-note">{entry.note}</span>}
-              <Button variant="outline" onClick={() => void remove(entry)}><T id="schedule.time-off.remove">Remove</T></Button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="task-empty"><T id="schedule.time-off.none">No days marked. Mark the days you can't work, or ask for time off.</T></p>
-      )}
-    </Section>
-  );
-}
-
-type View = "list" | "grid";
+type View = "list" | "grid" | "availability";
 
 export function StaffingSchedulePage() {
   const { actor } = usePermissions();
@@ -174,6 +97,7 @@ export function StaffingSchedulePage() {
   const [editing, setEditing] = useState(false);
   const listLabel = useCopy("schedule.view.list", "List");
   const gridLabel = useCopy("schedule.view.grid", "Grid");
+  const availabilityLabel = useCopy("schedule.view.availability", "Availability");
   const editLabel = useCopy("schedule.edit.label", "Edit the schedule");
   const doneLabel = useCopy("schedule.edit.done-label", "Done editing the schedule");
   // FLOW-668: ?event= comes from an event page's Open in Schedule.
@@ -182,9 +106,9 @@ export function StaffingSchedulePage() {
   return (
     <>
       <PageHeader pageKey="staffing.schedule" eyebrow={<T id="notes.schedule.eyebrow">Staffing</T>} title={<T id="notes.schedule.title">Schedule</T>}>
-        {editor && <LayoutItem id="schedule.view" name="List / Grid">
+        {editor && <LayoutItem id="schedule.view" name="List / Grid / Availability">
           <SegmentedControl label="View" value={view} onChange={(next) => { setView(next); setEditing(false); }}
-            options={[{ value: "list", label: listLabel }, { value: "grid", label: gridLabel }]} />
+            options={[{ value: "list", label: listLabel }, { value: "grid", label: gridLabel }, { value: "availability", label: availabilityLabel }]} />
         </LayoutItem>}
         {editor && view === "list" && <LayoutItem id="schedule.edit" name="Edit / Done">
           {editing
@@ -194,12 +118,14 @@ export function StaffingSchedulePage() {
       </PageHeader>
       <PageGrid pageKey="staffing.schedule">
         {editor && <Block id="staffing" name="Staffing" h={24}>
-          <Section title={view === "list" ? <T id="schedule.staffing.title">Staffing sheet</T> : <T id="schedule.week.title">Week</T>}>
-            {view === "list" ? <StaffingSheet editing={editing} focusEventId={focusEventId} /> : <ScheduleGrid />}
+          <Section title={view === "list" ? <T id="schedule.staffing.title">Staffing sheet</T>
+            : view === "grid" ? <T id="schedule.week.title">Week</T> : <T id="schedule.availability.title">Availability</T>}>
+            {view === "list" ? <StaffingSheet editing={editing} focusEventId={focusEventId} />
+              : view === "grid" ? <ScheduleGrid /> : <ScheduleAvailability />}
           </Section>
         </Block>}
         <Block id="my-shifts" name="My shifts" h={14}><MyShifts /></Block>
-        <Block id="time-off" name="My availability" h={10}><MyTimeOff /></Block>
+        <Block id="time-off" name="My availability" h={14}><AvailabilityCard title={<T id="schedule.time-off.title">My availability</T>} /></Block>
         <Block id="pinned-note" name="Notes" h={12}><PinnedNoteBlock /></Block>
       </PageGrid>
     </>

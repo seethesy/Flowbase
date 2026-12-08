@@ -14,7 +14,8 @@ import { savedLayoutSchema } from "../../shared/layout";
 import { permissionsSchema } from "../../shared/role-permissions";
 import { navLayoutSchema } from "../../shared/navigation-layout-schema";
 import { paletteSchema } from "../../shared/layout-palette";
-import { scheduleWeekSchema, sheetEventSchema, shiftRowSchema, staffingSheetSchema, timeOffSchema } from "../../shared/schedule";
+import { scheduleWeekSchema, sheetEventSchema, shiftRowSchema, staffingSheetSchema } from "../../shared/schedule";
+import { personAvailabilitySchema, unavailableSchema } from "../../shared/availability";
 import { navVisibilitySchema } from "../../shared/nav-visibility-schema";
 import { authConfigSchema, userSchema } from "../../shared/users";
 import { recordSchemas } from "../../shared/records";
@@ -173,11 +174,12 @@ export function responseSchema(
   // Roles and permissions (FLOW-269): GET and PUT answer with the matrix.
   if (resource === "permissions") return permissionsSchema;
   // Staffing › Schedule: My shifts (FLOW-410), the sheet (FLOW-617; its edits
-  // answer with the event's row), the Grid (FLOW-618) and time off (FLOW-619).
+  // answer with the event's row), the Grid (FLOW-618) and availability (FLOW-673).
   if (resource === "schedule") {
     if (id === "sheet") return action ? sheetEventSchema : staffingSheetSchema;
     if (id === "week") return scheduleWeekSchema;
-    if (id === "time-off") return method === "GET" ? timeOffSchema.array() : action ? z.unknown() : timeOffSchema;
+    if (id === "availability") return personAvailabilitySchema;
+    if (id === "unavailable") return path.split("/")[5] === "archive" ? z.unknown() : unavailableSchema;
     return shiftRowSchema.array();
   }
   if (resource === "home" && id === "dashboard") return homeDashboardSchema;

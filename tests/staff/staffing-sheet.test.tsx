@@ -27,7 +27,7 @@ const lunch: SheetEvent = {
   internal: false, phases: [], notes: "Two gluten-free plates.",
   roles: [role("r1000000-0000-4000-8000-000000000004", "e1000000-0000-4000-8000-000000000002", "Chef on-site", { assigneeId: john.id, name: john.name }, "10AM–1PM")],
 };
-const sheet: Sheet = { canEdit: true, staff: [ian, john], events: [gala, lunch], timeOff: [] };
+const sheet: Sheet = { canEdit: true, staff: [ian, john], events: [gala, lunch], unavailable: [], usualWeeks: [] };
 
 vi.mock("../../src/services/schedule", () => ({ scheduleApi: { sheet: async () => sheet } }));
 const { StaffingSheet, personShifts } = await import("../../src/features/staff/staffing-sheet");

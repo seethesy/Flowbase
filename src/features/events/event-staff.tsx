@@ -264,7 +264,7 @@ function StaffDay({ eventId, shift, heading, editing, onChange, onEditDay, onRem
       )}
       {editing ? (
         <>
-          <PeopleList id={listId} staff={(staff.data ?? []).filter((member) => member.active).map(({ id, name }) => ({ id, name }))} timeOff={[]} date={shift.date} />
+          <PeopleList id={listId} staff={(staff.data ?? []).filter((member) => member.active).map(({ id, name }) => ({ id, name }))} date={shift.date} />
           <ErrorText message={staff.error} />
           <ul className="sheet-roles">
             {roles.map((role) => (

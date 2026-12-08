@@ -11,7 +11,7 @@ import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../sha
 
 // Staffing › Schedule on the real Worker and database: My shifts (FLOW-410),
 // the staffing sheet (FLOW-617) in View and Edit (FLOW-663), the week Grid
-// (FLOW-618), time off (FLOW-619), wrapped cells (FLOW-661), record bubbles
+// (FLOW-618), availability (FLOW-673; more in availability.spec.ts), wrapped cells (FLOW-661), record bubbles
 // (FLOW-662), the person filter's shift table (FLOW-664) and live assignments
 // with no Publish (FLOW-665).
 const staffUser = seedUsers.find((user) => user.role === "staff")!;
@@ -212,7 +212,7 @@ test("the Grid shows the week; a role is assigned by drag or by picking, and una
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/staffing/schedule");
   await page.getByRole("radio", { name: "Grid" }).click();
-  await expect(page.getByRole("heading", { name: "Week" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Week", exact: true })).toBeVisible();
   // Fall gala is three days out: this week or next.
   const open = page.locator('.grid-role.is-open', { hasText: "Fall gala" });
   await expect(page.getByTestId("grid-week")).toBeVisible();
@@ -249,7 +249,7 @@ test("the Grid shows the week; a role is assigned by drag or by picking, and una
   await expectNoCrowding(page.locator(".schedule-grid .sheet-toolbar"));
 });
 
-test("a staff member marks a day off and the Grid greys it; an assignment is live at once, with no Publish (FLOW-619 AC1, FLOW-665)", async ({ page, browser }) => {
+test("a staff member marks a day unavailable and the Grid greys it; an assignment is live at once, with no Publish (FLOW-673, FLOW-665)", async ({ page, browser }) => {
   await seedShifts();
   const day = addLocalDays(today, 3);
   const context = await browser.newContext();
@@ -257,10 +257,12 @@ test("a staff member marks a day off and the Grid greys it; an assignment is liv
   await mockBrowserAuth(staff, { userId: kitchenStaff.id });
   await staff.goto("/#/staffing/schedule");
   const availability = sectionOf(staff, "My availability");
-  await availability.getByLabel("Off from").fill(day);
-  await availability.getByLabel("Off to").fill(day);
-  await availability.getByRole("button", { name: "Mark unavailable" }).click();
-  await expect(availability.locator(".time-off-list li")).toContainText("Unavailable");
+  await availability.getByRole("button", { name: "+ Add unavailable" }).click();
+  const dialog = staff.getByRole("dialog", { name: "Add unavailable" });
+  await dialog.getByLabel("Unavailable from", { exact: true }).fill(day);
+  await dialog.getByLabel("Unavailable to", { exact: true }).fill(day);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(availability.getByRole("table", { name: "Unavailable" })).toContainText("All day");
 
   await page.goto("/#/staffing/schedule");
   await page.getByRole("radio", { name: "Grid" }).click();
@@ -268,7 +270,7 @@ test("a staff member marks a day off and the Grid greys it; an assignment is liv
   await expect(page.getByTestId("grid-week")).toBeVisible();
   if (!(await cell.count())) await page.getByRole("button", { name: "Next week" }).click();
   await expect(cell).toHaveClass(/is-off/);
-  // Assigning someone who is off is allowed, with no warning (AC4).
+  // Assigning someone who is off is allowed, with no warning (FLOW-675 AC4).
   await dragRole(page, page.locator(".grid-role.is-open", { hasText: "Fall gala" }), cell);
   await expect(cell.locator(".grid-role", { hasText: "Bartender" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Publish/ })).toHaveCount(0);

@@ -3,20 +3,26 @@ import {
   sheetEventSchema,
   shiftRowSchema,
   staffingSheetSchema,
-  timeOffSchema,
   type SheetEventCreate,
   type SheetEventUpdate,
   type SheetRoleUpdate,
-  type TimeOffInput,
 } from "../../shared/schedule";
+import {
+  personAvailabilitySchema,
+  unavailableSchema,
+  type UnavailableInput,
+  type UnavailableUpdate,
+  type UsualDay,
+} from "../../shared/availability";
 import { z } from "zod";
 import { query, request, requestOrNone } from "./core";
 
 // Staffing › Schedule: My shifts (FLOW-410), the staffing sheet (FLOW-617), the
-// week Grid (FLOW-618) and time off (FLOW-619). Sheet edits answer with the
+// week Grid (FLOW-618) and availability (FLOW-673). Sheet edits answer with the
 // event's row.
 const role = (id: string, action = "") => `/api/schedule/sheet/roles/${encodeURIComponent(id)}${action && `/${action}`}`;
 const sheetEvent = (id: string, action = "") => `/api/schedule/sheet/events/${encodeURIComponent(id)}${action && `/${action}`}`;
+const unavailable = (id: string, action = "") => `/api/schedule/unavailable/${encodeURIComponent(id)}${action && `/${action}`}`;
 export const scheduleApi = {
   myShifts: (past = false) => request(shiftRowSchema.array(), `/api/schedule/my-shifts${query({ past: past ? "1" : undefined })}`),
   sheet: (past = false) => request(staffingSheetSchema, `/api/schedule/sheet${query({ past: past ? "1" : undefined })}`),
@@ -26,7 +32,11 @@ export const scheduleApi = {
   updateRole: (id: string, input: SheetRoleUpdate) => request(sheetEventSchema, role(id), "PATCH", input),
   removeRole: (id: string) => request(sheetEventSchema, role(id, "archive"), "POST"),
   week: (from?: string) => request(scheduleWeekSchema, `/api/schedule/week${query({ from })}`),
-  timeOff: (all = false) => request(timeOffSchema.array(), `/api/schedule/time-off${query({ all: all ? "1" : undefined })}`),
-  addTimeOff: (input: TimeOffInput) => request(timeOffSchema, "/api/schedule/time-off", "POST", input),
-  removeTimeOff: (id: string) => requestOrNone(z.unknown(), `/api/schedule/time-off/${encodeURIComponent(id)}/archive`, "POST"),
+  // One person's availability; no user: the caller's own.
+  availability: (user?: string) => request(personAvailabilitySchema, `/api/schedule/availability${query({ user })}`),
+  setUsualWeek: (userId: string, days: UsualDay[]) =>
+    request(personAvailabilitySchema, `/api/schedule/availability/${encodeURIComponent(userId)}/week`, "PUT", { days }),
+  addUnavailable: (input: UnavailableInput) => request(unavailableSchema, "/api/schedule/unavailable", "POST", input),
+  updateUnavailable: (id: string, input: UnavailableUpdate) => request(unavailableSchema, unavailable(id), "PATCH", input),
+  removeUnavailable: (id: string) => requestOrNone(z.unknown(), unavailable(id, "archive"), "POST"),
 };
