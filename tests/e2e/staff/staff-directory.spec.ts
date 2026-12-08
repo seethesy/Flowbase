@@ -58,6 +58,6 @@ test("AC2: someone scheduled as a Server with no profile positions shows Server 
   });
   await page.goto("/#/staff");
   await page.getByPlaceholder("Search name or email…").fill(staffUser.name);
-  const row = page.getByRole("row", { name: new RegExp(staffUser.name) });
+  const row = page.getByRole("row", { name: staffUser.name });
   await expect(row.locator(".staff-position-chips")).toHaveText("Server");
 });
