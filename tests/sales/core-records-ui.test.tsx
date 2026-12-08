@@ -236,7 +236,7 @@ it("creates a Closed event from just a title, date, time and client (FLOW-693 AC
   expect(within(dialog).getByRole("combobox", { name: "Client" })).toBeInTheDocument();
   expect(within(dialog).getByRole("group", { name: "End time" })).toBeInTheDocument();
   expect(within(dialog).getByRole("combobox", { name: "Venue" })).toBeInTheDocument();
-  expect(within(dialog).getByRole("textbox", { name: "Address" })).toBeInTheDocument();
+  expect(within(dialog).getByRole("combobox", { name: "Address" })).toBeInTheDocument();
   for (const gone of ["Status", "Point of contact", "Arrival time at venue", "Event type", "Guest count", "Areas"])
     expect(within(dialog).queryByLabelText(gone)).not.toBeInTheDocument();
   expect(within(dialog).getByText("Fill in 3 required fields")).toBeInTheDocument();

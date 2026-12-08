@@ -232,7 +232,7 @@ test("event Edit mode: a field moved into a This record card is edited there, a 
     if (/\/api\/events\/[^/]+$/.test(request.url()) && ["PUT", "PATCH"].includes(request.method())) writes.push(request.url());
   });
   await clientCard.getByRole("spinbutton", { name: "Guests" }).fill("140");
-  await facts.getByRole("textbox", { name: "Address" }).fill("200 Synthetic Ave, Arlington, VA");
+  await facts.getByRole("combobox", { name: "Address" }).fill("200 Synthetic Ave, Arlington, VA");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(clientCard.getByText("140", { exact: true })).toBeVisible();
   await expect(facts.getByText("200 Synthetic Ave, Arlington, VA")).toBeVisible();
@@ -241,7 +241,7 @@ test("event Edit mode: a field moved into a This record card is edited there, a 
   // Cancel discards both.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await clientCard.getByRole("spinbutton", { name: "Guests" }).fill("9");
-  await facts.getByRole("textbox", { name: "Address" }).fill("Nowhere");
+  await facts.getByRole("combobox", { name: "Address" }).fill("Nowhere");
   await page.getByRole("button", { name: "Cancel", exact: true }).first().click();
   await answerDialog(page, "Discard");
   await expect(clientCard.getByText("140", { exact: true })).toBeVisible();
