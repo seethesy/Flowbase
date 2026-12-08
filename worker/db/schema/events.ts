@@ -58,14 +58,8 @@ export const events = pgTable(
     // A free-text note beside the start and end times, e.g. "guests 6:30, band
     // until 11" (FLOW-434 A1: C). The times themselves stay real times.
     timeNote: text("time_note").notNull().default(""),
-    // FLOW-678: guest_restrictions, transportation_notes and internal_notes are
-    // no longer read or written. Their text was copied into event_notes (migration
-    // 0154); a later release drops them, once no serving version reads them.
-    guestRestrictions: text("guest_restrictions").notNull().default(""),
     // Venue arrival time on the event date (FLOW-140).
     arrivesAt: timestamptz("arrives_at"),
-    transportationNotes: text("transportation_notes").notNull().default(""),
-    internalNotes: text("internal_notes").notNull().default(""),
     // FLOW-678: the event page's Notes card, one rich-text block (TipTap JSON).
     // Null when none were written. Not the lead's notes (`notes` below).
     eventNotes: jsonb("event_notes").$type<JSONContent>(),
@@ -182,10 +176,6 @@ export const eventStaffSlots = pgTable(
     // and a free-text time ("7AM–3PM"); empty uses the shift's times.
     personName: text("person_name").notNull().default(""),
     timeText: text("time_text").notNull().default(""),
-    // FLOW-620's published assignment. Unread since FLOW-665 removed Publish;
-    // dropped in a later release (migrations stay compatible with the serving version).
-    publishedAssigneeId: uuid("published_assignee_id").references(() => users.id),
-    publishedDetail: jsonb("published_detail").$type<{ date: string; position: string; time: string; eventTitle: string }>(),
     // FLOW-665: what the person on the role was last told (null: nobody). The
     // schedule notice sweep compares it with the role now and tells each person
     // once their roles have been quiet for 10 minutes.
@@ -194,7 +184,6 @@ export const eventStaffSlots = pgTable(
   },
   (table) => [
     index("event_staff_slots_shift_idx").on(table.shiftId),
-    index("event_staff_slots_published_idx").on(table.publishedAssigneeId),
     index("event_staff_slots_notified_idx").on(table.notifiedAssigneeId),
     index("event_staff_slots_assignee_idx").on(table.assigneeId),
     uniqueIndex("event_staff_slots_proposal_key_idx")

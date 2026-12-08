@@ -1,0 +1,189 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { asc, eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import * as schema from "../../../worker/db/schema";
+import { events, importKeys, jobs, users } from "../../../worker/db/schema";
+import { createApp } from "../../../worker/app";
+import type { RunWithDb } from "../../../worker/hono";
+import type { Actor } from "../../../shared/access";
+import { eventOwnerImportFields, ownerChoiceKey } from "../../../shared/import-event-owners";
+import {
+  autoMap,
+  headingIndex,
+  mapRows,
+  type ImportBatchResult,
+  type ImportLog,
+  type ImportRow,
+  type ImportRowPlan,
+} from "../../../shared/imports";
+import { businessTimeToUtc } from "../../../shared/time";
+import { parseCsv } from "../../../src/services/import-files";
+import { eventOwnersCsv } from "../../fixtures/event-owners-export";
+
+// The Event owners importer (FLOW-686) through the import framework, against the
+// CI Postgres service, on a synthetic export (ADR-27). It sets only the Owner of
+// existing events matched by title and date; Marketing users can own events.
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
+const client = postgres(url, { max: 1 });
+const db = drizzle(client, { schema });
+const withDb: RunWithDb = (_env, run) => run(db);
+const env = { ASSETS: { fetch } };
+
+const ids = {
+  admin: "d6860000-0000-4000-8000-000000000001",
+  wrenna: "d6860000-0000-4000-8000-000000000002",
+  orsolya: "d6860000-0000-4000-8000-000000000003",
+  pell: "d6860000-0000-4000-8000-000000000004",
+  tamsinA: "d6860000-0000-4000-8000-000000000005",
+  tamsinB: "d6860000-0000-4000-8000-000000000006",
+  gone: "d6860000-0000-4000-8000-000000000007",
+};
+const people: [keyof typeof ids, string, string, "active" | "deactivated"][] = [
+  ["admin", "Admin Sample", "admin", "active"],
+  ["wrenna", "Wrenna Testowner", "salesperson", "active"],
+  ["orsolya", "Orsolya Example", "marketing", "active"],
+  ["pell", "Pell Sample", "sales_manager", "active"],
+  ["tamsinA", "Tamsin One", "salesperson", "active"],
+  ["tamsinB", "Tamsin Two", "sales_manager", "active"],
+  // A deactivated user doesn't make a name ambiguous.
+  ["gone", "Pell Former", "salesperson", "deactivated"],
+];
+
+const signedInAs = (actor: Actor) => {
+  const app = createApp({ withDb, resolveActor: async () => actor });
+  return async <T>(method: string, path: string, body?: unknown, status = 200) => {
+    const response = await app.request(
+      path,
+      { method, ...(body !== undefined && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }) },
+      env,
+    );
+    const json = await response.json();
+    expect(response.status, JSON.stringify(json)).toBe(status);
+    return json as T;
+  };
+};
+const admin = signedInAs({ userId: ids.admin, role: "admin" });
+
+const sheetRows = (): ImportRow[] => {
+  const sheet = parseCsv(eventOwnersCsv);
+  return mapRows(sheet, autoMap(sheet[headingIndex(sheet)], eventOwnerImportFields)).map(({ rowNumber, values }) => ({ rowNumber, values }));
+};
+const dryRun = (rows: ImportRow[]) => admin<ImportRowPlan[]>("POST", "/api/imports/dry-run", { module: "event-owners", rows });
+async function runImport(rows: ImportRow[]) {
+  const log = await admin<ImportLog>("POST", "/api/imports", { module: "event-owners", fileName: "events-export.csv", rowCount: rows.length }, 201);
+  const results = (await admin<ImportBatchResult>("POST", `/api/imports/${log.id}/rows`, { rows })).results;
+  return { log: await admin<ImportLog>("POST", `/api/imports/${log.id}/complete`), results };
+}
+// The Decision for row 2, as the review sends it.
+const decide = (rows: ImportRow[], userId: string) =>
+  rows.map((row) => row.rowNumber === 2
+    ? { ...row, values: { ...row.values, [`choice:${ownerChoiceKey({ title: "Sample Movie Night", date: "2026-12-05" })}`]: userId } }
+    : row);
+
+let event: Record<string, string>;
+async function addEvent(title: string, date: string, time: string, values: Partial<typeof events.$inferInsert> = {}) {
+  const [row] = await db.insert(events).values({
+    title, startsAt: businessTimeToUtc(date, time), status: "closed", contactName: "Sample Contact", guestCount: 40, ...values,
+  }).returning({ id: events.id });
+  return row.id;
+}
+const allEvents = () => db.select().from(events).orderBy(asc(events.id));
+const ownerOf = async (id: string) =>
+  (await db.select({ owner: events.assignedSalespersonId }).from(events).where(eq(events.id, id)))[0].owner;
+
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: "drizzle" });
+  await db.insert(users).values(people.map(([key, name, role, status], i) => ({
+    id: ids[key], email: `${key}@owners.example`, name, role, mobile: `20255586${String(i).padStart(2, "0")}`, status,
+  }))).onConflictDoNothing();
+});
+beforeEach(async () => {
+  await db.execute(
+    sql`truncate table invoices, event_inventory_links, event_card_choices, event_drinks, pull_list_pullers, closeout_lines, event_closeouts, truck_assignments, event_planning_outputs, pull_list_lines, pull_lists, beo_checklist_items, beo_run_of_show, beo_areas, beo_changes, beos, kitchen_menu_lines, kitchen_menus, event_planning_steps, event_planning, consumable_allocations, event_requirements, event_bar_tiers, reservation_conflicts, reservations, lead_duplicates, leads, audit_log, event_status_history, event_staff_slots, event_shifts, proposal_mappings, proposal_change_log, proposal_version_mappings, contracts, addendums, proposal_versions, proposal_stage_history, proposals, event_areas, event_timeline_entries, payment_schedule_items, payments, events, client_contacts, clients, import_keys, import_logs, ingest_receipts, jobs`,
+  );
+  event = {
+    movieDec5: await addEvent("Sample Movie Night", "2026-12-05", "19:00"),
+    movieDec12: await addEvent("Sample Movie Night", "2026-12-12", "19:00"),
+    // A signed event (Closed; FLOW-692 removed Preparation) with an owner already (AC7, overwrite).
+    gala: await addEvent("Sample Gala Dinner", "2027-01-09", "18:30", { status: "closed", assignedSalespersonId: ids.wrenna }),
+    brunch: await addEvent("Sample Brunch", "2027-02-02", "11:00", { assignedSalespersonId: ids.wrenna }),
+    brunchTwo: await addEvent("Sample Brunch Two", "2027-03-04", "17:00"),
+    lunch: await addEvent("Sample Lunch", "2027-03-05", "12:00", { status: "inquiry" }),
+    // Same title on the day after row 6's date: no match.
+    missing: await addEvent("Sample Missing Party", "2027-02-04", "11:00"),
+  };
+});
+afterAll(async () => {
+  await client.end();
+});
+
+describe("Event owners importer (FLOW-686)", () => {
+  it("AC1/AC4/AC5: the dry run lists each row as update, skip or error with current and new owner, and writes nothing", async () => {
+    const before = await allEvents();
+    const plans = await dryRun(sheetRows());
+    expect(plans.map((plan) => [plan.rowNumber, plan.action])).toEqual([
+      [2, "update"], [3, "update"], [4, "update"], [5, "skip"], [6, "error"], [7, "error"], [8, "error"],
+    ]);
+    const byRow = new Map(plans.map((plan) => [plan.rowNumber, plan]));
+    expect(byRow.get(3)?.summary).toBe("Sample Movie Night · Dec 12, 2026 · Owner: no owner → Orsolya Example");
+    expect(byRow.get(4)?.summary).toBe("Sample Gala Dinner · Jan 9, 2027 · Owner: Wrenna Testowner → Pell Sample");
+    expect(byRow.get(2)?.choices).toEqual([{
+      key: ownerChoiceKey({ title: "Sample Movie Night", date: "2026-12-05" }),
+      label: "Owner of Sample Movie Night on Dec 5, 2026 (\"Wrenna, Orsolya\")",
+      options: [{ value: ids.wrenna, label: "Wrenna Testowner" }, { value: ids.orsolya, label: "Orsolya Example" }],
+      value: null,
+    }]);
+    expect(byRow.get(6)?.errors).toEqual(["No event named \"Sample Missing Party\" on Feb 3, 2027."]);
+    expect(byRow.get(7)?.errors).toEqual(["No user named \"Nobodyhere\" can own events."]);
+    expect(byRow.get(8)?.errors).toEqual(["More than one user is named \"Tamsin\": Tamsin One, Tamsin Two."]);
+    expect(await allEvents()).toEqual(before);
+  });
+
+  it("AC2/AC3/AC5/AC7: Import sets only the owner, overwrites, creates nothing, and a re-run changes nothing", async () => {
+    const before = await allEvents();
+    const rows = decide(sheetRows(), ids.orsolya);
+    const { log, results } = await runImport(rows);
+    expect(log).toMatchObject({ created: 0, updated: 3, skipped: 1, failed: 3 });
+    expect(results.find((result) => result.rowNumber === 7)?.error).toBe("No user named \"Nobodyhere\" can own events.");
+    expect(await ownerOf(event.movieDec5)).toBe(ids.orsolya);
+    expect(await ownerOf(event.movieDec12)).toBe(ids.orsolya);
+    expect(await ownerOf(event.gala)).toBe(ids.pell);
+    expect(await ownerOf(event.brunch)).toBe(ids.wrenna);
+    expect(await ownerOf(event.lunch)).toBeNull();
+
+    // Nothing but the owner (and who/when updated) changed, and no event was made.
+    const after = await allEvents();
+    const changeable = new Set(["assignedSalespersonId", "updatedAt", "updatedBy"]);
+    const strip = (row: typeof after[number]) => Object.fromEntries(Object.entries(row).filter(([key]) => !changeable.has(key)));
+    expect(after.map(strip)).toEqual(before.map(strip));
+    expect(await db.select().from(importKeys)).toEqual([]);
+    // Each reassignment notifies, as a reassignment does.
+    const assigned = await db.select().from(jobs).where(eq(jobs.type, "event:lead.assigned"));
+    expect(assigned.map((job) => (job.payload as { entityId: string }).entityId).sort())
+      .toEqual([event.movieDec5, event.movieDec12, event.gala].sort());
+
+    const again = await runImport(rows);
+    expect(again.log).toMatchObject({ created: 0, updated: 0, skipped: 4, failed: 3 });
+    expect((await dryRun(rows)).filter((plan) => plan.action !== "error").every((plan) => plan.action === "skip")).toBe(true);
+  });
+
+  it("AC5: a two-name row with no choice is not imported, and the other choice imports that user", async () => {
+    const row = sheetRows().filter((candidate) => candidate.rowNumber === 2);
+    const { results } = await runImport(row);
+    expect(results[0]).toMatchObject({ outcome: "failed", error: "Choose who owns \"Sample Movie Night\": Wrenna or Orsolya." });
+    expect(await ownerOf(event.movieDec5)).toBeNull();
+    await runImport(decide(row, ids.wrenna));
+    expect(await ownerOf(event.movieDec5)).toBe(ids.wrenna);
+  });
+
+  it("AC6: Marketing users are lead owners and can be assigned", async () => {
+    const owners = await admin<{ id: string }[]>("GET", "/api/leads/owners");
+    expect(owners.map((owner) => owner.id)).toEqual(expect.arrayContaining([ids.orsolya, ids.wrenna, ids.pell]));
+    expect(owners.map((owner) => owner.id)).not.toContain(ids.gone);
+    await admin("POST", "/api/leads/assign", { leadIds: [event.lunch], assignedSalespersonId: ids.orsolya });
+    expect(await ownerOf(event.lunch)).toBe(ids.orsolya);
+  });
+});

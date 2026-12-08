@@ -20,8 +20,9 @@ export function SalespersonName({ id, name, empty }: { id: string | null; name?:
 
 // FLOW-666: the salesperson picker, used in the event page's Edit (Event
 // details) and the Operations page's lead section. It lists the same people
-// the lead owners list does (active Admin, Sales Manager and Salesperson
-// accounts); `allowNone` adds "No salesperson" (null).
+// the lead owners list does (active Admin, Sales Manager, Salesperson and,
+// since FLOW-686, Marketing accounts, custom roles included); `allowNone` adds
+// "No salesperson" (null).
 export function SalespersonPicker({ value, onChange, allowNone = false, disabled = false }: {
   value: string | null;
   onChange: (id: string | null) => void;

@@ -1,6 +1,6 @@
 {
-  "id": "b33a33e4-7e9b-4386-80fd-c927300702ca",
-  "prevId": "05766609-ef5c-4f19-93d6-8ea41de5ff6c",
+  "id": "9c435336-f409-4d9c-ad70-1dc344424144",
+  "prevId": "56b2c7b4-daf9-4e82-b382-72e1f3939d1c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8325,18 +8325,6 @@
           "notNull": true,
           "default": "''"
         },
-        "published_assignee_id": {
-          "name": "published_assignee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "published_detail": {
-          "name": "published_detail",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "notified_assignee_id": {
           "name": "notified_assignee_id",
           "type": "uuid",
@@ -8356,21 +8344,6 @@
           "columns": [
             {
               "expression": "shift_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "event_staff_slots_published_idx": {
-          "name": "event_staff_slots_published_idx",
-          "columns": [
-            {
-              "expression": "published_assignee_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -8467,19 +8440,6 @@
           "tableTo": "proposals",
           "columnsFrom": [
             "proposal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "event_staff_slots_published_assignee_id_users_id_fk": {
-          "name": "event_staff_slots_published_assignee_id_users_id_fk",
-          "tableFrom": "event_staff_slots",
-          "tableTo": "users",
-          "columnsFrom": [
-            "published_assignee_id"
           ],
           "columnsTo": [
             "id"
@@ -9060,32 +9020,11 @@
           "notNull": true,
           "default": "''"
         },
-        "guest_restrictions": {
-          "name": "guest_restrictions",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "arrives_at": {
           "name": "arrives_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "transportation_notes": {
-          "name": "transportation_notes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "internal_notes": {
-          "name": "internal_notes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
         },
         "event_notes": {
           "name": "event_notes",

@@ -43,6 +43,9 @@ export const importFieldSchema = z.object({
   required: z.boolean(),
   // Other column headings that map to this field automatically.
   aliases: z.array(z.string()),
+  // FLOW-686: the column (from 0) this field takes when no heading matches and
+  // that column's heading is blank, for an export with an unlabelled column.
+  blankColumn: z.number().int().min(0).optional(),
 });
 export type ImportField = z.infer<typeof importFieldSchema>;
 
@@ -227,7 +230,8 @@ const normalise = (value: string) =>
   value.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 // Picks the column for each field whose heading matches its label, key or an
-// alias, ignoring case, spaces and punctuation.
+// alias, ignoring case, spaces and punctuation; else its `blankColumn` when
+// that column has no heading.
 export function autoMap(
   headings: string[],
   fields: ImportField[],
@@ -239,7 +243,13 @@ export function autoMap(
       const index = columns.findIndex(
         (column) => column !== "" && names.includes(column),
       );
-      return [field.key, index === -1 ? null : index];
+      const blank =
+        field.blankColumn !== undefined &&
+        field.blankColumn < headings.length &&
+        columns[field.blankColumn] === ""
+          ? field.blankColumn
+          : null;
+      return [field.key, index === -1 ? blank : index];
     }),
   );
 }
