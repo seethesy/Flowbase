@@ -59,7 +59,7 @@ test("reviews a Word proposal, suggests a recipe and blocks an unmatched rental"
   await expect(page.getByRole("region", { name: "Gala proposal plan" })).toContainText("Tuscan Chicken");
   await expect(page.getByRole("region", { name: "Gala proposal plan" })).toContainText("2 Server");
   await expect(page.getByRole("region", { name: "Gala proposal plan" })).toContainText("Deposit $500 due at signing");
-  await page.goto("/#/approvals");
+  await page.goto("/#/inventory/order/approvals");
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
   await page.goto(`/#/proposals/${proposalId}`);

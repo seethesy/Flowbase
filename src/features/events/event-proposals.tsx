@@ -209,7 +209,7 @@ function ProposalForm({
     <FormDrawer
       onClose={onClose}
       title={heading}
-      description={<T id="event-proposals.proposal-form.the-proposal-itself-is-written">The proposal itself is written in Google Docs; Flowbase tracks its stages and versions.</T>}
+      description={<T id="event-proposals.proposal-form.the-proposal-itself-is-written">Build the proposal in the proposal editor; Flowbase tracks its stages and versions.</T>}
       onSubmit={async () => {
         if (!draft.title.trim()) return setError("Title is required.");
         try {

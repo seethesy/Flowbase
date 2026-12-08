@@ -1,4 +1,5 @@
 import { AddressInput } from "./address-input";
+import { RecordLoadError } from "../../components/shared";
 import { RecordPageLayout } from "../../app/live-edit/record-page";
 import { EventGlance } from "./event-glance";
 import { SalespersonName, SalespersonPicker } from "./event-salesperson";
@@ -216,7 +217,7 @@ export function EventDetail() {
   // FLOW-436: the page's Edit edits the lead's fields too.
 
   const back = (
-    <TrailBackLink to="/events/overview" actions={<Link to={`/events/${id}/operations`}><T id="events.navigation.operations">Operations</T></Link>}>
+    <TrailBackLink to="/events/overview">
       <T id="events.event-detail.all-events">← All events</T>
     </TrailBackLink>
   );
@@ -226,13 +227,10 @@ export function EventDetail() {
   if (legacyProposal) return <Navigate to={legacyProposal} replace />;
   if (tab && ["timeline", "trucks", "closeout", "files", "history", "activity", "tasks", "inventory", "planning", "preparation", "beo", "booking", "communication-log"].includes(tab))
     return <Navigate to={`/events/${id}/operations?${params}`} replace />;
+  // FLOW-717: a 403 is the no-access page; other errors keep the error line.
   if (hub.error)
-    return (
-      <>
-        {back}
-        <ErrorText message={hub.error} />
-      </>
-    );
+    return <RecordLoadError load={hub} backTo="/events/overview" trail={back}
+      title={<T id="events.event-detail.no-access">You can't open this event</T>} />;
   if (!hub.data) return <LoadingSkeleton />;
   const { event: e, client, sections, canEdit, canChangeStatus } = hub.data;
   const hiddenHere = new Set(cards.data?.hidden ?? []);
@@ -442,8 +440,11 @@ export function EventDetail() {
     : null;
   // FLOW-694: Event details lists the event's own details; the date, times,
   // venue, address, guests and salesperson are in the line under the name.
-  const detailsOrder = ["client", "pocContactId", "serviceType", "foodServiceStyle", "arrivalTime", "dressCode", "productionLeadId", "assistantLeadIds"];
-  const factOf = (field: string) => field === "pocContactId" ? facts.find((fact) => fact.label === "Point of contact") : facts.find((fact) => fact.field === field);
+  // FLOW-718: the Operations page no longer repeats Event details, so the
+  // facts only it showed (event type, servings, areas, payment method) are here.
+  const detailsOrder = ["client", "pocContactId", "eventType", "serviceType", "foodServiceStyle", "servingsCount", "arrivalTime", "dressCode", "areas", "paymentMethod", "productionLeadId", "assistantLeadIds"];
+  const factOf = (field: string) => field === "pocContactId" ? facts.find((fact) => fact.label === "Point of contact")
+    : field === "areas" ? facts.find((fact) => fact.label === "Areas") : facts.find((fact) => fact.field === field);
   const shownFacts = detailsOrder.flatMap((field) => {
     const fact = factOf(field);
     return fact ? [fact] : [];
@@ -469,7 +470,7 @@ export function EventDetail() {
           // boxes become inputs; with none, the facts show their inputs.
           <RecordEditing source="events" editor={editor}><FieldCard cardKey="event-facts" source="events" row={e as unknown as Record<string, unknown>}
             title={<T id="events.event-detail.event-details">Event details</T>}
-            fields={detailsOrder.filter((field) => field !== "pocContactId")}>
+            fields={detailsOrder.filter((field) => field !== "pocContactId" && field !== "areas")}>
           <Section title={<T id="events.event-detail.event-details">Event details</T>}>
             {factGrid}
           </Section>
@@ -585,17 +586,20 @@ export function EventDetail() {
   // FLOW-694: the line under the name: date, start–end, venue and address,
   // guests and the salesperson, each with a small icon. Edit turns it into
   // their inputs.
+  // The header's fields show in Edit as they do in view mode: they aren't
+  // boxes of the Event details card, so its saved boxes don't hide them.
+  const headerShows = (field: string) => fieldAvailable("events", field);
   const headerLine = draft ? (
     <div className="event-header-fields" role="group" aria-label="Event basics">
       <label className="event-header-field"><span className="field-label"><T id="events.event-detail.date">Date</T></span>
         <input aria-label="Date" type="date" required value={draft.date} onChange={(event) => set("date", event.target.value)} /></label>
       <div className="event-header-field"><span className="field-label"><T id="events.event-detail.start">Start</T></span>{timeInput("startTime", "Start time")}</div>
       <div className="event-header-field"><span className="field-label"><T id="events.event-detail.end">End</T></span>{timeInput("endTime", "End time")}</div>
-      {shows("venue") && <div className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.venue">Venue</T></span>{venueInput}</div>}
-      {shows("address") && <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.address">Address</T></span>{textInput("address", "Address")}</label>}
-      {shows("guestCount") && <label className="event-header-field event-header-field--narrow"><span className="field-label"><T id="events.event-detail.guests">Guests</T></span>{countInput("guestCount", "Guests")}</label>}
+      {headerShows("venue") && <div className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.venue">Venue</T></span>{venueInput}</div>}
+      {headerShows("address") && <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.address">Address</T></span>{textInput("address", "Address")}</label>}
+      {headerShows("guestCount") && <label className="event-header-field event-header-field--narrow"><span className="field-label"><T id="events.event-detail.guests">Guests</T></span>{countInput("guestCount", "Guests")}</label>}
       {/* Someone who may not pick the salesperson sees it read-only (FLOW-666 AC3). */}
-      {shows("assignedSalespersonId") && (salespersonInput || e.assignedSalespersonId) && <div className="event-header-field"><span className="field-label"><T id="events.event-detail.salesperson">Salesperson</T></span>
+      {headerShows("assignedSalespersonId") && (salespersonInput || e.assignedSalespersonId) && <div className="event-header-field"><span className="field-label"><T id="events.event-detail.salesperson">Salesperson</T></span>
         {salespersonInput ?? <span className="event-header-readonly"><SalespersonName id={e.assignedSalespersonId} /></span>}</div>}
       <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.time-note">Time note</T></span>
         <input aria-label="Time note" maxLength={200} value={draft.timeNote ?? ""} onChange={(event) => set("timeNote", event.target.value)} /></label>
@@ -626,6 +630,10 @@ export function EventDetail() {
           : e.title}
         titleAside={statusBand}
         belowTitle={<>{headerLine}{editErrors && <p className="error-message" role="alert">{requiredText}</p>}</>}>
+        {/* FLOW-720: Operations is a link on the title row, not the back row. */}
+        <LayoutItem id="events.detail.operations" name="Operations">
+          <Link className="page-header-link" to={`/events/${id}/operations`}><T id="events.navigation.operations">Operations</T></Link>
+        </LayoutItem>
         {/* FLOW-694: one Edit for the page, left of Documents; Cancel and Save
             changes take its place while editing. */}
         {canEdit && <LayoutItem id="events.detail.edit" name="Edit">
@@ -670,7 +678,9 @@ export function EventDetail() {
       </div>
       <ErrorText message={editError} />
       {editing && <UnsavedLeaveGuard dirty={dirty} />}
-      <RecordEditing source="events" editor={null}>
+      {/* FLOW-718: the page's one Edit also edits This record cards (FLOW-388),
+          which the ops page's Edit did before it went. */}
+      <RecordEditing source="events" editor={editor}>
       <RecordPageLayout pageKey="events.detail">
       <PageGrid
         pageKey="events.detail"

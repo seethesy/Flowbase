@@ -3,9 +3,9 @@ import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { useNavigate } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { isDeletableList, orderListStatuses, type OrderList, type OrderListStatus } from "../../../shared/order-lists";
-import { addLocalDays, utcToBusinessTime } from "../../../shared/time";
+import { addLocalDays, formatBusinessDate, utcToBusinessTime } from "../../../shared/time";
 import { LabelT, T } from "../../app/copy";
-import { Allowed, usePermissions } from "../../app/permissions";
+import { usePermissions } from "../../app/permissions";
 import { useDeletable } from "../../app/live-edit/deletable";
 import { centsLabel } from "./inventory-labels";
 import { useResource } from "../../app/useResource";
@@ -49,8 +49,9 @@ function OrderListStatusPill({ status }: { status: OrderListStatus }) {
   );
 }
 
-const shortDate = (date: string) => weekday(date).split(", ")[1] ?? date;
-const listDates = (list: Pick<OrderList, "from" | "to">) =>
+// FLOW-725: "Dec 7 – Dec 21", month and day without the year.
+export const shortDate = (date: string) => formatBusinessDate(date).replace(/, \d{4}$/, "");
+export const listDates = (list: Pick<OrderList, "from" | "to">) =>
   list.from === list.to ? shortDate(list.from) : `${shortDate(list.from)} – ${shortDate(list.to)}`;
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
 
@@ -59,7 +60,6 @@ export function OrderListsTable() {
   const lists = useResource(["order-lists"], orderListsApi.list);
   const [status, setStatus] = useState<OrderListStatus[]>([]);
   const filters = useFilterSet({ status: [status, setStatus, []] });
-  const [creating, setCreating] = useState(false);
   const { can } = usePermissions();
   const canEdit = can("order_lists.write");
   const deletable = useDeletable("order_list", lists.reload);
@@ -102,9 +102,6 @@ export function OrderListsTable() {
     <>
           <div className="section-heading" id="order-lists">
             <h2><T id="purchasing.page.order-lists">Order lists</T></h2>
-            <Allowed action="order_lists.write">
-              <Button onClick={() => setCreating(true)}><T id="purchasing.page.new-order-list">+ New order list</T></Button>
-            </Allowed>
           </div>
           <FilterBar state={filters} actionsOf="purchasing.table">
             <LayoutItem id="purchasing.status" name="Status"><MultiFilter
@@ -142,14 +139,23 @@ export function OrderListsTable() {
               exportName="order-lists"
             />
           )}
-          <p className="table-hint">
-            <T id="purchasing.page.status-moves-through">{"Status moves through Submit, Approve and Receive on the list itself; lines are edited inside the list."}</T>
-          </p>
           {lists.data?.some((list) => !isDeletableList(list.status)) && deletable.onDelete && (
             <p className="table-hint">
               <T id="purchasing.page.delete-rule">Only Draft, Rejected and Cancelled lists can be deleted.</T>
             </p>
           )}
+    </>
+  );
+}
+
+// The Order tab's "+ New order list" (FLOW-725: in the page header), opening
+// the date drawer; the built list opens for editing.
+export function NewOrderListButton() {
+  const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setCreating(true)}><T id="purchasing.page.new-order-list">+ New order list</T></Button>
       {creating && <NewOrderList onClose={() => setCreating(false)} onCreated={(list) => { setCreating(false); navigate(`/inventory/orders/${list.id}`); }} />}
     </>
   );

@@ -1,32 +1,114 @@
+import { Link, useNavigate } from "react-router-dom";
+import { CalendarDays, CircleDollarSign, TrendingUp, Trophy } from "lucide-react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { usePermissions } from "../../app/permissions";
+import { useResource } from "../../app/useResource";
 import { T } from "../../app/copy";
-import { PageHeader } from "../../components/shared";
-import { salesHeadingDefaultStatuses, salesHeadingStatuses } from "../../../shared/leads";
-import { useLeadTable } from "../leads/lead-inbox";
+import { ErrorText, KpiCard, LoadingSkeleton, PageHeader, RecordBubble, Section } from "../../components/shared";
+import { proposalPath } from "../../../shared/proposals";
+import { formatCents } from "../../../shared/payments";
+import { formatBusinessDate } from "../../../shared/time";
+import type { SalesOverview as Overview } from "../../../shared/sales";
+import { salesApi } from "../../services/sales";
+import "./sales-overview.css";
 
-// Sales › Overview (FLOW-328): every record past Pitching (FLOW-399). Lost is
-// behind the status filter, hidden by default. It started as an empty page (FLOW-295),
-// so cards an Admin placed around it stay. A role that opens this page through
-// another Sales tab but can't read leads sees only those cards.
+// Sales › Overview (FLOW-295, FLOW-708): four tiles and a short Needs action
+// list, each as the viewer's role may see it. The pipeline table that used to
+// sit here (FLOW-328/399) is its own tab, Sales › Pipeline (sales-pipeline.tsx).
+// Cards an Admin placed around it stay on this page. A role that opens this
+// page through another Sales tab but can't read leads sees only those cards,
+// or "Nothing here for your role" when there are none (FLOW-716).
 export function SalesOverview() {
   const { can } = usePermissions();
   return (
     <>
       <PageHeader pageKey="sales.overview" title={<T id="heading-overview.sales.title">Sales overview</T>} eyebrow={<T id="heading-overview.sales.eyebrow">Sales</T>} />
-      {can("leads.read") ? <SalesLeads /> : <PageGrid pageKey="sales.overview">{null}</PageGrid>}
+      {can("leads.read") ? <SalesReport /> : <PageGrid pageKey="sales.overview" withheld>{null}</PageGrid>}
     </>
   );
 }
 
-function SalesLeads() {
-  const leads = useLeadTable({ heading: "sales", statuses: salesHeadingStatuses, shownByDefault: salesHeadingDefaultStatuses });
+const percent = (rate: number | null) => (rate === null ? "—" : `${Math.round(rate * 100)}%`);
+const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString("en-US")}`;
+
+function SalesReport() {
+  const overview = useResource(["sales-overview"], salesApi.overview);
   return (
-    <>
-      <PageGrid pageKey="sales.overview">
-        <Block id="lead-table" name="Leads table" h={24}>{leads.table}</Block>
-      </PageGrid>
-      {leads.overlays}
-    </>
+    <PageGrid pageKey="sales.overview">
+      <Block id="sales-tiles" name="Sales tiles" h={6}>
+        {overview.error ? <ErrorText message={overview.error} /> : !overview.data ? <LoadingSkeleton /> : <SalesTiles data={overview.data} />}
+      </Block>
+      <Block id="needs-action" name="Needs action" h={10}>
+        <Section title={<T id="sales.overview.needs-action">Needs action</T>}
+          action={<Link to="/leads"><T id="sales.overview.see-all-leads">See all leads</T></Link>}>
+          {overview.data && <NeedsAction items={overview.data.needsAction} />}
+        </Section>
+      </Block>
+    </PageGrid>
+  );
+}
+
+function SalesTiles({ data }: { data: Overview }) {
+  const navigate = useNavigate();
+  return (
+    <div className="kpi-grid sales-overview-tiles">
+      {data.bookedThisMonth && (
+        <KpiCard
+          label={<T id="sales.overview.booked-this-month">Booked this month</T>}
+          value={data.bookedThisMonth.count}
+          icon={<Trophy size={19} />}
+          comparison={<T id="sales.overview.booked-value" values={{ value: dollars(data.bookedThisMonth.cents) }}>{"{value} in proposals"}</T>}
+          onClick={() => navigate("/events/overview")}
+        />
+      )}
+      {data.pipelineCents !== null && (
+        <KpiCard
+          label={<T id="sales.overview.pipeline-value">Pipeline value</T>}
+          value={dollars(data.pipelineCents)}
+          icon={<CircleDollarSign size={19} />}
+          comparison={<T id="sales.overview.open-proposals">Open proposals</T>}
+          onClick={() => navigate("/proposals")}
+        />
+      )}
+      {data.conversion && (
+        <KpiCard
+          label={<T id="sales.overview.conversion">Conversion</T>}
+          value={percent(data.conversion.rate)}
+          icon={<TrendingUp size={19} />}
+          comparison={<T id="sales.overview.conversion-detail" values={{ converted: data.conversion.converted, leads: data.conversion.leads }}>{"{converted} of {leads} leads, last 90 days"}</T>}
+          onClick={() => navigate("/leads/dashboard")}
+        />
+      )}
+      {data.eventsNext7Days !== null && (
+        <KpiCard
+          label={<T id="sales.overview.events-next-7-days">Events in the next 7 days</T>}
+          value={data.eventsNext7Days}
+          icon={<CalendarDays size={19} />}
+          comparison={<T id="sales.overview.booked-events">Booked events</T>}
+          onClick={() => navigate("/events/overview")}
+        />
+      )}
+    </div>
+  );
+}
+
+function NeedsAction({ items }: { items: Overview["needsAction"] }) {
+  if (!items.length) return <p className="muted"><T id="sales.overview.nothing-needs-action">Nothing needs action.</T></p>;
+  return (
+    <ul className="sales-needs-action" aria-label="Needs action">
+      {items.map((item) => (
+        <li key={`${item.kind}:${item.id}`}>
+          {item.kind === "proposal" ? <RecordBubble kind="proposal" id={item.id} to={proposalPath(item.id)}>{item.title}</RecordBubble>
+            : item.kind === "contract" ? <RecordBubble kind="event" id={item.eventId}>{item.title}</RecordBubble>
+            : <RecordBubble kind="invoice" id={item.id}>{item.title}</RecordBubble>}
+          <span className="sales-needs-action__why">
+            {item.kind === "proposal" ? <T id="sales.overview.waiting-on-reply">Proposal waiting on a reply</T>
+              : item.kind === "contract" ? <T id="sales.overview.contract-not-signed">Contract not signed</T>
+              : <T id="sales.overview.invoice-due" values={{ amount: formatCents(item.amountCents ?? 0) }}>{"Invoice due: {amount}"}</T>}
+          </span>
+          <span className="sales-needs-action__date">{formatBusinessDate(item.eventStartsAt)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -225,7 +225,8 @@ type Config<Row extends { name: string; quantity: number; distributor: string; t
   vendorType: VendorType;
   // The section the imported quantity lands in; null for rows with no stock.
   stock: (row: Row) => StockTarget | null;
-  classification: (row: Row) => { kind: string; category: string };
+  // The Category to give the item; `fallback` when the list has no `category`.
+  classification: (row: Row) => { kind: string; category: string; fallback?: string };
   draft: (row: Row, targets: Targets) => Drafted;
   costError?: (actor: Actor, row: Row) => string | null;
   duplicateFilter?: (row: Row) => SQL | undefined;
@@ -248,8 +249,10 @@ function inventoryImporter<
   ): Promise<Targets> => {
     const stock = config.stock(row);
     const classKey = config.classification(row);
-    const [category] = await db.select({ id: inventoryCategories.id }).from(inventoryCategories)
-      .where(and(eq(inventoryCategories.kind, classKey.kind), sql`lower(${inventoryCategories.name}) = lower(${classKey.category})`, isNull(inventoryCategories.archivedAt))).limit(1);
+    const categoryNamed = async (name: string) => (await db.select({ id: inventoryCategories.id }).from(inventoryCategories)
+      .where(and(eq(inventoryCategories.kind, classKey.kind), sql`lower(${inventoryCategories.name}) = lower(${name})`, isNull(inventoryCategories.archivedAt))).limit(1))[0];
+    const category = (classKey.category ? await categoryNamed(classKey.category) : undefined)
+      ?? (classKey.fallback ? await categoryNamed(classKey.fallback) : undefined);
     const [type] = row.typeName && category ? await db.select({ id: inventoryTypes.id }).from(inventoryTypes)
       .where(and(eq(inventoryTypes.categoryId, category.id), sql`lower(${inventoryTypes.name}) = lower(${row.typeName})`, isNull(inventoryTypes.archivedAt))).limit(1) : [];
     return {
@@ -460,7 +463,9 @@ export const kitchenInventoryImporter = inventoryImporter<KitchenRow>({
   vendorType: "food_distributor",
   // Q3: the item's default kitchen storage, which is also where its count goes.
   stock: (row) => ({ name: row.storage, kind: "storage" }),
-  classification: () => ({ kind: "ingredient", category: "Ingredient" }),
+  // FLOW-728: the sheet's category is the ingredient's Category when the list
+  // has it (migration 0164 added the ones in use); otherwise "Ingredient".
+  classification: (row) => ({ kind: "ingredient", category: row.category, fallback: "Ingredient" }),
   costError: (actor, row) =>
     row.costCents === null || canSeeField(actor, "internal_cost")
       ? null

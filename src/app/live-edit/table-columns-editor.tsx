@@ -60,12 +60,12 @@ export function ColumnsSection({
   const shown = new Set(columns.map((column) => column.key));
   // "+ Add column": every column that can show and doesn't yet.
   const addable = [
-    ...(source && actor ? readableFields(actor, source).map((field) => ({ key: field.key, label: field.label })) : []),
+    ...(source && actor ? readableFields(actor, source).filter((field) => !target.hiddenFields?.includes(field.key)).map((field) => ({ key: field.key, label: field.label })) : []),
     ...extra.filter((key) => !source || !fieldRegistry[source].fields.some((field) => field.key === key)).map((key) => ({ key, label: controls[key] ?? key })),
   ].filter((column, index, all) => !shown.has(column.key) && all.findIndex((other) => other.key === column.key) === index);
   return (
     <div className="layout-columns-editor">
-      <ColumnPicker source={source} columns={columns} locked={target.locked} controls={controls} onChange={onChange} extra={extra} />
+      <ColumnPicker source={source} columns={columns} locked={target.locked} controls={controls} onChange={onChange} extra={extra} hidden={target.hiddenFields} />
       <div className="layout-inspector-actions">
         {addable.length > 0 && (
           <Dropdown

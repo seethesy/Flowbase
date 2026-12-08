@@ -736,6 +736,15 @@ describe("kitchen menu (FLOW-137)", () => {
     expect(menu.canAssign).toBe(true);
   });
 
+  it("names the dish in its Production row (FLOW-721 AC2)", async () => {
+    const { event } = await planned();
+    const list = await admin.send<{ items: { id: string; title: string }[] }>("GET", `/api/production/events/${event.id}`);
+    const dishes = list.items.filter((item) => item.id.startsWith("dish:"));
+    expect(dishes.length).toBeGreaterThan(0);
+    expect(dishes.map((item) => item.title)).toContain("Set quantity: Short rib");
+    expect(list.items.some((item) => item.title === "Set dish quantity")).toBe(false);
+  });
+
   it("keeps an edited quantity when regenerating, and restores it on request", async () => {
     const { event } = await planned();
     const line = (await kitchen(event.id)).courses[0].lines[0];

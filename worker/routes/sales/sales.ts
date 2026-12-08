@@ -4,6 +4,7 @@ import { salesViewInputSchema } from "../../../shared/sales";
 import { requireActor, requirePermission, type ResolveActor } from "../../auth";
 import { ApiError, idParam, parseBody, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
 import { createSalesView, deleteSalesView, listSalesViews, salesClient, salesDataset, salesReport } from "../../records/sales/sales";
+import { salesOverview } from "../../records/sales/sales-overview";
 
 export function salesRoutes(options: { withDb?: RunWithDb; resolveActor?: ResolveActor }) {
   const routes = new Hono<AppEnv>();
@@ -16,6 +17,9 @@ export function salesRoutes(options: { withDb?: RunWithDb; resolveActor?: Resolv
       throw new ApiError(400, "INVALID_REQUEST", "Enter a valid date range.");
     return c.json(await record(c, (db, actor) => salesReport(db, actor, { from, to })));
   });
+  // Sales › Overview's tiles and Needs action (FLOW-708): Leads read, each part
+  // as the role may see it.
+  routes.get("/overview", requirePermission("leads.read"), async (c) => c.json(await record(c, (db, actor) => salesOverview(db, actor))));
   routes.get("/views", requirePermission("proposals.read"), async (c) => c.json(await record(c, listSalesViews)));
   routes.post("/views", requirePermission("proposals.read"), async (c) => {
     const input = await parseBody(c, salesViewInputSchema);

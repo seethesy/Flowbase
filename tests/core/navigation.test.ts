@@ -37,7 +37,7 @@ describe("navigation groups", () => {
     // FLOW-328: Leads (early stages) and Sales (late stages); FLOW-329: Pricing.
     expect(tabs(admin, "Leads")).toEqual(["Overview", "Proposals", "Contracts", "Payment", "BEOs"]);
     // FLOW-340: Overview, Past Events, Network, Analytics, Pricing, then Time Tracking.
-    expect(tabs(admin, "Sales")).toEqual(["Overview", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]);
+    expect(tabs(admin, "Sales")).toEqual(["Overview", "Pipeline", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]);
     // FLOW-521: BEOs on Events and on Documents too.
     expect(tabs(admin, "Events")).toEqual(["Overview", "Production", "BEOs"]);
     expect(tabs(admin, "Staffing")).toEqual(["Schedule", "Staff directory", "SOPs", "Payroll", "Notes"]);
@@ -51,7 +51,7 @@ describe("navigation groups", () => {
 
   it("hides tabs a role can't open, and headings left with none (AC4)", () => {
     expect(tabs(salesperson, "Leads")).toEqual(["Overview", "Proposals", "Contracts", "Payment", "BEOs"]);
-    expect(tabs(salesperson, "Sales")).toEqual(["Overview", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]);
+    expect(tabs(salesperson, "Sales")).toEqual(["Overview", "Pipeline", "Past Events", "Invoices", "Network", "Analytics", "Pricing", "Time Tracking"]);
     expect(tabs(salesperson, "Inventory")).toEqual(["Inventory", "Bar Inventory", "Order", "Vendors", "Photos"]);
     // Staff can open BEO for events they can see; payment amounts stay restricted.
     expect(tabs(staff, "Leads")).toEqual(["BEOs"]);
@@ -116,6 +116,7 @@ describe("navigation groups", () => {
     expect(at("/sales/time-tracking")).toBe("Sales › Time Tracking");
     // FLOW-295: each heading's Overview, with the old tabs at their URLs.
     expect(at("/sales/overview")).toBe("Sales › Overview");
+    expect(at("/sales/pipeline")).toBe("Sales › Pipeline");
     expect(at("/marketing/overview")).toBe("Marketing › Overview");
     expect(at("/marketing")).toBe("Marketing › Photos");
     expect(at("/documents/overview")).toBe("Documents › Overview");
@@ -136,6 +137,7 @@ describe("navigation groups", () => {
     expect(at("/events/e-1")).toBe("Events › Overview");
     expect(at("/events/e-1/operations")).toBe("Events › Overview");
     expect(at("/inventory/orders/o-1")).toBe("Inventory › Order");
+    expect(at("/inventory/order/approvals")).toBe("Inventory › Order");
     for (const removed of ["/clients", "/venues", "/events", "/calendar", "/day-of", "/reports", "/reports/overview", "/purchasing", "/kitchen/orders", "/crm/cus-1"])
       expect(at(removed)).toBeNull();
     expect(trail("/events")).toEqual(["Workspace>/", "Page not found"]);
@@ -147,8 +149,8 @@ describe("navigation groups", () => {
 describe("breadcrumb trail", () => {
   it("builds Workspace / Heading / Tab with every segment but the last linked", () => {
     expect(trail("/tasks")).toEqual(["Workspace>/", "Dashboard>/", "Tasks"]);
-    // FLOW-365: the approval queue is a page of its own, outside the headings.
-    expect(trail("/approvals")).toEqual(["Workspace>/", "Approvals"]);
+    // FLOW-724: the approval queue is a tab of Inventory › Order.
+    expect(trail("/inventory/order/approvals")).toEqual(["Workspace>/", "Inventory>/inventory", "Order>/inventory/order", "Approvals"]);
     expect(trail("/")).toEqual(["Workspace>/", "Dashboard>/", "Overview"]);
     expect(trail("/leads")).toEqual(["Workspace>/", "Leads>/leads", "Overview"]);
     expect(trail("/proposals")).toEqual(["Workspace>/", "Leads>/leads", "Proposals"]);

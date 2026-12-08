@@ -101,7 +101,8 @@ test("reordering Sales tabs with the keyboard changes the order and the heading'
 
   const { other, close } = await asSalesperson(page, "/#/events/overview");
   await sidebar(other).getByRole("link", { name: "Sales" }).click();
-  await expect(other).toHaveURL(/#\/sales\/past-events$/);
+  // Pipeline (FLOW-708) is the salesperson's first Sales tab after Overview.
+  await expect(other).toHaveURL(/#\/sales\/pipeline$/);
   await close();
 });
 
@@ -362,7 +363,7 @@ test("renaming a tab of their own moves its address, page and who sees it; a tak
   expect((await api(page, "GET", "/api/layout/custom.sales.vendors-list")).body).toBeNull();
   // The old address no longer finds the page (no forwarding, FLOW-616).
   await page.goto("/#/sales/p/vendors-list");
-  await expect(page.getByRole("heading", { name: "Room to grow" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 
   const { other, close } = await asSalesperson(page, "/#/sales/overview");
   await expect(salesTabs(other).getByRole("link", { name: "Overview" })).toBeVisible();

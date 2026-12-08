@@ -71,7 +71,8 @@ export function AssociatedItemsSection({ source, id }: { source: "recipe" | "bar
         </tr>;
       })}
     </tbody></table></div>
-    {editable && <div className="inline-row"><Button type="button" variant="outline" disabled={!saved.data} onClick={() => setRows((current) => [...current, emptyRow()])}><T id="associated-items.add">+ Add associated item</T></Button>
+    {/* FLOW-730: the buttons wrap inside the card instead of running off it. */}
+    {editable && <div className="inline-row associated-items-actions"><Button type="button" variant="outline" disabled={!saved.data} onClick={() => setRows((current) => [...current, emptyRow()])}><T id="associated-items.add">+ Add associated item</T></Button>
       <Button type="button" disabled={!saved.data || busy} onClick={() => void save()}><T id="associated-items.save">Save associated items</T></Button></div>}
     <ErrorText message={error} />
   </Section>;

@@ -5,7 +5,8 @@ import * as s from "../../../worker/db/schema";
 import { seedUsers } from "../../../worker/db/seed";
 
 // FLOW-513: Staff submits their own proposal title and bio on /profile; the
-// Admin (the default sign-in) approves it on /approvals and it goes live.
+// Admin (the default sign-in) approves it on Inventory › Order › Approvals
+// (FLOW-724) and it goes live.
 const staff = seedUsers.find((user) => user.role === "staff")!;
 
 test("Staff submits a proposal title and bio and the Admin approves it (AC2, AC3)", async ({ page, browser }) => {
@@ -27,10 +28,12 @@ test("Staff submits a proposal title and bio and the Admin approves it (AC2, AC3
   await expect(own.getByLabel("Live on proposals now")).not.toContainText("Lead Server");
   await context.close();
 
-  await page.goto("/#/approvals");
-  const request = page.locator("section").filter({ has: page.getByRole("table", { name: /Changes in Proposal title and bio for/ }) })
-    .filter({ hasText: "Lead Server" });
-  await expect(request.getByRole("table")).toContainText("Synthetic bio line one.");
+  await page.goto("/#/inventory/order/approvals");
+  // FLOW-724: the request is a row of the table; its Now | Requested compare sits in the row below.
+  const compare = page.getByRole("table", { name: /Changes in Proposal title and bio for/ }).filter({ hasText: "Lead Server" });
+  await expect(compare).toContainText("Synthetic bio line one.");
+  const request = page.getByRole("row").filter({ hasText: /Proposal title and bio for/ })
+    .filter({ has: page.getByRole("button", { name: "Approve", exact: true }) });
   const decided = page.waitForResponse((r) => r.url().includes("/api/approvals/") && r.url().endsWith("/approve"));
   await request.getByRole("button", { name: "Approve", exact: true }).click();
   expect((await decided).ok()).toBeTruthy();

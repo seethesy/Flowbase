@@ -18,7 +18,7 @@ import { paletteSchema } from "../../shared/layout-palette";
 import { scheduleWeekSchema, sheetEventSchema, shiftRowSchema, staffingSheetSchema } from "../../shared/schedule";
 import { personAvailabilitySchema, unavailableSchema } from "../../shared/availability";
 import { navVisibilitySchema } from "../../shared/nav-visibility-schema";
-import { authConfigSchema, userSchema } from "../../shared/users";
+import { authConfigSchema, trackingNoticeSchema, userSchema } from "../../shared/users";
 import { recordSchemas } from "../../shared/records";
 import {
   clientSchema,
@@ -128,7 +128,7 @@ import {
 } from "../../shared/google-calendar";
 import { inventoryChangeResultSchema, pendingInventoryChangeSchema } from "../../shared/inventory-changes";
 import { orderListSchema } from "../../shared/order-lists";
-import { salesClientSchema, salesDataSchema, salesReportSchema, salesViewSchema } from "../../shared/sales";
+import { salesClientSchema, salesDataSchema, salesOverviewSchema, salesReportSchema, salesViewSchema } from "../../shared/sales";
 import {
   importBatchResultSchema,
   importLogSchema,
@@ -136,7 +136,7 @@ import {
   importRowPlanSchema,
 } from "../../shared/imports";
 
-import { kitchenEventMenuSchema, kitchenLineResultSchema, kitchenOverviewSchema } from "../../shared/kitchen-overview";
+import { kitchenEventMenuSchema, kitchenEventMenusSchema, kitchenLineResultSchema, kitchenOverviewSchema } from "../../shared/kitchen-overview";
 import { fieldAvailabilitySchema } from "../../shared/field-availability";
 import { roleHolderSchema, roleInfoSchema } from "../../shared/access";
 import { areaNoteSchema } from "../../shared/area-notes";
@@ -198,7 +198,7 @@ export function responseSchema(
   if (resource === "admin" && id === "jobs" && action) return z.object({ id: z.string(), status: z.string() });
   if (resource === "admin" && ["jobs", "ingest-receipts"].includes(id ?? "")) return z.array(z.unknown());
   if (resource === "auth")
-    return id === "config" ? authConfigSchema : userSchema;
+    return id === "config" ? authConfigSchema : id === "tracking-notice" ? trackingNoticeSchema : userSchema;
   if (resource === "demo") {
     const schema = recordSchemas[id as keyof typeof recordSchemas];
     if (schema) return method === "GET" ? schema.array() : schema;
@@ -216,6 +216,7 @@ export function responseSchema(
   }
   if (resource === "sales") {
     if (id === "reports") return salesReportSchema;
+    if (id === "overview") return salesOverviewSchema;
     if (id === "views") return action || method === "POST" ? salesViewSchema : salesViewSchema.array();
     if (id === "clients") return salesClientSchema;
     return salesDataSchema;
@@ -475,7 +476,7 @@ export function responseSchema(
   // Kitchen › Overview (FLOW-293, FLOW-621), an event's kitchen menu page, and
   // a line's Who, Progress and Notes (FLOW-404).
   if (resource === "kitchen")
-    return id === "overview" ? kitchenOverviewSchema : id === "events" ? kitchenEventMenuSchema : kitchenLineResultSchema;
+    return id === "overview" ? kitchenOverviewSchema : id === "menus" ? kitchenEventMenusSchema : id === "events" ? kitchenEventMenuSchema : kitchenLineResultSchema;
   if (resource === "order-lists")
     return !id && method === "GET" ? orderListSchema.array() : orderListSchema;
   // Shared Marketing notes (FLOW-341 A2).

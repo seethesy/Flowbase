@@ -10,9 +10,9 @@
 //   in code, and each part of it (heading, hint, button, list, table, field
 //   row) is a layout item the Admin renames, restyles, hides, deletes and
 //   moves within the card (src/app/live-edit/layout-row.tsx, CardParts);
-// - fixed (fixedBlocks): only the placeholder page, still to come.
+// - fixed (fixedBlocks): none since FLOW-710 removed the placeholder page.
 // tests/settings/layout-editability.test.ts fails for a block on a page in
-// none of these, a block other than the placeholder in fixedBlocks, or a
+// none of these, any block in fixedBlocks, or a
 // DataTable in neither layoutTables nor fixedTables.
 
 // What a built-in card of parts does, set by Flowbase (FLOW-530 to 532): its
@@ -33,10 +33,9 @@ export const partKinds = {
 } as const;
 export type PartKind = keyof typeof partKinds;
 
-// Why a block's content can't be changed: only a page still to come (FLOW-532).
-export const fixedReasons = {
-  placeholder: "This page is still to come, so it has nothing to change yet.",
-} as const;
+// Why a block's content can't be changed (FLOW-532). None today: the only
+// fixed page, the placeholder, gave way to Help and Page not found (FLOW-710).
+export const fixedReasons = {} as const;
 export type FixedReason = keyof typeof fixedReasons;
 export const fixedReasonText = (reason: FixedReason): string => fixedReasons[reason];
 
@@ -47,7 +46,6 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "clients.list/list": { tables: ["clients.client-list"] },
   "documents.library/documents-table": { tables: ["documents.library"] },
   "documents.templates/documents-table": { tables: ["documents.library"] },
-  "events.operations/event-details": { fieldCards: ["event-facts"] },
   "events.detail/event-details": { fieldCards: ["event-facts"] },
   "inventory.bar/list": { tables: ["inventory-lists.bar-list"] },
   "inventory.consumables/list": { tables: ["inventory-lists.ingredient-list"] },
@@ -57,7 +55,9 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "inventory.order/reorder-kitchen": { tables: ["inventory-order.reorder-kitchen"] },
   "inventory.order/reorder-master": { tables: ["inventory-order.reorder-master"] },
   "kitchen.overview/menu-items": { tables: ["kitchen-overview.table"] },
-  "leads.dashboard/by-channel-status": { tables: ["lead-dashboard.by-channel"] },
+  // FLOW-705: By channel and By status are blocks of their own.
+  "leads.dashboard/by-channel": { tables: ["lead-dashboard.by-channel"] },
+  "leads.dashboard/by-status": { tables: ["lead-dashboard.by-status"] },
   "leads.dashboard/by-salesperson": { tables: ["lead-dashboard.by-salesperson"] },
   "leads.dashboard/by-source": { tables: ["lead-dashboard.by-source"] },
   "leads.inbox/lead-table": { tables: ["leads.inbox.table"] },
@@ -68,7 +68,7 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   // FLOW-444: the By date view.
   "reports.time/by-date": { tables: ["time-tracking.by-date"] },
   "sales.lost-events/table": { tables: ["events.event-table"] },
-  "sales.overview/lead-table": { tables: ["leads.inbox.table"] },
+  "sales.pipeline/lead-table": { tables: ["leads.inbox.table"] },
   "sales.past-events/table": { tables: ["events.event-table"] },
   "settings.company/company": { fieldCards: ["company"] },
   "settings.company/defaults": { fieldCards: ["defaults"] },
@@ -105,6 +105,8 @@ const parts = (page: string, kind: PartKind, blocks: string[]) =>
 // pages; FLOW-532 event planning, BEO, closeout and payments).
 export const partBlocks: Record<string, PartKind> = {
   ...parts("approvals.queue", "no-source", ["queue"]),
+  // FLOW-724: the Dashboard's Waiting for your approval count.
+  ...parts("dashboard.home", "report", ["approvals"]),
   // FLOW-521: the structured BEO editor and the BEOs tab on Events and Documents.
   ...parts("beo.structured", "beo", ["head", "notices", "sections"]),
   ...parts("beos.library", "files", ["files"]),
@@ -137,7 +139,11 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("events.detail", "planning", ["drinks", "production", "rental-pull-list", "bar-pull-list", "misc-pull-list", "staff"]),
   ...parts("events.detail", "no-source", ["kitchen-menu", "payments"]),
   ...parts("events.operations", "beo", ["beo"]),
-  ...parts("events.operations", "record", ["event-notes", "booking", "closeout", "lead-contact", "lead-source", "lead-payload"]),
+  ...parts("events.operations", "record", ["event-notes", "closeout", "lead-contact", "lead-source", "lead-payload"]),
+  // FLOW-718: the Staffing tile counts the event's slots; the folded Lead card
+  // holds the lead cards once the event is booked.
+  ...parts("events.operations", "planning", ["staffing"]),
+  ...parts("events.operations", "mixed", ["lead"]),
   ...parts("events.operations", "form", ["lead-assignment"]),
   ...parts("events.operations", "notes", ["lead-notes"]),
   ...parts("events.operations", "history", ["communication-log", "history"]),
@@ -178,6 +184,8 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("kitchen.photos", "photos", ["gallery"]),
   ...parts("leads.contracts", "no-source", ["list"]),
   ...parts("leads.dashboard", "report", ["totals"]),
+  // FLOW-708: Sales › Overview's tiles and Needs action.
+  ...parts("sales.overview", "report", ["sales-tiles", "needs-action"]),
   ...parts("leads.payment", "no-source", ["list"]),
   ...parts("marketing.movies", "notes", ["notes"]),
   ...parts("marketing.other-events", "notes", ["notes"]),
@@ -197,6 +205,10 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("marketing.seo", "notes", ["notes"]),
   ...parts("marketing.socials", "notes", ["notes"]),
   ...parts("notifications.settings", "form", ["preferences"]),
+  // FLOW-710: Help & resources and Page not found.
+  ...parts("help.page", "no-source", ["how-to", "contact"]),
+  ...parts("help.page", "controls", ["shortcuts"]),
+  ...parts("not-found.page", "controls", ["content"]),
   ...parts("production.overview", "planning", ["days", "readiness"]),
   // FLOW-419: the proposal page (its facts card is a field card), laid out
   // as Option A (FLOW-611).
@@ -232,7 +244,7 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("sales.reports", "controls", ["actions"]),
   ...parts("sales.reports", "report", ["booked-by-month", "pipeline", "win-rates"]),
   ...parts("sales.time-tracking", "report", ["operations", "time"]),
-  ...parts("sales.tracker", "controls", ["actions", "filters", "views"]),
+  ...parts("sales.tracker", "controls", ["filters", "views"]),
   ...parts("sales.tracker", "report", ["table"]),
   ...parts("settings.collector", "form", ["monitoring", "sites", "sms"]),
   ...parts("settings.operations", "history", ["jobs", "receipts"]),
@@ -273,7 +285,6 @@ export const partBlocks: Record<string, PartKind> = {
 
 // "<pageKey>/<blockId>": blocks whose content can't be changed in live edit.
 export const fixedBlocks: Record<string, FixedReason> = {
-  "placeholder.page/content": "placeholder",
 };
 
 // DataTables (copyKey or tableKey) that aren't layout-aware, with the reason.

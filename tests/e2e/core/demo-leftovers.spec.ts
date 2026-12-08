@@ -1,0 +1,115 @@
+import { test, expect, mockBrowserAuth } from "../auth-fixture";
+import type { Page } from "@playwright/test";
+import { startEditing, cancelEditing } from "../live-edit";
+import { expectNoCrowding } from "../no-crowding";
+
+// batch-demo-leftovers: Help & resources and Page not found (FLOW-710), no
+// prototype-era text (FLOW-711), and the one-line time tracking notice that is
+// dismissed once per person (FLOW-712).
+const demoWords = /\b(demo|prototype|v0\.1|simulated|sample data)\b/i;
+const notice = (page: Page) => page.getByRole("complementary", { name: "Time tracking" });
+const lines = async (page: Page) =>
+  notice(page).locator("p").evaluate((p) => Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)));
+
+test("FLOW-710 AC1: Help & resources and Page not found, with no demo wording, at 1280 with the editor open", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/help");
+  await expect(page.getByRole("heading", { name: "Help & resources", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Add a lead and send a proposal/ })).toHaveAttribute("href", "#/leads");
+  // Section cards have no landmark name: find them by their headings.
+  await expect(page.getByRole("heading", { name: "Who to contact" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Shortcuts" })).toBeVisible();
+  await expect(page.locator(".help-shortcuts")).toContainText("search anything");
+  await expect(page.locator("#main-content")).not.toContainText(demoWords);
+  await expect(page.getByRole("heading", { name: "Room to grow" })).toHaveCount(0);
+  // Ctrl+K, as Help lists, opens Search anything.
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "Search your workspace" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await startEditing(page);
+  await expectNoCrowding(page.locator(".help-links"));
+  await expectNoCrowding(page.locator(".help-shortcuts"));
+  await cancelEditing(page);
+
+  await page.goto("/#/no-such-page");
+  await expect(page).toHaveURL(/#\/no-such-page$/);
+  await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible();
+  await expect(page.locator(".not-found")).toContainText("Nothing lives at /no-such-page.");
+  await expect(page.locator("#main-content")).not.toContainText(demoWords);
+  await startEditing(page);
+  await expectNoCrowding(page.locator(".not-found"));
+  await cancelEditing(page);
+  await page.getByRole("link", { name: "Back to dashboard" }).click();
+  await expect(page).toHaveURL(/#\/$/);
+});
+
+test("FLOW-710 AC2: the offline page has the app's type sizes, its saved BEOs and Reload", async ({ page }) => {
+  await page.goto("/#/offline");
+  const heading = page.getByRole("heading", { name: "BEOs available offline", level: 1 });
+  await expect(heading).toBeVisible();
+  expect(await heading.evaluate((h) => getComputedStyle(h).fontSize)).toBe("24px");
+  expect(await page.locator("body").evaluate((b) => getComputedStyle(b).fontFamily)).toMatch(/Inter/);
+  await expect(page.getByText("No BEOs are saved on this device.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
+});
+
+test("FLOW-711 AC1/AC2: drawers say nothing about simulated changes and the footer nothing about sample data", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/sales/pricing");
+  await expect(page.locator(".app-footer")).toBeVisible();
+  await expect(page.locator(".app-footer")).not.toContainText(/sample data/i);
+  await page.getByRole("button", { name: "New price" }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByLabel("Name *")).toBeVisible();
+  await expect(drawer).not.toContainText(/simulated/i);
+  await expectNoCrowding(drawer.locator(".drawer-head"));
+  await drawer.getByRole("button", { name: "Close dialog" }).click();
+
+  await page.goto("/#/settings?view=staff");
+  await expect(page.locator("#main-content")).not.toContainText("FLOW-406");
+});
+
+test("FLOW-712: the notice is one line, Got it is remembered for the person, and Settings keeps the full text", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/");
+  // AC1: one line at 1280, with More for the full text.
+  await expect(notice(page)).toContainText("Time tracking is on. Only active time in Flowbase counts.");
+  expect(await lines(page)).toBe(1);
+  await notice(page).getByRole("button", { name: "More" }).click();
+  await expect(notice(page)).toContainText("time stops when this tab is hidden");
+  await notice(page).getByRole("button", { name: "Less" }).click();
+  await startEditing(page);
+  await expectNoCrowding(notice(page));
+  await cancelEditing(page);
+
+  // AC1: at most two lines on a phone, below the page title rather than above the tabs.
+  const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const phone = await phoneContext.newPage();
+  await mockBrowserAuth(phone);
+  await phone.goto("/#/");
+  await expect(notice(phone)).toBeVisible();
+  expect(await lines(phone)).toBeLessThanOrEqual(2);
+  const titleBottom = await phone.locator(".page-heading h1").first().evaluate((h) => h.getBoundingClientRect().bottom);
+  const noticeTop = await notice(phone).evaluate((n) => n.getBoundingClientRect().top);
+  expect(noticeTop).toBeGreaterThanOrEqual(titleBottom);
+  await phoneContext.close();
+
+  // AC2: Got it, then a new browser signed in as the same person shows no notice.
+  const saved = page.waitForResponse((response) => response.url().endsWith("/api/auth/tracking-notice/dismiss") && response.ok());
+  await notice(page).getByRole("button", { name: "Got it" }).click();
+  await saved;
+  await expect(notice(page)).toHaveCount(0);
+  const otherContext = await browser.newContext();
+  const other = await otherContext.newPage();
+  await mockBrowserAuth(other);
+  const read = other.waitForResponse((response) => response.url().endsWith("/api/auth/tracking-notice") && response.ok());
+  await other.goto("/#/");
+  await read;
+  await expect(other.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect(notice(other)).toHaveCount(0);
+  await otherContext.close();
+
+  // AC3: Settings › Staff still explains time tracking in full.
+  await page.goto("/#/settings?view=staff");
+  await expect(page.locator("#main-content")).toContainText("Only time inside Flowbase counts: time stops when this tab is hidden");
+});

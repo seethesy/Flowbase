@@ -21,6 +21,7 @@ import {
   previewKitchenRegeneration,
   regenerateKitchenMenu,
   removeKitchenLine,
+  restoreKitchenLine,
   setLeavesKitchen,
   updateKitchenLine,
 } from "../../records/kitchen/kitchen-menu";
@@ -216,6 +217,11 @@ export function preparationRoutes(options: { withDb?: RunWithDb }) {
     const id = idParam(c, "Event");
     const lineId = idParam(c, "Menu line", "lineId");
     return c.json(await record(c, (db, actor) => removeKitchenLine(db, actor, id, lineId)));
+  });
+  routes.post("/:id/kitchen-menu/lines/:lineId/restore", read, async (c) => {
+    const id = idParam(c, "Event");
+    const lineId = idParam(c, "Menu line", "lineId");
+    return c.json(await record(c, (db, actor) => restoreKitchenLine(db, actor, id, lineId)));
   });
   routes.put("/:id/kitchen-menu/times", read, async (c) => {
     const id = idParam(c, "Event");

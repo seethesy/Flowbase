@@ -265,6 +265,8 @@ export const leadSchema = z.object({
   // record itself, kept for screens that link a lead to its event.
   convertedClientId: id.nullable(),
   convertedEventId: id.nullable(),
+  // List rows only (FLOW-706): the client's name, for the Client column.
+  clientName: z.string().nullable().optional(),
   // FLOW-436: true only while the Needs review warning isn't dismissed (and
   // possibleDuplicate likewise for Possible duplicate).
   needsReview: z.boolean(),
@@ -374,6 +376,7 @@ export const leadDashboardSchema = z.object({
   totals: leadDashboardRowSchema,
   bySource: leadDashboardRowSchema
     .extend({
+      // Trimmed; "" for leads with no source (shown as "Unknown", FLOW-705).
       source: z.string(),
       // False when no lead from the source was purchased: the source has no
       // purchased flag, so purchased vs not isn't shown for it.
@@ -381,9 +384,11 @@ export const leadDashboardSchema = z.object({
     })
     .array(),
   byChannel: leadDashboardRowSchema.extend({ channel: leadChannelSchema }).array(),
-  byStatus: z.object({ status: leadStatusSchema, leads: z.number() }).array(),
+  byStatus: z.object({ status: leadStatusSchema, leads: z.number(), estimatedClosedCents: z.number() }).array(),
+  // FLOW-705: the salesperson's name (null with no salesperson, or a user with
+  // no name), so the page never shows an id.
   bySalesperson: leadDashboardRowSchema
-    .extend({ salespersonId: id.nullable() })
+    .extend({ salespersonId: id.nullable(), salespersonName: z.string().nullable() })
     .array(),
 });
 export type LeadDashboard = z.infer<typeof leadDashboardSchema>;

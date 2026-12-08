@@ -649,6 +649,9 @@ export type LayoutTable = {
   deletable?: DeletableEntity;
   // FLOW-698: the header bar's default name (its page's list name).
   title: string;
+  // FLOW-728: registry fields this table never shows, nor offers as a column
+  // or filter.
+  hiddenFields?: string[];
 };
 // The Delete column's key in a table's saved column set (FLOW-425).
 export const DELETE_COLUMN = "delete";
@@ -676,26 +679,33 @@ export const layoutTables: Record<string, LayoutTable> = {
     code: ["variant", "quantity", "categoryId", "typeId", "par", "stock", "storage", "vendor", "cost",
       "purchase", "packCount", "eachSize", "eachUnit", "lastCounted", "lastCountedBy"],
     deletable: "inventory_item",
+    // FLOW-728: the old free-text category (Category is categoryId).
+    hiddenFields: ["category"],
   },
   // FLOW-279: the inventory pages' other tables.
   "inventory-lists.ingredient-list": {
     title: "Ingredients",
     source: "inventory",
     locked: [],
-    code: ["categoryId", "typeId", "purchase", "recipeUnit", "cost", "vendor", "storage", "onHand"],
+    // FLOW-728: Pack count, Each size and Each unit start hidden; listed here so
+    // Columns can show them.
+    code: ["categoryId", "typeId", "purchase", "packCount", "eachSize", "eachUnit", "recipeUnit", "cost", "vendor", "storage", "onHand"],
     deletable: "inventory_item",
+    hiddenFields: ["category"],
   },
   "inventory-lists.bar-list": {
     title: "Bar",
     source: "inventory",
     locked: [],
-    code: ["brand", "categoryId", "typeId", "container", "pack", "distributor", "cost", "onHand"],
+    code: ["brand", "categoryId", "typeId", "container", "pack", "purchase", "packCount", "eachSize", "eachUnit", "distributor", "cost", "onHand"],
     deletable: "inventory_item",
   },
   // FLOW-296: every other data table, so an Admin can resize its columns.
   // The Done check, the title and the Pick up / Drop and Delete buttons always
   // show (locked), whatever columns are saved; Managers is a code column.
   "tasks.dashboard.table": { title: "Tasks", source: "tasks", locked: ["done", "title", "actions"], code: ["done", "managers"] },
+  // FLOW-719: an event's Tasks card on its Operations page.
+  "events.operations.tasks": { title: "Tasks", source: "tasks", locked: ["done", "title", "actions"], code: ["done", "managers"] },
   // Owner and Updated are Staffing › SOPs columns from code (FLOW-270).
   "sops.library": { title: "SOPs", source: "sops", locked: [], code: ["owner", "updated"], deletable: "sop" },
   "recipes.recipe-list": { title: "Recipes", source: "recipes", locked: [], code: ["yield", "dietary", "perServing", "updated", "flags"], deletable: "recipe" },
@@ -703,6 +713,7 @@ export const layoutTables: Record<string, LayoutTable> = {
   "lead-dashboard.by-source": { title: "By source", source: null, locked: [], code: [] },
   "lead-dashboard.by-channel": { title: "By channel", source: null, locked: [], code: [] },
   "lead-dashboard.by-salesperson": { title: "By salesperson", source: null, locked: [], code: [] },
+  "lead-dashboard.by-status": { title: "By status", source: null, locked: [], code: [] },
   "time-tracking.by-event": { title: "By event", source: null, locked: [], code: [] },
   "time-tracking.by-proposal": { title: "By proposal", source: null, locked: [], code: [] },
   "time-tracking.workload": { title: "Workload", source: null, locked: [], code: [] },
@@ -723,6 +734,8 @@ export const layoutTables: Record<string, LayoutTable> = {
   // FLOW-404: its columns can be picked; Serving size, Special requests and
   // Allergies left the default set (meta.defaultHidden).
   "kitchen-overview.table": { title: "Kitchen", source: null, locked: [], code: [], codePicker: true },
+  // FLOW-729: Kitchen › Menus' Event menus.
+  "kitchen-screen.event-menus": { title: "Event menus", source: null, locked: [], code: [] },
   "payroll.pay": { title: "Pay", source: null, locked: [], code: [] },
   "payroll.exceptions": { title: "Exceptions", source: null, locked: [], code: [] },
 };

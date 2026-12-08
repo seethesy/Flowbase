@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNull, lt, max } from "drizzle-orm";
 import { roleKeysBasedOn, type Actor } from "../../../shared/access";
 import { calendarEventStatuses } from "../../../shared/calendar";
 import type { KitchenDisplay } from "../../../shared/kitchen-menu";
@@ -7,6 +7,7 @@ import {
   kitchenDrinks,
   kitchenRoles,
   type KitchenEventMenu,
+  type KitchenEventMenus,
   type KitchenLineInput,
   type KitchenOverview,
   type KitchenOverviewRow,
@@ -74,6 +75,47 @@ export async function getKitchenOverview(db: DbLike, actor: Actor, now = new Dat
       a.eventId.localeCompare(b.eventId),
   );
   return { today, rows };
+}
+
+// Kitchen › Menus' Event menus (FLOW-729): every event the viewer may open from
+// today on (New York time) at Negotiation or later, never Lost, whose kitchen
+// menu has a dish. Sorted by date, then event.
+export async function getKitchenEventMenus(db: DbLike, actor: Actor, now = new Date()): Promise<KitchenEventMenus> {
+  const from = businessTimeToUtc(utcToBusinessTime(now).date, "00:00");
+  const found = await db
+    .select({
+      eventId: events.id,
+      eventTitle: events.title,
+      startsAt: events.startsAt,
+      menuUpdatedAt: kitchenMenus.updatedAt,
+      linesUpdatedAt: max(kitchenMenuLines.updatedAt),
+      dishes: count(kitchenMenuLines.id),
+    })
+    .from(events)
+    .innerJoin(kitchenMenus, and(eq(kitchenMenus.eventId, events.id), isNull(kitchenMenus.archivedAt)))
+    .innerJoin(kitchenMenuLines, and(eq(kitchenMenuLines.menuId, kitchenMenus.id), isNull(kitchenMenuLines.archivedAt)))
+    .where(
+      and(
+        isNull(events.archivedAt),
+        inArray(events.status, [...calendarEventStatuses]),
+        gte(events.startsAt, from),
+        visibleEvents(actor),
+      ),
+    )
+    .groupBy(events.id, kitchenMenus.id);
+  found.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.eventTitle.localeCompare(b.eventTitle) || a.eventId.localeCompare(b.eventId));
+  return {
+    rows: found.map((row) => {
+      const lines = row.linesUpdatedAt ? new Date(row.linesUpdatedAt) : null;
+      return {
+        eventId: row.eventId,
+        eventTitle: row.eventTitle,
+        date: utcToBusinessTime(row.startsAt).date,
+        dishes: Number(row.dishes),
+        updatedAt: (lines && lines > row.menuUpdatedAt ? lines : row.menuUpdatedAt).toISOString(),
+      };
+    }),
+  };
 }
 
 // The kitchen menu page of one event (FLOW-621): its glance facts, the guests'

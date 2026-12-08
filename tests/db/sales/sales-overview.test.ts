@@ -1,0 +1,122 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { eq, sql } from "drizzle-orm";
+import * as s from "../../../worker/db/schema";
+import { createApp } from "../../../worker/app";
+import type { Actor, Role } from "../../../shared/access";
+import type { EventStatus } from "../../../shared/core-records";
+import type { RunWithDb } from "../../../worker/hono";
+import { salesOverviewSchema } from "../../../shared/sales";
+import { salesOverview } from "../../../worker/records/sales/sales-overview";
+import { baseInvoiceContent } from "../../../shared/document-template";
+
+// Sales › Overview (FLOW-708): the four tiles and Needs action match the
+// records of an invented data set.
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL must point to the disposable CI Postgres service.");
+const client = postgres(url, { max: 1 });
+const db = drizzle(client, { schema: s });
+const withDb: RunWithDb = (_env, run) => run(db);
+const actor = (userId: string, role: Role): Actor => ({ userId, role });
+const admin = actor("a7080000-0000-4000-8000-000000000001", "admin");
+const sam = actor("a7080000-0000-4000-8000-000000000002", "salesperson");
+const call = (who: Actor) => createApp({ withDb, resolveActor: async () => who }).request("/api/sales/overview", {}, { ASSETS: { fetch } });
+
+// Mid-October 2026, New York.
+const now = new Date("2026-10-15T16:00:00.000Z");
+const day = (date: string) => new Date(`${date}T16:00:00.000Z`);
+
+let n = 0;
+async function record(options: {
+  status: EventStatus; startsAt: string; closedOn?: string; owner?: string;
+  proposal?: { stage: "p_sent" | "negotiation" | "closed" | "lost"; totalCents: number };
+  contract?: boolean;
+}) {
+  n += 1;
+  const [event] = await db.insert(s.events).values({
+    title: `Record ${n}`, startsAt: day(options.startsAt), status: options.status, receivedAt: day("2026-10-01"),
+    contactName: `Person ${n}`, contactEmail: `person${n}@example.com`, assignedSalespersonId: options.owner ?? null,
+  }).returning();
+  if (options.closedOn)
+    await db.insert(s.eventStatusHistory).values({ eventId: event.id, fromStatus: "closing", toStatus: "closed", createdAt: day(options.closedOn) });
+  if (options.proposal) {
+    const [proposal] = await db.insert(s.proposals).values({ eventId: event.id, title: `Proposal ${n}`, stage: options.proposal.stage }).returning();
+    const [version] = await db.insert(s.proposalVersions).values({
+      proposalId: proposal.id, number: 1, status: "ready", completedAt: day("2026-10-01"),
+      docx: { key: `p/${proposal.id}.docx`, fileName: "p.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size: 1 },
+      pricing: { lines: [], percentRows: [], subtotalCents: options.proposal.totalCents, totalCents: options.proposal.totalCents },
+    }).returning();
+    await db.update(s.proposals).set({ currentVersionId: version.id }).where(eq(s.proposals.id, proposal.id));
+    if (options.contract)
+      await db.insert(s.contracts).values({ eventId: event.id, proposalId: proposal.id, versionId: version.id, signedAt: day("2026-10-02"), clientSigner: "Client", salespersonSigner: "Sales" });
+  }
+  return event;
+}
+
+const tables = sql`truncate table invoices, contracts, addendums, event_status_history, proposal_versions, proposals, payments, payment_schedule_items, audit_log, events cascade`;
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: "drizzle" });
+});
+beforeEach(async () => {
+  await db.execute(tables);
+  n = 0;
+});
+afterAll(async () => {
+  await db.execute(tables);
+  await client.end();
+});
+
+describe("Sales overview (FLOW-708)", () => {
+  it("adds up the four tiles and lists what needs action, soonest first (AC1, AC2)", async () => {
+    // Booked this month at $10,000; one booked last month doesn't count.
+    await record({ status: "closed", startsAt: "2026-12-01", closedOn: "2026-10-05", proposal: { stage: "closed", totalCents: 1_000_000 }, contract: true });
+    await record({ status: "closed", startsAt: "2026-12-02", closedOn: "2026-09-20", proposal: { stage: "closed", totalCents: 400_000 }, contract: true });
+    // Open proposals: $3,000 waiting on a reply and $2,000 in negotiation; a lost one doesn't count.
+    const sent = await record({ status: "p_sent", startsAt: "2026-11-20", proposal: { stage: "p_sent", totalCents: 300_000 } });
+    await record({ status: "negotiation", startsAt: "2026-11-25", proposal: { stage: "negotiation", totalCents: 200_000 } });
+    await record({ status: "lost", startsAt: "2026-11-26", proposal: { stage: "lost", totalCents: 999_999 } });
+    // Closing with no signed contract, in 3 days; a Closing one with a contract isn't listed.
+    const unsigned = await record({ status: "closing", startsAt: "2026-10-18" });
+    await record({ status: "closing", startsAt: "2026-10-19", proposal: { stage: "negotiation", totalCents: 100_000 }, contract: true });
+    // Finished with an unpaid invoice: $7,425 less $5,000 paid.
+    const finished = await record({ status: "finished", startsAt: "2026-10-10" });
+    const [invoice] = await db.insert(s.invoices).values({
+      eventId: finished.id, number: "INV-1010", amountTotal: 742500, balanceDue: 742500, method: "zelle", documentId: finished.id,
+      content: { lines: [{ id: "food", section: "Catering quote", description: "Dinner", amountCents: 742500 }], adjustments: [], paymentText: "" },
+      template: baseInvoiceContent(), company: { name: "Example Catering", address: "", logo: null },
+      eventTitle: finished.title, eventDate: "2026-10-10", clientName: "Example Client", recipient: "",
+    }).returning();
+    await db.insert(s.payments).values({ eventId: finished.id, method: "zelle", amountCents: 500000, receivedOn: "2026-10-01" });
+
+    const overview = await salesOverview(db, admin, now);
+    expect(salesOverviewSchema.parse(overview)).toEqual(overview);
+    expect(overview.bookedThisMonth).toEqual({ count: 1, cents: 1_000_000 });
+    expect(overview.pipelineCents).toBe(600_000);
+    // 8 leads received in the window; Closing or later: 2 closed, 2 closing, 1 finished.
+    expect(overview.conversion).toEqual({ rate: 5 / 8, leads: 8, converted: 5 });
+    // The two Closing records start within 7 days.
+    expect(overview.eventsNext7Days).toBe(2);
+    expect(overview.needsAction.map((item) => [item.kind, item.id, item.amountCents])).toEqual([
+      ["invoice", invoice.id, 242500],
+      ["contract", unsigned.id, null],
+      ["proposal", expect.any(String), 300_000],
+    ]);
+    expect(overview.needsAction[2].eventId).toBe(sent.id);
+  });
+
+  it("lists at most 8 and follows a salesperson's own records (AC2, AC3)", async () => {
+    for (let index = 0; index < 10; index += 1)
+      await record({ status: "closing", startsAt: `2026-11-${String(10 + index).padStart(2, "0")}`, owner: index < 2 ? sam.userId : undefined });
+    expect((await salesOverview(db, admin, now)).needsAction).toHaveLength(8);
+    const own = await salesOverview(db, sam, now);
+    expect(own.needsAction).toHaveLength(2);
+    expect(own.conversion?.leads).toBe(2);
+  });
+
+  it("answers 403 for a role without Leads read (AC3)", async () => {
+    expect((await call(actor("a7080000-0000-4000-8000-000000000003", "staff"))).status).toBe(403);
+    expect((await call(admin)).status).toBe(200);
+  });
+});

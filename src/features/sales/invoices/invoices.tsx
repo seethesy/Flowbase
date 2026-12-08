@@ -2,7 +2,7 @@ import { Dialog, discardChanges } from "../../../components/shared/dialog";
 import { Dropdown } from "../../../components/ui/Dropdown";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Check, ExternalLink, Mail, Pencil, Phone, Plus, Send as SendIcon, Trash2 } from "lucide-react";
+import { Check, ExternalLink, Info, Mail, Pencil, Phone, Plus, Send as SendIcon, Trash2 } from "lucide-react";
 import { invoiceStatuses, type Invoice, type InvoiceContent } from "../../../../shared/invoices";
 import { paymentMethodLabels, paymentMethods, type PaymentMethod, formatCents } from "../../../../shared/payments";
 import { personPoc } from "../../../../shared/core-records";
@@ -51,11 +51,15 @@ export function InvoicesPage() {
           {invoiceStatuses.map((value) => <option key={value} value={value}>{value === "pending" ? <T id="invoices.status.pending">Pending</T> : value === "sent" ? <T id="invoices.status.sent">Sent</T> : <T id="invoices.status.paid">Paid</T>}</option>)}
         </Dropdown></FormField>
       </div>
-      <p><T id="invoices.send-unavailable">Sending is unavailable until email and Square invoice delivery are connected.</T></p>
+      {/* FLOW-707: a small notice above the table, not text on its title. */}
+      <p role="note" className="invoice-send-notice"><Info size={14} aria-hidden="true" /><T id="invoices.send-unavailable">Sending is unavailable until email and Square invoice delivery are connected.</T></p>
       <ErrorText message={error || resource.error} />
-      {/* FLOW-596: the Data table look, sorting and the pager. */}
-      <DataTable search={false} data={rows} columns={invoiceColumns(viewPdf, setPay)} copyKey="invoices.table" label={<T id="invoices.label">invoices</T>}
-        empty={<T id="invoices.empty">No invoices match.</T>} />
+      {/* FLOW-596: the Data table look, sorting and the pager. FLOW-707: the
+          Actions column stays in view at the table's right edge. */}
+      <div className="invoices-table">
+        <DataTable search={false} data={rows} columns={invoiceColumns(viewPdf, setPay)} copyKey="invoices.table" label={<T id="invoices.label">invoices</T>}
+          empty={<T id="invoices.empty">No invoices match.</T>} />
+      </div>
       {pay && <PayInvoice invoice={pay} onClose={() => setPay(null)} onPaid={() => { setPay(null); resource.reload(); void queryClient.invalidateQueries({ queryKey: ["invoices"] }); void queryClient.invalidateQueries({ queryKey: ["event-payments", pay.eventId] }); }} />}
     </>}
   </Block></PageGrid></>;
@@ -220,7 +224,9 @@ function InvoiceRecord({ invoice, replace, reload }: { invoice: Invoice; replace
           { key: "event", label: <T id="invoices.glance.event">Event</T>, value: linkToEvent, subline: venue },
           { key: "eventDate", label: <T id="invoices.glance.event-date">Event date</T>, value: formatBusinessWeekdayDate(invoice.eventDate), subline: daysFromToday(invoice.eventDate) },
           { key: "total", label: <T id="invoices.glance.total">Total</T>, value: formatCents(figures.total), subline: method },
-          { key: "balanceDue", label: <T id="invoices.glance.balance-due">Balance due</T>, value: formatCents(figures.balanceDue),
+          // FLOW-707: the server's balance (the list's and Mark paid's), or the
+          // draft's while a card is being edited.
+          { key: "balanceDue", label: <T id="invoices.glance.balance-due">Balance due</T>, value: formatCents(part ? figures.balanceDue : invoice.balanceDue),
             subline: invoice.paidToDate > 0 ? <T id="invoices.glance.after-paid" values={{ amount: formatCents(invoice.paidToDate) }}>{"after {amount} paid"}</T> : null },
           { key: "status", label: <T id="invoices.glance.status">Status</T>, value: <InvoiceStatus status={invoice.status} />,
             subline: invoice.sentAt ? <T id="invoices.glance.sent-on" values={{ date: formatBusinessWeekdayDate(invoice.sentAt) }}>{"Sent {date}"}</T> : <T id="invoices.glance.not-sent">Not sent yet</T> },

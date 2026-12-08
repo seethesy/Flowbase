@@ -487,6 +487,38 @@ export async function removeKitchenLine(db: Db, actor: Actor, eventId: string, l
   return getKitchenMenu(db, actor, eventId);
 }
 
+// FLOW-720: Undo after removing a dish puts the same line back. A line that is
+// already on the menu (Regenerate brought it back) is left as it is.
+export async function restoreKitchenLine(db: Db, actor: Actor, eventId: string, lineId: string) {
+  if (!mayEditKitchenMenu(actor)) throw forbidden();
+  await findVisibleEvent(db, actor, eventId);
+  await db.transaction(async (tx) => {
+    const [found] = await tx
+      .select({ line: kitchenMenuLines, name: recipes.name })
+      .from(kitchenMenuLines)
+      .innerJoin(kitchenMenus, eq(kitchenMenus.id, kitchenMenuLines.menuId))
+      .innerJoin(recipes, eq(recipes.id, kitchenMenuLines.recipeId))
+      .where(and(eq(kitchenMenuLines.id, lineId), eq(kitchenMenus.eventId, eventId)))
+      .for("update", { of: kitchenMenuLines });
+    if (!found) throw notFound("Menu line");
+    if (found.line.archivedAt === null) return;
+    const [row] = await tx
+      .update(kitchenMenuLines)
+      .set({ archivedAt: null, updatedBy: actor.userId })
+      .where(eq(kitchenMenuLines.id, lineId))
+      .returning();
+    await writeAudit(tx, actor, {
+      entityType: "kitchen_menu_line",
+      entityId: lineId,
+      action: "restore",
+      before: snapshot(found.line, found.name),
+      after: snapshot(row, found.name),
+    });
+    await syncKitchenRequirements(tx, actor, eventId);
+  });
+  return getKitchenMenu(db, actor, eventId);
+}
+
 // The time food leaves the kitchen, on the event date in New York time (AC2).
 export async function setLeavesKitchen(
   db: Db,

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import * as schema from "../../../worker/db/schema";
 import {
   createStaffMember,
@@ -255,4 +255,30 @@ it("keeps address, staff ID, drives and has a car for staff without accounts, hi
     .where(and(eq(schema.auditLog.entityType, "user"), eq(schema.auditLog.entityId, noAccount.id)));
   expect(audit.map((entry) => entry.changes.address?.after)).toContain("12 Example Lane\nSpringfield");
   expect(audit.map((entry) => entry.changes.drives?.after)).toContain(true);
+});
+
+// FLOW-727: the directory carries the positions each person is scheduled for,
+// which its Positions column shows when the profile has none.
+it("lists each person's scheduled positions, leaving out archived slots", async () => {
+  const [event] = await db.insert(schema.events).values({ title: "Synthetic gala",
+    startsAt: new Date("2026-12-12T22:00:00.000Z"), status: "closed" }).returning();
+  try {
+    const [shift] = await db.insert(schema.eventShifts).values({ eventId: event.id, kind: "event_day",
+      startsAt: new Date("2026-12-12T21:00:00.000Z"), endsAt: new Date("2026-12-13T04:00:00.000Z") }).returning();
+    await db.insert(schema.eventStaffSlots).values([
+      { shiftId: shift.id, position: "Server", department: "service", assigneeId: partTime.userId },
+      { shiftId: shift.id, position: "Captain", department: "service", assigneeId: partTime.userId, sortOrder: 1 },
+      { shiftId: shift.id, position: "Server", department: "service", assigneeId: partTime.userId, sortOrder: 2 },
+      { shiftId: shift.id, position: "Bartender", department: "bar", assigneeId: partTime.userId, sortOrder: 3, archivedAt: new Date() },
+      { shiftId: shift.id, position: "Runner", department: "service", assigneeId: null, sortOrder: 4 },
+    ]);
+    const byId = new Map((await listStaff(db, admin)).map((member) => [member.id, member]));
+    expect(byId.get(partTime.userId)).toMatchObject({ positions: [], scheduledPositions: ["Captain", "Server"] });
+    expect(byId.get(fullTime.userId)?.scheduledPositions).toEqual([]);
+  } finally {
+    const shifts = db.select({ id: schema.eventShifts.id }).from(schema.eventShifts).where(eq(schema.eventShifts.eventId, event.id));
+    await db.delete(schema.eventStaffSlots).where(inArray(schema.eventStaffSlots.shiftId, shifts));
+    await db.delete(schema.eventShifts).where(eq(schema.eventShifts.eventId, event.id));
+    await db.delete(schema.events).where(eq(schema.events.id, event.id));
+  }
 });

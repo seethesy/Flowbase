@@ -63,7 +63,7 @@ export function ProposalDrawer({
   const update = async (stage: Stage, lossReason?: string) => {
     try {
       await store.proposals.save(transitionProposal(c, stage, lossReason));
-      store.notify(`Proposal moved to ${stage} · simulated.`);
+      store.notify(`Proposal moved to ${stage}.`);
       setTarget(undefined);
       setError("");
     } catch (e) {
@@ -292,7 +292,7 @@ export function Proposals() {
     }
     try {
       await store.proposals.save(transitionProposal(c, over.id as Stage));
-      store.notify(`Moved to ${over.id} · simulated.`);
+      store.notify(`Moved to ${over.id}.`);
     } catch (e) {
       store.notify((e as Error).message);
     }

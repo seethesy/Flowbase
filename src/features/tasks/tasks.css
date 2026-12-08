@@ -62,7 +62,8 @@ button.back-link {
   background: none;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 /* Task lists, dashboard and templates (FLOW-59/60/61/62). */
@@ -175,3 +176,8 @@ button.back-link {
 /* FLOW-365: the Manager filter beside New task, and Approve / Send back. */
 .task-manager-filter { display: inline-flex; align-items: center; gap: 8px; }
 .task-approval-actions { display: inline-flex; gap: 6px; }
+
+/* FLOW-714: a task card on a phone. No row colour: an overdue task says
+   "Overdue" in the warning colour on its meta line. */
+.task-card-due--overdue { color: var(--warning); font-weight: 600; }
+.table-phone-card .task-line-actions { flex: 0 0 auto; }

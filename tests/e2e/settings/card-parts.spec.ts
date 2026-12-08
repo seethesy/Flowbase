@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { test, expect, type Page } from "../auth-fixture";
 import { browserDb, seedRecords } from "../database";
 import { fallGala, juniper } from "../fixtures";
-import { events, listValues, uiLayout } from "../../../worker/db/schema";
+import { beos, events, listValues, uiLayout } from "../../../worker/db/schema";
 import { emptyLayout, type LayoutDoc } from "../../../shared/layout";
 import { openPanel, saveAndExit, selectElement, startEditing } from "../live-edit";
 
@@ -144,7 +144,9 @@ test("FLOW-532 AC2: a BEO section heading deleted on the BEO tab is gone there a
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   const doc: LayoutDoc = { ...emptyLayout(), rows: { "summary.parts": { items: { "event-beo.summary.heading": { deleted: { ...deleted, name: "Event summary heading" } } } } } };
   await browserDb((db) => db.insert(uiLayout).values({ pageKey: "events.beo", layout: doc }));
-  await page.goto(`/#/events/${fallGala().id}?tab=beo`);
+  // FLOW-718: the BEO lives on its own page (the ops page shows a tile).
+  const [beo] = await browserDb((db) => db.insert(beos).values({ eventId: fallGala().id }).returning());
+  await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}/edit`);
   const summary = page.locator('[data-page-layout="events.beo"] [data-block-id="summary"]').first();
   await expect(summary.locator('.beo-section[data-section]')).toBeVisible();
   await expect(summary.locator(".beo-section > h3, .beo-section h3")).toHaveCount(0);

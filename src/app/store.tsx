@@ -72,7 +72,7 @@ export function DemoScreen({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, [clients, proposals, inventory]);
   if (error) return <p role="alert">{error}</p>;
-  if (loading) return <p role="status">Loading sample data…</p>;
+  if (loading) return <p role="status">Loading…</p>;
   return children;
 }
 export function useDemo() {

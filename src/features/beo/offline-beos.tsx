@@ -2,7 +2,7 @@ import { TrailBackLink } from "../../app/navigation-trail";
 import { formatBusinessDate, formatBusinessDateTime } from "../../../shared/time";
 import { Link, useParams } from "react-router-dom";
 import { useResource } from "../../app/useResource";
-import { LoadingSkeleton } from "../../components/shared";
+import { Button, LoadingSkeleton } from "../../components/shared";
 import { cachedBeo, cachedBeos } from "../../offline/db";
 import { EventBeoSection } from "./event-beo";
 
@@ -14,28 +14,41 @@ const when = formatBusinessDateTime;
 
 export function OfflineBeoList() {
   const saved = useResource(["offline-beos"], cachedBeos);
+  const count = saved.data?.length ?? 0;
+  // FLOW-710: the app's own type, spacing and cards, with a Reload button for
+  // when the signal comes back.
   return (
     <main className="offline-page">
-      <h1>BEOs available offline</h1>
-      <p className="muted">You're working offline. These BEOs are read-only copies saved on this device.</p>
-      {!saved.data ? (
-        <LoadingSkeleton />
-      ) : saved.data.length === 0 ? (
-        <p>
-          No BEOs are saved on this device. Open Flowbase with a connection before your event to save your BEOs.
-        </p>
-      ) : (
-        <ul className="beo-list">
-          {saved.data.map((row) => (
-            <li key={row.eventId}>
-              <Link to={`/offline/events/${row.eventId}`}>{row.event.title}</Link>
-              <small>
-                {formatBusinessDate(row.event.date)} · last synced {when(row.syncedAt)}
-              </small>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="page-heading offline-heading">
+        <div>
+          <h1>BEOs available offline</h1>
+          <p className="muted">You're working offline. These BEOs are read-only copies saved on this device.</p>
+        </div>
+        <Button variant="outline" onClick={() => window.location.reload()}>Reload</Button>
+      </div>
+      <section className="panel">
+        {!saved.data ? (
+          <LoadingSkeleton />
+        ) : count === 0 ? (
+          <p>
+            No BEOs are saved on this device. Open Flowbase with a connection before your event to save your BEOs.
+          </p>
+        ) : (
+          <>
+            <h2>{count === 1 ? "1 BEO saved on this device" : `${count} BEOs saved on this device`}</h2>
+            <ul className="beo-list offline-beo-list">
+              {saved.data.map((row) => (
+                <li key={row.eventId}>
+                  <Link to={`/offline/events/${row.eventId}`}>{row.event.title}</Link>
+                  <small className="muted">
+                    {formatBusinessDate(row.event.date)} · last synced {when(row.syncedAt)}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
     </main>
   );
 }

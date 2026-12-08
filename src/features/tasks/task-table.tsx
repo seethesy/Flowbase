@@ -15,7 +15,7 @@ import {
   type TaskSummary,
 } from "../../../shared/tasks";
 import { mayManageTask } from "../../../shared/policy";
-import { businessTimeToUtc, isBusinessTime, utcToBusinessTime } from "../../../shared/time";
+import { businessTimeToUtc, formatBusinessDate, isBusinessTime, utcToBusinessTime } from "../../../shared/time";
 import type { StaffMember } from "../../../shared/staff";
 import { usePermissions } from "../../app/permissions";
 import { LabelT, T } from "../../app/copy";
@@ -125,6 +125,27 @@ function DeleteButton({ task }: { task: TaskSummary }) {
   </Button>;
 }
 
+// FLOW-714: a task on a phone, as a card: the title, then its event and due
+// date (an overdue one says so in the warning colour, with no red row), and
+// Pick up / Drop with the list's own extra control on the right.
+function TaskCard({ task, overdue, action }: { task: TaskSummary; overdue: boolean; action: ReactNode }) {
+  const due = instantParts(task.dueAt);
+  return <>
+    <span className="phone-card-main">
+      <TitleCell task={task} />
+      <span className="phone-card-meta">
+        {task.eventId && task.eventTitle && <Link to={`/events/${task.eventId}`}>{task.eventTitle}</Link>}
+        <span className={overdue ? "task-card-due task-card-due--overdue" : "task-card-due"}>
+          {overdue && <><T id="task-lists.phone-card.overdue">Overdue</T>{due && " · "}</>}
+          {due ? <T id="task-lists.phone-card.due" values={{ date: formatBusinessDate(due.date) }}>{"Due {date}"}</T>
+            : !overdue && <T id="task-lists.dashboard-table.no-due-date">No due date</T>}
+        </span>
+      </span>
+    </span>
+    {action}
+  </>;
+}
+
 export function TaskTable({
   tasks,
   staff,
@@ -135,6 +156,7 @@ export function TaskTable({
   now = new Date(),
   paging,
   search,
+  hidden = [],
 }: {
   tasks: TaskSummary[];
   // Active staff, for the assignee (anyone, with or without an account) and
@@ -150,6 +172,9 @@ export function TaskTable({
   paging?: TablePaging;
   // FLOW-703: All tasks searches on the server.
   search?: TableSearch;
+  // FLOW-719: columns left out until an Admin adds them (an event's Tasks card
+  // has no Event column).
+  hidden?: readonly string[];
 }) {
   const navigate = useNavigate();
   const { actor } = usePermissions();
@@ -309,9 +334,14 @@ export function TaskTable({
       data={tasks}
       paging={paging}
       search={search}
-      columns={columns}
+      columns={hidden.length ? columns.map((column) => column.id && hidden.includes(column.id) ? { ...column, meta: { ...column.meta, defaultHidden: true } } : column) : columns}
       onRow={(task) => navigate(`/tasks/${task.id}`)}
       label={<T id="task-lists.dashboard-table.tasks">tasks</T>}
+      phoneCard={(task) => <TaskCard task={task} overdue={taskRowState(task, now) === "overdue"} action={
+        <span className="task-line-actions">
+          <ClaimButton task={task} onDone={onChanged} onGone={onChanged} onError={onError} />
+          {actions?.(task)}
+        </span>} />}
       rowClassName={(task) => {
         const state = taskRowState(task, now);
         return state ? `task-row--${state}` : undefined;

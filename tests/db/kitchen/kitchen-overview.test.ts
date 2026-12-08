@@ -7,7 +7,7 @@ import * as schema from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import type { RunWithDb } from "../../../worker/hono";
 import type { Actor, Role } from "../../../shared/access";
-import type { KitchenEventMenu, KitchenOverview } from "../../../shared/kitchen-overview";
+import type { KitchenEventMenu, KitchenEventMenus, KitchenOverview } from "../../../shared/kitchen-overview";
 import { paragraphsDoc } from "../../../shared/rich-text-plain";
 import { addLocalDays, businessTimeToUtc, utcToBusinessTime } from "../../../shared/time";
 
@@ -187,6 +187,21 @@ describe("FLOW-293, FLOW-621: Kitchen › Overview", () => {
     expect((await admin<KitchenEventMenu>("GET", `/api/kitchen/events/${event.id}`)).dishes[0].display).toBe("");
   });
 
+  it("FLOW-720 AC2: Undo puts a removed dish back on the menu, once", async () => {
+    const rib = await dish("Short rib");
+    const { event, menu } = await eventWithMenu("Gala", 4);
+    const [line] = await db.insert(schema.kitchenMenuLines).values({ menuId: menu.id, recipeId: rib.id, course: "Mains" }).returning();
+    const lines = async () => (await db.select().from(schema.kitchenMenuLines).where(eq(schema.kitchenMenuLines.id, line.id)))[0];
+    await admin("POST", `/api/events/${event.id}/kitchen-menu/lines/${line.id}/archive`, {});
+    expect((await lines()).archivedAt).not.toBeNull();
+    await admin("POST", `/api/events/${event.id}/kitchen-menu/lines/${line.id}/restore`, {});
+    expect((await lines()).archivedAt).toBeNull();
+    // A second Undo changes nothing; another event's line is not found.
+    await admin("POST", `/api/events/${event.id}/kitchen-menu/lines/${line.id}/restore`, {});
+    const other = await eventWithMenu("Picnic", 5);
+    await admin("POST", `/api/events/${other.event.id}/kitchen-menu/lines/${line.id}/restore`, {}, 404);
+  });
+
   it("FLOW-404 AC2: saves several kitchen staff in Who, and keeps them", async () => {
     const rib = await dish("Short rib");
     const { menu } = await eventWithMenu("Gala", 4);
@@ -250,5 +265,27 @@ describe("FLOW-293, FLOW-621: Kitchen › Overview", () => {
     await db.execute(sql.raw(migration));
     expect(await assigneesOf(line.id)).toEqual([people.cook]);
     expect(await db.select().from(schema.kitchenMenuLineAssignees).where(eq(schema.kitchenMenuLineAssignees.lineId, line.id))).toHaveLength(1);
+  });
+});
+
+describe("FLOW-729: Kitchen › Menus' Event menus", () => {
+  it("lists each upcoming event whose kitchen menu has a dish, by date, with its dish count", async () => {
+    const rib = await dish("Short rib");
+    const soup = await dish("Squash soup");
+    const later = await eventWithMenu("Far gala", 40);
+    const soon = await eventWithMenu("Brunch", 1);
+    const past = await eventWithMenu("Yesterday", -1);
+    await eventWithMenu("No dishes yet", 2);
+    const lost = await eventWithMenu("Lost", 3, { status: "lost" });
+    const gone = await eventWithMenu("Archived", 3, { archived: true });
+    for (const { menu } of [later, soon, soon, past, lost, gone])
+      await db.insert(schema.kitchenMenuLines).values({ menuId: menu.id, recipeId: rib.id, course: "Mains" });
+    // An archived line isn't a dish.
+    await db.insert(schema.kitchenMenuLines).values({ menuId: later.menu.id, recipeId: soup.id, course: "Soups", archivedAt: new Date() });
+
+    const { rows } = await admin<KitchenEventMenus>("GET", "/api/kitchen/menus");
+    expect(rows.map((row) => [row.eventTitle, row.dishes])).toEqual([["Brunch", 2], ["Far gala", 1]]);
+    expect(rows[0]).toMatchObject({ eventId: soon.event.id, date: addLocalDays(today, 1) });
+    expect(Number.isNaN(Date.parse(rows[0].updatedAt))).toBe(false);
   });
 });

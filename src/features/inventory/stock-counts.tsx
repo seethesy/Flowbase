@@ -1,4 +1,5 @@
 import { TrailBackLink } from "../../app/navigation-trail";
+import { RecordLoadError } from "../../components/shared";
 import { useState } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Dropdown } from "../../components/ui/Dropdown";
@@ -232,13 +233,10 @@ export function CountMode() {
       <T id="stock-counts.count-mode.all-inventory">← All inventory</T>
     </TrailBackLink>
   );
+  // FLOW-717: a 403 is the no-access page; other errors keep the error line.
   if (count.error)
-    return (
-      <>
-        {back}
-        <ErrorText message={count.error} />
-      </>
-    );
+    return <RecordLoadError load={count} backTo="/inventory" trail={back}
+      title={<T id="stock-counts.count-mode.no-access">You can't open this stock count</T>} />;
   const current = count.data;
   if (!current) return <LoadingSkeleton />;
   const counted = current.lines.filter((line) => line.counted).length;

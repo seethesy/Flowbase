@@ -1,0 +1,62 @@
+/* Help & resources and Page not found (FLOW-710). */
+.help-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.help-links li + li {
+  border-top: 1px solid var(--border);
+}
+.help-links a {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.help-links a:hover span:first-child {
+  text-decoration: underline;
+}
+.help-contact {
+  display: flex;
+  flex-direction: column;
+}
+.help-shortcuts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.help-shortcuts kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--border-dark);
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  background: var(--surface);
+}
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 20px;
+  text-align: center;
+}
+.not-found-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--record-bubble-border);
+  font-weight: 600;
+}
+.not-found code {
+  overflow-wrap: anywhere;
+}

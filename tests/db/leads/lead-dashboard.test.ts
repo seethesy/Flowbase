@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import * as schema from "../../../worker/db/schema";
-import { clients, events, proposals, proposalVersions } from "../../../worker/db/schema";
+import { clients, events, proposals, proposalVersions, users } from "../../../worker/db/schema";
 import { createApp } from "../../../worker/app";
 import { createLead } from "../../../worker/records/leads/leads";
 import type { RunWithDb } from "../../../worker/hono";
@@ -117,6 +117,11 @@ async function seed(
 
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "drizzle" });
+  // FLOW-705: By salesperson shows names, so Sam and Sue are real users.
+  await db.insert(users).values([
+    { id: people.sam, email: "sam@flow705.example", name: "Sam Seller", role: "salesperson", mobile: "2025550705", status: "active" as const },
+    { id: people.sue, email: "sue@flow705.example", name: "Sue Seller", role: "salesperson", mobile: "2025550706", status: "active" as const },
+  ]).onConflictDoNothing();
 });
 // FLOW-550: cleared before each test and again when the file ends, so no
 // rows it wrote reach the next file on this database (FLOW-182).
@@ -135,6 +140,7 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await db.execute(clearTables);
+  await db.delete(users).where(sql`${users.id} in (${people.sam}, ${people.sue})`);
   await client.end();
 });
 
@@ -197,6 +203,33 @@ describe("lead dashboard (FLOW-113)", () => {
       Object.fromEntries(dashboard.bySalesperson.map((row) => [String(row.salespersonId), row.leads])),
     ).toEqual({ [people.sam]: 2, [people.sue]: 2, null: 1 });
     expect(await manager.dashboard()).toEqual(dashboard);
+  });
+
+  it("names salespeople, groups blank sources and gives each status its closed value (FLOW-705)", async () => {
+    // Two more leads with no source: one empty, one only spaces.
+    for (const blank of ["", "   "]) {
+      const id = await seed({ salesperson: people.sue });
+      await db.update(events).set({ source: blank }).where(eq(events.id, id));
+    }
+    const dashboard = await admin.dashboard();
+    // AC2: one row for both, which the page shows as "Unknown".
+    const blank = dashboard.bySource.filter((row) => row.source.trim() === "");
+    expect(blank).toHaveLength(1);
+    expect(blank[0]).toMatchObject({ source: "", leads: 2 });
+    // AC1: names, not ids; the unassigned lead has no name.
+    expect(
+      Object.fromEntries(dashboard.bySalesperson.map((row) => [String(row.salespersonId), row.salespersonName])),
+    ).toEqual({ [people.sam]: "Sam Seller", [people.sue]: "Sue Seller", null: null });
+    // AC3: By status keeps today's counts and adds each status's closed value.
+    expect(
+      Object.fromEntries(dashboard.byStatus.map((row) => [row.status, [row.leads, row.estimatedClosedCents]])),
+    ).toEqual({
+      inquiry: [3, 0],
+      pitching: [1, 0],
+      closed: [1, 1_000_000],
+      finished: [1, 750_000],
+      lost: [1, 0],
+    });
   });
 
   it("shows a salesperson only their own leads (AC2)", async () => {

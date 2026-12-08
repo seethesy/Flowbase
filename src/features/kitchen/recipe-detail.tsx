@@ -1,11 +1,11 @@
-import { PageHeader } from "../../components/shared";
+import { PageHeader, RecordLoadError } from "../../components/shared";
 import { TrailBackLink } from "../../app/navigation-trail";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { Allowed } from "../../app/permissions";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Archive, Pencil, RotateCcw } from "lucide-react";
-import { lineCostSourceLabels, menuCategoryLabel, type Recipe, type ScaledRecipe } from "../../../shared/recipes";
+import { lineCostSourceLabels, menuCategoryLabel, recipeNotCosted, type Recipe, type ScaledRecipe } from "../../../shared/recipes";
 import { recipesApi } from "../../services/core";
 import { useResource } from "../../app/useResource";
 import { queryClient } from "../../app/queryClient";
@@ -53,6 +53,8 @@ function TagsSection({ recipe, action, form }: { recipe: Recipe; action?: ReactN
 }
 
 function IngredientsSection({ recipe, action, form }: { recipe: Recipe; action?: ReactNode; form?: ReactNode }) {
+  // FLOW-730: no ingredient has a cost.
+  const notCosted = recipeNotCosted(recipe);
   return (
     <Section title={<T id="recipes.ingredients-section.ingredients">Ingredients</T>} action={action}>
       {form ?? <>
@@ -102,12 +104,14 @@ function IngredientsSection({ recipe, action, form }: { recipe: Recipe; action?:
             <tfoot>
               <tr>
                 <th colSpan={3}><T id="recipes.ingredients-section.batch-cost">Batch cost</T></th>
-                <th colSpan={2}>{centsLabel(recipe.cost.batchCents)}</th>
+                <th colSpan={2}>{notCosted ? <T id="recipes.ingredients-section.not-costed">Not costed</T> : centsLabel(recipe.cost.batchCents)}</th>
               </tr>
               <tr>
                 <th colSpan={3}><T id="recipes.ingredients-section.per-serving">Per serving</T></th>
                 <th colSpan={2}>
-                  {recipe.cost.perServingCents === null
+                  {notCosted
+                    ? <T id="recipes.ingredients-section.not-costed">Not costed</T>
+                    : recipe.cost.perServingCents === null
                     ? <T id="recipes.ingredients-section.needs-a-yield">Needs a yield</T>
                     : centsLabel(recipe.cost.perServingCents)}
                 </th>
@@ -224,13 +228,10 @@ export function RecipeDetail() {
       <T id="recipes.recipe-detail.recipe-book">← Recipe book</T>
     </TrailBackLink>
   );
+  // FLOW-717: a 403 is the no-access page; other errors keep the error line.
   if (recipe.error)
-    return (
-      <>
-        {back}
-        <ErrorText message={recipe.error} />
-      </>
-    );
+    return <RecordLoadError load={recipe} backTo="/recipes" trail={back}
+      title={<T id="recipes.recipe-detail.no-access">You can't open this recipe</T>} />;
   const r = recipe.data;
   if (!r) return <LoadingSkeleton />;
   const editButton = (part: RecipePart) => editing ? null : (
@@ -295,12 +296,14 @@ export function RecipeDetail() {
             category: <CategoryBadge category={r.category} />,
             yield: r.yield ? <T id="recipes.recipe-detail.servings" values={{ Number: Number(r.yield.servings) }}>{"{Number} servings"}</T> : <T id="recipes.recipe-detail.not-set">Not set</T>,
             // Costs are full-time staff only (F-01-04): no tile without one.
-            costPerServing: r.costHidden || !r.cost ? null : r.cost.perServingCents === null ? <T id="recipes.ingredients-section.needs-a-yield">Needs a yield</T> : centsLabel(r.cost.perServingCents),
+            costPerServing: r.costHidden || !r.cost ? null
+              : recipeNotCosted(r) ? <T id="recipes.ingredients-section.not-costed">Not costed</T>
+              : r.cost.perServingCents === null ? <T id="recipes.ingredients-section.needs-a-yield">Needs a yield</T> : centsLabel(r.cost.perServingCents),
           }}
           sublines={{
             category: r.subcategory || undefined,
             yield: r.yield?.portionSize || undefined,
-            costPerServing: r.cost && !r.costHidden && <T id="recipes.glance.batch" values={{ cost: centsLabel(r.cost.batchCents) }}>{"Batch {cost}"}</T>,
+            costPerServing: r.cost && !r.costHidden && !recipeNotCosted(r) && <T id="recipes.glance.batch" values={{ cost: centsLabel(r.cost.batchCents) }}>{"Batch {cost}"}</T>,
           }} />
       </Block>
       <Block id="dish" name="Dish" w={6} h={10}>

@@ -60,14 +60,15 @@ export function useTableLayout(tableKey: string, codeColumns: CodeColumn[], page
   const saved = config?.columns;
   // A table with no source (FLOW-296) shows only its code's own columns.
   const readable = (key: string) =>
-    !target ||
+    // FLOW-728: a field the table hides never shows, even from a saved set.
+    !target?.hiddenFields?.includes(key) && (!target ||
     !target.source ||
     controlColumns.has(key) ||
     target.locked.includes(key) ||
     // FLOW-425: the Delete column, on a table whose rows can be deleted.
     (key === DELETE_COLUMN && Boolean(target.deletable)) ||
     target.code.includes(key) ||
-    (actor !== null && canReadField(actor, target.source, key));
+    (actor !== null && canReadField(actor, target.source, key)));
   const columns: ColumnConfig[] = withLocked(
     (saved ?? codeColumns.filter((column) => !column.hidden).map((column) => ({ key: column.key }))).filter((column) =>
       readable(column.key),

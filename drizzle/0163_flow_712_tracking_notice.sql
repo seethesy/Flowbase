@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "tracking_notice_seen_at" timestamp with time zone;

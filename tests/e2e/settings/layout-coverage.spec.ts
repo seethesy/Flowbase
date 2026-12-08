@@ -5,6 +5,7 @@ import { choose } from "../dropdown";
 import { fallGala, juniper, lead } from "../fixtures";
 import { seedLeads, seedRecords } from "../database";
 import { dragPoint, gridRow } from "./page-grid-helpers";
+import { cancelEvent, editEvent } from "../event-page";
 import { editPage, editorBar, saveAndExit, tool, tableSettings, blockTab, addCard, addTile, cardContent, inspector, setCardHeading, styleSection } from "../live-edit";
 
 // FLOW-274: the layout features FLOW-273 left without Playwright coverage, on the
@@ -131,16 +132,16 @@ test("a role that can't read a column never gets it, and Export CSV matches the 
 
 test("event page: hide a field with Edit mode matching, required fields can go too, text persists and deletes (AC4)", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}/operations`);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // FLOW-718: the Event details card is the event page's (the ops page has none).
+  await page.goto(`/#/events/${fallGala().id}`);
+  await editEvent(page);
   await expect(page.getByLabel("Dress code").first()).toBeVisible();
-  await page.getByRole("button", { name: "Cancel", exact: true }).first().click();
+  await cancelEvent(page);
 
   await edit(page);
-  // FLOW-431: required fields can be hidden and deleted too.
-  await expect(await tool(page, "Event", "Hide Event")).toHaveCount(1);
   // The selected box's mini toolbar holds its Delete.
-  await expect(page.getByRole("toolbar", { name: "Event tools" }).getByRole("button", { name: "Delete Event", exact: true })).toHaveCount(1);
+  await expect(await tool(page, "Client", "Hide Client")).toHaveCount(1);
+  await expect(page.getByRole("toolbar", { name: "Client tools" }).getByRole("button", { name: "Delete Client", exact: true })).toHaveCount(1);
   await (await tool(page, "Dress code", "Hide Dress code")).click();
   // A heading inside the card, and a note on the page.
   const card = page.locator('[data-field-card="event-facts"]');
@@ -166,10 +167,10 @@ test("event page: hide a field with Edit mode matching, required fields can go t
   await expect(page.getByText("Confirm the load-in window")).toBeVisible();
 
   // Edit mode matches: no Dress code input, Guests stays (in place, FLOW-335).
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editEvent(page);
   await expect(page.getByLabel("Dress code")).toHaveCount(0);
   await expect(page.getByRole("spinbutton", { name: "Guests" })).toBeVisible();
-  await page.getByRole("button", { name: "Cancel", exact: true }).first().click();
+  await cancelEvent(page);
 
   // Delete both texts.
   await edit(page);

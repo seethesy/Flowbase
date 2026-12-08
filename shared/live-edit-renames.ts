@@ -117,6 +117,8 @@ export const liveEditRenames: LiveEditRenames = {
     "sops.detail/sop-header-facts": "at-a-glance",
     // FLOW-611: the proposal's Stage history is part of its Change log.
     "proposals.detail/history": "change-log",
+    // FLOW-705: By channel has the full width; By status is a block of its own.
+    "leads.dashboard/by-channel-status": "by-channel",
   },
   removed: {
     // FLOW-265: wording of the replaced calendar detail mode, day-of board and
@@ -125,6 +127,29 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-709: the Sales tracker has no "Sales reports" link of its own (its
+      // tab opens the reports).
+      "sales.sales-tracker.sales-reports",
+      // FLOW-728: the new-item form no longer edits the old free-text category
+      // outside Bar.
+      "inventory-item-form.item-form-fields.legacy-category",
+      // FLOW-729: Kitchen › Menus' empty states are the shared empty state, with
+      // their own title and description.
+      "kitchen-screen.menus.no-menu-documents-yet",
+      "kitchen-screen.menus.no-recipe-books-yet",
+      // FLOW-718: the ops page lost its event editor (client box, open-client and
+      // open-venue links). FLOW-719: its Tasks card is the shared task table.
+      // FLOW-722: role defaults sit in the Saved views menu.
+      "calendar.calendar-page.save-role-default",
+      "events.event-detail.open-client",
+      "events.event-detail.open-venue",
+      "events.event-form-fields.type-a-client-or-contact.placeholder",
+      "task-lists.task-actions.claim",
+      "task-lists.task-actions.done",
+      "task-lists.task-line.due",
+      "task-lists.task-line.managers",
+      "task-lists.task-line.no-due-date",
+      "task-lists.task-line.unassigned",
       // FLOW-673: time off requests are gone; My availability is the usual week
       // and Unavailable entries, added in a dialog. FLOW-675: the person lists
       // group people by who can work instead of marking "(off)".
@@ -853,8 +878,39 @@ export const liveEditRenames: LiveEditRenames = {
       "event-staff.shift-form.add-shift",
       "event-staff.shift-form.edit-shift",
       "event-staff.shift-form.save-shift",
+      // FLOW-711: prototype-era text: the drawers' "Changes are simulated"
+      // default, the footer's sample-data line, "Saved to Flowbase." subtitles.
+      "shared.detail-drawer.description",
+      "app-shell.app-shell.dashboard-contains-sample-data",
+      "clients.client-form-fields.saved-to-flowbase",
+      "recipes.recipe-form.saved-to-flowbase",
+      "venues.venue-form-fields.saved-to-flowbase",
+      // FLOW-712: the time tracking notice is one line with More.
+      "tracking-notice.tracking-notice.more-about-time-tracking",
+      "tracking-notice.tracking-notice.time-tracking-is-on",
+      // FLOW-724: Approvals lost its WORKFLOW eyebrow; Reject asks why in a dialog.
+      "approval-queue.approval-queue.workflow",
+      "approval-queue.approval-queue.reason-for-rejection.placeholder",
+      // FLOW-725: the Order tab has no button to itself and one explainer.
+      "inventory-order.order-tab.order-lists",
+      "purchasing.page.status-moves-through",
+      // FLOW-726: every staffing sheet row shows its date; Staff is Role, Person and Time.
+      "staffing-sheet.date.same-day",
+      "staffing-sheet.column.staff",
+      // FLOW-727: Invite staff is the directory's main button; its More menu holds Add without an account.
+      "staff.staff-directory.add-staff-without-account",
     ],
     blocks: [
+      // FLOW-708: the pipeline table is its own tab, Sales › Pipeline (block
+      // sales.pipeline/lead-table); the Overview keeps the tiles.
+      "sales.overview/lead-table",
+      // FLOW-709: Export CSV is in the Sales tracker table's toolbar; the
+      // "Reports and export" block is gone.
+      "sales.tracker/actions",
+      // FLOW-718: the ops page has no Event details card (its facts are on the
+      // event page); "booking" was listed there but never drawn.
+      "events.operations/booking",
+      "events.operations/event-details",
       // FLOW-668: the Staffing card is the Schedule's Staff and Notes, with no
       // inner layout (Production Leads moved to Event details, FLOW-666).
       "events.staff/breakdown",
@@ -982,6 +1038,9 @@ export const liveEditRenames: LiveEditRenames = {
       "reports.time/filters",
       "staff.list/filters",
       "tasks.all/filters",
+      // FLOW-710: the "Room to grow" placeholder page is gone (Help & resources
+      // and Page not found replaced it).
+      "placeholder.page/content",
     ],
   },
 };

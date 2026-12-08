@@ -1,11 +1,10 @@
 import { T } from "./copy";
 
-import { Block, PageGrid } from "./live-edit/page-grid";
+import { PageGrid } from "./live-edit/page-grid";
 import { lazy, Suspense } from "react";
 import { LoadingIndicator } from "../components/shared/loading";
 import {
   createHashRouter,
-  Link,
   useParams,
 } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
@@ -72,6 +71,7 @@ const PastEventsPage = lazy(() => import("../features/sales/sales-tabs").then((m
 const SalesNetworkPage = lazy(() => import("../features/sales/sales-tabs").then((module) => ({ default: module.SalesNetworkPage })));
 const SalesAnalyticsPage = lazy(() => import("../features/sales/sales-tabs").then((module) => ({ default: module.SalesAnalyticsPage })));
 const SalesOverview = lazy(() => import("../features/sales/sales-overview").then((module) => ({ default: module.SalesOverview })));
+const SalesPipeline = lazy(() => import("../features/sales/sales-pipeline").then((module) => ({ default: module.SalesPipeline })));
 const PricingPage = lazy(() => import("../features/sales/pricing").then((module) => ({ default: module.PricingPage })));
 const SalesTimeTrackingPage = lazy(() => import("../features/sales/time-tracking-page").then((module) => ({ default: module.SalesTimeTrackingPage })));
 const MarketingAnalytics = lazy(() => import("../features/home/heading-overview").then((module) => ({ default: module.MarketingAnalytics })));
@@ -146,8 +146,7 @@ const KitchenEventMenuPage = lazy(() => import("../features/kitchen/kitchen-even
 const KitchenEventMenuPrint = lazy(() => import("../features/kitchen/kitchen-event-menu").then((module) => ({ default: module.KitchenEventMenuPrint })));
 const MenusPage = lazy(() => import("../features/kitchen/kitchen-screen").then((module) => ({ default: module.MenusPage })));
 const KitchenRecipePrint = lazy(() => import("../features/kitchen/recipe-books").then((module) => ({ default: module.KitchenRecipePrint })));
-import { Button, PageHeader, Section } from "../components/shared";
-import { Leaf } from "lucide-react";
+import { Button, PageHeader } from "../components/shared";
 import { useAuth } from "./auth";
 const NotificationSettings = lazy(() =>
   import("../features/home/notifications").then((module) => ({ default: module.NotificationSettings })),
@@ -180,41 +179,18 @@ const SopLibrary = lazy(() => import("../features/tasks/sops").then((module) => 
 const SopDetail = lazy(() => import("../features/tasks/sops").then((module) => ({ default: module.SopDetail })));
 const VendorList = lazy(() => import("../features/inventory/vendors").then((module) => ({ default: module.VendorList })));
 const VendorDetail = lazy(() => import("../features/inventory/vendors").then((module) => ({ default: module.VendorDetail })));
-function Placeholder() {
-  return (
-    <>
-      <PageHeader pageKey="placeholder.page"
-        title="Room to grow"
-        subtitle="A peek at what comes next for your workspace."
-      />
-      <PageGrid pageKey="placeholder.page"><Block id="content" name="Page content" h={10}>
-      <Section title="Not included in demo">
-        <div className="placeholder-content">
-          <Leaf size={40} />
-          <h2>One step at a time.</h2>
-          <p>
-            This module is a placeholder in Flowbase v0.1. Explore Clients,
-            proposals, and inventory to see the interactive prototype.
-          </p>
-          <Button asChild>
-            <Link to="/">Back to overview</Link>
-          </Button>
-        </div>
-      </Section>
-      </Block></PageGrid>
-    </>
-  );
-}
+const HelpPage = lazy(() => import("../features/home/help").then((module) => ({ default: module.HelpPage })));
+const NotFoundPage = lazy(() => import("../features/home/help").then((module) => ({ default: module.NotFoundPage })));
 // An Admin's own tab (FLOW-405): a blank grid page they fill with cards, notes
 // and tables in live edit, like an Overview page (FLOW-295). Its layout is
 // saved under custom.<heading>.<tab>. A tab that doesn't exist (or no longer
-// does) shows the not-found placeholder.
+// does) shows Page not found (FLOW-710).
 function CustomTabPage() {
   useNavigationVersion();
   const { group = "", tab = "" } = useParams();
   const heading = arrangedGroups(true).find((each) => each.copyId === group);
   const page = heading?.tabs.find((each) => each.copyId === tab && each.custom);
-  if (!heading || !page) return <Placeholder />;
+  if (!heading || !page) return <NotFoundPage />;
   return (
     <>
       <PageHeader pageKey={customTabPageKey(group, tab)} title={<T id={`page-header.custom.${group}.${tab}.title`}>{page.name}</T>} />
@@ -272,6 +248,8 @@ export const getRouter = () =>
         { path: "/proposals/:id", element: <ProposalPage /> },
         // The headings' Overview tabs (FLOW-295).
         { path: "/sales/overview", element: <SalesOverview /> },
+        // FLOW-708: the pipeline table, moved off Sales › Overview.
+        { path: "/sales/pipeline", element: <SalesPipeline /> },
         { path: "/marketing/overview", element: <MarketingOverview /> },
         // Marketing's working areas (FLOW-341), empty until the Admin adds cards.
         { path: "/marketing/socials", element: <MarketingSocials /> },
@@ -292,7 +270,8 @@ export const getRouter = () =>
         // FLOW-292: ordering is Inventory › Order.
         { path: "/inventory/order", element: <OrderTab /> },
         { path: "/inventory/orders/:id", element: <OrderListDetail /> },
-        { path: "/approvals", element: <ApprovalQueue /> },
+        // FLOW-724: Approvals is a tab of Inventory › Order.
+        { path: "/inventory/order/approvals", element: <ApprovalQueue /> },
         // FLOW-291: Ingredients live only under Kitchen.
         { path: "/kitchen/ingredients", element: <IngredientList /> },
         { path: "/inventory/bar", element: <BarList /> },
@@ -354,12 +333,10 @@ export const getRouter = () =>
         { path: "/settings/operations", element: <OperationsPage /> },
         // FLOW-405: the Admin's own tabs.
         { path: "/:group/p/:tab", element: <CustomTabPage /> },
-        // FLOW-616: no old address forwards any more; an unknown one, old or
-        // new, shows the not-found placeholder.
-        ...["help", "*"].map((path) => ({
-          path,
-          element: <Placeholder />,
-        })),
+        // FLOW-710: Help & resources. FLOW-616: no old address forwards any
+        // more; an unknown one, old or new, shows Page not found.
+        { path: "/help", element: <HelpPage /> },
+        { path: "*", element: <NotFoundPage /> },
       ],
     },
   ])));

@@ -2,6 +2,7 @@ import { test, expect, mockBrowserAuth, type Page } from "../auth-fixture";
 import { seedUsers } from "../../../worker/db/seed";
 import { fallGala, juniper } from "../fixtures";
 import { seedRecords } from "../database";
+import { editEvent, saveEvent } from "../event-page";
 import { editPage, saveAndExit, tool, blockTab, inspectorTab, selectElement, openPanel, styleSection } from "../live-edit";
 // The one deleted item, restored from the Deleted panel (FLOW-466).
 async function restoreOnly(page: Page) {
@@ -51,26 +52,28 @@ test("FLOW-430: 24px padding and a 16px left margin on a card, seen by everyone 
   await other.close();
 });
 
-test("FLOW-431: the Event box deletes and restores, and the event still saves without it (AC1-3)", async ({ page }) => {
-  await seedRecords({ clients: [juniper()], events: [fallGala()] });
-  await page.goto(`/#/events/${fallGala().id}/operations`);
+// FLOW-718: the Event details card is the event page's; its title is the
+// page header (FLOW-694), so a box of the card stands in for FLOW-431's Event box.
+test("FLOW-431: a field box deletes and restores, and the event still saves without it (AC1-3)", async ({ page }) => {
+  await seedRecords({ clients: [juniper()], events: [{ ...fallGala(), eventType: "Gala" }] });
+  await page.goto(`/#/events/${fallGala().id}`);
   await edit(page);
-  await remove(page, "Event");
+  await remove(page, "Event type");
   await save(page);
   const card = page.locator('[data-field-card="event-facts"]');
   await expect(card.locator('[data-box-id]')).not.toHaveCount(0);
-  await expect(card.getByText(fallGala().title, { exact: true })).toHaveCount(0);
-  // Edit mode has no Event input; saving keeps the title (A1 = B).
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Event", exact: true })).toHaveCount(0);
+  await expect(card.getByText("Event type", { exact: true })).toHaveCount(0);
+  // Edit mode has no Event type input; saving keeps the value (A1 = B).
+  await editEvent(page);
+  await expect(card.getByRole("combobox", { name: "Event type", exact: true })).toHaveCount(0);
   await page.getByLabel("Dress code").first().fill("Cocktail attire");
-  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  await saveEvent(page);
   await expect(page.getByText("Cocktail attire", { exact: true })).toBeVisible();
   // Restore puts it back.
   await edit(page);
   await restoreOnly(page);
   await save(page);
-  await expect(card.getByText(fallGala().title, { exact: true })).toBeVisible();
+  await expect(card.getByText("Gala", { exact: true })).toBeVisible();
 });
 
 // FLOW-587: New event now sits in the fixed page header, whose buttons can't be

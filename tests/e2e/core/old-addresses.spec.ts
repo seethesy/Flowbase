@@ -18,8 +18,8 @@ test("AC1: every removed address shows Not found and stays where it is", async (
       // Below /inventory an old address reads as an item id: "Item not found."
       await expect(page.getByRole("alert"), path).toContainText("not found");
     } else {
-      // The app's not-found placeholder (the router's catch-all).
-      await expect(page.getByRole("heading", { name: "Room to grow", level: 1 }), path).toBeVisible();
+      // The router's catch-all: Page not found (FLOW-710).
+      await expect(page.getByRole("heading", { name: "Page not found", level: 1 }), path).toBeVisible();
     }
   }
 });
@@ -29,7 +29,7 @@ test("AC2: no link on a page in the nav goes to a removed address", async ({ pag
   const pages = [...new Set([
     ...navigationGroups.flatMap((group) => group.tabs.map((tab) => tab.to)),
     "/settings", "/settings?view=staff", "/settings?view=lists", "/settings?view=events", "/settings?view=inventory",
-    "/settings?view=imports", "/settings?view=history", "/profile", "/approvals",
+    "/settings?view=imports", "/settings?view=history", "/profile", "/inventory/order/approvals",
     // The record pages whose back links pointed at an old address.
     `/clients/${juniper().id}`, `/events/${fallGala().id}`,
   ])];

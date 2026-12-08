@@ -15,7 +15,7 @@ import {
   type AppEnv,
   type RunWithDb,
 } from "../../hono";
-import { changeUser, changeUserEmail, inviteUser, listUsers, toUser } from "../../records/settings/users";
+import { changeUser, changeUserEmail, dismissTrackingNotice, inviteUser, listUsers, toUser, trackingNoticeSeen } from "../../records/settings/users";
 import { users } from "../../db/schema";
 import { eq } from "drizzle-orm";
 import type { Bindings } from "../../bindings";
@@ -136,6 +136,14 @@ export function authRoutes(options: { withDb?: RunWithDb }) {
     c.header("Cache-Control", "no-store");
     return c.json(user);
   });
+  // FLOW-712: the time tracking notice, dismissed once per person.
+  routes.get("/tracking-notice", requirePermission("auth.read"), async (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(await record(c, (db, actor) => trackingNoticeSeen(db, actor)));
+  });
+  routes.post("/tracking-notice/dismiss", requirePermission("auth.read"), async (c) =>
+    c.json(await record(c, (db, actor) => dismissTrackingNotice(db, actor))),
+  );
   return routes;
 }
 

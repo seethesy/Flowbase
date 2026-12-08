@@ -56,17 +56,22 @@ export class ApiRequestError extends Error {
   readonly status: number;
   readonly code: string;
   readonly duplicates: { id: string; name: string }[];
+  // FLOW-717: the API's request reference on its own, for a no-access page's
+  // small support line (the message carries it too).
+  readonly requestId: string | null;
   constructor(
     status: number,
     code: string,
     message: string,
     duplicates: { id: string; name: string }[] = [],
+    requestId: string | null = null,
   ) {
     super(message);
     this.name = "ApiRequestError";
     this.status = status;
     this.code = code;
     this.duplicates = duplicates;
+    this.requestId = requestId;
   }
 }
 
@@ -89,6 +94,7 @@ async function send(path: string, method = "GET", body?: unknown) {
         ? `${error.data.error.message} Reference: ${error.data.error.requestId}`
         : `The request failed (${response.status}). Please retry.`,
       duplicate.success ? duplicate.data.duplicates : [],
+      error.success ? error.data.error.requestId : null,
     );
   }
   // A save marks stale what other screens have cached of the areas it changed

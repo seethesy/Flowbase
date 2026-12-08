@@ -5,3 +5,21 @@
 .glance-content li > span { flex: 1; min-width: 0; }
 .glance-content fieldset { display: grid; gap: 8px; }
 .glance-content label { display: flex; gap: 8px; }
+/* FLOW-713: on a phone the strip is a label/value list, one fact per line, so
+   no value wraps letter by letter; under 360px each label sits above its value. */
+@media (max-width: 640px) {
+  .glance-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .glance-tile {
+    display: grid;
+    grid-template-columns: minmax(88px, 35%) minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: baseline;
+    padding: 6px 12px;
+    overflow-wrap: break-word;
+  }
+  .glance-tile > :not(.field-label) { grid-column: 2; }
+}
+@media (max-width: 359px) {
+  .glance-tile { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .glance-tile > :not(.field-label) { grid-column: 1; }
+}

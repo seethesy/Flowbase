@@ -2,10 +2,11 @@ import { Hono } from "hono";
 import { kitchenLineInputSchema } from "../../../shared/kitchen-overview";
 import { requirePermission } from "../../auth";
 import { idParam, parseBody, recordRunner, type AppEnv, type RunWithDb } from "../../hono";
-import { getKitchenEventMenu, getKitchenOverview, updateKitchenLine } from "../../records/kitchen/kitchen-overview";
+import { getKitchenEventMenu, getKitchenEventMenus, getKitchenOverview, updateKitchenLine } from "../../records/kitchen/kitchen-overview";
 
 // Kitchen › Overview (FLOW-293, FLOW-404, FLOW-621), mounted at /api/kitchen:
-// the upcoming events and each event's kitchen menu page. Reading follows event
+// the upcoming events, Kitchen › Menus' event menus (FLOW-729) and each
+// event's kitchen menu page. Reading follows event
 // visibility; changing a line's Who, Progress or Notes also needs kitchen menu
 // edit rights (checked in records).
 export function kitchenRoutes(options: { withDb?: RunWithDb }) {
@@ -13,6 +14,10 @@ export function kitchenRoutes(options: { withDb?: RunWithDb }) {
   const record = recordRunner(options.withDb);
   routes.get("/overview", requirePermission("events.read"), async (c) =>
     c.json(await record(c, (db, actor) => getKitchenOverview(db, actor))),
+  );
+  // FLOW-729: Kitchen › Menus' Event menus.
+  routes.get("/menus", requirePermission("events.read"), async (c) =>
+    c.json(await record(c, (db, actor) => getKitchenEventMenus(db, actor))),
   );
   routes.get("/events/:id", requirePermission("events.read"), async (c) => {
     const eventId = idParam(c, "Event");

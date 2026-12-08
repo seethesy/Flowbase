@@ -1,6 +1,6 @@
 {
-  "id": "bc8e0dd9-78ee-49ce-bb9e-c9816122dd51",
-  "prevId": "3b82aa4c-cd56-4ea6-9a21-3ed0e0a58610",
+  "id": "780d3f6d-2dab-4002-8c4c-17cff587ad0a",
+  "prevId": "8b70c17e-1d00-43b2-bf0c-736a0f1c3b44",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -462,6 +462,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "tracking_notice_seen_at": {
+          "name": "tracking_notice_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

@@ -32,6 +32,9 @@ export type NavTab = {
   // heading's id here (its "Who sees this" key); and the icon chosen for it.
   home?: string;
   icon?: NavIconName;
+  // The Overview that opens a heading (withOverview): never a reason on its
+  // own to show the heading (FLOW-716).
+  opener?: boolean;
 };
 export type NavGroup = { copyId: string; name: string; tabs: NavTab[]; custom?: boolean; removed?: NavRemoval; icon?: NavIconName };
 
@@ -47,6 +50,7 @@ const withOverview = (groupId: string, to: string, tabs: NavTab[]): NavTab[] => 
     copyId: "overview",
     name: "Overview",
     to,
+    opener: true,
     visible: (actor) => tabs.some((tab) => canSee(tab, actor) && !navHides(navHidden(), roleKeyOf(actor), groupId, tab.copyId)),
   },
   ...tabs,
@@ -59,7 +63,7 @@ export const navigationGroups: NavGroup[] = [
     tabs: [
       { copyId: "overview", name: "Overview", to: "/" },
       { copyId: "tasks", name: "Tasks", to: "/tasks", visible: "tasks.read" },
-      // FLOW-365: no Approvals tab; the queue stays at /approvals (Inventory › Order links it).
+      // FLOW-365: no Approvals tab; the queue is Inventory › Order › Approvals (FLOW-724).
     ],
   },
   // FLOW-328: getting and pitching leads (Leads) and closing them (Sales) have
@@ -86,6 +90,8 @@ export const navigationGroups: NavGroup[] = [
       // Tracking. Network holds the Clients and Venues tables (their record
       // pages sit under it), Analytics the Sales tracker and its reports. Who
       // had Clients, Venues or the tracker hidden moved with them (migration 0090).
+      // FLOW-708: the leads table past Pitching, moved off the Overview (its tiles).
+      { copyId: "pipeline", name: "Pipeline", to: "/sales/pipeline", visible: "leads.read" },
       { copyId: "past-events", name: "Past Events", to: "/sales/past-events", visible: "events.read" },
       { copyId: "invoices", name: "Invoices", to: "/sales/invoices", visible: "payments.record" },
       { copyId: "network", name: "Network", to: "/sales/network", also: ["/clients", "/venues"],
@@ -271,7 +277,6 @@ const otherPages: Record<string, NavLabel> = {
   "/settings": { copyId: "settings", label: "Settings" },
   "/help": { copyId: "help-resources", label: "Help & resources" },
   "/profile": { copyId: "employee-profile", label: "Employee profile" },
-  "/approvals": { copyId: "approvals", label: "Approvals" },
 };
 
 // Pages below a tab that aren't records.
@@ -279,6 +284,8 @@ const subPages: Record<string, NavLabel> = {
   "/leads/dashboard": { copyId: "lead-dashboard", label: "Lead dashboard" },
   "/tasks/all": { copyId: "all-tasks", label: "All tasks" },
   "/tasks/templates": { copyId: "templates", label: "Templates" },
+  // FLOW-724: the approval queue, a tab of Inventory › Order.
+  "/inventory/order/approvals": { copyId: "approvals", label: "Approvals" },
   "/sops/new": { copyId: "new-sop", label: "New SOP" },
   "/recipes/client": { copyId: "client-recipe-book", label: "Client recipe book" },
   "/settings/collector": { copyId: "collector-health", label: "Collector health" },
@@ -353,11 +360,13 @@ export function navHiddenFor(group: NavGroup, tab: NavTab, actor: Actor | null) 
 }
 export const visibleTabs = (group: NavGroup, actor: Actor | null) =>
   group.tabs.filter((tab) => !tab.removed && canSee(tab, actor) && !navHiddenFor(group, tab, actor));
-// Headings with no tab the user may open are hidden (FLOW-246 AC4).
+// Headings with no tab the user may open are hidden (FLOW-246 AC4). Its
+// Overview alone doesn't count (FLOW-716): a heading whose other tabs are all
+// hidden from the role, or moved under another heading, is hidden too.
 export const visibleGroups = (actor: Actor | null) =>
   arrangedGroups()
     .map((group) => ({ ...group, tabs: visibleTabs(group, actor) }))
-    .filter((group) => group.tabs.length > 0);
+    .filter((group) => group.tabs.some((tab) => !tab.opener));
 
 // The first page a role may open: its landing page when the Dashboard's
 // Overview is hidden from it (FLOW-284).

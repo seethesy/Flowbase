@@ -224,13 +224,15 @@ export function EventTable({
     { accessorKey: "title", header: "Event", cell: ({ row }) => eventBubble(row.original) },
     { id: "client", header: "Client", accessorFn: (event) => event.client?.name ?? "—", cell: ({ row }) => clientBubble(row.original),
       meta: { field: { source: "events", key: "client" } } },
-    // FLOW-373: Address instead of Venue; a venue shows as its bubble (FLOW-662).
-    { id: "address", header: "Address", accessorFn: (event) => event.address || event.venue?.name || "—",
-      cell: ({ row }) => row.original.venue
-        ? <span className="record-bubbles">{venueBubble(row.original)}{row.original.address && <span>{row.original.address}</span>}</span>
-        : row.original.address || "—",
-      meta: { field: { source: "events", key: "address" } } },
-    { id: "guests", header: "Guests", accessorFn: (event) => event.guestCount ?? "", meta: { field: { source: "events", key: "guestCount" } } },
+    // FLOW-722: Venue only, its bubble (FLOW-662) or the address when there is
+    // no venue; the address shows on hover.
+    { id: "venue", header: "Venue", accessorFn: (event) => event.venue?.name || event.address || "—",
+      cell: ({ row }) => <span className="calendar-venue" title={row.original.address || undefined}>
+        {row.original.venue ? venueBubble(row.original) : row.original.address || "—"}
+      </span>,
+      meta: { field: { source: "events", key: "venue" } } },
+    // Guests keeps its width so the number is never cut.
+    { id: "guests", header: "Guests", accessorFn: (event) => event.guestCount ?? "", meta: { field: { source: "events", key: "guestCount" }, width: 80, numeric: true } },
     { id: "owner", header: "Owner", accessorFn: ownerName, cell: ({ row }) => ownerBubble(row.original), meta: { field: { source: "events", key: "assignedSalespersonId" } } },
     archiveColumn,
   ];

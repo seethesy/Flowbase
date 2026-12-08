@@ -91,6 +91,20 @@ export function entryTooltip(entry: { title: string; allDay: boolean; startStr: 
   return `${entry.title}\n${end && end !== start ? `${start} – ${end}` : start}`;
 }
 
+// Where Week and Day open (FLOW-722): the hour of the earliest timed entry in
+// the days shown, else 8 AM. All-day entries sit above the time grid, so they
+// don't count.
+export function calendarScrollTime(entries: readonly EventInput[], range: { from: string; to: string }): string {
+  let earliest = "";
+  for (const entry of entries) {
+    if (entry.allDay || typeof entry.start !== "string") continue;
+    const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):/.exec(entry.start);
+    if (!match || match[1] < range.from || match[1] > range.to) continue;
+    if (!earliest || match[2] < earliest) earliest = match[2];
+  }
+  return `${earliest || "08"}:00:00`;
+}
+
 export function toCalendarEntries(
   calendar: Calendar,
   layers: ReadonlySet<CalendarLayer> = new Set(),

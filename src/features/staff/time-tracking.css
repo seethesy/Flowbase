@@ -1,12 +1,49 @@
 /* time-tracking styles, moved from globals.css (FLOW-193). Shared tokens and
    components stay in src/styles/globals.css. */
+/* FLOW-712: one line with More and Got it. The shell's copy sits above the
+   tabs; on a phone the page header's copy sits below the page title instead. */
 .tracking-notice {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin: 0 0 16px;
+  padding: 6px 8px 6px 14px;
+  font-size: 13px;
+}
+.tracking-notice--header {
+  display: none;
+}
+.tracking-notice-icon {
+  flex: none;
 }
 .tracking-notice p {
   margin: 0;
   flex: 1;
+  min-width: 0;
+}
+.tracking-notice .link-button {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.tracking-notice-full {
+  display: block;
+  margin-top: 4px;
+}
+@media (max-width: 767px) {
+  .tracking-notice--shell {
+    display: none;
+  }
+  .tracking-notice--header {
+    display: flex;
+    margin: 12px 0;
+  }
+  .tracking-notice-icon {
+    display: none;
+  }
 }

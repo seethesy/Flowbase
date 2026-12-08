@@ -39,7 +39,8 @@ test("the directory shows Name, Positions, Role, Phone, Email and Status, and a 
 
 test("an Admin adds a staff member without an account: no email and a blank role (AC4)", async ({ page }) => {
   await page.goto("/#/staff");
-  await page.getByRole("button", { name: "Add staff without an account" }).click();
+  // FLOW-727: Add without an account sits in Invite staff's More menu.
+  await choose(page.getByRole("combobox", { name: "More ways to add staff" }), "Add without an account");
   const drawer = page.getByRole("dialog");
   await drawer.getByLabel("Name").fill("Robin Runner");
   await drawer.getByLabel("Phone number").fill("2025550142");

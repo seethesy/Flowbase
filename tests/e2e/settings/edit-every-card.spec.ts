@@ -47,6 +47,8 @@ const cardPages: Record<string, { path: () => string; name: string }> = {
 const tablePages: Record<string, string> = {
   "leads.inbox.table": "/#/leads",
   "events.event-table": "/#/events/overview",
+  // FLOW-719: the ops page's Tasks card is the shared task table.
+  "events.operations.tasks": `/#/events/${fallGala().id}/operations`,
   "clients.client-list": "/#/sales/network",
   "venues.venue-list": "/#/sales/network?view=venues",
   "vendors.vendor-list": "/#/vendors",

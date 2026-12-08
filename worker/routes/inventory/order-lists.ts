@@ -23,8 +23,8 @@ export function orderListRoutes(options: { withDb?: RunWithDb }) {
   });
   // The Order tab's Add to order list (FLOW-292): onto the newest draft list.
   routes.post("/draft/lines", requirePermission("order_lists.write"), async (c) => {
-    const { itemIds } = await parseBody(c, z.object({ itemIds: z.array(id).min(1).max(200) }));
-    return c.json(await record(c, (db, actor) => addToDraftOrderList(db, actor, itemIds)));
+    const { itemIds, listId } = await parseBody(c, z.object({ itemIds: z.array(id).min(1).max(200), listId: id.optional() }));
+    return c.json(await record(c, (db, actor) => addToDraftOrderList(db, actor, itemIds, listId)));
   });
   routes.get("/:id", requirePermission("order_lists.write"), async (c) => c.json(await record(c, (db, actor) => getOrderList(db, actor, idParam(c, "Order list")))));
   routes.put("/:id", requirePermission("order_lists.write"), async (c) => {

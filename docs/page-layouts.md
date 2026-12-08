@@ -269,7 +269,9 @@ Reserved keys in `ui_layout`: `app.palette` (Your colors, FLOW-456) and
   viewer can't read, or one the record doesn't have (the page passes `null`,
   as for a consumable's rental price), leaves its tile out and the rest share
   the row. The invoice and order list pages have no field source: their
-  tiles are `GlanceTiles`, a fixed list in code.
+  tiles are `GlanceTiles`, a fixed list in code. On a phone (640px and
+  narrower, FLOW-713) the tiles are a label/value list, one fact per line,
+  each label above its value under 360px (`glance.css`).
 
 ### Who sees an element
 
@@ -353,9 +355,9 @@ in cards.
   (below). `shared/layout-editability.ts` lists, per `<pageKey>/<blockId>`,
   the tables and field cards a block holds (`blockParts`), the cards of parts
   with what each does (`partBlocks`, `partKinds`), and the blocks with nothing
-  to change (`fixedBlocks`: only `placeholder.page/content`).
+  to change (`fixedBlocks`: none since the placeholder page went, FLOW-710).
   `tests/settings/layout-editability.test.ts` fails for a page-grid block in
-  none of these, a stale entry, another block in `fixedBlocks`, or a DataTable
+  none of these, a stale entry, any block in `fixedBlocks`, or a DataTable
   in neither `layoutTables` nor `fixedTables`.
 - **Cards of parts** (FLOW-530 to 532): what a built-in card does stays in
   code; each part of it is a row item (FLOW-432) of its parts row
@@ -877,7 +879,7 @@ Each page grid registers its `PageTools` (nested grids too).
   deleted. Renaming an Admin's own tab gives it the new name's id: its
   address, page layout, Notes docs, page header wording
   (`page-header.custom.<heading>.<tab>.*`) and "Who sees" key move to it, and
-  the old address shows the not-found placeholder (no forwarding, FLOW-616).
+  the old address shows Page not found (no forwarding, FLOW-616, FLOW-710).
   Renaming a built-in changes its label only. Save sends deletes and renames
   first, to `POST /api/permissions/navigation-layout/tabs` (`layout.edit`,
   `changeNavTabs`, one transaction, audit-logged); a delete removes the page

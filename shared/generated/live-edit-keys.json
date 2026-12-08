@@ -2,7 +2,6 @@
   "version": 1,
   "copy": {
     "app-shell.app-shell.back-to-dashboard": [],
-    "app-shell.app-shell.dashboard-contains-sample-data": [],
     "app-shell.app-shell.flowbase-workspace": [],
     "app-shell.app-shell.loading-screen": [],
     "app-shell.app-shell.skip-to-content": [],
@@ -13,6 +12,7 @@
     "app-shell.sidebar.flowbase": [],
     "app-shell.sidebar.logo-alt": [],
     "app-shell.sidebar.workspace": [],
+    "app-shell.top-header.back": [],
     "app-shell.top-header.employee-profile": [],
     "app-shell.top-header.find-clients-leads-events-venues": [],
     "app-shell.top-header.manage-users": [],
@@ -31,13 +31,23 @@
     "approval-queue.approval-queue.now": [],
     "approval-queue.approval-queue.proposal-bio": [],
     "approval-queue.approval-queue.proposal-title": [],
-    "approval-queue.approval-queue.reason-for-rejection.placeholder": [],
     "approval-queue.approval-queue.reject": [],
     "approval-queue.approval-queue.requested": [],
     "approval-queue.approval-queue.requests-waiting-for-your-decision": [],
     "approval-queue.approval-queue.unknown-proposer": [],
     "approval-queue.approval-queue.view-record": [],
-    "approval-queue.approval-queue.workflow": [],
+    "approval-queue.column.decide": [],
+    "approval-queue.column.from": [],
+    "approval-queue.column.record": [],
+    "approval-queue.column.request": [],
+    "approval-queue.column.sent": [],
+    "approval-queue.empty.description": [],
+    "approval-queue.empty.title": [],
+    "approval-queue.reject.cancel": [],
+    "approval-queue.reject.reason": [],
+    "approval-queue.reject.title": [
+      "summary"
+    ],
     "archived.roles.empty": [],
     "archived.roles.restore": [],
     "archived.roles.title": [],
@@ -302,7 +312,10 @@
     "calendar.calendar-page.me": [],
     "calendar.calendar-page.month": [],
     "calendar.calendar-page.role-has-default": [],
-    "calendar.calendar-page.save-role-default": [],
+    "calendar.calendar-page.save-default-for": [
+      "role"
+    ],
+    "calendar.calendar-page.saved-views": [],
     "calendar.calendar-page.show-layers.one": [
       "count"
     ],
@@ -343,6 +356,7 @@
     "clients.client-detail.created-by-a-salesperson-who": [],
     "clients.client-detail.events": [],
     "clients.client-detail.name": [],
+    "clients.client-detail.no-access": [],
     "clients.client-detail.no-contacts": [],
     "clients.client-detail.no-notes-yet": [],
     "clients.client-detail.none": [],
@@ -374,7 +388,6 @@
     "clients.client-form-fields.remove-contact": [],
     "clients.client-form-fields.role": [],
     "clients.client-form-fields.save-client": [],
-    "clients.client-form-fields.saved-to-flowbase": [],
     "clients.client-form-fields.separate-tags-with-commas": [],
     "clients.client-form-fields.tags": [],
     "clients.client-form-fields.type": [],
@@ -435,6 +448,7 @@
     "communications.communication-log.view-task": [],
     "dashboard.home.all-roles": [],
     "dashboard.home.all-tasks": [],
+    "dashboard.home.approvals-hint": [],
     "dashboard.home.client": [],
     "dashboard.home.date": [],
     "dashboard.home.event": [],
@@ -446,6 +460,7 @@
     "dashboard.home.no-event": [],
     "dashboard.home.pick-up": [],
     "dashboard.home.position": [],
+    "dashboard.home.review-approvals": [],
     "dashboard.home.since": [],
     "dashboard.home.staff-name": [],
     "dashboard.home.status": [],
@@ -458,6 +473,7 @@
     "dashboard.home.view-all-leads": [],
     "dashboard.home.view-all-staff": [],
     "dashboard.home.view-all-tasks": [],
+    "dashboard.home.waiting-for-your-approval": [],
     "dashboard.home.working-staff": [],
     "document-page.change-log.empty": [],
     "document-page.change-log.someone": [],
@@ -622,6 +638,18 @@
     "event-beo.event-beo-section.transportation-label": [],
     "event-beo.event-beo-section.transportation-notes": [],
     "event-beo.event-beo-section.unload": [],
+    "event-beo.event-beo-tile.approved": [
+      "when"
+    ],
+    "event-beo.event-beo-tile.beo": [],
+    "event-beo.event-beo-tile.guests": [
+      "count"
+    ],
+    "event-beo.event-beo-tile.none-yet": [],
+    "event-beo.event-beo-tile.open-beo": [],
+    "event-beo.event-beo-tile.version": [
+      "version"
+    ],
     "event-beo.marks.changed-since-approval": [],
     "event-beo.offline-status.available-offline-last-synced": [
       "when"
@@ -893,7 +921,11 @@
     ],
     "event-preparation.event-menu-card.regenerate": [],
     "event-preparation.event-menu-card.remove": [],
+    "event-preparation.event-menu-card.removed": [
+      "name"
+    ],
     "event-preparation.event-menu-card.servings": [],
+    "event-preparation.event-menu-card.undo": [],
     "event-preparation.event-pull-list-section.all-count": [
       "count"
     ],
@@ -1202,6 +1234,7 @@
       "count"
     ],
     "events.event-detail.more": [],
+    "events.event-detail.no-access": [],
     "events.event-detail.no-client": [],
     "events.event-detail.no-date-yet": [],
     "events.event-detail.no-notes": [],
@@ -1210,8 +1243,6 @@
     "events.event-detail.no-venue-use-address": [],
     "events.event-detail.not-set": [],
     "events.event-detail.notes": [],
-    "events.event-detail.open-client": [],
-    "events.event-detail.open-venue": [],
     "events.event-detail.organization": [
       "value"
     ],
@@ -1231,7 +1262,6 @@
     "events.event-form-fields.cancel": [],
     "events.event-form-fields.client": [],
     "events.event-form-fields.new-event": [],
-    "events.event-form-fields.type-a-client-or-contact.placeholder": [],
     "events.event-form-fields.venue": [],
     "events.event-notes.empty-hint": [],
     "events.event-picker.choose-an-event": [],
@@ -1289,7 +1319,18 @@
     "events.new-event.title-missing": [],
     "events.new-event.venue.placeholder": [],
     "events.operations.back": [],
+    "events.operations.edit-lead": [],
+    "events.operations.lead": [],
+    "events.operations.lead-summary": [],
+    "events.operations.no-access": [],
+    "events.operations.none-yet": [],
     "events.operations.open-event": [],
+    "events.operations.open-staffing": [],
+    "events.operations.staffing": [],
+    "events.operations.staffing-filled": [
+      "filled",
+      "total"
+    ],
     "events.quick-client.add-anyway": [],
     "events.quick-client.add-client": [],
     "events.quick-client.cancel": [],
@@ -1352,6 +1393,23 @@
     "heading-overview.reports.title": [],
     "heading-overview.sales.eyebrow": [],
     "heading-overview.sales.title": [],
+    "help.contact.ask-admin": [],
+    "help.contact.title": [],
+    "help.how-to.availability": [],
+    "help.how-to.availability.area": [],
+    "help.how-to.beo": [],
+    "help.how-to.beo.area": [],
+    "help.how-to.count": [],
+    "help.how-to.count.area": [],
+    "help.how-to.lead": [],
+    "help.how-to.lead.area": [],
+    "help.how-to.menu": [],
+    "help.how-to.menu.area": [],
+    "help.how-to.title": [],
+    "help.page.title": [],
+    "help.shortcuts.close": [],
+    "help.shortcuts.search": [],
+    "help.shortcuts.title": [],
     "imports.commit-summary.imported": [],
     "imports.commit-summary.imported-created-updated-unchanged-failed": [
       "created",
@@ -1569,6 +1627,7 @@
     "inventory-detail.inventory-detail.lead-time": [],
     "inventory-detail.inventory-detail.location": [],
     "inventory-detail.inventory-detail.no": [],
+    "inventory-detail.inventory-detail.no-access": [],
     "inventory-detail.inventory-detail.notes": [],
     "inventory-detail.inventory-detail.par-level": [],
     "inventory-detail.inventory-detail.pending-changes": [],
@@ -1713,7 +1772,6 @@
       "quantity",
       "ratioBasisLabels"
     ],
-    "inventory-item-form.item-form-fields.legacy-category": [],
     "inventory-item-form.item-form-fields.location": [],
     "inventory-item-form.item-form-fields.name": [],
     "inventory-item-form.item-form-fields.new-category": [],
@@ -1801,9 +1859,9 @@
     ],
     "inventory-lists.inventory-list.table-title": [],
     "inventory-order.order-tab.approvals": [],
-    "inventory-order.order-tab.order-lists": [],
     "inventory-order.reorder.add-to-order-list": [],
     "inventory-order.reorder.added": [],
+    "inventory-order.reorder.added-here": [],
     "inventory-order.reorder.bar-inventory": [],
     "inventory-order.reorder.everything-is-above-par": [],
     "inventory-order.reorder.inventory": [],
@@ -1851,6 +1909,8 @@
     "inventory-screen.imports.bring-records-in-from": [],
     "inventory-screen.inventory-heading.inventory": [],
     "inventory-screen.inventory.rentals-decor-and-supplies": [],
+    "inventory-screen.order-tabs.approvals": [],
+    "inventory-screen.order-tabs.order-lists": [],
     "inventory-screen.order.order-lists-approvals-and": [],
     "inventory-screen.order.title": [],
     "inventory-screen.stock.in-stock": [],
@@ -2038,14 +2098,16 @@
     "kitchen-overview.table.today": [],
     "kitchen-screen.bulk.move-to-storage": [],
     "kitchen-screen.bulk.set-vendor": [],
+    "kitchen-screen.event-menus.empty.description": [],
+    "kitchen-screen.event-menus.empty.title": [],
+    "kitchen-screen.event-menus.table": [],
+    "kitchen-screen.event-menus.title": [],
     "kitchen-screen.ingredients.kitchen-ingredients-what-is": [],
     "kitchen-screen.ingredients.title": [],
     "kitchen-screen.kitchen-heading.kitchen": [],
     "kitchen-screen.menus.every-menu-pdf-in": [],
     "kitchen-screen.menus.generate-recipe-book": [],
     "kitchen-screen.menus.in-documents": [],
-    "kitchen-screen.menus.no-menu-documents-yet": [],
-    "kitchen-screen.menus.no-recipe-books-yet": [],
     "kitchen-screen.menus.one-page": [],
     "kitchen-screen.menus.open-pdf": [],
     "kitchen-screen.menus.page-count": [
@@ -2065,6 +2127,11 @@
     "kitchen-screen.stock.in-stock": [],
     "kitchen-screen.stock.low": [],
     "kitchen-screen.stock.out": [],
+    "kitchen-screen.uploaded-files.empty.description": [],
+    "kitchen-screen.uploaded-files.empty.title": [],
+    "kitchen-screen.uploaded-files.no-recipe-books.description": [],
+    "kitchen-screen.uploaded-files.no-recipe-books.title": [],
+    "kitchen-screen.uploaded-files.title": [],
     "layout.custom-card.no-data": [],
     "layout.custom-card.no-fields": [],
     "layout.custom-card.no-source": [],
@@ -2103,10 +2170,14 @@
     "lead-dashboard.lead-dashboard-page.lead-dashboard": [],
     "lead-dashboard.lead-dashboard-page.leads": [],
     "lead-dashboard.lead-dashboard-page.median-first-response": [],
+    "lead-dashboard.lead-dashboard-page.no-salesperson": [],
     "lead-dashboard.lead-dashboard-page.received-to-first-contact": [],
     "lead-dashboard.lead-dashboard-page.salespeople": [],
     "lead-dashboard.lead-dashboard-page.sources": [],
+    "lead-dashboard.lead-dashboard-page.statuses": [],
     "lead-dashboard.lead-dashboard-page.to": [],
+    "lead-dashboard.lead-dashboard-page.unknown-source": [],
+    "lead-dashboard.lead-dashboard-page.unknown-user": [],
     "lead-dashboard.lead-dashboard-page.which-lead-sources-are-worth": [],
     "lead-dashboard.lead-dashboard-page.your-leads-by-source-channel": [],
     "lead-detail.lead-detail.all-leads": [],
@@ -2187,6 +2258,7 @@
     ],
     "leads.inbox.deselect-all": [],
     "leads.inbox.eyebrow": [],
+    "leads.inbox.inquiry": [],
     "leads.inbox.lead-count": [
       "count"
     ],
@@ -2197,6 +2269,7 @@
       "count"
     ],
     "leads.inbox.owner.unassigned": [],
+    "leads.inbox.possible-duplicate": [],
     "leads.inbox.search-placeholder": [],
     "leads.inbox.select-all": [],
     "leads.inbox.source-count": [
@@ -2268,6 +2341,7 @@
     "nav.payment": [],
     "nav.payroll": [],
     "nav.photos": [],
+    "nav.pipeline": [],
     "nav.pricing": [],
     "nav.production": [],
     "nav.proposals": [],
@@ -2294,6 +2368,11 @@
     "nav.venue": [],
     "nav.website": [],
     "nav.workspace": [],
+    "not-found.page.back": [],
+    "not-found.page.message": [
+      "address"
+    ],
+    "not-found.page.title": [],
     "notes.doc.eyebrow": [],
     "notes.doc.history": [],
     "notes.doc.linked-records": [],
@@ -2411,6 +2490,8 @@
     "operations.operations-page.ingest": [],
     "operations.operations-page.operations": [],
     "operations.operations-page.you-do-not-have-access": [],
+    "order-lists.add-items.description": [],
+    "order-lists.add-items.title": [],
     "order-lists.approval.draft": [],
     "order-lists.approval.open-approvals": [],
     "order-lists.approval.title": [],
@@ -2435,6 +2516,11 @@
       "vendor"
     ],
     "order-lists.history.title": [],
+    "order-lists.items.add-items": [],
+    "order-lists.items.empty": [],
+    "order-lists.items.empty-description": [],
+    "order-lists.items.title": [],
+    "order-lists.items.vendor-summary": [],
     "order-lists.order-list-detail.approved-place-each-vendor-s": [],
     "order-lists.order-list-detail.cancel-list": [],
     "order-lists.order-list-detail.edits-are-locked-until-admin": [],
@@ -2625,6 +2711,9 @@
     "production.event-production-section.production-list": [],
     "production.operations": [],
     "production.overview.add-to-order-list": [],
+    "production.overview.hide-done": [
+      "count"
+    ],
     "production.overview.items.one": [
       "count"
     ],
@@ -2633,6 +2722,9 @@
     ],
     "production.overview.next-days": [
       "days"
+    ],
+    "production.overview.show-done": [
+      "count"
     ],
     "production.overview.today-date": [
       "date"
@@ -2883,7 +2975,6 @@
     "purchasing.page.how-an-order-list-moves": [],
     "purchasing.page.new-order-list": [],
     "purchasing.page.order-lists": [],
-    "purchasing.page.status-moves-through": [],
     "purchasing.table.order-lists": [],
     "readiness.all": [],
     "readiness.ask": [],
@@ -2891,6 +2982,7 @@
       "name",
       "time"
     ],
+    "readiness.assign": [],
     "readiness.cancel": [],
     "readiness.counts": [
       "open",
@@ -2901,6 +2993,20 @@
       "date"
     ],
     "readiness.due-date": [],
+    "readiness.open-slots-here.one": [
+      "count"
+    ],
+    "readiness.open-slots-here.other": [
+      "count"
+    ],
+    "readiness.open-slots.one": [
+      "count",
+      "event"
+    ],
+    "readiness.open-slots.other": [
+      "count",
+      "event"
+    ],
     "readiness.question": [],
     "readiness.reopen": [],
     "readiness.responded-by": [
@@ -2950,6 +3056,7 @@
     ],
     "recipes.ingredients-section.needs-a-yield": [],
     "recipes.ingredients-section.no-ingredients-yet": [],
+    "recipes.ingredients-section.not-costed": [],
     "recipes.ingredients-section.per-serving": [],
     "recipes.ingredients-section.prep": [],
     "recipes.ingredients-section.quantity": [],
@@ -2968,6 +3075,7 @@
     "recipes.recipe-detail.finish": [],
     "recipes.recipe-detail.kitchen-card": [],
     "recipes.recipe-detail.method": [],
+    "recipes.recipe-detail.no-access": [],
     "recipes.recipe-detail.no-method-yet": [],
     "recipes.recipe-detail.not-set": [],
     "recipes.recipe-detail.portion-size": [],
@@ -3013,7 +3121,6 @@
     "recipes.recipe-form.quantity": [],
     "recipes.recipe-form.remove-ingredient": [],
     "recipes.recipe-form.save-recipe": [],
-    "recipes.recipe-form.saved-to-flowbase": [],
     "recipes.recipe-form.steps": [],
     "recipes.recipe-form.subcategory": [],
     "recipes.recipe-form.subcategory-hint": [],
@@ -3024,6 +3131,7 @@
     "recipes.recipe-list.client-recipe-book": [],
     "recipes.recipe-list.import-recipes": [],
     "recipes.recipe-list.new-recipe": [],
+    "recipes.recipe-list.not-costed": [],
     "recipes.recipe-list.recipes": [
       "dataCount"
     ],
@@ -3105,8 +3213,30 @@
     "sales.industry.title": [],
     "sales.lost-events.subtitle": [],
     "sales.lost-events.title": [],
+    "sales.overview.booked-events": [],
+    "sales.overview.booked-this-month": [],
+    "sales.overview.booked-value": [
+      "value"
+    ],
+    "sales.overview.contract-not-signed": [],
+    "sales.overview.conversion": [],
+    "sales.overview.conversion-detail": [
+      "converted",
+      "leads"
+    ],
+    "sales.overview.events-next-7-days": [],
+    "sales.overview.invoice-due": [
+      "amount"
+    ],
+    "sales.overview.needs-action": [],
+    "sales.overview.nothing-needs-action": [],
+    "sales.overview.open-proposals": [],
+    "sales.overview.pipeline-value": [],
+    "sales.overview.see-all-leads": [],
+    "sales.overview.waiting-on-reply": [],
     "sales.past-events.subtitle": [],
     "sales.past-events.title": [],
+    "sales.pipeline.title": [],
     "sales.pricing.archive": [],
     "sales.pricing.archive-confirm": [
       "name"
@@ -3169,7 +3299,6 @@
       "rowsCount"
     ],
     "sales.sales-tracker.rows-label": [],
-    "sales.sales-tracker.sales-reports": [],
     "sales.sales-tracker.sales-tracker": [],
     "sales.sales-tracker.salesperson": [],
     "sales.sales-tracker.save-view": [],
@@ -3566,7 +3695,6 @@
     "shared.data-table.rows-per-page": [],
     "shared.data-table.save": [],
     "shared.data-table.search.placeholder": [],
-    "shared.detail-drawer.description": [],
     "shared.discard-changes.discard": [],
     "shared.discard-changes.keep-editing": [],
     "shared.discard-changes.leave": [],
@@ -3589,6 +3717,14 @@
     "shared.fold-all.collapse": [],
     "shared.fold-all.expand": [],
     "shared.loading.default": [],
+    "shared.no-access.ask-admin": [],
+    "shared.no-access.back": [],
+    "shared.no-access.reference": [
+      "reference"
+    ],
+    "shared.nothing-for-role.dashboard": [],
+    "shared.nothing-for-role.description": [],
+    "shared.nothing-for-role.title": [],
     "shared.people-picker.no-account": [],
     "shared.record-edit.cancel": [],
     "shared.record-edit.edit": [],
@@ -3709,8 +3845,10 @@
     "staff.proposal-bio.waiting": [],
     "staff.proposal-bio.withdraw": [],
     "staff.staff-detail.all-staff": [],
-    "staff.staff-directory.add-staff-without-account": [],
+    "staff.staff-directory.add-without-account": [],
     "staff.staff-directory.change-role": [],
+    "staff.staff-directory.invite-staff": [],
+    "staff.staff-directory.more": [],
     "staff.staff-directory.search-name-or-email.placeholder": [],
     "staff.staff-directory.show-inactive": [],
     "staff.staff-directory.staff": [],
@@ -3751,9 +3889,10 @@
     "staffing-sheet.column.date": [],
     "staffing-sheet.column.event": [],
     "staffing-sheet.column.notes": [],
+    "staffing-sheet.column.person": [],
+    "staffing-sheet.column.role": [],
     "staffing-sheet.column.role-and-time": [],
-    "staffing-sheet.column.staff": [],
-    "staffing-sheet.date.same-day": [],
+    "staffing-sheet.column.time": [],
     "staffing-sheet.delete.body": [],
     "staffing-sheet.delete.button.one": [
       "count"
@@ -3827,6 +3966,7 @@
     "stock-counts.count-mode.items-weren-t-counted-their": [
       "value"
     ],
+    "stock-counts.count-mode.no-access": [],
     "stock-counts.count-mode.not-counted": [],
     "stock-counts.count-mode.nothing-is-kept-at-this": [],
     "stock-counts.count-mode.nothing-to-show": [],
@@ -4084,10 +4224,12 @@
     "task-lists.new-task-drawer.title": [],
     "task-lists.new-task-drawer.type": [],
     "task-lists.new-task-drawer.when-you-assign-someone-else": [],
+    "task-lists.phone-card.due": [
+      "date"
+    ],
+    "task-lists.phone-card.overdue": [],
     "task-lists.quick-assign.assign": [],
-    "task-lists.task-actions.claim": [],
     "task-lists.task-actions.delete": [],
-    "task-lists.task-actions.done": [],
     "task-lists.task-actions.drop": [],
     "task-lists.task-actions.pick-up": [],
     "task-lists.task-dashboard-page.all-tasks-card": [],
@@ -4104,12 +4246,6 @@
     "task-lists.task-dashboard-page.tasks": [],
     "task-lists.task-dashboard-page.you-don-t-oversee-any": [],
     "task-lists.task-dashboard-page.your-tasks-and-the-ones": [],
-    "task-lists.task-line.due": [
-      "date"
-    ],
-    "task-lists.task-line.managers": [],
-    "task-lists.task-line.no-due-date": [],
-    "task-lists.task-line.unassigned": [],
     "task-lists.task-list.all-tasks": [],
     "task-lists.task-list.delete-view": [
       "name"
@@ -4326,8 +4462,9 @@
     "time-tracking.time-tracking-settings.time-tracking": [],
     "time-tracking.time-tracking-settings.time-tracking-is-on": [],
     "tracking-notice.tracking-notice.got-it": [],
-    "tracking-notice.tracking-notice.more-about-time-tracking": [],
-    "tracking-notice.tracking-notice.time-tracking-is-on": [],
+    "tracking-notice.tracking-notice.less": [],
+    "tracking-notice.tracking-notice.more": [],
+    "tracking-notice.tracking-notice.summary": [],
     "usage.usage-page.approximate-current-usage-and-configurable": [],
     "usage.usage-page.current-usage": [],
     "usage.usage-page.free-tier-limits": [],
@@ -4338,6 +4475,9 @@
     "usage.usage-page.source-estimate": [],
     "usage.usage-page.unable-to-load-usage": [],
     "usage.usage-page.usage-sources": [],
+    "users.invite-drawer.close": [],
+    "users.invite-drawer.description": [],
+    "users.invite-drawer.title": [],
     "users.user-list.assigned-role": [],
     "users.user-list.cancel-email": [],
     "users.user-list.change-email": [],
@@ -4362,6 +4502,7 @@
     "vendors.vendor-detail.items-they-supply": [],
     "vendors.vendor-detail.lead-time": [],
     "vendors.vendor-detail.minimum-order": [],
+    "vendors.vendor-detail.no-access": [],
     "vendors.vendor-detail.no-contacts-yet": [],
     "vendors.vendor-detail.no-items-yet-pick-this": [],
     "vendors.vendor-detail.notes": [],
@@ -4417,6 +4558,7 @@
     "venues.venue-detail.areas": [],
     "venues.venue-detail.event-history": [],
     "venues.venue-detail.load-in": [],
+    "venues.venue-detail.no-access": [],
     "venues.venue-detail.no-areas-yet": [],
     "venues.venue-detail.no-venue-contacts-yet": [],
     "venues.venue-detail.parking": [],
@@ -4448,7 +4590,6 @@
     "venues.venue-form-fields.remove-contact": [],
     "venues.venue-form-fields.role": [],
     "venues.venue-form-fields.save-venue": [],
-    "venues.venue-form-fields.saved-to-flowbase": [],
     "venues.venue-form-fields.stored-for-future-tax-use": [],
     "venues.venue-form-fields.venue-contacts": [],
     "venues.venue-form-fields.venue-contacts-are-visible-to": [],
@@ -4473,6 +4614,7 @@
     "event-activity.field.",
     "events.event-detail.",
     "events.event-table.",
+    "events.operations.tasks.",
     "fields.",
     "imports.dry-run-report.action.",
     "imports.row-table.column.",
@@ -4481,6 +4623,7 @@
     "inventory-lists.inventory-list.",
     "invoices.table.",
     "kitchen-overview.table.",
+    "kitchen-screen.event-menus.",
     "labels.approval-status.",
     "labels.bar-container.",
     "labels.beo-import-summary.",
@@ -4545,13 +4688,13 @@
     "proposals.proposals.",
     "purchasing.table.",
     "readiness.filter.",
-    "readiness.group.",
     "readiness.state.",
     "recipes.recipe-list.",
     "recipes.tag-choices.",
     "sales.analytics.",
     "sales.network.",
     "sales.past-events-views.",
+    "sales.sales-tracker.kind.",
     "sales.sales-tracker.table.",
     "settings.categories.",
     "settings.default-settings.readiness-kind.",
@@ -4642,6 +4785,7 @@
     "dashboard.home": {
       "blocks": [
         "all-tasks",
+        "approvals",
         "my-leads",
         "my-tasks",
         "upcoming-events",
@@ -4732,15 +4876,14 @@
     "events.operations": {
       "blocks": [
         "beo",
-        "booking",
         "closeout",
         "communication-log",
         "consumable-needs",
         "equipment-holds",
-        "event-details",
         "event-notes",
         "files",
         "history",
+        "lead",
         "lead-assignment",
         "lead-contact",
         "lead-duplicates",
@@ -4748,6 +4891,7 @@
         "lead-payload",
         "lead-source",
         "rental-requests",
+        "staffing",
         "tasks",
         "timeline",
         "trucks"
@@ -4777,6 +4921,14 @@
         "add-truck",
         "assignments",
         "pull-lines"
+      ],
+      "fieldCards": []
+    },
+    "help.page": {
+      "blocks": [
+        "contact",
+        "how-to",
+        "shortcuts"
       ],
       "fieldCards": []
     },
@@ -4914,9 +5066,10 @@
     },
     "leads.dashboard": {
       "blocks": [
-        "by-channel-status",
+        "by-channel",
         "by-salesperson",
         "by-source",
+        "by-status",
         "totals"
       ],
       "fieldCards": []
@@ -4971,6 +5124,12 @@
       ],
       "fieldCards": []
     },
+    "not-found.page": {
+      "blocks": [
+        "content"
+      ],
+      "fieldCards": []
+    },
     "notes.doc": {
       "blocks": [
         "history",
@@ -4988,12 +5147,6 @@
     "notifications.settings": {
       "blocks": [
         "preferences"
-      ],
-      "fieldCards": []
-    },
-    "placeholder.page": {
-      "blocks": [
-        "content"
       ],
       "fieldCards": []
     },
@@ -5102,13 +5255,20 @@
     },
     "sales.overview": {
       "blocks": [
-        "lead-table"
+        "needs-action",
+        "sales-tiles"
       ],
       "fieldCards": []
     },
     "sales.past-events": {
       "blocks": [
         "table"
+      ],
+      "fieldCards": []
+    },
+    "sales.pipeline": {
+      "blocks": [
+        "lead-table"
       ],
       "fieldCards": []
     },
@@ -5136,7 +5296,6 @@
     },
     "sales.tracker": {
       "blocks": [
-        "actions",
         "filters",
         "table",
         "views"
@@ -5377,6 +5536,7 @@
     "clients.client-list",
     "documents.library",
     "events.event-table",
+    "events.operations.tasks",
     "inventory-lists.bar-list",
     "inventory-lists.ingredient-list",
     "inventory-lists.inventory-list",
@@ -5385,9 +5545,11 @@
     "inventory-order.reorder-master",
     "invoices.table",
     "kitchen-overview.table",
+    "kitchen-screen.event-menus",
     "lead-dashboard.by-channel",
     "lead-dashboard.by-salesperson",
     "lead-dashboard.by-source",
+    "lead-dashboard.by-status",
     "leads.inbox.table",
     "payroll.exceptions",
     "payroll.pay",
@@ -5460,6 +5622,7 @@
     "sales.network",
     "sales.overview",
     "sales.past-events",
+    "sales.pipeline",
     "sales.pricing",
     "sales.time-tracking",
     "staffing",

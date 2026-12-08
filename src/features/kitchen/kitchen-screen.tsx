@@ -1,14 +1,17 @@
 import { useState, type ReactNode } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import type { KitchenEventMenuRow } from "../../../shared/kitchen-overview";
 import { Link } from "react-router-dom";
-import { utcToBusinessTime } from "../../../shared/time";
+import { formatBusinessWeekdayDate, utcToBusinessTime } from "../../../shared/time";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { LabelT, T } from "../../app/copy";
 import { usePermissions } from "../../app/permissions";
 import { useResource } from "../../app/useResource";
-import { Button, FilterBar, LoadingSkeleton, PageHeader, ErrorText } from "../../components/shared";
+import { Button, DataTable, EmptyState, FilterBar, LoadingSkeleton, PageHeader, ErrorText, Section } from "../../components/shared";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { MultiFilter, useFilterSet } from "../../components/filter-row";
 import { eventsApi, recipesApi } from "../../services/core";
+import { kitchenApi } from "../../services/kitchen";
 import { documentsApi } from "../../services/documents";
 import { weekday } from "../events/calendar-entries";
 import { DocumentUpload } from "../documents/documents";
@@ -23,7 +26,7 @@ const subtitles = {
   overview: <T id="kitchen-screen.overview.menu-items-for-the-next">The events of the next 14 days: open one for its kitchen menu, guest allergies and drinks.</T>,
   recipes: <T id="kitchen-screen.recipes.every-dish-with-its">Every dish with its ingredients, method, cost and allergens.</T>,
   ingredients: <T id="kitchen-screen.ingredients.kitchen-ingredients-what-is">Kitchen ingredients: what is on hand, par levels, costs and who supplies them.</T>,
-  menus: <T id="kitchen-screen.menus.every-menu-pdf-in">{"Every menu PDF in one place: event menus, seasonal menus and the client recipe book. They're the same files as Documents › Menus."}</T>,
+  menus: <T id="kitchen-screen.menus.every-menu-pdf-in">{"Every menu in one place: each upcoming event's kitchen menu, then the uploaded menu files (the same files as Documents › Menus)."}</T>,
 };
 // Each tab's page layout, so its heading lines can be edited there (FLOW-282).
 const pageKeys: Record<keyof typeof subtitles, string> = {
@@ -46,10 +49,13 @@ export function KitchenHeading({ tab, children }: { tab: keyof typeof subtitles;
   );
 }
 
-// The Menus tab (FLOW-267): every Document of type Menu (FLOW-263). A menu linked
-// to an event is an event menu; a stored client recipe book (FLOW-301, group
-// "recipe_book") is a recipe book; any other is a seasonal menu. Open PDF opens
-// the file; In Documents opens its preview there.
+// The Menus tab (FLOW-267, FLOW-729) in two groups. Event menus: each upcoming
+// event's kitchen menu, opening its kitchen menu page. Uploaded files: every
+// Document of type Menu (FLOW-263); one linked to an event is an event menu, a
+// stored client recipe book (FLOW-301, group "recipe_book") is a recipe book,
+// any other is a seasonal menu. Open PDF opens the file; In Documents opens its
+// preview there. The Type filter picks the kinds; Event menus show with Event
+// (or none).
 type MenuKind = "event" | "seasonal" | "recipe_book";
 const kindLabels: Record<MenuKind, string> = { event: "Event menu", seasonal: "Seasonal", recipe_book: "Recipe book" };
 const filterLabels: Record<"" | MenuKind, string> = { "": "All menus", event: "Event", seasonal: "Seasonal", recipe_book: "Recipe books" };
@@ -57,6 +63,7 @@ const filterLabels: Record<"" | MenuKind, string> = { "": "All menus", event: "E
 export function MenusPage() {
   const { can } = usePermissions();
   const menus = useResource(["documents", "menus"], () => documentsApi.list({ docType: "menu" }));
+  const eventMenus = useResource(["kitchen-event-menus"], kitchenApi.eventMenus);
   const [kind, setKind] = useState<MenuKind[]>([]);
   const filters = useFilterSet({ kind: [kind, setKind, []] });
   const [uploading, setUploading] = useState(false);
@@ -69,6 +76,7 @@ export function MenusPage() {
   }));
   const shown = cards.filter((card) => !kind.length || kind.includes(card.kind));
   const booksOnly = kind.length === 1 && kind[0] === "recipe_book";
+  const showEventMenus = !kind.length || kind.includes("event");
   // FLOW-301: the client recipe book (all dishes) is generated and stored as a PDF.
   const generateBook = async () => {
     setGenerating(true);
@@ -92,8 +100,8 @@ export function MenusPage() {
       <PageGrid pageKey="kitchen.menus">
         <Block id="menus" name="Menus" h={24}>
           <FilterBar state={filters} views={false}>
-            <LayoutItem id="kitchen-screen.menus" name="Menus"><MultiFilter
-              label="Menus"
+            <LayoutItem id="kitchen-screen.menus" name="Type"><MultiFilter
+              label="Type"
               value={kind}
               options={(["event", "seasonal", "recipe_book"] as const).map((value) => ({
                 value,
@@ -103,6 +111,29 @@ export function MenusPage() {
               onChange={(next) => setKind(next as MenuKind[])}
             /></LayoutItem>
           </FilterBar>
+          {showEventMenus && (
+            <Section title={<T id="kitchen-screen.event-menus.title">Event menus</T>}>
+              <ErrorText message={eventMenus.error} />
+              {!eventMenus.data && !eventMenus.error && <LoadingSkeleton />}
+              {eventMenus.data && !eventMenus.data.rows.length && (
+                <EmptyState
+                  title={<T id="kitchen-screen.event-menus.empty.title">No upcoming event menus</T>}
+                  description={<T id="kitchen-screen.event-menus.empty.description">An event's kitchen menu shows here once it has a dish.</T>} />
+              )}
+              {eventMenus.data && eventMenus.data.rows.length > 0 && (
+                <DataTable
+                  search={false}
+                  copyKey="kitchen-screen.event-menus"
+                  data={eventMenus.data.rows}
+                  columns={eventMenuColumns}
+                  rowHref={(row) => `/kitchen/events/${row.eventId}`}
+                  label={<T id="kitchen-screen.event-menus.table">Event menus</T>}
+                  exportName="event-menus"
+                />
+              )}
+            </Section>
+          )}
+          <Section title={<T id="kitchen-screen.uploaded-files.title">Uploaded files</T>}>
           <ErrorText message={menus.error} />
           <ErrorText message={error} />
           {!menus.data && !menus.error && <LoadingSkeleton />}
@@ -129,17 +160,35 @@ export function MenusPage() {
             })}
           </ul>
           {menus.data && !shown.length && !booksOnly && (
-            <p className="muted"><T id="kitchen-screen.menus.no-menu-documents-yet">No menu documents yet. Upload one, or set a document's type to Menu.</T></p>
+            <EmptyState
+              title={<T id="kitchen-screen.uploaded-files.empty.title">No menu files yet</T>}
+              description={<T id="kitchen-screen.uploaded-files.empty.description">Upload one, or set a document's type to Menu.</T>} />
           )}
           {menus.data && !shown.length && booksOnly && (
-            <p className="muted"><T id="kitchen-screen.menus.no-recipe-books-yet">No recipe books yet. Generate one here or from the client recipe book.</T></p>
+            <EmptyState
+              title={<T id="kitchen-screen.uploaded-files.no-recipe-books.title">No recipe books yet</T>}
+              description={<T id="kitchen-screen.uploaded-files.no-recipe-books.description">Generate one here or from the client recipe book.</T>} />
           )}
+          </Section>
         </Block>
       </PageGrid>
       {uploading && <DocumentUpload presetType="menu" onClose={() => setUploading(false)} onSaved={() => { setUploading(false); menus.reload(); }} />}
     </>
   );
 }
+
+// FLOW-729: Event, Date, Dishes and Updated; a row opens the kitchen menu page.
+const eventMenuColumns: ColumnDef<KitchenEventMenuRow, unknown>[] = [
+  { id: "event", header: "Event", accessorFn: (row) => row.eventTitle },
+  { id: "date", header: "Date", accessorFn: (row) => row.date, cell: ({ row }) => formatBusinessWeekdayDate(row.original.date) },
+  { id: "dishes", header: "Dishes", accessorFn: (row) => row.dishes },
+  {
+    id: "updated",
+    header: "Updated",
+    accessorFn: (row) => row.updatedAt,
+    cell: ({ row }) => formatBusinessWeekdayDate(utcToBusinessTime(new Date(row.original.updatedAt)).date),
+  },
+];
 
 // "EVENT MENU · NOV 28": the linked event's date.
 function EventKicker({ eventId }: { eventId: string }) {

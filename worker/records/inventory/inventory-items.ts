@@ -531,10 +531,11 @@ const itemValues = (input: ItemInputParsed, actor: Actor) => ({
   updatedBy: actor.userId,
 });
 
-async function validateClassification(tx: DbLike, input: ItemInputParsed) {
+// Returns the Category's name, or null without one.
+async function validateClassification(tx: DbLike, input: ItemInputParsed): Promise<string | null> {
   if (!input.categoryId) {
     if (input.typeId) throw new ApiError(400, "INVALID_TYPE", "Select a category before a type.");
-    return;
+    return null;
   }
   const [category] = await tx.select().from(inventoryCategories)
     .where(and(eq(inventoryCategories.id, input.categoryId), isNull(inventoryCategories.archivedAt)));
@@ -546,7 +547,16 @@ async function validateClassification(tx: DbLike, input: ItemInputParsed) {
     if (!type || type.categoryId !== input.categoryId)
       throw new ApiError(400, "INVALID_TYPE", "Type does not belong to this category.");
   }
+  return category.name;
 }
+
+// FLOW-728: outside Bar the old free-text category (still read by ratio
+// defaults and proposal rental hints) is no longer shown or edited, so it takes
+// the name of the Category the item is given: on create when none came with it
+// (an import's sheet category stays), and when the Category changes. Bar keeps
+// it as its Bar category.
+const followCategory = (input: ItemInputParsed, categoryName: string | null) =>
+  categoryName !== null && classificationKind(input) !== "bar" ? { category: categoryName } : {};
 
 async function validateComponents(
   tx: DbLike,
@@ -752,13 +762,13 @@ export async function createItem(
 ): Promise<InventoryItem> {
   await requireUniqueCode(db, input.code);
   const id = await db.transaction(async (tx) => {
-    await validateClassification(tx, input);
+    const categoryName = await validateClassification(tx, input);
     await validateComponents(tx, input);
     // FLOW-289: the item goes into its list's table.
     const table = itemTableOf(input);
     const [row] = await tx
       .insert(table)
-      .values({ ...itemValues(input, actor), createdBy: actor.userId })
+      .values({ ...itemValues(input, actor), ...(!input.category.trim() && followCategory(input, categoryName)), createdBy: actor.userId })
       .returning({ id: table.id });
     await saveDetails(tx, actor, row.id, input);
     await writeAudit(tx, actor, {
@@ -802,7 +812,7 @@ export async function updateItem(
     requireVersion(locked.updatedAt, input.updatedAt, "item");
     if (input.unit !== locked.unit) await requireNoStockHistory(tx, locked);
     const before = await itemSnapshot(tx, id);
-    await validateClassification(tx, input);
+    const categoryName = await validateClassification(tx, input);
     await validateComponents(tx, input, id);
     if (input.kind === "rental") {
       const [stored] = await tx
@@ -822,7 +832,7 @@ export async function updateItem(
     const table = itemTableOf(locked);
     await tx
       .update(table)
-      .set(itemValues(input, actor))
+      .set({ ...itemValues(input, actor), ...(input.categoryId !== current.categoryId && followCategory(input, categoryName)) })
       .where(eq(table.id, id));
     await saveDetails(tx, actor, id, input);
     await writeAudit(tx, actor, {

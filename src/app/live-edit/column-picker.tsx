@@ -18,9 +18,12 @@ export function ColumnPicker({
   controls = {},
   extra = [],
   onChange,
+  hidden = [],
 }: {
   // Null for a table whose columns are all its code's (FLOW-404).
   source: SourceKey | null;
+  // FLOW-728: registry fields the table never offers.
+  hidden?: string[];
   columns: ColumnConfig[];
   locked?: string[];
   // Names of pseudo-columns that aren't registry fields, e.g. { open: "Open" }.
@@ -31,7 +34,7 @@ export function ColumnPicker({
 }) {
   const { actor } = usePermissions();
   const [dragging, setDragging] = useState<string | null>(null);
-  const fields = actor && source ? readableFields(actor, source) : [];
+  const fields = actor && source ? readableFields(actor, source).filter((field) => !hidden.includes(field.key)) : [];
   const shown = new Set(columns.map((column) => column.key));
   // Visible columns in their order, then every hidden field, never two alike (FLOW-423).
   const rows = columnPickerRows({ fields, columns, controls, extra, sourceLabel: source ? fieldRegistry[source].label : undefined });
