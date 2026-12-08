@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fieldRegistry } from "../../shared/fields";
+import { layoutTables } from "../../shared/layout";
 import { columnPickerRows } from "../../src/app/live-edit/column-labels";
 import { placePopover } from "../../src/app/live-edit/floating-popover";
 
@@ -24,7 +25,17 @@ describe("Columns menu names (FLOW-423)", () => {
     expect(labels).toContain("On hand");
     expect(labels).toContain("On hand (Inventory)");
     expect(labels).toContain("Category");
-    expect(labels).toContain("Legacy category");
+    // FLOW-728: the old free-text category is named Category too.
+    expect(labels).toContain("Category (Inventory)");
+    expect(labels).not.toContain("Legacy category");
+  });
+
+  it("hides only fields of the table's own source (FLOW-728)", () => {
+    for (const [key, table] of Object.entries(layoutTables))
+      for (const field of table.hiddenFields ?? [])
+        expect(Boolean(table.source && fieldRegistry[table.source].fields.some((each) => each.key === field)), `${key}: ${field}`).toBe(true);
+    expect(layoutTables["inventory-lists.inventory-list"].hiddenFields).toEqual(["category"]);
+    expect(layoutTables["inventory-lists.ingredient-list"].hiddenFields).toEqual(["category"]);
   });
 
   it("numbers two code columns with one header", () => {

@@ -1,6 +1,5 @@
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { barCategories, ratioBasisLabels, ratioBasisSchema, type InventoryItem, type Section as StockSection } from "../../../shared/inventory";
-import { inventoryCategoryList } from "../../../shared/settings";
 import { unitLabel, unitSchema } from "../../../shared/units";
 import { canSeeRentalCosts } from "../../../shared/visibility";
 import { usePermissions } from "../../app/permissions";
@@ -13,7 +12,6 @@ import { RoundCheck } from "../../components/ui/round-check";
 import { allPages, inventoryApi, inventoryChangesApi, sectionsApi } from "../../services/core";
 import { useBusinessSettings } from "../../services/settings";
 import { vendorsApi } from "../../services/vendors";
-import { ListSuggestions } from "../common/list-fields";
 import { CatalogIncludes } from "./inventory-includes";
 import { ItemClassificationSection } from "./inventory-item-classification";
 import { ItemConsumableSection } from "./inventory-item-consumable";
@@ -115,22 +113,18 @@ export function itemFieldInputs(draft: ItemDraft, form: ItemFieldsProps): Partia
     <input aria-label={label} value={fields[key]} onChange={(event) => set(key)(event.target.value)} />
   );
   const isBar = draft.kind === "consumable" && draft.subtype === "bar";
-  const categoryList = inventoryCategoryList({ kind: draft.kind, subtype: draft.kind === "service" ? null : draft.subtype });
   return {
     name: draft.kind === "consumable" && draft.subtype !== "supply" ? text("name", "Item") : <input aria-label="Name" value={[fields.item.trim(), fields.subitem.trim()].filter(Boolean).join(" – ")} readOnly />,
     item: text("item", "Item"),
     subitem: text("subitem", "Subitem"),
     code: text("code", "Code"),
+    // FLOW-728: outside Bar the old free-text category is no longer edited; it
+    // follows the item's Category.
     category: isBar ? (
       <Dropdown aria-label="Bar category" variant="field" value={fields.category}
         options={[{ value: "", label: "Pick one" }, ...barCategories.map((option) => ({ value: option, label: option }))]}
         onValueChange={set("category")} />
-    ) : (
-      <>
-        <input aria-label="Legacy category" list="item-page-categories" value={fields.category} onChange={(event) => set("category")(event.target.value)} />
-        {categoryList && <ListSuggestions id="item-page-categories" list={categoryList} />}
-      </>
-    ),
+    ) : null,
     group: text("group", "Group"),
     description: <textarea aria-label="Description" rows={2} value={fields.description} onChange={(event) => set("description")(event.target.value)} />,
     unit: draft.kind === "service" ? null : (

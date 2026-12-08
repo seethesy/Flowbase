@@ -7,6 +7,14 @@ import { seedInventory } from "../database";
 // FLOW-607: the item page has no page-wide Edit; each card has its own.
 const card = (page: Page, id: string) => page.locator(`[data-block-id="${id}"]`);
 const editCard = (page: Page, id: string) => card(page, id).getByRole("button", { name: "Edit", exact: true }).first().click();
+// FLOW-728: a new item's Category, added from its picker (Admin).
+const newCategory = async (dialog: Locator, name: string) => {
+  const category = dialog.getByRole("combobox", { name: "Category", exact: true });
+  await category.click();
+  await dialog.getByRole("textbox", { name: "Add option" }).fill(name);
+  await dialog.getByRole("button", { name: "New category" }).click();
+  await expect(category).toContainText(name);
+};
 const saveCard = async (page: Page, id: string) => {
   await card(page, id).getByRole("button", { name: "Save", exact: true }).click();
   await expect(card(page, id).getByRole("button", { name: "Edit", exact: true }).first()).toBeVisible();
@@ -235,7 +243,7 @@ test("creates, edits and filters ingredients", async ({ page }) => {
     .click();
   let dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name *", { exact: true }).fill("Heavy Cream");
-  await dialog.getByLabel("Legacy category", { exact: true }).fill("Dairy");
+  await newCategory(dialog, "Dairy");
   await choose(dialog.getByLabel(/^Stock unit/), "qt");
   await choose(dialog.getByLabel(/^Purchase unit/), "case");
   await dialog.getByLabel("Items per case", { exact: true }).fill("6");
@@ -263,7 +271,7 @@ test("creates, edits and filters ingredients", async ({ page }) => {
     .click();
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name *", { exact: true }).fill("Romaine");
-  await dialog.getByLabel("Legacy category", { exact: true }).fill("Produce");
+  await newCategory(dialog, "Produce");
   await choose(dialog.getByLabel(/^Purchase unit/), "lb");
   await dialog.getByLabel("Preferred vendor", { exact: true }).fill("Farm Co");
   await dialog.getByRole("button", { name: "Save item" }).click();

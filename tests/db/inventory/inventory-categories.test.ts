@@ -90,6 +90,21 @@ it("migrates existing rental, ingredient and Bar items to seeded categories with
       headers: { "Content-Type": "application/json" },
     }, { ASSETS: { fetch } });
     expect(linked.status).toBe(200);
+    // FLOW-728: outside Bar the old free-text category follows the Category,
+    // on create without one and when the Category changes; a given one stays.
+    const textOf = async (id: string) => (await client!`select category from master_inventory_items where id = ${id}`)[0].category;
+    expect(await textOf(createdItem.id)).toBe("Furniture");
+    const classified = async (name: string, category?: string) => {
+      const response = await app.request("/api/inventory/items", {
+        method: "POST",
+        body: JSON.stringify({ kind: "rental", subtype: "furniture", name, categoryId: equipmentId, ...(category !== undefined && { category }) }),
+        headers: { "Content-Type": "application/json" },
+      }, { ASSETS: { fetch } });
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { id: string }).id;
+    };
+    expect(await textOf(await classified("Synthetic cart"))).toBe("Equipment");
+    expect(await textOf(await classified("Synthetic imported cart", "Guest tables"))).toBe("Guest tables");
     const usedArchive = await app.request(`/api/inventory/categories/${furniture[0].id}`, {
       method: "PATCH", body: JSON.stringify({ archived: true }), headers: { "Content-Type": "application/json" },
     }, { ASSETS: { fetch } });

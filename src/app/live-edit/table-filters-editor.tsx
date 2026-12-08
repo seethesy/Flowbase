@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Eye, EyeOff, Trash2 } from "lucide-react";
 import { fieldDef, readableFields, type SourceKey } from "../../../shared/fields";
 import { MAX_TABLE_FILTERS, type TableFilterItem } from "../../../shared/table-filters";
+import { layoutTables } from "../../../shared/layout";
 import { moved, navSlug } from "../../../shared/navigation-layout";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { arrangedFilters } from "../../components/table-filters";
@@ -35,7 +36,9 @@ export function FiltersList({
     item.field ? (item.label ?? fieldDef(source, item.field)?.label ?? item.field) : (builtins.find((each) => each.id === item.id)?.name ?? item.id);
   const live = items.filter((item) => !item.deleted && !item.removed);
   const used = new Set(live.flatMap((item) => (item.field ? [item.field] : [])));
-  const addable = actor ? readableFields(actor, source).filter((field) => field.filterable && !used.has(field.key)) : [];
+  // FLOW-728: not a field the table hides.
+  const hidden = layoutTables[table]?.hiddenFields ?? [];
+  const addable = actor ? readableFields(actor, source).filter((field) => field.filterable && !used.has(field.key) && !hidden.includes(field.key)) : [];
   return (
     <div className="table-filters-editor" role="group" aria-label="Filters">
           <ul>

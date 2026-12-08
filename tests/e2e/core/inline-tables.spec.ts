@@ -5,6 +5,7 @@ import { utcToBusinessTime } from "../../../shared/time";
 import { attachments, orderLists, proposals } from "../../../worker/db/schema";
 import type { Locator, Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { saveAndExit, startEditing, tableSettings } from "../live-edit";
 
 async function saveInline(page: Page, path: string, method = "PUT") {
   const saved = page.waitForResponse((response) =>
@@ -273,6 +274,10 @@ test("Purchasing saves an order line's note on blur", async ({ page }) => {
 test("Ingredients save how an item is bought inline", async ({ page }) => {
   await seedInventory({ items: [consumable("Synthetic thyme", { details: { purchaseUnit: "each", packCount: null } })] });
   await page.goto("/#/kitchen/ingredients");
+  // FLOW-728: Pack count starts hidden; Columns shows it.
+  await startEditing(page);
+  await (await tableSettings(page)).getByRole("checkbox", { name: "Show Pack count", exact: true }).click();
+  await saveAndExit(page);
   // A case needs its pack count first.
   await (await cellOf(page, /Synthetic thyme/, "Pack count")).getByRole("button").click();
   await page.locator("tbody tr input.table-edit-input").fill("6");
