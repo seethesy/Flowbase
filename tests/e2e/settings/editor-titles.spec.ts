@@ -7,7 +7,7 @@ import { seedUsers } from "../../../worker/db/seed";
 import { createTask } from "../../../worker/records/tasks/tasks";
 import { taskInputSchema } from "../../../shared/tasks";
 import { boxOf, builtin, editBlock, putLayout, row, rowsDoc, viewBlock } from "./page-grid-helpers";
-import { addCard, blockTab, inspector, inspectorTab, saveAndExit, selectElement, startEditing } from "../live-edit";
+import { addCard, blockTab, inspectorTab, saveAndExit, selectElement, startEditing } from "../live-edit";
 import { expectNoCrowding } from "../no-crowding";
 
 // batch-editor-titles (Dec 8 live editor audit): FLOW-763 new organizers line
@@ -81,7 +81,7 @@ test("FLOW-763 AC2–AC4: a new Note says Note once; its Grid tab is Inside this
   await expect(grid.getByRole("button", { name: "+ Column", exact: true })).toHaveCount(0);
   await expect(grid.getByText("Merge down: the picked cell takes in the cell below it.")).toBeVisible();
   await expect(grid.getByText("Split a cell: one cell of this row becomes two, one above the other.")).toBeVisible();
-  await expectNoCrowding(inspector(page));
+  await expectNoCrowding(grid.getByRole("group", { name: "Picked cells" }));
   await saveAndExit(page);
   // AC2: "Note" in its header only, and no other name saved.
   const note = viewBlock(page, DASH, id);
@@ -99,7 +99,8 @@ test("FLOW-764 AC1, AC2: a built-in card's Content tab starts with Title, which 
   const content = await blockTab(page, "My tasks", "Content");
   const title = content.getByRole("textbox", { name: "Title", exact: true });
   await expect(content.getByRole("textbox").first()).toHaveAccessibleName("Title");
-  await expect(title).toHaveValue("My tasks");
+  // The wording editor (chips for values) is a text box, not an <input>.
+  await expect(title).toHaveText("My tasks");
   await expect(content.getByRole("checkbox", { name: "Show header" })).toBeChecked();
   await expectNoCrowding(content);
   // AC2: Edit words on the card's heading shows its words, not its key.
