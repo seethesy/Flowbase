@@ -55,8 +55,8 @@ const png = (page: Page) =>
 
 test("the schedule and run-of-show tables list their rows in order", async ({ page }) => {
   const beoId = await seedBeo();
-  // FLOW-601: the event's BEO card is on its Operations page.
-  await page.goto(`/#/events/${gala().id}/beo/${beoId}`);
+  // FLOW-718: the BEO's sections are on its editor page.
+  await page.goto(`/#/events/${gala().id}/beo/${beoId}/edit`);
   const schedule = page.getByRole("table", { name: "Schedule for Sep 17, 2026" });
   await expect(schedule.getByRole("row").nth(1)).toContainText("Guests arrive");
   const run = page.getByRole("table", { name: "Run of show" });
@@ -69,8 +69,8 @@ test("on a phone, setup photos can be added and the cleanup checklist checked of
   await page.setViewportSize({ width: 390, height: 844 });
   const beoId = await seedBeo();
   const bucket = await mockAttachmentsApi(page);
-  // FLOW-601: the event's BEO card is on its Operations page.
-  await page.goto(`/#/events/${gala().id}/beo/${beoId}`);
+  // FLOW-718: the BEO's sections are on its editor page.
+  await page.goto(`/#/events/${gala().id}/beo/${beoId}/edit`);
   const area = page.getByTestId("beo-setup-area").filter({ hasText: "Cocktail hour" });
   await area.getByLabel("Add to Actual photos (taken on the day)").setInputFiles({
     name: "setup.png",
@@ -94,8 +94,8 @@ test("on a phone, setup photos can be added and the cleanup checklist checked of
 test("a layout image can be uploaded and is shown, and Annotate opens the drawing tool", async ({ page }) => {
   const beoId = await seedBeo();
   await mockAttachmentsApi(page);
-  // FLOW-601: the event's BEO card is on its Operations page.
-  await page.goto(`/#/events/${gala().id}/beo/${beoId}`);
+  // FLOW-718: the BEO's sections are on its editor page.
+  await page.goto(`/#/events/${gala().id}/beo/${beoId}/edit`);
   const area = page.getByTestId("beo-layout-area").filter({ hasText: "Ballroom" });
   await area.getByLabel("Add to Floor plan, aerial photo or sketch").setInputFiles({
     name: "ballroom.png",

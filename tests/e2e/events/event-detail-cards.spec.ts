@@ -55,7 +55,8 @@ test("each Inventory card is its own block: Consumable needs moves above Equipme
   await page.goto(`/#/events/${fallGala().id}/operations`);
   // FLOW-718: no Event details card on the ops page.
   await expect(card(page, "Event details")).toHaveCount(0);
-  await expect(card(page, "Lead contact")).toBeVisible();
+  // FLOW-718: once booked the lead cards sit inside the one Lead card.
+  await expect(card(page, "Lead contact").last()).toBeVisible();
   await edit(page);
   for (const name of ["Equipment holds", "Vendor rental requests", "Consumable needs"])
     await expect(namedBlock(page, "events.operations", name)).toHaveCount(1);
@@ -77,7 +78,8 @@ test("each Inventory card is its own block: Consumable needs moves above Equipme
   expect(placed.indexOf("consumable-needs")).toBeLessThan(placed.indexOf("equipment-holds"));
   await save(page);
   await page.reload();
-  await expect(card(page, "Lead contact")).toBeVisible();
+  // FLOW-718: once booked the lead cards sit inside the one Lead card.
+  await expect(card(page, "Lead contact").last()).toBeVisible();
   await viewBlock(page, "events.operations", "consumable-needs").scrollIntoViewIfNeeded();
   // Kept after reload.
   expect(await order((id) => boxOf(viewBlock(page, "events.operations", id)))).toEqual(placed);

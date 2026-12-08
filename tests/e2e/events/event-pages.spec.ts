@@ -12,9 +12,23 @@ import * as s from "../../../worker/db/schema";
 // Invented data only.
 test.use({ openCards: false });
 
-const opsBlocks = (page: Page) =>
-  page.locator('.page-grid[data-page-layout="events.operations"] > .grid-line > [data-block-id]');
-const blockIds = (page: Page) => opsBlocks(page).evaluateAll((blocks) => blocks.map((block) => block.getAttribute("data-block-id")));
+// With no saved layout the ops page draws its cards in code order, without
+// the grid's block frames: each card is an event-hub-section, named here by
+// its block id.
+const hubBlockIds: Record<string, string> = { event_notes: "event-notes", communication_log: "communication-log",
+  holds: "equipment-holds", rentals: "rental-requests", needs: "consumable-needs" };
+const opsBlocks = (page: Page) => page.locator("#main-content .event-hub-section");
+const blockIds = (page: Page) => opsBlocks(page).evaluateAll((sections, names) => sections
+  .filter((section) => !section.parentElement?.closest(".event-hub-section"))
+  .map((section) => {
+    const key = section.getAttribute("data-inventory-card") ?? section.getAttribute("data-hub-section") ?? "";
+    return names[key] ?? key;
+  }), hubBlockIds);
+const opsCard = (page: Page, id: string) => {
+  const inventory = Object.entries(hubBlockIds).find(([, block]) => block === id)?.[0];
+  return page.locator(inventory && ["holds", "rentals", "needs"].includes(inventory)
+    ? `[data-inventory-card="${inventory}"]` : `[data-hub-section="${inventory ?? id}"]`).first();
+};
 
 test("FLOW-718: a Closed event opens on Notes with the Lead folded last; no Event details or inline BEO", async ({ page, isMobile }) => {
   test.skip(isMobile, "One viewport is enough.");
@@ -31,13 +45,13 @@ test("FLOW-718: a Closed event opens on Notes with the Lead folded last; no Even
   const order = ["event-notes", "beo", "staffing", "tasks", "timeline", "equipment-holds", "rental-requests", "consumable-needs", "trucks", "closeout", "files"]
     .filter((id) => ids.includes(id));
   expect(ids.filter((id) => order.includes(id!))).toEqual(order);
-  const leadCard = page.locator('[data-block-id="lead"]').first();
+  const leadCard = opsCard(page, "lead");
   await expect(leadCard.getByRole("button", { name: "Unfold Lead", exact: true })).toHaveAttribute("aria-expanded", "false");
   await expect(leadCard.getByRole("heading", { name: "Lead contact", exact: true })).toHaveCount(0);
   // AC2: no Event details card and no inline BEO; a BEO tile instead.
   expect(ids).not.toContain("event-details");
   await expect(page.locator(".beo-section")).toHaveCount(0);
-  await expect(page.locator('[data-block-id="beo"]').first()).toContainText("BEO");
+  await expect(opsCard(page, "beo")).toContainText("BEO");
   // The header: title, status and Open event; no second Edit or Archive.
   const heading = page.locator(".record-heading");
   await expect(heading.getByRole("combobox", { name: "Event status" })).toBeVisible();
@@ -55,7 +69,11 @@ test("FLOW-718 AC3: an Inquiry still opens on its lead cards", async ({ page, is
   await seedLeads([seeded]);
   await page.goto(`/#/events/${seeded.id}/operations`);
   await expect(page.getByRole("heading", { name: "Maya Ortiz", level: 1 })).toBeVisible();
-  await expect.poll(async () => (await blockIds(page))[0]).toMatch(/^lead-/);
+  // The lead's own cards come first, above the event's cards; no folded Lead card.
+  const contact = page.locator("section.panel", { has: page.getByRole("heading", { name: "Lead contact", exact: true }) }).first();
+  await expect(contact).toBeVisible();
+  await expect(opsBlocks(page).first()).toBeVisible();
+  expect((await contact.boundingBox())!.y).toBeLessThan((await opsBlocks(page).first().boundingBox())!.y);
   expect(await blockIds(page)).not.toContain("lead");
 });
 
@@ -68,7 +86,7 @@ test("FLOW-719: holds, rentals and consumables say None yet; Tasks is a table wi
   await page.goto(`/#/events/${fallGala().id}/operations`);
   // AC1: within 2 seconds, never a spinner.
   for (const id of ["equipment-holds", "rental-requests", "consumable-needs"]) {
-    const card = page.locator(`[data-block-id="${id}"]`).first();
+    const card = opsCard(page, id);
     await card.scrollIntoViewIfNeeded();
     const fold = card.getByRole("button", { name: /^Unfold / });
     if (await fold.count()) await fold.first().click();
@@ -86,7 +104,7 @@ test("FLOW-719 AC2: a failed inventory request shows its error", async ({ page, 
   await page.route(/\/api\/events\/[^/]+\/reservations$/, (route) =>
     route.fulfill({ status: 500, json: { error: { message: "Synthetic outage", requestId: "req-719" } } }));
   await page.goto(`/#/events/${fallGala().id}/operations`);
-  const holds = page.locator('[data-block-id="equipment-holds"]').first();
+  const holds = opsCard(page, "equipment-holds");
   await holds.scrollIntoViewIfNeeded();
   const fold = holds.getByRole("button", { name: /^Unfold / });
   if (await fold.count()) await fold.first().click();

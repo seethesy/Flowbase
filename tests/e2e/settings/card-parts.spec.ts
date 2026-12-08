@@ -146,7 +146,7 @@ test("FLOW-532 AC2: a BEO section heading deleted on the BEO tab is gone there a
   await browserDb((db) => db.insert(uiLayout).values({ pageKey: "events.beo", layout: doc }));
   // FLOW-718: the BEO lives on its own page (the ops page shows a tile).
   const [beo] = await browserDb((db) => db.insert(beos).values({ eventId: fallGala().id }).returning());
-  await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}`);
+  await page.goto(`/#/events/${fallGala().id}/beo/${beo.id}/edit`);
   const summary = page.locator('[data-page-layout="events.beo"] [data-block-id="summary"]').first();
   await expect(summary.locator('.beo-section[data-section]')).toBeVisible();
   await expect(summary.locator(".beo-section > h3, .beo-section h3")).toHaveCount(0);

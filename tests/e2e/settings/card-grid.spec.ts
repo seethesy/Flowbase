@@ -7,6 +7,7 @@ import type { Locator } from "@playwright/test";
 import { boxOf, builtin, edit, gridDoc, openGridPanel, putLayout, save, screenHeight, selectBlock, viewBlock, type Box } from "./page-grid-helpers";
 import { editorBar, select, inspector } from "../live-edit";
 import { answerDialog } from "../dialog";
+import { defaultBoxGrid } from "../../../shared/page-grid";
 import { cancelEvent, editEvent, saveEvent } from "../event-page";
 
 // On the real Worker and database:
@@ -119,7 +120,10 @@ for (const width of [1280, 1920])
 
 test("an Admin gives a card row its own columns, sets one to 30%, merges two cells, places a field there and moves a box by keyboard; every viewer sees it (FLOW-390 AC1, AC4, FLOW-454 AC5)", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const record = await seedLead(page, { ...gridDoc([10000], [3000], [builtin("event-details", 0, 0)]) });
+  // FLOW-718: the event page's card, given the ops card's old opening boxes
+  // (the name first) so the moves below have the same start.
+  const record = await seedLead(page, { ...gridDoc([10000], [3000], [builtin("event-details", 0, 0)]),
+    fieldBoxes: { "event-facts": defaultBoxGrid(["title", "eventType", "date", "guestCount", "serviceType", "dressCode"]) } });
   await edit(page);
   const editor = page.getByRole("group", { name: "Fields of event-facts", exact: true });
   const toolbar = editor.getByRole("toolbar", { name: "Fields of event-facts: layout" });

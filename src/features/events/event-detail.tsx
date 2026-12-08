@@ -588,17 +588,20 @@ export function EventDetail() {
   // FLOW-694: the line under the name: date, start–end, venue and address,
   // guests and the salesperson, each with a small icon. Edit turns it into
   // their inputs.
+  // The header's fields show in Edit as they do in view mode: they aren't
+  // boxes of the Event details card, so its saved boxes don't hide them.
+  const headerShows = (field: string) => fieldAvailable("events", field);
   const headerLine = draft ? (
     <div className="event-header-fields" role="group" aria-label="Event basics">
       <label className="event-header-field"><span className="field-label"><T id="events.event-detail.date">Date</T></span>
         <input aria-label="Date" type="date" required value={draft.date} onChange={(event) => set("date", event.target.value)} /></label>
       <div className="event-header-field"><span className="field-label"><T id="events.event-detail.start">Start</T></span>{timeInput("startTime", "Start time")}</div>
       <div className="event-header-field"><span className="field-label"><T id="events.event-detail.end">End</T></span>{timeInput("endTime", "End time")}</div>
-      {shows("venue") && <div className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.venue">Venue</T></span>{venueInput}</div>}
-      {shows("address") && <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.address">Address</T></span>{textInput("address", "Address")}</label>}
-      {shows("guestCount") && <label className="event-header-field event-header-field--narrow"><span className="field-label"><T id="events.event-detail.guests">Guests</T></span>{countInput("guestCount", "Guests")}</label>}
+      {headerShows("venue") && <div className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.venue">Venue</T></span>{venueInput}</div>}
+      {headerShows("address") && <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.address">Address</T></span>{textInput("address", "Address")}</label>}
+      {headerShows("guestCount") && <label className="event-header-field event-header-field--narrow"><span className="field-label"><T id="events.event-detail.guests">Guests</T></span>{countInput("guestCount", "Guests")}</label>}
       {/* Someone who may not pick the salesperson sees it read-only (FLOW-666 AC3). */}
-      {shows("assignedSalespersonId") && (salespersonInput || e.assignedSalespersonId) && <div className="event-header-field"><span className="field-label"><T id="events.event-detail.salesperson">Salesperson</T></span>
+      {headerShows("assignedSalespersonId") && (salespersonInput || e.assignedSalespersonId) && <div className="event-header-field"><span className="field-label"><T id="events.event-detail.salesperson">Salesperson</T></span>
         {salespersonInput ?? <span className="event-header-readonly"><SalespersonName id={e.assignedSalespersonId} /></span>}</div>}
       <label className="event-header-field event-header-field--wide"><span className="field-label"><T id="events.event-detail.time-note">Time note</T></span>
         <input aria-label="Time note" maxLength={200} value={draft.timeNote ?? ""} onChange={(event) => set("timeNote", event.target.value)} /></label>
@@ -677,7 +680,9 @@ export function EventDetail() {
       </div>
       <ErrorText message={editError} />
       {editing && <UnsavedLeaveGuard dirty={dirty} />}
-      <RecordEditing source="events" editor={null}>
+      {/* FLOW-718: the page's one Edit also edits This record cards (FLOW-388),
+          which the ops page's Edit did before it went. */}
+      <RecordEditing source="events" editor={editor}>
       <RecordPageLayout pageKey="events.detail">
       <PageGrid
         pageKey="events.detail"
