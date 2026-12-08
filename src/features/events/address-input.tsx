@@ -91,7 +91,17 @@ export function AddressInput({ value, onChange, rows, id, autoFocus, ...props }:
     const placeList = () => {
       const rect = boxRef.current?.getBoundingClientRect();
       if (!rect) return;
-      setStyle({ position: "fixed", top: rect.bottom + 4, left: rect.left, width: Math.max(rect.width, 240), maxHeight: 300 });
+      // Below the box, or above it when there is more room there (near the
+      // bottom of the screen), always inside the window.
+      const below = window.innerHeight - rect.bottom - 12;
+      const above = rect.top - 12;
+      const up = below < 200 && above > below;
+      const width = Math.max(rect.width, 240);
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+      const maxHeight = Math.max(120, Math.min(300, up ? above : below));
+      setStyle(up
+        ? { position: "fixed", bottom: window.innerHeight - rect.top + 4, left, width, maxHeight }
+        : { position: "fixed", top: rect.bottom + 4, left, width, maxHeight });
     };
     placeList();
     window.addEventListener("resize", placeList);
@@ -111,12 +121,23 @@ export function AddressInput({ value, onChange, rows, id, autoFocus, ...props }:
     } else if (event.key === "Enter" && active >= 0) {
       event.preventDefault();
       void pick(suggestions[active]);
-    } else if (event.key === "Escape") {
+    }
+  };
+
+  // Esc closes only the list. A dialog around it listens for Esc in the capture
+  // phase on the document, so the list takes it first, on the window (as the
+  // app's Dropdown does).
+  useEffect(() => {
+    if (!open) return;
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
       close();
-    }
-  };
+    };
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
+  }, [open]);
 
   const shared = {
     id,
@@ -161,8 +182,14 @@ export function AddressInput({ value, onChange, rows, id, autoFocus, ...props }:
               ))}
             </div>
           </div>,
-          document.body,
+          portalHost(boxRef.current),
         )}
     </>
   );
+}
+
+// Inside a modal dialog the list renders in the dialog, so its focus trap and
+// outside-click handling treat the list as part of it; elsewhere in <body>.
+function portalHost(box: HTMLElement | null): HTMLElement {
+  return (box?.closest('[role="dialog"], [role="alertdialog"]') as HTMLElement | null) ?? document.body;
 }
