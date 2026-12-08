@@ -102,10 +102,11 @@ test("FLOW-733 AC1/AC2 and FLOW-735 AC2: Bar says what belongs there, the filter
   await expect(page.getByText("No records found")).toHaveCount(0);
   const row = page.locator('.filter-row[data-filter-row="inventory-lists.bar-list"]');
   // Bar has ten controls, more than one 1280 px row holds next to the sidebar:
-  // the filters take two rows and the table's actions their own line (see the
-  // PR's FLOW-735 AC2 note). Count the filters' rows by their centres.
+  // the filters take two rows; Clear, the Admin's add-filter button and the
+  // table's actions follow (see the PR's FLOW-735 AC2 note). Count the
+  // filters' rows by their centres.
   const controls = await row.evaluate((element) =>
-    [...element.querySelectorAll(".filter-bar > *, .filter-row-clear")]
+    [...element.querySelectorAll(".filter-bar .search-input, .filter-bar button.fb-select, .filter-bar .checkbox-filter")]
       .map((child) => child.getBoundingClientRect())
       .filter((rect) => rect.width > 0 && rect.height > 0)
       .map((rect) => ({ x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) })));
