@@ -42,7 +42,7 @@ test("FLOW-749 AC1: the task page shows Status and Due once, in the header and A
   await expectNoCrowding(block(page, "details"));
 });
 
-test("FLOW-749 AC2/AC3: a long staff email stays on one line with the whole address on hover and a copy button; the profile doesn't repeat the glance", async ({ page }) => {
+test("FLOW-749 AC2: a long staff email stays on one line with the whole address on hover and a copy button; the profile doesn't repeat the glance", async ({ page }) => {
   const email = "synthetic.banquet.captain.with.a.long.address@example-catering-company.com";
   const [member] = await browserDb((db) => db.insert(s.users).values({
     email, name: "Robin Example", mobile: "202-555-7715", role: "staff", status: "active", hasAccount: false,
@@ -72,7 +72,7 @@ test("FLOW-749 AC2/AC3: a long staff email stays on one line with the whole addr
   await expectNoCrowding(glance(page));
 });
 
-test("FLOW-749 AC4/AC5: a client's Events and a venue's Event history are full width; the log form opens from Log a conversation", async ({ page }) => {
+test("FLOW-749 AC3: a client's Events and a venue's Event history are full width; the log form opens from Log a conversation", async ({ page }) => {
   await seedRecords({ clients: [juniper()], events: [fallGala()] });
   await open(page, `/#/clients/${juniper().id}`);
   const events = block(page, "events");
@@ -102,7 +102,7 @@ test("FLOW-749 AC4/AC5: a client's Events and a venue's Event history are full w
   await expect.poll(async () => Math.abs((await widthOf(history)) - (await widthOf(block(page, "at-a-glance"))))).toBeLessThanOrEqual(2);
 });
 
-test("FLOW-749 AC6: an inventory item's facts sit in two columns with plain labels", async ({ page }) => {
+test("FLOW-749: an inventory item's facts sit in two columns with plain labels", async ({ page }) => {
   await seedInventory({ items: [chairs()] });
   await open(page, `/#/inventory/${chairs().id}`);
   const facts = block(page, "item-facts");
@@ -160,7 +160,7 @@ async function expectPartNames(page: Page, pageKey: string, name: string) {
   return names;
 }
 
-test("FLOW-751: Parts lists name every part in words on Proposals and the Schedule", async ({ page }) => {
+test("FLOW-751 AC1: Parts lists name every part in words on Proposals and the Schedule", async ({ page }) => {
   await open(page, "/#/proposals");
   await startEditing(page);
   expect(await expectPartNames(page, "proposals.library", "Proposal files")).toContain("Search box");
