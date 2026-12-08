@@ -241,7 +241,8 @@ export function EventDetailsEditor({
         <InfoItem editing label={<T id="proposal-page.event.type">Event type</T>} input={
           <ListSelect label="Event type" list="event_type" value={draft.eventType ?? ""} onChange={(value) => set("eventType", value)} />
         }>{event.eventType}</InfoItem>
-        <InfoItem editing label={<T id="proposal-page.event.date-and-times">Date and times</T>} input={
+        {/* FLOW-743: the full width, so the date and both times fit on one line. */}
+        <InfoItem editing wide label={<T id="proposal-page.event.date-and-times">Date and times</T>} input={
           <span className="info-item-inputs">
             <input aria-label="Event date" type="date" value={draft.date} onChange={(change) => set("date", change.target.value)} />
             <TimeInput aria-label="Start time" value={draft.startTime} onChange={(change) => set("startTime", change.target.value)} />

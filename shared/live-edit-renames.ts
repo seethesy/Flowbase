@@ -127,6 +127,33 @@ export const liveEditRenames: LiveEditRenames = {
     // links and search box the Inventory screen's tabs, shortcut cards and
     // filters replace.
     copy: [
+      // FLOW-742: a proposal with no version opens the editor from the default
+      // template; the Proposals list's notice follows the structured template.
+      "proposal-editor.page.no-version",
+      "proposal-editor.page.no-version-hint",
+      "proposals.library.no-template",
+      "proposals.library.upload-template",
+      // FLOW-743: Status shows once, as the header's bubble; one searchable
+      // Event list; the client card counts every event, not past ones.
+      "proposal-page.details.status",
+      "events.event-picker.find-event",
+      "events.event-picker.search.placeholder",
+      "document-page.client.past-events",
+      // FLOW-744: Events › BEOs and Documents › BEOs show the one BEO list
+      // (beo-list.table); the BEO glance says plainly which proposal it is from.
+      "beo-library.event-date",
+      "beo-library.file",
+      "beo-library.file.pdf",
+      "beo-library.grid-view",
+      "beo-library.labels.structured",
+      "beo-library.list-view",
+      "beo-library.name",
+      "beo-library.no-file",
+      "beo-library.none",
+      "beo-library.none-description",
+      "beo-library.search.placeholder",
+      "beo-library.updated",
+      "beo-page.glance.not-the-source",
       // FLOW-709: the Sales tracker has no "Sales reports" link of its own (its
       // tab opens the reports).
       "sales.sales-tracker.sales-reports",

@@ -39,6 +39,8 @@ export type DropdownOption = {
   // Plain text for type-ahead; derived from label when it is text.
   text?: string;
   disabled?: boolean;
+  // FLOW-743: a tooltip on the option, e.g. why a disabled one can't be chosen.
+  hint?: string;
   // The <optgroup> label it sits under; the list shows it as a heading.
   group?: string;
 };
@@ -511,6 +513,7 @@ export function Dropdown(props: DropdownProps) {
                       role="option"
                       aria-selected={isSelected}
                       aria-disabled={option.disabled || undefined}
+                      title={option.hint}
                       className={clsx(
                         "fb-select-option",
                         checkboxes && "fb-select-option--checkbox",

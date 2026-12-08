@@ -35,6 +35,7 @@ test("Generate BEO isn't offered before Closing", async ({ page }) => {
   await browserDb((db) => db.insert(proposals).values({ id: ids.proposal, eventId: fallGala().id, clientId: juniper().id, title: "Gala proposal", stage: "negotiation" }));
   await page.goto(`/#/proposals/${ids.proposal}`);
   const drawer = page.locator("#main-content");
-  await expect(drawer.getByText("Status", { exact: true }).first()).toBeVisible();
+  // FLOW-743: Status shows once, as the header's bubble.
+  await expect(page.getByRole("combobox", { name: "Proposal status" })).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Generate BEO" })).toHaveCount(0);
 });

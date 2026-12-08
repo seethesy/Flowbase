@@ -41,6 +41,7 @@ export const fixedReasonText = (reason: FixedReason): string => fixedReasons[rea
 
 // "<pageKey>/<blockId>": the layout-aware tables and field cards a block holds.
 export const blockParts: Record<string, { tables?: string[]; fieldCards?: string[] }> = {
+  "beos.library/files": { tables: ["beo-list.table"] },
   "beos.list/list": { tables: ["beo-list.table"] },
   "calendar.page/events": { tables: ["events.event-table"] },
   "clients.list/list": { tables: ["clients.client-list"] },
@@ -106,9 +107,9 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("approvals.queue", "no-source", ["queue"]),
   // FLOW-724: the Dashboard's Waiting for your approval count.
   ...parts("dashboard.home", "report", ["approvals"]),
-  // FLOW-521: the structured BEO editor and the BEOs tab on Events and Documents.
+  // FLOW-521: the structured BEO editor. (The BEOs tab on Events and Documents
+  // holds the BEO table, FLOW-744: blockParts.)
   ...parts("beo.structured", "beo", ["head", "notices", "sections"]),
-  ...parts("beos.library", "files", ["files"]),
   ...parts("calendar.page", "planning", ["calendar"]),
   ...parts("calendar.page", "controls", ["next-week", "this-week"]),
   ...parts("clients.detail", "no-source", ["communications", "contacts"]),

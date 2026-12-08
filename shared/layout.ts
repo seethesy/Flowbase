@@ -720,7 +720,8 @@ export const layoutTables: Record<string, LayoutTable> = {
   "time-tracking.by-proposal": { title: "By proposal", source: null, locked: [], code: [] },
   "time-tracking.workload": { title: "Workload", source: null, locked: [], code: [] },
   "time-tracking.by-date": { title: "By date", source: null, locked: [], code: [] },
-  "beo-list.table": { title: "BEOs", source: null, locked: [], code: [] },
+  // FLOW-744: Version, Guests, Last edited by and Saved PDF are added in Columns.
+  "beo-list.table": { title: "BEOs", source: null, locked: [], code: [], codePicker: true },
   // FLOW-596: the Sales tracker and Invoices tables moved onto DataTable.
   "sales.sales-tracker.table": { title: "Sales tracker", source: null, locked: [], code: [] },
   "invoices.table": { title: "Invoices", source: null, locked: [], code: [] },
