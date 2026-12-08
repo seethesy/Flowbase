@@ -134,9 +134,7 @@ test("Admin can invite staff, resend/revoke pending invites, and deactivate/reac
   await choose(page.getByRole("combobox", { name: "Role" }), "part_time_staff");
   await page.getByLabel("Mobile number").fill("2025550102");
   await page.getByRole("button", { name: "Send invite", exact: true }).click();
-  await expect(
-    page.getByText("staff@gmail.com", { exact: true }),
-  ).toBeVisible();
+  await expect(staffRow(page)).toBeVisible();
   await page.getByRole("button", { name: "Resend invite" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Invitation email sent\.$/ })).toBeVisible();
   await page.getByRole("button", { name: "Revoke invite" }).click();

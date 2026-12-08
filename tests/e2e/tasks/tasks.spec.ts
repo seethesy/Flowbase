@@ -126,7 +126,7 @@ test("FLOW-366: new tasks default to me, then FLOW-324's saved managers for othe
   await drawer.getByRole("button", { name: "Cancel" }).click();
 
   const admins = seedUsers.filter((user) => user.role === "admin");
-  await page.goto("/#/settings");
+  await page.goto("/#/settings?view=company&tab=defaults");
   await choose(page.getByLabel("Default task managers"), { label: "Specific people" });
   const named = admins.slice(0, 2);
   await choose(page.getByLabel("Specific task managers"), named.map((user) => user.id));

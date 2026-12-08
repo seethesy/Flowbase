@@ -265,7 +265,8 @@ export function responseSchema(
     const tail = path.split("/")[5];
     if (id === "master-items") return masterItemLookupSchema;
     if (tail === "associated-items") return associatedItemViewSchema.array();
-    if (id === "categories") return !action && method === "GET"
+    // FLOW-747: PUT .../categories/order answers with the whole catalog too.
+    if (id === "categories") return (!action && method === "GET") || action === "order"
       ? z.object({ categories: inventoryCategorySchema.array(), types: inventoryTypeSchema.array() })
       : inventoryCategorySchema;
     if (id === "types") return inventoryTypeSchema;
