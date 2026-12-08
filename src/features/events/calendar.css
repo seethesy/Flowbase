@@ -280,3 +280,22 @@
   color: var(--muted);
   font-weight: 600;
 }
+/* FLOW-715: on a phone the two week cards stack (a saved arrangement that puts
+   them side by side too), each range wraps under its heading, and the Day and
+   Time cells keep their text on one line. */
+@media (max-width: 640px) {
+  .page-grid[data-page-layout="calendar.page"] .grid-line:has([data-block-id="this-week"]):has([data-block-id="next-week"]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    row-gap: 12px;
+  }
+  .page-grid[data-page-layout="calendar.page"] .grid-line:has([data-block-id="this-week"]):has([data-block-id="next-week"]) > :is(.grid-stack, [data-block-id]) {
+    grid-column: 1 !important;
+  }
+  .calendar-week-meta {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  .calendar-week-table td:nth-child(-n + 2) {
+    white-space: nowrap;
+  }
+}
