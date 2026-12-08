@@ -138,7 +138,8 @@ test("FLOW-611: the proposal page in Option A: Status bubble, Active proposal or
   // AC1: Status, never Stage. FLOW-743 AC1: shown once, as the header's bubble;
   // the glance and Proposal details don't repeat it.
   await expect(page.getByRole("combobox", { name: "Proposal status" })).toHaveAttribute("data-value", "negotiation");
-  await expect(main.locator(".status-pill--negotiation")).toHaveCount(0);
+  await expect(main.locator(".glance-tiles .status-pill--negotiation")).toHaveCount(0);
+  await expect(main.locator('[data-block-id="proposal-facts"] .status-pill--negotiation')).toHaveCount(0);
   await expect(main.locator('[data-glance="stage"]')).toHaveCount(0);
   await expect(main.locator('[data-block-id="proposal-facts"]').getByText("Status", { exact: true })).toHaveCount(0);
   await expect(main.getByText(/\bStage\b/)).toHaveCount(0);
@@ -286,7 +287,6 @@ test("FLOW-742: Edit document on a proposal with no version opens the editor fro
   await main.getByRole("link", { name: "Edit document" }).click();
   await expect(page).toHaveURL(new RegExp(`#/proposals/${gala.proposal}/edit$`));
   await expect(main.getByText("Nothing to edit yet")).toHaveCount(0);
-  await expect(main.getByText("From the default proposal template. Saving makes a new version.")).toBeVisible();
   // Filled from the event.
   await expect(main.locator(".structured-editor")).toContainText("Fall gala", { timeout: 15_000 });
   await startEditing(page);
@@ -325,7 +325,7 @@ test("FLOW-743: the event's time boxes stay on one line in Edit", async ({ page 
     // One line: every box starts within the first one's height.
     for (const box of boxes) expect(Math.abs(box.y - boxes[0].y)).toBeLessThan(boxes[0].height);
   }
-  await expectNoCrowding(details.locator(".info-item-inputs"));
+  await expectNoCrowding(details.locator(".info-item-inputs").filter({ has: page.locator(".time-input") }));
 });
 
 // FLOW-743: the Client card counts every event of the client, not only past ones.

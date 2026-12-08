@@ -102,7 +102,7 @@ export function ProposalLibrary() {
       subtitle={<T id="proposals.library.every-proposal">Every proposal, with its latest file.</T>}>
       <LayoutItem id="proposal-library.new-proposal" name="New proposal"><NewProposalButton onCreated={() => files.reload()} /></LayoutItem>
       {/* FLOW-743: a quiet switch, so New proposal is the one primary button. */}
-      <LayoutItem id="proposal-library.view" name="List or grid"><SegmentedControl label="View" value={view} onChange={choose}
+      <LayoutItem id="proposal-library.view" name="List or grid"><SegmentedControl quiet label="View" value={view} onChange={choose}
         options={[{ value: "list", label: listLabel, icon: <List size={14} /> }, { value: "grid", label: gridLabel, icon: <LayoutGrid size={14} /> }]} /></LayoutItem>
     </PageHeader>
     <PageGrid pageKey="proposals.library">

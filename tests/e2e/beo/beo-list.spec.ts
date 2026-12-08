@@ -41,7 +41,7 @@ test("the three BEOs tabs show the same list, columns and actions", async ({ pag
   const [beo] = await browserDb((db) => db.insert(s.beos).values({ eventId: event.id, status: "working_on", snapshot: {} }).returning());
   for (const path of ["/#/beos", "/#/events/beos", "/#/documents/beos"]) {
     await page.goto(path);
-    const table = page.getByRole("table", { name: "BEOs" });
+    const table = page.locator("#main-content").getByRole("table");
     await expect(table.getByRole("row", { name: /Fall gala/ })).toBeVisible();
     const headers = (await table.getByRole("columnheader").allTextContents()).map((text) => text.trim()).filter(Boolean);
     expect(headers).toEqual(["Event", "Date", "Status", "Owner", "Updated"]);
@@ -60,7 +60,7 @@ test("the three BEOs tabs show the same list, columns and actions", async ({ pag
   await cancelEditing(page);
   // A row opens the BEO page, as on Leads › BEOs.
   await page.goto("/#/events/beos");
-  await page.getByRole("table", { name: "BEOs" }).getByRole("row", { name: /Fall gala/ }).getByRole("cell").nth(3).click();
+  await page.locator("#main-content").getByRole("table").getByRole("row", { name: /Fall gala/ }).getByRole("cell").nth(3).click();
   await expect(page).toHaveURL(new RegExp(`#/events/${event.id}/beo/${beo.id}$`));
 });
 

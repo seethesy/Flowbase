@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { DOCX_TYPE } from "../../../shared/proposals";
 import { setTime } from "../time-input";
 import { choose } from "../dropdown";
 import { cancelEditing, startEditing } from "../live-edit";
@@ -153,7 +154,8 @@ async function seedLinked({ sourceActive = true, withSource = true } = {}) {
       { id: other, eventId: fallGala().id, clientId: juniper().id, title: "Buffet proposal", stage: "negotiation", active: !sourceActive },
     ]);
     // FLOW-744: the version the BEO was built from, for "(v1, active)".
-    await db.insert(s.proposalVersions).values({ id: sourceVersion, proposalId: source, number: 1, status: "ready", completedAt: new Date() });
+    await db.insert(s.proposalVersions).values({ id: sourceVersion, proposalId: source, number: 1, status: "ready", completedAt: new Date(),
+      docx: { key: "proposal/gala/v1/proposal.docx", fileName: "Gala.docx", contentType: DOCX_TYPE, size: 1 } });
     await db.update(s.proposals).set({ currentVersionId: sourceVersion }).where(eq(s.proposals.id, source));
     const [beo] = await db.insert(s.beos).values({ eventId: fallGala().id, ...(withSource && { sourceProposalId: source, sourceVersionId: sourceVersion }) }).returning();
     return beo;

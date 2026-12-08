@@ -171,7 +171,7 @@ test("opens the proposal page from anywhere on a row or card, never downloading"
   await expect(page).toHaveURL(new RegExp(`#/proposals/${gala.proposal}$`));
   // Grid cards, by the file type and by Enter.
   await page.goto("/#/proposals");
-  await page.getByRole("button", { name: "Grid" }).click();
+  await page.getByRole("radio", { name: "Grid" }).click();
   const grid = page.getByRole("list", { name: "Proposal files" });
   await grid.locator(".proposal-file-card", { hasText: "Brunch proposal" }).locator(".proposal-file-type").click();
   await expect(page).toHaveURL(new RegExp(`#/proposals/${brunch.proposal}$`));
@@ -223,7 +223,7 @@ test("marks the Active proposal of an event with two and tags an unfinished gene
   await expect(page.locator(".proposal-row", { hasText: "Brunch second proposal" }).getByText("Unfinished", { exact: true })).toBeVisible();
   await page.goto("/#/proposals");
   // The list/grid toggle keeps both.
-  await page.getByRole("button", { name: "Grid" }).click();
+  await page.getByRole("radio", { name: "Grid" }).click();
   await expect(page.locator(".proposal-file-card", { hasText: "Brunch second proposal" }).getByText("Unfinished", { exact: true })).toBeVisible();
 });
 

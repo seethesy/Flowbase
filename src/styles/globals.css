@@ -4511,6 +4511,7 @@ tbody tr.is-selected:hover td { background: #d7e9dd; }
 }
 .segmented-control button:hover:not(:disabled):not(.is-selected) { background: var(--soft); }
 .segmented-control button.is-selected { background: var(--primary); color: #fff; }
+.segmented-control--quiet button.is-selected { background: var(--soft); color: var(--text); font-weight: 600; }
 .segmented-control button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .segmented-control__icon { display: inline-flex; }
 .layout-field-help { color: var(--muted); font-size: 11px; }
