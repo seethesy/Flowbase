@@ -119,12 +119,14 @@ test("FLOW-750 AC1: the dashboard says Overdue, in the warning colour", async ({
   await seedTask({ title: "Synthetic late delivery", assigneeIds: [signedInUser.id], dueAt: inDays(-2) });
   await seedTask({ title: "Synthetic future delivery", assigneeIds: [signedInUser.id], dueAt: inDays(2) });
   await open(page, "/#/");
-  // The home dashboard's My Tasks card (a task list card, FLOW-392).
-  const mine = page.locator('[data-card-id="my-tasks"]');
-  const late = mine.getByRole("row", { name: /Synthetic late delivery/ }).locator(".due-cell__flag");
-  await expect(late).toHaveText("Overdue");
-  await expect(late).toHaveCSS("color", WARNING);
-  await expect(mine.getByRole("row", { name: /Synthetic future delivery/ })).not.toContainText("Overdue");
+  // The home dashboard's My Tasks card: its row for the task (a list item, or
+  // a table row once the Admin has turned it into a task list card, FLOW-392).
+  const mine = page.locator(".dashboard-card--my-tasks, [data-card-id=\"my-tasks\"]").first();
+  await expect(mine).toContainText("Synthetic late delivery");
+  const lateRow = mine.locator("li, tr").filter({ hasText: "Synthetic late delivery" });
+  await expect(lateRow).toContainText("Overdue");
+  await expect(lateRow.locator(".dashboard-task-due--overdue, .due-cell__flag")).toHaveCSS("color", WARNING);
+  await expect(mine.locator("li, tr").filter({ hasText: "Synthetic future delivery" })).not.toContainText("Overdue");
   await startEditing(page);
   await expectNoCrowding(mine);
 
