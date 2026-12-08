@@ -919,6 +919,22 @@ export const liveEditRenames: LiveEditRenames = {
       "task-lists.task-list.name-these-filters-to-save.placeholder",
       "task-lists.task-list.save-view",
       "task-lists.task-list.delete-view",
+      // FLOW-745: BEO key fields is a checklist of field names, with its own hint.
+      "settings.default-settings.one-field-key-per-line",
+      // FLOW-746: Staff access is always a table (role and actions in columns).
+      "users.user-list.assigned-role",
+      "users.user-list.primary-email",
+      // FLOW-748: Collector, Usage and Operations are Settings › Connections'
+      // sub-tabs, with no page heading of their own.
+      "collector-health.collector-health-page.collector-health",
+      "collector-health.collector-health-page.recent-site-runs-and-alert",
+      "usage.usage-page.free-tier-usage",
+      "usage.usage-page.approximate-current-usage-and-configurable",
+      "operations.operations-page.operations",
+      "operations.operations-page.failed-background-work-and-ingest",
+      "operations.operations-page.failed-jobs",
+      "operations.operations-page.failed",
+      "operations.operations-page.you-do-not-have-access",
     ],
     blocks: [
       // FLOW-708: the pipeline table is its own tab, Sales › Pipeline (block
@@ -1066,6 +1082,22 @@ export const liveEditRenames: LiveEditRenames = {
       // FLOW-735: saved views and search moved into the filter row.
       "sales.tracker/views",
       "sops.library/search",
+      // FLOW-745: Company's sub-tabs are pages of their own: Notifications
+      // (settings.notifications), Defaults (settings.defaults), SMS (settings.sms).
+      "settings.company/email-settings",
+      "settings.company/defaults",
+      "settings.company/sms-settings",
+      // FLOW-746: Staff's Roles & access (settings.roles) and Navigation
+      // (settings.staff-navigation) sub-tabs.
+      "settings.staff/roles",
+      "settings.staff/areas",
+      "settings.staff/cards",
+      "settings.staff/navigation",
+      // FLOW-748: the SMS outbox is its own sub-tab (settings.sms-outbox); System
+      // status lists failed jobs, so the Operations page's list went.
+      "settings.collector/sms",
+      "settings.operations/jobs",
+      "settings.connections/system-status",
     ],
   },
 };

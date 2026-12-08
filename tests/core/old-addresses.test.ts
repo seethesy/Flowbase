@@ -10,7 +10,14 @@ const routePaths = [...router.matchAll(/\bpath: "([^"]+)"/g)].map((match) => mat
 describe("removed old addresses (FLOW-616)", () => {
   it("has no forwarding route left in the router", () => {
     expect(router).not.toMatch(/\bLegacyRoute\b/);
-    expect(router).not.toMatch(/<Navigate\b/);
+    // FLOW-748 asks for three: the former Collector health, Usage and
+    // Operations pages open their Settings › Connections sub-tab.
+    expect([...router.matchAll(/<Navigate\b[^>]*to="([^"]+)"/g)].map((match) => match[1])).toEqual([
+      "/settings?view=connections&tab=collector",
+      "/settings?view=connections&tab=usage",
+      "/settings?view=connections&tab=status",
+    ]);
+    expect(router.match(/<Navigate\b/g)).toHaveLength(3);
     for (const path of removedAddresses)
       expect(routePaths, path).not.toContain(path.replace(/\/(cus-1|master_inventory)$/, "/:id"));
   });

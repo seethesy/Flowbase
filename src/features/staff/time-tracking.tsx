@@ -248,8 +248,8 @@ export function TimeReports({ embedded = false }: { embedded?: boolean } = {}) {
         }
         eyebrow={<T id="time-tracking.time-reports.reports">Reports</T>}
       />}
-      {embedded && <div><h2><T id="time-tracking.time-reports.time-tracking">Time tracking</T></h2>
-        <p>{data?.scope === "own"
+      {/* FLOW-748: the page and its sub-tab already say Time tracking. */}
+      {embedded && <div><p className="settings-hint">{data?.scope === "own"
           ? <T id="time-tracking.time-reports.your-own-active-time-in">Your own active time in Flowbase.</T>
           : <T id="time-tracking.time-reports.active-time-in-flowbase-per">Active time in Flowbase per booking and per person.</T>}</p></div>}
       <PageGrid pageKey="reports.time">

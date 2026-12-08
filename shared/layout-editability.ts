@@ -70,8 +70,8 @@ export const blockParts: Record<string, { tables?: string[]; fieldCards?: string
   "sales.pipeline/lead-table": { tables: ["leads.inbox.table"] },
   "sales.past-events/table": { tables: ["events.event-table"] },
   "settings.company/company": { fieldCards: ["company"] },
-  "settings.company/defaults": { fieldCards: ["defaults"] },
-  "settings.company/sms-settings": { fieldCards: ["sms-settings"] },
+  "settings.defaults/defaults": { fieldCards: ["defaults"] },
+  "settings.sms/sms-settings": { fieldCards: ["sms-settings"] },
   "settings.staff/invite": { fieldCards: ["invite"] },
   "settings.staff/staff-access": { tables: ["settings.staff-access"] },
   "settings.inventory/ratio-defaults": { fieldCards: ["ratio-defaults"] },
@@ -245,17 +245,23 @@ export const partBlocks: Record<string, PartKind> = {
   ...parts("sales.time-tracking", "report", ["operations", "time"]),
   ...parts("sales.tracker", "controls", ["filters"]),
   ...parts("sales.tracker", "report", ["table"]),
-  ...parts("settings.collector", "form", ["monitoring", "sites", "sms"]),
-  ...parts("settings.operations", "history", ["jobs", "receipts"]),
-  ...parts("settings.company", "controls", ["email-settings"]),
-  ...parts("settings.staff", "controls", ["roles", "areas", "cards", "navigation", "time-tracking"]),
+  ...parts("settings.collector", "form", ["monitoring", "sites"]),
+  // FLOW-748: Settings › Connections' System status (with failed receipts) and SMS outbox.
+  ...parts("settings.operations", "history", ["receipts"]),
+  ...parts("settings.operations", "controls", ["system-status"]),
+  ...parts("settings.sms-outbox", "history", ["sms"]),
+  // FLOW-745/746: the Company and Staff sub-tabs' editors with their own controls.
+  ...parts("settings.notifications", "controls", ["email-settings"]),
+  ...parts("settings.staff", "controls", ["time-tracking"]),
+  ...parts("settings.roles", "controls", ["roles", "areas", "cards"]),
+  ...parts("settings.staff-navigation", "controls", ["navigation"]),
   // FLOW-483 Event cards and FLOW-484 Drink packages: editors with their own
   // controls, on the tabs that replaced Records (FLOW-626).
   ...parts("settings.lists", "controls", ["lists"]),
   ...parts("settings.events", "controls", ["fields", "event-cards"]),
   ...parts("settings.inventory", "controls", ["drink-packages"]),
   // FLOW-627: each outside service's status and setup steps.
-  ...parts("settings.connections", "controls", ["system-status", "docusign", "square", "eventbrite", "bark", "eventective", "zoominfo", "lead-mailbox"]),
+  ...parts("settings.connections", "controls", ["docusign", "square", "eventbrite", "bark", "eventective", "zoominfo", "lead-mailbox"]),
   ...parts("settings.history", "controls", ["roles"]),
   // FLOW-539: Settings › Navigation, an editor with its own Save.
   ...parts("settings.navigation", "controls", ["navigation"]),

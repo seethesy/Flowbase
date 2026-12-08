@@ -50,3 +50,18 @@
 .perm-nav-cell small {
   font-size: 10px;
 }
+/* FLOW-746: the grid fits 1280px: role names wrap, cells stay narrow and the
+   first column stays in view (with its background) when it does scroll. */
+.perm-nav-grid thead th:not(:first-child) {
+  white-space: normal;
+  min-width: 64px;
+  max-width: 96px;
+  vertical-align: bottom;
+}
+.perm-nav-grid td {
+  padding: 4px;
+  text-align: center;
+}
+.perm-nav-grid tbody th {
+  background: var(--surface);
+}

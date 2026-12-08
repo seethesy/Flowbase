@@ -5,6 +5,7 @@ import { lazy, Suspense } from "react";
 import { LoadingIndicator } from "../components/shared/loading";
 import {
   createHashRouter,
+  Navigate,
   useParams,
 } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
@@ -17,7 +18,6 @@ const InvoicePage = lazy(() => import("../features/sales/invoices/invoices").the
 const Dashboard = lazy(() =>
   import("../features/home/dashboard").then((module) => ({ default: module.Dashboard })),
 );
-const OperationsPage = lazy(() => import("../features/events/operations").then((module) => ({ default: module.OperationsPage })));
 const ClientDetail = lazy(() =>
   import("../features/sales/clients").then((module) => ({ default: module.ClientDetail })),
 );
@@ -99,10 +99,6 @@ const DocumentPage = lazy(() => import("../features/documents/document-page")
 const MarketingPhotosPage = lazy(() => import("../features/documents/photos").then((module) => ({ default: module.MarketingPhotosPage })));
 const KitchenPhotosPage = lazy(() => import("../features/documents/photos").then((module) => ({ default: module.KitchenPhotosPage })));
 const InventoryPhotosPage = lazy(() => import("../features/documents/photos").then((module) => ({ default: module.InventoryPhotosPage })));
-const CollectorHealthPage = lazy(() => import("../features/home/collector-health")
-  .then((module) => ({ default: module.CollectorHealthPage })));
-const UsagePage = lazy(() => import("../features/settings/usage")
-  .then((module) => ({ default: module.UsagePage })));
 const StaffDetail = lazy(() =>
   import("../features/staff/staff").then((module) => ({ default: module.StaffDetail })),
 );
@@ -328,9 +324,10 @@ export const getRouter = () =>
         { path: "/settings/imports/log/:id", element: <ImportLogPage /> },
         { path: "/settings/imports/:module", element: <ImportPage /> },
         { path: "/settings", element: <SettingsPage /> },
-        { path: "/settings/collector", element: <CollectorHealthPage /> },
-        { path: "/settings/usage", element: <UsagePage /> },
-        { path: "/settings/operations", element: <OperationsPage /> },
+        // FLOW-748: these pages are Settings › Connections' sub-tabs now.
+        { path: "/settings/collector", element: <Navigate replace to="/settings?view=connections&tab=collector" /> },
+        { path: "/settings/usage", element: <Navigate replace to="/settings?view=connections&tab=usage" /> },
+        { path: "/settings/operations", element: <Navigate replace to="/settings?view=connections&tab=status" /> },
         // FLOW-405: the Admin's own tabs.
         { path: "/:group/p/:tab", element: <CustomTabPage /> },
         // FLOW-710: Help & resources. FLOW-616: no old address forwards any

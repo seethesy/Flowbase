@@ -760,7 +760,9 @@ export const recordPages: Record<string, { source: SourceKey; fieldCards: string
 // Settings form grids have field boxes but no record source or generic record
 // endpoint. Their values remain in the Settings forms.
 export const settingsFieldCards: Record<string, string[]> = {
-  "settings.company": ["company", "defaults", "sms-settings"],
+  "settings.company": ["company"],
+  "settings.defaults": ["defaults"],
+  "settings.sms": ["sms-settings"],
   "settings.staff": ["invite"],
   "settings.inventory": ["ratio-defaults", "pull-list-buffer"],
 };

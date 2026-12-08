@@ -2,7 +2,10 @@ import { choose } from "../dropdown";
 import { databaseTest as test, expect } from "../auth-fixture";
 import { apiErrorSchema } from "../../../shared/api";
 import { userSchema } from "../../../shared/users";
-import { mockBrowserAuth, signedInUser } from "../auth-fixture";
+import { mockBrowserAuth, signedInUser, type Page } from "../auth-fixture";
+
+// The invited person's row in Settings › Staff's Staff access table (FLOW-746).
+const staffRow = (page: Page) => page.getByRole("row").filter({ hasText: "staff@gmail.com" });
 
 test("an invited Google account reaches its current route and can sign out", async ({
   page,
@@ -137,12 +140,12 @@ test("Admin can invite staff, resend/revoke pending invites, and deactivate/reac
   await page.getByRole("button", { name: "Resend invite" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Invitation email sent\.$/ })).toBeVisible();
   await page.getByRole("button", { name: "Revoke invite" }).click();
-  await expect(page.getByText("(202) 555-0102 · Revoked")).toBeVisible();
+  await expect(staffRow(page)).toContainText(/\(202\) 555-0102.*Revoked/);
   staff = { ...staff, name: "Staff Person", status: "active" };
   await page.reload();
   await page.getByRole("button", { name: "Deactivate", exact: true }).click();
-  await expect(page.getByText("(202) 555-0102 · Deactivated")).toBeVisible();
+  await expect(staffRow(page)).toContainText(/\(202\) 555-0102.*Deactivated/);
   await page.getByRole("button", { name: "Reactivate", exact: true }).click();
   await expect(page.getByText("Staff Person", { exact: true })).toBeVisible();
-  await expect(page.getByText("(202) 555-0102 · Active")).toBeVisible();
+  await expect(staffRow(page)).toContainText(/\(202\) 555-0102.*Active/);
 });

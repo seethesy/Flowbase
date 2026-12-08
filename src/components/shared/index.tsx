@@ -1127,22 +1127,31 @@ export function Tabs({
   value,
   onChange,
   copyKey = "shared.tabs",
+  sub = false,
+  label,
 }: {
   tabs: string[];
   value: string;
   onChange: (v: string) => void;
   // Prefix of the tab names' text keys (FLOW-240): <copyKey>.tab.<name>.
   copyKey?: string;
+  // FLOW-745: a second row of tabs inside a tab's page (Settings › Company's
+  // Company, Notifications, Defaults and SMS): smaller pills, their own ids and
+  // panel (`sub-panel`).
+  sub?: boolean;
+  // The tab list's accessible name, when a page has two rows of tabs.
+  label?: string;
 }) {
+  const prefix = sub ? "subtab" : "tab";
   return (
-    <div className="tabs" role="tablist">
+    <div className={sub ? "tabs tabs--sub" : "tabs"} role="tablist" aria-label={label}>
       {tabs.map((t) => (
         <button
           key={t}
-          id={`tab-${t}`}
+          id={`${prefix}-${t}`}
           role="tab"
           aria-selected={value === t}
-          aria-controls="record-panel"
+          aria-controls={sub ? "sub-panel" : "record-panel"}
           onClick={() => onChange(t)}
           onKeyDown={(e) => {
             if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -1154,7 +1163,7 @@ export function Tabs({
                     tabs.length
                 ];
               onChange(next);
-              document.getElementById(`tab-${next}`)?.focus();
+              document.getElementById(`${prefix}-${next}`)?.focus();
             }
           }}
         >

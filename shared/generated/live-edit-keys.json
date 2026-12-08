@@ -407,7 +407,6 @@
     "clients.client-list.search-clients-or-contacts.placeholder": [],
     "clients.client-list.show-archived": [],
     "clients.glance.no-contact-yet": [],
-    "collector-health.collector-health-page.collector-health": [],
     "collector-health.collector-health-page.collector-re-login-and-ops": [],
     "collector-health.collector-health-page.failures-before-alert": [],
     "collector-health.collector-health-page.last-error": [
@@ -425,8 +424,10 @@
     "collector-health.collector-health-page.monitor-a-site-before-its": [],
     "collector-health.collector-health-page.never": [],
     "collector-health.collector-health-page.no-leads-gap-hours": [],
-    "collector-health.collector-health-page.recent-site-runs-and-alert": [],
+    "collector-health.collector-health-page.no-messages": [],
+    "collector-health.collector-health-page.no-runs": [],
     "collector-health.collector-health-page.save": [],
+    "collector-health.collector-health-page.sites": [],
     "collector-health.collector-health-page.sms-outbox": [],
     "collector-health.collector-health-page.status": [],
     "collector-health.collector-health-page.stub-messages-are-recorded-here": [],
@@ -1594,6 +1595,7 @@
     "inventory-categories.forbidden": [],
     "inventory-categories.move-down": [],
     "inventory-categories.move-up": [],
+    "inventory-categories.new-type.placeholder": [],
     "inventory-categories.subtitle": [],
     "inventory-detail.included-items.includes": [],
     "inventory-detail.included-items.kit-components": [],
@@ -2500,13 +2502,9 @@
     "operational-reports.operational-reports.to": [],
     "operational-reports.operational-reports.workload-by-person-and-activity": [],
     "operational-reports.operational-reports.you-do-not-have-access": [],
-    "operations.operations-page.failed": [],
-    "operations.operations-page.failed-background-work-and-ingest": [],
     "operations.operations-page.failed-ingest-receipts": [],
-    "operations.operations-page.failed-jobs": [],
     "operations.operations-page.ingest": [],
-    "operations.operations-page.operations": [],
-    "operations.operations-page.you-do-not-have-access": [],
+    "operations.operations-page.none": [],
     "order-lists.add-items.description": [],
     "order-lists.add-items.title": [],
     "order-lists.approval.draft": [],
@@ -3490,6 +3488,7 @@
     "settings.default-settings.beo-approval-warning-days-hint": [],
     "settings.default-settings.beo-cleanup-checklist-template": [],
     "settings.default-settings.beo-key-fields": [],
+    "settings.default-settings.beo-key-fields-hint": [],
     "settings.default-settings.category.placeholder": [],
     "settings.default-settings.choose-task-managers": [],
     "settings.default-settings.choose-task-managers-hint": [],
@@ -3504,7 +3503,6 @@
     "settings.default-settings.idle-cutoff-hint": [],
     "settings.default-settings.monthly-sms-cap": [],
     "settings.default-settings.monthly-sms-cap-hint": [],
-    "settings.default-settings.one-field-key-per-line": [],
     "settings.default-settings.one-section-per-line-items": [],
     "settings.default-settings.payment-reminder-days": [],
     "settings.default-settings.payment-reminder-days-hint": [],
@@ -3595,6 +3593,7 @@
     "settings.list-settings.save": [],
     "settings.list-settings.the-choices-offered-in-forms": [],
     "settings.lists.title": [],
+    "settings.my-settings.title": [],
     "settings.navigation.title": [],
     "settings.ratio-defaults.per-guest-ratio-defaults": [],
     "settings.ratio-defaults.save": [],
@@ -4486,10 +4485,8 @@
     "tracking-notice.tracking-notice.less": [],
     "tracking-notice.tracking-notice.more": [],
     "tracking-notice.tracking-notice.summary": [],
-    "usage.usage-page.approximate-current-usage-and-configurable": [],
     "usage.usage-page.current-usage": [],
     "usage.usage-page.free-tier-limits": [],
-    "usage.usage-page.free-tier-usage": [],
     "usage.usage-page.save-limits": [],
     "usage.usage-page.sms-uses-the-monthly-cap": [],
     "usage.usage-page.source-cloudflare": [],
@@ -4499,7 +4496,6 @@
     "users.invite-drawer.close": [],
     "users.invite-drawer.description": [],
     "users.invite-drawer.title": [],
-    "users.user-list.assigned-role": [],
     "users.user-list.cancel-email": [],
     "users.user-list.change-email": [],
     "users.user-list.email": [],
@@ -4507,7 +4503,6 @@
     "users.user-list.loading-users": [],
     "users.user-list.mobile-number": [],
     "users.user-list.no-users-yet": [],
-    "users.user-list.primary-email": [],
     "users.user-list.role": [],
     "users.user-list.save-email": [],
     "users.user-list.send-invite": [],
@@ -4716,13 +4711,18 @@
     "sales.network.",
     "sales.sales-tracker.kind.",
     "sales.sales-tracker.table.",
+    "sales.time-tracking.",
     "settings.categories.",
+    "settings.company.",
+    "settings.connections.",
+    "settings.default-settings.beo-field.",
     "settings.default-settings.readiness-kind.",
     "settings.deleted-records.",
     "settings.import-log.",
     "settings.locations.",
     "settings.settings-history.",
     "settings.staff-access.",
+    "settings.staff.",
     "settings.views.",
     "shared.file-list.",
     "sops.library.",
@@ -4732,6 +4732,8 @@
     "tasks.dashboard.table.",
     "time-tracking.time-reports.",
     "trail.",
+    "usage.usage-page.limit-unit.",
+    "usage.usage-page.limit.",
     "vendors.vendor-list.",
     "venues.venue-list."
   ],
@@ -5318,17 +5320,13 @@
     "settings.collector": {
       "blocks": [
         "monitoring",
-        "sites",
-        "sms"
+        "sites"
       ],
       "fieldCards": []
     },
     "settings.company": {
       "blocks": [
-        "company",
-        "defaults",
-        "email-settings",
-        "sms-settings"
+        "company"
       ],
       "fieldCards": []
     },
@@ -5340,8 +5338,13 @@
         "eventective",
         "lead-mailbox",
         "square",
-        "system-status",
         "zoominfo"
+      ],
+      "fieldCards": []
+    },
+    "settings.defaults": {
+      "blocks": [
+        "defaults"
       ],
       "fieldCards": []
     },
@@ -5388,22 +5391,50 @@
       ],
       "fieldCards": []
     },
+    "settings.notifications": {
+      "blocks": [
+        "email-settings"
+      ],
+      "fieldCards": []
+    },
     "settings.operations": {
       "blocks": [
-        "jobs",
-        "receipts"
+        "receipts",
+        "system-status"
+      ],
+      "fieldCards": []
+    },
+    "settings.roles": {
+      "blocks": [
+        "areas",
+        "cards",
+        "roles"
+      ],
+      "fieldCards": []
+    },
+    "settings.sms": {
+      "blocks": [
+        "sms-settings"
+      ],
+      "fieldCards": []
+    },
+    "settings.sms-outbox": {
+      "blocks": [
+        "sms"
       ],
       "fieldCards": []
     },
     "settings.staff": {
       "blocks": [
-        "areas",
-        "cards",
         "invite",
-        "navigation",
-        "roles",
         "staff-access",
         "time-tracking"
+      ],
+      "fieldCards": []
+    },
+    "settings.staff-navigation": {
+      "blocks": [
+        "navigation"
       ],
       "fieldCards": []
     },
