@@ -1259,6 +1259,43 @@ tbody tr.table-row-openable {
 .empty p {
   font-size: 11px;
 }
+/* FLOW-716/717: a page with nothing for the viewer's role, and a record the
+   role can't open: centred, short, one way out. */
+.nothing-for-role,
+.no-access {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 20px;
+  text-align: center;
+}
+.nothing-for-role h2,
+.no-access h2 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text);
+}
+.nothing-for-role p,
+.no-access p {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+.no-access__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--muted);
+}
+.no-access .no-access__reference {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
 .record-heading {
   display: flex;
   align-items: center;
