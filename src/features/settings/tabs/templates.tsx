@@ -57,6 +57,13 @@ const move = <Item,>(list: Item[], index: number, to: number) => {
   return next;
 };
 
+
+// FLOW-736: the Blocks list names each block in sentence case ("Setup /
+// decor"); the printed heading keeps the template's own capitals.
+const listName = (block: Parameters<typeof blockTitle>[0]) => {
+  const title = blockTitle(block);
+  return title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title;
+};
 export function TemplatesTab() {
   const list = useResource(["document-templates"], documentTemplatesApi.list);
   const [selected, setSelected] = useState<string | null>(null);
@@ -239,21 +246,21 @@ function TemplateBuilder({ id, onChanged }: { id: string; onChanged: () => void 
             {blocks.map((one, index) => (
               <li key={one.id} ref={(element) => { rows.current[index] = element; }} tabIndex={0} draggable
                 className={`template-block-row structured-kind-${one.kind}${one.id === selectedBlock ? " is-selected" : ""}`}
-                aria-label={`${blockTitle(one)}, ${blockKindLabels[one.kind]}, block ${index + 1} of ${blocks.length}`}
+                aria-label={`${listName(one)}, ${blockKindLabels[one.kind]}, block ${index + 1} of ${blocks.length}`}
                 aria-current={one.id === selectedBlock || undefined}
                 onClick={() => setSelectedBlock(one.id)} onKeyDown={(event) => onRowKey(event, index)}
                 onDragStart={() => { dragFrom.current = index; }}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => { event.preventDefault(); if (dragFrom.current !== null && dragFrom.current !== index) reorder(dragFrom.current, index); dragFrom.current = null; }}>
                 <GripVertical size={14} aria-hidden className="muted" />
-                <span className="template-block-name">{blockTitle(one)}</span>
+                <span className="template-block-name">{listName(one)}</span>
                 <small className="muted">{blockKindLabels[one.kind]}</small>
                 <span className="template-block-tools">
-                  <Button variant="ghost" size="icon" aria-label={`Move ${blockTitle(one)} up`} disabled={index === 0} onClick={(event) => { event.stopPropagation(); reorder(index, index - 1); }}><ArrowUp size={14} aria-hidden /></Button>
-                  <Button variant="ghost" size="icon" aria-label={`Move ${blockTitle(one)} down`} disabled={index === blocks.length - 1} onClick={(event) => { event.stopPropagation(); reorder(index, index + 1); }}><ArrowDown size={14} aria-hidden /></Button>
-                  <Button variant="ghost" size="icon" aria-label={`Duplicate ${blockTitle(one)}`} disabled={one.kind === "custom"}
+                  <Button variant="ghost" size="icon" aria-label={`Move ${listName(one)} up`} disabled={index === 0} onClick={(event) => { event.stopPropagation(); reorder(index, index - 1); }}><ArrowUp size={14} aria-hidden /></Button>
+                  <Button variant="ghost" size="icon" aria-label={`Move ${listName(one)} down`} disabled={index === blocks.length - 1} onClick={(event) => { event.stopPropagation(); reorder(index, index + 1); }}><ArrowDown size={14} aria-hidden /></Button>
+                  <Button variant="ghost" size="icon" aria-label={`Duplicate ${listName(one)}`} disabled={one.kind === "custom"}
                     onClick={(event) => { event.stopPropagation(); setBlocks([...blocks.slice(0, index + 1), { ...structuredClone(one), id: newId(one.kind) }, ...blocks.slice(index + 1)]); }}><Copy size={14} aria-hidden /></Button>
-                  <Button variant="destructive-ghost" size="icon" aria-label={`Remove ${blockTitle(one)}`} disabled={blocks.length === 1}
+                  <Button variant="destructive-ghost" size="icon" aria-label={`Remove ${listName(one)}`} disabled={blocks.length === 1}
                     onClick={(event) => { event.stopPropagation(); setBlocks(blocks.filter((_, at) => at !== index)); if (selectedBlock === one.id) setSelectedBlock(null); }}><Trash2 size={14} aria-hidden /></Button>
                 </span>
               </li>

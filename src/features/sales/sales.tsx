@@ -1,15 +1,16 @@
 import { Dropdown } from "../../components/ui/Dropdown";
 import { proposalPath } from "../../../shared/proposals";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { StatusPill } from "../../components/ui/status-pill";
 import { pipelineLabels, pipelineStatusSchema } from "../../../shared/pipeline";
 import { clientRecord, filterSalesRows, salesCsv, salesFilterSchema, type SalesFilter, type SalesRow } from "../../../shared/sales";
-import { TableActions } from "../../components/filter-row";
+import { DateFilter, SavedViewsMenu, TableActions, type FilterState } from "../../components/filter-row";
 import { Download } from "lucide-react";
 import { useResource } from "../../app/useResource";
-import { Button, DataTable, EditableCell, LoadingSkeleton, PageHeader, Section, ErrorText } from "../../components/shared";
+import { Button, DataTable, EditableCell, FilterBar, LoadingSkeleton, PageHeader, SearchInput, Section, ErrorText } from "../../components/shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import { salesApi } from "../../services/sales";
 import { proposalsApi } from "../../services/proposals";
@@ -18,16 +19,19 @@ import { usePermissions } from "../../app/permissions";
 import { eventScope } from "../../../shared/policy";
 import "./sales.css";
 import { RoundCheck } from "../../components/ui/round-check";
+import { formatBusinessDate } from "../../../shared/time";
 import { T, useCopy } from "../../app/copy";
 
 const dollars = (cents: number | null) => cents === null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
-const day = (value: string | null) => value ? value.slice(0, 10) : "—";
+// FLOW-734: "Dec 8, 2026", as every date in the app.
+const day = (value: string | null) => value ? formatBusinessDate(value) : "—";
 const download = (name: string, content: string) => {
   const url = URL.createObjectURL(new Blob(["\uFEFF", content], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url; link.download = name; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
+const sameFilter = (a: SalesFilter, b: SalesFilter) => JSON.stringify(salesFilterSchema.parse(a)) === JSON.stringify(salesFilterSchema.parse(b));
 const path = (row: SalesRow) => row.kind === "lead" ? `/events/${row.id}` : row.kind === "client" ? `/clients/${row.id}` : row.kind === "proposal" ? proposalPath(row.id) : `/events/${row.eventId}`;
 // FLOW-709: the Type values in sentence case.
 const salesKinds = ["all", "lead", "client", "event", "proposal"] as const;
@@ -61,55 +65,56 @@ function useProposalEdits(reload: () => unknown) {
 }
 
 export function SalesTracker() {
-  const viewNamePlaceholder = useCopy("sales.sales-tracker.view-name.placeholder", "View name");
+  const searchPlaceholder = useCopy("sales.sales-tracker.search", "Search");
   const data = useResource(["sales", "rows"], salesApi.list);
   const edits = useProposalEdits(() => data.reload());
   const views = useResource(["sales", "views"], salesApi.views);
   const [filter, setFilter] = useState<SalesFilter>(salesFilterSchema.parse({}));
-  const [viewName, setViewName] = useState("");
   const [error, setError] = useState("");
   if (data.error) return <ErrorText message={data.error} />;
   if (!data.data) return <LoadingSkeleton />;
   const rows = filterSalesRows(data.data.rows, filter);
   const owners = [...new Map(data.data.rows.filter((row) => row.ownerId).map((row) => [row.ownerId!, row.owner ?? "Unassigned"] as const)).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const patch = (value: Partial<SalesFilter>) => setFilter({ ...filter, ...value });
+  const filters: FilterState = { value: filter, empty: salesFilterSchema.parse({}), apply: (next) => setFilter(salesFilterSchema.parse(next)) };
   return <>
     <PageHeader pageKey="sales.tracker" title={<T id="sales.sales-tracker.sales-tracker">Sales tracker</T>} subtitle={<T id="sales.sales-tracker.open-leads-clients-events-and">Open leads, clients, events and proposals</T>} />
     {error && <p role="alert">{error}</p>}
     <PageGrid pageKey="sales.tracker">
     <Block id="filters" name="Filters" h={5}>
-    <div className="sales-filters" aria-label="Sales tracker filters">
-      <label><T id="sales.sales-tracker.search">{"Search "}</T><input value={filter.search} onChange={(event) => patch({ search: event.target.value })} /></label>
-      <label><T id="sales.sales-tracker.type">{"Type "}</T><Dropdown value={filter.kind} onChange={(event) => patch({ kind: event.target.value as SalesFilter["kind"] })}>
-        {salesKinds.map((kind) => <option key={kind} value={kind}>{salesKindLabels[kind]}</option>)}
-      </Dropdown></label>
-      <label><T id="sales.sales-tracker.stage">{"Stage "}</T><Dropdown value={filter.stage} onChange={(event) => patch({ stage: event.target.value })}>
-        <option value="">All stages</option>{[...new Set(data.data.rows.map((row) => row.stage))].sort().map((stage) => <option key={stage} value={stage}>{stageLabel(stage)}</option>)}
-      </Dropdown></label>
-      <label><T id="sales.sales-tracker.salesperson">{"Salesperson "}</T><Dropdown value={filter.owner ?? ""} onChange={(event) => patch({ owner: event.target.value || undefined })}>
-        <option value="">All salespeople</option>{owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-      </Dropdown></label>
-      <label><T id="sales.sales-tracker.sort">{"Sort "}</T><Dropdown value={filter.sort} onChange={(event) => patch({ sort: event.target.value as SalesFilter["sort"] })}>
-        <option value="activity">Recent activity</option><option value="eventDate">Event date</option><option value="client">Client</option><option value="total">Total</option>
-      </Dropdown></label>
+    {/* FLOW-735: the pill filter bar, Saved views as on Leads (kept on the
+        server, per person), and the table's Export CSV at its right. */}
+    <FilterBar state={filters} actionsOf="sales.sales-tracker.table" views={false}
+      actions={<SavedViewsMenu views={views.data ?? []} current={views.data?.find((view) => sameFilter(view.filter, filter))?.id}
+        onPick={(id) => { const view = views.data?.find((item) => item.id === id); if (view) setFilter(view.filter); }}
+        onSave={async (name) => {
+          try { const view = await salesApi.saveView(name.trim().slice(0, 80), filter); views.reload(); return view.id; }
+          catch (cause) { setError((cause as Error).message); }
+        }}
+        onDelete={async (id) => { try { await salesApi.deleteView(id); views.reload(); } catch (cause) { setError((cause as Error).message); } }} />}>
+      <SearchInput value={filter.search} onChange={(search) => patch({ search })} placeholder={searchPlaceholder} copyId="sales.sales-tracker.search" />
+      <LayoutItem id="sales.sales-tracker.type-filter" name="Type"><Dropdown variant="filter" aria-label="Type" value={filter.kind} className={filter.kind !== "all" ? "is-filtering" : undefined}
+        options={salesKinds.map((kind) => ({ value: kind, label: kind === "all" ? <T id="sales.sales-tracker.all-types">All types</T> : salesKindLabels[kind] }))}
+        onValueChange={(kind) => patch({ kind: kind as SalesFilter["kind"] })} /></LayoutItem>
+      <LayoutItem id="sales.sales-tracker.stage-filter" name="Stage"><Dropdown variant="filter" aria-label="Stage" value={filter.stage} className={filter.stage ? "is-filtering" : undefined}
+        options={[{ value: "", label: <T id="sales.sales-tracker.all-stages">All stages</T> },
+          ...[...new Set(data.data.rows.map((row) => row.stage))].sort().map((stage) => ({ value: stage, label: stageLabel(stage) }))]}
+        onValueChange={(stage) => patch({ stage })} /></LayoutItem>
+      <LayoutItem id="sales.sales-tracker.salesperson-filter" name="Salesperson"><Dropdown variant="filter" aria-label="Salesperson" value={filter.owner ?? ""} className={filter.owner ? "is-filtering" : undefined}
+        options={[{ value: "", label: <T id="sales.sales-tracker.all-salespeople">All salespeople</T> }, ...owners.map(([id, name]) => ({ value: id, label: name }))]}
+        onValueChange={(owner) => patch({ owner: owner || undefined })} /></LayoutItem>
+      <LayoutItem id="sales.sales-tracker.sort-filter" name="Sort"><Dropdown variant="filter" aria-label="Sort" value={filter.sort}
+        options={[{ value: "activity", label: <T id="sales.sales-tracker.sort-activity">Sort: Recent activity</T> }, { value: "eventDate", label: <T id="sales.sales-tracker.sort-event-date">Sort: Event date</T> },
+          { value: "client", label: <T id="sales.sales-tracker.sort-client">Sort: Client</T> }, { value: "total", label: <T id="sales.sales-tracker.sort-total">Sort: Total</T> }]}
+        onValueChange={(sort) => patch({ sort: sort as SalesFilter["sort"] })} /></LayoutItem>
       {/* FLOW-709: a checkbox with its label beside it. */}
-      <label className="sales-filter-check"><RoundCheck checked={filter.history} onChange={(event) => patch({ history: event.target.checked })} /><T id="sales.sales-tracker.include-finished-and-lost-events">{" Include finished and lost events"}</T></label>
-    </div>
-    </Block>
-    <Block id="views" name="Saved views" h={3}>
-    <div className="sales-actions">
-      <label><T id="sales.sales-tracker.saved-views">{"Saved views "}</T><Dropdown aria-label="Saved views" value="" onChange={(event) => { const view = views.data?.find((item) => item.id === event.target.value); if (view) setFilter(view.filter); }}>
-        <option value="">Choose a view</option>{views.data?.map((view) => <option key={view.id} value={view.id}>{view.name}</option>)}
-      </Dropdown></label>
-      <input aria-label="New view name" placeholder={viewNamePlaceholder} data-copy-id="sales.sales-tracker.view-name.placeholder" maxLength={80} value={viewName} onChange={(event) => setViewName(event.target.value)} />
-      <Button disabled={!viewName.trim()} onClick={async () => { try { await salesApi.saveView(viewName.trim(), filter); setViewName(""); views.reload(); } catch (cause) { setError((cause as Error).message); } }}><T id="sales.sales-tracker.save-view">Save view</T></Button>
-      {views.data?.map((view) => <Button key={view.id} variant="destructive" onClick={async () => { try { await salesApi.deleteView(view.id); views.reload(); } catch (cause) { setError((cause as Error).message); } }}><T id="sales.sales-tracker.delete" values={{ name: view.name }}>{"Delete {name}"}</T></Button>)}
-    </div>
+      <label className="checkbox-filter"><RoundCheck checked={filter.history} onChange={(event) => patch({ history: event.target.checked })} /><T id="sales.sales-tracker.include-finished-and-lost-events">{" Include finished and lost events"}</T></label>
+    </FilterBar>
     </Block>
     <Block id="table" name="Sales table" h={24}>
     {/* FLOW-596: the Data table look, sorting and the pager. */}
     <Section title={<T id="sales.sales-tracker.rows" values={{ rowsCount: rows.length }}>{"{rowsCount} rows"}</T>}>
-      {/* FLOW-709: Export CSV in the table's toolbar, not floating above the filters. */}
+      {/* FLOW-709: Export CSV in the table's toolbar (the filter row's right end). */}
       <TableActions table="sales.sales-tracker.table">
         <Button variant="outline" disabled={!rows.length} onClick={() => download("sales-tracker.csv", salesCsv(rows))}><Download size={16} /><T id="sales.sales-tracker.export-csv">Export CSV</T></Button>
       </TableActions>
@@ -159,7 +164,8 @@ export function SalesReports() {
     <PageGrid pageKey="sales.reports">
     <Block id="actions" name="Dates and export" h={4}>
     <p><Link to="/sales/analytics"><T id="sales.sales-reports.sales-tracker">← Sales tracker</T></Link></p>
-    <div className="sales-actions"><label><T id="sales.sales-reports.from">{"From "}</T><input aria-label="Report from" type="date" value={from} onChange={(event) => { setFrom(event.target.value); if (to && event.target.value > to) setTo(""); }} /></label><label><T id="sales.sales-reports.to">{"To "}</T><input aria-label="Report to" type="date" value={to} onChange={(event) => { setTo(event.target.value); if (from && event.target.value < from) setFrom(""); }} /></label><Button onClick={() => download("sales-reports.csv", csv)}><T id="sales.sales-reports.export-csv">Export CSV</T></Button></div>
+    {/* FLOW-735: date pills, as on every list page. */}
+    <div className="sales-actions"><DateFilter label={<T id="sales.sales-reports.from">{"From "}</T>} aria-label="Report from" value={from} onChange={(event) => { setFrom(event.target.value); if (to && event.target.value > to) setTo(""); }} /><DateFilter label={<T id="sales.sales-reports.to">{"To "}</T>} aria-label="Report to" value={to} onChange={(event) => { setTo(event.target.value); if (from && event.target.value < from) setFrom(""); }} /><Button onClick={() => download("sales-reports.csv", csv)}><T id="sales.sales-reports.export-csv">Export CSV</T></Button></div>
     </Block>
     <Block id="pipeline" name="Pipeline by proposal stage" h={10} w={6}>
     <Section title={<T id="sales.sales-reports.pipeline-by-proposal-stage">Pipeline by proposal stage</T>}><table className="sales-table"><thead><tr><th><T id="sales.sales-reports.stage">Stage</T></th><th><T id="sales.sales-reports.count">Count</T></th><th><T id="sales.sales-reports.total">Total</T></th></tr></thead><tbody>{report.pipeline.map((row) => <tr key={row.stage}><td><StatusPill status={row.stage} /></td><td>{row.count}</td><td>{dollars(row.totalCents)}</td></tr>)}</tbody></table></Section>

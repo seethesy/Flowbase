@@ -183,7 +183,7 @@ export function VendorList() {
         <Allowed action="inventory.write">
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
-            <T id="vendors.vendor-list.new-vendor">New Vendor</T>
+            <T id="vendors.vendor-list.new-vendor">New vendor</T>
           </Button>
         </Allowed>
       </InventoryHeading>

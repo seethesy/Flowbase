@@ -291,7 +291,7 @@ export function ClientList() {
         <Allowed action="clients.write">
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
-            <T id="clients.client-list.new-client">New Client</T>
+            <T id="clients.client-list.new-client">New client</T>
           </Button>
         </Allowed>
       </PageHeader>

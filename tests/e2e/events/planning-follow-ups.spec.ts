@@ -28,7 +28,7 @@ test("booking the event runs the preparation steps and creates a BEO", async ({ 
   await status.click();
   await page.getByRole("listbox").last().getByRole("option", { name: "Closed", exact: true }).click();
   // No proposal was sent on record, so the move asks first (FLOW-395).
-  await page.getByRole("alertdialog").getByRole("button", { name: "Already Sent" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Already sent" }).click();
   await expect(status).toHaveAttribute("data-value", "closed");
   await browserDb(async (db) => {
     const registry = createJobRegistry();

@@ -30,11 +30,15 @@ test("Past Events splits past events into Past and Lost, newest first", async ({
   });
   await page.goto("/#/sales/past-events");
   // FLOW-662: each title is an event bubble (a link to the event).
-  await expect(page.getByRole("tab", { name: "Past" })).toHaveAttribute("aria-selected", "true");
+  // FLOW-732: one tab row (Sales'); Past or Lost is the Show filter.
+  await expect(page.getByRole("tab", { name: /^(Past|Lost)$/ })).toHaveCount(0);
+  const show = page.getByRole("combobox", { name: "Show", exact: true });
+  await expect(show).toHaveText(/Past/);
   const titles = page.locator("tbody tr").getByRole("link", { name: /^(Older finished|Newer closed|Never closed|Marked lost|Upcoming closed)$/ });
   await expect(titles).toHaveText(["Newer closed", "Older finished"]);
 
-  await page.getByRole("tab", { name: "Lost" }).click();
+  await show.click();
+  await page.getByRole("option", { name: "Lost", exact: true }).click();
   await expect(page).toHaveURL(/#\/sales\/past-events\?view=lost$/);
   await expect(titles).toHaveText(["Marked lost", "Never closed"]);
 });

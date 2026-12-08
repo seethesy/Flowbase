@@ -1,5 +1,5 @@
 import { TrailBackLink } from "../../app/navigation-trail";
-import { useFilterSet } from "../../components/filter-row";
+import { DateFilter, useFilterSet } from "../../components/filter-row";
 import { useState } from "react";
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { useNavigate } from "react-router-dom";
@@ -26,7 +26,6 @@ import { useResource } from "../../app/useResource";
 import {
   DataTable,
   FilterBar,
-  FormField,
   KpiCard,
   LoadingSkeleton,
   PageHeader,
@@ -174,20 +173,13 @@ export function LeadDashboardPage() {
       <PageGrid pageKey="leads.dashboard">
       <Block id="totals" name="Totals" h={8}>
       <FilterBar state={filters} views={false}>
-        <FormField label={<T id="lead-dashboard.lead-dashboard-page.from">From</T>}>
-          <input
-            type="date"
-            value={range.from ?? data?.from ?? ""}
-            onChange={(e) => setRange((current) => ({ ...current, from: e.target.value || undefined }))}
-          />
-        </FormField>
-        <FormField label={<T id="lead-dashboard.lead-dashboard-page.to">To</T>}>
-          <input
-            type="date"
-            value={range.to ?? data?.to ?? ""}
-            onChange={(e) => setRange((current) => ({ ...current, to: e.target.value || undefined }))}
-          />
-        </FormField>
+        {/* FLOW-735: date pills, as on every list page. */}
+        <DateFilter label={<T id="lead-dashboard.lead-dashboard-page.from">From</T>}
+          value={range.from ?? data?.from ?? ""}
+          onChange={(e) => setRange((current) => ({ ...current, from: e.target.value || undefined }))} />
+        <DateFilter label={<T id="lead-dashboard.lead-dashboard-page.to">To</T>}
+          value={range.to ?? data?.to ?? ""}
+          onChange={(e) => setRange((current) => ({ ...current, to: e.target.value || undefined }))} />
       </FilterBar>
       {dashboard.error ? (
         <ErrorText message={dashboard.error} />

@@ -119,7 +119,7 @@ export function useUnsentCheck(): { check: (eventId: string, to: string, proceed
             proceed({});
           }}
         >
-          <T id="events.unsent-alert.already-sent">Already Sent</T>
+          <T id="events.unsent-alert.already-sent">Already sent</T>
         </Button>
         <Button
           onClick={() => {

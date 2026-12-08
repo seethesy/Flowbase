@@ -110,7 +110,7 @@ export function VenueList() {
         <Allowed action="venues.write">
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
-            <T id="venues.venue-list.new-venue">New Venue</T>
+            <T id="venues.venue-list.new-venue">New venue</T>
           </Button>
         </Allowed>
       </PageHeader>

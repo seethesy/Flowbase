@@ -2,7 +2,7 @@ import { test, expect } from "../auth-fixture";
 
 test("Admin creates a category and type inside the New Item form and saves both", async ({ page }) => {
   await page.goto("/#/inventory");
-  await page.getByRole("button", { name: "New Item", exact: true }).click();
+  await page.getByRole("button", { name: "New item", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Item *").fill("Synthetic rental item");
   const category = dialog.getByRole("combobox", { name: "Category", exact: true });

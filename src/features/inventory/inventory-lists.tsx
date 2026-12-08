@@ -368,13 +368,12 @@ export function InventoryList() {
         {actor && (can("inventory.write") || can("inventory.changes.request")) && (
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
-            <T id="inventory-lists.inventory-list.new-item">New Item</T>
+            <T id="inventory-lists.inventory-list.new-item">New item</T>
           </Button>
         )}
       </InventoryHeading>
       <PageGrid pageKey="inventory.list">
         <Block id="list" name="List" h={24}>
-          <div className="section-heading"><h2><T id="inventory-lists.inventory-list.table-title">Inventory</T></h2></div>
           <FilterBar table="inventory-lists.inventory-list" state={filters}>
             <ClassificationFilters kind="master" categoryId={categoryId} typeId={typeId} onCategory={setCategoryId} onType={setTypeId} />
             <MultiFilter label="Vendor" value={vendor} onChange={setVendor}
@@ -397,6 +396,10 @@ export function InventoryList() {
           ) : (
             <>
               <DataTable selection={selection} copyKey="inventory-lists.inventory-list"
+                empty={{
+                  title: <T id="inventory-lists.inventory-list.empty">No inventory items yet</T>,
+                  description: <T id="inventory-lists.inventory-list.empty-description">Rentals, decor, supplies and the services you sell go here. Add the first with New item.</T>,
+                }}
                 data={data}
                 columns={columns}
                 onRow={(item) => navigate(`/inventory/${item.id}`)}
@@ -405,10 +408,8 @@ export function InventoryList() {
                 exportAll={items.loadAll}
                 paging={items}
                 search={search}
+                tip={<T id="inventory-lists.inventory-list.click-a-cell-to-edit">{"Click a cell to edit it (On hand changes through a stock count; Unit cost comes from receiving). Category and Type dropdowns let Admins add new ones. Drag, Shift+click or Ctrl/Cmd+click to select; Delete or Ctrl+Z."}</T>}
               />
-              <p className="table-hint">
-                <T id="inventory-lists.inventory-list.click-a-cell-to-edit">{"Click a cell to edit it (On hand changes through a stock count; Unit cost comes from receiving). Category and Type dropdowns let Admins add new ones. Drag, Shift+click or Ctrl/Cmd+click to select; Delete or Ctrl+Z."}</T>
-              </p>
             </>
           )}
         </Block>
@@ -589,7 +590,7 @@ export function IngredientList() {
         <Allowed action="recipes.write">
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
-            <T id="inventory-lists.ingredient-list.new-ingredient">New Ingredient</T>
+            <T id="inventory-lists.ingredient-list.new-ingredient">New ingredient</T>
           </Button>
         </Allowed>
       </KitchenHeading>
@@ -605,12 +606,9 @@ export function IngredientList() {
             />
             <MultiFilter label="Category" options={categories.map((option) => ({ value: option, label: option }))} value={category} onChange={setCategory} />
             <ClassificationFilters kind="ingredient" categoryId={categoryId} typeId={typeId} onCategory={setCategoryId} onType={setTypeId} />
-            <input
-              aria-label="Vendor"
-              placeholder={vendorPlaceholder} data-copy-id="inventory-lists.ingredient-list.vendor.placeholder"
-              value={vendor}
-              onChange={(e) => setVendor(e.target.value)}
-            />
+            {/* FLOW-735: a text filter is a fixed-width search pill. */}
+            <SearchInput className="filter-search-pill" value={vendor} onChange={setVendor}
+              placeholder={vendorPlaceholder} copyId="inventory-lists.ingredient-list.vendor.placeholder" />
             <SectionFilter
               value={sectionId}
               onChange={setSectionId}
@@ -635,6 +633,10 @@ export function IngredientList() {
             <LoadingSkeleton />
           ) : (
           <DataTable search={false} copyKey="inventory-lists.ingredient-list"
+            empty={{
+              title: <T id="inventory-lists.ingredient-list.empty">No ingredients yet</T>,
+              description: <T id="inventory-lists.ingredient-list.empty-description">Ingredients are what the kitchen buys and stores for recipes. Add the first with New ingredient.</T>,
+            }}
             selection={{
               rowId: (row) => row.id,
               ...deletable,
@@ -843,7 +845,7 @@ export function BarList() {
         <Allowed action="inventory.write">
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
-            <T id="inventory-lists.bar-list.new-bar-item">New Bar Item</T>
+            <T id="inventory-lists.bar-list.new-bar-item">New bar item</T>
           </Button>
         </Allowed>
       </InventoryHeading>
@@ -851,7 +853,9 @@ export function BarList() {
       <PageGrid pageKey="inventory.bar">
         <Block id="list" name="List" h={24}>
           <FilterBar table="inventory-lists.bar-list" state={filters}>
-            <SearchInput
+            {/* FLOW-735: the name search is a fixed-width pill too, so the
+                filters take as little of the row as they can. */}
+            <SearchInput className="filter-search-pill"
               value={search}
               onChange={setSearch}
               placeholder={searchNameOrBrandPlaceholder} copyId="inventory-lists.bar-list.search-name-or-brand.placeholder"
@@ -865,12 +869,9 @@ export function BarList() {
               }} />
             <MultiFilter label="Subcategory" options={subcategoriesOf(category)} value={subcategory} onChange={setSubcategory} />
             <MultiFilter label="Tier" options={barTierSchema.options.map((option) => ({ value: option, label: barTierLabels[option] }))} value={tier} onChange={setTier} />
-            <input
-              aria-label="Distributor"
-              placeholder={distributorPlaceholder} data-copy-id="inventory-lists.bar-list.distributor.placeholder"
-              value={distributor}
-              onChange={(e) => setDistributor(e.target.value)}
-            />
+            {/* FLOW-735: a text filter is a fixed-width search pill. */}
+            <SearchInput className="filter-search-pill" value={distributor} onChange={setDistributor}
+              placeholder={distributorPlaceholder} copyId="inventory-lists.bar-list.distributor.placeholder" />
             <label className="checkbox-filter">
               <RoundCheck
                 checked={belowPar}
@@ -888,6 +889,10 @@ export function BarList() {
             <LoadingSkeleton />
           ) : (
           <DataTable search={false} copyKey="inventory-lists.bar-list"
+            empty={{
+              title: <T id="inventory-lists.bar-list.empty">No bar items yet</T>,
+              description: <T id="inventory-lists.bar-list.empty-description">Bar items are drinks and mixers you serve at events. Add the first with New bar item.</T>,
+            }}
             selection={{
               rowId: (row) => row.id,
               ...deletable,

@@ -106,6 +106,6 @@ test("moving to P Sent before the proposal is sent asks first: Dismiss keeps the
   await expect(alert).toHaveCount(0);
   await expect(status).toHaveAttribute("data-value", "pitching");
   await choosePSent();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Already Sent" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Already sent" }).click();
   await expect(status).toHaveAttribute("data-value", "p_sent");
 });

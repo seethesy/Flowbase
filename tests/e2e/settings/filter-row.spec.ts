@@ -107,7 +107,8 @@ test("AC2, AC3, AC5 on Inventory › Bar: two categories, Clear resets search an
   expect(options.length).toBeGreaterThanOrEqual(2);
   await choose(category, options.slice(0, 2));
   await expect(category).toHaveText("Category · 2");
-  const search = filterRow.locator(".search-input input");
+  // The name search, not the Distributor pill (FLOW-735).
+  const search = filterRow.getByPlaceholder("Search name or brand…");
   await search.fill("Synthetic");
   await expect(clear).toBeEnabled();
   // One click resets the search and every filter.

@@ -79,7 +79,7 @@ test("FLOW-576 AC4, AC5: no Structure or Words panel anywhere; words are still e
     await expect(page.getByRole("tabpanel", { name: `${name} panel` })).toHaveCount(0);
     await expect(page.getByRole("complementary", { name: `${name} panel` })).toHaveCount(0);
   }
-  await page.locator(".page-zoom").getByText("New Bar Item", { exact: true }).dblclick();
+  await page.locator(".page-zoom").getByText("New bar item", { exact: true }).dblclick();
   await expect(page.getByRole("dialog", { name: "Edit text" })).toBeVisible();
 });
 

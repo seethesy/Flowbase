@@ -48,7 +48,7 @@ test("the Order tab lists order lists and what each list needs reordered (FLOW-2
   await expect(page.locator("#reorder-bar").getByRole("row", { name: /Synthetic spirit/ })).toBeVisible();
   await expect(page.locator("#kitchen")).toContainText("Nothing needs reordering");
 
-  await page.getByRole("button", { name: "+ New order list" }).click();
+  await page.getByRole("button", { name: "New order list", exact: true }).click();
   await page.getByRole("dialog", { name: "New order list" }).getByRole("button", { name: "Build list" }).click();
   await expect(page).toHaveURL(/#\/inventory\/orders\/[0-9a-f-]{36}$/);
   await page.goto("/#/inventory/order");

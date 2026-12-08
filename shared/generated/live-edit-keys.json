@@ -458,6 +458,10 @@
     "dashboard.home.my-leads": [],
     "dashboard.home.my-tasks": [],
     "dashboard.home.no-event": [],
+    "dashboard.home.no-leads": [],
+    "dashboard.home.no-tasks": [],
+    "dashboard.home.no-upcoming-events": [],
+    "dashboard.home.no-working-staff": [],
     "dashboard.home.pick-up": [],
     "dashboard.home.position": [],
     "dashboard.home.review-approvals": [],
@@ -1829,6 +1833,8 @@
     "inventory-lists.bar-list.below-par": [],
     "inventory-lists.bar-list.below-par-only": [],
     "inventory-lists.bar-list.distributor.placeholder": [],
+    "inventory-lists.bar-list.empty": [],
+    "inventory-lists.bar-list.empty-description": [],
     "inventory-lists.bar-list.new-bar-item": [],
     "inventory-lists.bar-list.not-changed": [
       "names"
@@ -1839,6 +1845,8 @@
     "inventory-lists.bulk-vendor.vendor-name.placeholder": [],
     "inventory-lists.ingredient-list.below-par": [],
     "inventory-lists.ingredient-list.below-par-only": [],
+    "inventory-lists.ingredient-list.empty": [],
+    "inventory-lists.ingredient-list.empty-description": [],
     "inventory-lists.ingredient-list.ingredients-2": [],
     "inventory-lists.ingredient-list.new-ingredient": [],
     "inventory-lists.ingredient-list.not-changed": [
@@ -1849,6 +1857,8 @@
     "inventory-lists.ingredient-list.vendor.placeholder": [],
     "inventory-lists.inventory-list.below-par-only": [],
     "inventory-lists.inventory-list.click-a-cell-to-edit": [],
+    "inventory-lists.inventory-list.empty": [],
+    "inventory-lists.inventory-list.empty-description": [],
     "inventory-lists.inventory-list.items-3": [],
     "inventory-lists.inventory-list.move-to-storage": [],
     "inventory-lists.inventory-list.new-item": [],
@@ -1857,7 +1867,6 @@
     "inventory-lists.inventory-list.skipped": [
       "names"
     ],
-    "inventory-lists.inventory-list.table-title": [],
     "inventory-order.order-tab.approvals": [],
     "inventory-order.reorder.add-to-order-list": [],
     "inventory-order.reorder.added": [],
@@ -1993,13 +2002,14 @@
     "invoices.add-adjustment": [],
     "invoices.add-line": [],
     "invoices.adjustments": [],
-    "invoices.all": [],
+    "invoices.all-statuses": [],
     "invoices.amount": [],
     "invoices.cancel": [],
     "invoices.client": [],
     "invoices.date": [],
     "invoices.description": [],
     "invoices.empty": [],
+    "invoices.empty-description": [],
     "invoices.event": [],
     "invoices.filter": [],
     "invoices.glance.after-paid": [
@@ -2249,6 +2259,8 @@
     "leads.contracts.open-file": [],
     "leads.contracts.signed": [],
     "leads.contracts.title": [],
+    "leads.financials.empty": [],
+    "leads.financials.empty-link": [],
     "leads.inbox.all-owners": [],
     "leads.inbox.all-sources": [],
     "leads.inbox.assign-selected": [],
@@ -2610,6 +2622,8 @@
     "payroll.pay-exceptions.pay-exceptions": [],
     "payroll.pay-exceptions.remove": [],
     "payroll.payroll-page.from": [],
+    "payroll.payroll-page.no-rates": [],
+    "payroll.payroll-page.no-rates-link": [],
     "payroll.payroll-page.pay": [],
     "payroll.payroll-page.pay-rates-hours": [],
     "payroll.payroll-page.payroll": [],
@@ -3212,7 +3226,6 @@
     "sales.corporate.title": [],
     "sales.industry.title": [],
     "sales.lost-events.subtitle": [],
-    "sales.lost-events.title": [],
     "sales.overview.booked-events": [],
     "sales.overview.booked-this-month": [],
     "sales.overview.booked-value": [
@@ -3234,6 +3247,9 @@
     "sales.overview.pipeline-value": [],
     "sales.overview.see-all-leads": [],
     "sales.overview.waiting-on-reply": [],
+    "sales.past-events-views.lost": [],
+    "sales.past-events-views.past": [],
+    "sales.past-events.show": [],
     "sales.past-events.subtitle": [],
     "sales.past-events.title": [],
     "sales.pipeline.title": [],
@@ -3289,9 +3305,9 @@
     "sales.sales-reports.win-rate-by-lead-source": [],
     "sales.sales-reports.win-rate-by-salesperson": [],
     "sales.sales-reports.wins": [],
-    "sales.sales-tracker.delete": [
-      "name"
-    ],
+    "sales.sales-tracker.all-salespeople": [],
+    "sales.sales-tracker.all-stages": [],
+    "sales.sales-tracker.all-types": [],
     "sales.sales-tracker.export-csv": [],
     "sales.sales-tracker.include-finished-and-lost-events": [],
     "sales.sales-tracker.open-leads-clients-events-and": [],
@@ -3300,14 +3316,11 @@
     ],
     "sales.sales-tracker.rows-label": [],
     "sales.sales-tracker.sales-tracker": [],
-    "sales.sales-tracker.salesperson": [],
-    "sales.sales-tracker.save-view": [],
-    "sales.sales-tracker.saved-views": [],
     "sales.sales-tracker.search": [],
-    "sales.sales-tracker.sort": [],
-    "sales.sales-tracker.stage": [],
-    "sales.sales-tracker.type": [],
-    "sales.sales-tracker.view-name.placeholder": [],
+    "sales.sales-tracker.sort-activity": [],
+    "sales.sales-tracker.sort-client": [],
+    "sales.sales-tracker.sort-event-date": [],
+    "sales.sales-tracker.sort-total": [],
     "sales.time-tracking.title": [],
     "schedule-availability.available": [],
     "schedule-availability.column.staff": [],
@@ -3671,6 +3684,7 @@
     "shared.data-table.items": [],
     "shared.data-table.no-match": [],
     "shared.data-table.no-match-description": [],
+    "shared.data-table.nothing-yet": [],
     "shared.data-table.of": [
       "first",
       "label",
@@ -3716,6 +3730,7 @@
     "shared.filter-row.view-name": [],
     "shared.fold-all.collapse": [],
     "shared.fold-all.expand": [],
+    "shared.info-tip.label": [],
     "shared.loading.default": [],
     "shared.no-access.ask-admin": [],
     "shared.no-access.back": [],
@@ -3804,9 +3819,8 @@
       "version"
     ],
     "sops.sop-library.all-categories.placeholder": [],
-    "sops.sop-library.category": [],
-    "sops.sop-library.find-a-procedure": [],
     "sops.sop-library.new-sop": [],
+    "sops.sop-library.no-sops-description": [],
     "sops.sop-library.no-sops-found": [],
     "sops.sop-library.procedures": [],
     "sops.sop-library.search-sops": [],
@@ -4247,17 +4261,12 @@
     "task-lists.task-dashboard-page.you-don-t-oversee-any": [],
     "task-lists.task-dashboard-page.your-tasks-and-the-ones": [],
     "task-lists.task-list.all-tasks": [],
-    "task-lists.task-list.delete-view": [
-      "name"
-    ],
     "task-lists.task-list.every-open-task-on-the": [],
     "task-lists.task-list.include-done": [],
     "task-lists.task-list.manager-filter": [],
-    "task-lists.task-list.name-these-filters-to-save.placeholder": [],
     "task-lists.task-list.new-task": [],
     "task-lists.task-list.no-tasks": [],
     "task-lists.task-list.no-tasks-match-these-filters": [],
-    "task-lists.task-list.save-view": [],
     "task-lists.task-list.tasks": [],
     "task-lists.task-list.team-tasks": [],
     "task-lists.task-list.your-tasks-and-the-open": [],
@@ -4693,7 +4702,6 @@
     "recipes.tag-choices.",
     "sales.analytics.",
     "sales.network.",
-    "sales.past-events-views.",
     "sales.sales-tracker.kind.",
     "sales.sales-tracker.table.",
     "settings.categories.",
@@ -5247,12 +5255,6 @@
       ],
       "fieldCards": []
     },
-    "sales.lost-events": {
-      "blocks": [
-        "table"
-      ],
-      "fieldCards": []
-    },
     "sales.overview": {
       "blocks": [
         "needs-action",
@@ -5297,8 +5299,7 @@
     "sales.tracker": {
       "blocks": [
         "filters",
-        "table",
-        "views"
+        "table"
       ],
       "fieldCards": []
     },
@@ -5419,8 +5420,7 @@
     },
     "sops.library": {
       "blocks": [
-        "procedures",
-        "search"
+        "procedures"
       ],
       "fieldCards": []
     },

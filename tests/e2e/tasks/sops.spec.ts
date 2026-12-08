@@ -7,8 +7,10 @@ import { sops, tasks } from "../../../worker/db/schema";
 test("creates, links, and opens an SOP from a task (FLOW-139)", async ({ page }) => {
   await page.goto("/#/sops");
   await page.getByRole("link", { name: "New SOP" }).click();
-  await page.getByLabel("Title").fill("Truck loading procedure");
-  await page.getByLabel("Category").fill("Production");
+  // The form's fields, not the SOP table's column headers (FLOW-735: the
+  // table shows even with no SOPs).
+  await page.getByRole("textbox", { name: "Title" }).fill("Truck loading procedure");
+  await page.getByRole("textbox", { name: "Category" }).fill("Production");
   await page.getByRole("textbox", { name: "SOP content" }).fill("Verify every crate against the manifest.");
   await page.getByRole("button", { name: "Save SOP" }).click();
   await expect(page.getByRole("heading", { name: "Truck loading procedure" })).toBeVisible();

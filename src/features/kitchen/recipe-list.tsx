@@ -16,7 +16,7 @@ import { Button, DataTable, FilterBar, LoadingSkeleton, SearchInput, ErrorText }
 import { centsLabel, quantityLabel } from "../inventory/inventory-labels";
 import { useArchivedMarks, useListLabels } from "../common/list-fields";
 import { KitchenHeading } from "./kitchen-screen";
-import { RowLinkHint } from "../../components/shared/row-link";
+import { rowLinkTip } from "../../components/shared/row-link";
 import { useBackState } from "../../app/back-state";
 import { weekday } from "../events/calendar-entries";
 import { RoundCheck } from "../../components/ui/round-check";
@@ -180,7 +180,7 @@ export function RecipeList() {
         <Allowed action="recipes.write">
           <Button onClick={() => setCreate(true)}>
             <Plus size={16} />
-            <T id="recipes.recipe-list.new-recipe">New Recipe</T>
+            <T id="recipes.recipe-list.new-recipe">New recipe</T>
           </Button>
         </Allowed>
       </KitchenHeading>
@@ -215,12 +215,9 @@ export function RecipeList() {
           columns={columns}
           rowHref={(recipe) => `/recipes/${recipe.id}`}
           label={<T id="recipes.recipe-list.recipes-2">recipes</T>}
+          tip={<><T id="recipes.recipe-list.click-a-cell-to-edit">{"Click a cell to edit it; ingredients, allergens and cost are edited on the recipe (cost is calculated). Drag or Shift+click to select; Delete or Ctrl+Z."}</T> {rowLinkTip}</>}
         />
       )}
-      <p className="table-hint">
-        <T id="recipes.recipe-list.click-a-cell-to-edit">{"Click a cell to edit it; ingredients, allergens and cost are edited on the recipe (cost is calculated). Drag or Shift+click to select; Delete or Ctrl+Z."}</T>
-      </p>
-      <RowLinkHint />
       </Block>
       </PageGrid>
       {create && (

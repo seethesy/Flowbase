@@ -1,10 +1,12 @@
 import { Block, PageGrid } from "../../app/live-edit/page-grid";
+import { LayoutItem } from "../../app/live-edit/layout-row";
 import { usePermissions } from "../../app/permissions";
 import { usePagedList, usePagedSearch } from "../../app/paging";
-import { T } from "../../app/copy";
+import { T, useCopy } from "../../app/copy";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ErrorText, LoadingSkeleton, PageHeader, Tabs } from "../../components/shared";
+import { ErrorText, FilterBar, LoadingSkeleton, PageHeader, Tabs } from "../../components/shared";
+import { Dropdown } from "../../components/ui/Dropdown";
 import { eventsApi } from "../../services/core";
 import type { EventPeriod } from "../../../shared/core-records";
 import { MarketingAnalytics, NothingYet } from "../home/heading-overview";
@@ -35,36 +37,32 @@ function PeriodEvents({ period }: { period: EventPeriod }) {
     </>;
 }
 
-function PastEventsView() {
+// FLOW-731: one page and one tab row. Past or Lost is a filter in the table's
+// filter row (?view=lost keeps old links working), beside Export CSV.
+export function PastEventsPage() {
+  const [params, setParams] = useSearchParams();
+  const period: EventPeriod = params.get("view") === "lost" ? "lost" : "past";
+  const showLabel = useCopy("sales.past-events.show", "Show");
   return (
     <>
       <PageHeader pageKey="sales.past-events" title={<T id="sales.past-events.title">Past events</T>}
-        subtitle={<T id="sales.past-events.subtitle">Events dated before today that reached Closed, newest first.</T>} />
+        subtitle={period === "past"
+          ? <T id="sales.past-events.subtitle">Events dated before today that reached Closed, newest first.</T>
+          : <T id="sales.lost-events.subtitle">Events dated before today that never reached Closed or were marked Lost, newest first.</T>} />
       <PageGrid pageKey="sales.past-events">
-        <Block id="table" name="Past events table" h={24}><PeriodEvents period="past" /></Block>
+        <Block id="table" name="Past events table" h={24}>
+          <FilterBar actionsOf="events.event-table" views={false}>
+            <LayoutItem id="sales.past-events.show-filter" name="Show"><Dropdown variant="filter" aria-label={showLabel} value={period} className={period === "lost" ? "is-filtering" : undefined}
+              options={[
+                { value: "past", label: <T id="sales.past-events-views.past">Past</T> },
+                { value: "lost", label: <T id="sales.past-events-views.lost">Lost</T> },
+              ]}
+              onValueChange={(next) => setParams(next === "lost" ? { view: "lost" } : {})} /></LayoutItem>
+          </FilterBar>
+          <PeriodEvents key={period} period={period} />
+        </Block>
       </PageGrid>
     </>
-  );
-}
-
-function LostEventsView() {
-  return (
-    <>
-      <PageHeader pageKey="sales.lost-events" title={<T id="sales.lost-events.title">Lost events</T>}
-        subtitle={<T id="sales.lost-events.subtitle">Events dated before today that never reached Closed or were marked Lost, newest first.</T>} />
-      <PageGrid pageKey="sales.lost-events">
-        <Block id="table" name="Lost events table" h={24}><PeriodEvents period="lost" /></Block>
-      </PageGrid>
-    </>
-  );
-}
-
-export function PastEventsPage() {
-  return (
-    <SubPages copyKey="sales.past-events-views" views={[
-      { view: "past", name: "Past", page: <PastEventsView /> },
-      { view: "lost", name: "Lost", page: <LostEventsView /> },
-    ]} />
   );
 }
 

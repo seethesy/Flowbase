@@ -18,7 +18,7 @@ it("hides venue creation while keeping the readable list", async () => {
   );
   expect(await screen.findByText("0 venues")).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "New Venue" }),
+    screen.queryByRole("button", { name: "New venue" }),
   ).not.toBeInTheDocument();
 });
 it("keeps lead assignment out of the salesperson's inbox", async () => {

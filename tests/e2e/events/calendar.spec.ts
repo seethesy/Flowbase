@@ -42,7 +42,7 @@ test("draws events at Negotiation or later as chips at their New York times, mon
   await expect(page.locator(".calendar-events-table").getByRole("row", { name: /Lost dinner/ })).toContainText("Lost");
   // The Status filter offers the calendar's statuses (FLOW-354, FLOW-373).
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
-  await expect(page.getByRole("listbox").last().getByRole("option")).toHaveText(["Pending", "Confirmed", "Done", "Lost"]);
+  await expect(page.getByRole("listbox").last().getByRole("option")).toHaveText(["Pending", "Closed", "Done", "Lost"]);
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Next month" }).click();
@@ -191,7 +191,7 @@ test("the events table lists the events in view and follows navigation and filte
 
   await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["Pending"]);
   await expect(table.getByRole("row", { name: /Fall gala/ })).toHaveCount(0);
-  await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["Pending", "Confirmed"]);
+  await choose(page.getByRole("combobox", { name: "Status", exact: true }), ["Pending", "Closed"]);
   await expect(row).toBeVisible();
   await choose(page.getByRole("combobox", { name: "Owner", exact: true }), [salesperson.id]);
   await expect(row).toBeVisible();
@@ -199,7 +199,7 @@ test("the events table lists the events in view and follows navigation and filte
   await page.reload();
   await expect(row).toBeVisible();
   // FLOW-614: a row opens the event's page; its name is a real link.
-  await expect(row.getByRole("link", { name: /Confirmed/ })).toHaveAttribute("href", `#/events/${fallGala().id}`);
+  await expect(row.getByRole("link", { name: /Closed/ })).toHaveAttribute("href", `#/events/${fallGala().id}`);
   await row.getByRole("cell").nth(2).click();
   await expect(page).toHaveURL(new RegExp(`#/events/${fallGala().id}$`));
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -589,10 +589,10 @@ test("the filters sit inside the calendar organizer above the toolbar, uncrowded
   await expectNoCrowding(page.getByTestId("calendar-next-week"));
 });
 
-// FLOW-354: the calendar groups events as Pending, Confirmed, Done (FLOW-692:
+// FLOW-354: the calendar groups events as Pending, Closed (FLOW-737), Done (FLOW-692:
 // Prep went with the Preparation status); FLOW-373: the table shows those
 // statuses (and Lost) and no status line.
-test("groups events into Pending, Confirmed, Done and Lost", async ({ page }) => {
+test("groups events into Pending, Closed, Done and Lost", async ({ page }) => {
   const at = (n: number, title: string, status: "inquiry" | "p_sent" | "negotiation" | "closing" | "finished" | "lost") =>
     ({ ...gala(), id: `e0000000-0000-4000-8000-0000000004f${n}`, title, status });
   await seedRecords({
@@ -606,12 +606,12 @@ test("groups events into Pending, Confirmed, Done and Lost", async ({ page }) =>
   await page.goto("/#/events/overview?date=2026-09-17");
   // FLOW-613: the status legend under the month grid.
   const legend = page.getByTestId("calendar-legend");
-  await expect(legend.locator(".status-pill")).toHaveText(["Pending", "Confirmed", "Done"]);
+  await expect(legend.locator(".status-pill")).toHaveText(["Pending", "Closed", "Done"]);
   const grid = (await page.locator(".calendar-panel.calendar-month").boundingBox())!;
   expect((await legend.boundingBox())!.y).toBeGreaterThanOrEqual(grid.y + grid.height - 1);
   const statuses = page.locator(".calendar-events-table");
   await expect(statuses.getByRole("row", { name: /Closing lunch/ }).locator(".status-pill")).toHaveText("Pending");
-  await expect(statuses.getByRole("row", { name: /Fall gala/ }).locator(".status-pill")).toHaveText("Confirmed");
+  await expect(statuses.getByRole("row", { name: /Fall gala/ }).locator(".status-pill")).toHaveText("Closed");
   await expect(statuses.getByRole("row", { name: /Finished brunch/ }).locator(".status-pill")).toHaveText("Done");
   await expect(statuses.getByRole("row", { name: /Lost tasting/ }).locator(".status-pill")).toHaveText("Lost");
   // FLOW-380 AC2: no Inquiry to Proposal Sent event anywhere in the Events tab.

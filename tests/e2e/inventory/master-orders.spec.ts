@@ -11,7 +11,7 @@ databaseTest("builds, edits, submits and prints an order list grouped by vendor"
     purchaseUnit: "case", packCount: 12 } })] });
   await mockBrowserAuth(page, { userId: lead.id });
   await page.goto("/#/inventory/order");
-  await page.getByRole("button", { name: "+ New order list" }).click();
+  await page.getByRole("button", { name: "New order list", exact: true }).click();
   await page.getByRole("dialog", { name: "New order list" }).getByRole("button", { name: "Build list" }).click();
   await expect(page.getByRole("heading", { name: "Unassigned vendor" })).toBeVisible();
   await page.getByLabel("Quantity for Wine bottles").fill("2");

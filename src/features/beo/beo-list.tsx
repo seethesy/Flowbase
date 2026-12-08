@@ -15,7 +15,7 @@ import { Block, PageGrid } from "../../app/live-edit/page-grid";
 import { LabelT, T } from "../../app/copy";
 import { beoApi } from "../../services/beo";
 import { DataTable, DateTimeCell, FilterBar, LoadingSkeleton, ErrorText } from "../../components/shared";
-import { RowLinkHint } from "../../components/shared/row-link";
+import { rowLinkTip } from "../../components/shared/row-link";
 import { useBackState } from "../../app/back-state";
 import { Dropdown } from "../../components/ui/Dropdown";
 import { useDeletable } from "../../app/live-edit/deletable";
@@ -154,9 +154,9 @@ export function BeoListPage() {
           selection={{ rowId: (row) => row.id, ...deletable }}
           label={<T id="beo-list.table.beos">BEOs</T>}
           exportName="beos"
+          tip={rowLinkTip}
         />
       )}
-      <RowLinkHint />
       </Block>
       </PageGrid>
     </>

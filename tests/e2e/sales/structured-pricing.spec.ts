@@ -94,7 +94,7 @@ test("searches menu items, adds a custom item and the menu item's associated ren
   const list = page.getByRole("listbox", { name: "Add item" });
   await expect(list.getByRole("option", { name: /Synthetic cocoa cake/ })).toContainText("already added");
   await expect(list.getByRole("option", { name: /Synthetic coconut shrimp/ })).toBeVisible();
-  await expect(list.getByRole("option").last()).toHaveText('+ Create a custom item "coc"');
+  await expect(list.getByRole("option").last()).toHaveText('Create a custom item "coc"');
   await page.keyboard.press("Escape");
   await expect(list).toBeHidden();
 

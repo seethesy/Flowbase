@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type AssociatedItem } from "../../../shared/associated-items";
 import { usePermissions } from "../../app/permissions";
@@ -72,7 +73,7 @@ export function AssociatedItemsSection({ source, id }: { source: "recipe" | "bar
       })}
     </tbody></table></div>
     {/* FLOW-730: the buttons wrap inside the card instead of running off it. */}
-    {editable && <div className="inline-row associated-items-actions"><Button type="button" variant="outline" disabled={!saved.data} onClick={() => setRows((current) => [...current, emptyRow()])}><T id="associated-items.add">+ Add associated item</T></Button>
+    {editable && <div className="inline-row associated-items-actions"><Button type="button" variant="outline" disabled={!saved.data} onClick={() => setRows((current) => [...current, emptyRow()])}><Plus size={16} aria-hidden="true" /><T id="associated-items.add">Add associated item</T></Button>
       <Button type="button" disabled={!saved.data || busy} onClick={() => void save()}><T id="associated-items.save">Save associated items</T></Button></div>}
     <ErrorText message={error} />
   </Section>;
